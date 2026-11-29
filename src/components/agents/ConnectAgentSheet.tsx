@@ -47,8 +47,8 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   ) : null;
 
   // A link out to Home Assistant opens another site in a new tab: accent text with the out-arrow, on its
-  // own line. The web-only sheets draw it as Pair Device's other links out do (RemoteAccessCard's guide):
-  // the shared ExternalLink is a React Native component, for cards both clients draw.
+  // own line, drawn as Pair Device's other links out are (RemoteAccessCard's guide). Not the shared
+  // ExternalLink: the unit tests render this sheet without react-native-web's .web files, where it fails.
   const outLink = (href: string, label: string, testId: string) => (
     <p className="text-[14px]">
       <a href={href} target="_blank" rel="noreferrer" data-testid={testId} className="inline-flex items-center gap-1 font-semibold text-[var(--ff-accent)]">
@@ -134,7 +134,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
       title={claimed ? (homeAssistant ? "Home Assistant connected" : "Agent connected") : homeAssistant ? "Paste this code into Home Assistant" : "Paste this into your agent"}
       sub={
         claimed
-          ? `${state?.device?.displayName ?? "The agent"} is connected. It acts as you, within its scope.`
+          ? `${state?.device?.displayName ?? "The agent"} is connected. It acts as you, ${homeAssistant ? "with full access" : "within its scope"}.`
           : homeAssistant
             ? "Open Home Assistant, add FamilyFi and paste the code. This sheet updates when it connects."
             : "The agent reads the guide, then connects with the code. This sheet updates when it does."

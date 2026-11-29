@@ -699,6 +699,17 @@ test("Connect an agent makes Home Assistant a full-access code with links to Hom
   await expect(page.getByTestId("agent-ha-open")).toHaveAttribute("href", /config_flow_start\/\?domain=familyfi/);
   await expect(page.getByTestId("agent-address")).toContainText("Home Assistant connects at");
   await shot(page, "agent-home-assistant-code");
+  // Home Assistant claims the code; the sheet says so, with the access it was given.
+  const { pairingId, token } = decodePairingCode(code);
+  const claim = await page.request.post(`/api/v1/paired/invites/${pairingId}/claim`, { data: { token, deviceName: "Home Assistant" } });
+  expect(claim.ok()).toBe(true);
+  const { device } = (await claim.json()) as { device: { id: string } };
+  try {
+    await expect(page.getByRole("dialog", { name: "Home Assistant connected" })).toContainText("It acts as you, with full access.", { timeout: 10_000 });
+    await shot(page, "agent-home-assistant-connected");
+  } finally {
+    await page.request.delete(`/api/v1/paired/devices/${device.id}?remove=true`, { headers: await csrf(page) });
+  }
 });
 
 test("Home access warns, and agent codes are still issued, when FamilyFi was opened at a public address and none is saved", { tag: "@desktop" }, async ({ page }) => {
