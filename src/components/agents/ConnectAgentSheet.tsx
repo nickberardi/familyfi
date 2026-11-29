@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { AGENT_SCOPES, agentPrompt } from "@/lib/agent-prompt";
 import { agentMayUseRemoteAccess, type AgentScope } from "@/lib/client-type";
 import { api } from "@/lib/api";
-import { assistantBlocker, homeAddress, type HomeAccess } from "@/lib/connection-routes";
+import { assistantBlocker, assistantBlockerNotice, homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { publishedRoute } from "@/lib/pair-device";
 import type { ConnectionRoute } from "@/lib/types";
 import { countdown } from "@/lib/connection-routes";
 import { CopyRow } from "@/components/ui/CopyRow";
+import { Alert } from "@/ui/Alert";
 import { Segmented } from "@/components/ui/Segmented";
 import { useAppData } from "@/components/AppDataProvider";
 import { usePairingCode } from "@/components/pair/pairing-code-session";
@@ -148,16 +149,13 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           </p>
           <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
           {!agentMayUseRemoteAccess(scope) ? (
-            <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-              Connecting claude.ai, ChatGPT or Grok? Choose <span className="font-semibold">Rules only</span> or{" "}
-              <span className="font-semibold">Read only</span>. They connect from the internet, and Full access works on your home network only.
-            </p>
+            <Alert tone="warning" title="Not for claude.ai, ChatGPT or Grok" testID="agent-mcp">
+              Full access works on your home network only, and they connect from the internet. To connect one, cancel and connect again with Rules only or Read only.
+            </Alert>
           ) : remote && blocker ? (
-            <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-              claude.ai, ChatGPT and Grok connect from the internet, so they can&rsquo;t get through{" "}
-              {blocker === "tailscale" ? "Tailscale" : "Cloudflare Access"}. To connect one, use Quick tunnel, Cloudflare Automatic or My domain
-              under <span className="font-semibold">Remote access</span>.
-            </p>
+            <Alert tone="warning" title={assistantBlockerNotice(blocker).title} testID="agent-mcp">
+              {assistantBlockerNotice(blocker).body}
+            </Alert>
           ) : remote ? (
             <>
               <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">

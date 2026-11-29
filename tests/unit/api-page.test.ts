@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 
 // The header needs the shell's navigation drawer; the note under it is what these tests read.
 vi.mock("@/components/PageHeader", () => ({ PageHeader: () => null }));
+// The agent sheet draws shared React Native notices, which this server render has no renderer for.
+vi.mock("@/components/agents/ConnectAgentSheet", () => ({ ConnectAgentSheet: () => null }));
 
 const { ApiPage } = await import("@/components/ApiPage");
 
