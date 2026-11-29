@@ -15,6 +15,10 @@ import { mayHoldScope, type ClientScope } from "@/lib/client-type";
  * - `agent:full`: household reads and controls; never accounts, UniFi settings, resolvers, household
  *   settings changes or connection management, including `GET /connection`, whose manifest carries
  *   Cloudflare Access tokens.
+ * - `agent:rulesOnly`: household reads, the rule verbs and a group's unblock; nothing that makes,
+ *   edits or deletes a group or rule, moves a device, or reaches what `agent:full` never does. With
+ *   `agent:readOnly`, the one scope an agent may use through remote access (`agentMayUseRemoteAccess`),
+ *   so an assistant at the MCP address acts from its own cloud.
  * - `agent:readOnly`: household reads.
  * - `me:askOnly`: FamilyFi Me on a child's phone (`me`), which signs in for its family group and
  *   never as an account: its session, `GET /connection` for the manifest it needs away from home, its
@@ -100,7 +104,15 @@ const AGENT_WRITES: Record<string, RegExp[]> = {
 function agentReadOnly({ method, path, deviceId }: ScopedCall): boolean {
   // Any agent may disconnect itself.
   if (method === "DELETE" && path === `/api/v1/paired/devices/${encodeURIComponent(deviceId)}`) return true;
+  // Any agent may speak MCP; each tool's call meets this list again on its own.
+  if (method === "POST" && path === "/api/v1/mcp") return true;
   return (method === "GET" || method === "HEAD") && AGENT_READS.some((pattern) => pattern.test(path));
+}
+
+function agentRulesOnly(request: ScopedCall): boolean {
+  if (changesQuarantineSetting(request)) return false;
+  if (agentReadOnly(request)) return true;
+  return request.method === "POST" && (RULE_VERBS.test(request.path) || GROUP_RULE_VERBS.test(request.path) || GROUP_UNBLOCK.test(request.path));
 }
 
 function agentFull(request: ScopedCall): boolean {
@@ -126,6 +138,7 @@ const ALLOWLISTS: Record<ClientScope, (request: ScopedCall) => boolean> = {
   "app:full": () => true,
   "app:rulesOnly": rulesOnly,
   "agent:full": agentFull,
+  "agent:rulesOnly": agentRulesOnly,
   "agent:readOnly": agentReadOnly,
   "me:askOnly": meAskOnly,
 };

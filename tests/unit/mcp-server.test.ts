@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { proxy } from "@/proxy";
 import { crc32, mcpBundle, mcpServerSource, storedZip } from "@/server/mcp-bundle";
-import { PROTOCOL_VERSIONS, checkedApiPath, createConnection, createServer, decodePairingCode, serveStdio } from "../../mcp/familyfi-mcp.mjs";
+import { PROTOCOL_VERSIONS, checkedApiPath, createConnection, createServer, createTools, decodePairingCode, serveStdio } from "../../mcp/familyfi-mcp.mjs";
 
 function code(payload: Record<string, unknown>) {
   return Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -81,6 +81,21 @@ describe("MCP protocol", () => {
     }
   });
 
+  it("lists each scope's tools: rules only gets the group and rule actions, only full access the rest", async () => {
+    const names = async (scope: string, remote: boolean) => {
+      const connection = { describe: async () => ({ url: "https://x", deviceId: "d", deviceName: "n", scope }), request: async () => ({}) };
+      const server = createServer({ connection, tools: createTools(connection, { remote }) });
+      const list = (await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })) as { result: { tools: { name: string }[] } };
+      return list.result.tools.map((tool) => tool.name);
+    };
+    const reads = ["household", "list_groups", "get_group", "list_rules", "list_devices", "get_change", "api_get"];
+    expect(await names("agent:readOnly", true)).toEqual(reads);
+    expect(await names("agent:rulesOnly", true)).toEqual([...reads.slice(0, 6), "group_action", "rule_action", "api_get"]);
+    expect(await names("agent:full", true)).toEqual([...reads.slice(0, 6), "group_action", "rule_action", "assign_device", "api_get", "api_request"]);
+    // At the MCP address the connection is the caller's own sign-in: no connect or disconnect.
+    expect(await names("agent:full", false)).toEqual(["connect", ...reads.slice(0, 6), "group_action", "rule_action", "assign_device", "api_get", "api_request", "disconnect"]);
+  });
+
   it("frames one JSON-RPC message per line on stdout", async () => {
     const { directory, server } = await unconnected();
     try {
@@ -129,7 +144,7 @@ describe("Claude Desktop extension", () => {
   });
 
   it("serves the server and extension without a session, as it does the agent guide", () => {
-    for (const pathname of ["/mcp/familyfi-mcp.mjs", "/mcp/familyfi.mcpb", "/agents.md"]) {
+    for (const pathname of ["/mcp/familyfi-mcp.mjs", "/mcp/familyfi.mcpb", "/agents.md", "/.well-known/oauth-protected-resource/api/v1/mcp", "/.well-known/oauth-authorization-server/api/v1/oauth", "/.well-known/oauth-authorization-server"]) {
       const response = proxy(new NextRequest(`http://familyfi.test${pathname}`));
       expect(response.headers.get("location")).toBeNull();
     }

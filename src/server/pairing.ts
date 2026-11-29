@@ -1,5 +1,5 @@
 import { ConnectionTrustMode, GroupKind, SessionKind, type Account, type Pairing } from "@prisma/client";
-import type { ClientScope, ClientType } from "@/lib/client-type";
+import { AGENT_REMOTE, agentMayUseRemoteAccess, type ClientScope, type ClientType } from "@/lib/client-type";
 import { bearerSessionData, isAdministratorAccount, mayPairAs, meSessionUsername, toPublicSession, type SignedInSession } from "./auth";
 import { ensureConnectionIdentity, instanceFingerprint, publicEndpoint, removeDevice, signedEndpointManifest } from "./connection";
 import { randomToken, safeEqual, sha256 } from "./crypto";
@@ -468,14 +468,14 @@ export async function getInvite(id: string) {
 }
 
 /**
- * Joins with an invite's single-use code, the way every device does. An agent never joins through
- * the tunnel. A refusal comes back as a result, not a throw: the claim route has no guard to answer one.
+ * Joins with an invite's single-use code, the way every device does. An agent with full access
+ * never joins through the tunnel; a rules-only or read-only one may. A refusal comes back as a result, not a throw: the claim route has no guard to answer one.
  */
 export async function claimInviteFrom(input: Parameters<typeof claimInvite>[0] & { tunnelled: boolean }) {
   if (input.tunnelled) {
-    const invite = await prisma().pairing.findUnique({ where: { id: input.id }, select: { clientType: true } });
-    if (invite?.clientType === "agent") {
-      return { ok: false as const, status: 403, code: "agent_remote", message: "Agents connect from the home network only." };
+    const invite = await prisma().pairing.findUnique({ where: { id: input.id }, select: { clientType: true, scope: true } });
+    if (invite?.clientType === "agent" && !agentMayUseRemoteAccess(invite.scope)) {
+      return { ok: false as const, status: 403, code: "agent_remote", message: AGENT_REMOTE };
     }
   }
   const claim = await claimInvite(input);

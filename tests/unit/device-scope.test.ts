@@ -39,7 +39,7 @@ const NEVER_FOR_AGENTS: [string, string][] = [
 describe("device scopes", () => {
   it("lets each client type hold only its own scopes", () => {
     const valid = CLIENT_TYPES.flatMap((clientType) => CLIENT_SCOPE_VALUES.filter((scope) => isValidScope(clientType, scope)).map((scope) => `${clientType} ${scope}`));
-    expect(valid.sort()).toEqual(["agent agent:full", "agent agent:readOnly", "app app:full", "app-controls app:rulesOnly", "app-watch app:rulesOnly", "me me:askOnly", "me-watch me:askOnly"]);
+    expect(valid.sort()).toEqual(["agent agent:full", "agent agent:readOnly", "agent agent:rulesOnly", "app app:full", "app-controls app:rulesOnly", "app-watch app:rulesOnly", "me me:askOnly", "me-watch me:askOnly"]);
   });
 
   it("refuses everything for a scope its client type may not hold, or one it does not know", () => {
@@ -117,12 +117,30 @@ describe("device scopes", () => {
     for (const [method, path] of [...HOUSEHOLD_WRITES, ...RULE_VERBS]) expect(allowed("agent", "agent:readOnly", method, path), `${method} ${path}`).toBe(false);
   });
 
+  it("agent:rulesOnly reads the household and acts on rules and a group's unblock, and makes or edits nothing", () => {
+    for (const path of ["/api/v1/groups", "/api/v1/rules/r1", "/api/v1/devices/02:00:00:00:00:01", "/api/v1/settings/household"]) {
+      expect(allowed("agent", "agent:rulesOnly", "GET", path), path).toBe(true);
+    }
+    for (const [method, path] of [...RULE_VERBS, ["POST", "/api/v1/groups/g1/unblock"], ["POST", "/api/v1/rules/quarantine/pause"]]) {
+      expect(allowed("agent", "agent:rulesOnly", method, path), `${method} ${path}`).toBe(true);
+    }
+    for (const [method, path] of [...HOUSEHOLD_WRITES, ["DELETE", "/api/v1/rules/r1"], ["DELETE", "/api/v1/devices/02:00:00:00:00:01"], ["POST", "/api/v1/rules/quarantine/off"]]) {
+      expect(allowed("agent", "agent:rulesOnly", method, path), `${method} ${path}`).toBe(false);
+    }
+  });
+
+  it("lets every agent speak MCP, and no other device", () => {
+    for (const scope of ["agent:full", "agent:rulesOnly", "agent:readOnly"]) expect(allowed("agent", scope, "POST", "/api/v1/mcp"), scope).toBe(true);
+    expect(allowed("app-watch", "app:rulesOnly", "POST", "/api/v1/mcp")).toBe(false);
+    expect(allowed("me", "me:askOnly", "POST", "/api/v1/mcp")).toBe(false);
+  });
+
   it("agent:full also changes household controls", () => {
     for (const [method, path] of [...HOUSEHOLD_WRITES, ...RULE_VERBS]) expect(allowed("agent", "agent:full", method, path), `${method} ${path}`).toBe(true);
   });
 
   it("no agent scope reaches accounts, settings, resolvers or connection management", () => {
-    for (const scope of ["agent:full", "agent:readOnly"]) {
+    for (const scope of ["agent:full", "agent:rulesOnly", "agent:readOnly"]) {
       for (const [method, path] of NEVER_FOR_AGENTS) expect(allowed("agent", scope, method, path), `${scope} ${method} ${path}`).toBe(false);
     }
   });

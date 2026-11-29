@@ -842,6 +842,12 @@
         "groups"
       ]
     },
+    "tests/integration/mcp-remote.test.ts": {
+      "categories": [
+        "pairing",
+        "sessions"
+      ]
+    },
     "tests/integration/mcp-server.test.ts": {
       "categories": [
         "pairing",

@@ -1,5 +1,5 @@
 import { hash, verify } from "@node-rs/argon2";
-import { isPersonDevice, signsInForPerson } from "@/lib/client-type";
+import { AGENT_REMOTE, agentMayUseRemoteAccess, isPersonDevice, signsInForPerson } from "@/lib/client-type";
 import { cookies } from "next/headers";
 import { type Account, AccountKind, SessionKind } from "@prisma/client";
 import { cookieValue } from "@/lib/cookie";
@@ -337,8 +337,9 @@ export async function refreshSession(
   // A device acting as an adult who is no longer an administrator, or as the recovery account, or a
   // child's phone whose group is gone, has no sign-in to renew.
   if (!deviceMaySignIn(session)) return INVALID_REFRESH;
-  // Remote access is for the household's phones; an agent renews from the home network or not at all.
-  if (options.tunnelled && session.device.clientType === "agent") return { ok: false, code: "agent_remote", message: "Agents connect from the home network only." };
+  // Remote access is for the household's phones and for rules-only and read-only agents; an agent
+  // with full access renews from the home network or not at all.
+  if (options.tunnelled && session.device.clientType === "agent" && !agentMayUseRemoteAccess(session.device.scope)) return { ok: false, code: "agent_remote", message: AGENT_REMOTE };
 
   // An app that names no version is one before 2.0, and gets bare tokens. A Watch or the app's Siri
   // sign-in (or FamilyFi Me's Watch) never names one when it refreshes: it keeps the version of the
@@ -454,8 +455,8 @@ export async function requireSession(request: Request) {
   if (!session) return { session: null, error: jsonError(401, "unauthenticated", "Sign in required.") };
   const device = session.device;
   if (device) {
-    if (device.clientType === "agent" && request.headers.get(TUNNEL_HEADER) === "tunnel") {
-      return { session: null, error: jsonError(403, "agent_remote", "Agents connect from the home network only.") };
+    if (device.clientType === "agent" && !agentMayUseRemoteAccess(device.scope) && request.headers.get(TUNNEL_HEADER) === "tunnel") {
+      return { session: null, error: jsonError(403, "agent_remote", AGENT_REMOTE) };
     }
     const refused = deviceScopeRefusal(device, request.method, new URL(request.url).pathname);
     if (refused) return { session: null, error: refused };

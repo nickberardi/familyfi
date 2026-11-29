@@ -200,7 +200,7 @@ function origin(device: Pick<PairedPhone, "clientType">, parentName: string | nu
 export type TagTone = "neutral" | "green" | "yellow" | "red" | "blue";
 
 /** Each access in its colour, as the operator chose: full green, rules only blue, read only red. */
-const SCOPE_TONES: Record<string, TagTone> = { "app:full": "green", "agent:full": "green", "app:rulesOnly": "blue", "agent:readOnly": "red", "me:askOnly": "neutral" };
+const SCOPE_TONES: Record<string, TagTone> = { "app:full": "green", "agent:full": "green", "app:rulesOnly": "blue", "agent:rulesOnly": "blue", "agent:readOnly": "red", "me:askOnly": "neutral" };
 
 /** What a child's phone's tags say: its Screen Time permission, and that it has gone quiet. */
 export const CHILD_PHONE_TAGS = {
