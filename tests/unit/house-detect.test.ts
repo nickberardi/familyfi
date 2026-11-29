@@ -48,6 +48,14 @@ describe("which house a device is at", () => {
     expect(detectHouse({ houses, wifiSubnet: null, fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
   });
 
+  it("passes the Wi-Fi name and network steps while any house is unknown or has nothing to compare", () => {
+    expect(detectHouse({ houses: [TOWN, { ...LAKE, unknown: true }], wifiName: "Home", wifiSubnet: "10.1.20.0/24", fallback: "lake" })).toEqual({ houseId: "lake", by: "fallback" });
+    expect(detectHouse({ houses: [TOWN, { ...LAKE, subnets: [] }], wifiSubnet: "10.1.20.0/24", fallback: "lake" })).toEqual({ houseId: "lake", by: "fallback" });
+    expect(detectHouse({ houses: [TOWN, { ...LAKE, wifiNames: [] }], wifiName: "Home", fallback: "lake" })).toEqual({ houseId: "lake", by: "fallback" });
+    // The area still decides: where the device is doesn't depend on what another house says.
+    expect(detectHouse({ houses: [TOWN, { ...LAKE, unknown: true }], location: at(TOWN.area!), fallback: "lake" })).toEqual({ houseId: "town", by: "area" });
+  });
+
   it("reads a subnet as the device reports it", () => {
     expect(inSubnet("192.168.1.10", "192.168.1.0/24")).toBe(true);
     expect(inSubnet("192.168.2.10", "192.168.1.0/24")).toBe(false);

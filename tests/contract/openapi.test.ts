@@ -54,6 +54,7 @@ describe("openapi contract", () => {
       "Household.area", // never to an agent; older servers leave it out
       "Household.wifiNames", // likewise
       "ConnectionStatus.house", // older servers leave it out
+      "ConnectionHouse.subnets", // always sent, but 2.2.0 pre-release servers built before it leave it out: required would raise x-min-server
       "PairedDevice.appVersion", // always sent, but 2.0.0 pre-release servers built before it leave it out: required would raise x-min-server
       "PairedDevice.alerts", // only for app:full devices, the only ones that register for alerts
       "PairedDevice.person", // only for a child's phone (me), which signs in for a person

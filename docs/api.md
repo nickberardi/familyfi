@@ -194,13 +194,14 @@ A device keeps one pairing per house (`src/lib/companion-houses.ts`): the first 
 single-house keys, so an existing pairing carries over, and the first house paired is the main one
 until it is removed. `detectHouse` (`src/lib/house-detect.ts`) picks the house the device is at with one waterfall, where
 each step names one house or passes to the next: inside one house's `area`; on a Wi-Fi name only one
-house lists; on a Wi-Fi network inside only one house's `subnets` (the device's own Wi-Fi subnet,
+house lists; on a Wi-Fi or wired network inside only one house's `subnets` (the device's own network's subnet,
 which needs no permission, so a phone on a home VLAN matches though FamilyFi sits on a server VLAN,
 and houses joined by a VPN, which must use different ranges, stay apart); else the house shown now
 (the app) or the main house (FamilyFi Me). The one override is a house chosen by hand, which the app
 keeps until the device changes networks. `createHouseDetector` (`src/lib/house-detector.ts`) gathers
-those signals by asking each house for `GET /connection` and keeps nothing between checks. A server
-before API 2.2.0 sends no `house`, so it says nothing. The device's location, Wi-Fi name and subnet
+those signals by asking each house for `GET /connection` and keeps nothing between checks. A house that
+can't be reached, runs a server before API 2.2.0, or has no names or ranges read yet can't be
+compared, so the Wi-Fi name and network steps pass while any house is like that. The device's location, Wi-Fi name and subnet
 never leave it: they go only into `detectHouse`.
 
 ### Phone alerts

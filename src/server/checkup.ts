@@ -171,7 +171,7 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
     wifis: await readWifis(client, siteId, fallbackNetwork),
     // Kept as they were while a network's own details could not be read, so a passing gateway error
     // never drops a range.
-    subnets: networks.some((network) => network.detailsUnread) ? undefined : networkSubnets(networks),
+    subnets: networks.some((network) => network.enabled && network.detailsUnread) ? undefined : networkSubnets(networks),
     unrecordedPolicies: await readUnrecordedPolicies(household, client, siteId, zones),
     drift: await readDrift(),
     updateTag: process.env.FAMILYFI_UPDATE_TAG,

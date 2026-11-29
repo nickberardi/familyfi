@@ -181,6 +181,18 @@ describe("network checkup", () => {
     expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).wifiNames).toEqual(before);
   });
 
+  it("keeps the house's network ranges when a network's details cannot be read", async () => {
+    await runReconcileOnce();
+    await checkNow();
+    const before = (await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).networkSubnets;
+    expect(before.length).toBeGreaterThan(0);
+    client.getNetwork = async () => {
+      throw new Error("Network unavailable");
+    };
+    await checkNow();
+    expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).networkSubnets).toEqual(before);
+  });
+
   it("keeps the last findings and passes nothing when the network cannot be read", async () => {
     await runReconcileOnce();
     const before = checks(await checkup());

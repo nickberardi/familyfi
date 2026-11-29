@@ -64,7 +64,8 @@ function byArea(houses: readonly HouseCandidate[], location: NonNullable<HouseSi
 
 /** The one house broadcasting this Wi-Fi name; none when no house does, or more than one does. */
 function byWifi(houses: readonly HouseCandidate[], wifiName: string): string | null {
-  if (houses.some((house) => house.unknown)) return null;
+  // A house that lists none can't be compared: its names may simply not be read yet.
+  if (houses.some((house) => house.unknown || house.wifiNames.length === 0)) return null;
   const matching = houses.filter((house) => house.wifiNames.includes(wifiName));
   return matching.length === 1 ? (matching[0]?.id ?? null) : null;
 }
@@ -96,7 +97,8 @@ export function inSubnet(address: string, subnet: string): boolean {
  * than one house's do (two houses on the same default range, joined by nothing).
  */
 function bySubnet(houses: readonly HouseCandidate[], wifiSubnet: string): string | null {
-  if (houses.some((house) => house.unknown)) return null;
+  // A house with no ranges yet can't be compared: its Checkup may not have read them.
+  if (houses.some((house) => house.unknown || house.subnets.length === 0)) return null;
   const address = wifiSubnet.split("/")[0] ?? "";
   const matching = houses.filter((house) => house.subnets.some((subnet) => inSubnet(address, subnet)));
   return matching.length === 1 ? (matching[0]?.id ?? null) : null;
