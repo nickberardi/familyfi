@@ -692,15 +692,28 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await signIn(page, "nick");
   const published = "https://home.example.net";
   let remote = true;
+  let transport = "cloudflare";
   // Stands in for remote access publishing a route; the test server runs none.
   await page.route("**/api/v1/connection/tunnel", (route) =>
     route.request().method() === "GET"
-      ? route.fulfill({ json: { tunnel: { mode: "named", status: remote ? "running" : "off", url: remote ? published : null } } })
+      ? route.fulfill({ json: { tunnel: { mode: "named", status: remote ? "running" : "off", url: remote ? published : null, endpointId: remote ? "published" : null } } })
+      : route.fallback(),
+  );
+  await page.route("**/api/v1/connection/endpoints", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { endpoints: [{ id: "published", url: published, kind: "domain", transport, trustMode: "system", spkiSha256: null, priority: 0, enabled: true, edgeAuth: "none", edgeTokenVersion: null }] } })
       : route.fallback(),
   );
   await page.goto("/pair");
   await page.getByRole("button", { name: "Connect an agent" }).click();
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
+  // Full access never reaches an assistant's cloud, and the sheet says which choice does.
+  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await expect(page.getByTestId("agent-mcp")).toContainText("Choose Rules only or Read only");
+  await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
+  await shot(page, "agent-full-access-remote");
+  await page.goto("/pair");
+  await page.getByRole("button", { name: "Connect an agent" }).click();
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
   await expect(sheet.getByText("Works away from home too.")).toBeVisible();
   await shot(page, "agent-rules-only");
@@ -735,6 +748,16 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.waitForURL(/^chrome-error:|^https:\/\/assistant\.example\//);
   expect(back.searchParams.get("state")).toBe("s");
   expect(back.searchParams.get("code")).toBeTruthy();
+
+  // A Tailscale route is on the household's own network, out of an assistant's reach.
+  transport = "tailscale";
+  await page.goto("/pair");
+  await page.getByRole("button", { name: "Connect an agent" }).click();
+  await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
+  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Tailscale");
+  await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
+  await shot(page, "agent-mcp-tailscale");
 
   // Without remote access there is nowhere an assistant's cloud can reach.
   remote = false;

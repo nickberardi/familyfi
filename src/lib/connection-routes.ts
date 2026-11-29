@@ -136,6 +136,17 @@ export function routeChoice(route: Pick<ConnectionRoute, "kind" | "transport">):
   return route.transport === "cloudflare" ? "cloudflareAdvanced" : "myDomain";
 }
 
+/**
+ * Why an assistant in its own cloud (claude.ai, ChatGPT, Grok) can't reach a published route, or null
+ * when it can: a Tailscale route is on the household's own network, and Cloudflare Access turns away
+ * anything without the phones' service token, which no agent ever holds.
+ */
+export function assistantBlocker(route: Pick<ConnectionRoute, "transport" | "edgeAuth"> | null): "tailscale" | "access" | null {
+  if (!route) return null;
+  if (route.transport === "tailscale") return "tailscale";
+  return route.edgeAuth === "serviceToken" ? "access" : null;
+}
+
 /** Each choice as Remote access names it, Cloudflare's two setups included. */
 export const CHOICE_LABEL: Record<Exclude<RemoteChoice, "off">, string> = {
   quick: "Quick tunnel",

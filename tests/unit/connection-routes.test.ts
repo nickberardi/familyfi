@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessRollout, addressConflict, canPin, countdown, homeAddress, homeOrigin, isPrivateOrigin, ownRouteStatus, remoteChoice, remoteStatus, removeRouteConfirm, routeForAddress, routeTrust, savedRoute, savedRoutes, shortPin, sortRoutes, transportLabel } from "@/lib/connection-routes";
+import { accessRollout, addressConflict, assistantBlocker, canPin, countdown, homeAddress, homeOrigin, isPrivateOrigin, ownRouteStatus, remoteChoice, remoteStatus, removeRouteConfirm, routeForAddress, routeTrust, savedRoute, savedRoutes, shortPin, sortRoutes, transportLabel } from "@/lib/connection-routes";
 import type { ConnectionRoute, ConnectionTransport, RouteKind } from "@/lib/types";
 
 function route(id: string, priority = 0, kind: RouteKind = "own", transport: ConnectionTransport = "lan"): ConnectionRoute {
@@ -7,6 +7,15 @@ function route(id: string, priority = 0, kind: RouteKind = "own", transport: Con
 }
 
 describe("connection routes", () => {
+  it("says which published routes an assistant in its own cloud can't get through", () => {
+    expect(assistantBlocker(null)).toBeNull();
+    expect(assistantBlocker(route("quick", 0, "quick"))).toBeNull();
+    expect(assistantBlocker(route("domain", 0, "domain", "cloudflare"))).toBeNull();
+    expect(assistantBlocker(route("mine"))).toBeNull();
+    expect(assistantBlocker(route("tailnet", 0, "own", "tailscale"))).toBe("tailscale");
+    expect(assistantBlocker({ ...route("access", 0, "own", "cloudflare"), edgeAuth: "serviceToken" })).toBe("access");
+  });
+
   it("labels the three transports for parents and only lets a home-network route pin", () => {
     expect(transportLabel("lan")).toBe("My domain");
     expect(transportLabel("tailscale")).toBe("Tailscale");
