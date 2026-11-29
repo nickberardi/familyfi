@@ -245,7 +245,11 @@ describe("FamilyFi MCP server", () => {
     // A process id no process has: the largest Linux allows, plus one.
     await mkdir(`${statePath}.lock`);
     await writeFile(`${statePath}.lock/owner`, "4194305:gone");
-    expect(await connection().request("GET", "/api/v1/groups")).toHaveProperty("groups");
+    calls = [];
+    // Many copies find the same abandoned lock; one takes it over and renews, and the rest wait for it.
+    const answers = await Promise.all(Array.from({ length: 8 }, () => connection().request("GET", "/api/v1/groups")));
+    for (const answer of answers) expect(answer).toHaveProperty("groups");
+    expect(calls.filter((call) => call === "POST /api/v1/auth/refresh")).toHaveLength(1);
     await expect(stat(`${statePath}.lock`)).rejects.toThrow();
   });
 
@@ -274,6 +278,15 @@ describe("FamilyFi MCP server", () => {
     const device = await prisma().pairedDevice.findUniqueOrThrow({ where: { id: deviceId } });
     expect(device.revokedAt).not.toBeNull();
     expect(await toolNames(mcp)).toEqual(["connect", "household"]);
+  });
+
+  it("keeps the connection when it cannot revoke it, so it can try again", async () => {
+    const admin = await pairingAdminAuth();
+    await connection().connect(await agentCode(admin));
+    const offline = (() => Promise.reject(new Error("unreachable"))) as typeof fetch;
+    await expect(connection(undefined, offline).disconnect()).rejects.toThrow(/so it is kept/);
+    expect(await connection().describe()).not.toBeNull();
+    expect(await connection().disconnect()).toBe(true);
   });
 
   it("reconnecting revokes the pairing it replaces, renewing its sign-in to do so", async () => {
