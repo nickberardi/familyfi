@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { HOUSE_RADIUS_DEFAULT_METERS } from "./settings-copy";
 
 /**
  * A house's area: a circle a parent sets, which phones use to tell which of a family's houses they
@@ -20,8 +21,8 @@ export function houseArea(row: { houseLatitude: number | null; houseLongitude: n
   return { latitude: row.houseLatitude, longitude: row.houseLongitude, radiusMeters: row.houseRadiusMeters };
 }
 
-/** The size a house area starts at when nothing says otherwise. */
-export const HOUSE_RADIUS_DEFAULT_METERS = 200;
+// Kept with the card's copy, so the shared card reads it without zod (the apps' import boundary).
+export { HOUSE_RADIUS_DEFAULT_METERS };
 
 /**
  * The area a console's map location offers: its place, and its accuracy as the size where that lies
