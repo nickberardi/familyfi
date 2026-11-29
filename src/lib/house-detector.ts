@@ -37,6 +37,12 @@ export function createHouseDetector(deps: {
   location?: () => Promise<HouseSignals["location"]>;
   /** The Wi-Fi name the device is on, when it may read it. */
   wifiName?: () => Promise<string | null>;
+  /**
+   * What each house said about itself on a check, for a device that decides again later without
+   * asking (FamilyFi Me keeps the areas, so a location wake in the background needs no network).
+   * Not called for a check a later one overtook.
+   */
+  onDescribed?: (houses: HouseCandidate[]) => void;
 }) {
   /** Asks one house about itself; a house that can't be reached, or an older server, says nothing. */
   const describe = async ({
@@ -75,6 +81,7 @@ export function createHouseDetector(deps: {
         deps.wifiName?.().catch(() => null) ?? Promise.resolve(null),
       ]);
       if (run !== latest) return null;
+      deps.onDescribed?.(described);
       return detectHouse({
         houses: described,
         location,

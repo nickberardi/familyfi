@@ -74,6 +74,26 @@ describe("the device works out which house it is at", () => {
     expect(await detector.check()).toEqual({ houseId: "", by: "area" });
   });
 
+  it("hands over what each house said about itself", async () => {
+    const described: unknown[] = [];
+    const detector = createHouseDetector({
+      houses: () => [
+        { id: "", session: house(TOWN) },
+        { id: "house-1", session: house("unreachable") },
+      ],
+      network: () => null,
+      fallback: () => "",
+      onDescribed: (houses) => described.push(houses),
+    });
+    await detector.check();
+    expect(described).toEqual([
+      [
+        { id: "", ...TOWN },
+        { id: "house-1", area: null, wifiNames: [], subnets: [], unknown: true },
+      ],
+    ]);
+  });
+
   it("falls back when no house can be told apart", async () => {
     const detector = createHouseDetector({
       houses: () => [
@@ -114,6 +134,7 @@ describe("the device works out which house it is at", () => {
     let release!: () => void;
     const slow = new Promise<void>((resolve) => (release = resolve));
     let calls = 0;
+    let described = 0;
     const detector = createHouseDetector({
       houses: () => [{ id: "", session: house(TOWN) }],
       network: () => ({ kind: "wifi", key: "10.1.20.0/24" }),
@@ -122,11 +143,14 @@ describe("the device works out which house it is at", () => {
         if (calls++ === 0) await slow;
         return null;
       },
+      onDescribed: () => void described++,
     });
     const first = detector.check();
     const second = await detector.check();
     release();
     expect(second).toEqual({ houseId: "", by: "network" });
     expect(await first).toBeNull();
+    // Only the check that won says what the houses described.
+    expect(described).toBe(1);
   });
 });
