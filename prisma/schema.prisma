@@ -180,6 +180,8 @@ model Household {
   houseRadiusMeters      Int?
   /// The house's Wi-Fi names as the last network checkup read them from UniFi, for the same purpose.
   wifiNames              String[]  @default([])
+  /// The IPv4 ranges of the house's networks as the last checkup read them, for the same purpose.
+  networkSubnets         String[]  @default([])
   revision               Int       @default(0)
   createdAt              DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt              DateTime  @updatedAt @db.Timestamptz(3)

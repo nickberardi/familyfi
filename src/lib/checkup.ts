@@ -165,6 +165,8 @@ export type CheckupInputs = {
   networks: CheckupNetwork[];
   /** Null when the Wi-Fi networks could not be read, so the Wi-Fi checks did not run. */
   wifis: CheckupWifi[] | null;
+  /** The address ranges of the house's networks ("192.168.1.0/24"), stored for phones; no check reads them. */
+  subnets?: string[];
   /**
    * The gateway's own policies that no FamilyFi record claims, administrators' included; null when
    * the policies could not be read. Only those named with FamilyFi's prefix are leftovers.
