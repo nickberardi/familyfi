@@ -174,6 +174,9 @@ export function HouseAreaCard({
   const [busy, setBusy] = useState(false);
   const parsed = parseHousePlace(place);
   const typed = place.trim() !== "";
+  // Saving is offered only for a change: a saved area with an untouched draft has nothing to save.
+  const changed = !!parsed && (!area || parsed.latitude !== area.latitude || parsed.longitude !== area.longitude || radius !== area.radiusMeters);
+  const size = Platform.OS === "web" ? "md" : "lg";
   const write = async (next: HouseArea | null) => {
     setBusy(true);
     try {
@@ -183,7 +186,7 @@ export function HouseAreaCard({
     }
   };
   const save = () => {
-    if (!parsed || disabled || busy) return;
+    if (!parsed || !changed || disabled || busy) return;
     void write({ ...parsed, radiusMeters: radius });
   };
   // Clearing loses the saved place, so it asks first.
@@ -207,8 +210,8 @@ export function HouseAreaCard({
             </FormField>
           </View>
           <View style={styles.areaButtons}>
-            {area ? <Button kind="quiet" size="md" label={H.clear} onPress={() => void clear()} disabled={disabled || busy} testID="settings-house-clear" /> : null}
-            <Button kind="primary" size="md" label={H.save} onPress={save} disabled={disabled || !parsed} busy={busy} testID="settings-house-save" />
+            {area ? <Button kind="quiet" size={size} label={H.clear} onPress={() => void clear()} disabled={disabled || busy} testID="settings-house-clear" /> : null}
+            <Button kind="primary" size={size} label={busy ? H.saving : H.save} onPress={save} disabled={disabled || !changed} busy={busy} testID="settings-house-save" />
           </View>
         </View>
       </View>
@@ -219,7 +222,7 @@ export function HouseAreaCard({
       )}
       <View style={[styles.fact, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID="settings-house-wifi">
         <Text style={[text(14, 21, "muted"), styles.factKey]}>{H.wifi}</Text>
-        <Text style={[text(14, 21, wifiNames.length ? "ink" : "muted"), styles.grow, styles.wifiNames]}>{houseWifiLine(wifiNames)}</Text>
+        <Text style={[text(14, 21, wifiNames.length ? "ink" : "muted"), styles.grow, wifiNames.length ? styles.wifiNames : null]}>{houseWifiLine(wifiNames)}</Text>
       </View>
     </Card>
   );

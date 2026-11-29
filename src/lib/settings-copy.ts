@@ -230,6 +230,7 @@ export const HOUSE_AREA_COPY = {
   placeHint: "Latitude and longitude, as a map app shares them.",
   radius: "How far it reaches",
   save: "Save area",
+  saving: "Saving…",
   clear: "Clear area",
   notSet: "Not set. With one house, nothing needs it.",
   clearConfirm: {

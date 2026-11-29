@@ -1485,6 +1485,8 @@ test("Settings sets and clears the house area", { tag: "@desktop" }, async ({ pa
   await page.reload();
   const reloaded = page.getByRole("region", { name: "Page content" }).getByTestId("settings-house-area");
   await expect(reloaded.getByRole("textbox", { name: "Location" })).toHaveValue("38.8977, -77.0365");
+  // Nothing changed since the save, so there is nothing to save.
+  await expect(reloaded.getByTestId("settings-house-save")).toHaveAttribute("aria-disabled", "true");
 
   // Cleared, so the shared household is as the other tests expect.
   await expect(reloaded.getByRole("combobox", { name: "How far it reaches" })).toHaveValue("500");
