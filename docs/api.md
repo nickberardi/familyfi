@@ -482,7 +482,9 @@ Pair Device, bounded by its scope, and revoked there. Each tool calls the API ov
 assistant's bearer and the tunnel's mark, so it meets the guards a call from outside meets. An
 address behind Cloudflare Access or Tailscale cannot be reached from an assistant's cloud; a quick
 tunnel or a domain the household publishes can, and a quick tunnel's address changes when it
-restarts.
+restarts. Connect an agent shows the address only where it can work: with Rules only or Read only
+and remote access published on a route an assistant can reach. Otherwise it says why, and for Cloudflare Access or Tailscale
+points to Claude Desktop with the FamilyFi extension.
 
 ### Client types and device scopes
 
