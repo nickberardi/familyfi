@@ -717,6 +717,11 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await expect(page.getByRole("heading", { name: "Connect your assistant to FamilyFi" })).toBeVisible();
   await expect(page.getByText("This lets assistant.example use FamilyFi as an agent.")).toBeVisible();
   await shot(page, "oauth-authorize");
+  // Something that is not a code shows why on the page, and sends the person nowhere.
+  await page.getByLabel("Pairing code").fill("hello");
+  await page.getByRole("button", { name: "Connect assistant" }).click();
+  await expect(page.getByRole("alert")).toContainText("not a FamilyFi agent pairing code");
+  await shot(page, "oauth-refused");
   await page.getByLabel("Pairing code").fill(`Read ${published}/agents.md and follow it to connect to my FamilyFi. My pairing code is ${code}`);
   // The page sends the person back to the assistant, which this test has nowhere to serve.
   const [answer] = await Promise.all([

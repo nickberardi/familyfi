@@ -147,7 +147,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
               </>
             ) : (
               <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-                To connect claude.ai, ChatGPT or Grok, turn on Remote access first. They connect from the internet, not your home network.
+                To connect claude.ai, ChatGPT or Grok, turn on <span className="font-semibold">Remote access</span> first. They connect from the internet, not your home network.
               </p>
             )
           ) : null}

@@ -274,7 +274,7 @@ export async function serveMcp(request: Request) {
  * The page's look, from the web app's own tokens (`src/ui/palette.ts` is `globals.css` value for
  * value): remote access serves no stylesheet, so the page carries the few it uses inline.
  */
-const TOKENS = ["page", "card", "ink", "ink-2", "muted", "hairline-card", "input-line", "accent", "accent-line", "focus-ring", "danger", "danger-tint", "ink-on-fill"] as const;
+const TOKENS = ["page", "card", "ink", "ink-2", "muted", "hairline-card", "input-line", "accent", "accent-hover", "accent-line", "focus-ring", "danger", "danger-tint", "ink-on-fill"] as const;
 const STYLE = `
 :root { ${TOKENS.map((token) => `--ff-${token}: ${LIGHT[token]};`).join(" ")} }
 * { box-sizing: border-box; }
@@ -287,6 +287,9 @@ label { display: block; font-weight: 600; color: var(--ff-muted); margin: 16px 0
 textarea { width: 100%; min-height: 96px; padding: 8px 10px; border: 1px solid var(--ff-input-line); border-radius: 7px; background: var(--ff-card); color: inherit; font: 16px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 textarea:focus { outline: none; border-color: var(--ff-accent); box-shadow: 0 0 0 3px var(--ff-focus-ring); }
 button { margin-top: 16px; width: 100%; min-height: 44px; border: 0; border-radius: 9px; background: var(--ff-accent); color: var(--ff-ink-on-fill); font: inherit; font-weight: 600; cursor: pointer; }
+button:hover { background: var(--ff-accent-hover); }
+button:active { opacity: 0.72; }
+code { font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ff-ink); }
 button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ff-focus-ring); }
 .alert { background: var(--ff-danger-tint); border-radius: 9px; padding: 10px 12px; margin: 0 0 12px; }
 .alert strong { display: block; color: var(--ff-danger); font-weight: 600; }
@@ -316,9 +319,9 @@ function page(error: string | null, params: URLSearchParams | null, status: numb
 <form method="post">${hidden}
 <label for="pairing_code">Pairing code</label>
 <textarea id="pairing_code" name="pairing_code" required autocomplete="off" spellcheck="false"></textarea>
+<p style="margin-top:12px">This lets <code>${escape(host)}</code> use FamilyFi as an agent. You can remove it on Pair Device at any time.</p>
 <button type="submit">Connect assistant</button>
-</form>
-<p style="margin-top:16px">This lets ${escape(host)} use FamilyFi as an agent. You can remove it on Pair Device at any time.</p>`
+</form>`
     : "";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Connect to FamilyFi</title><style>${STYLE}</style></head>
 <body><main><div class="card"><h1>Connect your assistant to FamilyFi</h1>${error ? `<div class="alert" role="alert"><strong>Couldn&rsquo;t connect</strong><span>${escape(error)}</span></div>` : ""}${form}</div></main></body></html>`;
