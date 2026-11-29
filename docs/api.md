@@ -190,6 +190,14 @@ or null. A device's own location never leaves it. `GET /api/v1/connection` serve
 administrator's devices and FamilyFi Me, never an agent, and `GET /settings/household` returns `area`
 and `wifiNames` only to a browser and the full app. A household export carries the area.
 
+A device keeps one pairing per house (`src/lib/companion-houses.ts`): the first house keeps the
+single-house keys, so an existing pairing carries over, and the first house paired is the main one
+until it is removed. `detectHouse` (`src/lib/house-detect.ts`) picks the house the device is at, in
+order: inside one house's `area`; on a Wi-Fi network only one house lists; the one house whose home
+address answered, with the house this network was last tie-breaking between several that did; else
+the house used last (the app) or the main house (FamilyFi Me). The remembered network never decides
+alone, because two houses can use the same addresses.
+
 ### Phone alerts
 
 FamilyFi can tell administrators' phones when devices join a managed network and wait in
