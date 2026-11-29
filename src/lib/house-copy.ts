@@ -23,6 +23,28 @@ export const HOUSES_COPY = {
   showMain: "Show main house",
   /** Closes the notice Add a house ends with. */
   done: "Done",
+  /** The Houses row that opens the location note while this device may not use its location. */
+  location: "Use location",
+  locationSub: "Show the house you’re at even when its network can’t tell.",
+} as const;
+
+/**
+ * The note before a device first asks for its location, once it is paired with a second house, and
+ * from the Houses row. Location is asked only while the app is open; it and the Wi-Fi name never
+ * leave the device.
+ */
+export const HOUSE_LOCATION_COPY = {
+  title: "Know which house you’re at",
+  body: "FamilyFi can show the house you’re at, using this device’s location and the name of its Wi-Fi.",
+  points: [
+    "Each house has an area set in its Settings. FamilyFi checks only whether you’re inside one.",
+    "Your location and Wi-Fi name stay on this device. Neither house sees them.",
+    "FamilyFi looks only while the app is open.",
+  ],
+  allow: "Continue",
+  later: "Not now",
+  /** Under the buttons: what happens without location. */
+  without: "Without location, FamilyFi goes by your home network, or choose a house on More.",
 } as const;
 
 /** A house's name on the list, so a household FamilyFi hasn't named yet still reads as something. */

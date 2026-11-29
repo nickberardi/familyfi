@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  HOUSE_LOCATION_COPY,
   HOUSES_COPY,
   houseAddedNotice,
   houseAddedTitle,
@@ -38,9 +39,17 @@ describe("the words for more than one house", () => {
     expect(HOUSES_COPY.addBody).not.toMatch(/scan/i);
   });
 
+  it("asks for location only while the app is open, and keeps it on the device", () => {
+    expect(HOUSE_LOCATION_COPY.points.join(" ")).toMatch(/only while the app is open/);
+    expect(HOUSE_LOCATION_COPY.points.join(" ")).toMatch(/stay on this device/);
+    // The Houses card is on More in every app.
+    expect(HOUSE_LOCATION_COPY.without).toMatch(/\bMore\b/);
+  });
+
   it("never says child or children", () => {
     const words = [
       ...Object.values(HOUSES_COPY),
+      ...Object.values(HOUSE_LOCATION_COPY).flat(),
       houseAddedTitle("added"),
       houseAddedTitle("already_paired"),
       houseAddedNotice("added", "A"),

@@ -2,6 +2,7 @@ import CryptoKit
 import ExpoModulesCore
 import Foundation
 import Network
+import NetworkExtension
 import Security
 
 /// HTTPS to one household route. A pinned route trusts only a leaf certificate whose SPKI SHA-256
@@ -28,6 +29,16 @@ public class FamilyfiTransportModule: Module {
     /// The network the phone is on now (familyfi `DeviceNetwork`), for the session's route order.
     Function("network") { () -> [String: String] in
       DeviceNetwork.shared.current
+    }
+
+    /// The name of the Wi-Fi the phone is on, which tells a family's houses apart (familyfi
+    /// `house-detect`). iOS gives it only to an app with the Access Wi-Fi Information entitlement
+    /// whose user allowed location; otherwise, and off Wi-Fi, null.
+    AsyncFunction("wifiName") { (promise: Promise) in
+      NEHotspotNetwork.fetchCurrent { network in
+        let name = network?.ssid ?? ""
+        promise.resolve(name.isEmpty ? nil : name)
+      }
     }
 
     AsyncFunction("request") { (options: TransportRequest, promise: Promise) in
