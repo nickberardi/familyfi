@@ -1,3 +1,4 @@
+import type { HouseArea } from "@/lib/house-area";
 import type { Rule } from "@/lib/rules";
 import type { Account, Device, Group, UnifiSettings } from "@/lib/types";
 
@@ -20,6 +21,10 @@ export type HouseholdPublic = {
   askWaitMinutes?: number;
   /** How long before a block FamilyFi Me's heads-up comes, and how early they can ask; 0 is off. Servers before API 2.1.0 leave it out. */
   askAheadMinutes?: number;
+  /** The house's area, for telling which of a family's houses a phone is at; null until set. Older servers, and devices other than a browser or the full app, leave it out. */
+  area?: HouseArea | null;
+  /** The house's Wi-Fi names, read from its gateway; left out like `area`. */
+  wifiNames?: string[];
 };
 
 export type MutationPayload = {
@@ -52,22 +57,38 @@ export function upsertDevice(devices: Device[], device: Device): Device[] {
   return next;
 }
 
-function shiftDeviceCount(groups: Group[], fromId: string | null, toId: string | null): Group[] {
+function shiftDeviceCount(
+  groups: Group[],
+  fromId: string | null,
+  toId: string | null,
+): Group[] {
   if (fromId === toId) return groups;
   return groups.map((group) => {
     let count = group.deviceCount;
     if (fromId && group.id === fromId) count = Math.max(0, count - 1);
     if (toId && group.id === toId) count += 1;
-    return count === group.deviceCount ? group : { ...group, deviceCount: count };
+    return count === group.deviceCount
+      ? group
+      : { ...group, deviceCount: count };
   });
 }
 
-export function assignDeviceLocally(state: HouseholdLists, mac: string, groupId: string | null): HouseholdLists {
+export function assignDeviceLocally(
+  state: HouseholdLists,
+  mac: string,
+  groupId: string | null,
+): HouseholdLists {
   const current = state.devices.find((device) => device.mac === mac);
   const previousGroupId = current?.groupId ?? null;
   const devices = state.devices.map((device) =>
     device.mac === mac
-      ? { ...device, groupId, assignment: groupId ? ("assigned" as const) : ("quarantined" as const) }
+      ? {
+          ...device,
+          groupId,
+          assignment: groupId
+            ? ("assigned" as const)
+            : ("quarantined" as const),
+        }
       : device,
   );
   return {
@@ -76,7 +97,10 @@ export function assignDeviceLocally(state: HouseholdLists, mac: string, groupId:
   };
 }
 
-export function removeDeviceLocally(state: HouseholdLists, mac: string): HouseholdLists {
+export function removeDeviceLocally(
+  state: HouseholdLists,
+  mac: string,
+): HouseholdLists {
   const current = state.devices.find((device) => device.mac === mac);
   if (!current) return state;
   return {
@@ -85,11 +109,16 @@ export function removeDeviceLocally(state: HouseholdLists, mac: string): Househo
   };
 }
 
-export function removeGroupLocally(state: HouseholdLists, groupId: string): HouseholdLists {
+export function removeGroupLocally(
+  state: HouseholdLists,
+  groupId: string,
+): HouseholdLists {
   return {
     groups: state.groups.filter((group) => group.id !== groupId),
     devices: state.devices.map((device) =>
-      device.groupId === groupId ? { ...device, groupId: null, assignment: "quarantined" } : device,
+      device.groupId === groupId
+        ? { ...device, groupId: null, assignment: "quarantined" }
+        : device,
     ),
   };
 }
@@ -99,22 +128,33 @@ export function asMutationPayload(value: unknown): MutationPayload {
   return value as MutationPayload;
 }
 
-export function applyMutationResult(state: HouseholdLists, result: MutationPayload): HouseholdLists {
+export function applyMutationResult(
+  state: HouseholdLists,
+  result: MutationPayload,
+): HouseholdLists {
   let next = state;
-  if (result.removedGroupId) next = removeGroupLocally(next, result.removedGroupId);
+  if (result.removedGroupId)
+    next = removeGroupLocally(next, result.removedGroupId);
   if (result.device) {
     const device = result.device;
     const previous = next.devices.find((item) => item.mac === device.mac);
     next = {
-      groups: shiftDeviceCount(next.groups, previous?.groupId ?? null, device.groupId),
+      groups: shiftDeviceCount(
+        next.groups,
+        previous?.groupId ?? null,
+        device.groupId,
+      ),
       devices: upsertDevice(next.devices, device),
     };
   }
-  if (result.group) next = { ...next, groups: upsertGroup(next.groups, result.group) };
+  if (result.group)
+    next = { ...next, groups: upsertGroup(next.groups, result.group) };
   return next;
 }
 
 /** The household's time zone, or New York's before the household has loaded. */
-export function householdTimezone(household: Pick<HouseholdPublic, "timezone"> | null): string {
+export function householdTimezone(
+  household: Pick<HouseholdPublic, "timezone"> | null,
+): string {
   return household?.timezone ?? "America/New_York";
 }

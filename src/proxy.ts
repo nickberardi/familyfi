@@ -4,7 +4,7 @@ import { SESSION_COOKIE } from "@/lib/constants";
 
 // `/openapi` checks its own session, which may be an agent's bearer rather than a cookie. `/setup`
 // checks its own too: it opens before sign-in only while the household has no gateway.
-const PUBLIC = [/^\/login$/, /^\/setup$/, /^\/api\/v1\/health$/, /^\/api\/v1\/auth\/login$/, /^\/agents\.md$/, /^\/openapi$/];
+const PUBLIC = [/^\/login$/, /^\/setup$/, /^\/api\/v1\/health$/, /^\/api\/v1\/auth\/login$/, /^\/agents\.md$/, /^\/mcp\/(familyfi-mcp\.mjs|familyfi\.mcpb)$/, /^\/openapi$/];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

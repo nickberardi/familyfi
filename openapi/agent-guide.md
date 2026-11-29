@@ -7,6 +7,32 @@ steps in order, then help the person who gave you this guide.
 
 ## 1. Connect
 
+**If you already have FamilyFi's MCP server** (a `familyfi` server with a `connect` tool, as the
+FamilyFi extension for Claude Desktop gives you), call `connect` with the pairing code and skip the
+rest of this step.
+
+**If you can add MCP servers** (Claude Code, Codex, Grok Build and others), use FamilyFi's instead of
+the calls in this step. It claims the same code, keeps the bearer and refresh token in a file only
+this user can read, renews them for you, and gives you tools for everything below. It needs Node 18
+or later, and this computer on the home network:
+
+```sh
+mkdir -p ~/.familyfi && curl -fsS -o ~/.familyfi/familyfi-mcp.mjs '{{origin}}/mcp/familyfi-mcp.mjs'
+node ~/.familyfi/familyfi-mcp.mjs pair '<pairing code>'
+```
+
+Then add it to the app you run in, as a server named `familyfi` that runs
+`node ~/.familyfi/familyfi-mcp.mjs`, for example one of:
+
+```sh
+claude mcp add --scope user familyfi -- node ~/.familyfi/familyfi-mcp.mjs
+codex mcp add familyfi -- node ~/.familyfi/familyfi-mcp.mjs
+grok mcp add familyfi -- node ~/.familyfi/familyfi-mcp.mjs
+```
+
+Tell the person to start a new session so the app loads it, and use its `household` tool first.
+Sections 3 to 6 still apply. Otherwise, connect yourself:
+
 The person gave you a **pairing code** with this guide. It is single-use and expires 15 minutes after it was
 made. If it has expired or does not work, ask them for a new one: they make it on the **Pair Device** page
 of the FamilyFi web app, under **Connect an agent**.

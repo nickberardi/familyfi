@@ -1,5 +1,6 @@
 import type { Household } from "@prisma/client";
 import { householdTimezone } from "@/lib/household-state";
+import { houseArea, type HouseArea } from "@/lib/house-area";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { ApiError } from "./http";
@@ -11,12 +12,24 @@ import { currentHouseholdId } from "./household-context";
 
 /** The one household this deployment serves. */
 export function loadHousehold(): Promise<Household> {
-  return prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
+  return prisma().household.findUniqueOrThrow({
+    where: { id: currentHouseholdId() },
+  });
 }
 
-async function publicHousehold(household: Household) {
+/**
+ * Household settings as `GET /settings/household` serves them. The house's area and Wi-Fi names say
+ * where the family lives, so an agent, which reads household settings too, never receives them.
+ */
+async function publicHousehold(
+  household: Household,
+  options: { withHouse?: boolean } = { withHouse: true },
+) {
   const live = await storedQuarantineBlocking();
   return {
+    ...(options.withHouse === false
+      ? {}
+      : { area: houseArea(household), wifiNames: household.wifiNames }),
     timezone: household.timezone,
     revision: household.revision,
     quarantineEnforced: household.quarantineEnforced,
@@ -30,8 +43,10 @@ async function publicHousehold(household: Household) {
   };
 }
 
-export async function getHouseholdSettings() {
-  return publicHousehold(await loadHousehold());
+export async function getHouseholdSettings(
+  options: { withHouse?: boolean } = { withHouse: true },
+) {
+  return publicHousehold(await loadHousehold(), options);
 }
 
 export async function updateHouseholdSettings(input: {
@@ -42,6 +57,8 @@ export async function updateHouseholdSettings(input: {
   askTimeoutMinutes?: number;
   askWaitMinutes?: number;
   askAheadMinutes?: number;
+  /** The house's area; null clears it. */
+  area?: HouseArea | null;
 }) {
   if (input.timezone) {
     try {
@@ -52,20 +69,43 @@ export async function updateHouseholdSettings(input: {
   }
   const data = {
     ...(input.timezone ? { timezone: input.timezone } : {}),
-    ...(input.displayName !== undefined ? { displayName: input.displayName } : {}),
-    ...(input.alertsRelay !== undefined ? { alertsRelayEnabled: input.alertsRelay } : {}),
-    ...(input.askTimeoutMinutes !== undefined ? { askTimeoutMinutes: input.askTimeoutMinutes } : {}),
-    ...(input.askWaitMinutes !== undefined ? { askWaitMinutes: input.askWaitMinutes } : {}),
-    ...(input.askAheadMinutes !== undefined ? { askAheadMinutes: input.askAheadMinutes } : {}),
+    ...(input.displayName !== undefined
+      ? { displayName: input.displayName }
+      : {}),
+    ...(input.alertsRelay !== undefined
+      ? { alertsRelayEnabled: input.alertsRelay }
+      : {}),
+    ...(input.askTimeoutMinutes !== undefined
+      ? { askTimeoutMinutes: input.askTimeoutMinutes }
+      : {}),
+    ...(input.askWaitMinutes !== undefined
+      ? { askWaitMinutes: input.askWaitMinutes }
+      : {}),
+    ...(input.askAheadMinutes !== undefined
+      ? { askAheadMinutes: input.askAheadMinutes }
+      : {}),
+    ...(input.area !== undefined
+      ? {
+          houseLatitude: input.area?.latitude ?? null,
+          houseLongitude: input.area?.longitude ?? null,
+          houseRadiusMeters: input.area?.radiusMeters ?? null,
+        }
+      : {}),
   };
   // The same switch as the built-in quarantine rule's: turning it off ends a pause on it.
   const household =
     input.quarantineEnforced !== undefined
       ? await setQuarantineEnforced(input.quarantineEnforced, data)
-      : await prisma().household.update({ where: { id: currentHouseholdId() }, data });
+      : await prisma().household.update({
+          where: { id: currentHouseholdId() },
+          data,
+        });
   // Turned off, nothing more leaves for the relay, including alerts already waiting.
-  if (input.alertsRelay === false) await prisma().alertEvent.deleteMany({ where: { sentAt: null } });
-  const change = await enqueueChange(input.quarantineEnforced !== undefined ? "quarantine" : "household");
+  if (input.alertsRelay === false)
+    await prisma().alertEvent.deleteMany({ where: { sentAt: null } });
+  const change = await enqueueChange(
+    input.quarantineEnforced !== undefined ? "quarantine" : "household",
+  );
   // Both schedules are kept in the household's time zone.
   if (input.timezone) {
     rescheduleUpstreamProbe();
@@ -78,13 +118,25 @@ export async function updateHouseholdSettings(input: {
  * The household's time zone, and how long before a block FamilyFi Me's heads-up comes (and the
  * person can ask), as a session reads them.
  */
-export async function sessionHousehold(): Promise<{ timezone: string; askAheadMinutes: number }> {
-  const household = await prisma().household.findUnique({ where: { id: currentHouseholdId() }, select: { timezone: true, askAheadMinutes: true } });
-  return { timezone: householdTimezone(household), askAheadMinutes: household?.askAheadMinutes ?? 5 };
+export async function sessionHousehold(): Promise<{
+  timezone: string;
+  askAheadMinutes: number;
+}> {
+  const household = await prisma().household.findUnique({
+    where: { id: currentHouseholdId() },
+    select: { timezone: true, askAheadMinutes: true },
+  });
+  return {
+    timezone: householdTimezone(household),
+    askAheadMinutes: household?.askAheadMinutes ?? 5,
+  };
 }
 
 /** The household's time zone, which every caller may read, a Watch included, which may not read household settings. */
 export async function currentTimezone() {
-  const household = await prisma().household.findUnique({ where: { id: currentHouseholdId() }, select: { timezone: true } });
+  const household = await prisma().household.findUnique({
+    where: { id: currentHouseholdId() },
+    select: { timezone: true },
+  });
   return householdTimezone(household);
 }

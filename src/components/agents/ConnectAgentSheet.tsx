@@ -79,7 +79,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
         sub={
           homeAssistant
             ? "Makes a code for Home Assistant on your home network. It has full access: it can block and unblock, answer asks and install updates, and you can revoke it here. It never sees your password."
-            : "Makes a prompt for an AI agent on your home network, such as Claude Code or Codex. The agent gets its own access, which you can revoke here. It never sees your password."
+            : "Makes a prompt for an AI agent on your home network, such as Claude Desktop, Claude Code or Codex. The agent gets its own access, which you can revoke here. It never sees your password."
         }
         onClose={onClose}
         footer={
@@ -169,7 +169,16 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
               {outLink(HOME_ASSISTANT_ADD_URL, "Open Home Assistant", "agent-ha-open")}
             </>
           ) : (
-            <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
+            <>
+              <p data-testid="agent-claude-desktop" className="text-[14px] text-[var(--ff-muted)]">
+                Using Claude Desktop?{" "}
+                <a href="/mcp/familyfi.mcpb" download="FamilyFi.mcpb" className="font-semibold text-[var(--ff-accent)] underline">
+                  Download the FamilyFi extension
+                </a>
+                , open the file to install it, then paste the prompt into a new chat.
+              </p>
+              <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
+            </>
           )}
           <p data-testid="agent-address" className="text-[14px] text-[var(--ff-muted)]">
             {homeAssistant ? "Home Assistant" : "The agent"} connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it under {homeLink}.

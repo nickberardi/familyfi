@@ -33,6 +33,12 @@
         "contracts"
       ]
     },
+    "tests/integration/house-area.test.ts": {
+      "categories": [
+        "settings",
+        "pairing"
+      ]
+    },
     "tests/unit/api-page.test.ts": {
       "categories": [
         "navigation",
@@ -842,6 +848,12 @@
         "groups"
       ]
     },
+    "tests/integration/mcp-server.test.ts": {
+      "categories": [
+        "pairing",
+        "sessions"
+      ]
+    },
     "tests/integration/me-device.test.ts": {
       "categories": [
         "pairing",
@@ -1411,6 +1423,11 @@
       "categories": [
         "schedules",
         "display"
+      ]
+    },
+    "tests/unit/mcp-server.test.ts": {
+      "categories": [
+        "pairing"
       ]
     },
     "tests/unit/me-watch-app-copy.test.ts": {

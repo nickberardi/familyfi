@@ -54,9 +54,9 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | GET/POST | `/api/v1/accounts` | Personal adult accounts; recovery `admin` is listed and cannot be created here |
 | GET/PUT/DELETE | `/api/v1/accounts/{id}` | Recovery admin cannot be edited or deleted; an adult who stops being an administrator (`isAdmin: false`) is signed out everywhere: their sessions end, every phone, Watch and agent acting as them is removed, and their pending invites are cancelled |
 | PUT | `/api/v1/accounts/{id}/password` | Revokes that account's sessions; recovery uses `.env` |
-| GET/PUT | `/api/v1/settings/household` | IANA timezone; `quarantineEnforced` false (a new household's default) keeps quarantine policies on UniFi with `enabled: false`. It is the built-in quarantine rule's switch, and turning it off ends a pause on that rule. `alertsRelay` turns [phone alerts](#phone-alerts) on or off (off by default). `askTimeoutMinutes` (5 to 1440, default 60) and `askWaitMinutes` (0 to 1440, default 30) time a child's [asks](#asking-for-more-time) |
+| GET/PUT | `/api/v1/settings/household` | IANA timezone; `quarantineEnforced` false (a new household's default) keeps quarantine policies on UniFi with `enabled: false`. It is the built-in quarantine rule's switch, and turning it off ends a pause on that rule. `alertsRelay` turns [phone alerts](#phone-alerts) on or off (off by default). `askTimeoutMinutes` (5 to 1440, default 60) and `askWaitMinutes` (0 to 1440, default 30) time a child's [asks](#asking-for-more-time). `area` is the [house's area](#more-than-one-house), and `wifiNames` its Wi-Fi names; only a browser and the full app receive them |
 | GET | `/api/v1/connection/identity` | Public household identity for pairing; never returns a credential or UniFi state |
-| GET | `/api/v1/connection` | Authenticated endpoint manifest, FamilyFi-to-UniFi status, and the account's last attributed change |
+| GET | `/api/v1/connection` | Authenticated endpoint manifest, FamilyFi-to-UniFi status, the account's last attributed change, and `house`: which house this server is ([more than one house](#more-than-one-house)) |
 | GET/POST | `/api/v1/connection/endpoints` | Every saved route with its `kind` (`quick`, `domain`, `own`), and whether Cloudflare Access guards it (`edgeAuth`, `edgeTokenVersion`). POST adds a route the household runs; publish it through `/connection/tunnel` |
 | PUT/DELETE | `/api/v1/connection/endpoints/{id}` | Update or remove a route the household runs. A write-only `serviceToken` puts an `own` `cloudflare` route behind Cloudflare Access (a different token replaces it); `edgeAuth: none` turns Access off; any other route is 409 `access_unsupported`. A duplicate address is 409 `endpoint_exists`; deleting a route while an unclaimed pairing uses it is 409 `endpoint_in_use`; a `quick` or `domain` route is 409 `managed_route`. Deleting the published route turns remote access off. Any update clears the route's reachability evidence |
 | POST | `/api/v1/connection/endpoints/{id}/check` | Checks from home whether a route the household runs answers as this FamilyFi: it requests the route's `/api/v1/connection/identity` with the route's own trust and Access token and compares `instanceId`. Stores and returns `reachability`; a `quick` or `domain` route is 409 `managed_route` |
@@ -177,6 +177,18 @@ route that last answered: a second arrival is refused (401, or 404) and changes 
 phone unpaired away from home would otherwise stop at its home route and stay paired.
 
 Administrators do all of this from **Pairing → Pair Device** in the web app. Administrator reads need only the session; writes also need the CSRF header.
+
+### More than one house
+
+A family with two homes runs a FamilyFi in each, and its phones, Watches and FamilyFi Me pair with
+both. To tell which house a device is at, each server describes itself: `GET /api/v1/connection`
+answers `house` with the household `timezone`, its `area` (a circle, `latitude`, `longitude` and
+`radiusMeters` from 100 to 5000, or null until an administrator sets one with
+`PUT /api/v1/settings/household`), its `wifiNames` (the enabled Wi-Fi networks the last network
+checkup read from UniFi, empty until it has), and `homeUrl`, its [Home access](#agents) address
+or null. A device's own location never leaves it. `GET /api/v1/connection` serves an
+administrator's devices and FamilyFi Me, never an agent, and `GET /settings/household` returns `area`
+and `wifiNames` only to a browser and the full app. A household export carries the area.
 
 ### Phone alerts
 
@@ -407,6 +419,23 @@ address the household publishes itself is the household's choice. Agents are pai
 administrator or by themselves. The
 [authorization matrix](../tests/integration/authorization-matrix.test.ts) names, for each route,
 which device scopes may call it.
+
+#### MCP server
+
+An AI app that runs MCP servers on a computer (Claude Desktop, Claude Code, Codex, Grok Build)
+connects through FamilyFi's MCP server, [`mcp/familyfi-mcp.mjs`](../mcp/familyfi-mcp.mjs): one
+file on Node's own modules, served without a session at `/mcp/familyfi-mcp.mjs` and, as a Claude
+Desktop extension (an [MCP Bundle](https://github.com/modelcontextprotocol/mcpb)), at
+`/mcp/familyfi.mcpb`. It is an agent like any other and adds no route or pairing: its `connect`
+tool, or `node familyfi-mcp.mjs pair <code>`, claims the code Connect an agent makes, and it renews
+with the same rotating refresh token, so its scope bounds it, it works only on the home network, and
+it is listed and revoked on Pair Device. The bearer and refresh token stay in a file only the user
+can read (`~/.familyfi/mcp.json`, or `FAMILYFI_MCP_STATE`), never in the conversation; copies of the
+server sharing that file renew under a lock, since a spent refresh token sent again ends the
+pairing: a copy waits up to 30 seconds for another's refresh, and takes the lock from it only once
+that process has exited or has held it for ten minutes. It speaks MCP over stdio, and its tools wrap the routes the agent guide documents; tools
+that change the household, including `api_request` for any other write, are listed only to an `agent:full` connection; `api_get` reads any route the scope allows. Like the guide, neither
+download is served over remote access: the phone gateway passes `/api/v1/*` only.
 
 ### Client types and device scopes
 

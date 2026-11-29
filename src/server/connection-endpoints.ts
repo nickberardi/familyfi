@@ -1,6 +1,7 @@
 import { type ConnectionTransport, type ConnectionTrustMode, EdgeAuth, RouteKind } from "@prisma/client";
 import { isPersonDevice } from "@/lib/client-type";
 import { homeOrigin } from "@/lib/connection-routes";
+import { houseArea } from "@/lib/house-area";
 import type { SignedInSession } from "./auth";
 import { assertEndpoint, hasPendingPairing, isManagedRoute, isUniqueViolation, publicEndpoint, signedEndpointManifest } from "./connection";
 import { prisma } from "./db";
@@ -60,6 +61,9 @@ export async function connectionOverview(session: SignedInSession) {
     endpointManifest: manifest,
     // A child's phone needs the manifest, not the gateway's error text.
     unifi: { status: household.connectionStatus, error: isPersonDevice(session.device) ? null : household.connectionError, lastSyncAt: lastRun?.finishedAt?.toISOString() ?? lastRun?.startedAt?.toISOString() ?? null },
+    // Which house this is, for a phone or Watch paired with more than one: its area, Wi-Fi names
+    // and home network address. Only an administrator's devices and FamilyFi Me call this, never an agent.
+    house: { timezone: household.timezone, area: houseArea(household), wifiNames: household.wifiNames, homeUrl: household.homeUrl },
     lastChange: lastChange ? { id: lastChange.id, scope: lastChange.scope, status: lastChange.status, error: lastChange.error, updatedAt: lastChange.updatedAt.toISOString() } : null,
   };
 }

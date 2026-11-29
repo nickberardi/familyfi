@@ -128,6 +128,7 @@ COPY --from=build --chown=familyfi:familyfi /app/.next/standalone ./
 COPY --from=build --chown=familyfi:familyfi /app/.next/static ./.next/static
 COPY --from=build --chown=familyfi:familyfi /app/public ./public
 COPY --from=build --chown=familyfi:familyfi /app/openapi ./openapi
+COPY --from=build --chown=familyfi:familyfi /app/mcp ./mcp
 # Read from disk during sync, never imported into a route bundle (src/server/mac-vendor.ts).
 COPY --from=build --chown=familyfi:familyfi /app/src/server/mac-registrants.sqlite ./src/server/mac-registrants.sqlite
 COPY --from=build --chown=familyfi:familyfi /app/.env.example ./.env.example
