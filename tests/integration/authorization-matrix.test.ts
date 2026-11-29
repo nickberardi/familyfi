@@ -43,6 +43,7 @@ const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password"
  *   and system controls, both `app:rulesOnly`. Its scope bounds it, not the account.
  * - `me`: FamilyFi Me on a child's phone (`me:askOnly`), signed in for a family group and as no account.
  * - `me-watch`: FamilyFi Me's Watch, the same scope for the same group (`me:askOnly`).
+ * - `home-assistant`: Home Assistant (`home-assistant:full`), signed in as the administrator.
  */
 const DEVICE_KINDS = {
   "agent:full": { clientType: "agent", scope: "agent:full" },
@@ -52,6 +53,7 @@ const DEVICE_KINDS = {
   "app-controls": { clientType: "app-controls", scope: "app:rulesOnly" },
   me: { clientType: "me", scope: "me:askOnly" },
   "me-watch": { clientType: "me-watch", scope: "me:askOnly" },
+  "home-assistant": { clientType: "home-assistant", scope: "home-assistant:full" },
 } as const;
 const DEVICES = Object.keys(DEVICE_KINDS) as (keyof typeof DEVICE_KINDS)[];
 type Device = (typeof DEVICES)[number];
@@ -73,10 +75,13 @@ type Outcome = "allowed" | "401" | "403";
  *   without it.
  * - `child`: FamilyFi Me on a child's phone alone (asking for more time); an administrator's session
  *   is refused, 403.
+ * - `administrator-or-home-assistant`: as `administrator`, and also the devices the entry names, which
+ *   pass the administrator's guard on this route alone (Home Assistant, acting for the administrator
+ *   who connected it, answers a person's ask and installs an update).
  * - `agent`: a paired agent's bearer alone (the MCP address); every person, a browser included, is
  *   401, which starts an MCP client's OAuth sign-in.
  */
-type Access = "public" | "home-network" | "session" | "administrator" | "csrf" | "pairing-token" | "refresh-token" | "child" | "agent";
+type Access = "public" | "home-network" | "session" | "administrator" | "csrf" | "pairing-token" | "refresh-token" | "child" | "agent" | "administrator-or-home-assistant";
 
 type Person = Exclude<Caller, Device>;
 
@@ -89,6 +94,7 @@ const EXPECTED: Record<Access, Record<Person, Outcome>> = {
   "home-network": { anonymous: "allowed", member: "allowed", administrator: "allowed", recovery: "allowed", tunnel: "403", "tunnel-bearer": "403" },
   session: { anonymous: "401", member: "401", administrator: "allowed", recovery: "allowed", tunnel: "401", "tunnel-bearer": "401" },
   administrator: { anonymous: "401", member: "401", administrator: "allowed", recovery: "allowed", tunnel: "401", "tunnel-bearer": "401" },
+  "administrator-or-home-assistant": { anonymous: "401", member: "401", administrator: "allowed", recovery: "allowed", tunnel: "401", "tunnel-bearer": "401" },
   // A bearer needs no CSRF token, so sign-out answers it; it signs out no browser session (auth-api.test.ts).
   csrf: { anonymous: "403", member: "allowed", administrator: "allowed", recovery: "allowed", tunnel: "403", "tunnel-bearer": "allowed" },
   "pairing-token": { anonymous: "403", member: "403", administrator: "403", recovery: "403", tunnel: "403", "tunnel-bearer": "403" },
@@ -104,7 +110,7 @@ const EXPECTED: Record<Access, Record<Person, Outcome>> = {
 function deviceOutcome(entry: Entry, device: Device): Outcome {
   if (entry.access === "public" || entry.access === "home-network" || entry.access === "csrf") return "allowed";
   if (entry.access === "pairing-token" || entry.access === "refresh-token") return "403";
-  if (entry.devices?.includes(device)) return entry.access === "session" || entry.access === "child" || entry.access === "agent" ? "allowed" : "403";
+  if (entry.devices?.includes(device)) return entry.access === "session" || entry.access === "child" || entry.access === "agent" || entry.access === "administrator-or-home-assistant" ? "allowed" : "403";
   return "403";
 }
 
@@ -121,13 +127,15 @@ function expected(entry: Entry): Record<Caller, Outcome> {
  */
 type Entry = { access: Access; devices?: readonly Device[]; question?: string };
 
-const READERS: readonly Device[] = ["agent:full", "agent:rulesOnly", "agent:readOnly"];
+/** Every agent: the MCP address's callers. */
+const AGENTS: readonly Device[] = ["agent:full", "agent:rulesOnly", "agent:readOnly"];
+const READERS: readonly Device[] = [...AGENTS, "home-assistant"];
 const READERS_AND_WATCH: readonly Device[] = [...READERS, "app-watch", "app-controls"];
 /** Every paired device, a child's phone included: its own session. */
 const EVERY_DEVICE: readonly Device[] = [...READERS_AND_WATCH, "me", "me-watch"];
-const CONTROLLERS: readonly Device[] = ["agent:full"];
+const CONTROLLERS: readonly Device[] = ["agent:full", "home-assistant"];
 /** What a group's card does: the rule verbs and a group's unblock. */
-const CONTROLLERS_AND_WATCH: readonly Device[] = ["agent:full", "agent:rulesOnly", "app-watch", "app-controls"];
+const CONTROLLERS_AND_WATCH: readonly Device[] = ["agent:full", "agent:rulesOnly", "home-assistant", "app-watch", "app-controls"];
 
 /**
  * Only administrators use FamilyFi: an adult without administrator access has no sign-in, session
@@ -204,7 +212,7 @@ const ACCESS: Record<string, Entry> = {
   "PUT /api/v1/groups/{id}/resolver": { access: "session" },
   "DELETE /api/v1/groups/{id}/resolver": { access: "session" },
   "GET /api/v1/health": { access: "public" },
-  "POST /api/v1/mcp": { access: "agent", devices: READERS },
+  "POST /api/v1/mcp": { access: "agent", devices: AGENTS },
   "GET /api/v1/mcp": { access: "public" },
   "GET /api/v1/oauth/authorize": { access: "public" },
   "POST /api/v1/oauth/authorize": { access: "public" },
@@ -230,9 +238,10 @@ const ACCESS: Record<string, Entry> = {
   "POST /api/v1/groups/{id}/unblock": { access: "session", devices: CONTROLLERS_AND_WATCH },
   "POST /api/v1/groups/{id}/unblock/end": { access: "session", devices: CONTROLLERS_AND_WATCH },
   "POST /api/v1/groups/{id}/unblock/extend": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  // A child asks for more time on its own group or a shared Thing; a parent's Not now is the app's or the web's alone.
+  // A child asks for more time on its own group or a shared Thing; a parent's Not now is the web's, the
+  // app's, or Home Assistant's acting for that parent, never a Watch's or an agent's.
   "POST /api/v1/groups/{id}/asks": { access: "child", devices: ["me", "me-watch"] },
-  "POST /api/v1/groups/{id}/asks/{askId}/decline": { access: "administrator" },
+  "POST /api/v1/groups/{id}/asks/{askId}/decline": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },
   "GET /api/v1/settings/export": { access: "administrator" },
   "GET /api/v1/settings/household": { access: "session", devices: READERS },
   "PUT /api/v1/settings/household": { access: "session" },
@@ -240,9 +249,11 @@ const ACCESS: Record<string, Entry> = {
   "GET /api/v1/settings/unifi": { access: "session" },
   "PUT /api/v1/settings/unifi": { access: "session" },
   "POST /api/v1/settings/unifi/test": { access: "session" },
-  "GET /api/v1/settings/update": { access: "administrator" },
+  // Home Assistant reads whether the installer is set up and installs (its Install); no agent does,
+  // and the schedule and Check now stay the administrator's.
+  "GET /api/v1/settings/update": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },
   "POST /api/v1/settings/update/check": { access: "administrator" },
-  "POST /api/v1/settings/update/install": { access: "administrator" },
+  "POST /api/v1/settings/update/install": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },
   "PUT /api/v1/settings/update/schedule": { access: "administrator" },
   "GET /api/v1/sync": { access: "session", devices: READERS },
   "POST /api/v1/sync/retry": { access: "session", devices: CONTROLLERS },
@@ -353,7 +364,7 @@ describe("authorization matrix", () => {
     for (const device of DEVICES) {
       const { clientType, scope } = DEVICE_KINDS[device];
       const created = await prisma().pairedDevice.create({
-        data: { displayName: device, clientType, scope, accountId: clientType === "agent" ? administrator.id : null, groupId: clientType === "me" || clientType === "me-watch" ? child.id : null },
+        data: { displayName: device, clientType, scope, accountId: clientType === "agent" || clientType === "home-assistant" ? administrator.id : null, groupId: clientType === "me" || clientType === "me-watch" ? child.id : null },
       });
       devices[device] = created.id;
     }

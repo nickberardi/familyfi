@@ -27,12 +27,13 @@ export const MIN_ME_API_VERSION = "2.0.0";
 
 /**
  * The oldest API version this server serves each client type, which `GET /api/v1/health?clientType=`
- * answers as `minApiVersion`. The app and agents read the whole API; the Watch and the app's Siri,
+ * answers as `minApiVersion`. The app, agents and Home Assistant read the whole API; the Watch and the app's Siri,
  * Shortcuts and controls share the Watch's few calls; FamilyFi Me has its own floor.
  */
 export const MIN_API_VERSION_BY_CLIENT: Record<ClientType, string> = {
   app: MIN_APP_API_VERSION,
   agent: MIN_APP_API_VERSION,
+  "home-assistant": MIN_APP_API_VERSION,
   "app-watch": MIN_WATCH_API_VERSION,
   "app-controls": MIN_WATCH_API_VERSION,
   me: MIN_ME_API_VERSION,

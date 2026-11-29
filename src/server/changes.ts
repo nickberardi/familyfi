@@ -1,4 +1,5 @@
 import { ChangeStatus } from "@prisma/client";
+import { actsLikeAgent } from "@/lib/client-type";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { prisma } from "./db";
 import { ApiError } from "./http";
@@ -41,9 +42,9 @@ export async function enqueueChange(scope: string, deviceMac?: string) {
 /** Who asked for a change: the adult, and the paired device they used, when they did not sign in on the web. */
 export type ChangeActorView = { displayName: string; device?: { displayName: string } };
 
-/** Whether a reader is told who asked for each change: everyone but an agent, which never reaches the household's adults. */
+/** Whether a reader is told who asked for each change: everyone but an agent or Home Assistant, which never reach the household's adults. */
 export function readsChangeActors(session: { device?: { clientType: string } | null }): boolean {
-  return session.device?.clientType !== "agent";
+  return !actsLikeAgent(session.device?.clientType);
 }
 
 /** What a change row needs loaded to say who asked for it. */

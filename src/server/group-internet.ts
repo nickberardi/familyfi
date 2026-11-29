@@ -1,7 +1,7 @@
 import { RuleKind, RuleLiftKind, RuleMode, RuleScope } from "@prisma/client";
 import { extendSuspensionUntil } from "@/lib/schedule";
 import { answerAsks, blockedBeyondPause, claimAsk, endEarlierUnblockYes, followPause, releaseAsk } from "./asks";
-import { isFullApp } from "./device-scope";
+import { isFullApp, isHomeAssistant } from "./device-scope";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { BREAK_CLEARED, blockRuleOf, groupInclude, internetLinks, lifted, pauseOf, publicGroup, sessionActor } from "./groups";
@@ -172,8 +172,10 @@ async function liftForAsk(session: AnsweringSession, action: LiftAction, target:
   const internet = target.ruleId === INTERNET_RULE_ID;
   const about = action === "resume" && internet ? "pause" : action === "allow" && !internet ? "rule" : null;
   if (!about) throw new ApiError(400, "invalid_request", "askId answers an ask with the group's resume on internet, or allow on the rule it asks about.");
-  // A parent answers by the ask's id, as only a parent says no: never a Watch, the app's controls or an agent.
-  const administrator = (!session.device || isFullApp(session.device)) && (session.account?.kind === "recovery" || session.account?.isAdmin === true);
+  // A parent answers by the ask's id, as only a parent says no: in a browser, in their app, or through
+  // Home Assistant acting for them; never a Watch, the app's controls or an agent.
+  const device = session.device;
+  const administrator = (!device || isFullApp(device) || isHomeAssistant(device)) && (session.account?.kind === "recovery" || session.account?.isAdmin === true);
   if (!administrator) throw new ApiError(403, "administrator_required", "A FamilyFi administrator answers a child's ask.");
   if (about === "pause") {
     // Resume ends the pause alone: while a Thing's Block button rule blocks it too, the yes is its Unblock.

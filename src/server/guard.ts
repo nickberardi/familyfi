@@ -3,6 +3,7 @@ import { requireCsrf, requireSession, type SignedInSession } from "./auth";
 import { isAdministrator } from "./connection";
 import { withChangeActor } from "./changes";
 import { demoLocked } from "./demo";
+import { isHomeAssistant } from "./device-scope";
 import { jsonCaughtError, jsonError } from "./http";
 
 export async function readJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
@@ -27,8 +28,12 @@ type Handler = (session: SignedInSession) => Promise<Response>;
 /** Which requests must carry the CSRF token, and whether the caller must be an administrator. */
 type Checks = { csrf: "never" | "always" | "writes"; administrator: boolean };
 
-/** `demoLock` refuses the request in the shared demo, once the caller has passed the guard's own checks. */
-type Options = { demoLock?: boolean };
+/**
+ * `demoLock` refuses the request in the shared demo, once the caller has passed the guard's own checks.
+ * `homeAssistant` lets Home Assistant through an administrator's guard, acting as the administrator
+ * who connected it, on the few routes that name it (answering asks, installing updates).
+ */
+type Options = { demoLock?: boolean; homeAssistant?: boolean };
 
 async function guarded(request: Request, checks: Checks & Options, handler: Handler): Promise<Response> {
   try {
@@ -38,13 +43,18 @@ async function guarded(request: Request, checks: Checks & Options, handler: Hand
     const safe = request.method === "GET" || request.method === "HEAD";
     const csrf = checks.csrf === "never" || (checks.csrf === "writes" && safe) ? null : await requireCsrf(request);
     if (csrf) return csrf;
-    if (checks.administrator && !isAdministrator(session)) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
+    if (checks.administrator && !isAdministrator(session) && !(checks.homeAssistant && isHomeAssistantSession(session))) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
     const locked = checks.demoLock ? demoLocked() : null;
     if (locked) return locked;
     return await withChangeActor({ accountId: session.accountId, deviceId: session.deviceId }, () => handler(session));
   } catch (error) {
     return jsonCaughtError(error);
   }
+}
+
+/** Home Assistant, acting as the administrator who connected it (it pairs as no one else). */
+function isHomeAssistantSession(session: SignedInSession): boolean {
+  return isHomeAssistant(session.device) && session.account?.isAdmin === true;
 }
 
 export function withSession(request: Request, handler: Handler, options: Options = {}): Promise<Response> {

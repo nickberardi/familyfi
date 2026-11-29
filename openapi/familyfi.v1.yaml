@@ -105,7 +105,7 @@ paths:
           required: false
           description: |
             The caller's client type. The response then adds `minApiVersion`, the oldest API version this
-            server serves that client type: `x-min-app` for `app` and `agent`, `x-min-app-watch` for
+            server serves that client type: `x-min-app` for `app`, `agent` and `home-assistant`, `x-min-app-watch` for
             `app-watch` and `app-controls`, `x-min-me` for `me` and `me-watch`. A client type the server does not know
             gets no `minApiVersion`, and neither does a server before 2.0.0.
           schema: { $ref: "#/components/schemas/ClientType" }
@@ -204,7 +204,7 @@ paths:
         retry already on its way) means a copy exists, so the whole sign-in is revoked
         (403 `refresh_reused`); once the new refresh token has been used, it is simply invalid. An unknown, expired or revoked token, or a revoked device, is
         403 `invalid_refresh`: sign in again. A refresh through remote access by an agent with
-        `agent:full` is 403 `agent_remote`.
+        `agent:full` is 403 `agent_remote`, and by Home Assistant 403 `home_assistant_remote`.
       security: []
       requestBody:
         required: true
@@ -721,7 +721,7 @@ paths:
       tags: [Update]
       summary: The updater, the automatic schedule and the last install
       description: |
-        Whether the Watchtower sidecar is set up (it answers to the token FamilyFi shares with it), when FamilyFi installs a newer
+        An administrator's, or Home Assistant's (`home-assistant:full`). Whether the Watchtower sidecar is set up (it answers to the token FamilyFi shares with it), when FamilyFi installs a newer
         release on its own, and the last install with its outcome. Reading it settles an install that has
         finished, so a client polls this while `lastRun.status` is `requested`. When the server's release check is more than five
         minutes old and no install is under way, reading it also checks GitHub again before answering, so `update` on `GET /api/v1/health` offers a release
@@ -788,7 +788,7 @@ paths:
       tags: [Update]
       summary: Install the newer release now
       description: |
-        Asks the Watchtower sidecar to replace FamilyFi with the release the update check found. Watchtower
+        An administrator, or Home Assistant (`home-assistant:full`), asks the Watchtower sidecar to replace FamilyFi with the release the update check found. Watchtower
         backs up the database first and skips the install when the backup fails. FamilyFi restarts on the
         new release; poll `GET /api/v1/settings/update` for the outcome. 409 `updater_not_configured` when the
         sidecar does not answer to FamilyFi's token, `no_update_available` when there is nothing newer and
@@ -821,6 +821,13 @@ paths:
         A child's phone (`me:askOnly`) gets its own group first, then the Things groups shared with
         children (`kidsCanAsk`), each as `GET /groups/{id}` answers it for that phone.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - name: include
+          in: query
+          required: false
+          explode: true
+          schema: { type: array, items: { type: string, enum: [status] } }
+          description: "`status` adds each group's card `status`: what a client that does not draw the card from FamilyFi's own code (such as Home Assistant) shows and does. Ignored for a child's phone."
       responses:
         "200":
           description: Groups
@@ -876,7 +883,14 @@ paths:
         (`kidsCanAsk`), and any other group is 404 for it. On a shared Thing it reads `ask` only when
         the ask is its own child's. A `by` that names the recovery account is null for it.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters: [{ $ref: "#/components/parameters/GroupId" }]
+      parameters:
+        - { $ref: "#/components/parameters/GroupId" }
+        - name: include
+          in: query
+          required: false
+          explode: true
+          schema: { type: array, items: { type: string, enum: [status] } }
+          description: "`status` adds each group's card `status`: what a client that does not draw the card from FamilyFi's own code (such as Home Assistant) shows and does. Ignored for a child's phone."
       responses:
         "200":
           description: Group
@@ -1170,7 +1184,7 @@ paths:
       tags: [Groups]
       summary: Say not this time to a child's ask
       description: |
-        A parent's Not now to the group's waiting ask: it closes as `no`, and the child can ask again
+        A parent's Not now to the group's waiting ask, or Home Assistant's for the parent it acts as: it closes as `no`, and the child can ask again
         after the household's `askWaitMinutes`. A yes is not here: it is the write that lifts what
         the ask is about (see `GroupAsk`). 409 `ask_closed` when the ask is no longer
         waiting; 404 when the group has no such ask.
@@ -1923,7 +1937,7 @@ paths:
       tags: [Groups, Rules]
       summary: Resume a rule for one group
       description: |
-        Ends a pause for one group alone. 404 when the group does not have the rule. On `internet`, `askId` answers yes to the group's waiting ask to be unblocked (`GroupAsk`, `about: pause`) while only its pause blocks it: an administrator alone (403 `administrator_required` for a Watch, the app's controls or an agent), 409 `ask_closed` when it is no longer waiting, 409 `still_blocked` while a Thing's Block button default blocks it too (the yes is then the card's Unblock). With `askId`, `until` answers it for the time the child asked: the pause takes a break, blocking nothing until then and blocking again after, until its own end (`Suspension.resumesAt`); at or past that end it simply ends. `until` without `askId`, or on any rule but `internet`, is 400 `invalid_request`: a parent's own resume always ends the pause. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it.
+        Ends a pause for one group alone. 404 when the group does not have the rule. On `internet`, `askId` answers yes to the group's waiting ask to be unblocked (`GroupAsk`, `about: pause`) while only its pause blocks it: an administrator alone, in a browser, their app, or Home Assistant acting for them (403 `administrator_required` for a Watch, the app's controls or an agent), 409 `ask_closed` when it is no longer waiting, 409 `still_blocked` while a Thing's Block button default blocks it too (the yes is then the card's Unblock). With `askId`, `until` answers it for the time the child asked: the pause takes a break, blocking nothing until then and blocking again after, until its own end (`Suspension.resumesAt`); at or past that end it simply ends. `until` without `askId`, or on any rule but `internet`, is 400 `invalid_request`: a parent's own resume always ends the pause. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -2062,7 +2076,7 @@ paths:
       tags: [Groups, Rules]
       summary: Allow a rule for one group
       description: |
-        Overrides the rule for one group alone. 404 when the group does not have the rule. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it. Same request and errors as `/rules/{id}/allow`, and `askId`: it answers yes to the group's waiting ask for minutes in this rule's window (`GroupAsk`), lifting the rule for the group for those minutes from now (from the window's start when it has not started yet: an ask from the minutes before it, `askAheadMinutes`), or until `until` when given, and never past the end of that window: an administrator alone (403 `administrator_required` otherwise), 409 `not_in_window` when the window is neither on nor starting within `askAheadMinutes`, 409 `ask_closed` when the ask is no longer waiting.
+        Overrides the rule for one group alone. 404 when the group does not have the rule. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it. Same request and errors as `/rules/{id}/allow`, and `askId`: it answers yes to the group's waiting ask for minutes in this rule's window (`GroupAsk`), lifting the rule for the group for those minutes from now (from the window's start when it has not started yet: an ask from the minutes before it, `askAheadMinutes`), or until `until` when given, and never past the end of that window: an administrator alone, or Home Assistant acting for one (403 `administrator_required` otherwise), 409 `not_in_window` when the window is neither on nor starting within `askAheadMinutes`, 409 `ask_closed` when the ask is no longer waiting.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -3025,7 +3039,8 @@ paths:
         there may make one: a browser is refused (403 `paired_phone_required`), as is the Watch
         itself (403 `me_scope`), and a parent's app gets 400.
 
-        An agent invite is refused through remote access (403 `agent_remote`).
+        An agent invite is refused through remote access (403 `agent_remote`), and so is a Home
+        Assistant invite (403 `home_assistant_remote`).
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { name: claim, in: query, required: false, schema: { type: string, enum: ["true"] } }
@@ -3084,7 +3099,8 @@ paths:
         Signs the device in, as the account its invite names: every client gets the same answer,
         its device, a one-hour bearer and a rotating refresh token, and never a password or device
         credential. A phone also gets `connection` (the route it paired through and its signed
-        manifest). Claiming an `agent:full` invite through remote access is 403 `agent_remote`. An
+        manifest). Claiming an `agent:full` invite through remote access is 403 `agent_remote`, and a
+        Home Assistant invite 403 `home_assistant_remote`. An
         unknown, used, expired or cancelled code is 403 `invalid_pairing`.
       security: []
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
@@ -3101,7 +3117,7 @@ paths:
       description: An administrator sees every paired device; a paired device sees itself and the companions it vouched for (an app's Watch and its controls' sign-in). Anyone else is refused.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
-        - { name: clientType, in: query, required: false, explode: true, schema: { type: array, items: { type: string, enum: [app, app-watch, app-controls, me, me-watch, agent] } }, description: "Only devices of these client types. An unknown client type answers 400." }
+        - { name: clientType, in: query, required: false, explode: true, schema: { type: array, items: { type: string, enum: [app, app-watch, app-controls, me, me-watch, agent, home-assistant] } }, description: "Only devices of these client types. An unknown client type answers 400." }
         - { name: client, in: query, required: false, deprecated: true, x-removed-in: 2.3.0, explode: true, schema: { type: array, items: { type: string, enum: [app, phone, watch, agent] } }, description: "Deprecated, and removed in 2.3.0. The filter apps before 2.0 send, still read so their Watch screen lists only Watches: `watch` is `app-watch`, `app` and `phone` are `app` and `app-controls`, `agent` is `agent`. Use `clientType`." }
         - { name: status, in: query, required: false, schema: { type: string, enum: [active, revoked] } }
       responses:
@@ -3951,19 +3967,21 @@ components:
         source: { type: string, enum: [probe, certificate] }
     ClientType:
       type: string
-      x-extensible-enum: [app, app-watch, app-controls, me, me-watch, agent]
+      x-extensible-enum: [app, app-watch, app-controls, me, me-watch, agent, home-assistant]
       description: |
         Which client a paired device or invite is. `app` is the FamilyFi app on a phone, tablet or
         Mac; `app-watch` its Watch; `app-controls` its Siri, Shortcuts and system controls, which run
         outside the app, so the app sets them up as their own device; `me` is FamilyFi Me on a child's
-        phone, and `me-watch` FamilyFi Me's Watch, which that phone sets up; `agent` an AI agent. The invite sets it, the device keeps it,
+        phone, and `me-watch` FamilyFi Me's Watch, which that phone sets up; `agent` an AI agent; `home-assistant` Home Assistant, through the
+        FamilyFi integration. The invite sets it, the device keeps it,
         and the server reads it from the device on every signed-in call. Each client type holds only
         its own scopes: `app` `app:full`, `app-watch` and `app-controls` `app:rulesOnly`, `me` and
-        `me-watch` `me:askOnly`, `agent` `agent:full` or `agent:readOnly`. New client types may be added; a
+        `me-watch` `me:askOnly`, `agent` `agent:full`, `agent:rulesOnly` or `agent:readOnly`, and
+        `home-assistant` `home-assistant:full`. New client types may be added; a
         client lists one it does not know as a paired device like any other.
     ClientScope:
       type: string
-      x-extensible-enum: ["app:full", "app:rulesOnly", "agent:full", "agent:rulesOnly", "agent:readOnly", "me:askOnly"]
+      x-extensible-enum: ["app:full", "app:rulesOnly", "agent:full", "agent:rulesOnly", "agent:readOnly", "me:askOnly", "home-assistant:full"]
       description: |
         What a paired device may call: one value, `group:scope`, and each is one explicit allowlist,
         not a ladder. It is separate from the device's `clientType`, which says who is talking. `app:full`, the app on a phone, tablet or
@@ -3982,7 +4000,11 @@ components:
         UniFi settings or resolvers, changes household settings, or manages connections or paired
         devices; it may only revoke itself. Every agent may speak MCP at `POST /api/v1/mcp`. Beyond its scope an agent gets 403 `agent_scope`.
         `agent:rulesOnly` and `agent:readOnly` work through remote access too; `agent:full` gets
-        403 `agent_remote` there.
+        403 `agent_remote` there. `home-assistant:full`, held by Home Assistant alone, may do what
+        `agent:full` does, and also answers a child's ask as the administrator who connected it (by
+        `askId`, and Not now), reads whether FamilyFi's installer is set up and installs an update; it
+        never speaks MCP, and beyond its scope gets 403 `home_assistant_scope`. It works on the home
+        network only: through remote access it is 403 `home_assistant_remote`.
     PairedInviteCreate:
       type: object
       additionalProperties: false
@@ -3994,14 +4016,16 @@ components:
         it signs in for (`personId`, their family group's id; 400 `family_group_required` for a group
         of things); it acts
         as no account. An agent needs a `scope` of `agent:full`, `agent:rulesOnly` or `agent:readOnly`.
-      required: [clientType, displayName]
+        Home Assistant (`home-assistant`) holds `home-assistant:full` alone, so its `scope` may be
+        left out, and so may its `displayName` ("Home Assistant"); every other client type needs one.
+      required: [clientType]
       properties:
-        clientType: { type: string, enum: [app, me, agent], description: The client type to invite. }
+        clientType: { type: string, enum: [app, me, agent, home-assistant], description: The client type to invite. }
         displayName: { type: string, minLength: 1, maxLength: 80 }
         endpointId: { type: string }
         accountId: { type: string }
         replacesDeviceId: { type: string, description: "Re-pair: when this invite is claimed, the phone with this id is revoked and its record removed, so it is not listed twice. 404 if it no longer exists." }
-        scope: { type: string, enum: ["agent:full", "agent:rulesOnly", "agent:readOnly"], description: An agent's scope. }
+        scope: { type: string, enum: ["agent:full", "agent:rulesOnly", "agent:readOnly", "home-assistant:full"], description: "An agent's scope, or Home Assistant's one." }
         personId: { type: string, description: "The person a child's phone (`me`) signs in for: the id of their family group." }
     PairedWatchCreate:
       type: object
@@ -4810,6 +4834,47 @@ components:
             family group. Set with `PUT /groups/{id}`.
         ask:
           $ref: "#/components/schemas/GroupAsk"
+        status:
+          $ref: "#/components/schemas/GroupCardStatus"
+    GroupCardStatus:
+      type: object
+      additionalProperties: false
+      required: [badge, change, blocked]
+      description: |
+        With `?include=status` only: the group's card as FamilyFi draws it now, for a client that
+        does not draw it from FamilyFi's own code. A yes to a `pause` ask sends what `unblock` says.
+      properties:
+        badge:
+          type: string
+          x-extensible-enum: [online, blocked, unblocked]
+          description: The badge beside the name.
+        line:
+          type: string
+          description: The line under the name, in English; absent when the badge says it all.
+        change:
+          type: string
+          x-extensible-enum: [none, blocked, unblocked]
+          description: "Who changed what the rules normally do: nobody, a block (red), or a lift (green)."
+        blocked:
+          type: boolean
+          description: |
+            The Blocked switch: on exactly while the group's internet is off. Turning it on is
+            `/groups/{id}/rules/internet/pause`, off is `/groups/{id}/unblock`.
+        unblock:
+          type: object
+          additionalProperties: false
+          required: [run]
+          description: Present only while the card's button is Unblock, saying what it sends.
+          properties:
+            run:
+              type: string
+              x-extensible-enum: [unblockNow, unblock, pauseRule]
+              description: |
+                `unblockNow`: only a pause blocks; `/groups/{id}/rules/internet/resume` ends it, or with
+                `askId` and `until` gives it a break. `unblock`: `/groups/{id}/unblock`. `pauseRule`: the
+                Block button default, `/groups/{id}/rules/{ruleId}/pause`.
+            ruleId: { type: string, description: "For `pauseRule`." }
+            name: { type: string, description: "For `pauseRule`: the rule's name." }
     GroupAsk:
       type: object
       additionalProperties: false

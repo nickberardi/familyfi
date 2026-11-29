@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLIENT_TYPES, CLIENT_SCOPE_VALUES } from "@/lib/client-type";
-import { deviceRouteAllowed, isFullApp, isValidScope } from "@/server/device-scope";
+import { deviceRouteAllowed, isFullApp, isHomeAssistant, isValidScope } from "@/server/device-scope";
 
 function allowed(clientType: string, scope: string, method: string, path: string) {
   return deviceRouteAllowed({ clientType, scope, method, path, deviceId: "device-1" });
@@ -34,16 +34,24 @@ const NEVER_FOR_AGENTS: [string, string][] = [
   ["DELETE", "/api/v1/paired/devices/device-1/push"],
   ["GET", "/api/v1/paired/devices/device-1/alerts"],
   ["PUT", "/api/v1/paired/devices/device-1/alerts"],
+  ["PUT", "/api/v1/settings/update/schedule"],
+  ["POST", "/api/v1/settings/update/check"],
+];
+/** A parent's Not now, and installing an update: Home Assistant alone, acting for the parent who connected it. */
+const PARENT_FOR_HOME_ASSISTANT: [string, string][] = [
+  ["POST", "/api/v1/groups/g1/asks/a1/decline"],
+  ["GET", "/api/v1/settings/update"],
+  ["POST", "/api/v1/settings/update/install"],
 ];
 
 describe("device scopes", () => {
   it("lets each client type hold only its own scopes", () => {
     const valid = CLIENT_TYPES.flatMap((clientType) => CLIENT_SCOPE_VALUES.filter((scope) => isValidScope(clientType, scope)).map((scope) => `${clientType} ${scope}`));
-    expect(valid.sort()).toEqual(["agent agent:full", "agent agent:readOnly", "agent agent:rulesOnly", "app app:full", "app-controls app:rulesOnly", "app-watch app:rulesOnly", "me me:askOnly", "me-watch me:askOnly"]);
+    expect(valid.sort()).toEqual(["agent agent:full", "agent agent:readOnly", "agent agent:rulesOnly", "app app:full", "app-controls app:rulesOnly", "app-watch app:rulesOnly", "home-assistant home-assistant:full", "me me:askOnly", "me-watch me:askOnly"]);
   });
 
   it("refuses everything for a scope its client type may not hold, or one it does not know", () => {
-    for (const [clientType, scope] of [["app-watch", "app:full"], ["agent", "app:rulesOnly"], ["app", "agent:readOnly"], ["app-controls", "app:full"], ["app", "full"], ["watch", "app:rulesOnly"], ["me", "app:full"], ["app-watch", "app:full"], ["agent", "me:askOnly"]] as const) {
+    for (const [clientType, scope] of [["app-watch", "app:full"], ["agent", "app:rulesOnly"], ["app", "agent:readOnly"], ["app-controls", "app:full"], ["app", "full"], ["watch", "app:rulesOnly"], ["me", "app:full"], ["app-watch", "app:full"], ["agent", "me:askOnly"], ["agent", "home-assistant:full"], ["home-assistant", "agent:full"]] as const) {
       expect(allowed(clientType, scope, "GET", "/api/v1/groups"), `${clientType} ${scope}`).toBe(false);
     }
   });
@@ -114,7 +122,7 @@ describe("device scopes", () => {
     for (const path of ["/api/v1/groups", "/api/v1/groups/g1", "/api/v1/rules/r1", "/api/v1/devices/02:00:00:00:00:01", "/api/v1/changes/c1", "/api/v1/settings/household", "/openapi"]) {
       expect(allowed("agent", "agent:readOnly", "GET", path), path).toBe(true);
     }
-    for (const [method, path] of [...HOUSEHOLD_WRITES, ...RULE_VERBS]) expect(allowed("agent", "agent:readOnly", method, path), `${method} ${path}`).toBe(false);
+    for (const [method, path] of [...HOUSEHOLD_WRITES, ...RULE_VERBS, ...PARENT_FOR_HOME_ASSISTANT]) expect(allowed("agent", "agent:readOnly", method, path), `${method} ${path}`).toBe(false);
   });
 
   it("agent:rulesOnly reads the household and acts on rules and a group's unblock, and makes or edits nothing", () => {
@@ -137,6 +145,32 @@ describe("device scopes", () => {
 
   it("agent:full also changes household controls", () => {
     for (const [method, path] of [...HOUSEHOLD_WRITES, ...RULE_VERBS]) expect(allowed("agent", "agent:full", method, path), `${method} ${path}`).toBe(true);
+  });
+
+  it("leaves answering asks and installing updates to Home Assistant, never an agent", () => {
+    for (const scope of ["agent:full", "agent:rulesOnly", "agent:readOnly"]) {
+      for (const [method, path] of PARENT_FOR_HOME_ASSISTANT) expect(allowed("agent", scope, method, path), `${scope} ${method} ${path}`).toBe(false);
+    }
+  });
+
+  it("home-assistant:full does what agent:full does, answers asks and installs updates, and never speaks MCP", () => {
+    for (const [method, path] of [...HOUSEHOLD_WRITES, ...RULE_VERBS, ...PARENT_FOR_HOME_ASSISTANT]) {
+      expect(allowed("home-assistant", "home-assistant:full", method, path), `${method} ${path}`).toBe(true);
+    }
+    expect(allowed("home-assistant", "home-assistant:full", "GET", "/api/v1/groups")).toBe(true);
+    expect(allowed("home-assistant", "home-assistant:full", "POST", "/api/v1/mcp")).toBe(false);
+    expect(allowed("home-assistant", "home-assistant:full", "POST", "/api/v1/rules/quarantine/off")).toBe(false);
+    expect(allowed("home-assistant", "home-assistant:full", "GET", "/api/v1/accounts")).toBe(false);
+    // Only Home Assistant holds it.
+    expect(allowed("agent", "home-assistant:full", "GET", "/api/v1/groups")).toBe(false);
+    expect(allowed("home-assistant", "agent:full", "GET", "/api/v1/groups")).toBe(false);
+  });
+
+  it("counts only Home Assistant with its own scope as Home Assistant", () => {
+    expect(isHomeAssistant({ clientType: "home-assistant", scope: "home-assistant:full" })).toBe(true);
+    expect(isHomeAssistant({ clientType: "agent", scope: "agent:full" })).toBe(false);
+    expect(isHomeAssistant({ clientType: "home-assistant", scope: "agent:full" })).toBe(false);
+    expect(isHomeAssistant(null)).toBe(false);
   });
 
   it("no agent scope reaches accounts, settings, resolvers or connection management", () => {

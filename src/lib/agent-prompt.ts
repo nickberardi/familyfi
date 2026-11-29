@@ -13,7 +13,7 @@ export const AGENT_SCOPES: readonly { value: AgentScope; label: string; detail: 
   { value: "agent:readOnly", label: "Read only", detail: "Read groups, rules, devices and sync status. It cannot change anything. Works away from home too." },
 ];
 
-const SCOPE_LABELS: Record<string, string> = { "app:full": "Full access", "agent:full": "Full access", "app:rulesOnly": "Rules only", "agent:rulesOnly": "Rules only", "agent:readOnly": "Read only", "me:askOnly": "Asks only" };
+const SCOPE_LABELS: Record<string, string> = { "app:full": "Full access", "agent:full": "Full access", "app:rulesOnly": "Rules only", "agent:rulesOnly": "Rules only", "agent:readOnly": "Read only", "me:askOnly": "Asks only", "home-assistant:full": "Full access" };
 
 /** A scope's name; one this client does not know, from a newer server, is shown as sent. */
 export function scopeLabel(scope: PairedScope): string {

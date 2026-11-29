@@ -4,19 +4,21 @@
  * - The **client type** says which client it is: `app` (the FamilyFi app on a phone, tablet or Mac),
  *   `app-watch` (its Watch), `app-controls` (its Siri, Shortcuts and system controls, which run
  *   outside the app), `me` (FamilyFi Me on a child's phone), `me-watch` (FamilyFi Me's own Watch, set
- *   up by that phone and signed in for the same person) or `agent`.
+ *   up by that phone and signed in for the same person), `agent` (an AI agent) or `home-assistant`
+ *   (Home Assistant, through the FamilyFi integration).
  * - The **scope** is one value, `group:scope`: `app:full`, `app:rulesOnly`, `agent:full`,
- *   `agent:rulesOnly`, `agent:readOnly` or `me:askOnly`. It names one allowlist in `src/server/device-scope.ts`.
+ *   `agent:rulesOnly`, `agent:readOnly`, `me:askOnly` or `home-assistant:full`. It names one
+ *   allowlist in `src/server/device-scope.ts`.
  *
  * The invite sets both, the claim copies them onto the device, and every signed-in call reads them
  * from the session's device. Each client type holds only the scopes `CLIENT_SCOPES` lists. The API
  * names them the same way: `clientType`, and `scope` as its whole value.
  */
 
-export const CLIENT_TYPES = ["app", "app-watch", "app-controls", "me", "me-watch", "agent"] as const;
+export const CLIENT_TYPES = ["app", "app-watch", "app-controls", "me", "me-watch", "agent", "home-assistant"] as const;
 export type ClientType = (typeof CLIENT_TYPES)[number];
 
-export const CLIENT_SCOPE_VALUES = ["app:full", "app:rulesOnly", "agent:full", "agent:rulesOnly", "agent:readOnly", "me:askOnly"] as const;
+export const CLIENT_SCOPE_VALUES = ["app:full", "app:rulesOnly", "agent:full", "agent:rulesOnly", "agent:readOnly", "me:askOnly", "home-assistant:full"] as const;
 export type ClientScope = (typeof CLIENT_SCOPE_VALUES)[number];
 
 /** The scopes each client type may hold. Its first is the one it pairs with unless the invite names another. */
@@ -27,6 +29,7 @@ export const CLIENT_SCOPES: Record<ClientType, readonly ClientScope[]> = {
   me: ["me:askOnly"],
   "me-watch": ["me:askOnly"],
   agent: ["agent:full", "agent:rulesOnly", "agent:readOnly"],
+  "home-assistant": ["home-assistant:full"],
 };
 
 /** The scopes an agent may pair with: every one it may hold. */
@@ -70,4 +73,30 @@ export function signsInForPerson(clientType: string | null | undefined): boolean
 /** Whether a device signs in for a person (`signsInForPerson`). */
 export function isPersonDevice<T extends { clientType: string }>(device: T | null | undefined): device is T {
   return Boolean(device) && signsInForPerson(device!.clientType);
+}
+
+/**
+ * Whether a client type is software acting for the adult who connected it, from a computer rather
+ * than their phone: an agent or Home Assistant. Neither ever holds a Cloudflare Access token or is
+ * told who asked for a change.
+ */
+export function actsLikeAgent(clientType: string | null | undefined): boolean {
+  return clientType === "agent" || clientType === "home-assistant";
+}
+
+/** Why remote access refused Home Assistant. */
+export const HOME_ASSISTANT_REMOTE = "Home Assistant connects from the home network only.";
+
+/**
+ * Whether a device connects from the home network only, never through remote access: Home
+ * Assistant, and an agent with full access (`agentMayUseRemoteAccess`).
+ */
+export function homeNetworkOnly(device: { clientType: string; scope: string | null } | null | undefined): boolean {
+  if (device?.clientType === "home-assistant") return true;
+  return device?.clientType === "agent" && !agentMayUseRemoteAccess(device.scope);
+}
+
+/** The code and message remote access refuses a `homeNetworkOnly` device with. */
+export function homeNetworkRefusal(clientType: string): { code: "agent_remote" | "home_assistant_remote"; message: string } {
+  return clientType === "home-assistant" ? { code: "home_assistant_remote", message: HOME_ASSISTANT_REMOTE } : { code: "agent_remote", message: AGENT_REMOTE };
 }

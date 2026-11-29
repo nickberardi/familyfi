@@ -85,6 +85,11 @@ describe("openapi contract", () => {
       "Group.blockButtonRuleId", // only when the group's Block button blocks one of its rules, not all internet
       "Group.kidsCanAsk", // only on a Things group
       "Group.ask", // only when a child's phone asked in the last day
+      "Group.status", // only with ?include=status
+      "GroupCardStatus.line", // only when the badge does not say it all
+      "GroupCardStatus.unblock", // only while the card's button is Unblock
+      "GroupCardStatus.unblock.ruleId", // only when Unblock pauses the group's Block button rule
+      "GroupCardStatus.unblock.name", // with ruleId
       "GroupAsk.from", // only for an ask on a shared Thing
       "GroupAsk.ruleId", // only for an ask about a rule
       "GroupAsk.minutes", // for an ask about a rule, and an ask to unblock with a length

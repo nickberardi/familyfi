@@ -1,0 +1,40 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { GET as listGroups, POST as createGroupRoute } from "@/app/api/v1/groups/route";
+import { GET as getGroupRoute } from "@/app/api/v1/groups/[id]/route";
+import { POST as pauseRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
+import { resetDatabase } from "../helpers/db";
+import { request, type SessionAuth } from "../helpers/http";
+import { pairingAdminAuth } from "../helpers/pairing";
+
+const json = { "content-type": "application/json" };
+
+async function things(admin: SessionAuth) {
+  const created = await createGroupRoute(request("/api/v1/groups", { method: "POST", auth: admin, headers: json, body: JSON.stringify({ kind: "things", name: "TV" }) }));
+  return ((await created.json()) as { group: { id: string } }).group;
+}
+
+describe("GET /groups?include=status", () => {
+  let admin: SessionAuth;
+  beforeEach(async () => {
+    await resetDatabase();
+    admin = await pairingAdminAuth();
+  });
+
+  it("adds each group's card status only when asked", async () => {
+    const tv = await things(admin);
+    const plain = (await (await listGroups(request("/api/v1/groups", { auth: admin }))).json()) as { groups: Record<string, unknown>[] };
+    expect(plain.groups[0]).not.toHaveProperty("status");
+
+    const listed = (await (await listGroups(request("/api/v1/groups?include=status", { auth: admin }))).json()) as { groups: { id: string; status: unknown }[] };
+    expect(listed.groups.find((group) => group.id === tv.id)?.status).toEqual({ badge: "online", line: "No internet rule", change: "none", blocked: false });
+  });
+
+  it("says what the card's Unblock sends while a pause alone blocks", async () => {
+    const tv = await things(admin);
+    const params = { params: Promise.resolve({ id: tv.id, ruleId: "internet" }) };
+    expect((await pauseRoute(request(`/api/v1/groups/${tv.id}/rules/internet/pause`, { method: "POST", auth: admin, headers: json, body: "{}" }), params)).status).toBe(200);
+    const read = await getGroupRoute(request(`/api/v1/groups/${tv.id}?include=status`, { auth: admin }), { params: Promise.resolve({ id: tv.id }) });
+    const { group } = (await read.json()) as { group: { status: Record<string, unknown> } };
+    expect(group.status).toMatchObject({ badge: "blocked", blocked: true, unblock: { run: "unblockNow" } });
+  });
+});

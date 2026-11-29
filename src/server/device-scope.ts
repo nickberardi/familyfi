@@ -28,6 +28,9 @@ import { mayHoldScope, type ClientScope } from "@/lib/client-type";
  *   setting up its Watch (`POST /paired/invites?claim=true`, which takes only `me-watch` from it).
  *   Its Watch (`me-watch`) holds the same scope for the same person, without the Screen Time report
  *   and without setting up a Watch of its own. It reads nothing else in the household.
+ * - `home-assistant:full`: Home Assistant (`home-assistant`): what `agent:full` may do, and also
+ *   answering a person's ask as a parent does (yes by its id, and Not now), reading whether FamilyFi's
+ *   installer is set up, and installing a FamilyFi update.
  *
  * The built-in quarantine rule's switch is the household's quarantine setting, so an `app:rulesOnly` device or an
  * agent may pause, extend and resume it, never switch, edit or delete it.
@@ -120,6 +123,24 @@ function agentFull(request: ScopedCall): boolean {
   return agentReadOnly(request) || (AGENT_WRITES[request.method] ?? []).some((pattern) => pattern.test(request.path));
 }
 
+/**
+ * What Home Assistant may do beyond `agent:full`: a parent's Not now to an ask, whether FamilyFi's
+ * installer is set up (read with the install it is for), and installing a FamilyFi update. Its yes to
+ * an ask is a group's `resume` with the ask's id, a rule verb `agent:full` already covers; the route
+ * takes the id only from a parent (`group-internet.ts`).
+ */
+const HOME_ASSISTANT_EXTRA: Record<string, RegExp[]> = {
+  GET: [/^\/api\/v1\/settings\/update$/],
+  POST: [/^\/api\/v1\/groups\/[^/]+\/asks\/[^/]+\/decline$/, /^\/api\/v1\/settings\/update\/install$/],
+};
+
+function homeAssistantFull(request: ScopedCall): boolean {
+  // The MCP address is for AI assistants, never Home Assistant.
+  if (request.path === "/api/v1/mcp") return false;
+  if (agentFull(request)) return true;
+  return (HOME_ASSISTANT_EXTRA[request.method] ?? []).some((pattern) => pattern.test(request.path));
+}
+
 /** `me:askOnly`: the child's own day and shared Things, and the calls every paired device needs to stay signed in. */
 function meAskOnly({ method, path, deviceId, clientType }: ScopedCall): boolean {
   const phone = clientType === "me";
@@ -141,6 +162,7 @@ const ALLOWLISTS: Record<ClientScope, (request: ScopedCall) => boolean> = {
   "agent:rulesOnly": agentRulesOnly,
   "agent:readOnly": agentReadOnly,
   "me:askOnly": meAskOnly,
+  "home-assistant:full": homeAssistantFull,
 };
 
 type Held = { clientType: string; scope: string };
@@ -156,6 +178,15 @@ export function isValidScope(clientType: string, scope: string | null | undefine
  */
 export function isFullApp<T extends Held>(device: T | null | undefined): device is T {
   return device?.clientType === "app" && device.scope === "app:full";
+}
+
+/**
+ * Whether a device is Home Assistant: beside a person in a browser and their app, the one device that
+ * answers a person's ask by its id or with Not now, and installs a FamilyFi update. It is never an
+ * administrator otherwise.
+ */
+export function isHomeAssistant<T extends Held>(device: T | null | undefined): device is T {
+  return device?.clientType === "home-assistant" && device.scope === "home-assistant:full";
 }
 
 export function deviceRouteAllowed(input: Held & ScopedCall): boolean {

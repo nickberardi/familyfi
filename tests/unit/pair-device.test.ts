@@ -19,6 +19,8 @@ import {
   isApp,
   isAppControls,
   mePhones,
+  pairConnect,
+  pairConnectLink,
   pairedHereLabel,
   pairDeviceList,
   pairingAccounts,
@@ -56,6 +58,11 @@ const phone = (over: Partial<PairedPhone> = {}): PairedPhone => ({
 });
 
 describe("pair device", () => {
+  it("reads a link into one of Pair Device's connection flows, and ignores anything else", () => {
+    expect(["device", "agent", "home-assistant", "watch", "", undefined, ["agent"]].map((value) => pairConnect(value as never))).toEqual(["device", "agent", "home-assistant", null, null, null, "agent"]);
+    expect(pairConnectLink("home-assistant")).toBe("/pair?connect=home-assistant");
+  });
+
   it("shows both store badges, linking only to a store that has a link", () => {
     for (const track of ["latest", "next", { major: "2", minor: "0" }] as const) {
       const stores = appStoresFor(track);

@@ -236,6 +236,8 @@ jobs:
       contents: read
       packages: write
     uses: ./.github/workflows/promote.yml
+    # RELEASE_PR_TOKEN, with which promote.yml tells the Home Assistant app about the release.
+    secrets: inherit
     with:
       tag: ${{ github.ref_name }}
 

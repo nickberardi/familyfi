@@ -15,7 +15,7 @@ import { DELETE as revokeDevice } from "@/app/api/v1/paired/devices/[id]/route";
 import { POST as createInvite } from "@/app/api/v1/paired/invites/route";
 import { GET as inviteStatus } from "@/app/api/v1/paired/invites/[id]/route";
 import { POST as refresh } from "@/app/api/v1/auth/refresh/route";
-import { inviteAgent } from "@/server/pairing";
+import { inviteHomeClient } from "@/server/pairing";
 import { withAdmin } from "@/server/guard";
 import { GET as listGroups, POST as createGroup } from "@/app/api/v1/groups/route";
 import { GET as settingsUnifi } from "@/app/api/v1/settings/unifi/route";
@@ -140,7 +140,7 @@ describe("paired agents", () => {
     expect(claimed.device).toMatchObject({ clientType: "agent", scope: "agent:readOnly" });
 
     const parent = await prisma().account.findUniqueOrThrow({ where: { username: "parent" } });
-    await expect(inviteAgent({ url: TEST_ORIGIN, displayName: "Agent", scope: "app:rulesOnly", createdByAccountId: parent.id })).rejects.toThrow(/cannot hold/);
+    await expect(inviteHomeClient({ url: TEST_ORIGIN, displayName: "Agent", scope: "app:rulesOnly", createdByAccountId: parent.id })).rejects.toThrow(/cannot hold/);
   });
 
   it("refuses an expired code", async () => {
@@ -240,6 +240,37 @@ describe("paired agents", () => {
     expect((await agentPairing(auth, "readOnly", tunnelled)).status).toBe(403);
   });
 
+  it("pairs Home Assistant as its own kind of device, on the home network only", async () => {
+    const auth = await adult();
+    const homeAssistant = (headers: Record<string, string> = {}, body: object = { clientType: "home-assistant" }) =>
+      createInvite(request("/api/v1/paired/invites", { method: "POST", auth, headers: { ...json, ...headers }, body: JSON.stringify(body) }));
+    // It holds only its own scope, and an agent never holds it.
+    expect((await homeAssistant({}, { clientType: "home-assistant", scope: "agent:full" })).status).toBe(400);
+    expect((await homeAssistant({}, { clientType: "agent", displayName: "Claude Code", scope: "home-assistant:full" })).status).toBe(400);
+
+    const issued = await issuedInvite(await homeAssistant());
+    expect(decodePairingCode(issued.code).payload).toMatchObject({ clientType: "home-assistant" });
+    const response = await claimInvite(issued, "Home Assistant");
+    expect(response.status).toBe(200);
+    const claimed = (await response.json()) as Claimed;
+    expect(claimed.device).toMatchObject({ displayName: "Home Assistant", scope: "home-assistant:full" });
+    expect((await listGroups(request("/api/v1/groups", { auth: bearer(claimed.token) }))).status).toBe(200);
+
+    const tunnelled = { [TUNNEL_HEADER]: "tunnel" };
+    const remote = await listGroups(request("/api/v1/groups", { auth: bearer(claimed.token), headers: tunnelled }));
+    expect(remote.status).toBe(403);
+    expect(await errorCode(remote)).toBe("home_assistant_remote");
+    const remoteRefresh = await refreshWith(claimed.refreshToken, tunnelled);
+    expect(remoteRefresh.status).toBe(403);
+    expect(await errorCode(remoteRefresh)).toBe("home_assistant_remote");
+    const remoteClaim = await claimInvite(await issuedInvite(await homeAssistant()), "Home Assistant", tunnelled);
+    expect(remoteClaim.status).toBe(403);
+    expect(await errorCode(remoteClaim)).toBe("home_assistant_remote");
+    const remoteInvite = await homeAssistant(tunnelled);
+    expect(remoteInvite.status).toBe(403);
+    expect(await errorCode(remoteInvite)).toBe("home_assistant_remote");
+  });
+
   it("joins, reads, acts on rules and renews through remote access with rules only or read only", async () => {
     const auth = await adult();
     const tunnelled = { [TUNNEL_HEADER]: "tunnel" };
@@ -300,7 +331,7 @@ describe("paired agents", () => {
 
     // An invite left over from before the rule cannot be claimed either.
     const account = await prisma().account.findUniqueOrThrow({ where: { username: "admin" } });
-    const left = await inviteAgent({ createdByAccountId: account.id, displayName: "Claude Code", scope: "agent:readOnly", url: TEST_ORIGIN });
+    const left = await inviteHomeClient({ createdByAccountId: account.id, displayName: "Claude Code", scope: "agent:readOnly", url: TEST_ORIGIN });
     expect((await claim(decodePairingCode(left.code))).status).toBe(403);
     expect(await prisma().pairedDevice.count()).toBe(0);
   });

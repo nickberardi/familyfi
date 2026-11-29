@@ -1,5 +1,5 @@
 import { hash, verify } from "@node-rs/argon2";
-import { AGENT_REMOTE, agentMayUseRemoteAccess, isPersonDevice, signsInForPerson } from "@/lib/client-type";
+import { homeNetworkOnly, homeNetworkRefusal, isPersonDevice, signsInForPerson } from "@/lib/client-type";
 import { cookies } from "next/headers";
 import { type Account, AccountKind, SessionKind } from "@prisma/client";
 import { cookieValue } from "@/lib/cookie";
@@ -287,7 +287,7 @@ export function bearerSessionData(now = new Date(), appVersion?: string | null) 
 
 export type RefreshResult =
   | { ok: true; session: SessionView; token: string; refreshToken: string; refreshExpiresAt: Date }
-  | { ok: false; code: "invalid_refresh" | "refresh_reused" | "agent_remote"; message: string };
+  | { ok: false; code: "invalid_refresh" | "refresh_reused" | "agent_remote" | "home_assistant_remote"; message: string };
 
 const INVALID_REFRESH = { ok: false as const, code: "invalid_refresh" as const, message: "This refresh token is invalid or expired. Sign in again." };
 
@@ -337,9 +337,9 @@ export async function refreshSession(
   // A device acting as an adult who is no longer an administrator, or as the recovery account, or a
   // child's phone whose group is gone, has no sign-in to renew.
   if (!deviceMaySignIn(session)) return INVALID_REFRESH;
-  // Remote access is for the household's phones and for rules-only and read-only agents; an agent
-  // with full access renews from the home network or not at all.
-  if (options.tunnelled && session.device.clientType === "agent" && !agentMayUseRemoteAccess(session.device.scope)) return { ok: false, code: "agent_remote", message: AGENT_REMOTE };
+  // Remote access is for the household's phones and for rules-only and read-only agents; Home
+  // Assistant and an agent with full access renew from the home network or not at all.
+  if (options.tunnelled && homeNetworkOnly(session.device)) return { ok: false, ...homeNetworkRefusal(session.device.clientType) };
 
   // An app that names no version is one before 2.0, and gets bare tokens. A Watch or the app's Siri
   // sign-in (or FamilyFi Me's Watch) never names one when it refreshes: it keeps the version of the
@@ -455,8 +455,9 @@ export async function requireSession(request: Request) {
   if (!session) return { session: null, error: jsonError(401, "unauthenticated", "Sign in required.") };
   const device = session.device;
   if (device) {
-    if (device.clientType === "agent" && !agentMayUseRemoteAccess(device.scope) && request.headers.get(TUNNEL_HEADER) === "tunnel") {
-      return { session: null, error: jsonError(403, "agent_remote", AGENT_REMOTE) };
+    if (homeNetworkOnly(device) && request.headers.get(TUNNEL_HEADER) === "tunnel") {
+      const refusal = homeNetworkRefusal(device.clientType);
+      return { session: null, error: jsonError(403, refusal.code, refusal.message) };
     }
     const refused = deviceScopeRefusal(device, request.method, new URL(request.url).pathname);
     if (refused) return { session: null, error: refused };
@@ -475,6 +476,9 @@ export function deviceScopeRefusal(
 ): Response | null {
   if (deviceRouteAllowed({ clientType: device.clientType, scope: device.scope, deviceId: device.id, method, path })) return null;
   // Signed in but not allowed: 403, never 401, which clients read as "renew or sign in again".
+  if (device.clientType === "home-assistant") {
+    return jsonError(403, "home_assistant_scope", "Home Assistant cannot use that endpoint. Do it in the FamilyFi web app.");
+  }
   if (device.clientType === "agent") {
     return jsonError(403, "agent_scope", "This agent's scope does not cover that request. Ask the person you are helping to do it in the FamilyFi web app.");
   }

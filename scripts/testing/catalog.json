@@ -150,6 +150,12 @@
         "unifi"
       ]
     },
+    "tests/unit/group-card-status.test.ts": {
+      "categories": [
+        "groups",
+        "display"
+      ]
+    },
     "tests/unit/house-detect.test.ts": {
       "categories": [
         "pairing"
@@ -620,6 +626,16 @@
     "tests/integration/change-actor.test.ts": {
       "categories": [
         "contracts",
+        "pairing"
+      ]
+    },
+    "tests/integration/group-card-status.test.ts": {
+      "categories": [
+        "contracts"
+      ]
+    },
+    "tests/integration/home-assistant-app.test.ts": {
+      "categories": [
         "pairing"
       ]
     },
