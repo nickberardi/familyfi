@@ -138,6 +138,29 @@ export function createConnection(options = {}) {
     }
   }
 
+  const takeoverPath = `${lockPath}.takeover`;
+
+  /**
+   * Removes an abandoned lock, one copy at a time: copies that all saw it abandoned must not each
+   * remove it, or a later one would remove the lock an earlier one has since taken.
+   */
+  async function takeOver() {
+    try {
+      await mkdir(takeoverPath);
+    } catch (error) {
+      if (!error || error.code !== "EEXIST") throw error;
+      // A copy that died taking over leaves this behind; it is only ever held for a moment.
+      const held = await stat(takeoverPath).catch(() => null);
+      if (held && now() - held.mtimeMs > UNOWNED_LOCK_MS) await rm(takeoverPath, { recursive: true, force: true });
+      return;
+    }
+    try {
+      if (await abandoned()) await rm(lockPath, { recursive: true, force: true });
+    } finally {
+      await rm(takeoverPath, { recursive: true, force: true });
+    }
+  }
+
   /**
    * Runs `work(stillHeld)` holding the lock. `stillHeld()` answers whether the lock is still this
    * copy's, so `work` saves nothing another copy may have replaced since.
@@ -154,7 +177,7 @@ export function createConnection(options = {}) {
         break;
       } catch (error) {
         if (!error || error.code !== "EEXIST") throw error;
-        if (await abandoned()) await rm(lockPath, { recursive: true, force: true });
+        if (await abandoned()) await takeOver();
         else if (Date.now() - started > LOCK_WAIT_MS) throw new FamilyFiError("Another FamilyFi MCP server is still renewing its sign-in. Try again in a minute.");
         else await delay(50);
       }
@@ -279,7 +302,17 @@ export function createConnection(options = {}) {
     async disconnect() {
       const state = await load();
       if (!state || !state.refreshToken) return false;
-      await this.request("DELETE", `/api/v1/paired/devices/${encodeURIComponent(state.deviceId)}`).catch(() => undefined);
+      try {
+        await this.request("DELETE", `/api/v1/paired/devices/${encodeURIComponent(state.deviceId)}`);
+      } catch (error) {
+        // Already revoked or ended on the server: only this copy's file is left to forget.
+        const gone = error instanceof FamilyFiError && (error.code === "invalid_refresh" || error.code === "refresh_reused" || error.status === 404);
+        if (!gone) {
+          throw new FamilyFiError(
+            `Could not revoke this connection (${error instanceof Error ? error.message : String(error)}), so it is kept. Try again on the home network, or revoke it on the Pair Device page.`,
+          );
+        }
+      }
       await withLock(() => rm(statePath, { force: true }));
       return true;
     },
