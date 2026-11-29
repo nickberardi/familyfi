@@ -1,0 +1,34 @@
+/**
+ * The words for a family with more than one house, each with its own FamilyFi: the list of houses a
+ * device is paired with, switching between them, and adding one. The apps draw them; which house a
+ * device is at comes from `detectHouse` (`./house-detect`), and the list from `./companion-houses`.
+ */
+export const HOUSES_COPY = {
+  title: "Houses",
+  sub: "Each house has its own FamilyFi and its own rules. This device shows the house it’s at.",
+  /** The row of the house this device shows now. */
+  here: "Showing now",
+  /** The first house paired: the app's default, and FamilyFi Me's wherever it can't tell which house it's at. */
+  main: "Main house",
+  add: "Add a house",
+  addSub: "Pair this device with the FamilyFi at another house.",
+  /** Setup's first step while a house is being added. */
+  addTitle: "Add a house",
+  addBody: "On a computer at the other house, open FamilyFi → Pair Device → Pair a device, then scan or paste its code here.",
+  cancel: "Cancel",
+  /** What belongs to the device follows the main house, for now. */
+  mainOnly: "This device’s Watch, alerts, Siri and shortcuts follow your main house. Switch to it on More to change them.",
+} as const;
+
+/** A house's name on the list, so a household FamilyFi hasn't named yet still reads as something. */
+export function houseName(name: string | null | undefined): string {
+  const trimmed = name?.trim();
+  return trimmed ? trimmed : "Your house";
+}
+
+/** What Add a house says when it finishes. */
+export function houseAddedNotice(result: "added" | "already_paired", name: string | null | undefined): string {
+  return result === "added"
+    ? `${houseName(name)} is added. This device shows it now.`
+    : "This device is already paired with that house, so nothing changed.";
+}
