@@ -1,0 +1,601 @@
+#!/usr/bin/env node
+/**
+ * FamilyFi's MCP server: lets an AI app that runs MCP servers on a computer (Claude Desktop, Claude
+ * Code, Codex, Grok Build) read and control a FamilyFi household.
+ *
+ * It is an agent like any other: it joins with the single-use code from **Connect an agent** on
+ * Pair Device, through the same claim (`POST /api/v1/paired/invites/{id}/claim`), and stays signed
+ * in with the same rotating refresh token (`POST /api/v1/auth/refresh`). Its scope (`agent:full` or
+ * `agent:readOnly`) bounds it, and like every agent it works only on the home network. The bearer
+ * and refresh token live in a file only this user can read, never in the conversation.
+ *
+ *   node familyfi-mcp.mjs              serve MCP over stdio (what an AI app runs)
+ *   node familyfi-mcp.mjs pair <code>  claim a pairing code now, before the app is set up
+ *   node familyfi-mcp.mjs status       say which household it is connected to
+ *
+ * One file and Node's own modules only: FamilyFi serves it at `/mcp/familyfi-mcp.mjs` and, for
+ * Claude Desktop, inside the extension at `/mcp/familyfi.mcpb`. `FAMILYFI_MCP_STATE` names another
+ * state file, for a second household.
+ */
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { homedir, hostname } from "node:os";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import { pathToFileURL } from "node:url";
+
+/** MCP revisions this server speaks, newest first. */
+export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+/** Renew the bearer this long before it lapses. */
+const RENEW_MARGIN_MS = 60_000;
+/** A lock older than this was left by a process that died mid-refresh. */
+const STALE_LOCK_MS = 30_000;
+
+export class FamilyFiError extends Error {
+  /** @param {string} message @param {{ status?: number, code?: string }} [details] */
+  constructor(message, details = {}) {
+    super(message);
+    this.status = details.status;
+    this.code = details.code;
+  }
+}
+
+export function defaultStatePath() {
+  return process.env.FAMILYFI_MCP_STATE || path.join(homedir(), ".familyfi", "mcp.json");
+}
+
+/**
+ * Finds the agent pairing code in what the person pasted: the code itself, or the whole prompt
+ * Connect an agent shows. The code is base64url JSON naming `url` and `code` (`<inviteId>.<token>`).
+ * @param {string} text
+ */
+export function decodePairingCode(text) {
+  const candidates = String(text).match(/[A-Za-z0-9_-]{40,}/g) ?? [];
+  for (const candidate of candidates) {
+    let payload;
+    try {
+      payload = JSON.parse(Buffer.from(candidate, "base64url").toString("utf8"));
+    } catch {
+      continue;
+    }
+    if (!payload || typeof payload.url !== "string" || typeof payload.code !== "string") continue;
+    const dot = payload.code.indexOf(".");
+    if (dot <= 0) continue;
+    if (payload.clientType !== undefined && payload.clientType !== "agent") {
+      throw new FamilyFiError("That code is for a phone, not an agent. Make one with Connect an agent on the Pair Device page of the FamilyFi web app.");
+    }
+    return { url: payload.url.replace(/\/+$/, ""), inviteId: payload.code.slice(0, dot), token: payload.code.slice(dot + 1) };
+  }
+  throw new FamilyFiError("That is not a FamilyFi agent pairing code. Make one with Connect an agent on the Pair Device page of the FamilyFi web app.");
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * The signed-in connection to one household, kept in a state file. Several copies of this server
+ * may share the file (one per AI app), so a refresh happens under a lock and re-reads the file
+ * first: a spent refresh token sent again ends the pairing.
+ * @param {{ statePath?: string, fetch?: typeof fetch, now?: () => number, deviceName?: string }} [options]
+ */
+export function createConnection(options = {}) {
+  const statePath = options.statePath ?? defaultStatePath();
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const now = options.now ?? Date.now;
+  const deviceName = (options.deviceName ?? `FamilyFi MCP on ${hostname()}`).slice(0, 80);
+  const lockPath = `${statePath}.lock`;
+
+  async function load() {
+    try {
+      return JSON.parse(await readFile(statePath, "utf8"));
+    } catch (error) {
+      if (error && error.code === "ENOENT") return null;
+      throw error;
+    }
+  }
+
+  async function save(state) {
+    await mkdir(path.dirname(statePath), { recursive: true, mode: 0o700 });
+    const temporary = `${statePath}.${process.pid}.tmp`;
+    await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+    await rename(temporary, statePath);
+  }
+
+  async function withLock(work) {
+    await mkdir(path.dirname(statePath), { recursive: true, mode: 0o700 });
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await mkdir(lockPath);
+        break;
+      } catch (error) {
+        if (!error || error.code !== "EEXIST") throw error;
+        const held = await stat(lockPath).catch(() => null);
+        if (held && now() - held.mtimeMs > STALE_LOCK_MS) await rm(lockPath, { recursive: true, force: true });
+        else if (attempt > 200) throw new FamilyFiError("Another FamilyFi MCP server is stuck renewing its sign-in. Try again in a minute.");
+        else await delay(50);
+      }
+    }
+    try {
+      return await work();
+    } finally {
+      await rm(lockPath, { recursive: true, force: true });
+    }
+  }
+
+  async function send(url, init) {
+    try {
+      return await fetchImpl(url, init);
+    } catch (error) {
+      throw new FamilyFiError(
+        `Could not reach FamilyFi at ${new URL(url).origin} (${error instanceof Error ? error.message : String(error)}). This computer must be on the home network.`,
+      );
+    }
+  }
+
+  async function body(response) {
+    const text = await response.text();
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text;
+    }
+  }
+
+  function failure(response, payload) {
+    const code = payload && typeof payload === "object" && payload.error ? payload.error.code : undefined;
+    const message = payload && typeof payload === "object" && payload.error ? payload.error.message : `FamilyFi answered ${response.status}.`;
+    if (code === "agent_remote") return new FamilyFiError(`${message} FamilyFi refuses agents through remote access; run this on a computer on the home network.`, { status: response.status, code });
+    return new FamilyFiError(message, { status: response.status, code });
+  }
+
+  function signedIn(state, claimed) {
+    return {
+      ...state,
+      token: claimed.token,
+      expiresAt: claimed.session?.expiresAt ?? null,
+      refreshToken: claimed.refreshToken,
+      refreshExpiresAt: claimed.refreshExpiresAt ?? null,
+    };
+  }
+
+  /** Renews the bearer unless another copy already did since `stale` was read. */
+  async function renew(stale) {
+    return withLock(async () => {
+      const state = await load();
+      if (!state || !state.refreshToken) throw new FamilyFiError("Not connected to FamilyFi. Ask the person for a pairing code from Connect an agent.");
+      const fresh = state.token !== stale && state.expiresAt && Date.parse(state.expiresAt) - now() > RENEW_MARGIN_MS;
+      if (fresh) return state;
+      const response = await send(`${state.url}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ refreshToken: state.refreshToken }),
+      });
+      const payload = await body(response);
+      if (!response.ok) {
+        const error = failure(response, payload);
+        if (error.code === "invalid_refresh" || error.code === "refresh_reused") {
+          await save({ url: state.url, ended: error.code });
+          throw new FamilyFiError("FamilyFi ended this connection: it was disconnected, unused for 90 days, or its sign-in was reused. Ask the person for a new pairing code.", {
+            status: error.status,
+            code: error.code,
+          });
+        }
+        throw error;
+      }
+      const next = signedIn(state, payload);
+      await save(next);
+      return next;
+    });
+  }
+
+  return {
+    statePath,
+
+    /** The saved connection without its secrets, or null. */
+    async describe() {
+      const state = await load();
+      if (!state || !state.refreshToken) return null;
+      return { url: state.url, deviceId: state.deviceId, deviceName: state.deviceName, scope: state.scope };
+    },
+
+    /** Claims a pairing code, replacing any connection this file held. */
+    async connect(pairingCode) {
+      const { url, inviteId, token } = decodePairingCode(pairingCode);
+      const response = await send(`${url}/api/v1/paired/invites/${encodeURIComponent(inviteId)}/claim`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token, deviceName }),
+      });
+      const payload = await body(response);
+      if (!response.ok) {
+        const error = failure(response, payload);
+        if (error.code === "invalid_pairing") throw new FamilyFiError("That pairing code was used, cancelled or has expired. Ask the person for a new one from Connect an agent.", error);
+        throw error;
+      }
+      const previous = await load();
+      const state = signedIn({ url, deviceId: payload.device.id, deviceName: payload.device.displayName, scope: payload.device.scope }, payload);
+      await save(state);
+      // The pairing this replaces stays listed on Pair Device until it is revoked, so revoke it.
+      if (previous && previous.token && previous.deviceId && previous.deviceId !== state.deviceId) {
+        await send(`${previous.url}/api/v1/paired/devices/${encodeURIComponent(previous.deviceId)}`, {
+          method: "DELETE",
+          headers: { authorization: `Bearer ${previous.token}` },
+        }).catch(() => undefined);
+      }
+      return { url: state.url, deviceId: state.deviceId, deviceName: state.deviceName, scope: state.scope };
+    },
+
+    /** Revokes this pairing on the server and forgets it. */
+    async disconnect() {
+      const state = await load();
+      if (!state || !state.refreshToken) return false;
+      await this.request("DELETE", `/api/v1/paired/devices/${encodeURIComponent(state.deviceId)}`).catch(() => undefined);
+      await rm(statePath, { force: true });
+      return true;
+    },
+
+    /**
+     * Calls the FamilyFi API as this agent, renewing the bearer first when it is nearly spent, and
+     * once more on a 401. Answers the parsed body; an error answer throws {@link FamilyFiError}.
+     * @param {string} method @param {string} apiPath @param {unknown} [json]
+     */
+    async request(method, apiPath, json) {
+      let state = await load();
+      if (!state || !state.refreshToken) {
+        throw new FamilyFiError(
+          state?.ended
+            ? "FamilyFi ended this connection. Ask the person for a new pairing code from Connect an agent."
+            : "Not connected to FamilyFi yet. Ask the person for a pairing code from Connect an agent on the Pair Device page, then call connect.",
+        );
+      }
+      if (!state.token || !state.expiresAt || Date.parse(state.expiresAt) - now() <= RENEW_MARGIN_MS) state = await renew(state.token);
+      for (let attempt = 0; ; attempt += 1) {
+        const headers = { authorization: `Bearer ${state.token}` };
+        if (json !== undefined) headers["content-type"] = "application/json";
+        const response = await send(`${state.url}${apiPath}`, { method, headers, body: json === undefined ? undefined : JSON.stringify(json) });
+        const payload = await body(response);
+        if (response.status === 401 && attempt === 0) {
+          state = await renew(state.token);
+          continue;
+        }
+        if (!response.ok) throw failure(response, payload);
+        return payload;
+      }
+    },
+  };
+}
+
+const ID = { type: "string", minLength: 1 };
+const UNTIL = { type: "string", format: "date-time", description: "When it ends, an ISO 8601 time with its offset. Leave out for until undone." };
+const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
+function segment(value) {
+  return encodeURIComponent(String(value));
+}
+
+/**
+ * The tools. Each wraps routes the agent guide already documents; `write` tools are listed only to
+ * an `agent:full` connection, and FamilyFi checks the scope on every call regardless.
+ * @param {ReturnType<typeof createConnection>} connection
+ * @param {{ settleMs?: number, pollMs?: number }} [options]
+ */
+export function createTools(connection, options = {}) {
+  const settleMs = options.settleMs ?? 15_000;
+  const pollMs = options.pollMs ?? 1_000;
+
+  /** Saving is not enforcement: wait a little for the gateway, and say where it got to. */
+  async function settled(result) {
+    const changeId = result && typeof result === "object" && result.change ? result.change.changeId : undefined;
+    if (!changeId) return result;
+    const started = Date.now();
+    let change = null;
+    for (;;) {
+      change = (await connection.request("GET", `/api/v1/changes/${segment(changeId)}`)).change;
+      if (change.status !== "pending" || Date.now() - started >= settleMs) break;
+      await delay(pollMs);
+    }
+    const note =
+      change.status === "pending"
+        ? "Saved; the gateway has not applied it yet. Check again with get_change."
+        : change.status === "failed" || change.status === "partial"
+          ? `The gateway did not fully apply it (${change.status}): ${change.error ?? "no detail"}. Tell the person.`
+          : `Applied on the gateway (${change.status}).`;
+    return { ...result, change, enforcement: note };
+  }
+
+  /** @type {{ name: string, title: string, description: string, inputSchema: object, annotations: object, write?: boolean, connected?: boolean, run: (args: any) => Promise<unknown> }[]} */
+  const tools = [
+    {
+      name: "connect",
+      title: "Connect to FamilyFi",
+      description:
+        "Connect to the person's FamilyFi with a pairing code they made with Connect an agent on the Pair Device page of the FamilyFi web app. Pass the code, or the whole prompt they pasted. A code works once and expires after 15 minutes. Connecting again replaces the current connection.",
+      inputSchema: { type: "object", properties: { pairingCode: ID }, required: ["pairingCode"], additionalProperties: false },
+      annotations: { ...WRITE, title: "Connect to FamilyFi" },
+      connected: false,
+      run: async ({ pairingCode }) => ({ connected: await connection.connect(pairingCode) }),
+    },
+    {
+      name: "household",
+      title: "Household and connection",
+      description:
+        "Start here. Says whether this server is connected, which adult it acts for, its scope, FamilyFi's version and the household time zone. Read and write every time in that time zone.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      annotations: { ...READ, title: "Household and connection" },
+      connected: false,
+      run: async () => {
+        const connected = await connection.describe();
+        if (!connected) return { connected: false, next: "Ask the person for a pairing code from Connect an agent on the Pair Device page, then call connect." };
+        const [session, settings, health] = await Promise.all([
+          connection.request("GET", "/api/v1/auth/session"),
+          connection.request("GET", "/api/v1/settings/household"),
+          connection.request("GET", "/api/v1/health"),
+        ]);
+        return { connected, session, household: settings?.household?.displayName ?? null, timezone: settings?.household?.timezone ?? null, version: health?.version ?? null, apiVersion: health?.apiVersion ?? null };
+      },
+    },
+    {
+      name: "list_groups",
+      title: "List groups",
+      description: "Every group: a person (kind family) or a collection of things (kind things), with whether each is blocked, paused or allowed now and why.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      annotations: { ...READ, title: "List groups" },
+      run: () => connection.request("GET", "/api/v1/groups"),
+    },
+    {
+      name: "get_group",
+      title: "Get a group",
+      description: "One group by id, with its devices and state.",
+      inputSchema: { type: "object", properties: { groupId: ID }, required: ["groupId"], additionalProperties: false },
+      annotations: { ...READ, title: "Get a group" },
+      run: ({ groupId }) => connection.request("GET", `/api/v1/groups/${segment(groupId)}`),
+    },
+    {
+      name: "list_rules",
+      title: "List rules",
+      description:
+        "Household rules: each blocks all internet, a category, apps or websites for its groups, always or in named windows. Every group has a built-in rule with id internet. Built-in quarantine, dns (Lock DNS) and countries rules never block a group's internet. Give groupId for one group's rules.",
+      inputSchema: { type: "object", properties: { groupId: ID }, additionalProperties: false },
+      annotations: { ...READ, title: "List rules" },
+      run: ({ groupId }) => connection.request("GET", groupId ? `/api/v1/rules?groupId=${segment(groupId)}` : "/api/v1/rules"),
+    },
+    {
+      name: "list_devices",
+      title: "List devices",
+      description: "Network devices and the group each is in. A device in no group is quarantined (shown as Unassigned in the web app).",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      annotations: { ...READ, title: "List devices" },
+      run: () => connection.request("GET", "/api/v1/devices"),
+    },
+    {
+      name: "get_change",
+      title: "Check a change",
+      description: "Whether a change has been applied on the gateway: pending, applied, partial, failed or superseded.",
+      inputSchema: { type: "object", properties: { changeId: ID }, required: ["changeId"], additionalProperties: false },
+      annotations: { ...READ, title: "Check a change" },
+      run: ({ changeId }) => connection.request("GET", `/api/v1/changes/${segment(changeId)}`),
+    },
+    {
+      name: "rule_action",
+      title: "Pause, allow or switch a rule",
+      description:
+        "Act on a rule. pause blocks now (for a group's internet rule, that is pausing the group's internet); resume ends a pause; extend adds minutes to a timed pause; allow lifts the rule until a time; disallow ends that. With groupId it acts for that group alone (ruleId internet is the group's internet); without, for every group the rule covers. on and off switch the whole rule and take no groupId. Confirm with the person first: say who it affects and until when.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          ruleId: { ...ID, description: "The rule's id; internet for a group's own internet rule." },
+          action: { type: "string", enum: ["pause", "resume", "extend", "allow", "disallow", "on", "off"] },
+          groupId: { ...ID, description: "Act for this group alone." },
+          until: UNTIL,
+          minutes: { type: "integer", minimum: 1, description: "For extend: how many minutes to add." },
+        },
+        required: ["ruleId", "action"],
+        additionalProperties: false,
+      },
+      annotations: { ...WRITE, title: "Pause, allow or switch a rule" },
+      write: true,
+      run: async ({ ruleId, action, groupId, until, minutes }) => {
+        if ((action === "on" || action === "off") && groupId) throw new FamilyFiError("on and off switch the whole rule; leave out groupId.");
+        if (action === "extend" && !minutes) throw new FamilyFiError("extend needs minutes.");
+        const base = groupId ? `/api/v1/groups/${segment(groupId)}/rules/${segment(ruleId)}` : `/api/v1/rules/${segment(ruleId)}`;
+        const payload = action === "extend" ? { minutes } : (action === "pause" || action === "allow") && until ? { until } : action === "on" || action === "off" ? undefined : {};
+        return settled(await connection.request("POST", `${base}/${action}`, payload));
+      },
+    },
+    {
+      name: "unblock_group",
+      title: "Unblock a group",
+      description:
+        "Lift whatever blocks a group now, for that group alone, as its Unblock button does: its pause ends and each rule blocking it is allowed for it. With until, every other rule it has is allowed until then too. An always-on category, app or website rule stays on. Confirm with the person first.",
+      inputSchema: { type: "object", properties: { groupId: ID, until: UNTIL }, required: ["groupId"], additionalProperties: false },
+      annotations: { ...WRITE, title: "Unblock a group" },
+      write: true,
+      run: async ({ groupId, until }) => settled(await connection.request("POST", `/api/v1/groups/${segment(groupId)}/unblock`, until ? { until } : {})),
+    },
+    {
+      name: "assign_device",
+      title: "Assign a device",
+      description: "Put a device in a group, or give groupId null to return it to quarantine. Confirm with the person first.",
+      inputSchema: {
+        type: "object",
+        properties: { mac: { ...ID, description: "The device's MAC address." }, groupId: { type: ["string", "null"] } },
+        required: ["mac", "groupId"],
+        additionalProperties: false,
+      },
+      annotations: { ...WRITE, title: "Assign a device" },
+      write: true,
+      run: async ({ mac, groupId }) => settled(await connection.request("PUT", `/api/v1/devices/${segment(mac)}/assignment`, { groupId })),
+    },
+    {
+      name: "api_request",
+      title: "Call the FamilyFi API",
+      description:
+        "Any other FamilyFi API call this agent's scope allows, such as making a rule. GET /openapi returns the OpenAPI contract, which is the authority on paths and bodies: read it before calling a route not covered by another tool. Writes need the person's go-ahead.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          method: { type: "string", enum: ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+          path: { type: "string", pattern: "^/(api/v1/|openapi$)", description: "A path under /api/v1/, with any query, or /openapi." },
+          body: { type: "object", description: "The JSON body, for POST, PUT and PATCH." },
+        },
+        required: ["method", "path"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false, title: "Call the FamilyFi API" },
+      run: async ({ method, path: apiPath, body: payload }) => {
+        if (!/^\/(api\/v1\/|openapi(\?|$))/.test(apiPath) || apiPath.includes("..")) throw new FamilyFiError("path must be under /api/v1/ or be /openapi.");
+        const result = await connection.request(method, apiPath, method === "GET" || method === "DELETE" ? undefined : (payload ?? {}));
+        return method === "GET" ? result : settled(result);
+      },
+    },
+    {
+      name: "disconnect",
+      title: "Disconnect from FamilyFi",
+      description: "Revoke this connection and forget it. Only when the person asks.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false, title: "Disconnect from FamilyFi" },
+      run: async () => ({ disconnected: await connection.disconnect() }),
+    },
+  ];
+  return tools;
+}
+
+const INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
+Call household first: it says whether you are connected and gives the household time zone; use it for every time you read or write.
+If you are not connected, ask the person for a pairing code from Connect an agent on the Pair Device page of the FamilyFi web app, then call connect with it.
+Confirm with the person before you pause someone's internet, unblock, assign a device, delete anything or change a rule: say who it affects and until when. Prefer the smallest change and offer to undo it.
+A change answers with its enforcement: if the gateway did not apply it, tell the person.
+DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.
+Errors: agent_scope means this connection may not do that, so the person does it in the web app; agent_remote means this computer is not on the home network.`;
+
+/**
+ * One MCP session over JSON-RPC: `handle` takes a parsed message and answers the reply to send, or
+ * null for a notification. `notify` sends a notification of its own.
+ * @param {{ connection: ReturnType<typeof createConnection>, tools?: ReturnType<typeof createTools>, version?: string, notify?: (message: object) => void }} options
+ */
+export function createServer({ connection, tools = createTools(connection), version = "1.0.0", notify = () => undefined }) {
+  async function visibleTools() {
+    const connected = await connection.describe().catch(() => null);
+    return tools.filter((tool) => {
+      if (tool.connected === false) return true;
+      if (!connected) return false;
+      return !tool.write || connected.scope === "agent:full";
+    });
+  }
+
+  function reply(id, result) {
+    return { jsonrpc: "2.0", id, result };
+  }
+
+  function error(id, code, message) {
+    return { jsonrpc: "2.0", id, error: { code, message } };
+  }
+
+  async function call(name, args) {
+    const tool = tools.find((candidate) => candidate.name === name);
+    if (!tool) return null;
+    try {
+      const result = await tool.run(args ?? {});
+      if (name === "connect" || name === "disconnect") notify({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (failure) {
+      const detail = failure instanceof FamilyFiError ? [failure.status, failure.code].filter(Boolean).join(" ") : "";
+      const message = failure instanceof Error ? failure.message : String(failure);
+      return { content: [{ type: "text", text: detail ? `${detail}: ${message}` : message }], isError: true };
+    }
+  }
+
+  return {
+    /** @param {any} message */
+    async handle(message) {
+      if (!message || typeof message !== "object" || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
+        return error(message && message.id !== undefined ? message.id : null, -32600, "Invalid request");
+      }
+      const notification = message.id === undefined || message.id === null;
+      if (notification) return null;
+      const { id, method, params } = message;
+      switch (method) {
+        case "initialize": {
+          const asked = params?.protocolVersion;
+          return reply(id, {
+            protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
+            capabilities: { tools: { listChanged: true } },
+            serverInfo: { name: "familyfi", title: "FamilyFi", version },
+            instructions: INSTRUCTIONS,
+          });
+        }
+        case "ping":
+          return reply(id, {});
+        case "tools/list":
+          return reply(id, {
+            tools: (await visibleTools()).map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })),
+          });
+        case "tools/call": {
+          const result = await call(params?.name, params?.arguments);
+          return result ? reply(id, result) : error(id, -32602, `Unknown tool: ${params?.name}`);
+        }
+        default:
+          return error(id, -32601, `Method not found: ${method}`);
+      }
+    },
+  };
+}
+
+/**
+ * Serves MCP on stdin and stdout, one JSON-RPC message per line. Logs go to stderr only.
+ * @param {ReturnType<typeof createServer>} server
+ * @param {NodeJS.ReadableStream} [input]
+ * @param {NodeJS.WritableStream} [output]
+ */
+export function serveStdio(server, input = process.stdin, output = process.stdout) {
+  const write = (message) => output.write(`${JSON.stringify(message)}\n`);
+  const lines = createInterface({ input, crlfDelay: Infinity });
+  lines.on("line", (line) => {
+    if (!line.trim()) return;
+    let parsed;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      write({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
+      return;
+    }
+    const messages = Array.isArray(parsed) ? parsed : [parsed];
+    for (const message of messages) {
+      server.handle(message).then(
+        (answer) => answer && write(answer),
+        (failure) => process.stderr.write(`familyfi-mcp: ${failure instanceof Error ? failure.stack : String(failure)}\n`),
+      );
+    }
+  });
+  return lines;
+}
+
+async function main(argv) {
+  const connection = createConnection();
+  const [command, ...rest] = argv;
+  if (command === "pair") {
+    const connected = await connection.connect(rest.join(" "));
+    process.stdout.write(`Connected to FamilyFi at ${connected.url} as ${connected.deviceName} (${connected.scope}).\n`);
+    return;
+  }
+  if (command === "status") {
+    const connected = await connection.describe();
+    process.stdout.write(connected ? `Connected to FamilyFi at ${connected.url} as ${connected.deviceName} (${connected.scope}).\n` : "Not connected to FamilyFi.\n");
+    return;
+  }
+  if (command) throw new FamilyFiError(`Unknown command ${command}. Use pair <code>, status, or nothing to serve MCP.`);
+  let output = null;
+  const server = createServer({ connection, notify: (message) => output?.(message) });
+  output = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
+  serveStdio(server);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main(process.argv.slice(2)).catch((failure) => {
+    process.stderr.write(`${failure instanceof Error ? failure.message : String(failure)}\n`);
+    process.exitCode = 1;
+  });
+}

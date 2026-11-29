@@ -408,6 +408,22 @@ administrator or by themselves. The
 [authorization matrix](../tests/integration/authorization-matrix.test.ts) names, for each route,
 which device scopes may call it.
 
+#### MCP server
+
+An AI app that runs MCP servers on a computer (Claude Desktop, Claude Code, Codex, Grok Build)
+connects through FamilyFi's MCP server, [`mcp/familyfi-mcp.mjs`](../mcp/familyfi-mcp.mjs): one
+file on Node's own modules, served without a session at `/mcp/familyfi-mcp.mjs` and, as a Claude
+Desktop extension (an [MCP Bundle](https://github.com/modelcontextprotocol/mcpb)), at
+`/mcp/familyfi.mcpb`. It is an agent like any other and adds no route or pairing: its `connect`
+tool, or `node familyfi-mcp.mjs pair <code>`, claims the code Connect an agent makes, and it renews
+with the same rotating refresh token, so its scope bounds it, it works only on the home network, and
+it is listed and revoked on Pair Device. The bearer and refresh token stay in a file only the user
+can read (`~/.familyfi/mcp.json`, or `FAMILYFI_MCP_STATE`), never in the conversation; copies of the
+server sharing that file renew under a lock, since a spent refresh token sent again ends the
+pairing. It speaks MCP over stdio, and its tools wrap the routes the agent guide documents; tools
+that change the household are listed only to an `agent:full` connection. Like the guide, neither
+download is served over remote access: the phone gateway passes `/api/v1/*` only.
+
 ### Client types and device scopes
 
 Every invite and paired device holds two separate values ([`src/lib/client-type.ts`](../src/lib/client-type.ts)):
