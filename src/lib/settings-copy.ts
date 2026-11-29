@@ -1,5 +1,6 @@
 import { minutesText } from "./alert-copy";
 import { namesList } from "./checkup";
+import type { HouseArea } from "./house-area";
 import type { Account, Group, UnifiSettings } from "./types";
 import { consoleHostFromBaseUrl } from "./unifi-host";
 
@@ -305,4 +306,17 @@ export function housePlaceText(area: { latitude: number; longitude: number } | n
   if (!area) return "";
   const round = (value: number) => String(Math.round(value * 100000) / 100000);
   return `${round(area.latitude)}, ${round(area.longitude)}`;
+}
+
+/**
+ * Whether the House area card has something to save: a place it can read that differs from the saved
+ * one, or another size. The field shows a saved place rounded, so the two are compared as the field
+ * shows them, and a place saved with more digits never reads as changed.
+ */
+export function houseAreaChanged(area: HouseArea | null, place: string, radiusMeters: number): boolean {
+  const typed = parseHousePlace(place);
+  if (!typed) return false;
+  if (!area) return true;
+  const saved = parseHousePlace(housePlaceText(area));
+  return !saved || typed.latitude !== saved.latitude || typed.longitude !== saved.longitude || radiusMeters !== area.radiusMeters;
 }

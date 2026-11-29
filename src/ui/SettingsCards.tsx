@@ -5,7 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
-import { ASKS_CARD_COPY, HOUSE_AREA_COPY, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm } from "@/lib/settings-copy";
+import { ASKS_CARD_COPY, HOUSE_AREA_COPY, houseAreaChanged, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm } from "@/lib/settings-copy";
 import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
 import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole } from "@/lib/settings-writes";
 import { lastSweepAt, relativeSweep } from "@/lib/sync-copy";
@@ -171,18 +171,19 @@ export function HouseAreaCard({
     setPlace(housePlaceText(area));
     setRadius(area?.radiusMeters ?? 200);
   }
-  const [busy, setBusy] = useState(false);
+  // Which write is running, so only Save says "Saving…" and both buttons lock meanwhile.
+  const [writing, setWriting] = useState<"save" | "clear" | null>(null);
+  const busy = writing !== null;
   const parsed = parseHousePlace(place);
   const typed = place.trim() !== "";
-  // Saving is offered only for a change: a saved area with an untouched draft has nothing to save.
-  const changed = !!parsed && (!area || parsed.latitude !== area.latitude || parsed.longitude !== area.longitude || radius !== area.radiusMeters);
+  const changed = houseAreaChanged(area, place, radius);
   const size = Platform.OS === "web" ? "md" : "lg";
   const write = async (next: HouseArea | null) => {
-    setBusy(true);
+    setWriting(next ? "save" : "clear");
     try {
       await saveHouseArea(mutate, next);
     } finally {
-      setBusy(false);
+      setWriting(null);
     }
   };
   const save = () => {
@@ -211,7 +212,7 @@ export function HouseAreaCard({
           </View>
           <View style={styles.areaButtons}>
             {area ? <Button kind="quiet" size={size} label={H.clear} onPress={() => void clear()} disabled={disabled || busy} testID="settings-house-clear" /> : null}
-            <Button kind="primary" size={size} label={busy ? H.saving : H.save} onPress={save} disabled={disabled || !changed} busy={busy} testID="settings-house-save" />
+            <Button kind="primary" size={size} label={writing === "save" ? H.saving : H.save} onPress={save} disabled={disabled || busy || !changed} busy={writing === "save"} testID="settings-house-save" />
           </View>
         </View>
       </View>
@@ -468,6 +469,6 @@ const styles = StyleSheet.create({
   areaBody: { paddingHorizontal: 18, paddingVertical: 14 },
   areaHint: { marginTop: 6 },
   areaRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, marginTop: 12 },
-  areaButtons: { flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 0, marginLeft: "auto" },
+  areaButtons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 12, flexShrink: 1, marginLeft: "auto" },
   wifiNames: { textAlign: "right" },
 });

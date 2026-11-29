@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOUSE_AREA_COPY, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace } from "@/lib/settings-copy";
+import { HOUSE_AREA_COPY, houseAreaChanged, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace } from "@/lib/settings-copy";
 import { createLoginLede, createLoginTitle, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, recoveryNote, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
 import type { UnifiSettings } from "@/lib/types";
 
@@ -112,6 +112,16 @@ describe("settingsTab", () => {
 });
 
 describe("the house area card", () => {
+  it("offers Save only for a change, never for digits the field doesn't show", () => {
+    const area = { latitude: 38.8977123, longitude: -77.0365123, radiusMeters: 200 };
+    expect(houseAreaChanged(area, housePlaceText(area), 200)).toBe(false);
+    expect(houseAreaChanged(area, housePlaceText(area), 500)).toBe(true);
+    expect(houseAreaChanged(area, "38.8978, -77.0365", 200)).toBe(true);
+    expect(houseAreaChanged(area, "38.8977", 200)).toBe(false);
+    expect(houseAreaChanged(null, "38.8977, -77.0365", 200)).toBe(true);
+    expect(houseAreaChanged(null, "", 200)).toBe(false);
+  });
+
   it("lists every Wi-Fi name as a sentence, or says when they will appear", () => {
     expect(houseWifiLine(["Home"])).toBe("Home");
     expect(houseWifiLine(["Home", "Home IoT"])).toBe("Home and Home IoT");
