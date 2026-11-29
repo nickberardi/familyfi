@@ -4203,16 +4203,24 @@ components:
     ConnectionHouse:
       type: object
       additionalProperties: false
-      required: [timezone, area, wifiNames, homeUrl]
+      required: [timezone, area, wifiNames, subnets, homeUrl]
       description: >-
         Which house this server is, for a phone or Watch paired with more than one family house (each
-        runs its own FamilyFi): its area, its Wi-Fi names, and its address on the home network.
+        runs its own FamilyFi): its area, its Wi-Fi names, its networks' address ranges, and its
+        address on the home network.
         Servers before API 2.2.0 leave it out.
       properties:
         timezone: { type: string }
         area:
           oneOf: [{ $ref: "#/components/schemas/HouseArea" }, { type: "null" }]
         wifiNames: { type: array, items: { type: string } }
+        subnets:
+          type: array
+          items: { type: string }
+          description: >-
+            The IPv4 address ranges of the house's networks as UniFi reports them, each its network
+            address and prefix ("192.168.1.0/24"); empty until Checkup has read them. A phone on Wi-Fi
+            inside exactly one house's ranges is at that house.
         homeUrl:
           type: [string, "null"]
           description: Home access, where FamilyFi is on the home network; null when none is saved.

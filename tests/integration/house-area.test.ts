@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { GET as connection } from "@/app/api/v1/connection/route";
 import { POST as createInvite } from "@/app/api/v1/paired/invites/route";
 import { GET as household, PUT as updateHousehold } from "@/app/api/v1/settings/household/route";
-import { wifiNames } from "@/server/checkup";
+import { networkSubnets, wifiNames } from "@/server/checkup";
 import { prisma } from "@/server/db";
 import { exportHousehold, importHousehold } from "@/server/household-export";
 import { createFamilyGroup, resetDatabase } from "../helpers/db";
@@ -80,8 +80,8 @@ describe("house area", () => {
   it("goes to the parent's phone and FamilyFi Me with the Wi-Fi names and home address", async () => {
     const admin = await pairingAdminAuth();
     await putHousehold(admin, { area: AREA });
-    await prisma().household.update({ where: { id: "default" }, data: { wifiNames: ["Home", "Shared Things"], homeUrl: "http://192.168.1.10:7001", timezone: "America/New_York" } });
-    const expected = { timezone: "America/New_York", area: AREA, wifiNames: ["Home", "Shared Things"], homeUrl: "http://192.168.1.10:7001" };
+    await prisma().household.update({ where: { id: "default" }, data: { wifiNames: ["Home", "Shared Things"], networkSubnets: ["192.168.1.0/24"], homeUrl: "http://192.168.1.10:7001", timezone: "America/New_York" } });
+    const expected = { timezone: "America/New_York", area: AREA, wifiNames: ["Home", "Shared Things"], subnets: ["192.168.1.0/24"], homeUrl: "http://192.168.1.10:7001" };
 
     const phone = await pairPhone(admin);
     expect(await readHouse(bearer(phone.token))).toEqual(expected);
@@ -123,5 +123,18 @@ describe("Wi-Fi names from the checkup", () => {
         { name: "Attic", enabled: true },
       ]),
     ).toEqual(["Attic", "Home"]);
+  });
+});
+
+describe("Network address ranges from the checkup", () => {
+  it("keeps each network's range once, as a phone reports its Wi-Fi", () => {
+    expect(
+      networkSubnets([
+        { ipv4Configuration: { hostIpAddress: "10.1.20.1", prefixLength: 24, additionalHostIpSubnets: ["10.1.30.0/24", "bad"] } },
+        { ipv4Configuration: { hostIpAddress: "10.1.2.1", prefixLength: 24 } },
+        { ipv4Configuration: { hostIpAddress: "10.1.20.1", prefixLength: 24 } },
+        {},
+      ]),
+    ).toEqual(["10.1.2.0/24", "10.1.20.0/24", "10.1.30.0/24"]);
   });
 });

@@ -3,8 +3,8 @@ import type { HouseArea } from "./house-area";
 /**
  * Which of a family's houses a device is at, when each house runs its own FamilyFi and the device
  * is paired with more than one. Each signal is tried in turn, and the first that names one house
- * decides: the house's area (location), its Wi-Fi name, then its own server answering on this
- * network. Nothing decided: the fallback (the parent app's house shown now, FamilyFi Me's main house).
+ * decides: the house's area (location), its Wi-Fi name, then its networks' address ranges holding
+ * the Wi-Fi the device is on. Nothing decided: the fallback (the parent app's house shown now, FamilyFi Me's main house).
  *
  * Pure: the apps gather the signals (each where its platform allows) and call this.
  */
@@ -12,6 +12,8 @@ export type HouseCandidate = {
   id: string;
   area: HouseArea | null;
   wifiNames: readonly string[];
+  /** The house's networks' address ranges ("192.168.1.0/24"). */
+  subnets: readonly string[];
 };
 
 export type HouseSignals = {
@@ -20,15 +22,15 @@ export type HouseSignals = {
   location?: { latitude: number; longitude: number; accuracyMeters: number } | null;
   /** The Wi-Fi the device is on, when it may read its name. */
   wifiName?: string | null;
-  /** Houses whose own server answered on this network as itself (its signed identity, at its home address). */
-  answering?: readonly string[];
+  /** The Wi-Fi the device is on, as its subnet ("192.168.1.0/24"); null off Wi-Fi. */
+  wifiSubnet?: string | null;
   /** The house to use when nothing decides. */
   fallback: string | null;
 };
 
 export type HouseDecision = {
   houseId: string | null;
-  by: "area" | "wifi" | "server" | "fallback";
+  by: "area" | "wifi" | "network" | "fallback";
 };
 
 const EARTH_RADIUS_METERS = 6_371_008.8;
@@ -61,14 +63,36 @@ function byWifi(houses: readonly HouseCandidate[], wifiName: string): string | n
   return matching.length === 1 ? (matching[0]?.id ?? null) : null;
 }
 
+const ipv4 = (text: string): number | null => {
+  const parts = text.split(".");
+  if (parts.length !== 4) return null;
+  let value = 0;
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part) || Number(part) > 255) return null;
+    value = value * 256 + Number(part);
+  }
+  return value;
+};
+
+/** Whether an IPv4 address is inside a subnet written as "192.168.1.0/24". */
+export function inSubnet(address: string, subnet: string): boolean {
+  const [base, bits] = subnet.split("/");
+  const ip = ipv4(address);
+  const network = base === undefined ? null : ipv4(base);
+  const prefix = Number(bits);
+  if (ip === null || network === null || !Number.isInteger(prefix) || prefix < 1 || prefix > 32) return false;
+  const size = 2 ** (32 - prefix);
+  return Math.floor(ip / size) === Math.floor(network / size);
+}
+
 /**
- * The one house whose server answered; none when several did. Each house's home route checks that
- * house's own certificate, so another house's server at the same address never answers for it.
+ * The one house whose networks hold the Wi-Fi the device is on; none when no house's do, or more
+ * than one house's do (two houses on the same default range, joined by nothing).
  */
-function byServer(houses: readonly HouseCandidate[], answering: readonly string[]): string | null {
-  const known = new Set(houses.map((house) => house.id));
-  const answered = [...new Set(answering)].filter((id) => known.has(id));
-  return answered.length === 1 ? (answered[0] ?? null) : null;
+function bySubnet(houses: readonly HouseCandidate[], wifiSubnet: string): string | null {
+  const address = wifiSubnet.split("/")[0] ?? "";
+  const matching = houses.filter((house) => house.subnets.some((subnet) => inSubnet(address, subnet)));
+  return matching.length === 1 ? (matching[0]?.id ?? null) : null;
 }
 
 export function detectHouse(signals: HouseSignals): HouseDecision {
@@ -81,9 +105,9 @@ export function detectHouse(signals: HouseSignals): HouseDecision {
     const id = byWifi(houses, signals.wifiName);
     if (id !== null) return { houseId: id, by: "wifi" };
   }
-  if (signals.answering?.length) {
-    const id = byServer(houses, signals.answering);
-    if (id !== null) return { houseId: id, by: "server" };
+  if (signals.wifiSubnet) {
+    const id = bySubnet(houses, signals.wifiSubnet);
+    if (id !== null) return { houseId: id, by: "network" };
   }
   const fallback = signals.fallback != null && houses.some((house) => house.id === signals.fallback) ? signals.fallback : null;
   return { houseId: fallback, by: "fallback" };
