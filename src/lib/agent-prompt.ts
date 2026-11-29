@@ -8,7 +8,7 @@ export function agentPrompt(origin: string, pairingCode: string): string {
 
 /** The scopes an adult may give an agent. */
 export const AGENT_SCOPES: readonly { value: AgentScope; label: string; detail: string }[] = [
-  { value: "agent:full", label: "Full access", detail: "Read the household, and change groups, rules, pauses, allowances and device assignment. Works on your home network only, so not for Claude, ChatGPT, Grok or Grok Bot." },
+  { value: "agent:full", label: "Full access", detail: "Read the household, and change groups, rules, pauses, allowances and device assignment. Works on your home network only, so not for cloud assistants." },
   { value: "agent:rulesOnly", label: "Rules only", detail: "Read the household, block, unblock and pause, and allow or switch rules. It cannot add, edit or delete groups or rules, or move devices. Works away from home too." },
   { value: "agent:readOnly", label: "Read only", detail: "Read groups, rules, devices and sync status. It cannot change anything. Works away from home too." },
 ];

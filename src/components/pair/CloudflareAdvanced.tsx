@@ -119,7 +119,7 @@ export function CloudflareAdvanced({
 }
 
 /**
- * Let assistants in: Claude, ChatGPT, Grok and Grok Bot can't hold the phones' service token, so they reach the MCP
+ * Let assistants in: cloud assistants can't hold the phones' service token, so they reach the MCP
  * address at a second hostname on the same tunnel, behind its own Cloudflare Access application with Managed
  * OAuth. FamilyFi needs that address, and the team domain and AUD tag to check Cloudflare's JWT.
  */
@@ -142,7 +142,7 @@ function LetAssistantsIn(props: {
       {props.on ? (
         <div className="flex flex-col gap-2.5 rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-3">
           <p className="leading-5 text-[var(--ff-muted)]">
-            For Claude, ChatGPT, Grok and Grok Bot. Add a second hostname to this tunnel, pointed at the same port, with its own Cloudflare Access application and Managed
+            For cloud assistants. Add a second hostname to this tunnel, pointed at the same port, with its own Cloudflare Access application and Managed
             OAuth turned on. Cloudflare signs the assistant in; it then connects once with a Rules only or Read only code. <AssistantGuide />
           </p>
           <label className="font-semibold text-[var(--ff-muted)]">

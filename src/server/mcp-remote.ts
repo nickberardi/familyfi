@@ -13,8 +13,8 @@ import { claimInviteFrom } from "./pairing";
 import { atAssistantAddress, serveCloudflareAccessMcp } from "./mcp-cloudflare-access";
 
 /**
- * FamilyFi's MCP address, for an assistant that connects from its own cloud (Claude, ChatGPT, Grok,
- * Grok Bot): the tools the MCP server on a computer offers, over MCP's streamable HTTP at `/api/v1/mcp`.
+ * FamilyFi's MCP address, for a cloud assistant (one in its maker's cloud, which adds remote MCP
+ * servers as custom connectors): the tools the MCP server on a computer offers, over MCP's streamable HTTP at `/api/v1/mcp`.
  *
  * Its sign-in is OAuth 2.1 as MCP's authorization spec asks, laid over pairing rather than beside it.
  * The authorize page takes a pairing code from Connect an agent; the token endpoint claims that invite
