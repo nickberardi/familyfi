@@ -46,8 +46,9 @@ describe("the words for more than one house", () => {
     // The Houses card is on More on a phone and System in a tablet's sidebar: name the card.
     expect(HOUSE_LOCATION_COPY.without).toMatch(/\bHouses\b/);
     expect(HOUSE_LOCATION_COPY.without).not.toMatch(/\bMore\b/);
-    // The button says what it does, as the row that leads to it does.
-    expect(HOUSE_LOCATION_COPY.allow).toBe(HOUSES_COPY.location);
+    // One action before the system's prompt, worded so it never sounds like the answer.
+    expect(HOUSE_LOCATION_COPY.allow).toBe("Continue");
+    expect(HOUSE_LOCATION_COPY).not.toHaveProperty("later");
     // Three or more houses read the same: never "neither" or "both".
     expect(Object.values(HOUSE_LOCATION_COPY).flat().join(" ")).not.toMatch(/\b(neither|both)\b/i);
   });

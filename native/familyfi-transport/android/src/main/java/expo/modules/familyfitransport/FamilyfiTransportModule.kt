@@ -64,7 +64,8 @@ class FamilyfiTransportModule : Module() {
     /**
      * The name of the Wi-Fi the phone is on, which tells a family's houses apart (familyfi
      * `house-detect`). Android gives it only once the user allowed precise location; otherwise, and
-     * off Wi-Fi, null.
+     * off Wi-Fi, null. A name that is not UTF-8 comes back as Android's unquoted hex, which matches no
+     * name a house lists, so the Wi-Fi step passes.
      */
     AsyncFunction("wifiName") {
       val context = appContext.reactContext ?: return@AsyncFunction null

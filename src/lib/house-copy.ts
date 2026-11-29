@@ -37,15 +37,18 @@ export const HOUSE_LOCATION_COPY = {
   title: "Know which house you’re at",
   body: "FamilyFi can show the house you’re at, using this device’s location and the Wi-Fi you’re on.",
   points: [
-    "A house can have an area, set in that house’s Settings. FamilyFi checks only whether you’re inside one.",
-    "Your location and the Wi-Fi you’re on stay on this device. No house’s FamilyFi sees them.",
+    "A house can have a House area, set in that house’s Settings. FamilyFi checks only whether you’re inside one.",
+    "Your location and the Wi-Fi you’re on stay on this device. FamilyFi at your houses never sees them.",
     "FamilyFi looks only while the app is open.",
   ],
-  /** Asks the system for location while the app is in use. */
-  allow: "Use location",
+  /**
+   * The note's one action, which goes on to the system's prompt (for while the app is in use). A
+   * note before a permission prompt offers no way out and no word that sounds like the answer
+   * (App Review 5.1.1(iv)); leaving is the page's Back.
+   */
+  allow: "Continue",
   /** In place of allow once the system won't ask again: opens the app's page in the system's settings. */
   openSettings: "Open Settings",
-  later: "Not now",
   /** Under the buttons: what happens without location. */
   without: "Without location, FamilyFi tells your houses apart by their networks when it can. You can always choose a house in Houses.",
 } as const;
