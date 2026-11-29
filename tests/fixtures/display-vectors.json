@@ -25812,6 +25812,25 @@
       }
     },
     {
+      "fn": "watchShownHouse",
+      "name": "the watch's choice ends once the phone shows a house the watch isn't set up at",
+      "input": {
+        "houseIds": [
+          "",
+          "house-1"
+        ],
+        "phoneHouseId": "house-2",
+        "choice": {
+          "houseId": "house-1",
+          "phoneHouseId": ""
+        }
+      },
+      "expected": {
+        "houseId": "",
+        "follows": "main"
+      }
+    },
+    {
       "fn": "apiCompatibility",
       "name": "app older than the server's oldest client",
       "input": {

@@ -151,16 +151,15 @@ export type WatchHouseSelection = WatchHouse & { selection: WatchSelection };
 
 /**
  * The houses in the order a watch lists them, the main house first (the phone's, `companion-houses.ts`),
- * then as given, with the house the phone shows: one of them, else the main house, else the first.
- * Each house appears once.
+ * then as given, each once, with the house the phone shows as it is, even one the watch isn't set up
+ * at, so the watch can say so (`watchShownHouse`); the main house until the phone shows one.
  */
 export function watchHouses<T extends WatchHouse>(houses: readonly T[], current: string | null, main: string | null): WatchHouses<T> {
   if (houses.length === 0) throw new Error("A watch is set up at one house at least.");
   const ids = houses.map((house) => house.houseId);
   if (new Set(ids).size !== ids.length) throw new Error("A watch is set up once at each house.");
   const ordered = [...houses.filter((house) => house.houseId === main), ...houses.filter((house) => house.houseId !== main)];
-  const shown = current !== null && ids.includes(current) ? current : ordered[0].houseId;
-  return { v: 2, current: shown, houses: ordered };
+  return { v: 2, current: current ?? ordered[0].houseId, houses: ordered };
 }
 
 /** `watchHouses` for each house's provisioning, which must all be for the same watch. */

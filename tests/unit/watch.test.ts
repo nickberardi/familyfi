@@ -182,10 +182,9 @@ describe("watch", () => {
       expect(watchHouses([house("house-1"), house("house-2")], null, "house-2").houses.map((h) => h.houseId)).toEqual(["house-2", "house-1"]);
     });
 
-    it("shows the main house when the phone's house is not among them, else the first", () => {
-      expect(watchHouses([house("house-1"), house("")], "house-9", "").current).toBe("");
+    it("passes on the phone's house as it is, even one the watch isn't set up at, else the main house", () => {
+      expect(watchHouses([house("house-1"), house("")], "house-9", "").current).toBe("house-9");
       expect(watchHouses([house("house-1"), house("")], null, "").current).toBe("");
-      expect(watchHouses([house("house-2"), house("house-1")], "house-9", "").current).toBe("house-2");
     });
 
     it("refuses no house, or a house twice", () => {

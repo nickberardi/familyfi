@@ -62,13 +62,17 @@ export function watchAppCopy(platform: WatchPlatform) {
   };
 }
 
+/** A house chosen on a watch, with the house its phone showed at that moment. */
+export type WatchHouseChoice = { houseId: string; phoneHouseId: string };
+
 /**
  * Which house a watch set up at more than one shows, from the ids it is set up at (the main house
- * first), the house its phone shows now, and the house chosen on the watch, kept with the phone's
- * house at that moment. The watch's choice holds until the phone shows another house; otherwise the
- * watch shows the phone's house, or its main house where it isn't set up at the phone's (`main`).
+ * first), the house its phone shows now (`WatchHouses.current`, which may be one the watch isn't set
+ * up at), and the house chosen on the watch. The watch's choice holds until the phone shows another
+ * house; otherwise the watch shows the phone's house, or its main house where it isn't set up at the
+ * phone's (`main`). A watch forgets its choice once this answers anything but `watch`, so it never
+ * comes back when the phone returns to that house.
  */
-export type WatchHouseChoice = { houseId: string; phoneHouseId: string };
 export function watchShownHouse(
   houseIds: readonly string[],
   phoneHouseId: string,
