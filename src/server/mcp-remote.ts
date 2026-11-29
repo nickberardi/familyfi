@@ -13,7 +13,7 @@ import { claimInviteFrom } from "./pairing";
 import { atAssistantAddress, serveCloudflareAccessMcp } from "./mcp-cloudflare-access";
 
 /**
- * FamilyFi's MCP address, for a cloud assistant (one in its maker's cloud, which adds remote MCP
+ * FamilyFi's MCP address, for an AI assistant (one in its maker's cloud, which adds remote MCP
  * servers as custom connectors): the tools the MCP server on a computer offers, over MCP's streamable HTTP at `/api/v1/mcp`.
  *
  * Its sign-in is OAuth 2.1 as MCP's authorization spec asks, laid over pairing rather than beside it.
