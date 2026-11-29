@@ -25831,6 +25831,22 @@
       }
     },
     {
+      "fn": "watchShownHouse",
+      "name": "a watch set up only at other houses shows the first of them",
+      "input": {
+        "houseIds": [
+          "house-1",
+          "house-2"
+        ],
+        "phoneHouseId": "",
+        "choice": null
+      },
+      "expected": {
+        "houseId": "house-1",
+        "follows": "first"
+      }
+    },
+    {
       "fn": "apiCompatibility",
       "name": "app older than the server's oldest client",
       "input": {
