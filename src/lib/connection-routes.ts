@@ -152,7 +152,7 @@ export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title
   const through = blocker === "tailscale" ? CHOICE_LABEL.tailscale : "Cloudflare Access";
   return {
     title: `claude.ai, ChatGPT and Grok can’t get through ${through}`,
-    body: `They connect from the internet, not from your ${blocker === "tailscale" ? "tailnet" : "devices"}. Claude Desktop with the FamilyFi extension works from a computer at home.`,
+    body: `${blocker === "tailscale" ? "They connect from the internet, not from your tailnet." : "Cloudflare Access lets in only your paired phones."} Claude Desktop with the FamilyFi extension works from a computer at home.`,
   };
 }
 
