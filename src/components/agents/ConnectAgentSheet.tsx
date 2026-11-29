@@ -59,7 +59,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
       <SheetFrame
         title="Connect an agent"
         size="form"
-        sub="Makes a prompt for an AI agent on your home network, such as Claude Code or Codex. The agent gets its own access, which you can revoke here. It never sees your password."
+        sub="Makes a prompt for an AI agent on your home network, such as Claude Desktop, Claude Code or Codex. The agent gets its own access, which you can revoke here. It never sees your password."
         onClose={onClose}
         footer={
           <>
@@ -126,6 +126,13 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
           <p data-testid="agent-address" className="text-[14px] text-[var(--ff-muted)]">
             The agent connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it under {homeLink}.
+          </p>
+          <p data-testid="agent-claude-desktop" className="text-[14px] text-[var(--ff-muted)]">
+            Using Claude Desktop? First{" "}
+            <a href="/mcp/familyfi.mcpb" download="FamilyFi.mcpb" className="font-semibold text-[var(--ff-accent)] underline">
+              download the FamilyFi extension
+            </a>{" "}
+            and open it to install, then paste the prompt into a new chat.
           </p>
           {warning}
           <p data-testid="agent-countdown" className="text-[14px] text-[var(--ff-muted)]">
