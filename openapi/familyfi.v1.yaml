@@ -3706,13 +3706,13 @@ components:
           oneOf: [{ $ref: "#/components/schemas/HouseArea" }, { type: "null" }]
           description: >-
             The house's area, which phones use to tell which of a family's houses they are at; null
-            until an administrator sets it. Left out for agents, and by older servers.
+            until an administrator sets it. Given to a browser and the full app only; older servers leave it out.
         wifiNames:
           type: array
           items: { type: string }
           description: >-
             The house's Wi-Fi names as the last network checkup read them from UniFi; empty until it
-            has. Left out for agents, and by older servers.
+            has. Given to a browser and the full app only, and by older servers.
     HouseArea:
       type: object
       additionalProperties: false

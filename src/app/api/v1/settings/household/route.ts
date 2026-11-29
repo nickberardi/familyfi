@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { readBody, withMutation, withSession } from "@/server/guard";
-import { getHouseholdSettings, updateHouseholdSettings } from "@/server/household";
+import {
+  getHouseholdSettings,
+  updateHouseholdSettings,
+} from "@/server/household";
 import { HouseAreaSchema } from "@/lib/house-area";
+import { isFullApp } from "@/server/device-scope";
 
 const Body = z
   .object({
@@ -18,18 +22,36 @@ const Body = z
     /** The house's area, which phones use to tell which of a family's houses they are at; null clears it. */
     area: HouseAreaSchema.nullable().optional(),
   })
-  .refine((value) => Object.values(value).some((field) => field !== undefined), {
-    message: "timezone, displayName, quarantineEnforced, alertsRelay, askTimeoutMinutes, askWaitMinutes, askAheadMinutes or area is required.",
-  });
+  .refine(
+    (value) => Object.values(value).some((field) => field !== undefined),
+    {
+      message:
+        "timezone, displayName, quarantineEnforced, alertsRelay, askTimeoutMinutes, askWaitMinutes, askAheadMinutes or area is required.",
+    },
+  );
 
 export async function GET(request: Request) {
-  return withSession(request, async (session) => Response.json({ household: await getHouseholdSettings({ forAgent: session.device?.clientType === "agent" }) }));
+  return withSession(request, async (session) =>
+    Response.json({
+      household: await getHouseholdSettings({
+        withHouse: !session.device || isFullApp(session.device),
+      }),
+    }),
+  );
 }
 
 export async function PUT(request: Request) {
-  return withMutation(request, async () => {
-    const parsed = await readBody(request, Body, "timezone, displayName, quarantineEnforced, alertsRelay, askTimeoutMinutes, askWaitMinutes, askAheadMinutes or area is required.");
-    if (!parsed.ok) return parsed.response;
-    return Response.json(await updateHouseholdSettings(parsed.data));
-  }, { demoLock: true });
+  return withMutation(
+    request,
+    async () => {
+      const parsed = await readBody(
+        request,
+        Body,
+        "timezone, displayName, quarantineEnforced, alertsRelay, askTimeoutMinutes, askWaitMinutes, askAheadMinutes or area is required.",
+      );
+      if (!parsed.ok) return parsed.response;
+      return Response.json(await updateHouseholdSettings(parsed.data));
+    },
+    { demoLock: true },
+  );
 }
