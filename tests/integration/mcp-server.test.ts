@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -18,6 +18,7 @@ import { POST as pauseGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/
 import { POST as resumeGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/resume/route";
 import { GET as listRules } from "@/app/api/v1/rules/route";
 import { GET as getChange } from "@/app/api/v1/changes/[id]/route";
+import { GET as syncStatus } from "@/app/api/v1/sync/route";
 import { DELETE as revokeDevice } from "@/app/api/v1/paired/devices/[id]/route";
 import { GET as listPaired } from "@/app/api/v1/paired/devices/route";
 import { createConnection, createServer, createTools } from "../../mcp/familyfi-mcp.mjs";
@@ -43,6 +44,7 @@ const ROUTES: [string, RegExp, string[], Handler][] = [
   ["POST", /^\/api\/v1\/groups\/([^/]+)\/rules\/([^/]+)\/resume$/, ["id", "ruleId"], resumeGroupRule as Handler],
   ["GET", /^\/api\/v1\/rules$/, [], listRules as Handler],
   ["GET", /^\/api\/v1\/changes\/([^/]+)$/, ["id"], getChange as Handler],
+  ["GET", /^\/api\/v1\/sync$/, [], syncStatus as Handler],
   ["DELETE", /^\/api\/v1\/paired\/devices\/([^/]+)$/, ["id"], revokeDevice as Handler],
 ];
 
@@ -76,8 +78,14 @@ async function agentCode(admin: SessionAuth, scope: "agent:full" | "agent:readOn
 let directory = "";
 let statePath = "";
 
-function connection(now?: () => number) {
-  return createConnection({ statePath, fetch: fakeFetch as typeof fetch, deviceName: "FamilyFi MCP on a laptop", now });
+function connection(now?: () => number, fetcher: typeof fetch = fakeFetch as typeof fetch) {
+  return createConnection({ statePath, fetch: fetcher, deviceName: "FamilyFi MCP on a laptop", now });
+}
+
+async function expireBearer() {
+  const saved = JSON.parse(await readFile(statePath, "utf8")) as Record<string, unknown>;
+  await writeFile(statePath, JSON.stringify({ ...saved, expiresAt: new Date(Date.now() - 1000).toISOString() }), { mode: 0o600 });
+  return saved as { token: string; refreshToken: string; deviceId: string };
 }
 
 function server(conn = connection()) {
@@ -132,7 +140,7 @@ describe("FamilyFi MCP server", () => {
     expect(devices).toEqual([expect.objectContaining({ clientType: "agent", scope: "agent:full" })]);
 
     const names = await toolNames(mcp);
-    expect(names).toEqual(expect.arrayContaining(["household", "list_groups", "rule_action", "unblock_group", "assign_device", "api_request", "disconnect"]));
+    expect(names).toEqual(expect.arrayContaining(["household", "list_groups", "rule_action", "unblock_group", "assign_device", "api_get", "api_request", "disconnect"]));
     const home = await callTool(mcp, "household");
     expect(home.isError).toBe(false);
     expect(home.json()).toMatchObject({ connected: { scope: "agent:full" }, timezone: expect.any(String), version: expect.any(String) });
@@ -171,18 +179,21 @@ describe("FamilyFi MCP server", () => {
     const names = await toolNames(mcp);
     expect(names).not.toContain("rule_action");
     expect(names).not.toContain("unblock_group");
-    expect(names).toContain("list_groups");
+    expect(names).not.toContain("api_request");
+    expect(names).toEqual(expect.arrayContaining(["list_groups", "api_get", "disconnect"]));
 
-    const refused = await callTool(mcp, "api_request", { method: "POST", path: "/api/v1/groups", body: { name: "Kids", kind: "family", familyRole: "child" } });
+    // Called anyway, a write is still the server's to refuse.
+    const refused = await callTool(mcp, "rule_action", { ruleId: "internet", groupId: "nope", action: "pause" });
     expect(refused.isError).toBe(true);
     expect(refused.text).toMatch(/^403 agent_scope: /);
+    const read = await callTool(mcp, "api_get", { path: "/api/v1/sync" });
+    expect(read.isError).toBe(false);
   });
 
   it("renews an expired bearer with the rotating refresh token once, even with two copies sharing the file", async () => {
     const admin = await pairingAdminAuth();
     await connection().connect(await agentCode(admin));
-    const before = JSON.parse(await readFile(statePath, "utf8")) as { refreshToken: string; expiresAt: string };
-    await writeFile(statePath, JSON.stringify({ ...before, expiresAt: new Date(Date.now() - 1000).toISOString() }), { mode: 0o600 });
+    const before = await expireBearer();
 
     calls = [];
     const [first, second] = await Promise.all([connection().request("GET", "/api/v1/groups"), connection().request("GET", "/api/v1/groups")]);
@@ -194,6 +205,48 @@ describe("FamilyFi MCP server", () => {
 
     // The new pair keeps working.
     expect(await connection().request("GET", "/api/v1/auth/session")).toHaveProperty("session");
+  });
+
+  it("waits for another copy's slow refresh, however late its clock says it is, rather than send the same token", async () => {
+    const admin = await pairingAdminAuth();
+    await connection().connect(await agentCode(admin));
+    const before = await expireBearer();
+
+    // Copy A's refresh hangs, as on a laptop that went to sleep mid-request.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let arrived: () => void = () => undefined;
+    const reached = new Promise<void>((resolve) => (arrived = resolve));
+    const slow = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).endsWith("/api/v1/auth/refresh")) {
+        arrived();
+        await held;
+      }
+      return fakeFetch(input, init);
+    }) as typeof fetch;
+    calls = [];
+    const first = connection(undefined, slow).request("GET", "/api/v1/groups");
+    await reached;
+
+    // Copy B wakes with the lock minutes old by its clock, but its holder is alive: it waits.
+    const second = connection(() => Date.now() + 5 * 60_000).request("GET", "/api/v1/groups");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    release();
+    expect(await first).toHaveProperty("groups");
+    expect(await second).toHaveProperty("groups");
+    expect(calls.filter((call) => call === "POST /api/v1/auth/refresh")).toHaveLength(1);
+    expect((JSON.parse(await readFile(statePath, "utf8")) as { refreshToken: string }).refreshToken).not.toBe(before.refreshToken);
+  });
+
+  it("takes the lock of a copy that exited mid-refresh", async () => {
+    const admin = await pairingAdminAuth();
+    await connection().connect(await agentCode(admin));
+    await expireBearer();
+    // A process id no process has: the largest Linux allows, plus one.
+    await mkdir(`${statePath}.lock`);
+    await writeFile(`${statePath}.lock/owner`, "4194305:gone");
+    expect(await connection().request("GET", "/api/v1/groups")).toHaveProperty("groups");
+    await expect(stat(`${statePath}.lock`)).rejects.toThrow();
   });
 
   it("says plainly when the code is spent, meant for a phone, or used through remote access", async () => {
@@ -223,10 +276,11 @@ describe("FamilyFi MCP server", () => {
     expect(await toolNames(mcp)).toEqual(["connect", "household"]);
   });
 
-  it("reconnecting revokes the pairing it replaces", async () => {
+  it("reconnecting revokes the pairing it replaces, renewing its sign-in to do so", async () => {
     const admin = await pairingAdminAuth();
     const conn = connection();
     const first = await conn.connect(await agentCode(admin));
+    await expireBearer();
     const second = await conn.connect(await agentCode(admin));
     expect(second.deviceId).not.toBe(first.deviceId);
     expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: first.deviceId } })).revokedAt).not.toBeNull();

@@ -681,7 +681,7 @@ test("Home access suggests this address, saves a home network address, and agent
 
     // Claude Desktop installs FamilyFi's MCP server from the sheet; the server claims this same code.
     const download = page.waitForEvent("download");
-    await page.getByTestId("agent-claude-desktop").getByRole("link", { name: "download the FamilyFi extension" }).click();
+    await page.getByTestId("agent-claude-desktop").getByRole("link", { name: "Download the FamilyFi extension" }).click();
     expect((await download).suggestedFilename()).toBe("FamilyFi.mcpb");
   } finally {
     await page.request.put("/api/v1/connection/home", { headers: await csrf(page), data: { url: null } });

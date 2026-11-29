@@ -7,6 +7,10 @@ steps in order, then help the person who gave you this guide.
 
 ## 1. Connect
 
+**If you already have FamilyFi's MCP server** (a `familyfi` server with a `connect` tool, as the
+FamilyFi extension for Claude Desktop gives you), call `connect` with the pairing code and skip the
+rest of this step.
+
 **If you can add MCP servers** (Claude Code, Codex, Grok Build and others), use FamilyFi's instead of
 the calls in this step. It claims the same code, keeps the bearer and refresh token in a file only
 this user can read, renews them for you, and gives you tools for everything below. It needs Node 18

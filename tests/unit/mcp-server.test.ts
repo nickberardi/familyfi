@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { proxy } from "@/proxy";
 import { crc32, mcpBundle, mcpServerSource, storedZip } from "@/server/mcp-bundle";
-import { PROTOCOL_VERSIONS, createConnection, createServer, decodePairingCode, serveStdio } from "../../mcp/familyfi-mcp.mjs";
+import { PROTOCOL_VERSIONS, checkedApiPath, createConnection, createServer, decodePairingCode, serveStdio } from "../../mcp/familyfi-mcp.mjs";
 
 function code(payload: Record<string, unknown>) {
   return Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -32,6 +32,16 @@ describe("MCP pairing code", () => {
   it("refuses a phone's code and text with no code", () => {
     expect(() => decodePairingCode(code({ version: 1, clientType: "app", url: "https://x", code: "a.b", fingerprint: "f" }).padEnd(40, "A"))).toThrow(/phone/);
     expect(() => decodePairingCode("hello")).toThrow(/not a FamilyFi agent pairing code/);
+  });
+});
+
+describe("MCP API paths", () => {
+  it("reaches only the API and the contract, however the path is spelled", () => {
+    expect(checkedApiPath("/api/v1/rules?groupId=a")).toBe("/api/v1/rules?groupId=a");
+    expect(checkedApiPath("/openapi")).toBe("/openapi");
+    for (const path of ["/api/v1/../../agents.md", "/api/v1/%2e%2e/%2e%2e/login", "//evil.example/api/v1/x", "http://evil.example/api/v1/x", "/openapi/x", "/login"]) {
+      expect(() => checkedApiPath(path)).toThrow(/under \/api\/v1\//);
+    }
   });
 });
 
@@ -81,12 +91,14 @@ describe("MCP protocol", () => {
       serveStdio(server, input, output);
       input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" })}\n`);
       input.write("not json\n");
+      input.write(`${JSON.stringify([{ jsonrpc: "2.0", id: 2, method: "ping" }])}\n`);
       await new Promise((resolve) => setTimeout(resolve, 50));
       // Each answer is sent when it is ready, so the order may differ.
-      expect(lines).toHaveLength(2);
+      expect(lines).toHaveLength(3);
       expect(lines.map((line) => JSON.parse(line))).toEqual(expect.arrayContaining([
         { jsonrpc: "2.0", id: 1, result: {} },
         { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
+        { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Batches are not supported" } },
       ]));
       input.end();
     } finally {
