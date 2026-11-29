@@ -130,7 +130,7 @@ export async function recordDelivered(deviceId: string, credentials: readonly Ed
 }
 
 /**
- * Where cloud assistants reach the MCP address on a route behind Cloudflare Access: a second hostname on the
+ * Where AI assistants reach the MCP address on a route behind Cloudflare Access: a second hostname on the
  * household's own tunnel, behind its own Cloudflare Access application with Managed OAuth. Cloudflare signs the
  * assistant in and forwards a JWT, which FamilyFi checks against the team's keys and the AUD tag
  * (src/server/cloudflare-access-jwt.ts). None of the three is a secret, and phones are never told any of them.
