@@ -784,7 +784,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
   await shot(page, "agent-full-access-remote");
   await page.goto("/pair");
-  await page.getByRole("button", { name: "Connect an agent" }).click();
+  await connectFromMenu(page, "Connect an agent");
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
   await expect(sheet.getByText("Works away from home too.")).toBeVisible();
   await shot(page, "agent-rules-only");
@@ -823,7 +823,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   // A Tailscale route is on the household's own network, out of an assistant's reach.
   transport = "tailscale";
   await page.goto("/pair");
-  await page.getByRole("button", { name: "Connect an agent" }).click();
+  await connectFromMenu(page, "Connect an agent");
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
   await sheet.getByRole("button", { name: "Show prompt" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Tailscale");
