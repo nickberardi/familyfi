@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AGENT_SCOPES, agentPrompt } from "@/lib/agent-prompt";
+import { AGENT_KINDS, AGENT_SCOPES, agentPrompt, HOME_ASSISTANT_ADD_URL } from "@/lib/agent-prompt";
 import { api } from "@/lib/api";
 import { homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { countdown } from "@/lib/connection-routes";
@@ -9,19 +9,23 @@ import { CopyRow } from "@/components/ui/CopyRow";
 import { Segmented } from "@/components/ui/Segmented";
 import { useAppData } from "@/components/AppDataProvider";
 import { usePairingCode } from "@/components/pair/pairing-code-session";
-import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
+import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 
 /**
- * Connect an agent: name it and choose its scope, then show the prompt to paste into it. The prompt
- * carries a single-use pairing code; closing the sheet or making a new one cancels a code nobody claimed.
+ * Connect an agent: Home Assistant, or an AI agent named and given a scope. Home Assistant always has
+ * full access and gets the bare pairing code, with a link that opens its Add FamilyFi screen; an AI
+ * agent gets a prompt to paste. Either code is single-use; closing the sheet or making a new one
+ * cancels a code nobody claimed.
  */
 export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => void; onConnected: () => void }) {
   // An agent acts as whoever connects it, and nothing acts as the built-in admin.
   const recovery = useAppData().session?.kind === "recovery";
+  const [kind, setKind] = useState<"home-assistant" | "ai">("ai");
+  const homeAssistant = kind === "home-assistant";
   const [name, setName] = useState("AI agent");
   const [scope, setScope] = useState<"agent:full" | "agent:readOnly">("agent:full");
   const { issued, state, expired, claimed, remaining, error, busy, generate } = usePairingCode({
-    body: () => ({ clientType: "agent", displayName: name.trim(), scope }),
+    body: () => (homeAssistant ? { clientType: "agent", displayName: "Home Assistant", scope: "agent:full" } : { clientType: "agent", displayName: name.trim(), scope }),
     onClaimed: onConnected,
   });
 
@@ -59,31 +63,47 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
       <SheetFrame
         title="Connect an agent"
         size="form"
-        sub="Makes a prompt for an AI agent on your home network, such as Claude Code or Codex. The agent gets its own access, which you can revoke here. It never sees your password."
+        sub={
+          homeAssistant
+            ? "Makes a code for Home Assistant on your home network. It can block and unblock, answer asks and install updates, and you can revoke it here. It never sees your password."
+            : "Makes a prompt for an AI agent on your home network, such as Claude Code or Codex. The agent gets its own access, which you can revoke here. It never sees your password."
+        }
         onClose={onClose}
         footer={
           <>
             <button type="button" className={CANCEL_BUTTON} onClick={onClose}>
               Cancel
             </button>
-            <button type="button" className={PRIMARY_BUTTON} disabled={busy || recovery || !name.trim()} onClick={() => void generate()}>
-              Show prompt
+            <button type="button" className={PRIMARY_BUTTON} disabled={busy || recovery || (!homeAssistant && !name.trim())} onClick={() => void generate()}>
+              {homeAssistant ? "Show code" : "Show prompt"}
             </button>
           </>
         }
       >
-        <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
-          Agent
-          <input className={FIELD} value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
-        </label>
         <div className="text-[14px] font-semibold text-[var(--ff-muted)]">
-          What it may do
+          Connect
           <div className="mt-1">
-            <Segmented name="What the agent may do" value={scope} segments={AGENT_SCOPES} onChange={setScope} grow />
+            <Segmented name="What to connect" value={kind} segments={AGENT_KINDS} onChange={setKind} grow />
           </div>
-          <p className="mt-1.5 font-normal">{AGENT_SCOPES.find((option) => option.value === scope)?.detail}</p>
-          <p className="mt-1.5 font-normal">No agent can change accounts, gateway settings, remote access or paired devices.</p>
         </div>
+        {homeAssistant ? (
+          <p className="text-[14px] text-[var(--ff-muted)]">Install the FamilyFi integration in Home Assistant first, from its Marketplace.</p>
+        ) : (
+          <>
+            <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
+              Agent
+              <input className={FIELD} value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <div className="text-[14px] font-semibold text-[var(--ff-muted)]">
+              What it may do
+              <div className="mt-1">
+                <Segmented name="What the agent may do" value={scope} segments={AGENT_SCOPES} onChange={setScope} grow />
+              </div>
+              <p className="mt-1.5 font-normal">{AGENT_SCOPES.find((option) => option.value === scope)?.detail}</p>
+            </div>
+          </>
+        )}
+        <p className="text-[14px] text-[var(--ff-muted)]">No agent can change accounts, gateway settings, remote access or paired devices.</p>
         {recoveryNote ?? warning}
         {errorLine}
       </SheetFrame>
@@ -93,11 +113,13 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   return (
     <SheetFrame
       size="form"
-      title={claimed ? "Agent connected" : "Paste this into your agent"}
+      title={claimed ? (homeAssistant ? "Home Assistant connected" : "Agent connected") : homeAssistant ? "Paste this code into Home Assistant" : "Paste this into your agent"}
       sub={
         claimed
           ? `${state?.device?.displayName ?? "The agent"} is connected. It acts as you, within its scope.`
-          : "The agent reads the guide, then connects with the code. This sheet updates when it does."
+          : homeAssistant
+            ? "Open Home Assistant, add FamilyFi, and paste the code. This sheet updates when it connects."
+            : "The agent reads the guide, then connects with the code. This sheet updates when it does."
       }
       onClose={onClose}
       footer={
@@ -123,9 +145,18 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
         </p>
       ) : (
         <>
-          <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
+          {homeAssistant ? (
+            <>
+              <CopyRow label="Pairing code" value={issued.code} testId="agent-code" />
+              <a className={`${SECONDARY_BUTTON} self-start`} href={HOME_ASSISTANT_ADD_URL} target="_blank" rel="noreferrer">
+                Open Home Assistant
+              </a>
+            </>
+          ) : (
+            <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
+          )}
           <p data-testid="agent-address" className="text-[14px] text-[var(--ff-muted)]">
-            The agent connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it under {homeLink}.
+            {kind === "home-assistant" ? "Home Assistant" : "The agent"} connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it under {homeLink}.
           </p>
           {warning}
           <p data-testid="agent-countdown" className="text-[14px] text-[var(--ff-muted)]">

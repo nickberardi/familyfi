@@ -11,6 +11,15 @@ export const AGENT_SCOPES: readonly { value: "agent:full" | "agent:readOnly"; la
   { value: "agent:readOnly", label: "Read only", detail: "Read groups, rules, devices and sync status. It cannot change anything." },
 ];
 
+/** What Connect an agent connects: Home Assistant (always full access, with its own code to paste) or an AI agent. */
+export const AGENT_KINDS: readonly { value: "home-assistant" | "ai"; label: string }[] = [
+  { value: "ai", label: "AI agent" },
+  { value: "home-assistant", label: "Home Assistant" },
+];
+
+/** My Home Assistant's link to add the FamilyFi integration, which opens the person's own Home Assistant. */
+export const HOME_ASSISTANT_ADD_URL = "https://my.home-assistant.io/redirect/config_flow_start/?domain=familyfi";
+
 const SCOPE_LABELS: Record<string, string> = { "app:full": "Full access", "agent:full": "Full access", "app:rulesOnly": "Rules only", "agent:readOnly": "Read only", "me:askOnly": "Asks only" };
 
 /** A scope's name; one this client does not know, from a newer server, is shown as sent. */

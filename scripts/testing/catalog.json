@@ -144,6 +144,12 @@
         "unifi"
       ]
     },
+    "tests/unit/group-card-status.test.ts": {
+      "categories": [
+        "groups",
+        "display"
+      ]
+    },
     "tests/unit/pglite-server.test.ts": {
       "categories": [
         "database",
@@ -600,6 +606,11 @@
       "categories": [
         "contracts",
         "pairing"
+      ]
+    },
+    "tests/integration/group-card-status.test.ts": {
+      "categories": [
+        "contracts"
       ]
     },
     "tests/integration/home-assistant-app.test.ts": {

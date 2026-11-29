@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FamilyFi API
-  version: 2.1.0
+  version: 2.2.0
   # The oldest app API version this server still serves: raised to `version` when a change breaks
   # old apps (oasdiff `breaking`). GET /api/v1/health reports it as `minAppApiVersion`.
   x-min-app: 1.4.0
@@ -811,6 +811,13 @@ paths:
         A child's phone (`me:askOnly`) gets its own group first, then the Things groups shared with
         children (`kidsCanAsk`), each as `GET /groups/{id}` answers it for that phone.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - name: include
+          in: query
+          required: false
+          explode: true
+          schema: { type: array, items: { type: string, enum: [status] } }
+          description: "`status` adds each group's card `status`: what a client that does not draw the card from FamilyFi's own code (such as Home Assistant) shows and does. Ignored for a child's phone."
       responses:
         "200":
           description: Groups
@@ -866,7 +873,14 @@ paths:
         (`kidsCanAsk`), and any other group is 404 for it. On a shared Thing it reads `ask` only when
         the ask is its own child's. A `by` that names the recovery account is null for it.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters: [{ $ref: "#/components/parameters/GroupId" }]
+      parameters:
+        - { $ref: "#/components/parameters/GroupId" }
+        - name: include
+          in: query
+          required: false
+          explode: true
+          schema: { type: array, items: { type: string, enum: [status] } }
+          description: "`status` adds each group's card `status`: what a client that does not draw the card from FamilyFi's own code (such as Home Assistant) shows and does. Ignored for a child's phone."
       responses:
         "200":
           description: Group
@@ -1913,7 +1927,7 @@ paths:
       tags: [Groups, Rules]
       summary: Resume a rule for one group
       description: |
-        Ends a pause for one group alone. 404 when the group does not have the rule. On `internet`, `askId` answers yes to the group's waiting ask to be unblocked (`GroupAsk`, `about: pause`) while only its pause blocks it: an administrator alone (403 `administrator_required` for a Watch, the app's controls or an agent), 409 `ask_closed` when it is no longer waiting, 409 `still_blocked` while a Thing's Block button default blocks it too (the yes is then the card's Unblock). With `askId`, `until` answers it for the time the child asked: the pause takes a break, blocking nothing until then and blocking again after, until its own end (`Suspension.resumesAt`); at or past that end it simply ends. `until` without `askId`, or on any rule but `internet`, is 400 `invalid_request`: a parent's own resume always ends the pause. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it.
+        Ends a pause for one group alone. 404 when the group does not have the rule. On `internet`, `askId` answers yes to the group's waiting ask to be unblocked (`GroupAsk`, `about: pause`) while only its pause blocks it: an administrator alone, in a browser, their app, or an agent with full access acting for them (403 `administrator_required` for a Watch or the app's controls), 409 `ask_closed` when it is no longer waiting, 409 `still_blocked` while a Thing's Block button default blocks it too (the yes is then the card's Unblock). With `askId`, `until` answers it for the time the child asked: the pause takes a break, blocking nothing until then and blocking again after, until its own end (`Suspension.resumesAt`); at or past that end it simply ends. `until` without `askId`, or on any rule but `internet`, is 400 `invalid_request`: a parent's own resume always ends the pause. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -2052,7 +2066,7 @@ paths:
       tags: [Groups, Rules]
       summary: Allow a rule for one group
       description: |
-        Overrides the rule for one group alone. 404 when the group does not have the rule. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it. Same request and errors as `/rules/{id}/allow`, and `askId`: it answers yes to the group's waiting ask for minutes in this rule's window (`GroupAsk`), lifting the rule for the group for those minutes from now (from the window's start when it has not started yet: an ask from the minutes before it, `askAheadMinutes`), or until `until` when given, and never past the end of that window: an administrator alone (403 `administrator_required` otherwise), 409 `not_in_window` when the window is neither on nor starting within `askAheadMinutes`, 409 `ask_closed` when the ask is no longer waiting.
+        Overrides the rule for one group alone. 404 when the group does not have the rule. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it. Same request and errors as `/rules/{id}/allow`, and `askId`: it answers yes to the group's waiting ask for minutes in this rule's window (`GroupAsk`), lifting the rule for the group for those minutes from now (from the window's start when it has not started yet: an ask from the minutes before it, `askAheadMinutes`), or until `until` when given, and never past the end of that window: an administrator alone, or an agent with full access acting for one (403 `administrator_required` otherwise), 409 `not_in_window` when the window is neither on nor starting within `askAheadMinutes`, 409 `ask_closed` when the ask is no longer waiting.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -4648,6 +4662,47 @@ components:
             family group. Set with `PUT /groups/{id}`.
         ask:
           $ref: "#/components/schemas/GroupAsk"
+        status:
+          $ref: "#/components/schemas/GroupCardStatus"
+    GroupCardStatus:
+      type: object
+      additionalProperties: false
+      required: [badge, change, blocked]
+      description: |
+        With `?include=status` only: the group's card as FamilyFi draws it now, for a client that
+        does not draw it from FamilyFi's own code. A yes to a `pause` ask sends what `unblock` says.
+      properties:
+        badge:
+          type: string
+          x-extensible-enum: [online, blocked, unblocked]
+          description: The badge beside the name.
+        line:
+          type: string
+          description: The line under the name, in English; absent when the badge says it all.
+        change:
+          type: string
+          x-extensible-enum: [none, blocked, unblocked]
+          description: "Who changed what the rules normally do: nobody, a block (red), or a lift (green)."
+        blocked:
+          type: boolean
+          description: |
+            The Blocked switch: on exactly while the group's internet is off. Turning it on is
+            `/groups/{id}/rules/internet/pause`, off is `/groups/{id}/unblock`.
+        unblock:
+          type: object
+          additionalProperties: false
+          required: [run]
+          description: Present only while the card's button is Unblock, saying what it sends.
+          properties:
+            run:
+              type: string
+              x-extensible-enum: [unblockNow, unblock, pauseRule]
+              description: |
+                `unblockNow`: only a pause blocks; `/groups/{id}/rules/internet/resume` ends it, or with
+                `askId` and `until` gives it a break. `unblock`: `/groups/{id}/unblock`. `pauseRule`: the
+                Block button default, `/groups/{id}/rules/{ruleId}/pause`.
+            ruleId: { type: string, description: "For `pauseRule`." }
+            name: { type: string, description: "For `pauseRule`: the rule's name." }
     GroupAsk:
       type: object
       additionalProperties: false
