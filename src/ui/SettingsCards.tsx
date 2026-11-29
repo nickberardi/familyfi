@@ -5,13 +5,15 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
-import { ASKS_CARD_COPY, SETTINGS_COPY as COPY, askWaitChoices, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm } from "@/lib/settings-copy";
+import { ASKS_CARD_COPY, HOUSE_AREA_COPY, houseAreaChanged, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm } from "@/lib/settings-copy";
 import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
-import { addFamilyMember, removeLogin, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole } from "@/lib/settings-writes";
+import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole } from "@/lib/settings-writes";
 import { lastSweepAt, relativeSweep } from "@/lib/sync-copy";
+import type { HouseArea } from "@/lib/house-area";
 import type { Account, Group, SyncStatus, UnifiSettings } from "@/lib/types";
 
 import { AddMemberField } from "./AddMemberField";
+import { Button } from "./Button";
 import { AdminControl } from "./AdminControl";
 import { Disclosure } from "./Disclosure";
 import { FormField } from "./FormField";
@@ -135,6 +137,95 @@ export function KeyCard({
         <Text style={[text(14, 20, "muted"), styles.note, { backgroundColor: ui.color("note-fill") }]}>{issuer}</Text>
         {children}
         <Text style={[text(14, 20, "muted"), styles.stored]}>{stored}</Text>
+      </View>
+    </Card>
+  );
+}
+
+/**
+ * Where this house is: a place and a size, which a family's devices use to tell which of its houses
+ * they are at, and the Wi-Fi names FamilyFi read from UniFi, which they use when location can't say.
+ * A server before API 2.2.0 leaves `area` out (`undefined`) and the card is not shown.
+ */
+export function HouseAreaCard({
+  area,
+  wifiNames,
+  mutate,
+  disabled,
+}: {
+  area: HouseArea | null;
+  wifiNames: string[];
+  mutate: Mutate;
+  disabled?: boolean;
+}) {
+  const ui = useUI();
+  const text = useText();
+  const H = HOUSE_AREA_COPY;
+  const [place, setPlace] = useState(housePlaceText(area));
+  const [radius, setRadius] = useState(area?.radiusMeters ?? 200);
+  const key = area ? `${area.latitude},${area.longitude},${area.radiusMeters}` : "";
+  const [shown, setShown] = useState(key);
+  // A saved or reloaded area replaces the draft, as the time zone does; another setting saved does not.
+  if (key !== shown) {
+    setShown(key);
+    setPlace(housePlaceText(area));
+    setRadius(area?.radiusMeters ?? 200);
+  }
+  // Which write is running, so only Save says "Saving…" and both buttons lock meanwhile.
+  const [writing, setWriting] = useState<"save" | "clear" | null>(null);
+  const busy = writing !== null;
+  const parsed = parseHousePlace(place);
+  const typed = place.trim() !== "";
+  const changed = houseAreaChanged(area, place, radius);
+  const size = Platform.OS === "web" ? "md" : "lg";
+  const write = async (next: HouseArea | null) => {
+    setWriting(next ? "save" : "clear");
+    try {
+      await saveHouseArea(mutate, next);
+    } finally {
+      setWriting(null);
+    }
+  };
+  const save = () => {
+    if (!parsed || !changed || disabled || busy) return;
+    // A size-only change keeps the saved place exactly, not as the field rounds it.
+    const samePlace = area && !houseAreaChanged(area, place, area.radiusMeters);
+    void write(samePlace ? { ...area, radiusMeters: radius } : { ...parsed, radiusMeters: radius });
+  };
+  // Clearing loses the saved place, so it asks first.
+  const clear = async () => {
+    if (disabled || busy || !(await ui.confirm({ ...H.clearConfirm, destructive: true }))) return;
+    void write(null);
+  };
+  return (
+    <Card title={H.title} sub={H.sub} testID="settings-house-area">
+      <View style={styles.areaBody}>
+        <FormField label={H.place}>
+          <ui.TextField label={H.place} value={place} onChange={setPlace} placeholder={H.placePlaceholder} onSubmit={save} disabled={disabled} mono testID="settings-house-place" />
+        </FormField>
+        <Text style={[text(14, 20, typed && !parsed ? "danger" : "muted"), styles.areaHint]} aria-live="polite">
+          {typed && !parsed ? H.invalid : H.placeHint}
+        </Text>
+        <View style={[styles.areaRow, styles.wrap]}>
+          <View style={styles.timezoneField}>
+            <FormField label={H.radius}>
+              <ui.Select label={H.radius} value={String(radius)} options={houseRadiusChoices(radius).map((choice) => ({ value: String(choice.value), label: choice.label }))} onChange={(next) => setRadius(Number(next))} disabled={disabled} variant="field" testID="settings-house-radius" />
+            </FormField>
+          </View>
+          <View style={styles.areaButtons}>
+            {area ? <Button kind="quiet" size={size} label={H.clear} onPress={() => void clear()} disabled={disabled || busy} testID="settings-house-clear" /> : null}
+            <Button kind="primary" size={size} label={writing === "save" ? H.saving : H.save} onPress={save} disabled={disabled || busy || !changed} busy={writing === "save"} testID="settings-house-save" />
+          </View>
+        </View>
+      </View>
+      {area ? null : (
+        <View style={[styles.fact, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}>
+          <Text style={text(14, 21, "muted")}>{H.notSet}</Text>
+        </View>
+      )}
+      <View style={[styles.fact, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID="settings-house-wifi">
+        <Text style={[text(14, 21, "muted"), styles.factKey]}>{H.wifi}</Text>
+        <Text style={[text(14, 21, wifiNames.length ? "ink" : "muted"), styles.grow, wifiNames.length ? styles.wifiNames : null]}>{houseWifiLine(wifiNames)}</Text>
       </View>
     </Card>
   );
@@ -377,4 +468,9 @@ const styles = StyleSheet.create({
   memberNote: { marginTop: 2 },
   avatar: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   addRow: { gap: 10, paddingVertical: 12, borderTopWidth: 1 },
+  areaBody: { paddingHorizontal: 18, paddingVertical: 14 },
+  areaHint: { marginTop: 6 },
+  areaRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, marginTop: 12 },
+  areaButtons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 12, flexShrink: 1, marginLeft: "auto" },
+  wifiNames: { textAlign: "right" },
 });
