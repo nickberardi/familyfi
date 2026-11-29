@@ -62,14 +62,14 @@ function byArea(houses: readonly HouseCandidate[], location: NonNullable<HouseSi
 /** The one house broadcasting this Wi-Fi name; none when no house does, or more than one does. */
 function byWifi(houses: readonly HouseCandidate[], wifiName: string): string | null {
   const matching = houses.filter((house) => house.wifiNames.includes(wifiName));
-  return matching.length === 1 ? matching[0].id : null;
+  return matching.length === 1 ? (matching[0]?.id ?? null) : null;
 }
 
 /** The one house whose server answered; between several, the one this network was before. */
 function byServer(houses: readonly HouseCandidate[], answering: readonly string[], remembered: string | null | undefined): string | null {
   const known = new Set(houses.map((house) => house.id));
   const answered = [...new Set(answering)].filter((id) => known.has(id));
-  if (answered.length === 1) return answered[0];
+  if (answered.length === 1) return answered[0] ?? null;
   if (remembered != null && answered.includes(remembered)) return remembered;
   return null;
 }
