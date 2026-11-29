@@ -30,7 +30,7 @@ const SUB = PAIR_COPY.sub;
  * and closing it takes the parameter off the address, so a reload or Back does not open it again.
  * Pairing a device waits for remote access, so that link opens nothing until a route is published.
  */
-export function PairDevicePage({ stores, connect = null }: { stores: readonly AppStore[]; connect?: PairConnectFlow | null }) {
+export function PairDevicePage({ stores, connect = null, demo = false }: { stores: readonly AppStore[]; connect?: PairConnectFlow | null; demo?: boolean }) {
   const { tunnel, setTunnel, routes, phones, remote, forbidden, error, load, run, published, canPair, pairedThrough } = usePairDevice(request);
   const router = useRouter();
   const pathname = usePathname();
@@ -95,6 +95,7 @@ export function PairDevicePage({ stores, connect = null }: { stores: readonly Ap
           testId="home-assistant-store"
           steps={(close) => (
             <HomeAssistantSetupSheet
+              demo={demo}
               onClose={close}
               onConnect={() => {
                 close();

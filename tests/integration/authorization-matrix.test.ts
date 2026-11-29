@@ -239,7 +239,7 @@ const ACCESS: Record<string, Entry> = {
   "POST /api/v1/groups/{id}/unblock/end": { access: "session", devices: CONTROLLERS_AND_WATCH },
   "POST /api/v1/groups/{id}/unblock/extend": { access: "session", devices: CONTROLLERS_AND_WATCH },
   // A child asks for more time on its own group or a shared Thing; a parent's Not now is the web's, the
-  // app's, or an agent's with full access acting for that parent (Home Assistant), never a Watch's.
+  // app's, or Home Assistant's acting for that parent, never a Watch's or an agent's.
   "POST /api/v1/groups/{id}/asks": { access: "child", devices: ["me", "me-watch"] },
   "POST /api/v1/groups/{id}/asks/{askId}/decline": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },
   "GET /api/v1/settings/export": { access: "administrator" },
@@ -249,8 +249,8 @@ const ACCESS: Record<string, Entry> = {
   "GET /api/v1/settings/unifi": { access: "session" },
   "PUT /api/v1/settings/unifi": { access: "session" },
   "POST /api/v1/settings/unifi/test": { access: "session" },
-  // An agent with full access reads whether the installer is set up and installs (Home Assistant's
-  // Install); the schedule and Check now stay the administrator's.
+  // Home Assistant reads whether the installer is set up and installs (its Install); no agent does,
+  // and the schedule and Check now stay the administrator's.
   "GET /api/v1/settings/update": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },
   "POST /api/v1/settings/update/check": { access: "administrator" },
   "POST /api/v1/settings/update/install": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },

@@ -309,6 +309,16 @@ describe("asking for more time", () => {
     expect(await askOf(await decline(agent, emma.id, next.id))).toMatchObject({ state: "no", by: { name: "Household admin" } });
   });
 
+  it("refuses a yes by the ask's id from an agent, even one with full access", async () => {
+    const agent = bearer((await pairAgent(admin)).token);
+    await verb(pauseRoute, "pause", admin, emma.id, "internet");
+    const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+    const yes = await verb(resumeRoute, "resume", agent, emma.id, "internet", { askId: waiting.id });
+    expect(yes.status).toBe(403);
+    expect(await errorCode(yes)).toBe("administrator_required");
+    expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe("waiting");
+  });
+
   it("refuses a parent's Not now from any agent, even one with full access", async () => {
     await verb(pauseRoute, "pause", admin, emma.id, "internet");
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
@@ -513,7 +523,7 @@ describe("asking for more time", () => {
     const homework = await windowRule(emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
     const parent = await adminSession();
-    for (const device of [{ clientType: "app-watch", scope: "app:rulesOnly" }, { clientType: "app-controls", scope: "app:rulesOnly" }, { clientType: "agent", scope: "agent:readOnly" }]) {
+    for (const device of [{ clientType: "app-watch", scope: "app:rulesOnly" }, { clientType: "app-controls", scope: "app:rulesOnly" }, { clientType: "agent", scope: "agent:full" }, { clientType: "agent", scope: "agent:readOnly" }]) {
       await expect(liftGroupRule({ ...parent, device }, "allow", { groupId: emma.id, ruleId: homework.id }, { askId: waiting.id })).rejects.toMatchObject({ status: 403 });
     }
     // The window was moved to later since the child asked: a yes by id would have no end, so it is refused and the ask left waiting.
