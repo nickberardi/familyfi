@@ -1,10 +1,13 @@
 package expo.modules.familyfitransport
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import android.util.Base64
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -57,6 +60,23 @@ class FamilyfiTransportModule : Module() {
     Name("FamilyfiTransport")
 
     Events("onNetwork")
+
+    /**
+     * The name of the Wi-Fi the phone is on, which tells a family's houses apart (familyfi
+     * `house-detect`). Android gives it only once the user allowed precise location; otherwise, and
+     * off Wi-Fi, null. A name that is not UTF-8 comes back as Android's unquoted hex, which matches no
+     * name a house lists, so the Wi-Fi step passes.
+     */
+    AsyncFunction("wifiName") {
+      val context = appContext.reactContext ?: return@AsyncFunction null
+      if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return@AsyncFunction null
+      val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return@AsyncFunction null
+      // A refused read (a permission taken away while the app runs) answers null, like no Wi-Fi.
+      @Suppress("DEPRECATION")
+      val ssid = (try { wifi.connectionInfo?.ssid } catch (_: SecurityException) { null }) ?: return@AsyncFunction null
+      val name = ssid.removeSurrounding("\"")
+      if (name.isEmpty() || ssid == WifiManager.UNKNOWN_SSID) null else name
+    }
 
     OnCreate {
       val manager = appContext.reactContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager

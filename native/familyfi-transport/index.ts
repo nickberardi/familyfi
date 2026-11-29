@@ -15,6 +15,12 @@ type NativeTransport = {
   network(): DeviceNetwork;
   /** Each change of network. */
   addListener(event: "onNetwork", listener: (network: DeviceNetwork) => void): Subscription;
+  /**
+   * The name of the Wi-Fi the device is on, or null off Wi-Fi or until the user allows location
+   * (the app declares ACCESS_FINE_LOCATION on Android, precise location being needed there, and iOS
+   * needs the Access Wi-Fi Information entitlement). Never sent anywhere.
+   */
+  wifiName(): Promise<string | null>;
   request(request: TransportRequest): Promise<TransportResponse>;
   /** base64url SHA-256 of a DER certificate's SubjectPublicKeyInfo: its pin. For the pin vectors. */
   spkiPin(certificateBase64: string): string;

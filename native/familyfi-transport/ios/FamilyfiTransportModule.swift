@@ -2,6 +2,8 @@ import CryptoKit
 import ExpoModulesCore
 import Foundation
 import Network
+// Only the hotspot class: NetworkExtension also has an older NWPath, which would shadow Network's.
+import class NetworkExtension.NEHotspotNetwork
 import Security
 
 /// HTTPS to one household route. A pinned route trusts only a leaf certificate whose SPKI SHA-256
@@ -28,6 +30,17 @@ public class FamilyfiTransportModule: Module {
     /// The network the phone is on now (familyfi `DeviceNetwork`), for the session's route order.
     Function("network") { () -> [String: String] in
       DeviceNetwork.shared.current
+    }
+
+    /// The name of the Wi-Fi the phone is on, which tells a family's houses apart (familyfi
+    /// `house-detect`). iOS gives it only to an app with the Access Wi-Fi Information entitlement
+    /// whose user allowed location; otherwise, and off Wi-Fi, null. The iPad app on a Mac gets null
+    /// too, which the waterfall reads as no Wi-Fi.
+    AsyncFunction("wifiName") { (promise: Promise) in
+      NEHotspotNetwork.fetchCurrent { network in
+        let name = network?.ssid ?? ""
+        promise.resolve(name.isEmpty ? nil : name)
+      }
     }
 
     AsyncFunction("request") { (options: TransportRequest, promise: Promise) in
@@ -138,7 +151,7 @@ private final class DeviceNetwork: @unchecked Sendable {
     monitor.start(queue: DispatchQueue(label: "com.getfamilyfi.transport.network"))
   }
 
-  private static func describe(_ path: NWPath) -> [String: String] {
+  private static func describe(_ path: Network.NWPath) -> [String: String] {
     guard path.status == .satisfied else { return ["kind": "other"] }
     if path.usesInterfaceType(.other) { return ["kind": "other"] }
     if path.usesInterfaceType(.wifi) || path.usesInterfaceType(.wiredEthernet) {
