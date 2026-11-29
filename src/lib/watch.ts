@@ -160,7 +160,7 @@ export function watchHouses<T extends WatchHouse>(houses: readonly T[], current:
   const ids = houses.map((house) => house.houseId);
   if (new Set(ids).size !== ids.length) throw new Error("A watch is set up once at each house.");
   const ordered = [...houses.filter((house) => house.houseId === main), ...houses.filter((house) => house.houseId !== main)];
-  return { v: 2, current: current ?? main ?? ordered[0].houseId, main, houses: ordered };
+  return { v: 2, current: current ?? main ?? ordered[0]!.houseId, main, houses: ordered };
 }
 
 /** `watchHouses` for each house's provisioning, which must all be for the same watch. */

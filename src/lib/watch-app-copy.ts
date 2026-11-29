@@ -81,7 +81,7 @@ export function watchShownHouse(
   if (houseIds.length === 0) return null;
   if (choice && choice.phoneHouseId === phoneHouseId && houseIds.includes(choice.houseId)) return { houseId: choice.houseId, follows: "watch" };
   if (houseIds.includes(phoneHouseId)) return { houseId: phoneHouseId, follows: "phone" };
-  return { houseId: houseIds[0], follows: "first" };
+  return { houseId: houseIds[0]!, follows: "first" };
 }
 
 /**
