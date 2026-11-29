@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FamilyFi API
-  version: 2.1.0
+  version: 2.2.0
   # The oldest app API version this server still serves: raised to `version` when a change breaks
   # old apps (oasdiff `breaking`). GET /api/v1/health reports it as `minAppApiVersion`.
   x-min-app: 1.4.0
@@ -3706,13 +3706,13 @@ components:
           oneOf: [{ $ref: "#/components/schemas/HouseArea" }, { type: "null" }]
           description: >-
             The house's area, which phones use to tell which of a family's houses they are at; null
-            until an administrator sets it. Given to a browser and the full app only; older servers leave it out.
+            until an administrator sets it. Given to a browser and the full app only; servers before API 2.2.0 leave it out.
         wifiNames:
           type: array
           items: { type: string }
           description: >-
             The house's Wi-Fi names as the last network checkup read them from UniFi; empty until it
-            has. Given to a browser and the full app only; older servers leave it out.
+            has. Given to a browser and the full app only; servers before API 2.2.0 leave it out.
     HouseArea:
       type: object
       additionalProperties: false
@@ -4207,7 +4207,7 @@ components:
       description: >-
         Which house this server is, for a phone or Watch paired with more than one family house (each
         runs its own FamilyFi): its area, its Wi-Fi names, and its address on the home network.
-        Older servers leave it out.
+        Servers before API 2.2.0 leave it out.
       properties:
         timezone: { type: string }
         area:
