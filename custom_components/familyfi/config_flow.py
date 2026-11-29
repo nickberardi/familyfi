@@ -121,7 +121,7 @@ class FamilyFiConfigFlow(ConfigFlow, domain=DOMAIN):
 
         try:
             for message in await get_supervisor_client(self.hass).discovery.list():
-                if message.service == DOMAIN and message.addon == self._app_slug and message.config.get("code"):
+                if message.service == DOMAIN and self._app_slug in (None, message.addon) and message.config.get("code"):
                     return message.config["code"]
         except Exception:  # noqa: BLE001 - any Supervisor failure falls back to the code discovery carried
             _LOGGER.debug("Could not read the FamilyFi app's current announcement", exc_info=True)
@@ -156,7 +156,24 @@ class FamilyFiConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
         """The sign-in ended (disconnected, unused 90 days, or a backup restored an older one)."""
+        if entry_data.get(CONF_FROM_APP):
+            return await self.async_step_reauth_app()
         return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_app(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The FamilyFi app announces a new code once Home Assistant's sign-in ends: one click takes it."""
+        entry = self._get_reauth_entry()
+        if user_input is not None:
+            self._from_app = True
+            code = await self._app_code_now()
+            if code:
+                data, errors = await self._pair(code, url=entry.data[CONF_URL])
+                if not errors:
+                    return self.async_update_reload_and_abort(entry, data_updates=data)
+            # Not announced yet (the app announces within five minutes), or refused: paste one instead.
+            return await self.async_step_reauth_confirm()
+        self._set_confirm_only()
+        return self.async_show_form(step_id="reauth_app", description_placeholders={"name": entry.title})
 
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """A new code signs Home Assistant in again, keeping its entities."""

@@ -39,6 +39,10 @@
         "data": {
           "pairing_code": "Pairing code"
         }
+      },
+      "reauth_app": {
+        "title": "Connect FamilyFi again",
+        "description": "Home Assistant was disconnected from {name}, the FamilyFi app: a backup may have brought back an older sign-in. Choose Submit to connect it again as before."
       }
     },
     "error": {

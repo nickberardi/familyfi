@@ -108,3 +108,21 @@ async def test_a_new_address_for_the_same_household(hass: HomeAssistant, familyf
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"url": "http://familyfi.local:7001/"})
     assert result["reason"] == "reconfigure_successful"
     assert entry.data["url"] == URL
+
+
+async def test_the_app_reconnects_on_one_click(hass: HomeAssistant, familyfi: Household, entry) -> None:
+    hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_FROM_APP: True})
+    result = await entry.start_reauth_flow(hass)
+    assert result["step_id"] == "reauth_app"
+    with supervisor_with(pairing_code(APP_URL)):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+
+
+async def test_the_app_without_a_new_code_asks_for_one(hass: HomeAssistant, familyfi: Household, entry) -> None:
+    hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_FROM_APP: True})
+    result = await entry.start_reauth_flow(hass)
+    with supervisor_with(None):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "reauth_confirm"

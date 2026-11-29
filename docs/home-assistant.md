@@ -27,12 +27,15 @@ does. Phones on the home network pair with it as they would with any FamilyFi.
 
 **Updates.** Home Assistant offers each FamilyFi release once it is promoted to `latest`, and
 installs it from **Settings → Updates**. FamilyFi's own installer (Watchtower) is not part of the
-app.
+app, and Checkup leaves newer releases to Home Assistant.
+
+If Home Assistant's sign-in ends (a restored Home Assistant backup brings back a used sign-in), the
+app announces a new code within five minutes. Home Assistant asks to connect FamilyFi again under
+**Settings → Devices & services**, and one click takes that code.
 
 **Backups.** Home Assistant's backups include the app. Home Assistant stops FamilyFi for the few
 seconds a backup takes, so its database is copied whole; the gateway keeps every rule in force
-meanwhile. Restoring a backup brings the household back as it was then, and signs Home Assistant out
-of FamilyFi if it renewed its sign-in since: paste a new code when Home Assistant asks.
+meanwhile. Restoring a backup brings the household back as it was then.
 
 ## Install the integration
 
@@ -45,8 +48,8 @@ With the FamilyFi app, Home Assistant then finds FamilyFi on its own. For Family
 computer, add the integration under **Settings → Devices & services → Add integration → FamilyFi**:
 
 1. In FamilyFi, sign in as yourself (not the recovery admin) on the home network, open **Pair
-   Device**, choose **Connect an agent**, and pick **Full access**.
-2. Paste the pairing code into Home Assistant.
+   Device**, choose **Connect an agent**, then **Home Assistant**, and **Show code**.
+2. **Open Home Assistant** adds FamilyFi there; paste the pairing code into it.
 
 Home Assistant connects as an agent acting for you. It works on the home network only: FamilyFi
 refuses agents over remote access. Removing the integration disconnects it from FamilyFi, and
@@ -70,7 +73,12 @@ Checkup**, Checkup's notes, and FamilyFi's update when FamilyFi runs on its own 
 **Actions**, each on a group's Blocked switch: `familyfi.pause` and `familyfi.unblock` (for a time
 or until someone changes it), `familyfi.extend` and `familyfi.resume` a pause,
 `familyfi.allow_rule` lifts one rule for the group, and `familyfi.answer_ask` and
-`familyfi.decline_ask` answer a person's ask as you would in the FamilyFi app.
+`familyfi.decline_ask` answer a person's ask as you would in the FamilyFi app: a yes sends what the
+group card's **Unblock** sends now. Give them `ask_id` to answer only that ask, as the phone
+blueprint does, so an old notification never answers a newer one.
+
+The **Status** sensor and the **Blocked** switch show the card as FamilyFi draws it, which needs
+FamilyFi 2.2.0 or later; with an older FamilyFi, Repairs asks you to update it.
 
 **Repairs.** Each problem Checkup finds is a repair in **Settings → Repairs**, with a link to Checkup.
 It goes away when Checkup no longer finds it; dismiss or fix it in FamilyFi.
@@ -81,7 +89,7 @@ These blueprints send FamilyFi to your phone through the Home Assistant app:
 
 | Blueprint | |
 | --- | --- |
-| [Asks on your phone](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fnickberardi%2Ffamilyfi%2Fblob%2Fmain%2Fhome-assistant%2Fblueprints%2Fautomation%2Ffamilyfi%2Fask.yaml) | A person's ask, with **30 minutes**, **1 hour** and **Not now**. |
+| [Asks on your phone](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fnickberardi%2Ffamilyfi%2Fblob%2Fmain%2Fhome-assistant%2Fblueprints%2Fautomation%2Ffamilyfi%2Fask.yaml) | A person's ask, with **30 minutes**, **1 hour** and **Not now**. It leaves your phone once the ask is answered anywhere. |
 | [Checkup problems on your phone](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fnickberardi%2Ffamilyfi%2Fblob%2Fmain%2Fhome-assistant%2Fblueprints%2Fautomation%2Ffamilyfi%2Fcheckup.yaml) | A new Checkup problem, opening Repairs. |
 | [Update on your phone](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fnickberardi%2Ffamilyfi%2Fblob%2Fmain%2Fhome-assistant%2Fblueprints%2Fautomation%2Ffamilyfi%2Fupdate.yaml) | A newer FamilyFi, opening Updates. |
 

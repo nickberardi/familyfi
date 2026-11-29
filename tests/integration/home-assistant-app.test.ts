@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/server/db";
+import { recordUpdateFinding } from "@/server/checkup";
 import { announceToHomeAssistant, runsAsHomeAssistantApp } from "@/server/home-assistant-app";
 import { resetDatabase } from "../helpers/db";
 import { claimInvite, decodePairingCode, pairingAdmin } from "../helpers/pairing";
@@ -36,6 +37,20 @@ describe("FamilyFi as a Home Assistant app", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("leaves a newer release out of Checkup, since Home Assistant offers it", async () => {
+    const update = {
+      status: "ok" as const, available: true, currentVersion: "2.1.0", latestVersion: "2.2.0",
+      releaseUrl: null, releaseNotes: null, checkedAt: null, lastSuccessfulAt: null, error: null,
+    };
+    vi.stubEnv("FAMILYFI_HOME_ASSISTANT_APP", "1");
+    await recordUpdateFinding(update);
+    expect(await prisma().checkupFinding.count({ where: { key: "update_available" } })).toBe(0);
+    vi.unstubAllEnvs();
+    await recordUpdateFinding(update);
+    expect(await prisma().checkupFinding.count({ where: { key: "update_available" } })).toBe(1);
   });
 
   it("runs only inside the app, which sets its switch and gets a Supervisor token", () => {
@@ -97,5 +112,17 @@ describe("FamilyFi as a Home Assistant app", () => {
     await prisma().pairedDevice.update({ where: { id: deviceId }, data: { revokedAt: new Date() } });
     expect(await announceToHomeAssistant({ stateFile, now: later })).toBe("announced");
     expect(discoveries(calls).filter((call) => call.method === "POST")).toHaveLength(2);
+  });
+
+  it("announces again once Home Assistant's sign-in has ended, as a restored backup ends it", async () => {
+    const calls = fakeSupervisor();
+    await pairingAdmin();
+    await announceToHomeAssistant({ stateFile });
+    const issued = decodePairingCode((discoveries(calls)[0].body as { config: { code: string } }).config.code);
+    const deviceId = ((await (await claimInvite(issued, "Home Assistant")).json()) as { device: { id: string } }).device.id;
+    const later = new Date(Date.now() + 60 * 60_000);
+    expect(await announceToHomeAssistant({ stateFile, now: later })).toBe("paired-or-waiting");
+    await prisma().session.updateMany({ where: { deviceId }, data: { revokedAt: new Date() } });
+    expect(await announceToHomeAssistant({ stateFile, now: later })).toBe("announced");
   });
 });

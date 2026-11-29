@@ -189,10 +189,13 @@ export async function recordDriftFindings(now = new Date()): Promise<void> {
  * A newer FamilyFi release as a Checkup problem, as the update check last answered: GitHub is asked
  * hourly, apart from the checkup, so Checkup and its badge bring the row up to date when they are read.
  * Writes only when the answer changed. A check that could not answer leaves the row as it was,
- * unless FamilyFi has since been updated: a row recorded on another release is gone.
+ * unless FamilyFi has since been updated: a row recorded on another release is gone. Never inside
+ * the Home Assistant app, whose updates Home Assistant offers.
  */
 export async function recordUpdateFinding(update: UpdateCheck = getUpdateCheckSnapshot(), now = new Date()): Promise<void> {
-  const findings = updateFindings(update);
+  // Inside the Home Assistant app, Home Assistant offers each release once the app's own version
+  // moves, which is after GitHub has it: a problem here would name an update nobody can install yet.
+  const findings = process.env.FAMILYFI_HOME_ASSISTANT_APP === "1" ? [] : updateFindings(update);
   const stored = await prisma().checkupFinding.findUnique({ where: { key: "update_available" }, select: { subject: true, details: true } });
   if (!findings) {
     if (stored && (stored.details as CheckupDetails).currentVersion !== update.currentVersion) {
