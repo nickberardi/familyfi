@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AGENT_KINDS, AGENT_SCOPES, agentPrompt, HOME_ASSISTANT_ADD_URL } from "@/lib/agent-prompt";
+import { AGENT_KINDS, AGENT_SCOPES, agentPrompt, HOME_ASSISTANT_ADD_URL, HOME_ASSISTANT_MARKETPLACE_URL } from "@/lib/agent-prompt";
 import { api } from "@/lib/api";
 import { homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { countdown } from "@/lib/connection-routes";
 import { CopyRow } from "@/components/ui/CopyRow";
+import { Icon } from "@/components/ui/Icon";
 import { Segmented } from "@/components/ui/Segmented";
 import { useAppData } from "@/components/AppDataProvider";
 import { usePairingCode } from "@/components/pair/pairing-code-session";
-import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
+import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 
 /**
  * Connect an agent: Home Assistant, or an AI agent named and given a scope. Home Assistant always has
@@ -45,6 +46,14 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
     </p>
   ) : null;
 
+  // A link out to Home Assistant: accent text with the out-arrow, since it opens another site in a new tab.
+  const outLink = (href: string, label: string, testId: string) => (
+    <a href={href} target="_blank" rel="noreferrer" data-testid={testId} className="inline-flex items-center gap-1 font-semibold text-[var(--ff-accent)]">
+      {label}
+      <Icon name="arrow-square-out" size={14} />
+    </a>
+  );
+
   const recoveryNote = recovery ? (
     <p data-testid="agent-recovery-note" role="status" className="rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 text-[14px]">
       <span className="font-semibold">Sign in as yourself to connect an agent.</span> An agent acts as the adult who connects it, and nothing
@@ -65,7 +74,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
         size="form"
         sub={
           homeAssistant
-            ? "Makes a code for Home Assistant on your home network. It can block and unblock, answer asks and install updates, and you can revoke it here. It never sees your password."
+            ? "Makes a code for Home Assistant on your home network. It has full access: it can block and unblock, answer asks and install updates, and you can revoke it here. It never sees your password."
             : "Makes a prompt for an AI agent on your home network, such as Claude Code or Codex. The agent gets its own access, which you can revoke here. It never sees your password."
         }
         onClose={onClose}
@@ -81,13 +90,15 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
         }
       >
         <div className="text-[14px] font-semibold text-[var(--ff-muted)]">
-          Connect
+          What to connect
           <div className="mt-1">
             <Segmented name="What to connect" value={kind} segments={AGENT_KINDS} onChange={setKind} grow />
           </div>
         </div>
         {homeAssistant ? (
-          <p className="text-[14px] text-[var(--ff-muted)]">Install the FamilyFi integration in Home Assistant first, from its Marketplace.</p>
+          <p className="text-[14px] text-[var(--ff-muted)]">
+            Install the FamilyFi integration in Home Assistant first: {outLink(HOME_ASSISTANT_MARKETPLACE_URL, "FamilyFi in the Marketplace", "agent-ha-marketplace")}
+          </p>
         ) : (
           <>
             <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
@@ -118,7 +129,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
         claimed
           ? `${state?.device?.displayName ?? "The agent"} is connected. It acts as you, within its scope.`
           : homeAssistant
-            ? "Open Home Assistant, add FamilyFi, and paste the code. This sheet updates when it connects."
+            ? "Open Home Assistant, add FamilyFi and paste the code. This sheet updates when it connects."
             : "The agent reads the guide, then connects with the code. This sheet updates when it does."
       }
       onClose={onClose}
@@ -148,15 +159,13 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           {homeAssistant ? (
             <>
               <CopyRow label="Pairing code" value={issued.code} testId="agent-code" />
-              <a className={`${SECONDARY_BUTTON} self-start`} href={HOME_ASSISTANT_ADD_URL} target="_blank" rel="noreferrer">
-                Open Home Assistant
-              </a>
+              <p className="text-[14px]">{outLink(HOME_ASSISTANT_ADD_URL, "Open Home Assistant", "agent-ha-open")}</p>
             </>
           ) : (
             <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
           )}
           <p data-testid="agent-address" className="text-[14px] text-[var(--ff-muted)]">
-            {kind === "home-assistant" ? "Home Assistant" : "The agent"} connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it under {homeLink}.
+            {homeAssistant ? "Home Assistant" : "The agent"} connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it under {homeLink}.
           </p>
           {warning}
           <p data-testid="agent-countdown" className="text-[14px] text-[var(--ff-muted)]">

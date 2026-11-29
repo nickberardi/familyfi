@@ -683,6 +683,24 @@ test("Home access suggests this address, saves a home network address, and agent
   }
 });
 
+test("Connect an agent makes Home Assistant a full-access code with links to Home Assistant", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page, "nick");
+  await page.goto("/pair");
+  await page.getByRole("button", { name: "Connect an agent" }).click();
+  const sheet = page.getByRole("dialog", { name: "Connect an agent" });
+  await sheet.getByRole("button", { name: "Home Assistant" }).click();
+  // Home Assistant is always named and always has full access: neither field shows.
+  await expect(sheet.getByLabel("Agent")).toHaveCount(0);
+  await expect(sheet.getByTestId("agent-ha-marketplace")).toHaveAttribute("href", /marketplace_repository/);
+  await shot(page, "agent-home-assistant");
+  await sheet.getByRole("button", { name: "Show code" }).click();
+  const code = (await page.getByTestId("agent-code").textContent())?.trim() ?? "";
+  expect(decodePairingCode(code).payload).toMatchObject({ clientType: "agent" });
+  await expect(page.getByTestId("agent-ha-open")).toHaveAttribute("href", /config_flow_start\/\?domain=familyfi/);
+  await expect(page.getByTestId("agent-address")).toContainText("Home Assistant connects at");
+  await shot(page, "agent-home-assistant-code");
+});
+
 test("Home access warns, and agent codes are still issued, when FamilyFi was opened at a public address and none is saved", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page, "nick");
   // Stands in for a browser that reached FamilyFi through an authenticating proxy on a public name.

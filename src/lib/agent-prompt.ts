@@ -20,6 +20,9 @@ export const AGENT_KINDS: readonly { value: "home-assistant" | "ai"; label: stri
 /** My Home Assistant's link to add the FamilyFi integration, which opens the person's own Home Assistant. */
 export const HOME_ASSISTANT_ADD_URL = "https://my.home-assistant.io/redirect/config_flow_start/?domain=familyfi";
 
+/** My Home Assistant's link to the FamilyFi integration in the person's Home Assistant Marketplace. */
+export const HOME_ASSISTANT_MARKETPLACE_URL = "https://my.home-assistant.io/redirect/marketplace_repository/?owner=nickberardi&repository=familyfi&category=integration";
+
 const SCOPE_LABELS: Record<string, string> = { "app:full": "Full access", "agent:full": "Full access", "app:rulesOnly": "Rules only", "agent:readOnly": "Read only", "me:askOnly": "Asks only" };
 
 /** A scope's name; one this client does not know, from a newer server, is shown as sent. */
