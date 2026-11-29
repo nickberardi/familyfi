@@ -58,7 +58,7 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | GET | `/api/v1/connection/identity` | Public household identity for pairing; never returns a credential or UniFi state |
 | GET | `/api/v1/connection` | Authenticated endpoint manifest, FamilyFi-to-UniFi status, the account's last attributed change, and `house`: which house this server is ([more than one house](#more-than-one-house)) |
 | GET/POST | `/api/v1/connection/endpoints` | Every saved route with its `kind` (`quick`, `domain`, `own`), and whether Cloudflare Access guards it (`edgeAuth`, `edgeTokenVersion`), with its `assistant` address when it [lets assistants in](#behind-cloudflare-access). POST adds a route the household runs; publish it through `/connection/tunnel` |
-| PUT/DELETE | `/api/v1/connection/endpoints/{id}` | Update or remove a route the household runs. A write-only `serviceToken` puts an `own` `cloudflare` route behind Cloudflare Access (a different token replaces it); `edgeAuth: none` turns Access off; `assistant` (`url`, `teamDomain`, `aud`) [lets Claude and ChatGPT in](#behind-cloudflare-access) at a second hostname, `null` clears it and leaving it out keeps it, and a malformed one is 400 `invalid_request`; any other route is 409 `access_unsupported` for either. A duplicate address is 409 `endpoint_exists`; deleting a route while an unclaimed pairing uses it is 409 `endpoint_in_use`; a `quick` or `domain` route is 409 `managed_route`. Deleting the published route turns remote access off. Any update clears the route's reachability evidence |
+| PUT/DELETE | `/api/v1/connection/endpoints/{id}` | Update or remove a route the household runs. A write-only `serviceToken` puts an `own` `cloudflare` route behind Cloudflare Access (a different token replaces it); `edgeAuth: none` turns Access off; `assistant` (`url`, `teamDomain`, `aud`) [lets Claude, ChatGPT, Grok and Grok Bot in](#behind-cloudflare-access) at a second hostname, `null` clears it and leaving it out keeps it, and a malformed one is 400 `invalid_request`; any other route is 409 `access_unsupported` for either. A duplicate address is 409 `endpoint_exists`; deleting a route while an unclaimed pairing uses it is 409 `endpoint_in_use`; a `quick` or `domain` route is 409 `managed_route`. Deleting the published route turns remote access off. Any update clears the route's reachability evidence |
 | POST | `/api/v1/connection/endpoints/{id}/check` | Checks from home whether a route the household runs answers as this FamilyFi: it requests the route's `/api/v1/connection/identity` with the route's own trust and Access token and compares `instanceId`. Stores and returns `reachability`; a `quick` or `domain` route is 409 `managed_route` |
 | GET/PUT | `/api/v1/connection/tunnel` | Remote access: publish one route — `off`, `quick`, or `named` with a `hostname` (FamilyFi's Cloudflare tunnel on your domain) or an `endpointId` (a route you run). Every other route is turned off. A published route you run always reports `status: running`; `reachability` says whether it works: `reachedAt`, the last request the remote-access port answered through it (written at most once a minute), and FamilyFi's own last check (`checkedAt`, `result`, `message`), run once on publish and on request. Publishing again clears it. Clients never show such a route as on without that evidence |
 | POST | `/api/v1/paired/invites` | Invite a device to join. An administrator invites a phone, tablet or Mac (`clientType: app`; its route, the administrator it signs in as; five minutes) a child's phone (`clientType: me`; its route and `personId`; five minutes), or an agent (`clientType: agent`, `scope`; fifteen minutes, home network only) and gets a single-use `code`. With `?claim=true`, a signed-in paired app invites and claims its Watch, or its own sign-in for Siri and shortcuts (`clientType: app-controls`), in one call, and FamilyFi Me on a child's phone its own Watch (`clientType: me-watch`) |
@@ -458,7 +458,7 @@ access.
 #### MCP address
 
 An assistant that connects from its own cloud (custom connectors in Claude,
-ChatGPT's developer mode, Grok Bot's remote MCP servers) cannot run a server on the household's
+ChatGPT's developer mode, Grok's custom connectors, Grok Bot's remote MCP servers) cannot run a server on the household's
 computer, so FamilyFi serves the same tools at `POST /api/v1/mcp`, MCP's
 [streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
 transport answered as JSON, through remote access. Its sign-in is
@@ -518,8 +518,9 @@ Managed OAuth. Cloudflare signs the assistant in there and forwards each call wi
   one renewal at a time per identity, keeping the bearer in memory only, and calls the API as it.
 - `disconnect`, or revoking the agent (or what paired it) on Pair Device, deletes the link; the
   identity can then connect again with a new code.
-- The link is per Cloudflare identity, not per assistant: the same adult signed in to Claude and
-  ChatGPT through the same team shares one agent, and `disconnect` from either ends it for both.
+- The link is per Cloudflare identity, not per assistant: the same adult signed in to more than one
+  assistant (Claude and Grok, say) through the same team shares one agent, and `disconnect` from any
+  of them ends it for all.
 
 ### Client types and device scopes
 

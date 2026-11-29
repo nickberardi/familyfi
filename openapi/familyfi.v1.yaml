@@ -3893,7 +3893,7 @@ components:
         enabled: { type: boolean }
         assistant:
           $ref: "#/components/schemas/RouteAssistant"
-          description: "Where Claude or ChatGPT reach the MCP address on this route, through Cloudflare Access. In the endpoints list for administrators only, and only when set; never in a pairing claim or signed manifest. Servers before API 2.2.0 leave it out."
+          description: "Where Claude, ChatGPT, Grok or Grok Bot reach the MCP address on this route, through Cloudflare Access. In the endpoints list for administrators only, and only when set; never in a pairing claim or signed manifest. Servers before API 2.2.0 leave it out."
     RouteAssistant:
       type: object
       additionalProperties: false
@@ -3931,7 +3931,7 @@ components:
             clientSecret: { type: string, minLength: 1, maxLength: 512 }
         assistant:
           oneOf: [{ $ref: "#/components/schemas/RouteAssistant" }, { type: "null" }]
-          description: "Lets Claude and ChatGPT reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`); `null` clears it, and leaving it out keeps it. Added in API 2.2.0."
+          description: "Lets Claude, ChatGPT, Grok and Grok Bot reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`); `null` clears it, and leaving it out keeps it. Added in API 2.2.0."
     ConnectionEndpointUpdate:
       type: object
       additionalProperties: false
@@ -3955,7 +3955,7 @@ components:
             clientSecret: { type: string, minLength: 1, maxLength: 512 }
         assistant:
           oneOf: [{ $ref: "#/components/schemas/RouteAssistant" }, { type: "null" }]
-          description: "Lets Claude and ChatGPT reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`); `null` clears it, and leaving it out keeps it. Added in API 2.2.0."
+          description: "Lets Claude, ChatGPT, Grok and Grok Bot reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`); `null` clears it, and leaving it out keeps it. Added in API 2.2.0."
     RemoteAccess:
       type: object
       additionalProperties: false
