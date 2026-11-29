@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLIENT_TYPES, CLIENT_SCOPE_VALUES } from "@/lib/client-type";
-import { deviceRouteAllowed, isFullApp, isValidScope } from "@/server/device-scope";
+import { deviceRouteAllowed, isFullAgent, isFullApp, isValidScope } from "@/server/device-scope";
 
 function allowed(clientType: string, scope: string, method: string, path: string) {
   return deviceRouteAllowed({ clientType, scope, method, path, deviceId: "device-1" });
@@ -34,6 +34,14 @@ const NEVER_FOR_AGENTS: [string, string][] = [
   ["DELETE", "/api/v1/paired/devices/device-1/push"],
   ["GET", "/api/v1/paired/devices/device-1/alerts"],
   ["PUT", "/api/v1/paired/devices/device-1/alerts"],
+  ["PUT", "/api/v1/settings/update/schedule"],
+  ["POST", "/api/v1/settings/update/check"],
+];
+/** A parent's answers to an ask, and installing an update: an agent with full access, acting for that parent (Home Assistant). */
+const PARENT_FOR_FULL_AGENTS: [string, string][] = [
+  ["POST", "/api/v1/groups/g1/asks/a1/decline"],
+  ["GET", "/api/v1/settings/update"],
+  ["POST", "/api/v1/settings/update/install"],
 ];
 
 describe("device scopes", () => {
@@ -114,11 +122,20 @@ describe("device scopes", () => {
     for (const path of ["/api/v1/groups", "/api/v1/groups/g1", "/api/v1/rules/r1", "/api/v1/devices/02:00:00:00:00:01", "/api/v1/changes/c1", "/api/v1/settings/household", "/openapi"]) {
       expect(allowed("agent", "agent:readOnly", "GET", path), path).toBe(true);
     }
-    for (const [method, path] of [...HOUSEHOLD_WRITES, ...RULE_VERBS]) expect(allowed("agent", "agent:readOnly", method, path), `${method} ${path}`).toBe(false);
+    for (const [method, path] of [...HOUSEHOLD_WRITES, ...RULE_VERBS, ...PARENT_FOR_FULL_AGENTS]) expect(allowed("agent", "agent:readOnly", method, path), `${method} ${path}`).toBe(false);
   });
 
-  it("agent:full also changes household controls", () => {
-    for (const [method, path] of [...HOUSEHOLD_WRITES, ...RULE_VERBS]) expect(allowed("agent", "agent:full", method, path), `${method} ${path}`).toBe(true);
+  it("agent:full also changes household controls, answers asks and installs an update", () => {
+    for (const [method, path] of [...HOUSEHOLD_WRITES, ...RULE_VERBS, ...PARENT_FOR_FULL_AGENTS]) expect(allowed("agent", "agent:full", method, path), `${method} ${path}`).toBe(true);
+    for (const [method, path] of PARENT_FOR_FULL_AGENTS) expect(allowed("app-watch", "app:rulesOnly", method, path), `Watch ${method} ${path}`).toBe(false);
+  });
+
+  it("counts only an agent with agent:full as a full agent", () => {
+    expect(isFullAgent({ clientType: "agent", scope: "agent:full" })).toBe(true);
+    expect(isFullAgent({ clientType: "agent", scope: "agent:readOnly" })).toBe(false);
+    expect(isFullAgent({ clientType: "app", scope: "app:full" })).toBe(false);
+    expect(isFullAgent({ clientType: "app-watch", scope: "agent:full" })).toBe(false);
+    expect(isFullAgent(null)).toBe(false);
   });
 
   it("no agent scope reaches accounts, settings, resolvers or connection management", () => {

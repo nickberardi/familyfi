@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { POST as checkNowRoute } from "@/app/api/v1/settings/update/check/route";
 import { POST as installRoute } from "@/app/api/v1/settings/update/install/route";
+import { GET as settingsRoute } from "@/app/api/v1/settings/update/route";
 import { PUT as putScheduleRoute } from "@/app/api/v1/settings/update/schedule/route";
 import { APP_VERSION } from "@/lib/version";
 import type { UpdateCheck, UpdateRun, UpdateSettings } from "@/lib/types";
@@ -17,6 +18,7 @@ import { autoUpdateArmedForTests, rescheduleAutoUpdate, runAutoUpdateCatchUpForT
 import { answered } from "../helpers/answered";
 import { resetDatabase } from "../helpers/db";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
+import { bearer, pairAgent, pairingAdminAuth } from "../helpers/pairing";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 const TOKEN = "watchtower-test-token";
@@ -186,6 +188,22 @@ describe("installing", () => {
       updateStatus: "requested",
       updateError: null,
     });
+  });
+
+  it("installs for an agent with full access, which reads first whether the installer is set up (Home Assistant's Install)", async () => {
+    const admin = await pairingAdminAuth();
+    const agent = bearer((await pairAgent(admin)).token);
+    const read = await settingsRoute(request("/api/v1/settings/update", { auth: agent }));
+    expect(read.status).toBe(200);
+    expect(((await read.json()) as UpdateSettings).updater).toEqual({ configured: true });
+    const response = await installRoute(write(agent, "/api/v1/settings/update/install", "POST"));
+    expect(response.status).toBe(202);
+    expect(watchtower.seen.filter((call) => call.method === "POST")).toHaveLength(1);
+
+    // A read-only agent does neither; nor does any agent change the schedule (authorization-matrix.test.ts).
+    const readOnly = bearer((await pairAgent(admin, "agent:readOnly")).token);
+    expect((await settingsRoute(request("/api/v1/settings/update", { auth: readOnly }))).status).toBe(403);
+    expect((await installRoute(write(readOnly, "/api/v1/settings/update/install", "POST"))).status).toBe(403);
   });
 
   it("settles from Watchtower's history while the old release keeps running", async () => {

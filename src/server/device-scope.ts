@@ -12,9 +12,10 @@ import { mayHoldScope, type ClientScope } from "@/lib/client-type";
  *   (`app-controls`), which run outside the app and so sign in as their own device, never with the
  *   app's tokens: lists, the rule verbs, a group's unblock, and `GET /connection` for the manifest
  *   they need away from home.
- * - `agent:full`: household reads and controls; never accounts, UniFi settings, resolvers, household
- *   settings changes or connection management, including `GET /connection`, whose manifest carries
- *   Cloudflare Access tokens.
+ * - `agent:full`: household reads and controls, answering a person's ask as a parent does (yes by its
+ *   id, and Not now), and installing a FamilyFi update; never accounts, UniFi settings, resolvers,
+ *   household settings changes or connection management, including `GET /connection`, whose manifest
+ *   carries Cloudflare Access tokens.
  * - `agent:readOnly`: household reads.
  * - `me:askOnly`: FamilyFi Me on a child's phone (`me`), which signs in for its family group and
  *   never as an account: its session, `GET /connection` for the manifest it needs away from home, its
@@ -78,14 +79,21 @@ const AGENT_READS: RegExp[] = [
   /^\/openapi$/,
 ];
 
-/** Household controls: groups, rules and their verbs, device assignment, sync, the network checkup, and DNS reporting categories. */
+/**
+ * Household controls: groups, rules and their verbs, a parent's Not now to an ask, installing a FamilyFi
+ * update, device assignment, sync, the network checkup, and DNS reporting categories.
+ */
 const AGENT_WRITES: Record<string, RegExp[]> = {
+  // Whether FamilyFi's installer is set up, which an install needs: read with the install it is for.
+  GET: [/^\/api\/v1\/settings\/update$/],
   POST: [
     /^\/api\/v1\/groups$/,
     /^\/api\/v1\/rules$/,
     RULE_VERBS,
     GROUP_RULE_VERBS,
     GROUP_UNBLOCK,
+    /^\/api\/v1\/groups\/[^/]+\/asks\/[^/]+\/decline$/,
+    /^\/api\/v1\/settings\/update\/install$/,
     /^\/api\/v1\/sync\/retry$/,
     /^\/api\/v1\/checkup\/run$/,
     /^\/api\/v1\/upstream\/categories$/,
@@ -143,6 +151,15 @@ export function isValidScope(clientType: string, scope: string | null | undefine
  */
 export function isFullApp<T extends Held>(device: T | null | undefined): device is T {
   return device?.clientType === "app" && device.scope === "app:full";
+}
+
+/**
+ * Whether a device is an agent with full access: beside a person in a browser and their app, the one
+ * device that answers a person's ask by its id or with Not now, and installs a FamilyFi update. It is
+ * never an administrator otherwise.
+ */
+export function isFullAgent<T extends Held>(device: T | null | undefined): device is T {
+  return device?.clientType === "agent" && device.scope === "agent:full";
 }
 
 export function deviceRouteAllowed(input: Held & ScopedCall): boolean {

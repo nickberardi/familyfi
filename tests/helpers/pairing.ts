@@ -105,3 +105,14 @@ export async function pairChildPhone(admin: SessionAuth, groupId: string): Promi
   if (claimed.status !== 200) throw new Error(`Child claim failed: ${claimed.status}`);
   return (await claimed.json()) as Claim;
 }
+
+/** An agent connected the way Connect an agent does it: an administrator invites it with a scope, and it claims the code. */
+export async function pairAgent(admin: SessionAuth, scope: "agent:full" | "agent:readOnly" = "agent:full"): Promise<Claim> {
+  const created = await invite(
+    request("/api/v1/paired/invites", { method: "POST", auth: admin, headers: { "content-type": "application/json" }, body: JSON.stringify({ clientType: "agent", displayName: "Home Assistant", scope }) }),
+  );
+  expect(created.status).toBe(201);
+  const claimed = await claimInvite(await issuedInvite(created), "Home Assistant");
+  expect(claimed.status).toBe(200);
+  return (await claimed.json()) as Claim;
+}

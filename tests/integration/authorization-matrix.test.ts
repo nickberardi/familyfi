@@ -72,8 +72,11 @@ type Outcome = "allowed" | "401" | "403";
  *   without it.
  * - `child`: FamilyFi Me on a child's phone alone (asking for more time); an administrator's session
  *   is refused, 403.
+ * - `administrator-or-agent`: as `administrator`, and also the devices the entry names, which pass the
+ *   administrator's guard on this route alone (an agent with full access, acting for the administrator
+ *   who connected it, answers a person's ask and installs an update).
  */
-type Access = "public" | "home-network" | "session" | "administrator" | "csrf" | "pairing-token" | "refresh-token" | "child";
+type Access = "public" | "home-network" | "session" | "administrator" | "administrator-or-agent" | "csrf" | "pairing-token" | "refresh-token" | "child";
 
 type Person = Exclude<Caller, Device>;
 
@@ -86,6 +89,7 @@ const EXPECTED: Record<Access, Record<Person, Outcome>> = {
   "home-network": { anonymous: "allowed", member: "allowed", administrator: "allowed", recovery: "allowed", tunnel: "403", "tunnel-bearer": "403" },
   session: { anonymous: "401", member: "401", administrator: "allowed", recovery: "allowed", tunnel: "401", "tunnel-bearer": "401" },
   administrator: { anonymous: "401", member: "401", administrator: "allowed", recovery: "allowed", tunnel: "401", "tunnel-bearer": "401" },
+  "administrator-or-agent": { anonymous: "401", member: "401", administrator: "allowed", recovery: "allowed", tunnel: "401", "tunnel-bearer": "401" },
   // A bearer needs no CSRF token, so sign-out answers it; it signs out no browser session (auth-api.test.ts).
   csrf: { anonymous: "403", member: "allowed", administrator: "allowed", recovery: "allowed", tunnel: "403", "tunnel-bearer": "allowed" },
   "pairing-token": { anonymous: "403", member: "403", administrator: "403", recovery: "403", tunnel: "403", "tunnel-bearer": "403" },
@@ -100,7 +104,7 @@ const EXPECTED: Record<Access, Record<Person, Outcome>> = {
 function deviceOutcome(entry: Entry, device: Device): Outcome {
   if (entry.access === "public" || entry.access === "home-network" || entry.access === "csrf") return "allowed";
   if (entry.access === "pairing-token" || entry.access === "refresh-token") return "403";
-  if (entry.devices?.includes(device)) return entry.access === "session" || entry.access === "child" ? "allowed" : "403";
+  if (entry.devices?.includes(device)) return entry.access === "session" || entry.access === "child" || entry.access === "administrator-or-agent" ? "allowed" : "403";
   return "403";
 }
 
@@ -219,9 +223,10 @@ const ACCESS: Record<string, Entry> = {
   "POST /api/v1/groups/{id}/unblock": { access: "session", devices: CONTROLLERS_AND_WATCH },
   "POST /api/v1/groups/{id}/unblock/end": { access: "session", devices: CONTROLLERS_AND_WATCH },
   "POST /api/v1/groups/{id}/unblock/extend": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  // A child asks for more time on its own group or a shared Thing; a parent's Not now is the app's or the web's alone.
+  // A child asks for more time on its own group or a shared Thing; a parent's Not now is the web's, the
+  // app's, or an agent's with full access acting for that parent (Home Assistant), never a Watch's.
   "POST /api/v1/groups/{id}/asks": { access: "child", devices: ["me", "me-watch"] },
-  "POST /api/v1/groups/{id}/asks/{askId}/decline": { access: "administrator" },
+  "POST /api/v1/groups/{id}/asks/{askId}/decline": { access: "administrator-or-agent", devices: CONTROLLERS },
   "GET /api/v1/settings/export": { access: "administrator" },
   "GET /api/v1/settings/household": { access: "session", devices: READERS },
   "PUT /api/v1/settings/household": { access: "session" },
@@ -229,9 +234,11 @@ const ACCESS: Record<string, Entry> = {
   "GET /api/v1/settings/unifi": { access: "session" },
   "PUT /api/v1/settings/unifi": { access: "session" },
   "POST /api/v1/settings/unifi/test": { access: "session" },
-  "GET /api/v1/settings/update": { access: "administrator" },
+  // An agent with full access reads whether the installer is set up and installs (Home Assistant's
+  // Install); the schedule and Check now stay the administrator's.
+  "GET /api/v1/settings/update": { access: "administrator-or-agent", devices: CONTROLLERS },
   "POST /api/v1/settings/update/check": { access: "administrator" },
-  "POST /api/v1/settings/update/install": { access: "administrator" },
+  "POST /api/v1/settings/update/install": { access: "administrator-or-agent", devices: CONTROLLERS },
   "PUT /api/v1/settings/update/schedule": { access: "administrator" },
   "GET /api/v1/sync": { access: "session", devices: READERS },
   "POST /api/v1/sync/retry": { access: "session", devices: CONTROLLERS },

@@ -24,7 +24,7 @@ import { liftGroupRule } from "@/server/group-internet";
 import { prisma } from "@/server/db";
 import { resetDatabase } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
-import { bearer, pairChildPhone, pairingAdminAuth, pairPhone } from "../helpers/pairing";
+import { bearer, pairAgent, pairChildPhone, pairingAdminAuth, pairPhone } from "../helpers/pairing";
 import { adminSession } from "../helpers/session";
 
 const json = { "content-type": "application/json" };
@@ -291,6 +291,33 @@ describe("asking for more time", () => {
     expect((await ask(child, emma.id, { about: "pause" })).status).toBe(200);
   });
 
+  it("takes a parent's answer through an agent with full access, which acts for the parent who connected it (Home Assistant)", async () => {
+    const agent = bearer((await pairAgent(admin)).token);
+    await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
+    const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+    // Yes by the ask's id, with the break a parent's yes gives: the pause is still there after it.
+    const breakUntil = new Date(Date.now() + 30 * MINUTE).toISOString();
+    const yes = await verb(resumeRoute, "resume", agent, emma.id, "internet", { askId: waiting.id, until: breakUntil });
+    expect(yes.status).toBe(200);
+    const group = await readGroup(admin, emma.id);
+    expect(group.ask).toMatchObject({ id: waiting.id, state: "yes", by: { name: "Household admin" } });
+    expect(group.suspension).toMatchObject({ active: false, resumesAt: expect.any(String) });
+
+    // Not now, on the next ask.
+    const homework = await windowRule(emma.id);
+    const next = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
+    expect(await askOf(await decline(agent, emma.id, next.id))).toMatchObject({ state: "no", by: { name: "Household admin" } });
+  });
+
+  it("refuses a parent's Not now from a Watch or a read-only agent", async () => {
+    await verb(pauseRoute, "pause", admin, emma.id, "internet");
+    const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+    const readOnly = await decline(bearer((await pairAgent(admin, "agent:readOnly")).token), emma.id, waiting.id);
+    expect(readOnly.status).toBe(403);
+    expect(await errorCode(readOnly)).toBe("agent_scope");
+    expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe("waiting");
+  });
+
   it("refuses what a child cannot ask", async () => {
     const sam = await prisma().group.create({ data: { kind: GroupKind.family, name: "Sam" } });
     const parent = await ask(admin, emma.id, { about: "pause" });
@@ -483,7 +510,7 @@ describe("asking for more time", () => {
     const homework = await windowRule(emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
     const parent = await adminSession();
-    for (const device of [{ clientType: "app-watch", scope: "app:rulesOnly" }, { clientType: "agent", scope: "agent:full" }]) {
+    for (const device of [{ clientType: "app-watch", scope: "app:rulesOnly" }, { clientType: "app-controls", scope: "app:rulesOnly" }, { clientType: "agent", scope: "agent:readOnly" }]) {
       await expect(liftGroupRule({ ...parent, device }, "allow", { groupId: emma.id, ruleId: homework.id }, { askId: waiting.id })).rejects.toMatchObject({ status: 403 });
     }
     // The window was moved to later since the child asked: a yes by id would have no end, so it is refused and the ask left waiting.

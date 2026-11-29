@@ -99,6 +99,21 @@ Connect from the home network.
 Pause, resume and extend act on a pause; allow and disallow act on an allowance. They mean the same
 at every scope.
 
+A person with FamilyFi Me may ask for more time. The ask is the group's `ask` on `GET /api/v1/groups`
+while its `state` is `waiting`. With `agent:full` you may answer it as the parent who connected you:
+
+| To | Call |
+| --- | --- |
+| Say yes to an ask to be unblocked (`about: pause`) | `POST /api/v1/groups/{id}/rules/internet/resume` with `{ "askId": "…", "until": "<ISO time>" }`: the pause takes a break until then |
+| Say yes to an ask for time in a rule (`about: rule`) | `POST /api/v1/groups/{id}/rules/{ruleId}/allow` with `{ "askId": "…" }` (the minutes asked) or an `until` |
+| Say not now | `POST /api/v1/groups/{id}/asks/{askId}/decline` |
+
+Confirm with the person you are helping before you answer one.
+
+`GET /api/v1/health` says whether a newer FamilyFi release is out (`update`). With `agent:full`,
+`GET /api/v1/settings/update` says whether FamilyFi can install it (`updater.configured`), and
+`POST /api/v1/settings/update/install` installs it. FamilyFi restarts while it does: ask first.
+
 A write that changes the gateway answers with a `change` (`changeId`, `revision`). Saving is not
 enforcement: poll `GET /api/v1/changes/{changeId}` until it settles, and tell the person if it
 failed. A successful household sync is not proof that your change applied.
@@ -116,7 +131,7 @@ failed. A successful household sync is not proof that your change applied.
 Your scope is in `device.scope`:
 
 - `agent:readOnly`: you may only read household state.
-- `agent:full`: you may also manage groups, rules, pauses, allowances, devices and their
+- `agent:full`: you may also answer asks, install a FamilyFi update, manage groups, rules, pauses, allowances, devices and their
   assignment, sync, the network checkup and DNS categories.
 
 Under any scope, you cannot reach accounts, gateway settings or resolvers, change household settings,
