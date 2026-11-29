@@ -1,8 +1,8 @@
 """What a group card says: its badge, its status line and its Blocked switch.
 
-FamilyFi's display rules live in FamilyFi (its group card, the apps and Watches all follow them).
-PENDING Nick's choice: the server sends them on each group, or a Python copy checked against
-FamilyFi's display examples. Until then this reads FamilyFi's own access state.
+FamilyFi draws them (`GET /groups?include=status`, from API 2.2.0), so Home Assistant shows exactly
+what the FamilyFi app shows. An older FamilyFi sends no status: the switch then follows its access
+state, and Repairs asks for an update.
 """
 
 from __future__ import annotations
@@ -10,16 +10,34 @@ from __future__ import annotations
 from typing import Any
 
 
-def block_switch_on(group: dict[str, Any], rules: dict[str, dict[str, Any]], timezone: str) -> bool:
+def card(group: dict[str, Any]) -> dict[str, Any] | None:
+    """The card's status, as FamilyFi sent it."""
+    return group.get("status")
+
+
+def block_switch_on(group: dict[str, Any]) -> bool:
     """Whether the group's Blocked switch is on: exactly when its internet is off."""
+    status = card(group)
+    if status is not None:
+        return bool(status.get("blocked"))
     return group.get("access") in ("paused", "blocked")
 
 
-def badge(group: dict[str, Any], rules: dict[str, dict[str, Any]], timezone: str) -> str:
+def badge(group: dict[str, Any]) -> str:
     """The card's badge: blocked, unblocked or online."""
-    return "blocked" if block_switch_on(group, rules, timezone) else "online"
+    status = card(group)
+    if status is not None:
+        return status.get("badge", "online")
+    return "blocked" if block_switch_on(group) else "online"
 
 
-def status_line(group: dict[str, Any], rules: dict[str, dict[str, Any]], timezone: str) -> str | None:
+def status_line(group: dict[str, Any]) -> str | None:
     """The line under the card's name."""
-    return None
+    status = card(group)
+    return status.get("line") if status else None
+
+
+def unblock(group: dict[str, Any]) -> dict[str, Any] | None:
+    """What the card's Unblock button sends now, or None while it shows no Unblock."""
+    status = card(group)
+    return status.get("unblock") if status else None

@@ -14,7 +14,7 @@ from homeassistant.helpers import device_registry as dr, issue_registry as ir
 
 from custom_components.familyfi.const import DOMAIN, SCAN_INTERVAL
 
-from conftest import DEVICE, INSTANCE, Household, group, setup
+from conftest import DEVICE, INSTANCE, Household, card, group, setup
 
 Z_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
 
@@ -93,6 +93,67 @@ async def test_an_ask_fires_one_event(hass: HomeAssistant, entry, familyfi, hous
     assert first.attributes["ask_id"] == "ask-2"
     await refresh(hass, freezer)
     assert hass.states.get("event.abby_ask").state == first.state
+
+
+WAITING = {"about": "pause", "minutes": 30, "state": "waiting", "at": "2026-11-29T01:00:00.000Z"}
+
+
+async def test_a_yes_is_the_cards_unblock(hass: HomeAssistant, entry, familyfi, household: Household) -> None:
+    """A yes sends what the card's Unblock sends now, so a Block button default is lifted too."""
+    household.groups[0] = group("g-abby", "Abby", access="blocked", ask={"id": "ask-u", **WAITING}, status=card("blocked", unblock={"run": "unblock"}))
+    household.groups[1] = group(
+        "g-tv",
+        "TV",
+        kind="things",
+        access="blocked",
+        ask={"id": "ask-r", **WAITING},
+        status=card("blocked", unblock={"run": "pauseRule", "ruleId": "r-video", "name": "Video"}),
+    )
+    await setup(hass, entry)
+    await hass.services.async_call(DOMAIN, "answer_ask", {"entity_id": "switch.abby_blocked"}, blocking=True)
+    await hass.services.async_call(DOMAIN, "answer_ask", {"entity_id": "switch.tv_blocked"}, blocking=True)
+    (_, unblock_path, unblock), (_, pause_path, pause) = household.writes
+    assert unblock_path == "/api/v1/groups/g-abby/unblock" and Z_TIME.match(unblock["until"])
+    assert pause_path == "/api/v1/groups/g-tv/rules/r-video/pause" and Z_TIME.match(pause["until"])
+
+
+async def test_a_yes_longer_than_the_pause_ends_it(hass: HomeAssistant, entry, familyfi, household: Household) -> None:
+    paused = group("g-abby", "Abby", access="paused", ask={"id": "ask-p", **WAITING})
+    paused["suspension"]["until"] = "2026-11-29T00:00:00.000Z"
+    household.groups[0] = paused
+    await setup(hass, entry)
+    await hass.services.async_call(DOMAIN, "answer_ask", {"entity_id": "switch.abby_blocked"}, blocking=True)
+    assert household.writes == [("POST", "/api/v1/groups/g-abby/rules/internet/resume", {"askId": "ask-p"})]
+
+
+async def test_a_card_without_unblock_has_no_yes(hass: HomeAssistant, entry, familyfi, household: Household) -> None:
+    household.groups[0] = group("g-abby", "Abby", access="paused", ask={"id": "ask-n", **WAITING}, status=card("available"))
+    await setup(hass, entry)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "answer_ask", {"entity_id": "switch.abby_blocked"}, blocking=True)
+    assert household.writes == []
+
+
+async def test_an_old_notification_never_answers_a_newer_ask(hass: HomeAssistant, entry, familyfi, household: Household) -> None:
+    household.groups[0] = group("g-abby", "Abby", access="paused", ask={"id": "ask-new", **WAITING})
+    await setup(hass, entry)
+    for action in ("answer_ask", "decline_ask"):
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(DOMAIN, action, {"entity_id": "switch.abby_blocked", "ask_id": "ask-old"}, blocking=True)
+    assert household.writes == []
+    await hass.services.async_call(DOMAIN, "decline_ask", {"entity_id": "switch.abby_blocked", "ask_id": "ask-new"}, blocking=True)
+    assert household.writes[-1][1] == "/api/v1/groups/g-abby/asks/ask-new/decline"
+
+
+async def test_an_older_familyfi_asks_for_an_update_and_stays_up(hass: HomeAssistant, entry, familyfi, household: Household) -> None:
+    household.api_version = "2.1.0"
+    household.update = {"available": True, "currentVersion": "2.1.0", "latestVersion": "2.2.0"}
+    familyfi.answers[("GET", "/api/v1/settings/update")] = (403, {"error": {"code": "agent_scope", "message": "No."}})
+    household.groups = [{k: v for k, v in g.items() if k != "status"} for g in household.groups]
+    await setup(hass, entry)
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get("switch.abby_blocked").state == "off"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"update_familyfi_{entry.entry_id}") is not None
 
 
 async def test_no_waiting_ask_is_the_callers_mistake(hass: HomeAssistant, entry, familyfi) -> None:

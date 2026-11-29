@@ -43,13 +43,11 @@ class StatusSensor(FamilyFiGroupEntity, SensorEntity):
 
     @property
     def native_value(self) -> str:
-        data = self.coordinator.data
-        return badge(self.familyfi_group, data.rules, data.timezone)
+        return badge(self.familyfi_group)
 
     @property
     def extra_state_attributes(self) -> dict[str, str | None]:
-        data = self.coordinator.data
-        return {"status_line": status_line(self.familyfi_group, data.rules, data.timezone)}
+        return {"status_line": status_line(self.familyfi_group)}
 
 
 class CheckupNotesSensor(FamilyFiEntity, SensorEntity):

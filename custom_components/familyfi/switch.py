@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from .actions import write
 from .api import wire_time
 from .coordinator import FamilyFiConfigEntry, FamilyFiCoordinator
-from .display import block_switch_on
+from .display import block_switch_on, card, unblock
 from .entity import FamilyFiEntity, FamilyFiGroupEntity
 
 PARALLEL_UPDATES = 1
@@ -56,8 +56,7 @@ class BlockedSwitch(FamilyFiGroupEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool:
-        data = self.coordinator.data
-        return block_switch_on(self.familyfi_group, data.rules, data.timezone)
+        return block_switch_on(self.familyfi_group)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await write(self.coordinator, "POST", f"/api/v1/groups/{self.group_id}/rules/internet/pause", {})
@@ -81,31 +80,61 @@ class BlockedSwitch(FamilyFiGroupEntity, SwitchEntity):
     async def async_allow_rule(self, rule_id: str, until: str | None) -> None:
         await write(self.coordinator, "POST", f"/api/v1/groups/{self.group_id}/rules/{rule_id}/allow", {"until": until})
 
-    def waiting_ask(self) -> dict[str, Any]:
+    def waiting_ask(self, ask_id: str | None = None) -> dict[str, Any]:
+        """The ask waiting now; with `ask_id`, only that one, so an old notification never answers a newer ask."""
         ask = self.familyfi_group.get("ask")
         if not ask or ask.get("state") != "waiting":
+            if ask_id:
+                raise ServiceValidationError(translation_domain="familyfi", translation_key="ask_closed")
             raise ServiceValidationError(
                 translation_domain="familyfi", translation_key="no_waiting_ask", translation_placeholders={"group": self.familyfi_group["name"]}
             )
+        if ask_id and ask.get("id") != ask_id:
+            raise ServiceValidationError(translation_domain="familyfi", translation_key="ask_closed")
         return ask
 
-    async def async_answer_ask(self, until: str | None) -> None:
-        """Yes, as a parent says it: a break in the pause, or time in the rule asked about."""
-        ask = self.waiting_ask()
+    async def async_answer_ask(self, until: str | None, ask_id: str | None = None) -> None:
+        """Yes, as a parent says it in the FamilyFi app.
+
+        Time in a rule is that rule's allow with the ask. An ask to be unblocked is the card's own
+        Unblock, as FamilyFi says it is now: a break in a pause that alone blocks (resume with the ask,
+        until the time asked for), or the group's unblock, or its Block button rule paused for it,
+        until then; FamilyFi answers the ask yes once nothing it is about blocks.
+        """
+        ask = self.waiting_ask(ask_id)
+        group_path = f"/api/v1/groups/{self.group_id}"
         if ask.get("about") == "rule":
             body: dict[str, Any] = {"askId": ask["id"]}
             if until:
                 body["until"] = until
-            await write(self.coordinator, "POST", f"/api/v1/groups/{self.group_id}/rules/{ask['ruleId']}/allow", body)
+            await write(self.coordinator, "POST", f"{group_path}/rules/{ask['ruleId']}/allow", body)
             return
         if until is None and ask.get("minutes"):
             until = wire_time(dt_util.utcnow() + timedelta(minutes=ask["minutes"]))
-        if until is None:
-            raise ServiceValidationError(translation_domain="familyfi", translation_key="answer_needs_time")
-        await write(self.coordinator, "POST", f"/api/v1/groups/{self.group_id}/rules/internet/resume", {"askId": ask["id"], "until": until})
+        group = self.familyfi_group
+        if card(group) is None:
+            # FamilyFi before 2.2.0 says nothing of its card: a break in the pause, as before.
+            if until is None:
+                raise ServiceValidationError(translation_domain="familyfi", translation_key="answer_needs_time")
+            await write(self.coordinator, "POST", f"{group_path}/rules/internet/resume", {"askId": ask["id"], "until": until})
+            return
+        action = unblock(group)
+        if action is None:
+            raise ServiceValidationError(translation_domain="familyfi", translation_key="nothing_to_unblock", translation_placeholders={"group": group["name"]})
+        if action["run"] == "unblockNow":
+            end = (group.get("suspension") or {}).get("until")
+            # A break that would outlast the pause just ends it, as the FamilyFi app's Unblock does.
+            if until is None or (end and dt_util.parse_datetime(until) >= dt_util.parse_datetime(end)):
+                await write(self.coordinator, "POST", f"{group_path}/rules/internet/resume", {"askId": ask["id"]})
+            else:
+                await write(self.coordinator, "POST", f"{group_path}/rules/internet/resume", {"askId": ask["id"], "until": until})
+        elif action["run"] == "pauseRule":
+            await write(self.coordinator, "POST", f"{group_path}/rules/{action['ruleId']}/pause", {"until": until})
+        else:
+            await write(self.coordinator, "POST", f"{group_path}/unblock", {"until": until})
 
-    async def async_decline_ask(self) -> None:
-        ask = self.waiting_ask()
+    async def async_decline_ask(self, ask_id: str | None = None) -> None:
+        ask = self.waiting_ask(ask_id)
         await write(self.coordinator, "POST", f"/api/v1/groups/{self.group_id}/asks/{ask['id']}/decline", None)
 
 

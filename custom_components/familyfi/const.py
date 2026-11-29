@@ -22,3 +22,6 @@ INSTALLER_INTERVAL: Final = timedelta(minutes=30)
 
 # The one scope Home Assistant needs: household controls, answering asks and installing updates.
 FULL_SCOPE: Final = "agent:full"
+
+# The API that draws each group's card (`?include=status`) and lets an agent answer asks.
+MIN_API_VERSION: Final = "2.2.0"

@@ -21,6 +21,7 @@ ATTR_DURATION = "duration"
 ATTR_UNTIL = "until"
 ATTR_MINUTES = "minutes"
 ATTR_RULE = "rule"
+ATTR_ASK_ID = "ask_id"
 
 # FamilyFi's reasons a Home Assistant user can act on, translated (exceptions in translations/en.json).
 KNOWN_REFUSALS = {
@@ -112,12 +113,12 @@ async def _allow_rule(entity: Any, call: Any) -> None:
 
 async def _answer(entity: Any, call: Any) -> None:
     entity = _group(entity)
-    await entity.async_answer_ask(until_from(call.data))
+    await entity.async_answer_ask(until_from(call.data), call.data.get(ATTR_ASK_ID))
 
 
 async def _decline(entity: Any, call: Any) -> None:
     entity = _group(entity)
-    await entity.async_decline_ask()
+    await entity.async_decline_ask(call.data.get(ATTR_ASK_ID))
 
 
 def async_setup_actions(hass: HomeAssistant) -> None:
@@ -128,8 +129,8 @@ def async_setup_actions(hass: HomeAssistant) -> None:
         ("resume", {}, _resume),
         ("unblock", TIME_FIELDS, _unblock),
         ("allow_rule", {vol.Required(ATTR_RULE): cv.entity_id, **TIME_FIELDS}, _allow_rule),
-        ("answer_ask", TIME_FIELDS, _answer),
-        ("decline_ask", {}, _decline),
+        ("answer_ask", {**TIME_FIELDS, vol.Optional(ATTR_ASK_ID): cv.string}, _answer),
+        ("decline_ask", {vol.Optional(ATTR_ASK_ID): cv.string}, _decline),
     ]
     for name, schema, func in actions:
         service.async_register_platform_entity_service(

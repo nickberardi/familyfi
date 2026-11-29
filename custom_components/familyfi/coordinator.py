@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import FamilyFiAuthError, FamilyFiClient, FamilyFiError
-from .const import DOMAIN, INSTALLER_INTERVAL, SCAN_INTERVAL
+from .const import DOMAIN, INSTALLER_INTERVAL, MIN_API_VERSION, SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,6 +23,14 @@ type FamilyFiConfigEntry = ConfigEntry[FamilyFiCoordinator]
 
 # The newer-release problem is the update entity's (or, in the Home Assistant app, the app's own update).
 NOT_A_REPAIR = {"update_available"}
+
+
+def _version(text: str) -> tuple[int, ...]:
+    """A version such as 2.2.0, comparable; anything unreadable counts as oldest."""
+    try:
+        return tuple(int(part) for part in text.split("-", 1)[0].split("."))
+    except ValueError:
+        return (0,)
 
 
 @dataclass
@@ -68,7 +76,8 @@ class FamilyFiCoordinator(DataUpdateCoordinator[FamilyFiData]):
 
     async def _async_update_data(self) -> FamilyFiData:
         try:
-            groups = (await self.client.request("GET", "/api/v1/groups"))["groups"]
+            # Each group with its card as FamilyFi draws it (API 2.2.0; an older FamilyFi leaves it out).
+            groups = (await self.client.request("GET", "/api/v1/groups?include=status"))["groups"]
             rules = (await self.client.request("GET", "/api/v1/rules"))["rules"]
             household = (await self.client.request("GET", "/api/v1/settings/household"))["household"]
             checkup = (await self.client.request("GET", "/api/v1/checkup"))["checkup"]
@@ -87,6 +96,7 @@ class FamilyFiCoordinator(DataUpdateCoordinator[FamilyFiData]):
             installer=installer,
         )
         self._sync_repairs(data)
+        self._sync_api_version(data)
         return data
 
     async def _read_installer(self, health: dict[str, Any]) -> dict[str, Any] | None:
@@ -95,13 +105,38 @@ class FamilyFiCoordinator(DataUpdateCoordinator[FamilyFiData]):
             return self._installer
         now = dt_util.utcnow()
         if self._installer_read is None or now - self._installer_read >= INSTALLER_INTERVAL:
-            self._installer = await self.client.request("GET", "/api/v1/settings/update")
             self._installer_read = now
+            try:
+                self._installer = await self.client.request("GET", "/api/v1/settings/update")
+            except FamilyFiAuthError:
+                raise
+            except FamilyFiError as err:
+                # Only the update entity's Install needs it, and a FamilyFi before 2.2.0 refuses it to
+                # agents: the household's entities stay up, and Install stays hidden.
+                _LOGGER.debug("FamilyFi did not say whether it can install updates: %s", err)
         return self._installer
 
     def refresh_installer_soon(self) -> None:
         """Read the installer again on the next refresh, after an install."""
         self._installer_read = None
+
+    def _sync_api_version(self, data: FamilyFiData) -> None:
+        """A repair asking for an update while FamilyFi is older than this integration needs."""
+        version = str(data.health.get("apiVersion") or "0.0.0")
+        issue_id = f"update_familyfi_{self.config_entry.entry_id}"
+        if _version(version) < _version(MIN_API_VERSION):
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="update_familyfi",
+                translation_placeholders={"version": version, "needed": MIN_API_VERSION},
+                data={"entry_id": self.config_entry.entry_id},
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
     def _sync_repairs(self, data: FamilyFiData) -> None:
         """One repair per open Checkup problem; a problem FamilyFi no longer finds takes its repair with it."""

@@ -118,6 +118,10 @@
     "checkup_problem": {
       "title": "{title}",
       "description": "FamilyFi's Checkup found this on your network. Open Checkup in FamilyFi to see why it matters and how to change it: {url}\n\nThis goes away on its own once FamilyFi no longer finds it."
+    },
+    "update_familyfi": {
+      "title": "Update FamilyFi",
+      "description": "This FamilyFi runs API {version}, and Home Assistant needs {needed} or later to show each group as the FamilyFi app does and to answer asks. Update FamilyFi to its latest release."
     }
   },
   "exceptions": {
@@ -183,6 +187,9 @@
     },
     "not_a_group": {
       "message": "{entity} isn't a group's Blocked switch."
+    },
+    "nothing_to_unblock": {
+      "message": "{group}'s card has no Unblock now, so there's nothing to say yes with. Answer in the FamilyFi app."
     }
   },
   "services": {
@@ -257,12 +264,22 @@
         "until": {
           "name": "Until",
           "description": "When it ends."
+        },
+        "ask_id": {
+          "name": "Ask",
+          "description": "Only this ask, such as the one a notification was about. Leave empty for the one waiting now."
         }
       }
     },
     "decline_ask": {
       "name": "Say not now",
-      "description": "Says not now to the person waiting on this group."
+      "description": "Says not now to the person waiting on this group.",
+      "fields": {
+        "ask_id": {
+          "name": "Ask",
+          "description": "Only this ask, such as the one a notification was about. Leave empty for the one waiting now."
+        }
+      }
     }
   }
 }

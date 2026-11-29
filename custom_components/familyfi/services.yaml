@@ -70,8 +70,15 @@ answer_ask:
     until:
       selector:
         datetime:
+    ask_id:
+      selector:
+        text:
 decline_ask:
   target:
     entity:
       integration: familyfi
       domain: switch
+  fields:
+    ask_id:
+      selector:
+        text:

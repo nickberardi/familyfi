@@ -39,7 +39,16 @@ def claim_answer(scope: str = "agent:full") -> dict[str, Any]:
     return {"token": "bearer-1", "refreshToken": "refresh-1", "session": {"expiresAt": "2099-01-01T00:00:00.000Z"}, "device": {"id": DEVICE, "scope": scope}}
 
 
-def group(gid: str, name: str, *, access: str = "available", kind: str = "family", ask: dict[str, Any] | None = None) -> dict[str, Any]:
+def card(access: str = "available", **extra: Any) -> dict[str, Any]:
+    """The card FamilyFi draws (`?include=status`): blocked with Unblock lifting the pause while paused."""
+    if access in ("paused", "blocked"):
+        return {"badge": "blocked", "change": "none", "blocked": True, "unblock": {"run": "unblockNow"}, **extra}
+    return {"badge": "online", "change": "none", "blocked": False, **extra}
+
+
+def group(
+    gid: str, name: str, *, access: str = "available", kind: str = "family", ask: dict[str, Any] | None = None, status: dict[str, Any] | None = None
+) -> dict[str, Any]:
     return {
         "id": gid,
         "kind": kind,
@@ -51,6 +60,7 @@ def group(gid: str, name: str, *, access: str = "available", kind: str = "family
         "internetRuleIds": [],
         "access": access,
         "ask": ask,
+        "status": status if status is not None else card(access),
     }
 
 
@@ -70,6 +80,7 @@ class Household:
         self.claims: list[Any] = []
         self.answers: dict[tuple[str, str], tuple[int, Any]] = {}
         self.scope = "agent:full"
+        self.api_version = "2.2.0"
 
 
 @pytest.fixture
@@ -89,11 +100,16 @@ def familyfi(household: Household, aioclient_mock: AiohttpClientMocker) -> House
             return AiohttpClientMockResponse(method, url, status=status, json=body)
         reads = {
             "/api/v1/connection/identity": lambda: {"instanceId": INSTANCE, "keyFingerprint": FINGERPRINT, "householdName": "The Household"},
-            "/api/v1/groups": lambda: {"groups": household.groups},
+            # Without ?include=status FamilyFi leaves each card out, as a FamilyFi before 2.2.0 always does.
+            "/api/v1/groups": lambda: {
+                "groups": household.groups
+                if url.query.get("include") == "status"
+                else [{k: v for k, v in g.items() if k != "status"} for g in household.groups]
+            },
             "/api/v1/rules": lambda: {"rules": household.rules},
             "/api/v1/settings/household": lambda: {"household": {"timezone": "America/New_York"}},
             "/api/v1/checkup": lambda: {"checkup": household.checkup},
-            "/api/v1/health": lambda: {"status": "ok", "version": "2.1.0", "update": household.update},
+            "/api/v1/health": lambda: {"status": "ok", "version": "2.1.0", "apiVersion": household.api_version, "update": household.update},
             "/api/v1/settings/update": lambda: household.installer,
         }
         if method == "GET" and path in reads:

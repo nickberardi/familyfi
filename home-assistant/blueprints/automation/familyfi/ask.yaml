@@ -53,6 +53,9 @@ actions:
         {{ (rule ~ ' off' if rule else 'the internet back') ~ (' for ' ~ minutes ~ ' minutes' if minutes else '') }}
       blocked_switch: >-
         {{ device_entities(device_id(trigger.entity_id)) | select('match', 'switch\.') | first }}
+      ask_waiting: >-
+        {{ device_entities(device_id(trigger.entity_id)) | select('match', 'binary_sensor\.') | first }}
+      tag: "{{ 'familyfi-ask-' ~ ask_id }}"
       yes_30: "{{ 'FAMILYFI_30_' ~ context.id }}"
       yes_60: "{{ 'FAMILYFI_60_' ~ context.id }}"
       not_now: "{{ 'FAMILYFI_NO_' ~ context.id }}"
@@ -62,7 +65,7 @@ actions:
     title: "{{ who }} is asking"
     message: "{{ who }} would like {{ wants }}."
     data:
-      tag: "{{ 'familyfi-ask-' ~ ask_id }}"
+      tag: "{{ tag }}"
       actions:
         - action: "{{ yes_30 }}"
           title: 30 minutes
@@ -83,18 +86,34 @@ actions:
         event_type: mobile_app_notification_action
         event_data:
           action: "{{ not_now }}"
+      # Answered on another phone or in the FamilyFi app, or the ask closed.
+      - trigger: template
+        value_template: "{{ is_state(ask_waiting, 'off') }}"
     timeout: !input wait
-    continue_on_timeout: false
+    continue_on_timeout: true
   - choose:
+      # Nobody answered here: take the ask off this phone.
+      - conditions: "{{ wait.trigger is none or wait.trigger.platform == 'template' }}"
+        sequence:
+          - domain: mobile_app
+            type: notify
+            device_id: !input phone
+            message: clear_notification
+            data:
+              tag: "{{ tag }}"
+      # Each answer names its ask, so a tap on an old notification never answers a newer ask.
       - conditions: "{{ wait.trigger.event.data.action == not_now }}"
         sequence:
           - action: familyfi.decline_ask
             target:
               entity_id: "{{ blocked_switch }}"
+            data:
+              ask_id: "{{ ask_id }}"
     default:
       - action: familyfi.answer_ask
         target:
           entity_id: "{{ blocked_switch }}"
         data:
+          ask_id: "{{ ask_id }}"
           duration:
             minutes: "{{ 30 if wait.trigger.event.data.action == yes_30 else 60 }}"
