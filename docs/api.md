@@ -192,11 +192,16 @@ and `wifiNames` only to a browser and the full app. A household export carries t
 
 A device keeps one pairing per house (`src/lib/companion-houses.ts`): the first house keeps the
 single-house keys, so an existing pairing carries over, and the first house paired is the main one
-until it is removed. `detectHouse` (`src/lib/house-detect.ts`) picks the house the device is at, in
-order: inside one house's `area`; on a Wi-Fi network only one house lists; the one house whose home
-address answered, with the house this network was last tie-breaking between several that did; else
-the house used last (the app) or the main house (FamilyFi Me). The remembered network never decides
-alone, because two houses can use the same addresses.
+until it is removed. `detectHouse` (`src/lib/house-detect.ts`) picks the house the device is at with one waterfall, where
+each step names one house or passes to the next: inside one house's `area`; on a Wi-Fi network only
+one house lists; the one house whose own server answered at home; else the house shown now (the app)
+or the main house (FamilyFi Me). `createHouseDetector` (`src/lib/house-detector.ts`) gathers those
+signals and keeps nothing between checks: it asks each house for `GET /connection`, and a house
+answers at home when that request succeeded on a `lan` route at a private address inside the
+device's own Wi-Fi subnet, so a house reached over cellular or over a VPN between houses never counts. Each home route checks its own house's
+certificate, so another house's server at the same address never answers for it. A server before API
+2.2.0 sends no `house`, so it never counts as answering. The device's location and Wi-Fi name never
+leave it: they go only into `detectHouse`.
 
 ### Phone alerts
 

@@ -38,12 +38,9 @@ describe("which house a device is at", () => {
     expect(detectHouse({ houses, wifiName: "Cafe", fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
   });
 
-  it("decides by the one house whose server answers, and by the remembered network only between several", () => {
+  it("decides by the one house whose server answers, and passes when several do", () => {
     expect(detectHouse({ houses, answering: ["town"], fallback: "lake" })).toEqual({ houseId: "town", by: "server" });
-    expect(detectHouse({ houses, answering: ["town", "lake"], rememberedForNetwork: "lake", fallback: "town" })).toEqual({ houseId: "lake", by: "server" });
     expect(detectHouse({ houses, answering: ["town", "lake"], fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
-    // The remembered network alone never decides: two houses can share an address range.
-    expect(detectHouse({ houses, answering: [], rememberedForNetwork: "lake", fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
     // A server the device isn't paired with is no answer.
     expect(detectHouse({ houses, answering: ["elsewhere"], fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
   });
@@ -65,7 +62,6 @@ describe("which house a device is at", () => {
     expect(detectHouse({ houses: both, location: at(TOWN.area!), fallback: "lake" })).toEqual({ houseId: "", by: "area" });
     expect(detectHouse({ houses: both, wifiName: "Home", fallback: "lake" })).toEqual({ houseId: "", by: "wifi" });
     expect(detectHouse({ houses: both, answering: [""], fallback: "lake" })).toEqual({ houseId: "", by: "server" });
-    expect(detectHouse({ houses: both, answering: ["", "lake"], rememberedForNetwork: "", fallback: "lake" })).toEqual({ houseId: "", by: "server" });
     expect(detectHouse({ houses: both, fallback: "" })).toEqual({ houseId: "", by: "fallback" });
   });
 });

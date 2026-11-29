@@ -1,5 +1,5 @@
-import type { CompanionSession, SecureStorage } from "./companion-session";
-import { networkKey, type DeviceNetwork } from "./companion-request";
+import type { CompanionSession } from "./companion-session";
+import type { DeviceNetwork } from "./companion-request";
 import { isPrivateOrigin } from "./connection-routes";
 import {
   detectHouse,
@@ -11,11 +11,10 @@ import type { HouseArea } from "./house-area";
 import type { ConnectionRoute } from "./types";
 
 /**
- * Works out which of its houses a device paired with more than one is at, and keeps track of it:
- * it asks each house's own FamilyFi about itself (`GET /connection`: its area and Wi-Fi names), notes
- * which answered over its home network, adds what the device may read itself (its location, the
- * Wi-Fi name), and lets `detectHouse` decide. A decision a signal made is remembered for the network
- * the device is on, which breaks a later tie between servers that both answer there.
+ * Works out which of its houses a device paired with more than one is at: it asks each house's own
+ * FamilyFi about itself (`GET /connection`: its area and Wi-Fi names), notes which answered over its
+ * home network, adds what the device may read itself (its location, the Wi-Fi name), and lets
+ * `detectHouse` decide. Nothing is kept between checks.
  *
  * Shared by the parent app and FamilyFi Me: each gives it its houses and whichever signals its
  * platform allows, and applies the house it decides.
@@ -27,74 +26,76 @@ export type ConnectionHouseInfo = {
   wifiNames: string[];
 };
 
+const ipv4 = (text: string): number | null => {
+  const parts = text.split(".");
+  if (parts.length !== 4) return null;
+  let value = 0;
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part) || Number(part) > 255) return null;
+    value = value * 256 + Number(part);
+  }
+  return value;
+};
+
+/** Whether an IPv4 address is inside a subnet written as the device reports it ("192.168.1.0/24"). */
+export function inSubnet(address: string, subnet: string): boolean {
+  const [base, bits] = subnet.split("/");
+  const ip = ipv4(address);
+  const network = base === undefined ? null : ipv4(base);
+  const prefix = Number(bits);
+  if (
+    ip === null ||
+    network === null ||
+    !Number.isInteger(prefix) ||
+    prefix < 1 ||
+    prefix > 32
+  )
+    return false;
+  const size = 2 ** (32 - prefix);
+  return Math.floor(ip / size) === Math.floor(network / size);
+}
+
 /**
- * Whether a house's own server answered on the network the device is on: the route it last answered
- * on here is on the home network (a `lan` route at a private address). A route on a public name may
- * answer from anywhere, so it says nothing about where the device is.
+ * Whether a house's own server answered on the Wi-Fi network the device is on: the route it last
+ * answered on is a `lan` route at a private address inside the device's own Wi-Fi subnet. A public
+ * name may answer from anywhere, and a house reached over a VPN between houses sits on another
+ * subnet, so neither says where the device is.
  */
 export function answersAtHome(
   routes: readonly Pick<ConnectionRoute, "id" | "url" | "transport">[],
   activeRouteId: string | null,
+  wifiSubnet: string | null,
 ): boolean {
   const route = routes.find((candidate) => candidate.id === activeRouteId);
-  if (!route || route.transport !== "lan") return false;
+  if (!route || route.transport !== "lan" || !wifiSubnet) return false;
   try {
-    return isPrivateOrigin(new URL(route.url).origin);
+    const url = new URL(route.url);
+    return isPrivateOrigin(url.origin) && inSubnet(url.hostname, wifiSubnet);
   } catch {
     return false;
   }
 }
-
-const REMEMBERED = "houses.byNetwork";
 
 export function createHouseDetector(deps: {
   /** The houses the device is paired with. */
   houses: () => readonly { id: string; session: CompanionSession }[];
   /** The network the device is on now. */
   network: () => DeviceNetwork | null;
-  /** The device's secure storage, where the house each network was is kept. */
-  storage: SecureStorage;
-  /** The house to show when nothing decides: the parent app's last, FamilyFi Me's main. */
+  /** The house to show when nothing decides: the parent app's shown now, FamilyFi Me's main. */
   fallback: () => string | null;
   /** Where the device is, when it may look (never sent anywhere). */
   location?: () => Promise<HouseSignals["location"]>;
   /** The Wi-Fi name the device is on, when it may read it. */
   wifiName?: () => Promise<string | null>;
 }) {
-  let remembered: Record<string, string> | null = null;
-  const readRemembered = async () => {
-    if (remembered) return remembered;
-    try {
-      const raw = await deps.storage.get(REMEMBERED);
-      const parsed: unknown = raw ? JSON.parse(raw) : {};
-      remembered =
-        parsed && typeof parsed === "object" && !Array.isArray(parsed)
-          ? (parsed as Record<string, string>)
-          : {};
-    } catch {
-      remembered = {};
-    }
-    return remembered;
-  };
-  const remember = async (network: DeviceNetwork | null, houseId: string) => {
-    if (!network) return;
-    const known = await readRemembered();
-    const key = networkKey(network);
-    if (known[key] === houseId) return;
-    remembered = { ...known, [key]: houseId };
-    await deps.storage
-      .set(REMEMBERED, JSON.stringify(remembered))
-      .catch(() => undefined);
-  };
-
-  /** Asks one house about itself; a house that can't be reached, or an older server, says nothing. */
-  const describe = async ({
-    id,
-    session,
-  }: {
-    id: string;
-    session: CompanionSession;
-  }) => {
+  /**
+   * Asks one house about itself; a house that can't be reached, or an older server, says nothing.
+   * Only on Wi-Fi, inside its subnet, does an answer at home count.
+   */
+  const describe = async (
+    { id, session }: { id: string; session: CompanionSession },
+    wifiSubnet: string | null,
+  ) => {
     const info = await session
       .request<{ house?: ConnectionHouseInfo }>("/api/v1/connection")
       .then((status) => status.house ?? null)
@@ -108,7 +109,8 @@ export function createHouseDetector(deps: {
     return {
       candidate,
       home:
-        info !== null && answersAtHome(profile?.endpoints ?? [], activeRouteId),
+        info !== null &&
+        answersAtHome(profile?.endpoints ?? [], activeRouteId, wifiSubnet),
     };
   };
 
@@ -122,28 +124,23 @@ export function createHouseDetector(deps: {
       const run = ++latest;
       const houses = deps.houses();
       const network = deps.network();
-      const [described, location, wifiName, known] = await Promise.all([
-        Promise.all(houses.map(describe)),
+      const wifiSubnet =
+        network?.kind === "wifi" ? (network.key ?? null) : null;
+      const [described, location, wifiName] = await Promise.all([
+        Promise.all(houses.map((house) => describe(house, wifiSubnet))),
         deps.location?.().catch(() => null) ?? Promise.resolve(null),
         deps.wifiName?.().catch(() => null) ?? Promise.resolve(null),
-        readRemembered(),
       ]);
       if (run !== latest) return null;
-      const decision = detectHouse({
+      return detectHouse({
         houses: described.map((house) => house.candidate),
         location,
         wifiName,
         answering: described
           .filter((house) => house.home)
           .map((house) => house.candidate.id),
-        rememberedForNetwork: network
-          ? (known[networkKey(network)] ?? null)
-          : null,
         fallback: deps.fallback(),
       });
-      if (decision.by !== "fallback" && decision.houseId !== null)
-        await remember(network, decision.houseId);
-      return run === latest ? decision : null;
     },
   };
 }

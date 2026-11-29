@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { CompanionSession, SecureStorage } from "@/lib/companion-session";
+import type { CompanionSession } from "@/lib/companion-session";
 import {
   answersAtHome,
   createHouseDetector,
+  inSubnet,
   type ConnectionHouseInfo,
 } from "@/lib/house-detector";
 
@@ -39,30 +40,31 @@ function house(
   } as unknown as CompanionSession;
 }
 
-function memoryStorage(): SecureStorage & { values: Map<string, string> } {
-  const values = new Map<string, string>();
-  return {
-    values,
-    get: async (key) => values.get(key) ?? null,
-    set: async (key, value) => void values.set(key, value),
-    delete: async (key) => void values.delete(key),
-  };
-}
-
 const AREA = { latitude: 38.8977, longitude: -77.0365, radiusMeters: 200 };
 const WIFI = { kind: "wifi" as const, key: "192.168.1.0/24" };
 
 describe("the device works out which house it is at", () => {
   it("counts a house as answering here only over its home network", () => {
-    expect(answersAtHome([HOME_ROUTE], "home")).toBe(true);
+    const here = WIFI.key;
+    expect(answersAtHome([HOME_ROUTE], "home", here)).toBe(true);
     // A public name, a tunnel, or no answer yet says nothing about where the device is.
-    expect(answersAtHome([DOMAIN_ROUTE], "domain")).toBe(false);
-    expect(answersAtHome([TUNNEL_ROUTE], "tunnel")).toBe(false);
-    expect(answersAtHome([HOME_ROUTE], null)).toBe(false);
+    expect(answersAtHome([DOMAIN_ROUTE], "domain", here)).toBe(false);
+    expect(answersAtHome([TUNNEL_ROUTE], "tunnel", here)).toBe(false);
+    expect(answersAtHome([HOME_ROUTE], null, here)).toBe(false);
+    // Another house's network, reached over a VPN between houses, or no Wi-Fi at all.
+    expect(answersAtHome([HOME_ROUTE], "home", "10.1.2.0/24")).toBe(false);
+    expect(answersAtHome([HOME_ROUTE], "home", null)).toBe(false);
   });
 
-  it("picks the house whose own server answered at home, and remembers it for this network", async () => {
-    const storage = memoryStorage();
+  it("reads a subnet as the device reports it", () => {
+    expect(inSubnet("192.168.1.10", "192.168.1.0/24")).toBe(true);
+    expect(inSubnet("192.168.2.10", "192.168.1.0/24")).toBe(false);
+    expect(inSubnet("10.1.200.4", "10.1.0.0/16")).toBe(true);
+    expect(inSubnet("familyfi.local", "192.168.1.0/24")).toBe(false);
+    expect(inSubnet("192.168.1.10", "nonsense")).toBe(false);
+  });
+
+  it("picks the house whose own server answered at home", async () => {
     const detector = createHouseDetector({
       houses: () => [
         { id: "", session: house({ area: null, wifiNames: [] }, "tunnel") },
@@ -72,40 +74,35 @@ describe("the device works out which house it is at", () => {
         },
       ],
       network: () => WIFI,
-      storage,
       fallback: () => "",
     });
     expect(await detector.check()).toEqual({
       houseId: "house-1",
       by: "server",
-    });
-    expect(JSON.parse(storage.values.get("houses.byNetwork")!)).toEqual({
-      "wifi:192.168.1.0/24": "house-1",
     });
   });
 
-  it("breaks a tie between two answering houses with the house this network was", async () => {
-    const storage = memoryStorage();
-    await storage.set(
-      "houses.byNetwork",
-      JSON.stringify({ "wifi:192.168.1.0/24": "house-1" }),
-    );
-    const detector = createHouseDetector({
-      houses: () => [
-        { id: "", session: house({ area: null, wifiNames: [] }, "home") },
-        {
-          id: "house-1",
-          session: house({ area: null, wifiNames: [] }, "home"),
-        },
-      ],
-      network: () => WIFI,
-      storage,
+  it("never counts a home address reached off Wi-Fi, or over a VPN from another house", async () => {
+    const houses = () => [
+      { id: "", session: house({ area: null, wifiNames: [] }, "tunnel") },
+      { id: "house-1", session: house({ area: null, wifiNames: [] }, "home") },
+    ];
+    // On cellular a home address answers only over a VPN, from anywhere.
+    const cellular = createHouseDetector({
+      houses,
+      network: () => ({ kind: "cellular" }),
       fallback: () => "",
     });
-    expect(await detector.check()).toEqual({
-      houseId: "house-1",
-      by: "server",
+    expect(await cellular.check()).toEqual({ houseId: "", by: "fallback" });
+    // Two houses joined by a VPN, sharing one Wi-Fi name: at the house whose server is down, the
+    // other's server still answers over the VPN, from another subnet, so it never decides.
+    const meshed = createHouseDetector({
+      houses,
+      network: () => ({ kind: "wifi", key: "10.1.2.0/24" }),
+      fallback: () => "",
+      wifiName: async () => "Home",
     });
+    expect(await meshed.check()).toEqual({ houseId: "", by: "fallback" });
   });
 
   it("uses the house's area and Wi-Fi names, as each server describes itself", async () => {
@@ -124,7 +121,6 @@ describe("the device works out which house it is at", () => {
     const located = createHouseDetector({
       houses,
       network: () => WIFI,
-      storage: memoryStorage(),
       fallback: () => "house-1",
       location: async () => at,
     });
@@ -132,15 +128,13 @@ describe("the device works out which house it is at", () => {
     const onWifi = createHouseDetector({
       houses,
       network: () => WIFI,
-      storage: memoryStorage(),
       fallback: () => "",
       wifiName: async () => "Lake",
     });
     expect(await onWifi.check()).toEqual({ houseId: "house-1", by: "wifi" });
   });
 
-  it("falls back, and remembers nothing, when no house can be told apart", async () => {
-    const storage = memoryStorage();
+  it("falls back when no house can be told apart", async () => {
     const detector = createHouseDetector({
       houses: () => [
         { id: "", session: house("unreachable", null) },
@@ -148,7 +142,6 @@ describe("the device works out which house it is at", () => {
         { id: "house-1", session: house(null, "home") },
       ],
       network: () => WIFI,
-      storage,
       fallback: () => "house-1",
       location: async () => {
         throw new Error("not allowed");
@@ -158,7 +151,6 @@ describe("the device works out which house it is at", () => {
       houseId: "house-1",
       by: "fallback",
     });
-    expect(storage.values.has("houses.byNetwork")).toBe(false);
   });
 
   it("lets the latest check win when two overlap", async () => {
@@ -170,7 +162,6 @@ describe("the device works out which house it is at", () => {
         { id: "", session: house({ area: null, wifiNames: [] }, "home") },
       ],
       network: () => WIFI,
-      storage: memoryStorage(),
       fallback: () => "",
       wifiName: async () => {
         if (calls++ === 0) await slow;

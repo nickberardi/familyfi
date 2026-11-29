@@ -4,9 +4,7 @@ import type { HouseArea } from "./house-area";
  * Which of a family's houses a device is at, when each house runs its own FamilyFi and the device
  * is paired with more than one. Each signal is tried in turn, and the first that names one house
  * decides: the house's area (location), its Wi-Fi name, then its own server answering on this
- * network. The network the device remembers only breaks a tie between servers that both answer,
- * because two houses can share an address range. Nothing decided: the fallback (the parent app's
- * house used last, FamilyFi Me's main house).
+ * network. Nothing decided: the fallback (the parent app's house shown now, FamilyFi Me's main house).
  *
  * Pure: the apps gather the signals (each where its platform allows) and call this.
  */
@@ -24,8 +22,6 @@ export type HouseSignals = {
   wifiName?: string | null;
   /** Houses whose own server answered on this network as itself (its signed identity, at its home address). */
   answering?: readonly string[];
-  /** The house this network was the last time a signal decided. */
-  rememberedForNetwork?: string | null;
   /** The house to use when nothing decides. */
   fallback: string | null;
 };
@@ -65,13 +61,14 @@ function byWifi(houses: readonly HouseCandidate[], wifiName: string): string | n
   return matching.length === 1 ? (matching[0]?.id ?? null) : null;
 }
 
-/** The one house whose server answered; between several, the one this network was before. */
-function byServer(houses: readonly HouseCandidate[], answering: readonly string[], remembered: string | null | undefined): string | null {
+/**
+ * The one house whose server answered; none when several did. Each house's home route checks that
+ * house's own certificate, so another house's server at the same address never answers for it.
+ */
+function byServer(houses: readonly HouseCandidate[], answering: readonly string[]): string | null {
   const known = new Set(houses.map((house) => house.id));
   const answered = [...new Set(answering)].filter((id) => known.has(id));
-  if (answered.length === 1) return answered[0] ?? null;
-  if (remembered != null && answered.includes(remembered)) return remembered;
-  return null;
+  return answered.length === 1 ? (answered[0] ?? null) : null;
 }
 
 export function detectHouse(signals: HouseSignals): HouseDecision {
@@ -85,7 +82,7 @@ export function detectHouse(signals: HouseSignals): HouseDecision {
     if (id !== null) return { houseId: id, by: "wifi" };
   }
   if (signals.answering?.length) {
-    const id = byServer(houses, signals.answering, signals.rememberedForNetwork);
+    const id = byServer(houses, signals.answering);
     if (id !== null) return { houseId: id, by: "server" };
   }
   const fallback = signals.fallback != null && houses.some((house) => house.id === signals.fallback) ? signals.fallback : null;
