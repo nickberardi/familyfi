@@ -23,6 +23,7 @@ const EVERY_MS = 5 * 60_000;
 /** An invite with less than this left is replaced, so a person confirming never meets an expired code. */
 const RENEW_BEFORE_MS = 6 * 60_000;
 export const DISCOVERY_SERVICE = "familyfi";
+const HOME_ASSISTANT = "Home Assistant";
 
 type State = { inviteId?: string; discoveryId?: string };
 
@@ -56,22 +57,25 @@ async function writeState(file: string, state: State) {
 }
 
 /**
- * Whether the last announcement still stands: Home Assistant is signed in, or its invite has time
- * left. Signed in means its device is not revoked and still holds a sign-in it can renew: restoring
- * an older Home Assistant backup replays a used refresh token, which ends the sign-in, and the next
- * pass then announces a code its reauthentication takes with one click.
+ * Whether the last announcement still stands: Home Assistant is signed in, or the invite has time
+ * left. Signed in means a Home Assistant device (an `agent:full` agent named "Home Assistant", as
+ * this app and Connect an agent's Home Assistant choice name it), paired from this announcement or
+ * from a pasted code, is not revoked and holds a sign-in it can renew. Restoring an older Home
+ * Assistant backup replays a used refresh token, which ends the sign-in; the next pass then
+ * announces a code its reauthentication takes with one click.
  */
 async function stillStands(state: State, now: Date): Promise<boolean> {
+  const signedIn = await prisma().session.count({
+    where: {
+      revokedAt: null,
+      refreshExpiresAt: { gt: now },
+      device: { revokedAt: null, clientType: "agent", scope: "agent:full", displayName: HOME_ASSISTANT },
+    },
+  });
+  if (signedIn > 0) return true;
   if (!state.inviteId) return false;
-  const invite = await prisma().pairing.findUnique({ where: { id: state.inviteId }, select: { claimedAt: true, claimedDeviceId: true, expiresAt: true } });
-  if (!invite) return false;
-  if (invite.claimedAt) {
-    if (!invite.claimedDeviceId) return false;
-    const live = await prisma().session.count({
-      where: { deviceId: invite.claimedDeviceId, device: { revokedAt: null }, revokedAt: null, refreshExpiresAt: { gt: now } },
-    });
-    return live > 0;
-  }
+  const invite = await prisma().pairing.findUnique({ where: { id: state.inviteId }, select: { claimedAt: true, expiresAt: true } });
+  if (!invite || invite.claimedAt) return false;
   return invite.expiresAt.getTime() - now.getTime() > RENEW_BEFORE_MS;
 }
 
@@ -91,10 +95,17 @@ export async function announceToHomeAssistant(options: { now?: Date; stateFile?:
   // The app's address on Home Assistant's own network, which Home Assistant reaches it at.
   const { hostname } = await supervisor<{ hostname: string }>("GET", "/addons/self/info");
   const port = options.port ?? Number(process.env.PORT ?? 7001);
-  const { invite, code } = await inviteAgent({ url: `http://${hostname}:${port}`, displayName: "Home Assistant", scope: "agent:full", createdByAccountId: administrator.id });
+  const { invite, code } = await inviteAgent({ url: `http://${hostname}:${port}`, displayName: HOME_ASSISTANT, scope: "agent:full", createdByAccountId: administrator.id });
+  let uuid: string;
+  try {
+    ({ uuid } = await supervisor<{ uuid: string }>("POST", "/discovery", { service: DISCOVERY_SERVICE, config: { host: hostname, port, code } }));
+  } catch (error) {
+    // Nothing announced it: never leave a second invite behind.
+    await cancelInvite(invite.id);
+    throw error;
+  }
   if (state.inviteId) await cancelInvite(state.inviteId);
   if (state.discoveryId) await supervisor("DELETE", `/discovery/${state.discoveryId}`).catch(() => undefined);
-  const { uuid } = await supervisor<{ uuid: string }>("POST", "/discovery", { service: DISCOVERY_SERVICE, config: { host: hostname, port, code } });
   await writeState(file, { inviteId: invite.id, discoveryId: uuid });
   return "announced";
 }

@@ -22,6 +22,11 @@ triggers:
       domain: familyfi
       action: create
 
+conditions:
+  # Checkup's problems only; Repairs also asks for a FamilyFi update when it is too old for the integration.
+  - condition: template
+    value_template: "{{ trigger.event.data.issue_id.startswith('checkup_') }}"
+
 actions:
   - domain: mobile_app
     type: notify

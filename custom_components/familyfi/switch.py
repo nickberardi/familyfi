@@ -128,6 +128,9 @@ class BlockedSwitch(FamilyFiGroupEntity, SwitchEntity):
                 await write(self.coordinator, "POST", f"{group_path}/rules/internet/resume", {"askId": ask["id"]})
             else:
                 await write(self.coordinator, "POST", f"{group_path}/rules/internet/resume", {"askId": ask["id"], "until": until})
+        elif until is None:
+            # The FamilyFi app asks how long here; a yes from Home Assistant never lifts with no end.
+            raise ServiceValidationError(translation_domain="familyfi", translation_key="answer_needs_time")
         elif action["run"] == "pauseRule":
             await write(self.coordinator, "POST", f"{group_path}/rules/{action['ruleId']}/pause", {"until": until})
         else:

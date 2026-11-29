@@ -144,7 +144,8 @@ class FamilyFiCoordinator(DataUpdateCoordinator[FamilyFiData]):
         current = set()
         for finding in data.problems():
             message = finding.get("message") or {}
-            issue_id = f"checkup_{finding['id']}"
+            # Per entry, so two households' findings never share a repair.
+            issue_id = f"checkup_{entry.entry_id}_{finding['id']}"
             current.add(issue_id)
             ir.async_create_issue(
                 self.hass,

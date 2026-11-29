@@ -126,6 +126,15 @@ async def test_a_yes_longer_than_the_pause_ends_it(hass: HomeAssistant, entry, f
     assert household.writes == [("POST", "/api/v1/groups/g-abby/rules/internet/resume", {"askId": "ask-p"})]
 
 
+async def test_a_yes_without_a_length_never_lifts_with_no_end(hass: HomeAssistant, entry, familyfi, household: Household) -> None:
+    ask = {"id": "ask-l", "about": "pause", "state": "waiting", "at": "2026-11-29T01:00:00.000Z"}
+    household.groups[0] = group("g-abby", "Abby", access="blocked", ask=ask, status=card("blocked", unblock={"run": "unblock"}))
+    await setup(hass, entry)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "answer_ask", {"entity_id": "switch.abby_blocked"}, blocking=True)
+    assert household.writes == []
+
+
 async def test_a_card_without_unblock_has_no_yes(hass: HomeAssistant, entry, familyfi, household: Household) -> None:
     household.groups[0] = group("g-abby", "Abby", access="paused", ask={"id": "ask-n", **WAITING}, status=card("available"))
     await setup(hass, entry)
@@ -179,13 +188,13 @@ async def test_checkup_problems_are_repairs(hass: HomeAssistant, entry, familyfi
     }
     await setup(hass, entry)
     issues = ir.async_get(hass)
-    assert issues.async_get_issue(DOMAIN, "checkup_f1") is not None
-    assert issues.async_get_issue(DOMAIN, "checkup_f2") is None
+    assert issues.async_get_issue(DOMAIN, f"checkup_{entry.entry_id}_f1") is not None
+    assert issues.async_get_issue(DOMAIN, f"checkup_{entry.entry_id}_f2") is None
     assert hass.states.get("sensor.the_household_checkup_notes").state == "1"
 
     household.checkup = {"findings": []}
     await refresh(hass, freezer)
-    assert issues.async_get_issue(DOMAIN, "checkup_f1") is None
+    assert issues.async_get_issue(DOMAIN, f"checkup_{entry.entry_id}_f1") is None
 
 
 async def test_update_installs_with_familyfis_installer(hass: HomeAssistant, entry, familyfi, household: Household, freezer) -> None:

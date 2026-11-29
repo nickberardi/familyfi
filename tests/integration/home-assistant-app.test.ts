@@ -114,6 +114,25 @@ describe("FamilyFi as a Home Assistant app", () => {
     expect(discoveries(calls).filter((call) => call.method === "POST")).toHaveLength(2);
   });
 
+  it("announces nothing while Home Assistant is signed in from a pasted code", async () => {
+    const calls = fakeSupervisor();
+    const admin = await pairingAdmin();
+    const { inviteAgent } = await import("@/server/pairing");
+    const pasted = await inviteAgent({ url: "http://familyfi.local:7001", displayName: "Home Assistant", scope: "agent:full", createdByAccountId: admin.id });
+    expect((await claimInvite(decodePairingCode(pasted.code), "Home Assistant")).status).toBe(200);
+    expect(await announceToHomeAssistant({ stateFile })).toBe("paired-or-waiting");
+    expect(discoveries(calls)).toHaveLength(0);
+  });
+
+  it("keeps no second invite when Supervisor refuses the announcement", async () => {
+    vi.stubGlobal("fetch", async (url: string) =>
+      url === "http://supervisor/addons/self/info" ? Response.json({ data: { hostname: "abc12345-familyfi" } }) : new Response("no", { status: 500 }),
+    );
+    await pairingAdmin();
+    await expect(announceToHomeAssistant({ stateFile })).rejects.toThrow();
+    expect(await prisma().pairing.count({ where: { claimedAt: null, expiresAt: { gt: new Date() } } })).toBe(0);
+  });
+
   it("announces again once Home Assistant's sign-in has ended, as a restored backup ends it", async () => {
     const calls = fakeSupervisor();
     await pairingAdmin();
