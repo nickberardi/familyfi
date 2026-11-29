@@ -11,6 +11,8 @@ const Invite = z.discriminatedUnion("clientType", [
   z.object({ clientType: z.literal("app"), displayName: Name, endpointId: z.string().min(1), accountId: z.string().min(1).optional(), replacesDeviceId: z.string().min(1).optional() }).strict(),
   z.object({ clientType: z.literal("me"), displayName: Name, endpointId: z.string().min(1), personId: z.string().min(1) }).strict(),
   z.object({ clientType: z.literal("agent"), displayName: Name, scope: z.enum(["agent:full", "agent:readOnly"]) }).strict(),
+  // Home Assistant holds one scope, so an invite may name it or leave it out.
+  z.object({ clientType: z.literal("home-assistant"), displayName: Name.optional(), scope: z.literal("home-assistant:full").optional() }).strict(),
 ]);
 const Companion = z.object({ clientType: z.enum(["app-watch", "app-controls"]), clientId: z.string().uuid(), displayName: Name.optional() }).strict();
 const MeWatch = z.object({ clientType: z.literal("me-watch"), clientId: z.string().uuid(), displayName: Name.optional() }).strict();

@@ -1,6 +1,6 @@
 import { ConnectionTrustMode, GroupKind, SessionKind, type Account, type Pairing } from "@prisma/client";
-import type { ClientScope, ClientType } from "@/lib/client-type";
-import { bearerSessionData, isAdministratorAccount, mayPairAs, meSessionUsername, toPublicSession, type SignedInSession } from "./auth";
+import { homeNetworkOnly, type ClientScope, type ClientType } from "@/lib/client-type";
+import { bearerSessionData, homeNetworkRefusal, isAdministratorAccount, mayPairAs, meSessionUsername, toPublicSession, type SignedInSession } from "./auth";
 import { ensureConnectionIdentity, instanceFingerprint, publicEndpoint, removeDevice, signedEndpointManifest } from "./connection";
 import { randomToken, safeEqual, sha256 } from "./crypto";
 import { prisma } from "./db";
@@ -88,15 +88,17 @@ async function invitePhone(input: { endpointId: string; displayName: string; cre
 }
 
 /**
- * An agent invite. It has no route: the code carries `url`, the address the adult made it from, which
- * is on the home network because browser sign-in is. It never carries a pin or an Access token.
+ * An invite for an agent or Home Assistant, which connect from the home network only. It has no
+ * route: the code carries `url`, the address the adult made it from, which is on the home network
+ * because browser sign-in is. It never carries a pin or an Access token.
  */
-export async function inviteAgent(input: { url: string; displayName: string; scope: ClientScope; createdByAccountId: string; parentDeviceId?: string | null }) {
-  if (!isValidScope("agent", input.scope)) throw new Error(`An agent cannot hold the ${input.scope} scope.`);
+export async function inviteHomeClient(input: { clientType?: "agent" | "home-assistant"; url: string; displayName: string; scope: ClientScope; createdByAccountId: string; parentDeviceId?: string | null }) {
+  const clientType = input.clientType ?? "agent";
+  if (!isValidScope(clientType, input.scope)) throw new Error(`${clientType} cannot hold the ${input.scope} scope.`);
   const token = randomToken();
   const invite = await prisma().pairing.create({
     data: {
-      clientType: "agent",
+      clientType,
       scope: input.scope,
       displayName: input.displayName,
       accountId: input.createdByAccountId,
@@ -107,9 +109,12 @@ export async function inviteAgent(input: { url: string; displayName: string; sco
     },
   });
   const household = await ensureConnectionIdentity();
-  const code = encodePairingCode({ version: PAIRING_CODE_VERSION, clientType: "agent", url: input.url, code: `${invite.id}.${token}`, fingerprint: instanceFingerprint(household.instancePublicKey!) });
+  const code = encodePairingCode({ version: PAIRING_CODE_VERSION, clientType, url: input.url, code: `${invite.id}.${token}`, fingerprint: instanceFingerprint(household.instancePublicKey!) });
   return { invite, code };
 }
+
+/** What Home Assistant is called unless its invite names it otherwise. */
+export const HOME_ASSISTANT_NAME = "Home Assistant";
 
 /** The invite stopped being claimable inside the claim's transaction, which rolls back its claim. */
 class VoidInvite extends Error {}
@@ -191,7 +196,7 @@ export function publicDeviceKind(device: { id: string; displayName: string; clie
 /** What a claim answers, the same for every client. Apps and Watches, which may work away from home, also get their manifest. */
 export async function claimResponse(joined: Joined, endpoint: Parameters<typeof publicEndpoint>[0] | null) {
   const { invite, device, bearer } = joined;
-  const remote = invite.clientType !== "agent";
+  const remote = !homeNetworkOnly(invite.clientType);
   const session = joined.account
     ? toPublicSession({ username: joined.account.username, expiresAt: bearer.expiresAt, account: joined.account })
     : toPublicSession({ username: meSessionUsername(device.id), expiresAt: bearer.expiresAt, account: null, device: { clientType: device.clientType, group: joined.group } });
@@ -337,7 +342,8 @@ function inviteBody(invite: { id: string; expiresAt: Date }, code: string) {
 type InviteInput =
   | { clientType: "app"; displayName: string; endpointId: string; accountId?: string; replacesDeviceId?: string }
   | { clientType: "me"; displayName: string; endpointId: string; personId: string }
-  | { clientType: "agent"; displayName: string; scope: ClientScope };
+  | { clientType: "agent"; displayName: string; scope: ClientScope }
+  | { clientType: "home-assistant"; displayName?: string };
 
 /**
  * An administrator invites a phone, a child's phone or an agent and gets a single-use code. An invite
@@ -348,15 +354,24 @@ type InviteInput =
 export async function inviteDevice(session: SignedInSession, input: InviteInput, from: { tunnelled: boolean; origin: string }) {
   if (!session.accountId) throw new ApiError(403, "administrator_required", "Sign in with an account to invite a device.");
   const parentDeviceId = session.deviceId ?? null;
-  if (input.clientType === "agent") {
-    if (from.tunnelled) throw new ApiError(403, "agent_remote", "Connect an agent from the FamilyFi web app on the home network.");
-    // An agent acts as whoever invites it.
-    if (!mayPairAs(session.account)) throw new ApiError(403, "personal_account_required", "An agent acts as whoever connects it, and nothing acts as the recovery admin. Sign in as yourself to connect one.");
+  if (input.clientType === "agent" || input.clientType === "home-assistant") {
+    const homeAssistant = input.clientType === "home-assistant";
+    if (from.tunnelled) {
+      throw homeAssistant
+        ? new ApiError(403, "home_assistant_remote", "Connect Home Assistant from the FamilyFi web app on the home network.")
+        : new ApiError(403, "agent_remote", "Connect an agent from the FamilyFi web app on the home network.");
+    }
+    // An agent or Home Assistant acts as whoever invites it.
+    if (!mayPairAs(session.account)) {
+      throw new ApiError(403, "personal_account_required", `${homeAssistant ? "Home Assistant" : "An agent"} acts as whoever connects it, and nothing acts as the recovery admin. Sign in as yourself to connect ${homeAssistant ? "it" : "one"}.`);
+    }
     // The code carries the home network address, or else the one it was made at: the browser's
     // address can be a proxy with its own sign-in page, which an agent cannot get past.
     const household = await loadHousehold();
     const url = household.homeUrl ?? from.origin;
-    const { invite, code } = await inviteAgent({ url, displayName: input.displayName, scope: input.scope, createdByAccountId: session.accountId, parentDeviceId });
+    const { invite, code } = homeAssistant
+      ? await inviteHomeClient({ clientType: "home-assistant", url, displayName: input.displayName ?? HOME_ASSISTANT_NAME, scope: "home-assistant:full", createdByAccountId: session.accountId, parentDeviceId })
+      : await inviteHomeClient({ url, displayName: input.displayName, scope: input.scope, createdByAccountId: session.accountId, parentDeviceId });
     const body = inviteBody(invite, code);
     return { invite: { ...body.invite, url } };
   }
@@ -468,14 +483,14 @@ export async function getInvite(id: string) {
 }
 
 /**
- * Joins with an invite's single-use code, the way every device does. An agent never joins through
+ * Joins with an invite's single-use code, the way every device does. An agent or Home Assistant never joins through
  * the tunnel. A refusal comes back as a result, not a throw: the claim route has no guard to answer one.
  */
 export async function claimInviteFrom(input: Parameters<typeof claimInvite>[0] & { tunnelled: boolean }) {
   if (input.tunnelled) {
     const invite = await prisma().pairing.findUnique({ where: { id: input.id }, select: { clientType: true } });
-    if (invite?.clientType === "agent") {
-      return { ok: false as const, status: 403, code: "agent_remote", message: "Agents connect from the home network only." };
+    if (homeNetworkOnly(invite?.clientType)) {
+      return { ok: false as const, status: 403, ...homeNetworkRefusal(invite!.clientType) };
     }
   }
   const claim = await claimInvite(input);

@@ -1,4 +1,4 @@
-import { signsInForPerson } from "./client-type";
+import { homeNetworkOnly, signsInForPerson } from "./client-type";
 import { ME_QUIET_AFTER_MS } from "./me-protection";
 import { ALERTS_CARD_COPY } from "./alert-copy";
 import { scopeLabel } from "./agent-prompt";
@@ -192,7 +192,7 @@ function origin(device: Pick<PairedPhone, "clientType">, parentName: string | nu
   if (device.clientType === "app-watch") return `Paired automatically from ${parentName ?? "an iPhone"}`;
   if (device.clientType === "me-watch") return `Paired automatically from ${parentName ?? "a FamilyFi Me phone"}`;
   if (isAppControls(device)) return `Set up automatically by ${parentName ?? "the FamilyFi app"}`;
-  if (device.clientType === "agent") return "On the home network";
+  if (homeNetworkOnly(device.clientType)) return "On the home network";
   return "via a route that was removed";
 }
 

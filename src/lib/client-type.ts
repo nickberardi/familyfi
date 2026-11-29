@@ -4,19 +4,21 @@
  * - The **client type** says which client it is: `app` (the FamilyFi app on a phone, tablet or Mac),
  *   `app-watch` (its Watch), `app-controls` (its Siri, Shortcuts and system controls, which run
  *   outside the app), `me` (FamilyFi Me on a child's phone), `me-watch` (FamilyFi Me's own Watch, set
- *   up by that phone and signed in for the same person) or `agent`.
+ *   up by that phone and signed in for the same person), `agent` (an AI agent) or `home-assistant`
+ *   (Home Assistant, through the FamilyFi integration).
  * - The **scope** is one value, `group:scope`: `app:full`, `app:rulesOnly`, `agent:full`,
- *   `agent:readOnly` or `me:askOnly`. It names one allowlist in `src/server/device-scope.ts`.
+ *   `agent:readOnly`, `me:askOnly` or `home-assistant:full`. It names one allowlist in
+ *   `src/server/device-scope.ts`.
  *
  * The invite sets both, the claim copies them onto the device, and every signed-in call reads them
  * from the session's device. Each client type holds only the scopes `CLIENT_SCOPES` lists. The API
  * names them the same way: `clientType`, and `scope` as its whole value.
  */
 
-export const CLIENT_TYPES = ["app", "app-watch", "app-controls", "me", "me-watch", "agent"] as const;
+export const CLIENT_TYPES = ["app", "app-watch", "app-controls", "me", "me-watch", "agent", "home-assistant"] as const;
 export type ClientType = (typeof CLIENT_TYPES)[number];
 
-export const CLIENT_SCOPE_VALUES = ["app:full", "app:rulesOnly", "agent:full", "agent:readOnly", "me:askOnly"] as const;
+export const CLIENT_SCOPE_VALUES = ["app:full", "app:rulesOnly", "agent:full", "agent:readOnly", "me:askOnly", "home-assistant:full"] as const;
 export type ClientScope = (typeof CLIENT_SCOPE_VALUES)[number];
 
 /** The scopes each client type may hold. Its first is the one it pairs with unless the invite names another. */
@@ -27,6 +29,7 @@ export const CLIENT_SCOPES: Record<ClientType, readonly ClientScope[]> = {
   me: ["me:askOnly"],
   "me-watch": ["me:askOnly"],
   agent: ["agent:full", "agent:readOnly"],
+  "home-assistant": ["home-assistant:full"],
 };
 
 export function isClientType(value: unknown): value is ClientType {
@@ -53,4 +56,13 @@ export function signsInForPerson(clientType: string | null | undefined): boolean
 /** Whether a device signs in for a person (`signsInForPerson`). */
 export function isPersonDevice<T extends { clientType: string }>(device: T | null | undefined): device is T {
   return Boolean(device) && signsInForPerson(device!.clientType);
+}
+
+/**
+ * Whether a client type connects from the home network only: an agent and Home Assistant, which run on
+ * a computer at home and act as the adult who connected them. Neither pairs, renews nor calls through
+ * remote access, which is for the household's phones.
+ */
+export function homeNetworkOnly(clientType: string | null | undefined): boolean {
+  return clientType === "agent" || clientType === "home-assistant";
 }

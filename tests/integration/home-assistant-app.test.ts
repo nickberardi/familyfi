@@ -117,8 +117,8 @@ describe("FamilyFi as a Home Assistant app", () => {
   it("announces nothing while Home Assistant is signed in from a pasted code", async () => {
     const calls = fakeSupervisor();
     const admin = await pairingAdmin();
-    const { inviteAgent } = await import("@/server/pairing");
-    const pasted = await inviteAgent({ url: "http://familyfi.local:7001", displayName: "Home Assistant", scope: "agent:full", createdByAccountId: admin.id });
+    const { inviteHomeClient } = await import("@/server/pairing");
+    const pasted = await inviteHomeClient({ url: "http://familyfi.local:7001", displayName: "Home Assistant", scope: "agent:full", createdByAccountId: admin.id });
     expect((await claimInvite(decodePairingCode(pasted.code), "Home Assistant")).status).toBe(200);
     expect(await announceToHomeAssistant({ stateFile })).toBe("paired-or-waiting");
     expect(discoveries(calls)).toHaveLength(0);

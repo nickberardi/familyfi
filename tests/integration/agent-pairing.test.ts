@@ -15,7 +15,7 @@ import { DELETE as revokeDevice } from "@/app/api/v1/paired/devices/[id]/route";
 import { POST as createInvite } from "@/app/api/v1/paired/invites/route";
 import { GET as inviteStatus } from "@/app/api/v1/paired/invites/[id]/route";
 import { POST as refresh } from "@/app/api/v1/auth/refresh/route";
-import { inviteAgent } from "@/server/pairing";
+import { inviteHomeClient } from "@/server/pairing";
 import { withAdmin } from "@/server/guard";
 import { GET as listGroups, POST as createGroup } from "@/app/api/v1/groups/route";
 import { GET as settingsUnifi } from "@/app/api/v1/settings/unifi/route";
@@ -140,7 +140,7 @@ describe("paired agents", () => {
     expect(claimed.device).toMatchObject({ clientType: "agent", scope: "agent:readOnly" });
 
     const parent = await prisma().account.findUniqueOrThrow({ where: { username: "parent" } });
-    await expect(inviteAgent({ url: TEST_ORIGIN, displayName: "Agent", scope: "app:rulesOnly", createdByAccountId: parent.id })).rejects.toThrow(/cannot hold/);
+    await expect(inviteHomeClient({ url: TEST_ORIGIN, displayName: "Agent", scope: "app:rulesOnly", createdByAccountId: parent.id })).rejects.toThrow(/cannot hold/);
   });
 
   it("refuses an expired code", async () => {
@@ -282,7 +282,7 @@ describe("paired agents", () => {
 
     // An invite left over from before the rule cannot be claimed either.
     const account = await prisma().account.findUniqueOrThrow({ where: { username: "admin" } });
-    const left = await inviteAgent({ createdByAccountId: account.id, displayName: "Claude Code", scope: "agent:readOnly", url: TEST_ORIGIN });
+    const left = await inviteHomeClient({ createdByAccountId: account.id, displayName: "Claude Code", scope: "agent:readOnly", url: TEST_ORIGIN });
     expect((await claim(decodePairingCode(left.code))).status).toBe(403);
     expect(await prisma().pairedDevice.count()).toBe(0);
   });
