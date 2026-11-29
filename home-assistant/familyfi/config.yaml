@@ -1,0 +1,36 @@
+# FamilyFi as a Home Assistant app. Home Assistant reads this file from the familyfi repository
+# (repository.yaml at its root); docs/home-assistant.md says how to add it. The release workflow
+# builds the image from the exact FamilyFi release it promotes and raises `version` to match, so
+# Home Assistant offers each release as an update and installs it with its own Update button.
+name: FamilyFi
+version: "2.1.0"
+slug: familyfi
+description: Manage your family's internet on your UniFi gateway.
+url: https://getfamilyfi.com
+arch:
+  - aarch64
+  - amd64
+image: ghcr.io/nickberardi/familyfi-home-assistant
+startup: services
+boot: auto
+init: false
+# FamilyFi reads the app's own address and announces itself to the FamilyFi integration.
+hassio_api: true
+discovery:
+  - familyfi
+ports:
+  7001/tcp: 7001
+  7002/tcp: 7002
+ports_description:
+  7001/tcp: FamilyFi web app and the FamilyFi app on your home network
+  7002/tcp: Remote access, for a route you set up in Pair Device
+webui: "http://[HOST]:[PORT:7001]"
+# A running database can't be copied safely: before each backup FamilyFi writes a dump of it,
+# and the backup leaves the live files out. Restoring starts the database again from that dump.
+backup: hot
+backup_pre: /usr/local/bin/familyfi-ha-dump
+backup_exclude:
+  - postgres
+  - postgres/**
+options: {}
+schema: {}

@@ -1,0 +1,3 @@
+# The Home Assistant integration's test harness: Home Assistant itself, pinned by this release of it.
+pytest-homeassistant-custom-component==0.13.375
+ruff==0.16.9

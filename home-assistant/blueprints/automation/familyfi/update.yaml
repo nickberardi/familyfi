@@ -1,0 +1,40 @@
+blueprint:
+  name: FamilyFi update on your phone
+  description: >-
+    When a newer FamilyFi is out, your phone says so. Install it from the update in Home Assistant's
+    Settings. Needs the Home Assistant app on your phone.
+  domain: automation
+  source_url: https://github.com/nickberardi/familyfi/blob/main/home-assistant/blueprints/automation/familyfi/update.yaml
+  input:
+    update:
+      name: FamilyFi update
+      description: The FamilyFi app's update, or the FamilyFi integration's when FamilyFi runs on its own computer.
+      selector:
+        entity:
+          filter:
+            - domain: update
+    phone:
+      name: Phone
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+
+mode: single
+
+triggers:
+  - trigger: state
+    entity_id: !input update
+    from: "off"
+    to: "on"
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input phone
+    title: FamilyFi {{ state_attr(trigger.entity_id, 'latest_version') }} is out
+    message: Install it from Settings in Home Assistant.
+    data:
+      tag: familyfi-update
+      url: /config/updates
+      clickAction: /config/updates

@@ -1,0 +1,32 @@
+{
+  "entity": {
+    "switch": {
+      "blocked": { "default": "mdi:web", "state": { "on": "mdi:web-off" } },
+      "rule": { "default": "mdi:shield-off-outline", "state": { "on": "mdi:shield-check" } },
+      "rule_dns": { "default": "mdi:dns-outline", "state": { "on": "mdi:dns" } },
+      "rule_countries": { "default": "mdi:earth", "state": { "on": "mdi:earth-off" } }
+    },
+    "sensor": {
+      "status": { "default": "mdi:web", "state": { "blocked": "mdi:web-off", "unblocked": "mdi:web-plus" } },
+      "checkup_notes": { "default": "mdi:clipboard-text-outline" }
+    },
+    "binary_sensor": {
+      "ask_waiting": { "default": "mdi:hand-back-left-outline", "state": { "on": "mdi:hand-back-left" } }
+    },
+    "event": {
+      "ask": { "default": "mdi:hand-back-left" }
+    },
+    "button": {
+      "check_now": { "default": "mdi:stethoscope" }
+    }
+  },
+  "services": {
+    "pause": { "service": "mdi:pause-circle" },
+    "extend": { "service": "mdi:clock-plus-outline" },
+    "resume": { "service": "mdi:play-circle" },
+    "unblock": { "service": "mdi:web-plus" },
+    "allow_rule": { "service": "mdi:shield-off-outline" },
+    "answer_ask": { "service": "mdi:check-circle" },
+    "decline_ask": { "service": "mdi:close-circle" }
+  }
+}

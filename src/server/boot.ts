@@ -55,6 +55,8 @@ export async function boot() {
   startUnifiRequestLog();
   startUpstreamProbe();
   startAutoUpdate();
+  const { startHomeAssistantDiscovery } = await import("./home-assistant-app");
+  startHomeAssistantDiscovery();
   // Phone alerts never leave the shared demo.
   if (settings.FAMILYFI_MODE !== "demo") startAlertSender();
   const { resumeRemoteAccess, startRemoteAccessPort } = await import("./tunnel/remote-access");

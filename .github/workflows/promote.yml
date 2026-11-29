@@ -38,6 +38,9 @@ jobs:
   promote:
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted' || 'ubuntu-24.04' }}
     timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.plan.outputs.digest }}
+      latest: ${{ steps.plan.outputs.latest }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/runner-cleanup
@@ -87,3 +90,18 @@ jobs:
           fi
           docker buildx imagetools create "${tags[@]}" "$image@${{ steps.plan.outputs.digest }}"
           echo "::notice::Moved ${tags[*]//--tag /} to $TAG (${{ steps.plan.outputs.digest }})."
+
+  # The Home Assistant app follows :latest: its image is built from the same digest, tagged with the
+  # release's full version, and the app's version raised to it, so Home Assistant offers the update.
+  home-assistant:
+    needs: promote
+    if: needs.promote.outputs.latest == 'true' && needs.promote.outputs.digest != ''
+    permissions:
+      contents: write
+      packages: write
+      pull-requests: write
+    uses: ./.github/workflows/home-assistant-app.yml
+    with:
+      tag: ${{ inputs.tag || github.event.release.tag_name }}
+      digest: ${{ needs.promote.outputs.digest }}
+    secrets: inherit

@@ -1,0 +1,77 @@
+pause:
+  target:
+    entity:
+      integration: familyfi
+      domain: switch
+  fields:
+    duration:
+      selector:
+        duration:
+    until:
+      selector:
+        datetime:
+extend:
+  target:
+    entity:
+      integration: familyfi
+      domain: switch
+  fields:
+    minutes:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+resume:
+  target:
+    entity:
+      integration: familyfi
+      domain: switch
+unblock:
+  target:
+    entity:
+      integration: familyfi
+      domain: switch
+  fields:
+    duration:
+      selector:
+        duration:
+    until:
+      selector:
+        datetime:
+allow_rule:
+  target:
+    entity:
+      integration: familyfi
+      domain: switch
+  fields:
+    rule:
+      required: true
+      selector:
+        entity:
+          integration: familyfi
+          domain: switch
+    duration:
+      selector:
+        duration:
+    until:
+      selector:
+        datetime:
+answer_ask:
+  target:
+    entity:
+      integration: familyfi
+      domain: switch
+  fields:
+    duration:
+      selector:
+        duration:
+    until:
+      selector:
+        datetime:
+decline_ask:
+  target:
+    entity:
+      integration: familyfi
+      domain: switch

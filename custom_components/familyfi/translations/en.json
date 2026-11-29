@@ -1,0 +1,268 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Connect FamilyFi",
+        "description": "In FamilyFi, open Pair Device, choose Connect an agent with Full access, and paste the pairing code here. Home Assistant must be on your home network.",
+        "data": {
+          "pairing_code": "Pairing code"
+        },
+        "data_description": {
+          "pairing_code": "The code from Connect an agent. It works once, for 15 minutes."
+        }
+      },
+      "hassio_confirm": {
+        "title": "Connect the FamilyFi app",
+        "description": "Home Assistant found the FamilyFi app ({name}). Connect it to control FamilyFi from Home Assistant."
+      },
+      "reauth_confirm": {
+        "title": "Connect FamilyFi again",
+        "description": "Home Assistant was disconnected from FamilyFi: it was removed on Pair Device, went unused for 90 days, or a backup brought back an older sign-in. Paste a new code from Connect an agent with Full access.",
+        "data": {
+          "pairing_code": "Pairing code"
+        }
+      },
+      "reconfigure": {
+        "title": "FamilyFi's address",
+        "description": "Where Home Assistant reaches FamilyFi on your home network.",
+        "data": {
+          "url": "Address"
+        },
+        "data_description": {
+          "url": "For example http://192.168.1.10:7001"
+        }
+      },
+      "hassio_code": {
+        "title": "Connect the FamilyFi app",
+        "description": "The FamilyFi app has no administrator yet, or its code was refused. In Settings, Apps, open FamilyFi and choose Open web UI. Create your administrator or sign in, go to Pair Device, choose Connect an agent with Full access, and paste the pairing code here.",
+        "data": {
+          "pairing_code": "Pairing code"
+        }
+      }
+    },
+    "error": {
+      "invalid_code": "That isn't a FamilyFi pairing code. Copy the whole code from Connect an agent.",
+      "not_agent_code": "That code is for a phone. Use Connect an agent instead.",
+      "other_household": "That code is from a different FamilyFi.",
+      "needs_full_access": "That code has Read only access. Make a new one with Full access.",
+      "code_refused": "FamilyFi didn't accept that code. It may have been used already or expired; make a new one.",
+      "agent_remote": "FamilyFi only connects Home Assistant on your home network, not through remote access.",
+      "cannot_connect": "Home Assistant can't reach FamilyFi at that address."
+    },
+    "abort": {
+      "already_configured": "This FamilyFi is already set up.",
+      "reauth_successful": "FamilyFi is connected again.",
+      "reconfigure_successful": "FamilyFi's address is saved.",
+      "other_household": "That is a different FamilyFi.",
+      "cannot_connect": "Home Assistant can't reach the FamilyFi app."
+    }
+  },
+  "entity": {
+    "switch": {
+      "blocked": {
+        "name": "Blocked"
+      },
+      "rule": {
+        "name": "{name}"
+      },
+      "rule_dns": {
+        "name": "Lock DNS"
+      },
+      "rule_countries": {
+        "name": "Block countries"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "blocked": "Blocked",
+          "unblocked": "Unblocked",
+          "online": "Online"
+        }
+      },
+      "checkup_notes": {
+        "name": "Checkup notes"
+      }
+    },
+    "binary_sensor": {
+      "ask_waiting": {
+        "name": "Ask waiting"
+      }
+    },
+    "event": {
+      "ask": {
+        "name": "Ask",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "asked": "Asked for more time"
+            }
+          }
+        }
+      }
+    },
+    "button": {
+      "check_now": {
+        "name": "Run Checkup"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "FamilyFi"
+      }
+    }
+  },
+  "issues": {
+    "checkup_problem": {
+      "title": "{title}",
+      "description": "FamilyFi's Checkup found this on your network. Open Checkup in FamilyFi to see why it matters and how to change it: {url}\n\nThis goes away on its own once FamilyFi no longer finds it."
+    }
+  },
+  "exceptions": {
+    "signed_out": {
+      "message": "FamilyFi has disconnected Home Assistant. Connect it again from Repairs or the FamilyFi integration."
+    },
+    "refused": {
+      "message": "FamilyFi didn't do that: {message}"
+    },
+    "agent_scope": {
+      "message": "FamilyFi doesn't let Home Assistant do that. Do it in the FamilyFi app."
+    },
+    "agent_remote": {
+      "message": "FamilyFi only answers Home Assistant on your home network."
+    },
+    "administrator_required": {
+      "message": "Only a FamilyFi administrator can do that."
+    },
+    "ask_closed": {
+      "message": "That ask was already answered, or it closed."
+    },
+    "still_blocked": {
+      "message": "Another rule blocks this group too. Unblock it instead."
+    },
+    "not_in_window": {
+      "message": "That rule isn't on now, so there's nothing to give time in."
+    },
+    "not_paused": {
+      "message": "This group isn't paused."
+    },
+    "not_blocked": {
+      "message": "Nothing is blocking this group now."
+    },
+    "not_unblocked": {
+      "message": "This group isn't unblocked."
+    },
+    "indefinite": {
+      "message": "This has no end time to extend."
+    },
+    "demo_locked": {
+      "message": "The FamilyFi demo doesn't allow that."
+    },
+    "updater_not_configured": {
+      "message": "FamilyFi's installer isn't set up, so FamilyFi can't update itself."
+    },
+    "no_update_available": {
+      "message": "FamilyFi is up to date."
+    },
+    "update_in_progress": {
+      "message": "FamilyFi is already installing an update."
+    },
+    "no_waiting_ask": {
+      "message": "Nobody is waiting on an answer for {group}."
+    },
+    "answer_needs_time": {
+      "message": "Say how long: a duration or an end time."
+    },
+    "duration_or_until": {
+      "message": "Give a duration or an end time, not both."
+    },
+    "not_a_rule": {
+      "message": "Pick one of FamilyFi's rule switches."
+    },
+    "not_a_group": {
+      "message": "{entity} isn't a group's Blocked switch."
+    }
+  },
+  "services": {
+    "pause": {
+      "name": "Pause",
+      "description": "Blocks all of a group's internet, for a while or until someone resumes it.",
+      "fields": {
+        "duration": {
+          "name": "For",
+          "description": "How long. Leave both empty for until someone resumes."
+        },
+        "until": {
+          "name": "Until",
+          "description": "When it ends."
+        }
+      }
+    },
+    "extend": {
+      "name": "More time",
+      "description": "Adds time to a group's timed pause.",
+      "fields": {
+        "minutes": {
+          "name": "Minutes",
+          "description": "How many minutes to add."
+        }
+      }
+    },
+    "resume": {
+      "name": "Resume",
+      "description": "Ends a group's pause now."
+    },
+    "unblock": {
+      "name": "Unblock",
+      "description": "Lifts whatever blocks a group now, as the card's Unblock does.",
+      "fields": {
+        "duration": {
+          "name": "For",
+          "description": "How long."
+        },
+        "until": {
+          "name": "Until",
+          "description": "When it ends."
+        }
+      }
+    },
+    "allow_rule": {
+      "name": "Allow a rule",
+      "description": "Lifts one rule for a group, for a while.",
+      "fields": {
+        "rule": {
+          "name": "Rule",
+          "description": "The rule's switch."
+        },
+        "duration": {
+          "name": "For",
+          "description": "How long."
+        },
+        "until": {
+          "name": "Until",
+          "description": "When it ends."
+        }
+      }
+    },
+    "answer_ask": {
+      "name": "Say yes to an ask",
+      "description": "Says yes to the person waiting on this group, as a parent does in the app.",
+      "fields": {
+        "duration": {
+          "name": "For",
+          "description": "How long. Leave empty for what they asked."
+        },
+        "until": {
+          "name": "Until",
+          "description": "When it ends."
+        }
+      }
+    },
+    "decline_ask": {
+      "name": "Say not now",
+      "description": "Says not now to the person waiting on this group."
+    }
+  }
+}

@@ -602,6 +602,11 @@
         "pairing"
       ]
     },
+    "tests/integration/home-assistant-app.test.ts": {
+      "categories": [
+        "pairing"
+      ]
+    },
     "tests/integration/min-app.test.ts": {
       "categories": [
         "contracts"
