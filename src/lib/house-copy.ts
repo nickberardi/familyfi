@@ -16,6 +16,8 @@ export const HOUSES_COPY = {
   addTitle: "Add a house",
   addBody: "On a computer at the other house, open FamilyFi → Pair Device → Pair a device, then scan or paste its code here.",
   cancel: "Cancel",
+  /** What belongs to the device follows the main house, for now. */
+  mainOnly: "This device’s Watch, alerts, Siri and shortcuts follow your main house. Switch to it on More to change them.",
 } as const;
 
 /** A house's name on the list, so a household FamilyFi hasn't named yet still reads as something. */
