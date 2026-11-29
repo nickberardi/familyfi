@@ -121,6 +121,12 @@ describe("the house area card", () => {
     expect(parseHousePlace("10, 181")).toBeNull();
     expect(parseHousePlace("1, 2, 3")).toBeNull();
     expect(parseHousePlace("")).toBeNull();
+    expect(parseHousePlace("38.8977° N, 77.0365° W")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("33.8688° S, 151.2093° E")).toEqual({ latitude: -33.8688, longitude: 151.2093 });
+    expect(parseHousePlace("38.8977, \u221277.0365")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("38.8977 W, 77.0365 N")).toBeNull();
+    expect(parseHousePlace("-38.8977 N, 77.0365 W")).toBeNull();
+    expect(parseHousePlace("near 38.8977, -77.0365")).toBeNull();
   });
 
   it("shows a saved place to five decimals, and nothing when none is set", () => {

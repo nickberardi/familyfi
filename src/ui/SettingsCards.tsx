@@ -13,6 +13,7 @@ import type { HouseArea } from "@/lib/house-area";
 import type { Account, Group, SyncStatus, UnifiSettings } from "@/lib/types";
 
 import { AddMemberField } from "./AddMemberField";
+import { Button } from "./Button";
 import { AdminControl } from "./AdminControl";
 import { Disclosure } from "./Disclosure";
 import { FormField } from "./FormField";
@@ -162,10 +163,11 @@ export function HouseAreaCard({
   const H = HOUSE_AREA_COPY;
   const [place, setPlace] = useState(housePlaceText(area));
   const [radius, setRadius] = useState(area?.radiusMeters ?? 200);
-  const [shown, setShown] = useState(area);
-  // A saved or reloaded area replaces the draft, as the time zone does.
-  if (area !== shown) {
-    setShown(area);
+  const key = area ? `${area.latitude},${area.longitude},${area.radiusMeters}` : "";
+  const [shown, setShown] = useState(key);
+  // A saved or reloaded area replaces the draft, as the time zone does; another setting saved does not.
+  if (key !== shown) {
+    setShown(key);
     setPlace(housePlaceText(area));
     setRadius(area?.radiusMeters ?? 200);
   }
@@ -175,13 +177,20 @@ export function HouseAreaCard({
     if (!parsed || disabled) return;
     void saveHouseArea(mutate, { ...parsed, radiusMeters: radius });
   };
+  // Clearing loses the saved place, so it asks first.
+  const clear = async () => {
+    if (disabled || !(await ui.confirm({ ...H.clearConfirm, destructive: true }))) return;
+    void saveHouseArea(mutate, null);
+  };
   return (
     <Card title={H.title} sub={H.sub} testID="settings-house-area">
       <View style={styles.areaBody}>
         <FormField label={H.place}>
           <ui.TextField label={H.place} value={place} onChange={setPlace} placeholder={H.placePlaceholder} onSubmit={save} disabled={disabled} mono testID="settings-house-place" />
         </FormField>
-        <Text style={[text(14, 20, typed && !parsed ? "danger" : "muted"), styles.areaHint]}>{typed && !parsed ? H.invalid : area ? H.placeHint : H.notSet}</Text>
+        <Text style={[text(14, 20, typed && !parsed ? "danger" : "muted"), styles.areaHint]} aria-live="polite">
+          {typed && !parsed ? H.invalid : H.placeHint}
+        </Text>
         <View style={[styles.areaRow, styles.wrap]}>
           <View style={styles.timezoneField}>
             <FormField label={H.radius}>
@@ -189,15 +198,16 @@ export function HouseAreaCard({
             </FormField>
           </View>
           <View style={styles.areaButtons}>
-            {area ? (
-              <Pressable role="button" disabled={disabled} onPress={() => void saveHouseArea(mutate, null)} testID="settings-house-clear" style={({ pressed }) => [styles.quiet, disabled && { opacity: 0.4 }, pressed && { opacity: PRESS_OPACITY }]}>
-                <Text style={[text(14, 21, "ink-2"), styles.bold]}>{H.clear}</Text>
-              </Pressable>
-            ) : null}
-            <FilledButton label={H.save} onPress={save} disabled={disabled || !parsed} testID="settings-house-save" />
+            {area ? <Button kind="quiet" size="md" label={H.clear} onPress={() => void clear()} disabled={disabled} testID="settings-house-clear" /> : null}
+            <Button kind="primary" size="md" label={H.save} onPress={save} disabled={disabled || !parsed} testID="settings-house-save" />
           </View>
         </View>
       </View>
+      {area ? null : (
+        <View style={[styles.fact, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}>
+          <Text style={text(14, 21, "muted")}>{H.notSet}</Text>
+        </View>
+      )}
       <View style={[styles.fact, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID="settings-house-wifi">
         <Text style={[text(14, 21, "muted"), styles.factKey]}>{H.wifi}</Text>
         <Text style={[text(14, 21, wifiNames.length ? "ink" : "muted"), styles.grow, styles.wifiNames]}>{wifiNames.length ? wifiNames.join(", ") : H.noWifi}</Text>
@@ -447,6 +457,5 @@ const styles = StyleSheet.create({
   areaHint: { marginTop: 6 },
   areaRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, marginTop: 12 },
   areaButtons: { flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 0 },
-  quiet: { paddingHorizontal: 6, paddingVertical: 8 },
   wifiNames: { textAlign: "right" },
 });

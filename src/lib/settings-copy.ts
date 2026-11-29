@@ -223,14 +223,19 @@ export function askWaitChoices(kind: "timeout" | "wait" | "ahead", current: numb
 /** The House area card's words: where this house is, for a family with more than one. */
 export const HOUSE_AREA_COPY = {
   title: "House area",
-  sub: "For a family with more than one house: the app uses it to tell which house it’s at. Your devices’ own location never leaves them.",
+  sub: "For a family with more than one house: the FamilyFi app uses it to tell which of your houses it’s in. Your devices’ own location never leaves them.",
   place: "Location",
   placePlaceholder: "38.8977, -77.0365",
   placeHint: "Latitude and longitude, as a map app shares them.",
-  radius: "Size",
+  radius: "How far it reaches",
   save: "Save area",
   clear: "Clear",
   notSet: "Not set. With one house, nothing needs it.",
+  clearConfirm: {
+    title: "Clear the house area?",
+    message: "The FamilyFi app can no longer use location to tell this house from your others.",
+    confirmLabel: "Clear",
+  },
   invalid: "Enter latitude and longitude, like 38.8977, -77.0365.",
   wifi: "Wi-Fi here",
   noWifi: "FamilyFi reads this house’s Wi-Fi names at its next network checkup.",
@@ -255,14 +260,23 @@ export function houseRadiusChoices(current: number | null | undefined): { value:
 }
 
 /**
- * Latitude and longitude typed or pasted as a map app shares them ("38.8977, -77.0365", with or
- * without the comma or a degree sign), or null when they are not a place on Earth.
+ * Latitude and longitude typed or pasted as a map app shares them ("38.8977, -77.0365", or
+ * "38.8977° N, 77.0365° W" with the hemisphere letters), or null when they are not a place on Earth.
+ * A letter on the wrong number, or a letter and a minus sign together, is refused rather than guessed.
  */
 export function parseHousePlace(text: string): { latitude: number; longitude: number } | null {
-  const numbers = text.replace(/°/g, " ").match(/-?\d+(?:\.\d+)?/g);
-  if (!numbers || numbers.length !== 2) return null;
-  const [latitude, longitude] = numbers.map(Number) as [number, number];
-  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  const parts = [...text.replace(/[\u2212\u2013]/g, "-").matchAll(/(-?\d+(?:\.\d+)?)\s*°?\s*([NSEWnsew])?/g)];
+  if (parts.length !== 2 || text.replace(/[\d.,°\s\-\u2212\u2013NSEWnsew]/g, "") !== "") return null;
+  const read = ([, number, letter]: RegExpMatchArray, positive: string, negative: string) => {
+    const value = Number(number);
+    if (!letter) return value;
+    const hemisphere = letter.toUpperCase();
+    if (value < 0 || (hemisphere !== positive && hemisphere !== negative)) return Number.NaN;
+    return hemisphere === negative ? -value : value;
+  };
+  const latitude = read(parts[0]!, "N", "S");
+  const longitude = read(parts[1]!, "E", "W");
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
   return { latitude, longitude };
 }
 
