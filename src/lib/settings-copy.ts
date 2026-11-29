@@ -223,7 +223,7 @@ export function askWaitChoices(kind: "timeout" | "wait" | "ahead", current: numb
 /** The House area card's words: where this house is, for a family with more than one. */
 export const HOUSE_AREA_COPY = {
   title: "House area",
-  sub: "For a family with more than one house: the app uses it to tell which house it's at. Your devices' own location never leaves them.",
+  sub: "For a family with more than one house: the app uses it to tell which house it’s at. Your devices’ own location never leaves them.",
   place: "Location",
   placePlaceholder: "38.8977, -77.0365",
   placeHint: "Latitude and longitude, as a map app shares them.",
@@ -233,7 +233,7 @@ export const HOUSE_AREA_COPY = {
   notSet: "Not set. With one house, nothing needs it.",
   invalid: "Enter latitude and longitude, like 38.8977, -77.0365.",
   wifi: "Wi-Fi here",
-  noWifi: "FamilyFi reads this house's Wi-Fi names at its next network checkup.",
+  noWifi: "FamilyFi reads this house’s Wi-Fi names at its next network checkup.",
 } as const;
 
 /** The sizes offered for a house area, in metres; the server takes 100 to 5,000. */
