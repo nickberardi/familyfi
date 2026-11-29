@@ -1,4 +1,5 @@
 import { minutesText } from "./alert-copy";
+import { namesList } from "./checkup";
 import type { Account, Group, UnifiSettings } from "./types";
 import { consoleHostFromBaseUrl } from "./unifi-host";
 
@@ -223,23 +224,28 @@ export function askWaitChoices(kind: "timeout" | "wait" | "ahead", current: numb
 /** The House area card's words: where this house is, for a family with more than one. */
 export const HOUSE_AREA_COPY = {
   title: "House area",
-  sub: "For a family with more than one house: the FamilyFi app uses it to tell which of your houses it’s in. Your devices’ own location never leaves them.",
+  sub: "If your family has more than one house, the FamilyFi app uses this to tell which house it’s in. Your devices’ own location never leaves them.",
   place: "Location",
   placePlaceholder: "38.8977, -77.0365",
   placeHint: "Latitude and longitude, as a map app shares them.",
   radius: "How far it reaches",
   save: "Save area",
-  clear: "Clear",
+  clear: "Clear area",
   notSet: "Not set. With one house, nothing needs it.",
   clearConfirm: {
     title: "Clear the house area?",
-    message: "The FamilyFi app can no longer use location to tell this house from your others.",
-    confirmLabel: "Clear",
+    message: "FamilyFi forgets this house’s location and size, so the FamilyFi app can no longer tell this house from your others by location.",
+    confirmLabel: "Clear area",
   },
   invalid: "Enter latitude and longitude, like 38.8977, -77.0365.",
   wifi: "Wi-Fi here",
-  noWifi: "FamilyFi reads this house’s Wi-Fi names at its next network checkup.",
+  noWifi: "FamilyFi reads this house’s Wi-Fi names at its next Checkup.",
 } as const;
+
+/** The house's Wi-Fi names as one line, every name shown: "Home and Home IoT". */
+export function houseWifiLine(names: string[]): string {
+  return names.length ? namesList(names, names.length) : HOUSE_AREA_COPY.noWifi;
+}
 
 /** The sizes offered for a house area, in metres; the server takes 100 to 5,000. */
 export const HOUSE_RADIUS_CHOICES = [100, 200, 300, 500, 1000, 2000, 5000] as const;

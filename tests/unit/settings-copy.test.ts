@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { houseRadiusChoices, houseRadiusLabel, housePlaceText, parseHousePlace } from "@/lib/settings-copy";
+import { HOUSE_AREA_COPY, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace } from "@/lib/settings-copy";
 import { createLoginLede, createLoginTitle, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, recoveryNote, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
 import type { UnifiSettings } from "@/lib/types";
 
@@ -112,6 +112,13 @@ describe("settingsTab", () => {
 });
 
 describe("the house area card", () => {
+  it("lists every Wi-Fi name as a sentence, or says when they will appear", () => {
+    expect(houseWifiLine(["Home"])).toBe("Home");
+    expect(houseWifiLine(["Home", "Home IoT"])).toBe("Home and Home IoT");
+    expect(houseWifiLine(["A", "B", "C", "D", "E"])).toBe("A, B, C, D and E");
+    expect(houseWifiLine([])).toBe(HOUSE_AREA_COPY.noWifi);
+  });
+
   it("reads a place as a map app shares it, and refuses one that isn't on Earth", () => {
     expect(parseHousePlace("38.8977, -77.0365")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
     expect(parseHousePlace("38.8977° -77.0365°")).toEqual({ latitude: 38.8977, longitude: -77.0365 });

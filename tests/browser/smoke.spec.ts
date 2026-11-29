@@ -1489,6 +1489,6 @@ test("Settings sets and clears the house area", { tag: "@desktop" }, async ({ pa
   // Cleared, so the shared household is as the other tests expect.
   await expect(reloaded.getByRole("combobox", { name: "How far it reaches" })).toHaveValue("500");
   await reloaded.getByTestId("settings-house-clear").click();
-  await page.getByTestId("confirm-dialog").getByRole("button", { name: "Clear" }).click();
+  await page.getByTestId("confirm-dialog").getByRole("button", { name: "Clear area" }).click();
   await expect(reloaded).toContainText("Not set");
 });

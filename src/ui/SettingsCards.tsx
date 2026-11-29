@@ -5,7 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
-import { ASKS_CARD_COPY, HOUSE_AREA_COPY, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm } from "@/lib/settings-copy";
+import { ASKS_CARD_COPY, HOUSE_AREA_COPY, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm } from "@/lib/settings-copy";
 import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
 import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole } from "@/lib/settings-writes";
 import { lastSweepAt, relativeSweep } from "@/lib/sync-copy";
@@ -171,16 +171,25 @@ export function HouseAreaCard({
     setPlace(housePlaceText(area));
     setRadius(area?.radiusMeters ?? 200);
   }
+  const [busy, setBusy] = useState(false);
   const parsed = parseHousePlace(place);
   const typed = place.trim() !== "";
+  const write = async (next: HouseArea | null) => {
+    setBusy(true);
+    try {
+      await saveHouseArea(mutate, next);
+    } finally {
+      setBusy(false);
+    }
+  };
   const save = () => {
-    if (!parsed || disabled) return;
-    void saveHouseArea(mutate, { ...parsed, radiusMeters: radius });
+    if (!parsed || disabled || busy) return;
+    void write({ ...parsed, radiusMeters: radius });
   };
   // Clearing loses the saved place, so it asks first.
   const clear = async () => {
-    if (disabled || !(await ui.confirm({ ...H.clearConfirm, destructive: true }))) return;
-    void saveHouseArea(mutate, null);
+    if (disabled || busy || !(await ui.confirm({ ...H.clearConfirm, destructive: true }))) return;
+    void write(null);
   };
   return (
     <Card title={H.title} sub={H.sub} testID="settings-house-area">
@@ -198,8 +207,8 @@ export function HouseAreaCard({
             </FormField>
           </View>
           <View style={styles.areaButtons}>
-            {area ? <Button kind="quiet" size="md" label={H.clear} onPress={() => void clear()} disabled={disabled} testID="settings-house-clear" /> : null}
-            <Button kind="primary" size="md" label={H.save} onPress={save} disabled={disabled || !parsed} testID="settings-house-save" />
+            {area ? <Button kind="quiet" size="md" label={H.clear} onPress={() => void clear()} disabled={disabled || busy} testID="settings-house-clear" /> : null}
+            <Button kind="primary" size="md" label={H.save} onPress={save} disabled={disabled || !parsed} busy={busy} testID="settings-house-save" />
           </View>
         </View>
       </View>
@@ -210,7 +219,7 @@ export function HouseAreaCard({
       )}
       <View style={[styles.fact, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID="settings-house-wifi">
         <Text style={[text(14, 21, "muted"), styles.factKey]}>{H.wifi}</Text>
-        <Text style={[text(14, 21, wifiNames.length ? "ink" : "muted"), styles.grow, styles.wifiNames]}>{wifiNames.length ? wifiNames.join(", ") : H.noWifi}</Text>
+        <Text style={[text(14, 21, wifiNames.length ? "ink" : "muted"), styles.grow, styles.wifiNames]}>{houseWifiLine(wifiNames)}</Text>
       </View>
     </Card>
   );
@@ -456,6 +465,6 @@ const styles = StyleSheet.create({
   areaBody: { paddingHorizontal: 18, paddingVertical: 14 },
   areaHint: { marginTop: 6 },
   areaRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, marginTop: 12 },
-  areaButtons: { flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 0 },
+  areaButtons: { flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 0, marginLeft: "auto" },
   wifiNames: { textAlign: "right" },
 });
