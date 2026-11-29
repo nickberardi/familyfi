@@ -82,8 +82,16 @@ describe("Cloudflare Access JWTs", () => {
     expect(fetches).toHaveLength(3);
   });
 
-  it("refuses when the team's keys cannot be fetched", async () => {
-    setAccessKeysFetchForTests(async () => new Response("down", { status: 503 }));
-    expect(await verifyAccessJwt(sign(), EXPECTED, NOW)).toMatchObject({ ok: false });
+  it("refuses when the team's keys cannot be fetched, saying so, and asks again at most once a minute", async () => {
+    let tries = 0;
+    setAccessKeysFetchForTests(async () => {
+      tries += 1;
+      return new Response("down", { status: 503 });
+    });
+    expect(await verifyAccessJwt(sign(), EXPECTED, NOW)).toEqual({ ok: false, reason: expect.stringContaining("could not read the team's keys") });
+    expect((await verifyAccessJwt(sign(), EXPECTED, NOW + 10_000)).ok).toBe(false);
+    expect(tries).toBe(1);
+    expect((await verifyAccessJwt(sign(), EXPECTED, NOW + 61_000)).ok).toBe(false);
+    expect(tries).toBe(2);
   });
 });

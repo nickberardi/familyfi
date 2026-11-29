@@ -225,7 +225,8 @@ pages included, is 404 there. Each call must carry a valid `Cf-Access-Jwt-Assert
 the team's keys, issued by the team, for the AUD tag, unexpired), or it is refused with 403.
 FamilyFi links each Cloudflare identity once to the agent its code paired and keeps that agent's
 refresh token encrypted with `FAMILYFI_ENCRYPTION_KEY`. Revoke the agent on Pair Device, or ask
-the assistant to disconnect, to end it; the next call can then connect with a new code.
+the assistant to disconnect, to end it; the next call can then connect with a new code. The link
+is per Cloudflare sign-in, so one adult using both Claude and ChatGPT shares one agent between them.
 
 ## Database modes
 

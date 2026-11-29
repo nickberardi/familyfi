@@ -163,7 +163,7 @@ export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title
     body:
       blocker === "tailscale"
         ? "They connect from the internet, not from your tailnet. Claude Desktop with the FamilyFi extension works from a computer at home."
-        : "Cloudflare Access lets in only your paired phones. Turn on Let assistants in for this route in Remote access, or use Claude Desktop with the FamilyFi extension from a computer at home.",
+        : "Cloudflare Access lets in only your paired phones. Edit this route in Remote access and tick Let assistants in, or use Claude Desktop with the FamilyFi extension from a computer at home.",
   };
 }
 

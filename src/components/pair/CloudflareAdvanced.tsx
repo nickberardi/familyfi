@@ -176,7 +176,6 @@ function LetAssistantsIn(props: {
               onChange={(event) => props.onAud(event.target.value)}
               autoComplete="off"
               spellCheck={false}
-              placeholder="Application Audience tag"
             />
           </label>
         </div>

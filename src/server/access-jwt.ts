@@ -59,13 +59,19 @@ async function loadKeys(teamDomain: string, now: number): Promise<TeamKeys | nul
   }
 }
 
-/** The team's key with this id: from the last hour's fetch, or fetched again if it is new and a minute has passed. */
-async function teamKey(teamDomain: string, kid: string, now: number): Promise<KeyObject | null> {
+/**
+ * The team's key with this id: from the last hour's fetch, or fetched again if it is new. Fetches are
+ * at most once a minute whatever happens, so a wrong team domain or an unreachable Cloudflare never
+ * turns each request into an outbound call. `unreachable` says the keys could not be read at all.
+ */
+async function teamKey(teamDomain: string, kid: string, now: number): Promise<KeyObject | "unreachable" | null> {
+  const mayFetch = () => now - (lastFetch.get(teamDomain) ?? -Infinity) >= REFETCH_MS;
   let cached = teams.get(teamDomain);
-  if (!cached || now - cached.fetchedAt >= KEYS_TTL_MS) cached = (await loadKeys(teamDomain, now)) ?? cached;
-  const key = cached?.keys.get(kid);
+  if ((!cached || now - cached.fetchedAt >= KEYS_TTL_MS) && mayFetch()) cached = (await loadKeys(teamDomain, now)) ?? cached;
+  if (!cached) return "unreachable";
+  const key = cached.keys.get(kid);
   if (key) return key;
-  if (now - (lastFetch.get(teamDomain) ?? 0) < REFETCH_MS) return null;
+  if (!mayFetch()) return null;
   return (await loadKeys(teamDomain, now))?.keys.get(kid) ?? null;
 }
 
@@ -88,6 +94,7 @@ export async function verifyAccessJwt(token: string | null | undefined, expected
   if (!header || !payload) return { ok: false, reason: "The Cloudflare Access token is malformed." };
   if (header.alg !== "RS256" || typeof header.kid !== "string") return { ok: false, reason: "The Cloudflare Access token is not signed the way Cloudflare signs." };
   const key = await teamKey(expected.teamDomain, header.kid, now);
+  if (key === "unreachable") return { ok: false, reason: `FamilyFi could not read the team's keys from ${expected.teamDomain}. Check the team domain under Let assistants in.` };
   if (!key) return { ok: false, reason: "The Cloudflare Access token is not signed by this team's keys." };
   if (!verify("RSA-SHA256", Buffer.from(`${headerPart}.${payloadPart}`), key, Buffer.from(signaturePart, "base64url"))) {
     return { ok: false, reason: "The Cloudflare Access token's signature does not match." };

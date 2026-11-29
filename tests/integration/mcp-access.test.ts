@@ -180,6 +180,10 @@ describe("the MCP address behind Cloudflare Access", () => {
     const phone = await callTool("connect", { pairingCode: await inviteCode(admin, { clientType: "app", displayName: "iPhone", endpointId: route.id }) });
     expect(phone.isError).toBe(true);
     expect(phone.text).toMatch(/not an agent|not for an agent/);
+    const group = await prisma().group.create({ data: { kind: "family", name: "Emma" } });
+    const me = await callTool("connect", { pairingCode: await inviteCode(admin, { clientType: "me", personId: group.id, displayName: "Emma's iPhone", endpointId: route.id }) });
+    expect(me.isError).toBe(true);
+    expect(me.text).toMatch(/not an agent|not for an agent/);
     expect(await prisma().pairing.count({ where: { claimedAt: { not: null } } })).toBe(0);
     expect(await prisma().accessIdentity.count()).toBe(0);
   });
