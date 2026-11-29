@@ -93,8 +93,17 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
     await tx.checkupFinding.deleteMany({
       where: { key: { notIn: run.findings.map((finding) => finding.key) }, check: { notIn: [...run.skipped, "update_available"] } },
     });
-    await tx.household.update({ where: { id: currentHouseholdId() }, data: { checkupRanAt: now, checkupError: null, checkupSkipped: run.skipped } });
+    await tx.household.update({
+      where: { id: currentHouseholdId() },
+      // The Wi-Fi names phones match to tell which house they are at; kept as they were when UniFi would not list them.
+      data: { checkupRanAt: now, checkupError: null, checkupSkipped: run.skipped, ...(inputs.wifis ? { wifiNames: wifiNames(inputs.wifis) } : {}) },
+    });
   });
+}
+
+/** The names of the Wi-Fi networks the house broadcasts, each once, in order. */
+export function wifiNames(wifis: { name: string; enabled: boolean }[]): string[] {
+  return [...new Set(wifis.filter((wifi) => wifi.enabled && wifi.name.trim() !== "").map((wifi) => wifi.name))].sort();
 }
 
 async function readInputs(household: Household, client: UnifiClient, siteId: string, preload?: CheckupPreload): Promise<CheckupInputs> {

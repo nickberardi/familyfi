@@ -1,5 +1,6 @@
 import type { Household } from "@prisma/client";
 import { householdTimezone } from "@/lib/household-state";
+import { houseArea, type HouseArea } from "@/lib/house-area";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { ApiError } from "./http";
@@ -14,9 +15,14 @@ export function loadHousehold(): Promise<Household> {
   return prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
 }
 
-async function publicHousehold(household: Household) {
+/**
+ * Household settings as `GET /settings/household` serves them. The house's area and Wi-Fi names say
+ * where the family lives, so an agent, which reads household settings too, never receives them.
+ */
+async function publicHousehold(household: Household, options: { forAgent?: boolean } = {}) {
   const live = await storedQuarantineBlocking();
   return {
+    ...(options.forAgent ? {} : { area: houseArea(household), wifiNames: household.wifiNames }),
     timezone: household.timezone,
     revision: household.revision,
     quarantineEnforced: household.quarantineEnforced,
@@ -30,8 +36,8 @@ async function publicHousehold(household: Household) {
   };
 }
 
-export async function getHouseholdSettings() {
-  return publicHousehold(await loadHousehold());
+export async function getHouseholdSettings(options: { forAgent?: boolean } = {}) {
+  return publicHousehold(await loadHousehold(), options);
 }
 
 export async function updateHouseholdSettings(input: {
@@ -42,6 +48,8 @@ export async function updateHouseholdSettings(input: {
   askTimeoutMinutes?: number;
   askWaitMinutes?: number;
   askAheadMinutes?: number;
+  /** The house's area; null clears it. */
+  area?: HouseArea | null;
 }) {
   if (input.timezone) {
     try {
@@ -57,6 +65,9 @@ export async function updateHouseholdSettings(input: {
     ...(input.askTimeoutMinutes !== undefined ? { askTimeoutMinutes: input.askTimeoutMinutes } : {}),
     ...(input.askWaitMinutes !== undefined ? { askWaitMinutes: input.askWaitMinutes } : {}),
     ...(input.askAheadMinutes !== undefined ? { askAheadMinutes: input.askAheadMinutes } : {}),
+    ...(input.area !== undefined
+      ? { houseLatitude: input.area?.latitude ?? null, houseLongitude: input.area?.longitude ?? null, houseRadiusMeters: input.area?.radiusMeters ?? null }
+      : {}),
   };
   // The same switch as the built-in quarantine rule's: turning it off ends a pause on it.
   const household =
