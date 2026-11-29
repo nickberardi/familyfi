@@ -155,6 +155,11 @@
         "pairing"
       ]
     },
+    "tests/unit/house-copy.test.ts": {
+      "categories": [
+        "pairing"
+      ]
+    },
     "tests/unit/pglite-server.test.ts": {
       "categories": [
         "database",
