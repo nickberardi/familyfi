@@ -233,7 +233,8 @@ describe("the remote access port", () => {
     });
     await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
     const route = { id: "route-a", assistantHost: "mcp.example.com" };
-    const started = await startPhoneGateway((app.address() as AddressInfo).port, { host: "127.0.0.1", port: 0 }, async () => route, undefined, (admitted) => admitted.assistantHost);
+    const credited: string[] = [];
+    const started = await startPhoneGateway((app.address() as AddressInfo).port, { host: "127.0.0.1", port: 0 }, async () => route, (admitted) => credited.push(admitted.id), (admitted) => admitted.assistantHost);
     const send = (method: string, path: string, host: string) =>
       new Promise<number>((resolve, reject) => {
         const req = request({ host: "127.0.0.1", port: started.port, method, path, headers: { host, [ASSISTANT_HEADER]: "1" } }, (res) => {
@@ -251,9 +252,12 @@ describe("the remote access port", () => {
       expect(await send("POST", "/api/v1/mcp", "mcp.example.com")).toBe(200);
       expect(await send("GET", "/api/v1/mcp", "mcp.example.com")).toBe(200);
       expect(seen.at(-1)!.headers[ASSISTANT_HEADER]).toBe("1");
+      // An assistant at its own hostname is no evidence the phones' route works.
+      expect(credited).toEqual([]);
       // The phones' hostname is unchanged, and a caller there cannot claim the mark.
       expect(await send("GET", "/api/v1/groups", "home.example.com")).toBe(200);
       expect(seen.at(-1)!.headers[ASSISTANT_HEADER]).toBeUndefined();
+      expect(credited).toEqual(["route-a"]);
       expect(await send("GET", "/.well-known/oauth-protected-resource/api/v1/mcp", "home.example.com")).toBe(200);
     } finally {
       await new Promise((resolve) => started.server.close(resolve));

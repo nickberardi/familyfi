@@ -82,6 +82,20 @@ describe("Cloudflare Access JWTs", () => {
     expect(fetches).toHaveLength(3);
   });
 
+  it("answers calls that arrive while the keys are being fetched from that one fetch", async () => {
+    const results = await Promise.all([verifyCloudflareAccessJwt(sign(), EXPECTED, NOW), verifyCloudflareAccessJwt(sign(), EXPECTED, NOW), verifyCloudflareAccessJwt(sign(), EXPECTED, NOW + 1)]);
+    expect(results.map((result) => result.ok)).toEqual([true, true, true]);
+    expect(fetches).toHaveLength(1);
+
+    // So do calls signed with a key just rotated in.
+    served = [jwk(first.publicKey, "one"), jwk(second.publicKey, "two")];
+    const rotated = sign({}, { kid: "two", key: second.privateKey });
+    const later = NOW + 30 * 60_000;
+    const again = await Promise.all([verifyCloudflareAccessJwt(rotated, EXPECTED, later), verifyCloudflareAccessJwt(rotated, EXPECTED, later)]);
+    expect(again.map((result) => result.ok)).toEqual([true, true]);
+    expect(fetches).toHaveLength(2);
+  });
+
   it("refuses when the team's keys cannot be fetched, saying so, and asks again at most once a minute", async () => {
     let tries = 0;
     setCloudflareAccessKeysFetchForTests(async () => {

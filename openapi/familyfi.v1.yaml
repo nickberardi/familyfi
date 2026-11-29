@@ -3931,7 +3931,7 @@ components:
             clientSecret: { type: string, minLength: 1, maxLength: 512 }
         assistant:
           oneOf: [{ $ref: "#/components/schemas/RouteAssistant" }, { type: "null" }]
-          description: "Lets AI assistants reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`); `null` clears it, and leaving it out keeps it. Added in API 2.2.0."
+          description: "Lets AI assistants reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`), and only with `edgeAuth: serviceToken` (400 `invalid_request`); `null` clears it, and leaving it out keeps it. Clearing it, or changing its team domain, revokes the agents linked through the old team. Added in API 2.2.0."
     ConnectionEndpointUpdate:
       type: object
       additionalProperties: false
@@ -3955,7 +3955,7 @@ components:
             clientSecret: { type: string, minLength: 1, maxLength: 512 }
         assistant:
           oneOf: [{ $ref: "#/components/schemas/RouteAssistant" }, { type: "null" }]
-          description: "Lets AI assistants reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`); `null` clears it, and leaving it out keeps it. Added in API 2.2.0."
+          description: "Lets AI assistants reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`), and only with `edgeAuth: serviceToken` (400 `invalid_request`); `null` clears it, and leaving it out keeps it. Clearing it, or changing its team domain, revokes the agents linked through the old team. Added in API 2.2.0."
     RemoteAccess:
       type: object
       additionalProperties: false

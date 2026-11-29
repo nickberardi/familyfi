@@ -227,7 +227,9 @@ pages included, is 404 there. Each call must carry a valid `Cf-Access-Jwt-Assert
 the team's keys, issued by the team, for the AUD tag, unexpired), or it is refused with 403.
 FamilyFi links each Cloudflare identity once to the agent its code paired and keeps that agent's
 refresh token encrypted with `FAMILYFI_ENCRYPTION_KEY`. Revoke the agent on Pair Device, or ask
-the assistant to disconnect, to end it; the next call can then connect with a new code. The link
+the assistant to disconnect, to end it; the next call can then connect with a new code. Unticking
+**Let assistants in**, turning Access off, or changing the team domain revokes every agent linked
+through the old team, since nothing could reach them any more. The link
 is per Cloudflare sign-in, so one adult who adds FamilyFi to more than one AI assistant shares one agent between them.
 
 ## Database modes
