@@ -140,14 +140,14 @@ describe("FamilyFi MCP server", () => {
     expect(devices).toEqual([expect.objectContaining({ clientType: "agent", scope: "agent:full" })]);
 
     const names = await toolNames(mcp);
-    expect(names).toEqual(expect.arrayContaining(["household", "list_groups", "rule_action", "unblock_group", "assign_device", "api_get", "api_request", "disconnect"]));
+    expect(names).toEqual(expect.arrayContaining(["household", "list_groups", "group_action", "rule_action", "assign_device", "api_get", "api_request", "disconnect"]));
     const home = await callTool(mcp, "household");
     expect(home.isError).toBe(false);
     expect(home.json()).toMatchObject({ connected: { scope: "agent:full" }, timezone: expect.any(String), version: expect.any(String) });
     expect(home.text).not.toContain(saved.refreshToken);
   });
 
-  it("pauses and resumes a group's internet through the group's internet rule, and reports the change", async () => {
+  it("blocks, resumes and unblocks a group as its card does, and reports the change", async () => {
     const admin = await pairingAdminAuth();
     const conn = connection();
     await conn.connect(await agentCode(admin));
@@ -156,7 +156,7 @@ describe("FamilyFi MCP server", () => {
     expect(made.isError).toBe(false);
     const groupId = made.json().group.id as string;
 
-    const paused = await callTool(mcp, "rule_action", { ruleId: "internet", groupId, action: "pause" });
+    const paused = await callTool(mcp, "group_action", { groupId, action: "pause" });
     expect(paused.isError).toBe(false);
     const result = paused.json();
     expect(result.change).toMatchObject({ id: expect.any(String), status: expect.any(String) });
@@ -165,8 +165,17 @@ describe("FamilyFi MCP server", () => {
     const recorded = await prisma().changeResult.findUniqueOrThrow({ where: { id: result.change.id } });
     expect(recorded.actorDeviceId).toBe((await conn.describe())?.deviceId);
 
-    const resumed = await callTool(mcp, "rule_action", { ruleId: "internet", groupId, action: "resume" });
+    const resumed = await callTool(mcp, "group_action", { groupId, action: "resume" });
     expect(resumed.isError).toBe(false);
+    expect(calls).toContain(`POST /api/v1/groups/${groupId}/rules/internet/resume`);
+
+    // Blocked again, then unblocked as the card's Unblock does.
+    expect((await callTool(mcp, "group_action", { groupId, action: "pause" })).isError).toBe(false);
+    const unblocked = await callTool(mcp, "group_action", { groupId, action: "unblock" });
+    expect(unblocked.isError).toBe(false);
+    expect(calls).toContain(`POST /api/v1/groups/${groupId}/unblock`);
+    // A group's internet goes through group_action only.
+    expect((await callTool(mcp, "rule_action", { ruleId: "internet", groupId, action: "pause" })).text).toMatch(/group_action/);
     const groups = await callTool(mcp, "list_groups");
     expect(groups.json().groups.map((group: { id: string }) => group.id)).toContain(groupId);
   });
@@ -178,12 +187,12 @@ describe("FamilyFi MCP server", () => {
     const mcp = server(conn);
     const names = await toolNames(mcp);
     expect(names).not.toContain("rule_action");
-    expect(names).not.toContain("unblock_group");
+    expect(names).not.toContain("group_action");
     expect(names).not.toContain("api_request");
     expect(names).toEqual(expect.arrayContaining(["list_groups", "api_get", "disconnect"]));
 
     // Called anyway, a write is still the server's to refuse.
-    const refused = await callTool(mcp, "rule_action", { ruleId: "internet", groupId: "nope", action: "pause" });
+    const refused = await callTool(mcp, "group_action", { groupId: "nope", action: "pause" });
     expect(refused.isError).toBe(true);
     expect(refused.text).toMatch(/^403 agent_scope: /);
     const read = await callTool(mcp, "api_get", { path: "/api/v1/sync" });
