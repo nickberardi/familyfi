@@ -985,6 +985,76 @@ describe("a device's houses", () => {
     });
   });
 
+  it("unpairs a house given up on after it signed in, and never hands its keys to the next add", async () => {
+    const homes = twoHouses();
+    const storage = memory();
+    const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    await list.load();
+    await pair(list, homes.vienna.code);
+    homes.go(homes.beach);
+    const adding = list.startAdding();
+    await adding.verify(homes.beach.code);
+    await adding.trust();
+    await list.cancelAdding();
+    expect(list.getState().houses.map((house) => house.id)).toEqual([FIRST_HOUSE]);
+    expect(storage.keys().filter((key) => key.startsWith("house-"))).toEqual([]);
+    await settle(() => homes.beach.calls.some((call) => call.method === "DELETE"));
+    expect(await pair(list, homes.beach.code)).toBe("added");
+    expect(list.getState().houses.map((house) => house.id)).toEqual([FIRST_HOUSE, "house-2"]);
+  });
+
+  it("leaves no keys behind for a refused duplicate", async () => {
+    const homes = twoHouses();
+    const storage = memory();
+    const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    await list.load();
+    await pair(list, homes.vienna.code);
+    expect(await pair(list, homes.vienna.code)).toBe("already_paired");
+    expect(storage.keys().filter((key) => key.startsWith("house-"))).toEqual([]);
+  });
+
+  it("drops a listed house whose keys are gone, but keeps one whose keys could not be read", async () => {
+    const homes = twoHouses();
+    const storage = memory();
+    const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    await list.load();
+    await pair(list, homes.vienna.code);
+    homes.go(homes.beach);
+    await pair(list, homes.beach.code);
+
+    const unreadable = memory(Object.fromEntries(storage.values));
+    const get = unreadable.get;
+    unreadable.get = async (key) => {
+      if (key.startsWith("house-1.")) throw new Error("keychain locked");
+      return get(key);
+    };
+    const locked = createHouseList({ transport: homes.transport, storage: unreadable, deviceName: () => "A phone" });
+    await locked.load();
+    expect(locked.getState().houses.map((house) => house.id)).toEqual([FIRST_HOUSE, "house-1"]);
+
+    for (const key of storage.keys().filter((name) => name.startsWith("house-1."))) storage.values.delete(key);
+    const relaunch = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    await relaunch.load();
+    expect(relaunch.getState()).toMatchObject({ houses: [{ id: FIRST_HOUSE }], main: FIRST_HOUSE });
+  });
+
+  it("never hands out a prefix in use when the stored counter is damaged", async () => {
+    const homes = twoHouses();
+    const storage = memory();
+    const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    await list.load();
+    await pair(list, homes.vienna.code);
+    homes.go(homes.beach);
+    await pair(list, homes.beach.code);
+    await list.remove(FIRST_HOUSE);
+    storage.values.set("houses", JSON.stringify({ houses: ["house-1"], main: "house-1", current: null }));
+    const relaunch = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    await relaunch.load();
+    homes.go(homes.vienna);
+    expect(await pair(relaunch, homes.vienna.code)).toBe("added");
+    expect(relaunch.getState().houses.map((house) => house.session.getState().profile?.instanceId)).toEqual(["ff_beach", "ff_vienna"]);
+  });
+
   async function settle(until: () => boolean) {
     for (let i = 0; i < 50 && !until(); i += 1)
       await new Promise((resolve) => setTimeout(resolve, 0));

@@ -101,10 +101,11 @@ export function createHouseList(
         houses,
         main: known(parsed.main) ?? houses[0] ?? null,
         current: known(parsed.current),
-        next:
-          Number.isInteger(parsed.next) && parsed.next! > 0
-            ? parsed.next!
-            : houses.length + 1,
+        // Never below a prefix in use, even when the stored counter is damaged.
+        next: Math.max(
+          Number.isInteger(parsed.next) && parsed.next! > 0 ? parsed.next! : 1,
+          ...houses.map((id) => Number(/^house-(\d+)$/.exec(id)?.[1] ?? 0) + 1),
+        ),
       };
     } catch {
       return null;
@@ -123,11 +124,24 @@ export function createHouseList(
     sessions.delete(id);
   };
 
-  /** Houses whose pairing ended (unpaired, or the household ended the session) leave the list. */
-  const prune = async () => {
-    const gone = index.houses.filter(
-      (id) => sessionFor(id).getState().status === "unpaired",
+  /**
+   * Houses whose pairing ended (unpaired, or the household ended the session) leave the list. At
+   * launch, a house that reads as unpaired only because its keys could not be read stays, so the next
+   * launch finds it again rather than leaving its sign-in behind with nothing to remove it.
+   */
+  const ended = async (id: string, atLaunch: boolean) => {
+    if (sessionFor(id).getState().status !== "unpaired") return false;
+    if (!atLaunch) return true;
+    const profile = await houseStorage(deps.storage, id)
+      .get("connectionProfile")
+      .catch(() => "unreadable");
+    return profile === null;
+  };
+  const prune = async (atLaunch = false) => {
+    const checked = await Promise.all(
+      index.houses.map(async (id) => ((await ended(id, atLaunch)) ? id : null)),
     );
+    const gone = checked.filter((id): id is string => id !== null);
     if (gone.length === 0) return;
     for (const id of gone) drop(id);
     await save();
@@ -168,15 +182,26 @@ export function createHouseList(
         watch(session);
       }
       const before = index.houses.length;
-      await prune();
+      await prune(true);
       if (index.houses.length === before) await save();
       announce();
     },
-    /** A session for pairing another house; it joins the list once `trust()` signs it in (`added`). */
+    /**
+     * A session for pairing another house; it joins the list once `trust()` signs it in (`added`).
+     * Each prefix is handed out once, so an add that never finished can't leave keys a later one reuses.
+     */
     startAdding(): CompanionSession {
       if (adding) return adding.session;
-      const id =
-        index.houses.length === 0 ? FIRST_HOUSE : `house-${index.next}`;
+      let id: string;
+      if (index.houses.length === 0 && !sessions.has(FIRST_HOUSE)) {
+        id = FIRST_HOUSE;
+      } else {
+        do {
+          id = `house-${index.next}`;
+          index = { ...index, next: index.next + 1 };
+        } while (index.houses.includes(id) || sessions.has(id));
+        void save();
+      }
       adding = { id, session: sessionFor(id) };
       return adding.session;
     },
@@ -195,27 +220,29 @@ export function createHouseList(
         (id) => sessionFor(id).getState().profile?.instanceId === instanceId,
       );
       if (twin !== undefined) {
-        await pending.session.unpair();
         sessions.delete(pending.id);
+        await pending.session.unpair();
         return "already_paired";
       }
       index = {
+        ...index,
         houses: [...index.houses, pending.id],
         main: index.main ?? pending.id,
-        current: index.current,
-        next: pending.id === FIRST_HOUSE ? index.next : index.next + 1,
       };
       watch(pending.session);
       await save();
       announce();
       return "added";
     },
-    /** Gives up on adding a house before it signed in. */
-    cancelAdding() {
-      if (!adding) return;
-      adding.session.reject();
-      if (!index.houses.includes(adding.id)) sessions.delete(adding.id);
+    /** Gives up on adding a house; one that already signed in is unpaired, so its server forgets the device. */
+    async cancelAdding() {
+      const pending = adding;
+      if (!pending) return;
       adding = null;
+      if (!index.houses.includes(pending.id)) sessions.delete(pending.id);
+      pending.session.reject();
+      if (pending.session.getState().status === "signedIn")
+        await pending.session.unpair();
     },
     /** Unpairs one house: its server forgets the device, and the main house moves to the first left. */
     async remove(id: string) {
