@@ -46,6 +46,12 @@ describe("which house a device is at", () => {
     expect(detectHouse({ houses: same, wifiSubnet: "192.168.1.0/24", fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
     expect(detectHouse({ houses, wifiSubnet: "172.16.0.0/16", fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
     expect(detectHouse({ houses, wifiSubnet: null, fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
+    // A broader network than any house's range may be another network that shares its start.
+    const defaults = [{ ...TOWN, subnets: ["192.168.0.0/24"] }, { ...LAKE, subnets: ["10.2.0.0/24"] }];
+    expect(detectHouse({ houses: defaults, wifiSubnet: "192.168.0.0/16", fallback: "lake" })).toEqual({ houseId: "lake", by: "fallback" });
+    // A narrower one inside a range is that house's, and so is one address.
+    expect(detectHouse({ houses, wifiSubnet: "10.2.20.128/25", fallback: "town" })).toEqual({ houseId: "lake", by: "network" });
+    expect(detectHouse({ houses, wifiSubnet: "10.2.20.7", fallback: "town" })).toEqual({ houseId: "lake", by: "network" });
   });
 
   it("passes the Wi-Fi name and network steps while any house is unknown or has nothing to compare", () => {

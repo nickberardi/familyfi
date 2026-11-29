@@ -42,8 +42,9 @@ describe("the words for more than one house", () => {
   it("asks for location only while the app is open, and keeps it on the device", () => {
     expect(HOUSE_LOCATION_COPY.points.join(" ")).toMatch(/only while the app is open/);
     expect(HOUSE_LOCATION_COPY.points.join(" ")).toMatch(/stay on this device/);
-    // The Houses card is on More in every app.
-    expect(HOUSE_LOCATION_COPY.without).toMatch(/\bMore\b/);
+    // The Houses card is on More on a phone and System in a tablet's sidebar: name the card.
+    expect(HOUSE_LOCATION_COPY.without).toMatch(/\bHouses\b/);
+    expect(HOUSE_LOCATION_COPY.without).not.toMatch(/\bMore\b/);
   });
 
   it("never says child or children", () => {

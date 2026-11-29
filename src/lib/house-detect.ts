@@ -93,14 +93,25 @@ export function inSubnet(address: string, subnet: string): boolean {
 }
 
 /**
+ * Whether a house's range holds the whole network the device reports ("192.168.1.0/24"; an address
+ * alone is one address): a device on a broader network than the range may be on another network.
+ */
+function holdsNetwork(range: string, device: string): boolean {
+  const [address = "", bits = "32"] = device.split("/");
+  const devicePrefix = Number(bits);
+  const rangePrefix = Number(range.split("/")[1]);
+  if (!Number.isInteger(devicePrefix) || devicePrefix < 1 || devicePrefix > 32) return false;
+  return rangePrefix <= devicePrefix && inSubnet(address, range);
+}
+
+/**
  * The one house whose networks hold the Wi-Fi the device is on; none when no house's do, or more
  * than one house's do (two houses on the same default range, joined by nothing).
  */
 function bySubnet(houses: readonly HouseCandidate[], wifiSubnet: string): string | null {
   // A house with no ranges yet can't be compared: its Checkup may not have read them.
   if (houses.some((house) => house.unknown || house.subnets.length === 0)) return null;
-  const address = wifiSubnet.split("/")[0] ?? "";
-  const matching = houses.filter((house) => house.subnets.some((subnet) => inSubnet(address, subnet)));
+  const matching = houses.filter((house) => house.subnets.some((subnet) => holdsNetwork(subnet, wifiSubnet)));
   return matching.length === 1 ? (matching[0]?.id ?? null) : null;
 }
 

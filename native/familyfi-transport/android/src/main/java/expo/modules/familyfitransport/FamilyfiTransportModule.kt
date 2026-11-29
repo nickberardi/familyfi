@@ -70,8 +70,9 @@ class FamilyfiTransportModule : Module() {
       val context = appContext.reactContext ?: return@AsyncFunction null
       if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return@AsyncFunction null
       val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return@AsyncFunction null
+      // A refused read (a permission taken away while the app runs) answers null, like no Wi-Fi.
       @Suppress("DEPRECATION")
-      val ssid = wifi.connectionInfo?.ssid ?: return@AsyncFunction null
+      val ssid = (try { wifi.connectionInfo?.ssid } catch (_: SecurityException) { null }) ?: return@AsyncFunction null
       val name = ssid.removeSurrounding("\"")
       if (name.isEmpty() || ssid == WifiManager.UNKNOWN_SSID) null else name
     }

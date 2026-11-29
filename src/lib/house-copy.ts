@@ -37,14 +37,14 @@ export const HOUSE_LOCATION_COPY = {
   title: "Know which house you’re at",
   body: "FamilyFi can show the house you’re at, using this device’s location and the name of its Wi-Fi.",
   points: [
-    "Each house has an area set in its Settings. FamilyFi checks only whether you’re inside one.",
+    "A house can have an area set in its Settings. FamilyFi checks only whether you’re inside one.",
     "Your location and Wi-Fi name stay on this device. Neither house sees them.",
     "FamilyFi looks only while the app is open.",
   ],
   allow: "Continue",
   later: "Not now",
   /** Under the buttons: what happens without location. */
-  without: "Without location, FamilyFi goes by your home network, or choose a house on More.",
+  without: "Without location, FamilyFi goes by your home network, or choose one in Houses.",
 } as const;
 
 /** A house's name on the list, so a household FamilyFi hasn't named yet still reads as something. */
