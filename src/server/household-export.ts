@@ -36,6 +36,7 @@ import { NO_EVIDENCE } from "./tunnel/route-check";
 import { compareSemver, parseSemver } from "./update-check";
 import { parseWeeklyCron, weeklyCron } from "./weekly-schedule";
 import { currentHouseholdId } from "./household-context";
+import { HouseAreaSchema, houseArea } from "@/lib/house-area";
 
 /**
  * A household export: the configuration an administrator built (groups, rules and their windows,
@@ -84,6 +85,8 @@ const Config = z
           aheadMinutes: z.number().int().min(0).max(30).optional(),
         })
         .optional(),
+      /** The house's area; absent in exports made before it, which leave the household's own. */
+      area: HouseAreaSchema.nullable().optional(),
       unifi: z.object({
         mode: z.string().nullable(),
         baseUrl: z.string().nullable(),
@@ -262,6 +265,7 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       displayName: household.displayName,
       quarantineEnforced: household.quarantineEnforced,
       asks: { timeoutMinutes: household.askTimeoutMinutes, waitMinutes: household.askWaitMinutes, aheadMinutes: household.askAheadMinutes },
+      area: houseArea(household),
       unifi: {
         mode: household.unifiMode,
         baseUrl: household.unifiBaseUrl,
@@ -622,6 +626,13 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
                 askTimeoutMinutes: config.household.asks.timeoutMinutes,
                 askWaitMinutes: config.household.asks.waitMinutes,
                 ...(config.household.asks.aheadMinutes !== undefined ? { askAheadMinutes: config.household.asks.aheadMinutes } : {}),
+              }
+            : {}),
+          ...(config.household.area !== undefined
+            ? {
+                houseLatitude: config.household.area?.latitude ?? null,
+                houseLongitude: config.household.area?.longitude ?? null,
+                houseRadiusMeters: config.household.area?.radiusMeters ?? null,
               }
             : {}),
           ...(summary.gateway === "imported"

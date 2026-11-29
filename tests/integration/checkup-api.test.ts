@@ -117,6 +117,10 @@ describe("network checkup", () => {
     // The checkup's reads are GETs; every write of the pass is a firewall policy.
     expect(client.calls.filter((call) => call.method !== "GET").every((call) => call.path.includes("/firewall/policies"))).toBe(true);
     expect(client.calls.some((call) => call.path.endsWith("/wifi/broadcasts"))).toBe(true);
+    // The house's Wi-Fi names, which phones match to tell which of a family's houses they are at.
+    const names = client.state.wifiBroadcasts.filter((wifi) => wifi.enabled).map((wifi) => wifi.name);
+    expect(names.length).toBeGreaterThan(0);
+    expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).wifiNames).toEqual([...new Set(names)].sort());
   });
 
   it("runs at most once an interval from sync, and at once on Check now", async () => {
@@ -162,11 +166,15 @@ describe("network checkup", () => {
     client.listWifiBroadcasts = async () => {
       throw new Error("Wi-Fi unavailable");
     };
+    const before = (await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).wifiNames;
     await checkNow();
     const state = await checkup();
     expect(checks(state)).toContain("wifi_multicast");
     expect(state.passed).not.toContain("wifi_multicast");
     expect(state.passed).not.toContain("smart_home_wifi");
+    // The Wi-Fi names stay as the last read found them.
+    expect(before.length).toBeGreaterThan(0);
+    expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).wifiNames).toEqual(before);
   });
 
   it("keeps the last findings and passes nothing when the network cannot be read", async () => {

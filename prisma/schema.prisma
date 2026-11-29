@@ -173,6 +173,13 @@ model Household {
   /// How long before a block starts or ends FamilyFi Me gives its heads-up, which is also how early
   /// a person can ask for more time on a window about to start. 0 turns both off. Minutes.
   askAheadMinutes        Int       @default(5)
+  /// The house's area, a circle a parent sets, which phones use to tell which of a family's houses
+  /// they are at (each house runs its own FamilyFi). All three are set together, or none.
+  houseLatitude          Float?
+  houseLongitude         Float?
+  houseRadiusMeters      Int?
+  /// The house's Wi-Fi names as the last network checkup read them from UniFi, for the same purpose.
+  wifiNames              String[]  @default([])
   revision               Int       @default(0)
   createdAt              DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt              DateTime  @updatedAt @db.Timestamptz(3)
