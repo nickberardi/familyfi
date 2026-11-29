@@ -7,8 +7,8 @@ import type { CompanionSession, SecureStorage } from "./companion-session";
  * device is paired with none; and, until the houses are read, one that is still loading. Shared by the
  * FamilyFi app and FamilyFi Me, which hand it the house `createHouseDetector` decides.
  *
- * What belongs to the device rather than to a house (the parent app's Watch, Siri, alerts and
- * countdowns; FamilyFi Me's app blocking, heads-up and watch) stays with the main house until each
+ * What belongs to the device rather than to a house (the parent app's Siri, alerts and countdowns;
+ * FamilyFi Me's app blocking, heads-up and watch) stays with the main house until each
  * learns about houses: it follows only while the main house shows (`deviceHouseShown`), or reads the
  * main house itself, so showing another house never hands it that house's groups; and it is cleared
  * when the main house leaves the list.
