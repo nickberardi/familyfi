@@ -14,6 +14,11 @@ export type HouseCandidate = {
   wifiNames: readonly string[];
   /** The house's networks' address ranges ("192.168.1.0/24"). */
   subnets: readonly string[];
+  /**
+   * The house did not describe itself this time (unreachable, or an older server): its Wi-Fi names
+   * and ranges are unknown, so the steps that compare them pass rather than name another house.
+   */
+  unknown?: boolean;
 };
 
 export type HouseSignals = {
@@ -59,6 +64,7 @@ function byArea(houses: readonly HouseCandidate[], location: NonNullable<HouseSi
 
 /** The one house broadcasting this Wi-Fi name; none when no house does, or more than one does. */
 function byWifi(houses: readonly HouseCandidate[], wifiName: string): string | null {
+  if (houses.some((house) => house.unknown)) return null;
   const matching = houses.filter((house) => house.wifiNames.includes(wifiName));
   return matching.length === 1 ? (matching[0]?.id ?? null) : null;
 }
@@ -90,6 +96,7 @@ export function inSubnet(address: string, subnet: string): boolean {
  * than one house's do (two houses on the same default range, joined by nothing).
  */
 function bySubnet(houses: readonly HouseCandidate[], wifiSubnet: string): string | null {
+  if (houses.some((house) => house.unknown)) return null;
   const address = wifiSubnet.split("/")[0] ?? "";
   const matching = houses.filter((house) => house.subnets.some((subnet) => inSubnet(address, subnet)));
   return matching.length === 1 ? (matching[0]?.id ?? null) : null;

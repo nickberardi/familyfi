@@ -55,6 +55,7 @@ export function createHouseDetector(deps: {
       area: info?.area ?? null,
       wifiNames: info?.wifiNames ?? [],
       subnets: info?.subnets ?? [],
+      ...(info === null ? { unknown: true } : {}),
     };
   };
 

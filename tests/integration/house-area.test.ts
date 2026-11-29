@@ -130,10 +130,12 @@ describe("Network address ranges from the checkup", () => {
   it("keeps each network's range once, as a phone reports its Wi-Fi", () => {
     expect(
       networkSubnets([
-        { ipv4Configuration: { hostIpAddress: "10.1.20.1", prefixLength: 24, additionalHostIpSubnets: ["10.1.30.0/24", "bad"] } },
-        { ipv4Configuration: { hostIpAddress: "10.1.2.1", prefixLength: 24 } },
-        { ipv4Configuration: { hostIpAddress: "10.1.20.1", prefixLength: 24 } },
-        {},
+        { enabled: true, ipv4Configuration: { hostIpAddress: "10.1.20.1", prefixLength: 24, additionalHostIpSubnets: ["10.1.30.0/24", "bad"] } },
+        { enabled: true, ipv4Configuration: { hostIpAddress: "10.1.2.1", prefixLength: 24 } },
+        { enabled: true, ipv4Configuration: { hostIpAddress: "10.1.20.1", prefixLength: 24 } },
+        // A network turned off says nothing about where a phone is.
+        { enabled: false, ipv4Configuration: { hostIpAddress: "10.9.9.1", prefixLength: 24 } },
+        { enabled: true },
       ]),
     ).toEqual(["10.1.2.0/24", "10.1.20.0/24", "10.1.30.0/24"]);
   });

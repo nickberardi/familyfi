@@ -117,10 +117,10 @@ export function wifiNames(wifis: { name: string; enabled: boolean }[]): string[]
  * The IPv4 address ranges of the house's networks, each as its network address and prefix
  * ("192.168.1.0/24"), the way a phone reports the Wi-Fi it is on; each once, in order.
  */
-export function networkSubnets(networks: Pick<NetworkDetails, "ipv4Configuration">[]): string[] {
+export function networkSubnets(networks: Pick<NetworkDetails, "enabled" | "ipv4Configuration">[]): string[] {
   const subnets = networks.flatMap((network) => {
     const v4 = network.ipv4Configuration;
-    if (!v4) return [];
+    if (!network.enabled || !v4) return [];
     return [`${v4.hostIpAddress}/${v4.prefixLength}`, ...(v4.additionalHostIpSubnets ?? [])];
   });
   return [...new Set(subnets.map(cidrNetwork).filter((subnet): subnet is string => subnet !== null))].sort();
@@ -169,7 +169,9 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
       clientCount: onNetwork.get(network.id) ?? 0,
     })),
     wifis: await readWifis(client, siteId, fallbackNetwork),
-    subnets: networkSubnets(networks),
+    // Kept as they were while a network's own details could not be read, so a passing gateway error
+    // never drops a range.
+    subnets: networks.some((network) => network.detailsUnread) ? undefined : networkSubnets(networks),
     unrecordedPolicies: await readUnrecordedPolicies(household, client, siteId, zones),
     drift: await readDrift(),
     updateTag: process.env.FAMILYFI_UPDATE_TAG,

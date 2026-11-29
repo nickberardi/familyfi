@@ -93,6 +93,23 @@ describe("the device works out which house it is at", () => {
     });
   });
 
+  it("names no house by Wi-Fi or network while another house can't say what it has", async () => {
+    const detector = createHouseDetector({
+      houses: () => [
+        // At this house, its FamilyFi restarting; the other answers over remote access.
+        { id: "", session: house("unreachable") },
+        {
+          id: "house-1",
+          session: house({ ...LAKE, subnets: ["192.168.1.0/24"] }),
+        },
+      ],
+      network: () => ({ kind: "wifi", key: "192.168.1.0/24" }),
+      fallback: () => "",
+      wifiName: async () => "Home",
+    });
+    expect(await detector.check()).toEqual({ houseId: "", by: "fallback" });
+  });
+
   it("lets the latest check win when two overlap", async () => {
     let release!: () => void;
     const slow = new Promise<void>((resolve) => (release = resolve));
