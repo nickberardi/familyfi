@@ -127,8 +127,8 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
             Using Claude Desktop?{" "}
             <a href="/mcp/familyfi.mcpb" download="FamilyFi.mcpb" className="font-semibold text-[var(--ff-accent)] underline">
               Download the FamilyFi extension
-            </a>{" "}
-            and open it to install it, then paste the prompt into a new chat.
+            </a>
+            , open the file to install it, then paste the prompt into a new chat.
           </p>
           <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
           <p data-testid="agent-address" className="text-[14px] text-[var(--ff-muted)]">

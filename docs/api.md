@@ -420,8 +420,8 @@ with the same rotating refresh token, so its scope bounds it, it works only on t
 it is listed and revoked on Pair Device. The bearer and refresh token stay in a file only the user
 can read (`~/.familyfi/mcp.json`, or `FAMILYFI_MCP_STATE`), never in the conversation; copies of the
 server sharing that file renew under a lock, since a spent refresh token sent again ends the
-pairing, and a copy waits out another's refresh however long it takes, taking the lock only once
-that process has exited. It speaks MCP over stdio, and its tools wrap the routes the agent guide documents; tools
+pairing: a copy waits up to 30 seconds for another's refresh, and takes the lock from it only once
+that process has exited or has held it for ten minutes. It speaks MCP over stdio, and its tools wrap the routes the agent guide documents; tools
 that change the household, including `api_request` for any other write, are listed only to an `agent:full` connection; `api_get` reads any route the scope allows. Like the guide, neither
 download is served over remote access: the phone gateway passes `/api/v1/*` only.
 
