@@ -76,7 +76,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
       <SheetFrame
         title="Connect an agent"
         size="form"
-        sub="Makes a prompt for an AI agent: Claude Desktop, Claude Code or Codex on your home network, or claude.ai, ChatGPT and Grok through remote access. The agent gets its own access, which you can revoke here. It never sees your password."
+        sub="Makes a prompt for an AI agent: Claude Desktop, Claude Code or Codex on your home network, or Claude, ChatGPT and Grok through remote access. The agent gets its own access, which you can revoke here. It never sees your password."
         onClose={onClose}
         footer={
           <>
@@ -149,7 +149,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           </p>
           <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
           {!agentMayUseRemoteAccess(scope) ? (
-            <Alert tone="warning" title="Not for claude.ai, ChatGPT or Grok" testID="agent-mcp">
+            <Alert tone="warning" title="Not for Claude, ChatGPT or Grok" testID="agent-mcp">
               Full access works on your home network only, and they connect from the internet. To connect one, cancel and connect again with Rules only or Read only.
             </Alert>
           ) : remote && blocker ? (
@@ -159,13 +159,13 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           ) : remote ? (
             <>
               <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-                Using claude.ai, ChatGPT or Grok? Add this address as a custom connector, then paste the prompt when FamilyFi asks for a pairing code.
+                Using Claude, ChatGPT or Grok? Add this address as a custom connector, then paste the prompt when FamilyFi asks for a pairing code.
               </p>
               <CopyRow label="MCP address" value={`${remote.replace(/\/+$/, "")}/api/v1/mcp`} testId="agent-mcp-address" />
             </>
           ) : (
             <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-              To connect claude.ai, ChatGPT or Grok, turn on <span className="font-semibold">Remote access</span> first. They connect from the internet, not your home network.
+              To connect Claude, ChatGPT or Grok, turn on <span className="font-semibold">Remote access</span> first. They connect from the internet, not your home network.
             </p>
           )}
           <p data-testid="agent-address" className="text-[14px] text-[var(--ff-muted)]">

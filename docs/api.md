@@ -451,7 +451,7 @@ access.
 
 #### MCP address
 
-An assistant that connects from its own cloud (custom connectors in claude.ai and the Claude apps,
+An assistant that connects from its own cloud (custom connectors in Claude,
 ChatGPT's developer mode, Grok Bot's remote MCP servers) cannot run a server on the household's
 computer, so FamilyFi serves the same tools at `POST /api/v1/mcp`, MCP's
 [streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
