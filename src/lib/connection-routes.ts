@@ -147,6 +147,15 @@ export function assistantBlocker(route: Pick<ConnectionRoute, "transport" | "edg
   return route.edgeAuth === "serviceToken" ? "access" : null;
 }
 
+/** What Connect an agent says when an assistant in its own cloud can't get through the published route. */
+export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title: string; body: string } {
+  const through = blocker === "tailscale" ? CHOICE_LABEL.tailscale : "Cloudflare Access";
+  return {
+    title: `claude.ai, ChatGPT and Grok can’t get through ${through}`,
+    body: `They connect from the internet, not from your ${blocker === "tailscale" ? "tailnet" : "devices"}. Claude Desktop with the FamilyFi extension works from a computer at home.`,
+  };
+}
+
 /** Each choice as Remote access names it, Cloudflare's two setups included. */
 export const CHOICE_LABEL: Record<Exclude<RemoteChoice, "off">, string> = {
   quick: "Quick tunnel",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessRollout, addressConflict, assistantBlocker, canPin, countdown, homeAddress, homeOrigin, isPrivateOrigin, ownRouteStatus, remoteChoice, remoteStatus, removeRouteConfirm, routeForAddress, routeTrust, savedRoute, savedRoutes, shortPin, sortRoutes, transportLabel } from "@/lib/connection-routes";
+import { accessRollout, addressConflict, assistantBlocker, assistantBlockerNotice, canPin, countdown, homeAddress, homeOrigin, isPrivateOrigin, ownRouteStatus, remoteChoice, remoteStatus, removeRouteConfirm, routeForAddress, routeTrust, savedRoute, savedRoutes, shortPin, sortRoutes, transportLabel } from "@/lib/connection-routes";
 import type { ConnectionRoute, ConnectionTransport, RouteKind } from "@/lib/types";
 
 function route(id: string, priority = 0, kind: RouteKind = "own", transport: ConnectionTransport = "lan"): ConnectionRoute {
@@ -14,6 +14,8 @@ describe("connection routes", () => {
     expect(assistantBlocker(route("mine"))).toBeNull();
     expect(assistantBlocker(route("tailnet", 0, "own", "tailscale"))).toBe("tailscale");
     expect(assistantBlocker({ ...route("access", 0, "own", "cloudflare"), edgeAuth: "serviceToken" })).toBe("access");
+    expect(assistantBlockerNotice("tailscale").title).toBe("claude.ai, ChatGPT and Grok can’t get through Tailscale");
+    expect(assistantBlockerNotice("access").title).toBe("claude.ai, ChatGPT and Grok can’t get through Cloudflare Access");
   });
 
   it("labels the three transports for parents and only lets a home-network route pin", () => {
