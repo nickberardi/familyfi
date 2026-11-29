@@ -232,9 +232,11 @@ jobs:
   promote:
     needs: manifest
     if: needs.manifest.outputs.full == 'true'
+    # Write access for the Home Assistant app's version PR, which promote.yml opens once :latest moves.
     permissions:
-      contents: read
+      contents: write
       packages: write
+      pull-requests: write
     uses: ./.github/workflows/promote.yml
     with:
       tag: ${{ github.ref_name }}

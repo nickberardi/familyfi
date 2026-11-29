@@ -19,8 +19,24 @@ export POSTGRES_PASSWORD
 
 as_postgres() { gosu postgres "$@"; }
 
+# Written only once the database is created and any restore has finished: a start interrupted
+# before then (or a failed restore) begins again from scratch, so the backup's dump is never
+# mistaken for applied, and never overwritten by a half-restored database's dump.
+READY="$PG_DATA/familyfi-ready"
+app=""
+stop_database() { as_postgres "$PG_BIN/pg_ctl" -D "$PG_DATA" -m fast -w stop >/dev/null 2>&1 || true; }
+on_signal() {
+  if [ -n "$app" ]; then
+    kill -TERM "$app" 2>/dev/null || true
+  else
+    stop_database
+    exit 143
+  fi
+}
+trap on_signal TERM INT
+
 fresh=0
-if [ ! -s "$PG_DATA/PG_VERSION" ]; then
+if [ ! -f "$READY" ]; then
   fresh=1
   rm -rf "$PG_DATA"
   mkdir -p "$PG_DATA"
@@ -36,7 +52,6 @@ fi
 # Loopback only: FamilyFi is the database's one client.
 as_postgres "$PG_BIN/pg_ctl" -D "$PG_DATA" -w -t 120 -o "-c listen_addresses=127.0.0.1 -c port=5432 -c unix_socket_directories=/tmp" start
 
-stop_database() { as_postgres "$PG_BIN/pg_ctl" -D "$PG_DATA" -m fast -w stop || true; }
 
 export PGPASSWORD="$POSTGRES_PASSWORD"
 if [ "$fresh" = 1 ]; then
@@ -44,15 +59,19 @@ if [ "$fresh" = 1 ]; then
   # A restored backup brings its dump and leaves the live files out: start from the dump.
   if [ -s "$DUMP" ]; then
     echo "Restoring FamilyFi's database from the backup's dump"
-    "$PG_BIN/pg_restore" -h 127.0.0.1 -U familyfi -d familyfi --no-owner "$DUMP"
+    if ! "$PG_BIN/pg_restore" -h 127.0.0.1 -U familyfi -d familyfi --no-owner --exit-on-error "$DUMP"; then
+      echo "Restoring FamilyFi's database failed; the backup's dump is kept, and the next start tries again" >&2
+      stop_database
+      exit 1
+    fi
   fi
+  touch "$READY"
 fi
 unset PGPASSWORD
 
 # FamilyFi's own entrypoint prepares its data, applies migrations and serves the web app.
 /app/docker-entrypoint.sh &
 app=$!
-trap 'kill -TERM "$app" 2>/dev/null || true' TERM INT
 status=0
 wait "$app" || status=$?
 # A signal interrupts the first wait; wait again for FamilyFi to finish stopping.

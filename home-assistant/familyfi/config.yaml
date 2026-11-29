@@ -14,6 +14,8 @@ image: ghcr.io/nickberardi/familyfi-home-assistant
 startup: services
 boot: auto
 init: false
+# Time for FamilyFi and then its database to stop cleanly before Home Assistant forces them.
+timeout: 60
 # FamilyFi reads the app's own address and announces itself to the FamilyFi integration.
 hassio_api: true
 discovery:

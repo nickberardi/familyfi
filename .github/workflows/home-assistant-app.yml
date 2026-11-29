@@ -52,8 +52,8 @@ jobs:
           TAG: ${{ inputs.tag }}
           DIGEST: ${{ inputs.digest }}
         run: |
-          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::$TAG is not a release tag"; exit 1 ;; esac
-          case "$DIGEST" in sha256:[0-9a-f]*) ;; *) echo "::error::$DIGEST is not an image digest"; exit 1 ;; esac
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not a release tag"; exit 1; }
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::$DIGEST is not an image digest"; exit 1; }
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
           echo "FAMILYFI_IMAGE=$(echo "$FAMILYFI_IMAGE" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
           echo "APP_IMAGE=$(echo "$APP_IMAGE" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
