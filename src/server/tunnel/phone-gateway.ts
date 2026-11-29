@@ -1,6 +1,6 @@
 import { createServer, request as forward, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { ROUTE_CHECK_HEADER, TUNNEL_HEADER } from "@/lib/constants";
+import { ASSISTANT_HEADER, ROUTE_CHECK_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 
 /**
  * The only thing a tunnel ever points at. It listens on loopback, passes nothing but
@@ -35,6 +35,21 @@ export function allowedThroughTunnel(url: string | undefined): boolean {
   return path.startsWith("/api/v1/") || OAUTH_DISCOVERY.has(path);
 }
 
+/**
+ * A route's assistant address (src/server/mcp-access.ts) serves the MCP address and nothing else:
+ * Cloudflare Access signs the assistant in there with Managed OAuth, so FamilyFi's own OAuth
+ * discovery and sign-in, and every other route, would only compete with it.
+ */
+export function allowedAtAssistantAddress(method: string | undefined, url: string | undefined): boolean {
+  return method === "POST" && (url ?? "").split("?")[0] === "/api/v1/mcp";
+}
+
+/** Whether a request's Host is this assistant hostname, ignoring case and an explicit :443. */
+export function atAssistantAddress(host: string | string[] | undefined, assistantHost: string | null | undefined): boolean {
+  if (!assistantHost || typeof host !== "string") return false;
+  return host.trim().toLowerCase().replace(/:443$/, "") === assistantHost.toLowerCase();
+}
+
 const EDGE_TOKEN_HEADERS = new Set(["cf-access-client-id", "cf-access-client-secret"]);
 
 /** The headers the app sees for a tunnelled call. */
@@ -42,7 +57,7 @@ export function tunnelHeaders(incoming: IncomingHttpHeaders): Record<string, str
   const headers: Record<string, string | string[]> = {};
   for (const [name, value] of Object.entries(incoming)) {
     if (value === undefined || HOP_BY_HOP.has(name)) continue;
-    if (name === "cookie" || name === TUNNEL_HEADER || name === ROUTE_CHECK_HEADER || name === "x-forwarded-for" || name === "x-real-ip") continue;
+    if (name === "cookie" || name === TUNNEL_HEADER || name === ASSISTANT_HEADER || name === ROUTE_CHECK_HEADER || name === "x-forwarded-for" || name === "x-real-ip") continue;
     // A Cloudflare Access service token is for Cloudflare alone; the app never needs it, so it can never log it.
     if (EDGE_TOKEN_HEADERS.has(name)) continue;
     headers[name] = value;
@@ -55,6 +70,15 @@ export function tunnelHeaders(incoming: IncomingHttpHeaders): Record<string, str
   const client = incoming["cf-connecting-ip"];
   if (typeof client === "string" && client) headers["x-forwarded-for"] = client;
   headers[TUNNEL_HEADER] = "tunnel";
+  return headers;
+}
+
+/** The headers the app sees for a call at a route's assistant address: a tunnelled call, marked as such. */
+export function assistantHeaders(incoming: IncomingHttpHeaders): Record<string, string | string[]> {
+  const headers = tunnelHeaders(incoming);
+  headers[ASSISTANT_HEADER] = "1";
+  // The app reads where it was reached from Host; at the assistant address nothing else says otherwise.
+  delete headers["x-forwarded-host"];
   return headers;
 }
 
@@ -78,13 +102,16 @@ function refuse(res: ServerResponse) {
  * runs: same rules, reachable from outside the container. `open` gates it: while it answers
  * nothing (false or null) the gateway closes every connection without a word, so nothing is learned
  * from it. `answered` is told each time the app answers a call that came in, with what `open`
- * admitted it on, as evidence that route works.
+ * admitted it on, as evidence that route works. `assistantHost` names, from what `open` admitted,
+ * the published route's assistant hostname: a request to it reaches only the MCP address, marked
+ * with `ASSISTANT_HEADER`.
  */
 export function startPhoneGateway<Admitted = true>(
   upstreamPort: number,
   listen: { host: string; port: number } = { host: "127.0.0.1", port: 0 },
   open?: () => Promise<Admitted | false | null>,
   answered?: (admitted: Admitted) => void,
+  assistantHost?: (admitted: Admitted) => string | null,
 ): Promise<{ server: Server; port: number }> {
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const admitted = open ? await open().catch(() => false as const) : (true as Admitted);
@@ -92,13 +119,15 @@ export function startPhoneGateway<Admitted = true>(
       req.socket.destroy();
       return;
     }
+    const assistant = atAssistantAddress(req.headers.host, assistantHost?.(admitted));
+    if (assistant && !allowedAtAssistantAddress(req.method, req.url)) return refuse(res);
     if (req.url === "/" && (req.method === "GET" || req.method === "HEAD")) {
       res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" });
       return res.end(req.method === "HEAD" ? undefined : ROOT_NOTE);
     }
     if (!allowedThroughTunnel(req.url)) return refuse(res);
     const upstream = forward(
-      { host: "127.0.0.1", port: upstreamPort, method: req.method, path: req.url, headers: tunnelHeaders(req.headers) },
+      { host: "127.0.0.1", port: upstreamPort, method: req.method, path: req.url, headers: assistant ? assistantHeaders(req.headers) : tunnelHeaders(req.headers) },
       (reply) => {
         const headers = { ...reply.headers };
         delete headers["set-cookie"];

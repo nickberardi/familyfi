@@ -23,6 +23,7 @@ import { APP_VERSION } from "@/lib/version";
 import { ArchiveError, readArchive, writeArchive } from "./archive";
 import { assertEndpoint, ensureConnectionIdentity, removeAccountDevices, revokeDevice } from "./connection";
 import { dumpDatabase } from "./database-dump";
+import { assistantUpdate, EdgeAuthError, routeAssistant } from "./edge-auth";
 import { blockButtonCandidate } from "./groups";
 import { assertManagedNetworkIds, ensureCountriesRule, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
@@ -186,6 +187,8 @@ const Config = z
         priority: z.number().int(),
         enabled: z.boolean(),
         edgeAuth: z.enum(EdgeAuth),
+        // Where assistants reach the MCP address through Cloudflare Access; exports before it leave it out.
+        assistant: z.object({ url: z.string().url(), teamDomain: z.string().min(1), aud: z.string().min(1) }).nullable().optional(),
       }),
     ),
   })
@@ -214,6 +217,18 @@ const Config = z
     if (config.accounts.some((account) => account.username === RECOVERY_USERNAME)) issue("The recovery account is never exported.");
     if (config.endpoints.some((endpoint) => endpoint.edgeAuth === EdgeAuth.serviceToken && (endpoint.kind !== RouteKind.own || endpoint.transport !== ConnectionTransport.cloudflare))) {
       issue("Only a Cloudflare route the household runs can sit behind Cloudflare Access.");
+    }
+    if (config.endpoints.some((endpoint) => endpoint.assistant && (endpoint.kind !== RouteKind.own || endpoint.transport !== ConnectionTransport.cloudflare))) {
+      issue("Only a Cloudflare route the household runs can let assistants in through Cloudflare Access.");
+    }
+    for (const endpoint of config.endpoints) {
+      if (!endpoint.assistant) continue;
+      try {
+        assistantUpdate({ ...endpoint, assistantUrl: null, accessTeamDomain: null, accessAud: null }, endpoint.assistant);
+      } catch (error) {
+        if (!(error instanceof EdgeAuthError)) throw error;
+        issue(`A route's assistant address is not valid: ${error.message}`);
+      }
     }
     try {
       new Intl.DateTimeFormat("en-US", { timeZone: config.household.timezone });
@@ -348,6 +363,7 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       priority: endpoint.priority,
       enabled: endpoint.enabled,
       edgeAuth: endpoint.edgeAuth,
+      assistant: routeAssistant(endpoint),
     })),
   };
 }
@@ -789,8 +805,11 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       for (const endpoint of config.endpoints.filter((candidate) => imports(candidate, byUrl.get(candidate.url)))) {
         const existing = byUrl.get(endpoint.url);
         const missingToken = needsToken(endpoint, existing);
+        const { assistant, ...route } = endpoint;
         const data = {
-          ...endpoint,
+          ...route,
+          // Checked when the export was read, so this only normalises it.
+          ...assistantUpdate({ ...route, assistantUrl: null, accessTeamDomain: null, accessAud: null }, assistant ?? null),
           enabled: endpoint.enabled && !missingToken,
           // A route the export no longer puts behind Access drops the token this install held for it.
           ...(endpoint.edgeAuth === EdgeAuth.none ? { edgeTokenCiphertext: null, edgeTokenIv: null, edgeTokenAuthTag: null } : {}),

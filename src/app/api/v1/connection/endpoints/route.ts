@@ -7,6 +7,7 @@ const Body = z.object({
   url: z.string().min(1), transport: z.nativeEnum(ConnectionTransport), trustMode: z.nativeEnum(ConnectionTrustMode),
   spkiSha256: z.string().optional(), priority: z.number().int().min(0).max(999).optional(), enabled: z.boolean().optional(),
   edgeAuth: z.nativeEnum(EdgeAuth).optional(), serviceToken: z.object({ clientId: z.string(), clientSecret: z.string() }).strict().optional(),
+  assistant: z.object({ url: z.string().max(2048), teamDomain: z.string().max(253), aud: z.string().max(128) }).strict().nullable().optional(),
 });
 
 export async function GET(request: Request) {

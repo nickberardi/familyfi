@@ -379,6 +379,12 @@
         "trust"
       ]
     },
+    "tests/unit/access-jwt.test.ts": {
+      "categories": [
+        "trust",
+        "sessions"
+      ]
+    },
     "tests/unit/lock-dns.test.ts": {
       "categories": [
         "rules",
@@ -878,6 +884,13 @@
       "categories": [
         "pairing",
         "sessions"
+      ]
+    },
+    "tests/integration/mcp-access.test.ts": {
+      "categories": [
+        "pairing",
+        "sessions",
+        "trust"
       ]
     },
     "tests/integration/mcp-server.test.ts": {

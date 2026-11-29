@@ -77,6 +77,8 @@ export const TAILSCALE_GUIDE = `${WIKI}/Remote-access-Tailscale`;
 export const CLOUDFLARE_AUTOMATIC_GUIDE = `${WIKI}/Remote-access-Cloudflare-Automatic`;
 /** Running your own Cloudflare Tunnel, optionally behind Cloudflare Access. */
 export const CLOUDFLARE_GUIDE = `${WIKI}/Remote-access-Cloudflare-Tunnel`;
+/** Letting Claude and ChatGPT through Cloudflare Access, at an assistant address with Managed OAuth. */
+export const CLOUDFLARE_ASSISTANT_GUIDE = "https://github.com/nickberardi/familyfi/blob/main/docs/operations.md#let-assistants-in";
 
 /** How long a device counts as in use: Cloudflare's longest grace period for a rotated secret. */
 export const ACTIVE_DEVICE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
@@ -139,12 +141,18 @@ export function routeChoice(route: Pick<ConnectionRoute, "kind" | "transport">):
 /**
  * Why an assistant in its own cloud (Claude, ChatGPT, Grok) can't reach a published route, or null
  * when it can: a Tailscale route is on the household's own network, and Cloudflare Access turns away
- * anything without the phones' service token, which no agent ever holds.
+ * anything without the phones' service token, which no agent ever holds, unless the route lets
+ * assistants in at an address of their own.
  */
-export function assistantBlocker(route: Pick<ConnectionRoute, "transport" | "edgeAuth"> | null): "tailscale" | "access" | null {
+export function assistantBlocker(route: Pick<ConnectionRoute, "transport" | "edgeAuth" | "assistant"> | null): "tailscale" | "access" | null {
   if (!route) return null;
   if (route.transport === "tailscale") return "tailscale";
-  return route.edgeAuth === "serviceToken" ? "access" : null;
+  return route.edgeAuth === "serviceToken" && !route.assistant ? "access" : null;
+}
+
+/** The MCP address assistants use on a route that lets them in through Cloudflare Access, or null. */
+export function assistantMcpAddress(route: Pick<ConnectionRoute, "assistant"> | null): string | null {
+  return route?.assistant ? `${route.assistant.url.replace(/\/+$/, "")}/api/v1/mcp` : null;
 }
 
 /** What Connect an agent says when an assistant in its own cloud can't get through the published route. */
@@ -152,7 +160,10 @@ export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title
   const through = blocker === "tailscale" ? CHOICE_LABEL.tailscale : "Cloudflare Access";
   return {
     title: `Claude, ChatGPT and Grok can’t get through ${through}`,
-    body: `${blocker === "tailscale" ? "They connect from the internet, not from your tailnet." : "Cloudflare Access lets in only your paired phones."} Claude Desktop with the FamilyFi extension works from a computer at home.`,
+    body:
+      blocker === "tailscale"
+        ? "They connect from the internet, not from your tailnet. Claude Desktop with the FamilyFi extension works from a computer at home."
+        : "Cloudflare Access lets in only your paired phones. Turn on Let assistants in for this route in Remote access, or use Claude Desktop with the FamilyFi extension from a computer at home.",
   };
 }
 

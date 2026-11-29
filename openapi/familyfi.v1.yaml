@@ -3265,6 +3265,14 @@ paths:
         calling this API as the agent, so the agent's scope bounds them. Without a bearer, or with an
         ended one, the answer is 401 with `WWW-Authenticate: Bearer resource_metadata=...`, which
         starts the client's OAuth sign-in. A bearer that is not an agent's is 403 `agent_required`.
+
+        At the published route's assistant address (`RouteAssistant`), Cloudflare Access signs the
+        assistant in instead (Managed OAuth), and this is the only path served there. The
+        `Cf-Access-Jwt-Assertion` header is the whole sign-in: `Authorization` is ignored, a missing
+        or invalid JWT is 403 `access_invalid`, and the answer is never 401. A Cloudflare identity
+        (team and `sub`) not yet linked sees the `connect` tool, which takes a Connect an agent code
+        with Rules only or Read only once and pairs an agent for that identity; every tool then calls
+        this API as that agent until `disconnect` or the agent is revoked. Added in API 2.2.0.
       security: [{ bearerAuth: [] }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, description: A JSON-RPC 2.0 request or notification. Batches are refused. } } } }
       responses:
@@ -3890,6 +3898,23 @@ components:
         spkiSha256: { type: [string, "null"] }
         priority: { type: integer, minimum: 0 }
         enabled: { type: boolean }
+        assistant:
+          $ref: "#/components/schemas/RouteAssistant"
+          description: "Where Claude or ChatGPT reach the MCP address on this route, through Cloudflare Access. In the endpoints list for administrators only, and only when set; never in a pairing claim or signed manifest. Servers before API 2.2.0 leave it out."
+    RouteAssistant:
+      type: object
+      additionalProperties: false
+      required: [url, teamDomain, aud]
+      description: |
+        An `own` `cloudflare` route's assistant address: a second hostname on the household's tunnel,
+        pointed at the same remote access port, behind its own Cloudflare Access application with
+        Managed OAuth. There, Cloudflare signs the assistant in and FamilyFi checks the JWT it forwards
+        (`Cf-Access-Jwt-Assertion`) against the team's keys, `https://<teamDomain>` as issuer, and
+        `aud`. None of the three is a secret. Added in API 2.2.0.
+      properties:
+        url: { type: string, format: uri, description: "An https address with no path, on a different hostname from the route's own, such as https://mcp.example.com." }
+        teamDomain: { type: string, description: "The Cloudflare Zero Trust team domain, `<team>.cloudflareaccess.com`. A bare team name or its https address is accepted on write and stored this way." }
+        aud: { type: string, pattern: "^[0-9a-f]{64}$", description: "The Access application's Application Audience (AUD) tag, lower-case on read." }
     ConnectionEndpointWrite:
       type: object
       additionalProperties: false
@@ -3911,6 +3936,9 @@ components:
           properties:
             clientId: { type: string, minLength: 1, maxLength: 512 }
             clientSecret: { type: string, minLength: 1, maxLength: 512 }
+        assistant:
+          oneOf: [{ $ref: "#/components/schemas/RouteAssistant" }, { type: "null" }]
+          description: "Lets Claude and ChatGPT reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`); `null` clears it, and leaving it out keeps it. Added in API 2.2.0."
     ConnectionEndpointUpdate:
       type: object
       additionalProperties: false
@@ -3932,6 +3960,9 @@ components:
           properties:
             clientId: { type: string, minLength: 1, maxLength: 512 }
             clientSecret: { type: string, minLength: 1, maxLength: 512 }
+        assistant:
+          oneOf: [{ $ref: "#/components/schemas/RouteAssistant" }, { type: "null" }]
+          description: "Lets Claude and ChatGPT reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`); `null` clears it, and leaving it out keeps it. Added in API 2.2.0."
     RemoteAccess:
       type: object
       additionalProperties: false

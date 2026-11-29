@@ -200,6 +200,33 @@ To turn Access off, use **Turn off Access** on Pair Device first, then remove th
 application in Cloudflare. Doing it the other way round turns every phone away until they reach
 FamilyFi another way.
 
+#### Let assistants in
+
+Claude and ChatGPT connect from their own cloud and never hold the phones' service token, so the
+route's Access application turns them away. To let them in without opening a public way past
+Access, give them a hostname of their own on the same tunnel, behind its own Access application
+with **Managed OAuth**: Cloudflare signs the assistant in, and FamilyFi checks the JWT Cloudflare
+forwards. Phones and their service token are untouched.
+
+1. On the tunnel, add a second published application route, for example `mcp.example.com`, with
+   the same Service URL, `http://app:7002`.
+2. In Cloudflare Zero Trust, create a **self-hosted application** for that hostname, turn on
+   **Managed OAuth**, and add an **Allow** policy for the household's adults (by email, say). Copy
+   the application's **Application Audience (AUD) tag**, and note your team domain
+   (`<team>.cloudflareaccess.com`, under Settings → Custom Pages or the team name).
+3. On **Pair Device**, edit the Advanced route, tick **Let assistants in** under Cloudflare Access,
+   and enter the assistant address (`https://mcp.example.com`), the team domain and the AUD tag.
+4. In **Connect an agent**, choose **Rules only** or **Read only**. It shows the MCP address at the
+   assistant address. Add it as a custom connector in Claude or ChatGPT, sign in with Cloudflare,
+   then paste the prompt into a chat: the assistant connects with the code once and stays connected.
+
+At the assistant address FamilyFi answers `POST /api/v1/mcp` only; every other path, its own OAuth
+pages included, is 404 there. Each call must carry a valid `Cf-Access-Jwt-Assertion` (signed with
+the team's keys, issued by the team, for the AUD tag, unexpired), or it is refused with 403.
+FamilyFi links each Cloudflare identity once to the agent its code paired and keeps that agent's
+refresh token encrypted with `FAMILYFI_ENCRYPTION_KEY`. Revoke the agent on Pair Device, or ask
+the assistant to disconnect, to end it; the next call can then connect with a new code.
+
 ## Database modes
 
 `make docker-up` and `make docker-dev-up` use `docker/docker-compose.yml`, which starts the app and PostgreSQL together. The database uses a named volume and is published on the host's loopback address only (`127.0.0.1`, port `POSTGRES_PORT`), for tools on that machine; the rest of the network cannot reach it. The app container is pointed at the `db` service.

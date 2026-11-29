@@ -5,7 +5,7 @@ import { houseArea } from "@/lib/house-area";
 import type { SignedInSession } from "./auth";
 import { assertEndpoint, hasPendingPairing, isManagedRoute, isUniqueViolation, publicEndpoint, signedEndpointManifest } from "./connection";
 import { prisma } from "./db";
-import { EdgeAuthError, edgeTokenUpdate } from "./edge-auth";
+import { type Assistant, EdgeAuthError, assistantUpdate, edgeTokenUpdate, routeAssistant } from "./edge-auth";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
 import { forgetRouteReached } from "./tunnel/remote-access";
@@ -19,7 +19,17 @@ import { currentHouseholdId } from "./household-context";
 
 const MANAGED = "This route follows FamilyFi's own tunnel. Change it from Remote access instead.";
 
-type Edge = { edgeAuth?: EdgeAuth; serviceToken?: { clientId: string; clientSecret: string } };
+type Edge = { edgeAuth?: EdgeAuth; serviceToken?: { clientId: string; clientSecret: string }; assistant?: Assistant | null };
+
+/**
+ * A route as administrators see it: what phones are served (`publicEndpoint`), and its assistant
+ * address when it has one. The assistant address is for Connect an agent only, so it never goes into
+ * a phone's signed manifest.
+ */
+function adminEndpoint(endpoint: Parameters<typeof publicEndpoint>[0] & Parameters<typeof routeAssistant>[0]) {
+  const assistant = routeAssistant(endpoint);
+  return { ...publicEndpoint(endpoint), ...(assistant ? { assistant } : {}) };
+}
 
 function endpointNotFound() {
   return new ApiError(404, "not_found", "Connection endpoint not found.");
@@ -33,13 +43,17 @@ function checkedUrl(route: Parameters<typeof assertEndpoint>[0]): string {
   }
 }
 
-function edgeUpdate(...args: Parameters<typeof edgeTokenUpdate>) {
+function edgeErrors<T>(run: () => T): T {
   try {
-    return edgeTokenUpdate(...args);
+    return run();
   } catch (error) {
     if (error instanceof EdgeAuthError) throw new ApiError(error.status, error.code, error.message);
     throw error;
   }
+}
+
+function edgeUpdate(...args: Parameters<typeof edgeTokenUpdate>) {
+  return edgeErrors(() => edgeTokenUpdate(...args));
 }
 
 function endpointExists(error: unknown): never {
@@ -84,22 +98,23 @@ export async function setHomeUrl(raw: string | null): Promise<string | null> {
 
 export async function listEndpoints() {
   const endpoints = await prisma().connectionEndpoint.findMany({ where: { householdId: currentHouseholdId() }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }] });
-  return endpoints.map(publicEndpoint);
+  return endpoints.map(adminEndpoint);
 }
 
 export async function createEndpoint(
   input: { url: string; transport: ConnectionTransport; trustMode: ConnectionTrustMode; spkiSha256?: string; priority?: number; enabled?: boolean } & Edge,
 ) {
-  const { edgeAuth, serviceToken, ...route } = input;
+  const { edgeAuth, serviceToken, assistant, ...route } = input;
   const url = checkedUrl(route);
   const edge = edgeUpdate(
     { kind: RouteKind.own, transport: route.transport, edgeAuth: EdgeAuth.none, edgeTokenCiphertext: null, edgeTokenIv: null, edgeTokenAuthTag: null, edgeTokenVersion: 0, edgeTokenRotatedAt: null },
     { edgeAuth, serviceToken },
   );
+  const assistantData = edgeErrors(() => assistantUpdate({ kind: RouteKind.own, transport: route.transport, url, assistantUrl: null, accessTeamDomain: null, accessAud: null }, assistant));
   try {
     // Routes created here are always the household's own; FamilyFi's tunnel routes come from Remote access.
-    const endpoint = await prisma().connectionEndpoint.create({ data: { ...route, ...edge.data, url, kind: RouteKind.own } });
-    return publicEndpoint(endpoint);
+    const endpoint = await prisma().connectionEndpoint.create({ data: { ...route, ...edge.data, ...assistantData, url, kind: RouteKind.own } });
+    return adminEndpoint(endpoint);
   } catch (error) {
     return endpointExists(error);
   }
@@ -112,21 +127,22 @@ export async function updateEndpoint(
   const current = await prisma().connectionEndpoint.findUnique({ where: { id } });
   if (!current) throw endpointNotFound();
   if (isManagedRoute(current)) throw new ApiError(409, "managed_route", MANAGED);
-  const { edgeAuth, serviceToken, ...changes } = input;
+  const { edgeAuth, serviceToken, assistant, ...changes } = input;
   const trustMode = changes.trustMode ?? current.trustMode;
   const transport = changes.transport ?? current.transport;
   const spkiSha256 = changes.spkiSha256 === undefined ? current.spkiSha256 : changes.spkiSha256;
   const url = checkedUrl({ url: changes.url ?? current.url, transport, trustMode, spkiSha256 });
   const edge = edgeUpdate({ ...current, transport }, { edgeAuth, serviceToken });
+  const assistantData = edgeErrors(() => assistantUpdate({ ...current, transport, url }, assistant));
   try {
     const endpoint = await prisma().$transaction(async (db) => {
       // With Access off, nobody holds a token for this route any more.
       if (edge.cleared) await db.deviceEdgeToken.deleteMany({ where: { endpointId: id } });
       // Whatever showed the old route worked says nothing about the changed one.
-      return db.connectionEndpoint.update({ where: { id }, data: { ...changes, ...edge.data, url, transport, trustMode, spkiSha256, ...NO_EVIDENCE } });
+      return db.connectionEndpoint.update({ where: { id }, data: { ...changes, ...edge.data, ...assistantData, url, transport, trustMode, spkiSha256, ...NO_EVIDENCE } });
     });
     forgetRouteReached();
-    return publicEndpoint(endpoint);
+    return adminEndpoint(endpoint);
   } catch (error) {
     return endpointExists(error);
   }

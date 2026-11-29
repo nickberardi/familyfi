@@ -258,4 +258,59 @@ describe("Cloudflare Access service tokens", () => {
     const { token } = JSON.parse(text) as { token: string };
     expect((await connection(request("/api/v1/connection", { auth: { cookie: "", csrf: "", token } }))).status).toBe(403);
   });
+
+  describe("letting assistants in", () => {
+    const ASSISTANT = { url: "https://mcp.example.com", teamDomain: "household", aud: "AB".repeat(32) };
+
+    it("keeps an own Cloudflare route's assistant address for administrators, normalised", async () => {
+      const auth = await adminAuth();
+      const created = await addRoute(auth, { url: "https://familyfi.example.com", transport: "cloudflare", serviceToken: TOKEN, assistant: ASSISTANT });
+      expect(created.response.status).toBe(201);
+      const expected = { url: "https://mcp.example.com", teamDomain: "household.cloudflareaccess.com", aud: "ab".repeat(32) };
+      expect(created.body.endpoint).toMatchObject({ assistant: expected });
+      const id = created.body.endpoint.id;
+      expect((await route(auth, id)).route).toMatchObject({ assistant: expected });
+
+      // Leaving it out keeps it; null clears it.
+      expect((await update(auth, id, { priority: 3 })).status).toBe(200);
+      expect((await route(auth, id)).route).toMatchObject({ assistant: expected });
+      expect((await update(auth, id, { assistant: null })).status).toBe(200);
+      expect((await route(auth, id)).route).not.toHaveProperty("assistant");
+      expect(await prisma().connectionEndpoint.findUniqueOrThrow({ where: { id } })).toMatchObject({ assistantUrl: null, accessTeamDomain: null, accessAud: null });
+    });
+
+    it("refuses an assistant address on any other route, or one that is not an https hostname of its own", async () => {
+      const auth = await adminAuth();
+      for (const transport of ["lan", "tailscale"]) {
+        const refused = await addRoute(auth, { url: `https://${transport}.example.com`, transport, assistant: ASSISTANT });
+        expect(refused.response.status).toBe(409);
+        expect(refused.body.error?.code).toBe("access_unsupported");
+      }
+      const bad = [
+        { ...ASSISTANT, url: "http://mcp.example.com" },
+        { ...ASSISTANT, url: "https://mcp.example.com/api/v1/mcp" },
+        { ...ASSISTANT, url: "https://familyfi.example.com" },
+        { ...ASSISTANT, teamDomain: "evil.example.com" },
+        { ...ASSISTANT, aud: "not-a-tag" },
+      ];
+      for (const [index, assistant] of bad.entries()) {
+        const refused = await addRoute(auth, { url: "https://familyfi.example.com", transport: "cloudflare", assistant, priority: index });
+        expect(refused.response.status).toBe(400);
+      }
+      // Switching the route away from Cloudflare while assistants are let in is refused too.
+      const created = await addRoute(auth, { url: "https://familyfi.example.com", transport: "cloudflare", assistant: ASSISTANT });
+      expect((await update(auth, created.body.endpoint.id, { transport: "lan" })).status).toBe(409);
+    });
+
+    it("never puts the assistant address in a phone's pairing claim or manifest", async () => {
+      const auth = await adminAuth();
+      const id = await protectedRoute(auth);
+      expect((await update(auth, id, { assistant: ASSISTANT })).status).toBe(200);
+      const { payload, claimed, bearer } = await pairPhone(auth, id, "Kitchen iPhone");
+      for (const text of [JSON.stringify(payload), JSON.stringify(claimed), JSON.stringify(await verifiedPayload(claimed.manifest)), (await manifestFor(bearer)).raw]) {
+        expect(text).not.toContain("mcp.example.com");
+        expect(text).not.toContain("cloudflareaccess.com");
+      }
+    });
+  });
 });
