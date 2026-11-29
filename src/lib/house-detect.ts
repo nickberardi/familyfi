@@ -70,7 +70,7 @@ function byServer(houses: readonly HouseCandidate[], answering: readonly string[
   const known = new Set(houses.map((house) => house.id));
   const answered = [...new Set(answering)].filter((id) => known.has(id));
   if (answered.length === 1) return answered[0];
-  if (remembered && answered.includes(remembered)) return remembered;
+  if (remembered != null && answered.includes(remembered)) return remembered;
   return null;
 }
 
@@ -78,16 +78,16 @@ export function detectHouse(signals: HouseSignals): HouseDecision {
   const { houses } = signals;
   if (signals.location) {
     const id = byArea(houses, signals.location);
-    if (id) return { houseId: id, by: "area" };
+    if (id !== null) return { houseId: id, by: "area" };
   }
   if (signals.wifiName) {
     const id = byWifi(houses, signals.wifiName);
-    if (id) return { houseId: id, by: "wifi" };
+    if (id !== null) return { houseId: id, by: "wifi" };
   }
   if (signals.answering?.length) {
     const id = byServer(houses, signals.answering, signals.rememberedForNetwork);
-    if (id) return { houseId: id, by: "server" };
+    if (id !== null) return { houseId: id, by: "server" };
   }
-  const fallback = signals.fallback && houses.some((house) => house.id === signals.fallback) ? signals.fallback : null;
+  const fallback = signals.fallback != null && houses.some((house) => house.id === signals.fallback) ? signals.fallback : null;
   return { houseId: fallback, by: "fallback" };
 }

@@ -776,15 +776,15 @@ describe("a device's houses", () => {
   };
   /** Two households, each its own server; the device reaches whichever `at` names. */
   const twoHouses = () => {
-    const vienna = household({ instanceId: "ff_vienna" });
-    const beach = household({ instanceId: "ff_beach" });
-    let at = vienna;
+    const town = household({ instanceId: "ff_town" });
+    const lake = household({ instanceId: "ff_lake" });
+    let at = town;
     const transport: Transport = (request) => at.transport(request);
     return {
-      vienna,
-      beach,
+      town,
+      lake,
       transport,
-      go: (house: typeof vienna) => void (at = house),
+      go: (house: typeof town) => void (at = house),
     };
   };
   const pair = async (
@@ -805,7 +805,7 @@ describe("a device's houses", () => {
       storage,
       deviceName: () => "A phone",
     });
-    await phone.verify(homes.vienna.code);
+    await phone.verify(homes.town.code);
     await phone.trust();
 
     const list = createHouseList({
@@ -821,7 +821,7 @@ describe("a device's houses", () => {
     });
     expect(list.active()?.getState()).toMatchObject({
       status: "signedIn",
-      profile: { instanceId: "ff_vienna" },
+      profile: { instanceId: "ff_town" },
     });
     expect(storage.keys()).toEqual([
       "bearerSession",
@@ -843,9 +843,9 @@ describe("a device's houses", () => {
     expect(list.getState().houses).toEqual([]);
     expect(list.active()).toBeNull();
 
-    expect(await pair(list, homes.vienna.code)).toBe("added");
-    homes.go(homes.beach);
-    expect(await pair(list, homes.beach.code)).toBe("added");
+    expect(await pair(list, homes.town.code)).toBe("added");
+    homes.go(homes.lake);
+    expect(await pair(list, homes.lake.code)).toBe("added");
     expect(list.getState()).toMatchObject({
       houses: [{ id: FIRST_HOUSE }, { id: "house-1" }],
       main: FIRST_HOUSE,
@@ -872,12 +872,12 @@ describe("a device's houses", () => {
     const ids = relaunch
       .getState()
       .houses.map((house) => house.session.getState().profile?.instanceId);
-    expect(ids).toEqual(["ff_vienna", "ff_beach"]);
+    expect(ids).toEqual(["ff_town", "ff_lake"]);
     expect(relaunch.getState()).toMatchObject({
       main: FIRST_HOUSE,
       current: "house-1",
     });
-    expect(relaunch.active()?.getState().profile?.instanceId).toBe("ff_beach");
+    expect(relaunch.active()?.getState().profile?.instanceId).toBe("ff_lake");
   });
 
   it("refuses a household it already holds, and revokes the second sign-in", async () => {
@@ -888,8 +888,8 @@ describe("a device's houses", () => {
       deviceName: () => "A phone",
     });
     await list.load();
-    await pair(list, homes.vienna.code);
-    expect(await pair(list, homes.vienna.code)).toBe("already_paired");
+    await pair(list, homes.town.code);
+    expect(await pair(list, homes.town.code)).toBe("already_paired");
     expect(list.getState().houses.map((house) => house.id)).toEqual([
       FIRST_HOUSE,
     ]);
@@ -897,7 +897,7 @@ describe("a device's houses", () => {
       "signedIn",
     );
     await settle(() =>
-      homes.vienna.calls.some((call) => call.method === "DELETE"),
+      homes.town.calls.some((call) => call.method === "DELETE"),
     );
   });
 
@@ -910,12 +910,12 @@ describe("a device's houses", () => {
       deviceName: () => "A phone",
     });
     await list.load();
-    await pair(list, homes.vienna.code);
-    homes.go(homes.beach);
-    await pair(list, homes.beach.code);
+    await pair(list, homes.town.code);
+    homes.go(homes.lake);
+    await pair(list, homes.lake.code);
     await list.setCurrent(FIRST_HOUSE);
 
-    homes.go(homes.vienna);
+    homes.go(homes.town);
     await list.remove(FIRST_HOUSE);
     expect(list.getState()).toMatchObject({
       houses: [{ id: "house-1" }],
@@ -926,11 +926,11 @@ describe("a device's houses", () => {
       [],
     );
     await settle(() =>
-      homes.vienna.calls.some((call) => call.method === "DELETE"),
+      homes.town.calls.some((call) => call.method === "DELETE"),
     );
 
-    homes.go(homes.vienna);
-    expect(await pair(list, homes.vienna.code)).toBe("added");
+    homes.go(homes.town);
+    expect(await pair(list, homes.town.code)).toBe("added");
     expect(list.getState().houses.map((house) => house.id)).toEqual([
       "house-1",
       "house-2",
@@ -946,9 +946,9 @@ describe("a device's houses", () => {
       deviceName: () => "A phone",
     });
     await list.load();
-    await pair(list, homes.vienna.code);
-    homes.go(homes.beach);
-    await pair(list, homes.beach.code);
+    await pair(list, homes.town.code);
+    homes.go(homes.lake);
+    await pair(list, homes.lake.code);
     await list.setCurrent("house-1");
     await list.getState().houses[1]!.session.lost();
     await settle(() => list.getState().houses.length === 1);
@@ -968,7 +968,7 @@ describe("a device's houses", () => {
       deviceName: () => "A phone",
     });
     await list.load();
-    await pair(list, homes.vienna.code);
+    await pair(list, homes.town.code);
     await list.setCurrent("house-9");
     expect(list.getState().current).toBeNull();
 
@@ -990,16 +990,16 @@ describe("a device's houses", () => {
     const storage = memory();
     const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
     await list.load();
-    await pair(list, homes.vienna.code);
-    homes.go(homes.beach);
+    await pair(list, homes.town.code);
+    homes.go(homes.lake);
     const adding = list.startAdding();
-    await adding.verify(homes.beach.code);
+    await adding.verify(homes.lake.code);
     await adding.trust();
     await list.cancelAdding();
     expect(list.getState().houses.map((house) => house.id)).toEqual([FIRST_HOUSE]);
     expect(storage.keys().filter((key) => key.startsWith("house-"))).toEqual([]);
-    await settle(() => homes.beach.calls.some((call) => call.method === "DELETE"));
-    expect(await pair(list, homes.beach.code)).toBe("added");
+    await settle(() => homes.lake.calls.some((call) => call.method === "DELETE"));
+    expect(await pair(list, homes.lake.code)).toBe("added");
     expect(list.getState().houses.map((house) => house.id)).toEqual([FIRST_HOUSE, "house-2"]);
   });
 
@@ -1008,8 +1008,8 @@ describe("a device's houses", () => {
     const storage = memory();
     const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
     await list.load();
-    await pair(list, homes.vienna.code);
-    expect(await pair(list, homes.vienna.code)).toBe("already_paired");
+    await pair(list, homes.town.code);
+    expect(await pair(list, homes.town.code)).toBe("already_paired");
     expect(storage.keys().filter((key) => key.startsWith("house-"))).toEqual([]);
   });
 
@@ -1018,9 +1018,9 @@ describe("a device's houses", () => {
     const storage = memory();
     const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
     await list.load();
-    await pair(list, homes.vienna.code);
-    homes.go(homes.beach);
-    await pair(list, homes.beach.code);
+    await pair(list, homes.town.code);
+    homes.go(homes.lake);
+    await pair(list, homes.lake.code);
 
     const unreadable = memory(Object.fromEntries(storage.values));
     const get = unreadable.get;
@@ -1030,6 +1030,10 @@ describe("a device's houses", () => {
     };
     const locked = createHouseList({ transport: homes.transport, storage: unreadable, deviceName: () => "A phone" });
     await locked.load();
+    expect(locked.getState().houses.map((house) => house.id)).toEqual([FIRST_HOUSE, "house-1"]);
+    // Another house's update is no reason to drop it either.
+    locked.getState().houses[0]!.session.setNetwork({ kind: "wifi", key: "10.0.0.0/24" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(locked.getState().houses.map((house) => house.id)).toEqual([FIRST_HOUSE, "house-1"]);
 
     for (const key of storage.keys().filter((name) => name.startsWith("house-1."))) storage.values.delete(key);
@@ -1043,16 +1047,16 @@ describe("a device's houses", () => {
     const storage = memory();
     const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
     await list.load();
-    await pair(list, homes.vienna.code);
-    homes.go(homes.beach);
-    await pair(list, homes.beach.code);
+    await pair(list, homes.town.code);
+    homes.go(homes.lake);
+    await pair(list, homes.lake.code);
     await list.remove(FIRST_HOUSE);
     storage.values.set("houses", JSON.stringify({ houses: ["house-1"], main: "house-1", current: null }));
     const relaunch = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
     await relaunch.load();
-    homes.go(homes.vienna);
-    expect(await pair(relaunch, homes.vienna.code)).toBe("added");
-    expect(relaunch.getState().houses.map((house) => house.session.getState().profile?.instanceId)).toEqual(["ff_beach", "ff_vienna"]);
+    homes.go(homes.town);
+    expect(await pair(relaunch, homes.town.code)).toBe("added");
+    expect(relaunch.getState().houses.map((house) => house.session.getState().profile?.instanceId)).toEqual(["ff_lake", "ff_town"]);
   });
 
   async function settle(until: () => boolean) {

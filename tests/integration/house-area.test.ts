@@ -15,7 +15,7 @@ import { request, type SessionAuth } from "../helpers/http";
 import { bearer, claimInvite, issuedInvite, pairChildPhone, pairingAdminAuth, pairPhone, type Claim } from "../helpers/pairing";
 
 const json = { "content-type": "application/json" };
-const AREA = { latitude: 38.9, longitude: -77.26, radiusMeters: 150 };
+const AREA = { latitude: 38.8977, longitude: -77.0365, radiusMeters: 150 };
 
 function putHousehold(auth: SessionAuth, body: unknown) {
   return updateHousehold(request("/api/v1/settings/household", { method: "PUT", auth, headers: json, body: JSON.stringify(body) }));
@@ -70,7 +70,7 @@ describe("house area", () => {
       { ...AREA, radiusMeters: 5001 },
       { ...AREA, radiusMeters: 150.5 },
       { latitude: AREA.latitude, longitude: AREA.longitude },
-      { ...AREA, label: "Vienna" },
+      { ...AREA, label: "Town" },
     ]) {
       expect((await putHousehold(admin, { area })).status).toBe(400);
     }
@@ -80,8 +80,8 @@ describe("house area", () => {
   it("goes to the parent's phone and FamilyFi Me with the Wi-Fi names and home address", async () => {
     const admin = await pairingAdminAuth();
     await putHousehold(admin, { area: AREA });
-    await prisma().household.update({ where: { id: "default" }, data: { wifiNames: ["Berry", "Berry Things"], homeUrl: "http://192.168.1.10:7001", timezone: "America/New_York" } });
-    const expected = { timezone: "America/New_York", area: AREA, wifiNames: ["Berry", "Berry Things"], homeUrl: "http://192.168.1.10:7001" };
+    await prisma().household.update({ where: { id: "default" }, data: { wifiNames: ["Home", "Shared Things"], homeUrl: "http://192.168.1.10:7001", timezone: "America/New_York" } });
+    const expected = { timezone: "America/New_York", area: AREA, wifiNames: ["Home", "Shared Things"], homeUrl: "http://192.168.1.10:7001" };
 
     const phone = await pairPhone(admin);
     expect(await readHouse(bearer(phone.token))).toEqual(expected);
@@ -94,7 +94,7 @@ describe("house area", () => {
   it("is never served to an agent", async () => {
     const admin = await pairingAdminAuth();
     await putHousehold(admin, { area: AREA });
-    await prisma().household.update({ where: { id: "default" }, data: { wifiNames: ["Berry"] } });
+    await prisma().household.update({ where: { id: "default" }, data: { wifiNames: ["Home"] } });
     const agent = await pairAgent(admin);
     const settings = await readHousehold(bearer(agent.token));
     expect(settings).not.toHaveProperty("area");
@@ -116,12 +116,12 @@ describe("Wi-Fi names from the checkup", () => {
   it("keeps each enabled, named Wi-Fi once, in order", () => {
     expect(
       wifiNames([
-        { name: "Berry", enabled: true },
+        { name: "Home", enabled: true },
         { name: "Guest", enabled: false },
-        { name: "Berry", enabled: true },
+        { name: "Home", enabled: true },
         { name: " ", enabled: true },
         { name: "Attic", enabled: true },
       ]),
-    ).toEqual(["Attic", "Berry"]);
+    ).toEqual(["Attic", "Home"]);
   });
 });

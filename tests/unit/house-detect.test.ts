@@ -1,28 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { detectHouse, distanceMeters, type HouseCandidate } from "@/lib/house-detect";
 
-const VIENNA: HouseCandidate = { id: "vienna", area: { latitude: 38.9012, longitude: -77.2653, radiusMeters: 200 }, wifiNames: ["Berry", "Berry Things"] };
-const BEACH: HouseCandidate = { id: "beach", area: { latitude: 38.2518, longitude: -76.9603, radiusMeters: 200 }, wifiNames: ["Beach", "Berry Things"] };
-const houses = [VIENNA, BEACH];
+const TOWN: HouseCandidate = { id: "town", area: { latitude: 38.8977, longitude: -77.0365, radiusMeters: 200 }, wifiNames: ["Home", "Shared Things"] };
+const LAKE: HouseCandidate = { id: "lake", area: { latitude: 38.9784, longitude: -76.491, radiusMeters: 200 }, wifiNames: ["Lake", "Shared Things"] };
+const houses = [TOWN, LAKE];
 const at = (area: { latitude: number; longitude: number }, accuracyMeters = 20) => ({ latitude: area.latitude, longitude: area.longitude, accuracyMeters });
 
 describe("which house a device is at", () => {
   it("measures distance on the Earth", () => {
-    expect(distanceMeters(VIENNA.area!, VIENNA.area!)).toBe(0);
+    expect(distanceMeters(TOWN.area!, TOWN.area!)).toBe(0);
     // About 0.001 degrees of latitude is 111 metres anywhere.
     expect(distanceMeters({ latitude: 0, longitude: 0 }, { latitude: 0.001, longitude: 0 })).toBeCloseTo(111.2, 0);
-    // Vienna to Colonial Beach is roughly 77 km.
-    expect(distanceMeters(VIENNA.area!, BEACH.area!) / 1000).toBeCloseTo(77, -1);
+    // The two houses here are roughly 48 km apart.
+    expect(distanceMeters(TOWN.area!, LAKE.area!) / 1000).toBeCloseTo(48, -1);
   });
 
   it("decides by the area the device is inside, before anything else", () => {
-    expect(detectHouse({ houses, location: at(BEACH.area!), wifiName: "Berry", answering: ["vienna"], fallback: "vienna" })).toEqual({ houseId: "beach", by: "area" });
+    expect(detectHouse({ houses, location: at(LAKE.area!), wifiName: "Home", answering: ["town"], fallback: "town" })).toEqual({ houseId: "lake", by: "area" });
   });
 
   it("ignores a location outside every area, or too rough for the circle", () => {
-    const outside = { latitude: VIENNA.area!.latitude + 0.01, longitude: VIENNA.area!.longitude };
-    expect(detectHouse({ houses, location: at(outside), wifiName: "Beach", fallback: "vienna" })).toEqual({ houseId: "beach", by: "wifi" });
-    expect(detectHouse({ houses, location: at(VIENNA.area!, 1500), fallback: "beach" })).toEqual({ houseId: "beach", by: "fallback" });
+    const outside = { latitude: TOWN.area!.latitude + 0.01, longitude: TOWN.area!.longitude };
+    expect(detectHouse({ houses, location: at(outside), wifiName: "Lake", fallback: "town" })).toEqual({ houseId: "lake", by: "wifi" });
+    expect(detectHouse({ houses, location: at(TOWN.area!, 1500), fallback: "lake" })).toEqual({ houseId: "lake", by: "fallback" });
   });
 
   it("picks the nearer centre where two areas overlap", () => {
@@ -32,30 +32,40 @@ describe("which house a device is at", () => {
   });
 
   it("decides by a Wi-Fi name only one house broadcasts", () => {
-    expect(detectHouse({ houses, wifiName: "Berry", fallback: "beach" })).toEqual({ houseId: "vienna", by: "wifi" });
+    expect(detectHouse({ houses, wifiName: "Home", fallback: "lake" })).toEqual({ houseId: "town", by: "wifi" });
     // Both houses broadcast it: the next signal decides.
-    expect(detectHouse({ houses, wifiName: "Berry Things", answering: ["beach"], fallback: "vienna" })).toEqual({ houseId: "beach", by: "server" });
-    expect(detectHouse({ houses, wifiName: "Cafe", fallback: "vienna" })).toEqual({ houseId: "vienna", by: "fallback" });
+    expect(detectHouse({ houses, wifiName: "Shared Things", answering: ["lake"], fallback: "town" })).toEqual({ houseId: "lake", by: "server" });
+    expect(detectHouse({ houses, wifiName: "Cafe", fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
   });
 
   it("decides by the one house whose server answers, and by the remembered network only between several", () => {
-    expect(detectHouse({ houses, answering: ["vienna"], fallback: "beach" })).toEqual({ houseId: "vienna", by: "server" });
-    expect(detectHouse({ houses, answering: ["vienna", "beach"], rememberedForNetwork: "beach", fallback: "vienna" })).toEqual({ houseId: "beach", by: "server" });
-    expect(detectHouse({ houses, answering: ["vienna", "beach"], fallback: "vienna" })).toEqual({ houseId: "vienna", by: "fallback" });
+    expect(detectHouse({ houses, answering: ["town"], fallback: "lake" })).toEqual({ houseId: "town", by: "server" });
+    expect(detectHouse({ houses, answering: ["town", "lake"], rememberedForNetwork: "lake", fallback: "town" })).toEqual({ houseId: "lake", by: "server" });
+    expect(detectHouse({ houses, answering: ["town", "lake"], fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
     // The remembered network alone never decides: two houses can share an address range.
-    expect(detectHouse({ houses, answering: [], rememberedForNetwork: "beach", fallback: "vienna" })).toEqual({ houseId: "vienna", by: "fallback" });
+    expect(detectHouse({ houses, answering: [], rememberedForNetwork: "lake", fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
     // A server the device isn't paired with is no answer.
-    expect(detectHouse({ houses, answering: ["elsewhere"], fallback: "vienna" })).toEqual({ houseId: "vienna", by: "fallback" });
+    expect(detectHouse({ houses, answering: ["elsewhere"], fallback: "town" })).toEqual({ houseId: "town", by: "fallback" });
   });
 
   it("falls back to a house it holds, or none", () => {
-    expect(detectHouse({ houses, fallback: "beach" })).toEqual({ houseId: "beach", by: "fallback" });
+    expect(detectHouse({ houses, fallback: "lake" })).toEqual({ houseId: "lake", by: "fallback" });
     expect(detectHouse({ houses, fallback: "gone" })).toEqual({ houseId: null, by: "fallback" });
-    expect(detectHouse({ houses: [], location: at(VIENNA.area!), fallback: null })).toEqual({ houseId: null, by: "fallback" });
+    expect(detectHouse({ houses: [], location: at(TOWN.area!), fallback: null })).toEqual({ houseId: null, by: "fallback" });
   });
 
   it("skips a house without an area when using location", () => {
-    const noArea = { ...VIENNA, area: null };
-    expect(detectHouse({ houses: [noArea, BEACH], location: at(VIENNA.area!), wifiName: "Berry", fallback: "beach" })).toEqual({ houseId: "vienna", by: "wifi" });
+    const noArea = { ...TOWN, area: null };
+    expect(detectHouse({ houses: [noArea, LAKE], location: at(TOWN.area!), wifiName: "Home", fallback: "lake" })).toEqual({ houseId: "town", by: "wifi" });
+  });
+
+  it("treats the first house's empty id as a house, at every step", () => {
+    const first = { ...TOWN, id: "" };
+    const both = [first, LAKE];
+    expect(detectHouse({ houses: both, location: at(TOWN.area!), fallback: "lake" })).toEqual({ houseId: "", by: "area" });
+    expect(detectHouse({ houses: both, wifiName: "Home", fallback: "lake" })).toEqual({ houseId: "", by: "wifi" });
+    expect(detectHouse({ houses: both, answering: [""], fallback: "lake" })).toEqual({ houseId: "", by: "server" });
+    expect(detectHouse({ houses: both, answering: ["", "lake"], rememberedForNetwork: "", fallback: "lake" })).toEqual({ houseId: "", by: "server" });
+    expect(detectHouse({ houses: both, fallback: "" })).toEqual({ houseId: "", by: "fallback" });
   });
 });

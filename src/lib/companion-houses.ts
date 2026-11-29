@@ -61,6 +61,8 @@ export function createHouseList(
   },
 ) {
   const sessions = new Map<string, CompanionSession>();
+  /** Houses that read as unpaired at launch only because their keys could not be read. */
+  const unreadable = new Set<string>();
   let index: HouseIndex = { houses: [], main: null, current: null, next: 1 };
   /** A house being paired: its session exists, but it joins the list only once it is signed in. */
   let adding: { id: string; session: CompanionSession } | null = null;
@@ -131,11 +133,14 @@ export function createHouseList(
    */
   const ended = async (id: string, atLaunch: boolean) => {
     if (sessionFor(id).getState().status !== "unpaired") return false;
-    if (!atLaunch) return true;
+    // Unreadable at launch, it stays until a launch reads it: another house's update is no reason to drop it.
+    if (!atLaunch) return !unreadable.has(id);
     const profile = await houseStorage(deps.storage, id)
       .get("connectionProfile")
       .catch(() => "unreadable");
-    return profile === null;
+    if (profile === null) return true;
+    unreadable.add(id);
+    return false;
   };
   const prune = async (atLaunch = false) => {
     const checked = await Promise.all(
@@ -176,6 +181,7 @@ export function createHouseList(
         current: null,
         next: 1,
       };
+      unreadable.clear();
       for (const id of index.houses) {
         const session = sessionFor(id);
         await session.load();
