@@ -38,7 +38,7 @@ export const HOUSE_LOCATION_COPY = {
   body: "FamilyFi can show the house you’re at, using this device’s location and the Wi-Fi you’re on.",
   points: [
     "A house can have a House area, set in that house’s Settings. FamilyFi checks only whether you’re inside one.",
-    "Your location and the Wi-Fi you’re on stay on this device. FamilyFi at your houses never sees them.",
+    "Your location and the Wi-Fi you’re on stay on this device. The FamilyFi at each house never sees them.",
     "FamilyFi looks only while the app is open.",
   ],
   /**
