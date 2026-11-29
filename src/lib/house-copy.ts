@@ -15,11 +15,12 @@ export const HOUSES_COPY = {
   /** Setup's first step while a house is being added. */
   addTitle: "Add a house",
   addBody:
-    "On a computer at the other house, open FamilyFi → Pair Device → Pair a device, then scan or paste its code here.",
-  cancel: "Cancel",
+    "On a computer at the other house, open FamilyFi → Pair Device → Pair a device, then add its code here.",
   /** What belongs to the device follows the main house, for now. The same on every platform. */
   mainOnly:
-    "This device’s own settings follow your main house. Switch to it on More to change them.",
+    "This device’s own settings follow your main house. Show it to change them.",
+  /** The note's one action: shows the main house. */
+  showMain: "Show main house",
   /** Closes the notice Add a house ends with. */
   done: "Done",
 } as const;

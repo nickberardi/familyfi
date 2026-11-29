@@ -31,6 +31,10 @@ describe("the words for more than one house", () => {
     expect(HOUSES_COPY.sub).not.toMatch(/where|at/i);
     // One note for every platform: no feature only some devices have.
     expect(HOUSES_COPY.mainOnly).not.toMatch(/Watch|Siri|Quick Settings/);
+    // Nor a screen only phones have: tablets and Macs keep More's pages in a sidebar.
+    expect(HOUSES_COPY.mainOnly).not.toMatch(/\bMore\b/);
+    // A Mac can't scan.
+    expect(HOUSES_COPY.addBody).not.toMatch(/scan/i);
   });
 
   it("never says child or children", () => {
