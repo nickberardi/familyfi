@@ -5,9 +5,11 @@
  *
  * It is an agent like any other: it joins with the single-use code from **Connect an agent** on
  * Pair Device, through the same claim (`POST /api/v1/paired/invites/{id}/claim`), and stays signed
- * in with the same rotating refresh token (`POST /api/v1/auth/refresh`). Its scope (`agent:full` or
- * `agent:readOnly`) bounds it, and like every agent it works only on the home network. The bearer
- * and refresh token live in a file only this user can read, never in the conversation.
+ * in with the same rotating refresh token (`POST /api/v1/auth/refresh`). Its scope (`agent:full`,
+ * `agent:rulesOnly` or `agent:readOnly`) bounds it, and with full access it works only on the home
+ * network. The bearer and refresh token live in a file only this user can read, never in the
+ * conversation. FamilyFi serves the same tools at its MCP address (`/api/v1/mcp`) for assistants that
+ * connect from their own cloud (`createTools` with `remote`).
  *
  *   node familyfi-mcp.mjs              serve MCP over stdio (what an AI app runs)
  *   node familyfi-mcp.mjs pair <code>  claim a pairing code now, before the app is set up
@@ -99,7 +101,7 @@ export function createConnection(options = {}) {
 
   async function load() {
     try {
-      return JSON.parse(await readFile(statePath, "utf8"));
+      return JSON.parse(await readFile(/*turbopackIgnore: true*/ statePath, "utf8"));
     } catch (error) {
       if (error && error.code === "ENOENT") return null;
       throw error;
@@ -107,25 +109,25 @@ export function createConnection(options = {}) {
   }
 
   async function save(state) {
-    await mkdir(path.dirname(statePath), { recursive: true, mode: 0o700 });
+    await mkdir(/*turbopackIgnore: true*/ path.dirname(statePath), { recursive: true, mode: 0o700 });
     const temporary = `${statePath}.${process.pid}.tmp`;
-    await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
-    await rename(temporary, statePath);
+    await writeFile(/*turbopackIgnore: true*/ temporary, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+    await rename(/*turbopackIgnore: true*/ temporary, statePath);
   }
 
   const ownerPath = path.join(lockPath, "owner");
 
   /** Whether the lock is still the one `owner` took. */
   async function holds(owner) {
-    return (await readFile(ownerPath, "utf8").catch(() => null)) === owner;
+    return (await readFile(/*turbopackIgnore: true*/ ownerPath, "utf8").catch(() => null)) === owner;
   }
 
   /** Whether the lock's holder has gone: its process exited, or it has held the lock far too long. */
   async function abandoned() {
-    const held = await stat(lockPath).catch(() => null);
+    const held = await stat(/*turbopackIgnore: true*/ lockPath).catch(() => null);
     if (!held) return false;
     const age = now() - held.mtimeMs;
-    const holder = await readFile(ownerPath, "utf8").catch(() => null);
+    const holder = await readFile(/*turbopackIgnore: true*/ ownerPath, "utf8").catch(() => null);
     if (holder === null) return age > UNOWNED_LOCK_MS;
     if (age > ABANDONED_LOCK_MS) return true;
     const pid = Number(holder.split(":")[0]);
@@ -146,18 +148,18 @@ export function createConnection(options = {}) {
    */
   async function takeOver() {
     try {
-      await mkdir(takeoverPath);
+      await mkdir(/*turbopackIgnore: true*/ takeoverPath);
     } catch (error) {
       if (!error || error.code !== "EEXIST") throw error;
       // A copy that died taking over leaves this behind; it is only ever held for a moment.
-      const held = await stat(takeoverPath).catch(() => null);
-      if (held && now() - held.mtimeMs > UNOWNED_LOCK_MS) await rm(takeoverPath, { recursive: true, force: true });
+      const held = await stat(/*turbopackIgnore: true*/ takeoverPath).catch(() => null);
+      if (held && now() - held.mtimeMs > UNOWNED_LOCK_MS) await rm(/*turbopackIgnore: true*/ takeoverPath, { recursive: true, force: true });
       return;
     }
     try {
-      if (await abandoned()) await rm(lockPath, { recursive: true, force: true });
+      if (await abandoned()) await rm(/*turbopackIgnore: true*/ lockPath, { recursive: true, force: true });
     } finally {
-      await rm(takeoverPath, { recursive: true, force: true });
+      await rm(/*turbopackIgnore: true*/ takeoverPath, { recursive: true, force: true });
     }
   }
 
@@ -167,13 +169,13 @@ export function createConnection(options = {}) {
    * @template T @param {(stillHeld: () => Promise<boolean>) => Promise<T>} work @returns {Promise<T>}
    */
   async function withLock(work) {
-    await mkdir(path.dirname(statePath), { recursive: true, mode: 0o700 });
+    await mkdir(/*turbopackIgnore: true*/ path.dirname(statePath), { recursive: true, mode: 0o700 });
     const owner = `${process.pid}:${randomUUID()}`;
     const started = Date.now();
     for (;;) {
       try {
-        await mkdir(lockPath);
-        await writeFile(ownerPath, owner);
+        await mkdir(/*turbopackIgnore: true*/ lockPath);
+        await writeFile(/*turbopackIgnore: true*/ ownerPath, owner);
         break;
       } catch (error) {
         if (!error || error.code !== "EEXIST") throw error;
@@ -185,7 +187,7 @@ export function createConnection(options = {}) {
     try {
       return await work(() => holds(owner));
     } finally {
-      if (await holds(owner)) await rm(lockPath, { recursive: true, force: true });
+      if (await holds(owner)) await rm(/*turbopackIgnore: true*/ lockPath, { recursive: true, force: true });
     }
   }
 
@@ -313,7 +315,7 @@ export function createConnection(options = {}) {
           );
         }
       }
-      await withLock(() => rm(statePath, { force: true }));
+      await withLock(() => rm(/*turbopackIgnore: true*/ statePath, { force: true }));
       return true;
     },
 
@@ -372,9 +374,10 @@ function segment(value) {
 
 /**
  * The tools. Each wraps routes the agent guide already documents; `write` tools are listed only to
- * an `agent:full` connection, and FamilyFi checks the scope on every call regardless.
- * @param {ReturnType<typeof createConnection>} connection
- * @param {{ settleMs?: number, pollMs?: number }} [options]
+ * the scopes that allow them, and FamilyFi checks the scope on every call regardless. `remote` is the
+ * MCP address, where the connection is the caller's own sign-in: it has no connect or disconnect.
+ * @param {Pick<ReturnType<typeof createConnection>, "describe" | "request"> & Partial<ReturnType<typeof createConnection>>} connection
+ * @param {{ settleMs?: number, pollMs?: number, remote?: boolean }} [options]
  */
 export function createTools(connection, options = {}) {
   const settleMs = options.settleMs ?? 15_000;
@@ -407,7 +410,11 @@ export function createTools(connection, options = {}) {
     return { ...result, change, enforcement: note };
   }
 
-  /** @type {{ name: string, title: string, description: string, inputSchema: object, annotations: object, write?: boolean, connected?: boolean, run: (args: any) => Promise<unknown> }[]} */
+  /**
+   * `write` names the scopes beyond reading that may use a tool: `rules` for rules-only and full
+   * access, `full` for full access alone.
+   * @type {{ name: string, title: string, description: string, inputSchema: object, annotations: object, write?: "rules" | "full", connected?: boolean, run: (args: any) => Promise<unknown> }[]}
+   */
   const tools = [
     {
       name: "connect",
@@ -499,7 +506,7 @@ export function createTools(connection, options = {}) {
         additionalProperties: false,
       },
       annotations: { ...WRITE, title: "Block, unblock or allow a group" },
-      write: true,
+      write: "rules",
       run: async ({ groupId, action, until, minutes }) => {
         if (!GROUP_ACTIONS.includes(action)) throw new FamilyFiError(`action must be one of ${GROUP_ACTIONS.join(", ")}.`);
         if (action === "extend" && !minutes) throw new FamilyFiError("extend needs minutes.");
@@ -531,7 +538,7 @@ export function createTools(connection, options = {}) {
         additionalProperties: false,
       },
       annotations: { ...WRITE, title: "Pause, allow or switch a rule" },
-      write: true,
+      write: "rules",
       run: async ({ ruleId, action, groupId, until, minutes }) => {
         if (!RULE_ACTIONS.includes(action)) throw new FamilyFiError(`action must be one of ${RULE_ACTIONS.join(", ")}.`);
         if (ruleId === "internet") throw new FamilyFiError("A group's internet is blocked and unblocked with group_action.");
@@ -553,7 +560,7 @@ export function createTools(connection, options = {}) {
         additionalProperties: false,
       },
       annotations: { ...WRITE, title: "Assign a device" },
-      write: true,
+      write: "full",
       run: async ({ mac, groupId }) => settled(await connection.request("PUT", `/api/v1/devices/${segment(mac)}/assignment`, { groupId })),
     },
     {
@@ -586,7 +593,7 @@ export function createTools(connection, options = {}) {
         additionalProperties: false,
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false, title: "Change something through the FamilyFi API" },
-      write: true,
+      write: "full",
       run: async ({ method, path: apiPath, body: payload }) => {
         if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) throw new FamilyFiError("method must be POST, PUT, PATCH or DELETE; read with api_get.");
         const checked = checkedApiPath(apiPath);
@@ -603,7 +610,7 @@ export function createTools(connection, options = {}) {
       run: async () => ({ disconnected: await connection.disconnect() }),
     },
   ];
-  return tools;
+  return options.remote ? tools.filter((tool) => tool.name !== "connect" && tool.name !== "disconnect") : tools;
 }
 
 const INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
@@ -614,18 +621,27 @@ A change answers with its enforcement: if the gateway did not apply it, tell the
 DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.
 Errors: agent_scope means this connection may not do that, so the person does it in the web app; agent_remote means this computer is not on the home network.`;
 
+/** What an assistant at FamilyFi's MCP address is told: it is signed in already, by the person's pairing code. */
+export const REMOTE_INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
+Call household first: it says which adult you act for, your scope, and the household time zone; use it for every time you read or write.
+Confirm with the person before you block or unblock someone, pause or allow a rule, or switch one: say who it affects and until when. Prefer the smallest change and offer to undo it.
+A change answers with its enforcement: if the gateway did not apply it, tell the person.
+DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.
+Errors: agent_scope means this connection may not do that, so the person does it in the FamilyFi app.`;
+
 /**
  * One MCP session over JSON-RPC: `handle` takes a parsed message and answers the reply to send, or
  * null for a notification. `notify` sends a notification of its own.
- * @param {{ connection: ReturnType<typeof createConnection>, tools?: ReturnType<typeof createTools>, version?: string, notify?: (message: object) => void }} options
+ * @param {{ connection: Pick<ReturnType<typeof createConnection>, "describe">, tools?: ReturnType<typeof createTools>, version?: string, instructions?: string, notify?: (message: object) => void }} options
  */
-export function createServer({ connection, tools = createTools(connection), version = "1.0.0", notify = () => undefined }) {
+export function createServer({ connection, tools = createTools(/** @type {any} */ (connection)), version = "1.0.0", instructions = INSTRUCTIONS, notify = () => undefined }) {
   async function visibleTools() {
     const connected = await connection.describe().catch(() => null);
     return tools.filter((tool) => {
       if (tool.connected === false) return true;
       if (!connected) return false;
-      return !tool.write || connected.scope === "agent:full";
+      if (!tool.write || connected.scope === "agent:full") return true;
+      return tool.write === "rules" && connected.scope === "agent:rulesOnly";
     });
   }
 
@@ -667,7 +683,7 @@ export function createServer({ connection, tools = createTools(connection), vers
             protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
             capabilities: { tools: { listChanged: true } },
             serverInfo: { name: "familyfi", title: "FamilyFi", version },
-            instructions: INSTRUCTIONS,
+            instructions,
           });
         }
         case "ping":

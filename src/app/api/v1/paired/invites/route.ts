@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AGENT_SCOPE_VALUES } from "@/lib/client-type";
 import { TUNNEL_HEADER } from "@/lib/constants";
 import { requestOrigin } from "@/server/auth";
 import { readBody, readJson, withAdmin, withMutation } from "@/server/guard";
@@ -10,7 +11,7 @@ const Name = z.string().trim().min(1).max(80);
 const Invite = z.discriminatedUnion("clientType", [
   z.object({ clientType: z.literal("app"), displayName: Name, endpointId: z.string().min(1), accountId: z.string().min(1).optional(), replacesDeviceId: z.string().min(1).optional() }).strict(),
   z.object({ clientType: z.literal("me"), displayName: Name, endpointId: z.string().min(1), personId: z.string().min(1) }).strict(),
-  z.object({ clientType: z.literal("agent"), displayName: Name, scope: z.enum(["agent:full", "agent:readOnly"]) }).strict(),
+  z.object({ clientType: z.literal("agent"), displayName: Name, scope: z.enum(AGENT_SCOPE_VALUES) }).strict(),
   // Home Assistant holds one scope, so an invite may name it or leave it out.
   z.object({ clientType: z.literal("home-assistant"), displayName: Name.optional(), scope: z.literal("home-assistant:full").optional() }).strict(),
 ]);
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
       if (isCompanionRequest(body.value)) {
         return jsonError(400, "invalid_request", "A Watch (app-watch or me-watch) or an app's Siri and shortcuts (app-controls) is set up by its paired app or phone with ?claim=true.");
       }
-      return jsonError(400, "invalid_request", "An app (clientType app) needs its name and route; a child's phone (clientType me) its name, route and the person it is for (personId); an agent (clientType agent) its name and scope (agent:full or agent:readOnly).");
+      return jsonError(400, "invalid_request", "An app (clientType app) needs its name and route; a child's phone (clientType me) its name, route and the person it is for (personId); an agent (clientType agent) its name and scope (agent:full, agent:rulesOnly or agent:readOnly).");
     }
     const from = { tunnelled: request.headers.get(TUNNEL_HEADER) === "tunnel", origin: requestOrigin(request) };
     return Response.json(await inviteDevice(session, parsed.data, from), { status: 201 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HOUSE_AREA_COPY, houseAreaChanged, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace } from "@/lib/settings-copy";
 import { createLoginLede, createLoginTitle, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, recoveryNote, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
 import type { UnifiSettings } from "@/lib/types";
 
@@ -107,5 +108,67 @@ describe("settingsTab", () => {
     expect(settingsTab("")).toBe("household");
     expect(settingsTab("Gateway")).toBe("household");
     expect(settingsTab("update")).toBe("household");
+  });
+});
+
+describe("the house area card", () => {
+  it("offers Save only for a change, never for digits the field doesn't show", () => {
+    const area = { latitude: 38.8977123, longitude: -77.0365123, radiusMeters: 200 };
+    expect(houseAreaChanged(area, housePlaceText(area), 200)).toBe(false);
+    expect(houseAreaChanged(area, housePlaceText(area), 500)).toBe(true);
+    expect(houseAreaChanged(area, "38.8978, -77.0365", 200)).toBe(true);
+    expect(houseAreaChanged(area, "38.8977", 200)).toBe(false);
+    expect(houseAreaChanged(null, "38.8977, -77.0365", 200)).toBe(true);
+    expect(houseAreaChanged(null, "", 200)).toBe(false);
+  });
+
+  it("lists every Wi-Fi name as a sentence, or says when they will appear", () => {
+    expect(houseWifiLine(["Home"])).toBe("Home");
+    expect(houseWifiLine(["Home", "Home IoT"])).toBe("Home and Home IoT");
+    expect(houseWifiLine(["A", "B", "C", "D", "E"])).toBe("A, B, C, D and E");
+    expect(houseWifiLine([])).toBe(HOUSE_AREA_COPY.noWifi);
+  });
+
+  it("reads a place as a map app shares it, and refuses one that isn't on Earth", () => {
+    expect(parseHousePlace("38.8977, -77.0365")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("38.8977° -77.0365°")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace(" 51.5,0 ")).toEqual({ latitude: 51.5, longitude: 0 });
+    expect(parseHousePlace("38.8977")).toBeNull();
+    expect(parseHousePlace("91, 10")).toBeNull();
+    expect(parseHousePlace("10, 181")).toBeNull();
+    expect(parseHousePlace("1, 2, 3")).toBeNull();
+    expect(parseHousePlace("")).toBeNull();
+    // A letter before its number counts as much as one after it; nothing typed is ever dropped.
+    expect(parseHousePlace("N 38.8977, W 77.0365")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("S 33.8688, E 151.2093")).toEqual({ latitude: -33.8688, longitude: 151.2093 });
+    expect(parseHousePlace("N 38.8977 W 77.0365")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("38.8977 N 77.0365 W")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("38.8977°N 77.0365°W")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("+38.8977, -77.0365")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("N 38.8977 N, 77.0365")).toBeNull();
+    expect(parseHousePlace("-38.8977 S, 77.0365")).toBeNull();
+    expect(parseHousePlace("38.8977 E, 77.0365 N")).toBeNull();
+    expect(parseHousePlace(".5, 1")).toBeNull();
+    expect(parseHousePlace("38-77")).toBeNull();
+    expect(parseHousePlace("38.8977, -77.0365 home")).toBeNull();
+    expect(parseHousePlace("38.8977° N, 77.0365° W")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("33.8688° S, 151.2093° E")).toEqual({ latitude: -33.8688, longitude: 151.2093 });
+    expect(parseHousePlace("38.8977, \u221277.0365")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("38.8977 W, 77.0365 N")).toBeNull();
+    expect(parseHousePlace("-38.8977 N, 77.0365 W")).toBeNull();
+    expect(parseHousePlace("near 38.8977, -77.0365")).toBeNull();
+  });
+
+  it("shows a saved place to five decimals, and nothing when none is set", () => {
+    expect(housePlaceText({ latitude: 38.897712345, longitude: -77.036512345 })).toBe("38.89771, -77.03651");
+    expect(housePlaceText(null)).toBe("");
+  });
+
+  it("names each size in metres and feet, keeping a size set elsewhere on offer", () => {
+    expect(houseRadiusLabel(200)).toBe("200 m (about 660 ft)");
+    expect(houseRadiusLabel(1000)).toBe("1 km (about 3,280 ft)");
+    expect(houseRadiusLabel(5000)).toBe("5 km (about 3.1 mi)");
+    expect(houseRadiusChoices(200).map((choice) => choice.value)).toEqual([100, 200, 300, 500, 1000, 2000, 5000]);
+    expect(houseRadiusChoices(250).map((choice) => choice.value)).toEqual([100, 200, 250, 300, 500, 1000, 2000, 5000]);
   });
 });

@@ -1,5 +1,5 @@
 import { hash, verify } from "@node-rs/argon2";
-import { homeNetworkOnly, isPersonDevice, signsInForPerson } from "@/lib/client-type";
+import { homeNetworkOnly, homeNetworkRefusal, isPersonDevice, signsInForPerson } from "@/lib/client-type";
 import { cookies } from "next/headers";
 import { type Account, AccountKind, SessionKind } from "@prisma/client";
 import { cookieValue } from "@/lib/cookie";
@@ -337,8 +337,9 @@ export async function refreshSession(
   // A device acting as an adult who is no longer an administrator, or as the recovery account, or a
   // child's phone whose group is gone, has no sign-in to renew.
   if (!deviceMaySignIn(session)) return INVALID_REFRESH;
-  // Remote access is for the household's phones; an agent or Home Assistant renews from the home network or not at all.
-  if (options.tunnelled && homeNetworkOnly(session.device.clientType)) return { ok: false, ...homeNetworkRefusal(session.device.clientType) };
+  // Remote access is for the household's phones and for rules-only and read-only agents; Home
+  // Assistant and an agent with full access renew from the home network or not at all.
+  if (options.tunnelled && homeNetworkOnly(session.device)) return { ok: false, ...homeNetworkRefusal(session.device.clientType) };
 
   // An app that names no version is one before 2.0, and gets bare tokens. A Watch or the app's Siri
   // sign-in (or FamilyFi Me's Watch) never names one when it refreshes: it keeps the version of the
@@ -454,7 +455,7 @@ export async function requireSession(request: Request) {
   if (!session) return { session: null, error: jsonError(401, "unauthenticated", "Sign in required.") };
   const device = session.device;
   if (device) {
-    if (homeNetworkOnly(device.clientType) && request.headers.get(TUNNEL_HEADER) === "tunnel") {
+    if (homeNetworkOnly(device) && request.headers.get(TUNNEL_HEADER) === "tunnel") {
       const refusal = homeNetworkRefusal(device.clientType);
       return { session: null, error: jsonError(403, refusal.code, refusal.message) };
     }
@@ -488,13 +489,6 @@ export function deviceScopeRefusal(
     return jsonError(403, "app_scope", "Siri, Shortcuts and system controls cannot use that endpoint.");
   }
   return jsonError(403, "watch_scope", "This Watch session cannot use that endpoint.");
-}
-
-/** Why remote access refuses a client that connects from the home network only (`homeNetworkOnly`). */
-export function homeNetworkRefusal(clientType: string): { code: "agent_remote" | "home_assistant_remote"; message: string } {
-  return clientType === "home-assistant"
-    ? { code: "home_assistant_remote", message: "Home Assistant connects from the home network only." }
-    : { code: "agent_remote", message: "Agents connect from the home network only." };
 }
 
 export { originAllowed };

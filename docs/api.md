@@ -418,11 +418,13 @@ The agent never sends a password. It claims the code at
 refresh token, with no route, manifest or device credential. It renews at
 `POST /api/v1/auth/refresh` like any paired device, so the refresh token is its only long-lived
 secret: it rotates on every use and lapses after 90 days unused. It acts as the adult who made
-the pairing. Only administrators use FamilyFi, so its scope, not that account, bounds it: `agent:full` or `agent:readOnly`, never accounts, UniFi settings, resolvers,
-household-settings changes or connection management (403 `agent_scope`). It
+the pairing. Only administrators use FamilyFi, so its scope, not that account, bounds it: `agent:full`, `agent:rulesOnly` or `agent:readOnly`, never accounts, UniFi settings, resolvers,
+household-settings changes or connection management (403 `agent_scope`). With `agent:full` it
 is refused through FamilyFi's remote access tunnel (403 `agent_remote`), at its claim, its refresh
 and every call; like browser sign-in, an
-address the household publishes itself is the household's choice. Agents are paired devices: they appear in `GET /paired/devices` with
+address the household publishes itself is the household's choice. With `agent:rulesOnly` or
+`agent:readOnly` it works through remote access too, which is what lets an assistant in its own
+cloud use the [MCP address](#mcp-address). Every agent is invited from the web app at home. Agents are paired devices: they appear in `GET /paired/devices` with
 `clientType: agent`, an administrator may change their scope, and they are revoked like a phone, by an
 administrator or by themselves. The
 [authorization matrix](../tests/integration/authorization-matrix.test.ts) names, for each route,
@@ -436,14 +438,51 @@ file on Node's own modules, served without a session at `/mcp/familyfi-mcp.mjs` 
 Desktop extension (an [MCP Bundle](https://github.com/modelcontextprotocol/mcpb)), at
 `/mcp/familyfi.mcpb`. It is an agent like any other and adds no route or pairing: its `connect`
 tool, or `node familyfi-mcp.mjs pair <code>`, claims the code Connect an agent makes, and it renews
-with the same rotating refresh token, so its scope bounds it, it works only on the home network, and
-it is listed and revoked on Pair Device. The bearer and refresh token stay in a file only the user
+with the same rotating refresh token, so its scope bounds it, it reaches FamilyFi at the address in
+the code (the home network address), and it is listed and revoked on Pair Device. The bearer and refresh token stay in a file only the user
 can read (`~/.familyfi/mcp.json`, or `FAMILYFI_MCP_STATE`), never in the conversation; copies of the
 server sharing that file renew under a lock, since a spent refresh token sent again ends the
 pairing: a copy waits up to 30 seconds for another's refresh, and takes the lock from it only once
 that process has exited or has held it for ten minutes. It speaks MCP over stdio, and its tools wrap the routes the agent guide documents; tools
-that change the household, including `api_request` for any other write, are listed only to an `agent:full` connection; `api_get` reads any route the scope allows. Like the guide, neither
-download is served over remote access: the phone gateway passes `/api/v1/*` only.
+that change the household are listed by scope: `group_action` and `rule_action` to `agent:rulesOnly`
+and `agent:full`, and `assign_device` and `api_request` (any other write) to `agent:full` alone;
+`api_get` reads any route the scope allows. Like the guide, neither download is served over remote
+access.
+
+#### MCP address
+
+An assistant that connects from its own cloud (custom connectors in claude.ai and the Claude apps,
+ChatGPT's developer mode, Grok Bot's remote MCP servers) cannot run a server on the household's
+computer, so FamilyFi serves the same tools at `POST /api/v1/mcp`, MCP's
+[streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
+transport answered as JSON, through remote access. Its sign-in is
+[MCP authorization](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization)
+(OAuth 2.1 with PKCE) laid over pairing, with nothing stored of its own ([`src/server/mcp-remote.ts`](../src/server/mcp-remote.ts)):
+
+1. A call without a bearer is 401 with `WWW-Authenticate: Bearer resource_metadata=...`, pointing at
+   `/.well-known/oauth-protected-resource/api/v1/mcp` (RFC 9728), which names the issuer
+   `/api/v1/oauth`, described at `/.well-known/oauth-authorization-server/api/v1/oauth` (RFC 8414).
+   These are the only paths outside `/api/v1/` the phone gateway passes, with the root forms of
+   both.
+2. `POST /api/v1/oauth/register` (RFC 7591) gives any client with https redirect URIs (or http on
+   loopback) a client id and keeps nothing; a client that brings its own id and secret, such as Grok
+   Bot's, works the same, since the pairing code, not the client, grants access.
+3. `GET /api/v1/oauth/authorize` is a page where the person pastes a pairing code, or the whole
+   prompt, from Connect an agent; the page names where it sends them. A pending agent code with
+   `agent:rulesOnly` or `agent:readOnly` redirects back with an authorization code: the invite and
+   its token, sealed with the household's encryption key for five minutes. A full-access code, a
+   used one or a wrong one shows the page again, with why.
+4. `POST /api/v1/oauth/token` with that code and its PKCE verifier claims the invite, as
+   `POST /paired/invites/{id}/claim` does, so the claim's single use makes the code single-use too.
+   `access_token` is the agent's one-hour bearer and `refresh_token` its rotating refresh token; a
+   `refresh_token` grant is `POST /auth/refresh`, with its rotation and grace.
+
+The assistant is then a paired agent like any other, named as Connect an agent named it, listed on
+Pair Device, bounded by its scope, and revoked there. Each tool calls the API over loopback with the
+assistant's bearer and the tunnel's mark, so it meets the guards a call from outside meets. An
+address behind Cloudflare Access or Tailscale cannot be reached from an assistant's cloud; a quick
+tunnel or a domain the household publishes can, and a quick tunnel's address changes when it
+restarts.
 
 ### Client types and device scopes
 
@@ -462,7 +501,7 @@ Me only its own, and a code with none (from before 2.0.0) is the app's (`verifyH
 | `app-controls` | That app's Siri, Shortcuts and system controls, which run outside the app | `app:rulesOnly` |
 | `me` | FamilyFi Me on a child's phone | `me:askOnly` |
 | `me-watch` | FamilyFi Me's Watch, set up by that phone | `me:askOnly` |
-| `agent` | An AI agent | `agent:full` or `agent:readOnly` |
+| `agent` | An AI agent | `agent:full`, `agent:rulesOnly` or `agent:readOnly` |
 
 The scope is stored as one value, `group:scope`, and each is one explicit
 allowlist in [`src/server/device-scope.ts`](../src/server/device-scope.ts), not a ladder:
@@ -471,8 +510,10 @@ allowlist in [`src/server/device-scope.ts`](../src/server/device-scope.ts), not 
 | --- | --- |
 | `app:full` | Whatever its account may |
 | `app:rulesOnly` | Its session, connection manifest, groups, rules and changes; the rule and group-rule verbs; revoking itself (403 `watch_scope` for a Watch, `app_scope` for the app's controls, beyond that) |
-| `agent:full` | Household reads and controls, answering asks (by `askId`, and Not now) and installing an update; never accounts, UniFi settings, resolvers, household-settings changes or connection management |
-| `agent:readOnly` | Household reads |
+| `agent:full` | Household reads and controls; never accounts, UniFi settings, resolvers, household-settings changes or connection management |
+| `agent:rulesOnly` | Household reads; the rule and group-rule verbs and a group's unblock; works through remote access |
+| `agent:readOnly` | Household reads; works through remote access |
+| `home-assistant:full` | What `agent:full` may do, and answering asks (by `askId`, and Not now) and installing an update; home network only |
 | `me:askOnly` | Its session, connection manifest, its own group and the shared Things and the rules that cover them (`GET /groups`, `GET /groups/{id}`, `GET /rules`); asking for more time on those (`POST /groups/{id}/asks`); revoking itself. FamilyFi Me on the phone (`me`) also tells its own Screen Time permission (`PATCH /paired/devices/{its id}`) and sets up its own Watch (`POST /paired/invites?claim=true` with `me-watch`); its Watch (`me-watch`) does neither (403 `me_scope` beyond that) |
 
 A client type holds only the scopes in its row, and a device holding any other allows nothing. A

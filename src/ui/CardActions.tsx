@@ -89,6 +89,7 @@ export function CardMenuButton({
   menu,
   menuLabel,
   align = "right",
+  menuAlwaysEnabled,
   onOpenChange,
 }: {
   action: ZoneAction;
@@ -97,6 +98,11 @@ export function CardMenuButton({
   menuLabel: string;
   /** Which edge of the button the dropdown lines up with: the right in a card's corner, the left under its header. */
   align?: "left" | "right";
+  /**
+   * Keep the caret working while `action` is disabled: a header whose own action can wait (Pair a
+   * device, until remote access is on) while its dropdown's choices cannot. The button alone greys.
+   */
+  menuAlwaysEnabled?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
   const ui = useUI();
@@ -166,7 +172,8 @@ export function CardMenuButton({
     run?.();
   };
 
-  const fill = ui.color(action.disabled ? "disabled" : "accent");
+  const caretDisabled = Boolean(action.disabled) && !menuAlwaysEnabled;
+  const fill = ui.color(caretDisabled ? "disabled" : "accent");
   const ink = ui.color("ink-on-fill");
   const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600" as const, color: ink };
   // A phone's choice reads at its action size, 16; the web's at 14, as every other card action.
@@ -201,7 +208,8 @@ export function CardMenuButton({
           testID={action.testID}
           style={({ pressed }) => [styles.splitMain, pressed && { opacity: PRESS_OPACITY }]}
         >
-          <Text style={label}>{action.label}</Text>
+          {/* Waiting while its dropdown works: the label fades, so the caret still reads as one button with it. */}
+          <Text style={[label, action.disabled && !caretDisabled && { opacity: 0.55 }]}>{action.label}</Text>
         </Pressable>
         <View style={[styles.splitRule, { backgroundColor: ink }]} />
         <Pressable
@@ -209,8 +217,8 @@ export function CardMenuButton({
           role="button"
           aria-label={menuLabel}
           aria-expanded={shown}
-          aria-disabled={action.disabled}
-          disabled={action.disabled}
+          aria-disabled={caretDisabled}
+          disabled={caretDisabled}
           hitSlop={{ top: 6, bottom: 6 }}
           onPress={toggle}
           testID={action.testID ? `${action.testID}-menu` : undefined}

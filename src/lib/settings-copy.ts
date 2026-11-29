@@ -1,4 +1,6 @@
 import { minutesText } from "./alert-copy";
+import { namesList } from "./checkup";
+import type { HouseArea } from "./house-area";
 import type { Account, Group, UnifiSettings } from "./types";
 import { consoleHostFromBaseUrl } from "./unifi-host";
 
@@ -218,4 +220,103 @@ export function askWaitChoices(kind: "timeout" | "wait" | "ahead", current: numb
   const values: number[] = [...(kind === "timeout" ? ASK_TIMEOUT_CHOICES : kind === "ahead" ? ASK_AHEAD_CHOICES : ASK_WAIT_CHOICES)];
   if (current !== undefined && !values.includes(current)) values.push(current);
   return values.sort((a, b) => a - b).map((value) => ({ value, label: askWaitLabel(value, kind) }));
+}
+
+/** The House area card's words: where this house is, for a family with more than one. */
+export const HOUSE_AREA_COPY = {
+  title: "House area",
+  sub: "If your family has more than one house, the FamilyFi app uses this to tell which house it’s in. Your devices’ own location never leaves them.",
+  place: "Location",
+  placePlaceholder: "38.8977, -77.0365",
+  placeHint: "Latitude and longitude, as a map app shares them.",
+  radius: "How far it reaches",
+  save: "Save area",
+  saving: "Saving…",
+  clear: "Clear area",
+  notSet: "Not set. With one house, nothing needs it.",
+  clearConfirm: {
+    title: "Clear the house area?",
+    message: "FamilyFi forgets this house’s location and size, so the FamilyFi app can no longer tell this house from your others by location.",
+    confirmLabel: "Clear area",
+  },
+  invalid: "Enter latitude and longitude, like 38.8977, -77.0365.",
+  wifi: "Wi-Fi here",
+  noWifi: "FamilyFi reads this house’s Wi-Fi names at its next Checkup.",
+} as const;
+
+/** The house's Wi-Fi names as one line, every name shown: "Home and Home IoT". */
+export function houseWifiLine(names: string[]): string {
+  return names.length ? namesList(names, names.length) : HOUSE_AREA_COPY.noWifi;
+}
+
+/** The sizes offered for a house area, in metres; the server takes 100 to 5,000. */
+export const HOUSE_RADIUS_CHOICES = [100, 200, 300, 500, 1000, 2000, 5000] as const;
+
+/** A house area's size in both units, so a family in either reads it: "200 m (about 660 ft)". */
+export function houseRadiusLabel(meters: number): string {
+  const feet = Math.round((meters * 3.28084) / 10) * 10;
+  const metric = meters >= 1000 ? `${meters / 1000} km` : `${meters} m`;
+  const imperial = feet >= 5280 ? `${Math.round((feet / 5280) * 10) / 10} mi` : `${feet.toLocaleString("en-US")} ft`;
+  return `${metric} (about ${imperial})`;
+}
+
+/** The size menu: the usual sizes, and a size set elsewhere kept on offer. */
+export function houseRadiusChoices(current: number | null | undefined): { value: number; label: string }[] {
+  const sizes: number[] = [...HOUSE_RADIUS_CHOICES];
+  if (current && !sizes.includes(current)) sizes.push(current);
+  return sizes.sort((a, b) => a - b).map((value) => ({ value, label: houseRadiusLabel(value) }));
+}
+
+// One coordinate: a hemisphere letter before or after the number, or a sign. A letter between two
+// numbers belongs to either, so the place is read both ways: first as the letter after the first number
+// ("38.8977 N 77.0365 W"), then as the letter before the second ("N 38.8977 W 77.0365").
+const houseCoordinate = (lastLetter: string) => String.raw`([NSEW])?\s*([-+]?\d+(?:\.\d+)?)\s*°?\s*${lastLetter}`;
+const housePlace = (firstAfter: string) => new RegExp(String.raw`^\s*${houseCoordinate(firstAfter)}\s*(?:,\s*|\s+)${houseCoordinate("([NSEW])?")}\s*$`, "i");
+const HOUSE_PLACES = [housePlace("([NSEW])?"), housePlace(String.raw`([NSEW](?![\s°]*[NSEW]?\s*[-+]?\d))?`)];
+
+/**
+ * Latitude and longitude typed or pasted as a map app shares them ("38.8977, -77.0365", or
+ * "38.8977° N, 77.0365° W" with the hemisphere letters), or null when they are not a place on Earth.
+ * The hemisphere letter may come before or after its number, never both. A letter on the wrong number,
+ * a letter and a sign together, or any text left over is refused rather than guessed.
+ */
+export function parseHousePlace(text: string): { latitude: number; longitude: number } | null {
+  const read = (before: string | undefined, number: string, after: string | undefined, positive: string, negative: string) => {
+    const value = Number(number);
+    if (before && after) return Number.NaN;
+    const letter = before ?? after;
+    if (!letter) return value;
+    const hemisphere = letter.toUpperCase();
+    if (/^[-+]/.test(number) || (hemisphere !== positive && hemisphere !== negative)) return Number.NaN;
+    return hemisphere === negative ? -value : value;
+  };
+  const normal = text.replace(/[\u2212\u2013]/g, "-");
+  for (const pattern of HOUSE_PLACES) {
+    const match = pattern.exec(normal);
+    if (!match) continue;
+    const latitude = read(match[1], match[2]!, match[3], "N", "S");
+    const longitude = read(match[4], match[5]!, match[6], "E", "W");
+    if (Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) return { latitude, longitude };
+  }
+  return null;
+}
+
+/** A saved place as the field shows it, five decimals (about a metre). */
+export function housePlaceText(area: { latitude: number; longitude: number } | null | undefined): string {
+  if (!area) return "";
+  const round = (value: number) => String(Math.round(value * 100000) / 100000);
+  return `${round(area.latitude)}, ${round(area.longitude)}`;
+}
+
+/**
+ * Whether the House area card has something to save: a place it can read that differs from the saved
+ * one, or another size. The field shows a saved place rounded, so the two are compared as the field
+ * shows them, and a place saved with more digits never reads as changed.
+ */
+export function houseAreaChanged(area: HouseArea | null, place: string, radiusMeters: number): boolean {
+  const typed = parseHousePlace(place);
+  if (!typed) return false;
+  if (!area) return true;
+  const saved = parseHousePlace(housePlaceText(area));
+  return !saved || typed.latitude !== saved.latitude || typed.longitude !== saved.longitude || radiusMeters !== area.radiusMeters;
 }

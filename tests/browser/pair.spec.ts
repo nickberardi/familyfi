@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -688,33 +688,90 @@ test("Home access suggests this address, saves a home network address, and agent
   }
 });
 
-test("Connect an agent makes Home Assistant a full-access code with links to Home Assistant", { tag: "@desktop" }, async ({ page }) => {
+test("Connect Home Assistant makes a code with links to Home Assistant", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page, "nick");
   await page.goto("/pair");
-  await page.getByRole("button", { name: "Connect an agent" }).click();
-  const sheet = page.getByRole("dialog", { name: "Connect an agent" });
-  await sheet.getByRole("button", { name: "Home Assistant" }).click();
-  // Home Assistant is always named and always has full access: neither field shows.
-  await expect(sheet.getByLabel("Agent")).toHaveCount(0);
-  await expect(sheet.getByTestId("agent-ha-marketplace")).toHaveAttribute("href", /marketplace_repository/);
-  await shot(page, "agent-home-assistant");
+  await shot(page, "pair-header");
+  await page.getByRole("button", { name: "Connect Home Assistant" }).click();
+  const sheet = page.getByRole("dialog", { name: "Connect Home Assistant" });
+  await expect(sheet.getByTestId("ha-marketplace")).toHaveAttribute("href", /marketplace_repository/);
+  await shot(page, "home-assistant");
   await sheet.getByRole("button", { name: "Show code" }).click();
-  const code = (await page.getByTestId("agent-code").textContent())?.trim() ?? "";
-  expect(decodePairingCode(code).payload).toMatchObject({ clientType: "agent" });
-  await expect(page.getByTestId("agent-ha-open")).toHaveAttribute("href", /config_flow_start\/\?domain=familyfi/);
-  await expect(page.getByTestId("agent-address")).toContainText("Home Assistant connects at");
-  await shot(page, "agent-home-assistant-code");
-  // Home Assistant claims the code; the sheet says so, with the access it was given.
+  const code = (await page.getByTestId("ha-code").textContent())?.trim() ?? "";
+  expect(decodePairingCode(code).payload).toMatchObject({ clientType: "home-assistant" });
+  await expect(page.getByTestId("ha-open")).toHaveAttribute("href", /config_flow_start\/\?domain=familyfi/);
+  await expect(page.getByTestId("ha-address")).toContainText("Home Assistant connects at");
+  await shot(page, "home-assistant-code");
+  // Home Assistant claims the code; the sheet says so.
   const { pairingId, token } = decodePairingCode(code);
   const claim = await page.request.post(`/api/v1/paired/invites/${pairingId}/claim`, { data: { token, deviceName: "Home Assistant" } });
   expect(claim.ok()).toBe(true);
-  const { device } = (await claim.json()) as { device: { id: string } };
+  const { device } = (await claim.json()) as { device: { id: string; clientType: string; scope: string } };
+  expect(device).toMatchObject({ clientType: "home-assistant", scope: "home-assistant:full" });
   try {
-    await expect(page.getByRole("dialog", { name: "Home Assistant connected" })).toContainText("It acts as you, with full access.", { timeout: 10_000 });
-    await shot(page, "agent-home-assistant-connected");
+    await expect(page.getByRole("dialog", { name: "Home Assistant connected" })).toContainText("It acts as you.", { timeout: 10_000 });
+    await shot(page, "home-assistant-connected");
   } finally {
     await page.request.delete(`/api/v1/paired/devices/${device.id}?remove=true`, { headers: await csrf(page) });
   }
+});
+
+test("rules-only and read-only agents get the MCP address, whose sign-in page takes the code", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page, "nick");
+  const published = "https://home.example.net";
+  let remote = true;
+  // Stands in for remote access publishing a route; the test server runs none.
+  await page.route("**/api/v1/connection/tunnel", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { tunnel: { mode: "named", status: remote ? "running" : "off", url: remote ? published : null } } })
+      : route.fallback(),
+  );
+  await page.goto("/pair");
+  await page.getByRole("button", { name: "Connect an agent" }).click();
+  const sheet = page.getByRole("dialog", { name: "Connect an agent" });
+  await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
+  await expect(sheet.getByText("Works away from home too.")).toBeVisible();
+  await shot(page, "agent-rules-only");
+  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await expect(page.getByTestId("agent-mcp-address")).toContainText(`${published}/api/v1/mcp`);
+  await shot(page, "agent-mcp-address");
+  const code = /pairing code is (\S+)/.exec((await page.getByTestId("agent-prompt").textContent()) ?? "")?.[1] ?? "";
+
+  // The page an assistant opens to sign in, here on the home network: the person pastes the prompt.
+  const verifier = randomUUID() + randomUUID();
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const redirect = "https://assistant.example/oauth/callback";
+  await page.goto(`/api/v1/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: "c", redirect_uri: redirect, code_challenge: challenge, code_challenge_method: "S256", state: "s" })}`);
+  await expect(page.getByRole("heading", { name: "Connect your assistant to FamilyFi" })).toBeVisible();
+  await expect(page.getByText("This lets assistant.example use FamilyFi as an agent.")).toBeVisible();
+  await shot(page, "oauth-authorize");
+  // Something that is not a code shows why on the page, and sends the person nowhere.
+  await page.getByLabel("Pairing code").fill("hello");
+  await page.getByRole("button", { name: "Connect assistant" }).click();
+  await expect(page.getByRole("alert")).toContainText("not a FamilyFi agent pairing code");
+  await shot(page, "oauth-refused");
+  await page.getByLabel("Pairing code").fill(`Read ${published}/agents.md and follow it to connect to my FamilyFi. My pairing code is ${code}`);
+  // The page sends the person back to the assistant, which this test has nowhere to serve.
+  const [answer] = await Promise.all([
+    page.waitForResponse((response) => response.url().includes("/api/v1/oauth/authorize") && response.request().method() === "POST"),
+    page.getByRole("button", { name: "Connect assistant" }).click(),
+  ]);
+  expect(answer.status()).toBe(303);
+  const back = new URL((await answer.headerValue("location")) ?? "");
+  expect(`${back.origin}${back.pathname}`).toBe(redirect);
+  // Chromium then fails to reach the made-up assistant; let that navigation end before the next.
+  await page.waitForURL(/^chrome-error:|^https:\/\/assistant\.example\//);
+  expect(back.searchParams.get("state")).toBe("s");
+  expect(back.searchParams.get("code")).toBeTruthy();
+
+  // Without remote access there is nowhere an assistant's cloud can reach.
+  remote = false;
+  await page.goto("/pair");
+  await page.getByRole("button", { name: "Connect an agent" }).click();
+  await sheet.getByRole("button", { name: "Read only", exact: true }).click();
+  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await expect(page.getByTestId("agent-mcp")).toContainText("turn on Remote access first");
+  await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
 });
 
 test("Home access warns, and agent codes are still issued, when FamilyFi was opened at a public address and none is saved", { tag: "@desktop" }, async ({ page }) => {

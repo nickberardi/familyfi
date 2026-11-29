@@ -116,7 +116,7 @@ export async function getPairedDevice(session: Viewer, id: string) {
 }
 
 /**
- * Rename a paired device, or change an agent's scope between `agent:full` and `agent:readOnly`. No
+ * Rename a paired device, or change an agent's scope among `agent:full`, `agent:rulesOnly` and `agent:readOnly`. No
  * other client type changes scope: each holds only its own from the moment it joins.
  */
 export async function updatePairedDevice(session: Viewer, id: string, input: { displayName?: string; scope?: string }) {

@@ -1,5 +1,5 @@
 import { ChangeStatus } from "@prisma/client";
-import { homeNetworkOnly } from "@/lib/client-type";
+import { actsLikeAgent } from "@/lib/client-type";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { prisma } from "./db";
 import { ApiError } from "./http";
@@ -44,7 +44,7 @@ export type ChangeActorView = { displayName: string; device?: { displayName: str
 
 /** Whether a reader is told who asked for each change: everyone but an agent or Home Assistant, which never reach the household's adults. */
 export function readsChangeActors(session: { device?: { clientType: string } | null }): boolean {
-  return !homeNetworkOnly(session.device?.clientType);
+  return !actsLikeAgent(session.device?.clientType);
 }
 
 /** What a change row needs loaded to say who asked for it. */

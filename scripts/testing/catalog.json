@@ -161,6 +161,11 @@
         "pairing"
       ]
     },
+    "tests/unit/house-copy.test.ts": {
+      "categories": [
+        "pairing"
+      ]
+    },
     "tests/unit/pglite-server.test.ts": {
       "categories": [
         "database",
@@ -853,6 +858,12 @@
         "groups"
       ]
     },
+    "tests/integration/mcp-remote.test.ts": {
+      "categories": [
+        "pairing",
+        "sessions"
+      ]
+    },
     "tests/integration/mcp-server.test.ts": {
       "categories": [
         "pairing",
@@ -1311,6 +1322,11 @@
       ]
     },
     "tests/browser/smoke.spec.ts > Settings turns alerts on for the household": {
+      "categories": [
+        "settings"
+      ]
+    },
+    "tests/browser/smoke.spec.ts > Settings sets and clears the house area": {
       "categories": [
         "settings"
       ]

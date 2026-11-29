@@ -40,7 +40,7 @@ async function adult(): Promise<SessionAuth> {
   return authFromLogin(await login(request("/api/v1/auth/login", { method: "POST", headers: json, body: JSON.stringify({ username: "parent", password: "parent-password-1" }) })));
 }
 
-async function agentPairing(auth: SessionAuth, scope: "readOnly" | "full", headers: Record<string, string> = {}) {
+async function agentPairing(auth: SessionAuth, scope: "readOnly" | "rulesOnly" | "full", headers: Record<string, string> = {}) {
   return createInvite(request("/api/v1/paired/invites", { method: "POST", auth, headers: { ...json, ...headers }, body: JSON.stringify({ clientType: "agent", displayName: "Claude Code", scope: `agent:${scope}` }) }));
 }
 
@@ -219,7 +219,7 @@ describe("paired agents", () => {
     expect((await pauseRule(call("/api/v1/rules/quarantine/pause", "POST"), quarantine)).status).toBe(200);
   });
 
-  it("works from the home network only", async () => {
+  it("works from the home network only with full access", async () => {
     const auth = await adult();
     const { claimed } = await connectedAgent(auth, "full");
     const tunnelled = { [TUNNEL_HEADER]: "tunnel" };
@@ -232,11 +232,29 @@ describe("paired agents", () => {
     // Refused, not rotated: the refresh token still works at home.
     expect((await refreshWith(claimed.refreshToken)).status).toBe(200);
 
-    const unclaimed = await issuedInvite(await agentPairing(auth, "readOnly"));
+    const unclaimed = await issuedInvite(await agentPairing(auth, "full"));
     const remoteClaim = await claim(unclaimed, tunnelled);
     expect(remoteClaim.status).toBe(403);
     expect(await errorCode(remoteClaim)).toBe("agent_remote");
+    // Every agent is invited from the web app at home, whatever its scope.
     expect((await agentPairing(auth, "readOnly", tunnelled)).status).toBe(403);
+  });
+
+  it("joins, reads, acts on rules and renews through remote access with rules only or read only", async () => {
+    const auth = await adult();
+    const tunnelled = { [TUNNEL_HEADER]: "tunnel" };
+    for (const scope of ["rulesOnly", "readOnly"] as const) {
+      const joined = await claim(await issuedInvite(await agentPairing(auth, scope)), tunnelled);
+      expect(joined.status, scope).toBe(200);
+      const claimed = (await joined.json()) as { token: string; refreshToken: string };
+      expect((await listGroups(request("/api/v1/groups", { auth: bearer(claimed.token), headers: tunnelled }))).status, scope).toBe(200);
+      const renewed = await refreshWith(claimed.refreshToken, tunnelled);
+      expect(renewed.status, scope).toBe(200);
+      const next = (await renewed.json()) as { token: string };
+      // Rules only acts on rules; neither makes a group.
+      const made = await createGroup(request("/api/v1/groups", { method: "POST", auth: bearer(next.token), headers: { ...json, ...tunnelled }, body: JSON.stringify({ name: "Kids", kind: "family", familyRole: "child" }) }));
+      expect([made.status, await errorCode(made)], scope).toEqual([403, "agent_scope"]);
+    }
   });
 
   it("revoking it, by an administrator or by itself, ends its bearer and its refresh token", async () => {

@@ -9,6 +9,12 @@ describe("phone-only gateway rules", () => {
   it("passes the app's API and nothing else", () => {
     expect(allowedThroughTunnel("/api/v1/connection/identity")).toBe(true);
     expect(allowedThroughTunnel("/api/v1/groups?x=1")).toBe(true);
+    // The MCP address's OAuth discovery, which an assistant reads before it signs in; nothing else under /.well-known.
+    expect(allowedThroughTunnel("/.well-known/oauth-protected-resource/api/v1/mcp")).toBe(true);
+    expect(allowedThroughTunnel("/.well-known/oauth-authorization-server/api/v1/oauth")).toBe(true);
+    expect(allowedThroughTunnel("/.well-known/oauth-authorization-server")).toBe(true);
+    expect(allowedThroughTunnel("/.well-known/openid-configuration")).toBe(false);
+    expect(allowedThroughTunnel("/.well-known/oauth-protected-resource/agents.md")).toBe(false);
     for (const path of ["/", "/login", "/pair", "/reference", "/openapi", "/_next/static/x.js", "/api/v2/x", "/api/v1", undefined]) {
       expect(allowedThroughTunnel(path)).toBe(false);
     }

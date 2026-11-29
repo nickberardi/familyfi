@@ -1,6 +1,6 @@
 "use client";
 
-import { homeNetworkOnly } from "@/lib/client-type";
+import { actsLikeAgent } from "@/lib/client-type";
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, type ApiRequest } from "@/lib/api-client";
@@ -66,7 +66,7 @@ export function usePairDevice(request: ApiRequest) {
 
   const { active } = splitPhones(phones);
   // Agents and Home Assistant are home-network only and never hold an Access token, so remote access counts phones and Watches.
-  const remote = phones.filter((device) => !homeNetworkOnly(device.clientType));
+  const remote = phones.filter((device) => !actsLikeAgent(device.clientType));
   // Phones pair through the one published route, once it is live.
   const published = publishedRoute(tunnel, routes);
   return {

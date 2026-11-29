@@ -1,4 +1,5 @@
 import type { HouseholdStore } from "./household-store";
+import type { HouseArea } from "./house-area";
 import type { Account, Group } from "./types";
 
 /**
@@ -47,4 +48,9 @@ export function createLogin(mutate: Mutate, group: Pick<Group, "id" | "name">, u
   return mutate((send) =>
     send("/api/v1/accounts", { method: "POST", body: { username: username.trim(), displayName: group.name, password, groupId: group.id, isAdmin: true } }),
   );
+}
+
+/** Saves where this house is, for telling a family's houses apart, or clears it (null). */
+export function saveHouseArea(mutate: Mutate, area: HouseArea | null) {
+  return mutate((send) => send("/api/v1/settings/household", { method: "PUT", body: { area } }));
 }

@@ -1,6 +1,6 @@
 import { ConnectionTrustMode, GroupKind, SessionKind, type Account, type Pairing } from "@prisma/client";
-import { homeNetworkOnly, type ClientScope, type ClientType } from "@/lib/client-type";
-import { bearerSessionData, homeNetworkRefusal, isAdministratorAccount, mayPairAs, meSessionUsername, toPublicSession, type SignedInSession } from "./auth";
+import { actsLikeAgent, homeNetworkOnly, homeNetworkRefusal, type ClientScope, type ClientType } from "@/lib/client-type";
+import { bearerSessionData, isAdministratorAccount, mayPairAs, meSessionUsername, toPublicSession, type SignedInSession } from "./auth";
 import { ensureConnectionIdentity, instanceFingerprint, publicEndpoint, removeDevice, signedEndpointManifest } from "./connection";
 import { randomToken, safeEqual, sha256 } from "./crypto";
 import { prisma } from "./db";
@@ -196,7 +196,7 @@ export function publicDeviceKind(device: { id: string; displayName: string; clie
 /** What a claim answers, the same for every client. Apps and Watches, which may work away from home, also get their manifest. */
 export async function claimResponse(joined: Joined, endpoint: Parameters<typeof publicEndpoint>[0] | null) {
   const { invite, device, bearer } = joined;
-  const remote = !homeNetworkOnly(invite.clientType);
+  const remote = !actsLikeAgent(invite.clientType);
   const session = joined.account
     ? toPublicSession({ username: joined.account.username, expiresAt: bearer.expiresAt, account: joined.account })
     : toPublicSession({ username: meSessionUsername(device.id), expiresAt: bearer.expiresAt, account: null, device: { clientType: device.clientType, group: joined.group } });
@@ -483,14 +483,15 @@ export async function getInvite(id: string) {
 }
 
 /**
- * Joins with an invite's single-use code, the way every device does. An agent or Home Assistant never joins through
- * the tunnel. A refusal comes back as a result, not a throw: the claim route has no guard to answer one.
+ * Joins with an invite's single-use code, the way every device does. Home Assistant and an agent
+ * with full access never join through the tunnel; a rules-only or read-only agent may. A refusal
+ * comes back as a result, not a throw: the claim route has no guard to answer one.
  */
 export async function claimInviteFrom(input: Parameters<typeof claimInvite>[0] & { tunnelled: boolean }) {
   if (input.tunnelled) {
-    const invite = await prisma().pairing.findUnique({ where: { id: input.id }, select: { clientType: true } });
-    if (homeNetworkOnly(invite?.clientType)) {
-      return { ok: false as const, status: 403, ...homeNetworkRefusal(invite!.clientType) };
+    const invite = await prisma().pairing.findUnique({ where: { id: input.id }, select: { clientType: true, scope: true } });
+    if (invite && homeNetworkOnly(invite)) {
+      return { ok: false as const, status: 403, ...homeNetworkRefusal(invite.clientType) };
     }
   }
   const claim = await claimInvite(input);

@@ -1,4 +1,4 @@
-import { homeNetworkOnly, signsInForPerson } from "./client-type";
+import { actsLikeAgent, signsInForPerson } from "./client-type";
 import { ME_QUIET_AFTER_MS } from "./me-protection";
 import { ALERTS_CARD_COPY } from "./alert-copy";
 import { scopeLabel } from "./agent-prompt";
@@ -24,11 +24,13 @@ export const PAIR_COPY = {
   /** FamilyFi Me, the app on a person's phone that shows them their rules. */
   pairMe: "Pair FamilyFi Me",
   connectAgent: "Connect an agent",
+  connectHomeAssistant: "Connect Home Assistant",
+  moreWays: "More ways to connect",
   adminOnly: "Only a household admin can pair devices or change remote access.",
   loadFailed: "Could not load remote access.",
   actionFailed: "That didn't work.",
   paired: "Paired devices",
-  pairedSub: "Apps, Watches, agents and what they set up; revoke any one of them",
+  pairedSub: "Apps, Watches, agents, Home Assistant and what they set up; revoke any one of them",
   noPhones: "No paired devices yet. Pair a device or connect an agent to add one.",
   /** Nothing here but FamilyFi Me phones, which Pair FamilyFi Me lists. */
   noPhonesMeElsewhere: "No devices paired here yet. FamilyFi Me phones are on Pair FamilyFi Me.",
@@ -187,12 +189,27 @@ function pairedDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
+/** The flows Pair Device opens from a link: pair a device, connect an agent, or connect Home Assistant. */
+export const PAIR_CONNECT_FLOWS = ["device", "agent", "home-assistant"] as const;
+export type PairConnectFlow = (typeof PAIR_CONNECT_FLOWS)[number];
+
+/** The flow a `?connect=` value names, or null for none or one this page does not know. */
+export function pairConnect(value: string | string[] | undefined | null): PairConnectFlow | null {
+  const one = Array.isArray(value) ? value[0] : value;
+  return (PAIR_CONNECT_FLOWS as readonly string[]).includes(one ?? "") ? (one as PairConnectFlow) : null;
+}
+
+/** A link straight into one of Pair Device's flows, for docs, the API page and Home Assistant to hand out. */
+export function pairConnectLink(flow: PairConnectFlow): string {
+  return `/pair?connect=${flow}`;
+}
+
 /** Where a device came from when it paired through no listed route: the phone that set it up, the home network, or a removed route. */
 function origin(device: Pick<PairedPhone, "clientType">, parentName: string | null): string {
   if (device.clientType === "app-watch") return `Paired automatically from ${parentName ?? "an iPhone"}`;
   if (device.clientType === "me-watch") return `Paired automatically from ${parentName ?? "a FamilyFi Me phone"}`;
   if (isAppControls(device)) return `Set up automatically by ${parentName ?? "the FamilyFi app"}`;
-  if (homeNetworkOnly(device.clientType)) return "On the home network";
+  if (actsLikeAgent(device.clientType)) return "On the home network";
   return "via a route that was removed";
 }
 
@@ -200,7 +217,7 @@ function origin(device: Pick<PairedPhone, "clientType">, parentName: string | nu
 export type TagTone = "neutral" | "green" | "yellow" | "red" | "blue";
 
 /** Each access in its colour, as the operator chose: full green, rules only blue, read only red. */
-const SCOPE_TONES: Record<string, TagTone> = { "app:full": "green", "agent:full": "green", "app:rulesOnly": "blue", "agent:readOnly": "red", "me:askOnly": "neutral" };
+const SCOPE_TONES: Record<string, TagTone> = { "app:full": "green", "agent:full": "green", "app:rulesOnly": "blue", "agent:rulesOnly": "blue", "agent:readOnly": "red", "me:askOnly": "neutral", "home-assistant:full": "green" };
 
 /** What a child's phone's tags say: its Screen Time permission, and that it has gone quiet. */
 export const CHILD_PHONE_TAGS = {
