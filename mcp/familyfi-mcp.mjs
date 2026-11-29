@@ -101,7 +101,7 @@ export function createConnection(options = {}) {
 
   async function load() {
     try {
-      return JSON.parse(await readFile(statePath, "utf8"));
+      return JSON.parse(await readFile(/*turbopackIgnore: true*/ statePath, "utf8"));
     } catch (error) {
       if (error && error.code === "ENOENT") return null;
       throw error;
@@ -109,25 +109,25 @@ export function createConnection(options = {}) {
   }
 
   async function save(state) {
-    await mkdir(path.dirname(statePath), { recursive: true, mode: 0o700 });
+    await mkdir(/*turbopackIgnore: true*/ path.dirname(statePath), { recursive: true, mode: 0o700 });
     const temporary = `${statePath}.${process.pid}.tmp`;
-    await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
-    await rename(temporary, statePath);
+    await writeFile(/*turbopackIgnore: true*/ temporary, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+    await rename(/*turbopackIgnore: true*/ temporary, statePath);
   }
 
   const ownerPath = path.join(lockPath, "owner");
 
   /** Whether the lock is still the one `owner` took. */
   async function holds(owner) {
-    return (await readFile(ownerPath, "utf8").catch(() => null)) === owner;
+    return (await readFile(/*turbopackIgnore: true*/ ownerPath, "utf8").catch(() => null)) === owner;
   }
 
   /** Whether the lock's holder has gone: its process exited, or it has held the lock far too long. */
   async function abandoned() {
-    const held = await stat(lockPath).catch(() => null);
+    const held = await stat(/*turbopackIgnore: true*/ lockPath).catch(() => null);
     if (!held) return false;
     const age = now() - held.mtimeMs;
-    const holder = await readFile(ownerPath, "utf8").catch(() => null);
+    const holder = await readFile(/*turbopackIgnore: true*/ ownerPath, "utf8").catch(() => null);
     if (holder === null) return age > UNOWNED_LOCK_MS;
     if (age > ABANDONED_LOCK_MS) return true;
     const pid = Number(holder.split(":")[0]);
@@ -148,18 +148,18 @@ export function createConnection(options = {}) {
    */
   async function takeOver() {
     try {
-      await mkdir(takeoverPath);
+      await mkdir(/*turbopackIgnore: true*/ takeoverPath);
     } catch (error) {
       if (!error || error.code !== "EEXIST") throw error;
       // A copy that died taking over leaves this behind; it is only ever held for a moment.
-      const held = await stat(takeoverPath).catch(() => null);
-      if (held && now() - held.mtimeMs > UNOWNED_LOCK_MS) await rm(takeoverPath, { recursive: true, force: true });
+      const held = await stat(/*turbopackIgnore: true*/ takeoverPath).catch(() => null);
+      if (held && now() - held.mtimeMs > UNOWNED_LOCK_MS) await rm(/*turbopackIgnore: true*/ takeoverPath, { recursive: true, force: true });
       return;
     }
     try {
-      if (await abandoned()) await rm(lockPath, { recursive: true, force: true });
+      if (await abandoned()) await rm(/*turbopackIgnore: true*/ lockPath, { recursive: true, force: true });
     } finally {
-      await rm(takeoverPath, { recursive: true, force: true });
+      await rm(/*turbopackIgnore: true*/ takeoverPath, { recursive: true, force: true });
     }
   }
 
@@ -169,13 +169,13 @@ export function createConnection(options = {}) {
    * @template T @param {(stillHeld: () => Promise<boolean>) => Promise<T>} work @returns {Promise<T>}
    */
   async function withLock(work) {
-    await mkdir(path.dirname(statePath), { recursive: true, mode: 0o700 });
+    await mkdir(/*turbopackIgnore: true*/ path.dirname(statePath), { recursive: true, mode: 0o700 });
     const owner = `${process.pid}:${randomUUID()}`;
     const started = Date.now();
     for (;;) {
       try {
-        await mkdir(lockPath);
-        await writeFile(ownerPath, owner);
+        await mkdir(/*turbopackIgnore: true*/ lockPath);
+        await writeFile(/*turbopackIgnore: true*/ ownerPath, owner);
         break;
       } catch (error) {
         if (!error || error.code !== "EEXIST") throw error;
@@ -187,7 +187,7 @@ export function createConnection(options = {}) {
     try {
       return await work(() => holds(owner));
     } finally {
-      if (await holds(owner)) await rm(lockPath, { recursive: true, force: true });
+      if (await holds(owner)) await rm(/*turbopackIgnore: true*/ lockPath, { recursive: true, force: true });
     }
   }
 
@@ -315,7 +315,7 @@ export function createConnection(options = {}) {
           );
         }
       }
-      await withLock(() => rm(statePath, { force: true }));
+      await withLock(() => rm(/*turbopackIgnore: true*/ statePath, { force: true }));
       return true;
     },
 
