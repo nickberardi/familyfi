@@ -145,7 +145,8 @@ export function watchProvisioning(
  * that knows only one house reads, so the phone keeps sending that as before too.
  */
 export type WatchHouse = { houseId: string; name: string };
-export type WatchHouses<T extends WatchHouse> = { v: 2; current: string; houses: T[] };
+/** `main` is the phone's main house, which the watch tags "Main house" only when it is set up there. */
+export type WatchHouses<T extends WatchHouse> = { v: 2; current: string; main: string | null; houses: T[] };
 export type WatchHouseProvisioning = WatchHouse & { provisioning: WatchProvisioning };
 export type WatchHouseSelection = WatchHouse & { selection: WatchSelection };
 
@@ -159,7 +160,7 @@ export function watchHouses<T extends WatchHouse>(houses: readonly T[], current:
   const ids = houses.map((house) => house.houseId);
   if (new Set(ids).size !== ids.length) throw new Error("A watch is set up once at each house.");
   const ordered = [...houses.filter((house) => house.houseId === main), ...houses.filter((house) => house.houseId !== main)];
-  return { v: 2, current: current ?? ordered[0].houseId, houses: ordered };
+  return { v: 2, current: current ?? main ?? ordered[0].houseId, main, houses: ordered };
 }
 
 /** `watchHouses` for each house's provisioning, which must all be for the same watch. */
@@ -231,7 +232,7 @@ export function watchCopy(platform: WatchPlatform) {
     cancel: "Cancel",
     // With more than one house: the watch is set up at each, while this phone shows that house.
     houses: `Houses on this ${watch}`,
-    housesIntro: `Set up the ${watch} at each house while this ${phone} shows that house. The ${watch} shows the same house as this ${phone}, unless you choose another house on the ${watch}. Your choice lasts until this ${phone} shows another house.`,
+    housesIntro: `Set up the ${watch} at each house while this ${phone} shows that house. The ${watch} shows the same house as this ${phone} unless you choose another on the ${watch}.`,
     houseSetUp: "Ready",
     houseNotSetUp: "Not set up yet",
     tablet: apple ? "Set up and manage a Watch from the iPhone it is paired with." : "Set up and manage a watch from the phone it is connected to.",

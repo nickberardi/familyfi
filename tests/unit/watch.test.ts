@@ -177,7 +177,7 @@ describe("watch", () => {
 
     it("lists the main house first, then as added, and shows the phone's house", () => {
       const listed = watchHouses([house("house-1", "Lake"), house(""), house("house-2", "City")], "house-2", "");
-      expect(listed).toEqual({ v: 2, current: "house-2", houses: [house(""), house("house-1", "Lake"), house("house-2", "City")] });
+      expect(listed).toEqual({ v: 2, current: "house-2", main: "", houses: [house(""), house("house-1", "Lake"), house("house-2", "City")] });
       // Once the first house is removed, another is the main house.
       expect(watchHouses([house("house-1"), house("house-2")], null, "house-2").houses.map((h) => h.houseId)).toEqual(["house-2", "house-1"]);
     });
@@ -185,6 +185,8 @@ describe("watch", () => {
     it("passes on the phone's house as it is, even one the watch isn't set up at, else the main house", () => {
       expect(watchHouses([house("house-1"), house("")], "house-9", "").current).toBe("house-9");
       expect(watchHouses([house("house-1"), house("")], null, "").current).toBe("");
+      // Set up only at a second house: the phone's main house still names the main house.
+      expect(watchHouses([house("house-1")], null, "")).toMatchObject({ current: "", main: "" });
     });
 
     it("refuses no house, or a house twice", () => {

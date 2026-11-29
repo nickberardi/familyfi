@@ -25668,8 +25668,8 @@
         "houses": "Houses",
         "samePhone": "Same as iPhone",
         "mainHouse": "Main house",
-        "notSetUpHere": "This Watch isn't set up at the house your iPhone shows.",
-        "notSetUpHereBody": "Showing your main house. To add that house, open FamilyFi on your iPhone, then More → Watch."
+        "notSetUpHere": "Not set up here",
+        "notSetUpHereBody": "This Watch isn't set up at the house your iPhone shows. To set it up there, open FamilyFi on your iPhone, then More → Watch."
       }
     },
     {
@@ -25709,8 +25709,8 @@
         "houses": "Houses",
         "samePhone": "Same as phone",
         "mainHouse": "Main house",
-        "notSetUpHere": "This watch isn't set up at the house your phone shows.",
-        "notSetUpHereBody": "Showing your main house. To add that house, open FamilyFi on your phone, then More → Watch."
+        "notSetUpHere": "Not set up here",
+        "notSetUpHereBody": "This watch isn't set up at the house your phone shows. To set it up there, open FamilyFi on your phone, then More → Watch."
       }
     },
     {
@@ -25797,7 +25797,7 @@
     },
     {
       "fn": "watchShownHouse",
-      "name": "the main house where the watch isn't set up at the phone's",
+      "name": "the first house where the watch isn't set up at the phone's",
       "input": {
         "houseIds": [
           "",
@@ -25808,7 +25808,7 @@
       },
       "expected": {
         "houseId": "",
-        "follows": "main"
+        "follows": "first"
       }
     },
     {
@@ -25827,7 +25827,7 @@
       },
       "expected": {
         "houseId": "",
-        "follows": "main"
+        "follows": "first"
       }
     },
     {

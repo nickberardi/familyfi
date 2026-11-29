@@ -56,9 +56,9 @@ export function watchAppCopy(platform: WatchPlatform) {
     houses: "Houses",
     samePhone: `Same as ${phone}`,
     mainHouse: "Main house",
-    // When the phone shows a house this watch isn't set up at, the watch shows its main house.
-    notSetUpHere: `This ${watch} isn't set up at the house your ${phone} shows.`,
-    notSetUpHereBody: `Showing your main house. To add that house, open FamilyFi on your ${phone}, then More → Watch.`,
+    // When the phone shows a house this watch isn't set up at, the watch shows the first it is set up at.
+    notSetUpHere: "Not set up here",
+    notSetUpHereBody: `This ${watch} isn't set up at the house your ${phone} shows. To set it up there, open FamilyFi on your ${phone}, then More → Watch.`,
   };
 }
 
@@ -69,19 +69,19 @@ export type WatchHouseChoice = { houseId: string; phoneHouseId: string };
  * Which house a watch set up at more than one shows, from the ids it is set up at (the main house
  * first), the house its phone shows now (`WatchHouses.current`, which may be one the watch isn't set
  * up at), and the house chosen on the watch. The watch's choice holds until the phone shows another
- * house; otherwise the watch shows the phone's house, or its main house where it isn't set up at the
- * phone's (`main`). A watch forgets its choice once this answers anything but `watch`, so it never
+ * house; otherwise the watch shows the phone's house, or, where it isn't set up at the phone's, the
+ * first house it is set up at (`first`: the main house when it is set up there). A watch forgets its choice once this answers anything but `watch`, so it never
  * comes back when the phone returns to that house.
  */
 export function watchShownHouse(
   houseIds: readonly string[],
   phoneHouseId: string,
   choice: WatchHouseChoice | null,
-): { houseId: string; follows: "watch" | "phone" | "main" } | null {
+): { houseId: string; follows: "watch" | "phone" | "first" } | null {
   if (houseIds.length === 0) return null;
   if (choice && choice.phoneHouseId === phoneHouseId && houseIds.includes(choice.houseId)) return { houseId: choice.houseId, follows: "watch" };
   if (houseIds.includes(phoneHouseId)) return { houseId: phoneHouseId, follows: "phone" };
-  return { houseId: houseIds[0], follows: "main" };
+  return { houseId: houseIds[0], follows: "first" };
 }
 
 /**
