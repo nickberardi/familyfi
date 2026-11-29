@@ -202,6 +202,8 @@ FamilyFi another way.
 
 #### Let assistants in
 
+The household-facing guide, linked from Pair Device, is the wiki page [Claude and ChatGPT through Cloudflare Access](https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access).
+
 Claude and ChatGPT connect from their own cloud and never hold the phones' service token, so the
 route's Access application turns them away. To let them in without opening a public way past
 Access, give them a hostname of their own on the same tunnel, behind its own Cloudflare Access application

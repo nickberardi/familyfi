@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { AGENT_SCOPES, agentPrompt } from "@/lib/agent-prompt";
 import { agentMayUseRemoteAccess, type AgentScope } from "@/lib/client-type";
 import { api } from "@/lib/api";
-import { assistantBlocker, assistantMcpAddress, assistantBlockerNotice, homeAddress, type HomeAccess } from "@/lib/connection-routes";
+import { assistantBlocker, assistantMcpAddress, assistantBlockerNotice, CLOUDFLARE_ASSISTANT_GUIDE, homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { publishedRoute } from "@/lib/pair-device";
 import type { ConnectionRoute } from "@/lib/types";
 import { countdown } from "@/lib/connection-routes";
 import { CopyRow } from "@/components/ui/CopyRow";
+import { Icon } from "@/components/ui/Icon";
 import { Alert } from "@/ui/Alert";
 import { Segmented } from "@/components/ui/Segmented";
 import { useAppData } from "@/components/AppDataProvider";
@@ -159,12 +160,18 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           ) : remote && blocker ? (
             <Alert tone="warning" title={assistantBlockerNotice(blocker).title} testID="agent-mcp">
               {assistantBlockerNotice(blocker).body}
+              {blocker === "access" ? (
+                <>
+                  {" "}
+                  <AssistantGuide>How to let assistants in</AssistantGuide>
+                </>
+              ) : null}
             </Alert>
           ) : remote && assistantAddress ? (
             <>
               <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
                 Using Claude or ChatGPT? Add this address as a custom connector and sign in with Cloudflare, then paste the prompt into a chat.
-                It connects once and stays connected until you disconnect it.
+                It connects once and stays connected until you disconnect it. <AssistantGuide>Step-by-step guide</AssistantGuide>
               </p>
               <CopyRow label="MCP address" value={assistantAddress} testId="agent-mcp-address" />
             </>
@@ -191,5 +198,15 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
       )}
       {errorLine}
     </SheetFrame>
+  );
+}
+
+/** The wiki guide for Claude and ChatGPT through Cloudflare Access, opened beside FamilyFi. */
+function AssistantGuide({ children }: { children: string }) {
+  return (
+    <a href={CLOUDFLARE_ASSISTANT_GUIDE} target="_blank" rel="noreferrer" data-testid="agent-assistant-guide" className="inline-flex items-center gap-1 font-semibold text-[var(--ff-accent)] underline">
+      {children}
+      <Icon name="arrow-square-out" size={14} />
+    </a>
   );
 }

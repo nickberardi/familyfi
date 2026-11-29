@@ -78,7 +78,7 @@ export const CLOUDFLARE_AUTOMATIC_GUIDE = `${WIKI}/Remote-access-Cloudflare-Auto
 /** Running your own Cloudflare Tunnel, optionally behind Cloudflare Access. */
 export const CLOUDFLARE_GUIDE = `${WIKI}/Remote-access-Cloudflare-Tunnel`;
 /** Letting Claude and ChatGPT through Cloudflare Access, at an assistant address with Managed OAuth. */
-export const CLOUDFLARE_ASSISTANT_GUIDE = "https://github.com/nickberardi/familyfi/blob/main/docs/operations.md#let-assistants-in";
+export const CLOUDFLARE_ASSISTANT_GUIDE = `${WIKI}/Assistants-through-Cloudflare-Access`;
 
 /** How long a device counts as in use: Cloudflare's longest grace period for a rotated secret. */
 export const ACTIVE_DEVICE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;

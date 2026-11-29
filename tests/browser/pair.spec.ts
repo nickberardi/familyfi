@@ -430,6 +430,7 @@ test("publishes your own Cloudflare Tunnel, puts it behind Access, and tracks a 
     await assistants.getByLabel("Assistant address").fill(`https://${assistantHost}`);
     await assistants.getByLabel("Team domain").fill("household");
     await assistants.getByLabel("AUD tag").fill("a".repeat(64));
+    await expect(assistants.getByRole("link", { name: "How to set it up" })).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access");
     await shot(page, "cloudflare-let-assistants-in");
     await advanced.getByRole("button", { name: "Use this address" }).click();
     await expect(page.getByTestId("saved-route").getByTestId("access-assistants")).toContainText(assistantHost);
@@ -848,6 +849,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Cloudflare Access");
   await expect(page.getByTestId("agent-mcp")).toContainText("Let assistants in");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
+  await expect(page.getByTestId("agent-assistant-guide")).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access");
   access = { ...access, assistant: { url: "https://mcp.example.net", teamDomain: "household.cloudflareaccess.com", aud: "a".repeat(64) } };
   await page.goto("/pair");
   await connectFromMenu(page, "Connect an agent");
@@ -855,6 +857,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await sheet.getByRole("button", { name: "Show prompt" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("sign in with Cloudflare");
   await expect(page.getByTestId("agent-mcp-address")).toContainText("https://mcp.example.net/api/v1/mcp");
+  await expect(page.getByTestId("agent-assistant-guide")).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access");
   await shot(page, "agent-mcp-access");
   access = { kind: "domain", edgeAuth: "none", edgeTokenVersion: null };
 
