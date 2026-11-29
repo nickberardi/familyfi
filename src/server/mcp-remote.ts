@@ -67,7 +67,6 @@ export function authorizationServerMetadata(origin: string) {
     grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
-    client_id_metadata_document_supported: true,
   };
 }
 
@@ -196,6 +195,7 @@ export async function token(request: Request) {
   if (grant === "authorization_code") {
     const sealed = unseal(field("code") ?? "");
     const verifier = field("code_verifier") ?? "";
+    if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return oauthError(400, "invalid_grant", "The code verifier is missing or malformed (RFC 7636).");
     const clientId = field("client_id") ?? basicClientId(request);
     if (!sealed || sealed.until <= Date.now() || sealed.redirectUri !== field("redirect_uri") || (clientId !== null && clientId !== sealed.clientId)) {
       return oauthError(400, "invalid_grant", "This sign-in has expired or does not match. Start again.");
@@ -219,7 +219,11 @@ function basicClientId(request: Request): string | null {
   if (!header?.toLowerCase().startsWith("basic ")) return null;
   const decoded = Buffer.from(header.slice(6).trim(), "base64").toString("utf8");
   const colon = decoded.indexOf(":");
-  return decodeURIComponent(colon < 0 ? decoded : decoded.slice(0, colon));
+  try {
+    return decodeURIComponent(colon < 0 ? decoded : decoded.slice(0, colon));
+  } catch {
+    return "";
+  }
 }
 
 function tokens(accessToken: string, refreshToken: string) {
@@ -260,7 +264,7 @@ export async function serveMcp(request: Request) {
       return payload;
     },
   };
-  const server = createServer({ connection, tools: createTools(connection, { remote: true }), version: APP_VERSION, instructions: REMOTE_INSTRUCTIONS });
+  const server = createServer({ connection, tools: createTools(connection, { remote: true, settleMs: 5_000 }), version: APP_VERSION, instructions: REMOTE_INSTRUCTIONS });
   const answer = await server.handle(message);
   if (!answer) return new Response(null, { status: 202 });
   return Response.json(answer);
@@ -270,19 +274,23 @@ export async function serveMcp(request: Request) {
  * The page's look, from the web app's own tokens (`src/ui/palette.ts` is `globals.css` value for
  * value): remote access serves no stylesheet, so the page carries the few it uses inline.
  */
-const TOKENS = ["page", "card", "ink", "muted", "line", "accent", "danger", "ink-on-fill"] as const;
+const TOKENS = ["page", "card", "ink", "ink-2", "muted", "hairline-card", "input-line", "accent", "accent-line", "focus-ring", "danger", "danger-tint", "ink-on-fill"] as const;
 const STYLE = `
 :root { ${TOKENS.map((token) => `--ff-${token}: ${LIGHT[token]};`).join(" ")} }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--ff-page); color: var(--ff-ink); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+body { margin: 0; background: var(--ff-page); color: var(--ff-ink); font: 14px/1.5 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
 main { max-width: 480px; margin: 48px auto; padding: 0 16px; }
-.card { background: var(--ff-card); border: 1px solid var(--ff-line); border-radius: 16px; padding: 24px; }
-h1 { font-size: 22px; margin: 0 0 8px; }
-p { margin: 0 0 12px; color: var(--ff-muted); font-size: 15px; }
-label { display: block; font-weight: 600; margin: 16px 0 6px; font-size: 15px; }
-textarea { width: 100%; min-height: 96px; padding: 10px 12px; border: 1px solid var(--ff-line); border-radius: 10px; background: var(--ff-card); color: inherit; font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
-button { margin-top: 16px; width: 100%; min-height: 44px; border: 0; border-radius: 10px; background: var(--ff-accent); color: var(--ff-ink-on-fill); font: inherit; font-weight: 600; cursor: pointer; }
-.error { color: var(--ff-danger); font-weight: 600; }
+.card { background: var(--ff-card); border: 1px solid var(--ff-hairline-card); border-radius: 16px; padding: 18px; }
+h1 { font-size: 17px; font-weight: 600; margin: 0 0 8px; }
+p { margin: 0 0 12px; color: var(--ff-muted); }
+label { display: block; font-weight: 600; color: var(--ff-muted); margin: 16px 0 6px; }
+textarea { width: 100%; min-height: 96px; padding: 8px 10px; border: 1px solid var(--ff-input-line); border-radius: 7px; background: var(--ff-card); color: inherit; font: 16px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+textarea:focus { outline: none; border-color: var(--ff-accent); box-shadow: 0 0 0 3px var(--ff-focus-ring); }
+button { margin-top: 16px; width: 100%; min-height: 44px; border: 0; border-radius: 9px; background: var(--ff-accent); color: var(--ff-ink-on-fill); font: inherit; font-weight: 600; cursor: pointer; }
+button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ff-focus-ring); }
+.alert { background: var(--ff-danger-tint); border-radius: 9px; padding: 10px 12px; margin: 0 0 12px; }
+.alert strong { display: block; color: var(--ff-danger); font-weight: 600; }
+.alert span { color: var(--ff-ink-2); }
 `;
 
 function escape(value: string) {
@@ -308,12 +316,12 @@ function page(error: string | null, params: URLSearchParams | null, status: numb
 <form method="post">${hidden}
 <label for="pairing_code">Pairing code</label>
 <textarea id="pairing_code" name="pairing_code" required autocomplete="off" spellcheck="false"></textarea>
-<button type="submit">Connect</button>
+<button type="submit">Connect assistant</button>
 </form>
 <p style="margin-top:16px">This lets ${escape(host)} use FamilyFi as an agent. You can remove it on Pair Device at any time.</p>`
     : "";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Connect to FamilyFi</title><style>${STYLE}</style></head>
-<body><main><div class="card"><h1>Connect your assistant to FamilyFi</h1>${error ? `<p class="error" role="alert">${escape(error)}</p>` : ""}${form}</div></main></body></html>`;
+<body><main><div class="card"><h1>Connect your assistant to FamilyFi</h1>${error ? `<div class="alert" role="alert"><strong>Couldn&rsquo;t connect</strong><span>${escape(error)}</span></div>` : ""}${form}</div></main></body></html>`;
   return new Response(html, {
     status,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", "referrer-policy": "no-referrer" },

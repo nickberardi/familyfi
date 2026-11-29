@@ -223,6 +223,19 @@ describe("FamilyFi's MCP address", () => {
     expect((await claim(readId, readToken)).status).toBe(200);
   });
 
+  it("refuses a full-access agent's bearer and refresh at the MCP address through remote access", async () => {
+    const admin = await pairingAdminAuth();
+    const [inviteId, secret] = JSON.parse(Buffer.from(await agentCode(admin, "agent:full"), "base64url").toString("utf8")).code.split(".");
+    // Claimed at home, as Connect an agent allows for full access.
+    const home = await claimRoute(request(`/api/v1/paired/invites/${inviteId}/claim`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: secret, deviceName: "Agent" }) }), { params: Promise.resolve({ id: inviteId }) });
+    const claimed = (await home.json()) as { token: string; refreshToken: string };
+    const answer = await rpc(claimed.token, { jsonrpc: "2.0", id: 1, method: "tools/list" });
+    expect(answer.status).toBe(403);
+    expect(await answer.json()).toMatchObject({ error: { code: "agent_remote" } });
+    const refreshed = await tokenRoute(remote("/api/v1/oauth/token", form({ grant_type: "refresh_token", refresh_token: claimed.refreshToken })));
+    expect(await refreshed.json()).toMatchObject({ error: "invalid_grant" });
+  });
+
   it("shows a used or wrong code on the page instead of redirecting", async () => {
     const admin = await pairingAdminAuth();
     const code = await agentCode(admin, "agent:readOnly");

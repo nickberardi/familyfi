@@ -713,15 +713,21 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   const verifier = randomUUID() + randomUUID();
   const challenge = createHash("sha256").update(verifier).digest("base64url");
   const redirect = "https://assistant.example/oauth/callback";
-  await page.route("https://assistant.example/**", (route) => route.fulfill({ body: "Back at the assistant" }));
   await page.goto(`/api/v1/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: "c", redirect_uri: redirect, code_challenge: challenge, code_challenge_method: "S256", state: "s" })}`);
   await expect(page.getByRole("heading", { name: "Connect your assistant to FamilyFi" })).toBeVisible();
   await expect(page.getByText("This lets assistant.example use FamilyFi as an agent.")).toBeVisible();
   await shot(page, "oauth-authorize");
   await page.getByLabel("Pairing code").fill(`Read ${published}/agents.md and follow it to connect to my FamilyFi. My pairing code is ${code}`);
-  await page.getByRole("button", { name: "Connect" }).click();
-  await page.waitForURL(/^https:\/\/assistant\.example\/oauth\/callback\?/);
-  const back = new URL(page.url());
+  // The page sends the person back to the assistant, which this test has nowhere to serve.
+  const [answer] = await Promise.all([
+    page.waitForResponse((response) => response.url().includes("/api/v1/oauth/authorize") && response.request().method() === "POST"),
+    page.getByRole("button", { name: "Connect assistant" }).click(),
+  ]);
+  expect(answer.status()).toBe(303);
+  const back = new URL((await answer.headerValue("location")) ?? "");
+  expect(`${back.origin}${back.pathname}`).toBe(redirect);
+  // Chromium then fails to reach the made-up assistant; let that navigation end before the next.
+  await page.waitForURL(/^chrome-error:|^https:\/\/assistant\.example\//);
   expect(back.searchParams.get("state")).toBe("s");
   expect(back.searchParams.get("code")).toBeTruthy();
 
