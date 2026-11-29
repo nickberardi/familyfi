@@ -110,7 +110,7 @@ export async function createEndpoint(
     { kind: RouteKind.own, transport: route.transport, edgeAuth: EdgeAuth.none, edgeTokenCiphertext: null, edgeTokenIv: null, edgeTokenAuthTag: null, edgeTokenVersion: 0, edgeTokenRotatedAt: null },
     { edgeAuth, serviceToken },
   );
-  const assistantData = edgeErrors(() => assistantUpdate({ kind: RouteKind.own, transport: route.transport, url, assistantUrl: null, accessTeamDomain: null, accessAud: null }, assistant));
+  const assistantData = edgeErrors(() => assistantUpdate({ kind: RouteKind.own, transport: route.transport, url, assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null }, assistant));
   try {
     // Routes created here are always the household's own; FamilyFi's tunnel routes come from Remote access.
     const endpoint = await prisma().connectionEndpoint.create({ data: { ...route, ...edge.data, ...assistantData, url, kind: RouteKind.own } });

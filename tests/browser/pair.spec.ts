@@ -421,7 +421,7 @@ test("publishes your own Cloudflare Tunnel, puts it behind Access, and tracks a 
     await page.reload();
     await expect(page.getByTestId("saved-route").getByTestId("access-rollout")).not.toContainText(phone);
 
-    // Let assistants in: a second hostname behind its own Access application, saved with the route.
+    // Let assistants in: a second hostname behind its own Cloudflare Access application, saved with the route.
     const assistantHost = `mcp-${stamp}.example.com`;
     await page.getByTestId("saved-route").getByRole("button", { name: "Edit" }).click();
     const assistants = advanced.getByTestId("let-assistants-in");

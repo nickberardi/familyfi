@@ -8,10 +8,10 @@ import { GET as household } from "@/app/api/v1/settings/household/route";
 import { GET as health } from "@/app/api/v1/health/route";
 import { GET as listGroups } from "@/app/api/v1/groups/route";
 import { POST as mcp } from "@/app/api/v1/mcp/route";
-import { setAccessKeysFetchForTests } from "@/server/access-jwt";
+import { setCloudflareAccessKeysFetchForTests } from "@/server/cloudflare-access-jwt";
 import { revokeDevice } from "@/server/connection";
 import { prisma } from "@/server/db";
-import { forgetAccessBearersForTests } from "@/server/mcp-access";
+import { forgetCloudflareAccessBearersForTests } from "@/server/mcp-cloudflare-access";
 import { assistantHeaders, tunnelHeaders } from "@/server/tunnel/phone-gateway";
 import { request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
@@ -103,7 +103,7 @@ async function publishRoute(assistant = true) {
       kind: "own",
       transport: "cloudflare",
       edgeAuth: "serviceToken",
-      ...(assistant ? { assistantUrl: `https://${ASSISTANT_HOST}`, accessTeamDomain: TEAM, accessAud: AUD } : {}),
+      ...(assistant ? { assistantUrl: `https://${ASSISTANT_HOST}`, cloudflareAccessTeamDomain: TEAM, cloudflareAccessAud: AUD } : {}),
     },
   });
   await prisma().household.update({ where: { id: "default" }, data: { remoteEndpointId: route.id } });
@@ -116,15 +116,15 @@ describe("the MCP address behind Cloudflare Access", () => {
     await resetDatabase();
     ownApi.calls = [];
     keyFetches = 0;
-    forgetAccessBearersForTests();
-    setAccessKeysFetchForTests(async (url) => {
+    forgetCloudflareAccessBearersForTests();
+    setCloudflareAccessKeysFetchForTests(async (url) => {
       keyFetches += 1;
       expect(url).toBe(`https://${TEAM}/cdn-cgi/access/certs`);
       return Response.json({ keys: [{ ...publicKey.export({ format: "jwk" }), kid: KID, alg: "RS256", use: "sig" }] });
     });
     await publishRoute();
   });
-  afterEach(() => setAccessKeysFetchForTests(null));
+  afterEach(() => setCloudflareAccessKeysFetchForTests(null));
 
   it("shows a new identity the tools with connect, and links it once with a rules-only code", async () => {
     const admin = await pairingAdminAuth();
@@ -141,7 +141,7 @@ describe("the MCP address behind Cloudflare Access", () => {
     expect(connected.isError).toBe(false);
     expect(JSON.parse(connected.text).connected).toMatchObject({ scope: "agent:rulesOnly", deviceName: "Claude" });
 
-    const link = await prisma().accessIdentity.findUniqueOrThrow({ where: { teamDomain_subject: { teamDomain: TEAM, subject: "person-1" } }, include: { device: true } });
+    const link = await prisma().cloudflareAccessIdentity.findUniqueOrThrow({ where: { teamDomain_subject: { teamDomain: TEAM, subject: "person-1" } }, include: { device: true } });
     expect(link.device).toMatchObject({ clientType: "agent", scope: "agent:rulesOnly", revokedAt: null });
     // The refresh token is kept encrypted: no session's refresh token is in the stored bytes.
     const stored = Buffer.from(link.refreshTokenCiphertext).toString("utf8");
@@ -185,7 +185,7 @@ describe("the MCP address behind Cloudflare Access", () => {
     expect(me.isError).toBe(true);
     expect(me.text).toMatch(/not an agent|not for an agent/);
     expect(await prisma().pairing.count({ where: { claimedAt: { not: null } } })).toBe(0);
-    expect(await prisma().accessIdentity.count()).toBe(0);
+    expect(await prisma().cloudflareAccessIdentity.count()).toBe(0);
   });
 
   it("ignores Authorization and never answers 401", async () => {
@@ -201,7 +201,7 @@ describe("the MCP address behind Cloudflare Access", () => {
       const response = await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, token, { authorization: "Bearer anything" });
       expect(response.status).toBe(403);
       expect(response.headers.get("www-authenticate")).toBeNull();
-      expect(((await response.json()) as { error: { code: string } }).error.code).toBe("access_invalid");
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe("cloudflare_access_invalid");
     }
     // A JWT signed by another key is refused too.
     const forged = jwt().split(".");
@@ -210,14 +210,14 @@ describe("the MCP address behind Cloudflare Access", () => {
   });
 
   it("refuses with 403 when the published route lets no assistants in", async () => {
-    await prisma().connectionEndpoint.updateMany({ data: { assistantUrl: null, accessTeamDomain: null, accessAud: null } });
+    await prisma().connectionEndpoint.updateMany({ data: { assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null } });
     const response = await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" });
     expect(response.status).toBe(403);
     expect(keyFetches).toBe(0);
   });
 
   it("keeps the phone host and the home network as they were", async () => {
-    // The phones' own Access app forwards a JWT too; on their host it is not a sign-in.
+    // The phones' own Cloudflare Access app forwards a JWT too; on their host it is not a sign-in.
     const incoming = { host: PHONE_HOST, "x-forwarded-proto": "https", "content-type": "application/json", "cf-access-jwt-assertion": jwt() };
     const response = await mcp(new Request(`http://${PHONE_HOST}/api/v1/mcp`, { method: "POST", headers: tunnelHeaders(incoming) as Record<string, string>, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }));
     expect(response.status).toBe(401);
@@ -227,25 +227,25 @@ describe("the MCP address behind Cloudflare Access", () => {
   it("renews the agent's bearer with its stored refresh token, one renewal at a time", async () => {
     const admin = await pairingAdminAuth();
     expect((await connect(admin)).isError).toBe(false);
-    const before = await prisma().accessIdentity.findFirstOrThrow();
+    const before = await prisma().cloudflareAccessIdentity.findFirstOrThrow();
     // As after a restart: no bearer in memory, so the next calls renew from the stored refresh token.
-    forgetAccessBearersForTests();
+    forgetCloudflareAccessBearersForTests();
     const results = await Promise.all([callTool("list_groups"), callTool("list_groups"), callTool("household")]);
     expect(results.every((result) => !result.isError)).toBe(true);
-    const after = await prisma().accessIdentity.findFirstOrThrow();
+    const after = await prisma().cloudflareAccessIdentity.findFirstOrThrow();
     expect(Buffer.from(after.refreshTokenCiphertext).equals(Buffer.from(before.refreshTokenCiphertext))).toBe(false);
     // The sign-in is intact: no renewal looked like a reused refresh token.
     expect(await prisma().session.count({ where: { deviceId: after.deviceId, revokedAt: null } })).toBe(1);
-    forgetAccessBearersForTests();
+    forgetCloudflareAccessBearersForTests();
     expect((await callTool("list_groups")).isError).toBe(false);
   });
 
   it("deletes the link when the agent is revoked, so the identity can connect again", async () => {
     const admin = await pairingAdminAuth();
     expect((await connect(admin)).isError).toBe(false);
-    const link = await prisma().accessIdentity.findFirstOrThrow();
+    const link = await prisma().cloudflareAccessIdentity.findFirstOrThrow();
     await revokeDevice(link.deviceId);
-    expect(await prisma().accessIdentity.count()).toBe(0);
+    expect(await prisma().cloudflareAccessIdentity.count()).toBe(0);
     const ended = await callTool("list_groups");
     expect(ended.isError).toBe(true);
     expect(await toolNames()).toContain("connect");
@@ -255,22 +255,22 @@ describe("the MCP address behind Cloudflare Access", () => {
   it("deletes the link when what the agent descends from is revoked", async () => {
     const admin = await pairingAdminAuth();
     expect((await connect(admin)).isError).toBe(false);
-    const link = await prisma().accessIdentity.findFirstOrThrow();
+    const link = await prisma().cloudflareAccessIdentity.findFirstOrThrow();
     // Agents are invited from the web app, so none has a parent today; a parent's revoke still reaches it.
     const parent = await prisma().pairedDevice.create({ data: { displayName: "Parent", clientType: "app", scope: "app:full" } });
     await prisma().pairedDevice.update({ where: { id: link.deviceId }, data: { parentDeviceId: parent.id } });
     await revokeDevice(parent.id);
-    expect(await prisma().accessIdentity.count()).toBe(0);
+    expect(await prisma().cloudflareAccessIdentity.count()).toBe(0);
     expect(await toolNames()).toContain("connect");
   });
 
   it("disconnect revokes the agent and forgets the link", async () => {
     const admin = await pairingAdminAuth();
     expect((await connect(admin)).isError).toBe(false);
-    const link = await prisma().accessIdentity.findFirstOrThrow();
+    const link = await prisma().cloudflareAccessIdentity.findFirstOrThrow();
     const result = await callTool("disconnect");
     expect(result).toEqual({ isError: false, text: expect.stringContaining('"disconnected": true') });
-    expect(await prisma().accessIdentity.count()).toBe(0);
+    expect(await prisma().cloudflareAccessIdentity.count()).toBe(0);
     expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: link.deviceId } })).revokedAt).not.toBeNull();
     expect(await toolNames()).toContain("connect");
   });

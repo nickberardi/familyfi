@@ -9,7 +9,7 @@ export const LOGIN_MAX_FAILURES = 5;
 export const TUNNEL_HEADER = "x-familyfi-via";
 /**
  * Stamped by the phone-only gateway beside `TUNNEL_HEADER` on a request that came in at the published
- * route's assistant address, where Cloudflare Access signs the caller in (src/server/mcp-access.ts).
+ * route's assistant address, where Cloudflare Access signs the caller in (src/server/mcp-cloudflare-access.ts).
  */
 export const ASSISTANT_HEADER = "x-familyfi-assistant";
 /** Marks FamilyFi's own check of a route, which is not a phone coming in through it. */

@@ -1,7 +1,7 @@
 import { ACCESS_TOKEN_TTL_MS, ASSISTANT_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 import { APP_VERSION } from "@/lib/version";
-import { ACCESS_INSTRUCTIONS, createServer, createTools, FamilyFiError } from "../../mcp/familyfi-mcp.mjs";
-import { ACCESS_JWT_HEADER, type AccessIdentity, verifyAccessJwt } from "./access-jwt";
+import { CLOUDFLARE_ACCESS_INSTRUCTIONS, createServer, createTools, FamilyFiError } from "../../mcp/familyfi-mcp.mjs";
+import { CLOUDFLARE_ACCESS_JWT_HEADER, type CloudflareAccessIdentity, verifyCloudflareAccessJwt } from "./cloudflare-access-jwt";
 import { refreshSession } from "./auth";
 import { decryptSecret, encryptSecret } from "./crypto";
 import { prisma } from "./db";
@@ -13,13 +13,13 @@ import { publishedAssistant } from "./tunnel/remote-access";
 
 /**
  * The MCP address at a route's assistant address: a second hostname on the household's own
- * Cloudflare Tunnel, behind its own Access application with Managed OAuth. Cloudflare signs Claude or
+ * Cloudflare Tunnel, behind its own Cloudflare Access application with Managed OAuth. Cloudflare signs Claude or
  * ChatGPT in there and forwards each call with a JWT; FamilyFi's own OAuth never runs, and the phone
  * gateway lets nothing but `POST /api/v1/mcp` through to it (src/server/tunnel/phone-gateway.ts).
  *
  * The JWT is the whole sign-in. `Authorization` is ignored, since it is Cloudflare's to use, and this
  * address never answers 401: that would send the assistant back into an OAuth sign-in Cloudflare
- * already did. A missing or bad JWT is 403 `access_invalid`.
+ * already did. A missing or bad JWT is 403 `cloudflare_access_invalid`.
  *
  * Each Cloudflare identity (the team and the token's `sub`) is linked once, through the `connect`
  * tool, to the rules-only or read-only agent a Connect an agent code pairs; FamilyFi keeps that
@@ -40,13 +40,13 @@ const bearers = new Map<string, { token: string; until: number }>();
 /** One renewal at a time per identity, so two calls at once never present the same refresh token. */
 const renewals = new Map<string, Promise<unknown>>();
 
-export function forgetAccessBearersForTests() {
+export function forgetCloudflareAccessBearersForTests() {
   bearers.clear();
   renewals.clear();
 }
 
 function denied(message: string) {
-  return jsonError(403, "access_invalid", message);
+  return jsonError(403, "cloudflare_access_invalid", message);
 }
 
 function serialised<T>(key: string, run: () => Promise<T>): Promise<T> {
@@ -75,27 +75,27 @@ function openRefresh(link: Link): string | null {
   }
 }
 
-function key(identity: AccessIdentity) {
+function key(identity: CloudflareAccessIdentity) {
   return { teamDomain_subject: { teamDomain: identity.teamDomain, subject: identity.subject } };
 }
 
 const ENDED = "FamilyFi ended this connection. Ask the person for a new pairing code from Connect an agent, with Rules only or Read only, then call connect.";
 
 /** Forgets an identity's link, and its bearer, once its agent can no longer sign in. */
-async function unlink(identity: AccessIdentity, deviceId: string) {
+async function unlink(identity: CloudflareAccessIdentity, deviceId: string) {
   bearers.delete(deviceId);
-  await prisma().accessIdentity.deleteMany({ where: { teamDomain: identity.teamDomain, subject: identity.subject, deviceId } });
+  await prisma().cloudflareAccessIdentity.deleteMany({ where: { teamDomain: identity.teamDomain, subject: identity.subject, deviceId } });
 }
 
 /**
  * The linked agent's bearer: the one held, or a new one from its refresh token, whose replacement is
  * stored before the new bearer is used. Null when the agent's sign-in has ended, which unlinks it.
  */
-function bearerFor(identity: AccessIdentity, deviceId: string, renew = false): Promise<string | null> {
+function bearerFor(identity: CloudflareAccessIdentity, deviceId: string, renew = false): Promise<string | null> {
   return serialised(`${identity.teamDomain} ${identity.subject}`, async () => {
     const held = bearers.get(deviceId);
     if (held && !renew && held.until - Date.now() > RENEW_MARGIN_MS) return held.token;
-    const link = await prisma().accessIdentity.findUnique({ where: key(identity) });
+    const link = await prisma().cloudflareAccessIdentity.findUnique({ where: key(identity) });
     if (!link || link.deviceId !== deviceId) return null;
     const refresh = openRefresh(link);
     const result = refresh ? await refreshSession(refresh, { tunnelled: true }) : null;
@@ -103,7 +103,7 @@ function bearerFor(identity: AccessIdentity, deviceId: string, renew = false): P
       await unlink(identity, deviceId);
       return null;
     }
-    await prisma().accessIdentity.update({ where: key(identity), data: sealRefresh(result.refreshToken) });
+    await prisma().cloudflareAccessIdentity.update({ where: key(identity), data: sealRefresh(result.refreshToken) });
     bearers.set(deviceId, { token: result.token, until: result.session.expiresAt.getTime() });
     return result.token;
   });
@@ -112,10 +112,10 @@ function bearerFor(identity: AccessIdentity, deviceId: string, renew = false): P
 /**
  * One MCP message at the assistant address. Every refusal is 403; see the module comment.
  */
-export async function serveAccessMcp(request: Request) {
+export async function serveCloudflareAccessMcp(request: Request) {
   const assistant = await publishedAssistant();
   if (!assistant) return denied("This address is not set up for assistants. Turn on Let assistants in for the route in Remote access.");
-  const verified = await verifyAccessJwt(request.headers.get(ACCESS_JWT_HEADER), assistant);
+  const verified = await verifyCloudflareAccessJwt(request.headers.get(CLOUDFLARE_ACCESS_JWT_HEADER), assistant);
   if (!verified.ok) return denied(verified.reason);
   const identity = verified.identity;
 
@@ -123,7 +123,7 @@ export async function serveAccessMcp(request: Request) {
   if (message instanceof Response) return message;
 
   const origin = publicOrigin(request);
-  const found = await prisma().accessIdentity.findUnique({ where: key(identity), select: { device: { select: { id: true, displayName: true, scope: true, revokedAt: true } } } });
+  const found = await prisma().cloudflareAccessIdentity.findUnique({ where: key(identity), select: { device: { select: { id: true, displayName: true, scope: true, revokedAt: true } } } });
   let device = found?.device && !found.device.revokedAt ? found.device : null;
   if (found && !device) await unlink(identity, found.device.id);
 
@@ -157,7 +157,7 @@ export async function serveAccessMcp(request: Request) {
       if (!claimed.ok) throw new FamilyFiError(claimed.message, { status: claimed.status, code: claimed.code });
       const joined = claimed.claim.device;
       try {
-        await prisma().accessIdentity.create({ data: { teamDomain: identity.teamDomain, subject: identity.subject, deviceId: joined.id, ...sealRefresh(claimed.claim.refreshToken) } });
+        await prisma().cloudflareAccessIdentity.create({ data: { teamDomain: identity.teamDomain, subject: identity.subject, deviceId: joined.id, ...sealRefresh(claimed.claim.refreshToken) } });
       } catch (error) {
         // Another call for the same identity connected first: this agent is not needed.
         await revokeDevice(joined.id);
@@ -185,10 +185,10 @@ export async function serveAccessMcp(request: Request) {
     },
   };
 
-  const all = createTools(connection, { remote: "access", settleMs: 5_000 });
+  const all = createTools(connection, { remote: "cloudflare-access", settleMs: 5_000 });
   // Until it connects, an assistant is shown every tool it could use from here, since a JSON answer
   // cannot tell it the list changed; each says to connect first. Once connected, connect is gone.
   const tools = device ? all.filter((tool) => tool.name !== "connect") : all.filter((tool) => tool.name !== "disconnect" && tool.write !== "full").map((tool) => ({ ...tool, connected: false }));
-  const server = createServer({ connection, tools, version: APP_VERSION, instructions: ACCESS_INSTRUCTIONS });
+  const server = createServer({ connection, tools, version: APP_VERSION, instructions: CLOUDFLARE_ACCESS_INSTRUCTIONS });
   return answerMessage(server, message);
 }

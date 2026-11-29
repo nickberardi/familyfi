@@ -281,7 +281,7 @@ describe("Cloudflare Access service tokens", () => {
       expect((await update(auth, id, { assistant: ASSISTANT })).status).toBe(200);
       expect((await update(auth, id, { edgeAuth: "none" })).status).toBe(200);
       expect((await route(auth, id)).route).not.toHaveProperty("assistant");
-      expect(await prisma().connectionEndpoint.findUniqueOrThrow({ where: { id } })).toMatchObject({ assistantUrl: null, accessTeamDomain: null, accessAud: null });
+      expect(await prisma().connectionEndpoint.findUniqueOrThrow({ where: { id } })).toMatchObject({ assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null });
     });
 
     it("refuses an assistant address on any other route, or one that is not an https hostname of its own", async () => {

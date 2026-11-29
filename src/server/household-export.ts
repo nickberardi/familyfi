@@ -225,7 +225,7 @@ const Config = z
       // A route that can't have one at all was refused just above.
       if (!endpoint.assistant || endpoint.kind !== RouteKind.own || endpoint.transport !== ConnectionTransport.cloudflare) continue;
       try {
-        assistantUpdate({ ...endpoint, assistantUrl: null, accessTeamDomain: null, accessAud: null }, endpoint.assistant);
+        assistantUpdate({ ...endpoint, assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null }, endpoint.assistant);
       } catch (error) {
         if (!(error instanceof EdgeAuthError)) throw error;
         issue(`A route's assistant address is not valid: ${error.message}`);
@@ -810,7 +810,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
         const data = {
           ...route,
           // Checked when the export was read, so this only normalises it.
-          ...assistantUpdate({ ...route, assistantUrl: null, accessTeamDomain: null, accessAud: null }, assistant ?? null),
+          ...assistantUpdate({ ...route, assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null }, assistant ?? null),
           enabled: endpoint.enabled && !missingToken,
           // A route the export no longer puts behind Access drops the token this install held for it.
           ...(endpoint.edgeAuth === EdgeAuth.none ? { edgeTokenCiphertext: null, edgeTokenIv: null, edgeTokenAuthTag: null } : {}),

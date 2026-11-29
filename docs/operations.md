@@ -204,7 +204,7 @@ FamilyFi another way.
 
 Claude and ChatGPT connect from their own cloud and never hold the phones' service token, so the
 route's Access application turns them away. To let them in without opening a public way past
-Access, give them a hostname of their own on the same tunnel, behind its own Access application
+Access, give them a hostname of their own on the same tunnel, behind its own Cloudflare Access application
 with **Managed OAuth**: Cloudflare signs the assistant in, and FamilyFi checks the JWT Cloudflare
 forwards. Phones and their service token are untouched.
 

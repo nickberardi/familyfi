@@ -771,7 +771,7 @@ function openRoute(now: number): Promise<OpenRoute | null> {
 
 /**
  * The assistant address of the route Remote access publishes, when that is an enabled route the
- * household runs with one set: the only place an Access JWT is read.
+ * household runs with one set: the only place a Cloudflare Access JWT is read.
  */
 export async function publishedAssistant(): Promise<Assistant | null> {
   const published = await publishedRoute();

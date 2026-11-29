@@ -503,11 +503,11 @@ points to Claude Desktop with the FamilyFi extension.
 
 ##### Behind Cloudflare Access
 
-An `own` `cloudflare` route behind Access may name an **assistant address** (`assistant` on
+An `own` `cloudflare` route behind Cloudflare Access may name an **assistant address** (`assistant` on
 `/connection/endpoints`: `url`, `teamDomain`, `aud`; administrators only, never in a manifest): a
-second hostname on the same tunnel and remote access port, behind its own Access application with
+second hostname on the same tunnel and remote access port, behind its own Cloudflare Access application with
 Managed OAuth. Cloudflare signs the assistant in there and forwards each call with
-`Cf-Access-Jwt-Assertion` ([`src/server/mcp-access.ts`](../src/server/mcp-access.ts)):
+`Cf-Access-Jwt-Assertion` ([`src/server/mcp-cloudflare-access.ts`](../src/server/mcp-cloudflare-access.ts)):
 
 - The phone gateway lets only `/api/v1/mcp` through at that hostname (`POST`, and `GET` for its
   405, since FamilyFi offers no stream), and marks it; FamilyFi's
@@ -515,8 +515,8 @@ Managed OAuth. Cloudflare signs the assistant in there and forwards each call wi
   Cloudflare's.
 - The JWT is the whole sign-in, checked against the team's keys
   (`https://<teamDomain>/cdn-cgi/access/certs`, RS256), its issuer `https://<teamDomain>`, the AUD
-  tag and its expiry ([`src/server/access-jwt.ts`](../src/server/access-jwt.ts)). `Authorization` is
-  ignored. A missing or bad JWT is 403 `access_invalid`; this address never answers 401, which would
+  tag and its expiry ([`src/server/cloudflare-access-jwt.ts`](../src/server/cloudflare-access-jwt.ts)). `Authorization` is
+  ignored. A missing or bad JWT is 403 `cloudflare_access_invalid`; this address never answers 401, which would
   send the assistant into a sign-in Cloudflare already did.
 - A Cloudflare identity (team and `sub`) not yet linked is shown the tools with a `connect` tool,
   which takes a Connect an agent code once: only an agent code with `agent:rulesOnly` or

@@ -128,8 +128,8 @@ async function buildHousehold() {
         edgeTokenAuthTag: SECRET_BYTES,
         edgeTokenVersion: 1,
         assistantUrl: "https://mcp.example.com",
-        accessTeamDomain: "household.cloudflareaccess.com",
-        accessAud: "a".repeat(64),
+        cloudflareAccessTeamDomain: "household.cloudflareaccess.com",
+        cloudflareAccessAud: "a".repeat(64),
         priority: 2,
       },
       { url: "https://quick-words.trycloudflare.com", kind: "quick", transport: "cloudflare", priority: 3 },
@@ -208,7 +208,7 @@ describe("household export", () => {
     expect(household.unifiKeyLastFour).toBe("abcd");
     expect(household).toMatchObject({ alertsRelayEnabled: false, alertsInstallId: "relay-install-1" });
     const protectedRoute = await prisma().connectionEndpoint.findUniqueOrThrow({ where: { url: "https://familyfi.example.com" } });
-    expect(protectedRoute).toMatchObject({ enabled: true, edgeTokenVersion: 1, assistantUrl: "https://mcp.example.com", accessTeamDomain: "household.cloudflareaccess.com", accessAud: "a".repeat(64) });
+    expect(protectedRoute).toMatchObject({ enabled: true, edgeTokenVersion: 1, assistantUrl: "https://mcp.example.com", cloudflareAccessTeamDomain: "household.cloudflareaccess.com", cloudflareAccessAud: "a".repeat(64) });
     expect(protectedRoute.edgeTokenCiphertext).not.toBeNull();
     expect(await prisma().account.findUnique({ where: { username: "stranger" } })).toBeNull();
   });

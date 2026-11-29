@@ -4,18 +4,18 @@ import { createPublicKey, verify, type KeyObject } from "node:crypto";
  * The JWT Cloudflare Access forwards with each request it lets through (`Cf-Access-Jwt-Assertion`),
  * checked the way Cloudflare asks: signed with one of the team's keys, issued by the team, for the
  * Access application's AUD tag, and not expired. FamilyFi reads it only at a route's assistant
- * address (src/server/mcp-access.ts), where it is the whole of the assistant's sign-in.
+ * address (src/server/mcp-cloudflare-access.ts), where it is the whole of the assistant's sign-in.
  *
  * The team's keys are fetched from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs` and
  * kept an hour. Cloudflare rotates them with notice, so a token signed with a key not yet seen fetches
  * them again, at most once a minute.
  */
 
-export const ACCESS_JWT_HEADER = "cf-access-jwt-assertion";
+export const CLOUDFLARE_ACCESS_JWT_HEADER = "cf-access-jwt-assertion";
 
-export type AccessIdentity = { teamDomain: string; subject: string; email: string | null };
+export type CloudflareAccessIdentity = { teamDomain: string; subject: string; email: string | null };
 
-export type AccessJwtResult = { ok: true; identity: AccessIdentity } | { ok: false; reason: string };
+export type CloudflareAccessJwtResult = { ok: true; identity: CloudflareAccessIdentity } | { ok: false; reason: string };
 
 const KEYS_TTL_MS = 60 * 60_000;
 const REFETCH_MS = 60_000;
@@ -30,7 +30,7 @@ const lastFetch = new Map<string, number>();
 let fetchKeys: (url: string) => Promise<Response> = (url) => fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: "error" });
 
 /** For tests: answer the keys fetch, and forget every key fetched so far. */
-export function setAccessKeysFetchForTests(fetcher: ((url: string) => Promise<Response>) | null) {
+export function setCloudflareAccessKeysFetchForTests(fetcher: ((url: string) => Promise<Response>) | null) {
   fetchKeys = fetcher ?? ((url) => fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: "error" }));
   teams.clear();
   lastFetch.clear();
@@ -84,8 +84,8 @@ function part(segment: string): Record<string, unknown> | null {
   }
 }
 
-/** Checks one Access JWT for this team and application; the identity is the team and the token's `sub`. */
-export async function verifyAccessJwt(token: string | null | undefined, expected: { teamDomain: string; aud: string }, now = Date.now()): Promise<AccessJwtResult> {
+/** Checks one Cloudflare Access JWT for this team and application; the identity is the team and the token's `sub`. */
+export async function verifyCloudflareAccessJwt(token: string | null | undefined, expected: { teamDomain: string; aud: string }, now = Date.now()): Promise<CloudflareAccessJwtResult> {
   const segments = (token ?? "").trim().split(".");
   if (segments.length !== 3 || segments.some((segment) => !/^[A-Za-z0-9_-]+$/.test(segment))) return { ok: false, reason: "No Cloudflare Access token came with this request." };
   const [headerPart, payloadPart, signaturePart] = segments;
@@ -101,7 +101,7 @@ export async function verifyAccessJwt(token: string | null | undefined, expected
   }
   if (payload.iss !== `https://${expected.teamDomain}`) return { ok: false, reason: "The Cloudflare Access token is from another team." };
   const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-  if (!audiences.includes(expected.aud)) return { ok: false, reason: "The Cloudflare Access token is for another Access application." };
+  if (!audiences.includes(expected.aud)) return { ok: false, reason: "The Cloudflare Access token is for another Cloudflare Access application." };
   const seconds = now / 1000;
   if (typeof payload.exp !== "number" || payload.exp <= seconds) return { ok: false, reason: "The Cloudflare Access token has expired." };
   if (typeof payload.nbf === "number" && payload.nbf > seconds + SKEW_S) return { ok: false, reason: "The Cloudflare Access token is not valid yet." };

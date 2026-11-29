@@ -1,6 +1,6 @@
 import { createSign, generateKeyPairSync, type KeyObject } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { setAccessKeysFetchForTests, verifyAccessJwt } from "@/server/access-jwt";
+import { setCloudflareAccessKeysFetchForTests, verifyCloudflareAccessJwt } from "@/server/cloudflare-access-jwt";
 
 const TEAM = "household.cloudflareaccess.com";
 const AUD = "c".repeat(64);
@@ -28,18 +28,18 @@ describe("Cloudflare Access JWTs", () => {
   beforeEach(() => {
     served = [jwk(first.publicKey, "one")];
     fetches = [];
-    setAccessKeysFetchForTests(async (url) => {
+    setCloudflareAccessKeysFetchForTests(async (url) => {
       fetches.push(url);
       return Response.json({ keys: served, public_cert: { kid: "one", cert: "ignored" } });
     });
   });
-  afterEach(() => setAccessKeysFetchForTests(null));
+  afterEach(() => setCloudflareAccessKeysFetchForTests(null));
 
   it("accepts a token signed by the team for the application, naming who signed in", async () => {
-    expect(await verifyAccessJwt(sign(), EXPECTED, NOW)).toEqual({ ok: true, identity: { teamDomain: TEAM, subject: "person-1", email: "parent@example.com" } });
+    expect(await verifyCloudflareAccessJwt(sign(), EXPECTED, NOW)).toEqual({ ok: true, identity: { teamDomain: TEAM, subject: "person-1", email: "parent@example.com" } });
     expect(fetches).toEqual([`https://${TEAM}/cdn-cgi/access/certs`]);
     // A single audience string is read the same as a list.
-    expect((await verifyAccessJwt(sign({ aud: AUD }), EXPECTED, NOW)).ok).toBe(true);
+    expect((await verifyCloudflareAccessJwt(sign({ aud: AUD }), EXPECTED, NOW)).ok).toBe(true);
   });
 
   it.each([
@@ -56,42 +56,42 @@ describe("Cloudflare Access JWTs", () => {
     ["HS256", sign({}, { header: { alg: "HS256" } })],
     ["alg none", sign({}, { header: { alg: "none" } })],
   ])("refuses %s", async (_name, token) => {
-    expect((await verifyAccessJwt(token, EXPECTED, NOW)).ok).toBe(false);
+    expect((await verifyCloudflareAccessJwt(token, EXPECTED, NOW)).ok).toBe(false);
   });
 
   it("tolerates a minute of clock difference for nbf and iat", async () => {
-    expect((await verifyAccessJwt(sign({ nbf: Math.floor(NOW / 1000) + 30, iat: Math.floor(NOW / 1000) + 30 }), EXPECTED, NOW)).ok).toBe(true);
+    expect((await verifyCloudflareAccessJwt(sign({ nbf: Math.floor(NOW / 1000) + 30, iat: Math.floor(NOW / 1000) + 30 }), EXPECTED, NOW)).ok).toBe(true);
   });
 
   it("keeps the team's keys an hour, and fetches a new key's at most once a minute", async () => {
-    expect((await verifyAccessJwt(sign(), EXPECTED, NOW)).ok).toBe(true);
-    expect((await verifyAccessJwt(sign(), EXPECTED, NOW + 30 * 60_000)).ok).toBe(true);
+    expect((await verifyCloudflareAccessJwt(sign(), EXPECTED, NOW)).ok).toBe(true);
+    expect((await verifyCloudflareAccessJwt(sign(), EXPECTED, NOW + 30 * 60_000)).ok).toBe(true);
     expect(fetches).toHaveLength(1);
 
     // Cloudflare rotates in a new key: a token signed with it fetches the keys again.
     served = [jwk(first.publicKey, "one"), jwk(second.publicKey, "two")];
-    expect((await verifyAccessJwt(sign({}, { kid: "two", key: second.privateKey }), EXPECTED, NOW + 30 * 60_000)).ok).toBe(true);
+    expect((await verifyCloudflareAccessJwt(sign({}, { kid: "two", key: second.privateKey }), EXPECTED, NOW + 30 * 60_000)).ok).toBe(true);
     expect(fetches).toHaveLength(2);
 
     // An unknown key within the minute does not fetch again.
-    expect((await verifyAccessJwt(sign({}, { kid: "three" }), EXPECTED, NOW + 30 * 60_000 + 10_000)).ok).toBe(false);
+    expect((await verifyCloudflareAccessJwt(sign({}, { kid: "three" }), EXPECTED, NOW + 30 * 60_000 + 10_000)).ok).toBe(false);
     expect(fetches).toHaveLength(2);
 
     // After an hour the keys are fetched afresh.
-    expect((await verifyAccessJwt(sign(), EXPECTED, NOW + 2 * 3600_000)).ok).toBe(true);
+    expect((await verifyCloudflareAccessJwt(sign(), EXPECTED, NOW + 2 * 3600_000)).ok).toBe(true);
     expect(fetches).toHaveLength(3);
   });
 
   it("refuses when the team's keys cannot be fetched, saying so, and asks again at most once a minute", async () => {
     let tries = 0;
-    setAccessKeysFetchForTests(async () => {
+    setCloudflareAccessKeysFetchForTests(async () => {
       tries += 1;
       return new Response("down", { status: 503 });
     });
-    expect(await verifyAccessJwt(sign(), EXPECTED, NOW)).toEqual({ ok: false, reason: expect.stringContaining("could not read the team's keys") });
-    expect((await verifyAccessJwt(sign(), EXPECTED, NOW + 10_000)).ok).toBe(false);
+    expect(await verifyCloudflareAccessJwt(sign(), EXPECTED, NOW)).toEqual({ ok: false, reason: expect.stringContaining("could not read the team's keys") });
+    expect((await verifyCloudflareAccessJwt(sign(), EXPECTED, NOW + 10_000)).ok).toBe(false);
     expect(tries).toBe(1);
-    expect((await verifyAccessJwt(sign(), EXPECTED, NOW + 61_000)).ok).toBe(false);
+    expect((await verifyCloudflareAccessJwt(sign(), EXPECTED, NOW + 61_000)).ok).toBe(false);
     expect(tries).toBe(2);
   });
 });
