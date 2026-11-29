@@ -9,7 +9,7 @@ import { ASKS_CARD_COPY, HOUSE_AREA_COPY, HOUSE_RADIUS_DEFAULT_METERS, houseArea
 import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
 import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole } from "@/lib/settings-writes";
 import { lastSweepAt, relativeSweep } from "@/lib/sync-copy";
-import { HOUSE_RADIUS_DEFAULT_METERS, type HouseArea } from "@/lib/house-area";
+import type { HouseArea } from "@/lib/house-area";
 import type { Account, Group, SyncStatus, UnifiSettings } from "@/lib/types";
 
 import { AddMemberField } from "./AddMemberField";

@@ -21,7 +21,6 @@ export function houseArea(row: { houseLatitude: number | null; houseLongitude: n
   return { latitude: row.houseLatitude, longitude: row.houseLongitude, radiusMeters: row.houseRadiusMeters };
 }
 
-/** The size a house area starts at when nothing says otherwise. */
 // Kept with the card's copy, so the shared card reads it without zod (the apps' import boundary).
 export { HOUSE_RADIUS_DEFAULT_METERS };
 
