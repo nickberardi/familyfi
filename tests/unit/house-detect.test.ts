@@ -52,6 +52,9 @@ describe("which house a device is at", () => {
     // A narrower one inside a range is that house's, and so is one address.
     expect(detectHouse({ houses, wifiSubnet: "10.2.20.128/25", fallback: "town" })).toEqual({ houseId: "lake", by: "network" });
     expect(detectHouse({ houses, wifiSubnet: "10.2.20.7", fallback: "town" })).toEqual({ houseId: "lake", by: "network" });
+    // A range written without its prefix holds nothing.
+    const bare = [{ ...TOWN, subnets: ["10.1.2.0"] }, LAKE];
+    expect(detectHouse({ houses: bare, wifiSubnet: "10.1.2.0/24", fallback: "lake" })).toEqual({ houseId: "lake", by: "fallback" });
   });
 
   it("passes the Wi-Fi name and network steps while any house is unknown or has nothing to compare", () => {

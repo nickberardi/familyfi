@@ -23,7 +23,7 @@ export const HOUSES_COPY = {
   showMain: "Show main house",
   /** Closes the notice Add a house ends with. */
   done: "Done",
-  /** The Houses row that opens the location note while this device may not use its location. */
+  /** The Houses row that opens the location note, with two or more houses, while this device may not use its location. */
   location: "Use location",
   locationSub: "Show the house you’re at even when its network can’t tell.",
 } as const;
