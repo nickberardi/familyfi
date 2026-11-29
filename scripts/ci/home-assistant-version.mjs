@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Raises the Home Assistant app (home-assistant/familyfi/config.yaml) and the integration
-// (custom_components/familyfi/manifest.json) to a FamilyFi release, such as 2.1.0: Home Assistant
-// offers an app update when its version changes, and the Marketplace wants the integration's
-// version to match the release. Used by .github/workflows/home-assistant-app.yml.
+// Raises the Home Assistant app (home-assistant/familyfi/config.yaml) to a promoted FamilyFi
+// release, such as 2.1.0, once its image is pushed: Home Assistant offers an app update when the
+// version changes. The integration's manifest moves with package.json before the tag instead
+// (tests/unit/home-assistant-version.test.ts). Used by .github/workflows/home-assistant-app.yml.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +19,3 @@ const text = fs.readFileSync(config, "utf8");
 if (!/^version: ".*"$/m.test(text)) throw new Error(`${config} has no version line`);
 fs.writeFileSync(config, text.replace(/^version: ".*"$/m, `version: "${version}"`));
 
-const manifest = path.join(root, "custom_components/familyfi/manifest.json");
-const json = JSON.parse(fs.readFileSync(manifest, "utf8"));
-json.version = version;
-fs.writeFileSync(manifest, JSON.stringify(json, null, 2) + "\n");

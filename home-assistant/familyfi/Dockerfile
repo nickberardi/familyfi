@@ -10,7 +10,6 @@ RUN apt-get update \
   && rm -rf /var/lib/postgresql/18/main /etc/postgresql/18/main \
   && /usr/lib/postgresql/18/bin/postgres --version
 COPY --chmod=755 run.sh /usr/local/bin/familyfi-ha
-COPY --chmod=755 dump.sh /usr/local/bin/familyfi-ha-dump
 # FamilyFi's settings and keys live in Home Assistant's storage for the app, which backups keep.
 RUN rm -rf /var/lib/familyfi/data && ln -s /data/familyfi /var/lib/familyfi/data
 ENV FAMILYFI_HOME_ASSISTANT_APP=1 \

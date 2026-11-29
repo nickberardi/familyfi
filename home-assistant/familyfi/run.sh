@@ -5,7 +5,6 @@ set -eu
 
 PG_BIN=/usr/lib/postgresql/18/bin
 PG_DATA=/data/postgres
-DUMP=/data/familyfi-database.dump
 PASSWORD_FILE=/data/postgres-password
 
 mkdir -p /data/familyfi
@@ -19,9 +18,8 @@ export POSTGRES_PASSWORD
 
 as_postgres() { gosu postgres "$@"; }
 
-# Written only once the database is created and any restore has finished: a start interrupted
-# before then (or a failed restore) begins again from scratch, so the backup's dump is never
-# mistaken for applied, and never overwritten by a half-restored database's dump.
+# Written only once the database is created: a first start interrupted before then begins again
+# from scratch. A restored backup brings the stopped database files, marker included.
 READY="$PG_DATA/familyfi-ready"
 app=""
 stop_database() { as_postgres "$PG_BIN/pg_ctl" -D "$PG_DATA" -m fast -w stop >/dev/null 2>&1 || true; }
@@ -56,15 +54,6 @@ as_postgres "$PG_BIN/pg_ctl" -D "$PG_DATA" -w -t 120 -o "-c listen_addresses=127
 export PGPASSWORD="$POSTGRES_PASSWORD"
 if [ "$fresh" = 1 ]; then
   as_postgres "$PG_BIN/createdb" -h 127.0.0.1 -U familyfi familyfi
-  # A restored backup brings its dump and leaves the live files out: start from the dump.
-  if [ -s "$DUMP" ]; then
-    echo "Restoring FamilyFi's database from the backup's dump"
-    if ! "$PG_BIN/pg_restore" -h 127.0.0.1 -U familyfi -d familyfi --no-owner --exit-on-error "$DUMP"; then
-      echo "Restoring FamilyFi's database failed; the backup's dump is kept, and the next start tries again" >&2
-      stop_database
-      exit 1
-    fi
-  fi
   touch "$READY"
 fi
 unset PGPASSWORD

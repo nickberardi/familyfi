@@ -27,12 +27,9 @@ ports_description:
   7001/tcp: FamilyFi web app and the FamilyFi app on your home network
   7002/tcp: Remote access, for a route you set up in Pair Device
 webui: "http://[HOST]:[PORT:7001]"
-# A running database can't be copied safely: before each backup FamilyFi writes a dump of it,
-# and the backup leaves the live files out. Restoring starts the database again from that dump.
-backup: hot
-backup_pre: /usr/local/bin/familyfi-ha-dump
-backup_exclude:
-  - postgres
-  - postgres/**
+# A running database can't be copied safely, so Home Assistant stops the app for each backup
+# (seconds for a household's database) and copies its stopped files. The gateway keeps every rule
+# in force meanwhile; a pause or allowance that ends during the backup ends when FamilyFi is back.
+backup: cold
 options: {}
 schema: {}

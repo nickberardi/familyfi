@@ -19,6 +19,13 @@ describe("updaterSettings", () => {
     expect(updaterSettings({}, file)).toEqual({ url: "http://watchtower:8080", token: "secret" });
     expect(updaterSettings({ FAMILYFI_UPDATER_URL: "http://192.0.2.5:8080/" }, file)).toEqual({ url: "http://192.0.2.5:8080", token: "secret" });
   });
+
+  it("is nothing inside the Home Assistant app, which Home Assistant updates", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "familyfi-updater-"));
+    const file = path.join(dir, "token");
+    writeFileSync(file, "secret\n");
+    expect(updaterSettings({ FAMILYFI_HOME_ASSISTANT_APP: "1" }, file)).toBeNull();
+  });
 });
 
 describe("backupFailureSince", () => {

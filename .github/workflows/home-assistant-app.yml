@@ -91,15 +91,19 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
-          # A PR opened with GITHUB_TOKEN starts no workflows, so its checks would never run.
-          # RELEASE_PR_TOKEN (contents and pull requests: write) lets them, as in cloudflared.yml.
+          # A PR opened with GITHUB_TOKEN starts no workflows, so main's required checks would never
+          # run and it could never merge: this PR needs RELEASE_PR_TOKEN (contents and pull requests: write).
           token: ${{ secrets.RELEASE_PR_TOKEN || github.token }}
       - uses: ./.github/actions/runner-cleanup
       - name: Open a PR raising the app and the integration to the release
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
           TAG: ${{ inputs.tag }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::RELEASE_PR_TOKEN is not set: the app's version PR would never run its checks"
+            exit 1
+          fi
           version="${TAG#v}"
           pulls="https://api.github.com/repos/$GITHUB_REPOSITORY/pulls"
           api() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
@@ -119,5 +123,10 @@ jobs:
           git commit -am "Offer FamilyFi $version in Home Assistant"
           git push --force origin "$branch"
           body="Raises the Home Assistant app and the FamilyFi integration to $version, now on :latest. The app's image for $version is built and pushed. Once this merges, Home Assistant offers the update."
-          jq -n --arg head "$branch" --arg title "Offer FamilyFi $version in Home Assistant" --arg body "$body" \
-            '{base: "main", head: $head, title: $title, body: $body}' | api -X POST --data @- "$pulls" >/dev/null
+          node_id="$(jq -n --arg head "$branch" --arg title "Offer FamilyFi $version in Home Assistant" --arg body "$body" \
+            '{base: "main", head: $head, title: $title, body: $body}' | api -X POST --data @- "$pulls" | jq -r .node_id)"
+          # It merges itself once main's required checks pass, as Dependabot's PRs do.
+          jq -n --arg id "$node_id" \
+            '{query: "mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }", variables: {id: $id}}' \
+            | api -X POST --data @- https://api.github.com/graphql | jq -e '.errors == null' >/dev/null \
+            || echo "::warning::Could not turn on auto-merge for $branch; merge it once its checks pass" 

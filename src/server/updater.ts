@@ -65,9 +65,11 @@ export type UpdaterSettings = { url: string; token: string };
 /**
  * The token and where Watchtower answers, or null without a token: outside the release image, or
  * when the updater volume is not mounted. `FAMILYFI_UPDATER_URL` points at a Watchtower that is
- * not the Compose service.
+ * not the Compose service. Inside the Home Assistant app (`home-assistant/familyfi`) Home Assistant
+ * installs updates, so there is no Watchtower to ask, and no token goes to a host of that name.
  */
 export function updaterSettings(source: Record<string, string | undefined> = process.env, file = tokenFile): UpdaterSettings | null {
+  if (source["FAMILYFI_HOME_ASSISTANT_APP"] === "1") return null;
   let token: string;
   try {
     // A runtime path outside the app; without the comment Turbopack traces the whole repository into the image.

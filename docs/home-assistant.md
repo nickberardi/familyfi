@@ -29,9 +29,10 @@ does. Phones on the home network pair with it as they would with any FamilyFi.
 installs it from **Settings → Updates**. FamilyFi's own installer (Watchtower) is not part of the
 app.
 
-**Backups.** Home Assistant's backups include the app. Before each one, FamilyFi writes a dump of its
-database, which the backup keeps in place of the live database files. Restoring a backup starts the
-database again from that dump.
+**Backups.** Home Assistant's backups include the app. Home Assistant stops FamilyFi for the few
+seconds a backup takes, so its database is copied whole; the gateway keeps every rule in force
+meanwhile. Restoring a backup brings the household back as it was then, and signs Home Assistant out
+of FamilyFi if it renewed its sign-in since: paste a new code when Home Assistant asks.
 
 ## Install the integration
 
