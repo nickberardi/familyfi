@@ -376,10 +376,10 @@ function segment(value) {
  * The tools. Each wraps routes the agent guide already documents; `write` tools are listed only to
  * the scopes that allow them, and FamilyFi checks the scope on every call regardless. `remote` is the
  * MCP address, where the connection is the caller's own sign-in: it has no connect or disconnect.
- * `remote: "access"` is the MCP address at a route's assistant address, where Cloudflare Access signs
+ * `remote: "cloudflare-access"` is the MCP address at a route's assistant address, where Cloudflare Access signs
  * the assistant in and FamilyFi links it to an agent once, so it keeps connect and disconnect.
  * @param {Pick<ReturnType<typeof createConnection>, "describe" | "request"> & Partial<ReturnType<typeof createConnection>>} connection
- * @param {{ settleMs?: number, pollMs?: number, remote?: boolean | "access" }} [options]
+ * @param {{ settleMs?: number, pollMs?: number, remote?: boolean | "cloudflare-access" }} [options]
  */
 export function createTools(connection, options = {}) {
   const settleMs = options.settleMs ?? 15_000;
@@ -635,7 +635,7 @@ Errors: agent_scope means this connection may not do that, so the person does it
  * What an assistant at a route's assistant address is told: Cloudflare Access signed it in, and it
  * connects to FamilyFi once with a Rules only or Read only pairing code.
  */
-export const ACCESS_INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
+export const CLOUDFLARE_ACCESS_INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
 Call household first: it says whether you are connected, which adult you act for, your scope, and the household time zone; use it for every time you read or write.
 If you are not connected, ask the person for a pairing code from Connect an agent in the FamilyFi web app, with Rules only or Read only, then call connect with it. You connect once; it lasts until the person disconnects or revokes it.
 Confirm with the person before you block or unblock someone, pause or allow a rule, or switch one: say who it affects and until when. Prefer the smallest change and offer to undo it.

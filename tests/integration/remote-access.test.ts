@@ -388,7 +388,7 @@ describe("remote access", () => {
       });
     try {
       const route = await prisma().connectionEndpoint.create({
-        data: { url: "https://home.example.com", transport: "cloudflare", trustMode: "system", enabled: false, assistantUrl: "https://mcp.example.com", accessTeamDomain: "household.cloudflareaccess.com", accessAud: "a".repeat(64) },
+        data: { url: "https://home.example.com", transport: "cloudflare", trustMode: "system", enabled: false, assistantUrl: "https://mcp.example.com", cloudflareAccessTeamDomain: "household.cloudflareaccess.com", cloudflareAccessAud: "a".repeat(64) },
       });
       expect((await put({ mode: "named", endpointId: route.id })).status).toBe(200);
       resetRouteCheckForTests();

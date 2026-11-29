@@ -368,7 +368,7 @@
         "trust"
       ]
     },
-    "tests/unit/access-jwt.test.ts": {
+    "tests/unit/cloudflare-access-jwt.test.ts": {
       "categories": [
         "trust",
         "sessions"
@@ -875,7 +875,7 @@
         "sessions"
       ]
     },
-    "tests/integration/mcp-access.test.ts": {
+    "tests/integration/mcp-cloudflare-access.test.ts": {
       "categories": [
         "pairing",
         "sessions",

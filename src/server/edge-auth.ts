@@ -130,26 +130,26 @@ export async function recordDelivered(deviceId: string, credentials: readonly Ed
 }
 
 /**
- * Where Claude or ChatGPT reach the MCP address on a route behind Access: a second hostname on the
- * household's own tunnel, behind its own Access application with Managed OAuth. Cloudflare signs the
+ * Where Claude or ChatGPT reach the MCP address on a route behind Cloudflare Access: a second hostname on the
+ * household's own tunnel, behind its own Cloudflare Access application with Managed OAuth. Cloudflare signs the
  * assistant in and forwards a JWT, which FamilyFi checks against the team's keys and the AUD tag
- * (src/server/access-jwt.ts). None of the three is a secret, and phones are never told any of them.
+ * (src/server/cloudflare-access-jwt.ts). None of the three is a secret, and phones are never told any of them.
  */
 export type Assistant = { url: string; teamDomain: string; aud: string };
 
-type AssistantColumns = Pick<ConnectionEndpoint, "assistantUrl" | "accessTeamDomain" | "accessAud">;
+type AssistantColumns = Pick<ConnectionEndpoint, "assistantUrl" | "cloudflareAccessTeamDomain" | "cloudflareAccessAud">;
 
 const TEAM_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const AUD_TAG = /^[0-9a-f]{64}$/;
 
 /** The route's assistant address, team domain and AUD tag, or null when none is set. */
 export function routeAssistant(route: AssistantColumns): Assistant | null {
-  if (!route.assistantUrl || !route.accessTeamDomain || !route.accessAud) return null;
-  return { url: route.assistantUrl, teamDomain: route.accessTeamDomain, aud: route.accessAud };
+  if (!route.assistantUrl || !route.cloudflareAccessTeamDomain || !route.cloudflareAccessAud) return null;
+  return { url: route.assistantUrl, teamDomain: route.cloudflareAccessTeamDomain, aud: route.cloudflareAccessAud };
 }
 
 /** `team`, `team.cloudflareaccess.com` or its https address, as `team.cloudflareaccess.com`; null when it is none of those. */
-export function accessTeamDomain(raw: string): string | null {
+export function cloudflareAccessTeamDomain(raw: string): string | null {
   let value = raw.trim().toLowerCase().replace(/\/+$/, "");
   if (value.startsWith("https://")) value = value.slice("https://".length);
   const label = value.endsWith(".cloudflareaccess.com") ? value.slice(0, -".cloudflareaccess.com".length) : value;
@@ -175,7 +175,7 @@ export function assistantUpdate(
   route: Pick<ConnectionEndpoint, "kind" | "transport" | "url"> & AssistantColumns,
   input: Assistant | null | undefined,
 ): Partial<AssistantColumns> {
-  if (input === null) return { assistantUrl: null, accessTeamDomain: null, accessAud: null };
+  if (input === null) return { assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null };
   const current = routeAssistant(route);
   if (input === undefined && !current) return {};
   if (!canUseAccess(route)) {
@@ -188,9 +188,9 @@ export function assistantUpdate(
   const url = assistantOrigin(input.url);
   if (!url) throw new EdgeAuthError(400, "invalid_request", "The assistant address must be an https address with no path, such as https://mcp.example.com.");
   if (new URL(url).host === new URL(route.url).host) throw new EdgeAuthError(400, "invalid_request", "The assistant address must be a different hostname from the route's own.");
-  const teamDomain = accessTeamDomain(input.teamDomain);
+  const teamDomain = cloudflareAccessTeamDomain(input.teamDomain);
   if (!teamDomain) throw new EdgeAuthError(400, "invalid_request", "The team domain is your Cloudflare Zero Trust team, such as example.cloudflareaccess.com.");
   const aud = input.aud.trim().toLowerCase();
-  if (!AUD_TAG.test(aud)) throw new EdgeAuthError(400, "invalid_request", "The AUD tag is the 64-character Application Audience tag on the Access application's overview.");
-  return { assistantUrl: url, accessTeamDomain: teamDomain, accessAud: aud };
+  if (!AUD_TAG.test(aud)) throw new EdgeAuthError(400, "invalid_request", "The AUD tag is the 64-character Application Audience tag on the Cloudflare Access application's overview.");
+  return { assistantUrl: url, cloudflareAccessTeamDomain: teamDomain, cloudflareAccessAud: aud };
 }

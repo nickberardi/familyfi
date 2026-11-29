@@ -3269,7 +3269,7 @@ paths:
         At the published route's assistant address (`RouteAssistant`), Cloudflare Access signs the
         assistant in instead (Managed OAuth), and this is the only path served there (GET still answers 405). The
         `Cf-Access-Jwt-Assertion` header is the whole sign-in: `Authorization` is ignored, a missing
-        or invalid JWT is 403 `access_invalid`, and the answer is never 401. A Cloudflare identity
+        or invalid JWT is 403 `cloudflare_access_invalid`, and the answer is never 401. A Cloudflare identity
         (team and `sub`) not yet linked sees the `connect` tool, which takes a Connect an agent code
         with Rules only or Read only once and pairs an agent for that identity; every tool then calls
         this API as that agent until `disconnect` or the agent is revoked. Added in API 2.2.0.
@@ -3907,7 +3907,7 @@ components:
       properties:
         url: { type: string, format: uri, description: "An https address with no path, on a different hostname from the route's own, such as https://mcp.example.com." }
         teamDomain: { type: string, description: "The Cloudflare Zero Trust team domain, `<team>.cloudflareaccess.com`. A bare team name or its https address is accepted on write and stored this way." }
-        aud: { type: string, pattern: "^[0-9a-f]{64}$", description: "The Access application's Application Audience (AUD) tag, lower-case on read." }
+        aud: { type: string, pattern: "^[0-9a-f]{64}$", description: "The Cloudflare Access application's Application Audience (AUD) tag, lower-case on read." }
     ConnectionEndpointWrite:
       type: object
       additionalProperties: false

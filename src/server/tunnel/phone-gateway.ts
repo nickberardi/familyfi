@@ -36,7 +36,7 @@ export function allowedThroughTunnel(url: string | undefined): boolean {
 }
 
 /**
- * A route's assistant address (src/server/mcp-access.ts) serves the MCP address and nothing else:
+ * A route's assistant address (src/server/mcp-cloudflare-access.ts) serves the MCP address and nothing else:
  * Cloudflare Access signs the assistant in there with Managed OAuth, so FamilyFi's own OAuth
  * discovery and sign-in, and every other route, would only compete with it. GET passes too, for the
  * 405 that tells an MCP client there is no stream to open.

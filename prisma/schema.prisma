@@ -214,12 +214,12 @@ model ConnectionEndpoint {
   edgeTokenVersion           Int      @default(0)
   edgeTokenRotatedAt         DateTime? @db.Timestamptz(3)
   /// An `own` Cloudflare route's assistant address: a second hostname on the household's tunnel,
-  /// behind its own Access application with Managed OAuth, where Claude or ChatGPT reach the MCP
+  /// behind its own Cloudflare Access application with Managed OAuth, where Claude or ChatGPT reach the MCP
   /// address. The team domain (`<team>.cloudflareaccess.com`) and the application's AUD tag check the
   /// JWT Cloudflare forwards. All three are set together or not at all, and none is a secret.
   assistantUrl               String?
-  accessTeamDomain           String?
-  accessAud                  String?
+  cloudflareAccessTeamDomain           String?
+  cloudflareAccessAud                  String?
   /// Evidence the route works, since it was last published or changed: the last request that
   /// came in through it, and FamilyFi's own last check of it from home.
   reachedAt                  DateTime? @db.Timestamptz(3)
@@ -276,13 +276,13 @@ model PairedDevice {
   pushRegistration PushRegistration?
   alertEvents     AlertEvent[]
   asks            Ask[]
-  accessIdentity  AccessIdentity?
+  cloudflareAccessIdentity  CloudflareAccessIdentity?
 }
 
-/// A Cloudflare identity at the assistant address (src/server/mcp-access.ts), linked once to the
+/// A Cloudflare identity at the assistant address (src/server/mcp-cloudflare-access.ts), linked once to the
 /// rules-only or read-only agent its `connect` paired. The agent's refresh token is encrypted with
 /// FAMILYFI_ENCRYPTION_KEY and never served; revoking the agent deletes the link.
-model AccessIdentity {
+model CloudflareAccessIdentity {
   teamDomain             String
   subject                String
   deviceId               String       @unique

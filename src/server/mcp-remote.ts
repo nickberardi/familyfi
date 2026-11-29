@@ -10,7 +10,7 @@ import { prisma } from "./db";
 import { jsonError } from "./http";
 import { callOwnApi } from "./loopback";
 import { claimInviteFrom } from "./pairing";
-import { atAssistantAddress, serveAccessMcp } from "./mcp-access";
+import { atAssistantAddress, serveCloudflareAccessMcp } from "./mcp-cloudflare-access";
 
 /**
  * FamilyFi's MCP address, for an assistant that connects from its own cloud (Claude, ChatGPT, Grok
@@ -249,8 +249,8 @@ function tokens(accessToken: string, refreshToken: string) {
  * tool calls the API as that agent, through the same guards a call from outside meets.
  */
 export async function serveMcp(request: Request) {
-  // At a route's assistant address Cloudflare Access is the sign-in; see src/server/mcp-access.ts.
-  if (atAssistantAddress(request)) return serveAccessMcp(request);
+  // At a route's assistant address Cloudflare Access is the sign-in; see src/server/mcp-cloudflare-access.ts.
+  if (atAssistantAddress(request)) return serveCloudflareAccessMcp(request);
   const origin = publicOrigin(request);
   if (!request.headers.get("authorization")?.toLowerCase().startsWith("bearer ")) return unauthorized(origin, "Sign in to FamilyFi with a pairing code from Connect an agent.");
   const { session, error } = await requireSession(request);

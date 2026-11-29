@@ -156,7 +156,7 @@ export function RemoteAccessCard({
     const go = await askConfirm({
       title: "Turn off Cloudflare Access for this route?",
       message: route.assistant
-        ? "Phones stop sending the token and assistants are no longer let in, so remove the Access applications in Cloudflare too, or they turn phones away."
+        ? "Phones stop sending the token and assistants are no longer let in, so remove the Cloudflare Access applications too, or they turn phones away."
         : "Phones stop sending the token, so remove the Access application in Cloudflare too, or it turns them away.",
       confirmLabel: "Turn off Access",
       destructive: true,

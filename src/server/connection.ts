@@ -150,13 +150,13 @@ async function revokeCompanions(id: string, db: Db, now: Date) {
 
 /**
  * A revoked device gets no more alerts, and an agent no Cloudflare identity: revoking keeps its record,
- * so its push registration, waiting alerts and Access link are deleted here rather than by the
+ * so its push registration, waiting alerts and Cloudflare Access link are deleted here rather than by the
  * record's cascade.
  */
 async function forgetRevoked(ids: string[], db: Db) {
   await db.alertEvent.deleteMany({ where: { deviceId: { in: ids } } });
   await db.pushRegistration.deleteMany({ where: { deviceId: { in: ids } } });
-  await db.accessIdentity.deleteMany({ where: { deviceId: { in: ids } } });
+  await db.cloudflareAccessIdentity.deleteMany({ where: { deviceId: { in: ids } } });
 }
 
 /** Hands what a device paired to the device that paired it, so deleting its record keeps them under their ancestors. */
