@@ -18,6 +18,7 @@
  * state file, for a second household.
  */
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { homedir, hostname } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -28,8 +29,18 @@ export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "202
 
 /** Renew the bearer this long before it lapses. */
 const RENEW_MARGIN_MS = 60_000;
-/** A lock older than this was left by a process that died mid-refresh. */
-const STALE_LOCK_MS = 30_000;
+/**
+ * A lock is taken from its holder only once that process has gone, or (a holder that stopped
+ * without exiting) after this long. Never sooner: a copy whose refresh is still on its way, on a
+ * laptop that slept mid-request, would come back to a pairing the other copy's refresh had replaced.
+ */
+const ABANDONED_LOCK_MS = 10 * 60_000;
+/** A lock with no owner written yet is its taker's for this long. */
+const UNOWNED_LOCK_MS = 5_000;
+/** Every call to FamilyFi gives up after this. */
+const REQUEST_TIMEOUT_MS = 15_000;
+/** How long a copy waits for another's refresh. */
+const LOCK_WAIT_MS = 30_000;
 
 export class FamilyFiError extends Error {
   /** @param {string} message @param {{ status?: number, code?: string }} [details] */
@@ -102,30 +113,62 @@ export function createConnection(options = {}) {
     await rename(temporary, statePath);
   }
 
+  const ownerPath = path.join(lockPath, "owner");
+
+  /** Whether the lock is still the one `owner` took. */
+  async function holds(owner) {
+    return (await readFile(ownerPath, "utf8").catch(() => null)) === owner;
+  }
+
+  /** Whether the lock's holder has gone: its process exited, or it has held the lock far too long. */
+  async function abandoned() {
+    const held = await stat(lockPath).catch(() => null);
+    if (!held) return false;
+    const age = now() - held.mtimeMs;
+    const holder = await readFile(ownerPath, "utf8").catch(() => null);
+    if (holder === null) return age > UNOWNED_LOCK_MS;
+    if (age > ABANDONED_LOCK_MS) return true;
+    const pid = Number(holder.split(":")[0]);
+    if (!Number.isInteger(pid) || pid <= 0) return true;
+    try {
+      process.kill(pid, 0);
+      return false;
+    } catch (error) {
+      return !(error && error.code === "EPERM");
+    }
+  }
+
+  /**
+   * Runs `work(stillHeld)` holding the lock. `stillHeld()` answers whether the lock is still this
+   * copy's, so `work` saves nothing another copy may have replaced since.
+   * @template T @param {(stillHeld: () => Promise<boolean>) => Promise<T>} work @returns {Promise<T>}
+   */
   async function withLock(work) {
     await mkdir(path.dirname(statePath), { recursive: true, mode: 0o700 });
-    for (let attempt = 0; ; attempt += 1) {
+    const owner = `${process.pid}:${randomUUID()}`;
+    const started = Date.now();
+    for (;;) {
       try {
         await mkdir(lockPath);
+        await writeFile(ownerPath, owner);
         break;
       } catch (error) {
         if (!error || error.code !== "EEXIST") throw error;
-        const held = await stat(lockPath).catch(() => null);
-        if (held && now() - held.mtimeMs > STALE_LOCK_MS) await rm(lockPath, { recursive: true, force: true });
-        else if (attempt > 200) throw new FamilyFiError("Another FamilyFi MCP server is stuck renewing its sign-in. Try again in a minute.");
+        if (await abandoned()) await rm(lockPath, { recursive: true, force: true });
+        else if (Date.now() - started > LOCK_WAIT_MS) throw new FamilyFiError("Another FamilyFi MCP server is still renewing its sign-in. Try again in a minute.");
         else await delay(50);
       }
     }
     try {
-      return await work();
+      return await work(() => holds(owner));
     } finally {
-      await rm(lockPath, { recursive: true, force: true });
+      if (await holds(owner)) await rm(lockPath, { recursive: true, force: true });
     }
   }
 
   async function send(url, init) {
     try {
-      return await fetchImpl(url, init);
+      return await fetchImpl(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
     } catch (error) {
       throw new FamilyFiError(
         `Could not reach FamilyFi at ${new URL(url).origin} (${error instanceof Error ? error.message : String(error)}). This computer must be on the home network.`,
@@ -162,7 +205,7 @@ export function createConnection(options = {}) {
 
   /** Renews the bearer unless another copy already did since `stale` was read. */
   async function renew(stale) {
-    return withLock(async () => {
+    return withLock(async (stillHeld) => {
       const state = await load();
       if (!state || !state.refreshToken) throw new FamilyFiError("Not connected to FamilyFi. Ask the person for a pairing code from Connect an agent.");
       const fresh = state.token !== stale && state.expiresAt && Date.parse(state.expiresAt) - now() > RENEW_MARGIN_MS;
@@ -183,6 +226,14 @@ export function createConnection(options = {}) {
           });
         }
         throw error;
+      }
+      // Only after ten minutes holding it could another copy have taken the lock; whichever pair
+      // the server issued last is the good one, and that cannot be told from here, so keep the one
+      // already saved rather than overwrite it.
+      if (!(await stillHeld())) {
+        const current = await load();
+        if (current && current.token && current.token !== state.token) return current;
+        throw new FamilyFiError("Another FamilyFi MCP server renewed the sign-in at the same time. Try again.");
       }
       const next = signedIn(state, payload);
       await save(next);
@@ -214,16 +265,13 @@ export function createConnection(options = {}) {
         if (error.code === "invalid_pairing") throw new FamilyFiError("That pairing code was used, cancelled or has expired. Ask the person for a new one from Connect an agent.", error);
         throw error;
       }
+      // The pairing this replaces would stay listed on Pair Device, so revoke it, renewing first if need be.
       const previous = await load();
-      const state = signedIn({ url, deviceId: payload.device.id, deviceName: payload.device.displayName, scope: payload.device.scope }, payload);
-      await save(state);
-      // The pairing this replaces stays listed on Pair Device until it is revoked, so revoke it.
-      if (previous && previous.token && previous.deviceId && previous.deviceId !== state.deviceId) {
-        await send(`${previous.url}/api/v1/paired/devices/${encodeURIComponent(previous.deviceId)}`, {
-          method: "DELETE",
-          headers: { authorization: `Bearer ${previous.token}` },
-        }).catch(() => undefined);
+      if (previous && previous.refreshToken && previous.deviceId) {
+        await this.request("DELETE", `/api/v1/paired/devices/${encodeURIComponent(previous.deviceId)}`).catch(() => undefined);
       }
+      const state = signedIn({ url, deviceId: payload.device.id, deviceName: payload.device.displayName, scope: payload.device.scope }, payload);
+      await withLock(() => save(state));
       return { url: state.url, deviceId: state.deviceId, deviceName: state.deviceName, scope: state.scope };
     },
 
@@ -232,7 +280,7 @@ export function createConnection(options = {}) {
       const state = await load();
       if (!state || !state.refreshToken) return false;
       await this.request("DELETE", `/api/v1/paired/devices/${encodeURIComponent(state.deviceId)}`).catch(() => undefined);
-      await rm(statePath, { force: true });
+      await withLock(() => rm(statePath, { force: true }));
       return true;
     },
 
@@ -268,9 +316,19 @@ export function createConnection(options = {}) {
 }
 
 const ID = { type: "string", minLength: 1 };
-const UNTIL = { type: "string", format: "date-time", description: "When it ends, an ISO 8601 time with its offset. Leave out for until undone." };
+const UNTIL = { type: "string", format: "date-time", description: "When it ends: an ISO 8601 time with its offset, in the household time zone." };
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
+/** `apiPath` as the server will see it, once dot segments (also `%2e%2e`) are resolved: under /api/v1/ or /openapi only. */
+export function checkedApiPath(apiPath) {
+  const resolved = new URL(String(apiPath), "http://familyfi.invalid");
+  const normalized = `${resolved.pathname}${resolved.search}`;
+  if (resolved.origin !== "http://familyfi.invalid" || !(resolved.pathname.startsWith("/api/v1/") || resolved.pathname === "/openapi")) {
+    throw new FamilyFiError("path must be under /api/v1/ or be /openapi.");
+  }
+  return normalized;
+}
 
 function segment(value) {
   return encodeURIComponent(String(value));
@@ -382,14 +440,18 @@ export function createTools(connection, options = {}) {
       name: "rule_action",
       title: "Pause, allow or switch a rule",
       description:
-        "Act on a rule. pause blocks now (for a group's internet rule, that is pausing the group's internet); resume ends a pause; extend adds minutes to a timed pause; allow lifts the rule until a time; disallow ends that. With groupId it acts for that group alone (ruleId internet is the group's internet); without, for every group the rule covers. on and off switch the whole rule and take no groupId. Confirm with the person first: say who it affects and until when.",
+        "Act on a rule. With groupId it acts for that group alone; without, for every group the rule covers.\n" +
+        "- A group's own internet rule (ruleId internet, with groupId) is special: pause BLOCKS the group's internet now, until `until` or, without it, until resumed. resume ends that pause; extend adds minutes to it.\n" +
+        "- Every other rule: pause LIFTS the rule (stops it blocking) until `until` or, without it, until resumed; allow also lifts it, until `until`, or without `until` until the windows active now end (409 not_in_window when none is). resume ends a pause; disallow ends an allowance; extend adds minutes to a timed pause.\n" +
+        "- on and off switch the whole rule and take no groupId.\n" +
+        "Confirm with the person first: say who it affects, whether it blocks or lifts, and until when.",
       inputSchema: {
         type: "object",
         properties: {
           ruleId: { ...ID, description: "The rule's id; internet for a group's own internet rule." },
           action: { type: "string", enum: ["pause", "resume", "extend", "allow", "disallow", "on", "off"] },
           groupId: { ...ID, description: "Act for this group alone." },
-          until: UNTIL,
+          until: { ...UNTIL, description: `${UNTIL.description} For pause and allow only; see above for leaving it out.` },
           minutes: { type: "integer", minimum: 1, description: "For extend: how many minutes to add." },
         },
         required: ["ruleId", "action"],
@@ -430,25 +492,41 @@ export function createTools(connection, options = {}) {
       run: async ({ mac, groupId }) => settled(await connection.request("PUT", `/api/v1/devices/${segment(mac)}/assignment`, { groupId })),
     },
     {
-      name: "api_request",
-      title: "Call the FamilyFi API",
+      name: "api_get",
+      title: "Read from the FamilyFi API",
       description:
-        "Any other FamilyFi API call this agent's scope allows, such as making a rule. GET /openapi returns the OpenAPI contract, which is the authority on paths and bodies: read it before calling a route not covered by another tool. Writes need the person's go-ahead.",
+        "Any other FamilyFi read this agent's scope allows, such as sync status, the network checkup or DNS categories. GET /openapi returns the OpenAPI contract, which is the authority on paths and responses: read it before calling a route not covered by another tool.",
+      inputSchema: {
+        type: "object",
+        properties: { path: { type: "string", pattern: "^/(api/v1/|openapi$)", description: "A path under /api/v1/, with any query, or /openapi." } },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      annotations: { ...READ, title: "Read from the FamilyFi API" },
+      run: ({ path: apiPath }) => connection.request("GET", checkedApiPath(apiPath)),
+    },
+    {
+      name: "api_request",
+      title: "Change something through the FamilyFi API",
+      description:
+        "Any other FamilyFi change this agent's scope allows, such as making or editing a rule. Read GET /openapi with api_get first: it is the authority on paths and bodies. Confirm with the person first.",
       inputSchema: {
         type: "object",
         properties: {
-          method: { type: "string", enum: ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-          path: { type: "string", pattern: "^/(api/v1/|openapi$)", description: "A path under /api/v1/, with any query, or /openapi." },
+          method: { type: "string", enum: ["POST", "PUT", "PATCH", "DELETE"] },
+          path: { type: "string", pattern: "^/api/v1/", description: "A path under /api/v1/, with any query." },
           body: { type: "object", description: "The JSON body, for POST, PUT and PATCH." },
         },
         required: ["method", "path"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false, title: "Call the FamilyFi API" },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false, title: "Change something through the FamilyFi API" },
+      write: true,
       run: async ({ method, path: apiPath, body: payload }) => {
-        if (!/^\/(api\/v1\/|openapi(\?|$))/.test(apiPath) || apiPath.includes("..")) throw new FamilyFiError("path must be under /api/v1/ or be /openapi.");
-        const result = await connection.request(method, apiPath, method === "GET" || method === "DELETE" ? undefined : (payload ?? {}));
-        return method === "GET" ? result : settled(result);
+        if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) throw new FamilyFiError("method must be POST, PUT, PATCH or DELETE; read with api_get.");
+        const checked = checkedApiPath(apiPath);
+        if (!checked.startsWith("/api/v1/")) throw new FamilyFiError("path must be under /api/v1/.");
+        return settled(await connection.request(method, checked, method === "DELETE" ? undefined : (payload ?? {})));
       },
     },
     {
@@ -562,13 +640,15 @@ export function serveStdio(server, input = process.stdin, output = process.stdou
       write({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
       return;
     }
-    const messages = Array.isArray(parsed) ? parsed : [parsed];
-    for (const message of messages) {
-      server.handle(message).then(
-        (answer) => answer && write(answer),
-        (failure) => process.stderr.write(`familyfi-mcp: ${failure instanceof Error ? failure.stack : String(failure)}\n`),
-      );
+    // MCP dropped JSON-RPC batches in 2025-06-18, and no client this serves sends them.
+    if (Array.isArray(parsed)) {
+      write({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Batches are not supported" } });
+      return;
     }
+    server.handle(parsed).then(
+      (answer) => answer && write(answer),
+      (failure) => process.stderr.write(`familyfi-mcp: ${failure instanceof Error ? failure.stack : String(failure)}\n`),
+    );
   });
   return lines;
 }
