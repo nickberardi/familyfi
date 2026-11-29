@@ -3712,7 +3712,7 @@ components:
           items: { type: string }
           description: >-
             The house's Wi-Fi names as the last network checkup read them from UniFi; empty until it
-            has. Given to a browser and the full app only, and by older servers.
+            has. Given to a browser and the full app only; older servers leave it out.
     HouseArea:
       type: object
       additionalProperties: false
