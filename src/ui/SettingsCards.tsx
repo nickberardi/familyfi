@@ -5,10 +5,11 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
-import { ASKS_CARD_COPY, SETTINGS_COPY as COPY, askWaitChoices, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm } from "@/lib/settings-copy";
+import { ASKS_CARD_COPY, HOUSE_AREA_COPY, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm } from "@/lib/settings-copy";
 import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
-import { addFamilyMember, removeLogin, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole } from "@/lib/settings-writes";
+import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole } from "@/lib/settings-writes";
 import { lastSweepAt, relativeSweep } from "@/lib/sync-copy";
+import type { HouseArea } from "@/lib/house-area";
 import type { Account, Group, SyncStatus, UnifiSettings } from "@/lib/types";
 
 import { AddMemberField } from "./AddMemberField";
@@ -135,6 +136,71 @@ export function KeyCard({
         <Text style={[text(14, 20, "muted"), styles.note, { backgroundColor: ui.color("note-fill") }]}>{issuer}</Text>
         {children}
         <Text style={[text(14, 20, "muted"), styles.stored]}>{stored}</Text>
+      </View>
+    </Card>
+  );
+}
+
+/**
+ * Where this house is: a place and a size, which a family's devices use to tell which of its houses
+ * they are at, and the Wi-Fi names FamilyFi read from UniFi, which they use when location can't say.
+ * A server before API 2.2.0 leaves `area` out (`undefined`) and the card is not shown.
+ */
+export function HouseAreaCard({
+  area,
+  wifiNames,
+  mutate,
+  disabled,
+}: {
+  area: HouseArea | null;
+  wifiNames: string[];
+  mutate: Mutate;
+  disabled?: boolean;
+}) {
+  const ui = useUI();
+  const text = useText();
+  const H = HOUSE_AREA_COPY;
+  const [place, setPlace] = useState(housePlaceText(area));
+  const [radius, setRadius] = useState(area?.radiusMeters ?? 200);
+  const [shown, setShown] = useState(area);
+  // A saved or reloaded area replaces the draft, as the time zone does.
+  if (area !== shown) {
+    setShown(area);
+    setPlace(housePlaceText(area));
+    setRadius(area?.radiusMeters ?? 200);
+  }
+  const parsed = parseHousePlace(place);
+  const typed = place.trim() !== "";
+  const save = () => {
+    if (!parsed || disabled) return;
+    void saveHouseArea(mutate, { ...parsed, radiusMeters: radius });
+  };
+  return (
+    <Card title={H.title} sub={H.sub} testID="settings-house-area">
+      <View style={styles.areaBody}>
+        <FormField label={H.place}>
+          <ui.TextField label={H.place} value={place} onChange={setPlace} placeholder={H.placePlaceholder} onSubmit={save} disabled={disabled} mono testID="settings-house-place" />
+        </FormField>
+        <Text style={[text(14, 20, typed && !parsed ? "danger" : "muted"), styles.areaHint]}>{typed && !parsed ? H.invalid : area ? H.placeHint : H.notSet}</Text>
+        <View style={[styles.areaRow, styles.wrap]}>
+          <View style={styles.timezoneField}>
+            <FormField label={H.radius}>
+              <ui.Select label={H.radius} value={String(radius)} options={houseRadiusChoices(radius).map((choice) => ({ value: String(choice.value), label: choice.label }))} onChange={(next) => setRadius(Number(next))} disabled={disabled} variant="field" testID="settings-house-radius" />
+            </FormField>
+          </View>
+          <View style={styles.areaButtons}>
+            {area ? (
+              <Pressable role="button" disabled={disabled} onPress={() => void saveHouseArea(mutate, null)} testID="settings-house-clear" style={({ pressed }) => [styles.quiet, disabled && { opacity: 0.4 }, pressed && { opacity: PRESS_OPACITY }]}>
+                <Text style={[text(14, 21, "ink-2"), styles.bold]}>{H.clear}</Text>
+              </Pressable>
+            ) : null}
+            <FilledButton label={H.save} onPress={save} disabled={disabled || !parsed} testID="settings-house-save" />
+          </View>
+        </View>
+      </View>
+      <View style={[styles.fact, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID="settings-house-wifi">
+        <Text style={[text(14, 21, "muted"), styles.factKey]}>{H.wifi}</Text>
+        <Text style={[text(14, 21, wifiNames.length ? "ink" : "muted"), styles.grow, styles.wifiNames]}>{wifiNames.length ? wifiNames.join(", ") : H.noWifi}</Text>
       </View>
     </Card>
   );
@@ -377,4 +443,10 @@ const styles = StyleSheet.create({
   memberNote: { marginTop: 2 },
   avatar: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   addRow: { gap: 10, paddingVertical: 12, borderTopWidth: 1 },
+  areaBody: { paddingHorizontal: 18, paddingVertical: 14 },
+  areaHint: { marginTop: 6 },
+  areaRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, marginTop: 12 },
+  areaButtons: { flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 0 },
+  quiet: { paddingHorizontal: 6, paddingVertical: 8 },
+  wifiNames: { textAlign: "right" },
 });

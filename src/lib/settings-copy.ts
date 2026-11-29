@@ -219,3 +219,56 @@ export function askWaitChoices(kind: "timeout" | "wait" | "ahead", current: numb
   if (current !== undefined && !values.includes(current)) values.push(current);
   return values.sort((a, b) => a - b).map((value) => ({ value, label: askWaitLabel(value, kind) }));
 }
+
+/** The House area card's words: where this house is, for a family with more than one. */
+export const HOUSE_AREA_COPY = {
+  title: "House area",
+  sub: "For a family with more than one house: the app uses it to tell which house it's at. Your devices' own location never leaves them.",
+  place: "Location",
+  placePlaceholder: "38.8977, -77.0365",
+  placeHint: "Latitude and longitude, as a map app shares them.",
+  radius: "Size",
+  save: "Save area",
+  clear: "Clear",
+  notSet: "Not set. With one house, nothing needs it.",
+  invalid: "Enter latitude and longitude, like 38.8977, -77.0365.",
+  wifi: "Wi-Fi here",
+  noWifi: "FamilyFi reads this house's Wi-Fi names at its next network checkup.",
+} as const;
+
+/** The sizes offered for a house area, in metres; the server takes 100 to 5,000. */
+export const HOUSE_RADIUS_CHOICES = [100, 200, 300, 500, 1000, 2000, 5000] as const;
+
+/** A house area's size in both units, so a family in either reads it: "200 m (about 660 ft)". */
+export function houseRadiusLabel(meters: number): string {
+  const feet = Math.round((meters * 3.28084) / 10) * 10;
+  const metric = meters >= 1000 ? `${meters / 1000} km` : `${meters} m`;
+  const imperial = feet >= 5280 ? `${Math.round((feet / 5280) * 10) / 10} mi` : `${feet.toLocaleString("en-US")} ft`;
+  return `${metric} (about ${imperial})`;
+}
+
+/** The size menu: the usual sizes, and a size set elsewhere kept on offer. */
+export function houseRadiusChoices(current: number | null | undefined): { value: number; label: string }[] {
+  const sizes: number[] = [...HOUSE_RADIUS_CHOICES];
+  if (current && !sizes.includes(current)) sizes.push(current);
+  return sizes.sort((a, b) => a - b).map((value) => ({ value, label: houseRadiusLabel(value) }));
+}
+
+/**
+ * Latitude and longitude typed or pasted as a map app shares them ("38.8977, -77.0365", with or
+ * without the comma or a degree sign), or null when they are not a place on Earth.
+ */
+export function parseHousePlace(text: string): { latitude: number; longitude: number } | null {
+  const numbers = text.replace(/°/g, " ").match(/-?\d+(?:\.\d+)?/g);
+  if (!numbers || numbers.length !== 2) return null;
+  const [latitude, longitude] = numbers.map(Number) as [number, number];
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  return { latitude, longitude };
+}
+
+/** A saved place as the field shows it, five decimals (about a metre). */
+export function housePlaceText(area: { latitude: number; longitude: number } | null | undefined): string {
+  if (!area) return "";
+  const round = (value: number) => String(Math.round(value * 100000) / 100000);
+  return `${round(area.latitude)}, ${round(area.longitude)}`;
+}

@@ -1466,3 +1466,25 @@ test("Settings turns alerts on for the household", { tag: "@desktop" }, async ({
   await reloaded.click();
   await expect(reloaded).toHaveAttribute("aria-checked", "false");
 });
+
+test("Settings sets and clears the house area", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings");
+  const card = page.getByRole("region", { name: "Page content" }).getByTestId("settings-house-area");
+  await expect(card).toContainText("Not set");
+  const place = card.getByTestId("settings-house-place");
+  await place.fill("38.8977");
+  await expect(card).toContainText("Enter latitude and longitude");
+  await expect(card.getByTestId("settings-house-save")).toHaveAttribute("aria-disabled", "true");
+  await place.fill("38.8977, -77.0365");
+  const saved = page.waitForRequest((request) => request.url().endsWith("/api/v1/settings/household") && request.method() === "PUT");
+  await card.getByTestId("settings-house-save").click();
+  expect((await saved).postDataJSON()).toEqual({ area: { latitude: 38.8977, longitude: -77.0365, radiusMeters: 200 } });
+  await page.reload();
+  const reloaded = page.getByRole("region", { name: "Page content" }).getByTestId("settings-house-area");
+  await expect(reloaded.getByTestId("settings-house-place")).toHaveValue("38.8977, -77.0365");
+
+  // Cleared, so the shared household is as the other tests expect.
+  await reloaded.getByTestId("settings-house-clear").click();
+  await expect(reloaded).toContainText("Not set");
+});

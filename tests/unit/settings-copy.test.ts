@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { houseRadiusChoices, houseRadiusLabel, housePlaceText, parseHousePlace } from "@/lib/settings-copy";
 import { createLoginLede, createLoginTitle, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, recoveryNote, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
 import type { UnifiSettings } from "@/lib/types";
 
@@ -107,5 +108,31 @@ describe("settingsTab", () => {
     expect(settingsTab("")).toBe("household");
     expect(settingsTab("Gateway")).toBe("household");
     expect(settingsTab("update")).toBe("household");
+  });
+});
+
+describe("the house area card", () => {
+  it("reads a place as a map app shares it, and refuses one that isn't on Earth", () => {
+    expect(parseHousePlace("38.8977, -77.0365")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("38.8977° -77.0365°")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace(" 51.5,0 ")).toEqual({ latitude: 51.5, longitude: 0 });
+    expect(parseHousePlace("38.8977")).toBeNull();
+    expect(parseHousePlace("91, 10")).toBeNull();
+    expect(parseHousePlace("10, 181")).toBeNull();
+    expect(parseHousePlace("1, 2, 3")).toBeNull();
+    expect(parseHousePlace("")).toBeNull();
+  });
+
+  it("shows a saved place to five decimals, and nothing when none is set", () => {
+    expect(housePlaceText({ latitude: 38.897712345, longitude: -77.036512345 })).toBe("38.89771, -77.03651");
+    expect(housePlaceText(null)).toBe("");
+  });
+
+  it("names each size in metres and feet, keeping a size set elsewhere on offer", () => {
+    expect(houseRadiusLabel(200)).toBe("200 m (about 660 ft)");
+    expect(houseRadiusLabel(1000)).toBe("1 km (about 3,280 ft)");
+    expect(houseRadiusLabel(5000)).toBe("5 km (about 3.1 mi)");
+    expect(houseRadiusChoices(200).map((choice) => choice.value)).toEqual([100, 200, 300, 500, 1000, 2000, 5000]);
+    expect(houseRadiusChoices(250).map((choice) => choice.value)).toEqual([100, 200, 250, 300, 500, 1000, 2000, 5000]);
   });
 });
