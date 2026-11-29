@@ -142,6 +142,8 @@ failed. A successful household sync is not proof that your change applied.
 Your scope is in `device.scope`:
 
 - `agent:readOnly`: you may only read household state.
+- `agent:rulesOnly`: you may also pause, resume, extend, allow, disallow and switch rules, and
+  unblock groups; you may not make, edit or delete groups or rules, or move devices.
 - `agent:full`: you may also manage groups, rules, pauses, allowances, devices and their
   assignment, sync, the network checkup and DNS categories.
 
@@ -151,7 +153,7 @@ or manage pairing, remote access or paired devices. These answer:
 | Status | `error.code` | Meaning |
 | --- | --- | --- |
 | 403 | `agent_scope` | Your scope does not cover this. Ask the person to do it in the web app at `{{origin}}`. |
-| 403 | `agent_remote` | You reached FamilyFi through remote access. Connect from the home network. |
+| 403 | `agent_remote` | You reached FamilyFi through remote access with full access, which works on the home network only. Connect from the home network, or ask for a Rules only or Read only code. |
 | 401 | `unauthenticated` | Your bearer expired. Renew it with your refresh token (step 1). |
 | 403 | `invalid_refresh`, `refresh_reused` | From refresh: your access has ended. Ask for a new pairing code. |
 

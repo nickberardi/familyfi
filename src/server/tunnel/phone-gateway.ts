@@ -4,7 +4,7 @@ import { ROUTE_CHECK_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 
 /**
  * The only thing a tunnel ever points at. It listens on loopback, passes nothing but
- * `/api/v1/*` to the app, and forwards those calls as a phone would make them: no
+ * `/api/v1/*` (and the MCP address's OAuth discovery documents) to the app, and forwards those calls as a phone would make them: no
  * cookies, so no browser session, and marked as coming through a tunnel so sign-in can
  * demand a paired phone. Pages, the admin sign-in form and the API reference stay on
  * the home network.
@@ -15,13 +15,24 @@ import { ROUTE_CHECK_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 
 const HOP_BY_HOP = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer"]);
 
+/**
+ * OAuth discovery for the MCP address (`/api/v1/mcp`), which an assistant reads from its own cloud
+ * before it signs in: where RFC 9728 and RFC 8414 put it, outside `/api/v1/`. Metadata only.
+ */
+const OAUTH_DISCOVERY = new Set([
+  "/.well-known/oauth-protected-resource",
+  "/.well-known/oauth-protected-resource/api/v1/mcp",
+  "/.well-known/oauth-authorization-server",
+  "/.well-known/oauth-authorization-server/api/v1/oauth",
+]);
+
 export function allowedThroughTunnel(url: string | undefined): boolean {
   if (!url) return false;
   const path = url.split("?")[0];
   // Reject dot segments, backslashes and encoded separators outright rather than trusting what
   // normalisation downstream does with them: Next.js reads a backslash as a slash.
   if (/(^|\/)\.\.?(\/|$)/.test(path) || path.includes("\\") || /%2e|%2f|%5c/i.test(path)) return false;
-  return path.startsWith("/api/v1/");
+  return path.startsWith("/api/v1/") || OAUTH_DISCOVERY.has(path);
 }
 
 const EDGE_TOKEN_HEADERS = new Set(["cf-access-client-id", "cf-access-client-secret"]);

@@ -6,7 +6,7 @@
  *   outside the app), `me` (FamilyFi Me on a child's phone), `me-watch` (FamilyFi Me's own Watch, set
  *   up by that phone and signed in for the same person) or `agent`.
  * - The **scope** is one value, `group:scope`: `app:full`, `app:rulesOnly`, `agent:full`,
- *   `agent:readOnly` or `me:askOnly`. It names one allowlist in `src/server/device-scope.ts`.
+ *   `agent:rulesOnly`, `agent:readOnly` or `me:askOnly`. It names one allowlist in `src/server/device-scope.ts`.
  *
  * The invite sets both, the claim copies them onto the device, and every signed-in call reads them
  * from the session's device. Each client type holds only the scopes `CLIENT_SCOPES` lists. The API
@@ -16,7 +16,7 @@
 export const CLIENT_TYPES = ["app", "app-watch", "app-controls", "me", "me-watch", "agent"] as const;
 export type ClientType = (typeof CLIENT_TYPES)[number];
 
-export const CLIENT_SCOPE_VALUES = ["app:full", "app:rulesOnly", "agent:full", "agent:readOnly", "me:askOnly"] as const;
+export const CLIENT_SCOPE_VALUES = ["app:full", "app:rulesOnly", "agent:full", "agent:rulesOnly", "agent:readOnly", "me:askOnly"] as const;
 export type ClientScope = (typeof CLIENT_SCOPE_VALUES)[number];
 
 /** The scopes each client type may hold. Its first is the one it pairs with unless the invite names another. */
@@ -26,8 +26,25 @@ export const CLIENT_SCOPES: Record<ClientType, readonly ClientScope[]> = {
   "app-controls": ["app:rulesOnly"],
   me: ["me:askOnly"],
   "me-watch": ["me:askOnly"],
-  agent: ["agent:full", "agent:readOnly"],
+  agent: ["agent:full", "agent:rulesOnly", "agent:readOnly"],
 };
+
+/** The scopes an agent may pair with: every one it may hold. */
+export const AGENT_SCOPE_VALUES = ["agent:full", "agent:rulesOnly", "agent:readOnly"] as const;
+export type AgentScope = (typeof AGENT_SCOPE_VALUES)[number];
+
+/** Why remote access refused an agent with full access. */
+export const AGENT_REMOTE = "An agent with full access connects from the home network only. Away from home, connect it with Rules only or Read only.";
+
+/**
+ * Whether an agent with this scope may reach FamilyFi through remote access: a rules-only or
+ * read-only agent, such as an assistant connected at the MCP address from its own cloud. An agent
+ * with full access, which can create and delete groups and rules and move devices, stays on the home
+ * network.
+ */
+export function agentMayUseRemoteAccess(scope: string | null | undefined): boolean {
+  return scope === "agent:rulesOnly" || scope === "agent:readOnly";
+}
 
 export function isClientType(value: unknown): value is ClientType {
   return typeof value === "string" && (CLIENT_TYPES as readonly string[]).includes(value);

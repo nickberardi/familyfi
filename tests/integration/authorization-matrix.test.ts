@@ -38,7 +38,7 @@ const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password"
  * - `tunnel-bearer`: the same browser's session token sent as a bearer through the tunnel,
  *   which keeps `Authorization`. A browser's session counts only from its cookie, so it fares
  *   no better than `tunnel`.
- * - `agent:full`, `agent:readOnly`, `app-watch` and `app-controls`: a paired device on the home network,
+ * - `agent:full`, `agent:rulesOnly`, `agent:readOnly`, `app-watch` and `app-controls`: a paired device on the home network,
  *   signed in as the administrator: an agent with that scope, the app's Watch, or its Siri, Shortcuts
  *   and system controls, both `app:rulesOnly`. Its scope bounds it, not the account.
  * - `me`: FamilyFi Me on a child's phone (`me:askOnly`), signed in for a family group and as no account.
@@ -46,6 +46,7 @@ const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password"
  */
 const DEVICE_KINDS = {
   "agent:full": { clientType: "agent", scope: "agent:full" },
+  "agent:rulesOnly": { clientType: "agent", scope: "agent:rulesOnly" },
   "agent:readOnly": { clientType: "agent", scope: "agent:readOnly" },
   "app-watch": { clientType: "app-watch", scope: "app:rulesOnly" },
   "app-controls": { clientType: "app-controls", scope: "app:rulesOnly" },
@@ -72,8 +73,10 @@ type Outcome = "allowed" | "401" | "403";
  *   without it.
  * - `child`: FamilyFi Me on a child's phone alone (asking for more time); an administrator's session
  *   is refused, 403.
+ * - `agent`: a paired agent's bearer alone (the MCP address); every person, a browser included, is
+ *   401, which starts an MCP client's OAuth sign-in.
  */
-type Access = "public" | "home-network" | "session" | "administrator" | "csrf" | "pairing-token" | "refresh-token" | "child";
+type Access = "public" | "home-network" | "session" | "administrator" | "csrf" | "pairing-token" | "refresh-token" | "child" | "agent";
 
 type Person = Exclude<Caller, Device>;
 
@@ -91,6 +94,7 @@ const EXPECTED: Record<Access, Record<Person, Outcome>> = {
   "pairing-token": { anonymous: "403", member: "403", administrator: "403", recovery: "403", tunnel: "403", "tunnel-bearer": "403" },
   "refresh-token": { anonymous: "403", member: "403", administrator: "403", recovery: "403", tunnel: "403", "tunnel-bearer": "403" },
   child: { anonymous: "401", member: "401", administrator: "403", recovery: "403", tunnel: "401", "tunnel-bearer": "401" },
+  agent: { anonymous: "401", member: "401", administrator: "401", recovery: "401", tunnel: "401", "tunnel-bearer": "401" },
 };
 
 /**
@@ -100,7 +104,7 @@ const EXPECTED: Record<Access, Record<Person, Outcome>> = {
 function deviceOutcome(entry: Entry, device: Device): Outcome {
   if (entry.access === "public" || entry.access === "home-network" || entry.access === "csrf") return "allowed";
   if (entry.access === "pairing-token" || entry.access === "refresh-token") return "403";
-  if (entry.devices?.includes(device)) return entry.access === "session" || entry.access === "child" ? "allowed" : "403";
+  if (entry.devices?.includes(device)) return entry.access === "session" || entry.access === "child" || entry.access === "agent" ? "allowed" : "403";
   return "403";
 }
 
@@ -117,12 +121,13 @@ function expected(entry: Entry): Record<Caller, Outcome> {
  */
 type Entry = { access: Access; devices?: readonly Device[]; question?: string };
 
-const READERS: readonly Device[] = ["agent:full", "agent:readOnly"];
-const READERS_AND_WATCH: readonly Device[] = ["agent:full", "agent:readOnly", "app-watch", "app-controls"];
+const READERS: readonly Device[] = ["agent:full", "agent:rulesOnly", "agent:readOnly"];
+const READERS_AND_WATCH: readonly Device[] = [...READERS, "app-watch", "app-controls"];
 /** Every paired device, a child's phone included: its own session. */
 const EVERY_DEVICE: readonly Device[] = [...READERS_AND_WATCH, "me", "me-watch"];
 const CONTROLLERS: readonly Device[] = ["agent:full"];
-const CONTROLLERS_AND_WATCH: readonly Device[] = ["agent:full", "app-watch", "app-controls"];
+/** What a group's card does: the rule verbs and a group's unblock. */
+const CONTROLLERS_AND_WATCH: readonly Device[] = ["agent:full", "agent:rulesOnly", "app-watch", "app-controls"];
 
 /**
  * Only administrators use FamilyFi: an adult without administrator access has no sign-in, session
@@ -199,6 +204,12 @@ const ACCESS: Record<string, Entry> = {
   "PUT /api/v1/groups/{id}/resolver": { access: "session" },
   "DELETE /api/v1/groups/{id}/resolver": { access: "session" },
   "GET /api/v1/health": { access: "public" },
+  "POST /api/v1/mcp": { access: "agent", devices: READERS },
+  "GET /api/v1/mcp": { access: "public" },
+  "GET /api/v1/oauth/authorize": { access: "public" },
+  "POST /api/v1/oauth/authorize": { access: "public" },
+  "POST /api/v1/oauth/token": { access: "public" },
+  "POST /api/v1/oauth/register": { access: "public" },
   "GET /api/v1/rules": { access: "session", devices: [...READERS_AND_WATCH, "me", "me-watch"] },
   "POST /api/v1/rules": { access: "session", devices: CONTROLLERS },
   "GET /api/v1/rules/{id}": { access: "session", devices: READERS },

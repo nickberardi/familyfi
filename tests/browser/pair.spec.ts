@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -686,6 +686,53 @@ test("Home access suggests this address, saves a home network address, and agent
   } finally {
     await page.request.put("/api/v1/connection/home", { headers: await csrf(page), data: { url: null } });
   }
+});
+
+test("rules-only and read-only agents get the MCP address, whose sign-in page takes the code", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page, "nick");
+  const published = "https://home.example.net";
+  let remote = true;
+  // Stands in for remote access publishing a route; the test server runs none.
+  await page.route("**/api/v1/connection/tunnel", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { tunnel: { mode: "named", status: remote ? "running" : "off", url: remote ? published : null } } })
+      : route.fallback(),
+  );
+  await page.goto("/pair");
+  await page.getByRole("button", { name: "Connect an agent" }).click();
+  const sheet = page.getByRole("dialog", { name: "Connect an agent" });
+  await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
+  await expect(sheet.getByText("Works away from home too.")).toBeVisible();
+  await shot(page, "agent-rules-only");
+  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await expect(page.getByTestId("agent-mcp-address")).toContainText(`${published}/api/v1/mcp`);
+  await shot(page, "agent-mcp-address");
+  const code = /pairing code is (\S+)/.exec((await page.getByTestId("agent-prompt").textContent()) ?? "")?.[1] ?? "";
+
+  // The page an assistant opens to sign in, here on the home network: the person pastes the prompt.
+  const verifier = randomUUID() + randomUUID();
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const redirect = "https://assistant.example/oauth/callback";
+  await page.route("https://assistant.example/**", (route) => route.fulfill({ body: "Back at the assistant" }));
+  await page.goto(`/api/v1/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: "c", redirect_uri: redirect, code_challenge: challenge, code_challenge_method: "S256", state: "s" })}`);
+  await expect(page.getByRole("heading", { name: "Connect your assistant to FamilyFi" })).toBeVisible();
+  await expect(page.getByText("This lets assistant.example use FamilyFi as an agent.")).toBeVisible();
+  await shot(page, "oauth-authorize");
+  await page.getByLabel("Pairing code").fill(`Read ${published}/agents.md and follow it to connect to my FamilyFi. My pairing code is ${code}`);
+  await page.getByRole("button", { name: "Connect" }).click();
+  await page.waitForURL(/^https:\/\/assistant\.example\/oauth\/callback\?/);
+  const back = new URL(page.url());
+  expect(back.searchParams.get("state")).toBe("s");
+  expect(back.searchParams.get("code")).toBeTruthy();
+
+  // Without remote access there is nowhere an assistant's cloud can reach.
+  remote = false;
+  await page.goto("/pair");
+  await page.getByRole("button", { name: "Connect an agent" }).click();
+  await sheet.getByRole("button", { name: "Read only", exact: true }).click();
+  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await expect(page.getByTestId("agent-mcp")).toContainText("turn on Remote access first");
+  await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
 });
 
 test("Home access warns, and agent codes are still issued, when FamilyFi was opened at a public address and none is saved", { tag: "@desktop" }, async ({ page }) => {

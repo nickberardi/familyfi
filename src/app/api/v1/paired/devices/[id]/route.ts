@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AGENT_SCOPE_VALUES } from "@/lib/client-type";
 import { ME_PROTECTION } from "@/lib/me-protection";
 import { isAdministrator } from "@/server/connection";
 import { readBody, withMutation, withSession } from "@/server/guard";
@@ -10,7 +11,7 @@ type Ctx = { params: Promise<{ id: string }> };
 const Update = z
   .object({
     displayName: z.string().trim().min(1).max(80).optional(),
-    scope: z.enum(["agent:full", "agent:readOnly"]).optional(),
+    scope: z.enum(AGENT_SCOPE_VALUES).optional(),
     protection: z.enum(ME_PROTECTION).optional(),
   })
   .refine((body) => body.displayName !== undefined || body.scope !== undefined || body.protection !== undefined, "Nothing to change.");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { apiCompatibility } from "@/lib/api-compat";
-import { CLIENT_SCOPES, mayHoldScope, signsInForPerson } from "@/lib/client-type";
+import { CLIENT_SCOPES, agentMayUseRemoteAccess, mayHoldScope, signsInForPerson } from "@/lib/client-type";
 import { parsePairingCode } from "@/lib/pairing-code";
 
 describe("client types and scopes", () => {
@@ -11,7 +11,7 @@ describe("client types and scopes", () => {
       "app-controls": ["app:rulesOnly"],
       me: ["me:askOnly"],
       "me-watch": ["me:askOnly"],
-      agent: ["agent:full", "agent:readOnly"],
+      agent: ["agent:full", "agent:rulesOnly", "agent:readOnly"],
     });
     expect(mayHoldScope("app-watch", "app:rulesOnly")).toBe(true);
     expect(mayHoldScope("app-watch", "rulesOnly")).toBe(false);
@@ -19,6 +19,10 @@ describe("client types and scopes", () => {
     expect(mayHoldScope("agent", null)).toBe(false);
     expect(mayHoldScope("me-watch", "me:askOnly")).toBe(true);
     expect(mayHoldScope("me-watch", "app:rulesOnly")).toBe(false);
+  });
+
+  it("lets only rules-only and read-only agents use remote access", () => {
+    expect(["agent:full", "agent:rulesOnly", "agent:readOnly", "app:full", "app:rulesOnly", "me:askOnly", null].filter(agentMayUseRemoteAccess)).toEqual(["agent:rulesOnly", "agent:readOnly"]);
   });
 
   it("signs FamilyFi Me and its Watch in for a person, and nothing else", () => {

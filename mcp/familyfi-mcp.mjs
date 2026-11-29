@@ -5,9 +5,11 @@
  *
  * It is an agent like any other: it joins with the single-use code from **Connect an agent** on
  * Pair Device, through the same claim (`POST /api/v1/paired/invites/{id}/claim`), and stays signed
- * in with the same rotating refresh token (`POST /api/v1/auth/refresh`). Its scope (`agent:full` or
- * `agent:readOnly`) bounds it, and like every agent it works only on the home network. The bearer
- * and refresh token live in a file only this user can read, never in the conversation.
+ * in with the same rotating refresh token (`POST /api/v1/auth/refresh`). Its scope (`agent:full`,
+ * `agent:rulesOnly` or `agent:readOnly`) bounds it, and with full access it works only on the home
+ * network. The bearer and refresh token live in a file only this user can read, never in the
+ * conversation. FamilyFi serves the same tools at its MCP address (`/api/v1/mcp`) for assistants that
+ * connect from their own cloud (`createTools` with `remote`).
  *
  *   node familyfi-mcp.mjs              serve MCP over stdio (what an AI app runs)
  *   node familyfi-mcp.mjs pair <code>  claim a pairing code now, before the app is set up
@@ -372,9 +374,10 @@ function segment(value) {
 
 /**
  * The tools. Each wraps routes the agent guide already documents; `write` tools are listed only to
- * an `agent:full` connection, and FamilyFi checks the scope on every call regardless.
- * @param {ReturnType<typeof createConnection>} connection
- * @param {{ settleMs?: number, pollMs?: number }} [options]
+ * the scopes that allow them, and FamilyFi checks the scope on every call regardless. `remote` is the
+ * MCP address, where the connection is the caller's own sign-in: it has no connect or disconnect.
+ * @param {Pick<ReturnType<typeof createConnection>, "describe" | "request"> & Partial<ReturnType<typeof createConnection>>} connection
+ * @param {{ settleMs?: number, pollMs?: number, remote?: boolean }} [options]
  */
 export function createTools(connection, options = {}) {
   const settleMs = options.settleMs ?? 15_000;
@@ -407,7 +410,11 @@ export function createTools(connection, options = {}) {
     return { ...result, change, enforcement: note };
   }
 
-  /** @type {{ name: string, title: string, description: string, inputSchema: object, annotations: object, write?: boolean, connected?: boolean, run: (args: any) => Promise<unknown> }[]} */
+  /**
+   * `write` names the scopes beyond reading that may use a tool: `rules` for rules-only and full
+   * access, `full` for full access alone.
+   * @type {{ name: string, title: string, description: string, inputSchema: object, annotations: object, write?: "rules" | "full", connected?: boolean, run: (args: any) => Promise<unknown> }[]}
+   */
   const tools = [
     {
       name: "connect",
@@ -499,7 +506,7 @@ export function createTools(connection, options = {}) {
         additionalProperties: false,
       },
       annotations: { ...WRITE, title: "Block, unblock or allow a group" },
-      write: true,
+      write: "rules",
       run: async ({ groupId, action, until, minutes }) => {
         if (!GROUP_ACTIONS.includes(action)) throw new FamilyFiError(`action must be one of ${GROUP_ACTIONS.join(", ")}.`);
         if (action === "extend" && !minutes) throw new FamilyFiError("extend needs minutes.");
@@ -531,7 +538,7 @@ export function createTools(connection, options = {}) {
         additionalProperties: false,
       },
       annotations: { ...WRITE, title: "Pause, allow or switch a rule" },
-      write: true,
+      write: "rules",
       run: async ({ ruleId, action, groupId, until, minutes }) => {
         if (!RULE_ACTIONS.includes(action)) throw new FamilyFiError(`action must be one of ${RULE_ACTIONS.join(", ")}.`);
         if (ruleId === "internet") throw new FamilyFiError("A group's internet is blocked and unblocked with group_action.");
@@ -553,7 +560,7 @@ export function createTools(connection, options = {}) {
         additionalProperties: false,
       },
       annotations: { ...WRITE, title: "Assign a device" },
-      write: true,
+      write: "full",
       run: async ({ mac, groupId }) => settled(await connection.request("PUT", `/api/v1/devices/${segment(mac)}/assignment`, { groupId })),
     },
     {
@@ -586,7 +593,7 @@ export function createTools(connection, options = {}) {
         additionalProperties: false,
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false, title: "Change something through the FamilyFi API" },
-      write: true,
+      write: "full",
       run: async ({ method, path: apiPath, body: payload }) => {
         if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) throw new FamilyFiError("method must be POST, PUT, PATCH or DELETE; read with api_get.");
         const checked = checkedApiPath(apiPath);
@@ -603,7 +610,7 @@ export function createTools(connection, options = {}) {
       run: async () => ({ disconnected: await connection.disconnect() }),
     },
   ];
-  return tools;
+  return options.remote ? tools.filter((tool) => tool.name !== "connect" && tool.name !== "disconnect") : tools;
 }
 
 const INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
@@ -614,18 +621,27 @@ A change answers with its enforcement: if the gateway did not apply it, tell the
 DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.
 Errors: agent_scope means this connection may not do that, so the person does it in the web app; agent_remote means this computer is not on the home network.`;
 
+/** What an assistant at FamilyFi's MCP address is told: it is signed in already, by the person's pairing code. */
+export const REMOTE_INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
+Call household first: it says which adult you act for, your scope, and the household time zone; use it for every time you read or write.
+Confirm with the person before you block or unblock someone, pause or allow a rule, or switch one: say who it affects and until when. Prefer the smallest change and offer to undo it.
+A change answers with its enforcement: if the gateway did not apply it, tell the person.
+DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.
+Errors: agent_scope means this connection may not do that, so the person does it in the FamilyFi app.`;
+
 /**
  * One MCP session over JSON-RPC: `handle` takes a parsed message and answers the reply to send, or
  * null for a notification. `notify` sends a notification of its own.
- * @param {{ connection: ReturnType<typeof createConnection>, tools?: ReturnType<typeof createTools>, version?: string, notify?: (message: object) => void }} options
+ * @param {{ connection: Pick<ReturnType<typeof createConnection>, "describe">, tools?: ReturnType<typeof createTools>, version?: string, instructions?: string, notify?: (message: object) => void }} options
  */
-export function createServer({ connection, tools = createTools(connection), version = "1.0.0", notify = () => undefined }) {
+export function createServer({ connection, tools = createTools(/** @type {any} */ (connection)), version = "1.0.0", instructions = INSTRUCTIONS, notify = () => undefined }) {
   async function visibleTools() {
     const connected = await connection.describe().catch(() => null);
     return tools.filter((tool) => {
       if (tool.connected === false) return true;
       if (!connected) return false;
-      return !tool.write || connected.scope === "agent:full";
+      if (!tool.write || connected.scope === "agent:full") return true;
+      return tool.write === "rules" && connected.scope === "agent:rulesOnly";
     });
   }
 
@@ -667,7 +683,7 @@ export function createServer({ connection, tools = createTools(connection), vers
             protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
             capabilities: { tools: { listChanged: true } },
             serverInfo: { name: "familyfi", title: "FamilyFi", version },
-            instructions: INSTRUCTIONS,
+            instructions,
           });
         }
         case "ping":

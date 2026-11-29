@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AGENT_SCOPES, agentPrompt } from "@/lib/agent-prompt";
+import { agentMayUseRemoteAccess, type AgentScope } from "@/lib/client-type";
 import { api } from "@/lib/api";
 import { homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { countdown } from "@/lib/connection-routes";
@@ -19,7 +20,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   // An agent acts as whoever connects it, and nothing acts as the built-in admin.
   const recovery = useAppData().session?.kind === "recovery";
   const [name, setName] = useState("AI agent");
-  const [scope, setScope] = useState<"agent:full" | "agent:readOnly">("agent:full");
+  const [scope, setScope] = useState<AgentScope>("agent:full");
   const { issued, state, expired, claimed, remaining, error, busy, generate } = usePairingCode({
     body: () => ({ clientType: "agent", displayName: name.trim(), scope }),
     onClaimed: onConnected,
@@ -27,10 +28,15 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
 
   // Home access says whether there is an address an agent can reach without a sign-in page.
   const [home, setHome] = useState<HomeAccess | null>(null);
+  const [remote, setRemote] = useState<string | null>(null);
   useEffect(() => {
     api<{ home: HomeAccess }>("/api/v1/connection/home")
       .then((result) => setHome(result.home))
       .catch(() => setHome(null));
+    // Remote access's address, where an assistant in its own cloud finds the MCP address.
+    api<{ tunnel: { status: string; url: string | null } }>("/api/v1/connection/tunnel")
+      .then((result) => setRemote(result.tunnel.status === "running" ? result.tunnel.url : null))
+      .catch(() => setRemote(null));
   }, []);
   const unsafe = home !== null && homeAddress(home) === null;
   const homeLink = <span className="font-semibold">Home access</span>;
@@ -59,7 +65,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
       <SheetFrame
         title="Connect an agent"
         size="form"
-        sub="Makes a prompt for an AI agent on your home network, such as Claude Desktop, Claude Code or Codex. The agent gets its own access, which you can revoke here. It never sees your password."
+        sub="Makes a prompt for an AI agent: Claude Desktop, Claude Code or Codex on your home network, or claude.ai, ChatGPT and Grok through remote access. The agent gets its own access, which you can revoke here. It never sees your password."
         onClose={onClose}
         footer={
           <>
@@ -131,6 +137,20 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
             , open the file to install it, then paste the prompt into a new chat.
           </p>
           <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
+          {agentMayUseRemoteAccess(scope) ? (
+            remote ? (
+              <>
+                <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
+                  Using claude.ai, ChatGPT or Grok? Add this address as a custom connector, then paste the prompt when FamilyFi asks for a pairing code.
+                </p>
+                <CopyRow label="MCP address" value={`${remote.replace(/\/+$/, "")}/api/v1/mcp`} testId="agent-mcp-address" />
+              </>
+            ) : (
+              <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
+                To connect claude.ai, ChatGPT or Grok, turn on Remote access first. They connect from the internet, not your home network.
+              </p>
+            )
+          ) : null}
           <p data-testid="agent-address" className="text-[14px] text-[var(--ff-muted)]">
             The agent connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it under {homeLink}.
           </p>
