@@ -222,7 +222,8 @@ const Config = z
       issue("Only a Cloudflare route the household runs can let assistants in through Cloudflare Access.");
     }
     for (const endpoint of config.endpoints) {
-      if (!endpoint.assistant) continue;
+      // A route that can't have one at all was refused just above.
+      if (!endpoint.assistant || endpoint.kind !== RouteKind.own || endpoint.transport !== ConnectionTransport.cloudflare) continue;
       try {
         assistantUpdate({ ...endpoint, assistantUrl: null, accessTeamDomain: null, accessAud: null }, endpoint.assistant);
       } catch (error) {

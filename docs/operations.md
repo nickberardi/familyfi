@@ -220,7 +220,7 @@ forwards. Phones and their service token are untouched.
    assistant address. Add it as a custom connector in Claude or ChatGPT, sign in with Cloudflare,
    then paste the prompt into a chat: the assistant connects with the code once and stays connected.
 
-At the assistant address FamilyFi answers `POST /api/v1/mcp` only; every other path, its own OAuth
+At the assistant address FamilyFi answers the MCP address (`/api/v1/mcp`) only; every other path, its own OAuth
 pages included, is 404 there. Each call must carry a valid `Cf-Access-Jwt-Assertion` (signed with
 the team's keys, issued by the team, for the AUD tag, unexpired), or it is refused with 403.
 FamilyFi links each Cloudflare identity once to the agent its code paired and keeps that agent's

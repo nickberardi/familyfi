@@ -509,7 +509,8 @@ second hostname on the same tunnel and remote access port, behind its own Access
 Managed OAuth. Cloudflare signs the assistant in there and forwards each call with
 `Cf-Access-Jwt-Assertion` ([`src/server/mcp-access.ts`](../src/server/mcp-access.ts)):
 
-- The phone gateway lets only `POST /api/v1/mcp` through at that hostname, and marks it; FamilyFi's
+- The phone gateway lets only `/api/v1/mcp` through at that hostname (`POST`, and `GET` for its
+  405, since FamilyFi offers no stream), and marks it; FamilyFi's
   own OAuth discovery, authorize and token paths are 404 there, so they never compete with
   Cloudflare's.
 - The JWT is the whole sign-in, checked against the team's keys

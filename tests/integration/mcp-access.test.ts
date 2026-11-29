@@ -252,6 +252,18 @@ describe("the MCP address behind Cloudflare Access", () => {
     expect((await connect(admin)).isError).toBe(false);
   });
 
+  it("deletes the link when what the agent descends from is revoked", async () => {
+    const admin = await pairingAdminAuth();
+    expect((await connect(admin)).isError).toBe(false);
+    const link = await prisma().accessIdentity.findFirstOrThrow();
+    // Agents are invited from the web app, so none has a parent today; a parent's revoke still reaches it.
+    const parent = await prisma().pairedDevice.create({ data: { displayName: "Parent", clientType: "app", scope: "app:full" } });
+    await prisma().pairedDevice.update({ where: { id: link.deviceId }, data: { parentDeviceId: parent.id } });
+    await revokeDevice(parent.id);
+    expect(await prisma().accessIdentity.count()).toBe(0);
+    expect(await toolNames()).toContain("connect");
+  });
+
   it("disconnect revokes the agent and forgets the link", async () => {
     const admin = await pairingAdminAuth();
     expect((await connect(admin)).isError).toBe(false);
