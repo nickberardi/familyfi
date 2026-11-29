@@ -33,6 +33,12 @@
         "contracts"
       ]
     },
+    "tests/integration/house-area.test.ts": {
+      "categories": [
+        "settings",
+        "pairing"
+      ]
+    },
     "tests/unit/api-page.test.ts": {
       "categories": [
         "navigation",
