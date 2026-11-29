@@ -350,17 +350,24 @@ export function createTools(connection, options = {}) {
     if (!changeId) return result;
     const started = Date.now();
     let change = null;
-    for (;;) {
-      change = (await connection.request("GET", `/api/v1/changes/${segment(changeId)}`)).change;
-      if (change.status !== "pending" || Date.now() - started >= settleMs) break;
-      await delay(pollMs);
+    try {
+      for (;;) {
+        change = (await connection.request("GET", `/api/v1/changes/${segment(changeId)}`)).change;
+        if (change.status !== "pending" || Date.now() - started >= settleMs) break;
+        await delay(pollMs);
+      }
+    } catch {
+      // The write was saved; only checking on it failed. Never let that read as a failed write to retry.
+      return { ...result, enforcement: "Saved; could not check whether the gateway applied it. Check with get_change, and do not repeat the change." };
     }
     const note =
       change.status === "pending"
         ? "Saved; the gateway has not applied it yet. Check again with get_change."
         : change.status === "failed" || change.status === "partial"
           ? `The gateway did not fully apply it (${change.status}): ${change.error ?? "no detail"}. Tell the person.`
-          : `Applied on the gateway (${change.status}).`;
+          : change.status === "superseded"
+            ? "A newer change replaced this one before the gateway applied it."
+            : "Applied on the gateway.";
     return { ...result, change, enforcement: note };
   }
 
@@ -441,8 +448,8 @@ export function createTools(connection, options = {}) {
       title: "Pause, allow or switch a rule",
       description:
         "Act on a rule. With groupId it acts for that group alone; without, for every group the rule covers.\n" +
-        "- A group's own internet rule (ruleId internet, with groupId) is special: pause BLOCKS the group's internet now, until `until` or, without it, until resumed. resume ends that pause; extend adds minutes to it.\n" +
-        "- Every other rule: pause LIFTS the rule (stops it blocking) until `until` or, without it, until resumed; allow also lifts it, until `until`, or without `until` until the windows active now end (409 not_in_window when none is). resume ends a pause; disallow ends an allowance; extend adds minutes to a timed pause.\n" +
+        "- A group's own internet rule (ruleId internet, with groupId) is special: pause BLOCKS the group's internet now, until `until` or, without it, until resumed; resume ends that pause; extend adds minutes to it. allow lets the group online despite its internet rules (category, app and website rules still apply), until `until`; disallow ends that.\n" +
+        "- Every other rule: pause LIFTS the rule (stops it blocking) until `until` or, without it, until resumed; allow also lifts it, until `until`, or without `until` until its windows active now end, or until disallowed for an always-on rule (409 not_in_window when no window is on). resume ends a pause; disallow ends an allowance; extend adds minutes to a timed pause. The built-in quarantine rule is paused, never allowed or switched; pausing it lets every unassigned device online.\n" +
         "- on and off switch the whole rule and take no groupId.\n" +
         "Confirm with the person first: say who it affects, whether it blocks or lifts, and until when.",
       inputSchema: {
@@ -460,6 +467,7 @@ export function createTools(connection, options = {}) {
       annotations: { ...WRITE, title: "Pause, allow or switch a rule" },
       write: true,
       run: async ({ ruleId, action, groupId, until, minutes }) => {
+        if (!["pause", "resume", "extend", "allow", "disallow", "on", "off"].includes(action)) throw new FamilyFiError("action must be pause, resume, extend, allow, disallow, on or off.");
         if ((action === "on" || action === "off") && groupId) throw new FamilyFiError("on and off switch the whole rule; leave out groupId.");
         if (action === "extend" && !minutes) throw new FamilyFiError("extend needs minutes.");
         const base = groupId ? `/api/v1/groups/${segment(groupId)}/rules/${segment(ruleId)}` : `/api/v1/rules/${segment(ruleId)}`;

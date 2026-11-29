@@ -207,7 +207,7 @@ describe("FamilyFi MCP server", () => {
     expect(await connection().request("GET", "/api/v1/auth/session")).toHaveProperty("session");
   });
 
-  it("waits for another copy's slow refresh, however late its clock says it is, rather than send the same token", async () => {
+  it("waits for another copy's slow refresh, even when its clock says the lock is minutes old, rather than send the same token", async () => {
     const admin = await pairingAdminAuth();
     await connection().connect(await agentCode(admin));
     const before = await expireBearer();
