@@ -363,6 +363,9 @@ export function checkedApiPath(apiPath) {
   return normalized;
 }
 
+const GROUP_ACTIONS = ["pause", "resume", "extend", "unblock", "allow", "disallow"];
+const RULE_ACTIONS = ["pause", "resume", "extend", "allow", "disallow", "on", "off"];
+
 function segment(value) {
   return encodeURIComponent(String(value));
 }
@@ -477,19 +480,49 @@ export function createTools(connection, options = {}) {
       run: ({ changeId }) => connection.request("GET", `/api/v1/changes/${segment(changeId)}`),
     },
     {
-      name: "rule_action",
-      title: "Pause, allow or switch a rule",
+      name: "group_action",
+      title: "Block, unblock or allow a group",
       description:
-        "Act on a rule. With groupId it acts for that group alone; without, for every group the rule covers.\n" +
-        "- A group's own internet rule (ruleId internet, with groupId) is special: pause BLOCKS the group's internet now, until `until` or, without it, until resumed; resume ends that pause; extend adds minutes to it. allow lets the group online despite its internet rules (category, app and website rules still apply), until `until`; disallow ends that.\n" +
-        "- Every other rule: pause LIFTS the rule (stops it blocking) until `until` or, without it, until resumed; allow also lifts it, until `until`, or without `until` until its windows active now end, or until disallowed for an always-on rule (409 not_in_window when no window is on). resume ends a pause; disallow ends an allowance; extend adds minutes to a timed pause. The built-in quarantine rule is paused, never allowed or switched; pausing it lets every unassigned device online.\n" +
-        "- on and off switch the whole rule and take no groupId.\n" +
-        "Confirm with the person first: say who it affects, whether it blocks or lifts, and until when.",
+        "Act on a group's internet, as its card does. pause BLOCKS all its internet now (the card's Block), until `until` or, without it, until resumed; resume ends that block; extend adds minutes to a timed block. " +
+        "unblock lifts whatever blocks it now, for it alone (the card's Unblock): its block ends and each rule blocking it is allowed for it; with `until`, every other rule it has is allowed until then too; an always-on category, app or website rule stays on. " +
+        "allow lets it online despite its internet rules (category, app and website rules still apply), until `until`; disallow ends that. " +
+        "For one of its category, app or website rules, use rule_action with groupId. Confirm with the person first: say who it affects and until when.",
       inputSchema: {
         type: "object",
         properties: {
-          ruleId: { ...ID, description: "The rule's id; internet for a group's own internet rule." },
-          action: { type: "string", enum: ["pause", "resume", "extend", "allow", "disallow", "on", "off"] },
+          groupId: ID,
+          action: { type: "string", enum: GROUP_ACTIONS },
+          until: { ...UNTIL, description: `${UNTIL.description} For pause, unblock and allow.` },
+          minutes: { type: "integer", minimum: 1, description: "For extend: how many minutes to add." },
+        },
+        required: ["groupId", "action"],
+        additionalProperties: false,
+      },
+      annotations: { ...WRITE, title: "Block, unblock or allow a group" },
+      write: true,
+      run: async ({ groupId, action, until, minutes }) => {
+        if (!GROUP_ACTIONS.includes(action)) throw new FamilyFiError(`action must be one of ${GROUP_ACTIONS.join(", ")}.`);
+        if (action === "extend" && !minutes) throw new FamilyFiError("extend needs minutes.");
+        // The group's verbs are its built-in internet rule's, and its unblock.
+        const path = action === "unblock" ? `/api/v1/groups/${segment(groupId)}/unblock` : `/api/v1/groups/${segment(groupId)}/rules/internet/${action}`;
+        const payload = action === "extend" ? { minutes } : (action === "pause" || action === "allow" || action === "unblock") && until ? { until } : {};
+        return settled(await connection.request("POST", path, payload));
+      },
+    },
+    {
+      name: "rule_action",
+      title: "Pause, allow or switch a rule",
+      description:
+        "Act on a rule. With groupId it acts for that group alone; without, for every group the rule covers. To block or unblock a group's internet, use group_action.\n" +
+        "- pause LIFTS the rule (stops it blocking) until `until` or, without it, until resumed; allow also lifts it, until `until`, or without `until` until its windows active now end, or until disallowed for an always-on rule (409 not_in_window when no window is on). resume ends a pause; disallow ends an allowance; extend adds minutes to a timed pause.\n" +
+        "- The built-in quarantine rule is paused, never allowed or switched; pausing it lets every unassigned device online.\n" +
+        "- on and off switch the whole rule and take no groupId.\n" +
+        "Confirm with the person first: say who it affects, that it lifts the rule, and until when.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          ruleId: { ...ID, description: "The rule's id." },
+          action: { type: "string", enum: RULE_ACTIONS },
           groupId: { ...ID, description: "Act for this group alone." },
           until: { ...UNTIL, description: `${UNTIL.description} For pause and allow only; see above for leaving it out.` },
           minutes: { type: "integer", minimum: 1, description: "For extend: how many minutes to add." },
@@ -500,23 +533,14 @@ export function createTools(connection, options = {}) {
       annotations: { ...WRITE, title: "Pause, allow or switch a rule" },
       write: true,
       run: async ({ ruleId, action, groupId, until, minutes }) => {
-        if (!["pause", "resume", "extend", "allow", "disallow", "on", "off"].includes(action)) throw new FamilyFiError("action must be pause, resume, extend, allow, disallow, on or off.");
+        if (!RULE_ACTIONS.includes(action)) throw new FamilyFiError(`action must be one of ${RULE_ACTIONS.join(", ")}.`);
+        if (ruleId === "internet") throw new FamilyFiError("A group's internet is blocked and unblocked with group_action.");
         if ((action === "on" || action === "off") && groupId) throw new FamilyFiError("on and off switch the whole rule; leave out groupId.");
         if (action === "extend" && !minutes) throw new FamilyFiError("extend needs minutes.");
         const base = groupId ? `/api/v1/groups/${segment(groupId)}/rules/${segment(ruleId)}` : `/api/v1/rules/${segment(ruleId)}`;
         const payload = action === "extend" ? { minutes } : (action === "pause" || action === "allow") && until ? { until } : action === "on" || action === "off" ? undefined : {};
         return settled(await connection.request("POST", `${base}/${action}`, payload));
       },
-    },
-    {
-      name: "unblock_group",
-      title: "Unblock a group",
-      description:
-        "Lift whatever blocks a group now, for that group alone, as its Unblock button does: its pause ends and each rule blocking it is allowed for it. With until, every other rule it has is allowed until then too. An always-on category, app or website rule stays on. Confirm with the person first.",
-      inputSchema: { type: "object", properties: { groupId: ID, until: UNTIL }, required: ["groupId"], additionalProperties: false },
-      annotations: { ...WRITE, title: "Unblock a group" },
-      write: true,
-      run: async ({ groupId, until }) => settled(await connection.request("POST", `/api/v1/groups/${segment(groupId)}/unblock`, until ? { until } : {})),
     },
     {
       name: "assign_device",
