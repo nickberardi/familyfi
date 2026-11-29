@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { HOUSES_COPY, houseAddedNotice, houseName } from "@/lib/house-copy";
+import {
+  HOUSES_COPY,
+  houseAddedNotice,
+  houseAddedTitle,
+  houseName,
+} from "@/lib/house-copy";
 
 describe("the words for more than one house", () => {
   it("names a house its household’s name, or something when it has none", () => {
@@ -10,12 +15,32 @@ describe("the words for more than one house", () => {
   });
 
   it("says what Add a house did", () => {
-    expect(houseAddedNotice("added", "Lake House")).toBe("Lake House is added. This device shows it now.");
-    expect(houseAddedNotice("already_paired", "Lake House")).toBe("This device is already paired with that house, so nothing changed.");
+    expect(houseAddedNotice("added", "Lake House")).toBe(
+      "Lake House is added. This device shows it now.",
+    );
+    expect(houseAddedNotice("already_paired", "Lake House")).toBe(
+      "This device is already paired with that house, so nothing changed.",
+    );
+    // The title says what happened, and the notice closes with a named button, never "OK".
+    expect(houseAddedTitle("added")).toBe("House added");
+    expect(houseAddedTitle("already_paired")).toBe("Already paired");
+    expect(HOUSES_COPY.done).toBe("Done");
+  });
+
+  it("promises only what the device does: a house is shown by a tap until it can tell where it is", () => {
+    expect(HOUSES_COPY.sub).not.toMatch(/where|at/i);
+    // One note for every platform: no feature only some devices have.
+    expect(HOUSES_COPY.mainOnly).not.toMatch(/Watch|Siri|Quick Settings/);
   });
 
   it("never says child or children", () => {
-    const words = [...Object.values(HOUSES_COPY), houseAddedNotice("added", "A"), houseAddedNotice("already_paired", "A")].join(" ");
+    const words = [
+      ...Object.values(HOUSES_COPY),
+      houseAddedTitle("added"),
+      houseAddedTitle("already_paired"),
+      houseAddedNotice("added", "A"),
+      houseAddedNotice("already_paired", "A"),
+    ].join(" ");
     expect(words).not.toMatch(/\bchild(ren)?\b/i);
   });
 });
