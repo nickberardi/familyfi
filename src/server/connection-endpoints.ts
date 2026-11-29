@@ -63,7 +63,7 @@ export async function connectionOverview(session: SignedInSession) {
     unifi: { status: household.connectionStatus, error: isPersonDevice(session.device) ? null : household.connectionError, lastSyncAt: lastRun?.finishedAt?.toISOString() ?? lastRun?.startedAt?.toISOString() ?? null },
     // Which house this is, for a phone or Watch paired with more than one: its area, Wi-Fi names
     // and home network address. Only an administrator's devices and FamilyFi Me call this, never an agent.
-    house: { timezone: household.timezone, area: houseArea(household), wifiNames: household.wifiNames, homeUrl: household.homeUrl },
+    house: { timezone: household.timezone, area: houseArea(household), wifiNames: household.wifiNames, subnets: household.networkSubnets, homeUrl: household.homeUrl },
     lastChange: lastChange ? { id: lastChange.id, scope: lastChange.scope, status: lastChange.status, error: lastChange.error, updatedAt: lastChange.updatedAt.toISOString() } : null,
   };
 }

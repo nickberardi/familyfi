@@ -136,6 +136,26 @@ export function routeChoice(route: Pick<ConnectionRoute, "kind" | "transport">):
   return route.transport === "cloudflare" ? "cloudflareAdvanced" : "myDomain";
 }
 
+/**
+ * Why an assistant in its own cloud (Claude, ChatGPT, Grok) can't reach a published route, or null
+ * when it can: a Tailscale route is on the household's own network, and Cloudflare Access turns away
+ * anything without the phones' service token, which no agent ever holds.
+ */
+export function assistantBlocker(route: Pick<ConnectionRoute, "transport" | "edgeAuth"> | null): "tailscale" | "access" | null {
+  if (!route) return null;
+  if (route.transport === "tailscale") return "tailscale";
+  return route.edgeAuth === "serviceToken" ? "access" : null;
+}
+
+/** What Connect an agent says when an assistant in its own cloud can't get through the published route. */
+export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title: string; body: string } {
+  const through = blocker === "tailscale" ? CHOICE_LABEL.tailscale : "Cloudflare Access";
+  return {
+    title: `Claude, ChatGPT and Grok can’t get through ${through}`,
+    body: `${blocker === "tailscale" ? "They connect from the internet, not from your tailnet." : "Cloudflare Access lets in only your paired phones."} Claude Desktop with the FamilyFi extension works from a computer at home.`,
+  };
+}
+
 /** Each choice as Remote access names it, Cloudflare's two setups included. */
 export const CHOICE_LABEL: Record<Exclude<RemoteChoice, "off">, string> = {
   quick: "Quick tunnel",

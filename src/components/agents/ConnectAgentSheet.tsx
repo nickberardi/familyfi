@@ -4,9 +4,12 @@ import { useEffect, useState } from "react";
 import { AGENT_SCOPES, agentPrompt } from "@/lib/agent-prompt";
 import { agentMayUseRemoteAccess, type AgentScope } from "@/lib/client-type";
 import { api } from "@/lib/api";
-import { homeAddress, type HomeAccess } from "@/lib/connection-routes";
+import { assistantBlocker, assistantBlockerNotice, homeAddress, type HomeAccess } from "@/lib/connection-routes";
+import { publishedRoute } from "@/lib/pair-device";
+import type { ConnectionRoute } from "@/lib/types";
 import { countdown } from "@/lib/connection-routes";
 import { CopyRow } from "@/components/ui/CopyRow";
+import { Alert } from "@/ui/Alert";
 import { Segmented } from "@/components/ui/Segmented";
 import { useAppData } from "@/components/AppDataProvider";
 import { usePairingCode } from "@/components/pair/pairing-code-session";
@@ -29,13 +32,21 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   // Home access says whether there is an address an agent can reach without a sign-in page.
   const [home, setHome] = useState<HomeAccess | null>(null);
   const [remote, setRemote] = useState<string | null>(null);
+  const [blocker, setBlocker] = useState<"tailscale" | "access" | null>(null);
   useEffect(() => {
     api<{ home: HomeAccess }>("/api/v1/connection/home")
       .then((result) => setHome(result.home))
       .catch(() => setHome(null));
     // Remote access's address, where an assistant in its own cloud finds the MCP address.
-    api<{ tunnel: { status: string; url: string | null } }>("/api/v1/connection/tunnel")
-      .then((result) => setRemote(result.tunnel.status === "running" ? result.tunnel.url : null))
+    // and whether that route lets an assistant through at all.
+    Promise.all([
+      api<{ tunnel: { status: string; url: string | null; endpointId: string | null } }>("/api/v1/connection/tunnel"),
+      api<{ endpoints: ConnectionRoute[] }>("/api/v1/connection/endpoints").catch(() => ({ endpoints: [] })),
+    ])
+      .then(([{ tunnel }, { endpoints }]) => {
+        setRemote(tunnel.status === "running" ? tunnel.url : null);
+        setBlocker(assistantBlocker(publishedRoute(tunnel, endpoints)));
+      })
       .catch(() => setRemote(null));
   }, []);
   const unsafe = home !== null && homeAddress(home) === null;
@@ -65,7 +76,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
       <SheetFrame
         title="Connect an agent"
         size="form"
-        sub="Makes a prompt for an AI agent: Claude Desktop, Claude Code or Codex on your home network, or claude.ai, ChatGPT and Grok through remote access. The agent gets its own access, which you can revoke here. It never sees your password."
+        sub="Makes a prompt for an AI agent: Claude Desktop, Claude Code or Codex on your home network, or Claude, ChatGPT and Grok through remote access. The agent gets its own access, which you can revoke here. It never sees your password."
         onClose={onClose}
         footer={
           <>
@@ -137,20 +148,26 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
             , open the file to install it, then paste the prompt into a new chat.
           </p>
           <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
-          {agentMayUseRemoteAccess(scope) ? (
-            remote ? (
-              <>
-                <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-                  Using claude.ai, ChatGPT or Grok? Add this address as a custom connector, then paste the prompt when FamilyFi asks for a pairing code.
-                </p>
-                <CopyRow label="MCP address" value={`${remote.replace(/\/+$/, "")}/api/v1/mcp`} testId="agent-mcp-address" />
-              </>
-            ) : (
+          {!agentMayUseRemoteAccess(scope) ? (
+            <Alert tone="warning" title="Not for Claude, ChatGPT or Grok" testID="agent-mcp">
+              Full access works on your home network only, and they connect from the internet. To connect one, cancel and connect again with Rules only or Read only.
+            </Alert>
+          ) : remote && blocker ? (
+            <Alert tone="warning" title={assistantBlockerNotice(blocker).title} testID="agent-mcp">
+              {assistantBlockerNotice(blocker).body}
+            </Alert>
+          ) : remote ? (
+            <>
               <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-                To connect claude.ai, ChatGPT or Grok, turn on <span className="font-semibold">Remote access</span> first. They connect from the internet, not your home network.
+                Using Claude, ChatGPT or Grok? Add this address as a custom connector, then paste the prompt when FamilyFi asks for a pairing code.
               </p>
-            )
-          ) : null}
+              <CopyRow label="MCP address" value={`${remote.replace(/\/+$/, "")}/api/v1/mcp`} testId="agent-mcp-address" />
+            </>
+          ) : (
+            <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
+              To connect Claude, ChatGPT or Grok, turn on <span className="font-semibold">Remote access</span> first. They connect from the internet, not your home network.
+            </p>
+          )}
           <p data-testid="agent-address" className="text-[14px] text-[var(--ff-muted)]">
             The agent connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it under {homeLink}.
           </p>

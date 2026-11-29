@@ -120,7 +120,11 @@ describe("network checkup", () => {
     // The house's Wi-Fi names, which phones match to tell which of a family's houses they are at.
     const names = client.state.wifiBroadcasts.filter((wifi) => wifi.enabled).map((wifi) => wifi.name);
     expect(names.length).toBeGreaterThan(0);
-    expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).wifiNames).toEqual([...new Set(names)].sort());
+    const stored = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
+    expect(stored.wifiNames).toEqual([...new Set(names)].sort());
+    // And its networks' address ranges, for the same.
+    expect(stored.networkSubnets.length).toBeGreaterThan(0);
+    for (const subnet of stored.networkSubnets) expect(subnet).toMatch(/^\d+\.\d+\.\d+\.\d+\/\d+$/);
   });
 
   it("runs at most once an interval from sync, and at once on Check now", async () => {
@@ -175,6 +179,18 @@ describe("network checkup", () => {
     // The Wi-Fi names stay as the last read found them.
     expect(before.length).toBeGreaterThan(0);
     expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).wifiNames).toEqual(before);
+  });
+
+  it("keeps the house's network ranges when a network's details cannot be read", async () => {
+    await runReconcileOnce();
+    await checkNow();
+    const before = (await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).networkSubnets;
+    expect(before.length).toBeGreaterThan(0);
+    client.getNetwork = async () => {
+      throw new Error("Network unavailable");
+    };
+    await checkNow();
+    expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).networkSubnets).toEqual(before);
   });
 
   it("keeps the last findings and passes nothing when the network cannot be read", async () => {

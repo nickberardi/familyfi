@@ -96,7 +96,14 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
     await tx.household.update({
       where: { id: currentHouseholdId() },
       // The Wi-Fi names phones match to tell which house they are at; kept as they were when UniFi would not list them.
-      data: { checkupRanAt: now, checkupError: null, checkupSkipped: run.skipped, ...(inputs.wifis ? { wifiNames: wifiNames(inputs.wifis) } : {}) },
+      data: {
+        checkupRanAt: now,
+        checkupError: null,
+        checkupSkipped: run.skipped,
+        ...(inputs.wifis ? { wifiNames: wifiNames(inputs.wifis) } : {}),
+        // The address ranges phones match to tell which house they are at.
+        ...(inputs.subnets ? { networkSubnets: inputs.subnets } : {}),
+      },
     });
   });
 }
@@ -104,6 +111,31 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
 /** The names of the Wi-Fi networks the house broadcasts, each once, in order. */
 export function wifiNames(wifis: { name: string; enabled: boolean }[]): string[] {
   return [...new Set(wifis.filter((wifi) => wifi.enabled && wifi.name.trim() !== "").map((wifi) => wifi.name))].sort();
+}
+
+/**
+ * The IPv4 address ranges of the house's networks, each as its network address and prefix
+ * ("192.168.1.0/24"), the way a phone reports the Wi-Fi it is on; each once, in order.
+ */
+export function networkSubnets(networks: Pick<NetworkDetails, "enabled" | "ipv4Configuration">[]): string[] {
+  const subnets = networks.flatMap((network) => {
+    const v4 = network.ipv4Configuration;
+    if (!network.enabled || !v4) return [];
+    return [`${v4.hostIpAddress}/${v4.prefixLength}`, ...(v4.additionalHostIpSubnets ?? [])];
+  });
+  return [...new Set(subnets.map(cidrNetwork).filter((subnet): subnet is string => subnet !== null))].sort();
+}
+
+function cidrNetwork(subnet: string): string | null {
+  const [address, bits] = subnet.split("/");
+  const parts = (address ?? "").split(".").map(Number);
+  const prefix = Number(bits);
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return null;
+  if (!Number.isInteger(prefix) || prefix < 1 || prefix > 32) return null;
+  const ip = parts.reduce((value, part) => value * 256 + part, 0);
+  const size = 2 ** (32 - prefix);
+  const base = Math.floor(ip / size) * size;
+  return `${[24, 16, 8, 0].map((shift) => Math.floor(base / 2 ** shift) % 256).join(".")}/${prefix}`;
 }
 
 async function readInputs(household: Household, client: UnifiClient, siteId: string, preload?: CheckupPreload): Promise<CheckupInputs> {
@@ -137,6 +169,9 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
       clientCount: onNetwork.get(network.id) ?? 0,
     })),
     wifis: await readWifis(client, siteId, fallbackNetwork),
+    // Kept as they were while a network's own details could not be read, so a passing gateway error
+    // never drops a range.
+    subnets: networks.some((network) => network.enabled && network.detailsUnread) ? undefined : networkSubnets(networks),
     unrecordedPolicies: await readUnrecordedPolicies(household, client, siteId, zones),
     drift: await readDrift(),
     updateTag: process.env.FAMILYFI_UPDATE_TAG,

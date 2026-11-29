@@ -185,18 +185,24 @@ both. To tell which house a device is at, each server describes itself: `GET /ap
 answers `house` with the household `timezone`, its `area` (a circle, `latitude`, `longitude` and
 `radiusMeters` from 100 to 5000, or null until an administrator sets one with
 `PUT /api/v1/settings/household`), its `wifiNames` (the enabled Wi-Fi networks the last network
-checkup read from UniFi, empty until it has), and `homeUrl`, its [Home access](#agents) address
+checkup read from UniFi, empty until it has), `subnets` (its networks' IPv4 ranges, which Checkup also reads), and `homeUrl`, its [Home access](#agents) address
 or null. A device's own location never leaves it. `GET /api/v1/connection` serves an
 administrator's devices and FamilyFi Me, never an agent, and `GET /settings/household` returns `area`
 and `wifiNames` only to a browser and the full app. A household export carries the area.
 
 A device keeps one pairing per house (`src/lib/companion-houses.ts`): the first house keeps the
 single-house keys, so an existing pairing carries over, and the first house paired is the main one
-until it is removed. `detectHouse` (`src/lib/house-detect.ts`) picks the house the device is at, in
-order: inside one house's `area`; on a Wi-Fi network only one house lists; the one house whose home
-address answered, with the house this network was last tie-breaking between several that did; else
-the house used last (the app) or the main house (FamilyFi Me). The remembered network never decides
-alone, because two houses can use the same addresses.
+until it is removed. `detectHouse` (`src/lib/house-detect.ts`) picks the house the device is at with one waterfall, where
+each step names one house or passes to the next: inside one house's `area`; on a Wi-Fi name only one
+house lists; on a Wi-Fi or wired network inside only one house's `subnets` (the device's own network's subnet,
+which needs no permission, so a phone on a home VLAN matches though FamilyFi sits on a server VLAN,
+and houses joined by a VPN, which must use different ranges, stay apart); else the house shown now
+(the app) or the main house (FamilyFi Me). The one override is a house chosen by hand, which the app
+keeps until the device changes networks. `createHouseDetector` (`src/lib/house-detector.ts`) gathers
+those signals by asking each house for `GET /connection` and keeps nothing between checks. A house that
+can't be reached, runs a server before API 2.2.0, or has no names or ranges read yet can't be
+compared, so the Wi-Fi name and network steps pass while any house is like that. The device's location, Wi-Fi name and subnet
+never leave it: they go only into `detectHouse`.
 
 ### Phone alerts
 
@@ -451,7 +457,7 @@ access.
 
 #### MCP address
 
-An assistant that connects from its own cloud (custom connectors in claude.ai and the Claude apps,
+An assistant that connects from its own cloud (custom connectors in Claude,
 ChatGPT's developer mode, Grok Bot's remote MCP servers) cannot run a server on the household's
 computer, so FamilyFi serves the same tools at `POST /api/v1/mcp`, MCP's
 [streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
@@ -482,7 +488,9 @@ Pair Device, bounded by its scope, and revoked there. Each tool calls the API ov
 assistant's bearer and the tunnel's mark, so it meets the guards a call from outside meets. An
 address behind Cloudflare Access or Tailscale cannot be reached from an assistant's cloud; a quick
 tunnel or a domain the household publishes can, and a quick tunnel's address changes when it
-restarts.
+restarts. Connect an agent shows the address only where it can work: with Rules only or Read only
+and remote access published on a route an assistant can reach. Otherwise it says why, and for Cloudflare Access or Tailscale
+points to Claude Desktop with the FamilyFi extension.
 
 ### Client types and device scopes
 
