@@ -30,6 +30,7 @@ import {
   type TransportResponse,
 } from "@/lib/companion-request";
 import { REFRESH_REUSE_GRACE_MS } from "@/lib/constants";
+import { createHouseList, FIRST_HOUSE } from "@/lib/companion-houses";
 import { createCompanionSession, type SecureStorage } from "@/lib/companion-session";
 import { IDENTITY_MISMATCH, MANIFEST_MISSING_ENDPOINT, MANIFEST_SIGNATURE_INVALID, type EndpointCredential } from "@/lib/companion-trust";
 import { PAIRING_CODE_INCOMPLETE } from "@/lib/pairing-code";
@@ -75,6 +76,7 @@ function household({
   otherSigner = false,
   health = CURRENT_HEALTH as HealthVersions | null,
   claimSession = { username: "admin", displayName: "An adult", kind: "recovery", expiresAt: "2030-01-01T00:00:00Z" } as Record<string, string>,
+  instanceId = "ff_home",
 } = {}) {
   const keys = generateKeyPairSync("ed25519");
   const signer = otherSigner ? generateKeyPairSync("ed25519") : keys;
@@ -93,7 +95,7 @@ function household({
       json(200, {
         protocolVersion: 1,
         householdName: "A household",
-        instanceId: "ff_home",
+        instanceId,
         publicKey: { kty: "OKP", crv: "Ed25519", x },
         keyFingerprint: fingerprint,
       }),
@@ -109,7 +111,7 @@ function household({
         connection: {
           endpoint: LAN,
           manifest: manifest({
-            instanceId: "ff_home",
+            instanceId,
             endpoints: manifestEndpoints,
             edgeCredentials: manifestEndpoints.includes(EDGE) ? [CREDENTIAL] : [],
           }),
@@ -119,7 +121,7 @@ function household({
     "GET /api/v1/connection": () =>
       json(200, {
         endpointManifest: manifest({
-          instanceId: "ff_home",
+          instanceId,
           endpoints: [LAN, { ...EDGE, edgeTokenVersion: 2 }],
           edgeCredentials: [{ ...CREDENTIAL, version: 2, clientSecret: "rotated" }],
         }),
@@ -757,4 +759,235 @@ describe("a companion's wording", () => {
     expect(routeCheckError(unreachable)).toBe(ROUTES_UNREACHABLE);
     expect(routeCheckError(new Error(MANIFEST_SIGNATURE_INVALID))).toBe(MANIFEST_SIGNATURE_INVALID);
   });
+});
+
+describe("a device's houses", () => {
+  const memory = (
+    initial: Record<string, string> = {},
+  ): SecureStorage & { keys: () => string[]; values: Map<string, string> } => {
+    const values = new Map(Object.entries(initial));
+    return {
+      values,
+      get: async (key) => values.get(key) ?? null,
+      set: async (key, value) => void values.set(key, value),
+      delete: async (key) => void values.delete(key),
+      keys: () => [...values.keys()].sort(),
+    };
+  };
+  /** Two households, each its own server; the device reaches whichever `at` names. */
+  const twoHouses = () => {
+    const vienna = household({ instanceId: "ff_vienna" });
+    const beach = household({ instanceId: "ff_beach" });
+    let at = vienna;
+    const transport: Transport = (request) => at.transport(request);
+    return {
+      vienna,
+      beach,
+      transport,
+      go: (house: typeof vienna) => void (at = house),
+    };
+  };
+  const pair = async (
+    list: ReturnType<typeof createHouseList>,
+    code: string,
+  ) => {
+    const session = list.startAdding();
+    await session.verify(code);
+    await session.trust();
+    return list.added();
+  };
+
+  it("keeps a device paired before houses as its first and main house, under the keys it always used", async () => {
+    const homes = twoHouses();
+    const storage = memory();
+    const phone = createCompanionSession({
+      transport: homes.transport,
+      storage,
+      deviceName: () => "A phone",
+    });
+    await phone.verify(homes.vienna.code);
+    await phone.trust();
+
+    const list = createHouseList({
+      transport: homes.transport,
+      storage,
+      deviceName: () => "A phone",
+    });
+    await list.load();
+    expect(list.getState()).toMatchObject({
+      houses: [{ id: FIRST_HOUSE }],
+      main: FIRST_HOUSE,
+      current: null,
+    });
+    expect(list.active()?.getState()).toMatchObject({
+      status: "signedIn",
+      profile: { instanceId: "ff_vienna" },
+    });
+    expect(storage.keys()).toEqual([
+      "bearerSession",
+      "connectionProfile",
+      "edgeCredentials",
+      "houses",
+    ]);
+  });
+
+  it("adds a second house under its own keys, keeps the first as main, and both after a relaunch", async () => {
+    const homes = twoHouses();
+    const storage = memory();
+    const list = createHouseList({
+      transport: homes.transport,
+      storage,
+      deviceName: () => "A phone",
+    });
+    await list.load();
+    expect(list.getState().houses).toEqual([]);
+    expect(list.active()).toBeNull();
+
+    expect(await pair(list, homes.vienna.code)).toBe("added");
+    homes.go(homes.beach);
+    expect(await pair(list, homes.beach.code)).toBe("added");
+    expect(list.getState()).toMatchObject({
+      houses: [{ id: FIRST_HOUSE }, { id: "house-1" }],
+      main: FIRST_HOUSE,
+    });
+    expect(storage.keys()).toEqual(
+      [
+        "bearerSession",
+        "connectionProfile",
+        "edgeCredentials",
+        "house-1.bearerSession",
+        "house-1.connectionProfile",
+        "house-1.edgeCredentials",
+        "houses",
+      ].sort(),
+    );
+
+    await list.setCurrent("house-1");
+    const relaunch = createHouseList({
+      transport: homes.transport,
+      storage,
+      deviceName: () => "A phone",
+    });
+    await relaunch.load();
+    const ids = relaunch
+      .getState()
+      .houses.map((house) => house.session.getState().profile?.instanceId);
+    expect(ids).toEqual(["ff_vienna", "ff_beach"]);
+    expect(relaunch.getState()).toMatchObject({
+      main: FIRST_HOUSE,
+      current: "house-1",
+    });
+    expect(relaunch.active()?.getState().profile?.instanceId).toBe("ff_beach");
+  });
+
+  it("refuses a household it already holds, and revokes the second sign-in", async () => {
+    const homes = twoHouses();
+    const list = createHouseList({
+      transport: homes.transport,
+      storage: memory(),
+      deviceName: () => "A phone",
+    });
+    await list.load();
+    await pair(list, homes.vienna.code);
+    expect(await pair(list, homes.vienna.code)).toBe("already_paired");
+    expect(list.getState().houses.map((house) => house.id)).toEqual([
+      FIRST_HOUSE,
+    ]);
+    expect(list.getState().houses[0]!.session.getState().status).toBe(
+      "signedIn",
+    );
+    await settle(() =>
+      homes.vienna.calls.some((call) => call.method === "DELETE"),
+    );
+  });
+
+  it("moves the main house to the one left when the main house is removed, and never reuses a removed house's keys", async () => {
+    const homes = twoHouses();
+    const storage = memory();
+    const list = createHouseList({
+      transport: homes.transport,
+      storage,
+      deviceName: () => "A phone",
+    });
+    await list.load();
+    await pair(list, homes.vienna.code);
+    homes.go(homes.beach);
+    await pair(list, homes.beach.code);
+    await list.setCurrent(FIRST_HOUSE);
+
+    homes.go(homes.vienna);
+    await list.remove(FIRST_HOUSE);
+    expect(list.getState()).toMatchObject({
+      houses: [{ id: "house-1" }],
+      main: "house-1",
+      current: null,
+    });
+    expect(storage.keys().filter((key) => !key.startsWith("house"))).toEqual(
+      [],
+    );
+    await settle(() =>
+      homes.vienna.calls.some((call) => call.method === "DELETE"),
+    );
+
+    homes.go(homes.vienna);
+    expect(await pair(list, homes.vienna.code)).toBe("added");
+    expect(list.getState().houses.map((house) => house.id)).toEqual([
+      "house-1",
+      "house-2",
+    ]);
+    expect(list.getState().main).toBe("house-1");
+  });
+
+  it("drops a house whose household ended the device's sign-in", async () => {
+    const homes = twoHouses();
+    const list = createHouseList({
+      transport: homes.transport,
+      storage: memory(),
+      deviceName: () => "A phone",
+    });
+    await list.load();
+    await pair(list, homes.vienna.code);
+    homes.go(homes.beach);
+    await pair(list, homes.beach.code);
+    await list.setCurrent("house-1");
+    await list.getState().houses[1]!.session.lost();
+    await settle(() => list.getState().houses.length === 1);
+    expect(list.getState()).toMatchObject({
+      houses: [{ id: FIRST_HOUSE }],
+      main: FIRST_HOUSE,
+      current: null,
+    });
+  });
+
+  it("ignores a current house it does not hold, and a broken list reads as the first house alone", async () => {
+    const homes = twoHouses();
+    const storage = memory();
+    const list = createHouseList({
+      transport: homes.transport,
+      storage,
+      deviceName: () => "A phone",
+    });
+    await list.load();
+    await pair(list, homes.vienna.code);
+    await list.setCurrent("house-9");
+    expect(list.getState().current).toBeNull();
+
+    storage.values.set("houses", "{not json");
+    const relaunch = createHouseList({
+      transport: homes.transport,
+      storage,
+      deviceName: () => "A phone",
+    });
+    await relaunch.load();
+    expect(relaunch.getState()).toMatchObject({
+      houses: [{ id: FIRST_HOUSE }],
+      main: FIRST_HOUSE,
+    });
+  });
+
+  async function settle(until: () => boolean) {
+    for (let i = 0; i < 50 && !until(); i += 1)
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(until()).toBe(true);
+  }
 });
