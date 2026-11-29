@@ -8,7 +8,7 @@ export const HOUSES_COPY = {
   sub: "Each house has its own FamilyFi and its own rules. This device shows the house it’s at.",
   /** The row of the house this device shows now. */
   here: "Showing now",
-  /** The house that applies when this device can’t tell where it is. */
+  /** The first house paired: the app's default, and FamilyFi Me's wherever it can't tell which house it's at. */
   main: "Main house",
   add: "Add a house",
   addSub: "Pair this device with the FamilyFi at another house.",
@@ -30,4 +30,3 @@ export function houseAddedNotice(result: "added" | "already_paired", name: strin
     ? `${houseName(name)} is added. This device shows it now.`
     : "This device is already paired with that house, so nothing changed.";
 }
-
