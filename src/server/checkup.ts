@@ -25,7 +25,7 @@ import type { GatewayDriftChange } from "./unifi/drift";
 import { normalizeMac } from "./mac";
 import type { UnifiClient } from "./unifi/client";
 import { checkupPolicy, recordedPurposes, unrecordedPolicies } from "./leftover-policies";
-import { clientForHousehold, ownershipScope } from "./unifi/connection";
+import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
 import { loadNetworkClientIds, loadNetworkDetails } from "./unifi/networks";
 import { networkInScope } from "./unifi/scope";
 import { mapClientsToZones } from "./unifi/mapping";
@@ -108,7 +108,8 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
         ...(inputs.wifis ? { wifiNames: wifiNames(inputs.wifis) } : {}),
         // The address ranges phones match to tell which house they are at.
         ...(inputs.subnets ? { networkSubnets: inputs.subnets } : {}),
-        ...(offered
+        // Only for the console it was read from: a connection changed meanwhile has forgotten the old place.
+        ...(offered && connectionIdentity(await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() } })) === connectionIdentity(household)
           ? { consoleLatitude: offered.latitude, consoleLongitude: offered.longitude, consoleRadiusMeters: offered.radiusMeters }
           : {}),
       },

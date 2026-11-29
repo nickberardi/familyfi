@@ -199,6 +199,17 @@ describe("network checkup", () => {
     expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleLatitude: 38.8977, consoleRadiusMeters: 200 });
   });
 
+  it("drops a console's place read while the connection moved to another console", async () => {
+    await runReconcileOnce();
+    client.getSiteLocation = async () => {
+      // The administrator switches gateways while this read is out.
+      await prisma().household.update({ where: { id: "default" }, data: { unifiBaseUrl: "https://10.0.0.2/proxy/network/integration", consoleLatitude: null, consoleLongitude: null, consoleRadiusMeters: null } });
+      return { latitude: 51.5, longitude: -0.12, accuracyMeters: 0 };
+    };
+    await checkNow();
+    expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleLatitude: null, consoleLongitude: null, consoleRadiusMeters: null });
+  });
+
   it("keeps the house's network ranges when a network's details cannot be read", async () => {
     await runReconcileOnce();
     await checkNow();
