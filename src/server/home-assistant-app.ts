@@ -6,7 +6,7 @@ import { cancelInvite, inviteAgent } from "./pairing";
 import { unrefTimer } from "./unref-timer";
 
 /**
- * FamilyFi as a Home Assistant app (`home-assistant/familyfi`). The app sets
+ * FamilyFi as a Home Assistant app (familyfi-home-assistant). The app sets
  * `FAMILYFI_HOME_ASSISTANT_APP=1`, and the Supervisor gives every app its `SUPERVISOR_TOKEN`.
  *
  * Home Assistant administers the app's container and its data, so the app pairs Home Assistant
