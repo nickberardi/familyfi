@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   HOUSE_LOCATION_COPY,
   HOUSES_COPY,
+  showsLocationRow,
   houseAddedNotice,
   houseAddedTitle,
   houseName,
@@ -45,6 +46,17 @@ describe("the words for more than one house", () => {
     // The Houses card is on More on a phone and System in a tablet's sidebar: name the card.
     expect(HOUSE_LOCATION_COPY.without).toMatch(/\bHouses\b/);
     expect(HOUSE_LOCATION_COPY.without).not.toMatch(/\bMore\b/);
+    // The button says what it does, as the row that leads to it does.
+    expect(HOUSE_LOCATION_COPY.allow).toBe(HOUSES_COPY.location);
+    // Three or more houses read the same: never "neither" or "both".
+    expect(Object.values(HOUSE_LOCATION_COPY).flat().join(" ")).not.toMatch(/\b(neither|both)\b/i);
+  });
+
+  it("offers Use location only with two houses, once location is known to be off", () => {
+    expect(showsLocationRow(1, false)).toBe(false);
+    expect(showsLocationRow(2, false)).toBe(true);
+    expect(showsLocationRow(3, true)).toBe(false);
+    expect(showsLocationRow(2, null)).toBe(false);
   });
 
   it("never says child or children", () => {

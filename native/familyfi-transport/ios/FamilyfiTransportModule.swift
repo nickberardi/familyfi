@@ -33,7 +33,8 @@ public class FamilyfiTransportModule: Module {
 
     /// The name of the Wi-Fi the phone is on, which tells a family's houses apart (familyfi
     /// `house-detect`). iOS gives it only to an app with the Access Wi-Fi Information entitlement
-    /// whose user allowed location; otherwise, and off Wi-Fi, null.
+    /// whose user allowed location; otherwise, and off Wi-Fi, null. The iPad app on a Mac gets null
+    /// too, which the waterfall reads as no Wi-Fi.
     AsyncFunction("wifiName") { (promise: Promise) in
       NEHotspotNetwork.fetchCurrent { network in
         let name = network?.ssid ?? ""

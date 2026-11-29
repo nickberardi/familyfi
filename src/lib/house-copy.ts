@@ -25,7 +25,7 @@ export const HOUSES_COPY = {
   done: "Done",
   /** The Houses row that opens the location note, with two or more houses, while this device may not use its location. */
   location: "Use location",
-  locationSub: "Show the house you’re at even when its network can’t tell.",
+  locationSub: "Show the house you’re at when the network alone can’t tell.",
 } as const;
 
 /**
@@ -35,17 +35,28 @@ export const HOUSES_COPY = {
  */
 export const HOUSE_LOCATION_COPY = {
   title: "Know which house you’re at",
-  body: "FamilyFi can show the house you’re at, using this device’s location and the name of its Wi-Fi.",
+  body: "FamilyFi can show the house you’re at, using this device’s location and the Wi-Fi you’re on.",
   points: [
-    "A house can have an area set in its Settings. FamilyFi checks only whether you’re inside one.",
-    "Your location and Wi-Fi name stay on this device. Neither house sees them.",
+    "A house can have an area, set in that house’s Settings. FamilyFi checks only whether you’re inside one.",
+    "Your location and the Wi-Fi you’re on stay on this device. No house’s FamilyFi sees them.",
     "FamilyFi looks only while the app is open.",
   ],
-  allow: "Continue",
+  /** Asks the system for location while the app is in use. */
+  allow: "Use location",
+  /** In place of allow once the system won't ask again: opens the app's page in the system's settings. */
+  openSettings: "Open Settings",
   later: "Not now",
   /** Under the buttons: what happens without location. */
-  without: "Without location, FamilyFi goes by your home network, or choose one in Houses.",
+  without: "Without location, FamilyFi tells your houses apart by their networks when it can. You can always choose a house in Houses.",
 } as const;
+
+/**
+ * Whether the Houses card offers Use location: only with two or more houses, while this device
+ * may not use its location (`null` until the app has read the permission).
+ */
+export function showsLocationRow(houseCount: number, locationAllowed: boolean | null): boolean {
+  return houseCount >= 2 && locationAllowed === false;
+}
 
 /** A house's name on the list, so a household FamilyFi hasn't named yet still reads as something. */
 export function houseName(name: string | null | undefined): string {

@@ -100,7 +100,8 @@ function holdsNetwork(range: string, device: string): boolean {
   const [address = "", bits = "32"] = device.split("/");
   const devicePrefix = Number(bits);
   const rangePrefix = Number(range.split("/")[1]);
-  if (!Number.isInteger(devicePrefix) || devicePrefix < 1 || devicePrefix > 32) return false;
+  // A range written without its prefix holds nothing, as `inSubnet` reads it.
+  if (!Number.isInteger(rangePrefix) || !Number.isInteger(devicePrefix) || devicePrefix < 1 || devicePrefix > 32) return false;
   return rangePrefix <= devicePrefix && inSubnet(address, range);
 }
 
