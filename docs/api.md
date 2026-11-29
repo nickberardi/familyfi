@@ -199,7 +199,8 @@ which needs no permission, so a phone on a home VLAN matches though FamilyFi sit
 and houses joined by a VPN, which must use different ranges, stay apart; a network broader than a range never matches it); else the house shown now
 (the app) or the main house (FamilyFi Me). The one override is a house chosen by hand, which the app
 keeps until the device changes networks. `createHouseDetector` (`src/lib/house-detector.ts`) gathers
-those signals by asking each house for `GET /connection` and keeps nothing between checks. A house that
+those signals by asking each house for `GET /connection` and keeps nothing between checks (FamilyFi Me keeps
+what each house said, through `onDescribed`, for location wakes in the background). A house that
 can't be reached, runs a server before API 2.2.0, or has no names or ranges read yet can't be
 compared, so the Wi-Fi name and network steps pass while any house is like that. The device's location, Wi-Fi name and subnet
 never leave it: they go only into `detectHouse`.

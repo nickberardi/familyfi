@@ -12,7 +12,7 @@ import type { HouseArea } from "./house-area";
  * Works out which of its houses a device paired with more than one is at: it asks each house's own
  * FamilyFi about itself (`GET /connection`: its area, Wi-Fi names and networks' address ranges), adds
  * what the device reads itself (the Wi-Fi it is on, and its location and Wi-Fi name where it may),
- * and lets `detectHouse` decide. Nothing is kept between checks, and nothing the device reads about
+ * and lets `detectHouse` decide. Nothing is kept between checks (a device may keep what each house said, through `onDescribed`), and nothing the device reads about
  * itself is sent anywhere.
  *
  * Shared by the parent app and FamilyFi Me: each gives it its houses and whichever signals its
@@ -40,7 +40,8 @@ export function createHouseDetector(deps: {
   /**
    * What each house said about itself on a check, for a device that decides again later without
    * asking (FamilyFi Me keeps the areas, so a location wake in the background needs no network).
-   * Not called for a check a later one overtook.
+   * Not called for a check a later one overtook. A house it couldn't reach comes as `unknown`, with
+   * nothing described, so a caller keeps what that house said before. A throw is ignored.
    */
   onDescribed?: (houses: HouseCandidate[]) => void;
 }) {
@@ -81,7 +82,11 @@ export function createHouseDetector(deps: {
         deps.wifiName?.().catch(() => null) ?? Promise.resolve(null),
       ]);
       if (run !== latest) return null;
-      deps.onDescribed?.(described);
+      try {
+        deps.onDescribed?.(described);
+      } catch {
+        // Keeping the descriptions never stops the decision.
+      }
       return detectHouse({
         houses: described,
         location,
