@@ -188,7 +188,9 @@ export function HouseAreaCard({
   };
   const save = () => {
     if (!parsed || !changed || disabled || busy) return;
-    void write({ ...parsed, radiusMeters: radius });
+    // A size-only change keeps the saved place exactly, not as the field rounds it.
+    const samePlace = area && !houseAreaChanged(area, place, area.radiusMeters);
+    void write(samePlace ? { ...area, radiusMeters: radius } : { ...parsed, radiusMeters: radius });
   };
   // Clearing loses the saved place, so it asks first.
   const clear = async () => {
