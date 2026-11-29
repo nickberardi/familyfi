@@ -29,7 +29,7 @@ describe("the words for more than one house", () => {
 
   it("says the device follows the house it is at, and how long a choice by hand lasts", () => {
     expect(HOUSES_COPY.sub).toMatch(/the house it’s at/);
-    expect(HOUSES_COPY.sub).toMatch(/until the device changes networks/);
+    expect(HOUSES_COPY.sub).toMatch(/until this device changes networks/);
     // One note for every platform: no feature only some devices have.
     expect(HOUSES_COPY.mainOnly).not.toMatch(/Watch|Siri|Quick Settings/);
     // Nor a screen only phones have: tablets and Macs keep More's pages in a sidebar.

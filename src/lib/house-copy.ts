@@ -5,10 +5,10 @@
  */
 export const HOUSES_COPY = {
   title: "Houses",
-  sub: "Each house has its own FamilyFi and its own rules. This device shows the house it’s at. Choose another to show it until the device changes networks.",
+  sub: "Each house has its own FamilyFi and its own rules. When it can tell, this device shows the house it’s at. Choose another house to keep it shown until this device changes networks.",
   /** The row of the house this device shows now. */
   here: "Showing now",
-  /** The first house paired: the app's default, and FamilyFi Me's wherever it can't tell which house it's at. */
+  /** The first house paired: FamilyFi Me's wherever it can't tell which house it's at. */
   main: "Main house",
   add: "Add a house",
   addSub: "Pair this device with the FamilyFi at another house.",
