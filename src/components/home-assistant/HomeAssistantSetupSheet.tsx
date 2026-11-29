@@ -1,6 +1,6 @@
 "use client";
 
-import { PRIMARY_BUTTON, SECONDARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
+import { CANCEL_BUTTON, PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 import { Icon } from "@/components/ui/Icon";
 import { HOME_ASSISTANT_GUIDE_URL, HOME_ASSISTANT_SETUP } from "@/lib/home-assistant";
 
@@ -19,10 +19,9 @@ export function HomeAssistantSetupSheet({ onClose, onConnect }: { onClose: () =>
       onClose={onClose}
       footer={
         <>
-          <a href={HOME_ASSISTANT_GUIDE_URL} target="_blank" rel="noreferrer" className={`${SECONDARY_BUTTON} inline-flex items-center gap-1`}>
-            {copy.more}
-            <Icon name="arrow-square-out" size={14} />
-          </a>
+          <button type="button" onClick={onClose} className={CANCEL_BUTTON}>
+            Cancel
+          </button>
           <button type="button" data-testid="ha-setup-connect" onClick={onConnect} className={PRIMARY_BUTTON}>
             {copy.connect}
           </button>
@@ -33,7 +32,7 @@ export function HomeAssistantSetupSheet({ onClose, onConnect }: { onClose: () =>
         {copy.steps.map((step, index) => (
           <li key={step.url} className="flex items-baseline gap-2">
             <span className="w-4 flex-none font-semibold text-[var(--ff-muted)]">{index + 1}.</span>
-            <a href={step.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-[var(--ff-accent)]">
+            <a href={step.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--ff-accent)]">
               {step.text}
               <Icon name="arrow-square-out" size={14} />
             </a>
@@ -45,6 +44,12 @@ export function HomeAssistantSetupSheet({ onClose, onConnect }: { onClose: () =>
         </li>
       </ol>
       <p className="mt-3 text-[14px] text-[var(--ff-ink-2)]">{copy.app}</p>
+      <p className="mt-3 text-[14px]">
+        <a href={HOME_ASSISTANT_GUIDE_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--ff-accent)]">
+          {copy.more}
+          <Icon name="arrow-square-out" size={14} />
+        </a>
+      </p>
     </SheetFrame>
   );
 }

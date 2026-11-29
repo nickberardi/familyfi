@@ -209,7 +209,7 @@ export function CardMenuButton({
           style={({ pressed }) => [styles.splitMain, pressed && { opacity: PRESS_OPACITY }]}
         >
           {/* Waiting while its dropdown works: the label fades, so the caret still reads as one button with it. */}
-          <Text style={[label, action.disabled && !caretDisabled && { opacity: 0.55 }]}>{action.label}</Text>
+          <Text style={[label, action.disabled && !caretDisabled && { opacity: 0.6 }]}>{action.label}</Text>
         </Pressable>
         <View style={[styles.splitRule, { backgroundColor: ink }]} />
         <Pressable
