@@ -800,7 +800,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
   // Full access never reaches an assistant's cloud, and the sheet says which choice does.
   await sheet.getByRole("button", { name: "Show prompt" }).click();
-  await expect(page.getByTestId("agent-mcp")).toContainText("Not for Claude, ChatGPT, Grok or Grok Bot");
+  await expect(page.getByTestId("agent-mcp")).toContainText("Not for cloud assistants");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
   await shot(page, "agent-full-access-remote");
   await page.goto("/pair");
@@ -810,6 +810,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await shot(page, "agent-rules-only");
   await sheet.getByRole("button", { name: "Show prompt" }).click();
   await expect(page.getByTestId("agent-mcp-address")).toContainText(`${published}/api/v1/mcp`);
+  await expect(page.getByTestId("agent-assistant-guide")).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/wiki/Cloud-assistants");
   await shot(page, "agent-mcp-address");
   const code = /pairing code is (\S+)/.exec((await page.getByTestId("agent-prompt").textContent()) ?? "")?.[1] ?? "";
 

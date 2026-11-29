@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AGENT_SCOPES, agentPrompt } from "@/lib/agent-prompt";
 import { agentMayUseRemoteAccess, type AgentScope } from "@/lib/client-type";
 import { api } from "@/lib/api";
-import { assistantBlocker, assistantMcpAddress, assistantBlockerNotice, CLOUDFLARE_ASSISTANT_GUIDE, homeAddress, type HomeAccess } from "@/lib/connection-routes";
+import { assistantBlocker, assistantMcpAddress, assistantBlockerNotice, CLOUD_ASSISTANTS_GUIDE, CLOUDFLARE_ASSISTANT_GUIDE, homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { publishedRoute } from "@/lib/pair-device";
 import type { ConnectionRoute } from "@/lib/types";
 import { countdown } from "@/lib/connection-routes";
@@ -81,7 +81,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
       <SheetFrame
         title="Connect an agent"
         size="form"
-        sub="Makes a prompt for an AI agent: Claude Desktop, Claude Code or Codex on your home network, or Claude, ChatGPT, Grok and Grok Bot through remote access. The agent gets its own access, which you can revoke here. It never sees your password."
+        sub="Makes a prompt for an AI agent on your home network, or a cloud assistant through remote access. The agent gets its own access, which you can revoke here. It never sees your password."
         onClose={onClose}
         footer={
           <>
@@ -154,8 +154,8 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           </p>
           <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
           {!agentMayUseRemoteAccess(scope) ? (
-            <Alert tone="warning" title="Not for Claude, ChatGPT, Grok or Grok Bot" testID="agent-mcp">
-              Full access works on your home network only, and they connect from the internet. To connect one, cancel and connect again with Rules only or Read only.
+            <Alert tone="warning" title="Not for cloud assistants" testID="agent-mcp">
+              Full access works on your home network only, and cloud assistants connect from the internet. To connect one, cancel and connect again with Rules only or Read only.
             </Alert>
           ) : remote && blocker ? (
             <Alert tone="warning" title={assistantBlockerNotice(blocker).title} testID="agent-mcp">
@@ -170,7 +170,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           ) : remote && assistantAddress ? (
             <>
               <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-                Using Claude, ChatGPT, Grok or Grok Bot? Add this address as a custom connector and sign in with Cloudflare, then paste the prompt into a chat.
+                Using a cloud assistant? Add this address as a custom connector and sign in with Cloudflare, then paste the prompt into a chat.
                 It connects once and stays connected until you disconnect it. <AssistantGuide>Step-by-step guide</AssistantGuide>
               </p>
               <CopyRow label="MCP address" value={assistantAddress} testId="agent-mcp-address" />
@@ -178,13 +178,14 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           ) : remote ? (
             <>
               <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-                Using Claude, ChatGPT, Grok or Grok Bot? Add this address as a custom connector, then paste the prompt when FamilyFi asks for a pairing code.
+                Using a cloud assistant? Add this address as a custom connector, then paste the prompt when FamilyFi asks for a pairing code.{" "}
+                <AssistantGuide href={CLOUD_ASSISTANTS_GUIDE}>Supported assistants</AssistantGuide>
               </p>
               <CopyRow label="MCP address" value={`${remote.replace(/\/+$/, "")}/api/v1/mcp`} testId="agent-mcp-address" />
             </>
           ) : (
             <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-              To connect Claude, ChatGPT, Grok or Grok Bot, turn on <span className="font-semibold">Remote access</span> first. They connect from the internet, not your home network.
+              To connect a cloud assistant, turn on <span className="font-semibold">Remote access</span> first. They connect from the internet, not your home network.
             </p>
           )}
           <p data-testid="agent-address" className="text-[14px] text-[var(--ff-muted)]">
@@ -201,10 +202,10 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   );
 }
 
-/** The wiki guide for Claude, ChatGPT, Grok and Grok Bot through Cloudflare Access, opened beside FamilyFi. */
-function AssistantGuide({ children }: { children: string }) {
+/** A wiki guide for cloud assistants, opened beside FamilyFi: by default, letting them through Cloudflare Access. */
+function AssistantGuide({ children, href = CLOUDFLARE_ASSISTANT_GUIDE }: { children: string; href?: string }) {
   return (
-    <a href={CLOUDFLARE_ASSISTANT_GUIDE} target="_blank" rel="noreferrer" data-testid="agent-assistant-guide" className="inline-flex items-center gap-1 font-semibold text-[var(--ff-accent)] underline">
+    <a href={href} target="_blank" rel="noreferrer" data-testid="agent-assistant-guide" className="inline-flex items-center gap-1 font-semibold text-[var(--ff-accent)] underline">
       {children}
       <Icon name="arrow-square-out" size={14} />
     </a>

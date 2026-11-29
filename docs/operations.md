@@ -202,9 +202,9 @@ FamilyFi another way.
 
 #### Let assistants in
 
-The household-facing guide, linked from Pair Device, is the wiki page [AI assistants through Cloudflare Access](https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access).
+The household-facing guide, linked from Pair Device, is the wiki page [Cloud assistants through Cloudflare Access](https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access).
 
-Claude, ChatGPT, Grok and Grok Bot connect from their own cloud and never hold the phones' service token, so the
+Cloud assistants ([the wiki lists them](https://github.com/nickberardi/familyfi/wiki/Cloud-assistants)) connect from their maker's cloud and never hold the phones' service token, so the
 route's Access application turns them away. To let them in without opening a public way past
 Access, give them a hostname of their own on the same tunnel, behind its own Cloudflare Access application
 with **Managed OAuth**: Cloudflare signs the assistant in, and FamilyFi checks the JWT Cloudflare
@@ -219,7 +219,7 @@ forwards. Phones and their service token are untouched.
 3. On **Pair Device**, edit the Advanced route, tick **Let assistants in** under Cloudflare Access,
    and enter the assistant address (`https://mcp.example.com`), the team domain and the AUD tag.
 4. In **Connect an agent**, choose **Rules only** or **Read only**. It shows the MCP address at the
-   assistant address. Add it as a custom connector in Claude, ChatGPT, Grok or Grok Bot, sign in with Cloudflare,
+   assistant address. Add it as a custom connector in the cloud assistant, sign in with Cloudflare,
    then paste the prompt into a chat: the assistant connects with the code once and stays connected.
 
 At the assistant address FamilyFi answers the MCP address (`/api/v1/mcp`) only; every other path, its own OAuth
@@ -228,7 +228,7 @@ the team's keys, issued by the team, for the AUD tag, unexpired), or it is refus
 FamilyFi links each Cloudflare identity once to the agent its code paired and keeps that agent's
 refresh token encrypted with `FAMILYFI_ENCRYPTION_KEY`. Revoke the agent on Pair Device, or ask
 the assistant to disconnect, to end it; the next call can then connect with a new code. The link
-is per Cloudflare sign-in, so one adult who adds FamilyFi to more than one assistant (Claude and Grok, say) shares one agent between them.
+is per Cloudflare sign-in, so one adult who adds FamilyFi to more than one cloud assistant shares one agent between them.
 
 ## Database modes
 

@@ -13,8 +13,8 @@ import { publishedAssistant } from "./tunnel/remote-access";
 
 /**
  * The MCP address at a route's assistant address: a second hostname on the household's own
- * Cloudflare Tunnel, behind its own Cloudflare Access application with Managed OAuth. Cloudflare signs Claude or
- * ChatGPT in there and forwards each call with a JWT; FamilyFi's own OAuth never runs, and the phone
+ * Cloudflare Tunnel, behind its own Cloudflare Access application with Managed OAuth. Cloudflare signs a cloud
+ * assistant in there and forwards each call with a JWT; FamilyFi's own OAuth never runs, and the phone
  * gateway lets nothing but `POST /api/v1/mcp` through to it (src/server/tunnel/phone-gateway.ts).
  *
  * The JWT is the whole sign-in. `Authorization` is ignored, since it is Cloudflare's to use, and this

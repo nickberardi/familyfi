@@ -20,8 +20,8 @@ describe("connection routes", () => {
     expect(assistantMcpAddress(lettingIn)).toBe("https://mcp.example.com/api/v1/mcp");
     expect(assistantMcpAddress(route("mine"))).toBeNull();
     expect(assistantBlockerNotice("access").body).toContain("Let assistants in");
-    expect(assistantBlockerNotice("tailscale").title).toBe("Claude, ChatGPT, Grok and Grok Bot can’t get through Tailscale");
-    expect(assistantBlockerNotice("access").title).toBe("Claude, ChatGPT, Grok and Grok Bot can’t get through Cloudflare Access");
+    expect(assistantBlockerNotice("tailscale").title).toBe("Cloud assistants can’t get through Tailscale");
+    expect(assistantBlockerNotice("access").title).toBe("Cloud assistants can’t get through Cloudflare Access");
   });
 
   it("labels the three transports for parents and only lets a home-network route pin", () => {
