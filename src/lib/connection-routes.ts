@@ -137,7 +137,7 @@ export function routeChoice(route: Pick<ConnectionRoute, "kind" | "transport">):
 }
 
 /**
- * Why an assistant in its own cloud (claude.ai, ChatGPT, Grok) can't reach a published route, or null
+ * Why an assistant in its own cloud (Claude, ChatGPT, Grok) can't reach a published route, or null
  * when it can: a Tailscale route is on the household's own network, and Cloudflare Access turns away
  * anything without the phones' service token, which no agent ever holds.
  */
@@ -151,7 +151,7 @@ export function assistantBlocker(route: Pick<ConnectionRoute, "transport" | "edg
 export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title: string; body: string } {
   const through = blocker === "tailscale" ? CHOICE_LABEL.tailscale : "Cloudflare Access";
   return {
-    title: `claude.ai, ChatGPT and Grok can’t get through ${through}`,
+    title: `Claude, ChatGPT and Grok can’t get through ${through}`,
     body: `${blocker === "tailscale" ? "They connect from the internet, not from your tailnet." : "Cloudflare Access lets in only your paired phones."} Claude Desktop with the FamilyFi extension works from a computer at home.`,
   };
 }

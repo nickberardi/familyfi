@@ -709,7 +709,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
   // Full access never reaches an assistant's cloud, and the sheet says which choice does.
   await sheet.getByRole("button", { name: "Show prompt" }).click();
-  await expect(page.getByTestId("agent-mcp")).toContainText("Not for claude.ai, ChatGPT or Grok");
+  await expect(page.getByTestId("agent-mcp")).toContainText("Not for Claude, ChatGPT or Grok");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
   await shot(page, "agent-full-access-remote");
   await page.goto("/pair");

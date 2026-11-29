@@ -14,8 +14,8 @@ describe("connection routes", () => {
     expect(assistantBlocker(route("mine"))).toBeNull();
     expect(assistantBlocker(route("tailnet", 0, "own", "tailscale"))).toBe("tailscale");
     expect(assistantBlocker({ ...route("access", 0, "own", "cloudflare"), edgeAuth: "serviceToken" })).toBe("access");
-    expect(assistantBlockerNotice("tailscale").title).toBe("claude.ai, ChatGPT and Grok can’t get through Tailscale");
-    expect(assistantBlockerNotice("access").title).toBe("claude.ai, ChatGPT and Grok can’t get through Cloudflare Access");
+    expect(assistantBlockerNotice("tailscale").title).toBe("Claude, ChatGPT and Grok can’t get through Tailscale");
+    expect(assistantBlockerNotice("access").title).toBe("Claude, ChatGPT and Grok can’t get through Cloudflare Access");
   });
 
   it("labels the three transports for parents and only lets a home-network route pin", () => {
