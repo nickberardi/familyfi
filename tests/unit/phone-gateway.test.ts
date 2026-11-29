@@ -225,7 +225,7 @@ describe("the remote access port", () => {
     }
   });
 
-  it("reaches the app only for POST /api/v1/mcp at the published route's assistant address, marked", async () => {
+  it("reaches the app only for the MCP address at the published route's assistant address, marked", async () => {
     const seen: { url?: string; headers: Record<string, unknown> }[] = [];
     const app = createServer((req, res) => {
       seen.push({ url: req.url, headers: req.headers });

@@ -133,7 +133,8 @@ export async function updateEndpoint(
   const spkiSha256 = changes.spkiSha256 === undefined ? current.spkiSha256 : changes.spkiSha256;
   const url = checkedUrl({ url: changes.url ?? current.url, transport, trustMode, spkiSha256 });
   const edge = edgeUpdate({ ...current, transport }, { edgeAuth, serviceToken });
-  const assistantData = edgeErrors(() => assistantUpdate({ ...current, transport, url }, assistant));
+  // Assistants are let in beside Access: turning Access off lets them out too, unless this update names them.
+  const assistantData = edgeErrors(() => assistantUpdate({ ...current, transport, url }, edge.cleared && assistant === undefined ? null : assistant));
   try {
     const endpoint = await prisma().$transaction(async (db) => {
       // With Access off, nobody holds a token for this route any more.
