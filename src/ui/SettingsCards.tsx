@@ -165,8 +165,10 @@ export function HouseAreaCard({
   const ui = useUI();
   const text = useText();
   const H = HOUSE_AREA_COPY;
+  // Cleared here: the field stays empty rather than refilling from the console at once.
+  const [cleared, setCleared] = useState(false);
   // The saved area, else the console's offer: nothing is saved until the parent saves.
-  const start = area ?? consoleArea ?? null;
+  const start = area ?? (cleared ? null : consoleArea) ?? null;
   const [place, setPlace] = useState(housePlaceText(start));
   const [radius, setRadius] = useState(start?.radiusMeters ?? HOUSE_RADIUS_DEFAULT_METERS);
   const key = start ? `${area ? "" : "console:"}${start.latitude},${start.longitude},${start.radiusMeters}` : "";
@@ -203,6 +205,7 @@ export function HouseAreaCard({
   // Clearing loses the saved place, so it asks first.
   const clear = async () => {
     if (disabled || busy || !(await ui.confirm({ ...H.clearConfirm, destructive: true }))) return;
+    setCleared(true);
     void write(null);
   };
   return (
