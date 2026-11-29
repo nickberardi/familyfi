@@ -1,5 +1,0 @@
-# Home Assistant reads this when the familyfi repository is added under Settings, Apps
-# (docs/home-assistant.md). The app itself is in home-assistant/familyfi.
-name: FamilyFi
-url: https://github.com/nickberardi/familyfi
-maintainer: FamilyFi

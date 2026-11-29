@@ -65,7 +65,7 @@ export type UpdaterSettings = { url: string; token: string };
 /**
  * The token and where Watchtower answers, or null without a token: outside the release image, or
  * when the updater volume is not mounted. `FAMILYFI_UPDATER_URL` points at a Watchtower that is
- * not the Compose service. Inside the Home Assistant app (`home-assistant/familyfi`) Home Assistant
+ * not the Compose service. Inside the Home Assistant app (familyfi-home-assistant) Home Assistant
  * installs updates, so there is no Watchtower to ask, and no token goes to a host of that name.
  */
 export function updaterSettings(source: Record<string, string | undefined> = process.env, file = tokenFile): UpdaterSettings | null {

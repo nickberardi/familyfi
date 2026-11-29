@@ -1,8 +1,0 @@
-# The Home Assistant integration (custom_components/familyfi) and its tests are the repository's
-# only Python FamilyFi ships; scripts/ keeps its own style. docs/home-assistant.md runs these.
-include = ["custom_components/**/*.py", "tests/home_assistant/**/*.py"]
-line-length = 160
-target-version = "py313"
-
-[lint]
-select = ["E", "F", "W", "B", "UP"]

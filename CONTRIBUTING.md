@@ -16,7 +16,7 @@ Set `FAMILYFI_MODE=dev` to use a mock gateway and a seeded household instead of 
 | --- | --- |
 | [Setup](docs/setup.md) | Every environment setting, modes, running from source, sidecars |
 | [Operations](docs/operations.md) | Backup and restore, remote access, upgrades, releases |
-| [Home Assistant](docs/home-assistant.md) | The Home Assistant integration, app and blueprints |
+| [Home Assistant](docs/home-assistant.md) | FamilyFi's side of Home Assistant support; the integration and app live in familyfi-home-assistant |
 | [Architecture](docs/architecture.md) | How enforcement, schedules and sync work |
 | [Group states](docs/group-states.md) | What a group card says and does |
 | [DNS categories](docs/dns-categories.md) | How DNS filtering reports work |

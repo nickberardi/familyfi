@@ -232,13 +232,11 @@ jobs:
   promote:
     needs: manifest
     if: needs.manifest.outputs.full == 'true'
-    # Write access for the Home Assistant app's version PR, which promote.yml opens once :latest moves.
     permissions:
-      contents: write
+      contents: read
       packages: write
-      pull-requests: write
     uses: ./.github/workflows/promote.yml
-    # The Home Assistant app's version PR needs RELEASE_PR_TOKEN, passed on through promote.yml.
+    # RELEASE_PR_TOKEN, with which promote.yml tells the Home Assistant app about the release.
     secrets: inherit
     with:
       tag: ${{ github.ref_name }}
@@ -300,17 +298,12 @@ jobs:
             const bumped = source.replace(/^(export const API_VERSION: string = ")[^"]+(";)$/m, `$1${process.argv[1]}$2`);
             if (bumped === source) throw new Error(`no API_VERSION to change in ${compat}`);
             fs.writeFileSync(compat, bumped);
-            // The Home Assistant integration carries the FamilyFi version (tests/unit/home-assistant-version.test.ts).
-            const manifestFile = "custom_components/familyfi/manifest.json";
-            const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
-            manifest.version = process.argv[1];
-            fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
           ' "$tag_version"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
           git commit -am "Bump the version to $tag_version" -m "$GITHUB_REF_NAME was released from a commit whose package.json said $main_version."
           git push --force origin "$branch"
-          body="$GITHUB_REF_NAME was released with version $tag_version stamped into its image, but main's \`package.json\`, OpenAPI \`info.version\`, \`API_VERSION\` and the Home Assistant integration's manifest say $main_version. This brings them up to the release, so the repository shows the version households run."
+          body="$GITHUB_REF_NAME was released with version $tag_version stamped into its image, but main's \`package.json\`, OpenAPI \`info.version\` and \`API_VERSION\` say $main_version. This brings them up to the release, so the repository shows the version households run."
           jq -n --arg head "$branch" --arg title "Bump the version to $tag_version" --arg body "$body" \
             '{base: "main", head: $head, title: $title, body: $body}' | api -X POST --data @- "$pulls" >/dev/null

@@ -95,25 +95,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The Home Assistant integration (custom_components/familyfi), with Home Assistant's own test
-  # harness: lint, then its tests (docs/home-assistant.md).
-  home-assistant:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
-    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted' || 'ubuntu-24.04' }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/runner-cleanup
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-      - run: python -m venv "$RUNNER_TEMP/ha" && "$RUNNER_TEMP/ha/bin/pip" install -r tests/home_assistant/requirements.txt
-      - run: |
-          "$RUNNER_TEMP/ha/bin/ruff" check
-          "$RUNNER_TEMP/ha/bin/ruff" format --check
-      - run: '"$RUNNER_TEMP/ha/bin/python" -m pytest -c tests/home_assistant/pytest.ini tests/home_assistant -p no:cacheprovider'
-
   # Each job calls scripts/test.py, which starts and removes its own PostgreSQL containers.
   verify:
     needs: contract

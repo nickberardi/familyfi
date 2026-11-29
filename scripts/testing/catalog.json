@@ -586,11 +586,6 @@
         "contracts"
       ]
     },
-    "tests/unit/home-assistant-version.test.ts": {
-      "categories": [
-        "contracts"
-      ]
-    },
     "tests/unit/api-deprecations.test.ts": {
       "categories": [
         "contracts"

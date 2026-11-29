@@ -91,17 +91,26 @@ jobs:
           docker buildx imagetools create "${tags[@]}" "$image@${{ steps.plan.outputs.digest }}"
           echo "::notice::Moved ${tags[*]//--tag /} to $TAG (${{ steps.plan.outputs.digest }})."
 
-  # The Home Assistant app follows :latest: its image is built from the same digest, tagged with the
-  # release's full version, and the app's version raised to it, so Home Assistant offers the update.
+  # The Home Assistant app follows :latest. familyfi-home-assistant builds its image from the same
+  # digest, tagged with the release's full version, and raises the app's version to it, so Home
+  # Assistant offers the update. Sending needs RELEASE_PR_TOKEN with contents: write on that repository.
   home-assistant:
     needs: promote
     if: needs.promote.outputs.latest == 'true' && needs.promote.outputs.digest != ''
-    permissions:
-      contents: write
-      packages: write
-      pull-requests: write
-    uses: ./.github/workflows/home-assistant-app.yml
-    with:
-      tag: ${{ inputs.tag || github.event.release.tag_name }}
-      digest: ${{ needs.promote.outputs.digest }}
-    secrets: inherit
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted' || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    steps:
+      - name: Send the release to the Home Assistant app
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          DIGEST: ${{ needs.promote.outputs.digest }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::RELEASE_PR_TOKEN is not set: the Home Assistant app would not offer $TAG"
+            exit 1
+          fi
+          jq -n --arg tag "$TAG" --arg digest "$DIGEST" '{event_type: "familyfi-release", client_payload: {tag: $tag, digest: $digest}}' \
+            | curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" --data @- \
+              https://api.github.com/repos/nickberardi/familyfi-home-assistant/dispatches
+          echo "::notice::Sent $TAG ($DIGEST) to the Home Assistant app."
