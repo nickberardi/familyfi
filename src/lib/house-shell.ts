@@ -55,13 +55,9 @@ const sessionOf = (state: HouseShellState, id: string | null) =>
  * The session the screens use in a state of the shell. A pure function of that state, so a hook that
  * reads it (with React Compiler memoizing) recomputes whenever the state does.
  */
-export function shownSession(
-  state: HouseShellState,
-  idle: CompanionSession,
-): CompanionSession {
+export function shownSession(state: HouseShellState, idle: CompanionSession): CompanionSession {
   if (!state.loaded) return idle;
-  if (state.pending && (state.pendingReady || !state.pending.adding))
-    return state.pending.session;
+  if (state.pending && (state.pendingReady || !state.pending.adding)) return state.pending.session;
   return sessionOf(state, state.list.current ?? state.list.main) ?? idle;
 }
 
@@ -96,11 +92,7 @@ export function createHouseShell(deps: {
   const choose = (next: Chosen | null) => {
     chosenOn = next;
     writing = writing
-      .then(() =>
-        next
-          ? storage.set(CHOSEN, JSON.stringify(next))
-          : storage.delete(CHOSEN),
-      )
+      .then(() => (next ? storage.set(CHOSEN, JSON.stringify(next)) : storage.delete(CHOSEN)))
       .catch(() => undefined);
   };
   /** Add a house is finishing (its pairing signed in, the list still taking it): nothing moves meanwhile. */
@@ -122,11 +114,7 @@ export function createHouseShell(deps: {
   const watchPending = (pending: Pending) => {
     stopPending?.();
     const check = () => {
-      if (
-        state.pending !== pending ||
-        pending.session.getState().status !== "signedIn"
-      )
-        return;
+      if (state.pending !== pending || pending.session.getState().status !== "signedIn") return;
       // Adding over a house: back to it at once, so a household already on the list (which `added`
       // unpairs) never shows. The first house stays shown until it joins the list.
       if (pending.adding) {
@@ -150,11 +138,7 @@ export function createHouseShell(deps: {
             await list.setCurrent(newest);
           }
           settled();
-          set({
-            pending: null,
-            pendingReady: false,
-            added: pending.adding ? result : null,
-          });
+          set({ pending: null, pendingReady: false, added: pending.adding ? result : null });
           if (list.getState().houses.length === 0) startPairing(false);
         })
         .catch(() => undefined)
@@ -181,16 +165,10 @@ export function createHouseShell(deps: {
   let main: string | null = null;
   list.subscribe(() => {
     const next = list.getState();
-    if (
-      state.loaded &&
-      main !== null &&
-      !next.houses.some((house) => house.id === main)
-    )
-      mainLeft();
+    if (state.loaded && main !== null && !next.houses.some((house) => house.id === main)) mainLeft();
     main = next.main;
     // A house chosen by hand that has left the list holds nothing any more.
-    if (chosenOn && !next.houses.some((house) => house.id === chosenOn?.id))
-      choose(null);
+    if (chosenOn && !next.houses.some((house) => house.id === chosenOn?.id)) choose(null);
     set({ list: next });
     if (state.loaded && next.houses.length === 0) startPairing(false);
   });
@@ -207,8 +185,7 @@ export function createHouseShell(deps: {
       const [, chosen] = await Promise.all([list.load(), readChosen(storage)]);
       chosenOn = chosen;
       const next = list.getState();
-      if (chosenOn && !next.houses.some((house) => house.id === chosenOn?.id))
-        choose(null);
+      if (chosenOn && !next.houses.some((house) => house.id === chosenOn?.id)) choose(null);
       for (const { session } of next.houses) joinNetwork(session);
       main = next.main;
       set({ loaded: true, list: next });

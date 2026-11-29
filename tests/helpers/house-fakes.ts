@@ -3,17 +3,11 @@
  * tests of which session the screens see.
  */
 import type { HouseListState } from "@/lib/companion-houses";
-import type {
-  CompanionSession,
-  CompanionSessionState,
-} from "@/lib/companion-session";
+import type { CompanionSession, CompanionSessionState } from "@/lib/companion-session";
 import { vi } from "vitest";
 
 /** A session that is told its state, as familyfi's would reach it. */
-export function fakeSession(
-  name: string,
-  status: CompanionSessionState["status"] = "loading",
-) {
+export function fakeSession(name: string, status: CompanionSessionState["status"] = "loading") {
   let state = {
     status,
     profile: null,
@@ -37,10 +31,7 @@ export function fakeSession(
       state = {
         ...state,
         status: next,
-        profile:
-          next === "signedIn"
-            ? ({ instanceId: instanceId ?? name, householdName: name } as never)
-            : null,
+        profile: next === "signedIn" ? ({ instanceId: instanceId ?? name, householdName: name } as never) : null,
       };
       for (const listener of [...listeners]) listener();
     },
@@ -51,10 +42,7 @@ export type FakeSession = ReturnType<typeof fakeSession>;
 
 /** familyfi's house list, reduced to what the shell uses. */
 export function fakeList(paired: FakeSession[]) {
-  let houses = paired.map((session, index) => ({
-    id: index === 0 ? "" : `house-${index}`,
-    session,
-  }));
+  let houses = paired.map((session, index) => ({ id: index === 0 ? "" : `house-${index}`, session }));
   let main: string | null = houses[0]?.id ?? null;
   let current: string | null = null;
   let adding: { id: string; session: FakeSession } | null = null;
@@ -63,10 +51,7 @@ export function fakeList(paired: FakeSession[]) {
   const listeners = new Set<() => void>();
   const announce = () => listeners.forEach((listener) => listener());
   const state = (): HouseListState => ({
-    houses: houses.map((house) => ({
-      ...house,
-      session: house.session as unknown as CompanionSession,
-    })),
+    houses: houses.map((house) => ({ ...house, session: house.session as unknown as CompanionSession })),
     main,
     current,
   });
@@ -88,16 +73,10 @@ export function fakeList(paired: FakeSession[]) {
     }),
     added: vi.fn(async () => {
       const pending = adding;
-      if (!pending || pending.session.getState().status !== "signedIn")
-        return "not_signed_in" as const;
+      if (!pending || pending.session.getState().status !== "signedIn") return "not_signed_in" as const;
       adding = null;
       const instanceId = pending.session.getState().profile?.instanceId;
-      if (
-        houses.some(
-          (house) =>
-            house.session.getState().profile?.instanceId === instanceId,
-        )
-      ) {
+      if (houses.some((house) => house.session.getState().profile?.instanceId === instanceId)) {
         pending.session.become("unpaired");
         return "already_paired" as const;
       }

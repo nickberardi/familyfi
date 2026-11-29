@@ -166,6 +166,11 @@
         "pairing"
       ]
     },
+    "tests/unit/house-shell.test.ts": {
+      "categories": [
+        "pairing"
+      ]
+    },
     "tests/unit/house-copy.test.ts": {
       "categories": [
         "pairing"

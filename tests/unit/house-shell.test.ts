@@ -4,11 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createHouseShell } from "@/lib/house-shell";
 
-import {
-  fakeList,
-  fakeSession,
-  type FakeSession,
-} from "../helpers/house-fakes";
+import { fakeList, fakeSession, type FakeSession } from "../helpers/house-fakes";
 
 function setup(paired: FakeSession[], storage = memoryStorage()) {
   const list = fakeList(paired);
