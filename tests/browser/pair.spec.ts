@@ -723,8 +723,9 @@ test("Pair Device links open each connection flow, and closing one returns to th
   // Get it for Home Assistant walks through adding FamilyFi there, and ends at Connect Home Assistant.
   await page.getByTestId("home-assistant-store").getByRole("button", { name: "Get it for Home Assistant" }).click();
   const setup = page.getByRole("dialog", { name: "Add FamilyFi to Home Assistant" });
-  await expect(setup.getByRole("link", { name: /Open FamilyFi in the Marketplace/ })).toHaveAttribute("href", /marketplace_repository/);
-  await expect(setup.getByRole("link", { name: /Add the FamilyFi integration/ })).toHaveAttribute("href", /config_flow_start\/\?domain=familyfi/);
+  // Each step opens the person's own Home Assistant with Home Assistant's own button.
+  await expect(setup.getByRole("link", { name: "Open FamilyFi in Home Assistant's Marketplace" })).toHaveAttribute("href", /marketplace_repository/);
+  await expect(setup.getByRole("link", { name: "Add the FamilyFi integration to Home Assistant" })).toHaveAttribute("href", /config_flow_start\/\?domain=familyfi/);
   await setup.getByRole("button", { name: "Connect Home Assistant" }).click();
   await expect(setup).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Connect Home Assistant" })).toBeVisible();

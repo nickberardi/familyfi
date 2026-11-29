@@ -12,7 +12,7 @@ import { PairPhoneSheet } from "@/components/pair/PairPhoneSheet";
 import { RemoteAccessCard } from "@/components/pair/RemoteAccessCard";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
-import { HOME_ASSISTANT_STORES } from "@/lib/home-assistant";
+import { HOME_ASSISTANT_GUIDE_COPY, HOME_ASSISTANT_STORES, type HomeAssistantSetupKind } from "@/lib/home-assistant";
 import { PAIR_COPY, type AppStore, type PairConnectFlow, removeAllConfirm, removeConfirm, removePhone, removeRevokedPhones, revokeConfirm, revokePhone } from "@/lib/pair-device";
 import type { PairedPhone } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
@@ -30,7 +30,7 @@ const SUB = PAIR_COPY.sub;
  * and closing it takes the parameter off the address, so a reload or Back does not open it again.
  * Pairing a device waits for remote access, so that link opens nothing until a route is published.
  */
-export function PairDevicePage({ stores, connect = null, demo = false }: { stores: readonly AppStore[]; connect?: PairConnectFlow | null; demo?: boolean }) {
+export function PairDevicePage({ stores, connect = null, homeAssistant = "server" }: { stores: readonly AppStore[]; connect?: PairConnectFlow | null; homeAssistant?: HomeAssistantSetupKind }) {
   const { tunnel, setTunnel, routes, phones, remote, forbidden, error, load, run, published, canPair, pairedThrough } = usePairDevice(request);
   const router = useRouter();
   const pathname = usePathname();
@@ -39,6 +39,8 @@ export function PairDevicePage({ stores, connect = null, demo = false }: { store
   const [connecting, setConnecting] = useState(connect === "agent");
   const [connectingHomeAssistant, setConnectingHomeAssistant] = useState(connect === "home-assistant");
   const [linked, setLinked] = useState(connect);
+  // Once Home Assistant is signed in, its card says so instead of how to add it.
+  const homeAssistantConnected = phones.some((device) => device.clientType === "home-assistant" && !device.revokedAt);
   // A link to Pair a device opens it once remote access lets it.
   const pairing = pairingChosen || (linked === "device" && canPair);
   /** Closes a flow, and forgets the link that opened it. */
@@ -91,11 +93,11 @@ export function PairDevicePage({ stores, connect = null, demo = false }: { store
         <AppStoresCard
           stores={HOME_ASSISTANT_STORES}
           title={PAIR_COPY.getHomeAssistant}
-          sub={PAIR_COPY.getHomeAssistantSub}
+          sub={homeAssistantConnected ? HOME_ASSISTANT_GUIDE_COPY.connected : PAIR_COPY.getHomeAssistantSub}
           testId="home-assistant-store"
           steps={(close) => (
             <HomeAssistantSetupSheet
-              demo={demo}
+              kind={homeAssistant}
               onClose={close}
               onConnect={() => {
                 close();
