@@ -94,6 +94,18 @@ describe("the device works out which house it is at", () => {
     ]);
   });
 
+  it("still decides when keeping the descriptions fails", async () => {
+    const detector = createHouseDetector({
+      houses: () => [{ id: "", session: house(TOWN) }],
+      network: () => ({ kind: "wifi", key: "10.1.20.0/24" }),
+      fallback: () => "",
+      onDescribed: () => {
+        throw new Error("storage full");
+      },
+    });
+    expect(await detector.check()).toEqual({ houseId: "", by: "network" });
+  });
+
   it("falls back when no house can be told apart", async () => {
     const detector = createHouseDetector({
       houses: () => [
