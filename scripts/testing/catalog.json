@@ -150,6 +150,11 @@
         "unifi"
       ]
     },
+    "tests/unit/house-detect.test.ts": {
+      "categories": [
+        "pairing"
+      ]
+    },
     "tests/unit/pglite-server.test.ts": {
       "categories": [
         "database",
