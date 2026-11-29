@@ -7,6 +7,7 @@ import { z } from "zod";
 import path from "node:path";
 import { ConnectionTransport, ConnectionTrustMode, RouteKind, type ConnectionEndpoint } from "@prisma/client";
 import { ensureConnectionIdentity, isUniqueViolation } from "../connection";
+import { type Assistant, routeAssistant } from "../edge-auth";
 import { decryptSecret, encryptSecret } from "../crypto";
 import { prisma } from "../db";
 import { ApiError } from "../http";
@@ -72,7 +73,7 @@ type Runtime = {
   /** Counts switches, so a state read can tell that one happened while it read the database. */
   switches: number;
   /** The remote-access port's view of the published route, read at most every five seconds. */
-  routeCheck?: { at: number; route: Promise<string | null> };
+  routeCheck?: { at: number; route: Promise<OpenRoute | null> };
   /** When a request through the published route was last recorded. */
   reachedWrite?: { at: number; id: string };
 };
@@ -752,13 +753,29 @@ const ROUTE_CHECK_MS = 5_000;
 /** The check started when a route the household runs was last published, for tests to wait on. */
 let publishCheck: Promise<unknown> = Promise.resolve();
 
+/** A published route the remote-access port answers for, and its assistant hostname if it has one. */
+type OpenRoute = { id: string; assistantHost: string | null };
+
 /** The published route the household runs, enabled, read at most every five seconds. */
-function openRoute(now: number): Promise<string | null> {
+function openRoute(now: number): Promise<OpenRoute | null> {
   const cached = runtime.routeCheck;
   if (cached && now - cached.at < ROUTE_CHECK_MS) return cached.route;
-  const route = publishedRoute().then((published) => (published?.kind === RouteKind.own && published.enabled ? published.id : null));
+  const route = publishedRoute().then((published) => {
+    if (published?.kind !== RouteKind.own || !published.enabled) return null;
+    const assistant = routeAssistant(published);
+    return { id: published.id, assistantHost: assistant ? new URL(assistant.url).host : null };
+  });
   runtime.routeCheck = { at: now, route };
   return route;
+}
+
+/**
+ * The assistant address of the route Remote access publishes, when that is an enabled route the
+ * household runs with one set: the only place an Access JWT is read.
+ */
+export async function publishedAssistant(): Promise<Assistant | null> {
+  const published = await publishedRoute();
+  return published?.kind === RouteKind.own && published.enabled ? routeAssistant(published) : null;
 }
 
 /**
@@ -810,7 +827,13 @@ export function publishCheckForTests(): Promise<unknown> {
  */
 export async function startRemoteAccessPort(port: number) {
   // Each answer is credited to the route its request was let in on, not whatever is published by then.
-  const gateway = await startPhoneGateway(appPort(), { host: "0.0.0.0", port }, () => openRoute(Date.now()), (id) => void noteRouteReached(id).catch(() => undefined));
+  const gateway = await startPhoneGateway(
+    appPort(),
+    { host: "0.0.0.0", port },
+    () => openRoute(Date.now()),
+    (route) => void noteRouteReached(route.id).catch(() => undefined),
+    (route) => route.assistantHost,
+  );
   console.log(`Remote access port ${gateway.port} answers while a route the household runs is published.`);
   return gateway;
 }

@@ -1,8 +1,8 @@
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TUNNEL_HEADER } from "@/lib/constants";
-import { allowedThroughTunnel, startPhoneGateway, tunnelHeaders } from "@/server/tunnel/phone-gateway";
+import { ASSISTANT_HEADER, TUNNEL_HEADER } from "@/lib/constants";
+import { allowedAtAssistantAddress, allowedThroughTunnel, assistantHeaders, atAssistantAddress, startPhoneGateway, tunnelHeaders } from "@/server/tunnel/phone-gateway";
 import { loginUrl, parseTunnelCredential, quickTunnelUrl, tunnelError, tunnelRegistered, validHostname } from "@/server/tunnel/cloudflared";
 
 describe("phone-only gateway rules", () => {
@@ -60,6 +60,26 @@ describe("phone-only gateway rules", () => {
     expect(headers["cf-access-client-id"]).toBeUndefined();
     expect(headers["cf-access-client-secret"]).toBeUndefined();
     expect(headers.authorization).toBe("Bearer t");
+  });
+
+  it("passes Cloudflare Access's JWT, and lets no caller claim the assistant address", () => {
+    const headers = tunnelHeaders({ "cf-access-jwt-assertion": "a.b.c", [ASSISTANT_HEADER]: "1" });
+    expect(headers["cf-access-jwt-assertion"]).toBe("a.b.c");
+    expect(headers[ASSISTANT_HEADER]).toBeUndefined();
+    const marked = assistantHeaders({ "cf-access-jwt-assertion": "a.b.c", "x-forwarded-host": "home.example.net" });
+    expect(marked).toMatchObject({ [ASSISTANT_HEADER]: "1", [TUNNEL_HEADER]: "tunnel", "cf-access-jwt-assertion": "a.b.c" });
+    expect(marked["x-forwarded-host"]).toBeUndefined();
+  });
+
+  it("serves only the MCP address at an assistant address", () => {
+    expect(allowedAtAssistantAddress("POST", "/api/v1/mcp")).toBe(true);
+    expect(allowedAtAssistantAddress("GET", "/api/v1/mcp")).toBe(false);
+    expect(allowedAtAssistantAddress("POST", "/api/v1/oauth/token")).toBe(false);
+    expect(allowedAtAssistantAddress("GET", "/.well-known/oauth-protected-resource/api/v1/mcp")).toBe(false);
+    expect(allowedAtAssistantAddress("POST", "/api/v1/paired/invites/x/claim")).toBe(false);
+    expect(atAssistantAddress("MCP.example.com:443", "mcp.example.com")).toBe(true);
+    expect(atAssistantAddress("home.example.com", "mcp.example.com")).toBe(false);
+    expect(atAssistantAddress("mcp.example.com", null)).toBe(false);
   });
 });
 
@@ -197,6 +217,41 @@ describe("the remote access port", () => {
       expect(await get()).toBe("closed");
       open = true;
       expect(await get()).toEqual({ status: 200, body: "ok" });
+    } finally {
+      await new Promise((resolve) => started.server.close(resolve));
+      await new Promise((resolve) => app.close(resolve));
+    }
+  });
+
+  it("reaches the app only for POST /api/v1/mcp at the published route's assistant address, marked", async () => {
+    const seen: { url?: string; headers: Record<string, unknown> }[] = [];
+    const app = createServer((req, res) => {
+      seen.push({ url: req.url, headers: req.headers });
+      res.end("ok");
+    });
+    await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
+    const route = { id: "route-a", assistantHost: "mcp.example.com" };
+    const started = await startPhoneGateway((app.address() as AddressInfo).port, { host: "127.0.0.1", port: 0 }, async () => route, undefined, (admitted) => admitted.assistantHost);
+    const send = (method: string, path: string, host: string) =>
+      new Promise<number>((resolve, reject) => {
+        const req = request({ host: "127.0.0.1", port: started.port, method, path, headers: { host, [ASSISTANT_HEADER]: "1" } }, (res) => {
+          res.resume().on("end", () => resolve(res.statusCode ?? 0));
+        });
+        req.on("error", reject);
+        req.end();
+      });
+    try {
+      expect(await send("GET", "/.well-known/oauth-protected-resource/api/v1/mcp", "mcp.example.com")).toBe(404);
+      expect(await send("GET", "/api/v1/oauth/authorize", "mcp.example.com")).toBe(404);
+      expect(await send("GET", "/api/v1/groups", "mcp.example.com")).toBe(404);
+      expect(await send("GET", "/", "mcp.example.com")).toBe(404);
+      expect(seen).toEqual([]);
+      expect(await send("POST", "/api/v1/mcp", "mcp.example.com")).toBe(200);
+      expect(seen.at(-1)!.headers[ASSISTANT_HEADER]).toBe("1");
+      // The phones' hostname is unchanged, and a caller there cannot claim the mark.
+      expect(await send("GET", "/api/v1/groups", "home.example.com")).toBe(200);
+      expect(seen.at(-1)!.headers[ASSISTANT_HEADER]).toBeUndefined();
+      expect(await send("GET", "/.well-known/oauth-protected-resource/api/v1/mcp", "home.example.com")).toBe(200);
     } finally {
       await new Promise((resolve) => started.server.close(resolve));
       await new Promise((resolve) => app.close(resolve));

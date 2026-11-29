@@ -421,8 +421,26 @@ test("publishes your own Cloudflare Tunnel, puts it behind Access, and tracks a 
     await page.reload();
     await expect(page.getByTestId("saved-route").getByTestId("access-rollout")).not.toContainText(phone);
 
+    // Let assistants in: a second hostname behind its own Access application, saved with the route.
+    const assistantHost = `mcp-${stamp}.example.com`;
+    await page.getByTestId("saved-route").getByRole("button", { name: "Edit" }).click();
+    const assistants = advanced.getByTestId("let-assistants-in");
+    await assistants.getByLabel("Let assistants in").check();
+    await expect(advanced.getByRole("button", { name: "Use this address" })).toBeDisabled();
+    await assistants.getByLabel("Assistant address").fill(`https://${assistantHost}`);
+    await assistants.getByLabel("Team domain").fill("household");
+    await assistants.getByLabel("AUD tag").fill("a".repeat(64));
+    await shot(page, "cloudflare-let-assistants-in");
+    await advanced.getByRole("button", { name: "Use this address" }).click();
+    await expect(page.getByTestId("saved-route").getByTestId("access-assistants")).toContainText(assistantHost);
+    const listed = (await (await page.request.get("/api/v1/connection/endpoints")).json()) as { endpoints: { url: string; assistant?: object }[] };
+    expect(listed.endpoints.find((item) => item.url === url)?.assistant).toEqual({ url: `https://${assistantHost}`, teamDomain: "household.cloudflareaccess.com", aud: "a".repeat(64) });
+
+    // Turning Access off lets assistants out with it.
     await page.getByTestId("saved-route").getByRole("button", { name: "Turn off Access" }).click();
     await expect(page.getByTestId("saved-route")).toContainText("No Cloudflare Access");
+    const after = (await (await page.request.get("/api/v1/connection/endpoints")).json()) as { endpoints: { url: string; assistant?: object }[] };
+    expect(after.endpoints.find((item) => item.url === url)).not.toHaveProperty("assistant");
     await page.request.delete(`/api/v1/paired/devices/${claimed.device.id}?remove=true`, { headers: await csrf(page) });
   } finally {
     await cleanUp(page, [url]);
@@ -764,6 +782,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   const published = "https://home.example.net";
   let remote = true;
   let transport = "cloudflare";
+  let access: { kind: string; edgeAuth: string; edgeTokenVersion: number | null; assistant?: object } = { kind: "domain", edgeAuth: "none", edgeTokenVersion: null };
   // Stands in for remote access publishing a route; the test server runs none.
   await page.route("**/api/v1/connection/tunnel", (route) =>
     route.request().method() === "GET"
@@ -772,7 +791,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   );
   await page.route("**/api/v1/connection/endpoints", (route) =>
     route.request().method() === "GET"
-      ? route.fulfill({ json: { endpoints: [{ id: "published", url: published, kind: "domain", transport, trustMode: "system", spkiSha256: null, priority: 0, enabled: true, edgeAuth: "none", edgeTokenVersion: null }] } })
+      ? route.fulfill({ json: { endpoints: [{ id: "published", url: published, transport, trustMode: "system", spkiSha256: null, priority: 0, enabled: true, ...access }] } })
       : route.fallback(),
   );
   await page.goto("/pair");
@@ -819,6 +838,25 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.waitForURL(/^chrome-error:|^https:\/\/assistant\.example\//);
   expect(back.searchParams.get("state")).toBe("s");
   expect(back.searchParams.get("code")).toBeTruthy();
+
+  // Behind Cloudflare Access, an assistant gets through only where the route lets assistants in.
+  access = { kind: "own", edgeAuth: "serviceToken", edgeTokenVersion: 1 };
+  await page.goto("/pair");
+  await connectFromMenu(page, "Connect an agent");
+  await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
+  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Cloudflare Access");
+  await expect(page.getByTestId("agent-mcp")).toContainText("Let assistants in");
+  await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
+  access = { ...access, assistant: { url: "https://mcp.example.net", teamDomain: "household.cloudflareaccess.com", aud: "a".repeat(64) } };
+  await page.goto("/pair");
+  await connectFromMenu(page, "Connect an agent");
+  await sheet.getByRole("button", { name: "Read only", exact: true }).click();
+  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await expect(page.getByTestId("agent-mcp")).toContainText("sign in with Cloudflare");
+  await expect(page.getByTestId("agent-mcp-address")).toContainText("https://mcp.example.net/api/v1/mcp");
+  await shot(page, "agent-mcp-access");
+  access = { kind: "domain", edgeAuth: "none", edgeTokenVersion: null };
 
   // A Tailscale route is on the household's own network, out of an assistant's reach.
   transport = "tailscale";

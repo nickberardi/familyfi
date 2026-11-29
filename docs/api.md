@@ -486,11 +486,37 @@ transport answered as JSON, through remote access. Its sign-in is
 The assistant is then a paired agent like any other, named as Connect an agent named it, listed on
 Pair Device, bounded by its scope, and revoked there. Each tool calls the API over loopback with the
 assistant's bearer and the tunnel's mark, so it meets the guards a call from outside meets. An
-address behind Cloudflare Access or Tailscale cannot be reached from an assistant's cloud; a quick
-tunnel or a domain the household publishes can, and a quick tunnel's address changes when it
-restarts. Connect an agent shows the address only where it can work: with Rules only or Read only
-and remote access published on a route an assistant can reach. Otherwise it says why, and for Cloudflare Access or Tailscale
+address behind Tailscale cannot be reached from an assistant's cloud, and neither can one behind
+Cloudflare Access unless the route lets assistants in (below); a quick tunnel or a domain the
+household publishes can, and a quick tunnel's address changes when it restarts. Connect an agent
+shows the address only where it can work: with Rules only or Read only and remote access published
+on a route an assistant can reach. Otherwise it says why, and for Cloudflare Access or Tailscale
 points to Claude Desktop with the FamilyFi extension.
+
+##### Behind Cloudflare Access
+
+An `own` `cloudflare` route behind Access may name an **assistant address** (`assistant` on
+`/connection/endpoints`: `url`, `teamDomain`, `aud`; administrators only, never in a manifest): a
+second hostname on the same tunnel and remote access port, behind its own Access application with
+Managed OAuth. Cloudflare signs the assistant in there and forwards each call with
+`Cf-Access-Jwt-Assertion` ([`src/server/mcp-access.ts`](../src/server/mcp-access.ts)):
+
+- The phone gateway lets only `POST /api/v1/mcp` through at that hostname, and marks it; FamilyFi's
+  own OAuth discovery, authorize and token paths are 404 there, so they never compete with
+  Cloudflare's.
+- The JWT is the whole sign-in, checked against the team's keys
+  (`https://<teamDomain>/cdn-cgi/access/certs`, RS256), its issuer `https://<teamDomain>`, the AUD
+  tag and its expiry ([`src/server/access-jwt.ts`](../src/server/access-jwt.ts)). `Authorization` is
+  ignored. A missing or bad JWT is 403 `access_invalid`; this address never answers 401, which would
+  send the assistant into a sign-in Cloudflare already did.
+- A Cloudflare identity (team and `sub`) not yet linked is shown the tools with a `connect` tool,
+  which takes a Connect an agent code once: only an agent code with `agent:rulesOnly` or
+  `agent:readOnly`, never a phone's or a full-access one. It claims the invite through the tunnel,
+  as `POST /paired/invites/{id}/claim` does, and links the identity to the new agent, keeping its
+  refresh token encrypted. Every tool then renews that agent's bearer as `POST /auth/refresh` does,
+  one renewal at a time per identity, keeping the bearer in memory only, and calls the API as it.
+- `disconnect`, or revoking the agent (or what paired it) on Pair Device, deletes the link; the
+  identity can then connect again with a new code.
 
 ### Client types and device scopes
 

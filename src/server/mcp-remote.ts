@@ -10,6 +10,7 @@ import { prisma } from "./db";
 import { jsonError } from "./http";
 import { callOwnApi } from "./loopback";
 import { claimInviteFrom } from "./pairing";
+import { atAssistantAddress, serveAccessMcp } from "./mcp-access";
 
 /**
  * FamilyFi's MCP address, for an assistant that connects from its own cloud (Claude, ChatGPT, Grok
@@ -125,6 +126,27 @@ function readAuthorize(params: URLSearchParams): { ok: true; value: AuthorizeReq
   return { ok: true, value: { clientId, redirectUri, state: params.get("state"), challenge } };
 }
 
+/**
+ * A Connect an agent code pasted by an assistant away from home, checked before it is claimed: an
+ * agent's, unused and unexpired, with Rules only or Read only. A phone's code, or one with Full
+ * access, is refused here, so it is never claimed through remote access.
+ */
+export async function remoteAgentCode(raw: string): Promise<{ ok: true; inviteId: string; token: string; name: string } | { ok: false; message: string }> {
+  let code: { inviteId: string; token: string };
+  try {
+    code = decodePairingCode(raw);
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "That is not a FamilyFi pairing code." };
+  }
+  const invite = await prisma().pairing.findUnique({ where: { id: code.inviteId }, select: { clientType: true, scope: true, claimedAt: true, expiresAt: true, tokenHash: true, displayName: true } });
+  if (!invite || invite.claimedAt || invite.expiresAt <= new Date() || !safeEqual(invite.tokenHash, sha256(code.token))) {
+    return { ok: false, message: "That pairing code was used, cancelled or has expired. Make a new one with Connect an agent." };
+  }
+  if (invite.clientType !== "agent") return { ok: false, message: "That code is not for an agent. Make one with Connect an agent." };
+  if (!agentMayUseRemoteAccess(invite.scope)) return { ok: false, message: "A code with Full access works on the home network only. Make a new code with Rules only or Read only." };
+  return { ok: true, inviteId: code.inviteId, token: code.token, name: invite.displayName };
+}
+
 /** The page where the person pastes a pairing code. */
 export function authorizePage(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -138,20 +160,9 @@ export async function authorizeSubmit(request: Request) {
   const params = await formFields(request);
   const read = readAuthorize(params);
   if (!read.ok) return page(read.message, null, 400);
-  let code: { inviteId: string; token: string };
-  try {
-    code = decodePairingCode(params.get("pairing_code") ?? "");
-  } catch (error) {
-    return page(error instanceof Error ? error.message : "That is not a FamilyFi pairing code.", params, 400);
-  }
-  const invite = await prisma().pairing.findUnique({ where: { id: code.inviteId }, select: { clientType: true, scope: true, claimedAt: true, expiresAt: true, tokenHash: true, displayName: true } });
-  if (!invite || invite.clientType !== "agent" || invite.claimedAt || invite.expiresAt <= new Date() || !safeEqual(invite.tokenHash, sha256(code.token))) {
-    return page("That pairing code was used, cancelled or has expired. Make a new one with Connect an agent.", params, 400);
-  }
-  if (!agentMayUseRemoteAccess(invite.scope)) {
-    return page("A code with Full access works on the home network only. Make a new code with Rules only or Read only.", params, 400);
-  }
-  const sealed = seal({ ...code, name: invite.displayName, clientId: read.value.clientId, redirectUri: read.value.redirectUri, challenge: read.value.challenge, until: Date.now() + CODE_TTL_MS });
+  const code = await remoteAgentCode(params.get("pairing_code") ?? "");
+  if (!code.ok) return page(code.message, params, 400);
+  const sealed = seal({ inviteId: code.inviteId, token: code.token, name: code.name, clientId: read.value.clientId, redirectUri: read.value.redirectUri, challenge: read.value.challenge, until: Date.now() + CODE_TTL_MS });
   const target = new URL(read.value.redirectUri);
   target.searchParams.set("code", sealed);
   if (read.value.state !== null) target.searchParams.set("state", read.value.state);
@@ -238,6 +249,8 @@ function tokens(accessToken: string, refreshToken: string) {
  * tool calls the API as that agent, through the same guards a call from outside meets.
  */
 export async function serveMcp(request: Request) {
+  // At a route's assistant address Cloudflare Access is the sign-in; see src/server/mcp-access.ts.
+  if (atAssistantAddress(request)) return serveAccessMcp(request);
   const origin = publicOrigin(request);
   if (!request.headers.get("authorization")?.toLowerCase().startsWith("bearer ")) return unauthorized(origin, "Sign in to FamilyFi with a pairing code from Connect an agent.");
   const { session, error } = await requireSession(request);
@@ -245,29 +258,47 @@ export async function serveMcp(request: Request) {
   const device = session.device;
   if (!device || device.clientType !== "agent") return jsonError(403, "agent_required", "The MCP address is for agents. Connect one with Connect an agent.");
 
-  const message = await request.json().catch(() => undefined);
-  if (message === undefined) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 });
-  if (Array.isArray(message)) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Batches are not supported" } }, { status: 400 });
+  const message = await readMessage(request);
+  if (message instanceof Response) return message;
 
   const authorization = request.headers.get("authorization")!;
   const tunnelled = request.headers.get(TUNNEL_HEADER) === "tunnel";
   const connection = {
     describe: async () => ({ url: origin, deviceId: device.id, deviceName: device.displayName, scope: device.scope }),
-    async request(method: string, path: string, json?: unknown) {
-      const headers: Record<string, string> = { authorization };
-      if (tunnelled) headers[TUNNEL_HEADER] = "tunnel";
-      if (json !== undefined) headers["content-type"] = "application/json";
-      const response = await callOwnApi(path, { method, headers, body: json === undefined ? undefined : JSON.stringify(json) });
-      const text = await response.text();
-      const payload = text ? (JSON.parse(text) as { error?: { code?: string; message?: string } }) : null;
-      if (!response.ok) throw new FamilyFiError(payload?.error?.message ?? `FamilyFi answered ${response.status}.`, { status: response.status, code: payload?.error?.code });
-      return payload;
-    },
+    request: (method: string, path: string, json?: unknown) => callAsAgent(authorization, tunnelled, method, path, json),
   };
   const server = createServer({ connection, tools: createTools(connection, { remote: true, settleMs: 5_000 }), version: APP_VERSION, instructions: REMOTE_INSTRUCTIONS });
+  return answerMessage(server, message);
+}
+
+/** One JSON-RPC message from the body, or the error answer for a body that is none. */
+export async function readMessage(request: Request): Promise<unknown> {
+  const message = await request.json().catch(() => undefined);
+  if (message === undefined) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 });
+  if (Array.isArray(message)) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Batches are not supported" } }, { status: 400 });
+  return message;
+}
+
+/** The server's reply as JSON, or 202 for a notification. */
+export async function answerMessage(server: { handle(message: unknown): Promise<unknown> }, message: unknown) {
   const answer = await server.handle(message);
   if (!answer) return new Response(null, { status: 202 });
   return Response.json(answer);
+}
+
+/**
+ * Calls the API as an agent with its bearer, through loopback and the same guards a call from outside
+ * meets, marked as tunnelled when the caller was. An error answer throws `FamilyFiError`.
+ */
+export async function callAsAgent(bearer: string, tunnelled: boolean, method: string, path: string, json?: unknown) {
+  const headers: Record<string, string> = { authorization: bearer };
+  if (tunnelled) headers[TUNNEL_HEADER] = "tunnel";
+  if (json !== undefined) headers["content-type"] = "application/json";
+  const response = await callOwnApi(path, { method, headers, body: json === undefined ? undefined : JSON.stringify(json) });
+  const text = await response.text();
+  const payload = text ? (JSON.parse(text) as { error?: { code?: string; message?: string } }) : null;
+  if (!response.ok) throw new FamilyFiError(payload?.error?.message ?? `FamilyFi answered ${response.status}.`, { status: response.status, code: payload?.error?.code });
+  return payload;
 }
 
 /**

@@ -127,6 +127,9 @@ async function buildHousehold() {
         edgeTokenIv: SECRET_BYTES,
         edgeTokenAuthTag: SECRET_BYTES,
         edgeTokenVersion: 1,
+        assistantUrl: "https://mcp.example.com",
+        accessTeamDomain: "household.cloudflareaccess.com",
+        accessAud: "a".repeat(64),
         priority: 2,
       },
       { url: "https://quick-words.trycloudflare.com", kind: "quick", transport: "cloudflare", priority: 3 },
@@ -205,7 +208,7 @@ describe("household export", () => {
     expect(household.unifiKeyLastFour).toBe("abcd");
     expect(household).toMatchObject({ alertsRelayEnabled: false, alertsInstallId: "relay-install-1" });
     const protectedRoute = await prisma().connectionEndpoint.findUniqueOrThrow({ where: { url: "https://familyfi.example.com" } });
-    expect(protectedRoute).toMatchObject({ enabled: true, edgeTokenVersion: 1 });
+    expect(protectedRoute).toMatchObject({ enabled: true, edgeTokenVersion: 1, assistantUrl: "https://mcp.example.com", accessTeamDomain: "household.cloudflareaccess.com", accessAud: "a".repeat(64) });
     expect(protectedRoute.edgeTokenCiphertext).not.toBeNull();
     expect(await prisma().account.findUnique({ where: { username: "stranger" } })).toBeNull();
   });
@@ -434,6 +437,14 @@ describe("household export", () => {
     const refusals: [Buffer, RegExp][] = [
       [edited((config) => config.endpoints.push({ url: "http://198.51.100.7:7001/path", kind: "own", transport: "lan", trustMode: "system", spkiSha256: null, priority: 9, enabled: true, edgeAuth: "none" })), /route http:\/\/198\.51\.100\.7:7001\/path cannot be imported/],
       [edited((config) => config.endpoints.push({ url: "https://pinned.example.com", kind: "own", transport: "lan", trustMode: "pinned", spkiSha256: null, priority: 9, enabled: true, edgeAuth: "none" })), /SPKI/],
+      [
+        edited((config) => config.endpoints.push({ url: "https://lan.example.com", kind: "own", transport: "lan", trustMode: "system", spkiSha256: null, priority: 9, enabled: true, edgeAuth: "none", assistant: { url: "https://mcp2.example.com", teamDomain: "household.cloudflareaccess.com", aud: "a".repeat(64) } })),
+        /let assistants in/,
+      ],
+      [
+        edited((config) => config.endpoints.push({ url: "https://cf2.example.com", kind: "own", transport: "cloudflare", trustMode: "system", spkiSha256: null, priority: 9, enabled: true, edgeAuth: "none", assistant: { url: "https://mcp2.example.com", teamDomain: "household.cloudflareaccess.com", aud: "nope" } })),
+        /assistant address is not valid/,
+      ],
     ];
     for (const [archive, message] of refusals) {
       const response = await importRequest(auth, "preview", archive);

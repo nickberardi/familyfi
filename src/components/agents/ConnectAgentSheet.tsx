@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AGENT_SCOPES, agentPrompt } from "@/lib/agent-prompt";
 import { agentMayUseRemoteAccess, type AgentScope } from "@/lib/client-type";
 import { api } from "@/lib/api";
-import { assistantBlocker, assistantBlockerNotice, homeAddress, type HomeAccess } from "@/lib/connection-routes";
+import { assistantBlocker, assistantMcpAddress, assistantBlockerNotice, homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { publishedRoute } from "@/lib/pair-device";
 import type { ConnectionRoute } from "@/lib/types";
 import { countdown } from "@/lib/connection-routes";
@@ -33,6 +33,8 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   const [home, setHome] = useState<HomeAccess | null>(null);
   const [remote, setRemote] = useState<string | null>(null);
   const [blocker, setBlocker] = useState<"tailscale" | "access" | null>(null);
+  // A route behind Cloudflare Access that lets assistants in does so at an address of its own.
+  const [assistantAddress, setAssistantAddress] = useState<string | null>(null);
   useEffect(() => {
     api<{ home: HomeAccess }>("/api/v1/connection/home")
       .then((result) => setHome(result.home))
@@ -45,7 +47,9 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
     ])
       .then(([{ tunnel }, { endpoints }]) => {
         setRemote(tunnel.status === "running" ? tunnel.url : null);
-        setBlocker(assistantBlocker(publishedRoute(tunnel, endpoints)));
+        const published = publishedRoute(tunnel, endpoints);
+        setBlocker(assistantBlocker(published));
+        setAssistantAddress(published?.edgeAuth === "serviceToken" ? assistantMcpAddress(published) : null);
       })
       .catch(() => setRemote(null));
   }, []);
@@ -156,6 +160,14 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
             <Alert tone="warning" title={assistantBlockerNotice(blocker).title} testID="agent-mcp">
               {assistantBlockerNotice(blocker).body}
             </Alert>
+          ) : remote && assistantAddress ? (
+            <>
+              <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
+                Using Claude, ChatGPT or Grok? Add this address as a custom connector and sign in with Cloudflare, then paste the prompt into a chat.
+                It connects once and stays connected until you disconnect it.
+              </p>
+              <CopyRow label="MCP address" value={assistantAddress} testId="agent-mcp-address" />
+            </>
           ) : remote ? (
             <>
               <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
