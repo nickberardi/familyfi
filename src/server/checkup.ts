@@ -18,6 +18,7 @@ import {
   type CheckupWifi,
 } from "@/lib/checkup";
 import { QUARANTINE_RULE_ID } from "@/lib/rules";
+import { consoleHouseArea } from "@/lib/house-area";
 import { prisma } from "./db";
 import { ApiError } from "./http";
 import type { GatewayDriftChange } from "./unifi/drift";
@@ -84,6 +85,10 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
     await prisma().household.update({ where: { id: currentHouseholdId() }, data: { checkupError: message } });
     return;
   }
+  // Where the console's map puts the site, offered to fill the house's area in; kept as it was when
+  // the console wouldn't say (best effort: the older API may not take FamilyFi's key).
+  const location = await client.getSiteLocation(siteId).catch(() => null);
+  const offered = location ? consoleHouseArea(location) : null;
   const run = runChecks(inputs);
   await prisma().$transaction(async (tx) => {
     const stored = new Map((await tx.checkupFinding.findMany({ select: { key: true, subject: true } })).map((row) => [row.key, row.subject]));
@@ -103,6 +108,9 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
         ...(inputs.wifis ? { wifiNames: wifiNames(inputs.wifis) } : {}),
         // The address ranges phones match to tell which house they are at.
         ...(inputs.subnets ? { networkSubnets: inputs.subnets } : {}),
+        ...(offered
+          ? { consoleLatitude: offered.latitude, consoleLongitude: offered.longitude, consoleRadiusMeters: offered.radiusMeters }
+          : {}),
       },
     });
   });

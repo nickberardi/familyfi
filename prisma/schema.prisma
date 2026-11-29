@@ -178,6 +178,11 @@ model Household {
   houseLatitude          Float?
   houseLongitude         Float?
   houseRadiusMeters      Int?
+  /// Where the UniFi console's map puts the site, as the last network checkup read it (best effort,
+  /// from the console's older API), offered to fill the house's area in. All three set, or none.
+  consoleLatitude        Float?
+  consoleLongitude       Float?
+  consoleRadiusMeters    Int?
   /// The house's Wi-Fi names as the last network checkup read them from UniFi, for the same purpose.
   wifiNames              String[]  @default([])
   /// The IPv4 ranges of the house's networks as the last checkup read them, for the same purpose.

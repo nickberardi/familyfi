@@ -13,6 +13,7 @@ import type {
   NetworkOverview,
   NetworkReferences,
   PolicyOrdering,
+  SiteLocation,
   SiteOverview,
   SiteDeviceOverview,
   UnifiPage,
@@ -24,6 +25,8 @@ import { UNIFI_PAGE_LIMIT } from "./types";
 export type MockUnifiState = {
   version: string;
   sites: SiteOverview[];
+  /** Where the console's map puts the site (the older API); null when none is set or it can't be read. */
+  siteLocation: SiteLocation | null;
   networks: NetworkDetails[];
   zones: FirewallZone[];
   wifiBroadcasts: WifiBroadcastDetails[];
@@ -46,6 +49,7 @@ export function createMockUnifiState(partial: Partial<MockUnifiState> = {}): Moc
   return {
     version: partial.version ?? "9.5.0",
     sites: partial.sites ?? [],
+    siteLocation: partial.siteLocation ?? null,
     networks: partial.networks ?? [],
     zones: partial.zones ?? [],
     wifiBroadcasts: partial.wifiBroadcasts ?? [],
@@ -77,6 +81,11 @@ export class MockUnifiClient implements UnifiClient {
   async listSites(): Promise<SiteOverview[]> {
     this.record("GET", "/v1/sites");
     return [...this.state.sites];
+  }
+
+  async getSiteLocation(siteId: string): Promise<SiteLocation | null> {
+    this.record("GET", "/stat/sites");
+    return this.state.sites.some((site) => site.id === siteId) ? this.state.siteLocation : null;
   }
 
   async listNetworks(siteId: string): Promise<NetworkOverview[]> {

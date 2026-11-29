@@ -25,6 +25,8 @@ export type HouseholdPublic = {
   area?: HouseArea | null;
   /** The house's Wi-Fi names, read from its gateway; left out like `area`. */
   wifiNames?: string[];
+  /** Where the UniFi console's map puts the house, offered to fill `area` in; left out where FamilyFi couldn't read it, and like `area`. */
+  consoleArea?: HouseArea;
 };
 
 export type MutationPayload = {

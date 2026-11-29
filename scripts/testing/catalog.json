@@ -156,6 +156,12 @@
         "display"
       ]
     },
+    "tests/unit/console-location.test.ts": {
+      "categories": [
+        "settings",
+        "unifi"
+      ]
+    },
     "tests/unit/house-detect.test.ts": {
       "categories": [
         "pairing"

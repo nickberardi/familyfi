@@ -20,6 +20,25 @@ export function houseArea(row: { houseLatitude: number | null; houseLongitude: n
   return { latitude: row.houseLatitude, longitude: row.houseLongitude, radiusMeters: row.houseRadiusMeters };
 }
 
+/** The size a house area starts at when nothing says otherwise. */
+export const HOUSE_RADIUS_DEFAULT_METERS = 200;
+
+/**
+ * The area a console's map location offers: its place, and its accuracy as the size where that lies
+ * within what a house may have (most consoles give none), else the usual size.
+ */
+export function consoleHouseArea(location: { latitude: number; longitude: number; accuracyMeters: number }): HouseArea {
+  const accuracy = Math.round(location.accuracyMeters);
+  const radiusMeters = accuracy >= HOUSE_RADIUS_MIN_METERS && accuracy <= HOUSE_RADIUS_MAX_METERS ? accuracy : HOUSE_RADIUS_DEFAULT_METERS;
+  return { latitude: location.latitude, longitude: location.longitude, radiusMeters };
+}
+
+/** The console's offered area from its stored columns, or null unless all three are set. */
+export function consoleArea(row: { consoleLatitude: number | null; consoleLongitude: number | null; consoleRadiusMeters: number | null }): HouseArea | null {
+  if (row.consoleLatitude === null || row.consoleLongitude === null || row.consoleRadiusMeters === null) return null;
+  return { latitude: row.consoleLatitude, longitude: row.consoleLongitude, radiusMeters: row.consoleRadiusMeters };
+}
+
 /** A house's area as a request or an export carries it. */
 export const HouseAreaSchema = z
   .object({

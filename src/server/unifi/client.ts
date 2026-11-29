@@ -15,6 +15,7 @@ import type {
   NetworkOverview,
   NetworkReferences,
   PolicyOrdering,
+  SiteLocation,
   SiteOverview,
   SiteDeviceOverview,
   UnifiPage,
@@ -25,6 +26,11 @@ import type {
 export type UnifiClient = {
   getInfo(): Promise<ApplicationInfo>;
   listSites(): Promise<SiteOverview[]>;
+  /**
+   * Where the console's map puts the site, read only and best effort: null when the console has none
+   * set, or doesn't answer the older API with this key. Never throws.
+   */
+  getSiteLocation(siteId: string): Promise<SiteLocation | null>;
   listNetworks(siteId: string): Promise<NetworkOverview[]>;
   getNetwork(siteId: string, networkId: string): Promise<NetworkDetails>;
   getNetworkReferences(siteId: string, networkId: string): Promise<NetworkReferences>;
@@ -92,6 +98,20 @@ export class HttpUnifiClient implements UnifiClient {
 
   async listSites(): Promise<SiteOverview[]> {
     return this.paginate("/v1/sites");
+  }
+
+  async getSiteLocation(siteId: string): Promise<SiteLocation | null> {
+    try {
+      const site = (await this.listSites()).find((candidate) => candidate.id === siteId);
+      if (!site) return null;
+      // The older Network API sits beside the official one on the same console, local or through the
+      // cloud connector: `/proxy/network/api` for `/proxy/network/integration`.
+      const legacy = this.baseUrl.replace(/\/integration$/, "/api");
+      const listed = await this.request<{ data?: unknown }>("GET", "/stat/sites", undefined, legacy);
+      return siteLocationOf(listed, site.internalReference);
+    } catch {
+      return null;
+    }
   }
 
   async listNetworks(siteId: string): Promise<NetworkOverview[]> {
@@ -177,7 +197,7 @@ export class HttpUnifiClient implements UnifiClient {
     );
   }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, base: string = this.baseUrl): Promise<T> {
     assertNotPolicyOrderingPut(method, path);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -194,7 +214,7 @@ export class HttpUnifiClient implements UnifiClient {
         signal: controller.signal,
         body: body === undefined ? undefined : JSON.stringify(body),
       };
-      const response = await this.fetchImpl(joinPath(this.baseUrl, path), init);
+      const response = await this.fetchImpl(joinPath(base, path), init);
       const text = await response.text();
       if (!response.ok) {
         throw new UnifiHttpError(response.status, method, path, text.slice(0, 2000));
@@ -218,6 +238,24 @@ export class HttpUnifiClient implements UnifiClient {
 }
 
 export const defaultPageLimit = UNIFI_PAGE_LIMIT;
+
+/**
+ * The site's map location from the older API's site list (`{data: [{name, location_lat, location_lng,
+ * location_accuracy}]}`), by the site's short name (the official API's `internalReference`); null
+ * when it isn't there, isn't a real place, or is the 0, 0 a console reports with no location set.
+ */
+export function siteLocationOf(listed: unknown, siteName: string): SiteLocation | null {
+  const sites = (listed as { data?: unknown } | null)?.data;
+  if (!Array.isArray(sites)) return null;
+  const site = sites.find((candidate) => (candidate as { name?: unknown } | null)?.name === siteName) as Record<string, unknown> | undefined;
+  if (!site) return null;
+  const latitude = Number(site.location_lat);
+  const longitude = Number(site.location_lng);
+  if (site.location_lat == null || site.location_lng == null || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || (latitude === 0 && longitude === 0)) return null;
+  const accuracy = Number(site.location_accuracy);
+  return { latitude, longitude, accuracyMeters: Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 0 };
+}
 
 // One agent for the process, so requests reuse kept-alive connections instead of making the
 // console negotiate TLS again for each one.

@@ -54,7 +54,7 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | GET/POST | `/api/v1/accounts` | Personal adult accounts; recovery `admin` is listed and cannot be created here |
 | GET/PUT/DELETE | `/api/v1/accounts/{id}` | Recovery admin cannot be edited or deleted; an adult who stops being an administrator (`isAdmin: false`) is signed out everywhere: their sessions end, every phone, Watch and agent acting as them is removed, and their pending invites are cancelled |
 | PUT | `/api/v1/accounts/{id}/password` | Revokes that account's sessions; recovery uses `.env` |
-| GET/PUT | `/api/v1/settings/household` | IANA timezone; `quarantineEnforced` false (a new household's default) keeps quarantine policies on UniFi with `enabled: false`. It is the built-in quarantine rule's switch, and turning it off ends a pause on that rule. `alertsRelay` turns [phone alerts](#phone-alerts) on or off (off by default). `askTimeoutMinutes` (5 to 1440, default 60) and `askWaitMinutes` (0 to 1440, default 30) time a child's [asks](#asking-for-more-time). `area` is the [house's area](#more-than-one-house), and `wifiNames` its Wi-Fi names; only a browser and the full app receive them |
+| GET/PUT | `/api/v1/settings/household` | IANA timezone; `quarantineEnforced` false (a new household's default) keeps quarantine policies on UniFi with `enabled: false`. It is the built-in quarantine rule's switch, and turning it off ends a pause on that rule. `alertsRelay` turns [phone alerts](#phone-alerts) on or off (off by default). `askTimeoutMinutes` (5 to 1440, default 60) and `askWaitMinutes` (0 to 1440, default 30) time a child's [asks](#asking-for-more-time). `area` is the [house's area](#more-than-one-house), `wifiNames` its Wi-Fi names, and `consoleArea` where the UniFi console's map puts it (when FamilyFi could read it); only a browser and the full app receive them |
 | GET | `/api/v1/connection/identity` | Public household identity for pairing; never returns a credential or UniFi state |
 | GET | `/api/v1/connection` | Authenticated endpoint manifest, FamilyFi-to-UniFi status, the account's last attributed change, and `house`: which house this server is ([more than one house](#more-than-one-house)) |
 | GET/POST | `/api/v1/connection/endpoints` | Every saved route with its `kind` (`quick`, `domain`, `own`), and whether Cloudflare Access guards it (`edgeAuth`, `edgeTokenVersion`). POST adds a route the household runs; publish it through `/connection/tunnel` |
@@ -187,8 +187,15 @@ answers `house` with the household `timezone`, its `area` (a circle, `latitude`,
 `PUT /api/v1/settings/household`), its `wifiNames` (the enabled Wi-Fi networks the last network
 checkup read from UniFi, empty until it has), `subnets` (its networks' IPv4 ranges, which Checkup also reads), and `homeUrl`, its [Home access](#agents) address
 or null. A device's own location never leaves it. `GET /api/v1/connection` serves an
-administrator's devices and FamilyFi Me, never an agent, and `GET /settings/household` returns `area`
-and `wifiNames` only to a browser and the full app. A household export carries the area.
+administrator's devices and FamilyFi Me, never an agent, and `GET /settings/household` returns `area`,
+`wifiNames` and `consoleArea` only to a browser and the full app. A household export carries the area.
+
+`consoleArea` is where the UniFi console's map ("Edit Location on Map") puts the site, which House area
+offers as a starting point until an area is saved. The official Network API has no location, so each
+Checkup reads it best effort from the console's older API (`GET /proxy/network/api/stat/sites`,
+`location_lat` and `location_lng`, with the same key), read only; where the console doesn't answer it,
+it is left out and the area is typed in. Its size is the console's accuracy when that lies within 100 to
+5000 m, else 200.
 
 A device keeps one pairing per house (`src/lib/companion-houses.ts`): the first house keeps the
 single-house keys, so an existing pairing carries over, and the first house paired is the main one

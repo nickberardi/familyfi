@@ -1,6 +1,6 @@
 import type { Household } from "@prisma/client";
 import { householdTimezone } from "@/lib/household-state";
-import { houseArea, type HouseArea } from "@/lib/house-area";
+import { consoleArea, houseArea, type HouseArea } from "@/lib/house-area";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { ApiError } from "./http";
@@ -29,7 +29,12 @@ async function publicHousehold(
   return {
     ...(options.withHouse === false
       ? {}
-      : { area: houseArea(household), wifiNames: household.wifiNames }),
+      : {
+          area: houseArea(household),
+          wifiNames: household.wifiNames,
+          // Where the console's map puts the house, offered to fill the area in, where FamilyFi could read it.
+          ...(consoleArea(household) ? { consoleArea: consoleArea(household) } : {}),
+        }),
     timezone: household.timezone,
     revision: household.revision,
     quarantineEnforced: household.quarantineEnforced,
