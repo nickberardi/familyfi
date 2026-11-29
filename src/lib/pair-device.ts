@@ -53,6 +53,8 @@ export const PAIR_COPY = {
   remoteOnWeb: "Change remote access on FamilyFi’s web Pair Device page.",
   getApp: "Get the FamilyFi app",
   getAppSub: "Install it on each device before you pair it.",
+  getHomeAssistant: "Get FamilyFi for Home Assistant",
+  getHomeAssistantSub: "Add the FamilyFi integration to Home Assistant before you connect it.",
   cancel: "Cancel",
   /** Where a FamilyFi Me pairing goes to turn remote access on first. */
   openPairDevice: "Open Pair Device",

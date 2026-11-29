@@ -65,7 +65,7 @@ describe("FamilyFi as a Home Assistant app", () => {
     expect(discoveries(calls)).toEqual([]);
   });
 
-  it("announces a full-access agent code for the first administrator at the app's own address", async () => {
+  it("announces a Home Assistant code for the first administrator at the app's own address", async () => {
     const calls = fakeSupervisor();
     const admin = await pairingAdmin();
     expect(await announceToHomeAssistant({ stateFile, port: 7001 })).toBe("announced");
@@ -74,9 +74,9 @@ describe("FamilyFi as a Home Assistant app", () => {
     const config = (sent.body as { service: string; config: { host: string; port: number; code: string } }).config;
     expect(sent.body).toMatchObject({ service: "familyfi", config: { host: "abc12345-familyfi", port: 7001 } });
     const { payload, inviteId } = decodePairingCode(config.code);
-    expect(payload).toMatchObject({ clientType: "agent", url: "http://abc12345-familyfi:7001" });
+    expect(payload).toMatchObject({ clientType: "home-assistant", url: "http://abc12345-familyfi:7001" });
     const invite = await prisma().pairing.findUniqueOrThrow({ where: { id: inviteId } });
-    expect(invite).toMatchObject({ clientType: "agent", scope: "agent:full", accountId: admin.id });
+    expect(invite).toMatchObject({ clientType: "home-assistant", scope: "home-assistant:full", accountId: admin.id });
   });
 
   it("leaves a fresh announcement alone and renews one about to expire", async () => {
@@ -118,7 +118,7 @@ describe("FamilyFi as a Home Assistant app", () => {
     const calls = fakeSupervisor();
     const admin = await pairingAdmin();
     const { inviteHomeClient } = await import("@/server/pairing");
-    const pasted = await inviteHomeClient({ url: "http://familyfi.local:7001", displayName: "Home Assistant", scope: "agent:full", createdByAccountId: admin.id });
+    const pasted = await inviteHomeClient({ clientType: "home-assistant", url: "http://familyfi.local:7001", displayName: "Home Assistant", scope: "home-assistant:full", createdByAccountId: admin.id });
     expect((await claimInvite(decodePairingCode(pasted.code), "Home Assistant")).status).toBe(200);
     expect(await announceToHomeAssistant({ stateFile })).toBe("paired-or-waiting");
     expect(discoveries(calls)).toHaveLength(0);

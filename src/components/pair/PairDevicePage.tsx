@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AppStoresCard } from "@/components/pair/AppStoresCard";
+import { HomeAssistantSetupSheet } from "@/components/home-assistant/HomeAssistantSetupSheet";
 import { ConnectAgentSheet } from "@/components/agents/ConnectAgentSheet";
 import { ConnectHomeAssistantSheet } from "@/components/home-assistant/ConnectHomeAssistantSheet";
 import { PageHeader } from "@/components/PageHeader";
@@ -11,6 +12,7 @@ import { PairPhoneSheet } from "@/components/pair/PairPhoneSheet";
 import { RemoteAccessCard } from "@/components/pair/RemoteAccessCard";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
+import { HOME_ASSISTANT_STORES } from "@/lib/home-assistant";
 import { PAIR_COPY, type AppStore, type PairConnectFlow, removeAllConfirm, removeConfirm, removePhone, removeRevokedPhones, revokeConfirm, revokePhone } from "@/lib/pair-device";
 import type { PairedPhone } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
@@ -32,14 +34,13 @@ export function PairDevicePage({ stores, connect = null }: { stores: readonly Ap
   const { tunnel, setTunnel, routes, phones, remote, forbidden, error, load, run, published, canPair, pairedThrough } = usePairDevice(request);
   const router = useRouter();
   const pathname = usePathname();
-  const [pairing, setPairing] = useState(false);
+  const [pairingChosen, setPairing] = useState(false);
   const [replacing, setReplacing] = useState<PairedPhone | null>(null);
   const [connecting, setConnecting] = useState(connect === "agent");
   const [connectingHomeAssistant, setConnectingHomeAssistant] = useState(connect === "home-assistant");
   const [linked, setLinked] = useState(connect);
-  useEffect(() => {
-    if (linked === "device" && canPair) setPairing(true);
-  }, [linked, canPair]);
+  // A link to Pair a device opens it once remote access lets it.
+  const pairing = pairingChosen || (linked === "device" && canPair);
   /** Closes a flow, and forgets the link that opened it. */
   const closed = () => {
     if (!linked) return;
@@ -86,6 +87,22 @@ export function PairDevicePage({ stores, connect = null }: { stores: readonly Ap
         ) : null}
 
         <AppStoresCard stores={stores} />
+
+        <AppStoresCard
+          stores={HOME_ASSISTANT_STORES}
+          title={PAIR_COPY.getHomeAssistant}
+          sub={PAIR_COPY.getHomeAssistantSub}
+          testId="home-assistant-store"
+          steps={(close) => (
+            <HomeAssistantSetupSheet
+              onClose={close}
+              onConnect={() => {
+                close();
+                setConnectingHomeAssistant(true);
+              }}
+            />
+          )}
+        />
 
         <HomeAccessCard />
 

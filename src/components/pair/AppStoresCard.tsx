@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 import { Icon } from "@/components/ui/Icon";
 import { APP_STORE_SOON, PAIR_COPY, PLAY_BETA, type AppStore } from "@/lib/pair-device";
@@ -23,15 +23,19 @@ function Badge({ store, soon = false }: { store: AppStore; soon?: boolean }) {
   );
 }
 
-/** A store's badge that opens its brief steps (Google Play's closed beta) in the pairing sheets' modal. */
-function StepsBadge({ store }: { store: AppStore }) {
+/**
+ * A store's badge that opens its brief steps in the pairing sheets' modal: Google Play's closed beta,
+ * or the card's own (`steps`, given the way to close them).
+ */
+function StepsBadge({ store, steps }: { store: AppStore; steps?: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="block rounded-[6px] border-0 bg-transparent p-0">
         <Badge store={store} />
       </button>
-      {open ? (
+      {open && steps ? steps(() => setOpen(false)) : null}
+      {open && !steps ? (
         <SheetFrame
           title={PLAY_BETA.title}
           size="confirm"
@@ -77,11 +81,14 @@ export function AppStoresCard({
   title = PAIR_COPY.getApp,
   sub = PAIR_COPY.getAppSub,
   testId = "app-stores",
+  steps,
 }: {
   stores: readonly AppStore[];
   title?: string;
   sub?: string;
   testId?: string;
+  /** The sheet a store with `steps` opens, in place of Google Play's beta steps. */
+  steps?: (close: () => void) => ReactNode;
 }) {
   return (
     <section data-testid={testId} className="rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]">
@@ -93,7 +100,7 @@ export function AppStoresCard({
         <div className="flex flex-wrap items-start gap-3">
           {stores.map((store) =>
             store.steps ? (
-              <StepsBadge key={store.id} store={store} />
+              <StepsBadge key={store.id} store={store} steps={steps} />
             ) : store.url ? (
               <a key={store.id} href={store.url} target="_blank" rel="noreferrer">
                 <Badge store={store} />

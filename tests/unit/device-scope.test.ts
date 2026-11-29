@@ -37,7 +37,7 @@ const NEVER_FOR_AGENTS: [string, string][] = [
   ["PUT", "/api/v1/settings/update/schedule"],
   ["POST", "/api/v1/settings/update/check"],
 ];
-/** A parent's answers to an ask, and installing an update: an agent with full access, acting for that parent (Home Assistant). */
+/** A parent's Not now, and installing an update: Home Assistant alone, acting for the parent who connected it. */
 const PARENT_FOR_HOME_ASSISTANT: [string, string][] = [
   ["POST", "/api/v1/groups/g1/asks/a1/decline"],
   ["GET", "/api/v1/settings/update"],
@@ -47,11 +47,11 @@ const PARENT_FOR_HOME_ASSISTANT: [string, string][] = [
 describe("device scopes", () => {
   it("lets each client type hold only its own scopes", () => {
     const valid = CLIENT_TYPES.flatMap((clientType) => CLIENT_SCOPE_VALUES.filter((scope) => isValidScope(clientType, scope)).map((scope) => `${clientType} ${scope}`));
-    expect(valid.sort()).toEqual(["agent agent:full", "agent agent:readOnly", "agent agent:rulesOnly", "app app:full", "app-controls app:rulesOnly", "app-watch app:rulesOnly", "me me:askOnly", "me-watch me:askOnly"]);
+    expect(valid.sort()).toEqual(["agent agent:full", "agent agent:readOnly", "agent agent:rulesOnly", "app app:full", "app-controls app:rulesOnly", "app-watch app:rulesOnly", "home-assistant home-assistant:full", "me me:askOnly", "me-watch me:askOnly"]);
   });
 
   it("refuses everything for a scope its client type may not hold, or one it does not know", () => {
-    for (const [clientType, scope] of [["app-watch", "app:full"], ["agent", "app:rulesOnly"], ["app", "agent:readOnly"], ["app-controls", "app:full"], ["app", "full"], ["watch", "app:rulesOnly"], ["me", "app:full"], ["app-watch", "app:full"], ["agent", "me:askOnly"]] as const) {
+    for (const [clientType, scope] of [["app-watch", "app:full"], ["agent", "app:rulesOnly"], ["app", "agent:readOnly"], ["app-controls", "app:full"], ["app", "full"], ["watch", "app:rulesOnly"], ["me", "app:full"], ["app-watch", "app:full"], ["agent", "me:askOnly"], ["agent", "home-assistant:full"], ["home-assistant", "agent:full"]] as const) {
       expect(allowed(clientType, scope, "GET", "/api/v1/groups"), `${clientType} ${scope}`).toBe(false);
     }
   });

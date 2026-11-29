@@ -24,7 +24,7 @@ import { liftGroupRule } from "@/server/group-internet";
 import { prisma } from "@/server/db";
 import { resetDatabase } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
-import { bearer, pairAgent, pairChildPhone, pairingAdminAuth, pairPhone } from "../helpers/pairing";
+import { bearer, pairAgent, pairChildPhone, pairHomeAssistant, pairingAdminAuth, pairPhone } from "../helpers/pairing";
 import { adminSession } from "../helpers/session";
 
 const json = { "content-type": "application/json" };
@@ -291,8 +291,8 @@ describe("asking for more time", () => {
     expect((await ask(child, emma.id, { about: "pause" })).status).toBe(200);
   });
 
-  it("takes a parent's answer through an agent with full access, which acts for the parent who connected it (Home Assistant)", async () => {
-    const agent = bearer((await pairAgent(admin)).token);
+  it("takes a parent's answer through Home Assistant, which acts for the parent who connected it", async () => {
+    const agent = bearer((await pairHomeAssistant(admin)).token);
     await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
     // Yes by the ask's id, with the break a parent's yes gives: the pause is still there after it.
@@ -309,9 +309,12 @@ describe("asking for more time", () => {
     expect(await askOf(await decline(agent, emma.id, next.id))).toMatchObject({ state: "no", by: { name: "Household admin" } });
   });
 
-  it("refuses a parent's Not now from a Watch or a read-only agent", async () => {
+  it("refuses a parent's Not now from any agent, even one with full access", async () => {
     await verb(pauseRoute, "pause", admin, emma.id, "internet");
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+    const full = await decline(bearer((await pairAgent(admin)).token), emma.id, waiting.id);
+    expect(full.status).toBe(403);
+    expect(await errorCode(full)).toBe("agent_scope");
     const readOnly = await decline(bearer((await pairAgent(admin, "agent:readOnly")).token), emma.id, waiting.id);
     expect(readOnly.status).toBe(403);
     expect(await errorCode(readOnly)).toBe("agent_scope");

@@ -107,9 +107,20 @@ export async function pairChildPhone(admin: SessionAuth, groupId: string): Promi
 }
 
 /** An agent connected the way Connect an agent does it: an administrator invites it with a scope, and it claims the code. */
-export async function pairAgent(admin: SessionAuth, scope: "agent:full" | "agent:readOnly" = "agent:full"): Promise<Claim> {
+export async function pairAgent(admin: SessionAuth, scope: "agent:full" | "agent:rulesOnly" | "agent:readOnly" = "agent:full"): Promise<Claim> {
   const created = await invite(
-    request("/api/v1/paired/invites", { method: "POST", auth: admin, headers: { "content-type": "application/json" }, body: JSON.stringify({ clientType: "agent", displayName: "Home Assistant", scope }) }),
+    request("/api/v1/paired/invites", { method: "POST", auth: admin, headers: { "content-type": "application/json" }, body: JSON.stringify({ clientType: "agent", displayName: "Claude Code", scope }) }),
+  );
+  expect(created.status).toBe(201);
+  const claimed = await claimInvite(await issuedInvite(created), "Claude Code");
+  expect(claimed.status).toBe(200);
+  return (await claimed.json()) as Claim;
+}
+
+/** Home Assistant connected the way Connect Home Assistant does it: an administrator makes its code, and the integration claims it. */
+export async function pairHomeAssistant(admin: SessionAuth): Promise<Claim> {
+  const created = await invite(
+    request("/api/v1/paired/invites", { method: "POST", auth: admin, headers: { "content-type": "application/json" }, body: JSON.stringify({ clientType: "home-assistant" }) }),
   );
   expect(created.status).toBe(201);
   const claimed = await claimInvite(await issuedInvite(created), "Home Assistant");

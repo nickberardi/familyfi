@@ -23,6 +23,12 @@ async function signIn(page: Page, username = "admin") {
   expect(login.ok()).toBe(true);
 }
 
+/** Connect an agent and Connect Home Assistant live in the header's dropdown, beside Pair a device. */
+async function connectFromMenu(page: Page, name: "Connect an agent" | "Connect Home Assistant") {
+  await page.getByRole("button", { name: "More ways to connect" }).click();
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
 async function csrf(page: Page): Promise<Record<string, string>> {
   const value = (await page.context().cookies()).find((cookie) => cookie.name === "familyfi_csrf")?.value ?? "";
   return { "x-csrf-token": value, "content-type": "application/json" };
@@ -138,6 +144,14 @@ test("publishes a My domain route, pairs a phone through it, and revokes it", { 
     await shot(page, "pair-no-admins");
     await noAdmins.getByTestId("pairing-cancel").click();
     await page.unroute("**/api/v1/accounts");
+
+    // With a route published, a link to Pair a device opens it, and closing it takes the link off the address.
+    await page.goto("/pair?connect=device");
+    const linked = page.getByRole("dialog", { name: "Pair a device" });
+    await expect(linked).toBeVisible();
+    await linked.getByTestId("pairing-cancel").click();
+    await expect(linked).toHaveCount(0);
+    await expect(page).toHaveURL(/\/pair$/);
 
     await page.getByRole("button", { name: "Pair a device" }).click();
     const pairSheet = page.getByRole("dialog", { name: "Pair a device" });
@@ -636,7 +650,7 @@ test("links the App Store badge and opens Google Play's closed beta steps in a m
 test("asks the recovery admin to sign in as themselves to connect an agent", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   await page.goto("/pair");
-  await page.getByRole("button", { name: "Connect an agent" }).click();
+  await connectFromMenu(page, "Connect an agent");
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
   await expect(sheet.getByTestId("agent-recovery-note")).toContainText("Sign in as yourself to connect an agent.");
   await expect(sheet.getByRole("button", { name: "Show prompt" })).toBeDisabled();
@@ -669,7 +683,7 @@ test("Home access suggests this address, saves a home network address, and agent
     await expect(card.getByTestId("home-url")).toHaveText(home);
     await expect(card.getByText("Saved home network address")).toBeVisible();
 
-    await page.getByRole("button", { name: "Connect an agent" }).click();
+    await connectFromMenu(page, "Connect an agent");
     const sheet = page.getByRole("dialog", { name: "Connect an agent" });
     await expect(sheet.getByRole("button", { name: "Show prompt" })).toBeEnabled();
     await expect(page.getByTestId("agent-home-warning")).toHaveCount(0);
@@ -688,11 +702,39 @@ test("Home access suggests this address, saves a home network address, and agent
   }
 });
 
+test("Pair Device links open each connection flow, and closing one returns to the page", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page, "nick");
+  await page.goto("/pair?connect=home-assistant");
+  const ha = page.getByRole("dialog", { name: "Connect Home Assistant" });
+  await expect(ha).toBeVisible();
+  await ha.getByRole("button", { name: "Cancel" }).click();
+  await expect(ha).toHaveCount(0);
+  await expect(page).toHaveURL(/\/pair$/);
+
+  await page.goto("/pair?connect=agent");
+  await expect(page.getByRole("dialog", { name: "Connect an agent" })).toBeVisible();
+
+  // Pairing a device waits for remote access, so its link opens nothing while it is Off.
+  await page.goto("/pair?connect=device");
+  await expect(page.getByRole("heading", { name: "Pair Device" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Pair a device" })).toHaveCount(0);
+
+  await page.goto("/pair");
+  // Get it for Home Assistant walks through adding FamilyFi there, and ends at Connect Home Assistant.
+  await page.getByTestId("home-assistant-store").getByRole("button", { name: "Get it for Home Assistant" }).click();
+  const setup = page.getByRole("dialog", { name: "Add FamilyFi to Home Assistant" });
+  await expect(setup.getByRole("link", { name: /Open FamilyFi in the Marketplace/ })).toHaveAttribute("href", /marketplace_repository/);
+  await expect(setup.getByRole("link", { name: /Add the FamilyFi integration/ })).toHaveAttribute("href", /config_flow_start\/\?domain=familyfi/);
+  await setup.getByRole("button", { name: "Connect Home Assistant" }).click();
+  await expect(setup).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Connect Home Assistant" })).toBeVisible();
+});
+
 test("Connect Home Assistant makes a code with links to Home Assistant", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page, "nick");
   await page.goto("/pair");
   await shot(page, "pair-header");
-  await page.getByRole("button", { name: "Connect Home Assistant" }).click();
+  await connectFromMenu(page, "Connect Home Assistant");
   const sheet = page.getByRole("dialog", { name: "Connect Home Assistant" });
   await expect(sheet.getByTestId("ha-marketplace")).toHaveAttribute("href", /marketplace_repository/);
   await shot(page, "home-assistant");
@@ -727,7 +769,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
       : route.fallback(),
   );
   await page.goto("/pair");
-  await page.getByRole("button", { name: "Connect an agent" }).click();
+  await connectFromMenu(page, "Connect an agent");
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
   await expect(sheet.getByText("Works away from home too.")).toBeVisible();
@@ -767,7 +809,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   // Without remote access there is nowhere an assistant's cloud can reach.
   remote = false;
   await page.goto("/pair");
-  await page.getByRole("button", { name: "Connect an agent" }).click();
+  await connectFromMenu(page, "Connect an agent");
   await sheet.getByRole("button", { name: "Read only", exact: true }).click();
   await sheet.getByRole("button", { name: "Show prompt" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("turn on Remote access first");
@@ -788,7 +830,7 @@ test("Home access warns, and agent codes are still issued, when FamilyFi was ope
   await expect(card.getByTestId("home-url")).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Set address" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Connect an agent" }).click();
+  await connectFromMenu(page, "Connect an agent");
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
   await expect(page.getByTestId("agent-home-warning")).toBeVisible();
   await sheet.getByRole("button", { name: "Show prompt" }).click();
