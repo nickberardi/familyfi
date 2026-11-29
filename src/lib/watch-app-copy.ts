@@ -57,8 +57,8 @@ export function watchAppCopy(platform: WatchPlatform) {
     samePhone: `Same as ${phone}`,
     mainHouse: "Main house",
     // When the phone shows a house this watch isn't set up at, the watch shows the first it is set up at.
-    notSetUpHere: "Not set up here",
-    notSetUpHereBody: `This ${watch} isn't set up at the house your ${phone} shows. To set it up there, open FamilyFi on your ${phone}, then More → Watch.`,
+    notSetUpHere: "Not set up at this house",
+    notSetUpHereBody: `This ${watch} isn't set up at the house your ${phone} shows. Set it up from your ${phone}: More → Watch.`,
   };
 }
 
