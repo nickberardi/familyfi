@@ -128,6 +128,13 @@ describe("the house area card", () => {
     expect(parseHousePlace("10, 181")).toBeNull();
     expect(parseHousePlace("1, 2, 3")).toBeNull();
     expect(parseHousePlace("")).toBeNull();
+    // A letter before its number counts as much as one after it; nothing typed is ever dropped.
+    expect(parseHousePlace("N 38.8977, W 77.0365")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace("S 33.8688, E 151.2093")).toEqual({ latitude: -33.8688, longitude: 151.2093 });
+    expect(parseHousePlace("N 38.8977 N, 77.0365")).toBeNull();
+    expect(parseHousePlace(".5, 1")).toBeNull();
+    expect(parseHousePlace("38-77")).toBeNull();
+    expect(parseHousePlace("38.8977, -77.0365 home")).toBeNull();
     expect(parseHousePlace("38.8977° N, 77.0365° W")).toEqual({ latitude: 38.8977, longitude: -77.0365 });
     expect(parseHousePlace("33.8688° S, 151.2093° E")).toEqual({ latitude: -33.8688, longitude: 151.2093 });
     expect(parseHousePlace("38.8977, \u221277.0365")).toEqual({ latitude: 38.8977, longitude: -77.0365 });

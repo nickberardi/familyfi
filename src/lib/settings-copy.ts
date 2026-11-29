@@ -265,23 +265,30 @@ export function houseRadiusChoices(current: number | null | undefined): { value:
   return sizes.sort((a, b) => a - b).map((value) => ({ value, label: houseRadiusLabel(value) }));
 }
 
+// One coordinate: a hemisphere letter before or after the number, or a sign.
+const HOUSE_COORDINATE = String.raw`([NSEW])?\s*(-?\d+(?:\.\d+)?)\s*°?\s*([NSEW])?`;
+const HOUSE_PLACE = new RegExp(String.raw`^\s*${HOUSE_COORDINATE}\s*(?:,\s*|\s+)${HOUSE_COORDINATE}\s*$`, "i");
+
 /**
  * Latitude and longitude typed or pasted as a map app shares them ("38.8977, -77.0365", or
  * "38.8977° N, 77.0365° W" with the hemisphere letters), or null when they are not a place on Earth.
- * A letter on the wrong number, or a letter and a minus sign together, is refused rather than guessed.
+ * The hemisphere letter may come before or after its number, never both. A letter on the wrong number,
+ * a letter and a minus sign together, or any text left over is refused rather than guessed.
  */
 export function parseHousePlace(text: string): { latitude: number; longitude: number } | null {
-  const parts = [...text.replace(/[\u2212\u2013]/g, "-").matchAll(/(-?\d+(?:\.\d+)?)\s*°?\s*([NSEWnsew])?/g)];
-  if (parts.length !== 2 || text.replace(/[\d.,°\s\-\u2212\u2013NSEWnsew]/g, "") !== "") return null;
-  const read = ([, number, letter]: RegExpMatchArray, positive: string, negative: string) => {
+  const match = HOUSE_PLACE.exec(text.replace(/[\u2212\u2013]/g, "-"));
+  if (!match) return null;
+  const read = (before: string | undefined, number: string, after: string | undefined, positive: string, negative: string) => {
     const value = Number(number);
+    if (before && after) return Number.NaN;
+    const letter = before ?? after;
     if (!letter) return value;
     const hemisphere = letter.toUpperCase();
     if (value < 0 || (hemisphere !== positive && hemisphere !== negative)) return Number.NaN;
     return hemisphere === negative ? -value : value;
   };
-  const latitude = read(parts[0]!, "N", "S");
-  const longitude = read(parts[1]!, "E", "W");
+  const latitude = read(match[1], match[2]!, match[3], "N", "S");
+  const longitude = read(match[4], match[5]!, match[6], "E", "W");
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
   return { latitude, longitude };
 }
