@@ -27,6 +27,8 @@ type TeamKeys = { keys: Map<string, KeyObject>; fetchedAt: number };
 
 const teams = new Map<string, TeamKeys>();
 const lastFetch = new Map<string, number>();
+/** A keys fetch under way, by team, which calls arriving meanwhile wait for instead of being refused. */
+const inflight = new Map<string, Promise<TeamKeys | null>>();
 let fetchKeys: (url: string) => Promise<Response> = (url) => fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: "error" });
 
 /** For tests: answer the keys fetch, and forget every key fetched so far. */
@@ -34,10 +36,19 @@ export function setCloudflareAccessKeysFetchForTests(fetcher: ((url: string) => 
   fetchKeys = fetcher ?? ((url) => fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: "error" }));
   teams.clear();
   lastFetch.clear();
+  inflight.clear();
 }
 
-async function loadKeys(teamDomain: string, now: number): Promise<TeamKeys | null> {
+function loadKeys(teamDomain: string, now: number): Promise<TeamKeys | null> {
   lastFetch.set(teamDomain, now);
+  const loading = fetchTeamKeys(teamDomain, now).finally(() => {
+    if (inflight.get(teamDomain) === loading) inflight.delete(teamDomain);
+  });
+  inflight.set(teamDomain, loading);
+  return loading;
+}
+
+async function fetchTeamKeys(teamDomain: string, now: number): Promise<TeamKeys | null> {
   try {
     const response = await fetchKeys(`https://${teamDomain}/cdn-cgi/access/certs`);
     if (!response.ok) return null;
@@ -65,6 +76,10 @@ async function loadKeys(teamDomain: string, now: number): Promise<TeamKeys | nul
  * turns each request into an outbound call. `unreachable` says the keys could not be read at all.
  */
 async function teamKey(teamDomain: string, kid: string, now: number): Promise<KeyObject | "unreachable" | null> {
+  // A fetch already under way answers this call too: its keys are the newest there are. Awaited only
+  // when there is one, so a first call reaches its own fetch before any other call can look.
+  const pending = inflight.get(teamDomain);
+  if (pending) await pending;
   const mayFetch = () => now - (lastFetch.get(teamDomain) ?? -Infinity) >= REFETCH_MS;
   let cached = teams.get(teamDomain);
   if ((!cached || now - cached.fetchedAt >= KEYS_TTL_MS) && mayFetch()) cached = (await loadKeys(teamDomain, now)) ?? cached;

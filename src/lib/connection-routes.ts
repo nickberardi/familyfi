@@ -167,8 +167,8 @@ export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title
     title: `AI assistants can’t get through ${through}`,
     body:
       blocker === "tailscale"
-        ? "They connect from the internet, not from your tailnet. Claude Desktop with the FamilyFi extension works from a computer at home."
-        : "Cloudflare Access lets in only your paired phones. Edit this route in Remote access and tick Let assistants in, or use Claude Desktop with the FamilyFi extension from a computer at home.",
+        ? "They connect from the internet, not from your tailnet. An AI agent on a computer at home can still connect."
+        : "Cloudflare Access lets in only your paired phones. Edit this route in Remote access and tick Let assistants in, or connect an AI agent on a computer at home.",
   };
 }
 

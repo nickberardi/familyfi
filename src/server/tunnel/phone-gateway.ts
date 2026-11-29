@@ -132,8 +132,9 @@ export function startPhoneGateway<Admitted = true>(
       (reply) => {
         const headers = { ...reply.headers };
         delete headers["set-cookie"];
-        // FamilyFi checking its own route from home is not evidence a phone can reach it from outside.
-        if (!req.headers[ROUTE_CHECK_HEADER]) answered?.(admitted);
+        // FamilyFi checking its own route from home is not evidence a phone can reach it from outside,
+        // and nor is an assistant at its own hostname.
+        if (!assistant && !req.headers[ROUTE_CHECK_HEADER]) answered?.(admitted);
         res.writeHead(reply.statusCode ?? 502, headers);
         reply.pipe(res);
       },

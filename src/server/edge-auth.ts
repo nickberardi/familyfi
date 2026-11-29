@@ -172,7 +172,7 @@ function assistantOrigin(raw: string): string | null {
  * route as it will be saved: `null` clears it, and leaving it out keeps what is there.
  */
 export function assistantUpdate(
-  route: Pick<ConnectionEndpoint, "kind" | "transport" | "url"> & AssistantColumns,
+  route: Pick<ConnectionEndpoint, "kind" | "transport" | "url" | "edgeAuth"> & AssistantColumns,
   input: Assistant | null | undefined,
 ): Partial<AssistantColumns> {
   if (input === null) return { assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null };
@@ -180,6 +180,11 @@ export function assistantUpdate(
   if (input === undefined && !current) return {};
   if (!canUseAccess(route)) {
     throw new EdgeAuthError(409, "access_unsupported", "Only a Cloudflare Tunnel you run can let assistants in through Cloudflare Access.");
+  }
+  // Assistants are let in beside Access, never instead of it.
+  if (route.edgeAuth !== EdgeAuth.serviceToken) {
+    if (input === undefined) return { assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null };
+    throw new EdgeAuthError(400, "invalid_request", "Turn on Cloudflare Access for this route before letting assistants in.");
   }
   if (input === undefined) {
     if (new URL(current!.url).host === new URL(route.url).host) throw new EdgeAuthError(400, "invalid_request", "The assistant address must be a different hostname from the route's own.");

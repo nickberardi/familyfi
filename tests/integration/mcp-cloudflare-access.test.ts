@@ -240,6 +240,27 @@ describe("the MCP address behind Cloudflare Access", () => {
     expect((await callTool("list_groups")).isError).toBe(false);
   });
 
+  it("keeps the sign-in when saving a rotated refresh token fails", async () => {
+    const admin = await pairingAdminAuth();
+    expect((await connect(admin)).isError).toBe(false);
+    const before = await prisma().cloudflareAccessIdentity.findFirstOrThrow();
+    const identities = prisma().cloudflareAccessIdentity;
+    const save = vi.spyOn(identities, "update").mockRejectedValueOnce(new Error("database restarting"));
+    try {
+      forgetCloudflareAccessBearersForTests({ keepUnsaved: true });
+      expect((await callTool("list_groups")).isError).toBe(false);
+      expect(save).toHaveBeenCalledTimes(1);
+      // The stored token is the spent one; the next renewal uses the one kept in memory and saves it.
+      forgetCloudflareAccessBearersForTests({ keepUnsaved: true });
+      expect((await callTool("list_groups")).isError).toBe(false);
+    } finally {
+      save.mockRestore();
+    }
+    const after = await prisma().cloudflareAccessIdentity.findFirstOrThrow();
+    expect(Buffer.from(after.refreshTokenCiphertext).equals(Buffer.from(before.refreshTokenCiphertext))).toBe(false);
+    expect(await prisma().session.count({ where: { deviceId: after.deviceId, revokedAt: null } })).toBe(1);
+  });
+
   it("deletes the link when the agent is revoked, so the identity can connect again", async () => {
     const admin = await pairingAdminAuth();
     expect((await connect(admin)).isError).toBe(false);

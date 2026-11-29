@@ -3,7 +3,7 @@ import { isPersonDevice } from "@/lib/client-type";
 import { homeOrigin } from "@/lib/connection-routes";
 import { houseArea } from "@/lib/house-area";
 import type { SignedInSession } from "./auth";
-import { assertEndpoint, hasPendingPairing, isManagedRoute, isUniqueViolation, publicEndpoint, signedEndpointManifest } from "./connection";
+import { assertEndpoint, hasPendingPairing, isManagedRoute, isUniqueViolation, publicEndpoint, revokeDevice, signedEndpointManifest } from "./connection";
 import { prisma } from "./db";
 import { type Assistant, EdgeAuthError, assistantUpdate, edgeTokenUpdate, routeAssistant } from "./edge-auth";
 import { loadHousehold } from "./household";
@@ -29,6 +29,19 @@ type Edge = { edgeAuth?: EdgeAuth; serviceToken?: { clientId: string; clientSecr
 function adminEndpoint(endpoint: Parameters<typeof publicEndpoint>[0] & Parameters<typeof routeAssistant>[0]) {
   const assistant = routeAssistant(endpoint);
   return { ...publicEndpoint(endpoint), ...(assistant ? { assistant } : {}) };
+}
+
+type Tx = Parameters<Parameters<ReturnType<typeof prisma>["$transaction"]>[0]>[0];
+
+/**
+ * Once no route lets assistants in through a Cloudflare team any more, the agents its sign-ins linked
+ * can never be reached again: they are revoked, which deletes the links and their refresh tokens.
+ */
+async function endAssistantLinks(teamDomain: string | null, db: Tx) {
+  if (!teamDomain) return;
+  if (await db.connectionEndpoint.count({ where: { cloudflareAccessTeamDomain: teamDomain } })) return;
+  const links = await db.cloudflareAccessIdentity.findMany({ where: { teamDomain }, select: { deviceId: true } });
+  for (const link of links) await revokeDevice(link.deviceId, db as unknown as Parameters<typeof revokeDevice>[1]);
 }
 
 function endpointNotFound() {
@@ -110,7 +123,7 @@ export async function createEndpoint(
     { kind: RouteKind.own, transport: route.transport, edgeAuth: EdgeAuth.none, edgeTokenCiphertext: null, edgeTokenIv: null, edgeTokenAuthTag: null, edgeTokenVersion: 0, edgeTokenRotatedAt: null },
     { edgeAuth, serviceToken },
   );
-  const assistantData = edgeErrors(() => assistantUpdate({ kind: RouteKind.own, transport: route.transport, url, assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null }, assistant));
+  const assistantData = edgeErrors(() => assistantUpdate({ kind: RouteKind.own, transport: route.transport, url, edgeAuth: edge.data.edgeAuth ?? EdgeAuth.none, assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null }, assistant));
   try {
     // Routes created here are always the household's own; FamilyFi's tunnel routes come from Remote access.
     const endpoint = await prisma().connectionEndpoint.create({ data: { ...route, ...edge.data, ...assistantData, url, kind: RouteKind.own } });
@@ -134,13 +147,15 @@ export async function updateEndpoint(
   const url = checkedUrl({ url: changes.url ?? current.url, transport, trustMode, spkiSha256 });
   const edge = edgeUpdate({ ...current, transport }, { edgeAuth, serviceToken });
   // Assistants are let in beside Access: turning Access off lets them out too, unless this update names them.
-  const assistantData = edgeErrors(() => assistantUpdate({ ...current, transport, url }, edge.cleared && assistant === undefined ? null : assistant));
+  const assistantData = edgeErrors(() => assistantUpdate({ ...current, transport, url, edgeAuth: edge.data.edgeAuth ?? current.edgeAuth }, edge.cleared && assistant === undefined ? null : assistant));
   try {
     const endpoint = await prisma().$transaction(async (db) => {
       // With Access off, nobody holds a token for this route any more.
       if (edge.cleared) await db.deviceEdgeToken.deleteMany({ where: { endpointId: id } });
       // Whatever showed the old route worked says nothing about the changed one.
-      return db.connectionEndpoint.update({ where: { id }, data: { ...changes, ...edge.data, ...assistantData, url, transport, trustMode, spkiSha256, ...NO_EVIDENCE } });
+      const updated = await db.connectionEndpoint.update({ where: { id }, data: { ...changes, ...edge.data, ...assistantData, url, transport, trustMode, spkiSha256, ...NO_EVIDENCE } });
+      if (updated.cloudflareAccessTeamDomain !== current.cloudflareAccessTeamDomain) await endAssistantLinks(current.cloudflareAccessTeamDomain, db);
+      return updated;
     });
     forgetRouteReached();
     return adminEndpoint(endpoint);
@@ -159,7 +174,9 @@ export async function deleteEndpoint(id: string) {
   // Deleting the published route leaves nothing published: remote access is Off.
   const deleted = await prisma().$transaction(async (db) => {
     await db.household.updateMany({ where: { id: currentHouseholdId(), remoteEndpointId: id }, data: { remoteEndpointId: null } });
-    return db.connectionEndpoint.deleteMany({ where: { id } });
+    const removed = await db.connectionEndpoint.deleteMany({ where: { id } });
+    await endAssistantLinks(current.cloudflareAccessTeamDomain, db);
+    return removed;
   });
   if (!deleted.count) throw endpointNotFound();
 }

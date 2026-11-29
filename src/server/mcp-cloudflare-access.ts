@@ -40,9 +40,17 @@ const bearers = new Map<string, { token: string; until: number }>();
 /** One renewal at a time per identity, so two calls at once never present the same refresh token. */
 const renewals = new Map<string, Promise<unknown>>();
 
-export function forgetCloudflareAccessBearersForTests() {
+/**
+ * A rotated refresh token whose save failed, by agent: the stored one is already spent, so this one is
+ * used, and saved again, until a save succeeds.
+ */
+const unsaved = new Map<string, string>();
+
+/** For tests: forget held bearers, as after a restart; `keepUnsaved` keeps unsaved refresh tokens, as within one run. */
+export function forgetCloudflareAccessBearersForTests(options: { keepUnsaved?: boolean } = {}) {
   bearers.clear();
   renewals.clear();
+  if (!options.keepUnsaved) unsaved.clear();
 }
 
 function denied(message: string) {
@@ -84,6 +92,7 @@ const ENDED = "FamilyFi ended this connection. Ask the person for a new pairing 
 /** Forgets an identity's link, and its bearer, once its agent can no longer sign in. */
 async function unlink(identity: CloudflareAccessIdentity, deviceId: string) {
   bearers.delete(deviceId);
+  unsaved.delete(deviceId);
   await prisma().cloudflareAccessIdentity.deleteMany({ where: { teamDomain: identity.teamDomain, subject: identity.subject, deviceId } });
 }
 
@@ -97,13 +106,20 @@ function bearerFor(identity: CloudflareAccessIdentity, deviceId: string, renew =
     if (held && !renew && held.until - Date.now() > RENEW_MARGIN_MS) return held.token;
     const link = await prisma().cloudflareAccessIdentity.findUnique({ where: key(identity) });
     if (!link || link.deviceId !== deviceId) return null;
-    const refresh = openRefresh(link);
+    const refresh = unsaved.get(deviceId) ?? openRefresh(link);
     const result = refresh ? await refreshSession(refresh, { tunnelled: true }) : null;
     if (!result?.ok) {
       await unlink(identity, deviceId);
       return null;
     }
-    await prisma().cloudflareAccessIdentity.update({ where: key(identity), data: sealRefresh(result.refreshToken) });
+    // The old refresh token is spent now: if saving its replacement fails, keep that in memory rather than lose the sign-in.
+    unsaved.set(deviceId, result.refreshToken);
+    try {
+      await prisma().cloudflareAccessIdentity.update({ where: key(identity), data: sealRefresh(result.refreshToken) });
+      if (unsaved.get(deviceId) === result.refreshToken) unsaved.delete(deviceId);
+    } catch {
+      // Saved on the next renewal.
+    }
     bearers.set(deviceId, { token: result.token, until: result.session.expiresAt.getTime() });
     return result.token;
   });
