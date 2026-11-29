@@ -15,9 +15,12 @@ import {
   watchCopy,
   watchGroupIds,
   watchIdForDevice,
+  watchHouses,
+  watchHousesProvisioning,
   watchProvisioning,
   withWatch,
   type WatchEnrollment,
+  type WatchProvisioning,
 } from "@/lib/watch";
 
 const groups = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"].map((id) => ({ id }));
@@ -167,5 +170,35 @@ describe("watch", () => {
       ["/api/v1/paired/devices/w1", { method: "DELETE" }],
       ["/api/v1/paired/devices/w1", { method: "PATCH", body: { displayName: "Kitchen Watch" } }],
     ]);
+  });
+
+  describe("at more than one house", () => {
+    const house = (houseId: string, name = houseId || "Home") => ({ houseId, name });
+
+    it("lists the main house first, then as added, and shows the phone's house", () => {
+      const listed = watchHouses([house("house-1", "Lake"), house(""), house("house-2", "City")], "house-2", "");
+      expect(listed).toEqual({ v: 2, current: "house-2", main: "", houses: [house(""), house("house-1", "Lake"), house("house-2", "City")] });
+      // Once the first house is removed, another is the main house.
+      expect(watchHouses([house("house-1"), house("house-2")], null, "house-2").houses.map((h) => h.houseId)).toEqual(["house-2", "house-1"]);
+    });
+
+    it("passes on the phone's house as it is, even one the watch isn't set up at, else the main house", () => {
+      expect(watchHouses([house("house-1"), house("")], "house-9", "").current).toBe("house-9");
+      expect(watchHouses([house("house-1"), house("")], null, "").current).toBe("");
+      // Set up only at a second house: the phone's main house still names the main house.
+      expect(watchHouses([house("house-1")], null, "")).toMatchObject({ current: "", main: "" });
+    });
+
+    it("refuses no house, or a house twice", () => {
+      expect(() => watchHouses([], "", "")).toThrow();
+      expect(() => watchHouses([house(""), house("")], "", "")).toThrow();
+    });
+
+    it("refuses provisioning for two different watches", () => {
+      const provisioning = (watchId: string) => ({ watchId }) as WatchProvisioning;
+      const one = { ...house(""), provisioning: provisioning("w1") };
+      expect(watchHousesProvisioning([one, { ...house("house-1"), provisioning: provisioning("w1") }], "", "").houses).toHaveLength(2);
+      expect(() => watchHousesProvisioning([one, { ...house("house-1"), provisioning: provisioning("w2") }], "", "")).toThrow();
+    });
   });
 });

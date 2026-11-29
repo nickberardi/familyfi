@@ -25664,7 +25664,12 @@
         "updateAppTitle": "Update FamilyFi on your iPhone",
         "updateAppBody": "Your FamilyFi server was updated, and this app can't work with it.",
         "updateServerTitle": "Your server needs an update",
-        "updateServerBody": "Update it from FamilyFi on your iPhone or computer."
+        "updateServerBody": "Update it from FamilyFi on your iPhone or computer.",
+        "houses": "Houses",
+        "samePhone": "Same as iPhone",
+        "mainHouse": "Main house",
+        "notSetUpHere": "Not set up at this house",
+        "notSetUpHereBody": "This Watch isn't set up at the house your iPhone shows. Set it up from your iPhone: More → Watch."
       }
     },
     {
@@ -25700,7 +25705,145 @@
         "updateAppTitle": "Update FamilyFi on your phone",
         "updateAppBody": "Your FamilyFi server was updated, and this app can't work with it.",
         "updateServerTitle": "Your server needs an update",
-        "updateServerBody": "Update it from FamilyFi on your phone or computer."
+        "updateServerBody": "Update it from FamilyFi on your phone or computer.",
+        "houses": "Houses",
+        "samePhone": "Same as phone",
+        "mainHouse": "Main house",
+        "notSetUpHere": "Not set up at this house",
+        "notSetUpHereBody": "This watch isn't set up at the house your phone shows. Set it up from your phone: More → Watch."
+      }
+    },
+    {
+      "fn": "watchShownHouse",
+      "name": "not set up anywhere",
+      "input": {
+        "houseIds": [],
+        "phoneHouseId": "",
+        "choice": null
+      },
+      "expected": null
+    },
+    {
+      "fn": "watchShownHouse",
+      "name": "follows the phone's house",
+      "input": {
+        "houseIds": [
+          "",
+          "house-1"
+        ],
+        "phoneHouseId": "house-1",
+        "choice": null
+      },
+      "expected": {
+        "houseId": "house-1",
+        "follows": "phone"
+      }
+    },
+    {
+      "fn": "watchShownHouse",
+      "name": "the watch's choice holds while the phone shows the same house",
+      "input": {
+        "houseIds": [
+          "",
+          "house-1"
+        ],
+        "phoneHouseId": "house-1",
+        "choice": {
+          "houseId": "",
+          "phoneHouseId": "house-1"
+        }
+      },
+      "expected": {
+        "houseId": "",
+        "follows": "watch"
+      }
+    },
+    {
+      "fn": "watchShownHouse",
+      "name": "the watch's choice ends once the phone shows another house",
+      "input": {
+        "houseIds": [
+          "",
+          "house-1"
+        ],
+        "phoneHouseId": "",
+        "choice": {
+          "houseId": "house-1",
+          "phoneHouseId": "house-1"
+        }
+      },
+      "expected": {
+        "houseId": "",
+        "follows": "phone"
+      }
+    },
+    {
+      "fn": "watchShownHouse",
+      "name": "a chosen house the watch is no longer set up at is dropped",
+      "input": {
+        "houseIds": [
+          ""
+        ],
+        "phoneHouseId": "",
+        "choice": {
+          "houseId": "house-1",
+          "phoneHouseId": ""
+        }
+      },
+      "expected": {
+        "houseId": "",
+        "follows": "phone"
+      }
+    },
+    {
+      "fn": "watchShownHouse",
+      "name": "the first house where the watch isn't set up at the phone's",
+      "input": {
+        "houseIds": [
+          "",
+          "house-1"
+        ],
+        "phoneHouseId": "house-2",
+        "choice": null
+      },
+      "expected": {
+        "houseId": "",
+        "follows": "first"
+      }
+    },
+    {
+      "fn": "watchShownHouse",
+      "name": "the watch's choice ends once the phone shows a house the watch isn't set up at",
+      "input": {
+        "houseIds": [
+          "",
+          "house-1"
+        ],
+        "phoneHouseId": "house-2",
+        "choice": {
+          "houseId": "house-1",
+          "phoneHouseId": ""
+        }
+      },
+      "expected": {
+        "houseId": "",
+        "follows": "first"
+      }
+    },
+    {
+      "fn": "watchShownHouse",
+      "name": "a watch set up only at other houses shows the first of them",
+      "input": {
+        "houseIds": [
+          "house-1",
+          "house-2"
+        ],
+        "phoneHouseId": "",
+        "choice": null
+      },
+      "expected": {
+        "houseId": "house-1",
+        "follows": "first"
       }
     },
     {
