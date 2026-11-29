@@ -266,32 +266,38 @@ export function houseRadiusChoices(current: number | null | undefined): { value:
   return sizes.sort((a, b) => a - b).map((value) => ({ value, label: houseRadiusLabel(value) }));
 }
 
-// One coordinate: a hemisphere letter before or after the number, or a sign.
-const HOUSE_COORDINATE = String.raw`([NSEW])?\s*(-?\d+(?:\.\d+)?)\s*°?\s*([NSEW])?`;
-const HOUSE_PLACE = new RegExp(String.raw`^\s*${HOUSE_COORDINATE}\s*(?:,\s*|\s+)${HOUSE_COORDINATE}\s*$`, "i");
+// One coordinate: a hemisphere letter before or after the number, or a sign. A letter between two
+// numbers belongs to either, so the place is read both ways: first as the letter after the first number
+// ("38.8977 N 77.0365 W"), then as the letter before the second ("N 38.8977 W 77.0365").
+const houseCoordinate = (lastLetter: string) => String.raw`([NSEW])?\s*([-+]?\d+(?:\.\d+)?)\s*°?\s*${lastLetter}`;
+const housePlace = (firstAfter: string) => new RegExp(String.raw`^\s*${houseCoordinate(firstAfter)}\s*(?:,\s*|\s+)${houseCoordinate("([NSEW])?")}\s*$`, "i");
+const HOUSE_PLACES = [housePlace("([NSEW])?"), housePlace(String.raw`([NSEW](?![\s°]*[NSEW]?\s*[-+]?\d))?`)];
 
 /**
  * Latitude and longitude typed or pasted as a map app shares them ("38.8977, -77.0365", or
  * "38.8977° N, 77.0365° W" with the hemisphere letters), or null when they are not a place on Earth.
  * The hemisphere letter may come before or after its number, never both. A letter on the wrong number,
- * a letter and a minus sign together, or any text left over is refused rather than guessed.
+ * a letter and a sign together, or any text left over is refused rather than guessed.
  */
 export function parseHousePlace(text: string): { latitude: number; longitude: number } | null {
-  const match = HOUSE_PLACE.exec(text.replace(/[\u2212\u2013]/g, "-"));
-  if (!match) return null;
   const read = (before: string | undefined, number: string, after: string | undefined, positive: string, negative: string) => {
     const value = Number(number);
     if (before && after) return Number.NaN;
     const letter = before ?? after;
     if (!letter) return value;
     const hemisphere = letter.toUpperCase();
-    if (value < 0 || (hemisphere !== positive && hemisphere !== negative)) return Number.NaN;
+    if (/^[-+]/.test(number) || (hemisphere !== positive && hemisphere !== negative)) return Number.NaN;
     return hemisphere === negative ? -value : value;
   };
-  const latitude = read(match[1], match[2]!, match[3], "N", "S");
-  const longitude = read(match[4], match[5]!, match[6], "E", "W");
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
-  return { latitude, longitude };
+  const normal = text.replace(/[\u2212\u2013]/g, "-");
+  for (const pattern of HOUSE_PLACES) {
+    const match = pattern.exec(normal);
+    if (!match) continue;
+    const latitude = read(match[1], match[2]!, match[3], "N", "S");
+    const longitude = read(match[4], match[5]!, match[6], "E", "W");
+    if (Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) return { latitude, longitude };
+  }
+  return null;
 }
 
 /** A saved place as the field shows it, five decimals (about a metre). */

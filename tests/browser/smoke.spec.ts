@@ -1494,6 +1494,8 @@ test("Settings sets and clears the house area", { tag: "@desktop" }, async ({ pa
   await page.getByTestId("confirm-dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(reloaded.getByRole("textbox", { name: "Location" })).toHaveValue("38.8977, -77.0365");
   await reloaded.getByTestId("settings-house-clear").click();
+  const cleared = page.waitForRequest((request) => request.url().endsWith("/api/v1/settings/household") && request.method() === "PUT");
   await page.getByTestId("confirm-dialog").getByRole("button", { name: "Clear area" }).click();
+  expect((await cleared).postDataJSON()).toEqual({ area: null });
   await expect(reloaded).toContainText("Not set");
 });
