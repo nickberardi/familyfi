@@ -9,7 +9,7 @@ import { ASKS_CARD_COPY, HOUSE_AREA_COPY, houseAreaChanged, houseWifiLine, SETTI
 import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
 import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole } from "@/lib/settings-writes";
 import { lastSweepAt, relativeSweep } from "@/lib/sync-copy";
-import type { HouseArea } from "@/lib/house-area";
+import { HOUSE_RADIUS_DEFAULT_METERS, type HouseArea } from "@/lib/house-area";
 import type { Account, Group, SyncStatus, UnifiSettings } from "@/lib/types";
 
 import { AddMemberField } from "./AddMemberField";
@@ -168,14 +168,14 @@ export function HouseAreaCard({
   // The saved area, else the console's offer: nothing is saved until the parent saves.
   const start = area ?? consoleArea ?? null;
   const [place, setPlace] = useState(housePlaceText(start));
-  const [radius, setRadius] = useState(start?.radiusMeters ?? 200);
+  const [radius, setRadius] = useState(start?.radiusMeters ?? HOUSE_RADIUS_DEFAULT_METERS);
   const key = start ? `${area ? "" : "console:"}${start.latitude},${start.longitude},${start.radiusMeters}` : "";
   const [shown, setShown] = useState(key);
   // A saved or reloaded area replaces the draft, as the time zone does; another setting saved does not.
   if (key !== shown) {
     setShown(key);
     setPlace(housePlaceText(start));
-    setRadius(start?.radiusMeters ?? 200);
+    setRadius(start?.radiusMeters ?? HOUSE_RADIUS_DEFAULT_METERS);
   }
   // Which write is running, so only Save says "Saving…" and both buttons lock meanwhile.
   const [writing, setWriting] = useState<"save" | "clear" | null>(null);

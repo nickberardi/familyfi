@@ -256,6 +256,15 @@ describe("switching to another gateway", () => {
     expect((await household()).unifiBaseUrl).toBe("https://10.0.0.2/proxy/network/integration");
   });
 
+  it("forgets the old console's map location when the gateway changes, and keeps it when the same one is saved again", async () => {
+    const place = { consoleLatitude: 38.9, consoleLongitude: -77.04, consoleRadiusMeters: 200 };
+    await prisma().household.update({ where: { id: "default" }, data: place });
+    await saveUnifiConnection({ apiKey: DEV_MOCK_API_KEY, baseUrl: DEV_MOCK_BASE_URL });
+    expect(await household()).toMatchObject(place);
+    await saveUnifiConnection({ apiKey: DEV_MOCK_API_KEY, baseUrl: "https://10.0.0.2/proxy/network/integration" });
+    expect(await household()).toMatchObject({ consoleLatitude: null, consoleLongitude: null, consoleRadiusMeters: null });
+  });
+
   const NEW_TARGET = "https://10.0.0.2/proxy/network/integration";
 
   async function recordedRulePolicy() {
