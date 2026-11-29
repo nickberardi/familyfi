@@ -52,7 +52,29 @@ export function watchAppCopy(platform: WatchPlatform) {
     updateAppBody: "Your FamilyFi server was updated, and this app can't work with it.",
     updateServerTitle: "Your server needs an update",
     updateServerBody: `Update it from FamilyFi on your ${phone} or computer.`,
+    // With more than one house: the list that picks which house the watch shows (`watchShownHouse`).
+    houses: "Houses",
+    samePhone: `Same as ${phone}`,
+    notSetUpHere: `This ${watch} isn't set up at the house your ${phone} shows.`,
   };
+}
+
+/**
+ * Which house a watch set up at more than one shows, from the ids it is set up at (the main house
+ * first), the house its phone shows now, and the house chosen on the watch, kept with the phone's
+ * house at that moment. The watch's choice holds until the phone shows another house; otherwise the
+ * watch shows the phone's house, or its main house where it isn't set up at the phone's (`main`).
+ */
+export type WatchHouseChoice = { houseId: string; phoneHouseId: string };
+export function watchShownHouse(
+  houseIds: readonly string[],
+  phoneHouseId: string,
+  choice: WatchHouseChoice | null,
+): { houseId: string; follows: "watch" | "phone" | "main" } | null {
+  if (houseIds.length === 0) return null;
+  if (choice && choice.phoneHouseId === phoneHouseId && houseIds.includes(choice.houseId)) return { houseId: choice.houseId, follows: "watch" };
+  if (houseIds.includes(phoneHouseId)) return { houseId: phoneHouseId, follows: "phone" };
+  return { houseId: houseIds[0], follows: "main" };
 }
 
 /**
