@@ -20,6 +20,17 @@ export type SiteOverview = {
   name: string;
 };
 
+/**
+ * Where the console's map says a site is ("Edit Location on Map"), from the older Network API's site
+ * list (`GET /proxy/network/api/stat/sites`: `location_lat`, `location_lng`, `location_accuracy`),
+ * which the official API doesn't carry. `accuracyMeters` is 0 when the console gives none.
+ */
+export type SiteLocation = {
+  latitude: number;
+  longitude: number;
+  accuracyMeters: number;
+};
+
 export type NetworkOverview = {
   id: string;
   name: string;

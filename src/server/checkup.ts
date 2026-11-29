@@ -18,13 +18,14 @@ import {
   type CheckupWifi,
 } from "@/lib/checkup";
 import { QUARANTINE_RULE_ID } from "@/lib/rules";
+import { consoleHouseArea } from "@/lib/house-area";
 import { prisma } from "./db";
 import { ApiError } from "./http";
 import type { GatewayDriftChange } from "./unifi/drift";
 import { normalizeMac } from "./mac";
 import type { UnifiClient } from "./unifi/client";
 import { checkupPolicy, recordedPurposes, unrecordedPolicies } from "./leftover-policies";
-import { clientForHousehold, ownershipScope } from "./unifi/connection";
+import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
 import { loadNetworkClientIds, loadNetworkDetails } from "./unifi/networks";
 import { networkInScope } from "./unifi/scope";
 import { mapClientsToZones } from "./unifi/mapping";
@@ -84,6 +85,10 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
     await prisma().household.update({ where: { id: currentHouseholdId() }, data: { checkupError: message } });
     return;
   }
+  // Where the console's map puts the site, offered to fill the house's area in; kept as it was when
+  // the console wouldn't say (best effort: the older API may not take FamilyFi's key).
+  const location = await client.getSiteLocation(siteId).catch(() => null);
+  const offered = location ? consoleHouseArea(location) : null;
   const run = runChecks(inputs);
   await prisma().$transaction(async (tx) => {
     const stored = new Map((await tx.checkupFinding.findMany({ select: { key: true, subject: true } })).map((row) => [row.key, row.subject]));
@@ -103,6 +108,10 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
         ...(inputs.wifis ? { wifiNames: wifiNames(inputs.wifis) } : {}),
         // The address ranges phones match to tell which house they are at.
         ...(inputs.subnets ? { networkSubnets: inputs.subnets } : {}),
+        // Only for the console it was read from: a connection changed meanwhile has forgotten the old place.
+        ...(offered && connectionIdentity(await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() } })) === connectionIdentity(household)
+          ? { consoleLatitude: offered.latitude, consoleLongitude: offered.longitude, consoleRadiusMeters: offered.radiusMeters }
+          : {}),
       },
     });
   });

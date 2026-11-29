@@ -9,7 +9,7 @@ import { ASKS_CARD_COPY, HOUSE_AREA_COPY, houseAreaChanged, houseWifiLine, SETTI
 import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
 import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole } from "@/lib/settings-writes";
 import { lastSweepAt, relativeSweep } from "@/lib/sync-copy";
-import type { HouseArea } from "@/lib/house-area";
+import { HOUSE_RADIUS_DEFAULT_METERS, type HouseArea } from "@/lib/house-area";
 import type { Account, Group, SyncStatus, UnifiSettings } from "@/lib/types";
 
 import { AddMemberField } from "./AddMemberField";
@@ -145,36 +145,46 @@ export function KeyCard({
 /**
  * Where this house is: a place and a size, which a family's devices use to tell which of its houses
  * they are at, and the Wi-Fi names FamilyFi read from UniFi, which they use when location can't say.
- * A server before API 2.2.0 leaves `area` out (`undefined`) and the card is not shown.
+ * A server before API 2.2.0 leaves `area` out (`undefined`) and the card is not shown. Until an area
+ * is saved, the place the UniFi console's map holds fills the fields in, for the parent to check and save.
  */
 export function HouseAreaCard({
   area,
   wifiNames,
+  consoleArea,
   mutate,
   disabled,
 }: {
   area: HouseArea | null;
   wifiNames: string[];
+  /** Where the console's map puts the house, where FamilyFi could read it. */
+  consoleArea?: HouseArea;
   mutate: Mutate;
   disabled?: boolean;
 }) {
   const ui = useUI();
   const text = useText();
   const H = HOUSE_AREA_COPY;
-  const [place, setPlace] = useState(housePlaceText(area));
-  const [radius, setRadius] = useState(area?.radiusMeters ?? 200);
-  const key = area ? `${area.latitude},${area.longitude},${area.radiusMeters}` : "";
+  // Cleared here: the field stays empty rather than refilling from the console at once.
+  const [cleared, setCleared] = useState(false);
+  // The saved area, else the console's offer: nothing is saved until the parent saves.
+  const start = area ?? (cleared ? null : consoleArea) ?? null;
+  const [place, setPlace] = useState(housePlaceText(start));
+  const [radius, setRadius] = useState(start?.radiusMeters ?? HOUSE_RADIUS_DEFAULT_METERS);
+  const key = start ? `${area ? "" : "console:"}${start.latitude},${start.longitude},${start.radiusMeters}` : "";
   const [shown, setShown] = useState(key);
   // A saved or reloaded area replaces the draft, as the time zone does; another setting saved does not.
   if (key !== shown) {
     setShown(key);
-    setPlace(housePlaceText(area));
-    setRadius(area?.radiusMeters ?? 200);
+    setPlace(housePlaceText(start));
+    setRadius(start?.radiusMeters ?? HOUSE_RADIUS_DEFAULT_METERS);
   }
   // Which write is running, so only Save says "Saving…" and both buttons lock meanwhile.
   const [writing, setWriting] = useState<"save" | "clear" | null>(null);
   const busy = writing !== null;
   const parsed = parseHousePlace(place);
+  // Still the console's place, unsaved: the hint says where it came from.
+  const offered = !area && consoleArea !== undefined && parsed !== null && !houseAreaChanged(consoleArea, place, consoleArea.radiusMeters);
   const typed = place.trim() !== "";
   const changed = houseAreaChanged(area, place, radius);
   const size = Platform.OS === "web" ? "md" : "lg";
@@ -195,6 +205,7 @@ export function HouseAreaCard({
   // Clearing loses the saved place, so it asks first.
   const clear = async () => {
     if (disabled || busy || !(await ui.confirm({ ...H.clearConfirm, destructive: true }))) return;
+    setCleared(true);
     void write(null);
   };
   return (
@@ -204,7 +215,7 @@ export function HouseAreaCard({
           <ui.TextField label={H.place} value={place} onChange={setPlace} placeholder={H.placePlaceholder} onSubmit={save} disabled={disabled} mono testID="settings-house-place" />
         </FormField>
         <Text style={[text(14, 20, typed && !parsed ? "danger" : "muted"), styles.areaHint]} aria-live="polite">
-          {typed && !parsed ? H.invalid : H.placeHint}
+          {typed && !parsed ? H.invalid : offered ? H.fromConsole : H.placeHint}
         </Text>
         <View style={[styles.areaRow, styles.wrap]}>
           <View style={styles.timezoneField}>

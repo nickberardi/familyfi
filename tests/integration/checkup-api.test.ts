@@ -181,6 +181,35 @@ describe("network checkup", () => {
     expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).wifiNames).toEqual(before);
   });
 
+  it("keeps where the console's map puts the house, and keeps it when the console won't say", async () => {
+    await runReconcileOnce();
+    await checkNow();
+    const stored = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
+    // The fixture console gives no accuracy, so the circle is the usual 200 m.
+    expect(stored).toMatchObject({ consoleLatitude: 38.8977, consoleLongitude: -77.0365, consoleRadiusMeters: 200 });
+    client.getSiteLocation = async () => null;
+    await checkNow();
+    expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleLatitude: 38.8977, consoleRadiusMeters: 200 });
+    client.getSiteLocation = async () => {
+      throw new Error("Older API unavailable");
+    };
+    await checkNow();
+    const after = await checkup();
+    expect(after.error).toBeNull();
+    expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleLatitude: 38.8977, consoleRadiusMeters: 200 });
+  });
+
+  it("drops a console's place read while the connection moved to another console", async () => {
+    await runReconcileOnce();
+    client.getSiteLocation = async () => {
+      // The administrator switches gateways while this read is out.
+      await prisma().household.update({ where: { id: "default" }, data: { unifiBaseUrl: "https://10.0.0.2/proxy/network/integration", consoleLatitude: null, consoleLongitude: null, consoleRadiusMeters: null } });
+      return { latitude: 51.5, longitude: -0.12, accuracyMeters: 0 };
+    };
+    await checkNow();
+    expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleLatitude: null, consoleLongitude: null, consoleRadiusMeters: null });
+  });
+
   it("keeps the house's network ranges when a network's details cannot be read", async () => {
     await runReconcileOnce();
     await checkNow();

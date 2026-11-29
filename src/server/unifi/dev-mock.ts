@@ -128,6 +128,8 @@ export function createFixtureUnifiState(options?: { friendlyNames?: boolean }): 
   const state = createMockUnifiState({
     version: "10.6.106",
     sites: readJson<UnifiPage<SiteOverview>>("sites.page.json").data,
+    // The map location a console holds, as the examples in House area show it, with no accuracy given.
+    siteLocation: { latitude: 38.8977, longitude: -77.0365, accuracyMeters: 0 },
     networks: readJson<UnifiPage<NetworkDetails>>("networks.page.json").data,
     zones: readJson<UnifiPage<FirewallZone>>("zones.page.json").data,
     clients: readJson<UnifiPage<ClientOverview>>("clients.page.json").data,

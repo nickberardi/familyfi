@@ -3838,6 +3838,13 @@ components:
           description: >-
             The house's Wi-Fi names as the last network checkup read them from UniFi; empty until it
             has. Given to a browser and the full app only; servers before API 2.2.0 leave it out.
+        consoleArea:
+          $ref: "#/components/schemas/HouseArea"
+          description: >-
+            Where the UniFi console's map puts the house, as the last network checkup read it, with its
+            size where the console gives one (else 200 m): offered to fill `area` in, which only a save
+            sets. Best effort, since only the console's older API has it; left out where FamilyFi
+            couldn't read one. Given to a browser and the full app only; servers before API 2.2.0 leave it out.
     HouseArea:
       type: object
       additionalProperties: false

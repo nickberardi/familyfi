@@ -53,6 +53,7 @@ describe("openapi contract", () => {
       "SessionResponse.askAheadMinutes", // servers before 2.1.0
       "Household.area", // never to an agent; older servers leave it out
       "Household.wifiNames", // likewise
+      "Household.consoleArea", // only where the console's map could be read, never to an agent
       "ConnectionStatus.house", // older servers leave it out
       "ConnectionHouse.subnets", // always sent, but 2.2.0 pre-release servers built before it leave it out: required would raise x-min-server
       "PairedDevice.appVersion", // always sent, but 2.0.0 pre-release servers built before it leave it out: required would raise x-min-server

@@ -192,6 +192,8 @@ async function switchUnifiTarget(
       unifiKeyLastFour: input.apiKey.slice(-4),
       connectionStatus: "connected",
       connectionError: null,
+      // Another console or site: the old console's map location is another place, until the next checkup reads this one.
+      ...(previous && previous !== nextIdentity ? { consoleLatitude: null, consoleLongitude: null, consoleRadiusMeters: null } : {}),
       // The gateway answered just now: trouble counted before it was changed starts over. Once phones
       // were told, the next pass that reaches it says sync is back.
       ...(household.syncTroubleAlertedAt ? {} : { syncFailingSince: null }),

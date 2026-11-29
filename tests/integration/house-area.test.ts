@@ -91,14 +91,27 @@ describe("house area", () => {
     expect(await readHouse(bearer(child.token))).toEqual(expected);
   });
 
+  it("offers where the console's map puts the house, beside the area, until the console says", async () => {
+    const admin = await pairingAdminAuth();
+    expect(await readHousehold(admin)).not.toHaveProperty("consoleArea");
+    await prisma().household.update({ where: { id: "default" }, data: { consoleLatitude: 38.9, consoleLongitude: -77.04, consoleRadiusMeters: 200 } });
+    expect(await readHousehold(admin)).toMatchObject({ area: null, consoleArea: { latitude: 38.9, longitude: -77.04, radiusMeters: 200 } });
+    // The offer is never the area: saving one leaves the other as it was.
+    await putHousehold(admin, { area: AREA });
+    expect(await readHousehold(admin)).toMatchObject({ area: AREA, consoleArea: { latitude: 38.9, longitude: -77.04, radiusMeters: 200 } });
+    const phone = await pairPhone(admin);
+    expect(await readHousehold(bearer(phone.token))).toHaveProperty("consoleArea");
+  });
+
   it("is never served to an agent", async () => {
     const admin = await pairingAdminAuth();
     await putHousehold(admin, { area: AREA });
-    await prisma().household.update({ where: { id: "default" }, data: { wifiNames: ["Home"] } });
+    await prisma().household.update({ where: { id: "default" }, data: { wifiNames: ["Home"], consoleLatitude: 38.9, consoleLongitude: -77.04, consoleRadiusMeters: 200 } });
     const agent = await pairAgent(admin);
     const settings = await readHousehold(bearer(agent.token));
     expect(settings).not.toHaveProperty("area");
     expect(settings).not.toHaveProperty("wifiNames");
+    expect(settings).not.toHaveProperty("consoleArea");
     expect(settings).toHaveProperty("timezone");
   });
 

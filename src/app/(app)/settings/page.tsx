@@ -160,7 +160,7 @@ function Settings() {
             />
             <div className="flex flex-col gap-[18px]">
               <AlertsCard enabled={household?.alertsRelay === true} mutate={store.mutate} disabled={household?.alertsRelay === undefined} />
-              {household && household.area !== undefined ? <HouseAreaCard area={household.area} wifiNames={household.wifiNames ?? []} mutate={store.mutate} /> : null}
+              {household && household.area !== undefined ? <HouseAreaCard area={household.area} wifiNames={household.wifiNames ?? []} consoleArea={household.consoleArea} mutate={store.mutate} /> : null}
             </div>
           </div>
         ) : null}
