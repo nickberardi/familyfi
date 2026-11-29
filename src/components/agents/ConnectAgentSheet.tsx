@@ -6,9 +6,9 @@ import { api } from "@/lib/api";
 import { homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { countdown } from "@/lib/connection-routes";
 import { CopyRow } from "@/components/ui/CopyRow";
-import { Icon } from "@/components/ui/Icon";
 import { Segmented } from "@/components/ui/Segmented";
 import { useAppData } from "@/components/AppDataProvider";
+import { Icon } from "@/components/ui/Icon";
 import { usePairingCode } from "@/components/pair/pairing-code-session";
 import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 
@@ -46,12 +46,16 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
     </p>
   ) : null;
 
-  // A link out to Home Assistant: accent text with the out-arrow, since it opens another site in a new tab.
+  // A link out to Home Assistant opens another site in a new tab: accent text with the out-arrow, on its
+  // own line. The web-only sheets draw it as Pair Device's other links out do (RemoteAccessCard's guide):
+  // the shared ExternalLink is a React Native component, for cards both clients draw.
   const outLink = (href: string, label: string, testId: string) => (
-    <a href={href} target="_blank" rel="noreferrer" data-testid={testId} className="inline-flex items-center gap-1 font-semibold text-[var(--ff-accent)]">
-      {label}
-      <Icon name="arrow-square-out" size={14} />
-    </a>
+    <p className="text-[14px]">
+      <a href={href} target="_blank" rel="noreferrer" data-testid={testId} className="inline-flex items-center gap-1 font-semibold text-[var(--ff-accent)]">
+        {label}
+        <Icon name="arrow-square-out" size={14} />
+      </a>
+    </p>
   );
 
   const recoveryNote = recovery ? (
@@ -96,9 +100,10 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           </div>
         </div>
         {homeAssistant ? (
-          <p className="text-[14px] text-[var(--ff-muted)]">
-            Install the FamilyFi integration in Home Assistant first: {outLink(HOME_ASSISTANT_MARKETPLACE_URL, "FamilyFi in the Marketplace", "agent-ha-marketplace")}
-          </p>
+          <>
+            <p className="text-[14px] text-[var(--ff-muted)]">Install the FamilyFi integration in Home Assistant first.</p>
+            {outLink(HOME_ASSISTANT_MARKETPLACE_URL, "FamilyFi in the Marketplace", "agent-ha-marketplace")}
+          </>
         ) : (
           <>
             <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
@@ -114,7 +119,9 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
             </div>
           </>
         )}
-        <p className="text-[14px] text-[var(--ff-muted)]">No agent can change accounts, gateway settings, remote access or paired devices.</p>
+        <p className="text-[14px] text-[var(--ff-muted)]">
+          {homeAssistant ? "Home Assistant can't" : "No agent can"} change accounts, gateway settings, remote access or paired devices.
+        </p>
         {recoveryNote ?? warning}
         {errorLine}
       </SheetFrame>
@@ -159,7 +166,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           {homeAssistant ? (
             <>
               <CopyRow label="Pairing code" value={issued.code} testId="agent-code" />
-              <p className="text-[14px]">{outLink(HOME_ASSISTANT_ADD_URL, "Open Home Assistant", "agent-ha-open")}</p>
+              {outLink(HOME_ASSISTANT_ADD_URL, "Open Home Assistant", "agent-ha-open")}
             </>
           ) : (
             <CopyRow label="Prompt" value={agentPrompt(issued.url ?? window.location.origin, issued.code)} testId="agent-prompt" />
