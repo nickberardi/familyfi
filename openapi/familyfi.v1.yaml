@@ -711,7 +711,7 @@ paths:
       tags: [Update]
       summary: The updater, the automatic schedule and the last install
       description: |
-        Whether the Watchtower sidecar is set up (it answers to the token FamilyFi shares with it), when FamilyFi installs a newer
+        An administrator's, or an agent's with `agent:full`. Whether the Watchtower sidecar is set up (it answers to the token FamilyFi shares with it), when FamilyFi installs a newer
         release on its own, and the last install with its outcome. Reading it settles an install that has
         finished, so a client polls this while `lastRun.status` is `requested`. When the server's release check is more than five
         minutes old and no install is under way, reading it also checks GitHub again before answering, so `update` on `GET /api/v1/health` offers a release
@@ -778,7 +778,7 @@ paths:
       tags: [Update]
       summary: Install the newer release now
       description: |
-        Asks the Watchtower sidecar to replace FamilyFi with the release the update check found. Watchtower
+        An administrator, or an agent with `agent:full`, asks the Watchtower sidecar to replace FamilyFi with the release the update check found. Watchtower
         backs up the database first and skips the install when the backup fails. FamilyFi restarts on the
         new release; poll `GET /api/v1/settings/update` for the outcome. 409 `updater_not_configured` when the
         sidecar does not answer to FamilyFi's token, `no_update_available` when there is nothing newer and
@@ -1174,7 +1174,7 @@ paths:
       tags: [Groups]
       summary: Say not this time to a child's ask
       description: |
-        A parent's Not now to the group's waiting ask: it closes as `no`, and the child can ask again
+        A parent's Not now to the group's waiting ask, or an `agent:full` agent's for the parent it acts as: it closes as `no`, and the child can ask again
         after the household's `askWaitMinutes`. A yes is not here: it is the write that lifts what
         the ask is about (see `GroupAsk`). 409 `ask_closed` when the ask is no longer
         waiting; 404 when the group has no such ask.

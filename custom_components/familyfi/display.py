@@ -23,11 +23,15 @@ def block_switch_on(group: dict[str, Any]) -> bool:
     return group.get("access") in ("paused", "blocked")
 
 
-def badge(group: dict[str, Any]) -> str:
-    """The card's badge: blocked, unblocked or online."""
+BADGES = ["blocked", "unblocked", "online"]
+
+
+def badge(group: dict[str, Any]) -> str | None:
+    """The card's badge: blocked, unblocked or online; None for one a newer FamilyFi adds."""
     status = card(group)
     if status is not None:
-        return status.get("badge", "online")
+        value = status.get("badge", "online")
+        return value if value in BADGES else None
     return "blocked" if block_switch_on(group) else "online"
 
 

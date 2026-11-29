@@ -8,11 +8,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import FamilyFiConfigEntry, FamilyFiCoordinator
-from .display import badge, status_line
+from .display import BADGES, badge, status_line
 from .entity import FamilyFiEntity, FamilyFiGroupEntity
 
 PARALLEL_UPDATES = 0
-BADGES = ["blocked", "unblocked", "online"]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: FamilyFiConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
@@ -42,7 +41,7 @@ class StatusSensor(FamilyFiGroupEntity, SensorEntity):
         super().__init__(coordinator, group_id, "status")
 
     @property
-    def native_value(self) -> str:
+    def native_value(self) -> str | None:
         return badge(self.familyfi_group)
 
     @property
