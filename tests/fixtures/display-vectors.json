@@ -25667,7 +25667,9 @@
         "updateServerBody": "Update it from FamilyFi on your iPhone or computer.",
         "houses": "Houses",
         "samePhone": "Same as iPhone",
-        "notSetUpHere": "This Watch isn't set up at the house your iPhone shows."
+        "mainHouse": "Main house",
+        "notSetUpHere": "This Watch isn't set up at the house your iPhone shows.",
+        "notSetUpHereBody": "Showing your main house. To add that house, open FamilyFi on your iPhone, then More → Watch."
       }
     },
     {
@@ -25706,7 +25708,9 @@
         "updateServerBody": "Update it from FamilyFi on your phone or computer.",
         "houses": "Houses",
         "samePhone": "Same as phone",
-        "notSetUpHere": "This watch isn't set up at the house your phone shows."
+        "mainHouse": "Main house",
+        "notSetUpHere": "This watch isn't set up at the house your phone shows.",
+        "notSetUpHereBody": "Showing your main house. To add that house, open FamilyFi on your phone, then More → Watch."
       }
     },
     {

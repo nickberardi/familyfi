@@ -55,7 +55,10 @@ export function watchAppCopy(platform: WatchPlatform) {
     // With more than one house: the list that picks which house the watch shows (`watchShownHouse`).
     houses: "Houses",
     samePhone: `Same as ${phone}`,
+    mainHouse: "Main house",
+    // When the phone shows a house this watch isn't set up at, the watch shows its main house.
     notSetUpHere: `This ${watch} isn't set up at the house your ${phone} shows.`,
+    notSetUpHereBody: `Showing your main house. To add that house, open FamilyFi on your ${phone}, then More → Watch.`,
   };
 }
 

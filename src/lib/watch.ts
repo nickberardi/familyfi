@@ -1,6 +1,5 @@
 import type { ApiRequest } from "./api-client";
 import { verifyManifest, type EndpointManifest } from "./companion-trust";
-import { FIRST_HOUSE } from "./companion-houses";
 import type { ConnectionProfile } from "./companion-pairing";
 import type { Group, PairedPhone, Session } from "./types";
 import { watchNoun, watchPhoneNoun, type WatchPlatform } from "./watch-app-copy";
@@ -139,8 +138,8 @@ export function watchProvisioning(
 
 /**
  * A phone paired with more than one house (`companion-houses.ts`) sets its watch up at each one,
- * with the same watch id: the watch keeps a session per house and shows one at a time
- * (`watchShownHouse`). What the phone hands it, per house, is one of these: its provisioning (over
+ * with the same watch id: the watch keeps a session per house, by the phone's house id (the first
+ * house's, `FIRST_HOUSE`, in the keys it always used), and shows one at a time (`watchShownHouse`). What the phone hands it, per house, is one of these: its provisioning (over
  * the reliable channel, since it carries the watch's tokens) or its selection (no secrets), with the
  * house's name and which house the phone shows now. The main house's entry is the one a watch app
  * that knows only one house reads, so the phone keeps sending that as before too.
@@ -151,22 +150,27 @@ export type WatchHouseProvisioning = WatchHouse & { provisioning: WatchProvision
 export type WatchHouseSelection = WatchHouse & { selection: WatchSelection };
 
 /**
- * The houses in the order a watch lists them, the main house first, then as added, with the house
- * the phone shows: one of them, else the main house, else the first. Each house appears once.
+ * The houses in the order a watch lists them, the main house first (the phone's, `companion-houses.ts`),
+ * then as given, with the house the phone shows: one of them, else the main house, else the first.
+ * Each house appears once.
  */
-export function watchHouses<T extends WatchHouse>(houses: readonly T[], current: string | null): WatchHouses<T> {
+export function watchHouses<T extends WatchHouse>(houses: readonly T[], current: string | null, main: string | null): WatchHouses<T> {
   if (houses.length === 0) throw new Error("A watch is set up at one house at least.");
   const ids = houses.map((house) => house.houseId);
   if (new Set(ids).size !== ids.length) throw new Error("A watch is set up once at each house.");
-  const ordered = [...houses.filter((house) => house.houseId === FIRST_HOUSE), ...houses.filter((house) => house.houseId !== FIRST_HOUSE)];
-  const shown = current !== null && ids.includes(current) ? current : ids.includes(FIRST_HOUSE) ? FIRST_HOUSE : ordered[0].houseId;
+  const ordered = [...houses.filter((house) => house.houseId === main), ...houses.filter((house) => house.houseId !== main)];
+  const shown = current !== null && ids.includes(current) ? current : ordered[0].houseId;
   return { v: 2, current: shown, houses: ordered };
 }
 
 /** `watchHouses` for each house's provisioning, which must all be for the same watch. */
-export function watchHousesProvisioning(houses: readonly WatchHouseProvisioning[], current: string | null): WatchHouses<WatchHouseProvisioning> {
+export function watchHousesProvisioning(
+  houses: readonly WatchHouseProvisioning[],
+  current: string | null,
+  main: string | null,
+): WatchHouses<WatchHouseProvisioning> {
   if (new Set(houses.map((house) => house.provisioning.watchId)).size > 1) throw new Error("Each house's provisioning is for the same watch.");
-  return watchHouses(houses, current);
+  return watchHouses(houses, current, main);
 }
 
 /** The Watches this phone set up that still work, from the devices the phone may see. */
@@ -228,8 +232,8 @@ export function watchCopy(platform: WatchPlatform) {
     cancel: "Cancel",
     // With more than one house: the watch is set up at each, while this phone shows that house.
     houses: `Houses on this ${watch}`,
-    housesIntro: `Set up the ${watch} at each house while this ${phone} shows that house. It shows the house this ${phone} shows, or the one you choose on it.`,
-    houseSetUp: "Set up",
+    housesIntro: `Set up the ${watch} at each house while this ${phone} shows that house. The ${watch} shows the same house as this ${phone}, unless you choose another house on the ${watch}. Your choice lasts until this ${phone} shows another house.`,
+    houseSetUp: "Ready",
     houseNotSetUp: "Not set up yet",
     tablet: apple ? "Set up and manage a Watch from the iPhone it is paired with." : "Set up and manage a watch from the phone it is connected to.",
   } as const;
