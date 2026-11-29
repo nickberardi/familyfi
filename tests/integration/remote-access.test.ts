@@ -367,6 +367,45 @@ describe("remote access", () => {
     }
   });
 
+  it("serves only the MCP address at the published route's assistant hostname, marked for the app", async () => {
+    const seen: (string | undefined)[] = [];
+    const app = createServer((req, res) => {
+      seen.push(req.headers["x-familyfi-assistant"] as string | undefined);
+      res.end("ok");
+    });
+    await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
+    const savedPort = process.env.PORT;
+    process.env.PORT = String((app.address() as AddressInfo).port);
+    const gateway = await startRemoteAccessPort(0);
+    const send = (method: string, path: string, host: string) =>
+      new Promise<number | "closed">((resolve) => {
+        const req = httpRequest({ host: "127.0.0.1", port: gateway.port, method, path, headers: { host } }, (res) => {
+          res.resume();
+          res.on("end", () => resolve(res.statusCode ?? 0));
+        });
+        req.on("error", () => resolve("closed"));
+        req.end();
+      });
+    try {
+      const route = await prisma().connectionEndpoint.create({
+        data: { url: "https://home.example.com", transport: "cloudflare", trustMode: "system", enabled: false, assistantUrl: "https://mcp.example.com", accessTeamDomain: "household.cloudflareaccess.com", accessAud: "a".repeat(64) },
+      });
+      expect((await put({ mode: "named", endpointId: route.id })).status).toBe(200);
+      resetRouteCheckForTests();
+      expect(await send("GET", "/api/v1/groups", "mcp.example.com")).toBe(404);
+      expect(seen).toEqual([]);
+      expect(await send("POST", "/api/v1/mcp", "mcp.example.com")).toBe(200);
+      expect(seen).toEqual(["1"]);
+      expect(await send("GET", "/api/v1/groups", "home.example.com")).toBe(200);
+      expect(seen).toEqual(["1", undefined]);
+    } finally {
+      if (savedPort === undefined) delete process.env.PORT;
+      else process.env.PORT = savedPort;
+      await new Promise((resolve) => gateway.server.close(resolve));
+      await new Promise((resolve) => app.close(resolve));
+    }
+  });
+
   it("never says a route the household runs is On without evidence, and records a phone coming in through it", async () => {
     const app = createServer((_req, res) => res.end("ok"));
     await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));

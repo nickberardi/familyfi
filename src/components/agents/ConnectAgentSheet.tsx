@@ -163,7 +163,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           ) : remote && assistantAddress ? (
             <>
               <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-                Using Claude, ChatGPT or Grok? Add this address as a custom connector and sign in with Cloudflare, then paste the prompt into a chat.
+                Using Claude or ChatGPT? Add this address as a custom connector and sign in with Cloudflare, then paste the prompt into a chat.
                 It connects once and stays connected until you disconnect it.
               </p>
               <CopyRow label="MCP address" value={assistantAddress} testId="agent-mcp-address" />

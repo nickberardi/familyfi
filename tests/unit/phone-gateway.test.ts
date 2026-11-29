@@ -73,7 +73,9 @@ describe("phone-only gateway rules", () => {
 
   it("serves only the MCP address at an assistant address", () => {
     expect(allowedAtAssistantAddress("POST", "/api/v1/mcp")).toBe(true);
-    expect(allowedAtAssistantAddress("GET", "/api/v1/mcp")).toBe(false);
+    // GET reaches the app's 405, which tells an MCP client there is no stream.
+    expect(allowedAtAssistantAddress("GET", "/api/v1/mcp")).toBe(true);
+    expect(allowedAtAssistantAddress("DELETE", "/api/v1/mcp")).toBe(false);
     expect(allowedAtAssistantAddress("POST", "/api/v1/oauth/token")).toBe(false);
     expect(allowedAtAssistantAddress("GET", "/.well-known/oauth-protected-resource/api/v1/mcp")).toBe(false);
     expect(allowedAtAssistantAddress("POST", "/api/v1/paired/invites/x/claim")).toBe(false);
@@ -247,6 +249,7 @@ describe("the remote access port", () => {
       expect(await send("GET", "/", "mcp.example.com")).toBe(404);
       expect(seen).toEqual([]);
       expect(await send("POST", "/api/v1/mcp", "mcp.example.com")).toBe(200);
+      expect(await send("GET", "/api/v1/mcp", "mcp.example.com")).toBe(200);
       expect(seen.at(-1)!.headers[ASSISTANT_HEADER]).toBe("1");
       // The phones' hostname is unchanged, and a caller there cannot claim the mark.
       expect(await send("GET", "/api/v1/groups", "home.example.com")).toBe(200);
