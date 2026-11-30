@@ -5,7 +5,18 @@
  * envelope, the encryption and the relay are kind-agnostic, and a phone is only ever sent the kinds
  * it registered as understanding.
  */
-export const ALERT_KINDS = ["device.new", "sync.down", "sync.up", "ask.new", "me.protection", "me.quiet"] as const;
+export const ALERT_KINDS = [
+  "device.new",
+  "sync.down",
+  "sync.up",
+  "ask.new",
+  "me.protection",
+  "me.quiet",
+  "gateway.changed",
+  "checkup.problem",
+  "update.ready",
+  "update.installed",
+] as const;
 
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
@@ -46,3 +57,15 @@ export type AskData = { g: string; n: string; t?: string; a: "pause" | "rule"; r
  * phone's name, `g` its family member's group id and `n` their name.
  */
 export type MePhoneData = { p: string; g?: string; n?: string };
+
+/**
+ * `gateway.changed`: someone changed one of FamilyFi's own rules in the UniFi console, as a sync pass
+ * found it (Checkup's changed-in-UniFi note). `r` the rule's name.
+ */
+export type GatewayChangedData = { r?: string };
+
+/** `checkup.problem`: Checkup found `n` new problems to fix (never a note, a newer release or a changed rule). */
+export type CheckupProblemData = { n: number };
+
+/** `update.ready`: a newer FamilyFi, `v`, is ready to install. `update.installed`: FamilyFi installed `v`. */
+export type UpdateData = { v?: string };

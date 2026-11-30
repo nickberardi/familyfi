@@ -220,7 +220,14 @@ when one does again (`sync.up`, only to phones told `sync.down`), and when a chi
 time in FamilyFi Me (`ask.new`, made by the child's request rather than a sync pass), when a
 child's phone says its Screen Time permission is no longer on (`me.protection`, made by that phone's
 request) and when a child's phone has not reached FamilyFi for a day (`me.quiet`, once, by the sync
-pass's sweep, until the phone is heard from again). Kinds are listed once in
+pass's sweep, until the phone is heard from again). Since API 2.2.1 it also tells them when someone
+changes one of FamilyFi's rules in the UniFi console (`gateway.changed`, as a sync pass finds it), when
+Checkup finds new problems (`checkup.problem`, never on a household's first checkup), when a newer
+FamilyFi is ready to install (`update.ready`) and when FamilyFi installed the update it was asked to
+(`update.installed`, never inside the Home Assistant app's own updates, which FamilyFi does not ask
+for). Each Checkup kind is told when its finding appears or changes what it is about, the same change
+that brings a dismissed finding back, and `gateway.changed` and `checkup.problem` reach a phone at most
+four times an hour each. Kinds are listed once in
 `src/lib/alert-kinds.ts`. Reminders that a pause or allowance is ending are scheduled on the phone
 and never sent by the server.
 
@@ -237,7 +244,9 @@ and never sent by the server.
   `ask.new` carries `g` and `n`, the group's id and name, `a` (`pause` or `rule`), for a rule
   `r`, its name, and `m`, the minutes asked for (for `pause` only when the child chose a length); a tap opens the group. `me.protection` and
   `me.quiet` carry `p`, the phone's name, and `g` and `n`, its family member's group id and name; a
-  tap opens that family member. Readers
+  tap opens that family member. `gateway.changed` carries `r`, the rule's name, and `checkup.problem`
+  `n`, how many problems appeared; a tap opens Checkup. `update.ready` and `update.installed` carry `v`,
+  the version ready or now running; a tap opens Update. Readers
   ignore keys they do not know; `v` rises only for an incompatible envelope.
 - FamilyFi encrypts the envelope for each phone with its key: base64url of
   `0x01 || 12-byte nonce || AES-256-GCM ciphertext || 16-byte tag`, additional data

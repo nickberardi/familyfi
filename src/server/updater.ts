@@ -5,6 +5,7 @@ import type { UpdateRun, UpdateSettings } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { parseHm } from "@/lib/schedule";
 import { prisma } from "./db";
+import { recordUpdateInstalled } from "./alerts/producers";
 import { ApiError } from "./http";
 import { unrefTimer } from "./unref-timer";
 import { compareSemver, getUpdateCheckSnapshot, parseSemver, refreshStaleUpdateCheck, refreshUpdateCheck, type UpdateCheckSnapshot } from "./update-check";
@@ -274,13 +275,15 @@ async function readHistory(since: Date, options: UpdaterOptions): Promise<Watcht
   }
 }
 
-async function finishRun(requestedAt: Date, status: Exclude<UpdateStatus, "requested">, error: string | null) {
+async function finishRun(requestedAt: Date, status: Exclude<UpdateStatus, "requested">, error: string | null, currentVersion = APP_VERSION) {
   // Only the open request made at that instant is settled, so two processes settling it agree on the
   // first outcome, and a newer request is never settled with an older one's.
-  await prisma().household.updateMany({
+  const settled = await prisma().household.updateMany({
     where: { id: currentHouseholdId(), updateStatus: "requested", updateRequestedAt: requestedAt },
     data: { updateStatus: status, updateError: error },
   });
+  // Told once, by the process that settled it.
+  if (settled.count && status === "succeeded") await recordUpdateInstalled(currentVersion);
   return latestUpdate();
 }
 
@@ -297,17 +300,18 @@ export async function settleUpdateRun(options: UpdaterOptions = {}): Promise<Lat
     // Settled too early (the time limit, or a request Watchtower took though FamilyFi heard no answer),
     // and this release arrived after all: running it is the outcome.
     if (!current || !target || compareSemver(current, target) !== 0) return open;
-    await prisma().household.updateMany({
+    const settled = await prisma().household.updateMany({
       where: { id: currentHouseholdId(), updateStatus: open.status, updateRequestedAt: open.requestedAt },
       data: { updateStatus: "succeeded", updateError: null },
     });
+    if (settled.count) await recordUpdateInstalled(currentVersion);
     return latestUpdate();
   }
   const history = reached ? null : await readHistory(open.requestedAt, options);
   const backupFailure = history && history.skipped > 0 ? backupFailureSince(open.requestedAt) : null;
   const outcome = updateOutcome({ targetVersion: open.targetVersion, currentVersion, requestedAt: open.requestedAt, now, history, backupFailure });
   if (!outcome) return open;
-  return finishRun(open.requestedAt, outcome.status, outcome.error);
+  return finishRun(open.requestedAt, outcome.status, outcome.error, currentVersion);
 }
 
 /**
