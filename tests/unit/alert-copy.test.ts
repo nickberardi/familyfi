@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALERT_ACTIONS, ALERT_FALLBACK_TEXT, ALERT_KIND_LABELS, ALERTS_CARD_COPY, alertText } from "@/lib/alert-copy";
+import { ALERT_ACTIONS, ALERT_FALLBACK_TEXT, ALERT_KIND_LABELS, ALERTS_CARD_COPY, alertText, ME_ALERT_FALLBACK_TEXT } from "@/lib/alert-copy";
 import { ALERT_KINDS, isAlertKind } from "@/lib/alert-kinds";
 
 describe("alert copy", () => {
@@ -46,9 +46,9 @@ describe("alert copy", () => {
       body: "It hasn't reached FamilyFi for a day. It may be off or offline.",
     });
     expect(alertText("me.quiet", {})?.title).toBe("A child's phone isn't checking in");
-    expect(alertText("ask.answered", { a: "yes", b: "Nick" })).toEqual({ title: "Nick said yes", body: "Open FamilyFi Me to see until when." });
-    expect(alertText("ask.answered", { a: "yes", t: "TV" })).toEqual({ title: "You got a yes", body: "TV is unblocked for now." });
-    expect(alertText("ask.answered", { a: "no", b: "Nick" })).toEqual({ title: "Nick said not this time", body: "You can ask again later." });
+    expect(alertText("ask.answered", { a: "yes", b: "Nick" })).toEqual({ title: "Nick said yes", body: "Open FamilyFi Me to see how long." });
+    expect(alertText("ask.answered", { a: "yes" })).toEqual({ title: "You got a yes", body: "Open FamilyFi Me to see how long." });
+    expect(alertText("ask.answered", { a: "no", b: "Nick" })).toEqual({ title: "Nick said not this time", body: "Open FamilyFi Me to see when you can ask again." });
     expect(alertText("ask.answered", { a: "no" })?.title).toBe("Not this time");
   });
 
@@ -77,7 +77,7 @@ describe("alert copy", () => {
   });
 
   it("says Unassigned to parents, never quarantined", () => {
-    const words = JSON.stringify([ALERT_FALLBACK_TEXT, ALERT_ACTIONS, ALERT_KIND_LABELS, ALERTS_CARD_COPY, ...ALERT_KINDS.map((kind) => alertText(kind, { n: 2 }))]);
+    const words = JSON.stringify([ALERT_FALLBACK_TEXT, ME_ALERT_FALLBACK_TEXT, ALERT_ACTIONS, ALERT_KIND_LABELS, ALERTS_CARD_COPY, ...ALERT_KINDS.map((kind) => alertText(kind, { n: 2 }))]);
     expect(words.toLowerCase()).not.toContain("quarantin");
   });
 });

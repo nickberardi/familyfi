@@ -191,8 +191,9 @@ const ACCESS: Record<string, Entry> = {
   // src/server/device-scope.ts and src/server/paired-devices.ts, and tests/integration/me-device.test.ts.
   "PATCH /api/v1/paired/devices/{id}": { access: "administrator" },
   "DELETE /api/v1/paired/devices/{id}": { access: "administrator", devices: ["app-watch", "app-controls"] },
-  // Only the app on that device: the own-id rule is in the route's function and its own test
-  // (push-registration-api), since this table has no app:full caller.
+  // Only the app on that device, the FamilyFi app or FamilyFi Me (its asks' answers alone): the own-id
+  // rule is in the route's function and its tests (push-registration-api, asks), since every row here
+  // names someone else's id.
   "PUT /api/v1/paired/devices/{id}/push": { access: "session" },
   "DELETE /api/v1/paired/devices/{id}/push": { access: "session" },
   "GET /api/v1/paired/devices/{id}/alerts": { access: "session" },

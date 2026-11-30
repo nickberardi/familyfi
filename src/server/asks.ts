@@ -221,7 +221,7 @@ export async function tellAnsweredAsks(taken?: string): Promise<void> {
     where: taken
       ? { id: taken, state: AskState.yes }
       : { answerToldAt: null, state: { in: [AskState.yes, AskState.no] }, answeredAt: { gte: new Date(now.getTime() - TELL_WITHIN_MS) } },
-    include: { group: { select: { name: true } } },
+    include: { device: { select: { clientType: true, parentDeviceId: true } } },
   });
   if (!asks.length) return;
   // Named as the child's day names them: never the recovery account.
@@ -232,12 +232,14 @@ export async function tellAnsweredAsks(taken?: string): Promise<void> {
       const mine = await prisma().ask.updateMany({ where: { id: ask.id, answerToldAt: null }, data: { answerToldAt: now } });
       if (!mine.count) continue;
     }
+    // An ask from FamilyFi Me's Watch is told on the phone that set the Watch up: the Watch has no alerts of its own.
+    const phone = ask.device?.clientType === "me-watch" ? ask.device.parentDeviceId : ask.deviceId;
+    if (!phone) continue;
     await recordAskAnswered(
-      ask.deviceId,
+      phone,
       {
         a: ask.state === AskState.no ? "no" : "yes",
         ...(ask.answeredByName && !(ask.answeredByAccountId && recovery.has(ask.answeredByAccountId)) ? { b: ask.answeredByName } : {}),
-        ...(ask.groupId !== ask.fromGroupId ? { t: ask.group.name } : {}),
       },
       now,
     );

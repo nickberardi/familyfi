@@ -16,7 +16,7 @@ import { POST as rulePauseRoute } from "@/app/api/v1/rules/[id]/pause/route";
 import { GET as oneGroup } from "@/app/api/v1/groups/[id]/route";
 import { POST as unblockRoute } from "@/app/api/v1/groups/[id]/unblock/route";
 import { PUT as putHousehold } from "@/app/api/v1/settings/household/route";
-import { PUT as putPush } from "@/app/api/v1/paired/devices/[id]/push/route";
+import { DELETE as deletePush, PUT as putPush } from "@/app/api/v1/paired/devices/[id]/push/route";
 import { GET as sessionRoute } from "@/app/api/v1/auth/session/route";
 import type { Group, GroupAsk } from "@/lib/types";
 import { registerPush } from "@/server/alerts/registrations";
@@ -25,7 +25,7 @@ import { liftGroupRule } from "@/server/group-internet";
 import { prisma } from "@/server/db";
 import { resetDatabase } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
-import { bearer, pairAgent, pairChildPhone, pairHomeAssistant, pairingAdminAuth, pairPhone } from "../helpers/pairing";
+import { bearer, claimWatchRequest, pairAgent, pairChildPhone, pairHomeAssistant, pairingAdminAuth, pairPhone } from "../helpers/pairing";
 import { adminSession } from "../helpers/session";
 
 const json = { "content-type": "application/json" };
@@ -552,7 +552,7 @@ describe("asking for more time", () => {
       expect(await told()).toHaveLength(1);
     });
 
-    it("tells a Not now, and a yes any write gives, with the Thing's name", async () => {
+    it("tells a Not now, and a yes any write gives, even on a shared Thing", async () => {
       await verb(pauseRoute, "pause", admin, emma.id, "internet");
       const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
       await decline(admin, emma.id, waiting.id);
@@ -562,7 +562,7 @@ describe("asking for more time", () => {
       await verb(pauseRoute, "pause", admin, tv.id, "internet");
       await ask(child, tv.id, { about: "pause" });
       expect((await unblockRoute(post(`/api/v1/groups/${tv.id}/unblock`, admin, {}), groupParams(tv.id))).status).toBe(200);
-      expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin", t: "TV" }]);
+      expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin" }]);
     });
 
     it("names no one for the recovery account, and tells nothing for a yes whose write failed", async () => {
@@ -574,6 +574,30 @@ describe("asking for more time", () => {
       expect(await told()).toEqual([]);
       await liftGroupRule(await adminSession(), "resume", { groupId: emma.id, ruleId: "internet" }, { askId: waiting.id });
       expect(await told()).toEqual([[phone, { a: "yes" }]]);
+    });
+
+    it("tells an ask from FamilyFi Me's Watch on its phone, and the Watch never registers", async () => {
+      const created = await claimWatchRequest(child, { clientType: "me-watch", clientId: "0c3f7a52-8a4e-4c1b-9d55-7f1e2b6a9c10" });
+      expect(created.status).toBe(201);
+      const watch = (await created.json()) as { device: { id: string }; token: string };
+      const watchAuth = bearer(watch.token);
+      const refused = await putPush(
+        request(`/api/v1/paired/devices/${watch.device.id}/push`, { method: "PUT", auth: watchAuth, headers: json, body: JSON.stringify({ platform: "ios", channel: "release", token: "w", key: key(), format: 1, kinds: ["ask.answered"] }) }),
+        groupParams(watch.device.id),
+      );
+      expect(refused.status).toBe(403);
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      const waiting = await askOf(await ask(watchAuth, emma.id, { about: "pause" }));
+      await decline(admin, emma.id, waiting.id);
+      expect(await told()).toEqual([[phone, { a: "no", b: "Household admin" }]]);
+    });
+
+    it("stops telling once the phone turns its alerts off", async () => {
+      expect((await deletePush(request(`/api/v1/paired/devices/${phone}/push`, { method: "DELETE", auth: child }), groupParams(phone))).status).toBe(200);
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+      await decline(admin, emma.id, waiting.id);
+      expect(await told()).toEqual([]);
     });
 
     it("refuses another device's registration", async () => {
