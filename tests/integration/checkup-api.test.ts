@@ -217,7 +217,7 @@ describe("network checkup", () => {
     expect((await sonosMixed())?.details.devices?.map((device) => device.name)).toContain("Kitchen Sonos Era 100");
 
     // A new speaker: shown, and marked intended again while the kitchen one sleeps; it waking stays covered.
-    client.state.clients.push({ ...kitchen, id: "44444444-4444-4444-8444-000000000998", name: "Office Sonos Roam", macAddress: "5c:aa:fd:00:0f:02", ipAddress: "192.0.2.198" });
+    client.state.clients.push({ ...kitchen, id: "44444444-4444-4444-8444-000000000998", name: "Office Sonos Roam", macAddress: "0a:00:00:00:0f:02", ipAddress: "192.0.2.198" });
     await runReconcileOnce();
     await checkNow();
     expect(await sonosMixed()).toMatchObject({ dismissed: false });
