@@ -1,4 +1,4 @@
-import type { AskData, MePhoneData, NewDeviceData } from "./alert-kinds";
+import type { AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "./alert-kinds";
 
 /**
  * The words of phone alerts and of the Alerts card. A push carries only codes (src/lib/alert-kinds.ts);
@@ -67,6 +67,27 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
       const phone = text(p) ?? "A child's phone";
       return { title: `${phone} isn't checking in`, body: "It hasn't reached FamilyFi for a day. It may be off or offline." };
     }
+    case "gateway.changed": {
+      const rule = text((data as GatewayChangedData).r);
+      return {
+        title: "A rule was changed in UniFi",
+        body: rule ? `Someone changed ${rule} in the UniFi app. Open Checkup to see what changed.` : "Someone changed one of FamilyFi's rules in the UniFi app. Open Checkup to see what changed.",
+      };
+    }
+    case "checkup.problem": {
+      const many = count((data as Partial<CheckupProblemData>).n);
+      return many > 1
+        ? { title: `Checkup found ${many} problems`, body: "Open Checkup to fix them." }
+        : { title: "Checkup found a problem", body: "Open Checkup to fix it." };
+    }
+    case "update.ready": {
+      const version = text((data as UpdateData).v);
+      return { title: "FamilyFi update ready", body: version ? `FamilyFi ${version} is ready to install.` : "A new FamilyFi is ready to install." };
+    }
+    case "update.installed": {
+      const version = text((data as UpdateData).v);
+      return { title: "FamilyFi updated", body: version ? `FamilyFi is now on ${version}.` : "FamilyFi installed its update." };
+    }
     case "sync.down":
       return { title: "Can't reach your gateway", body: "Your rules may not apply until FamilyFi reaches it again." };
     case "sync.up":
@@ -92,6 +113,10 @@ export const ALERT_KIND_LABELS: Record<string, string> = {
   "ask.new": "Asks from children",
   "me.protection": "Screen Time off on a child's phone",
   "me.quiet": "Child's phone not checking in",
+  "gateway.changed": "Rules changed in UniFi",
+  "checkup.problem": "Checkup problems",
+  "update.ready": "FamilyFi updates ready",
+  "update.installed": "FamilyFi updated",
 };
 
 /** The Alerts card in Settings. */
@@ -99,7 +124,7 @@ export const ALERTS_CARD_COPY = {
   title: "Alerts",
   switchLabel: "Send alerts to the FamilyFi app",
   description:
-    "Tells the FamilyFi app on your devices about new devices in Unassigned, your gateway, and your children's asks and phones.",
+    "Tells the FamilyFi app on your devices about new devices in Unassigned, your gateway, Checkup, FamilyFi updates, and your children's asks and phones.",
   disclosureTitle: "What leaves your home",
   disclosure: [
     "Alerts go through FamilyFi's push relay, which hands them to Apple or Google.",

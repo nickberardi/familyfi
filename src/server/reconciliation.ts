@@ -21,7 +21,7 @@ import { internetBlockPolicy, toPolicyUpdate } from "./unifi/payloads";
 import { networkInScope, publicUnifiNetwork } from "./unifi/scope";
 import { rememberSiteNetworks } from "./unifi/network-cache";
 import { recordQuarantineObservation } from "./quarantine";
-import { checkupAfterSync, recordDriftFindings } from "./checkup";
+import { checkupAfterSync, recordDriftFindings, recordUpdateFinding } from "./checkup";
 import { recordNewDevices, recordSyncOutcome } from "./alerts/producers";
 import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { planPolicies, plannedKey } from "./unifi/plan";
@@ -640,6 +640,9 @@ async function tick(owner: string): Promise<boolean> {
     // What this pass found changed on the console shows before its changes settle, so a client
     // waiting on one reads the note as this pass left it. It never fails the pass.
     await recordDriftFindings();
+    // A newer release the hourly update check found reaches Checkup, and the phones that take
+    // `update.ready`, without waiting for someone to open Checkup.
+    await recordUpdateFinding().catch((error) => console.warn("The newer-release note could not be recorded:", error));
 
     const status = failed === 0 ? ChangeStatus.applied : ChangeStatus.partial;
     // The pass that took over settles the pending changes against what it wrote.

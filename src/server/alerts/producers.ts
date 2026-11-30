@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import type { AlertKind, AskData, MePhoneData, NewDeviceData } from "@/lib/alert-kinds";
+import type { AlertKind, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "@/lib/alert-kinds";
 import { ME_QUIET_AFTER_MS } from "@/lib/me-protection";
 import { randomToken } from "../crypto";
 import { prisma } from "../db";
@@ -15,6 +15,11 @@ import { currentHouseholdId } from "../household-context";
 
 /** At most this many new-device alerts reach one phone an hour; the Unassigned list still shows the rest. */
 export const NEW_DEVICE_ALERTS_PER_HOUR = 4;
+/**
+ * At most this many alerts of one kind about Checkup (a changed rule, a problem) reach one phone an
+ * hour, so a console that keeps changing a rule back is not a stream of alerts; Checkup shows them all.
+ */
+export const CHECKUP_ALERTS_PER_HOUR = 4;
 /** How long sync must have failed, with no pass reaching the gateway, before phones are told. */
 export const SYNC_TROUBLE_AFTER_MS = 10 * 60_000;
 const HOUR_MS = 60 * 60_000;
@@ -76,15 +81,9 @@ export async function recordNewDevices(found: { hostname: string | null }[], opt
     if (!(await relayEnabled())) return;
     const phones = await recipients("device.new", now);
     if (!phones.length) return;
-    const recent = await prisma().alertEvent.groupBy({
-      by: ["deviceId"],
-      where: { kind: "device.new", deviceId: { in: phones }, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
-      _count: { _all: true },
-    });
-    const capped = new Set(recent.filter((row) => row._count._all >= NEW_DEVICE_ALERTS_PER_HOUR).map((row) => row.deviceId));
     const hostname = found.length === 1 ? found[0].hostname?.trim() : undefined;
     const detail: NewDeviceData = hostname ? { n: 1, h: hostname } : { n: found.length };
-    await writeEvents("device.new", phones.filter((phone) => !capped.has(phone)), detail, now);
+    await writeEvents("device.new", await underHourlyCap("device.new", phones, NEW_DEVICE_ALERTS_PER_HOUR, now), detail, now);
   } catch (error) {
     warn(error);
   }
@@ -234,6 +233,66 @@ export async function recordQuietMePhones(now = new Date()): Promise<void> {
       });
     }
     if (written) wakeAlertSender();
+  } catch (error) {
+    warn(error);
+  }
+}
+
+/** `phones` less those already told `kind` `perHour` times in the last hour. */
+async function underHourlyCap(kind: AlertKind, phones: string[], perHour: number, now: Date): Promise<string[]> {
+  if (!phones.length) return phones;
+  const recent = await prisma().alertEvent.groupBy({
+    by: ["deviceId"],
+    where: { kind, deviceId: { in: phones }, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
+    _count: { _all: true },
+  });
+  const capped = new Set(recent.filter((row) => row._count._all >= perHour).map((row) => row.deviceId));
+  return phones.filter((phone) => !capped.has(phone));
+}
+
+/** A Checkup finding that just appeared, or changed what it is about, as `upsertFinding` wrote it. */
+export type AppearedFinding = { check: string; problem: boolean; details: unknown };
+
+/**
+ * Checkup findings that appeared or changed since they were last seen: a changed rule
+ * (`gateway.changed`, one alert per rule), a newer FamilyFi (`update.ready`), and the other problems
+ * (`checkup.problem`, one alert for all of a run's). Notes are never told. `firstRun` is the
+ * household's first checkup, whose findings are all new: its problems are not told, as a household's
+ * first sync tells of no new devices. Never throws into the checkup that calls it.
+ */
+export async function recordCheckupFindings(appeared: AppearedFinding[], options: { firstRun?: boolean; now?: Date } = {}): Promise<void> {
+  if (!appeared.length) return;
+  const now = options.now ?? new Date();
+  try {
+    if (!(await relayEnabled())) return;
+    for (const finding of appeared.filter((row) => row.check === "gateway_drift")) {
+      const drift = (finding.details as { drift?: { rule?: { name?: unknown } } } | null)?.drift;
+      const name = typeof drift?.rule?.name === "string" ? drift.rule.name.trim() : "";
+      const detail: GatewayChangedData = name ? { r: name } : {};
+      await writeEvents("gateway.changed", await underHourlyCap("gateway.changed", await recipients("gateway.changed", now), CHECKUP_ALERTS_PER_HOUR, now), detail, now);
+    }
+    const update = appeared.find((row) => row.check === "update_available");
+    if (update) {
+      const version = (update.details as { latestVersion?: unknown } | null)?.latestVersion;
+      const detail: UpdateData = typeof version === "string" && version ? { v: version } : {};
+      await writeEvents("update.ready", await recipients("update.ready", now), detail, now);
+    }
+    const problems = appeared.filter((row) => row.problem && row.check !== "update_available" && row.check !== "gateway_drift");
+    if (problems.length && !options.firstRun) {
+      const detail: CheckupProblemData = { n: problems.length };
+      await writeEvents("checkup.problem", await underHourlyCap("checkup.problem", await recipients("checkup.problem", now), CHECKUP_ALERTS_PER_HOUR, now), detail, now);
+    }
+  } catch (error) {
+    warn(error);
+  }
+}
+
+/** FamilyFi installed the update an administrator or the schedule asked for, and now runs `version`. */
+export async function recordUpdateInstalled(version: string, now = new Date()): Promise<void> {
+  try {
+    if (!(await relayEnabled())) return;
+    const detail: UpdateData = version ? { v: version } : {};
+    await writeEvents("update.installed", await recipients("update.installed", now), detail, now);
   } catch (error) {
     warn(error);
   }

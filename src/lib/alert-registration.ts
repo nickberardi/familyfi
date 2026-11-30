@@ -75,7 +75,8 @@ export function alertChoiceRows(choices: AlertChoices | null): { kind: AlertKind
 
 /**
  * Where a tapped alert opens in the app: new devices in Unassigned, gateway trouble on Sync, a
- * child's ask on that child's group or on the shared Thing it is about, where the parent answers it.
+ * child's ask on that child's group or on the shared Thing it is about, where the parent answers it,
+ * a changed rule or a Checkup problem on Checkup, and FamilyFi's updates on Update.
  */
 export function alertDestination(kind: string, data: Record<string, unknown> = {}): string {
   if (!isAlertKind(kind)) return "/";
@@ -83,13 +84,15 @@ export function alertDestination(kind: string, data: Record<string, unknown> = {
   if (kind === "ask.new" && typeof data.t === "string" && data.t) return typeof data.g === "string" && data.g ? `/things/${encodeURIComponent(data.g)}` : "/things";
   // A child's ask, or news of a child's phone, opens that family member, whose page lists their phones.
   if (kind === "ask.new" || kind === "me.protection" || kind === "me.quiet") return typeof data.g === "string" && data.g ? `/family/${encodeURIComponent(data.g)}` : "/family";
+  if (kind === "gateway.changed" || kind === "checkup.problem") return "/checkup";
+  if (kind === "update.ready" || kind === "update.installed") return "/update";
   return kind === "device.new" ? "/devices?filter=loose" : "/sync";
 }
 
 /** The app's Alerts screen. */
 export const ALERTS_SCREEN_COPY = {
   title: "Alerts",
-  intro: "Get an alert on this device about new devices in Unassigned, your gateway, and your children's asks and phones.",
+  intro: "Get an alert on this device about new devices in Unassigned, your gateway, Checkup, FamilyFi updates, and your children's asks and phones.",
   /** The one switch for this device's alerts; turning it on asks to send notifications. */
   deviceSwitch: "Alerts on this device",
   /** The system's notification permission was refused. */

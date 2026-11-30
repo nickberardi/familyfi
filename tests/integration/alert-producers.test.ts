@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/server/db";
-import { recordMeProtectionLost, recordNewDevices, recordQuietMePhones, recordSyncOutcome, SYNC_TROUBLE_AFTER_MS } from "@/server/alerts/producers";
+import { CHECKUP_ALERTS_PER_HOUR, recordCheckupFindings, recordMeProtectionLost, recordNewDevices, recordQuietMePhones, recordSyncOutcome, SYNC_TROUBLE_AFTER_MS } from "@/server/alerts/producers";
+import { recordUpdateFinding } from "@/server/checkup";
+import { settleUpdateRun } from "@/server/updater";
+import type { UpdateCheck } from "@/lib/types";
 import { ME_QUIET_AFTER_MS } from "@/lib/me-protection";
 import { registerPush, setAlertChoices } from "@/server/alerts/registrations";
 import { updateHouseholdSettings } from "@/server/household";
@@ -11,7 +14,7 @@ import { configureConnectedHousehold, resetDatabase } from "../helpers/db";
 import { pairingAdminAuth, pairPhone } from "../helpers/pairing";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
 
-const KINDS = ["device.new", "sync.down", "sync.up", "me.protection", "me.quiet"];
+const KINDS = ["device.new", "sync.down", "sync.up", "me.protection", "me.quiet", "gateway.changed", "checkup.problem", "update.ready", "update.installed"];
 
 async function registeredPhone(displayName = "iPhone") {
   const phone = await pairPhone(await pairingAdminAuth(), { displayName });
@@ -281,5 +284,71 @@ describe("alert producers", () => {
     client.listClients = listClients;
     await runReconcileOnce();
     expect((await events()).map((event) => event.kind)).toEqual(["sync.down", "sync.up"]);
+  });
+  it("tells of a rule changed in UniFi, a newer FamilyFi and new Checkup problems, but never of notes", async () => {
+    const phone = await registeredPhone();
+    const now = new Date();
+    await recordCheckupFindings(
+      [
+        { check: "gateway_drift", problem: false, details: { drift: { rule: { id: "r1", name: "Bedtime" } } } },
+        { check: "update_available", problem: true, details: { currentVersion: "2.2.0", latestVersion: "2.3.0" } },
+        { check: "private_addresses", problem: true, details: {} },
+        { check: "wifi_multicast", problem: true, details: {} },
+        { check: "casting_mdns", problem: false, details: {} },
+      ],
+      { now },
+    );
+    expect((await events()).map((event) => [event.kind, event.deviceId, event.detail])).toEqual(
+      expect.arrayContaining([
+        ["gateway.changed", phone, { r: "Bedtime" }],
+        ["update.ready", phone, { v: "2.3.0" }],
+        ["checkup.problem", phone, { n: 2 }],
+      ]),
+    );
+    expect(await events()).toHaveLength(3);
+  });
+
+  it("tells no problems from a household's first checkup, and at most four of a kind an hour", async () => {
+    await registeredPhone();
+    const now = new Date();
+    await recordCheckupFindings([{ check: "private_addresses", problem: true, details: {} }], { firstRun: true, now });
+    expect(await events("checkup.problem")).toHaveLength(0);
+    for (let i = 0; i < CHECKUP_ALERTS_PER_HOUR + 2; i++) {
+      await recordCheckupFindings([{ check: "gateway_drift", problem: false, details: { drift: { rule: { name: "Bedtime" } } } }], { now });
+    }
+    expect(await events("gateway.changed")).toHaveLength(CHECKUP_ALERTS_PER_HOUR);
+  });
+
+  it("tells of a newer FamilyFi once, and again only for a newer one still", async () => {
+    const phone = await registeredPhone();
+    const check = (latestVersion: string): UpdateCheck => ({
+      status: "ok",
+      available: true,
+      currentVersion: "1.0.0",
+      latestVersion,
+      releaseUrl: null,
+      releaseNotes: null,
+      checkedAt: new Date().toISOString(),
+      lastSuccessfulAt: new Date().toISOString(),
+      error: null,
+    });
+    await recordUpdateFinding(check("9.0.0"));
+    await recordUpdateFinding(check("9.0.0"));
+    await recordUpdateFinding(check("9.1.0"));
+    expect((await events("update.ready")).map((event) => [event.deviceId, event.detail])).toEqual([
+      [phone, { v: "9.0.0" }],
+      [phone, { v: "9.1.0" }],
+    ]);
+  });
+
+  it("tells once that FamilyFi installed the update it was asked for", async () => {
+    const phone = await registeredPhone();
+    await prisma().household.update({
+      where: { id: "default" },
+      data: { updateRequestedAt: new Date(), updateTargetVersion: "9.0.0", updateStatus: "requested", updateError: null },
+    });
+    await settleUpdateRun({ currentVersion: "9.0.0" });
+    await settleUpdateRun({ currentVersion: "9.0.0" });
+    expect((await events("update.installed")).map((event) => [event.deviceId, event.detail])).toEqual([[phone, { v: "9.0.0" }]]);
   });
 });

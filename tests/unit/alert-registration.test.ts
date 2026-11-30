@@ -37,18 +37,26 @@ describe("alert registration", () => {
       { kind: "ask.new", on: true },
       { kind: "me.protection", on: true },
       { kind: "me.quiet", on: true },
+      { kind: "gateway.changed", on: true },
+      { kind: "checkup.problem", on: true },
+      { kind: "update.ready", on: true },
+      { kind: "update.installed", on: true },
     ]);
     expect(alertChoiceRows(null).every((row) => row.on)).toBe(true);
   });
 
   it("names every kind of alert in the Alerts screen's intro", () => {
-    expect(ALERTS_SCREEN_COPY.intro).toBe("Get an alert on this device about new devices in Unassigned, your gateway, and your children's asks and phones.");
+    expect(ALERTS_SCREEN_COPY.intro).toBe("Get an alert on this device about new devices in Unassigned, your gateway, Checkup, FamilyFi updates, and your children's asks and phones.");
   });
 
   it("opens new devices in Unassigned and gateway trouble on Sync", () => {
     expect(alertDestination("device.new")).toBe("/devices?filter=loose");
     expect(alertDestination("sync.down")).toBe("/sync");
     expect(alertDestination("sync.up")).toBe("/sync");
+    expect(alertDestination("gateway.changed", { r: "Bedtime" })).toBe("/checkup");
+    expect(alertDestination("checkup.problem", { n: 2 })).toBe("/checkup");
+    expect(alertDestination("update.ready", { v: "2.3.0" })).toBe("/update");
+    expect(alertDestination("update.installed", { v: "2.3.0" })).toBe("/update");
     expect(alertDestination("something.later")).toBe("/");
     // A child's ask opens that child's group, where the parent answers it.
     expect(alertDestination("ask.new", { g: "sam" })).toBe("/family/sam");

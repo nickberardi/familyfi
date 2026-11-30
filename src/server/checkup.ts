@@ -20,6 +20,7 @@ import {
 import { QUARANTINE_RULE_ID } from "@/lib/rules";
 import { consoleHouseArea } from "@/lib/house-area";
 import { prisma } from "./db";
+import { recordCheckupFindings, type AppearedFinding } from "./alerts/producers";
 import { ApiError } from "./http";
 import type { GatewayDriftChange } from "./unifi/drift";
 import { normalizeMac } from "./mac";
@@ -90,9 +91,9 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
   const location = await client.getSiteLocation(siteId).catch(() => null);
   const offered = location ? consoleHouseArea(location) : null;
   const run = runChecks(inputs);
-  await prisma().$transaction(async (tx) => {
+  const appeared = await prisma().$transaction(async (tx) => {
     const stored = new Map((await tx.checkupFinding.findMany({ select: { key: true, subject: true } })).map((row) => [row.key, row.subject]));
-    for (const finding of run.findings) await upsertFinding(tx, finding, stored, now);
+    const appeared = await upsertFindings(tx, run.findings, stored, now);
     // A finding no longer seen goes, except for a check that could not look this time. A newer
     // release is the update check's to record, not the run's.
     await tx.checkupFinding.deleteMany({
@@ -114,7 +115,10 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
           : {}),
       },
     });
+    return appeared;
   });
+  // A household's first checkup finds everything at once: its problems are not news.
+  await recordCheckupFindings(appeared, { firstRun: !household.checkupRanAt, now });
 }
 
 /** The names of the Wi-Fi networks the house broadcasts, each once, in order. */
@@ -228,11 +232,13 @@ async function readDrift(now = new Date()): Promise<CheckupDrift[]> {
 export async function recordDriftFindings(now = new Date()): Promise<void> {
   try {
     const findings = gatewayDriftFindings(await readDrift(now));
-    await prisma().$transaction(async (tx) => {
+    const appeared = await prisma().$transaction(async (tx) => {
       const stored = new Map((await tx.checkupFinding.findMany({ where: { check: "gateway_drift" }, select: { key: true, subject: true } })).map((row) => [row.key, row.subject]));
-      for (const finding of findings) await upsertFinding(tx, finding, stored, now);
+      const appeared = await upsertFindings(tx, findings, stored, now);
       await tx.checkupFinding.deleteMany({ where: { check: "gateway_drift", key: { notIn: findings.map((finding) => finding.key) } } });
+      return appeared;
     });
+    await recordCheckupFindings(appeared, { now });
   } catch (error) {
     console.warn("Changed-in-UniFi notes could not be recorded:", error);
   }
@@ -263,10 +269,15 @@ export async function recordUpdateFinding(update: UpdateCheck = getUpdateCheckSn
   }
   // Field by field: jsonb does not keep the order of keys.
   if (stored && stored.subject === finding.subject && (stored.details as CheckupDetails).currentVersion === finding.details.currentVersion) return;
-  await prisma().$transaction((tx) => upsertFinding(tx, finding, new Map(stored ? [[finding.key, stored.subject]] : []), now));
+  const appeared = await prisma().$transaction((tx) => upsertFinding(tx, finding, new Map(stored ? [[finding.key, stored.subject]] : []), now));
+  if (appeared) await recordCheckupFindings([appeared], { now });
 }
 
-async function upsertFinding(tx: Prisma.TransactionClient, finding: CheckupResult, stored: Map<string, string>, now: Date) {
+/**
+ * Writes one finding. Returns it as an alert would tell it when it is new, or now about something
+ * else than when last seen (the same change that brings back a dismissed one), else null.
+ */
+async function upsertFinding(tx: Prisma.TransactionClient, finding: CheckupResult, stored: Map<string, string>, now: Date): Promise<AppearedFinding | null> {
   const details = finding.details as Prisma.InputJsonValue;
   // A dismissal lasts until the first change: one that changes back stays shown.
   const changed = stored.has(finding.key) && stored.get(finding.key) !== finding.subject;
@@ -275,6 +286,17 @@ async function upsertFinding(tx: Prisma.TransactionClient, finding: CheckupResul
     create: { key: finding.key, check: finding.check, details, subject: finding.subject, firstSeenAt: now, lastSeenAt: now },
     update: { details, subject: finding.subject, lastSeenAt: now, ...(changed ? { dismissedAt: null, dismissedSubject: null } : {}) },
   });
+  return changed || !stored.has(finding.key) ? { check: finding.check, problem: CHECK_KIND[finding.check] === "problem", details: finding.details } : null;
+}
+
+/** The findings `upsertFinding` says appeared. */
+async function upsertFindings(tx: Prisma.TransactionClient, findings: CheckupResult[], stored: Map<string, string>, now: Date): Promise<AppearedFinding[]> {
+  const appeared: AppearedFinding[] = [];
+  for (const finding of findings) {
+    const row = await upsertFinding(tx, finding, stored, now);
+    if (row) appeared.push(row);
+  }
+  return appeared;
 }
 
 /**

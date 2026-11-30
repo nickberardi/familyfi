@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FamilyFi API
-  version: 2.2.0
+  version: 2.2.1
   # The oldest app API version this server still serves: raised to `version` when a change breaks
   # old apps (oasdiff `breaking`). GET /api/v1/health reports it as `minAppApiVersion`.
   x-min-app: 1.4.0
@@ -4312,7 +4312,13 @@ components:
         with children, `a` `pause` or `rule`, with `r` the rule's name and `m` the minutes).
         `me.protection`: a child's phone said its Screen Time permission, on until then, is not any more.
         `me.quiet`: a child's phone has not reached FamilyFi for a day, told once until it does. Both
-        carry `p` the phone's name, and `g` and `n` its family member's group id and name. New kinds may be added; FamilyFi
+        carry `p` the phone's name, and `g` and `n` its family member's group id and name.
+        `gateway.changed`: someone changed one of FamilyFi's rules in the UniFi console (data `r`, the rule's
+        name), at most four an hour. `checkup.problem`: Checkup found new problems (data `n`, how many), at most
+        four an hour, never on a household's first checkup. `update.ready`: a newer FamilyFi is ready to install
+        (data `v`, its version). `update.installed`: FamilyFi installed the update it was asked to (data `v`, the
+        version it runs now). These four were added in API 2.2.1; this list names them, and `x-extensible-enum`
+        gains them with the next minor version. New kinds may be added; FamilyFi
         sends a phone only the kinds it registered.
       x-extensible-enum: [device.new, sync.down, sync.up, ask.new, me.protection, me.quiet]
     PushRegistration:
