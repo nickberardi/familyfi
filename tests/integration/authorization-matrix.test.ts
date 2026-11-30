@@ -170,6 +170,8 @@ const ACCESS: Record<string, Entry> = {
   "DELETE /api/v1/connection/endpoints/{id}": { access: "administrator" },
   "POST /api/v1/connection/endpoints/{id}/check": { access: "administrator" },
   "GET /api/v1/connection/identity": { access: "public" },
+  "GET /api/v1/connection/assistant": { access: "administrator" },
+  "PUT /api/v1/connection/assistant": { access: "administrator" },
   "GET /api/v1/connection/home": { access: "administrator" },
   "PUT /api/v1/connection/home": { access: "administrator" },
   "POST /api/v1/connection/pins": { access: "administrator" },

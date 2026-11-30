@@ -376,7 +376,7 @@ function segment(value) {
  * The tools. Each wraps routes the agent guide already documents; `write` tools are listed only to
  * the scopes that allow them, and FamilyFi checks the scope on every call regardless. `remote` is the
  * MCP address, where the connection is the caller's own sign-in: it has no connect or disconnect.
- * `remote: "cloudflare-access"` is the MCP address at a route's assistant address, where Cloudflare Access signs
+ * `remote: "cloudflare-access"` is the MCP address at the assistant address behind Cloudflare Access, where Cloudflare Access signs
  * the assistant in and FamilyFi links it to an agent once, so it keeps connect and disconnect.
  * @param {Pick<ReturnType<typeof createConnection>, "describe" | "request"> & Partial<ReturnType<typeof createConnection>>} connection
  * @param {{ settleMs?: number, pollMs?: number, remote?: boolean | "cloudflare-access" }} [options]
@@ -632,7 +632,7 @@ DNS categories only report what a resolver filters; a verdict of unknown means F
 Errors: agent_scope means this connection may not do that, so the person does it in the FamilyFi app.`;
 
 /**
- * What an assistant at a route's assistant address is told: Cloudflare Access signed it in, and it
+ * What an assistant at the assistant address behind Cloudflare Access is told: Cloudflare Access signed it in, and it
  * connects to FamilyFi once with a Rules only or Read only pairing code.
  */
 export const CLOUDFLARE_ACCESS_INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.

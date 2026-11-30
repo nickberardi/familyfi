@@ -2,7 +2,7 @@ import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ASSISTANT_HEADER, TUNNEL_HEADER } from "@/lib/constants";
-import { allowedAtAssistantAddress, allowedThroughTunnel, assistantHeaders, atAssistantAddress, startPhoneGateway, tunnelHeaders } from "@/server/tunnel/phone-gateway";
+import { allowedAtAssistantAddress, allowedAtOwnAssistantAddress, allowedThroughTunnel, assistantHeaders, atAssistantAddress, startPhoneGateway, tunnelHeaders } from "@/server/tunnel/phone-gateway";
 import { loginUrl, parseTunnelCredential, quickTunnelUrl, tunnelError, tunnelRegistered, validHostname } from "@/server/tunnel/cloudflared";
 
 describe("phone-only gateway rules", () => {
@@ -82,6 +82,17 @@ describe("phone-only gateway rules", () => {
     expect(atAssistantAddress("MCP.example.com:443", "mcp.example.com")).toBe(true);
     expect(atAssistantAddress("home.example.com", "mcp.example.com")).toBe(false);
     expect(atAssistantAddress("mcp.example.com", null)).toBe(false);
+  });
+
+  it("serves the MCP address and its OAuth sign-in at an assistant address the household publishes", () => {
+    expect(allowedAtOwnAssistantAddress("/api/v1/mcp")).toBe(true);
+    expect(allowedAtOwnAssistantAddress("/api/v1/oauth/authorize?client_id=x")).toBe(true);
+    expect(allowedAtOwnAssistantAddress("/api/v1/oauth/token")).toBe(true);
+    expect(allowedAtOwnAssistantAddress("/.well-known/oauth-authorization-server/api/v1/oauth")).toBe(true);
+    expect(allowedAtOwnAssistantAddress("/api/v1/groups")).toBe(false);
+    expect(allowedAtOwnAssistantAddress("/api/v1/paired/invites/x/claim")).toBe(false);
+    expect(allowedAtOwnAssistantAddress("/api/v1/oauth/../groups")).toBe(false);
+    expect(allowedAtOwnAssistantAddress("/")).toBe(false);
   });
 });
 
@@ -225,7 +236,7 @@ describe("the remote access port", () => {
     }
   });
 
-  it("reaches the app only for the MCP address at the published route's assistant address, marked", async () => {
+  it("reaches the app only for the MCP address at an assistant address behind Cloudflare Access, marked", async () => {
     const seen: { url?: string; headers: Record<string, unknown> }[] = [];
     const app = createServer((req, res) => {
       seen.push({ url: req.url, headers: req.headers });
@@ -234,7 +245,9 @@ describe("the remote access port", () => {
     await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
     const route = { id: "route-a", assistantHost: "mcp.example.com" };
     const credited: string[] = [];
-    const started = await startPhoneGateway((app.address() as AddressInfo).port, { host: "127.0.0.1", port: 0 }, async () => route, (admitted) => credited.push(admitted.id), (admitted) => admitted.assistantHost);
+    const started = await startPhoneGateway((app.address() as AddressInfo).port, { host: "127.0.0.1", port: 0 }, async () => route, (admitted) => credited.push(admitted.id), (admitted, headers) =>
+      atAssistantAddress(headers.host, admitted.assistantHost) ? "accessAssistant" : "devices",
+    );
     const send = (method: string, path: string, host: string) =>
       new Promise<number>((resolve, reject) => {
         const req = request({ host: "127.0.0.1", port: started.port, method, path, headers: { host, [ASSISTANT_HEADER]: "1" } }, (res) => {

@@ -8,8 +8,8 @@ export const LOGIN_MAX_FAILURES = 5;
 /** Stamped by the phone-only gateway on every request it forwards from a tunnel. */
 export const TUNNEL_HEADER = "x-familyfi-via";
 /**
- * Stamped by the phone-only gateway beside `TUNNEL_HEADER` on a request that came in at the published
- * route's assistant address, where Cloudflare Access signs the caller in (src/server/mcp-cloudflare-access.ts).
+ * Stamped by the phone-only gateway beside `TUNNEL_HEADER` on a request that came in at the assistant
+ * address behind Cloudflare Access, where Cloudflare Access signs the caller in (src/server/mcp-cloudflare-access.ts).
  */
 export const ASSISTANT_HEADER = "x-familyfi-assistant";
 /** Marks FamilyFi's own check of a route, which is not a phone coming in through it. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessRollout, addressConflict, assistantBlocker, assistantBlockerNotice, assistantMcpAddress, endsAssistants, canPin, countdown, homeAddress, homeOrigin, isPrivateOrigin, ownRouteStatus, remoteChoice, remoteStatus, removeRouteConfirm, routeForAddress, routeTrust, savedRoute, savedRoutes, shortPin, sortRoutes, transportLabel } from "@/lib/connection-routes";
+import { accessRollout, addressConflict, assistantBlocker, assistantBlockerNotice, endsAssistants, canPin, countdown, homeAddress, homeOrigin, isPrivateOrigin, ownRouteStatus, remoteChoice, remoteStatus, removeRouteConfirm, routeForAddress, routeTrust, savedRoute, savedRoutes, shortPin, sortRoutes, transportLabel } from "@/lib/connection-routes";
 import type { ConnectionRoute, ConnectionTransport, RouteKind } from "@/lib/types";
 
 function route(id: string, priority = 0, kind: RouteKind = "own", transport: ConnectionTransport = "lan"): ConnectionRoute {
@@ -14,12 +14,8 @@ describe("connection routes", () => {
     expect(assistantBlocker(route("mine"))).toBeNull();
     expect(assistantBlocker(route("tailnet", 0, "own", "tailscale"))).toBe("tailscale");
     expect(assistantBlocker({ ...route("access", 0, "own", "cloudflare"), edgeAuth: "serviceToken" })).toBe("access");
-    // A route that lets assistants in at an address of their own is no blocker, and names that address.
-    const lettingIn = { ...route("access", 0, "own", "cloudflare"), edgeAuth: "serviceToken" as const, assistant: { url: "https://mcp.example.com", teamDomain: "home.cloudflareaccess.com", aud: "a".repeat(64) } };
-    expect(assistantBlocker(lettingIn)).toBeNull();
-    expect(assistantMcpAddress(lettingIn)).toBe("https://mcp.example.com/api/v1/mcp");
-    expect(assistantMcpAddress(route("mine"))).toBeNull();
-    expect(assistantBlockerNotice("access").body).toContain("Let assistants in");
+    // Assistants get an address of their own on Pair Agent instead.
+    expect(assistantBlockerNotice("access").body).toContain("Remote access for AI assistants");
     expect(assistantBlockerNotice("access").body).not.toContain("Claude");
     expect(assistantBlockerNotice("tailscale").title).toBe("AI assistants can’t get through Tailscale");
     expect(assistantBlockerNotice("access").title).toBe("AI assistants can’t get through Cloudflare Access");

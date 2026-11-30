@@ -10,6 +10,7 @@ import { prisma } from "./db";
 import { jsonError } from "./http";
 import { callOwnApi } from "./loopback";
 import { claimInviteFrom } from "./pairing";
+import { noteAssistantReached } from "./assistant-access";
 import { atAssistantAddress, serveCloudflareAccessMcp } from "./mcp-cloudflare-access";
 
 /**
@@ -263,6 +264,8 @@ export async function serveMcp(request: Request) {
 
   const authorization = request.headers.get("authorization")!;
   const tunnelled = request.headers.get(TUNNEL_HEADER) === "tunnel";
+  // What Pair Agent shows: an assistant reached FamilyFi from outside, on whichever address.
+  if (tunnelled) void noteAssistantReached().catch(() => undefined);
   const connection = {
     describe: async () => ({ url: origin, deviceId: device.id, deviceName: device.displayName, scope: device.scope }),
     request: (method: string, path: string, json?: unknown) => callAsAgent(authorization, tunnelled, method, path, json),

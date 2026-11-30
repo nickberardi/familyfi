@@ -57,11 +57,12 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | GET/PUT | `/api/v1/settings/household` | IANA timezone; `quarantineEnforced` false (a new household's default) keeps quarantine policies on UniFi with `enabled: false`. It is the built-in quarantine rule's switch, and turning it off ends a pause on that rule. `alertsRelay` turns [phone alerts](#phone-alerts) on or off (off by default). `askTimeoutMinutes` (5 to 1440, default 60) and `askWaitMinutes` (0 to 1440, default 30) time a child's [asks](#asking-for-more-time). `area` is the [house's area](#more-than-one-house), `wifiNames` its Wi-Fi names, and `consoleArea` where the UniFi console's map puts it (when FamilyFi could read it); only a browser and the full app receive them |
 | GET | `/api/v1/connection/identity` | Public household identity for pairing; never returns a credential or UniFi state |
 | GET | `/api/v1/connection` | Authenticated endpoint manifest, FamilyFi-to-UniFi status, the account's last attributed change, and `house`: which house this server is ([more than one house](#more-than-one-house)) |
-| GET/POST | `/api/v1/connection/endpoints` | Every saved route with its `kind` (`quick`, `domain`, `own`), and whether Cloudflare Access guards it (`edgeAuth`, `edgeTokenVersion`), with its `assistant` address when it [lets assistants in](#behind-cloudflare-access). POST adds a route the household runs; publish it through `/connection/tunnel` |
-| PUT/DELETE | `/api/v1/connection/endpoints/{id}` | Update or remove a route the household runs. A write-only `serviceToken` puts an `own` `cloudflare` route behind Cloudflare Access (a different token replaces it); `edgeAuth: none` turns Access off; `assistant` (`url`, `teamDomain`, `aud`) [lets AI assistants in](#behind-cloudflare-access) at a second hostname and needs Access on (400 `invalid_request` otherwise), `null` clears it and leaving it out keeps it, a malformed one is 400 `invalid_request`, and clearing it or changing its team domain revokes the agents linked through the old team; any other route is 409 `access_unsupported` for either. A duplicate address is 409 `endpoint_exists`; deleting a route while an unclaimed pairing uses it is 409 `endpoint_in_use`; a `quick` or `domain` route is 409 `managed_route`. Deleting the published route turns remote access off. Any update clears the route's reachability evidence |
+| GET/POST | `/api/v1/connection/endpoints` | Every saved route with its `kind` (`quick`, `domain`, `own`), and whether Cloudflare Access guards it (`edgeAuth`, `edgeTokenVersion`). POST adds a route the household runs; publish it through `/connection/tunnel` |
+| PUT/DELETE | `/api/v1/connection/endpoints/{id}` | Update or remove a route the household runs. A write-only `serviceToken` puts an `own` `cloudflare` route behind Cloudflare Access (a different token replaces it); `edgeAuth: none` turns Access off; any other route is 409 `access_unsupported`. An address on the hostname [Remote access for AI assistants](#mcp-address) uses is 400 `invalid_endpoint`. A duplicate address is 409 `endpoint_exists`; deleting a route while an unclaimed pairing uses it is 409 `endpoint_in_use`; a `quick` or `domain` route is 409 `managed_route`. Deleting the published route turns remote access off. Any update clears the route's reachability evidence |
 | POST | `/api/v1/connection/endpoints/{id}/check` | Checks from home whether a route the household runs answers as this FamilyFi: it requests the route's `/api/v1/connection/identity` with the route's own trust and Access token and compares `instanceId`. Stores and returns `reachability`; a `quick` or `domain` route is 409 `managed_route` |
 | GET/PUT | `/api/v1/connection/tunnel` | Remote access: publish one route — `off`, `quick`, or `named` with a `hostname` (FamilyFi's Cloudflare tunnel on your domain) or an `endpointId` (a route you run). Every other route is turned off. A published route you run always reports `status: running`; `reachability` says whether it works: `reachedAt`, the last request the remote-access port answered through it (written at most once a minute), and FamilyFi's own last check (`checkedAt`, `result`, `message`), run once on publish and on request. Publishing again clears it. Clients never show such a route as on without that evidence |
 | POST | `/api/v1/paired/invites` | Invite a device to join. An administrator invites a phone, tablet or Mac (`clientType: app`; its route, the administrator it signs in as; five minutes) a child's phone (`clientType: me`; its route and `personId`; five minutes), or an agent (`clientType: agent`, `scope`; fifteen minutes, home network only) and gets a single-use `code`. With `?claim=true`, a signed-in paired app invites and claims its Watch, or its own sign-in for Siri and shortcuts (`clientType: app-controls`), in one call, and FamilyFi Me on a child's phone its own Watch (`clientType: me-watch`) |
+| GET/PUT | `/api/v1/connection/assistant` | Administrator reads or sets Remote access for AI assistants (Pair Agent): `mode` `off`, `devices` (the devices' published route, the default), `myDomain` (`url`) or `cloudflare` (`url`, `teamDomain`, `aud`), and `reachedAt`, the last MCP call an assistant made from outside. See [MCP address](#mcp-address). 403 `demo_locked` in the demo |
 | GET/PUT | `/api/v1/connection/home` | Administrator reads or sets the home network address: where FamilyFi is inside the home (an http or https origin, 400 `invalid_home_url` otherwise; `null` clears it), apart from the route remote access publishes. Both answer `current`, the address this request reached and whether it is `private`, which stands in while none is saved. Agents pair there |
 | POST | `/api/v1/connection/pins` | Administrator computes a route's SPKI pin from its live address (TLS handshake only) or a pasted PEM; stores nothing |
 | GET/DELETE | `/api/v1/paired/invites/{id}` | Administrator reads an invite's status (`pending`, `claimed`, `expired`) or cancels it early |
@@ -508,21 +509,40 @@ transport answered as JSON, through remote access. Its sign-in is
 
 The assistant is then a paired agent like any other, named as Connect an agent named it, listed on
 Pair Agent, bounded by its scope, and revoked there. Each tool calls the API over loopback with the
-assistant's bearer and the tunnel's mark, so it meets the guards a call from outside meets. An
-address behind Tailscale cannot be reached from an assistant's cloud, and neither can one behind
-Cloudflare Access unless the route lets assistants in (below); a quick tunnel or a domain the
-household publishes can, and a quick tunnel's address changes when it restarts. Connect an agent
-shows the address only where it can work: with Rules only or Read only and remote access published
-on a route an assistant can reach. Otherwise it says why, and for Cloudflare Access or Tailscale
-points to Claude Desktop with the FamilyFi extension.
+assistant's bearer and the tunnel's mark, so it meets the guards a call from outside meets.
+
+Where an assistant reaches it is **Remote access for AI assistants** on Pair Agent
+(`/connection/assistant`, [`src/server/assistant-access.ts`](../src/server/assistant-access.ts)),
+apart from the route Remote access publishes to devices:
+
+- `devices` (the default): the devices' published route. A quick tunnel or a domain the household
+  publishes works, and a quick tunnel's address changes when it restarts; an address behind
+  Tailscale cannot be reached from an assistant's cloud, and neither can one behind Cloudflare
+  Access, which lets in only the phones' service token.
+- `myDomain`: an https address the household publishes itself (a reverse proxy, a port forward or
+  Tailscale Funnel), pointed at the remote access port. The port answers there whatever devices
+  publish, matched by `Host` or a reverse proxy's `X-Forwarded-Host`, and lets through only
+  `/api/v1/mcp`, `/api/v1/oauth/*` and the discovery documents above, marked as a tunnel.
+- `cloudflare`: a hostname on the household's own Cloudflare Tunnel, behind its own Access
+  application with Managed OAuth (below).
+- `off`: no assistant reaches FamilyFi from outside through an address of its own, and Connect an
+  agent offers none.
+
+An assistant address must be a hostname no route the household runs uses (400 `invalid_request`),
+and a route may not take the assistant's hostname (400 `invalid_endpoint`): both reach the same
+port, which tells them apart by hostname. Connect an agent shows the MCP address only where it can
+work: with Rules only or Read only, and an address an assistant can reach. Otherwise it says why,
+and for Cloudflare Access or Tailscale on the devices' route points to Remote access for AI
+assistants and to Claude Desktop with the FamilyFi extension.
 
 ##### Behind Cloudflare Access
 
-An `own` `cloudflare` route behind Cloudflare Access may name an **assistant address** (`assistant` on
-`/connection/endpoints`: `url`, `teamDomain`, `aud`; administrators only, never in a manifest): a
-second hostname on the same tunnel and remote access port, behind its own Cloudflare Access application with
-Managed OAuth. Cloudflare signs the assistant in there and forwards each call with
-`Cf-Access-Jwt-Assertion` ([`src/server/mcp-cloudflare-access.ts`](../src/server/mcp-cloudflare-access.ts)):
+With `cloudflare`, Remote access for AI assistants names an **assistant address** (`url`,
+`teamDomain`, `aud`; administrators only, never in a manifest): a hostname on the household's own
+tunnel, pointed at the remote access port, behind its own Cloudflare Access application with Managed
+OAuth. The remote access port answers there whatever devices publish. Cloudflare signs the
+assistant in there and forwards each call with `Cf-Access-Jwt-Assertion`
+([`src/server/mcp-cloudflare-access.ts`](../src/server/mcp-cloudflare-access.ts)):
 
 - The phone gateway lets only `/api/v1/mcp` through at that hostname (`POST`, and `GET` for its
   405, since FamilyFi offers no stream), and marks it; FamilyFi's

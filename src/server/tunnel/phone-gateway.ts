@@ -36,14 +36,30 @@ export function allowedThroughTunnel(url: string | undefined): boolean {
 }
 
 /**
- * A route's assistant address (src/server/mcp-cloudflare-access.ts) serves the MCP address and nothing else:
- * Cloudflare Access signs the assistant in there with Managed OAuth, so FamilyFi's own OAuth
- * discovery and sign-in, and every other route, would only compete with it. GET passes too, for the
- * 405 that tells an MCP client there is no stream to open.
+ * An assistant address behind Cloudflare Access (src/server/mcp-cloudflare-access.ts) serves the MCP
+ * address and nothing else: Cloudflare Access signs the assistant in there with Managed OAuth, so
+ * FamilyFi's own OAuth discovery and sign-in, and every other route, would only compete with it. GET
+ * passes too, for the 405 that tells an MCP client there is no stream to open.
  */
 export function allowedAtAssistantAddress(method: string | undefined, url: string | undefined): boolean {
   return (method === "POST" || method === "GET") && (url ?? "").split("?")[0] === "/api/v1/mcp";
 }
+
+/**
+ * An assistant address the household publishes itself (My domain on Pair Agent) serves the MCP address
+ * and FamilyFi's own OAuth sign-in for it (`/api/v1/oauth/*` and the discovery documents), nothing else.
+ */
+export function allowedAtOwnAssistantAddress(url: string | undefined): boolean {
+  if (!allowedThroughTunnel(url)) return false;
+  const path = (url ?? "").split("?")[0];
+  return path === "/api/v1/mcp" || path.startsWith("/api/v1/oauth/") || OAUTH_DISCOVERY.has(path);
+}
+
+/**
+ * How the gateway let a request in: on the route devices use, at an assistant address the household
+ * publishes (`assistant`), or at one behind Cloudflare Access (`accessAssistant`).
+ */
+export type Admission = "devices" | "assistant" | "accessAssistant";
 
 /** Whether a request's Host is this assistant hostname, ignoring case and an explicit :443. */
 export function atAssistantAddress(host: string | string[] | undefined, assistantHost: string | null | undefined): boolean {
@@ -74,7 +90,7 @@ export function tunnelHeaders(incoming: IncomingHttpHeaders): Record<string, str
   return headers;
 }
 
-/** The headers the app sees for a call at a route's assistant address: a tunnelled call, marked as such. */
+/** The headers the app sees for a call at an assistant address behind Cloudflare Access: a tunnelled call, marked as such. */
 export function assistantHeaders(incoming: IncomingHttpHeaders): Record<string, string | string[]> {
   const headers = tunnelHeaders(incoming);
   headers[ASSISTANT_HEADER] = "1";
@@ -103,16 +119,18 @@ function refuse(res: ServerResponse) {
  * runs: same rules, reachable from outside the container. `open` gates it: while it answers
  * nothing (false or null) the gateway closes every connection without a word, so nothing is learned
  * from it. `answered` is told each time the app answers a call that came in, with what `open`
- * admitted it on, as evidence that route works. `assistantHost` names, from what `open` admitted,
- * the published route's assistant hostname: a request to it reaches only the MCP address, marked
- * with `ASSISTANT_HEADER`.
+ * admitted it on, as evidence that route works, for a device's call only. `admit` says, from what `open`
+ * admitted and the request's headers, how it is let in (every request is a device's without it): at an
+ * assistant address it reaches only the MCP address (and, at one the household publishes itself, its
+ * OAuth sign-in), and behind Cloudflare Access it is marked with `ASSISTANT_HEADER`; null closes the
+ * connection like a closed port.
  */
 export function startPhoneGateway<Admitted = true>(
   upstreamPort: number,
   listen: { host: string; port: number } = { host: "127.0.0.1", port: 0 },
   open?: () => Promise<Admitted | false | null>,
   answered?: (admitted: Admitted) => void,
-  assistantHost?: (admitted: Admitted) => string | null,
+  admit?: (admitted: Admitted, headers: IncomingHttpHeaders) => Admission | null,
 ): Promise<{ server: Server; port: number }> {
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const admitted = open ? await open().catch(() => false as const) : (true as Admitted);
@@ -120,9 +138,15 @@ export function startPhoneGateway<Admitted = true>(
       req.socket.destroy();
       return;
     }
-    const assistant = atAssistantAddress(req.headers.host, assistantHost?.(admitted));
+    const admission = admit ? admit(admitted, req.headers) : "devices";
+    if (!admission) {
+      req.socket.destroy();
+      return;
+    }
+    const assistant = admission === "accessAssistant";
     if (assistant && !allowedAtAssistantAddress(req.method, req.url)) return refuse(res);
-    if (req.url === "/" && (req.method === "GET" || req.method === "HEAD")) {
+    if (admission === "assistant" && !allowedAtOwnAssistantAddress(req.url)) return refuse(res);
+    if (admission === "devices" && req.url === "/" && (req.method === "GET" || req.method === "HEAD")) {
       res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" });
       return res.end(req.method === "HEAD" ? undefined : ROOT_NOTE);
     }
@@ -134,7 +158,7 @@ export function startPhoneGateway<Admitted = true>(
         delete headers["set-cookie"];
         // FamilyFi checking its own route from home is not evidence a phone can reach it from outside,
         // and nor is an assistant at its own hostname.
-        if (!assistant && !req.headers[ROUTE_CHECK_HEADER]) answered?.(admitted);
+        if (admission === "devices" && !req.headers[ROUTE_CHECK_HEADER]) answered?.(admitted);
         res.writeHead(reply.statusCode ?? 502, headers);
         reply.pipe(res);
       },

@@ -200,37 +200,47 @@ To turn Access off, use **Turn off Access** on Pair Device first, then remove th
 application in Cloudflare. Doing it the other way round turns every phone away until they reach
 FamilyFi another way.
 
-#### Let assistants in
+#### AI assistants through Cloudflare Access
 
-The household-facing guide, linked from Pair Device, is the wiki page [AI assistants through Cloudflare Access](https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access).
+The household-facing guide, linked from Pair Agent, is the wiki page [AI assistants through Cloudflare Access](https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access).
 
 AI assistants ([the wiki lists them](https://github.com/nickberardi/familyfi/wiki/AI-assistants)) connect from their maker's cloud and never hold the phones' service token, so the
-route's Access application turns them away. To let them in without opening a public way past
-Access, give them a hostname of their own on the same tunnel, behind its own Cloudflare Access application
-with **Managed OAuth**: Cloudflare signs the assistant in, and FamilyFi checks the JWT Cloudflare
-forwards. Phones and their service token are untouched.
+route's Access application turns them away. **Remote access for AI assistants** on Pair Agent gives
+them an address of their own, apart from the route devices use. To keep them behind Cloudflare
+without opening a public way past Access, give them a hostname on your own tunnel, behind its own
+Cloudflare Access application with **Managed OAuth**: Cloudflare signs the assistant in, and
+FamilyFi checks the JWT Cloudflare forwards. Phones and their service token are untouched, and the
+devices' route does not need to be a Cloudflare one.
 
-1. On the tunnel, add a second published application route, for example `mcp.example.com`, with
-   the same Service URL, `http://app:7002`.
+1. On your tunnel, add a published application route, for example `mcp.example.com`, with the
+   Service URL `http://app:7002` (the remote access port).
 2. In Cloudflare Zero Trust, create a **self-hosted application** for that hostname, turn on
    **Managed OAuth**, and add an **Allow** policy for the household's adults (by email, say). Copy
    the application's **Application Audience (AUD) tag**, and note your team domain
    (`<team>.cloudflareaccess.com`, under Settings → Custom Pages or the team name).
-3. On **Pair Device**, edit the Advanced route, tick **Let assistants in** under Cloudflare Access,
-   and enter the assistant address (`https://mcp.example.com`), the team domain and the AUD tag.
-4. In **Connect an agent**, choose **Rules only** or **Read only**. It shows the MCP address at the
-   assistant address. Add it as a custom connector in the AI assistant, sign in with Cloudflare,
-   then paste the prompt into a chat: the assistant connects with the code once and stays connected.
+3. On **Pair Agent**, under **Remote access for AI assistants**, choose **Cloudflare Access** and
+   enter the assistant address (`https://mcp.example.com`), the team domain and the AUD tag. The
+   card shows the MCP address.
+4. In **Connect an agent**, choose **Rules only** or **Read only**. Add the MCP address as a custom
+   connector in the AI assistant, sign in with Cloudflare, then paste the prompt into a chat: the
+   assistant connects with the code once and stays connected.
 
-At the assistant address FamilyFi answers the MCP address (`/api/v1/mcp`) only; every other path, its own OAuth
-pages included, is 404 there. Each call must carry a valid `Cf-Access-Jwt-Assertion` (signed with
-the team's keys, issued by the team, for the AUD tag, unexpired), or it is refused with 403.
-FamilyFi links each Cloudflare identity once to the agent its code paired and keeps that agent's
-refresh token encrypted with `FAMILYFI_ENCRYPTION_KEY`. Revoke the agent on Pair Agent, or ask
-the assistant to disconnect, to end it; the next call can then connect with a new code. Unticking
-**Let assistants in**, turning Access off, or changing the team domain revokes every agent linked
-through the old team, since nothing could reach them any more. The link
-is per Cloudflare sign-in, so one adult who adds FamilyFi to more than one AI assistant shares one agent between them.
+The remote access port answers that hostname whatever Remote access publishes to devices, and there
+FamilyFi answers the MCP address (`/api/v1/mcp`) only; every other path, its own OAuth pages
+included, is 404. Each call must carry a valid `Cf-Access-Jwt-Assertion` (signed with the team's
+keys, issued by the team, for the AUD tag, unexpired), or it is refused with 403. FamilyFi links
+each Cloudflare identity once to the agent its code paired and keeps that agent's refresh token
+encrypted with `FAMILYFI_ENCRYPTION_KEY`. Revoke the agent on Pair Agent, or ask the assistant to
+disconnect, to end it; the next call can then connect with a new code. Choosing another option
+than Cloudflare Access, or changing the team domain, revokes every agent linked through the old
+team, since nothing could reach them any more. The link is per Cloudflare sign-in, so one adult who
+adds FamilyFi to more than one AI assistant shares one agent between them.
+
+**My domain** works the same way without Cloudflare: point an https address you publish (a reverse
+proxy, a port forward or Tailscale Funnel) at the remote access port, and choose **My domain** on
+Pair Agent. FamilyFi answers only the MCP address and its own OAuth sign-in there, and the assistant
+signs in with a Connect an agent code. A reverse proxy must pass the original `Host` or set
+`X-Forwarded-Host`.
 
 ## Database modes
 

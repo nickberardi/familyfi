@@ -259,99 +259,17 @@ describe("Cloudflare Access service tokens", () => {
     expect((await connection(request("/api/v1/connection", { auth: { cookie: "", csrf: "", token } }))).status).toBe(403);
   });
 
-  describe("letting assistants in", () => {
-    const ASSISTANT = { url: "https://mcp.example.com", teamDomain: "household", aud: "AB".repeat(32) };
-
-    it("keeps an own Cloudflare route's assistant address for administrators, normalised", async () => {
-      const auth = await adminAuth();
-      const created = await addRoute(auth, { url: "https://familyfi.example.com", transport: "cloudflare", serviceToken: TOKEN, assistant: ASSISTANT });
-      expect(created.response.status).toBe(201);
-      const expected = { url: "https://mcp.example.com", teamDomain: "household.cloudflareaccess.com", aud: "ab".repeat(32) };
-      expect(created.body.endpoint).toMatchObject({ assistant: expected });
-      const id = created.body.endpoint.id;
-      expect((await route(auth, id)).route).toMatchObject({ assistant: expected });
-
-      // Leaving it out keeps it; null clears it.
-      expect((await update(auth, id, { priority: 3 })).status).toBe(200);
-      expect((await route(auth, id)).route).toMatchObject({ assistant: expected });
-      expect((await update(auth, id, { assistant: null })).status).toBe(200);
-      expect((await route(auth, id)).route).not.toHaveProperty("assistant");
-
-      // Turning Access off lets assistants out with it.
-      expect((await update(auth, id, { assistant: ASSISTANT })).status).toBe(200);
-      expect((await update(auth, id, { edgeAuth: "none" })).status).toBe(200);
-      expect((await route(auth, id)).route).not.toHaveProperty("assistant");
-      expect(await prisma().connectionEndpoint.findUniqueOrThrow({ where: { id } })).toMatchObject({ assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null });
+  it("never puts Remote access for AI assistants in a phone's pairing claim or manifest", async () => {
+    const auth = await adminAuth();
+    const id = await protectedRoute(auth);
+    await prisma().household.update({
+      where: { id: "default" },
+      data: { assistantMode: "cloudflare", assistantUrl: "https://mcp.example.com", assistantTeamDomain: "household.cloudflareaccess.com", assistantAud: "ab".repeat(32) },
     });
-
-    it("refuses an assistant address on any other route, or one that is not an https hostname of its own", async () => {
-      const auth = await adminAuth();
-      for (const transport of ["lan", "tailscale"]) {
-        const refused = await addRoute(auth, { url: `https://${transport}.example.com`, transport, assistant: ASSISTANT });
-        expect(refused.response.status).toBe(409);
-        expect(refused.body.error?.code).toBe("access_unsupported");
-      }
-      const bad = [
-        { ...ASSISTANT, url: "http://mcp.example.com" },
-        { ...ASSISTANT, url: "https://mcp.example.com/api/v1/mcp" },
-        { ...ASSISTANT, url: "https://familyfi.example.com" },
-        { ...ASSISTANT, teamDomain: "evil.example.com" },
-        { ...ASSISTANT, aud: "not-a-tag" },
-      ];
-      for (const [index, assistant] of bad.entries()) {
-        const refused = await addRoute(auth, { url: "https://familyfi.example.com", transport: "cloudflare", assistant, priority: index });
-        expect(refused.response.status).toBe(400);
-      }
-      // Assistants come in beside Access, never instead of it.
-      const unprotected = await addRoute(auth, { url: "https://familyfi.example.com", transport: "cloudflare", assistant: ASSISTANT });
-      expect(unprotected.response.status).toBe(400);
-      expect(unprotected.body.error?.code).toBe("invalid_request");
-      // Switching the route away from Cloudflare while assistants are let in is refused too.
-      const created = await addRoute(auth, { url: "https://familyfi.example.com", transport: "cloudflare", serviceToken: TOKEN, assistant: ASSISTANT });
-      expect((await update(auth, created.body.endpoint.id, { transport: "lan" })).status).toBe(409);
-    });
-
-    it("revokes the agents linked through a team once no route lets assistants in through it", async () => {
-      const auth = await adminAuth();
-      const id = await protectedRoute(auth);
-      const link = async (subject: string) => {
-        const agent = await prisma().pairedDevice.create({ data: { displayName: subject, clientType: "agent", scope: "agent:rulesOnly" } });
-        const sealed = { refreshTokenCiphertext: new Uint8Array([1]), refreshTokenIv: new Uint8Array([1]), refreshTokenAuthTag: new Uint8Array([1]) };
-        await prisma().cloudflareAccessIdentity.create({ data: { teamDomain: "household.cloudflareaccess.com", subject, deviceId: agent.id, ...sealed } });
-        return agent.id;
-      };
-      const revoked = async (deviceId: string) => (await prisma().pairedDevice.findUniqueOrThrow({ where: { id: deviceId } })).revokedAt !== null;
-
-      expect((await update(auth, id, { assistant: ASSISTANT })).status).toBe(200);
-      const first = await link("person-1");
-      // A new AUD tag on the same team keeps every link.
-      expect((await update(auth, id, { assistant: { ...ASSISTANT, aud: "cd".repeat(32) } })).status).toBe(200);
-      expect(await revoked(first)).toBe(false);
-      // A new team domain ends them: nothing signed in through the old team can reach them now.
-      expect((await update(auth, id, { assistant: { ...ASSISTANT, teamDomain: "other" } })).status).toBe(200);
-      expect(await revoked(first)).toBe(true);
-      expect(await prisma().cloudflareAccessIdentity.count()).toBe(0);
-
-      // Clearing it, or turning Access off, ends them too.
-      expect((await update(auth, id, { assistant: ASSISTANT })).status).toBe(200);
-      const second = await link("person-2");
-      expect((await update(auth, id, { assistant: null })).status).toBe(200);
-      expect(await revoked(second)).toBe(true);
-      expect((await update(auth, id, { assistant: ASSISTANT })).status).toBe(200);
-      const third = await link("person-3");
-      expect((await update(auth, id, { edgeAuth: "none" })).status).toBe(200);
-      expect(await revoked(third)).toBe(true);
-    });
-
-    it("never puts the assistant address in a phone's pairing claim or manifest", async () => {
-      const auth = await adminAuth();
-      const id = await protectedRoute(auth);
-      expect((await update(auth, id, { assistant: ASSISTANT })).status).toBe(200);
-      const { payload, claimed, bearer } = await pairPhone(auth, id, "Kitchen iPhone");
-      for (const text of [JSON.stringify(payload), JSON.stringify(claimed), JSON.stringify(await verifiedPayload(claimed.manifest)), (await manifestFor(bearer)).raw]) {
-        expect(text).not.toContain("mcp.example.com");
-        expect(text).not.toContain("cloudflareaccess.com");
-      }
-    });
+    const { payload, claimed, bearer } = await pairPhone(auth, id, "Kitchen iPhone");
+    for (const text of [JSON.stringify(payload), JSON.stringify(claimed), JSON.stringify(await verifiedPayload(claimed.manifest)), (await manifestFor(bearer)).raw]) {
+      expect(text).not.toContain("mcp.example.com");
+      expect(text).not.toContain("cloudflareaccess.com");
+    }
   });
 });

@@ -3,9 +3,10 @@ import { isPersonDevice } from "@/lib/client-type";
 import { homeOrigin } from "@/lib/connection-routes";
 import { houseArea } from "@/lib/house-area";
 import type { SignedInSession } from "./auth";
-import { assertEndpoint, hasPendingPairing, isManagedRoute, endAssistantLinks, isUniqueViolation, publicEndpoint, signedEndpointManifest } from "./connection";
+import { assertEndpoint, hasPendingPairing, isManagedRoute, isUniqueViolation, publicEndpoint, signedEndpointManifest } from "./connection";
 import { prisma } from "./db";
-import { type Assistant, EdgeAuthError, assistantUpdate, edgeTokenUpdate, routeAssistant } from "./edge-auth";
+import { EdgeAuthError, edgeTokenUpdate } from "./edge-auth";
+import { assistantAddress } from "./assistant-access";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
 import { forgetRouteReached } from "./tunnel/remote-access";
@@ -19,23 +20,26 @@ import { currentHouseholdId } from "./household-context";
 
 const MANAGED = "This route follows FamilyFi's own tunnel. Change it from Remote access instead.";
 
-type Edge = { edgeAuth?: EdgeAuth; serviceToken?: { clientId: string; clientSecret: string }; assistant?: Assistant | null };
+type Edge = { edgeAuth?: EdgeAuth; serviceToken?: { clientId: string; clientSecret: string } };
 
 /**
- * A route as administrators see it: what phones are served (`publicEndpoint`), and its assistant
- * address when it has one. The assistant address is for Connect an agent only, so it never goes into
- * a phone's signed manifest.
+ * A route's address, refused when it is the hostname Remote access for AI assistants answers at: both
+ * reach the same remote-access port, which tells them apart by hostname.
  */
-function adminEndpoint(endpoint: Parameters<typeof publicEndpoint>[0] & Parameters<typeof routeAssistant>[0]) {
-  const assistant = routeAssistant(endpoint);
-  return { ...publicEndpoint(endpoint), ...(assistant ? { assistant } : {}) };
+async function checkedUrl(route: Parameters<typeof assertEndpoint>[0]): Promise<string> {
+  const url = assertedUrl(route);
+  const assistant = assistantAddress(await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } }));
+  if (assistant && new URL(url).host === assistant.host) {
+    throw new ApiError(400, "invalid_endpoint", "This hostname is where AI assistants reach FamilyFi, set on Pair Agent. Use a hostname of its own for devices.");
+  }
+  return url;
 }
 
 function endpointNotFound() {
   return new ApiError(404, "not_found", "Connection endpoint not found.");
 }
 
-function checkedUrl(route: Parameters<typeof assertEndpoint>[0]): string {
+function assertedUrl(route: Parameters<typeof assertEndpoint>[0]): string {
   try {
     return assertEndpoint(route);
   } catch (error) {
@@ -98,23 +102,22 @@ export async function setHomeUrl(raw: string | null): Promise<string | null> {
 
 export async function listEndpoints() {
   const endpoints = await prisma().connectionEndpoint.findMany({ where: { householdId: currentHouseholdId() }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }] });
-  return endpoints.map(adminEndpoint);
+  return endpoints.map(publicEndpoint);
 }
 
 export async function createEndpoint(
   input: { url: string; transport: ConnectionTransport; trustMode: ConnectionTrustMode; spkiSha256?: string; priority?: number; enabled?: boolean } & Edge,
 ) {
-  const { edgeAuth, serviceToken, assistant, ...route } = input;
-  const url = checkedUrl(route);
+  const { edgeAuth, serviceToken, ...route } = input;
+  const url = await checkedUrl(route);
   const edge = edgeUpdate(
     { kind: RouteKind.own, transport: route.transport, edgeAuth: EdgeAuth.none, edgeTokenCiphertext: null, edgeTokenIv: null, edgeTokenAuthTag: null, edgeTokenVersion: 0, edgeTokenRotatedAt: null },
     { edgeAuth, serviceToken },
   );
-  const assistantData = edgeErrors(() => assistantUpdate({ kind: RouteKind.own, transport: route.transport, url, edgeAuth: edge.data.edgeAuth ?? EdgeAuth.none, assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null }, assistant));
   try {
     // Routes created here are always the household's own; FamilyFi's tunnel routes come from Remote access.
-    const endpoint = await prisma().connectionEndpoint.create({ data: { ...route, ...edge.data, ...assistantData, url, kind: RouteKind.own } });
-    return adminEndpoint(endpoint);
+    const endpoint = await prisma().connectionEndpoint.create({ data: { ...route, ...edge.data, url, kind: RouteKind.own } });
+    return publicEndpoint(endpoint);
   } catch (error) {
     return endpointExists(error);
   }
@@ -127,25 +130,21 @@ export async function updateEndpoint(
   const current = await prisma().connectionEndpoint.findUnique({ where: { id } });
   if (!current) throw endpointNotFound();
   if (isManagedRoute(current)) throw new ApiError(409, "managed_route", MANAGED);
-  const { edgeAuth, serviceToken, assistant, ...changes } = input;
+  const { edgeAuth, serviceToken, ...changes } = input;
   const trustMode = changes.trustMode ?? current.trustMode;
   const transport = changes.transport ?? current.transport;
   const spkiSha256 = changes.spkiSha256 === undefined ? current.spkiSha256 : changes.spkiSha256;
-  const url = checkedUrl({ url: changes.url ?? current.url, transport, trustMode, spkiSha256 });
+  const url = await checkedUrl({ url: changes.url ?? current.url, transport, trustMode, spkiSha256 });
   const edge = edgeUpdate({ ...current, transport }, { edgeAuth, serviceToken });
-  // Assistants are let in beside Access: turning Access off lets them out too, unless this update names them.
-  const assistantData = edgeErrors(() => assistantUpdate({ ...current, transport, url, edgeAuth: edge.data.edgeAuth ?? current.edgeAuth }, edge.cleared && assistant === undefined ? null : assistant));
   try {
     const endpoint = await prisma().$transaction(async (db) => {
       // With Access off, nobody holds a token for this route any more.
       if (edge.cleared) await db.deviceEdgeToken.deleteMany({ where: { endpointId: id } });
       // Whatever showed the old route worked says nothing about the changed one.
-      const updated = await db.connectionEndpoint.update({ where: { id }, data: { ...changes, ...edge.data, ...assistantData, url, transport, trustMode, spkiSha256, ...NO_EVIDENCE } });
-      if (updated.cloudflareAccessTeamDomain !== current.cloudflareAccessTeamDomain) await endAssistantLinks(current.cloudflareAccessTeamDomain, db);
-      return updated;
+      return db.connectionEndpoint.update({ where: { id }, data: { ...changes, ...edge.data, url, transport, trustMode, spkiSha256, ...NO_EVIDENCE } });
     });
     forgetRouteReached();
-    return adminEndpoint(endpoint);
+    return publicEndpoint(endpoint);
   } catch (error) {
     return endpointExists(error);
   }
@@ -161,9 +160,7 @@ export async function deleteEndpoint(id: string) {
   // Deleting the published route leaves nothing published: remote access is Off.
   const deleted = await prisma().$transaction(async (db) => {
     await db.household.updateMany({ where: { id: currentHouseholdId(), remoteEndpointId: id }, data: { remoteEndpointId: null } });
-    const removed = await db.connectionEndpoint.deleteMany({ where: { id } });
-    await endAssistantLinks(current.cloudflareAccessTeamDomain, db);
-    return removed;
+    return db.connectionEndpoint.deleteMany({ where: { id } });
   });
   if (!deleted.count) throw endpointNotFound();
   forgetRouteReached();

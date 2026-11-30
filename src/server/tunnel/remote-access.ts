@@ -1,13 +1,14 @@
 import type { ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import type { Server } from "node:http";
+import type { IncomingHttpHeaders, Server } from "node:http";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 import path from "node:path";
 import { ConnectionTransport, ConnectionTrustMode, RouteKind, type ConnectionEndpoint } from "@prisma/client";
 import { ensureConnectionIdentity, isUniqueViolation } from "../connection";
-import { type Assistant, routeAssistant } from "../edge-auth";
+import { type AssistantAddress, assistantAddress } from "../assistant-access";
+import type { Assistant } from "../edge-auth";
 import { decryptSecret, encryptSecret } from "../crypto";
 import { prisma } from "../db";
 import { ApiError } from "../http";
@@ -28,7 +29,7 @@ import {
   type TunnelCredential,
 } from "./cloudflared";
 import { deleteTunnelDnsRecords } from "./cloudflare-dns";
-import { startPhoneGateway } from "./phone-gateway";
+import { type Admission, atAssistantAddress, startPhoneGateway } from "./phone-gateway";
 import { NO_EVIDENCE, checkRoute, reachabilityOf, type RouteReachability } from "./route-check";
 import { currentHouseholdId } from "../household-context";
 
@@ -73,7 +74,7 @@ type Runtime = {
   /** Counts switches, so a state read can tell that one happened while it read the database. */
   switches: number;
   /** The remote-access port's view of the published route, read at most every five seconds. */
-  routeCheck?: { at: number; route: Promise<OpenRoute | null> };
+  routeCheck?: { at: number; route: Promise<OpenPort | null> };
   /** When a request through the published route was last recorded. */
   reachedWrite?: { at: number; id: string };
 };
@@ -753,38 +754,58 @@ const ROUTE_CHECK_MS = 5_000;
 /** The check started when a route the household runs was last published, for tests to wait on. */
 let publishCheck: Promise<unknown> = Promise.resolve();
 
-/** A published route the remote-access port answers for, and its assistant hostname if it has one. */
-type OpenRoute = { id: string; assistantHost: string | null; assistant: Assistant | null };
+/**
+ * What the remote-access port answers for: the published route the household runs, enabled (its id, or
+ * null), and the hostname Remote access for AI assistants answers at (src/server/assistant-access.ts).
+ */
+type OpenPort = { routeId: string | null; assistant: AssistantAddress | null };
 
-/** The published route the household runs, enabled, read at most every five seconds. */
-function openRoute(now: number): Promise<OpenRoute | null> {
+/** What the remote-access port answers for, or null when it answers nothing; read at most every five seconds. */
+function openPort(now: number): Promise<OpenPort | null> {
   const cached = runtime.routeCheck;
   if (cached && now - cached.at < ROUTE_CHECK_MS) return cached.route;
-  const route = publishedRoute().then((published) => {
-    if (published?.kind !== RouteKind.own || !published.enabled) return null;
-    const assistant = routeAssistant(published);
-    return { id: published.id, assistantHost: assistant ? new URL(assistant.url).host : null, assistant };
+  const route = Promise.all([publishedRoute(), prisma().household.findUnique({ where: { id: currentHouseholdId() } })]).then(([published, household]) => {
+    const routeId = published?.kind === RouteKind.own && published.enabled ? published.id : null;
+    const assistant = household ? assistantAddress(household) : null;
+    return routeId || assistant ? { routeId, assistant } : null;
   });
   runtime.routeCheck = { at: now, route };
   return route;
 }
 
 /**
- * The assistant address of the route Remote access publishes, when that is an enabled route the
- * household runs with one set: the only place a Cloudflare Access JWT is read.
+ * The Cloudflare Access settings Remote access for AI assistants signs them in with, when that is its
+ * choice: the only place a Cloudflare Access JWT is read.
  */
 export async function publishedAssistant(): Promise<Assistant | null> {
-  // The gateway's own view of the route, read at most every five seconds and forgotten when it changes.
-  return (await openRoute(Date.now()))?.assistant ?? null;
+  // The gateway's own view, read at most every five seconds and forgotten when it changes.
+  return (await openPort(Date.now()))?.assistant?.access ?? null;
 }
 
 /**
  * Whether the remote-access port should answer: only while Remote access publishes a route the
- * household runs (a port forward, reverse proxy, Tailscale or its own tunnel). FamilyFi's own quick
- * and domain tunnels reach the gateway on loopback instead. Read at most every five seconds.
+ * household runs (a port forward, reverse proxy, Tailscale or its own tunnel), or Remote access for AI
+ * assistants has an address of its own. FamilyFi's own quick and domain tunnels reach the gateway on
+ * loopback instead. Read at most every five seconds.
  */
 export async function householdRoutePublished(now = Date.now()): Promise<boolean> {
-  return (await openRoute(now)) !== null;
+  return (await openPort(now)) !== null;
+}
+
+/**
+ * How the remote-access port lets a request in: at the assistant hostname (by Host, or the
+ * X-Forwarded-Host a reverse proxy sets) as an assistant, and anywhere else as a device on the
+ * published route, if there is one.
+ */
+export function admitAtPort(port: OpenPort, headers: IncomingHttpHeaders): Admission | null {
+  if (port.assistant) {
+    const forwarded = headers["x-forwarded-host"];
+    const forwardedHost = typeof forwarded === "string" ? forwarded.split(",")[0] : undefined;
+    if (atAssistantAddress(headers.host, port.assistant.host) || atAssistantAddress(forwardedHost, port.assistant.host)) {
+      return port.assistant.access ? "accessAssistant" : "assistant";
+    }
+  }
+  return port.routeId ? "devices" : null;
 }
 
 const REACHED_WRITE_MS = 60_000;
@@ -830,11 +851,11 @@ export async function startRemoteAccessPort(port: number) {
   const gateway = await startPhoneGateway(
     appPort(),
     { host: "0.0.0.0", port },
-    () => openRoute(Date.now()),
-    (route) => void noteRouteReached(route.id).catch(() => undefined),
-    (route) => route.assistantHost,
+    () => openPort(Date.now()),
+    (port) => void (port.routeId ? noteRouteReached(port.routeId).catch(() => undefined) : undefined),
+    admitAtPort,
   );
-  console.log(`Remote access port ${gateway.port} answers while a route the household runs is published.`);
+  console.log(`Remote access port ${gateway.port} answers while a route the household runs is published, or assistants have an address of their own.`);
   return gateway;
 }
 

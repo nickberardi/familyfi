@@ -146,13 +146,13 @@ export function routeChoice(route: Pick<ConnectionRoute, "kind" | "transport">):
 /**
  * Why an AI assistant (one in its maker's cloud, AI_ASSISTANTS_GUIDE) can't reach a published route, or null
  * when it can: a Tailscale route is on the household's own network, and Cloudflare Access turns away
- * anything without the phones' service token, which no agent ever holds, unless the route lets
- * assistants in at an address of their own.
+ * anything without the phones' service token, which no agent ever holds. Remote access for AI
+ * assistants on Pair Agent gives them an address of their own instead.
  */
-export function assistantBlocker(route: Pick<ConnectionRoute, "transport" | "edgeAuth" | "assistant"> | null): "tailscale" | "access" | null {
+export function assistantBlocker(route: Pick<ConnectionRoute, "transport" | "edgeAuth"> | null): "tailscale" | "access" | null {
   if (!route) return null;
   if (route.transport === "tailscale") return "tailscale";
-  return route.edgeAuth === "serviceToken" && !route.assistant ? "access" : null;
+  return route.edgeAuth === "serviceToken" ? "access" : null;
 }
 
 /** A team domain as FamilyFi stores it (`<team>.cloudflareaccess.com`), however it was typed. */
@@ -162,21 +162,17 @@ export function teamDomainOf(raw: string): string {
 }
 
 /**
- * Whether saving these assistant settings over the route's revokes the agents assistants connected
- * through it: letting assistants out, or another team, leaves them unreachable, so FamilyFi revokes them.
+ * Whether saving Remote access for AI assistants over what is saved revokes the agents assistants
+ * connected through Cloudflare Access: leaving it, or another team, leaves them unreachable, so FamilyFi
+ * revokes them.
  */
-export function endsAssistants(saved: ConnectionRoute["assistant"], next: { teamDomain: string } | null): boolean {
+export function endsAssistants(saved: { teamDomain: string } | null | undefined, next: { teamDomain: string } | null): boolean {
   if (!saved) return false;
   return !next || teamDomainOf(next.teamDomain) !== saved.teamDomain;
 }
 
-/** What to say before a change that disconnects the assistants connected through a route. */
+/** What to say before a change that disconnects the assistants connected through Cloudflare Access. */
 export const ENDS_ASSISTANTS = "Any AI assistant connected through it is disconnected, and needs a new pairing code to connect again.";
-
-/** The MCP address assistants use on a route that lets them in through Cloudflare Access, or null. */
-export function assistantMcpAddress(route: Pick<ConnectionRoute, "assistant"> | null): string | null {
-  return route?.assistant ? `${route.assistant.url.replace(/\/+$/, "")}/api/v1/mcp` : null;
-}
 
 /** What Connect an agent says when an assistant in its own cloud can't get through the published route. */
 export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title: string; body: string } {
@@ -186,7 +182,7 @@ export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title
     body:
       blocker === "tailscale"
         ? "They connect from the internet, not from your tailnet. An AI agent on a computer at home can still connect."
-        : "Cloudflare Access lets in only your paired phones. Edit this route in Remote access and tick Let assistants in, or connect an AI agent on a computer at home.",
+        : "Cloudflare Access lets in only your paired phones. Choose an address for assistants under Remote access for AI assistants on Pair Agent, or connect an AI agent on a computer at home.",
   };
 }
 

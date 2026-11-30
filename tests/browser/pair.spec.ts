@@ -427,40 +427,10 @@ test("publishes your own Cloudflare Tunnel, puts it behind Access, and tracks a 
     await page.reload();
     await expect(page.getByTestId("saved-route").getByTestId("access-rollout")).not.toContainText(phone);
 
-    // Let assistants in: a second hostname behind its own Cloudflare Access application, saved with the route.
-    const assistantHost = `mcp-${stamp}.example.com`;
-    await page.getByTestId("saved-route").getByRole("button", { name: "Edit" }).click();
-    const assistants = advanced.getByTestId("let-assistants-in");
-    await assistants.getByLabel("Let assistants in").check();
-    await expect(advanced.getByRole("button", { name: "Use this address" })).toBeDisabled();
-    await assistants.getByLabel("Assistant address").fill(`https://${assistantHost}`);
-    await assistants.getByLabel("Team domain").fill("household");
-    await assistants.getByLabel("AUD tag").fill("a".repeat(64));
-    await expect(assistants.getByRole("link", { name: "How to set it up" })).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access");
-    await shot(page, "cloudflare-let-assistants-in");
-    await advanced.getByRole("button", { name: "Use this address" }).click();
-    await expect(page.getByTestId("saved-route").getByTestId("access-assistants")).toContainText(assistantHost);
-    const listed = (await (await page.request.get("/api/v1/connection/endpoints")).json()) as { endpoints: { url: string; assistant?: object }[] };
-    expect(listed.endpoints.find((item) => item.url === url)?.assistant).toEqual({ url: `https://${assistantHost}`, teamDomain: "household.cloudflareaccess.com", aud: "a".repeat(64) });
-
-    // Another team domain disconnects the assistants connected through the old one, so it asks first.
-    await page.getByTestId("saved-route").getByRole("button", { name: "Edit" }).click();
-    await assistants.getByLabel("Team domain").fill("https://HOUSEHOLD.cloudflareaccess.com/");
-    await advanced.getByRole("button", { name: "Use this address" }).click();
-    await expect(page.getByTestId("saved-route").getByTestId("access-assistants")).toContainText(assistantHost);
-    expect(asked.filter((question) => question.includes("needs a new pairing code"))).toEqual([]);
-    await page.getByTestId("saved-route").getByRole("button", { name: "Edit" }).click();
-    await assistants.getByLabel("Team domain").fill("other");
-    await advanced.getByRole("button", { name: "Use this address" }).click();
-    await expect(page.getByTestId("saved-route").getByTestId("access-assistants")).toContainText(assistantHost);
-    expect(asked.pop()).toMatch(/^Change the team domain\? Any AI assistant connected through it is disconnected/);
-
-    // Turning Access off lets assistants out with it, and says so.
+    // Turning Access off says what to remove in Cloudflare too.
     await page.getByTestId("saved-route").getByRole("button", { name: "Turn off Access" }).click();
     await expect(page.getByTestId("saved-route")).toContainText("No Cloudflare Access");
-    expect(asked.pop()).toContain("Assistants are no longer let in: Any AI assistant connected through it is disconnected");
-    const after = (await (await page.request.get("/api/v1/connection/endpoints")).json()) as { endpoints: { url: string; assistant?: object }[] };
-    expect(after.endpoints.find((item) => item.url === url)).not.toHaveProperty("assistant");
+    expect(asked.pop()).toContain("Phones stop sending the token");
     await page.request.delete(`/api/v1/paired/devices/${claimed.device.id}?remove=true`, { headers: await csrf(page) });
   } finally {
     await cleanUp(page, [url]);
@@ -695,6 +665,52 @@ test("asks the recovery admin to sign in as themselves to connect an agent", { t
   await shot(page, "agent-recovery");
 });
 
+test("Pair Agent sets how AI assistants reach FamilyFi, apart from the devices' remote access", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page, "nick");
+  const asked: string[] = [];
+  await answerConfirms(page, (question) => asked.push(question));
+  const card = page.getByTestId("assistant-access");
+  const segment = (label: string) => card.getByRole("group").getByRole("button", { name: label, exact: true });
+  const choose = (label: string) => segment(label).click();
+  try {
+    await page.goto("/pair-agent");
+    // The devices' route is the default, and nothing has reached it yet.
+    await expect(segment("Same as devices")).toHaveAttribute("aria-pressed", "true");
+    await expect(card.getByTestId("assistant-status")).toHaveText("Not reached yet");
+
+    // My domain: an address of their own, saved with its form, which then gives the MCP address.
+    await choose("My domain");
+    await card.getByLabel("Assistant address").fill("https://agents.example.net/");
+    await card.getByRole("button", { name: "Save" }).click();
+    await expect(card.getByTestId("assistant-mcp-address")).toContainText("https://agents.example.net/api/v1/mcp");
+    await shot(page, "assistant-access-my-domain");
+    // A bad address says why, and keeps what was saved.
+    await card.getByLabel("Assistant address").fill("http://agents.example.net");
+    await card.getByRole("button", { name: "Save" }).click();
+    await expect(card).toContainText("must be an https address");
+
+    // Cloudflare Access: the address, team domain and AUD tag, normalised as saved.
+    await choose("Cloudflare Access");
+    await card.getByLabel("Assistant address").fill("https://mcp.example.net");
+    await card.getByLabel("Team domain").fill("household");
+    await card.getByLabel("AUD tag").fill("A".repeat(64));
+    await card.getByRole("button", { name: "Save" }).click();
+    await expect(card.getByTestId("assistant-mcp-address")).toContainText("https://mcp.example.net/api/v1/mcp");
+    await expect(card.getByLabel("Team domain")).toHaveValue("household.cloudflareaccess.com");
+    await shot(page, "assistant-access-cloudflare");
+
+    // Leaving Cloudflare Access disconnects the assistants it signed in, so it asks first.
+    await choose("Off");
+    await expect(segment("Off")).toHaveAttribute("aria-pressed", "true");
+    await expect(card.getByTestId("assistant-status")).toHaveText("Off");
+    expect(asked.pop()).toMatch(/^Stop using Cloudflare Access\? Any AI assistant connected through it is disconnected/);
+    await page.reload();
+    await expect(segment("Off")).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    await page.request.put("/api/v1/connection/assistant", { data: { mode: "devices" }, headers: await csrf(page) });
+  }
+});
+
 test("Pair Agent lists the agents connected, Pair Device leaves them out, and each removes only its own revoked", { tag: "@desktop" }, async ({ page }) => {
   // An agent acts as whoever connects it, never the recovery admin.
   await signIn(page, "nick");
@@ -866,7 +882,10 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   const published = "https://home.example.net";
   let remote = true;
   let transport = "cloudflare";
-  let access: { kind: string; edgeAuth: string; edgeTokenVersion: number | null; assistant?: object } = { kind: "domain", edgeAuth: "none", edgeTokenVersion: null };
+  let access: { kind: string; edgeAuth: string; edgeTokenVersion: number | null } = { kind: "domain", edgeAuth: "none", edgeTokenVersion: null };
+  let assistant: { mode: string; url: string | null; teamDomain: string | null; aud: string | null; reachedAt: null } = { mode: "devices", url: null, teamDomain: null, aud: null, reachedAt: null };
+  // Stands in for Remote access for AI assistants, which its own test changes for real.
+  await page.route("**/api/v1/connection/assistant", (route) => (route.request().method() === "GET" ? route.fulfill({ json: { assistant } }) : route.fallback()));
   // Stands in for remote access publishing a route; the test server runs none.
   await page.route("**/api/v1/connection/tunnel", (route) =>
     route.request().method() === "GET"
@@ -931,10 +950,11 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
   await sheet.getByRole("button", { name: "Show prompt" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Cloudflare Access");
-  await expect(page.getByTestId("agent-mcp")).toContainText("Let assistants in");
+  await expect(page.getByTestId("agent-mcp")).toContainText("Remote access for AI assistants");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
   await expect(page.getByTestId("agent-assistant-guide")).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access");
-  access = { ...access, assistant: { url: "https://mcp.example.net", teamDomain: "household.cloudflareaccess.com", aud: "a".repeat(64) } };
+  // Assistants at a hostname of their own behind their own Access application get through.
+  assistant = { mode: "cloudflare", url: "https://mcp.example.net", teamDomain: "household.cloudflareaccess.com", aud: "a".repeat(64), reachedAt: null };
   await page.goto("/pair-agent");
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Read only", exact: true }).click();
@@ -943,6 +963,25 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await expect(page.getByTestId("agent-mcp-address")).toContainText("https://mcp.example.net/api/v1/mcp");
   await expect(page.getByTestId("agent-assistant-guide")).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access");
   await shot(page, "agent-mcp-access");
+  // An address the household publishes for assistants works whatever devices use, even with remote access off.
+  assistant = { mode: "myDomain", url: "https://agents.example.net", teamDomain: null, aud: null, reachedAt: null };
+  remote = false;
+  await page.goto("/pair-agent");
+  await connectAgent(page);
+  await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
+  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await expect(page.getByTestId("agent-mcp")).toContainText("when FamilyFi asks for a pairing code");
+  await expect(page.getByTestId("agent-mcp-address")).toContainText("https://agents.example.net/api/v1/mcp");
+  // Off offers no address at all.
+  assistant = { ...assistant, mode: "off" };
+  remote = true;
+  await page.goto("/pair-agent");
+  await connectAgent(page);
+  await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
+  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await expect(page.getByTestId("agent-mcp")).toContainText("Remote access for AI assistants is off");
+  await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
+  assistant = { mode: "devices", url: null, teamDomain: null, aud: null, reachedAt: null };
   access = { kind: "domain", edgeAuth: "none", edgeTokenVersion: null };
 
   // A Tailscale route is on the household's own network, out of an assistant's reach.

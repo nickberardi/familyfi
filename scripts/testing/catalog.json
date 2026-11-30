@@ -724,6 +724,11 @@
         "groups"
       ]
     },
+    "tests/integration/assistant-access.test.ts": {
+      "categories": [
+        "trust"
+      ]
+    },
     "tests/integration/edge-auth.test.ts": {
       "categories": [
         "trust"

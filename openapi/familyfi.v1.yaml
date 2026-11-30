@@ -31,7 +31,8 @@ info:
     A server in demo mode (the hosted public demo, where every visitor shares one
     household) refuses configuration writes with 403 `demo_locked`: household and
     UniFi settings, accounts and passwords, the household's and groups' resolvers,
-    connection routes and their certificate pins, remote access, and a phone's alert registration. Groups, rules, pauses, devices and pairing
+    connection routes and their certificate pins, remote access (for devices and for AI
+    assistants), and a phone's alert registration. Groups, rules, pauses, devices and pairing
     work as usual.
   license:
     name: Business Source License 1.1
@@ -2966,6 +2967,51 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /api/v1/connection/assistant:
+    get:
+      operationId: getAssistantAccess
+      tags: [Connection]
+      summary: How AI assistants reach FamilyFi from the internet
+      description: |
+        Remote access for AI assistants (Pair Agent in the web app), kept apart from the route Remote
+        access publishes to devices. `reachedAt` is the last MCP call an assistant made from outside,
+        on whichever address. Added in API 2.2.0.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      responses:
+        "200": { description: Remote access for AI assistants, content: { application/json: { schema: { $ref: "#/components/schemas/AssistantAccessResponse" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setAssistantAccess
+      tags: [Connection]
+      summary: Choose how AI assistants reach FamilyFi from the internet
+      description: |
+        `off` and `devices` need nothing else, and keep the saved address and Access settings for the
+        next time an address is chosen. `myDomain` needs `url`, and `cloudflare` needs `url`,
+        `teamDomain` and `aud` (400 `invalid_request` otherwise). The address is an https origin with
+        no path, on a hostname no route the household runs uses. Leaving `cloudflare`, or changing its
+        team domain, revokes the agents linked through the old team. A new address starts with
+        `reachedAt` null. 403 `demo_locked` in the demo. Added in API 2.2.0.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mode]
+              properties:
+                mode: { $ref: "#/components/schemas/AssistantMode" }
+                url: { type: string, maxLength: 2048, description: "An https address with no path, such as https://mcp.example.com." }
+                teamDomain: { type: string, maxLength: 253, description: "The Cloudflare Zero Trust team: a bare team name, `<team>.cloudflareaccess.com` or its https address." }
+                aud: { type: string, maxLength: 128, description: "The Cloudflare Access application's Application Audience (AUD) tag, 64 hex characters." }
+      responses:
+        "200": { description: Remote access for AI assistants, content: { application/json: { schema: { $ref: "#/components/schemas/AssistantAccessResponse" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /api/v1/connection/pins:
     post:
       operationId: computeConnectionPin
@@ -3267,8 +3313,9 @@ paths:
         ended one, the answer is 401 with `WWW-Authenticate: Bearer resource_metadata=...`, which
         starts the client's OAuth sign-in. A bearer that is not an agent's is 403 `agent_required`.
 
-        At the published route's assistant address (`RouteAssistant`), Cloudflare Access signs the
-        assistant in instead (Managed OAuth), and this is the only path served there (GET still answers 405). The
+        At the assistant address behind Cloudflare Access (`AssistantAccess` with `mode: cloudflare`),
+        Cloudflare Access signs the assistant in instead (Managed OAuth), and this is the only path
+        served there (GET still answers 405). The
         `Cf-Access-Jwt-Assertion` header is the whole sign-in: `Authorization` is ignored, a missing
         or invalid JWT is 403 `cloudflare_access_invalid`, and the answer is never 401. A Cloudflare identity
         (team and `sub`) not yet linked sees the `connect` tool, which takes a Connect an agent code
@@ -3899,23 +3946,34 @@ components:
         spkiSha256: { type: [string, "null"] }
         priority: { type: integer, minimum: 0 }
         enabled: { type: boolean }
-        assistant:
-          $ref: "#/components/schemas/RouteAssistant"
-          description: "Where AI assistants reach the MCP address on this route, through Cloudflare Access. In the endpoints list for administrators only, and only when set; never in a pairing claim or signed manifest. Servers before API 2.2.0 leave it out."
-    RouteAssistant:
+    AssistantMode:
+      type: string
+      x-extensible-enum: ["off", devices, myDomain, cloudflare]
+      description: |
+        How AI assistants reach the MCP address from the internet: `off`; `devices`, the route Remote
+        access publishes to devices (the default); `myDomain`, an https address the household publishes
+        itself, pointed at the remote access port, which answers there with the MCP address and its
+        OAuth sign-in only; or `cloudflare`, a hostname on the household's own Cloudflare Tunnel,
+        pointed at the same port, behind its own Cloudflare Access application with Managed OAuth,
+        where only the MCP address is served and Cloudflare's JWT (`Cf-Access-Jwt-Assertion`) is
+        checked against the team's keys, `https://<teamDomain>` as issuer, and `aud`.
+    AssistantAccessResponse:
       type: object
       additionalProperties: false
-      required: [url, teamDomain, aud]
-      description: |
-        An `own` `cloudflare` route's assistant address: a second hostname on the household's tunnel,
-        pointed at the same remote access port, behind its own Cloudflare Access application with
-        Managed OAuth. There, Cloudflare signs the assistant in and FamilyFi checks the JWT it forwards
-        (`Cf-Access-Jwt-Assertion`) against the team's keys, `https://<teamDomain>` as issuer, and
-        `aud`. None of the three is a secret. Added in API 2.2.0.
+      required: [assistant]
       properties:
-        url: { type: string, format: uri, description: "An https address with no path, on a different hostname from the route's own, such as https://mcp.example.com." }
-        teamDomain: { type: string, description: "The Cloudflare Zero Trust team domain, `<team>.cloudflareaccess.com`. A bare team name or its https address is accepted on write and stored this way." }
-        aud: { type: string, pattern: "^[0-9a-f]{64}$", description: "The Cloudflare Access application's Application Audience (AUD) tag, lower-case on read." }
+        assistant: { $ref: "#/components/schemas/AssistantAccess" }
+    AssistantAccess:
+      type: object
+      additionalProperties: false
+      required: [mode, url, teamDomain, aud, reachedAt]
+      description: Remote access for AI assistants. None of these is a secret, and phones are never told any of them. Added in API 2.2.0.
+      properties:
+        mode: { $ref: "#/components/schemas/AssistantMode" }
+        url: { type: [string, "null"], format: uri, description: "The assistant address, an https origin; kept while another mode is chosen." }
+        teamDomain: { type: [string, "null"], description: "The Cloudflare Zero Trust team domain, `<team>.cloudflareaccess.com`." }
+        aud: { type: [string, "null"], pattern: "^[0-9a-f]{64}$", description: "The Cloudflare Access application's AUD tag, lower-case." }
+        reachedAt: { type: [string, "null"], format: date-time, description: "The last MCP call an assistant made from outside; null until one does, and again after the address changes." }
     ConnectionEndpointWrite:
       type: object
       additionalProperties: false
@@ -3937,9 +3995,6 @@ components:
           properties:
             clientId: { type: string, minLength: 1, maxLength: 512 }
             clientSecret: { type: string, minLength: 1, maxLength: 512 }
-        assistant:
-          oneOf: [{ $ref: "#/components/schemas/RouteAssistant" }, { type: "null" }]
-          description: "Lets AI assistants reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`), and only with `edgeAuth: serviceToken` (400 `invalid_request`); `null` clears it, and leaving it out keeps it. Clearing it, or changing its team domain, revokes the agents linked through the old team. Added in API 2.2.0."
     ConnectionEndpointUpdate:
       type: object
       additionalProperties: false
@@ -3961,9 +4016,6 @@ components:
           properties:
             clientId: { type: string, minLength: 1, maxLength: 512 }
             clientSecret: { type: string, minLength: 1, maxLength: 512 }
-        assistant:
-          oneOf: [{ $ref: "#/components/schemas/RouteAssistant" }, { type: "null" }]
-          description: "Lets AI assistants reach the MCP address at a second hostname behind Cloudflare Access (Managed OAuth). Only an `own` `cloudflare` route may have one (409 `access_unsupported`), and only with `edgeAuth: serviceToken` (400 `invalid_request`); `null` clears it, and leaving it out keeps it. Clearing it, or changing its team domain, revokes the agents linked through the old team. Added in API 2.2.0."
     RemoteAccess:
       type: object
       additionalProperties: false

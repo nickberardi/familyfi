@@ -7,7 +7,6 @@ import { apiErrorNotice, type ErrorNotice } from "@/lib/api-client";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import {
   CLOUDFLARE_AUTOMATIC_GUIDE,
-  ENDS_ASSISTANTS,
   MY_DOMAIN_GUIDE,
   OWN_TRANSPORT,
   TAILSCALE_GUIDE,
@@ -156,9 +155,7 @@ export function RemoteAccessCard({
   async function turnOffAccess(route: ConnectionRoute) {
     const go = await askConfirm({
       title: "Turn off Cloudflare Access for this route?",
-      message: route.assistant
-        ? `Phones stop sending the token, so remove the phones' Access application in Cloudflare too, or it turns them away. Assistants are no longer let in: ${ENDS_ASSISTANTS} Remove their Access application and hostname too, since nothing answers there any more.`
-        : "Phones stop sending the token, so remove the Access application in Cloudflare too, or it turns them away.",
+      message: "Phones stop sending the token, so remove the Access application in Cloudflare too, or it turns them away.",
       confirmLabel: "Turn off Access",
       destructive: true,
     });
@@ -166,7 +163,7 @@ export function RemoteAccessCard({
     setBusy(true);
     setError(null);
     try {
-      await api(`/api/v1/connection/endpoints/${route.id}`, { method: "PUT", body: JSON.stringify({ edgeAuth: "none", ...(route.assistant ? { assistant: null } : {}) }) });
+      await api(`/api/v1/connection/endpoints/${route.id}`, { method: "PUT", body: JSON.stringify({ edgeAuth: "none" }) });
     } catch (caught) {
       setError(apiErrorNotice(caught, "Could not turn off Cloudflare Access."));
     } finally {
@@ -544,11 +541,6 @@ function AccessLine({ route, phones }: { route: ConnectionRoute; phones: PairedP
       <span data-testid="access-rollout" className={rollout.done ? undefined : "font-semibold text-[var(--ff-paused)]"}>
         {rollout.text}
       </span>
-      {route.assistant ? (
-        <span data-testid="access-assistants">
-          Assistants: <span className="font-mono break-all">{new URL(route.assistant.url).host}</span>
-        </span>
-      ) : null}
     </span>
   );
 }

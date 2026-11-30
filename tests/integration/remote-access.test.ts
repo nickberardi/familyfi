@@ -335,6 +335,9 @@ describe("remote access", () => {
     expect(await open()).toBe(true);
     expect((await put({ mode: "off" })).status).toBe(200);
     expect(await open()).toBe(false);
+    // An address of their own for AI assistants opens it too.
+    await prisma().household.update({ where: { id: "default" }, data: { assistantMode: "myDomain", assistantUrl: "https://agents.example.com" } });
+    expect(await open()).toBe(true);
   });
 
   it("serves the phone gateway on the remote access port once a household route is published", async () => {
@@ -367,7 +370,7 @@ describe("remote access", () => {
     }
   });
 
-  it("serves only the MCP address at the published route's assistant hostname, marked for the app", async () => {
+  it("answers assistants at their own hostname whatever devices publish, and only the MCP address there", async () => {
     const seen: (string | undefined)[] = [];
     const app = createServer((req, res) => {
       seen.push(req.headers["x-familyfi-assistant"] as string | undefined);
@@ -377,27 +380,52 @@ describe("remote access", () => {
     const savedPort = process.env.PORT;
     process.env.PORT = String((app.address() as AddressInfo).port);
     const gateway = await startRemoteAccessPort(0);
-    const send = (method: string, path: string, host: string) =>
+    const send = (method: string, path: string, headers: Record<string, string>) =>
       new Promise<number | "closed">((resolve) => {
-        const req = httpRequest({ host: "127.0.0.1", port: gateway.port, method, path, headers: { host } }, (res) => {
+        const req = httpRequest({ host: "127.0.0.1", port: gateway.port, method, path, headers }, (res) => {
           res.resume();
           res.on("end", () => resolve(res.statusCode ?? 0));
         });
         req.on("error", () => resolve("closed"));
         req.end();
       });
+    const assistant = (data: object) => prisma().household.update({ where: { id: "default" }, data });
     try {
-      const route = await prisma().connectionEndpoint.create({
-        data: { url: "https://home.example.com", transport: "cloudflare", trustMode: "system", enabled: false, assistantUrl: "https://mcp.example.com", cloudflareAccessTeamDomain: "household.cloudflareaccess.com", cloudflareAccessAud: "a".repeat(64) },
-      });
+      // Cloudflare Access: nothing is published to devices, yet the assistant's hostname answers, marked.
+      await assistant({ assistantMode: "cloudflare", assistantUrl: "https://mcp.example.com", assistantTeamDomain: "household.cloudflareaccess.com", assistantAud: "a".repeat(64) });
+      resetRouteCheckForTests();
+      expect(await send("GET", "/api/v1/groups", { host: "home.example.com" })).toBe("closed");
+      expect(await send("GET", "/api/v1/groups", { host: "mcp.example.com" })).toBe(404);
+      expect(await send("GET", "/api/v1/oauth/authorize", { host: "mcp.example.com" })).toBe(404);
+      expect(seen).toEqual([]);
+      expect(await send("POST", "/api/v1/mcp", { host: "mcp.example.com" })).toBe(200);
+      expect(seen).toEqual(["1"]);
+
+      // My domain: the MCP address and FamilyFi's own OAuth sign-in, unmarked, also behind a reverse proxy.
+      await assistant({ assistantMode: "myDomain", assistantUrl: "https://agents.example.com" });
+      resetRouteCheckForTests();
+      expect(await send("POST", "/api/v1/mcp", { host: "agents.example.com" })).toBe(200);
+      expect(await send("GET", "/api/v1/oauth/authorize?client_id=x", { host: "127.0.0.1", "x-forwarded-host": "agents.example.com" })).toBe(200);
+      expect(await send("GET", "/.well-known/oauth-protected-resource/api/v1/mcp", { host: "agents.example.com" })).toBe(200);
+      expect(await send("GET", "/api/v1/groups", { host: "agents.example.com" })).toBe(404);
+      expect(await send("GET", "/", { host: "agents.example.com" })).toBe(404);
+      expect(await send("POST", "/api/v1/mcp", { host: "mcp.example.com" })).toBe("closed");
+      expect(seen).toEqual(["1", undefined, undefined, undefined]);
+
+      // With a route published, every other hostname is a device's again.
+      const route = await ownRoute("https://home.example.com", "cloudflare", false);
       expect((await put({ mode: "named", endpointId: route.id })).status).toBe(200);
       resetRouteCheckForTests();
-      expect(await send("GET", "/api/v1/groups", "mcp.example.com")).toBe(404);
-      expect(seen).toEqual([]);
-      expect(await send("POST", "/api/v1/mcp", "mcp.example.com")).toBe(200);
-      expect(seen).toEqual(["1"]);
-      expect(await send("GET", "/api/v1/groups", "home.example.com")).toBe(200);
-      expect(seen).toEqual(["1", undefined]);
+      expect(await send("GET", "/api/v1/groups", { host: "home.example.com" })).toBe(200);
+      expect(await send("GET", "/api/v1/groups", { host: "agents.example.com" })).toBe(404);
+
+      // Off: the port answers devices only, and shuts once they are off too.
+      await assistant({ assistantMode: "off" });
+      resetRouteCheckForTests();
+      expect(await send("GET", "/api/v1/groups", { host: "agents.example.com" })).toBe(200);
+      expect((await put({ mode: "off" })).status).toBe(200);
+      resetRouteCheckForTests();
+      expect(await send("POST", "/api/v1/mcp", { host: "agents.example.com" })).toBe("closed");
     } finally {
       if (savedPort === undefined) delete process.env.PORT;
       else process.env.PORT = savedPort;
