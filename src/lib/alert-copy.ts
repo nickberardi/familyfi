@@ -62,12 +62,12 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
     }
     case "me.protection": {
       const { p } = data as Partial<MePhoneData>;
-      const phone = text(p) ?? "a child's phone";
+      const phone = text(p) ?? "a FamilyFi Me phone";
       return { title: `Screen Time is off on ${phone}`, body: "Allow FamilyFi Me in Screen Time on that phone so it can block apps." };
     }
     case "me.quiet": {
       const { p } = data as Partial<MePhoneData>;
-      const phone = text(p) ?? "A child's phone";
+      const phone = text(p) ?? "A FamilyFi Me phone";
       return { title: `${phone} isn't checking in`, body: "It hasn't reached FamilyFi for a day. It may be off or offline." };
     }
     case "gateway.changed": {
@@ -136,7 +136,7 @@ export const ALERTS_CARD_COPY = {
   title: "Alerts",
   switchLabel: "Send alerts to the FamilyFi app",
   description:
-    "Tells the FamilyFi app on your devices about your children's asks and phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.",
+    "Tells the FamilyFi app on your devices about asks for more time and FamilyFi Me phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.",
   disclosureTitle: "What leaves your home",
   disclosure: [
     "Alerts go through FamilyFi's push relay, which hands them to Apple or Google.",

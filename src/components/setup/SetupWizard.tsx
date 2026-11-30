@@ -346,7 +346,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
             Add your household
           </h2>
           <p className={BODY}>
-            Adults can be made admins later in Settings. Teens and children get rules and schedules; they never sign
+            Adults can be made admins later in Settings. People set as Teen or Child get rules and schedules, and never sign
             in to FamilyFi.
           </p>
           {people.length ? (

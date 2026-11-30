@@ -52,7 +52,7 @@ describe("alert registration", () => {
   });
 
   it("names every kind of alert in the Alerts screen's intro", () => {
-    expect(ALERTS_SCREEN_COPY.intro).toBe("Get an alert on this device about your children's asks and phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.");
+    expect(ALERTS_SCREEN_COPY.intro).toBe("Get an alert on this device about asks for more time and FamilyFi Me phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.");
   });
 
   it("opens new devices in Unassigned and gateway trouble on Sync", () => {
