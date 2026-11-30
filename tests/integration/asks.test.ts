@@ -16,6 +16,7 @@ import { POST as rulePauseRoute } from "@/app/api/v1/rules/[id]/pause/route";
 import { GET as oneGroup } from "@/app/api/v1/groups/[id]/route";
 import { POST as unblockRoute } from "@/app/api/v1/groups/[id]/unblock/route";
 import { PUT as putHousehold } from "@/app/api/v1/settings/household/route";
+import { PUT as putPush } from "@/app/api/v1/paired/devices/[id]/push/route";
 import { GET as sessionRoute } from "@/app/api/v1/auth/session/route";
 import type { Group, GroupAsk } from "@/lib/types";
 import { registerPush } from "@/server/alerts/registrations";
@@ -517,6 +518,72 @@ describe("asking for more time", () => {
     await liftGroupRule(await adminSession(), "resume", { groupId: emma.id, ruleId: "internet" }, { askId: waiting.id });
     expect((await readGroup(admin, emma.id)).ask).toMatchObject({ state: "yes", by: { name: "Recovery admin" } });
     expect((await readGroup(child, emma.id)).ask).toMatchObject({ state: "yes", by: null });
+  });
+
+  describe("telling the child's phone the answer", () => {
+    let phone: string;
+    const key = () => randomBytes(32).toString("base64");
+    const told = async () => (await prisma().alertEvent.findMany({ where: { kind: "ask.answered" }, orderBy: { createdAt: "asc" } })).map((event) => [event.deviceId, event.detail]);
+
+    beforeEach(async () => {
+      await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
+      phone = (await prisma().pairedDevice.findFirstOrThrow({ where: { clientType: "me" } })).id;
+      // FamilyFi Me registers its own alerts, and keeps only its own kind.
+      const registered = await putPush(
+        request(`/api/v1/paired/devices/${phone}/push`, { method: "PUT", auth: child, headers: json, body: JSON.stringify({ platform: "ios", channel: "release", token: "t", key: key(), format: 1, kinds: ["ask.answered", "ask.new"] }) }),
+        groupParams(phone),
+      );
+      expect(registered.status).toBe(200);
+      expect(((await registered.json()) as { alerts: { kinds: Record<string, boolean> } }).alerts.kinds).toEqual({ "ask.answered": true });
+    });
+
+    it("keeps the parent's app from registering for it", async () => {
+      const parent = (await pairPhone(admin)).device.id;
+      const choices = await registerPush({ deviceId: parent }, parent, { platform: "ios", channel: "release", token: "p", key: key(), format: 1, kinds: ["ask.answered", "ask.new"] });
+      expect(choices.kinds).toEqual({ "ask.new": true });
+    });
+
+    it("tells a yes by the ask's id once, naming the parent", async () => {
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+      expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(200);
+      expect(await told()).toEqual([[phone, { a: "yes", b: "Household admin" }]]);
+      expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(409);
+      expect(await told()).toHaveLength(1);
+    });
+
+    it("tells a Not now, and a yes any write gives, with the Thing's name", async () => {
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+      await decline(admin, emma.id, waiting.id);
+      expect(await told()).toEqual([[phone, { a: "no", b: "Household admin" }]]);
+
+      const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
+      await verb(pauseRoute, "pause", admin, tv.id, "internet");
+      await ask(child, tv.id, { about: "pause" });
+      expect((await unblockRoute(post(`/api/v1/groups/${tv.id}/unblock`, admin, {}), groupParams(tv.id))).status).toBe(200);
+      expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin", t: "TV" }]);
+    });
+
+    it("names no one for the recovery account, and tells nothing for a yes whose write failed", async () => {
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+      // The yes is taken, then its write is refused: the ask waits again, and the child hears nothing.
+      await expect(liftGroupRule(await adminSession(), "resume", { groupId: emma.id, ruleId: "internet" }, { askId: waiting.id, until: "not a time" })).rejects.toThrow();
+      expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe("waiting");
+      expect(await told()).toEqual([]);
+      await liftGroupRule(await adminSession(), "resume", { groupId: emma.id, ruleId: "internet" }, { askId: waiting.id });
+      expect(await told()).toEqual([[phone, { a: "yes" }]]);
+    });
+
+    it("refuses another device's registration", async () => {
+      const parent = (await pairPhone(admin)).device.id;
+      const other = await putPush(
+        request(`/api/v1/paired/devices/${parent}/push`, { method: "PUT", auth: child, headers: json, body: JSON.stringify({ platform: "ios", channel: "release", token: "t", key: key(), format: 1, kinds: ["ask.answered"] }) }),
+        groupParams(parent),
+      );
+      expect(other.status).toBe(403);
+    });
   });
 
   it("answers by id only for a parent, and only while the window it asks about is on", async () => {

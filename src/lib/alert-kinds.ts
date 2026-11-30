@@ -17,9 +17,21 @@ export const ALERT_KINDS = [
   "checkup.problem",
   "update.ready",
   "update.installed",
+  "ask.answered",
 ] as const;
 
 export type AlertKind = (typeof ALERT_KINDS)[number];
+
+/** The kinds FamilyFi Me on a child's phone gets: only the answer to its own ask. */
+export const ME_ALERT_KINDS: readonly AlertKind[] = ["ask.answered"];
+
+/** The kinds the FamilyFi app gets: every other. */
+export const APP_ALERT_KINDS: readonly AlertKind[] = ALERT_KINDS.filter((kind) => !ME_ALERT_KINDS.includes(kind));
+
+/** The kinds a paired device of this client type may register for: FamilyFi Me's own, or the app's. */
+export function alertKindsFor(clientType: string): readonly AlertKind[] {
+  return clientType === "me" ? ME_ALERT_KINDS : APP_ALERT_KINDS;
+}
 
 /** The highest alert envelope version this server writes. It rises only for an incompatible envelope change. */
 export const ALERT_FORMAT = 1;
@@ -70,3 +82,10 @@ export type CheckupProblemData = { n: number };
 
 /** `update.ready`: a newer FamilyFi, `v`, is ready to install. `update.installed`: FamilyFi installed `v`. */
 export type UpdateData = { v?: string };
+
+/**
+ * `ask.answered`, to FamilyFi Me on the phone that asked: a parent said yes (`a` `yes`) or not this
+ * time (`no`). `b` the parent's name, `t` the Thing's name on a shared Thing. No length: a parent's
+ * yes may give more or less than was asked, and the app shows until when.
+ */
+export type AskAnsweredData = { a: "yes" | "no"; b?: string; t?: string };

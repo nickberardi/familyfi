@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import type { AlertKind, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "@/lib/alert-kinds";
+import type { AlertKind, AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "@/lib/alert-kinds";
 import { ME_QUIET_AFTER_MS } from "@/lib/me-protection";
 import { privateId, randomToken } from "../crypto";
 import { prisma } from "../db";
@@ -301,6 +301,20 @@ export async function recordUpdateInstalled(version: string, now = new Date()): 
     if (!(await relayEnabled())) return;
     const detail: UpdateData = version ? { v: version } : {};
     await writeEvents("update.installed", await recipients("update.installed", now), detail, now);
+  } catch (error) {
+    warn(error);
+  }
+}
+
+/**
+ * A parent answered a child's ask: the phone that asked hears it (`ask.answered`), if it registered
+ * for it and is still signed in. Made by the parent's own write; reads and writes nothing on the gateway.
+ */
+export async function recordAskAnswered(deviceId: string, detail: AskAnsweredData, now = new Date()): Promise<void> {
+  try {
+    if (!(await relayEnabled())) return;
+    const takes = await recipients("ask.answered", now);
+    if (takes.includes(deviceId)) await writeEvents("ask.answered", [deviceId], detail, now);
   } catch (error) {
     warn(error);
   }

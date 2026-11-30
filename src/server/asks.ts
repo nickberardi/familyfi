@@ -2,9 +2,9 @@ import { AskState, GroupKind, RuleMode, type Ask } from "@prisma/client";
 import { isPersonDevice } from "@/lib/client-type";
 import { z } from "zod";
 import { ASK_MINUTES } from "@/lib/child-day";
-import { recordAsk } from "./alerts/producers";
+import { recordAsk, recordAskAnswered } from "./alerts/producers";
 import type { SignedInSession } from "./auth";
-import { groupForChild, requireChildReads } from "./child-day";
+import { groupForChild, recoveryAccountIds, requireChildReads } from "./child-day";
 import { prisma } from "./db";
 import { groupInclude, type GroupWithRules, lifted, publicGroup, sessionActor } from "./groups";
 import { loadHousehold } from "./household";
@@ -169,6 +169,7 @@ export async function declineAsk(session: SignedInSession, groupId: string, askI
     },
   });
   if (!closed.count) throw askClosed();
+  await tellAnsweredAsks();
   const fresh = await prisma().group.findUniqueOrThrow({ where: { id: groupId }, include: groupInclude });
   return { group: publicGroup(fresh, household.timezone, now) };
 }
@@ -192,7 +193,8 @@ export async function claimAsk(session: Parameters<typeof sessionActor>[0], askI
   const by = sessionActor(session);
   const claimed = await prisma().ask.updateMany({
     where: { id: askId, ...open(now) },
-    data: { state: AskState.yes, answeredAt: now, answeredByAccountId: by.accountId, answeredByName: by.name },
+    // Told only once the write that gives the yes succeeds (`tellAnsweredAsks` with its id).
+    data: { state: AskState.yes, answeredAt: now, answeredByAccountId: by.accountId, answeredByName: by.name, answerToldAt: now },
   });
   if (!claimed.count) throw askClosed();
   return ask;
@@ -201,8 +203,45 @@ export async function claimAsk(session: Parameters<typeof sessionActor>[0], askI
 export async function releaseAsk(askId: string): Promise<void> {
   await prisma().ask.updateMany({
     where: { id: askId, state: AskState.yes },
-    data: { state: AskState.waiting, answeredAt: null, answeredByAccountId: null, answeredByName: null },
+    data: { state: AskState.waiting, answeredAt: null, answeredByAccountId: null, answeredByName: null, answerToldAt: null },
   });
+}
+
+/** An answer older than this is never told: the child has long seen it in the app. */
+const TELL_WITHIN_MS = 10 * 60_000;
+
+/**
+ * Tells each child's phone the answers to its asks that it has not been told (`ask.answered`), once
+ * each: every ask a parent just answered, or with `taken` the one a parent's yes by its id took
+ * (`claimAsk`), once that yes has been given.
+ */
+export async function tellAnsweredAsks(taken?: string): Promise<void> {
+  const now = new Date();
+  const asks = await prisma().ask.findMany({
+    where: taken
+      ? { id: taken, state: AskState.yes }
+      : { answerToldAt: null, state: { in: [AskState.yes, AskState.no] }, answeredAt: { gte: new Date(now.getTime() - TELL_WITHIN_MS) } },
+    include: { group: { select: { name: true } } },
+  });
+  if (!asks.length) return;
+  // Named as the child's day names them: never the recovery account.
+  const recovery = await recoveryAccountIds();
+  for (const ask of asks) {
+    if (!ask.deviceId) continue;
+    if (!taken) {
+      const mine = await prisma().ask.updateMany({ where: { id: ask.id, answerToldAt: null }, data: { answerToldAt: now } });
+      if (!mine.count) continue;
+    }
+    await recordAskAnswered(
+      ask.deviceId,
+      {
+        a: ask.state === AskState.no ? "no" : "yes",
+        ...(ask.answeredByName && !(ask.answeredByAccountId && recovery.has(ask.answeredByAccountId)) ? { b: ask.answeredByName } : {}),
+        ...(ask.groupId !== ask.fromGroupId ? { t: ask.group.name } : {}),
+      },
+      now,
+    );
+  }
 }
 
 /**
@@ -212,6 +251,15 @@ export async function releaseAsk(askId: string): Promise<void> {
  * nothing it is about blocks the group: neither its pause nor its Block button rule.
  */
 export async function answerAsks(
+  session: Parameters<typeof sessionActor>[0],
+  groupId: string | null,
+  lifted: { pause?: boolean; ruleIds?: string[] },
+): Promise<void> {
+  await answerLiftedAsks(session, groupId, lifted);
+  await tellAnsweredAsks();
+}
+
+async function answerLiftedAsks(
   session: Parameters<typeof sessionActor>[0],
   groupId: string | null,
   lifted: { pause?: boolean; ruleIds?: string[] },

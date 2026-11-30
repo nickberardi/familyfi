@@ -151,6 +151,8 @@ function meAskOnly({ method, path, deviceId, clientType }: ScopedCall): boolean 
   // phone also sets up its Watch: the invite route takes only `?claim=true` and `me-watch` from it.
   if (method === "POST") return GROUP_ASKS.test(path) || (phone && path === "/api/v1/paired/invites");
   const own = path === `/api/v1/paired/devices/${encodeURIComponent(deviceId)}`;
+  // The phone turns on, or off, alerts of its own asks' answers (the route takes only `ask.answered` from it).
+  if (phone && path === `/api/v1/paired/devices/${encodeURIComponent(deviceId)}/push`) return method === "PUT" || method === "DELETE";
   // Un-pairing itself; the phone also tells its Screen Time permission (the route takes only that from it).
   return own && (method === "DELETE" || (phone && method === "PATCH"));
 }

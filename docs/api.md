@@ -68,7 +68,7 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | POST | `/api/v1/paired/invites/{id}/claim` | Join with the code: every client is signed in at once (bearer and refresh token, never a password or device credential); a phone also gets its route and signed manifest |
 | GET | `/api/v1/paired/devices` | Paired devices with each one's `scope`, the account it acts as (`actsAs`) and its parent: all of them for an administrator, itself and what it set up for a paired device; `?clientType=` and `?status=` narrow it; the route each phone paired through (`pairedVia`), the Cloudflare Access token version it last received per route (`edgeTokens`), and active sessions |
 | GET/PATCH/DELETE | `/api/v1/paired/devices/{id}` | Read one; an administrator renames it or changes an agent's scope (no other kind changes scope: 400 `invalid_scope`), and FamilyFi Me on a child's phone tells its own Screen Time permission (`protection` only); an administrator, the device itself or its parent phone revokes it and its sessions. Only an administrator may use `?remove=true` to delete its record |
-| PUT/DELETE | `/api/v1/paired/devices/{id}/push` | The app on that device (`app:full`, its own id only: 403 `own_device_required` for anyone else, a browser included) stores or forgets its push token and alert key; see [Phone alerts](#phone-alerts) |
+| PUT/DELETE | `/api/v1/paired/devices/{id}/push` | The app on that device (`app:full`, or FamilyFi Me with `me:askOnly` for `ask.answered` alone; its own id only: 403 `own_device_required` for anyone else, a browser included) stores or forgets its push token and alert key; see [Phone alerts](#phone-alerts) |
 | GET/PUT | `/api/v1/paired/devices/{id}/alerts` | The same app reads or sets which alert kinds it gets (`{ "kinds": { "device.new": true } }`); 404 `push_not_registered` before it registered |
 | DELETE | `/api/v1/paired/devices?status=revoked` | Administrator removes every revoked device's record; active ones are untouched |
 | GET/PUT | `/api/v1/settings/unifi` | Masked key; PUT probes then encrypts. Network allowlist: `manageAllNetworks` or `managedNetworkIds`. A key for a different console or site first removes FamilyFi's policies from the old one; if that fails, 409 `previous_gateway_unreachable` saves nothing, and `forgetPrevious: true` switches anyway, leaving those policies there |
@@ -229,7 +229,10 @@ for). `gateway.changed` and `update.ready` are told when their finding appears o
 about (another change in UniFi, a newer release still), the same change that brings a dismissed
 finding back; `checkup.problem` only for problems the last checkup did not find, so a problem that
 grows or shrinks, or a leftover policy removed, is not told again. `gateway.changed` and
-`checkup.problem` reach a phone at most four times an hour each. Kinds are listed once in
+`checkup.problem` reach a phone at most four times an hour each. FamilyFi Me on a child's phone hears
+one kind, also since API 2.2.1: a parent's answer to its ask (`ask.answered`, yes or Not now, told once,
+naming the parent unless the recovery account answered, never for a yes whose write failed), sent to
+the phone that asked through its own app's push topic. Kinds are listed once in
 `src/lib/alert-kinds.ts`. Reminders that a pause or allowance is ending are scheduled on the phone
 and never sent by the server.
 

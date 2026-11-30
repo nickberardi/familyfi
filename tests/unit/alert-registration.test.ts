@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApiRequest } from "@/lib/api-client";
-import { ALERT_KINDS } from "@/lib/alert-kinds";
+import { APP_ALERT_KINDS, ME_ALERT_KINDS } from "@/lib/alert-kinds";
 import { ALERTS_SCREEN_COPY, alertChoiceRows, alertDestination, readAlertChoices, registerAlerts, setAlertChoice, supportsAlerts, unregisterAlerts } from "@/lib/alert-registration";
 
 describe("alert registration", () => {
@@ -19,7 +19,13 @@ describe("alert registration", () => {
     expect(await registerAlerts(request, "dev 1", { platform: "ios", channel: "release", token: "ab12", key: "a2V5" })).toEqual(choices);
     expect(request).toHaveBeenCalledWith("/api/v1/paired/devices/dev%201/push", {
       method: "PUT",
-      body: { platform: "ios", channel: "release", token: "ab12", key: "a2V5", format: 1, kinds: [...ALERT_KINDS] },
+      body: { platform: "ios", channel: "release", token: "ab12", key: "a2V5", format: 1, kinds: [...APP_ALERT_KINDS] },
+    });
+    // FamilyFi Me names its own kinds.
+    await registerAlerts(request, "me", { platform: "ios", channel: "release", token: "cd34", key: "a2V5" }, ME_ALERT_KINDS);
+    expect(request).toHaveBeenLastCalledWith("/api/v1/paired/devices/me/push", {
+      method: "PUT",
+      body: { platform: "ios", channel: "release", token: "cd34", key: "a2V5", format: 1, kinds: ["ask.answered"] },
     });
     await unregisterAlerts(request, "dev 1");
     expect(request).toHaveBeenLastCalledWith("/api/v1/paired/devices/dev%201/push", { method: "DELETE" });
@@ -57,6 +63,7 @@ describe("alert registration", () => {
     expect(alertDestination("checkup.problem", { n: 2 })).toBe("/checkup");
     expect(alertDestination("update.ready", { v: "2.3.0" })).toBe("/update");
     expect(alertDestination("update.installed", { v: "2.3.0" })).toBe("/update");
+    expect(alertDestination("ask.answered", { a: "yes" })).toBe("/");
     expect(alertDestination("something.later")).toBe("/");
     // A child's ask opens that child's group, where the parent answers it.
     expect(alertDestination("ask.new", { g: "sam" })).toBe("/family/sam");
