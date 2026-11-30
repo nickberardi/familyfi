@@ -26,8 +26,9 @@ import type { Actor, Group } from "./types";
  *
  * A group can pick one of its own category, app or website rules as its Block button default
  * (`blockButtonRule`): its button, still Block and Unblock, then blocks and unblocks that rule for
- * it, even an always-on one, while all internet stays in the dropdown. The badge still says whether
- * the group has the internet.
+ * it, even an always-on one, while all internet stays in the dropdown. The badge, and every Block
+ * switch outside the card, then say whether that rule blocks the group (docs/group-states.md,
+ * "What Blocked means").
  */
 
 /**

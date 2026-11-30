@@ -4905,8 +4905,13 @@ components:
         blocked:
           type: boolean
           description: |
-            The Blocked switch: on exactly while the group's internet is off. Turning it on is
-            `/groups/{id}/rules/internet/pause`, off is `/groups/{id}/unblock`.
+            The Blocked switch: on exactly while `badge` is `blocked`, that is while the group is
+            paused, an internet rule blocks it, or its Block button default
+            (`Group.blockButtonRuleId`) blocks it; Blocked never means only that all internet is off.
+            Off is `/groups/{id}/unblock`, which lifts the default too. On, while the default has a
+            lift for the group, puts it back (its `/groups/{id}/rules/{ruleId}/resume`, or
+            `/groups/{id}/unblock/end` when the group's unblock lifted it, as during a pause's
+            break); otherwise it is `/groups/{id}/rules/internet/pause`. `block` says which.
         unblock:
           type: object
           additionalProperties: false
@@ -4922,6 +4927,21 @@ components:
                 Block button default, `/groups/{id}/rules/{ruleId}/pause`.
             ruleId: { type: string, description: "For `pauseRule`." }
             name: { type: string, description: "For `pauseRule`: the rule's name." }
+        block:
+          type: object
+          additionalProperties: false
+          required: [run]
+          description: Present only while `blocked` is false, saying what turning the Blocked switch on sends.
+          properties:
+            run:
+              type: string
+              x-extensible-enum: [block, resume, resumeRule]
+              description: |
+                `block`: `/groups/{id}/rules/internet/pause`. `resume`: `/groups/{id}/unblock/end`, which
+                puts back the default the group's unblock lifted, or ends a pause's break.
+                `resumeRule`: the Block button default, `/groups/{id}/rules/{ruleId}/resume`.
+            ruleId: { type: string, description: "For `resumeRule`." }
+            name: { type: string, description: "For `resumeRule`: the rule's name." }
     GroupAsk:
       type: object
       additionalProperties: false

@@ -1,7 +1,8 @@
 import { formatClock } from "./display";
 import {
+  blockButtonRule,
   groupBadge,
-  groupStatus,
+  groupStatusParts,
   internetRulePath,
   rulesBlockingGroup,
   rulesToUnblock,
@@ -11,10 +12,12 @@ import type { Group } from "./types";
 
 /**
  * A group's one-tap Block switch outside the app: a Quick Settings tile on Android, a Control Center
- * control on iPhone. It is on while the group's internet is blocked, which the card's badge says
- * unless a Block button default gives the badge to that rule (then the switch, like Siri, still
- * means all internet), and it has no timed choices: those stay in the app. Native code cannot run this
- * TypeScript, so each platform keeps a copy and replays `tests/fixtures/display-vectors.json`.
+ * control on iPhone, Siri's Block and Home Assistant's Blocked switch. It is on exactly while the
+ * card's badge reads Blocked: the group is paused, an internet rule blocks it, or its Block button
+ * default blocks it (docs/group-states.md 3.2). Blocked means the group is as its Block button sets
+ * it, never only "all internet is off". It has no timed choices: those stay in the app. Native code
+ * cannot run this TypeScript, so each platform keeps a copy and replays
+ * `tests/fixtures/display-vectors.json`.
  */
 
 /** How many Quick Settings tiles an Android phone offers: Android has one tile per service, so the number is fixed. */
@@ -27,25 +30,36 @@ export function blockSwitch(
   timezone: string,
   now: Date,
 ): { on: boolean; state: string } {
-  const { tone } = groupStatus(group, rules, timezone, now);
-  const on = tone === "paused" || tone === "off";
+  const on = groupStatusParts(group, rules, timezone, now).badge === "blocked";
   return { on, state: groupBadge(on ? "blocked" : "online").label };
 }
 
 /**
- * The write a tap sends, with an empty body. Turning the switch on blocks the group until someone
- * unblocks it. Turning it off is the group's unblock, which ends its block and allows each rule
- * blocking it now until that rule's window ends; only that lifts a block, so only that needs the
- * phone unlocked. `needsUnlock` is what the write itself needs: a platform whose switch has one action
- * for both ways (the iPhone's Control Center control) asks for the unlock to block as well.
+ * The write a tap sends, with an empty body. Turning the switch on makes the badge read Blocked
+ * again: while the group's Block button default is lifted for it, it puts that rule back by the
+ * lift's own undo (the rule's resume for the group, or the end of the group's unblock), as the card's
+ * Block and Resume do; during a pause's break it ends the break, so the pause blocks again; otherwise
+ * it pauses all internet until someone unblocks it. Turning it off is the group's unblock, which ends
+ * its block and lifts each rule blocking it now, the default included, until that rule's window ends;
+ * only that lifts a block, so only that needs the phone unlocked. `needsUnlock` is what the write
+ * itself needs: a platform whose switch has one action for both ways (the iPhone's Control Center
+ * control) asks for the unlock to block as well.
  */
 export function blockSwitchWrite(
-  group: Pick<Group, "id">,
+  group: Group,
+  rules: Rule[],
+  now: Date,
   turnOn: boolean,
 ): { path: string; needsUnlock: boolean } {
-  return turnOn
-    ? { path: `${internetRulePath(group)}/pause`, needsUnlock: false }
-    : { path: `/api/v1/groups/${group.id}/unblock`, needsUnlock: true };
+  if (!turnOn) return { path: `/api/v1/groups/${group.id}/unblock`, needsUnlock: true };
+  const button = blockButtonRule(group, rules);
+  const lift = button && button.enabled && !rulePaused(button, now) ? groupLift(button, group.id, now) : null;
+  if (button && lift?.kind === "pause") return { path: `/api/v1/groups/${group.id}/rules/${button.id}/resume`, needsUnlock: false };
+  const { resumesAt } = group.suspension;
+  if (lift?.kind === "allow" || (resumesAt !== undefined && Date.parse(resumesAt) > now.getTime())) {
+    return { path: `/api/v1/groups/${group.id}/unblock/end`, needsUnlock: false };
+  }
+  return { path: `${internetRulePath(group)}/pause`, needsUnlock: false };
 }
 
 /**

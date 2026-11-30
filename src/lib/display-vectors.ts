@@ -108,7 +108,7 @@ export const RUNNERS: Record<string, (input: Input) => unknown> = {
   watchShownHouse: (i) => watchApp.watchShownHouse(i.houseIds, i.phoneHouseId, i.choice),
   // The system's Block switches (a Quick Settings tile, a Control Center control) port these.
   blockSwitch: (i) => blockSwitchModule.blockSwitch(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
-  blockSwitchWrite: (i) => blockSwitchModule.blockSwitchWrite(i.group, i.turnOn),
+  blockSwitchWrite: (i) => blockSwitchModule.blockSwitchWrite(i.group as Group, i.rules as Rule[], at(i.now), i.turnOn),
   unblockAnswer: (i) => blockSwitchModule.unblockAnswer(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
   resumeAnswer: (i) => blockSwitchModule.resumeAnswer({ group: i.group as Group | undefined, ruleId: i.ruleId }, i.rules as Rule[], i.timeZone, at(i.now)),
   ruleUnblockAnswer: (i) => blockSwitchModule.ruleUnblockAnswer(i.group, i.choice, at(i.until), i.timeZone),

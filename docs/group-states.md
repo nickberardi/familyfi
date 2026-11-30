@@ -11,6 +11,25 @@ status line, Block/Unblock button, dropdown (with More time) or ask strip on any
 
 If the code and this file disagree, one of them is a bug. Fix it, or change both in the same commit.
 
+## What "Blocked" means
+
+**A group is Blocked when it is in the state its Block button puts it in.** Without a Block button
+default, that is all internet off: the group is paused, or an internet rule blocks it. With a
+default, it is also that rule blocking the group: the TV group with **Streaming TV** as its default
+is Blocked while Streaming TV blocks it, even though the TV still has the internet. Blocked never
+means only "all internet is off".
+
+Every place that says whether a group is blocked follows this one rule, the same way: the card's
+badge on the web, the phone and the Watch, the Control Center control, the Quick Settings tile,
+Siri's Block, and Home Assistant's Blocked switch and Status. There is no second, internet-only
+meaning anywhere. In code it is the badge (`groupStatusParts(...).badge === "blocked"`, 3.2), and
+`blockSwitch` (`src/lib/block-switch.ts`) is that badge for every switch.
+
+Turning a switch on makes the group Blocked again (3.2a): while the default is lifted for the group
+it puts that rule back, and otherwise it pauses all internet. Turning it off is the group's
+Unblock, which lifts the default with everything else blocking. An always-on rule that is *not* the
+default is how the group is set up: it never makes the group Blocked, and Unblock never lifts it.
+
 ## 1. User stories
 
 The user is a parent who is an administrator, glancing at the card for a few seconds. In the
@@ -29,7 +48,7 @@ examples, the TV group has **Video** and **Social** blocked all day, and **Gamin
 | 8 | have Block still mean all internet when the default isn't blocking | the button never does nothing | With Video scheduled 7 to 9 PM as the default, at 3 PM the button reads **Block** and pauses all internet, as with no default. The line says when Video blocks next ("Video at 7:00 PM"). |
 | 9 | keep blocking all internet one tap away when a default is set | the default doesn't take that away | The dropdown shows **Block internet**. |
 | 10 | have a button I can always read the same way | I never have to wonder what it does | The button only ever reads **Block**, **Unblock** or **Resume**. It never names a rule. Only the sheets and the status line name one. |
-| 11 | have Siri and the Control Center / Quick Settings switch mean the internet | "Block TV" means the internet | Siri's Block and turning the switch on pause all internet. Siri's Unblock and turning the switch off send the group unblock with no time (`POST /groups/{id}/unblock`), so they lift the default too. Unlike the card's B1, this is an unblock, so the card then reads Resume. When nothing can be lifted, Siri offers to lift one all-day rule for a while. The switch is on exactly when the internet is off (the badge without a default), whatever the default does. |
+| 11 | have every Block switch outside the card (Control Center, Quick Settings, Siri, Home Assistant) say and do what the card's badge does | "TV is blocked" means the same everywhere | The switch is on exactly when the badge reads **Blocked**: with Video as the default, at 9 AM it is on. Turning it off sends the group unblock with no time (`POST /groups/{id}/unblock`), which lifts Video too; unlike the card's B1 this is an unblock, so the card then reads Resume. Turning it on puts Video back while it is lifted for TV, and otherwise pauses all internet (3.2a). When nothing can be lifted, Siri offers to lift one all-day rule for a while. |
 
 ## 2. Design
 
@@ -53,7 +72,7 @@ case 6).
 
 | Output | The question it answers |
 | --- | --- |
-| **Badge** | Does the group have the internet? (Blocked or Online.) With a default: is that rule on? (Blocked, Unblocked or Online.) |
+| **Badge** | Is the group Blocked, in the state its Block button puts it in? Without a default: is its internet off? (Blocked or Online.) With a default: is that rule, or all internet, blocking it? (Blocked, Unblocked or Online.) Every Block switch outside the card follows it (3.2a). |
 | **Status line** | Why it is in that state, and until when. Red means someone blocked the group, green means someone unblocked it, and grey means the rules are running as set up. |
 | **Button** | The one thing a parent most likely wants to do next: Block, Unblock or Resume. |
 | **More time** | Extends whatever is timed. The first choice in the dropdown, never on the card itself. |
@@ -114,7 +133,23 @@ default is lifted for the group, by its own rule lift or the group's unblock. **
 other case, including while a category rule other than the default blocks. (The code has one more path: the status
 line's fallback, 3.5 case 7, reads Blocked for an internet window that 3.1 skipped. Only a built-in
 internet rule covering the group could reach it, and none does today.) The Block switch outside the app is on
-exactly when the group is paused or an internet rule is blocking, so a default blocking never turns it on.
+exactly when the badge reads Blocked, so a default blocking turns it on (`blockSwitch`).
+
+### 3.2a Block switch
+
+Every one-tap Block switch outside the card (the iPhone's Control Center control, Android's Quick
+Settings tile, Siri's Block and Unblock, Home Assistant's Blocked switch) is the badge as a switch:
+**on** exactly when the badge reads Blocked, **off** otherwise (Unblocked and Online). Its writes
+are `blockSwitchWrite`:
+
+| Turning it | When | Request |
+| --- | --- | --- |
+| Off | Always | `POST /groups/{id}/unblock` with no time: ends the pause and lifts each rule blocking now, the default included, until its window ends |
+| On | The default has a rule lift for the group | `POST /groups/{id}/rules/{default}/resume` (the card's B2) |
+| On | The group's unblock lifts the default, or a pause is on a break | `POST /groups/{id}/unblock/end` (the card's Resume) |
+| On | Otherwise | `POST /groups/{id}/rules/internet/pause` (the card's E) |
+
+So turning it on always leaves the badge Blocked, unless the default's window is not active.
 
 ### 3.3 Button
 

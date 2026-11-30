@@ -77,4 +77,19 @@ describe("groupCardStatus", () => {
     const tv = group({ internetRuleIds: [], blockButtonRuleId: "r-video" });
     expect(groupCardStatus(tv, [video], TZ, NOW).unblock).toEqual({ run: "pauseRule", ruleId: "r-video", name: "Video" });
   });
+
+  it("turns the Blocked switch on while the Block button default blocks, as the badge reads", () => {
+    const tv = group({ internetRuleIds: [], blockButtonRuleId: "r-video" });
+    expect(groupCardStatus(tv, [video], TZ, NOW)).toMatchObject({ badge: "blocked", blocked: true });
+    expect(groupCardStatus(tv, [video], TZ, NOW)).not.toHaveProperty("block");
+    expect(groupCardStatus(tv, [video], TZ, EVENING)).toMatchObject({ badge: "online", blocked: false, block: { run: "block" } });
+  });
+
+  it("says turning the switch on puts back a lifted default, by the lift's own undo", () => {
+    const tv = group({ internetRuleIds: [], blockButtonRuleId: "r-video" });
+    const lifted = (kind: "pause" | "allow") =>
+      rule({ ...video, groupPauses: [{ groupId: "g1", pause: { active: true, until: "2026-10-15T21:30:00Z", kind, by: null } }] });
+    expect(groupCardStatus(tv, [lifted("pause")], TZ, NOW)).toMatchObject({ badge: "unblocked", blocked: false, block: { run: "resumeRule", ruleId: "r-video", name: "Video" } });
+    expect(groupCardStatus(tv, [lifted("allow")], TZ, NOW).block).toEqual({ run: "resume" });
+  });
 });
