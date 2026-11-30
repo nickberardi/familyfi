@@ -1,0 +1,151 @@
+package expo.modules.familyfialerts
+
+import android.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+import org.json.JSONObject
+
+/**
+ * Opens one alert from the household's server: decrypts what the push relay passed on with this
+ * device's key, and writes its words and where a tap goes. A Kotlin port of familyfi's
+ * `src/server/alerts/payload.ts` (reading side), `alertText` in `src/lib/alert-copy.ts` and
+ * `alertDestination` in `src/lib/alert-registration.ts`, the same as the iOS extension's
+ * AlertOpener.swift; tests/unit/alerts-contract.test.ts checks its words against familyfi's.
+ */
+object AlertOpener {
+  /** The envelope versions this build reads. */
+  const val FORMAT = 1
+  /** The kinds this build shows; the server sends no other (the app registers this list). */
+  val KINDS = setOf("device.new", "sync.down", "sync.up", "ask.new", "me.protection", "me.quiet", "gateway.changed", "checkup.problem", "update.ready", "update.installed")
+  /** The button an alert of a kind carries (familyfi's `ALERT_ACTIONS`): it opens the alert's link, as a tap does. */
+  val ACTIONS = mapOf("device.new" to "Assign")
+  /** What is shown when an alert cannot be opened. */
+  const val FALLBACK = "Something in FamilyFi needs your attention."
+
+  private val AAD = "familyfi-alert-v1".toByteArray(Charsets.UTF_8)
+
+  data class Opened(val id: String, val kind: String, val title: String, val body: String, val path: String)
+
+  /** The alert, or null when it is not for this key, was changed on the way, or is a version or kind this build does not know. */
+  fun open(ciphertext: String, key: ByteArray): Opened? {
+    val envelope = decrypt(ciphertext, key) ?: return null
+    val version = envelope.optInt("v", 0)
+    if (version < 1 || version > FORMAT) return null
+    val id = envelope.optString("i").takeIf { it.isNotEmpty() } ?: return null
+    val kind = envelope.optString("k")
+    val data = envelope.optJSONObject("d") ?: JSONObject()
+    val (title, body) = text(kind, data) ?: return null
+    return Opened(id, kind, title, body, destination(kind, data))
+  }
+
+  fun decrypt(ciphertext: String, key: ByteArray): JSONObject? = runCatching {
+    if (key.size != 32) return null
+    val sealed = Base64.decode(ciphertext, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    if (sealed.size <= 1 + 12 + 16 || sealed[0].toInt() != 1) return null
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, sealed, 1, 12))
+    cipher.updateAAD(AAD)
+    JSONObject(String(cipher.doFinal(sealed, 13, sealed.size - 13), Charsets.UTF_8))
+  }.getOrNull()
+
+  /** familyfi `alertText`. */
+  fun text(kind: String, data: JSONObject): Pair<String, String>? = when (kind) {
+    "device.new" -> {
+      val n = data.opt("n")
+      val count = if (n is Int && n > 0) n else 1
+      val name = (data.opt("h") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+      when {
+        count > 1 -> "New devices" to "$count new devices are waiting in Unassigned."
+        name != null -> "New device" to "$name is waiting in Unassigned."
+        else -> "New device" to "A new device is waiting in Unassigned."
+      }
+    }
+    "ask.new" -> {
+      val who = trimmed(data.opt("n")) ?: "Your child"
+      // On a shared Thing: what the child asked to use.
+      val thing = trimmed(data.opt("t"))
+      val m = data.opt("m")
+      val length = if (m is Int && m > 0) minutesText(m) else null
+      if (data.opt("a") == "pause") {
+        val title = if (thing != null) "$who asked to unblock $thing" else "$who asked to be unpaused"
+        (if (length != null) "$title for $length" else title) to "Open FamilyFi to answer."
+      } else {
+        val rule = trimmed(data.opt("r"))
+        // Time off the rule's block, never "of" it: the child wants out of Bedtime, not more of it.
+        val body = when {
+          length != null && rule != null -> "$length off $rule."
+          rule != null -> "Time off $rule."
+          length != null -> "$length more."
+          else -> "Open FamilyFi to answer."
+        }
+        if (thing != null) "$who asked for more time on $thing" to body else "$who asked for more time" to body
+      }
+    }
+    "me.protection" -> {
+      val body = "Allow FamilyFi Me in Screen Time on that phone so it can block apps."
+      val phone = trimmed(data.opt("p"))
+      if (phone != null) "Screen Time is off on $phone" to body else "Screen Time is off on a child's phone" to body
+    }
+    "me.quiet" -> {
+      val body = "It hasn't reached FamilyFi for a day. It may be off or offline."
+      val phone = trimmed(data.opt("p"))
+      if (phone != null) "$phone isn't checking in" to body else "A child's phone isn't checking in" to body
+    }
+    "gateway.changed" -> {
+      val rule = trimmed(data.opt("r"))
+      val body = if (rule != null) "Checkup shows what someone changed in $rule." else "Checkup shows what someone changed in one of your rules."
+      "Rule changed in UniFi" to body
+    }
+    "checkup.problem" -> {
+      val n = data.opt("n")
+      val count = if (n is Int && n > 0) n else 1
+      if (count > 1) "Checkup found $count problems" to "Open Checkup to fix them." else "Checkup found a problem" to "Open Checkup to fix it."
+    }
+    "update.ready" -> {
+      val version = trimmed(data.opt("v"))
+      "FamilyFi update ready" to (if (version != null) "FamilyFi $version is ready to install." else "A FamilyFi update is ready to install.")
+    }
+    "update.installed" -> {
+      val version = trimmed(data.opt("v"))
+      "FamilyFi updated" to (if (version != null) "FamilyFi is now on $version." else "FamilyFi installed its update.")
+    }
+    "sync.down" -> "Can't reach your gateway" to "Your rules may not apply until FamilyFi reaches it again."
+    "sync.up" -> "Gateway reached" to "FamilyFi can reach your gateway again."
+    else -> null
+  }
+
+  /** familyfi `minutesText`: "30 minutes", "1 hour", "1 hour 30 minutes". */
+  fun minutesText(minutes: Int): String {
+    val hours = minutes / 60
+    val rest = minutes % 60
+    return listOfNotNull(
+      if (hours > 0) "$hours ${if (hours == 1) "hour" else "hours"}" else null,
+      if (rest > 0) "$rest ${if (rest == 1) "minute" else "minutes"}" else null,
+    ).joinToString(" ")
+  }
+
+  /** familyfi `alertDestination` as the app's route (`appHref`): new devices in Unassigned, a child's ask and news of a child's phone on their group, gateway trouble on Sync, Checkup and Update under More. */
+  fun destination(kind: String, data: JSONObject = JSONObject()): String = when {
+    kind !in KINDS -> "/"
+    kind == "device.new" -> "/devices?filter=loose"
+    // A child's ask on a shared Thing opens that Thing.
+    kind == "ask.new" && trimmed(data.opt("t")) != null -> (data.opt("g") as? String)?.takeIf { it.isNotEmpty() }?.let { "/things/${uriComponent(it)}" } ?: "/things"
+    kind == "ask.new" || kind == "me.protection" || kind == "me.quiet" -> (data.opt("g") as? String)?.takeIf { it.isNotEmpty() }?.let { "/family/${uriComponent(it)}" } ?: "/family"
+    // A changed rule or a Checkup problem on Checkup, FamilyFi's updates on Update, both under More.
+    kind == "gateway.changed" || kind == "checkup.problem" -> "/more/checkup"
+    kind == "update.ready" || kind == "update.installed" -> "/more/update"
+    else -> "/more/sync"
+  }
+
+  /** JavaScript's `encodeURIComponent`. */
+  private fun uriComponent(text: String): String = buildString {
+    for (byte in text.toByteArray(Charsets.UTF_8)) {
+      val c = byte.toInt() and 0xff
+      if (c < 0x80 && (c.toChar().isLetterOrDigit() || c.toChar() in "-_.!~*'()")) append(c.toChar())
+      else append('%').append("%02X".format(c))
+    }
+  }
+
+  private fun trimmed(value: Any?): String? = (value as? String)?.trim()?.takeIf { it.isNotEmpty() }
+}
