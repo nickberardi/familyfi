@@ -2679,7 +2679,7 @@ paths:
         `dismissed: true` dismisses a problem or marks a note intended; it holds whenever the
         finding is about what was dismissed, so one that changes and changes back, or goes and comes
         back the same, stays dismissed. A finding that lists devices, networks, policies or Wi-Fi
-        settings holds while it lists nothing new: a device asleep or gone, or a network empty for
+        networks holds while it lists nothing new: a device asleep or gone, or a network empty for
         now, is no change; a new one, or a Sonos speaker moved between cable and Wi-Fi, is.
         `false` shows it again.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]

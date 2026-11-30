@@ -99,8 +99,10 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
     // A finding no longer seen goes, except for a check that could not look this time. A newer
     // release is the update check's to record, not the run's. A dismissed one is kept, out of sight,
     // so its dismissal still holds if it comes back about the same thing.
-    const unseen = { key: { notIn: run.findings.map((finding) => finding.key) }, check: { notIn: [...run.skipped, "update_available"] } };
+    const unseen = { key: { notIn: run.findings.map((finding) => finding.key) }, check: { notIn: [...run.skipped, "update_available", "gateway_drift"] } };
     await tx.checkupFinding.deleteMany({ where: { ...unseen, dismissedAt: null } });
+    // A drift note gone, dismissed or not: its subject is when it was seen, so it never comes back the same.
+    await tx.checkupFinding.deleteMany({ where: { check: "gateway_drift", key: { notIn: run.findings.map((finding) => finding.key) } } });
     await tx.checkupFinding.updateMany({ where: { ...unseen, dismissedAt: { not: null }, goneAt: null }, data: { goneAt: now } });
     await tx.household.update({
       where: { id: currentHouseholdId() },
