@@ -8,8 +8,9 @@ import { PairPhoneSheet } from "@/components/pair/PairPhoneSheet";
 import { PRIMARY_BUTTON } from "@/components/pair/SheetFrame";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
-import { CHILD_PHONES_COPY, ME_APP_STORES, ME_PAGE_COPY as COPY, PAIR_COPY, revokeConfirm, revokePhone } from "@/lib/pair-device";
+import { CHILD_PHONES_COPY, ME_APP_STORES, ME_PAGE_COPY as COPY, mePhones, PAIR_COPY, revokeConfirm, revokePhone } from "@/lib/pair-device";
 import { Alert } from "@/ui/Alert";
+import { DeviceFilters, useDeviceFilter } from "@/ui/DeviceFilters";
 import { MePhonesCard, SharedThingsCard } from "@/ui/PairMeCards";
 import { AsksCard } from "@/ui/SettingsCards";
 import { usePairDevice } from "@/ui/use-pair-device";
@@ -24,6 +25,7 @@ export function PairMePage() {
   const { groups, household, store } = useAppData();
   const { phones, error, loaded, forbidden, load, run, published, canPair } = usePairDevice(request);
   const [pairing, setPairing] = useState(false);
+  const devices = useDeviceFilter(mePhones(phones));
 
   if (forbidden) {
     return (
@@ -65,8 +67,11 @@ export function PairMePage() {
 
         <AppStoresCard stores={ME_APP_STORES} title={COPY.getApp} sub={COPY.getAppSub} testId="me-app-stores" />
 
+        <DeviceFilters choices={devices.choices} filter={devices.filter} onChange={devices.setFilter} />
+
         <MePhonesCard
           phones={phones}
+          filter={devices.matches}
           canPair={canPair}
           status={loaded ? "ready" : error ? "failed" : "loading"}
           onRetry={() => void load()}

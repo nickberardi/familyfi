@@ -38,6 +38,9 @@ import {
   revokedToggleLabel,
   showAllLabel,
   splitPhones,
+  deviceFilterChoices,
+  devicePerson,
+  matchesDeviceFilter,
 } from "@/lib/pair-device";
 import type { Account, ConnectionRoute, Group, PairedPhone } from "@/lib/types";
 
@@ -375,5 +378,35 @@ describe("FamilyFi Me on a child's phone", () => {
     }) as never;
     await inviteChildPhone(request, { endpointId: "r1", displayName: "Emma's phone", personId: "g1" });
     expect(sent).toEqual([{ path: "/api/v1/paired/invites", init: { method: "POST", body: { clientType: "me", endpointId: "r1", displayName: "Emma's phone", personId: "g1" } } }]);
+  });
+});
+
+describe("filtering paired devices by person and access", () => {
+  const nick = { username: "nick", displayName: "Nick" };
+  const betsy = { username: "betsy", displayName: "Betsy" };
+  const devices = [
+    phone({ id: "app", actsAs: nick }),
+    phone({ id: "watch", clientType: "app-watch", scope: "app:rulesOnly", actsAs: nick }),
+    phone({ id: "agent", clientType: "agent", scope: "agent:readOnly", actsAs: betsy }),
+    phone({ id: "ha", clientType: "home-assistant", scope: "home-assistant:full", actsAs: nick }),
+  ];
+
+  it("names a device's person: the adult it acts as, or the person FamilyFi Me signs in for", () => {
+    expect(devicePerson(devices[0])).toBe("Nick");
+    expect(devicePerson(phone({ clientType: "me", scope: "me:askOnly", actsAs: null, person: { id: "g1", name: "Abby" } }))).toBe("Abby");
+    expect(devicePerson(phone({ clientType: "me", scope: "me:askOnly", actsAs: null, person: null }))).toBeNull();
+  });
+
+  it("offers each person and access level once, in list order, and no row with a single choice", () => {
+    expect(deviceFilterChoices(devices)).toEqual({ people: ["Nick", "Betsy"], access: ["Full access", "Rules only", "Read only"] });
+    expect(deviceFilterChoices(devices.slice(0, 1))).toEqual({ people: [], access: [] });
+  });
+
+  it("keeps the devices both picks match, an unset pick matching all", () => {
+    const ids = (filter: { person: string | null; access: string | null }) => devices.filter((device) => matchesDeviceFilter(device, filter)).map((device) => device.id);
+    expect(ids({ person: null, access: null })).toEqual(["app", "watch", "agent", "ha"]);
+    expect(ids({ person: "Nick", access: null })).toEqual(["app", "watch", "ha"]);
+    expect(ids({ person: null, access: "Full access" })).toEqual(["app", "ha"]);
+    expect(ids({ person: "Betsy", access: "Full access" })).toEqual([]);
   });
 });
