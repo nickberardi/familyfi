@@ -947,7 +947,7 @@ test("narrows paired devices by person and by access, the Rules page's way", { t
   const card = page.getByTestId("paired-devices");
   const names = async () => (await card.getByTestId("phone-row").allTextContents()).map((row) => devices.find((item) => row.startsWith(item.displayName))?.displayName);
   await expect(card.getByTestId("phone-row")).toHaveCount(4);
-  await expect(page.getByRole("group", { name: "Show devices for" }).getByRole("button")).toHaveText(["Everyone", "Nick", "Melinda"]);
+  await expect(page.getByRole("group", { name: "Show devices for" }).getByRole("button")).toHaveText(["Everyone", "Melinda", "Nick"]);
   await expect(page.getByRole("group", { name: "Show devices with" }).getByRole("button")).toHaveText(["Any access", "Full access", "Rules only", "Read only"]);
   await shot(page, "device-filters");
 

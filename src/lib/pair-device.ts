@@ -443,13 +443,18 @@ export function devicePerson(phone: Pick<PairedPhone, "actsAs" | "person">): str
 
 export type DeviceFilter = { person: string | null; access: string | null };
 
+const ACCESS_ORDER: readonly string[] = ["Full access", "Rules only", "Read only", "Asks only"];
+
 /**
- * The people and access levels a list of paired devices has, each in the order first seen (the
- * list is most recently seen first). A row with one value narrows nothing, so it comes back empty.
+ * The people and access levels a list of paired devices has: people by name, access from most to
+ * least, so a chip keeps its place as devices check in. A row with one value narrows nothing, so it
+ * comes back empty.
  */
 export function deviceFilterChoices(phones: readonly PairedPhone[]): { people: string[]; access: string[] } {
-  const people = [...new Set(phones.map(devicePerson).filter((name): name is string => Boolean(name)))];
-  const access = [...new Set(phones.map((phone) => scopeLabel(phone.scope)))];
+  const people = [...new Set(phones.map(devicePerson).filter((name): name is string => Boolean(name)))].sort((a, b) => a.localeCompare(b));
+  // The tags' own order, most access first; a label from a newer server goes last.
+  const rank = (label: string) => (ACCESS_ORDER.indexOf(label) + ACCESS_ORDER.length + 1) % (ACCESS_ORDER.length + 1);
+  const access = [...new Set(phones.map((phone) => scopeLabel(phone.scope)))].sort((a, b) => rank(a) - rank(b));
   return { people: people.length > 1 ? people : [], access: access.length > 1 ? access : [] };
 }
 
