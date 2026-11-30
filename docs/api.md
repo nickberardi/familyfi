@@ -223,7 +223,7 @@ request) and when a child's phone has not reached FamilyFi for a day (`me.quiet`
 pass's sweep, until the phone is heard from again). Since API 2.2.1 it also tells them when someone
 changes one of FamilyFi's rules in the UniFi console (`gateway.changed`, as a sync pass finds it), when
 Checkup finds new problems (`checkup.problem`, never on a household's first checkup), when a newer
-FamilyFi is ready to install (`update.ready`) and when FamilyFi installed the update it was asked to
+FamilyFi is ready to install (`update.ready`, once a release, even on a new install: it is news a household can act on) and when FamilyFi installed the update it was asked to
 (`update.installed`, never inside the Home Assistant app's own updates, which FamilyFi does not ask
 for). `gateway.changed` and `update.ready` are told when their finding appears or changes what it is
 about (another change in UniFi, a newer release still), the same change that brings a dismissed

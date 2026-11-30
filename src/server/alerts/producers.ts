@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import type { AlertKind, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "@/lib/alert-kinds";
 import { ME_QUIET_AFTER_MS } from "@/lib/me-protection";
@@ -52,11 +53,12 @@ async function relayEnabled(db: Db = prisma()): Promise<boolean> {
 
 /**
  * One event for each phone, sharing an id, so a phone that gets it twice shows it once. Inside a
- * transaction (`db`), the caller wakes the sender once it commits.
+ * transaction (`db`), the caller wakes the sender once it commits. With `once`, the id comes from it,
+ * so two writers that both saw the same news tell each phone of it once.
  */
-async function writeEvents(kind: AlertKind, deviceIds: string[], detail: Prisma.InputJsonObject, now: Date, db?: Db): Promise<number> {
+async function writeEvents(kind: AlertKind, deviceIds: string[], detail: Prisma.InputJsonObject, now: Date, db?: Db, once?: string): Promise<number> {
   if (!deviceIds.length) return 0;
-  const dedupeKey = randomToken(6);
+  const dedupeKey = once ? createHash("sha256").update(`${kind}:${once}`).digest("base64url").slice(0, 8) : randomToken(6);
   const written = await (db ?? prisma()).alertEvent.createMany({
     data: deviceIds.map((deviceId) => ({ kind, deviceId, detail, dedupeKey, createdAt: now, nextAttemptAt: now })),
     skipDuplicates: true,
@@ -280,7 +282,8 @@ export async function recordCheckupFindings(appeared: AppearedFinding[], options
     if (update) {
       const version = (update.details as { latestVersion?: unknown } | null)?.latestVersion;
       const detail: UpdateData = typeof version === "string" && version ? { v: version } : {};
-      await writeEvents("update.ready", await recipients("update.ready", now), detail, now);
+      // Once a release: Checkup, its nav badge and the sync pass may each read the check at once.
+      await writeEvents("update.ready", await recipients("update.ready", now), detail, now, undefined, detail.v ?? "unknown");
     }
     const problems = appeared.filter((row) => row.problem && row.isNew && row.check !== "update_available" && row.check !== "gateway_drift");
     if (problems.length && !options.firstRun) {
