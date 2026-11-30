@@ -2,7 +2,7 @@
  * Alerts from the household's server (familyfi issue 263): this device's push token and the key each
  * alert is locked with. The key is made here and sent only to the household's own server; the iOS
  * alerts extension of each app (its notification service target, which links
- * apple-extension/AlertEnvelope.swift) and the Android messaging service open each alert
+ * apple-extension/AlertEnvelope.swift and AlertText.swift) and the Android messaging service open each alert
  * with it and write its words. Each app signs the device up through familyfi's
  * `registerAlerts`.
  */
