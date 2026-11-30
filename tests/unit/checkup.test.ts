@@ -5,6 +5,7 @@ import {
   checkupCopy,
   checkupMessage,
   checkupSummary,
+  dismissalHolds,
   driftRows,
   isPrivateMac,
   knownCheckupMessage,
@@ -172,6 +173,20 @@ describe("network checkup", () => {
       ["Room 3", false],
     ]);
     expect(checkupCopy({ check: "sonos_mixed", details: mixed!.details }).seen).toBe("Room 1 is wired. Room 2 and Room 3 are on Wi-Fi.");
+  });
+
+  it("keeps the Sonos note marked intended while a speaker is off, and shows it when one moves or a new one joins", () => {
+    const subject = (devices: CheckupDevice[]) => found(runChecks(inputs({ devices })), "sonos_mixed")[0]!.subject;
+    const intended = subject([sonos(1, "wired"), sonos(2, "wired"), sonos(3, "wireless"), sonos(4, "wireless")]);
+    // A speaker asleep or unplugged drops off the network, so off the note: nothing about the setup changed.
+    expect(dismissalHolds("sonos_mixed", intended, subject([sonos(1, "wired"), sonos(2, "wired"), sonos(3, "wireless")]))).toBe(true);
+    expect(dismissalHolds("sonos_mixed", intended, subject([sonos(1, "wired"), sonos(4, "wireless")]))).toBe(true);
+    // A wired speaker now on Wi-Fi, or a speaker the note never named, is a change.
+    expect(dismissalHolds("sonos_mixed", intended, subject([sonos(1, "wired"), sonos(2, "wireless"), sonos(3, "wireless")]))).toBe(false);
+    expect(dismissalHolds("sonos_mixed", intended, subject([sonos(1, "wired"), sonos(3, "wireless"), sonos(5, "wireless")]))).toBe(false);
+    // Every other check holds only for what was dismissed.
+    expect(dismissalHolds("private_addresses", "a,b", "a")).toBe(false);
+    expect(dismissalHolds("private_addresses", "a,b", "a,b")).toBe(true);
   });
 
   it("knows Sonos by maker, never guesses from nothing", () => {

@@ -103,7 +103,7 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | GET | `/api/v1/changes/{id}` | Per-action status, with `actor` as on `/sync` |
 | GET | `/api/v1/checkup` | The network checkup's last findings (problems, then notes that may be on purpose), each with a `message` (see [Values that grow](#values-that-grow)), and the checks that passed. Sync runs it at most hourly from what it already read plus the Wi-Fi networks and firewall policies; it only reads the gateway. The `gateway_drift` note (a FamilyFi rule changed in UniFi, which sync changes back) is updated after every sync pass; while changing it back fails, `POST /api/v1/sync/retry` tries again. The `update_available` problem (a newer FamilyFi release) comes from the hourly release check instead: reading this or `GET /api/v1/sync` records it when the check's answer changed, so it can show before the first run, and dismissing it lasts until a newer release |
 | POST | `/api/v1/checkup/run` | Check now; 409 `unifi_not_configured` before UniFi is set up |
-| PATCH | `/api/v1/checkup/findings/{id}` | `{ "dismissed": true }` dismisses a problem or marks a note intended until what it is about changes; `false` shows it again |
+| PATCH | `/api/v1/checkup/findings/{id}` | `{ "dismissed": true }` dismisses a problem or marks a note intended whenever it is about what was dismissed, even after it changed or went in between (for `sonos_mixed`, a speaker that is off or gone is no change; one newly wired or on Wi-Fi is); `false` shows it again |
 | POST | `/api/v1/checkup/leftover-policies/remove` | Administrators only. `{ "policyIds": [...] }` removes leftover policies (`leftover_policies`: named with FamilyFi's prefix, claimed by no FamilyFi record) the administrator ticked and confirmed. Each is checked against the gateway again first; one that is gone, renamed or now FamilyFi's is in `skipped`, never deleted. One the gateway refuses to delete is in `failed`. Returns `{ checkup, removed, skipped, failed }`. 403 `demo_locked` in the demo; 409 `sync_running` while a sync pass holds the gateway |
 | GET/POST | `/api/v1/upstream/categories` | Domain-list categories with their domains and last verdict, including each check's per-domain results. **No `change` object** — see below |
 | GET/PATCH/DELETE | `/api/v1/upstream/categories/{id}` | `domains` is the whole *active* list and replaces what is stored. A built-in category cannot be renamed or deleted |
@@ -226,8 +226,7 @@ Checkup finds new problems (`checkup.problem`, never on a household's first chec
 FamilyFi is ready to install (`update.ready`, once a release, even on a new install: it is news a household can act on) and when FamilyFi installed the update it was asked to
 (`update.installed`, never inside the Home Assistant app's own updates, which FamilyFi does not ask
 for). `gateway.changed` and `update.ready` are told when their finding appears or changes what it is
-about (another change in UniFi, a newer release still), the same change that brings a dismissed
-finding back; `checkup.problem` only for problems the last checkup did not find, so a problem that
+about (another change in UniFi, a newer release still), unless it is dismissed and about what was dismissed; `checkup.problem` only for problems the last checkup did not find, so a problem that
 grows or shrinks, or a leftover policy removed, is not told again. `gateway.changed` and
 `checkup.problem` reach a phone at most four times an hour each. FamilyFi Me on a child's phone hears
 one kind, also since API 2.2.1: a parent's answer to its ask (`ask.answered`, yes or Not now, told once,

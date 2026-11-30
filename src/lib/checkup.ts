@@ -199,7 +199,7 @@ export type CheckupResult = {
   key: string;
   check: CheckupCheck;
   details: CheckupDetails;
-  /** A fingerprint of what was seen; a dismissal holds only while it is the one dismissed. */
+  /** A fingerprint of what was seen; a dismissal holds only while `dismissalHolds` says it is about what was dismissed. */
   subject: string;
 };
 
@@ -438,6 +438,28 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
   add("update_tag", knownUpdateTag(tag) ? [] : [{ key: "update_tag", check: "update_tag", details: { updateTag: tag }, subject: tag }]);
 
   return { findings, passed, skipped };
+}
+
+/** The speakers a `sonos_mixed` subject names on each side, or null for a subject not of that form. */
+function sonosSides(subject: string): { wired: string[]; wireless: string[] } | null {
+  const match = /^wired:([^;]*);wireless:(.*)$/.exec(subject);
+  const list = (value: string) => value.split(",").filter(Boolean);
+  return match ? { wired: list(match[1]!), wireless: list(match[2]!) } : null;
+}
+
+/**
+ * Whether a dismissal still holds: what the finding is about now is what it was about when it was
+ * dismissed. A change that later changes back is dismissed again. The Sonos note names only the
+ * speakers online now, so a speaker that is off or gone is no change: it shows again only when a
+ * speaker is wired, or on Wi-Fi, that was not when it was marked intended.
+ */
+export function dismissalHolds(check: string, dismissedSubject: string, subject: string): boolean {
+  if (dismissedSubject === subject) return true;
+  if (check !== "sonos_mixed") return false;
+  const then = sonosSides(dismissedSubject);
+  const now = sonosSides(subject);
+  if (!then || !now) return false;
+  return now.wired.every((mac) => then.wired.includes(mac)) && now.wireless.every((mac) => then.wireless.includes(mac));
 }
 
 /**

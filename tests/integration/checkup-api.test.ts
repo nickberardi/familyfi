@@ -137,7 +137,7 @@ describe("network checkup", () => {
     expect(((await response.json()) as { checkup: CheckupState }).checkup.ranAt).not.toBe(first);
   });
 
-  it("keeps a dismissal while the finding is about the same devices, and brings it back when they change", async () => {
+  it("keeps a dismissal whenever the finding is about the same devices, and brings it back while they differ", async () => {
     await runReconcileOnce();
     const response = await dismiss("private_addresses", true);
     expect(response.status).toBe(200);
@@ -155,14 +155,50 @@ describe("network checkup", () => {
     expect(again?.dismissed).toBe(false);
     expect(again?.details.devices?.map((device) => device.name)).toContain("New Pixel");
 
-    // The phone goes again: the finding is back to what was dismissed, but it changed since, so it stays shown.
+    // The phone goes again: the finding is back to what was dismissed, so it is dismissed again.
     client.state.clients.pop();
     await prisma().device.delete({ where: { mac: "0a:00:00:00:0f:01" } });
     await checkNow();
-    expect((await checkup()).findings.find((finding) => finding.id === "private_addresses")?.dismissed).toBe(false);
+    expect((await checkup()).findings.find((finding) => finding.id === "private_addresses")?.dismissed).toBe(true);
 
     expect((await dismiss("private_addresses", false)).status).toBe(200);
     expect((await dismiss("missing", true)).status).toBe(404);
+  });
+
+  it("keeps the Sonos note marked intended while speakers sleep or the mix goes, and shows it when a speaker moves", async () => {
+    await runReconcileOnce();
+    expect((await dismiss("sonos_mixed", true)).status).toBe(200);
+    const sonosMixed = async () => (await checkup()).findings.find((finding) => finding.id === "sonos_mixed");
+    const listed = (name: string) => client.state.clients.find((row) => row.name === name)!;
+    const kitchen = listed("Kitchen Sonos Era 100");
+    const bedroom = listed("Bedroom Sonos One");
+    const away = (row: typeof kitchen) => client.state.clients.splice(client.state.clients.indexOf(row), 1);
+
+    // A speaker on Wi-Fi goes to sleep: it is off the network, which is no change to the setup.
+    away(kitchen);
+    await runReconcileOnce();
+    await checkNow();
+    expect(await sonosMixed()).toMatchObject({ dismissed: true });
+    expect((await sonosMixed())?.details.devices?.map((device) => device.name)).not.toContain("Kitchen Sonos Era 100");
+
+    // Both go: no speaker on Wi-Fi, so no note. Back again, it is still marked intended, and nobody is told.
+    away(bedroom);
+    await runReconcileOnce();
+    await checkNow();
+    expect(await sonosMixed()).toBeUndefined();
+    expect((await checkup()).passed).toContain("sonos_mixed");
+    expect((await dismiss("sonos_mixed", false)).status).toBe(404);
+    client.state.clients.push(kitchen, bedroom);
+    await runReconcileOnce();
+    await checkNow();
+    expect(await sonosMixed()).toMatchObject({ dismissed: true });
+
+    // The wired speaker moves to Wi-Fi: the note is about something else now.
+    listed("Living Room Sonos Arc").type = "WIRELESS";
+    listed("Kitchen Sonos Era 100").type = "WIRED";
+    await runReconcileOnce();
+    await checkNow();
+    expect(await sonosMixed()).toMatchObject({ dismissed: false });
   });
 
   it("keeps the Wi-Fi findings, and passes neither, when Wi-Fi cannot be read", async () => {
