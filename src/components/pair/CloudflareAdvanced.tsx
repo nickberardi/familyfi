@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { CLOUDFLARE_ASSISTANT_GUIDE, CLOUDFLARE_GUIDE } from "@/lib/connection-routes";
+import { CLOUDFLARE_ASSISTANT_GUIDE, CLOUDFLARE_GUIDE, ENDS_ASSISTANTS, endsAssistants } from "@/lib/connection-routes";
 import type { ConnectionRoute } from "@/lib/types";
+import { askConfirm } from "@/components/ui/ConfirmHost";
 import { Icon } from "@/components/ui/Icon";
 import { RouteForm } from "./RouteForm";
 import { FIELD } from "./SheetFrame";
@@ -46,6 +47,16 @@ export function CloudflareAdvanced({
   // Assistants are let in beside Access, so turning Access off turns them off too.
   if (protect && letAssistants) extraBody = { ...extraBody, assistant: { url: assistantUrl.trim(), teamDomain: teamDomain.trim(), aud: aud.trim() } };
   else if (route?.assistant) extraBody = { ...extraBody, assistant: null };
+  const ending = endsAssistants(route?.assistant, protect && letAssistants ? { teamDomain } : null);
+  const confirmSave = ending
+    ? () =>
+        askConfirm({
+          title: protect && letAssistants ? "Change the team domain?" : "Stop letting assistants in?",
+          message: ENDS_ASSISTANTS,
+          confirmLabel: "Save",
+          destructive: true,
+        })
+    : undefined;
 
   return (
     <div data-testid="cloudflare-advanced" className="flex flex-col gap-3">
@@ -61,6 +72,7 @@ export function CloudflareAdvanced({
         onSaved={onSaved}
         onCancel={onCancel}
         extraBody={extraBody}
+        confirmSave={confirmSave}
         canSave={(!protect || pasted || (hasToken && !partial)) && (!protect || !letAssistants || assistantReady)}
         extra={
           <div className="flex flex-col gap-2.5">

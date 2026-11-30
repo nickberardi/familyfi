@@ -7,6 +7,7 @@ import { apiErrorNotice, type ErrorNotice } from "@/lib/api-client";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import {
   CLOUDFLARE_AUTOMATIC_GUIDE,
+  ENDS_ASSISTANTS,
   MY_DOMAIN_GUIDE,
   OWN_TRANSPORT,
   TAILSCALE_GUIDE,
@@ -156,7 +157,7 @@ export function RemoteAccessCard({
     const go = await askConfirm({
       title: "Turn off Cloudflare Access for this route?",
       message: route.assistant
-        ? "Phones stop sending the token and assistants are no longer let in, so remove the Cloudflare Access applications too, or they turn phones away."
+        ? `Phones stop sending the token, so remove the phones' Access application in Cloudflare too, or it turns them away. Assistants are no longer let in: ${ENDS_ASSISTANTS} Remove their Access application and hostname too, since nothing answers there any more.`
         : "Phones stop sending the token, so remove the Access application in Cloudflare too, or it turns them away.",
       confirmLabel: "Turn off Access",
       destructive: true,

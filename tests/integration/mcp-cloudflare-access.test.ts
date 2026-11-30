@@ -13,6 +13,7 @@ import { revokeDevice } from "@/server/connection";
 import { prisma } from "@/server/db";
 import { forgetCloudflareAccessBearersForTests } from "@/server/mcp-cloudflare-access";
 import { assistantHeaders, tunnelHeaders } from "@/server/tunnel/phone-gateway";
+import { resetRouteCheckForTests } from "@/server/tunnel/remote-access";
 import { request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
 import { pairingAdminAuth } from "../helpers/pairing";
@@ -117,6 +118,7 @@ describe("the MCP address behind Cloudflare Access", () => {
     ownApi.calls = [];
     keyFetches = 0;
     forgetCloudflareAccessBearersForTests();
+    resetRouteCheckForTests();
     setCloudflareAccessKeysFetchForTests(async (url) => {
       keyFetches += 1;
       expect(url).toBe(`https://${TEAM}/cdn-cgi/access/certs`);
@@ -250,12 +252,15 @@ describe("the MCP address behind Cloudflare Access", () => {
       forgetCloudflareAccessBearersForTests({ keepUnsaved: true });
       expect((await callTool("list_groups")).isError).toBe(false);
       expect(save).toHaveBeenCalledTimes(1);
-      // The stored token is the spent one; the next renewal uses the one kept in memory and saves it.
-      forgetCloudflareAccessBearersForTests({ keepUnsaved: true });
+      // The stored token is the spent one: the very next call saves the one kept in memory.
       expect((await callTool("list_groups")).isError).toBe(false);
+      expect(save).toHaveBeenCalledTimes(2);
     } finally {
       save.mockRestore();
     }
+    // As after a restart: the saved token renews the sign-in.
+    forgetCloudflareAccessBearersForTests();
+    expect((await callTool("list_groups")).isError).toBe(false);
     const after = await prisma().cloudflareAccessIdentity.findFirstOrThrow();
     expect(Buffer.from(after.refreshTokenCiphertext).equals(Buffer.from(before.refreshTokenCiphertext))).toBe(false);
     expect(await prisma().session.count({ where: { deviceId: after.deviceId, revokedAt: null } })).toBe(1);

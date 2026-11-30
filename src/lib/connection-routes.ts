@@ -155,6 +155,24 @@ export function assistantBlocker(route: Pick<ConnectionRoute, "transport" | "edg
   return route.edgeAuth === "serviceToken" && !route.assistant ? "access" : null;
 }
 
+/** A team domain as FamilyFi stores it (`<team>.cloudflareaccess.com`), however it was typed. */
+export function teamDomainOf(raw: string): string {
+  const value = raw.trim().toLowerCase().replace(/\/+$/, "").replace(/^https:\/\//, "");
+  return value.endsWith(".cloudflareaccess.com") ? value : `${value}.cloudflareaccess.com`;
+}
+
+/**
+ * Whether saving these assistant settings over the route's revokes the agents assistants connected
+ * through it: letting assistants out, or another team, leaves them unreachable, so FamilyFi revokes them.
+ */
+export function endsAssistants(saved: ConnectionRoute["assistant"], next: { teamDomain: string } | null): boolean {
+  if (!saved) return false;
+  return !next || teamDomainOf(next.teamDomain) !== saved.teamDomain;
+}
+
+/** What to say before a change that disconnects the assistants connected through a route. */
+export const ENDS_ASSISTANTS = "Any AI assistant connected through it is disconnected, and needs a new pairing code to connect again.";
+
 /** The MCP address assistants use on a route that lets them in through Cloudflare Access, or null. */
 export function assistantMcpAddress(route: Pick<ConnectionRoute, "assistant"> | null): string | null {
   return route?.assistant ? `${route.assistant.url.replace(/\/+$/, "")}/api/v1/mcp` : null;

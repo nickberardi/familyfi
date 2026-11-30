@@ -754,7 +754,7 @@ const ROUTE_CHECK_MS = 5_000;
 let publishCheck: Promise<unknown> = Promise.resolve();
 
 /** A published route the remote-access port answers for, and its assistant hostname if it has one. */
-type OpenRoute = { id: string; assistantHost: string | null };
+type OpenRoute = { id: string; assistantHost: string | null; assistant: Assistant | null };
 
 /** The published route the household runs, enabled, read at most every five seconds. */
 function openRoute(now: number): Promise<OpenRoute | null> {
@@ -763,7 +763,7 @@ function openRoute(now: number): Promise<OpenRoute | null> {
   const route = publishedRoute().then((published) => {
     if (published?.kind !== RouteKind.own || !published.enabled) return null;
     const assistant = routeAssistant(published);
-    return { id: published.id, assistantHost: assistant ? new URL(assistant.url).host : null };
+    return { id: published.id, assistantHost: assistant ? new URL(assistant.url).host : null, assistant };
   });
   runtime.routeCheck = { at: now, route };
   return route;
@@ -774,8 +774,8 @@ function openRoute(now: number): Promise<OpenRoute | null> {
  * household runs with one set: the only place a Cloudflare Access JWT is read.
  */
 export async function publishedAssistant(): Promise<Assistant | null> {
-  const published = await publishedRoute();
-  return published?.kind === RouteKind.own && published.enabled ? routeAssistant(published) : null;
+  // The gateway's own view of the route, read at most every five seconds and forgotten when it changes.
+  return (await openRoute(Date.now()))?.assistant ?? null;
 }
 
 /**

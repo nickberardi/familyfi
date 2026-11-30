@@ -89,6 +89,16 @@ function key(identity: CloudflareAccessIdentity) {
 
 const ENDED = "FamilyFi ended this connection. Ask the person for a new pairing code from Connect an agent, with Rules only or Read only, then call connect.";
 
+/** Stores an agent's newest refresh token; on failure it stays in `unsaved` for the next call to save. */
+async function saveRefresh(identity: CloudflareAccessIdentity, deviceId: string, refreshToken: string) {
+  try {
+    await prisma().cloudflareAccessIdentity.update({ where: key(identity), data: sealRefresh(refreshToken) });
+    if (unsaved.get(deviceId) === refreshToken) unsaved.delete(deviceId);
+  } catch {
+    // Kept in memory; the next call tries again.
+  }
+}
+
 /** Forgets an identity's link, and its bearer, once its agent can no longer sign in. */
 async function unlink(identity: CloudflareAccessIdentity, deviceId: string) {
   bearers.delete(deviceId);
@@ -102,8 +112,16 @@ async function unlink(identity: CloudflareAccessIdentity, deviceId: string) {
  */
 function bearerFor(identity: CloudflareAccessIdentity, deviceId: string, renew = false): Promise<string | null> {
   return serialised(`${identity.teamDomain} ${identity.subject}`, async () => {
+    const now = Date.now();
+    // Bearers that have ended, such as those of agents revoked elsewhere, are of no use to anyone.
+    for (const [id, bearer] of bearers) if (bearer.until <= now) bearers.delete(id);
     const held = bearers.get(deviceId);
-    if (held && !renew && held.until - Date.now() > RENEW_MARGIN_MS) return held.token;
+    if (held && !renew && held.until - now > RENEW_MARGIN_MS) {
+      // A refresh token whose save failed is saved again on the next call, not only at the next renewal.
+      const pending = unsaved.get(deviceId);
+      if (pending) await saveRefresh(identity, deviceId, pending);
+      return held.token;
+    }
     const link = await prisma().cloudflareAccessIdentity.findUnique({ where: key(identity) });
     if (!link || link.deviceId !== deviceId) return null;
     const refresh = unsaved.get(deviceId) ?? openRefresh(link);
@@ -114,12 +132,7 @@ function bearerFor(identity: CloudflareAccessIdentity, deviceId: string, renew =
     }
     // The old refresh token is spent now: if saving its replacement fails, keep that in memory rather than lose the sign-in.
     unsaved.set(deviceId, result.refreshToken);
-    try {
-      await prisma().cloudflareAccessIdentity.update({ where: key(identity), data: sealRefresh(result.refreshToken) });
-      if (unsaved.get(deviceId) === result.refreshToken) unsaved.delete(deviceId);
-    } catch {
-      // Saved on the next renewal.
-    }
+    await saveRefresh(identity, deviceId, result.refreshToken);
     bearers.set(deviceId, { token: result.token, until: result.session.expiresAt.getTime() });
     return result.token;
   });
