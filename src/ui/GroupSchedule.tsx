@@ -30,7 +30,6 @@ export const GROUP_SCHEDULE_COPY = {
 export function GroupSchedule({
   group,
   rules,
-  catalogNames,
   timezone,
   now,
   variant,
@@ -40,7 +39,6 @@ export function GroupSchedule({
 }: {
   group: Group;
   rules: Rule[];
-  catalogNames: Map<string, string>;
   timezone: string;
   now: Date;
   variant: "card" | "details";
@@ -50,7 +48,7 @@ export function GroupSchedule({
   footer?: ReactNode;
 }) {
   const ui = useUI();
-  const today = groupScheduleToday(group, rules, catalogNames, timezone, now);
+  const today = groupScheduleToday(group, rules, timezone, now);
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
   const state = (value: string | null, live: boolean) =>
     value ? <Text style={{ fontWeight: "600", color: ui.color(live ? "verdict-rule-ink" : "ink-3") }}>{`  ${value}`}</Text> : null;
@@ -67,7 +65,7 @@ export function GroupSchedule({
             </Text>
           </View>
         ))
-      : groupScheduleRuleRows(group, rules, catalogNames, timezone, now).map((row, index) => {
+      : groupScheduleRuleRows(group, rules, timezone, now).map((row, index) => {
           const tap = (spec: NonNullable<typeof row.action>) => ({
             label: spec.label,
             disabled: !enabled,

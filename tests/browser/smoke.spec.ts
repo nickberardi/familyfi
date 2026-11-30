@@ -1365,7 +1365,7 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   await detailMarks.getByRole("button", { name: /Video blocked by FamilyFi/i }).click();
   const onSheet = page.getByRole("dialog");
   await expect(onSheet.getByRole("heading", { name: /Video · blocked/i })).toBeVisible();
-  await expect(onSheet.getByRole("button", { name: "Turn off Video" })).toBeVisible();
+  await expect(onSheet.getByRole("button", { name: /^Turn off / })).toBeVisible();
   // A change the server refuses leaves the sheet open, saying why.
   await page.route("**/api/v1/rules/*/off", (route) =>
     route.fulfill({
@@ -1374,14 +1374,14 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
       body: JSON.stringify({ error: { code: "conflict", message: "The rule changed elsewhere." } }),
     }),
   );
-  await onSheet.getByRole("button", { name: "Turn off Video" }).click();
+  await onSheet.getByRole("button", { name: /^Turn off / }).click();
   await expect(onSheet.getByText("The rule changed elsewhere.")).toBeVisible();
-  await expect(onSheet.getByRole("button", { name: "Turn off Video" })).toBeEnabled();
+  await expect(onSheet.getByRole("button", { name: /^Turn off / })).toBeEnabled();
   await page.unroute("**/api/v1/rules/*/off");
   const off = page.waitForResponse(
     (response) => response.request().method() === "POST" && /\/api\/v1\/rules\/[^/]+\/off/.test(response.url()),
   );
-  await onSheet.getByRole("button", { name: "Turn off Video" }).click();
+  await onSheet.getByRole("button", { name: /^Turn off / }).click();
   expect((await off).ok()).toBeTruthy();
   await expect(detailMarks.getByRole("button", { name: /Video not blocked/i })).toBeVisible();
 

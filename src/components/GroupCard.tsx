@@ -74,7 +74,6 @@ export function GroupCard({
           <GroupSchedule
             group={group}
             rules={rules}
-            catalogNames={catalogNames}
             timezone={timezone}
             now={now}
             variant="card"
