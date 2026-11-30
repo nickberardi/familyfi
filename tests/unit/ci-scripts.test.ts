@@ -347,8 +347,20 @@ describe("the :next and :latest tracks", () => {
     expect(promote).toMatch(/^on:\n {2}release:\n {4}types: \[released\]$/m);
     expect(promote).toContain('tags=(--tag "$image:${{ steps.plan.outputs.minor }}")');
     expect(promote).toMatch(/if \[ "\$\{\{ steps\.plan\.outputs\.latest \}\}" = "true" \]; then\n\s+tags\+=\(--tag "\$image:latest"\)/);
-    expect(read(".github/workflows/release.yml")).toContain("prerelease: true, generate_release_notes: true");
-    expect(read("scripts/release.sh")).toContain('--title "$tag" --prerelease --generate-notes');
+    expect(read(".github/workflows/release.yml")).toContain("body: $body, prerelease: true}");
+    expect(read("scripts/release.sh")).toContain('--title "$tag" --prerelease --notes');
+  });
+
+  it("names the image in one line at the end of the notes, after what changed", () => {
+    for (const file of [".github/workflows/release.yml", "scripts/release.sh"]) {
+      const text = read(file);
+      expect(text, file).toContain("(linux/amd64 and linux/arm64).\"");
+      expect(text, file).not.toContain("Every release is on");
+      expect(text, file).not.toMatch(/notes="Image:|header="Image:/);
+      expect(text, file).toContain("generate-notes");
+    }
+    expect(read(".github/workflows/release.yml")).toContain('"$body$footer"');
+    expect(read("scripts/release.sh")).toMatch(/--notes "\$\{(rest|generated):\+\$\1\$'\\n\\n'\}\$footer"/);
   });
 
   it("publishes a build by its digest, tagging nothing but :next", () => {

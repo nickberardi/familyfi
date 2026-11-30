@@ -166,20 +166,20 @@ if [[ "$tag" == "$newest" ]]; then
 else
   echo "==> $tag is older than $newest; :next is left as it is"
 fi
-notes="Image: \`$image_ref\` (linux/amd64 and linux/arm64). Every release is on \`:next\` first; making it a full release moves \`:latest\` to it.
-
-Licensed under the Business Source License 1.1. See LICENSE and docs/licensing.md."
+# One line at the end of the notes, so they open with what changed; release.yml writes it the same way.
+footer="Image: \`$image_ref\` (linux/amd64 and linux/arm64)."
+strip() { sed -e '/^Image: `ghcr\.io\//d' -e '/^Licensed under the Business Source License/d' | sed '/./,$!d'; }
 
 # The GitHub Release step, always a Pre-release. Creating it creates the tag at HEAD.
 if ((force)) && gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
   # Name the rebuilt image, keeping the rest of the notes.
-  rest=$(gh release view "$tag" --repo "$repo" --json body --jq .body |
-    sed -e '/^Image: `ghcr\.io\//d' -e '/^Licensed under the Business Source License/d' | sed '/./,$!d')
-  gh release edit "$tag" --repo "$repo" --notes "$notes"$'\n\n'"$rest" >/dev/null
+  rest=$(gh release view "$tag" --repo "$repo" --json body --jq .body | strip)
+  gh release edit "$tag" --repo "$repo" --notes "${rest:+$rest$'\n\n'}$footer" >/dev/null
   echo "published $image_ref; GitHub Release $tag now names it"
   exit 0
 fi
 echo "==> GitHub Release $tag"
-gh release create "$tag" --repo "$repo" --target "$sha" --title "$tag" --prerelease --generate-notes --notes "$notes"
+generated=$(gh api "repos/$repo/releases/generate-notes" -f tag_name="$tag" -f target_commitish="$sha" --jq .body)
+gh release create "$tag" --repo "$repo" --target "$sha" --title "$tag" --prerelease --notes "${generated:+$generated$'\n\n'}$footer"
 git fetch --quiet origin "refs/tags/$tag:refs/tags/$tag"
 echo "published $tag: $image_ref"
