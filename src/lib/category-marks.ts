@@ -14,6 +14,7 @@ import {
   CURATED_CATEGORY_SLOTS,
   categoryRuleForSlot,
   categoryRulesForSlot,
+  parentFacingRuleLabel,
   ruleLiftedForGroup,
   rulePaused,
   type CuratedCategorySlot,
@@ -117,7 +118,18 @@ export type CategorySheetState =
       /** Whether the rule is blocking at this moment, not merely switched on. */
       activelyBlocking: boolean;
     }
-  | { kind: "app"; name: string; rule: Rule };
+  | {
+      kind: "app";
+      name: string;
+      rule: Rule;
+      /** Whether the rule blocks this group at this moment (`ruleBlockingGroupNow`); without it the sheet goes by its switch. */
+      activelyBlocking?: boolean;
+    };
+
+/** The sheet an app rule's mark opens: the app it blocks, and whether the rule blocks the group now. */
+export function appSheet(group: Pick<Group, "id">, rule: Rule, catalogNames: Map<string, string>, timezone: string, now: Date = new Date()): CategorySheetState {
+  return { kind: "app", name: parentFacingRuleLabel(rule, catalogNames), rule, activelyBlocking: ruleBlockingGroupNow(rule, group.id, timezone, now) };
+}
 
 /** The sheet a category's mark opens. */
 export function categorySheet(item: CategorySlotState): CategorySheetState {

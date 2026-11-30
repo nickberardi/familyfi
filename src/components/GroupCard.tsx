@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { GroupSheetTarget } from "@/lib/group-pause-sheet";
 import { runGroupCardAction } from "@/lib/group-writes";
-import { cardMarks, categorySheet, categorySlotStates } from "@/lib/category-marks";
+import { appSheet, cardMarks, categorySheet, categorySlotStates } from "@/lib/category-marks";
 import { internetWindowsForGroup, type Rule } from "@/lib/rules";
 import type { UpstreamCategoryRow } from "@/lib/upstream";
 import type { Group } from "@/lib/types";
@@ -99,7 +99,7 @@ export function GroupCard({
         onOpen={() => setOpen(true)}
         onCategory={(item) => setSheet(categorySheet(item))}
         onToggleMore={() => setMore(!more)}
-        onApp={(rule, name) => setSheet({ kind: "app", name, rule })}
+        onApp={(rule) => setSheet(appSheet(group, rule, catalogNames, timezone, now))}
       />
 
       {open ? (

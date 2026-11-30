@@ -12,7 +12,7 @@
 import type { ApiRequest } from "./api-client";
 import type { CategorySheetState } from "./category-marks";
 import { daysLabel, windowTimes } from "./display";
-import { CURATED_CATEGORY_SLOTS } from "./rules";
+import { CURATED_CATEGORY_SLOTS, groupLift, rulePaused } from "./rules";
 import type { Group } from "./types";
 import { checkedAgo } from "./upstream";
 
@@ -31,7 +31,11 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
    * Outside its window the honest report is whatever the resolver is doing.
    */
   const owned = Boolean(state.rule?.enabled);
-  const on = state.kind === "category" ? state.activelyBlocking : owned;
+  // A rule paused for everyone, or paused or unblocked for this group, is on but not blocking.
+  const at = new Date(now);
+  const everyone = Boolean(owned && state.rule?.pause && rulePaused(state.rule, at));
+  const lift = !owned || !state.rule ? null : everyone ? state.rule.pause : groupLift(state.rule, group.id, at);
+  const on = !lift && (state.kind === "category" ? state.activelyBlocking : (state.activelyBlocking ?? owned));
   const upstream = state.kind === "category" ? state.upstream : null;
   /** On but out of window: say so, rather than implying no policy exists. */
   const scheduledIdle = owned && !on;
@@ -41,6 +45,8 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
 
   const heading = on
     ? `${state.name} · blocked`
+    : lift
+      ? `${state.name} · ${lift.kind === "allow" ? "unblocked" : "paused"}`
     : scheduledIdle && upstreamBlocked
       ? `Already blocked (DNS)`
       : scheduledIdle
@@ -68,6 +74,8 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
     ? `The “${ruleName}” rule blocks ${blocks}.${
         shared ? " Turning it off turns it off for every group it covers." : ""
       }`
+    : lift
+      ? `The “${ruleName}” rule is ${lift.kind === "allow" ? "lifted" : "paused"} ${everyone ? "for everyone" : `for ${group.name}`}, so it isn't blocking ${blocks} now.`
     : scheduledIdle
       ? `The “${ruleName}” rule blocks ${blocks} on a schedule, and this is not one of its hours.${
           upstreamBlocked ? " Its DNS resolver is blocking it anyway right now." : ""
