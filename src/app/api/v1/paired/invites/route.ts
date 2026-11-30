@@ -33,7 +33,7 @@ export async function POST(request: Request) {
       if (isCompanionRequest(body.value)) {
         return jsonError(400, "invalid_request", "A Watch (app-watch or me-watch) or an app's Siri and shortcuts (app-controls) is set up by its paired app or phone with ?claim=true.");
       }
-      return jsonError(400, "invalid_request", "An app (clientType app) needs its name and route; a child's phone (clientType me) its name, route and the person it is for (personId); an agent (clientType agent) its name and scope (agent:full, agent:rulesOnly or agent:readOnly).");
+      return jsonError(400, "invalid_request", "An app (clientType app) needs its name and route; FamilyFi Me (clientType me) its name, route and the person it is for (personId); an agent (clientType agent) its name and scope (agent:full, agent:rulesOnly or agent:readOnly).");
     }
     const from = { tunnelled: request.headers.get(TUNNEL_HEADER) === "tunnel", origin: requestOrigin(request) };
     return Response.json(await inviteDevice(session, parsed.data, from), { status: 201 });
