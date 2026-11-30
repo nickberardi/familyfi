@@ -82,7 +82,8 @@ getfamilyfi.com, the top of each README (down to the setup steps) and the store 
 win a parent over. They may be warmer than the user guide:
 
 - Talk to the parent, and lead with what they get.
-- Open with a real moment: "Dinner's ready and someone is still on their tablet."
+- Open with a real moment: "Dinner's ready and Sam is still on their tablet."
+- Name who you mean: someone in your family, your family, or a name. A bare "someone" or "a person" reads cold.
 - Write a headline as one natural sentence a person would say: "Set bedtime once, and your gateway
   keeps it every night."
 - Store listings may keep their headings in capitals, since the stores can't style text. The words
