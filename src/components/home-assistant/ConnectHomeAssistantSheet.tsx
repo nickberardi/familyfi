@@ -32,11 +32,12 @@ export function ConnectHomeAssistantSheet({ onClose, onConnected }: { onClose: (
       .catch(() => setHome(null));
   }, []);
   const unsafe = home !== null && homeAddress(home) === null;
-  const homeLink = <span className="font-semibold">Home access</span>;
+  // Home access is edited in Settings › Household.
+  const homeLink = <span className="font-semibold">Settings › Household › Home access</span>;
   const warning = unsafe ? (
     <p data-testid="ha-home-warning" role="status" className="rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 text-[14px]">
       <span className="font-semibold">Set your home network address.</span> This page isn&rsquo;t on your home network, so Home Assistant may not
-      get through it, for example behind a sign-in such as Cloudflare Access. Close this, set the address under {homeLink}, then connect Home
+      get through it, for example behind a sign-in such as Cloudflare Access. Close this, set the address in {homeLink}, then connect Home
       Assistant again.
     </p>
   ) : null;
@@ -129,7 +130,7 @@ export function ConnectHomeAssistantSheet({ onClose, onConnected }: { onClose: (
           <CopyRow label="Pairing code" value={issued.code} testId="ha-code" />
           {outLink(HOME_ASSISTANT_ADD_URL, "Open Home Assistant", "ha-open")}
           <p data-testid="ha-address" className="text-[14px] text-[var(--ff-muted)]">
-            Home Assistant connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it under {homeLink}.
+            Home Assistant connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it in {homeLink}.
           </p>
           {warning}
           <p data-testid="ha-countdown" className="text-[14px] text-[var(--ff-muted)]">

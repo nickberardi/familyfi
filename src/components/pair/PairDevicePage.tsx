@@ -28,7 +28,8 @@ const SUB = PAIR_COPY.sub;
  * `connect` is the flow a link opened the page for (`?connect=`, `pairConnectLink`): it opens once,
  * and closing it takes the parameter off the address, so a reload or Back does not open it again.
  * Pairing a device waits for remote access, so that link opens nothing until a route is published.
- * AI agents are on Pair Agent, which shows Home access too; Home Assistant, a device, stays here.
+ * AI agents are on Pair Agent; Home Assistant, a device, stays here. Home access is shown here and
+ * on Pair Agent, and edited in Settings › Household.
  */
 export function PairDevicePage({ stores, connect = null, homeAssistant = "server" }: { stores: readonly AppStore[]; connect?: PairConnectFlow | null; homeAssistant?: HomeAssistantSetupKind }) {
   const { tunnel, setTunnel, routes, phones, remote, forbidden, error, load, run, published, canPair, pairedThrough } = usePairDevice(request);
@@ -105,7 +106,7 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
           )}
         />
 
-        <HomeAccessCard />
+        <HomeAccessCard summary />
 
         <RemoteAccessCard tunnel={tunnel} routes={routes} phones={remote} pairedThrough={pairedThrough} onTunnel={setTunnel} onChange={load} />
 

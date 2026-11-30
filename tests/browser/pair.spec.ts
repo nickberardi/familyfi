@@ -722,7 +722,7 @@ test("Pair Agent lists the agents connected, Pair Device leaves them out, and ea
 
     // Pair Device keeps Home access beside Remote access, but not the agents, and its menu no longer connects one.
     await page.goto("/pair");
-    await expect(page.getByTestId("home-access")).toBeVisible();
+    await expect(page.getByTestId("home-access").getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/settings");
     await expect(page.getByTestId("paired-devices").getByText(`Claude ${tag}`)).toHaveCount(0);
     await page.getByRole("button", { name: "More ways to connect" }).click();
     await expect(page.getByRole("button", { name: "Connect an agent", exact: true })).toHaveCount(0);
@@ -752,7 +752,10 @@ test("Home access suggests this address, saves a home network address, and agent
   const home = "http://192.168.1.10:7001";
   try {
     await page.request.put("/api/v1/connection/home", { headers: await csrf(page), data: { url: null } });
+    // Pair Agent shows the address, and its Edit opens Settings › Household, where it is edited.
     await page.goto("/pair-agent");
+    await page.getByTestId("home-access").getByRole("link", { name: "Edit" }).click();
+    await expect(page).toHaveURL(/\/settings$/);
     const card = page.getByTestId("home-access");
     await expect(card.getByText("Always on")).toBeVisible();
     // The test server is on 127.0.0.1, a private address, so it stands in until one is saved.
@@ -771,7 +774,10 @@ test("Home access suggests this address, saves a home network address, and agent
     await card.getByRole("button", { name: "Save" }).click();
     await expect(card.getByTestId("home-url")).toHaveText(home);
     await expect(card.getByText("Saved home network address")).toBeVisible();
+    await shot(page, "settings-home-access");
 
+    await page.goto("/pair-agent");
+    await expect(page.getByTestId("home-access").getByTestId("home-url")).toHaveText(home);
     await connectAgent(page);
     const sheet = page.getByRole("dialog", { name: "Connect an agent" });
     await expect(sheet.getByRole("button", { name: "Show prompt" })).toBeEnabled();
@@ -971,7 +977,7 @@ test("Home access warns, and agent codes are still issued, when FamilyFi was ope
   const card = page.getByTestId("home-access");
   await expect(card.getByTestId("home-warning")).toBeVisible();
   await expect(card.getByTestId("home-url")).toHaveCount(0);
-  await expect(card.getByRole("button", { name: "Set address" })).toBeVisible();
+  await expect(card.getByRole("link", { name: "Set it in Settings" })).toHaveAttribute("href", "/settings");
 
   await connectAgent(page);
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });

@@ -55,7 +55,7 @@ export function PairAgentPage({ connect = false }: { connect?: boolean }) {
           </Alert>
         ) : null}
 
-        <HomeAccessCard />
+        <HomeAccessCard summary />
 
         <PairedDevicesCard
           list="agents"
