@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { GET as getAssistant, PUT as putAssistant } from "@/app/api/v1/connection/assistant/route";
 import { POST as createEndpoint } from "@/app/api/v1/connection/endpoints/route";
+import { PUT as updateEndpoint } from "@/app/api/v1/connection/endpoints/[id]/route";
 import { POST as mcp } from "@/app/api/v1/mcp/route";
 import { POST as oauthToken } from "@/app/api/v1/oauth/token/route";
 import { GET as authorizePage, POST as authorizeSubmit } from "@/app/api/v1/oauth/authorize/route";
@@ -54,6 +55,22 @@ describe("Remote access for AI assistants", () => {
 
     expect((await save(auth, { mode: "off" })).body.assistant).toEqual({ ...expected, mode: "off" });
     expect((await save(auth, { mode: "myDomain", url: "https://agents.example.com" })).body.assistant).toMatchObject({ mode: "myDomain", url: "https://agents.example.com", teamDomain: "household.cloudflareaccess.com" });
+  });
+
+  it("ignores the assistant a route used to carry, from a client built before it moved to Pair Agent", async () => {
+    const assistant = { url: "https://mcp.example.com", teamDomain: "household", aud: "ab".repeat(32) };
+    const json = { "content-type": "application/json" };
+    const created = await createEndpoint(
+      request("/api/v1/connection/endpoints", { method: "POST", auth, headers: json, body: JSON.stringify({ url: "https://home.example.com", transport: "lan", trustMode: "system", assistant }) }),
+    );
+    expect(created.status).toBe(201);
+    const { endpoint } = (await created.json()) as { endpoint: { id: string } };
+    const updated = await updateEndpoint(
+      request(`/api/v1/connection/endpoints/${endpoint.id}`, { method: "PUT", auth, headers: json, body: JSON.stringify({ priority: 3, assistant: null }) }),
+      { params: Promise.resolve({ id: endpoint.id }) },
+    );
+    expect(updated.status).toBe(200);
+    expect((await read(auth)).mode).toBe("devices");
   });
 
   it("refuses an address that is not an https hostname of its own, and Access settings that are not Cloudflare's", async () => {

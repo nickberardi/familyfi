@@ -66,6 +66,19 @@ export function AssistantAccessCard() {
       .catch(() => undefined);
   }, []);
 
+  // Until an assistant is seen, look again now and then, so a connector added with this page open shows
+  // as reached. Only the status moves: the form keeps whatever is being typed.
+  const waiting = access && access.mode !== "off" && !access.reachedAt ? access.mode : null;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => {
+      api<{ assistant: AssistantAccess }>("/api/v1/connection/assistant")
+        .then(({ assistant }) => setAccess((current) => (current && current.mode === assistant.mode && current.url === assistant.url ? { ...current, reachedAt: assistant.reachedAt } : current)))
+        .catch(() => undefined);
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [waiting]);
+
   async function save(mode: AssistantMode) {
     const body =
       mode === "myDomain" ? { mode, url: url.trim() } : mode === "cloudflare" ? { mode, url: url.trim(), teamDomain: teamDomain.trim(), aud: aud.trim() } : { mode };

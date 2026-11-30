@@ -5,7 +5,6 @@ import { readBody, withAdmin } from "@/server/guard";
 
 const Body = z.object({ url: z.string().min(1).optional(), transport: z.nativeEnum(ConnectionTransport).optional(), trustMode: z.enum(["system", "pinned"]).optional(), spkiSha256: z.string().nullable().optional(), priority: z.number().int().min(0).max(999).optional(), enabled: z.boolean().optional(),
   edgeAuth: z.nativeEnum(EdgeAuth).optional(), serviceToken: z.object({ clientId: z.string(), clientSecret: z.string() }).strict().optional(),
-  assistant: z.object({ url: z.string().max(2048), teamDomain: z.string().max(253), aud: z.string().max(128) }).strict().nullable().optional(),
 });
 type Ctx = { params: Promise<{ id: string }> };
 
