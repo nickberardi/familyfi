@@ -228,21 +228,21 @@ export async function tellAnsweredAsks(taken?: string): Promise<void> {
   const recovery = await recoveryAccountIds();
   for (const ask of asks) {
     if (!ask.deviceId) continue;
-    if (!taken) {
-      const mine = await prisma().ask.updateMany({ where: { id: ask.id, answerToldAt: null }, data: { answerToldAt: now } });
-      if (!mine.count) continue;
-    }
     // An ask from FamilyFi Me's Watch is told on the phone that set the Watch up: the Watch has no alerts of its own.
     const phone = ask.device?.clientType === "me-watch" ? ask.device.parentDeviceId : ask.deviceId;
     if (!phone) continue;
-    await recordAskAnswered(
+    const told = await recordAskAnswered(
       phone,
       {
         a: ask.state === AskState.no ? "no" : "yes",
         ...(ask.answeredByName && !(ask.answeredByAccountId && recovery.has(ask.answeredByAccountId)) ? { b: ask.answeredByName } : {}),
       },
       now,
+      // Marked told with its alert: a sweep running beside this one tells it no second time.
+      taken ? undefined : async (tx) => (await tx.ask.updateMany({ where: { id: ask.id, answerToldAt: null }, data: { answerToldAt: now } })).count > 0,
     );
+    // A yes by its id was marked told when it was taken: unmarked, the next sweep tells it.
+    if (!told && taken) await prisma().ask.updateMany({ where: { id: ask.id }, data: { answerToldAt: null } }).catch(() => undefined);
   }
 }
 
