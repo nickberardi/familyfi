@@ -12,7 +12,7 @@ Copyright is held by **Nick Berardi**.
 
 ## What needs a commercial license
 
-Selling, hosting or otherwise offering FamilyFi (or a substantially similar product) to anyone outside your household, paid or unpaid. That includes building it into another product, offering it under another name, or running it as a managed service for several households. Contact Nick Berardi for those terms.
+Selling, licensing, hosting or otherwise offering FamilyFi (or a substantially similar product) to third parties, meaning anyone outside the household it runs for, paid or unpaid. That includes building it into another product, offering it under another name, or running it as a managed service for several households. Contact Nick Berardi for those terms.
 
 A fork that you then sell is not allowed under the Additional Use Grant. The license covers FamilyFi's code and work built from it. Anyone may still write their own family internet controls from scratch.
 

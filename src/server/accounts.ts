@@ -44,7 +44,7 @@ export function assertPersonalUsername(username: string) {
 export function assertAdultFamilyGroup(group: { kind: GroupKind; familyRole: FamilyRole | null } | null) {
   if (!group) throw new Error("Adult accounts must belong to a Family group.");
   if (group.kind !== GroupKind.family || group.familyRole !== FamilyRole.adult) {
-    throw new Error("Only adult Family members can have accounts. Children, teens, and Things cannot log in.");
+    throw new Error("Only adult Family members can have accounts. People set as Child or Teen, and Things, cannot log in.");
   }
 }
 
