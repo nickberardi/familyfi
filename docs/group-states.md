@@ -165,7 +165,7 @@ This is the diagram above, as a table. The first matching row wins.
 | E | Otherwise | Block | Sheet, `POST /groups/{id}/rules/internet/pause` |
 
 With a default set, rows B1 and B2 are the only difference. Every other state falls through to C, D
-or E as if there were no default, so Block always means all internet.
+or E as if there were no default, so the card's Block button means all internet everywhere but B2.
 
 A request from a sheet, and B2, are followed by a notice with Undo. Row A's at-once request and
 Resume (D) show "Saved." with no Undo.
