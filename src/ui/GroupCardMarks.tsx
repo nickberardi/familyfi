@@ -83,12 +83,11 @@ export function GroupCardMarks({
           <SectionLabel>App rules</SectionLabel>
           <View style={styles.appMarks}>
             {apps.map((rule) => {
-              // The mark is labelled with the rule's own name; its glyph and sheet name the app it blocks.
               const name = parentFacingRuleLabel(rule, catalogNames);
               return (
                 <AppMark
                   key={rule.id}
-                  label={rule.name}
+                  label={name}
                   glyph={glyphForAppName(name)}
                   state={appMarkState(ruleActivelyBlocking(rule, timezone))}
                   onPress={() => onApp(rule, name)}
