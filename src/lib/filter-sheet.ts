@@ -12,6 +12,7 @@
 import type { ApiRequest } from "./api-client";
 import type { CategorySheetState } from "./category-marks";
 import { daysLabel, windowTimes } from "./display";
+import { CURATED_CATEGORY_SLOTS } from "./rules";
 import type { Group } from "./types";
 import { checkedAgo } from "./upstream";
 
@@ -53,12 +54,22 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
   /** UniFi has no category for it, so FamilyFi can only block its websites. */
   const websitesOnly = state.kind === "category" && state.categoryId === null && !state.rule;
   const shared = (state.rule?.groupIds?.length ?? 0) > 1;
+  // The rule goes by its own name, never by the category or app it blocks (docs/group-states.md).
+  const ruleName = state.rule?.name ?? state.name;
+  // Everything the rule blocks, since turning it off unblocks all of it ("Video and Social").
+  const blocks = (() => {
+    const ids = state.rule?.kind === "category" ? (state.rule.targetIds ?? []) : [];
+    const labels = ids.map((id) => CURATED_CATEGORY_SLOTS.find((slot) => slot.categoryId === id)?.label);
+    if (labels.length < 2 || labels.some((label) => !label)) return state.name;
+    const known = labels as string[];
+    return `${known.slice(0, -1).join(", ")} and ${known.at(-1)}`;
+  })();
   const body = on
-    ? `Blocks ${state.name} only, with its own controls. Everything else stays on.${
-        shared ? ` Turning it off turns “${state.rule!.name}” off for every group it covers.` : ""
+    ? `The “${ruleName}” rule blocks ${blocks}.${
+        shared ? " Turning it off turns it off for every group it covers." : ""
       }`
     : scheduledIdle
-      ? `${state.name} is blocked on a schedule, and this is not one of its hours.${
+      ? `The “${ruleName}” rule blocks ${blocks} on a schedule, and this is not one of its hours.${
           upstreamBlocked ? " Its DNS resolver is blocking it anyway right now." : ""
         }`
       : upstreamBlocked
@@ -82,7 +93,7 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
     /** A scheduled rule's windows, one line each. */
     windows: state.rule?.mode === "scheduled" ? (state.rule.windows ?? []).map((window) => `${window.name ? `${window.name} · ` : ""}${windowTimes(window.start, window.end)} · ${daysLabel(window.days)}`) : [],
     action,
-    actionLabel: websitesOnly ? "Block its websites" : owned ? `Turn off ${state.name}` : state.rule ? "Turn on" : `Block ${state.name}`,
+    actionLabel: websitesOnly ? "Block its websites" : owned ? `Turn off ${ruleName}` : state.rule ? "Turn on" : `Block ${state.name}`,
     /** The link to the rule editor under the button; a rule that is off only offers to turn back on. */
     editLabel: owned ? "Edit rule and schedule" : state.rule ? "" : "Block on a schedule…",
     cancel: "Cancel",

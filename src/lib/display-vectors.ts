@@ -60,8 +60,8 @@ export const RUNNERS: Record<string, (input: Input) => unknown> = {
   blockButtonChoice: (i) => groupActionsModule.blockButtonChoice(i.rule),
   groupHeaderActions: (i) => groupActionsModule.groupHeaderActions(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
   groupRuleActions: (i) => groupActionsModule.groupRuleActions(i.group as Group, i.rules as Rule[], at(i.now)),
-  // A client without the gateway's catalog replays these, so a category or app is named only when FamilyFi knows it.
-  groupScheduleRuleRows: (i) => groupSchedule.groupScheduleRuleRows(i.group as Group, i.rules as Rule[], new Map(), i.timeZone, at(i.now)),
+  // Each rule goes by its own name, so a client without the gateway's catalog replays these as they are.
+  groupScheduleRuleRows: (i) => groupSchedule.groupScheduleRuleRows(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
   pauseSheetTitle: (i) => pauseSheet.pauseSheetTitle(i.group, i.mode),
   pauseSheetBody: (i) => pauseSheet.pauseSheetBody(i.group, i.mode, i.deviceNames),
   pauseSheetOptions: (i) => pauseSheet.pauseSheetOptions(i.group, i.windows, i.mode, i.timeZone, at(i.now)),
