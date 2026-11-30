@@ -941,6 +941,7 @@ test("narrows paired devices by person and by access, the Rules page's way", { t
     device("filter-watch", "Kitchen Watch", "app-watch", "app:rulesOnly", "Nick"),
     device("filter-ipad", "Studio iPad", "app", "app:full", "Melinda"),
     device("filter-agent", "Claude", "agent", "agent:readOnly", "Melinda"),
+    { ...device("filter-old", "Old iPad", "app", "app:full", "Melinda"), revokedAt: new Date(now - 86_400_000).toISOString() },
   ];
   await page.route(/\/api\/v1\/paired\/devices(\?.*)?$/, (route) => (route.request().method() === "GET" ? route.fulfill({ json: { devices } }) : route.fallback()));
   await page.goto("/pair");
@@ -951,10 +952,15 @@ test("narrows paired devices by person and by access, the Rules page's way", { t
   await expect(page.getByRole("group", { name: "Show devices with" }).getByRole("button")).toHaveText(["Any access", "Full access", "Rules only", "Read only"]);
   await shot(page, "device-filters");
 
-  await page.getByTestId("device-person-Melinda").click();
-  await expect(page.getByTestId("device-person-Melinda")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("device-person-account:melinda").click();
+  await expect(page.getByTestId("device-person-account:melinda")).toHaveAttribute("aria-pressed", "true");
   await expect(card.getByTestId("phone-row")).toHaveCount(2);
   expect(await names()).toEqual(["Studio iPad", "Claude"]);
+
+  // Remove all revoked removes the whole household's, so it waits until nothing is filtered out.
+  await card.getByRole("button", { name: "Show revoked (1)" }).click();
+  await expect(card.getByTestId("phones-remove-revoked")).toHaveCount(0);
+  await card.getByRole("button", { name: "Hide revoked (1)" }).click();
 
   await page.getByTestId("device-access-Full access").click();
   await expect(card.getByTestId("phone-row")).toHaveCount(1);
@@ -968,4 +974,8 @@ test("narrows paired devices by person and by access, the Rules page's way", { t
   await page.getByTestId("device-person-all").click();
   await expect(card.getByTestId("phone-row")).toHaveCount(1);
   expect(await names()).toEqual(["Kitchen Watch"]);
+
+  await page.getByTestId("device-access-all").click();
+  await card.getByRole("button", { name: "Show revoked (1)" }).click();
+  await expect(card.getByTestId("phones-remove-revoked")).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { actsLikeAgent, signsInForPerson } from "./client-type";
+import { actsLikeAgent, CLIENT_SCOPE_VALUES, signsInForPerson } from "./client-type";
 import { ME_QUIET_AFTER_MS } from "./me-protection";
 import { ALERTS_CARD_COPY } from "./alert-copy";
 import { scopeLabel } from "./agent-prompt";
@@ -436,31 +436,39 @@ export const DEVICE_FILTER_COPY = {
   noMatch: "No paired devices match these filters.",
 } as const;
 
-/** A device's person: the adult whose account it acts as, or the person FamilyFi Me signs in for. */
-export function devicePerson(phone: Pick<PairedPhone, "actsAs" | "person">): string | null {
-  return phone.actsAs?.displayName ?? phone.person?.name ?? null;
+/**
+ * A device's person: the adult whose account it acts as, or the person FamilyFi Me signs in for.
+ * `id` tells two people of the same name apart, as the Rules page's chips go by group id.
+ */
+export function devicePerson(phone: Pick<PairedPhone, "actsAs" | "person">): { id: string; name: string } | null {
+  if (phone.actsAs) return { id: `account:${phone.actsAs.username}`, name: phone.actsAs.displayName };
+  return phone.person ? { id: `person:${phone.person.id}`, name: phone.person.name } : null;
 }
 
+/** The person's `id` (`devicePerson`) and the access label picked; null in either is everyone, or any access. */
 export type DeviceFilter = { person: string | null; access: string | null };
 
-const ACCESS_ORDER: readonly string[] = ["Full access", "Rules only", "Read only", "Asks only"];
+/** An access label's place: that of its first scope in `CLIENT_SCOPE_VALUES`, most access first; one from a newer server goes last. */
+function accessRank(label: string): number {
+  const index = CLIENT_SCOPE_VALUES.findIndex((scope) => scopeLabel(scope) === label);
+  return index < 0 ? CLIENT_SCOPE_VALUES.length : index;
+}
 
 /**
- * The people and access levels a list of paired devices has: people by name, access from most to
- * least, so a chip keeps its place as devices check in. A row with one value narrows nothing, so it
- * comes back empty.
+ * The people and access levels the active devices in a list have: people by name, access from most
+ * to least, so a chip keeps its place as devices check in. Revoked devices, folded away, add none.
+ * A row with one value narrows nothing, so it comes back empty.
  */
-export function deviceFilterChoices(phones: readonly PairedPhone[]): { people: string[]; access: string[] } {
-  const people = [...new Set(phones.map(devicePerson).filter((name): name is string => Boolean(name)))].sort((a, b) => a.localeCompare(b));
-  // The tags' own order, most access first; a label from a newer server goes last.
-  const rank = (label: string) => (ACCESS_ORDER.indexOf(label) + ACCESS_ORDER.length + 1) % (ACCESS_ORDER.length + 1);
-  const access = [...new Set(phones.map((phone) => scopeLabel(phone.scope)))].sort((a, b) => rank(a) - rank(b));
+export function deviceFilterChoices(phones: readonly PairedPhone[]): { people: { id: string; name: string }[]; access: string[] } {
+  const active = phones.filter((phone) => !phone.revokedAt);
+  const people = [...new Map(active.map(devicePerson).filter((person) => person !== null).map((person) => [person.id, person])).values()].sort((a, b) => a.name.localeCompare(b.name));
+  const access = [...new Set(active.map((phone) => scopeLabel(phone.scope)))].sort((a, b) => accessRank(a) - accessRank(b));
   return { people: people.length > 1 ? people : [], access: access.length > 1 ? access : [] };
 }
 
-/** Whether a device shows under the chips picked; null in either row is everyone, or any access. */
+/** Whether a device shows under the chips picked. */
 export function matchesDeviceFilter(phone: PairedPhone, filter: DeviceFilter): boolean {
-  return (filter.person === null || devicePerson(phone) === filter.person) && (filter.access === null || scopeLabel(phone.scope) === filter.access);
+  return (filter.person === null || devicePerson(phone)?.id === filter.person) && (filter.access === null || scopeLabel(phone.scope) === filter.access);
 }
 
 /** System › Pair FamilyFi Me: getting FamilyFi Me, the phones paired with it, asking for more time, and the Things it shows. */

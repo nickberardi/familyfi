@@ -186,9 +186,12 @@ export function PairedDevicesCard({
                   onRemove={() => onRemove(phone)}
                 />
               ))}
-              <View style={[styles.listButton, rule]}>
-                <TextButton label={COPY.removeAllRevoked} token="danger" onPress={() => onRemoveAllRevoked(revoked.length)} disabled={disabled} testID="phones-remove-revoked" />
-              </View>
+              {/* It removes every revoked device in the household, so not while the chips hide some. */}
+              {filter ? null : (
+                <View style={[styles.listButton, rule]}>
+                  <TextButton label={COPY.removeAllRevoked} token="danger" onPress={() => onRemoveAllRevoked(revoked.length)} disabled={disabled} testID="phones-remove-revoked" />
+                </View>
+              )}
             </>
           ) : null}
         </View>

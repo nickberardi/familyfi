@@ -16,7 +16,7 @@ export function useDeviceFilter(phones: readonly PairedPhone[]) {
   const [picked, setPicked] = useState<DeviceFilter>({ person: null, access: null });
   const choices = deviceFilterChoices(phones);
   const filter: DeviceFilter = {
-    person: picked.person !== null && choices.people.includes(picked.person) ? picked.person : null,
+    person: picked.person !== null && choices.people.some((person) => person.id === picked.person) ? picked.person : null,
     access: picked.access !== null && choices.access.includes(picked.access) ? picked.access : null,
   };
   const narrowed = filter.person !== null || filter.access !== null;
@@ -30,14 +30,14 @@ export function useDeviceFilter(phones: readonly PairedPhone[]) {
 }
 
 /** Pair Device's and Pair FamilyFi Me's chips, the Rules page's kind: a row of people, a row of access. A row with one choice is left out. */
-export function DeviceFilters({ choices, filter, onChange }: { choices: { people: string[]; access: string[] }; filter: DeviceFilter; onChange: (filter: DeviceFilter) => void }) {
+export function DeviceFilters({ choices, filter, onChange }: { choices: ReturnType<typeof deviceFilterChoices>; filter: DeviceFilter; onChange: (filter: DeviceFilter) => void }) {
   if (!choices.people.length && !choices.access.length) return null;
   return (
     <View style={styles.rows} testID="device-filters">
       {choices.people.length ? (
         <FilterChips
           label={COPY.peopleLabel}
-          chips={[{ id: null, label: COPY.everyone }, ...choices.people.map((name) => ({ id: name, label: name }))]}
+          chips={[{ id: null, label: COPY.everyone }, ...choices.people.map((person) => ({ id: person.id, label: person.name }))]}
           selected={filter.person}
           onSelect={(person) => onChange({ ...filter, person })}
           testID="device-person"
