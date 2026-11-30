@@ -221,22 +221,22 @@ function NavGroups({
 /**
  * The small line at the foot of the rail and the drawer: the version, which opens About, and
  * links to star the project and report an issue on GitHub. It keeps the version in sight
- * without taking a row of the nav. At 14px the three items need about 216px, more than the
- * rail's padded column (207px), so the line spans the rail's full width, into its padding
- * (the rail's scrolling end carries that padding itself, so nothing clips it), and still
- * wraps if a longer version ever outgrows it.
+ * without taking a row of the nav. It is 11px, one of the named exceptions to the 14px floor
+ * (docs/design.md, Type), so it reads as a quiet colophon under the account card. It spans the
+ * rail's full width, into its padding (the rail's scrolling end carries that padding itself, so
+ * nothing clips it), so a longer version keeps it on one line, and it still wraps past that.
  */
 function SidebarFooter({ onAbout }: { onAbout: () => void }) {
   const link = "rounded-[4px] border-0 bg-transparent p-0 text-[var(--ff-muted)] hover:text-[var(--ff-ink)] hover:underline";
   return (
-    <div className="-mx-3 flex flex-none flex-wrap items-center justify-center gap-x-1.5 text-[14px] leading-5 text-[var(--ff-muted)]">
+    <div className="-mx-3 flex flex-none flex-wrap items-center justify-center gap-x-1.5 text-[11px] leading-4 text-[var(--ff-muted)]">
       {/* The spoken name starts with the visible version, so voice control can say what it sees. */}
       <button type="button" onClick={onAbout} aria-label={`${appVersionLabel()}, About FamilyFi`} title="About" className={link}>
         {appVersionLabel()}
       </button>
       <span aria-hidden="true">·</span>
       <a href={SOURCE_URL} target="_blank" rel="noreferrer" className={`flex items-center gap-1 ${link}`}>
-        <Icon name="github-logo" size={12} />
+        <Icon name="github-logo" size={11} />
         {NAV_FOOTER_COPY.star}
       </a>
       <span aria-hidden="true">·</span>
