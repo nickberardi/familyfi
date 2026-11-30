@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.getfamilyfi'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.familyfialerts"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Firebase Cloud Messaging, which carries alerts from the push relay. Firebase starts from the
+  // app's own resources (the FamilyFi app's Firebase config plugin); without them the app offers no alerts.
+  implementation 'com.google.firebase:firebase-messaging:26.0.2'
+}

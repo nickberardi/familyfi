@@ -1,0 +1,10 @@
+{
+  "name": "familyfi-alerts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alerts from the household's server on both apps: this device's push token and alert key, and opening each alert on the device.",
+  "main": "index.ts",
+  "license": "BUSL-1.1",
+  "author": "FamilyFi",
+  "homepage": "https://github.com/nickberardi/familyfi"
+}
