@@ -795,7 +795,9 @@ export async function householdRoutePublished(now = Date.now()): Promise<boolean
 /**
  * How the remote-access port lets a request in: at the assistant hostname (by Host, or the
  * X-Forwarded-Host a reverse proxy sets) as an assistant, and anywhere else as a device on the
- * published route, if there is one.
+ * published route, if there is one. Either header is the caller's to set, which only narrows what it
+ * reaches: an assistant address passes no more than the MCP address and its sign-in, which anyone can
+ * reach at the real hostname anyway.
  */
 export function admitAtPort(port: OpenPort, headers: IncomingHttpHeaders): Admission | null {
   if (port.assistant) {

@@ -681,12 +681,12 @@ test("Pair Agent sets how AI assistants reach FamilyFi, apart from the devices' 
     // My domain: an address of their own, saved with its form, which then gives the MCP address.
     await choose("My domain");
     await card.getByLabel("Assistant address").fill("https://agents.example.net/");
-    await card.getByRole("button", { name: "Save" }).click();
+    await card.getByRole("button", { name: "Use this address" }).click();
     await expect(card.getByTestId("assistant-mcp-address")).toContainText("https://agents.example.net/api/v1/mcp");
     await shot(page, "assistant-access-my-domain");
     // A bad address says why, and keeps what was saved.
     await card.getByLabel("Assistant address").fill("http://agents.example.net");
-    await card.getByRole("button", { name: "Save" }).click();
+    await card.getByRole("button", { name: "Use this address" }).click();
     await expect(card).toContainText("must be an https address");
 
     // Cloudflare Access: the address, team domain and AUD tag, normalised as saved.
@@ -694,7 +694,7 @@ test("Pair Agent sets how AI assistants reach FamilyFi, apart from the devices' 
     await card.getByLabel("Assistant address").fill("https://mcp.example.net");
     await card.getByLabel("Team domain").fill("household");
     await card.getByLabel("AUD tag").fill("A".repeat(64));
-    await card.getByRole("button", { name: "Save" }).click();
+    await card.getByRole("button", { name: "Use this address" }).click();
     await expect(card.getByTestId("assistant-mcp-address")).toContainText("https://mcp.example.net/api/v1/mcp");
     await expect(card.getByLabel("Team domain")).toHaveValue("household.cloudflareaccess.com");
     await shot(page, "assistant-access-cloudflare");

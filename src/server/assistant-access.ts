@@ -3,7 +3,8 @@ import { endAssistantLinks } from "./connection";
 import { prisma } from "./db";
 import { type Assistant, AUD_TAG, assistantOrigin, cloudflareAccessTeamDomain } from "./edge-auth";
 import { currentHouseholdId } from "./household-context";
-import { ApiError } from "./http";
+import { ASSISTANT_HEADER, TUNNEL_HEADER } from "@/lib/constants";
+import { ApiError, jsonError } from "./http";
 
 /**
  * Remote access for AI assistants (Pair Agent): how an assistant in its maker's cloud reaches the MCP
@@ -116,6 +117,35 @@ export async function setAssistantAccess(input: AssistantInput): Promise<Assista
     if (team && team !== assistantTeam(saved)) await endAssistantLinks(team, db);
     return assistantAccess(saved);
   });
+}
+
+/**
+ * The phone gateway's mark (`ASSISTANT_HEADER`) on a call at an assistant address the household
+ * publishes itself; behind Cloudflare Access the mark is `1`. Tunnelled calls never carry either
+ * unless the gateway set it, and a forged one on the home network only narrows what a call may do.
+ */
+export const OWN_ASSISTANT_MARK = "own";
+
+/**
+ * The MCP address and its OAuth sign-in from outside answer only where the household's choice says
+ * assistants come in: on the devices' route for `devices`, at the assistant's own address for
+ * `myDomain` and `cloudflare`, and nowhere for `off`. A call from outside anywhere else is 403
+ * `assistant_access_refused`, so choosing Off, or an address of their own, takes the devices' route
+ * away from assistants, connected ones included. Calls on the home network are never refused here.
+ */
+export async function refuseAssistantOutside(request: Request): Promise<Response | null> {
+  if (request.headers.get(TUNNEL_HEADER) !== "tunnel") return null;
+  const mark = request.headers.get(ASSISTANT_HEADER);
+  const { assistantMode: mode } = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() }, select: { assistantMode: true } });
+  const at = mode === AssistantMode.devices ? null : mode === AssistantMode.myDomain ? OWN_ASSISTANT_MARK : mode === AssistantMode.cloudflare ? "1" : undefined;
+  if (at !== undefined && mark === at) return null;
+  return jsonError(
+    403,
+    "assistant_access_refused",
+    mode === AssistantMode.off
+      ? "Remote access for AI assistants is off. Turn it on in Pair Agent in the FamilyFi web app."
+      : "AI assistants reach FamilyFi at another address. Find the MCP address on Pair Agent in the FamilyFi web app.",
+  );
 }
 
 const REACHED_WRITE_MS = 60_000;

@@ -60,7 +60,7 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
       <div className="flex flex-wrap items-center gap-3 border-b border-[var(--ff-hairline-card)] px-[18px] py-[15px]">
         <div className="min-w-[200px] flex-1">
           <div className="text-[14px] font-semibold">In-home access</div>
-          <div className="mt-0.5 text-[14px] text-[var(--ff-ink-2)]">Where FamilyFi is on your home network. You open it here at home, and AI agents and Home Assistant connect here.</div>
+          <div className="mt-0.5 text-[14px] text-[var(--ff-ink-2)]">Where FamilyFi is on your home network. You open FamilyFi at this address at home, and AI agents and Home Assistant connect to it.</div>
         </div>
         <span className="text-[14px] font-semibold text-[var(--ff-on-ink)]">Always on</span>
       </div>

@@ -528,6 +528,12 @@ apart from the route Remote access publishes to devices:
 - `off`: no assistant reaches FamilyFi from outside through an address of its own, and Connect an
   agent offers none.
 
+From outside, the MCP address and its OAuth sign-in (`/api/v1/oauth/*`) answer only where the
+choice says assistants come in: on the devices' route for `devices`, at the assistant address for
+`myDomain` (the gateway marks the call `x-familyfi-assistant: own`) and `cloudflare`, and nowhere for
+`off`. Anywhere else they are 403 `assistant_access_refused`, connected assistants included; calls on
+the home network are never refused this way.
+
 An assistant address must be a hostname no route the household runs uses (400 `invalid_request`),
 and a route may not take the assistant's hostname (400 `invalid_endpoint`): both reach the same
 port, which tells them apart by hostname. Connect an agent shows the MCP address only where it can

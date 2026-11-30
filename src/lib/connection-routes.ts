@@ -335,11 +335,15 @@ export const ASSISTANT_COPY = {
   myDomain:
     "An https address you publish yourself (a reverse proxy, a port forward or Tailscale Funnel), pointed at FamilyFi’s remote access port, http://app:7002. FamilyFi answers only the MCP address there, and the assistant signs in with a pairing code.",
   cloudflare:
-    "A second hostname on your own Cloudflare Tunnel, pointed at the same port, with its own Access application and Managed OAuth turned on. Cloudflare signs the assistant in; it then connects once with a Rules only or Read only code.",
+    "A second hostname on your own Cloudflare Tunnel, pointed at the same port, with its own Access application and Managed OAuth turned on. Cloudflare signs the assistant in. It then connects once with a Rules only or Read only code.",
   address: "Assistant address",
   mcp: "MCP address",
   mcpHint: "Add this as a custom connector in your assistant, then connect with Connect an agent.",
   notReached: "Not reached yet",
+  blockedTailscale: "They connect from the internet, not from your tailnet. Choose My domain or Cloudflare Access for assistants.",
+  blockedAccess: "Cloudflare Access lets in only your paired phones. Choose Cloudflare Access here to give assistants an address of their own.",
+  quickTitle: "This address changes when FamilyFi restarts",
+  quick: "Your devices use a quick tunnel, so after a restart you add the new MCP address to your assistant again. Choose My domain or Cloudflare Access for an address that stays.",
   saved: "Saved",
 } as const;
 

@@ -99,6 +99,17 @@ export function assistantHeaders(incoming: IncomingHttpHeaders): Record<string, 
   return headers;
 }
 
+/**
+ * The headers the app sees for a call at an assistant address the household publishes itself: a
+ * tunnelled call, marked `own`, so the MCP address and its sign-in know it came in where assistants
+ * should (src/server/assistant-access.ts). X-Forwarded-Host stays, for a reverse proxy's address.
+ */
+export function ownAssistantHeaders(incoming: IncomingHttpHeaders): Record<string, string | string[]> {
+  const headers = tunnelHeaders(incoming);
+  headers[ASSISTANT_HEADER] = "own";
+  return headers;
+}
+
 /** What a browser sees at the bare tunnel address: an explanation instead of a bare 404. */
 const ROOT_NOTE = [
   "This is a FamilyFi remote-access address.",
@@ -152,7 +163,7 @@ export function startPhoneGateway<Admitted = true>(
     }
     if (!allowedThroughTunnel(req.url)) return refuse(res);
     const upstream = forward(
-      { host: "127.0.0.1", port: upstreamPort, method: req.method, path: req.url, headers: assistant ? assistantHeaders(req.headers) : tunnelHeaders(req.headers) },
+      { host: "127.0.0.1", port: upstreamPort, method: req.method, path: req.url, headers: assistant ? assistantHeaders(req.headers) : admission === "assistant" ? ownAssistantHeaders(req.headers) : tunnelHeaders(req.headers) },
       (reply) => {
         const headers = { ...reply.headers };
         delete headers["set-cookie"];

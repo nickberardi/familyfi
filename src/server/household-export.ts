@@ -22,7 +22,7 @@ import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/r
 import type { ImportSummary } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { ArchiveError, readArchive, writeArchive } from "./archive";
-import { assistantData, assistantTeam, type AssistantInput } from "./assistant-access";
+import { assistantData, assistantTeam, ownRouteHosts, type AssistantInput } from "./assistant-access";
 import { AUD_TAG, assistantOrigin, cloudflareAccessTeamDomain } from "./edge-auth";
 import { assertEndpoint, endAssistantLinks, ensureConnectionIdentity, removeAccountDevices, revokeDevice } from "./connection";
 import { dumpDatabase } from "./database-dump";
@@ -861,7 +861,15 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       // Agents linked through a team the household no longer signs assistants in with can never be reached.
       const assistant = importedAssistant(config);
       if (assistant) {
-        const saved = await tx.household.update({ where: { id: currentHouseholdId() }, data: { ...assistantData(assistant, keptAssistant(assistant), []), assistantReachedAt: null } });
+        // Against every route the household now runs, the ones the import kept included.
+        let data: ReturnType<typeof assistantData>;
+        try {
+          data = assistantData(assistant, keptAssistant(assistant), await ownRouteHosts(tx));
+        } catch (error) {
+          if (!(error instanceof ApiError)) throw error;
+          throw new HouseholdImportError("invalid_export", `Remote access for AI assistants is not valid: ${error.message}`);
+        }
+        const saved = await tx.household.update({ where: { id: currentHouseholdId() }, data: { ...data, assistantReachedAt: null } });
         const team = assistantTeam(household);
         if (team && team !== assistantTeam(saved)) await endAssistantLinks(team, tx as never);
       }

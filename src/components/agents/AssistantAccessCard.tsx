@@ -38,7 +38,8 @@ import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON } from "@/components/pair/SheetFra
 export function AssistantAccessCard() {
   const [access, setAccess] = useState<AssistantAccess | null>(null);
   const [devices, setDevices] = useState<{ url: string | null; route: ConnectionRoute | null }>({ url: null, route: null });
-  const [choice, setChoice] = useState<AssistantMode>("devices");
+  // No choice shows until the saved one is read.
+  const [choice, setChoice] = useState<AssistantMode | null>(null);
   const [url, setUrl] = useState("");
   const [teamDomain, setTeamDomain] = useState("");
   const [aud, setAud] = useState("");
@@ -71,7 +72,12 @@ export function AssistantAccessCard() {
     // Leaving Cloudflare Access, or another team, disconnects the assistants it signed in.
     const saved = access?.mode === "cloudflare" && access.url && access.teamDomain && access.aud ? { url: access.url, teamDomain: access.teamDomain, aud: access.aud } : undefined;
     if (endsAssistants(saved, mode === "cloudflare" ? { teamDomain } : null)) {
-      const ok = await askConfirm({ title: mode === "cloudflare" ? "Change the team domain?" : "Stop using Cloudflare Access?", message: ENDS_ASSISTANTS, confirmLabel: "Save", destructive: true });
+      const ok = await askConfirm({
+        title: mode === "cloudflare" ? "Change the team domain?" : "Stop using Cloudflare Access?",
+        message: ENDS_ASSISTANTS,
+        confirmLabel: mode === "cloudflare" ? "Change team domain" : "Stop using Cloudflare Access",
+        destructive: true,
+      });
       if (!ok) return;
     }
     setBusy(true);
@@ -85,10 +91,11 @@ export function AssistantAccessCard() {
     }
   }
 
-  // Off and Same as devices take effect when picked; an address is saved with its form.
+  // Off and Same as devices take effect when picked, and the choice moves once they are saved; an
+  // address is saved with its form.
   function pick(next: AssistantMode) {
-    setChoice(next);
     if (next === "off" || next === "devices") void save(next);
+    else setChoice(next);
   }
 
   const status = access ? assistantStatus({ mode: access.mode, reachedAt: access.reachedAt }) : null;
@@ -114,7 +121,7 @@ export function AssistantAccessCard() {
       <div className="flex flex-col gap-3 px-[18px] py-3 text-[14px] leading-5">
         <Segmented
           name={COPY.title}
-          value={choice}
+          value={choice as AssistantMode}
           grow
           onChange={pick}
           segments={ASSISTANT_CHOICES.map((item) => ({ ...item, disabled: busy || !access }))}
@@ -125,9 +132,11 @@ export function AssistantAccessCard() {
         {choice === "devices" ? (
           blocker ? (
             <Alert tone="warning" title={assistantBlockerNotice(blocker).title} testID="assistant-blocked">
-              {blocker === "tailscale"
-                ? "They connect from the internet, not from your tailnet. Choose My domain or Cloudflare Access for assistants."
-                : "Cloudflare Access lets in only your paired phones. Choose Cloudflare Access here to give assistants an address of their own."}
+              {blocker === "tailscale" ? COPY.blockedTailscale : COPY.blockedAccess}
+            </Alert>
+          ) : devices.route?.kind === "quick" ? (
+            <Alert tone="warning" title={COPY.quickTitle} testID="assistant-quick">
+              {COPY.quick}
             </Alert>
           ) : (
             <p className="text-[var(--ff-muted)]">
@@ -163,7 +172,7 @@ export function AssistantAccessCard() {
                   </button>
                 ) : null}
                 <button type="submit" className={PRIMARY_BUTTON} disabled={busy || !ready}>
-                  Save
+                  {busy ? "Saving…" : "Use this address"}
                 </button>
               </div>
             ) : null}

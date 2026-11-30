@@ -10,7 +10,7 @@ import { prisma } from "./db";
 import { jsonError } from "./http";
 import { callOwnApi } from "./loopback";
 import { claimInviteFrom } from "./pairing";
-import { noteAssistantReached } from "./assistant-access";
+import { noteAssistantReached, refuseAssistantOutside } from "./assistant-access";
 import { atAssistantAddress, serveCloudflareAccessMcp } from "./mcp-cloudflare-access";
 
 /**
@@ -252,6 +252,9 @@ function tokens(accessToken: string, refreshToken: string) {
 export async function serveMcp(request: Request) {
   // At a route's assistant address Cloudflare Access is the sign-in; see src/server/mcp-cloudflare-access.ts.
   if (atAssistantAddress(request)) return serveCloudflareAccessMcp(request);
+  // From outside, only where Remote access for AI assistants says they come in.
+  const refused = await refuseAssistantOutside(request);
+  if (refused) return refused;
   const origin = publicOrigin(request);
   if (!request.headers.get("authorization")?.toLowerCase().startsWith("bearer ")) return unauthorized(origin, "Sign in to FamilyFi with a pairing code from Connect an agent.");
   const { session, error } = await requireSession(request);

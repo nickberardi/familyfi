@@ -214,12 +214,17 @@ describe("the MCP address behind Cloudflare Access", () => {
     expect(keyFetches).toBe(0);
   });
 
-  it("keeps the phone host and the home network as they were", async () => {
-    // The phones' own Cloudflare Access app forwards a JWT too; on their host it is not a sign-in.
+  it("refuses assistants on the phones' host, and keeps the home network as it was", async () => {
+    // The phones' own Cloudflare Access app forwards a JWT too; on their host it is not a sign-in, and
+    // assistants come in at their own address, so the MCP address there is refused.
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
     const incoming = { host: PHONE_HOST, "x-forwarded-proto": "https", "content-type": "application/json", "cf-access-jwt-assertion": jwt() };
-    const response = await mcp(new Request(`http://${PHONE_HOST}/api/v1/mcp`, { method: "POST", headers: tunnelHeaders(incoming) as Record<string, string>, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }));
-    expect(response.status).toBe(401);
-    expect(response.headers.get("www-authenticate")).toContain("resource_metadata=");
+    const response = await mcp(new Request(`http://${PHONE_HOST}/api/v1/mcp`, { method: "POST", headers: tunnelHeaders(incoming) as Record<string, string>, body }));
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe("assistant_access_refused");
+    const home = await mcp(new Request("http://192.168.1.10:7001/api/v1/mcp", { method: "POST", headers: { "content-type": "application/json" }, body }));
+    expect(home.status).toBe(401);
+    expect(home.headers.get("www-authenticate")).toContain("resource_metadata=");
   });
 
   it("renews the agent's bearer with its stored refresh token, one renewal at a time", async () => {

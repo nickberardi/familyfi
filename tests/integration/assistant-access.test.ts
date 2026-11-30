@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { GET as getAssistant, PUT as putAssistant } from "@/app/api/v1/connection/assistant/route";
 import { POST as createEndpoint } from "@/app/api/v1/connection/endpoints/route";
+import { POST as mcp } from "@/app/api/v1/mcp/route";
+import { POST as oauthToken } from "@/app/api/v1/oauth/token/route";
 import { noteAssistantReached, resetAssistantReachedForTests } from "@/server/assistant-access";
 import { prisma } from "@/server/db";
 import { request, type SessionAuth } from "../helpers/http";
@@ -119,5 +121,26 @@ describe("Remote access for AI assistants", () => {
     // Saving the same address keeps it; another address starts over.
     expect((await save(auth, { mode: "myDomain", url: "https://agents.example.com" })).body.assistant.reachedAt).toBe(new Date(now).toISOString());
     expect((await save(auth, { mode: "myDomain", url: "https://other.example.com" })).body.assistant.reachedAt).toBeNull();
+  });
+
+  it("answers assistants from outside only where the choice says they come in", async () => {
+    // As the phone gateway forwards a call: through a tunnel, and marked at an assistant's own address.
+    const outside = (mark?: string) => ({ "x-familyfi-via": "tunnel", ...(mark ? { "x-familyfi-assistant": mark } : {}) });
+    const call = async (mark?: string) => {
+      const listed = await mcp(new Request("https://home.example.com/api/v1/mcp", { method: "POST", headers: { ...outside(mark), "content-type": "application/json" }, body: "{}" }));
+      const signIn = await oauthToken(new Request("https://home.example.com/api/v1/oauth/token", { method: "POST", headers: { ...outside(mark), "content-type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token" }));
+      const refused = async (response: Response) => response.status === 403 && ((await response.json()) as { error: { code: string } }).error.code === "assistant_access_refused";
+      return [await refused(listed), await refused(signIn)];
+    };
+    // Same as devices: the devices' route.
+    expect(await call()).toEqual([false, false]);
+    // Off: nowhere from outside; at home it is never refused.
+    expect((await save(auth, { mode: "off" })).status).toBe(200);
+    expect(await call()).toEqual([true, true]);
+    expect((await mcp(new Request("http://192.168.1.10:7001/api/v1/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }))).status).toBe(401);
+    // An address of their own: there, and no longer on the devices' route.
+    expect((await save(auth, { mode: "myDomain", url: "https://agents.example.com" })).status).toBe(200);
+    expect(await call()).toEqual([true, true]);
+    expect(await call("own")).toEqual([false, false]);
   });
 });

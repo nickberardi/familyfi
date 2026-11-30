@@ -401,7 +401,7 @@ describe("remote access", () => {
       expect(await send("POST", "/api/v1/mcp", { host: "mcp.example.com" })).toBe(200);
       expect(seen).toEqual(["1"]);
 
-      // My domain: the MCP address and FamilyFi's own OAuth sign-in, unmarked, also behind a reverse proxy.
+      // My domain: the MCP address and FamilyFi's own OAuth sign-in, marked as its own, also behind a reverse proxy.
       await assistant({ assistantMode: "myDomain", assistantUrl: "https://agents.example.com" });
       resetRouteCheckForTests();
       expect(await send("POST", "/api/v1/mcp", { host: "agents.example.com" })).toBe(200);
@@ -410,7 +410,7 @@ describe("remote access", () => {
       expect(await send("GET", "/api/v1/groups", { host: "agents.example.com" })).toBe(404);
       expect(await send("GET", "/", { host: "agents.example.com" })).toBe(404);
       expect(await send("POST", "/api/v1/mcp", { host: "mcp.example.com" })).toBe("closed");
-      expect(seen).toEqual(["1", undefined, undefined, undefined]);
+      expect(seen).toEqual(["1", "own", "own", "own"]);
 
       // With a route published, every other hostname is a device's again.
       const route = await ownRoute("https://home.example.com", "cloudflare", false);
