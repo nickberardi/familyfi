@@ -94,6 +94,9 @@ describe("openapi contract", () => {
       "GroupCardStatus.unblock", // only while the card's button is Unblock
       "GroupCardStatus.unblock.ruleId", // only when Unblock pauses the group's Block button rule
       "GroupCardStatus.unblock.name", // with ruleId
+      "GroupCardStatus.block", // only while `blocked` is false
+      "GroupCardStatus.block.ruleId", // only when turning the switch on puts the Block button rule back
+      "GroupCardStatus.block.name", // with ruleId
       "GroupCardStatus.internet", // always sent, but 2.2.1 pre-release servers built before it leave it out: required would raise x-min-server
       "GroupCardStatus.rules", // likewise
       "GroupRuleStatus.until", // only while the rule blocks and its windows end

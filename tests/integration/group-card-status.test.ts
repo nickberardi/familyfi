@@ -27,7 +27,7 @@ describe("GET /groups?include=status", () => {
     expect(plain.groups[0]).not.toHaveProperty("status");
 
     const listed = (await (await listGroups(request("/api/v1/groups?include=status", { auth: admin }))).json()) as { groups: { id: string; status: unknown }[] };
-    expect(listed.groups.find((group) => group.id === tv.id)?.status).toEqual({ badge: "online", line: "No internet rule", change: "none", blocked: false, internet: false, rules: [] });
+    expect(listed.groups.find((group) => group.id === tv.id)?.status).toEqual({ badge: "online", line: "No internet rule", change: "none", blocked: false, block: { run: "block" }, internet: false, rules: [] });
   });
 
   it("says what the card's Unblock sends while a pause alone blocks", async () => {

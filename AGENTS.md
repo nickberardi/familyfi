@@ -33,6 +33,11 @@ choices; do not maintain a copy of its implementation status here. Clients share
 semantics and the API, while each platform owns its presentation.
 
 A **Group** holds network controls for a person (`family`) or collection of equipment (`things`).
+A group is **Blocked** when it is in the state its Block button puts it in: paused, an internet rule
+blocking, or its **Block button default** rule blocking (TV is Blocked while its Streaming TV rule
+blocks). Blocked never means only "all internet is off", and every badge, switch, Siri answer and
+Home Assistant entity uses this one meaning; read [What Blocked means](docs/group-states.md#what-blocked-means)
+before touching any of them.
 A **Rule** blocks all internet, a category, apps or websites for one or more groups, always or in
 named **windows**; each window is one UniFi policy. An internet rule is optional.
 An **Account** is a login and may be linked to a group; a family member card does not imply a login.
@@ -55,7 +60,7 @@ pass. Keep these distinctions when naming features and choosing data owners.
 | Code or naming | [Implementation and review](docs/development.md#implementation-and-review), [naming](docs/development.md#naming) when adding or renaming symbols, relevant tests |
 | Enforcement, schedules or server boundaries | [Architecture](docs/architecture.md) |
 | DNS categories, resolvers or category marks | [DNS categories](docs/dns-categories.md) |
-| A group's badge, status line, Block/Unblock button or dropdown | [Group states](docs/group-states.md), the key rule set for what a group card says and does |
+| A group's badge, status line, Block/Unblock button, dropdown, or any Block switch (Control Center, Quick Settings, Siri, Home Assistant) | [Group states](docs/group-states.md), the key rule set for what a group card says and does |
 | UI | [Design system](docs/design.md), existing `src/ui` and `src/components/ui` primitives, local `designs/` references when present |
 | HTTP contract or authentication | [API](docs/api.md), `openapi/familyfi.v1.yaml`, authorization matrix in `tests/integration/authorization-matrix.test.ts` |
 | Database, environment or deployment | [Setup](docs/setup.md), [operations](docs/operations.md), [naming and migration rules](docs/development.md#naming) |
