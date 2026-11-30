@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { AssistantAccessCard } from "@/components/agents/AssistantAccessCard";
 import { ConnectAgentSheet } from "@/components/agents/ConnectAgentSheet";
 import { PageHeader } from "@/components/PageHeader";
 import { HomeAccessCard } from "@/components/pair/HomeAccessCard";
@@ -56,6 +57,8 @@ export function PairAgentPage({ connect = false }: { connect?: boolean }) {
         ) : null}
 
         <HomeAccessCard summary />
+
+        <AssistantAccessCard />
 
         <PairedDevicesCard
           list="agents"
