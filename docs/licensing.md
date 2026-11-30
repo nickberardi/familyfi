@@ -8,11 +8,11 @@ Copyright is held by **Nick Berardi**.
 
 - Read, copy, modify, and redistribute the source.
 - Use it for non-production (dev, test, evaluation).
-- Run it in production for **one household UniFi network** you or that household control, including running the published Docker image on that home network.
+- Run it in production for **one household UniFi network** you or that household control, including running FamilyFi in Docker on that home network.
 
 ## What needs a commercial license
 
-Selling FamilyFi (or a substantially similar product), hosting it for other households, building it into another product or offering it under another name, including as a managed service for several households. Contact Nick Berardi for those terms.
+Selling, hosting or otherwise offering FamilyFi (or a substantially similar product) to anyone outside your household, paid or unpaid. That includes building it into another product, offering it under another name, or running it as a managed service for several households. Contact Nick Berardi for those terms.
 
 A fork that you then sell is not allowed under the Additional Use Grant. The license covers FamilyFi's code and work built from it. Anyone may still write their own family internet controls from scratch.
 

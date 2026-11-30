@@ -244,7 +244,7 @@ export async function updateGroup(
   const existing = await prisma().group.findUnique({ where: { id }, include: groupInclude });
   if (!existing) throw groupNotFound();
   if (input.kidsCanAsk !== undefined && existing.kind !== GroupKind.things) {
-    throw new ApiError(400, "invalid_request", "Only a Things group can be shared with kids.");
+    throw new ApiError(400, "invalid_request", "Only a Things group can be shown in FamilyFi Me.");
   }
   const { blockButtonRuleId } = input;
   if (blockButtonRuleId && !existing.rules.some((link) => link.rule.id === blockButtonRuleId && blockButtonCandidate(link.rule))) {
