@@ -1,6 +1,6 @@
 "use client";
 
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PRESS_OPACITY, useUI } from "./UIContext";
 
@@ -54,7 +54,7 @@ export function FilterChips({
             {face(on, chip.label)}
           </ui.Link>
         ) : (
-          <Pressable key={chip.id ?? "all"} role="button" aria-pressed={on} onPress={() => onSelect?.(chip.id)} testID={id} style={({ pressed }) => pressed && { opacity: PRESS_OPACITY }}>
+          <Pressable key={chip.id ?? "all"} role="button" aria-pressed={on} onPress={() => onSelect?.(chip.id)} testID={id} hitSlop={TOUCH_SLOP} style={({ pressed }) => [styles.press, pressed && { opacity: PRESS_OPACITY }]}>
             {face(on, chip.label)}
           </Pressable>
         );
@@ -63,7 +63,12 @@ export function FilterChips({
   );
 }
 
+// 33 tall; a phone reaches 44 to touch.
+const TOUCH_SLOP = Platform.OS === "web" ? undefined : { top: 6, bottom: 6 };
+
 const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  // The focus ring follows the pill.
+  press: { borderRadius: 999 },
   chip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, fontSize: 14, lineHeight: 21, fontWeight: "600", overflow: "hidden" },
 });

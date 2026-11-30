@@ -397,8 +397,9 @@ describe("filtering paired devices by person and access", () => {
     expect(devicePerson(phone({ clientType: "me", scope: "me:askOnly", actsAs: null, person: null }))).toBeNull();
   });
 
-  it("offers each person and access level once, in list order, and no row with a single choice", () => {
-    expect(deviceFilterChoices(devices)).toEqual({ people: ["Nick", "Betsy"], access: ["Full access", "Rules only", "Read only"] });
+  it("offers each person once by name and each access level once from most to least, and no row with a single choice", () => {
+    expect(deviceFilterChoices(devices)).toEqual({ people: ["Betsy", "Nick"], access: ["Full access", "Rules only", "Read only"] });
+    expect(deviceFilterChoices([devices[2], devices[1], devices[0]]).access).toEqual(["Full access", "Rules only", "Read only"]);
     expect(deviceFilterChoices(devices.slice(0, 1))).toEqual({ people: [], access: [] });
   });
 
