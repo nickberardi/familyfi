@@ -3,6 +3,8 @@ import { GET as getAssistant, PUT as putAssistant } from "@/app/api/v1/connectio
 import { POST as createEndpoint } from "@/app/api/v1/connection/endpoints/route";
 import { POST as mcp } from "@/app/api/v1/mcp/route";
 import { POST as oauthToken } from "@/app/api/v1/oauth/token/route";
+import { GET as authorizePage, POST as authorizeSubmit } from "@/app/api/v1/oauth/authorize/route";
+import { POST as oauthRegister } from "@/app/api/v1/oauth/register/route";
 import { noteAssistantReached, resetAssistantReachedForTests } from "@/server/assistant-access";
 import { prisma } from "@/server/db";
 import { request, type SessionAuth } from "../helpers/http";
@@ -138,6 +140,14 @@ describe("Remote access for AI assistants", () => {
     expect((await save(auth, { mode: "off" })).status).toBe(200);
     expect(await call()).toEqual([true, true]);
     expect((await mcp(new Request("http://192.168.1.10:7001/api/v1/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }))).status).toBe(401);
+    // The rest of the sign-in is refused the same way.
+    for (const response of [
+      await authorizePage(new Request("https://home.example.com/api/v1/oauth/authorize", { headers: outside() })),
+      await authorizeSubmit(new Request("https://home.example.com/api/v1/oauth/authorize", { method: "POST", headers: { ...outside(), "content-type": "application/x-www-form-urlencoded" }, body: "code=x" })),
+      await oauthRegister(new Request("https://home.example.com/api/v1/oauth/register", { method: "POST", headers: { ...outside(), "content-type": "application/json" }, body: "{}" })),
+    ]) {
+      expect(response.status).toBe(403);
+    }
     // An address of their own: there, and no longer on the devices' route.
     expect((await save(auth, { mode: "myDomain", url: "https://agents.example.com" })).status).toBe(200);
     expect(await call()).toEqual([true, true]);

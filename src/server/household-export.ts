@@ -22,7 +22,7 @@ import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/r
 import type { ImportSummary } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { ArchiveError, readArchive, writeArchive } from "./archive";
-import { assistantData, assistantTeam, ownRouteHosts, type AssistantInput } from "./assistant-access";
+import { assistantAddress, assistantData, assistantTeam, ownRouteHosts, type AssistantInput } from "./assistant-access";
 import { AUD_TAG, assistantOrigin, cloudflareAccessTeamDomain } from "./edge-auth";
 import { assertEndpoint, endAssistantLinks, ensureConnectionIdentity, removeAccountDevices, revokeDevice } from "./connection";
 import { dumpDatabase } from "./database-dump";
@@ -872,6 +872,12 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
         const saved = await tx.household.update({ where: { id: currentHouseholdId() }, data: { ...data, assistantReachedAt: null } });
         const team = assistantTeam(household);
         if (team && team !== assistantTeam(saved)) await endAssistantLinks(team, tx as never);
+      } else {
+        // The household keeps its own: an imported route may not take its hostname.
+        const kept = assistantAddress(household);
+        if (kept && (await ownRouteHosts(tx)).includes(kept.host)) {
+          throw new HouseholdImportError("invalid_export", `A route in the export uses ${kept.host}, where AI assistants reach FamilyFi. Change Remote access for AI assistants on Pair Agent first.`);
+        }
       }
       return summary;
     },

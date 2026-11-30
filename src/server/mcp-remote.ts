@@ -250,7 +250,7 @@ function tokens(accessToken: string, refreshToken: string) {
  * tool calls the API as that agent, through the same guards a call from outside meets.
  */
 export async function serveMcp(request: Request) {
-  // At a route's assistant address Cloudflare Access is the sign-in; see src/server/mcp-cloudflare-access.ts.
+  // At the assistant address behind Cloudflare Access, Cloudflare Access is the sign-in; see src/server/mcp-cloudflare-access.ts.
   if (atAssistantAddress(request)) return serveCloudflareAccessMcp(request);
   // From outside, only where Remote access for AI assistants says they come in.
   const refused = await refuseAssistantOutside(request);

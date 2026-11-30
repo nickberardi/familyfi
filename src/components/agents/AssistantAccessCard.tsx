@@ -154,7 +154,13 @@ export function AssistantAccessCard() {
             }}
           >
             <p className="text-[var(--ff-muted)]">
-              {choice === "myDomain" ? COPY.myDomain : COPY.cloudflare}{" "}
+              {choice === "myDomain" ? (
+                <>
+                  {COPY.myDomain} <span className="font-mono">{COPY.port}</span>. {COPY.myDomainEnd}
+                </>
+              ) : (
+                COPY.cloudflare
+              )}{" "}
               <Guide href={choice === "myDomain" ? MY_DOMAIN_GUIDE : CLOUDFLARE_ASSISTANT_GUIDE}>How to set it up</Guide>
             </p>
             <Field label={COPY.address} value={url} onChange={setUrl} placeholder="https://mcp.example.com" disabled={busy} />

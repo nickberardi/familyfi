@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AGENT_SCOPES, agentPrompt } from "@/lib/agent-prompt";
 import { agentMayUseRemoteAccess, type AgentScope } from "@/lib/client-type";
 import { api } from "@/lib/api";
-import { assistantBlocker, assistantMcpUrl, assistantBlockerNotice, type AssistantAccess, AI_ASSISTANTS_GUIDE, CLOUDFLARE_ASSISTANT_GUIDE, homeAddress, type HomeAccess } from "@/lib/connection-routes";
+import { ASSISTANT_COPY, assistantBlocker, assistantMcpUrl, assistantBlockerNotice, type AssistantAccess, AI_ASSISTANTS_GUIDE, CLOUDFLARE_ASSISTANT_GUIDE, homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { publishedRoute } from "@/lib/pair-device";
 import type { ConnectionRoute } from "@/lib/types";
 import { countdown } from "@/lib/connection-routes";
@@ -164,7 +164,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
             </Alert>
           ) : mode === "off" ? (
             <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-              AI assistants can&rsquo;t connect from the internet: <span className="font-semibold">Remote access for AI assistants</span> is off on this page.
+              {ASSISTANT_COPY.sheetOff}
             </p>
           ) : mode === "devices" && remote && blocker ? (
             <Alert tone="warning" title={assistantBlockerNotice(blocker).title} testID="agent-mcp">
@@ -194,7 +194,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
             </>
           ) : (
             <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-              To connect an AI assistant, turn on <span className="font-semibold">Remote access</span> first. They connect from the internet, not your home network.
+              {ASSISTANT_COPY.sheetNoRemote}
             </p>
           )}
           <p data-testid="agent-address" className="text-[14px] text-[var(--ff-muted)]">

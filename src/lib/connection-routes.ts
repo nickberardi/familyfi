@@ -333,7 +333,10 @@ export const ASSISTANT_COPY = {
   devices: "Assistants use the address your devices use, from Pair Device’s Remote access.",
   devicesOff: "Your devices’ Remote access is off, so there is nothing for an assistant to reach. Turn it on in Pair Device, or choose an address for assistants here.",
   myDomain:
-    "An https address you publish yourself (a reverse proxy, a port forward or Tailscale Funnel), pointed at FamilyFi’s remote access port, http://app:7002. FamilyFi answers only the MCP address there, and the assistant signs in with a pairing code.",
+    "An https address you publish yourself (a reverse proxy, a port forward or Tailscale Funnel), pointed at FamilyFi’s remote access port,",
+  /** Shown in mono after `myDomain`. */
+  port: "http://app:7002",
+  myDomainEnd: "FamilyFi answers only the MCP address there, and the assistant signs in with a pairing code.",
   cloudflare:
     "A second hostname on your own Cloudflare Tunnel, pointed at the same port, with its own Access application and Managed OAuth turned on. Cloudflare signs the assistant in. It then connects once with a Rules only or Read only code.",
   address: "Assistant address",
@@ -344,7 +347,8 @@ export const ASSISTANT_COPY = {
   blockedAccess: "Cloudflare Access lets in only your paired phones. Choose Cloudflare Access here to give assistants an address of their own.",
   quickTitle: "This address changes when FamilyFi restarts",
   quick: "Your devices use a quick tunnel, so after a restart you add the new MCP address to your assistant again. Choose My domain or Cloudflare Access for an address that stays.",
-  saved: "Saved",
+  sheetOff: "AI assistants can’t connect from the internet. Remote access for AI assistants is off on this page.",
+  sheetNoRemote: "To connect an AI assistant, turn on Remote access in Pair Device, or choose an address for assistants on this page. They connect from the internet, not your home network.",
 } as const;
 
 /** The MCP address assistants add for a choice, or null when there is none to give. */

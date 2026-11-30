@@ -1000,7 +1000,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Read only", exact: true }).click();
   await sheet.getByRole("button", { name: "Show prompt" }).click();
-  await expect(page.getByTestId("agent-mcp")).toContainText("turn on Remote access first");
+  await expect(page.getByTestId("agent-mcp")).toContainText("turn on Remote access in Pair Device");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
 });
 
