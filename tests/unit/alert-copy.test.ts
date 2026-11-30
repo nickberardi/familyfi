@@ -40,12 +40,12 @@ describe("alert copy", () => {
       title: "Screen Time is off on Cassie's iPad",
       body: "Allow FamilyFi Me in Screen Time on that phone so it can block apps.",
     });
-    expect(alertText("me.protection", {})?.title).toBe("Screen Time is off on a child's phone");
+    expect(alertText("me.protection", {})?.title).toBe("Screen Time is off on a FamilyFi Me phone");
     expect(alertText("me.quiet", { p: "Cassie's iPad" })).toEqual({
       title: "Cassie's iPad isn't checking in",
       body: "It hasn't reached FamilyFi for a day. It may be off or offline.",
     });
-    expect(alertText("me.quiet", {})?.title).toBe("A child's phone isn't checking in");
+    expect(alertText("me.quiet", {})?.title).toBe("A FamilyFi Me phone isn't checking in");
     expect(alertText("ask.answered", { a: "yes", b: "Nick" })).toEqual({ title: "Nick said yes", body: "Open FamilyFi Me to see how long." });
     expect(alertText("ask.answered", { a: "yes" })).toEqual({ title: "You got a yes", body: "Open FamilyFi Me to see how long." });
     expect(alertText("ask.answered", { a: "no", b: "Nick" })).toEqual({ title: "Nick said not this time", body: "Open FamilyFi Me to see when you can ask again." });
