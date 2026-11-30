@@ -14,13 +14,13 @@ Copyright is held by **Nick Berardi**.
 
 Selling, hosting, embedding, white-labeling, or otherwise offering FamilyFi (or a substantially similar product) to **third parties**, including an MSP or multi-household service. Contact Nick Berardi for those terms.
 
-A fork that you then sell is not allowed under the Additional Use Grant. Enforcement is copyright of the Licensed Work, not the idea of family internet controls.
+A fork that you then sell is not allowed under the Additional Use Grant. The license covers FamilyFi's code and work built from it. Anyone may still write their own family internet controls from scratch.
 
 ## Change date
 
 Each published version converts to **GNU GPL v3 or later** on the Change Date, or on the fourth anniversary of that version’s first public distribution under BSL, **whichever comes first**. The Change Date in `LICENSE` is four years from publication of that version.
 
-After conversion, that version is open source copyleft: others may sell it if they follow the GPL. Newer BSL versions are not automatically converted.
+After that date, that version is under the GPL, and anyone may sell it if they follow the GPL's terms. Newer BSL versions are not automatically converted.
 
 ## Contributions
 
