@@ -47,7 +47,7 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
     }
     case "ask.new": {
       const { n, t, a, r, m } = data as Partial<AskData>;
-      const who = text(n) ?? "Someone";
+      const who = text(n) ?? "Your child";
       // On a shared Thing: what the child asked to use.
       const thing = text(t);
       const length = typeof m === "number" && Number.isInteger(m) && m > 0 ? minutesText(m) : null;

@@ -10,7 +10,7 @@ wiki. When the two differ, [design.md](design.md) decides what a screen says.
 
 A parent, or whoever looks after the home network. They are comfortable with apps and may never have
 opened UniFi's firewall settings. They read in a hurry, often on a phone, often in the middle of
-something else: someone asking for more time, a TV that stopped working, a phone that can't reach
+something else: a child asking for more time, a TV that stopped working, a phone that can't reach
 home. Write so they can act on the first sentence they read.
 
 ## The voice
@@ -36,7 +36,7 @@ The product writes like a careful sysadmin explaining something to their spouse
 
 | Say | Not | Why |
 | --- | --- | --- |
-| person, people | child, kid, user | A group can be anyone, and FamilyFi Me can be for an adult. In your own sentences, always say person. A label or message you quote from a screen stays exactly as it reads, **Child** (a person's role) included. Changing what a screen says goes through [design.md](design.md#copy). |
+| your child, your kids, a name; family member, your family | person, user | About children (FamilyFi Me, asks for more time, bedtime, homework, sharing the TV), say your child, your kids, children or their name. Where it could be an adult (a group, an account, the household as a whole), say family member, your family or someone in your family. On its own, "person" reads sterile, and a bare "someone" reads cold. Marketing and help pages say FamilyFi Me is for your child. The pairing screens and the App Store listing stay neutral (family member), because an adult can have it too. A label or message you quote from a screen stays exactly as it reads, the roles **Child**, **Teen** and **Adult** and Apple's "a child in your Family Sharing group" included. Changing what a screen says goes through [design.md](design.md#copy). |
 | Claude | claude.ai | Claude is the product. The address is not its name. |
 | source-available | open source | FamilyFi is under the Business Source License ([licensing](licensing.md)). |
 | select | click, hit, press | The web and the apps use the same guide. Say **tap** only for something only a phone does. |
@@ -82,7 +82,8 @@ getfamilyfi.com, the top of each README (down to the setup steps) and the store 
 win a parent over. They may be warmer than the user guide:
 
 - Talk to the parent, and lead with what they get.
-- Open with a real moment: "Dinner's ready and someone is still on their tablet."
+- Open with a real moment: "Dinner's ready and Sam is still on their tablet."
+- Name who you mean, as the [Words](#words) table says. A bare "someone" or "person" reads cold.
 - Write a headline as one natural sentence a person would say: "Set bedtime once, and your gateway
   keeps it every night."
 - Store listings may keep their headings in capitals, since the stores can't style text. The words
