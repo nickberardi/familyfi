@@ -170,7 +170,7 @@ describe("openapi contract", () => {
     // Added in 2.2.1, a patch, so named in the description only; the list takes them at the next
     // minor version, which must keep 2.0's deprecation promise first.
     const describedOnly = ["gateway.changed", "checkup.problem", "update.ready", "update.installed"];
-    const version = parseSemver((spec.info as { version: string }).version)!;
+    const version = parseSemver((spec as unknown as { info: { version: string } }).info.version)!;
     const listed = compareSemver(version, parseSemver("2.3.0")!) >= 0 ? [...ALERT_KINDS] : ALERT_KINDS.filter((kind) => !describedOnly.includes(kind));
     expect(schema["x-extensible-enum"]).toEqual(listed);
     for (const kind of ALERT_KINDS) expect(schema.description, kind).toContain(`\`${kind}\``);
