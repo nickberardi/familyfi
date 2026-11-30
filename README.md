@@ -5,7 +5,7 @@
 <h1 align="center">FamilyFi</h1>
 
 <p align="center">
-  <strong>Internet controls for your family, on the UniFi network you already have.</strong>
+  <strong>Set your family's internet rules on the UniFi network you already have, and your gateway keeps them.</strong>
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@ FamilyFi lets you set rules the way your family talks about them, like bedtime o
 
 ## What you can do
 
-- **A group for each person.** Put everyone's phones, tablets and consoles into a group for that person. Things like the living room TV or the smart home kit get groups of their own.
+- **People and Things.** Put everyone's phones, tablets and consoles into a group for that person. Things like the living room TV or the smart home kit get groups of their own.
 - **Set rules with schedules.** Turn off all internet, or only video, social media, gaming, certain apps or certain websites. Do it always, or only at times like *Bedtime* or *Homework* on school days until six.
 - **Pause and allow.** Pause the internet for dinner, for an hour or until you resume it. Or let someone back online for a while during a scheduled block. You can always see who paused it and until when.
 - **Catch new devices.** New phones and tablets show up as unassigned. Turn on quarantine and they stay offline until you say whose they are, so a birthday present doesn't skip every rule in the house.
@@ -37,10 +37,10 @@ FamilyFi lets you set rules the way your family talks about them, like bedtime o
 
 FamilyFi runs on a small computer in your home and connects to your UniFi console. It turns your rules into firewall rules on the gateway, so the gateway does the blocking.
 
-- **Your gateway keeps the rules.** Schedules live on the gateway itself, so bedtime still starts on time while FamilyFi restarts or updates.
-- **Your own UniFi settings are left alone.** FamilyFi only changes the rules it creates. Anything you set up yourself in UniFi is never changed, turned off, deleted or reordered.
-- **Everything is kept at home.** There is no FamilyFi cloud account, and nothing about your household is sent to us. Your information is stored on your own computer, and your UniFi key is stored encrypted.
-- **Only parents sign in.** Only the adults you make admins can sign in. Children and teens never get a FamilyFi login; FamilyFi Me on their phone shows their own rules and changes nothing.
+- Schedules live on the gateway itself, so bedtime still starts on time while FamilyFi restarts or updates.
+- FamilyFi only changes the rules it creates. Anything you set up yourself in UniFi is never changed, turned off, deleted or reordered.
+- There is no FamilyFi cloud account, and nothing about your household is sent to FamilyFi's developer. Your information is stored on your own computer, and your UniFi key is stored encrypted.
+- Only the adults you make admins can sign in. Children and teens never get a FamilyFi login; FamilyFi Me on their phone shows their own rules and changes nothing.
 
 ## What you need
 

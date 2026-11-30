@@ -65,7 +65,7 @@ a household reads, marketing pages included.
 | Software with feelings | "FamilyFi doesn't take Cloudflare's word for it alone." | "FamilyFi checks each request itself." |
 | Slogans for headings | "Least access kept." "One version, checked." "The one rule:" | A plain heading, or none. |
 | Clipped two-beat lines | "Bedtime is a rule. The gateway keeps it." "They ask. You answer." | One natural sentence: "Set bedtime once, and your gateway keeps it every night." |
-| Bold slogan lead-ins | "**It stays at home.** Home Assistant talks…" | Start with the fact, without the bold line. |
+| Bold slogan lead-ins | "**It stays at home.** Home Assistant talks…" | Start with the fact, without the bold line. A bold feature name in a list ("**Alerts.**") is fine; a bold claim is not. |
 | Jokes and cute lines | "It just doesn't speak household." "instead of arguing about it" | Say the plain thing, or cut it. |
 | Threes for rhythm | "No account, no domain, no router change." | Name the thing that matters, or list them plainly. |
 | Repeating the reassurance | The same "your website stays at home" in every section | Say it once, in **How it's protected**. |
@@ -109,7 +109,7 @@ The wiki is the user guide. Every page keeps to the voice above, and to this sha
 7. **How it's protected**, where it matters: plain bullets, one fact each, with no bold lead-in on each bullet.
 
 Show a flow with a [Mermaid](https://mermaid.js.org) diagram, which GitHub draws, never with ASCII
-art. Keep a diagram to the few boxes the reader needs, labelled in plain words.
+art. Keep a diagram to the few boxes the reader needs, labelled in the reader's words.
 
 Wiki screenshots come from the [live demo](https://demo.getfamilyfi.com) or a local `FAMILYFI_MODE=demo`
 build, never a real household.

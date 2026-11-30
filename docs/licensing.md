@@ -14,7 +14,7 @@ Copyright is held by **Nick Berardi**.
 
 Selling, hosting, embedding, white-labeling, or otherwise offering FamilyFi (or a substantially similar product) to **third parties**, including an MSP or multi-household service. Contact Nick Berardi for those terms.
 
-A fork that you then sell is not allowed under the Additional Use Grant. The license covers FamilyFi's code. It does not stop anyone building their own family internet controls.
+A fork that you then sell is not allowed under the Additional Use Grant. The license covers FamilyFi's code and work built from it. Anyone may still write their own family internet controls from scratch.
 
 ## Change date
 
