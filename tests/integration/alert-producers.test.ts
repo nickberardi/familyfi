@@ -1,6 +1,7 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/server/db";
+import { privateId } from "@/server/crypto";
 import { CHECKUP_ALERTS_PER_HOUR, recordCheckupFindings, recordMeProtectionLost, recordNewDevices, recordQuietMePhones, recordSyncOutcome, SYNC_TROUBLE_AFTER_MS } from "@/server/alerts/producers";
 import { recordUpdateFinding } from "@/server/checkup";
 import { runCheckupNow } from "@/server/checkup-run";
@@ -345,6 +346,10 @@ describe("alert producers", () => {
     // Two readers that both saw 9.2.0 arrive at once tell it once.
     await Promise.all([recordUpdateFinding(check("9.2.0")), recordUpdateFinding(check("9.2.0"))]);
     expect((await events("update.ready")).map((event) => event.detail)).toEqual([{ v: "9.0.0" }, { v: "9.1.0" }, { v: "9.2.0" }]);
+    // That shared id is keyed: the relay sees it as `collapse`, and must not work it out from the public version.
+    const told = (await events("update.ready")).at(-1)!;
+    expect(told.dedupeKey).toBe(privateId("alert", "update.ready:9.2.0"));
+    expect(told.dedupeKey).not.toBe(createHash("sha256").update("update.ready:9.2.0").digest("base64url").slice(0, told.dedupeKey.length));
   });
 
   it("tells once that FamilyFi installed the update it was asked for", async () => {

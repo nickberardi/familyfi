@@ -260,8 +260,9 @@ and never sent by the server.
   410 (the token is dead: FamilyFi drops the registration), 401 (unknown install: FamilyFi asks for a
   new one), 429 or 5xx (FamilyFi retries with backoff, and gives up after a day). The relay sees the
   push token, the platform and channel, the ciphertext, the install id and the time, and keeps
-  nothing. `ttl` is the same for every kind (12 hours), and `collapse` is a random id, so neither
-  says which kind an alert is.
+  nothing. `ttl` is the same for every kind (12 hours), and `collapse` is a random id (for a release's
+  `update.ready`, one keyed with `FAMILYFI_ENCRYPTION_KEY`, so it is the same for both readers that
+  might tell it yet means nothing to the relay), so neither says which kind an alert is.
 - Only a device still signed in gets alerts: one revoked, or whose sessions a password change,
   sign-out or 90 idle days ended, gets nothing, though its registration stays until it is removed.
 - "Gateway reached" goes only to a device that got "Can't reach your gateway"; an unsent trouble
