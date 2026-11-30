@@ -75,7 +75,7 @@ FamilyFi walks you through five short steps the first time you open it:
 2. **Connect your gateway.** In UniFi Network, create an API key under **Settings → Control Plane → Integrations**, then paste it into FamilyFi with your console's address.
 3. **Pick networks to watch.** Rules and schedules apply to devices on the networks you choose, such as your main and family Wi-Fi.
 4. **Add your household.** Add the people in your home. Adults can become admins later. Everyone else gets rules, not logins.
-5. **Turn on suggested schedules.** Common starting points, like bedtime for your kids, set as **Teen** or **Child**. Turn on the ones that fit and adjust the times later.
+5. **Turn on suggested schedules.** Common starting points, like bedtime for kids (set as **Teen** or **Child**). Turn on the ones that fit and adjust the times later.
 
 <p align="center">
   <img src="docs/images/web-setup.png" alt="First-time setup, connecting the UniFi gateway" width="520">
