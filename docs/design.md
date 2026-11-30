@@ -177,7 +177,7 @@ A mark's state word renders even when blank (as a non-breaking space) so a row o
 
 ## Copy
 
-The product writes like a careful sysadmin explaining something to their spouse: plain, second person, no exclamation, no emoji. Match the voice already in `src/lib/*-copy.ts` and the shared display functions rather than inventing copy.
+The product writes like a careful sysadmin explaining something to their spouse: plain, second person, no exclamation, no emoji. Match the voice already in `src/lib/*-copy.ts` and the shared display functions rather than inventing copy. [Voice and tone](voice.md) holds the voice behind these rules, the words to use and avoid, and the house style for the wiki.
 
 - **You, not we.** The app describes what it did to your network, not what it feels.
 - **Sentence case everywhere.** The rail's section headings are the only uppercase labels (and the write-preview verbs, which are not labels).

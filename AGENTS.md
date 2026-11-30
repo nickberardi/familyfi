@@ -61,6 +61,7 @@ pass. Keep these distinctions when naming features and choosing data owners.
 | Enforcement, schedules or server boundaries | [Architecture](docs/architecture.md) |
 | DNS categories, resolvers or category marks | [DNS categories](docs/dns-categories.md) |
 | A group's badge, status line, Block/Unblock button, dropdown, or any Block switch (Control Center, Quick Settings, Siri, Home Assistant) | [Group states](docs/group-states.md), the key rule set for what a group card says and does |
+| Words a household reads: UI copy, the wiki, README, release notes | [Voice and tone](docs/voice.md), and [design.md](docs/design.md#copy) for screens |
 | UI | [Design system](docs/design.md), existing `src/ui` and `src/components/ui` primitives, local `designs/` references when present |
 | HTTP contract or authentication | [API](docs/api.md), `openapi/familyfi.v1.yaml`, authorization matrix in `tests/integration/authorization-matrix.test.ts` |
 | Database, environment or deployment | [Setup](docs/setup.md), [operations](docs/operations.md), [naming and migration rules](docs/development.md#naming) |
