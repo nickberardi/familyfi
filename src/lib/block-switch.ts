@@ -382,11 +382,13 @@ export const QUICK_SETTINGS_COPY = {
 
 /**
  * The iPhone's Block control's own words, in the controls gallery and its settings. A control has one
- * action, which asks for the device to be unlocked both ways, so they promise no single tap.
+ * action, which asks for the device to be unlocked both ways, so they promise no single tap. Its name
+ * is Block, never "Block internet": like the card's button, it blocks a group with a Block button
+ * default by that rule.
  */
 export const BLOCK_CONTROL_COPY = {
   /** Its name in the gallery, and its title before a group is chosen. */
-  name: "Block internet",
+  name: "Block",
   description: "Block or unblock a group from Control Center.",
   /** What the system asks when the control is added. */
   configure: "Choose the group this switch blocks and unblocks.",

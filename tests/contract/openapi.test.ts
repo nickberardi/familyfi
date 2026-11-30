@@ -94,6 +94,9 @@ describe("openapi contract", () => {
       "GroupCardStatus.unblock", // only while the card's button is Unblock
       "GroupCardStatus.unblock.ruleId", // only when Unblock pauses the group's Block button rule
       "GroupCardStatus.unblock.name", // with ruleId
+      "GroupCardStatus.block", // only while `blocked` is false
+      "GroupCardStatus.block.ruleId", // only when turning the switch on puts the Block button rule back
+      "GroupCardStatus.block.name", // with ruleId
       "GroupAsk.from", // only for an ask on a shared Thing
       "GroupAsk.ruleId", // only for an ask about a rule
       "GroupAsk.minutes", // for an ask about a rule, and an ask to unblock with a length
