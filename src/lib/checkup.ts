@@ -313,7 +313,10 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
             key: "sonos_mixed",
             check: "sonos_mixed",
             details: { devices: byName(sonos.filter((device) => wired(device) || wireless(device)).map((device) => ({ mac: device.mac, name: deviceName(device), wired: wired(device) }))) },
-            subject: `wired:${ids(sonosWired.map((device) => device.mac))};wireless:${ids(sonosWireless.map((device) => device.mac))}`,
+            // Speakers off the network now are named too, so marking it intended covers them when they wake.
+            subject: `wired:${ids(sonosWired.map((device) => device.mac))};wireless:${ids(sonosWireless.map((device) => device.mac))};asleep:${ids(
+              sonos.filter((device) => device.connectionType === null).map((device) => device.mac),
+            )}`,
           },
         ]
       : [],
@@ -446,12 +449,11 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
  */
 const LIST_SUBJECTS: ReadonlySet<string> = new Set(["leftover_policies", "sonos_mixed", "private_addresses", "wifi_multicast", "sonos_mdns", "casting_mdns", "unmanaged_networks"]);
 
-/** What a list subject names, each item tagged with its section (`wired`/`wireless`, devices/networks). */
+/** What a list subject names, each item tagged with its section (devices, networks). */
 function subjectItems(check: string, subject: string): Set<string> {
   return new Set(
-    subject.split(";").flatMap((section, index) => {
-      const body = check === "sonos_mixed" ? section.replace(/^(wired|wireless):/, "") : section;
-      return body
+    subject.split(";").flatMap((section, index) =>
+      section
         .split(",")
         .filter(Boolean)
         .flatMap((item) => {
@@ -459,9 +461,38 @@ function subjectItems(check: string, subject: string): Set<string> {
           // One Wi-Fi's settings, one by one: a setting turned off since is no change.
           const at = item.lastIndexOf(":");
           return item.slice(at + 1).split("+").map((setting) => `${index}|${item.slice(0, at)}:${setting}`);
-        });
-    }),
+        }),
+    ),
   );
+}
+
+/** The speakers a `sonos_mixed` subject names wired, on Wi-Fi and off the network. */
+function sonosSides(subject: string): Record<"wired" | "wireless" | "asleep", Set<string>> {
+  const sides = { wired: new Set<string>(), wireless: new Set<string>(), asleep: new Set<string>() };
+  for (const section of subject.split(";")) {
+    const match = /^(wired|wireless|asleep):(.*)$/.exec(section);
+    if (match) for (const mac of match[2]!.split(",").filter(Boolean)) sides[match[1] as keyof typeof sides].add(mac);
+  }
+  return sides;
+}
+
+/**
+ * Whether one of the subjects a dismissal covers still covers what the finding is about now. The
+ * Sonos note holds while every speaker it names is on the side it was on, or was off the network
+ * then; one that was not known, or has moved between cable and Wi-Fi, is a change.
+ */
+function subjectCovers(check: string, dismissed: string[], subject: string): boolean {
+  if (dismissed.includes(subject)) return true;
+  if (!LIST_SUBJECTS.has(check)) return false;
+  if (check === "sonos_mixed") {
+    const then = dismissed.map(sonosSides);
+    const now = sonosSides(subject);
+    const known = (mac: string, side: "wired" | "wireless", other: "wired" | "wireless") =>
+      then.some((sides) => sides[side].has(mac)) || (then.some((sides) => sides.asleep.has(mac)) && !then.some((sides) => sides[other].has(mac)));
+    return [...now.wired].every((mac) => known(mac, "wired", "wireless")) && [...now.wireless].every((mac) => known(mac, "wireless", "wired"));
+  }
+  const then = new Set(dismissed.flatMap((item) => [...subjectItems(check, item)]));
+  return [...subjectItems(check, subject)].every((item) => then.has(item));
 }
 
 /**
@@ -469,13 +500,20 @@ function subjectItems(check: string, subject: string): Set<string> {
  * dismissed. A finding that changes and changes back is dismissed again. A list check (the speakers,
  * devices, networks or policies it names) holds while it names nothing new: a device asleep or gone,
  * or a network empty for now, is no change, but a new one, or a Sonos speaker moved between cable
- * and Wi-Fi, is. Every other check holds only for exactly what was dismissed.
+ * and Wi-Fi, is. Every other check holds only for exactly what was dismissed. Dismissing a list
+ * finding again adds to what its dismissal covers, one subject a line (`dismissedSubjects`).
  */
 export function dismissalHolds(check: string, dismissedSubject: string, subject: string): boolean {
-  if (dismissedSubject === subject) return true;
-  if (!LIST_SUBJECTS.has(check)) return false;
-  const then = subjectItems(check, dismissedSubject);
-  return [...subjectItems(check, subject)].every((item) => then.has(item));
+  return subjectCovers(check, dismissedSubject.split("\n"), subject);
+}
+
+/**
+ * What a dismissal records: the subject, and for a list check also what an earlier dismissal still
+ * on record covered, so marking it intended again never takes back what was accepted before.
+ */
+export function dismissedSubjects(check: string, earlier: string | null, subject: string): string {
+  if (!earlier || !LIST_SUBJECTS.has(check)) return subject;
+  return [...new Set([...earlier.split("\n"), subject])].join("\n");
 }
 
 /**
