@@ -76,6 +76,12 @@ describe("alert copy", () => {
     expect(isAlertKind("pause.ending")).toBe(false);
   });
 
+  it("names the asks and FamilyFi Me rows by what they are about, never a child", () => {
+    expect(ALERT_KIND_LABELS["ask.new"]).toBe("Asks for more time");
+    expect(ALERT_KIND_LABELS["me.protection"]).toBe("Screen Time off on a FamilyFi Me phone");
+    expect(ALERT_KIND_LABELS["me.quiet"]).toBe("FamilyFi Me phone not checking in");
+  });
+
   it("says Unassigned to parents, never quarantined", () => {
     const words = JSON.stringify([ALERT_FALLBACK_TEXT, ME_ALERT_FALLBACK_TEXT, ALERT_ACTIONS, ALERT_KIND_LABELS, ALERTS_CARD_COPY, ...ALERT_KINDS.map((kind) => alertText(kind, { n: 2 }))]);
     expect(words.toLowerCase()).not.toContain("quarantin");
