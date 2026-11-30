@@ -88,6 +88,10 @@ async function buildHousehold() {
     data: {
       timezone: "Europe/London",
       displayName: "The Testers",
+      assistantMode: "cloudflare",
+      assistantUrl: "https://mcp.example.com",
+      assistantTeamDomain: "household.cloudflareaccess.com",
+      assistantAud: "a".repeat(64),
       quarantineEnforced: true,
       unifiKeyCiphertext: SECRET_BYTES,
       unifiKeyIv: SECRET_BYTES,
@@ -127,9 +131,6 @@ async function buildHousehold() {
         edgeTokenIv: SECRET_BYTES,
         edgeTokenAuthTag: SECRET_BYTES,
         edgeTokenVersion: 1,
-        assistantUrl: "https://mcp.example.com",
-        cloudflareAccessTeamDomain: "household.cloudflareaccess.com",
-        cloudflareAccessAud: "a".repeat(64),
         priority: 2,
       },
       { url: "https://quick-words.trycloudflare.com", kind: "quick", transport: "cloudflare", priority: 3 },
@@ -183,7 +184,7 @@ describe("household export", () => {
     await prisma().rule.deleteMany({ where: { id: { not: "quarantine" } } });
     await prisma().group.deleteMany({ where: { id: { in: [built.child.id, built.things.id] } } });
     await prisma().upstreamCategory.deleteMany({ where: { slug: "homework" } });
-    await prisma().household.update({ where: { id: "default" }, data: { timezone: "UTC", updateScheduleEnabled: false, alertsRelayEnabled: false } });
+    await prisma().household.update({ where: { id: "default" }, data: { timezone: "UTC", updateScheduleEnabled: false, alertsRelayEnabled: false, assistantMode: "off" } });
     await prisma().account.create({ data: { username: "stranger", displayName: "Stranger", kind: AccountKind.personal, isAdmin: true } });
 
     await prisma().checkupFinding.create({ data: { key: "private_addresses", check: "private_addresses", details: {}, subject: "x", firstSeenAt: new Date(), lastSeenAt: new Date() } });
@@ -208,7 +209,8 @@ describe("household export", () => {
     expect(household.unifiKeyLastFour).toBe("abcd");
     expect(household).toMatchObject({ alertsRelayEnabled: false, alertsInstallId: "relay-install-1" });
     const protectedRoute = await prisma().connectionEndpoint.findUniqueOrThrow({ where: { url: "https://familyfi.example.com" } });
-    expect(protectedRoute).toMatchObject({ enabled: true, edgeTokenVersion: 1, assistantUrl: "https://mcp.example.com", cloudflareAccessTeamDomain: "household.cloudflareaccess.com", cloudflareAccessAud: "a".repeat(64) });
+    expect(protectedRoute).toMatchObject({ enabled: true, edgeTokenVersion: 1 });
+    expect(household).toMatchObject({ assistantMode: "cloudflare", assistantUrl: "https://mcp.example.com", assistantTeamDomain: "household.cloudflareaccess.com", assistantAud: "a".repeat(64) });
     expect(protectedRoute.edgeTokenCiphertext).not.toBeNull();
     expect(await prisma().account.findUnique({ where: { username: "stranger" } })).toBeNull();
   });
@@ -425,19 +427,36 @@ describe("household export", () => {
     expect(await prisma().account.findUniqueOrThrow({ where: { username: "parent" } })).toMatchObject({ groupId: null, isAdmin: true });
   });
 
-  it("revokes the agents linked through a team the imported routes no longer let assistants in through", async () => {
+  it("revokes the agents linked through a team the imported household no longer signs assistants in with", async () => {
     await buildHousehold();
     const auth = await recoveryAuth();
     const files = readArchive(await exportArchive(), FILES);
-    // As from before API 2.2.0: no route lets assistants in.
     const config = JSON.parse(files.get("config.json")!.toString()) as HouseholdConfig;
-    for (const endpoint of config.endpoints) delete (endpoint as { assistant?: unknown }).assistant;
+    config.household.assistant = { mode: "devices", url: null, teamDomain: null, aud: null };
     const agent = await prisma().pairedDevice.create({ data: { displayName: "Claude", clientType: "agent", scope: "agent:rulesOnly" } });
     const sealed = { refreshTokenCiphertext: SECRET_BYTES, refreshTokenIv: SECRET_BYTES, refreshTokenAuthTag: SECRET_BYTES };
     await prisma().cloudflareAccessIdentity.create({ data: { teamDomain: "household.cloudflareaccess.com", subject: "person-1", deviceId: agent.id, ...sealed } });
     await imported(auth, writeArchive([{ name: "manifest.json", data: files.get("manifest.json")! }, { name: "config.json", data: Buffer.from(JSON.stringify(config)) }]));
     expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: agent.id } })).revokedAt).not.toBeNull();
     expect(await prisma().cloudflareAccessIdentity.count()).toBe(0);
+  });
+
+  it("brings an assistant address from a route in an export made before Pair Agent in as Cloudflare Access", async () => {
+    await buildHousehold();
+    const auth = await recoveryAuth();
+    const files = readArchive(await exportArchive(), FILES);
+    const config = JSON.parse(files.get("config.json")!.toString()) as HouseholdConfig;
+    delete config.household.assistant;
+    const route = config.endpoints.find((endpoint) => endpoint.url === "https://familyfi.example.com")!;
+    route.assistant = { url: "https://old-mcp.example.com", teamDomain: "household", aud: "B".repeat(64) };
+    await prisma().household.update({ where: { id: "default" }, data: { assistantMode: "off" } });
+    await imported(auth, writeArchive([{ name: "manifest.json", data: files.get("manifest.json")! }, { name: "config.json", data: Buffer.from(JSON.stringify(config)) }]));
+    expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({
+      assistantMode: "cloudflare",
+      assistantUrl: "https://old-mcp.example.com",
+      assistantTeamDomain: "household.cloudflareaccess.com",
+      assistantAud: "b".repeat(64),
+    });
   });
 
   it("refuses a route or a network rule the API would refuse, against what the import keeps", async () => {
@@ -452,14 +471,9 @@ describe("household export", () => {
     const refusals: [Buffer, RegExp][] = [
       [edited((config) => config.endpoints.push({ url: "http://198.51.100.7:7001/path", kind: "own", transport: "lan", trustMode: "system", spkiSha256: null, priority: 9, enabled: true, edgeAuth: "none" })), /route http:\/\/198\.51\.100\.7:7001\/path cannot be imported/],
       [edited((config) => config.endpoints.push({ url: "https://pinned.example.com", kind: "own", transport: "lan", trustMode: "pinned", spkiSha256: null, priority: 9, enabled: true, edgeAuth: "none" })), /SPKI/],
-      [
-        edited((config) => config.endpoints.push({ url: "https://lan.example.com", kind: "own", transport: "lan", trustMode: "system", spkiSha256: null, priority: 9, enabled: true, edgeAuth: "none", assistant: { url: "https://mcp2.example.com", teamDomain: "household.cloudflareaccess.com", aud: "a".repeat(64) } })),
-        /let assistants in/,
-      ],
-      [
-        edited((config) => config.endpoints.push({ url: "https://cf2.example.com", kind: "own", transport: "cloudflare", trustMode: "system", spkiSha256: null, priority: 9, enabled: true, edgeAuth: "none", assistant: { url: "https://mcp2.example.com", teamDomain: "household.cloudflareaccess.com", aud: "nope" } })),
-        /assistant address is not valid/,
-      ],
+      [edited((config) => (config.household.assistant = { mode: "cloudflare", url: "https://mcp2.example.com", teamDomain: "household.cloudflareaccess.com", aud: "nope" })), /Remote access for AI assistants is not valid/],
+      // The assistants' hostname may not be one a route the household runs uses.
+      [edited((config) => (config.household.assistant = { mode: "myDomain", url: "https://familyfi.example.com", teamDomain: null, aud: null })), /Remote access for AI assistants is not valid/],
     ];
     for (const [archive, message] of refusals) {
       const response = await importRequest(auth, "preview", archive);

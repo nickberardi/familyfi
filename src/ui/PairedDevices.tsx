@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { remoteStatus, routeTrust, transportLabel } from "@/lib/connection-routes";
-import { canRepair, DEVICE_FILTER_COPY, isApp, isAppControls, mePhones, PAIR_COPY as COPY, pairDeviceList, PHONES_SHOWN, phoneLines, revokedToggleLabel, showAllLabel, splitPhones } from "@/lib/pair-device";
+import { AGENT_PAGE_COPY, agentList, canRepair, DEVICE_FILTER_COPY, isApp, isAppControls, mePhones, PAIR_COPY as COPY, pairDeviceList, PHONES_SHOWN, phoneLines, revokedToggleLabel, showAllLabel, splitPhones } from "@/lib/pair-device";
 import type { ConnectionRoute, PairedPhone, RemoteAccess } from "@/lib/types";
 
 import { Tag } from "./Tag";
@@ -106,7 +106,8 @@ export function PairedPhoneRow({
 /**
  * The household's paired phones, Watches and agents, most recently seen first, with revoked ones folded
  * away. FamilyFi Me phones still paired are Pair FamilyFi Me's (`pairDeviceList`); revoked ones stay here to remove. Any phone but this one can be re-paired, active or revoked. Each callback asks first where the
- * platform does, then makes the change.
+ * platform does, then makes the change. `list` is which of them: `all` in the app; on the web, Pair
+ * Device's `devices` leaves the AI agents to Pair Agent's `agents`.
  */
 export function PairedDevicesCard({
   phones,
@@ -117,9 +118,11 @@ export function PairedDevicesCard({
   onRemove,
   onRemoveAllRevoked,
   disabled,
+  list = "all",
   filter,
 }: {
   phones: PairedPhone[];
+  list?: "all" | "devices" | "agents";
   /** The person and access chips' pick (`useDeviceFilter`); every device while unset. */
   filter?: (phone: PairedPhone) => boolean;
   /** The paired device showing this card, which cannot re-pair itself mid-flow. */
@@ -131,27 +134,41 @@ export function PairedDevicesCard({
   onRevoke: (phone: PairedPhone) => void;
   onRepair: (phone: PairedPhone) => void;
   onRemove: (phone: PairedPhone) => void;
-  onRemoveAllRevoked: (count: number) => void;
+  /** `shown` is the revoked devices the list shows, the ones a page that lists only some removes. */
+  onRemoveAllRevoked: (count: number, shown: PairedPhone[]) => void;
 }) {
   const ui = useUI();
   const text = useText();
   const [showAll, setShowAll] = useState(false);
   const [showRevoked, setShowRevoked] = useState(false);
-  const listed = pairDeviceList(phones);
+  const agents = list === "agents";
+  const listed = agents ? agentList(phones) : pairDeviceList(phones, { agents: list === "all" });
   const { active, revoked } = splitPhones(filter ? listed.filter(filter) : listed);
+  const empty =
+    filter && listed.some((phone) => !phone.revokedAt)
+      ? DEVICE_FILTER_COPY.noMatch
+      : agents
+        ? AGENT_PAGE_COPY.empty
+        : !canPair
+          ? list === "devices"
+            ? COPY.remoteFirstPhones
+            : COPY.remoteFirst
+          : mePhones(phones).length
+            ? COPY.noPhonesMeElsewhere
+            : list === "devices"
+              ? COPY.noPhonesNoAgents
+              : COPY.noPhones;
   const nameOf = (id: string | null) => phones.find((phone) => phone.id === id)?.displayName ?? null;
   const repair = (phone: PairedPhone) => (canRepair(phone, { canPair, selfId }) ? () => onRepair(phone) : undefined);
   const rule = { borderTopWidth: 1, borderTopColor: ui.color("hairline") };
   return (
-    <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="paired-devices">
+    <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID={agents ? "paired-agents" : "paired-devices"}>
       <View style={[styles.head, { borderBottomColor: ui.color("hairline-card") }]}>
-        <Text style={[text(14, 21, "ink"), styles.bold]}>{COPY.paired}</Text>
-        <Text style={text(14, 21, "ink-2")}>{COPY.pairedSub}</Text>
+        <Text style={[text(14, 21, "ink"), styles.bold]}>{agents ? AGENT_PAGE_COPY.agents : COPY.paired}</Text>
+        <Text style={text(14, 21, "ink-2")}>{agents ? AGENT_PAGE_COPY.agentsSub : list === "devices" ? COPY.pairedSubNoAgents : COPY.pairedSub}</Text>
       </View>
       {active.length === 0 ? (
-        <Text style={[text(14, 21, "muted"), styles.empty]}>
-          {filter && listed.some((phone) => !phone.revokedAt) ? DEVICE_FILTER_COPY.noMatch : !canPair ? COPY.remoteFirst : mePhones(phones).length ? COPY.noPhonesMeElsewhere : COPY.noPhones}
-        </Text>
+        <Text style={[text(14, 21, "muted"), styles.empty]}>{empty}</Text>
       ) : (
         (showAll ? active : active.slice(0, PHONES_SHOWN)).map((phone) => (
           <PairedPhoneRow
@@ -166,7 +183,7 @@ export function PairedDevicesCard({
       )}
       {active.length > PHONES_SHOWN ? (
         <Pressable role="button" onPress={() => setShowAll((value) => !value)} style={[styles.listButton, rule]} testID="phones-show-all">
-          <Text style={[text(14, 21, "accent"), styles.bold]}>{showAll ? COPY.showRecent : showAllLabel(active.length)}</Text>
+          <Text style={[text(14, 21, "accent"), styles.bold]}>{showAll ? COPY.showRecent : agents ? AGENT_PAGE_COPY.showAll(active.length) : showAllLabel(active.length)}</Text>
         </Pressable>
       ) : null}
       {revoked.length ? (
@@ -186,10 +203,11 @@ export function PairedDevicesCard({
                   onRemove={() => onRemove(phone)}
                 />
               ))}
-              {/* It removes every revoked device in the household, so not while the chips hide some. */}
-              {filter ? null : (
+              {/* The app's removes every revoked device in the household, so not while the chips hide some; the web's
+                  pages remove the ones shown (`removeEachRevoked`), so theirs stays. */}
+              {filter && list === "all" ? null : (
                 <View style={[styles.listButton, rule]}>
-                  <TextButton label={COPY.removeAllRevoked} token="danger" onPress={() => onRemoveAllRevoked(revoked.length)} disabled={disabled} testID="phones-remove-revoked" />
+                  <TextButton label={COPY.removeAllRevoked} token="danger" onPress={() => onRemoveAllRevoked(revoked.length, revoked)} disabled={disabled} testID="phones-remove-revoked" />
                 </View>
               )}
             </>

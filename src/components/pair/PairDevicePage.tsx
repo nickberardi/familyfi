@@ -4,7 +4,6 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AppStoresCard } from "@/components/pair/AppStoresCard";
 import { HomeAssistantSetupSheet } from "@/components/home-assistant/HomeAssistantSetupSheet";
-import { ConnectAgentSheet } from "@/components/agents/ConnectAgentSheet";
 import { ConnectHomeAssistantSheet } from "@/components/home-assistant/ConnectHomeAssistantSheet";
 import { PageHeader } from "@/components/PageHeader";
 import { HomeAccessCard } from "@/components/pair/HomeAccessCard";
@@ -13,7 +12,7 @@ import { RemoteAccessCard } from "@/components/pair/RemoteAccessCard";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
 import { HOME_ASSISTANT_GUIDE_COPY, HOME_ASSISTANT_STORES, type HomeAssistantSetupKind } from "@/lib/home-assistant";
-import { PAIR_COPY, type AppStore, type PairConnectFlow, pairDeviceList, removeAllConfirm, removeConfirm, removePhone, removeRevokedPhones, revokeConfirm, revokePhone } from "@/lib/pair-device";
+import { PAIR_COPY, type AppStore, type PairConnectFlow, pairDeviceList, removeAllConfirm, removeConfirm, removeEachRevoked, removePhone, revokeConfirm, revokePhone } from "@/lib/pair-device";
 import type { PairedPhone } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
 import { CardMenuButton } from "@/ui/CardActions";
@@ -30,6 +29,8 @@ const SUB = PAIR_COPY.sub;
  * `connect` is the flow a link opened the page for (`?connect=`, `pairConnectLink`): it opens once,
  * and closing it takes the parameter off the address, so a reload or Back does not open it again.
  * Pairing a device waits for remote access, so that link opens nothing until a route is published.
+ * AI agents are on Pair Agent; Home Assistant, a device, stays here. In-home access is shown here and
+ * on Pair Agent, and edited in Settings › Household.
  */
 export function PairDevicePage({ stores, connect = null, homeAssistant = "server" }: { stores: readonly AppStore[]; connect?: PairConnectFlow | null; homeAssistant?: HomeAssistantSetupKind }) {
   const { tunnel, setTunnel, routes, phones, remote, forbidden, error, load, run, published, canPair, pairedThrough } = usePairDevice(request);
@@ -37,10 +38,9 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
   const pathname = usePathname();
   const [pairingChosen, setPairing] = useState(false);
   const [replacing, setReplacing] = useState<PairedPhone | null>(null);
-  const [connecting, setConnecting] = useState(connect === "agent");
   const [connectingHomeAssistant, setConnectingHomeAssistant] = useState(connect === "home-assistant");
   const [linked, setLinked] = useState(connect);
-  const devices = useDeviceFilter(pairDeviceList(phones));
+  const devices = useDeviceFilter(pairDeviceList(phones, { agents: false }));
   // Once Home Assistant is signed in, its card says so instead of how to add it.
   const homeAssistantConnected = phones.some((device) => device.clientType === "home-assistant" && !device.revokedAt);
   // A link to Pair a device opens it once remote access lets it.
@@ -74,7 +74,6 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
             <CardMenuButton
               action={{ label: PAIR_COPY.pairPhone, onPress: () => setPairing(true), disabled: !canPair, testID: "pair-device" }}
               menu={[
-                { label: PAIR_COPY.connectAgent, onPress: () => setConnecting(true), testID: "pair-connect-agent" },
                 { label: PAIR_COPY.connectHomeAssistant, onPress: () => setConnectingHomeAssistant(true), testID: "pair-connect-home-assistant" },
               ]}
               menuLabel={PAIR_COPY.moreWays}
@@ -109,13 +108,14 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
           )}
         />
 
-        <HomeAccessCard />
+        <HomeAccessCard summary />
 
         <RemoteAccessCard tunnel={tunnel} routes={routes} phones={remote} pairedThrough={pairedThrough} onTunnel={setTunnel} onChange={load} />
 
         <DeviceFilters choices={devices.choices} filter={devices.filter} onChange={devices.setFilter} />
 
         <PairedDevicesCard
+          list="devices"
           phones={phones}
           filter={devices.matches}
           canPair={canPair}
@@ -131,22 +131,14 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
             if (!(await askConfirm({ ...removeConfirm(phone), destructive: true }))) return;
             void run(() => removePhone(request, phone));
           }}
-          onRemoveAllRevoked={async (count) => {
+          onRemoveAllRevoked={async (count, shown) => {
             if (!(await askConfirm({ ...removeAllConfirm(count), destructive: true }))) return;
-            void run(() => removeRevokedPhones(request));
+            // Only the revoked devices listed here: revoked agents are Pair Agent's to remove.
+            void run(() => removeEachRevoked(request, shown));
           }}
         />
       </div>
 
-      {connecting ? (
-        <ConnectAgentSheet
-          onClose={() => {
-            setConnecting(false);
-            closed();
-          }}
-          onConnected={() => void load()}
-        />
-      ) : null}
       {connectingHomeAssistant ? (
         <ConnectHomeAssistantSheet
           onClose={() => {

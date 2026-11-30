@@ -130,23 +130,16 @@ export async function recordDelivered(deviceId: string, credentials: readonly Ed
 }
 
 /**
- * Where AI assistants reach the MCP address on a route behind Cloudflare Access: a second hostname on the
- * household's own tunnel, behind its own Cloudflare Access application with Managed OAuth. Cloudflare signs the
- * assistant in and forwards a JWT, which FamilyFi checks against the team's keys and the AUD tag
- * (src/server/cloudflare-access-jwt.ts). None of the three is a secret, and phones are never told any of them.
+ * Where AI assistants reach the MCP address through Cloudflare Access (src/server/assistant-access.ts):
+ * a hostname on the household's own tunnel, behind its own Cloudflare Access application with Managed
+ * OAuth. Cloudflare signs the assistant in and forwards a JWT, which FamilyFi checks against the team's
+ * keys and the AUD tag (src/server/cloudflare-access-jwt.ts). None of the three is a secret, and phones
+ * are never told any of them.
  */
 export type Assistant = { url: string; teamDomain: string; aud: string };
 
-type AssistantColumns = Pick<ConnectionEndpoint, "assistantUrl" | "cloudflareAccessTeamDomain" | "cloudflareAccessAud">;
-
 const TEAM_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const AUD_TAG = /^[0-9a-f]{64}$/;
-
-/** The route's assistant address, team domain and AUD tag, or null when none is set. */
-export function routeAssistant(route: AssistantColumns): Assistant | null {
-  if (!route.assistantUrl || !route.cloudflareAccessTeamDomain || !route.cloudflareAccessAud) return null;
-  return { url: route.assistantUrl, teamDomain: route.cloudflareAccessTeamDomain, aud: route.cloudflareAccessAud };
-}
+export const AUD_TAG = /^[0-9a-f]{64}$/;
 
 /** `team`, `team.cloudflareaccess.com` or its https address, as `team.cloudflareaccess.com`; null when it is none of those. */
 export function cloudflareAccessTeamDomain(raw: string): string | null {
@@ -157,7 +150,7 @@ export function cloudflareAccessTeamDomain(raw: string): string | null {
 }
 
 /** An https address with no path, as its origin; null otherwise. */
-function assistantOrigin(raw: string): string | null {
+export function assistantOrigin(raw: string): string | null {
   try {
     const url = new URL(raw.trim());
     if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || url.pathname !== "/") return null;
@@ -165,37 +158,4 @@ function assistantOrigin(raw: string): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * The column changes a route create or update makes to its assistant address, checked against the
- * route as it will be saved: `null` clears it, and leaving it out keeps what is there.
- */
-export function assistantUpdate(
-  route: Pick<ConnectionEndpoint, "kind" | "transport" | "url" | "edgeAuth"> & AssistantColumns,
-  input: Assistant | null | undefined,
-): Partial<AssistantColumns> {
-  if (input === null) return { assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null };
-  const current = routeAssistant(route);
-  if (input === undefined && !current) return {};
-  if (!canUseAccess(route)) {
-    throw new EdgeAuthError(409, "access_unsupported", "Only a Cloudflare Tunnel you run can let assistants in through Cloudflare Access.");
-  }
-  // Assistants are let in beside Access, never instead of it.
-  if (route.edgeAuth !== EdgeAuth.serviceToken) {
-    if (input === undefined) return { assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null };
-    throw new EdgeAuthError(400, "invalid_request", "Turn on Cloudflare Access for this route before letting assistants in.");
-  }
-  if (input === undefined) {
-    if (new URL(current!.url).host === new URL(route.url).host) throw new EdgeAuthError(400, "invalid_request", "The assistant address must be a different hostname from the route's own.");
-    return {};
-  }
-  const url = assistantOrigin(input.url);
-  if (!url) throw new EdgeAuthError(400, "invalid_request", "The assistant address must be an https address with no path, such as https://mcp.example.com.");
-  if (new URL(url).host === new URL(route.url).host) throw new EdgeAuthError(400, "invalid_request", "The assistant address must be a different hostname from the route's own.");
-  const teamDomain = cloudflareAccessTeamDomain(input.teamDomain);
-  if (!teamDomain) throw new EdgeAuthError(400, "invalid_request", "The team domain is your Cloudflare Zero Trust team, such as example.cloudflareaccess.com.");
-  const aud = input.aud.trim().toLowerCase();
-  if (!AUD_TAG.test(aud)) throw new EdgeAuthError(400, "invalid_request", "The AUD tag is the 64-character Application Audience tag on the Cloudflare Access application's overview.");
-  return { assistantUrl: url, cloudflareAccessTeamDomain: teamDomain, cloudflareAccessAud: aud };
 }

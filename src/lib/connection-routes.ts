@@ -46,7 +46,7 @@ export function homeAddress(home: HomeAccess): string | null {
 
 /**
  * Whether an origin can only be reached inside a home: a private, loopback, link-local or
- * carrier-grade NAT address, `localhost`, or a `.local` or `.home.arpa` name. Home access
+ * carrier-grade NAT address, `localhost`, or a `.local` or `.home.arpa` name. In-home access
  * suggests the address the web app was opened at only when it is one of these; a public name
  * may sit behind a proxy's sign-in page, which an agent cannot get past.
  */
@@ -146,13 +146,13 @@ export function routeChoice(route: Pick<ConnectionRoute, "kind" | "transport">):
 /**
  * Why an AI assistant (one in its maker's cloud, AI_ASSISTANTS_GUIDE) can't reach a published route, or null
  * when it can: a Tailscale route is on the household's own network, and Cloudflare Access turns away
- * anything without the phones' service token, which no agent ever holds, unless the route lets
- * assistants in at an address of their own.
+ * anything without the phones' service token, which no agent ever holds. Remote access for AI
+ * assistants on Pair Agent gives them an address of their own instead.
  */
-export function assistantBlocker(route: Pick<ConnectionRoute, "transport" | "edgeAuth" | "assistant"> | null): "tailscale" | "access" | null {
+export function assistantBlocker(route: Pick<ConnectionRoute, "transport" | "edgeAuth"> | null): "tailscale" | "access" | null {
   if (!route) return null;
   if (route.transport === "tailscale") return "tailscale";
-  return route.edgeAuth === "serviceToken" && !route.assistant ? "access" : null;
+  return route.edgeAuth === "serviceToken" ? "access" : null;
 }
 
 /** A team domain as FamilyFi stores it (`<team>.cloudflareaccess.com`), however it was typed. */
@@ -162,21 +162,17 @@ export function teamDomainOf(raw: string): string {
 }
 
 /**
- * Whether saving these assistant settings over the route's revokes the agents assistants connected
- * through it: letting assistants out, or another team, leaves them unreachable, so FamilyFi revokes them.
+ * Whether saving Remote access for AI assistants over what is saved revokes the agents assistants
+ * connected through Cloudflare Access: leaving it, or another team, leaves them unreachable, so FamilyFi
+ * revokes them.
  */
-export function endsAssistants(saved: ConnectionRoute["assistant"], next: { teamDomain: string } | null): boolean {
+export function endsAssistants(saved: { teamDomain: string } | null | undefined, next: { teamDomain: string } | null): boolean {
   if (!saved) return false;
   return !next || teamDomainOf(next.teamDomain) !== saved.teamDomain;
 }
 
-/** What to say before a change that disconnects the assistants connected through a route. */
+/** What to say before a change that disconnects the assistants connected through Cloudflare Access. */
 export const ENDS_ASSISTANTS = "Any AI assistant connected through it is disconnected, and needs a new pairing code to connect again.";
-
-/** The MCP address assistants use on a route that lets them in through Cloudflare Access, or null. */
-export function assistantMcpAddress(route: Pick<ConnectionRoute, "assistant"> | null): string | null {
-  return route?.assistant ? `${route.assistant.url.replace(/\/+$/, "")}/api/v1/mcp` : null;
-}
 
 /** What Connect an agent says when an assistant in its own cloud can't get through the published route. */
 export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title: string; body: string } {
@@ -186,7 +182,7 @@ export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title
     body:
       blocker === "tailscale"
         ? "They connect from the internet, not from your tailnet. An AI agent on a computer at home can still connect."
-        : "Cloudflare Access lets in only your paired phones. Edit this route in Remote access and tick Let assistants in, or connect an AI agent on a computer at home.",
+        : "Cloudflare Access lets in only your paired phones. Choose an address for assistants under Remote access for AI assistants on Pair Agent, or connect an AI agent on a computer at home.",
   };
 }
 
@@ -307,4 +303,64 @@ export function ownRouteStatus(reachability: RemoteAccess["reachability"], now =
 export function remoteStatus(tunnel: Pick<RemoteAccess, "status" | "reachability"> | null, now = new Date()): { label: string; ink: string; detail: string | null } {
   if (tunnel?.reachability) return ownRouteStatus(tunnel.reachability, now);
   return { ...REMOTE_STATUS[tunnel?.status ?? "off"], detail: null };
+}
+
+/**
+ * How AI assistants reach FamilyFi from the internet, set on Pair Agent apart from the devices'
+ * Remote access: not at all, at the devices' published route, at an address the household
+ * publishes itself, or at one behind Cloudflare Access with Managed OAuth. A Quick tunnel's address
+ * changes whenever FamilyFi restarts, and assistants connect from their maker's cloud, never a
+ * tailnet, so neither is a choice of its own.
+ */
+export type AssistantMode = "off" | "devices" | "myDomain" | "cloudflare";
+
+/** `GET /api/v1/connection/assistant`: the choice, its address and Access settings, and the last call an assistant made through it. */
+export type AssistantAccess = { mode: AssistantMode; url: string | null; teamDomain: string | null; aud: string | null; reachedAt: string | null };
+
+/** Pair Agent's choices, as its card names them. */
+export const ASSISTANT_CHOICES: readonly { value: AssistantMode; label: string }[] = [
+  { value: "off", label: "Off" },
+  { value: "devices", label: "Same as devices" },
+  { value: "myDomain", label: "My domain" },
+  { value: "cloudflare", label: "Cloudflare Access" },
+];
+
+/** Pair Agent's Remote access for AI assistants. */
+export const ASSISTANT_COPY = {
+  title: "Remote access for AI assistants",
+  sub: "Choose how AI assistants reach FamilyFi from the internet. Agents on a computer at home use In-home access.",
+  off: "AI assistants can’t connect from the internet. Agents on a computer at home still connect at In-home access.",
+  devices: "Assistants use the address your devices use, from Pair Device’s Remote access.",
+  devicesOff: "Your devices’ Remote access is off, so there is nothing for an assistant to reach. Turn it on in Pair Device, or choose an address for assistants here.",
+  myDomain:
+    "An https address you publish yourself (a reverse proxy, a port forward or Tailscale Funnel), pointed at FamilyFi’s remote access port,",
+  /** Shown in mono after `myDomain`. */
+  port: "http://app:7002",
+  myDomainEnd: "FamilyFi answers only the MCP address there, and the assistant signs in with a pairing code.",
+  cloudflare:
+    "A second hostname on your own Cloudflare Tunnel, pointed at the same port, with its own Access application and Managed OAuth turned on. Cloudflare signs the assistant in. It then connects once with a Rules only or Read only code.",
+  address: "Assistant address",
+  mcp: "MCP address",
+  mcpHint: "Add this as a custom connector in your assistant, then connect with Connect an agent.",
+  notReached: "Not reached yet",
+  blockedTailscale: "They connect from the internet, not from your tailnet. Choose My domain or Cloudflare Access for assistants.",
+  blockedAccess: "Cloudflare Access lets in only your paired phones. Choose Cloudflare Access here to give assistants an address of their own.",
+  quickTitle: "This address changes when FamilyFi restarts",
+  quick: "Your devices use a quick tunnel, so after a restart you add the new MCP address to your assistant again. Choose My domain or Cloudflare Access for an address that stays.",
+  sheetOff: "AI assistants can’t connect from the internet. Remote access for AI assistants is off on this page.",
+  sheetNoRemote: "To connect an AI assistant, turn on Remote access in Pair Device, or choose an address for assistants on this page. They connect from the internet, not your home network.",
+} as const;
+
+/** The MCP address assistants add for a choice, or null when there is none to give. */
+export function assistantMcpUrl(access: Pick<AssistantAccess, "mode" | "url">, devicesUrl: string | null): string | null {
+  const base = access.mode === "devices" ? devicesUrl : access.mode === "off" ? null : access.url;
+  return base ? `${base.replace(/\/+$/, "")}/api/v1/mcp` : null;
+}
+
+/** What the card says assistants are doing: never on its own say-so, only from a call that came in. */
+export function assistantStatus(access: Pick<AssistantAccess, "mode" | "reachedAt">, now = new Date()): { label: string; ink: string } {
+  if (access.mode === "off") return { label: "Off", ink: "var(--ff-muted)" };
+  if (!access.reachedAt) return { label: ASSISTANT_COPY.notReached, ink: "var(--ff-muted)" };
+  const age = relativeSweep(access.reachedAt, now);
+  return { label: `Reached ${age === "now" ? "just now" : `${age} ago`}`, ink: "var(--ff-on-ink)" };
 }

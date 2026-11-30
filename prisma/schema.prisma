@@ -97,6 +97,14 @@ enum ChangeStatus {
   superseded
 }
 
+/// How AI assistants reach the MCP address from the internet (Household.assistantMode).
+enum AssistantMode {
+  off
+  devices
+  myDomain
+  cloudflare
+}
+
 model Household {
   id                     String    @id @default("default")
   timezone               String    @default("America/New_York")
@@ -154,6 +162,17 @@ model Household {
   /// Where FamilyFi is on the home network (an http or https origin), apart from the route Remote
   /// access publishes. Agents pair here; null pairs them at the address the code was made at.
   homeUrl                String?
+  /// Remote access for AI assistants (Pair Agent), apart from the route Remote access publishes to
+  /// devices: off, the devices' route, an address the household publishes (`myDomain`), or a hostname
+  /// behind its own Cloudflare Access application with Managed OAuth (`cloudflare`), whose team domain
+  /// (`<team>.cloudflareaccess.com`) and AUD tag check the JWT Cloudflare forwards. The address and
+  /// Access settings are kept when another choice is picked, and none is a secret. `assistantReachedAt`
+  /// is the last MCP call an assistant made from outside.
+  assistantMode          AssistantMode @default(devices)
+  assistantUrl           String?
+  assistantTeamDomain    String?
+  assistantAud           String?
+  assistantReachedAt     DateTime? @db.Timestamptz(3)
   /// Phone alerts through the project relay (src/server/alerts): off until an administrator turns
   /// them on. The install id and secret are this server's credential at the relay, issued on the
   /// first send; the secret is encrypted with FAMILYFI_ENCRYPTION_KEY and never served or exported.
@@ -218,13 +237,6 @@ model ConnectionEndpoint {
   /// Starts at 1 and rises each time the token is replaced, so phones and the Pair Device page can tell tokens apart.
   edgeTokenVersion           Int      @default(0)
   edgeTokenRotatedAt         DateTime? @db.Timestamptz(3)
-  /// An `own` Cloudflare route's assistant address: a second hostname on the household's tunnel,
-  /// behind its own Cloudflare Access application with Managed OAuth, where Claude or ChatGPT reach the MCP
-  /// address. The team domain (`<team>.cloudflareaccess.com`) and the application's AUD tag check the
-  /// JWT Cloudflare forwards. All three are set together or not at all, and none is a secret.
-  assistantUrl               String?
-  cloudflareAccessTeamDomain           String?
-  cloudflareAccessAud                  String?
   /// Evidence the route works, since it was last published or changed: the last request that
   /// came in through it, and FamilyFi's own last check of it from home.
   reachedAt                  DateTime? @db.Timestamptz(3)

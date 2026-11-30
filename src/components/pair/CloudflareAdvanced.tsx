@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { CLOUDFLARE_ASSISTANT_GUIDE, CLOUDFLARE_GUIDE, ENDS_ASSISTANTS, endsAssistants } from "@/lib/connection-routes";
+import { CLOUDFLARE_GUIDE } from "@/lib/connection-routes";
 import type { ConnectionRoute } from "@/lib/types";
-import { askConfirm } from "@/components/ui/ConfirmHost";
 import { Icon } from "@/components/ui/Icon";
 import { RouteForm } from "./RouteForm";
 import { FIELD } from "./SheetFrame";
@@ -35,28 +34,10 @@ export function CloudflareAdvanced({
   const [clientSecret, setClientSecret] = useState("");
   const pasted = Boolean(clientId.trim() && clientSecret.trim());
   const partial = Boolean(clientId.trim()) !== Boolean(clientSecret.trim());
-  const [letAssistants, setLetAssistants] = useState(Boolean(route?.assistant));
-  const [assistantUrl, setAssistantUrl] = useState(route?.assistant?.url ?? "");
-  const [teamDomain, setTeamDomain] = useState(route?.assistant?.teamDomain ?? "");
-  const [aud, setAud] = useState(route?.assistant?.aud ?? "");
-  const assistantReady = Boolean(assistantUrl.trim() && teamDomain.trim() && aud.trim());
 
   let extraBody: Record<string, unknown> = {};
   if (protect) extraBody = pasted ? { edgeAuth: "serviceToken", serviceToken: { clientId: clientId.trim(), clientSecret: clientSecret.trim() } } : { edgeAuth: "serviceToken" };
   else if (hasToken) extraBody = { edgeAuth: "none" };
-  // Assistants are let in beside Access, so turning Access off turns them off too.
-  if (protect && letAssistants) extraBody = { ...extraBody, assistant: { url: assistantUrl.trim(), teamDomain: teamDomain.trim(), aud: aud.trim() } };
-  else if (route?.assistant) extraBody = { ...extraBody, assistant: null };
-  const ending = endsAssistants(route?.assistant, protect && letAssistants ? { teamDomain } : null);
-  const confirmSave = ending
-    ? () =>
-        askConfirm({
-          title: protect && letAssistants ? "Change the team domain?" : "Stop letting assistants in?",
-          message: ENDS_ASSISTANTS,
-          confirmLabel: "Save",
-          destructive: true,
-        })
-    : undefined;
 
   return (
     <div data-testid="cloudflare-advanced" className="flex flex-col gap-3">
@@ -72,8 +53,7 @@ export function CloudflareAdvanced({
         onSaved={onSaved}
         onCancel={onCancel}
         extraBody={extraBody}
-        confirmSave={confirmSave}
-        canSave={(!protect || pasted || (hasToken && !partial)) && (!protect || !letAssistants || assistantReady)}
+        canSave={!protect || pasted || (hasToken && !partial)}
         extra={
           <div className="flex flex-col gap-2.5">
             <label className="flex items-center gap-2 font-semibold">
@@ -111,97 +91,10 @@ export function CloudflareAdvanced({
                 </label>
               </div>
             ) : null}
-            {protect ? (
-              <LetAssistantsIn
-                on={letAssistants}
-                onToggle={setLetAssistants}
-                url={assistantUrl}
-                onUrl={setAssistantUrl}
-                teamDomain={teamDomain}
-                onTeamDomain={setTeamDomain}
-                aud={aud}
-                onAud={setAud}
-              />
-            ) : null}
           </div>
         }
       />
     </div>
-  );
-}
-
-/**
- * Let assistants in: AI assistants can't hold the phones' service token, so they reach the MCP
- * address at a second hostname on the same tunnel, behind its own Cloudflare Access application with Managed
- * OAuth. FamilyFi needs that address, and the team domain and AUD tag to check Cloudflare's JWT.
- */
-function LetAssistantsIn(props: {
-  on: boolean;
-  onToggle: (on: boolean) => void;
-  url: string;
-  onUrl: (value: string) => void;
-  teamDomain: string;
-  onTeamDomain: (value: string) => void;
-  aud: string;
-  onAud: (value: string) => void;
-}) {
-  return (
-    <div data-testid="let-assistants-in" className="flex flex-col gap-2.5">
-      <label className="flex items-center gap-2 font-semibold">
-        <input type="checkbox" checked={props.on} onChange={(event) => props.onToggle(event.target.checked)} />
-        Let assistants in
-      </label>
-      {props.on ? (
-        <div className="flex flex-col gap-2.5 rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-3">
-          <p className="leading-5 text-[var(--ff-muted)]">
-            For AI assistants. Add a second hostname to this tunnel, pointed at the same port, with its own Cloudflare Access application and Managed
-            OAuth turned on. Cloudflare signs the assistant in; it then connects once with a Rules only or Read only code. <AssistantGuide />
-          </p>
-          <label className="font-semibold text-[var(--ff-muted)]">
-            Assistant address
-            <input
-              className={`${FIELD} font-mono`}
-              value={props.url}
-              onChange={(event) => props.onUrl(event.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              inputMode="url"
-              placeholder="https://mcp.example.com"
-            />
-          </label>
-          <label className="font-semibold text-[var(--ff-muted)]">
-            Team domain
-            <input
-              className={`${FIELD} font-mono`}
-              value={props.teamDomain}
-              onChange={(event) => props.onTeamDomain(event.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="example.cloudflareaccess.com"
-            />
-          </label>
-          <label className="font-semibold text-[var(--ff-muted)]">
-            AUD tag
-            <input
-              className={`${FIELD} font-mono`}
-              value={props.aud}
-              onChange={(event) => props.onAud(event.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </label>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function AssistantGuide() {
-  return (
-    <a href={CLOUDFLARE_ASSISTANT_GUIDE} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--ff-accent)] underline">
-      How to set it up
-      <Icon name="arrow-square-out" size={14} />
-    </a>
   );
 }
 

@@ -1,6 +1,7 @@
 import {
   AccountKind,
   AssignmentState,
+  AssistantMode,
   ConnectionTransport,
   ConnectionTrustMode,
   EdgeAuth,
@@ -21,9 +22,10 @@ import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/r
 import type { ImportSummary } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { ArchiveError, readArchive, writeArchive } from "./archive";
+import { assistantAddress, assistantData, assistantTeam, ownRouteHosts, type AssistantInput } from "./assistant-access";
+import { AUD_TAG, assistantOrigin, cloudflareAccessTeamDomain } from "./edge-auth";
 import { assertEndpoint, endAssistantLinks, ensureConnectionIdentity, removeAccountDevices, revokeDevice } from "./connection";
 import { dumpDatabase } from "./database-dump";
-import { assistantUpdate, EdgeAuthError, routeAssistant } from "./edge-auth";
 import { blockButtonCandidate } from "./groups";
 import { assertManagedNetworkIds, ensureCountriesRule, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
@@ -105,6 +107,18 @@ const Config = z
         probeTimeoutMs: z.number().int().positive(),
       }),
       autoUpdate: z.object({ enabled: z.boolean(), days: Days, time: Hhmm }),
+      /**
+       * Remote access for AI assistants (Pair Agent). Exports before it leave it out, and may name an
+       * assistant address on a route instead (below), which comes in as Cloudflare Access.
+       */
+      assistant: z
+        .object({
+          mode: z.enum(AssistantMode),
+          url: z.string().nullable(),
+          teamDomain: z.string().nullable(),
+          aud: z.string().nullable(),
+        })
+        .optional(),
       /** The built-in Lock DNS rule: its switch, what it applies to and its Private Relay switch. An export from before it comes in off. */
       lockDns: z
         .object({
@@ -187,7 +201,8 @@ const Config = z
         priority: z.number().int(),
         enabled: z.boolean(),
         edgeAuth: z.enum(EdgeAuth),
-        // Where assistants reach the MCP address through Cloudflare Access; exports before it leave it out.
+        // Where assistants reached the MCP address through Cloudflare Access, in exports from API 2.2.0
+        // before Pair Agent set it for the household (`household.assistant`); never written now.
         assistant: z.object({ url: z.string().url(), teamDomain: z.string().min(1), aud: z.string().min(1) }).nullable().optional(),
       }),
     ),
@@ -218,17 +233,13 @@ const Config = z
     if (config.endpoints.some((endpoint) => endpoint.edgeAuth === EdgeAuth.serviceToken && (endpoint.kind !== RouteKind.own || endpoint.transport !== ConnectionTransport.cloudflare))) {
       issue("Only a Cloudflare route the household runs can sit behind Cloudflare Access.");
     }
-    if (config.endpoints.some((endpoint) => endpoint.assistant && (endpoint.kind !== RouteKind.own || endpoint.transport !== ConnectionTransport.cloudflare))) {
-      issue("Only a Cloudflare route the household runs can let assistants in through Cloudflare Access.");
-    }
-    for (const endpoint of config.endpoints) {
-      // A route that can't have one at all was refused just above.
-      if (!endpoint.assistant || endpoint.kind !== RouteKind.own || endpoint.transport !== ConnectionTransport.cloudflare) continue;
+    const assistant = importedAssistant(config);
+    if (assistant) {
       try {
-        assistantUpdate({ ...endpoint, assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null }, endpoint.assistant);
+        assistantData(assistant, NO_ASSISTANT, ownHosts(config));
       } catch (error) {
-        if (!(error instanceof EdgeAuthError)) throw error;
-        issue(`A route's assistant address is not valid: ${error.message}`);
+        if (!(error instanceof ApiError)) throw error;
+        issue(`Remote access for AI assistants is not valid: ${error.message}`);
       }
     }
     try {
@@ -299,6 +310,7 @@ export async function householdConfig(): Promise<HouseholdConfig> {
         probeTimeoutMs: household.dohProbeTimeoutMs,
       },
       autoUpdate: { enabled: household.updateScheduleEnabled, ...parseWeeklyCron(household.updateSchedule) },
+      assistant: { mode: household.assistantMode, url: household.assistantUrl, teamDomain: household.assistantTeamDomain, aud: household.assistantAud },
       lockDns: {
         enabled: lockDns?.enabled ?? false,
         scope: lockDns?.scope ?? RuleScope.group,
@@ -364,7 +376,6 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       priority: endpoint.priority,
       enabled: endpoint.enabled,
       edgeAuth: endpoint.edgeAuth,
-      assistant: routeAssistant(endpoint),
     })),
   };
 }
@@ -544,6 +555,36 @@ function importsGateway(current: Current, config: HouseholdConfig): boolean {
   );
 }
 
+const NO_ASSISTANT = { assistantMode: AssistantMode.devices, assistantUrl: null, assistantTeamDomain: null, assistantAud: null, assistantReachedAt: null };
+
+/**
+ * Remote access for AI assistants as the export has it: the household's own, or for an export from
+ * before Pair Agent the first route that let assistants in through Cloudflare Access; null keeps the
+ * household's.
+ */
+function importedAssistant(config: HouseholdConfig): AssistantInput | null {
+  const own = config.household.assistant;
+  if (own) return { mode: own.mode, url: own.url ?? undefined, teamDomain: own.teamDomain ?? undefined, aud: own.aud ?? undefined };
+  const route = [...config.endpoints].sort((a, b) => a.priority - b.priority).find((endpoint) => endpoint.assistant);
+  return route?.assistant ? { mode: AssistantMode.cloudflare, ...route.assistant } : null;
+}
+
+/**
+ * What an imported Off or Same as devices keeps for the next time an address is chosen: the export's
+ * address and Access settings, where they are valid.
+ */
+function keptAssistant(input: AssistantInput) {
+  const url = input.url ? assistantOrigin(input.url) : null;
+  const teamDomain = input.teamDomain ? cloudflareAccessTeamDomain(input.teamDomain) : null;
+  const aud = input.aud?.trim().toLowerCase() ?? "";
+  return { ...NO_ASSISTANT, assistantUrl: url, assistantTeamDomain: teamDomain, assistantAud: AUD_TAG.test(aud) ? aud : null };
+}
+
+/** The hostnames of the routes the export runs itself, which an assistant address may not share. */
+function ownHosts(config: HouseholdConfig): string[] {
+  return config.endpoints.filter((endpoint) => endpoint.kind === RouteKind.own).map((endpoint) => new URL(endpoint.url).host);
+}
+
 function summarize(current: Current, endpoints: EndpointRow[], manifest: Manifest, config: HouseholdConfig, hasDump: boolean): ImportSummary {
   const byUrl = new Map(endpoints.map((endpoint) => [endpoint.url, endpoint]));
   const gateway = importsGateway(current, config) ? "imported" : "kept";
@@ -626,7 +667,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       await tx.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR UPDATE`;
       const household = await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
       const endpoints = await tx.connectionEndpoint.findMany({
-        select: { url: true, kind: true, edgeAuth: true, tunnelCredentialCiphertext: true, edgeTokenCiphertext: true, cloudflareAccessTeamDomain: true },
+        select: { url: true, kind: true, edgeAuth: true, tunnelCredentialCiphertext: true, edgeTokenCiphertext: true },
       });
       const summary = summarize(household, endpoints, manifest, config, hasDump);
       assertNetworkRules(config, household, summary.gateway);
@@ -806,11 +847,9 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       for (const endpoint of config.endpoints.filter((candidate) => imports(candidate, byUrl.get(candidate.url)))) {
         const existing = byUrl.get(endpoint.url);
         const missingToken = needsToken(endpoint, existing);
-        const { assistant, ...route } = endpoint;
+        const { assistant: _assistant, ...route } = endpoint;
         const data = {
           ...route,
-          // Checked when the export was read, so this only normalises it.
-          ...assistantUpdate({ ...route, assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null }, assistant ?? null),
           enabled: endpoint.enabled && !missingToken,
           // A route the export no longer puts behind Access drops the token this install held for it.
           ...(endpoint.edgeAuth === EdgeAuth.none ? { edgeTokenCiphertext: null, edgeTokenIv: null, edgeTokenAuthTag: null } : {}),
@@ -818,8 +857,28 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
         // Whatever showed the route worked before says nothing about it as imported.
         await tx.connectionEndpoint.upsert({ where: { url: endpoint.url }, update: { ...data, ...NO_EVIDENCE }, create: data });
       }
-      // Agents linked through a team the imported routes no longer let assistants in through can never be reached.
-      for (const team of new Set(endpoints.map((endpoint) => endpoint.cloudflareAccessTeamDomain))) await endAssistantLinks(team, tx as never);
+      // Remote access for AI assistants, checked when the export was read, so this only normalises it.
+      // Agents linked through a team the household no longer signs assistants in with can never be reached.
+      const assistant = importedAssistant(config);
+      if (assistant) {
+        // Against every route the household now runs, the ones the import kept included.
+        let data: ReturnType<typeof assistantData>;
+        try {
+          data = assistantData(assistant, keptAssistant(assistant), await ownRouteHosts(tx));
+        } catch (error) {
+          if (!(error instanceof ApiError)) throw error;
+          throw new HouseholdImportError("invalid_export", `Remote access for AI assistants is not valid: ${error.message}`);
+        }
+        const saved = await tx.household.update({ where: { id: currentHouseholdId() }, data: { ...data, assistantReachedAt: null } });
+        const team = assistantTeam(household);
+        if (team && team !== assistantTeam(saved)) await endAssistantLinks(team, tx as never);
+      } else {
+        // The household keeps its own: an imported route may not take its hostname.
+        const kept = assistantAddress(household);
+        if (kept && (await ownRouteHosts(tx)).includes(kept.host)) {
+          throw new HouseholdImportError("invalid_export", `A route in the export uses ${kept.host}, where AI assistants reach FamilyFi. Change Remote access for AI assistants on Pair Agent first.`);
+        }
+      }
       return summary;
     },
     { timeout: 60_000 },

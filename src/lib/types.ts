@@ -269,11 +269,6 @@ export type ConnectionRoute = {
   edgeAuth: "none" | "serviceToken";
   /** The current Access token's version, or null without Access. */
   edgeTokenVersion: number | null;
-  /**
-   * Where AI assistants reach the MCP address on this route, through its own Cloudflare Access application
-   * with Managed OAuth: administrators only, never in a phone's manifest. Servers before API 2.2.0 leave it out.
-   */
-  assistant?: { url: string; teamDomain: string; aud: string };
 };
 
 /**

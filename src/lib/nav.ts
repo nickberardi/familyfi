@@ -7,7 +7,7 @@ export type NavItem = {
   href: string;
   label: string;
   icon: IconName;
-  /** A page only the web has: the API reference. */
+  /** A page only the web has: Pair Agent and the API reference. */
   webOnly?: true;
 };
 export type NavGroup = { title: string; items: readonly NavItem[] };
@@ -51,6 +51,8 @@ export const NAV: readonly NavGroup[] = [
     title: "Pairing",
     items: [
       { href: "/pair", label: "Pair Device", icon: "qr-code" },
+      // The app has no Pair Agent: agents connect from the web app at home, and its Pair Device lists them.
+      { href: "/pair-agent", label: "Pair Agent", icon: "robot", webOnly: true },
       { href: "/pair-me", label: "Pair FamilyFi Me", icon: "user-plus" },
     ],
   },

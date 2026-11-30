@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ErrorNote } from "@/ui/ErrorNote";
 import { api } from "@/lib/api";
@@ -8,12 +9,17 @@ import { homeAddress, homeOrigin, type HomeAccess } from "@/lib/connection-route
 import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON } from "./SheetFrame";
 
 /**
- * Home access: where FamilyFi is on the home network, kept apart from Remote access, the route
+ * In-home access: where FamilyFi is on the home network, kept apart from Remote access, the route
  * phones use from outside. It is always on. AI agents pair here, so it must answer without a
  * proxy's sign-in page: with nothing saved, the address this page is open at stands in only when
- * it is a private one, and otherwise the card asks for an address. Connect an agent is the page's header action.
+ * it is a private one, and otherwise the card asks for an address. It also is where people open
+ * FamilyFi in a browser at home. It is edited in Settings › Household; Pair Device and Pair Agent show
+ * it as a `summary`, with a link to change it there.
  */
-export function HomeAccessCard() {
+/** Where In-home access is edited. */
+export const HOME_ACCESS_SETTINGS = "/settings";
+
+export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
   const [home, setHome] = useState<HomeAccess | null>(null);
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
@@ -23,7 +29,7 @@ export function HomeAccessCard() {
   useEffect(() => {
     api<{ home: HomeAccess }>("/api/v1/connection/home")
       .then((result) => setHome(result.home))
-      .catch((caught) => setError(apiErrorNotice(caught, "Could not load home access.")));
+      .catch((caught) => setError(apiErrorNotice(caught, "Could not load in-home access.")));
   }, []);
 
   async function save(url: string | null) {
@@ -53,8 +59,8 @@ export function HomeAccessCard() {
     <section data-testid="home-access" className="overflow-hidden rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]">
       <div className="flex flex-wrap items-center gap-3 border-b border-[var(--ff-hairline-card)] px-[18px] py-[15px]">
         <div className="min-w-[200px] flex-1">
-          <div className="text-[14px] font-semibold">Home access</div>
-          <div className="mt-0.5 text-[14px] text-[var(--ff-ink-2)]">Where FamilyFi is on your home network. AI agents connect here.</div>
+          <div className="text-[14px] font-semibold">In-home access</div>
+          <div className="mt-0.5 text-[14px] text-[var(--ff-ink-2)]">Where FamilyFi is on your home network. You open FamilyFi at this address at home, and AI agents and Home Assistant connect to it.</div>
         </div>
         <span className="text-[14px] font-semibold text-[var(--ff-on-ink)]">Always on</span>
       </div>
@@ -101,9 +107,15 @@ export function HomeAccessCard() {
               </div>
               <div className="mt-0.5 text-[var(--ff-muted)]">{home.url ? "Saved home network address" : "The address you opened FamilyFi at"}</div>
             </div>
-            <button type="button" className="font-semibold text-[var(--ff-accent)]" onClick={edit}>
-              Edit
-            </button>
+            {summary ? (
+              <Link href={HOME_ACCESS_SETTINGS} className="font-semibold text-[var(--ff-accent)]">
+                Edit
+              </Link>
+            ) : (
+              <button type="button" className="font-semibold text-[var(--ff-accent)]" onClick={edit}>
+                Edit
+              </button>
+            )}
           </div>
         ) : (
           <div data-testid="home-warning" role="status" className="flex flex-col gap-2 rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5">
@@ -113,9 +125,15 @@ export function HomeAccessCard() {
               through it, for example behind a sign-in such as Cloudflare Access.
             </p>
             <div>
-              <button type="button" className={PRIMARY_BUTTON} onClick={edit}>
-                Set address
-              </button>
+              {summary ? (
+                <Link href={HOME_ACCESS_SETTINGS} className={`${PRIMARY_BUTTON} inline-block`}>
+                  Set it in Settings
+                </Link>
+              ) : (
+                <button type="button" className={PRIMARY_BUTTON} onClick={edit}>
+                  Set address
+                </button>
+              )}
             </div>
           </div>
         )}

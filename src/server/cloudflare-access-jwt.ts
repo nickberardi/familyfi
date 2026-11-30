@@ -3,7 +3,7 @@ import { createPublicKey, verify, type KeyObject } from "node:crypto";
 /**
  * The JWT Cloudflare Access forwards with each request it lets through (`Cf-Access-Jwt-Assertion`),
  * checked the way Cloudflare asks: signed with one of the team's keys, issued by the team, for the
- * Access application's AUD tag, and not expired. FamilyFi reads it only at a route's assistant
+ * Access application's AUD tag, and not expired. FamilyFi reads it only at the assistant
  * address (src/server/mcp-cloudflare-access.ts), where it is the whole of the assistant's sign-in.
  *
  * The team's keys are fetched from `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs` and
@@ -109,7 +109,7 @@ export async function verifyCloudflareAccessJwt(token: string | null | undefined
   if (!header || !payload) return { ok: false, reason: "The Cloudflare Access token is malformed." };
   if (header.alg !== "RS256" || typeof header.kid !== "string") return { ok: false, reason: "The Cloudflare Access token is not signed the way Cloudflare signs." };
   const key = await teamKey(expected.teamDomain, header.kid, now);
-  if (key === "unreachable") return { ok: false, reason: `FamilyFi could not read the team's keys from ${expected.teamDomain}. Check the team domain under Let assistants in.` };
+  if (key === "unreachable") return { ok: false, reason: `FamilyFi could not read the team's keys from ${expected.teamDomain}. Check the team domain under Remote access for AI assistants on Pair Agent.` };
   if (!key) return { ok: false, reason: "The Cloudflare Access token is not signed by this team's keys." };
   if (!verify("RSA-SHA256", Buffer.from(`${headerPart}.${payloadPart}`), key, Buffer.from(signaturePart, "base64url"))) {
     return { ok: false, reason: "The Cloudflare Access token's signature does not match." };

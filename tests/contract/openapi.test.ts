@@ -57,7 +57,6 @@ describe("openapi contract", () => {
       "Household.wifiNames", // likewise
       "Household.consoleArea", // only where the console's map could be read, never to an agent
       "ConnectionStatus.house", // older servers leave it out
-      "ConnectionEndpoint.assistant", // only on a route that lets assistants in, only to administrators, and never in a manifest
       "ConnectionHouse.subnets", // always sent, but 2.2.0 pre-release servers built before it leave it out: required would raise x-min-server
       "PairedDevice.appVersion", // always sent, but 2.0.0 pre-release servers built before it leave it out: required would raise x-min-server
       "PairedDevice.alerts", // only for app:full devices, the only ones that register for alerts

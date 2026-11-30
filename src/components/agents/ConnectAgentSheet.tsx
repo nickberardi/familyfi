@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AGENT_SCOPES, agentPrompt } from "@/lib/agent-prompt";
 import { agentMayUseRemoteAccess, type AgentScope } from "@/lib/client-type";
 import { api } from "@/lib/api";
-import { assistantBlocker, assistantMcpAddress, assistantBlockerNotice, AI_ASSISTANTS_GUIDE, CLOUDFLARE_ASSISTANT_GUIDE, homeAddress, type HomeAccess } from "@/lib/connection-routes";
+import { ASSISTANT_COPY, assistantBlocker, assistantMcpUrl, assistantBlockerNotice, type AssistantAccess, AI_ASSISTANTS_GUIDE, CLOUDFLARE_ASSISTANT_GUIDE, homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { publishedRoute } from "@/lib/pair-device";
 import type { ConnectionRoute } from "@/lib/types";
 import { countdown } from "@/lib/connection-routes";
@@ -30,18 +30,21 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
     onClaimed: onConnected,
   });
 
-  // Home access says whether there is an address an agent can reach without a sign-in page.
+  // In-home access says whether there is an address an agent can reach without a sign-in page.
   const [home, setHome] = useState<HomeAccess | null>(null);
   const [remote, setRemote] = useState<string | null>(null);
   const [blocker, setBlocker] = useState<"tailscale" | "access" | null>(null);
-  // A route behind Cloudflare Access that lets assistants in does so at an address of its own.
-  const [assistantAddress, setAssistantAddress] = useState<string | null>(null);
+  // Remote access for AI assistants, on Pair Agent: Off, the devices' route, or an address of their own.
+  const [access, setAccess] = useState<AssistantAccess | null>(null);
   useEffect(() => {
     api<{ home: HomeAccess }>("/api/v1/connection/home")
       .then((result) => setHome(result.home))
       .catch(() => setHome(null));
-    // Remote access's address, where an assistant in its own cloud finds the MCP address.
-    // and whether that route lets an assistant through at all.
+    api<{ assistant: AssistantAccess }>("/api/v1/connection/assistant")
+      .then((result) => setAccess(result.assistant))
+      .catch(() => setAccess(null));
+    // Remote access's address, where an assistant in its own cloud finds the MCP address when it uses
+    // the devices' route, and whether that route lets an assistant through at all.
     Promise.all([
       api<{ tunnel: { status: string; url: string | null; endpointId: string | null } }>("/api/v1/connection/tunnel"),
       api<{ endpoints: ConnectionRoute[] }>("/api/v1/connection/endpoints").catch(() => ({ endpoints: [] })),
@@ -50,16 +53,18 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
         setRemote(tunnel.status === "running" ? tunnel.url : null);
         const published = publishedRoute(tunnel, endpoints);
         setBlocker(assistantBlocker(published));
-        setAssistantAddress(published?.edgeAuth === "serviceToken" ? assistantMcpAddress(published) : null);
       })
       .catch(() => setRemote(null));
   }, []);
+  const mode = access?.mode ?? "devices";
+  const mcp = assistantMcpUrl({ mode, url: access?.url ?? null }, remote);
   const unsafe = home !== null && homeAddress(home) === null;
-  const homeLink = <span className="font-semibold">Home access</span>;
+  // In-home access is edited in Settings › Household.
+  const homeLink = <span className="font-semibold">Settings › Household › In-home access</span>;
   const warning = unsafe ? (
     <p data-testid="agent-home-warning" role="status" className="rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 text-[14px]">
       <span className="font-semibold">Set your home network address.</span> This page isn&rsquo;t on your home network, so the agent may not get
-      through it, for example behind a sign-in such as Cloudflare Access. Close this, set the address under {homeLink}, then connect the agent again.
+      through it, for example behind a sign-in such as Cloudflare Access. Close this, set the address in {homeLink}, then connect the agent again.
     </p>
   ) : null;
 
@@ -157,7 +162,11 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
             <Alert tone="warning" title="Not for AI assistants" testID="agent-mcp">
               Full access works on your home network only, and AI assistants connect from the internet. To connect one, cancel and connect again with Rules only or Read only.
             </Alert>
-          ) : remote && blocker ? (
+          ) : mode === "off" ? (
+            <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
+              {ASSISTANT_COPY.sheetOff}
+            </p>
+          ) : mode === "devices" && remote && blocker ? (
             <Alert tone="warning" title={assistantBlockerNotice(blocker).title} testID="agent-mcp">
               {assistantBlockerNotice(blocker).body}
               {blocker === "access" ? (
@@ -167,29 +176,29 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
                 </>
               ) : null}
             </Alert>
-          ) : remote && assistantAddress ? (
+          ) : mode === "cloudflare" && mcp ? (
             <>
               <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
                 Using an AI assistant? Add this address as a custom connector and sign in with Cloudflare, then paste the prompt into a chat.
                 It connects once and stays connected until you disconnect it. <AssistantGuide>Step-by-step guide</AssistantGuide>
               </p>
-              <CopyRow label="MCP address" value={assistantAddress} testId="agent-mcp-address" />
+              <CopyRow label="MCP address" value={mcp} testId="agent-mcp-address" />
             </>
-          ) : remote ? (
+          ) : mcp ? (
             <>
               <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
                 Using an AI assistant? Add this address as a custom connector, then paste the prompt when FamilyFi asks for a pairing code.{" "}
                 <AssistantGuide href={AI_ASSISTANTS_GUIDE}>Supported assistants</AssistantGuide>
               </p>
-              <CopyRow label="MCP address" value={`${remote.replace(/\/+$/, "")}/api/v1/mcp`} testId="agent-mcp-address" />
+              <CopyRow label="MCP address" value={mcp} testId="agent-mcp-address" />
             </>
           ) : (
             <p data-testid="agent-mcp" className="text-[14px] text-[var(--ff-muted)]">
-              To connect an AI assistant, turn on <span className="font-semibold">Remote access</span> first. They connect from the internet, not your home network.
+              {ASSISTANT_COPY.sheetNoRemote}
             </p>
           )}
           <p data-testid="agent-address" className="text-[14px] text-[var(--ff-muted)]">
-            The agent connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it under {homeLink}.
+            The agent connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it in {homeLink}.
           </p>
           {warning}
           <p data-testid="agent-countdown" className="text-[14px] text-[var(--ff-muted)]">

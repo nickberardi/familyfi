@@ -97,17 +97,13 @@ async function connect(admin: SessionAuth, scope = "agent:rulesOnly", token = jw
   return callTool("connect", { pairingCode: agentPrompt(TEST_ORIGIN, await agentCode(admin, scope)) }, token);
 }
 
-async function publishRoute(assistant = true) {
-  const route = await prisma().connectionEndpoint.create({
-    data: {
-      url: `https://${PHONE_HOST}`,
-      kind: "own",
-      transport: "cloudflare",
-      edgeAuth: "serviceToken",
-      ...(assistant ? { assistantUrl: `https://${ASSISTANT_HOST}`, cloudflareAccessTeamDomain: TEAM, cloudflareAccessAud: AUD } : {}),
-    },
+/** The phones' route behind Cloudflare Access, published, and assistants at a hostname of their own behind theirs. */
+async function publishRoute() {
+  const route = await prisma().connectionEndpoint.create({ data: { url: `https://${PHONE_HOST}`, kind: "own", transport: "cloudflare", edgeAuth: "serviceToken" } });
+  await prisma().household.update({
+    where: { id: "default" },
+    data: { remoteEndpointId: route.id, assistantMode: "cloudflare", assistantUrl: `https://${ASSISTANT_HOST}`, assistantTeamDomain: TEAM, assistantAud: AUD },
   });
-  await prisma().household.update({ where: { id: "default" }, data: { remoteEndpointId: route.id } });
   return route;
 }
 
@@ -211,19 +207,24 @@ describe("the MCP address behind Cloudflare Access", () => {
     expect((await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, forged.join("."))).status).toBe(403);
   });
 
-  it("refuses with 403 when the published route lets no assistants in", async () => {
-    await prisma().connectionEndpoint.updateMany({ data: { assistantUrl: null, cloudflareAccessTeamDomain: null, cloudflareAccessAud: null } });
+  it("refuses with 403 when assistants are not signed in through Cloudflare Access", async () => {
+    await prisma().household.update({ where: { id: "default" }, data: { assistantMode: "devices" } });
     const response = await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" });
     expect(response.status).toBe(403);
     expect(keyFetches).toBe(0);
   });
 
-  it("keeps the phone host and the home network as they were", async () => {
-    // The phones' own Cloudflare Access app forwards a JWT too; on their host it is not a sign-in.
+  it("refuses assistants on the phones' host, and keeps the home network as it was", async () => {
+    // The phones' own Cloudflare Access app forwards a JWT too; on their host it is not a sign-in, and
+    // assistants come in at their own address, so the MCP address there is refused.
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
     const incoming = { host: PHONE_HOST, "x-forwarded-proto": "https", "content-type": "application/json", "cf-access-jwt-assertion": jwt() };
-    const response = await mcp(new Request(`http://${PHONE_HOST}/api/v1/mcp`, { method: "POST", headers: tunnelHeaders(incoming) as Record<string, string>, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }));
-    expect(response.status).toBe(401);
-    expect(response.headers.get("www-authenticate")).toContain("resource_metadata=");
+    const response = await mcp(new Request(`http://${PHONE_HOST}/api/v1/mcp`, { method: "POST", headers: tunnelHeaders(incoming) as Record<string, string>, body }));
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe("assistant_access_refused");
+    const home = await mcp(new Request("http://192.168.1.10:7001/api/v1/mcp", { method: "POST", headers: { "content-type": "application/json" }, body }));
+    expect(home.status).toBe(401);
+    expect(home.headers.get("www-authenticate")).toContain("resource_metadata=");
   });
 
   it("renews the agent's bearer with its stored refresh token, one renewal at a time", async () => {

@@ -10,6 +10,7 @@ import { prisma } from "./db";
 import { jsonError } from "./http";
 import { callOwnApi } from "./loopback";
 import { claimInviteFrom } from "./pairing";
+import { noteAssistantReached, refuseAssistantOutside } from "./assistant-access";
 import { atAssistantAddress, serveCloudflareAccessMcp } from "./mcp-cloudflare-access";
 
 /**
@@ -20,7 +21,7 @@ import { atAssistantAddress, serveCloudflareAccessMcp } from "./mcp-cloudflare-a
  * The authorize page takes a pairing code from Connect an agent; the token endpoint claims that invite
  * (`claimInviteFrom`, as `POST /paired/invites/{id}/claim` does) and answers the agent's own bearer and
  * rotating refresh token, and a refresh grant is `refreshSession`. So the assistant is a paired agent
- * like any other: listed on Pair Device, bounded by its scope, revoked there. Only a rules-only or
+ * like any other: listed on Pair Agent, bounded by its scope, revoked there. Only a rules-only or
  * read-only agent may pair this way, since the assistant comes through remote access.
  *
  * Nothing here is stored: a client registers without a record, since the pairing code, not the
@@ -249,8 +250,11 @@ function tokens(accessToken: string, refreshToken: string) {
  * tool calls the API as that agent, through the same guards a call from outside meets.
  */
 export async function serveMcp(request: Request) {
-  // At a route's assistant address Cloudflare Access is the sign-in; see src/server/mcp-cloudflare-access.ts.
+  // At the assistant address behind Cloudflare Access, Cloudflare Access is the sign-in; see src/server/mcp-cloudflare-access.ts.
   if (atAssistantAddress(request)) return serveCloudflareAccessMcp(request);
+  // From outside, only where Remote access for AI assistants says they come in.
+  const refused = await refuseAssistantOutside(request);
+  if (refused) return refused;
   const origin = publicOrigin(request);
   if (!request.headers.get("authorization")?.toLowerCase().startsWith("bearer ")) return unauthorized(origin, "Sign in to FamilyFi with a pairing code from Connect an agent.");
   const { session, error } = await requireSession(request);
@@ -263,6 +267,8 @@ export async function serveMcp(request: Request) {
 
   const authorization = request.headers.get("authorization")!;
   const tunnelled = request.headers.get(TUNNEL_HEADER) === "tunnel";
+  // What Pair Agent shows: an assistant reached FamilyFi from outside, on whichever address.
+  if (tunnelled) void noteAssistantReached().catch(() => undefined);
   const connection = {
     describe: async () => ({ url: origin, deviceId: device.id, deviceName: device.displayName, scope: device.scope }),
     request: (method: string, path: string, json?: unknown) => callAsAgent(authorization, tunnelled, method, path, json),
@@ -346,11 +352,11 @@ function page(error: string | null, params: URLSearchParams | null, status: numb
         .join("")
     : "";
   const form = params
-    ? `<p>On your home network, open FamilyFi, go to Pair Device and choose Connect an agent. Pick Rules only or Read only, then paste the pairing code or the whole prompt here.</p>
+    ? `<p>On your home network, open FamilyFi, go to Pair Agent and choose Connect an agent. Pick Rules only or Read only, then paste the pairing code or the whole prompt here.</p>
 <form method="post">${hidden}
 <label for="pairing_code">Pairing code</label>
 <textarea id="pairing_code" name="pairing_code" required autocomplete="off" spellcheck="false"></textarea>
-<p style="margin-top:12px">This lets <code>${escape(host)}</code> use FamilyFi as an agent. You can remove it on Pair Device at any time.</p>
+<p style="margin-top:12px">This lets <code>${escape(host)}</code> use FamilyFi as an agent. You can remove it on Pair Agent at any time.</p>
 <button type="submit">Connect assistant</button>
 </form>`
     : "";

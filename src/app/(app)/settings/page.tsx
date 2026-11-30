@@ -7,6 +7,7 @@ import { consoleHostFromBaseUrl, localIntegrationBaseFromHost } from "@/lib/unif
 import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
 import { BackupCard } from "@/components/BackupCard";
+import { HomeAccessCard } from "@/components/pair/HomeAccessCard";
 import { SETTINGS_COPY, createLoginLede, createLoginTitle, loginFormState, settingsTab, usernameFromName, type SettingsTab } from "@/lib/settings-copy";
 import { createLogin } from "@/lib/settings-writes";
 import type { Group } from "@/lib/types";
@@ -159,6 +160,8 @@ function Settings() {
               }}
             />
             <div className="flex flex-col gap-[18px]">
+              {/* Where FamilyFi is on the home network: where people open it at home and agents connect. Pair Device and Pair Agent show it. */}
+              <HomeAccessCard />
               <AlertsCard enabled={household?.alertsRelay === true} mutate={store.mutate} disabled={household?.alertsRelay === undefined} />
               {household && household.area !== undefined ? <HouseAreaCard area={household.area} wifiNames={household.wifiNames ?? []} consoleArea={household.consoleArea} mutate={store.mutate} /> : null}
             </div>

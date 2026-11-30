@@ -31,7 +31,10 @@ export const PAIR_COPY = {
   actionFailed: "That didn't work.",
   paired: "Paired devices",
   pairedSub: "Apps, Watches, agents, Home Assistant and what they set up; revoke any one of them",
+  /** The web's Pair Device, where agents are on Pair Agent. */
+  pairedSubNoAgents: "Apps, Watches, Home Assistant and what they set up; revoke any one of them",
   noPhones: "No paired devices yet. Pair a device or connect an agent to add one.",
+  noPhonesNoAgents: "No paired devices yet. Pair a device to add one. Agents are on Pair Agent.",
   /** Nothing here but FamilyFi Me phones, which Pair FamilyFi Me lists. */
   noPhonesMeElsewhere: "No devices paired here yet. FamilyFi Me phones are on Pair FamilyFi Me.",
   remoteFirst: "Turn on remote access, then pair a device. Agents connect over the home network.",
@@ -201,9 +204,16 @@ export function pairConnect(value: string | string[] | undefined | null): PairCo
   return (PAIR_CONNECT_FLOWS as readonly string[]).includes(one ?? "") ? (one as PairConnectFlow) : null;
 }
 
-/** A link straight into one of Pair Device's flows, for docs, the API page and Home Assistant to hand out. */
+/** Pair Agent's address. */
+export const PAIR_AGENT_PATH = "/pair-agent";
+
+/**
+ * A link straight into one of the pairing flows, for docs, the API page and Home Assistant to hand
+ * out: Connect an agent opens on Pair Agent, the others on Pair Device, which sends an older
+ * `/pair?connect=agent` link on to Pair Agent.
+ */
 export function pairConnectLink(flow: PairConnectFlow): string {
-  return `/pair?connect=${flow}`;
+  return flow === "agent" ? `${PAIR_AGENT_PATH}?connect=agent` : `/pair?connect=${flow}`;
 }
 
 /** Where a device came from when it paired through no listed route: the phone that set it up, the home network, or a removed route. */
@@ -422,10 +432,39 @@ export const CHILD_PHONES_COPY = {
   revoke: PAIR_COPY.revoke,
 } as const;
 
-/** Pair Device's list: every paired device except FamilyFi Me phones and Watches still paired, which Pair FamilyFi Me lists. */
-export function pairDeviceList(phones: readonly PairedPhone[]): PairedPhone[] {
-  return phones.filter((phone) => !signsInForPerson(phone.clientType) || phone.revokedAt);
+/**
+ * Pair Device's list: every paired device except FamilyFi Me phones and Watches still paired, which
+ * Pair FamilyFi Me lists. On the web, `agents: false` also leaves out AI agents, active or revoked,
+ * which Pair Agent lists (`agentList`); the app has no Pair Agent, so it keeps them.
+ */
+export function pairDeviceList(phones: readonly PairedPhone[], { agents = true }: { agents?: boolean } = {}): PairedPhone[] {
+  return phones.filter((phone) => (!signsInForPerson(phone.clientType) || phone.revokedAt) && (agents || phone.clientType !== "agent"));
 }
+
+/** Pair Agent's list: the AI agents, active and revoked. Home Assistant is a device, on Pair Device. */
+export function agentList(phones: readonly PairedPhone[]): PairedPhone[] {
+  return phones.filter((phone) => phone.clientType === "agent");
+}
+
+/**
+ * Removes each of these revoked devices' records, one at a time: what a list's Remove all revoked
+ * does when it shows only some of the household's devices, so a revoked device another page lists
+ * is never removed unseen (`removeRevokedPhones` removes every one).
+ */
+export async function removeEachRevoked(send: Send, phones: readonly PairedPhone[]): Promise<void> {
+  for (const phone of phones) if (phone.revokedAt) await removePhone(send, phone);
+}
+
+/** Pairing › Pair Agent: In-home access, how AI assistants reach FamilyFi from outside, and the agents connected. */
+export const AGENT_PAGE_COPY = {
+  title: "Pair Agent",
+  sub: "Connect AI agents and assistants that act for you, within what you let them do",
+  agents: "Paired agents",
+  agentsSub: "AI agents and assistants you connected; revoke any one of them",
+  empty: "No agents connected yet. Choose Connect an agent to add one.",
+  showAll: (count: number) => `Show all ${count} agents`,
+  removeAllConfirm: (count: number) => ({ title: `Remove all ${count} revoked agents from the list?`, message: "This can't be undone.", confirmLabel: PAIR_COPY.removeAllRevoked }),
+} as const;
 
 /** The two chip rows above a list of paired devices: whose they are, and what they may do. */
 export const DEVICE_FILTER_COPY = {

@@ -9,6 +9,7 @@ import { DELETE as deleteEndpoint, PUT as updateEndpoint } from "@/app/api/v1/co
 import { POST as checkEndpoint } from "@/app/api/v1/connection/endpoints/[id]/check/route";
 import { POST as computePin } from "@/app/api/v1/connection/pins/route";
 import { PUT as setHome } from "@/app/api/v1/connection/home/route";
+import { PUT as setAssistant } from "@/app/api/v1/connection/assistant/route";
 import { GET as tunnelState, PUT as setTunnel } from "@/app/api/v1/connection/tunnel/route";
 import { POST as createGroup } from "@/app/api/v1/groups/route";
 import { DELETE as clearGroupResolver, PUT as setGroupResolver } from "@/app/api/v1/groups/[id]/resolver/route";
@@ -105,6 +106,7 @@ describe("demo mode", () => {
       await computePin(write(auth, "/api/v1/connection/pins", "POST", { url: "https://192.0.2.10:8443" })),
       await setTunnel(write(auth, "/api/v1/connection/tunnel", "PUT", { mode: "quick" })),
       await setHome(write(auth, "/api/v1/connection/home", "PUT", { url: "http://192.168.1.10:7001" })),
+      await setAssistant(write(auth, "/api/v1/connection/assistant", "PUT", { mode: "off" })),
       await setUpdateSchedule(write(auth, "/api/v1/settings/update/schedule", "PUT", { enabled: false, days: [], time: "00:00" })),
       await installUpdate(write(auth, "/api/v1/settings/update/install", "POST")),
       await exportHousehold(request("/api/v1/settings/export", { auth })),

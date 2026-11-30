@@ -19,7 +19,7 @@ export async function mcpBundle(): Promise<Buffer> {
     version: APP_VERSION,
     description: "Read and control your FamilyFi household's internet rules, pauses and devices from the home network.",
     long_description:
-      "Connects with a pairing code from Connect an agent on the Pair Device page of the FamilyFi web app, with the scope you choose there. It works on the home network only, and you can revoke it from Pair Device.",
+      "Connects with a pairing code from Connect an agent on the Pair Agent page of the FamilyFi web app, with the scope you choose there. It works on the home network only, and you can revoke it from Pair Agent.",
     author: { name: "FamilyFi", url: "https://getfamilyfi.com" },
     homepage: "https://getfamilyfi.com",
     server: {

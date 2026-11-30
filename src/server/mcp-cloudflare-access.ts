@@ -10,10 +10,12 @@ import { jsonError } from "./http";
 import { answerMessage, callAsAgent, publicOrigin, readMessage, remoteAgentCode } from "./mcp-remote";
 import { claimInviteFrom } from "./pairing";
 import { publishedAssistant } from "./tunnel/remote-access";
+import { noteAssistantReached } from "./assistant-access";
 
 /**
- * The MCP address at a route's assistant address: a second hostname on the household's own
- * Cloudflare Tunnel, behind its own Cloudflare Access application with Managed OAuth. Cloudflare signs a cloud
+ * The MCP address at the assistant address Remote access for AI assistants sets up with Cloudflare
+ * Access (Pair Agent, src/server/assistant-access.ts): a hostname on the household's own Cloudflare
+ * Tunnel, behind its own Cloudflare Access application with Managed OAuth. Cloudflare signs a cloud
  * assistant in there and forwards each call with a JWT; FamilyFi's own OAuth never runs, and the phone
  * gateway lets nothing but `POST /api/v1/mcp` through to it (src/server/tunnel/phone-gateway.ts).
  *
@@ -27,7 +29,7 @@ import { publishedAssistant } from "./tunnel/remote-access";
  * same guards as any call from outside. Revoking the agent, or `disconnect`, deletes the link.
  */
 
-/** Whether the phone gateway let this request in at the published route's assistant address. */
+/** Whether the phone gateway let this request in at the assistant address behind Cloudflare Access. */
 export function atAssistantAddress(request: Request): boolean {
   return request.headers.get(TUNNEL_HEADER) === "tunnel" && request.headers.get(ASSISTANT_HEADER) === "1";
 }
@@ -143,9 +145,10 @@ function bearerFor(identity: CloudflareAccessIdentity, deviceId: string, renew =
  */
 export async function serveCloudflareAccessMcp(request: Request) {
   const assistant = await publishedAssistant();
-  if (!assistant) return denied("This address is not set up for assistants. Turn on Let assistants in for the route in Remote access.");
+  if (!assistant) return denied("This address is not set up for assistants. On Pair Agent, choose Cloudflare Access under Remote access for AI assistants.");
   const verified = await verifyCloudflareAccessJwt(request.headers.get(CLOUDFLARE_ACCESS_JWT_HEADER), assistant);
   if (!verified.ok) return denied(verified.reason);
+  void noteAssistantReached().catch(() => undefined);
   const identity = verified.identity;
 
   const message = await readMessage(request);

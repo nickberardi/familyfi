@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { isServerOrigin } from "@/lib/pairing-code";
-import { AccountKind, ConnectionTransport, ConnectionTrustMode, EdgeAuth, RouteKind, type Session } from "@prisma/client";
+import { AccountKind, AssistantMode, ConnectionTransport, ConnectionTrustMode, EdgeAuth, RouteKind, type Session } from "@prisma/client";
 import { decryptSecret, encryptSecret, randomToken } from "./crypto";
 import { prisma } from "./db";
 import { isFullApp } from "./device-scope";
@@ -160,13 +160,13 @@ async function forgetRevoked(ids: string[], db: Db) {
 }
 
 /**
- * Once no route lets assistants in through a Cloudflare team any more, the agents its sign-ins linked
- * (src/server/mcp-cloudflare-access.ts) can never be reached again: they are revoked, which deletes the
- * links and their refresh tokens.
+ * Once Remote access for AI assistants no longer signs them in through a Cloudflare team, the agents its
+ * sign-ins linked (src/server/mcp-cloudflare-access.ts) can never be reached again: they are revoked,
+ * which deletes the links and their refresh tokens.
  */
 export async function endAssistantLinks(teamDomain: string | null, db: Db) {
   if (!teamDomain) return;
-  if (await db.connectionEndpoint.count({ where: { cloudflareAccessTeamDomain: teamDomain } })) return;
+  if (await db.household.count({ where: { assistantMode: AssistantMode.cloudflare, assistantTeamDomain: teamDomain } })) return;
   const links = await db.cloudflareAccessIdentity.findMany({ where: { teamDomain }, select: { deviceId: true } });
   for (const link of links) await revokeDevice(link.deviceId, db);
 }
