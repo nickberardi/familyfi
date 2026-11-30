@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardMarks, categoryRuleWhen, fitCardMarks, marksRoom, categorySheet, categorySlotStates, loadFilterCatalog, moreMarkLabels, readCatalogNames, type CategorySlotState } from "@/lib/category-marks";
+import { cardMarks, categoryRuleWhen, ruleBlockingGroupNow, fitCardMarks, marksRoom, categorySheet, categorySlotStates, loadFilterCatalog, moreMarkLabels, readCatalogNames, type CategorySlotState } from "@/lib/category-marks";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
 
@@ -39,6 +39,18 @@ describe("category marks", () => {
       ["video", "r-homework"],
       ["social", "r-homework"],
     ]);
+  });
+
+  it("says an app rule paused for everyone, or lifted for this group, is not blocking it", () => {
+    const now = new Date("2026-10-15T20:30:00Z");
+    const later = "2026-10-15T22:00:00Z";
+    const tiktok = { id: "r-tiktok", name: "Block TikTok", kind: "app", enabled: true, mode: "always", windows: [], targetIds: [9], groupIds: ["g1", "g2"], pause: { active: false, until: null, kind: "pause", by: null }, groupPauses: [] } as unknown as Rule;
+    expect(ruleBlockingGroupNow(tiktok, "g1", "America/New_York", now)).toBe(true);
+    const pausedForEveryone = { ...tiktok, pause: { active: true, until: later, kind: "pause", by: null } } as Rule;
+    expect(ruleBlockingGroupNow(pausedForEveryone, "g1", "America/New_York", now)).toBe(false);
+    const liftedForOne = { ...tiktok, groupPauses: [{ groupId: "g1", pause: { active: true, until: later, kind: "allow", by: null } }] } as Rule;
+    expect(ruleBlockingGroupNow(liftedForOne, "g1", "America/New_York", now)).toBe(false);
+    expect(ruleBlockingGroupNow(liftedForOne, "g2", "America/New_York", now)).toBe(true);
   });
 
   it("puts FamilyFi's own rules first and shows a few before More", () => {

@@ -52,6 +52,14 @@ export type CategorySlotState = {
 };
 
 /** Every household category: the ones UniFi can block first, then the rest as listed. */
+/**
+ * Whether a category or app rule blocks the group at this moment: on, in one of its windows, and
+ * neither paused for everyone nor lifted for this group. A category mark and an app mark both read it.
+ */
+export function ruleBlockingGroupNow(rule: Rule, groupId: string, timezone: string, now: Date = new Date()): boolean {
+  return !rulePaused(rule, now) && !ruleLiftedForGroup(rule, groupId, now) && ruleActivelyBlocking(rule, timezone, now);
+}
+
 export function categorySlotStates(
   group: Group,
   rules: Rule[],
@@ -75,9 +83,7 @@ export function categorySlotStates(
     // mark then stands for that rule.
     const check = upstream ? effectiveCheck(upstream.checks, group) : null;
     const blocker = slot
-      ? categoryRulesForSlot(rules, group.id, slot.categoryId).find(
-          (candidate) => !rulePaused(candidate, now) && !ruleLiftedForGroup(candidate, group.id, now) && ruleActivelyBlocking(candidate, timezone, now),
-        )
+      ? categoryRulesForSlot(rules, group.id, slot.categoryId).find((candidate) => ruleBlockingGroupNow(candidate, group.id, timezone, now))
       : undefined;
     const rule = blocker ?? (slot ? categoryRuleForSlot(rules, group.id, slot.categoryId) : undefined);
     const blocking = blocker !== undefined;
