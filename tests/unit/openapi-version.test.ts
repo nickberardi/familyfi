@@ -5,6 +5,7 @@ import {
   checkVersion,
   classifyChange,
   compareSemver,
+  latestReleaseTag,
   parseSemver,
 } from "../../scripts/ci/check-openapi-version.mjs";
 
@@ -170,5 +171,21 @@ describe("checkVersion", () => {
     expect(checkUnreleased({ baseSpec: spec("1.1.0"), releaseSpec: spec("1.1.0"), headSpec: withPath(spec("1.1.0")) })).toBeNull();
     expect(checkUnreleased({ baseSpec: spec("1.1.0"), releaseSpec: spec("1.0.0"), headSpec: withPath(spec("1.0.5")) })).toBeNull();
     expect(checkUnreleased({ baseSpec: spec("1.1.0"), releaseSpec: null, headSpec: withPath(spec("1.1.0")) })).toBeNull();
+  });
+});
+
+describe("latestReleaseTag", () => {
+  const tags = ["v1.4.0", "v2.0.0", "v2.1.0", "v2.2.0", "v2.2.1", "v2.3.0-beta.1", "not-a-tag"];
+
+  it("is the highest version tag", () => {
+    expect(latestReleaseTag(tags, new Set())).toBe("v2.2.1");
+  });
+
+  it("skips tags GitHub marks as pre-releases, so a release worked on through them keeps its version", () => {
+    expect(latestReleaseTag(tags, new Set(["v2.1.0", "v2.2.0", "v2.2.1"]))).toBe("v2.0.0");
+  });
+
+  it("is null with no release", () => {
+    expect(latestReleaseTag(["v2.2.1"], new Set(["v2.2.1"]))).toBeNull();
   });
 });

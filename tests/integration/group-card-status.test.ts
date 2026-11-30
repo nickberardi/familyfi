@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { GET as listGroups, POST as createGroupRoute } from "@/app/api/v1/groups/route";
 import { GET as getGroupRoute } from "@/app/api/v1/groups/[id]/route";
 import { POST as pauseRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
+import { createRule, RuleCreateBody } from "@/server/rules";
 import { resetDatabase } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
 import { pairingAdminAuth } from "../helpers/pairing";
@@ -26,7 +27,7 @@ describe("GET /groups?include=status", () => {
     expect(plain.groups[0]).not.toHaveProperty("status");
 
     const listed = (await (await listGroups(request("/api/v1/groups?include=status", { auth: admin }))).json()) as { groups: { id: string; status: unknown }[] };
-    expect(listed.groups.find((group) => group.id === tv.id)?.status).toEqual({ badge: "online", line: "No internet rule", change: "none", blocked: false });
+    expect(listed.groups.find((group) => group.id === tv.id)?.status).toEqual({ badge: "online", line: "No internet rule", change: "none", blocked: false, internet: false, rules: [] });
   });
 
   it("says what the card's Unblock sends while a pause alone blocks", async () => {
@@ -35,6 +36,20 @@ describe("GET /groups?include=status", () => {
     expect((await pauseRoute(request(`/api/v1/groups/${tv.id}/rules/internet/pause`, { method: "POST", auth: admin, headers: json, body: "{}" }), params)).status).toBe(200);
     const read = await getGroupRoute(request(`/api/v1/groups/${tv.id}?include=status`, { auth: admin }), { params: Promise.resolve({ id: tv.id }) });
     const { group } = (await read.json()) as { group: { status: Record<string, unknown> } };
-    expect(group.status).toMatchObject({ badge: "blocked", blocked: true, unblock: { run: "unblockNow" } });
+    expect(group.status).toMatchObject({ badge: "blocked", blocked: true, unblock: { run: "unblockNow" }, internet: true });
+  });
+
+  it("lists the group's category, app and website rules by their own names, apart from the internet", async () => {
+    const tv = await things(admin);
+    const streaming = (await createRule(RuleCreateBody.parse({ name: "Streaming TV", kind: "category", groupIds: [tv.id], targetIds: [4], mode: "always" }))).rule.id;
+    const social = (await createRule(RuleCreateBody.parse({ name: "Social", kind: "category", groupIds: [tv.id], targetIds: [24], mode: "always", enabled: false }))).rule.id;
+    const listed = (await (await listGroups(request("/api/v1/groups?include=status", { auth: admin }))).json()) as { groups: { id: string; status: Record<string, unknown> }[] };
+    expect(listed.groups.find((group) => group.id === tv.id)?.status).toMatchObject({
+      internet: false,
+      rules: [
+        { id: streaming, name: "Streaming TV", blocking: true },
+        { id: social, name: "Social", blocking: false },
+      ],
+    });
   });
 });

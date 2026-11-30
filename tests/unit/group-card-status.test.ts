@@ -77,4 +77,33 @@ describe("groupCardStatus", () => {
     const tv = group({ internetRuleIds: [], blockButtonRuleId: "r-video" });
     expect(groupCardStatus(tv, [video], TZ, NOW).unblock).toEqual({ run: "pauseRule", ruleId: "r-video", name: "Video" });
   });
+
+  it("says the internet is off apart from the Block button default", () => {
+    const tv = group({ internetRuleIds: [], blockButtonRuleId: "r-video" });
+    expect(groupCardStatus(tv, [video], TZ, NOW).internet).toBe(false);
+    expect(groupCardStatus(group(paused), [downtime], TZ, NOW).internet).toBe(true);
+    expect(groupCardStatus(group({ access: "blocked" }), [downtime], TZ, EVENING).internet).toBe(true);
+    expect(groupCardStatus(group(), [downtime], TZ, NOW).internet).toBe(false);
+  });
+
+  it("lists each category, app or website rule by its own name, all-day rules included", () => {
+    const streaming = rule({ id: "r-streaming", name: "Streaming TV", kind: "category", targetIds: [4], mode: "always" });
+    const social = rule({ id: "r-social", name: "Social", kind: "app", mode: "always", enabled: false });
+    const lock = rule({ id: "r-lock", name: "Lock DNS", kind: "domain", mode: "always", builtIn: "dns" });
+    const other = rule({ id: "r-other", name: "Other group", kind: "category", mode: "always", groupIds: ["g2"] });
+    const status = groupCardStatus(group(), [downtime, video, streaming, social, lock, other], TZ, NOW);
+    expect(status.rules).toEqual([
+      { id: "r-video", name: "Video", blocking: true, until: "2026-10-15T22:00:00.000Z" },
+      { id: "r-streaming", name: "Streaming TV", blocking: true },
+      { id: "r-social", name: "Social", blocking: false },
+    ]);
+    expect(groupCardStatus(group(), [video], TZ, EVENING).rules).toEqual([{ id: "r-video", name: "Video", blocking: false }]);
+  });
+
+  it("leaves out a rule lifted for the group or paused for everyone", () => {
+    const lifted = rule({ ...video, groupPauses: [{ groupId: "g1", pause: { active: true, until: null, kind: "pause", by: null } }] });
+    expect(groupCardStatus(group(), [lifted], TZ, NOW).rules).toEqual([{ id: "r-video", name: "Video", blocking: false }]);
+    const everyone = rule({ ...video, pause: { active: true, until: null, kind: "pause", by: null } });
+    expect(groupCardStatus(group(), [everyone], TZ, NOW).rules[0]?.blocking).toBe(false);
+  });
 });

@@ -38,6 +38,7 @@ jobs:
       - name: Version against the base branch
         env:
           BASE_REF: ${{ github.base_ref }}
+          GITHUB_TOKEN: ${{ github.token }}
           BREAKING_API_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'breaking_api') }}
         run: node scripts/ci/check-openapi-version.mjs
 
