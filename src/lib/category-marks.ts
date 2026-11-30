@@ -51,7 +51,6 @@ export type CategorySlotState = {
   state: CategoryMarkState;
 };
 
-/** Every household category: the ones UniFi can block first, then the rest as listed. */
 /**
  * Whether a category or app rule blocks the group at this moment: on, in one of its windows, and
  * neither paused for everyone nor lifted for this group. A category mark and an app mark both read it.
@@ -60,6 +59,7 @@ export function ruleBlockingGroupNow(rule: Rule, groupId: string, timezone: stri
   return !rulePaused(rule, now) && !ruleLiftedForGroup(rule, groupId, now) && ruleActivelyBlocking(rule, timezone, now);
 }
 
+/** Every household category: the ones UniFi can block first, then the rest as listed. */
 export function categorySlotStates(
   group: Group,
   rules: Rule[],
