@@ -15,9 +15,9 @@ If the code and this file disagree, one of them is a bug. Fix it, or change both
 sheets, asks, the Watch, FamilyFi Me, Home Assistant and phone alerts) calls a rule by the name a
 parent gave it ("Streaming TV"), never by the categories, apps or websites inside it ("Video and
 Social"): one rule can block several, and a parent knows the rule by its name. An internet rule's
-window goes by the window's name ("Dinner"). The category marks are the one place a category's
-name shows, because they show categories, not rules; their sheet still names the rule that blocks
-one ("Turn off Streaming TV"). In the examples below the rules happen to be named Video, Social and
+window goes by the window's name ("Dinner"). The category marks and a group's App rules marks are
+the exception: they show what is blocked (a category, or the app, "TikTok"), not a rule; their
+sheet still names the rule that blocks it ("Turn off Streaming TV"). In the examples below the rules happen to be named Video, Social and
 Gaming.
 
 ## 1. User stories
