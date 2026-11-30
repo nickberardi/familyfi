@@ -11,8 +11,8 @@ import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON } from "./SheetFrame";
  * Home access: where FamilyFi is on the home network, kept apart from Remote access, the route
  * phones use from outside. It is always on. AI agents pair here, so it must answer without a
  * proxy's sign-in page: with nothing saved, the address this page is open at stands in only when
- * it is a private one, and otherwise the card asks for an address. It is on Pair Agent, whose header action
- * is Connect an agent; Home Assistant, on Pair Device, pairs at the same address.
+ * it is a private one, and otherwise the card asks for an address. Pair Device shows it beside Remote
+ * access, and Pair Agent shows it too: one address, saved from either page.
  */
 export function HomeAccessCard() {
   const [home, setHome] = useState<HomeAccess | null>(null);

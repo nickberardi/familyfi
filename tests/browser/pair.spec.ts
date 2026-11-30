@@ -720,9 +720,9 @@ test("Pair Agent lists the agents connected, Pair Device leaves them out, and ea
     await expect(agents.getByTestId("phone-row").filter({ hasText: `Claude ${tag}` })).toContainText("Read only");
     await shot(page, "pair-agent");
 
-    // Pair Device has neither the agents nor Home access, and its menu no longer connects one.
+    // Pair Device keeps Home access beside Remote access, but not the agents, and its menu no longer connects one.
     await page.goto("/pair");
-    await expect(page.getByTestId("home-access")).toHaveCount(0);
+    await expect(page.getByTestId("home-access")).toBeVisible();
     await expect(page.getByTestId("paired-devices").getByText(`Claude ${tag}`)).toHaveCount(0);
     await page.getByRole("button", { name: "More ways to connect" }).click();
     await expect(page.getByRole("button", { name: "Connect an agent", exact: true })).toHaveCount(0);
