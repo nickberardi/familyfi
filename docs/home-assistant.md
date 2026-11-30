@@ -19,7 +19,8 @@ how a household installs them and what they add. This page is FamilyFi's side.
   what Unblock does, whether all internet is off, and each category, app or website rule covering
   the group by its own name with whether it blocks now, so Home Assistant shows "Internet blocked"
   apart from "Streaming TV blocked". The integration shows these as they are, so it carries no copy of FamilyFi's
-  display rules. It needs API 2.2.0.
+  display rules. It needs API 2.2.0; it shows the internet and rule sensors only when the card
+  status carries `internet` and `rules`, since 2.2.1 pre-releases built before them leave them out.
 - **Inside the app** (`FAMILYFI_HOME_ASSISTANT_APP=1`, set by the app's image, with Home
   Assistant's `SUPERVISOR_TOKEN`), `src/server/home-assistant-app.ts` announces FamilyFi to Home
   Assistant through Supervisor discovery, with a Home Assistant pairing code for the first personal

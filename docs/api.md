@@ -609,7 +609,7 @@ The companion app ([`familyfi-mobile`](https://github.com/nickberardi/familyfi-m
 
 A major increase needs the `breaking_api` label, which only the operator adds. While the base branch's version is above the latest release's (the highest version tag whose GitHub release is not a pre-release), it has not shipped: a pull request may then keep it, and is held to the same table against the latest release instead, so the contract changes between two releases share one increase. A pull request may still raise it. The `OpenAPI` workflow's job summary names the old and new version as a reminder to re-pin `familyfi-mobile`'s `vendor/familyfi` submodule and regenerate its types; it posts nothing outside this repository.
 
-Run the check locally with `make test-api-version`, or against any ref with `node scripts/ci/check-openapi-version.mjs <ref>`.
+Run the check locally with `make test-api-version`, or against any ref with `node scripts/ci/check-openapi-version.mjs <ref>`. It asks GitHub which releases are pre-releases; where GitHub can't be reached it counts every tag as released, so it can ask for an increase CI won't.
 
 ### Which apps and servers can read each other
 
