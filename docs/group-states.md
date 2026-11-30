@@ -11,6 +11,15 @@ status line, Block/Unblock button, dropdown (with More time) or ask strip on any
 
 If the code and this file disagree, one of them is a bug. Fix it, or change both in the same commit.
 
+**A rule goes by its own name.** Every client (the card's status line, schedule and dropdown, the
+sheets, asks, the Watch, FamilyFi Me, Home Assistant and phone alerts) calls a rule by the name a
+parent gave it ("Streaming TV"), never by the categories, apps or websites inside it ("Video and
+Social"): one rule can block several, and a parent knows the rule by its name. An internet rule's
+window goes by the window's name ("Dinner"). The category marks are the one place a category's
+name shows, because they show categories, not rules; their sheet still names the rule that blocks
+one ("Turn off Streaming TV"). In the examples below the rules happen to be named Video, Social and
+Gaming.
+
 ## 1. User stories
 
 The user is a parent who is an administrator, glancing at the card for a few seconds. In the
@@ -182,8 +191,8 @@ The first matching case wins.
 | 6 | Every internet rule that applies is paused for this group; or an internet rule is paused or allowed for everyone and no internet window is in effect | "Internet rule paused until …" / "Internet rule paused for everyone until …" / "Internet rule allowed for everyone until …" | green |
 | 7 | Otherwise: the internet schedule | The next internet window ("Dinner at 6:00 PM"), or empty if none. "Allowed until … by Sam" (green) while the schedule is allowed. "No internet rule", or "Internet rule off" when the group's internet rules are all off. With a default and no internet rule, it says when the default next blocks instead: "Video at 7:00 PM" if its next window starts within 24 hours, otherwise "Video not blocked". | grey |
 
-The Edit sheet's choices, the button's sheets, the status line and the dropdown name the default by
-the rule's own name ("TV video"), since one rule can block several categories.
+The Edit sheet's choices, the button's sheets, the status line and the dropdown name every rule,
+the default included, by the rule's own name ("TV video"), as above.
 
 ### 3.5a Ask strip
 

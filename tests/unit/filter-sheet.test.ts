@@ -36,17 +36,18 @@ describe("filter sheet", () => {
     });
   });
 
-  it("turns off a blocking rule, and warns when it covers other groups", () => {
-    const copy = filterSheetCopy(group, category({ rule: rule({ groupIds: ["g1", "g2"] }), activelyBlocking: true }));
-    expect(copy).toMatchObject({ heading: "Video · blocked", action: "turnOff", actionLabel: "Turn off Video", editLabel: "Edit rule and schedule" });
+  it("turns off a blocking rule by its own name, and warns when it covers other groups", () => {
+    const copy = filterSheetCopy(group, category({ rule: rule({ name: "Streaming TV", groupIds: ["g1", "g2"] }), activelyBlocking: true }));
+    expect(copy).toMatchObject({ heading: "Video · blocked", action: "turnOff", actionLabel: "Turn off Streaming TV", editLabel: "Edit rule and schedule" });
+    expect(copy.body).toContain("The “Streaming TV” rule blocks Video.");
     expect(copy.body).toContain("for every group it covers");
   });
 
   it("says a scheduled rule is idle outside its windows, and lists them", () => {
     const windows = [{ id: "w1", name: "School", start: "08:00", end: "15:00", days: [1, 2, 3, 4, 5] }];
-    const copy = filterSheetCopy(group, category({ rule: rule({ mode: "scheduled", windows } as Partial<Rule>) }));
+    const copy = filterSheetCopy(group, category({ rule: rule({ name: "Streaming TV", mode: "scheduled", windows } as Partial<Rule>) }));
     expect(copy.heading).toBe("Video · scheduled, not now");
-    expect(copy.body).toBe("Video is blocked on a schedule, and this is not one of its hours.");
+    expect(copy.body).toBe("The “Streaming TV” rule blocks Video on a schedule, and this is not one of its hours.");
     expect(copy.action).toBe("turnOff");
     expect(copy.windows).toHaveLength(1);
     expect(copy.windows[0]).toMatch(/^School · /);

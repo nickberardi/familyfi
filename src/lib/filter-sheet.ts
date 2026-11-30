@@ -53,12 +53,14 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
   /** UniFi has no category for it, so FamilyFi can only block its websites. */
   const websitesOnly = state.kind === "category" && state.categoryId === null && !state.rule;
   const shared = (state.rule?.groupIds?.length ?? 0) > 1;
+  // The rule goes by its own name, never by the category or app it blocks (docs/group-states.md).
+  const ruleName = state.rule?.name ?? state.name;
   const body = on
-    ? `Blocks ${state.name} only, with its own controls. Everything else stays on.${
+    ? `The “${ruleName}” rule blocks ${state.name}.${
         shared ? ` Turning it off turns “${state.rule!.name}” off for every group it covers.` : ""
       }`
     : scheduledIdle
-      ? `${state.name} is blocked on a schedule, and this is not one of its hours.${
+      ? `The “${ruleName}” rule blocks ${state.name} on a schedule, and this is not one of its hours.${
           upstreamBlocked ? " Its DNS resolver is blocking it anyway right now." : ""
         }`
       : upstreamBlocked
@@ -82,7 +84,7 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
     /** A scheduled rule's windows, one line each. */
     windows: state.rule?.mode === "scheduled" ? (state.rule.windows ?? []).map((window) => `${window.name ? `${window.name} · ` : ""}${windowTimes(window.start, window.end)} · ${daysLabel(window.days)}`) : [],
     action,
-    actionLabel: websitesOnly ? "Block its websites" : owned ? `Turn off ${state.name}` : state.rule ? "Turn on" : `Block ${state.name}`,
+    actionLabel: websitesOnly ? "Block its websites" : owned ? `Turn off ${ruleName}` : state.rule ? "Turn on" : `Block ${state.name}`,
     /** The link to the rule editor under the button; a rule that is off only offers to turn back on. */
     editLabel: owned ? "Edit rule and schedule" : state.rule ? "" : "Block on a schedule…",
     cancel: "Cancel",

@@ -6653,7 +6653,7 @@
       },
       "expected": {
         "tone": "rule",
-        "label": "Online · Video blocked until 6:00 PM"
+        "label": "Online · TV video evenings blocked until 6:00 PM"
       }
     },
     {
@@ -6934,7 +6934,7 @@
         {
           "ruleId": "r-video",
           "kind": "category",
-          "name": "Video",
+          "name": "TV video evenings",
           "until": "2026-10-15T22:00:00.000Z"
         }
       ]
@@ -8178,7 +8178,7 @@
         {
           "ruleId": "r-video",
           "kind": "category",
-          "name": "Video",
+          "name": "TV video evenings",
           "until": "2026-10-15T22:00:00.000Z"
         }
       ]
@@ -11215,7 +11215,7 @@
       },
       "expected": {
         "tone": "rule",
-        "label": "Online · Social and Video blocked until 7:00 PM"
+        "label": "Online · No social and TV video evenings blocked until 7:00 PM"
       }
     },
     {
@@ -11594,13 +11594,13 @@
         {
           "ruleId": "r-social",
           "kind": "category",
-          "name": "Social",
+          "name": "No social",
           "until": "2026-10-15T23:00:00.000Z"
         },
         {
           "ruleId": "r-video",
           "kind": "category",
-          "name": "Video",
+          "name": "TV video evenings",
           "until": "2026-10-15T22:00:00.000Z"
         }
       ]
@@ -14165,7 +14165,7 @@
       },
       "expected": {
         "badge": "online",
-        "detail": "Video blocked until 6:00 PM",
+        "detail": "TV video evenings blocked until 6:00 PM",
         "change": "none"
       }
     },
@@ -15696,7 +15696,7 @@
       },
       "expected": {
         "badge": "online",
-        "detail": "Social and Video blocked until 7:00 PM",
+        "detail": "No social and TV video evenings blocked until 7:00 PM",
         "change": "none"
       }
     },
@@ -17185,7 +17185,7 @@
         {
           "ruleId": "r-video",
           "tone": 0,
-          "title": "Video",
+          "title": "Video evenings",
           "times": "7 PM–9 PM · Mon–Fri",
           "state": null,
           "live": false,
@@ -17275,7 +17275,7 @@
         {
           "ruleId": "r-homework",
           "tone": 0,
-          "title": "Homework (Video and Social)",
+          "title": "Homework",
           "times": "3 PM–5 PM · Mon–Fri",
           "state": "Now",
           "live": true,
@@ -17350,7 +17350,7 @@
         {
           "ruleId": "r-gaming",
           "tone": 0,
-          "title": "Gaming",
+          "title": "No games",
           "times": "all day",
           "state": "Now",
           "live": true,
@@ -17604,7 +17604,7 @@
         {
           "ruleId": "r-homework",
           "tone": 0,
-          "title": "Homework (Video and Social)",
+          "title": "Homework",
           "times": "3 PM–5 PM · Mon–Fri",
           "state": "Paused for everyone until 6:00 PM",
           "live": false,
@@ -17694,7 +17694,7 @@
         {
           "ruleId": "r-homework",
           "tone": 0,
-          "title": "Homework (Video and Social)",
+          "title": "Homework",
           "times": "3 PM–5 PM · Mon–Fri",
           "state": "Paused for everyone until resumed",
           "live": false,
@@ -17794,7 +17794,7 @@
         {
           "ruleId": "r-homework",
           "tone": 0,
-          "title": "Homework (Video and Social)",
+          "title": "Homework",
           "times": "3 PM–5 PM · Mon–Fri",
           "state": "Unblocked until 5:00 PM",
           "live": false,
@@ -18007,7 +18007,7 @@
         {
           "ruleId": "r-video",
           "tone": 0,
-          "title": "Video",
+          "title": "Video evenings",
           "times": "7 PM–9 PM · Mon–Fri",
           "state": "Paused until 9:00 PM",
           "live": false,
@@ -18098,7 +18098,7 @@
         {
           "ruleId": "r-gaming",
           "tone": 0,
-          "title": "Gaming",
+          "title": "No games",
           "times": "all day",
           "state": "Paused until you resume",
           "live": false,
@@ -18352,7 +18352,7 @@
         {
           "ruleId": "r-video",
           "tone": 0,
-          "title": "Video",
+          "title": "Video evenings",
           "times": "7 PM–9 PM · Mon–Fri",
           "state": null,
           "live": false,
@@ -18365,7 +18365,7 @@
         {
           "ruleId": "r-gaming",
           "tone": 1,
-          "title": "Gaming",
+          "title": "No games",
           "times": "all day",
           "state": "Now",
           "live": true,
@@ -18743,7 +18743,7 @@
         {
           "ruleId": "r-homework",
           "tone": 0,
-          "title": "Homework (Video and Social)",
+          "title": "Homework",
           "times": "3 PM–5 PM · Mon–Fri",
           "state": "Now",
           "live": true,
@@ -18753,7 +18753,7 @@
         {
           "ruleId": "r-video",
           "tone": 1,
-          "title": "Video",
+          "title": "Video evenings",
           "times": "7 PM–9 PM · Mon–Fri",
           "state": null,
           "live": false,
@@ -25056,7 +25056,7 @@
       },
       "expected": {
         "badge": "online",
-        "detail": "Video blocked until 6:00 PM",
+        "detail": "TV video evenings blocked until 6:00 PM",
         "change": "none"
       }
     },
@@ -25220,7 +25220,7 @@
         {
           "ruleId": "r-video",
           "kind": "category",
-          "name": "Video",
+          "name": "TV video evenings",
           "until": "2026-10-15T22:00:00.000Z"
         }
       ]

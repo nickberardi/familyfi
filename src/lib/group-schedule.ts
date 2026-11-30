@@ -2,7 +2,7 @@ import type { TimelineBand } from "./day-timeline";
 import { daysLabel, formatClock, windowTimes } from "./display";
 import { groupRuleActions, rulesBlockingGroup, type GroupRuleActionSpec } from "./group-actions";
 import { isWindowActive, localWeekday, windowDayBands, windowTitle, type InternetWindow } from "./rule-windows";
-import { CURATED_CATEGORY_SLOTS, groupLift, groupScopedRules, parentFacingRuleLabel, ruleInternetWindows, rulePaused, type Rule } from "./rules";
+import { groupLift, groupScopedRules, ruleInternetWindows, rulePaused, type Rule } from "./rules";
 import type { Group } from "./types";
 
 /*
@@ -16,7 +16,7 @@ import type { Group } from "./types";
 /** How many schedule colours there are: `--ff-schedule-1-*` to `--ff-schedule-5-*`. */
 export const SCHEDULE_TONES = 5;
 
-/** A rule on a group's schedule: what it is called there, and its colour (null: the internet's blue). */
+/** A rule on a group's schedule: its own name, never the categories or apps inside it, and its colour (null: the internet's blue). */
 export type ScheduleRule = { rule: Rule; title: string; tone: number | null };
 
 /** One window today, on the card's list. */
@@ -24,7 +24,7 @@ export type ScheduleWindowRow = {
   key: string;
   ruleId: string;
   tone: number | null;
-  /** The window's name for an internet rule ("Overnight"); the rule's title otherwise ("Video"). */
+  /** The window's name for an internet rule ("Overnight"); the rule's own name otherwise ("Streaming TV"). */
   title: string;
   /** "no internet 10 PM–7 AM", "blocked 4 PM–6 PM". */
   detail: string;
@@ -47,35 +47,11 @@ export type ScheduleRuleRow = {
 };
 
 /** The group's own rules that are on, oldest first, each with its title and colour. */
-export function groupScheduleRules(group: Pick<Group, "id">, rules: Rule[], catalogNames: Map<string, string>): ScheduleRule[] {
+export function groupScheduleRules(group: Pick<Group, "id">, rules: Rule[]): ScheduleRule[] {
   let next = 0;
   return groupScopedRules(rules, group.id)
     .filter((rule) => rule.enabled && rule.builtIn === null)
-    .map((rule) => ({ rule, title: scheduleTitle(rule, catalogNames), tone: rule.kind === "internet" ? null : next++ % SCHEDULE_TONES }));
-}
-
-/**
- * What a rule is called on a schedule: an internet rule by its name, a single category or app by
- * what it blocks ("Video"), and a rule over several by its name and what it blocks
- * ("Homework (Video and Social)").
- */
-function scheduleTitle(rule: Rule, catalogNames: Map<string, string>): string {
-  if (rule.kind === "internet" || rule.kind === "domain") return rule.name;
-  if ((rule.targetIds ?? []).length > 1) {
-    const blocked = (rule.targetIds ?? []).map(
-      (id) =>
-        (rule.kind === "category" ? CURATED_CATEGORY_SLOTS.find((slot) => slot.categoryId === id)?.label : undefined) ??
-        catalogNames.get(`${rule.kind}:${id}`) ??
-        null,
-    );
-    return blocked.every(Boolean) ? `${rule.name} (${andList(blocked as string[])})` : rule.name;
-  }
-  const label = parentFacingRuleLabel(rule, catalogNames);
-  return label === "Category" || label === "App" ? rule.name : label;
-}
-
-function andList(items: string[]): string {
-  return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+    .map((rule) => ({ rule, title: rule.name, tone: rule.kind === "internet" ? null : next++ % SCHEDULE_TONES }));
 }
 
 /** How a rule is lifted for the group now, in words, or null when it is not. */
@@ -95,7 +71,6 @@ function liftLabel(group: Pick<Group, "id">, rule: Rule, timezone: string, now: 
 export function groupScheduleToday(
   group: Pick<Group, "id" | "suspension">,
   rules: Rule[],
-  catalogNames: Map<string, string>,
   timezone: string,
   now: Date,
 ): { bands: TimelineBand[]; rows: ScheduleWindowRow[] } {
@@ -103,7 +78,7 @@ export function groupScheduleToday(
   const blocking = new Set(rulesBlockingGroup(group, rules, timezone, now).map((item) => item.ruleId));
   const bands: TimelineBand[] = [];
   const rows: (ScheduleWindowRow & { start: number })[] = [];
-  for (const { rule, title, tone } of groupScheduleRules(group, rules, catalogNames)) {
+  for (const { rule, title, tone } of groupScheduleRules(group, rules)) {
     const internet = rule.kind === "internet";
     const lifted = liftLabel(group, rule, timezone, now);
     ruleInternetWindows(rule).forEach((window, index) => {
@@ -143,12 +118,11 @@ export function groupScheduleToday(
 export function groupScheduleRuleRows(
   group: Group,
   rules: Rule[],
-  catalogNames: Map<string, string>,
   timezone: string,
   now: Date,
 ): ScheduleRuleRow[] {
   const blocking = new Set(rulesBlockingGroup(group, rules, timezone, now).map((item) => item.ruleId));
-  return groupScheduleRules(group, rules, catalogNames).map(({ rule, title, tone }) => {
+  return groupScheduleRules(group, rules).map(({ rule, title, tone }) => {
     const lifted = liftLabel(group, rule, timezone, now);
     const live = !lifted && blocking.has(rule.id);
     const { action, more } = groupRuleActions(group, [rule], now);

@@ -2,7 +2,6 @@ import { cardStateLabel, formatClock } from "./display";
 import { internetState, isWindowActive, nextWindowStart, windowEndsAt, windowTitle } from "./rule-windows";
 import {
   activeWindowsEnd,
-  CURATED_CATEGORY_SLOTS,
   groupLift,
   groupScopedRules,
   internetWindowsForGroup,
@@ -120,7 +119,10 @@ export function rulesToUnblock(group: Pick<Group, "id" | "blockButtonRuleId">, r
   return rulesBlockingGroup(group, rules, timezone, now).filter((rule) => !standing.has(rule.ruleId));
 }
 
-/** "Video" for a category FamilyFi knows, an internet rule's window ("Dinner"), else the rule's name. */
+/**
+ * What blocks the group, in words: an internet rule's window ("Dinner"), else the rule's own name
+ * ("Streaming TV"), never the categories or apps inside it (docs/group-states.md).
+ */
 function blockingName(rule: Rule, now: Date, timezone: string): string {
   if (rule.kind === "internet") {
     const lasts = (end: Date | null) => end?.getTime() ?? Number.MAX_SAFE_INTEGER;
@@ -128,10 +130,6 @@ function blockingName(rule: Rule, now: Date, timezone: string): string {
       .filter((window) => isWindowActive(window, now, timezone))
       .sort((a, b) => lasts(windowEndsAt(b, now, timezone)) - lasts(windowEndsAt(a, now, timezone)));
     return active[0] ? windowTitle(active[0]) : rule.name;
-  }
-  if (rule.kind === "category") {
-    const slots = CURATED_CATEGORY_SLOTS.filter((slot) => (rule.targetIds ?? []).includes(slot.categoryId));
-    if (slots.length === (rule.targetIds ?? []).length && slots.length > 0) return names(slots.map((slot) => slot.label));
   }
   return rule.name;
 }
