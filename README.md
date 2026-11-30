@@ -23,7 +23,7 @@ FamilyFi lets you set rules the way your family talks about them, like bedtime o
 
 - **People and Things.** Put everyone's phones, tablets and consoles into a group for that person. Things like the living room TV or the smart home kit get groups of their own.
 - **Set rules with schedules.** Turn off all internet, or only video, social media, gaming, certain apps or certain websites. Do it always, or only at times like *Bedtime* or *Homework* on school days until six.
-- **Block and unblock.** Block the internet for dinner, for an hour or until you unblock it. Or let someone back online for a while during a rule. You can always see who paused it and until when.
+- **Block and unblock.** Block the internet for dinner, for an hour or until you unblock it. Or let someone back online for a while during a rule. You can always see who blocked it and until when.
 - **Catch new devices.** New phones and tablets show up as unassigned. Turn on quarantine and they stay offline until you say whose they are.
 - **Let them ask.** With [FamilyFi Me](https://github.com/nickberardi/familyfi/wiki/FamilyFi-Me) on someone's iPhone or iPad, they see what's blocked and until when, and ask you for more time. You answer from the FamilyFi app or the web. Turn on Screen Time there and their internet rules block the phone's apps away from home too. A pause or a yes you give while they're out reaches the phone the next time they open FamilyFi Me.
 - **Hear about it.** The FamilyFi app can alert you to things such as a new device, a gateway FamilyFi can't reach, or someone asking for more time. Each alert is locked so only your device can read it.

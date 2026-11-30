@@ -62,7 +62,7 @@ export async function liftRule(
   // An ask is answered on its group's own verbs (liftGroupRule), which take askId off first.
   if (body.askId) throw new ApiError(400, "invalid_request", "askId answers an ask on its group's resume or allow.");
   // A time on resume is a pause's break, given only to a group's own pause (liftGroupInternet).
-  if (action === "resume" && body.until !== undefined) throw new ApiError(400, "invalid_request", "Resume takes a time only on a group's internet, answering a child's ask.");
+  if (action === "resume" && body.until !== undefined) throw new ApiError(400, "invalid_request", "Resume takes a time only on a group's internet, answering an ask from FamilyFi Me.");
   const rule = await prisma().rule.findUnique({ where: { id: target.ruleId }, include: ruleInclude });
   if (!rule || rule.systemGroupId) throw new ApiError(404, "not_found", "Rule not found.");
   const quarantine = isQuarantineRule(rule);

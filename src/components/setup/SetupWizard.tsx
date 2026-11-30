@@ -437,7 +437,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
             </div>
           ) : (
             <p className={`rounded-[10px] bg-[var(--ff-field)] px-3.5 py-3 ${BODY}`}>
-              No teens or children in the household, so there’s nothing to schedule. You can add rules for anyone
+              Nobody is set as Child or Teen, so there’s nothing to schedule. You can add rules for anyone
               later.
             </p>
           )}

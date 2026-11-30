@@ -75,7 +75,7 @@ export async function liftGroupInternet(
     await followPause(groupId);
   } else if (action === "resume" && body.until) {
     // A break, never a parent's own resume: only a yes to a child's ask carries a time.
-    if (!answering) throw new ApiError(400, "invalid_request", "until on resume answers a child's ask, with its askId.");
+    if (!answering) throw new ApiError(400, "invalid_request", "until on resume answers an ask from FamilyFi Me, with its askId.");
     const end = until(body.until)!;
     if (!block || !set) throw new ApiError(409, "not_paused", "There is no pause to lift.");
     if (block.expiresAt && end.getTime() >= block.expiresAt.getTime()) {
@@ -176,7 +176,7 @@ async function liftForAsk(session: AnsweringSession, action: LiftAction, target:
   // Home Assistant acting for them; never a Watch, the app's controls or an agent.
   const device = session.device;
   const administrator = (!device || isFullApp(device) || isHomeAssistant(device)) && (session.account?.kind === "recovery" || session.account?.isAdmin === true);
-  if (!administrator) throw new ApiError(403, "administrator_required", "A FamilyFi administrator answers a child's ask.");
+  if (!administrator) throw new ApiError(403, "administrator_required", "A FamilyFi administrator answers an ask for more time.");
   if (about === "pause") {
     // Resume ends the pause alone: while a Thing's Block button rule blocks it too, the yes is its Unblock.
     const group = await prisma().group.findUnique({ where: { id: target.groupId }, include: groupInclude });
