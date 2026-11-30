@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { countdown, homeAddress, type HomeAccess } from "@/lib/connection-routes";
+import { PAIR_AGENT_PATH } from "@/lib/pair-device";
 import { HOME_ASSISTANT_ADD_URL, HOME_ASSISTANT_MARKETPLACE_URL } from "@/lib/home-assistant";
 import { CopyRow } from "@/components/ui/CopyRow";
 import { Icon } from "@/components/ui/Icon";
@@ -32,7 +34,15 @@ export function ConnectHomeAssistantSheet({ onClose, onConnected }: { onClose: (
       .catch(() => setHome(null));
   }, []);
   const unsafe = home !== null && homeAddress(home) === null;
-  const homeLink = <span className="font-semibold">Home access</span>;
+  // Home access is on Pair Agent, where agents pair at the same address.
+  const homeLink = (
+    <>
+      <Link href={PAIR_AGENT_PATH} className="font-semibold text-[var(--ff-accent)] underline">
+        Home access
+      </Link>{" "}
+      on Pair Agent
+    </>
+  );
   const warning = unsafe ? (
     <p data-testid="ha-home-warning" role="status" className="rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 text-[14px]">
       <span className="font-semibold">Set your home network address.</span> This page isn&rsquo;t on your home network, so Home Assistant may not

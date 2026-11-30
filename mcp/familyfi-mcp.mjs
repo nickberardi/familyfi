@@ -4,7 +4,7 @@
  * Code, Codex, Grok Build) read and control a FamilyFi household.
  *
  * It is an agent like any other: it joins with the single-use code from **Connect an agent** on
- * Pair Device, through the same claim (`POST /api/v1/paired/invites/{id}/claim`), and stays signed
+ * Pair Agent, through the same claim (`POST /api/v1/paired/invites/{id}/claim`), and stays signed
  * in with the same rotating refresh token (`POST /api/v1/auth/refresh`). Its scope (`agent:full`,
  * `agent:rulesOnly` or `agent:readOnly`) bounds it, and with full access it works only on the home
  * network. The bearer and refresh token live in a file only this user can read, never in the
@@ -75,11 +75,11 @@ export function decodePairingCode(text) {
     const dot = payload.code.indexOf(".");
     if (dot <= 0) continue;
     if (payload.clientType !== undefined && payload.clientType !== "agent") {
-      throw new FamilyFiError("That code is for a phone, not an agent. Make one with Connect an agent on the Pair Device page of the FamilyFi web app.");
+      throw new FamilyFiError("That code is for a phone, not an agent. Make one with Connect an agent on the Pair Agent page of the FamilyFi web app.");
     }
     return { url: payload.url.replace(/\/+$/, ""), inviteId: payload.code.slice(0, dot), token: payload.code.slice(dot + 1) };
   }
-  throw new FamilyFiError("That is not a FamilyFi agent pairing code. Make one with Connect an agent on the Pair Device page of the FamilyFi web app.");
+  throw new FamilyFiError("That is not a FamilyFi agent pairing code. Make one with Connect an agent on the Pair Agent page of the FamilyFi web app.");
 }
 
 function delay(ms) {
@@ -290,7 +290,7 @@ export function createConnection(options = {}) {
         if (error.code === "invalid_pairing") throw new FamilyFiError("That pairing code was used, cancelled or has expired. Ask the person for a new one from Connect an agent.", error);
         throw error;
       }
-      // The pairing this replaces would stay listed on Pair Device, so revoke it, renewing first if need be.
+      // The pairing this replaces would stay listed on Pair Agent, so revoke it, renewing first if need be.
       const previous = await load();
       if (previous && previous.refreshToken && previous.deviceId) {
         await this.request("DELETE", `/api/v1/paired/devices/${encodeURIComponent(previous.deviceId)}`).catch(() => undefined);
@@ -311,7 +311,7 @@ export function createConnection(options = {}) {
         const gone = error instanceof FamilyFiError && (error.code === "invalid_refresh" || error.code === "refresh_reused" || error.status === 404);
         if (!gone) {
           throw new FamilyFiError(
-            `Could not revoke this connection (${error instanceof Error ? error.message : String(error)}), so it is kept. Try again on the home network, or revoke it on the Pair Device page.`,
+            `Could not revoke this connection (${error instanceof Error ? error.message : String(error)}), so it is kept. Try again on the home network, or revoke it on the Pair Agent page.`,
           );
         }
       }
@@ -330,7 +330,7 @@ export function createConnection(options = {}) {
         throw new FamilyFiError(
           state?.ended
             ? "FamilyFi ended this connection. Ask the person for a new pairing code from Connect an agent."
-            : "Not connected to FamilyFi yet. Ask the person for a pairing code from Connect an agent on the Pair Device page, then call connect.",
+            : "Not connected to FamilyFi yet. Ask the person for a pairing code from Connect an agent on the Pair Agent page, then call connect.",
         );
       }
       if (!state.token || !state.expiresAt || Date.parse(state.expiresAt) - now() <= RENEW_MARGIN_MS) state = await renew(state.token);
@@ -422,7 +422,7 @@ export function createTools(connection, options = {}) {
       name: "connect",
       title: "Connect to FamilyFi",
       description:
-        "Connect to the person's FamilyFi with a pairing code they made with Connect an agent on the Pair Device page of the FamilyFi web app. Pass the code, or the whole prompt they pasted. A code works once and expires after 15 minutes. Connecting again replaces the current connection.",
+        "Connect to the person's FamilyFi with a pairing code they made with Connect an agent on the Pair Agent page of the FamilyFi web app. Pass the code, or the whole prompt they pasted. A code works once and expires after 15 minutes. Connecting again replaces the current connection.",
       inputSchema: { type: "object", properties: { pairingCode: ID }, required: ["pairingCode"], additionalProperties: false },
       annotations: { ...WRITE, title: "Connect to FamilyFi" },
       connected: false,
@@ -438,7 +438,7 @@ export function createTools(connection, options = {}) {
       connected: false,
       run: async () => {
         const connected = await connection.describe();
-        if (!connected) return { connected: false, next: "Ask the person for a pairing code from Connect an agent on the Pair Device page, then call connect." };
+        if (!connected) return { connected: false, next: "Ask the person for a pairing code from Connect an agent on the Pair Agent page, then call connect." };
         const [session, settings, health] = await Promise.all([
           connection.request("GET", "/api/v1/auth/session"),
           connection.request("GET", "/api/v1/settings/household"),
@@ -617,7 +617,7 @@ export function createTools(connection, options = {}) {
 
 const INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
 Call household first: it says whether you are connected and gives the household time zone; use it for every time you read or write.
-If you are not connected, ask the person for a pairing code from Connect an agent on the Pair Device page of the FamilyFi web app, then call connect with it.
+If you are not connected, ask the person for a pairing code from Connect an agent on the Pair Agent page of the FamilyFi web app, then call connect with it.
 Confirm with the person before you pause someone's internet, unblock, assign a device, delete anything or change a rule: say who it affects and until when. Prefer the smallest change and offer to undo it.
 A change answers with its enforcement: if the gateway did not apply it, tell the person.
 DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.

@@ -35,10 +35,12 @@ describe("navigation badges", () => {
     expect(navGroupBadge("Network", { ...none, checkupProblems: 2, unassignedCount: 5 }, ["/devices"])).toEqual({ total: 2, tone: "paused" });
   });
 
-  it("lists the two pairing pages in a Pairing group between Network and System", () => {
+  it("lists the three pairing pages in a Pairing group between Network and System, Pair Agent on the web only", () => {
     expect(NAV.map((group) => group.title)).toEqual(["Household", "Network", "Pairing", "System"]);
     const hrefs = (title: string) => NAV.find((group) => group.title === title)?.items.map((item) => item.href);
-    expect(hrefs("Pairing")).toEqual(["/pair", "/pair-me"]);
+    expect(hrefs("Pairing")).toEqual(["/pair", "/pair-agent", "/pair-me"]);
+    // The app's More leaves out web-only pages: it has no Pair Agent, and its Pair Device lists agents.
+    expect(NAV.flatMap((group) => group.items).filter((item) => item.webOnly).map((item) => item.href)).toEqual(["/pair-agent", "/reference"]);
     expect(hrefs("System")).toEqual(["/sync", "/settings", "/diagnostics", "/reference"]);
   });
 

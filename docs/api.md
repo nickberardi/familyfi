@@ -432,7 +432,7 @@ for the pair, never the client alone (`isFullApp` in `src/server/device-scope.ts
 
 ### Agents
 
-An administrator connects an AI agent with **Connect an agent** on **Pairing → Pair Device** (`/pair`): name it, choose a
+An administrator connects an AI agent with **Connect an agent** on **Pairing → Pair Agent** (`/pair-agent`): name it, choose a
 scope (**Full access** or **Read only**), and copy the prompt shown. The prompt points the agent at `/agents.md`, a guide served
 without a session from [`openapi/agent-guide.md`](../openapi/agent-guide.md) with this server's
 address filled in, and carries an agent pairing code. That code is single-use, expires in fifteen
@@ -468,7 +468,7 @@ Desktop extension (an [MCP Bundle](https://github.com/modelcontextprotocol/mcpb)
 `/mcp/familyfi.mcpb`. It is an agent like any other and adds no route or pairing: its `connect`
 tool, or `node familyfi-mcp.mjs pair <code>`, claims the code Connect an agent makes, and it renews
 with the same rotating refresh token, so its scope bounds it, it reaches FamilyFi at the address in
-the code (the home network address), and it is listed and revoked on Pair Device. The bearer and refresh token stay in a file only the user
+the code (the home network address), and it is listed and revoked on Pair Agent. The bearer and refresh token stay in a file only the user
 can read (`~/.familyfi/mcp.json`, or `FAMILYFI_MCP_STATE`), never in the conversation; copies of the
 server sharing that file renew under a lock, since a spent refresh token sent again ends the
 pairing: a copy waits up to 30 seconds for another's refresh, and takes the lock from it only once
@@ -507,7 +507,7 @@ transport answered as JSON, through remote access. Its sign-in is
    `refresh_token` grant is `POST /auth/refresh`, with its rotation and grace.
 
 The assistant is then a paired agent like any other, named as Connect an agent named it, listed on
-Pair Device, bounded by its scope, and revoked there. Each tool calls the API over loopback with the
+Pair Agent, bounded by its scope, and revoked there. Each tool calls the API over loopback with the
 assistant's bearer and the tunnel's mark, so it meets the guards a call from outside meets. An
 address behind Tailscale cannot be reached from an assistant's cloud, and neither can one behind
 Cloudflare Access unless the route lets assistants in (below); a quick tunnel or a domain the
@@ -539,7 +539,7 @@ Managed OAuth. Cloudflare signs the assistant in there and forwards each call wi
   as `POST /paired/invites/{id}/claim` does, and links the identity to the new agent, keeping its
   refresh token encrypted. Every tool then renews that agent's bearer as `POST /auth/refresh` does,
   one renewal at a time per identity, keeping the bearer in memory only, and calls the API as it.
-- `disconnect`, or revoking the agent (or what paired it) on Pair Device, deletes the link; the
+- `disconnect`, or revoking the agent (or what paired it) on Pair Agent, deletes the link; the
   identity can then connect again with a new code.
 - The link is per Cloudflare identity, not per assistant: the same adult signed in to more than one
   AI assistant through the same team shares one agent, and `disconnect` from any

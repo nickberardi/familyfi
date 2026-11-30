@@ -1,0 +1,92 @@
+"use client";
+
+import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { ConnectAgentSheet } from "@/components/agents/ConnectAgentSheet";
+import { PageHeader } from "@/components/PageHeader";
+import { HomeAccessCard } from "@/components/pair/HomeAccessCard";
+import { PRIMARY_BUTTON } from "@/components/pair/SheetFrame";
+import { askConfirm } from "@/components/ui/ConfirmHost";
+import { request } from "@/lib/api";
+import { AGENT_PAGE_COPY as COPY, PAIR_COPY, agentList, removeConfirm, removeEachRevoked, removePhone, revokeConfirm, revokePhone } from "@/lib/pair-device";
+import { Alert } from "@/ui/Alert";
+import { PairedDevicesCard } from "@/ui/PairedDevices";
+import { usePairDevice } from "@/ui/use-pair-device";
+
+const CARD = "overflow-hidden rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]";
+
+/**
+ * Pairing › Pair Agent, on the web only: Connect an agent in the header, Home access (where agents on
+ * a home computer connect), and the agents connected, which Pair Device leaves out. `connect` opens
+ * Connect an agent once, from a link (`pairConnectLink`); closing it takes the parameter off the address.
+ */
+export function PairAgentPage({ connect = false }: { connect?: boolean }) {
+  const { phones, error, forbidden, load, run } = usePairDevice(request);
+  const router = useRouter();
+  const pathname = usePathname();
+  const [connecting, setConnecting] = useState(connect);
+
+  if (forbidden) {
+    return (
+      <>
+        <PageHeader title={COPY.title} sub={COPY.sub} />
+        <div className="p-4 md:p-6">
+          <div className={`${CARD} px-[18px] py-4 text-[14px]`}>{PAIR_COPY.adminOnly}</div>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={COPY.title}
+        sub={COPY.sub}
+        secondary={
+          <button type="button" className={PRIMARY_BUTTON} onClick={() => setConnecting(true)} data-testid="pair-connect-agent">
+            {PAIR_COPY.connectAgent}
+          </button>
+        }
+      />
+      <div className="flex flex-col gap-4 p-4 md:p-6">
+        {error ? (
+          <Alert tone="danger" role="alert">
+            {error}
+          </Alert>
+        ) : null}
+
+        <HomeAccessCard />
+
+        <PairedDevicesCard
+          list="agents"
+          phones={phones}
+          canPair
+          onRevoke={async (agent) => {
+            if (!(await askConfirm({ ...revokeConfirm(agent), destructive: true }))) return;
+            void run(() => revokePhone(request, agent));
+          }}
+          // Agents are never re-paired from the list: a new one connects with a new code.
+          onRepair={() => undefined}
+          onRemove={async (agent) => {
+            if (!(await askConfirm({ ...removeConfirm(agent), destructive: true }))) return;
+            void run(() => removePhone(request, agent));
+          }}
+          onRemoveAllRevoked={async (count) => {
+            if (!(await askConfirm({ ...COPY.removeAllConfirm(count), destructive: true }))) return;
+            void run(() => removeEachRevoked(request, agentList(phones)));
+          }}
+        />
+      </div>
+
+      {connecting ? (
+        <ConnectAgentSheet
+          onClose={() => {
+            setConnecting(false);
+            if (connect) router.replace(pathname, { scroll: false });
+          }}
+          onConnected={() => void load()}
+        />
+      ) : null}
+    </>
+  );
+}

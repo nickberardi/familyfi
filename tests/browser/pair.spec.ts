@@ -23,8 +23,13 @@ async function signIn(page: Page, username = "admin") {
   expect(login.ok()).toBe(true);
 }
 
-/** Connect an agent and Connect Home Assistant live in the header's dropdown, beside Pair a device. */
-async function connectFromMenu(page: Page, name: "Connect an agent" | "Connect Home Assistant") {
+/** Connect an agent is Pair Agent's header button. */
+async function connectAgent(page: Page) {
+  await page.getByRole("button", { name: "Connect an agent", exact: true }).click();
+}
+
+/** Connect Home Assistant lives in Pair Device's header dropdown, beside Pair a device. */
+async function connectFromMenu(page: Page, name: "Connect Home Assistant") {
   await page.getByRole("button", { name: "More ways to connect" }).click();
   await page.getByRole("button", { name, exact: true }).click();
 }
@@ -682,12 +687,63 @@ test("links the App Store badge and opens Google Play's closed beta steps in a m
 
 test("asks the recovery admin to sign in as themselves to connect an agent", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
-  await page.goto("/pair");
-  await connectFromMenu(page, "Connect an agent");
+  await page.goto("/pair-agent");
+  await connectAgent(page);
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
   await expect(sheet.getByTestId("agent-recovery-note")).toContainText("Sign in as yourself to connect an agent.");
   await expect(sheet.getByRole("button", { name: "Show prompt" })).toBeDisabled();
   await shot(page, "agent-recovery");
+});
+
+test("Pair Agent lists the agents connected, Pair Device leaves them out, and each removes only its own revoked", { tag: "@desktop" }, async ({ page }) => {
+  // An agent acts as whoever connects it, never the recovery admin.
+  await signIn(page, "nick");
+  await answerConfirms(page);
+  const tag = `${Date.now()}`;
+  const headers = await csrf(page);
+  const ids: string[] = [];
+  async function connect(name: string) {
+    const { invite } = (await (await page.request.post("/api/v1/paired/invites", { headers, data: { clientType: "agent", displayName: name, scope: "agent:readOnly" } })).json()) as { invite: { id: string; code: string } };
+    const claimed = (await (await page.request.post(`/api/v1/paired/invites/${invite.id}/claim`, { data: { token: decodePairingCode(invite.code).token, deviceName: name } })).json()) as { device: { id: string } };
+    ids.push(claimed.device.id);
+    return claimed.device.id;
+  }
+  try {
+    await connect(`Claude ${tag}`);
+    await page.request.delete(`/api/v1/paired/devices/${await connect(`Old agent ${tag}`)}`, { headers });
+
+    await page.goto("/pair-agent");
+    await expect(page.getByRole("heading", { name: "Pair Agent" })).toBeVisible();
+    await expect(page.getByTestId("home-access")).toBeVisible();
+    const agents = page.getByTestId("paired-agents");
+    await expect(agents.getByText("Paired agents")).toBeVisible();
+    await expect(agents.getByTestId("phone-row").filter({ hasText: `Claude ${tag}` })).toContainText("Read only");
+    await shot(page, "pair-agent");
+
+    // Pair Device has neither the agents nor Home access, and its menu no longer connects one.
+    await page.goto("/pair");
+    await expect(page.getByTestId("home-access")).toHaveCount(0);
+    await expect(page.getByTestId("paired-devices").getByText(`Claude ${tag}`)).toHaveCount(0);
+    await page.getByRole("button", { name: "More ways to connect" }).click();
+    await expect(page.getByRole("button", { name: "Connect an agent", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Connect Home Assistant", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await shot(page, "pair-device-without-agents");
+
+    // Removing every revoked agent leaves Pair Device's revoked devices alone.
+    await page.goto("/pair-agent");
+    await agents.getByRole("button", { name: /Show revoked/ }).click();
+    await expect(agents.getByText(`Old agent ${tag}`)).toBeVisible();
+    await agents.getByRole("button", { name: "Remove all revoked" }).click();
+    await expect(agents.getByText(`Old agent ${tag}`)).toHaveCount(0);
+    const left = ((await (await page.request.get("/api/v1/paired/devices")).json()) as { devices: { id: string; clientType: string; revokedAt: string | null }[] }).devices;
+    expect(left.some((device) => device.clientType === "agent" && device.revokedAt)).toBe(false);
+  } finally {
+    for (const id of ids) {
+      await page.request.delete(`/api/v1/paired/devices/${id}`, { headers: await csrf(page) });
+      await page.request.delete(`/api/v1/paired/devices/${id}?remove=true`, { headers: await csrf(page) });
+    }
+  }
 });
 
 test("Home access suggests this address, saves a home network address, and agents connect there", { tag: "@desktop" }, async ({ page }) => {
@@ -696,7 +752,7 @@ test("Home access suggests this address, saves a home network address, and agent
   const home = "http://192.168.1.10:7001";
   try {
     await page.request.put("/api/v1/connection/home", { headers: await csrf(page), data: { url: null } });
-    await page.goto("/pair");
+    await page.goto("/pair-agent");
     const card = page.getByTestId("home-access");
     await expect(card.getByText("Always on")).toBeVisible();
     // The test server is on 127.0.0.1, a private address, so it stands in until one is saved.
@@ -716,7 +772,7 @@ test("Home access suggests this address, saves a home network address, and agent
     await expect(card.getByTestId("home-url")).toHaveText(home);
     await expect(card.getByText("Saved home network address")).toBeVisible();
 
-    await connectFromMenu(page, "Connect an agent");
+    await connectAgent(page);
     const sheet = page.getByRole("dialog", { name: "Connect an agent" });
     await expect(sheet.getByRole("button", { name: "Show prompt" })).toBeEnabled();
     await expect(page.getByTestId("agent-home-warning")).toHaveCount(0);
@@ -744,8 +800,15 @@ test("Pair Device links open each connection flow, and closing one returns to th
   await expect(ha).toHaveCount(0);
   await expect(page).toHaveURL(/\/pair$/);
 
+  // Connect an agent is on Pair Agent now: an older link goes on there, and closing it stays there.
   await page.goto("/pair?connect=agent");
-  await expect(page.getByRole("dialog", { name: "Connect an agent" })).toBeVisible();
+  const agent = page.getByRole("dialog", { name: "Connect an agent" });
+  await expect(agent).toBeVisible();
+  await expect(page).toHaveURL(/\/pair-agent\?connect=agent$/);
+  await agent.getByRole("button", { name: "Cancel" }).click();
+  await expect(agent).toHaveCount(0);
+  await expect(page).toHaveURL(/\/pair-agent$/);
+  await expect(page.getByRole("heading", { name: "Pair Agent" })).toBeVisible();
 
   // Pairing a device waits for remote access, so its link opens nothing while it is Off.
   await page.goto("/pair?connect=device");
@@ -809,16 +872,16 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
       ? route.fulfill({ json: { endpoints: [{ id: "published", url: published, transport, trustMode: "system", spkiSha256: null, priority: 0, enabled: true, ...access }] } })
       : route.fallback(),
   );
-  await page.goto("/pair");
-  await connectFromMenu(page, "Connect an agent");
+  await page.goto("/pair-agent");
+  await connectAgent(page);
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
   // Full access never reaches an assistant's cloud, and the sheet says which choice does.
   await sheet.getByRole("button", { name: "Show prompt" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("Not for AI assistants");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
   await shot(page, "agent-full-access-remote");
-  await page.goto("/pair");
-  await connectFromMenu(page, "Connect an agent");
+  await page.goto("/pair-agent");
+  await connectAgent(page);
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
   await expect(sheet.getByText("Works away from home too.")).toBeVisible();
   await shot(page, "agent-rules-only");
@@ -857,8 +920,8 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
 
   // Behind Cloudflare Access, an assistant gets through only where the route lets assistants in.
   access = { kind: "own", edgeAuth: "serviceToken", edgeTokenVersion: 1 };
-  await page.goto("/pair");
-  await connectFromMenu(page, "Connect an agent");
+  await page.goto("/pair-agent");
+  await connectAgent(page);
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
   await sheet.getByRole("button", { name: "Show prompt" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Cloudflare Access");
@@ -866,8 +929,8 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
   await expect(page.getByTestId("agent-assistant-guide")).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access");
   access = { ...access, assistant: { url: "https://mcp.example.net", teamDomain: "household.cloudflareaccess.com", aud: "a".repeat(64) } };
-  await page.goto("/pair");
-  await connectFromMenu(page, "Connect an agent");
+  await page.goto("/pair-agent");
+  await connectAgent(page);
   await sheet.getByRole("button", { name: "Read only", exact: true }).click();
   await sheet.getByRole("button", { name: "Show prompt" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("sign in with Cloudflare");
@@ -878,8 +941,8 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
 
   // A Tailscale route is on the household's own network, out of an assistant's reach.
   transport = "tailscale";
-  await page.goto("/pair");
-  await connectFromMenu(page, "Connect an agent");
+  await page.goto("/pair-agent");
+  await connectAgent(page);
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
   await sheet.getByRole("button", { name: "Show prompt" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Tailscale");
@@ -888,8 +951,8 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
 
   // Without remote access there is nowhere an assistant's cloud can reach.
   remote = false;
-  await page.goto("/pair");
-  await connectFromMenu(page, "Connect an agent");
+  await page.goto("/pair-agent");
+  await connectAgent(page);
   await sheet.getByRole("button", { name: "Read only", exact: true }).click();
   await sheet.getByRole("button", { name: "Show prompt" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("turn on Remote access first");
@@ -904,13 +967,13 @@ test("Home access warns, and agent codes are still issued, when FamilyFi was ope
       ? route.fulfill({ json: { home: { url: null, current: { url: "https://familyfi.example.com", private: false } } } })
       : route.fallback(),
   );
-  await page.goto("/pair");
+  await page.goto("/pair-agent");
   const card = page.getByTestId("home-access");
   await expect(card.getByTestId("home-warning")).toBeVisible();
   await expect(card.getByTestId("home-url")).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Set address" })).toBeVisible();
 
-  await connectFromMenu(page, "Connect an agent");
+  await connectAgent(page);
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
   await expect(page.getByTestId("agent-home-warning")).toBeVisible();
   await sheet.getByRole("button", { name: "Show prompt" }).click();

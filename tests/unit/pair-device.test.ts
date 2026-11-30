@@ -19,6 +19,8 @@ import {
   isApp,
   isAppControls,
   mePhones,
+  agentList,
+  removeEachRevoked,
   pairConnect,
   pairConnectLink,
   pairedHereLabel,
@@ -61,6 +63,9 @@ describe("pair device", () => {
   it("reads a link into one of Pair Device's connection flows, and ignores anything else", () => {
     expect(["device", "agent", "home-assistant", "watch", "", undefined, ["agent"]].map((value) => pairConnect(value as never))).toEqual(["device", "agent", "home-assistant", null, null, null, "agent"]);
     expect(pairConnectLink("home-assistant")).toBe("/pair?connect=home-assistant");
+    expect(pairConnectLink("device")).toBe("/pair?connect=device");
+    // Connect an agent is on Pair Agent.
+    expect(pairConnectLink("agent")).toBe("/pair-agent?connect=agent");
   });
 
   it("shows both store badges, linking only to a store that has a link", () => {
@@ -307,6 +312,28 @@ describe("FamilyFi Me on a child's phone", () => {
   it("leaves FamilyFi Me phones still paired off Pair Device, and keeps revoked ones there to remove", () => {
     const phones = [child(), child({ id: "m2", revokedAt: "2026-09-10T12:00:00Z" }), phone()];
     expect(pairDeviceList(phones).map((item) => item.id)).toEqual(["m2", "p1"]);
+  });
+
+  it("leaves agents to Pair Agent on the web, active or revoked, and keeps them in the app's one list", () => {
+    const agent = phone({ id: "a1", clientType: "agent", scope: "agent:full" });
+    const gone = phone({ id: "a2", clientType: "agent", scope: "agent:readOnly", revokedAt: "2026-09-10T12:00:00Z" });
+    const homeAssistant = phone({ id: "h1", clientType: "home-assistant", scope: "home-assistant:full" });
+    const phones = [agent, gone, homeAssistant, phone()];
+    expect(pairDeviceList(phones).map((item) => item.id)).toEqual(["a1", "a2", "h1", "p1"]);
+    // Home Assistant is a device: it stays on Pair Device.
+    expect(pairDeviceList(phones, { agents: false }).map((item) => item.id)).toEqual(["h1", "p1"]);
+    expect(agentList(phones).map((item) => item.id)).toEqual(["a1", "a2"]);
+  });
+
+  it("removes only the revoked devices a list shows, one at a time", async () => {
+    const removed: string[] = [];
+    const send = async <T,>(path: string, init?: { method?: string }) => {
+      removed.push(`${init?.method} ${path}`);
+      return undefined as T;
+    };
+    const phones = [phone({ id: "a1", clientType: "agent" }), phone({ id: "a2", clientType: "agent", revokedAt: "2026-09-10T12:00:00Z" }), phone({ id: "p2", revokedAt: "2026-09-10T12:00:00Z" })];
+    await removeEachRevoked(send, agentList(phones));
+    expect(removed).toEqual(["DELETE /api/v1/paired/devices/a2?remove=true"]);
   });
 
   it("lists only the FamilyFi Me phones still paired on Pair FamilyFi Me", () => {

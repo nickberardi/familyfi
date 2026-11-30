@@ -34,7 +34,7 @@ Tell the person to start a new session so the app loads it, and use its `househo
 Sections 3 to 6 still apply. Otherwise, connect yourself:
 
 The person gave you a **pairing code** with this guide. It is single-use and expires 15 minutes after it was
-made. If it has expired or does not work, ask them for a new one: they make it on the **Pair Device** page
+made. If it has expired or does not work, ask them for a new one: they make it on the **Pair Agent** page
 of the FamilyFi web app, under **Connect an agent**.
 
 The code is base64url JSON. Decode it to get `url` (where FamilyFi is) and `code`:

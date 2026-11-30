@@ -20,7 +20,7 @@ import { atAssistantAddress, serveCloudflareAccessMcp } from "./mcp-cloudflare-a
  * The authorize page takes a pairing code from Connect an agent; the token endpoint claims that invite
  * (`claimInviteFrom`, as `POST /paired/invites/{id}/claim` does) and answers the agent's own bearer and
  * rotating refresh token, and a refresh grant is `refreshSession`. So the assistant is a paired agent
- * like any other: listed on Pair Device, bounded by its scope, revoked there. Only a rules-only or
+ * like any other: listed on Pair Agent, bounded by its scope, revoked there. Only a rules-only or
  * read-only agent may pair this way, since the assistant comes through remote access.
  *
  * Nothing here is stored: a client registers without a record, since the pairing code, not the
@@ -346,11 +346,11 @@ function page(error: string | null, params: URLSearchParams | null, status: numb
         .join("")
     : "";
   const form = params
-    ? `<p>On your home network, open FamilyFi, go to Pair Device and choose Connect an agent. Pick Rules only or Read only, then paste the pairing code or the whole prompt here.</p>
+    ? `<p>On your home network, open FamilyFi, go to Pair Agent and choose Connect an agent. Pick Rules only or Read only, then paste the pairing code or the whole prompt here.</p>
 <form method="post">${hidden}
 <label for="pairing_code">Pairing code</label>
 <textarea id="pairing_code" name="pairing_code" required autocomplete="off" spellcheck="false"></textarea>
-<p style="margin-top:12px">This lets <code>${escape(host)}</code> use FamilyFi as an agent. You can remove it on Pair Device at any time.</p>
+<p style="margin-top:12px">This lets <code>${escape(host)}</code> use FamilyFi as an agent. You can remove it on Pair Agent at any time.</p>
 <button type="submit">Connect assistant</button>
 </form>`
     : "";
