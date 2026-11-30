@@ -39,8 +39,12 @@ describe("filter sheet", () => {
   it("turns off a blocking rule by its own name, and warns when it covers other groups", () => {
     const copy = filterSheetCopy(group, category({ rule: rule({ name: "Streaming TV", groupIds: ["g1", "g2"] }), activelyBlocking: true }));
     expect(copy).toMatchObject({ heading: "Video · blocked", action: "turnOff", actionLabel: "Turn off Streaming TV", editLabel: "Edit rule and schedule" });
-    expect(copy.body).toContain("The “Streaming TV” rule blocks Video.");
-    expect(copy.body).toContain("for every group it covers");
+    expect(copy.body).toBe("The “Streaming TV” rule blocks Video. Turning it off turns it off for every group it covers.");
+  });
+
+  it("says everything a rule over several categories blocks, since turning it off unblocks them all", () => {
+    const copy = filterSheetCopy(group, category({ name: "Social", rule: rule({ name: "Streaming TV", kind: "category", targetIds: [4, 24] } as Partial<Rule>), activelyBlocking: true }));
+    expect(copy).toMatchObject({ actionLabel: "Turn off Streaming TV", body: "The “Streaming TV” rule blocks Video and Social." });
   });
 
   it("says a scheduled rule is idle outside its windows, and lists them", () => {
