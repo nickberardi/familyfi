@@ -310,12 +310,25 @@ export async function recordUpdateInstalled(version: string, now = new Date()): 
  * A parent answered a child's ask: the phone that asked hears it (`ask.answered`), if it registered
  * for it and is still signed in. Made by the parent's own write; reads and writes nothing on the gateway.
  */
-export async function recordAskAnswered(deviceId: string, detail: AskAnsweredData, now = new Date()): Promise<void> {
+export async function recordAskAnswered(
+  deviceId: string,
+  detail: AskAnsweredData,
+  now = new Date(),
+  claim?: (tx: Db) => Promise<boolean>,
+): Promise<boolean> {
   try {
-    if (!(await relayEnabled())) return;
-    const takes = await recipients("ask.answered", now);
-    if (takes.includes(deviceId)) await writeEvents("ask.answered", [deviceId], detail, now);
+    // The answer is marked told with its alert in one transaction, so a failure to record the alert
+    // leaves it to be told by the next sweep.
+    const written = await prisma().$transaction(async (tx) => {
+      if (claim && !(await claim(tx))) return 0;
+      if (!(await relayEnabled(tx))) return 0;
+      const takes = await recipients("ask.answered", now, tx);
+      return takes.includes(deviceId) ? writeEvents("ask.answered", [deviceId], detail, now, tx) : 0;
+    });
+    if (written) wakeAlertSender();
+    return true;
   } catch (error) {
     warn(error);
+    return false;
   }
 }

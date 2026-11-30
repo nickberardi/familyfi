@@ -6,7 +6,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as fileAskRoute } from "@/app/api/v1/groups/[id]/asks/route";
 import { POST as declineRoute } from "@/app/api/v1/groups/[id]/asks/[askId]/decline/route";
 import { POST as allowRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/allow/route";
@@ -20,7 +20,7 @@ import { DELETE as deletePush, PUT as putPush } from "@/app/api/v1/paired/device
 import { GET as sessionRoute } from "@/app/api/v1/auth/session/route";
 import type { Group, GroupAsk } from "@/lib/types";
 import { registerPush } from "@/server/alerts/registrations";
-import { ASKS_PER_HOUR, closeLapsedAsks } from "@/server/asks";
+import { ASKS_PER_HOUR, closeLapsedAsks, tellAnsweredAsks } from "@/server/asks";
 import { liftGroupRule } from "@/server/group-internet";
 import { prisma } from "@/server/db";
 import { resetDatabase } from "../helpers/db";
@@ -574,6 +574,51 @@ describe("asking for more time", () => {
       expect(await told()).toEqual([]);
       await liftGroupRule(await adminSession(), "resume", { groupId: emma.id, ruleId: "internet" }, { askId: waiting.id });
       expect(await told()).toEqual([[phone, { a: "yes" }]]);
+    });
+
+    it("leaves an answer untold when its alert cannot be recorded, so the next sweep tells it", async () => {
+      // The told mark and the alert are one transaction: an alert write that fails takes the mark with it.
+      const failingAlerts = () => {
+        const db = prisma();
+        const real = db.$transaction.bind(db) as (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown>;
+        return vi.spyOn(db, "$transaction").mockImplementation(((fn: (tx: unknown) => Promise<unknown>) =>
+          real((tx) =>
+            fn(new Proxy(tx as object, {
+              get: (target, key) => {
+                const value = Reflect.get(target, key);
+                if (key !== "alertEvent") return value;
+                return new Proxy(value as object, { get: (events, name) => (name === "createMany" ? () => Promise.reject(new Error("database restarting")) : Reflect.get(events, name)) });
+              },
+            })),
+          )) as never);
+      };
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      try {
+        // A yes by its id, marked told when it was taken, is unmarked.
+        await verb(pauseRoute, "pause", admin, emma.id, "internet");
+        const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+        let failing = failingAlerts();
+        expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(200);
+        failing.mockRestore();
+        expect(await told()).toEqual([]);
+        expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).answerToldAt).toBeNull();
+        await tellAnsweredAsks();
+        expect(await told()).toEqual([[phone, { a: "yes", b: "Household admin" }]]);
+
+        // A Not now the sweep marks is left unmarked.
+        await verb(pauseRoute, "pause", admin, emma.id, "internet");
+        const declined = await askOf(await ask(child, emma.id, { about: "pause" }));
+        failing = failingAlerts();
+        await decline(admin, emma.id, declined.id);
+        failing.mockRestore();
+        expect(await told()).toHaveLength(1);
+        expect((await prisma().ask.findUniqueOrThrow({ where: { id: declined.id } })).answerToldAt).toBeNull();
+        await tellAnsweredAsks();
+        expect((await told())[1]).toEqual([phone, { a: "no", b: "Household admin" }]);
+      } finally {
+        vi.restoreAllMocks();
+        warn.mockRestore();
+      }
     });
 
     it("tells an ask from FamilyFi Me's Watch on its phone, and the Watch never registers", async () => {
