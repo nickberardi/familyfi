@@ -24,7 +24,7 @@ FamilyFi lets you set rules the way your family talks about them, like bedtime o
 - **People and Things.** Put everyone's phones, tablets and consoles into a group for that person. Things like the living room TV or the smart home kit get groups of their own.
 - **Set rules with schedules.** Turn off all internet, or only video, social media, gaming, certain apps or certain websites. Do it always, or only at times like *Bedtime* or *Homework* on school days until six.
 - **Pause and allow.** Pause the internet for dinner, for an hour or until you resume it. Or let someone back online for a while during a scheduled block. You can always see who paused it and until when.
-- **Catch new devices.** New phones and tablets show up as unassigned. Turn on quarantine and they stay offline until you say whose they are, so a birthday present doesn't skip every rule in the house.
+- **Catch new devices.** New phones and tablets show up as unassigned. Turn on quarantine and they stay offline until you say whose they are.
 - **Let them ask.** With [FamilyFi Me](https://github.com/nickberardi/familyfi/wiki/FamilyFi-Me) on a child's iPhone or iPad, they see what's blocked and until when, and ask you for more time. You answer with a tap. Turn on Screen Time there and their internet rules block the phone's apps away from home too; a pause or a yes you give while they're out reaches the phone the next time they open FamilyFi Me.
 - **Hear about it.** The FamilyFi app can alert you to a new device, a gateway FamilyFi can't reach, or a child's ask. Each alert is locked so only your phone can read it.
 - **Check on things.** Checkup points out anything that needs a look, such as a phone using a private Wi-Fi address that could slip out of its rules.
@@ -87,7 +87,7 @@ Next, open **Devices** and put each device in the right group. The [first-time s
 
 Get the FamilyFi app for iPhone, iPad, Mac and Apple Watch from the [App Store](https://apps.apple.com/app/id6819889209), and for Android and Wear OS through the [Google Play beta](https://getfamilyfi.com/android/). For your child's iPhone or iPad, get [FamilyFi Me on the App Store](https://apps.apple.com/app/id6836159703).
 
-To connect it, open **Pair Device** in FamilyFi and scan the code with the app. Your Apple Watch pairs through your iPhone, with nothing to scan. To use the app away from home, choose how your phone reaches home under **Pair Device › Remote access**. The [phone and Watch guide](https://github.com/nickberardi/familyfi/wiki/Phone-and-Watch-app) explains each choice. Nobody can sign in with a password from outside your home. Only phones you paired can get in. To set up FamilyFi Me on someone's phone, open **Pair FamilyFi Me**; the [FamilyFi Me guide](https://github.com/nickberardi/familyfi/wiki/FamilyFi-Me) walks through it.
+To connect it, open **Pair Device** in FamilyFi and scan the code with the app. Your Apple Watch pairs through your iPhone, with nothing to scan. To use the app away from home, choose how your phone reaches home under **Pair Device › Remote access**. The [phone and Watch guide](https://github.com/nickberardi/familyfi/wiki/Phone-and-Watch-app) explains each choice. From outside your home, only the phones you paired can get in, and nobody can sign in with a password. To set up FamilyFi Me on someone's phone, open **Pair FamilyFi Me**; the [FamilyFi Me guide](https://github.com/nickberardi/familyfi/wiki/FamilyFi-Me) walks through it.
 
 ## Updates and backups
 
