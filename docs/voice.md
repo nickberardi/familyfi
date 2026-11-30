@@ -54,7 +54,8 @@ code before you write it ([below](#facts)). The wiki writes menu paths with arro
 
 ## What to cut
 
-These are the habits that make writing read as machine-made. Cut them on sight.
+These are the habits that make writing read as machine-made: AI speak. Cut them on sight, everywhere
+a household reads, marketing pages included.
 
 | Habit | Instead of | Write |
 | --- | --- | --- |
@@ -63,11 +64,34 @@ These are the habits that make writing read as machine-made. Cut them on sight.
 | Telling the reader it's fine | "That's intentional." "That's expected." "By design." | Say what they should see, and stop. |
 | Software with feelings | "FamilyFi doesn't take Cloudflare's word for it alone." | "FamilyFi checks each request itself." |
 | Slogans for headings | "Least access kept." "One version, checked." "The one rule:" | A plain heading, or none. |
+| Clipped two-beat lines | "Bedtime is a rule. The gateway keeps it." "They ask. You answer." | One natural sentence: "Set bedtime once, and your gateway keeps it every night." |
+| Bold slogan lead-ins | "**It stays at home.** Home Assistant talks…" | Start with the fact, without the bold line. |
+| Jokes and cute lines | "It just doesn't speak household." "instead of arguing about it" | Say the plain thing, or cut it. |
 | Threes for rhythm | "No account, no domain, no router change." | Name the thing that matters, or list them plainly. |
 | Repeating the reassurance | The same "your website stays at home" in every section | Say it once, in **How it's protected**. |
 | Throat-clearing | "This page explains how…", "In short", "Good to know:" | Start with the fact. |
-| Filler words | simply, just, easily, seamlessly, powerful, robust, ensure, leverage, peace of mind | Drop the word. |
+| Filler words | simply, just, easily, seamlessly, powerful, robust, ensure, leverage, peace of mind, simple, in plain words | Drop the word. |
 | Dashes for drama | "Nothing is opened — ever." | Full stops. Use a dash only inside a quoted message. |
+
+A test for any line: would you say it out loud to a friend? If it sounds like a tagline, rewrite it as
+the sentence you would say.
+
+## Marketing pages
+
+getfamilyfi.com, the top of each README (down to the setup steps) and the store listings are there to
+win a parent over. They may be warmer than the user guide:
+
+- Talk to the parent, and lead with what they get.
+- Open with a real moment: "Dinner's ready and someone is still on their tablet."
+- Write a headline as one natural sentence a person would say: "Set bedtime once, and your gateway
+  keeps it every night."
+- Store listings may keep their headings in capitals, since the stores can't style text. The words
+  are still plain: "RULES", not "SCHEDULES THAT RUN ON THEIR OWN".
+
+Everything else on this page still applies: every claim true and current, labels exact, the word
+table, no "we", no exclamation marks, emoji or hype words such as "best" or "revolutionary", and none
+of the AI speak above. Once a marketing page gets to steps, troubleshooting or privacy, it reads like
+the user guide.
 
 ## The wiki
 

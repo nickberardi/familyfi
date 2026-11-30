@@ -5,7 +5,7 @@
 <h1 align="center">FamilyFi</h1>
 
 <p align="center">
-  <strong>Simple internet controls for your family, on the UniFi network you already have.</strong>
+  <strong>Internet controls for your family, on the UniFi network you already have.</strong>
 </p>
 
 <p align="center">
@@ -15,14 +15,14 @@
   <a href="https://getfamilyfi.com">getfamilyfi.com</a>
 </p>
 
-Bedtime, homework hours, and the new tablet nobody has claimed yet. FamilyFi lets you set the rules the way your family talks about them, then has your UniFi gateway keep them. Pause the internet for anyone with one tap, from a browser at home or the FamilyFi app on iPhone, iPad, Mac, Apple Watch and Android. Your children can see their own rules, and ask you for more time, with FamilyFi Me on their iPhone or iPad.
+FamilyFi lets you set rules the way your family talks about them, like bedtime or homework hours, and has your UniFi gateway keep them. Pause the internet for anyone with one tap, from a browser at home or the FamilyFi app on iPhone, iPad, Mac, Apple Watch and Android. Your children can see their own rules, and ask you for more time, with FamilyFi Me on their iPhone or iPad.
 
 ![FamilyFi on the web, iPhone and Apple Watch](docs/images/familyfi-apps.png)
 
 ## What you can do
 
-- **Organize by people, not by device.** Put everyone's phones, tablets and consoles into a group for that person. Things like the living room TV or the smart home kit get groups of their own.
-- **Set rules with schedules.** Turn off all internet, or just video, social media, gaming, certain apps or certain websites. Do it always, or only at times like *Bedtime* or *Homework* on school days until six.
+- **A group for each person.** Put everyone's phones, tablets and consoles into a group for that person. Things like the living room TV or the smart home kit get groups of their own.
+- **Set rules with schedules.** Turn off all internet, or only video, social media, gaming, certain apps or certain websites. Do it always, or only at times like *Bedtime* or *Homework* on school days until six.
 - **Pause and allow.** Pause the internet for dinner, for an hour or until you resume it. Or let someone back online for a while during a scheduled block. You can always see who paused it and until when.
 - **Catch new devices.** New phones and tablets show up as unassigned. Turn on quarantine and they stay offline until you say whose they are, so a birthday present doesn't skip every rule in the house.
 - **Let them ask.** With [FamilyFi Me](https://github.com/nickberardi/familyfi/wiki/FamilyFi-Me) on a child's iPhone or iPad, they see what's blocked and until when, and ask you for more time. You answer with a tap. Turn on Screen Time there and their internet rules block the phone's apps away from home too; a pause or a yes you give while they're out reaches the phone the next time they open FamilyFi Me.
@@ -38,7 +38,7 @@ Bedtime, homework hours, and the new tablet nobody has claimed yet. FamilyFi let
 FamilyFi runs on a small computer in your home and connects to your UniFi console. It turns your rules into firewall rules on the gateway, so the gateway does the blocking.
 
 - **Your gateway keeps the rules.** Schedules live on the gateway itself, so bedtime still starts on time while FamilyFi restarts or updates.
-- **Your own settings stay yours.** FamilyFi only changes the rules it creates. Anything you set up yourself in UniFi is never changed, turned off, deleted or reordered.
+- **Your own UniFi settings are left alone.** FamilyFi only changes the rules it creates. Anything you set up yourself in UniFi is never changed, turned off, deleted or reordered.
 - **Everything is kept at home.** There is no FamilyFi cloud account, and nothing about your household is sent to us. Your information is stored on your own computer, and your UniFi key is stored encrypted.
 - **Only parents sign in.** Only the adults you make admins can sign in. Children and teens never get a FamilyFi login; FamilyFi Me on their phone shows their own rules and changes nothing.
 
@@ -87,7 +87,7 @@ Next, open **Devices** and put each device in the right group. The [first-time s
 
 Get the FamilyFi app for iPhone, iPad, Mac and Apple Watch from the [App Store](https://apps.apple.com/app/id6819889209), and for Android and Wear OS through the [Google Play beta](https://getfamilyfi.com/android/). For your child's iPhone or iPad, get [FamilyFi Me on the App Store](https://apps.apple.com/app/id6836159703).
 
-To connect it, open **Pair Device** in FamilyFi and scan the code with the app. Your Apple Watch pairs through your iPhone, with nothing to scan. To use the app away from home, choose how your phone reaches home under **Pair Device › Remote access**. The [phone and Watch guide](https://github.com/nickberardi/familyfi/wiki/Phone-and-Watch-app) explains each choice. Nobody can sign in with a password from outside your home: only phones you paired can get in. To set up FamilyFi Me on someone's phone, open **Pair FamilyFi Me**; the [FamilyFi Me guide](https://github.com/nickberardi/familyfi/wiki/FamilyFi-Me) walks through it.
+To connect it, open **Pair Device** in FamilyFi and scan the code with the app. Your Apple Watch pairs through your iPhone, with nothing to scan. To use the app away from home, choose how your phone reaches home under **Pair Device › Remote access**. The [phone and Watch guide](https://github.com/nickberardi/familyfi/wiki/Phone-and-Watch-app) explains each choice. Nobody can sign in with a password from outside your home. Only phones you paired can get in. To set up FamilyFi Me on someone's phone, open **Pair FamilyFi Me**; the [FamilyFi Me guide](https://github.com/nickberardi/familyfi/wiki/FamilyFi-Me) walks through it.
 
 ## Updates and backups
 
