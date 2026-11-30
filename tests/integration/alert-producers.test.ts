@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/server/db";
 import { privateId } from "@/server/crypto";
 import { CHECKUP_ALERTS_PER_HOUR, recordCheckupFindings, recordMeProtectionLost, recordNewDevices, recordQuietMePhones, recordSyncOutcome, SYNC_TROUBLE_AFTER_MS } from "@/server/alerts/producers";
-import { recordUpdateFinding } from "@/server/checkup";
+import { checkupProblemCount, recordUpdateFinding, setFindingDismissed } from "@/server/checkup";
 import { runCheckupNow } from "@/server/checkup-run";
 import { refreshUpdateCheck } from "@/server/update-check";
 import { createFixtureUnifiClient } from "@/server/unifi/dev-mock";
@@ -390,6 +390,21 @@ describe("alert producers", () => {
       expect((await events("checkup.problem")).map((event) => event.detail)).toEqual([{ n: 2 }]);
       await runCheckupNow();
       expect(await events("checkup.problem")).toHaveLength(1);
+    });
+
+    it("tells nothing of a dismissed problem that goes and comes back about the same thing", async () => {
+      await registeredPhone();
+      await runReconcileOnce();
+      const open = await checkupProblemCount();
+      expect(await setFindingDismissed("wifi_multicast", true)).toBe(true);
+      const iot = world.state.wifiBroadcasts.find((wifi) => wifi.name === "Home IoT")!;
+      iot.multicastToUnicastConversionEnabled = false;
+      await runCheckupNow();
+      iot.multicastToUnicastConversionEnabled = true;
+      await runCheckupNow();
+      expect(await events("checkup.problem")).toHaveLength(0);
+      // Gone, it was kept out of sight; back, it is still dismissed and off the badge.
+      expect(await checkupProblemCount()).toBe(open - 1);
     });
 
     it("tells of a rule changed in UniFi once a pass finds it, and not again while it is the same change", async () => {

@@ -440,26 +440,42 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
   return { findings, passed, skipped };
 }
 
-/** The speakers a `sonos_mixed` subject names on each side, or null for a subject not of that form. */
-function sonosSides(subject: string): { wired: string[]; wireless: string[] } | null {
-  const match = /^wired:([^;]*);wireless:(.*)$/.exec(subject);
-  const list = (value: string) => value.split(",").filter(Boolean);
-  return match ? { wired: list(match[1]!), wireless: list(match[2]!) } : null;
+/**
+ * The checks whose subject lists what they are about (devices, networks, policies, Wi-Fi settings).
+ * Each lists only what it sees now, so a device asleep or a network empty overnight drops off it.
+ */
+const LIST_SUBJECTS: ReadonlySet<string> = new Set(["leftover_policies", "sonos_mixed", "private_addresses", "wifi_multicast", "sonos_mdns", "casting_mdns", "unmanaged_networks"]);
+
+/** What a list subject names, each item tagged with its section (`wired`/`wireless`, devices/networks). */
+function subjectItems(check: string, subject: string): Set<string> {
+  return new Set(
+    subject.split(";").flatMap((section, index) => {
+      const body = check === "sonos_mixed" ? section.replace(/^(wired|wireless):/, "") : section;
+      return body
+        .split(",")
+        .filter(Boolean)
+        .flatMap((item) => {
+          if (check !== "wifi_multicast") return [`${index}|${item}`];
+          // One Wi-Fi's settings, one by one: a setting turned off since is no change.
+          const at = item.lastIndexOf(":");
+          return item.slice(at + 1).split("+").map((setting) => `${index}|${item.slice(0, at)}:${setting}`);
+        });
+    }),
+  );
 }
 
 /**
- * Whether a dismissal still holds: what the finding is about now is what it was about when it was
- * dismissed. A change that later changes back is dismissed again. The Sonos note names only the
- * speakers online now, so a speaker that is off or gone is no change: it shows again only when a
- * speaker is wired, or on Wi-Fi, that was not when it was marked intended.
+ * Whether a dismissal still holds: the finding is about nothing that was not there when it was
+ * dismissed. A finding that changes and changes back is dismissed again. A list check (the speakers,
+ * devices, networks or policies it names) holds while it names nothing new: a device asleep or gone,
+ * or a network empty for now, is no change, but a new one, or a Sonos speaker moved between cable
+ * and Wi-Fi, is. Every other check holds only for exactly what was dismissed.
  */
 export function dismissalHolds(check: string, dismissedSubject: string, subject: string): boolean {
   if (dismissedSubject === subject) return true;
-  if (check !== "sonos_mixed") return false;
-  const then = sonosSides(dismissedSubject);
-  const now = sonosSides(subject);
-  if (!then || !now) return false;
-  return now.wired.every((mac) => then.wired.includes(mac)) && now.wireless.every((mac) => then.wireless.includes(mac));
+  if (!LIST_SUBJECTS.has(check)) return false;
+  const then = subjectItems(check, dismissedSubject);
+  return [...subjectItems(check, subject)].every((item) => then.has(item));
 }
 
 /**

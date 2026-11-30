@@ -175,7 +175,7 @@ describe("network checkup", () => {
     expect(checkupCopy({ check: "sonos_mixed", details: mixed!.details }).seen).toBe("Room 1 is wired. Room 2 and Room 3 are on Wi-Fi.");
   });
 
-  it("keeps the Sonos note marked intended while a speaker is off, and shows it when one moves or a new one joins", () => {
+  it("keeps a list finding dismissed while it names nothing new, as the Sonos note with a speaker off", () => {
     const subject = (devices: CheckupDevice[]) => found(runChecks(inputs({ devices })), "sonos_mixed")[0]!.subject;
     const intended = subject([sonos(1, "wired"), sonos(2, "wired"), sonos(3, "wireless"), sonos(4, "wireless")]);
     // A speaker asleep or unplugged drops off the network, so off the note: nothing about the setup changed.
@@ -184,9 +184,17 @@ describe("network checkup", () => {
     // A wired speaker now on Wi-Fi, or a speaker the note never named, is a change.
     expect(dismissalHolds("sonos_mixed", intended, subject([sonos(1, "wired"), sonos(2, "wireless"), sonos(3, "wireless")]))).toBe(false);
     expect(dismissalHolds("sonos_mixed", intended, subject([sonos(1, "wired"), sonos(3, "wireless"), sonos(5, "wireless")]))).toBe(false);
-    // Every other check holds only for what was dismissed.
-    expect(dismissalHolds("private_addresses", "a,b", "a")).toBe(false);
-    expect(dismissalHolds("private_addresses", "a,b", "a,b")).toBe(true);
+    // Every list check the same: fewer is no change, anything new is.
+    expect(dismissalHolds("private_addresses", "a,b", "a")).toBe(true);
+    expect(dismissalHolds("private_addresses", "a,b", "a,c")).toBe(false);
+    expect(dismissalHolds("unmanaged_networks", "n1,n2", "n2")).toBe(true);
+    expect(dismissalHolds("sonos_mdns", "d1,d2;n1", "d1;n1")).toBe(true);
+    expect(dismissalHolds("sonos_mdns", "d1;n1", "d1;n2")).toBe(false);
+    expect(dismissalHolds("wifi_multicast", "w1:multicast_to_unicast+client_isolation,w2:client_isolation", "w1:client_isolation")).toBe(true);
+    expect(dismissalHolds("wifi_multicast", "w1:client_isolation", "w1:multicast_to_unicast")).toBe(false);
+    // Any other check holds only for exactly what was dismissed.
+    expect(dismissalHolds("dns_override", "1.1.1.1,8.8.8.8", "1.1.1.1")).toBe(false);
+    expect(dismissalHolds("smart_home_wifi", "no_2_4_ghz", "no_2_4_ghz")).toBe(true);
   });
 
   it("knows Sonos by maker, never guesses from nothing", () => {
