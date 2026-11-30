@@ -100,7 +100,7 @@ describe("groupCardStatus", () => {
     expect(groupCardStatus(group(), [video], TZ, EVENING).rules).toEqual([{ id: "r-video", name: "Video", blocking: false }]);
   });
 
-  it("leaves out a rule lifted for the group or paused for everyone", () => {
+  it("says a rule lifted for the group or paused for everyone is not blocking", () => {
     const lifted = rule({ ...video, groupPauses: [{ groupId: "g1", pause: { active: true, until: null, kind: "pause", by: null } }] });
     expect(groupCardStatus(group(), [lifted], TZ, NOW).rules).toEqual([{ id: "r-video", name: "Video", blocking: false }]);
     const everyone = rule({ ...video, pause: { active: true, until: null, kind: "pause", by: null } });

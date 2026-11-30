@@ -189,7 +189,13 @@ async function preReleaseTags() {
   const headers = { accept: "application/vnd.github+json" };
   if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   try {
-    const response = await fetch(`https://api.github.com/repos/${repository}/releases?per_page=100`, { headers });
+    const url = `https://api.github.com/repos/${repository}/releases?per_page=100`;
+    let response = await fetch(url, { headers });
+    // The repository is public: a token GitHub refuses is no reason not to ask without one.
+    if (response.status === 401 && headers.authorization) {
+      delete headers.authorization;
+      response = await fetch(url, { headers });
+    }
     if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
     const releases = /** @type {{ tag_name: string, prerelease: boolean }[]} */ (await response.json());
     return new Set(releases.filter((release) => release.prerelease).map((release) => release.tag_name));
