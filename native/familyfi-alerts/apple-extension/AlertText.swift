@@ -16,7 +16,7 @@ enum AlertText {
       if let name, !name.isEmpty { return ("New device", "\(name) is waiting in Unassigned.") }
       return ("New device", "A new device is waiting in Unassigned.")
     case "ask.new":
-      let who = trimmed(data["n"]) ?? "Someone"
+      let who = trimmed(data["n"]) ?? "Your child"
       // On a shared Thing: what the child asked to use.
       let thing = trimmed(data["t"])
       let length = (data["m"] as? Int).flatMap { $0 > 0 ? minutesText($0) : nil }

@@ -62,7 +62,7 @@ object AlertOpener {
       }
     }
     "ask.new" -> {
-      val who = trimmed(data.opt("n")) ?: "Someone"
+      val who = trimmed(data.opt("n")) ?: "Your child"
       // On a shared Thing: what the child asked to use.
       val thing = trimmed(data.opt("t"))
       val m = data.opt("m")

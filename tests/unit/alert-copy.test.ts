@@ -32,7 +32,7 @@ describe("alert copy", () => {
     expect(alertText("ask.new", { g: "g1", n: "Sam", a: "pause", m: 30 })?.title).toBe("Sam asked to be unpaused for 30 minutes");
     expect(alertText("ask.new", { g: "tv", n: "Cassie", t: "TV", a: "rule", r: "TV downtime", m: 30 })).toEqual({ title: "Cassie asked for more time on TV", body: "30 minutes off TV downtime." });
     // Data a reader cannot use still makes a sentence.
-    expect(alertText("ask.new", { a: "rule", m: "lots" })).toEqual({ title: "Someone asked for more time", body: "Open FamilyFi to answer." });
+    expect(alertText("ask.new", { a: "rule", m: "lots" })).toEqual({ title: "Your child asked for more time", body: "Open FamilyFi to answer." });
   });
 
   it("says which child's phone lost Screen Time or went quiet", () => {
