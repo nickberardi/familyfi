@@ -26,7 +26,7 @@ jobs:
       - name: Tag points at a commit on main
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       # scripts/release.sh pushes this version's image before it creates the Release that created
-      # this tag, and names it by digest in the Release's notes. A Release made on GitHub has no
+      # this tag, and names it by digest in the last line of the Release's notes. A Release made on GitHub has no
       # image yet, so it builds as always.
       - name: Published by scripts/release.sh
         id: local
@@ -36,7 +36,7 @@ jobs:
           repo="$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
           body="$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" | jq -r '.body // ""')" || body=""
-          digest="$(grep -oE "ghcr\.io/$repo@sha256:[0-9a-f]{64}" <<< "$body" | head -n 1 | cut -d@ -f2)" || digest=""
+          digest="$(grep -oE "ghcr\.io/$repo@sha256:[0-9a-f]{64}" <<< "$body" | tail -n 1 | cut -d@ -f2)" || digest=""
           if [ -z "$digest" ]; then
             echo "published=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -203,17 +203,24 @@ jobs:
           # curl and jq rather than the GitHub CLI, which a self-hosted runner need not have.
           api() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
           releases="https://api.github.com/repos/$GITHUB_REPOSITORY/releases"
-          header="Image: \`$IMAGE_REF\` (linux/amd64 and linux/arm64). Every release is on \`:next\` first; making it a full release moves \`:latest\` to it.
-
-          Licensed under the Business Source License 1.1. See LICENSE and docs/licensing.md."
+          # One line at the end of the notes, so they open with what changed. promote.yml, the update
+          # check and a restore read the digest from it; an earlier build's line, and the header older
+          # releases opened with, are replaced.
+          footer="Image: \`$IMAGE_REF\` (linux/amd64 and linux/arm64)."
+          strip() { sed -e '/^Image: `ghcr\.io\//d' -e '/^Licensed under the Business Source License/d' | sed '/./,$!d'; }
           if existing="$(api "$releases/tags/$GITHUB_REF_NAME" 2>/dev/null)"; then
-            # Keep what is written there; replace an earlier build's lines.
-            body="$(jq -r '.body // ""' <<< "$existing" | sed -e '/^Image: `ghcr\.io\//d' -e '/^Licensed under the Business Source License/d' | sed '/./,$!d')"
-            jq -n --arg body "$header"$'\n\n'"$body" '{body: $body}' |
+            body="$(jq -r '.body // ""' <<< "$existing" | strip)"
+          else
+            # A new Pre-release carries GitHub's generated notes, then the image.
+            body="$(jq -n --arg tag "$GITHUB_REF_NAME" '{tag_name: $tag}' | api -X POST --data @- "$releases/generate-notes" | jq -r '.body // ""')"
+          fi
+          if [ -n "$body" ]; then body="$body"$'\n\n'; fi
+          if [ -n "$existing" ]; then
+            jq -n --arg body "$body$footer" '{body: $body}' |
               api -X PATCH --data @- "$releases/$(jq -r .id <<< "$existing")" >/dev/null
           else
-            jq -n --arg tag "$GITHUB_REF_NAME" --arg body "$header" \
-              '{tag_name: $tag, name: $tag, body: $body, prerelease: true, generate_release_notes: true}' |
+            jq -n --arg tag "$GITHUB_REF_NAME" --arg body "$body$footer" \
+              '{tag_name: $tag, name: $tag, body: $body, prerelease: true}' |
               api -X POST --data @- "$releases" >/dev/null
           fi
           echo "::notice::$GITHUB_REF_NAME is $IMAGE_REF"
