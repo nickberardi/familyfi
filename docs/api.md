@@ -225,9 +225,11 @@ changes one of FamilyFi's rules in the UniFi console (`gateway.changed`, as a sy
 Checkup finds new problems (`checkup.problem`, never on a household's first checkup), when a newer
 FamilyFi is ready to install (`update.ready`) and when FamilyFi installed the update it was asked to
 (`update.installed`, never inside the Home Assistant app's own updates, which FamilyFi does not ask
-for). Each Checkup kind is told when its finding appears or changes what it is about, the same change
-that brings a dismissed finding back, and `gateway.changed` and `checkup.problem` reach a phone at most
-four times an hour each. Kinds are listed once in
+for). `gateway.changed` and `update.ready` are told when their finding appears or changes what it is
+about (another change in UniFi, a newer release still), the same change that brings a dismissed
+finding back; `checkup.problem` only for problems the last checkup did not find, so a problem that
+grows or shrinks, or a leftover policy removed, is not told again. `gateway.changed` and
+`checkup.problem` reach a phone at most four times an hour each. Kinds are listed once in
 `src/lib/alert-kinds.ts`. Reminders that a pause or allowance is ending are scheduled on the phone
 and never sent by the server.
 

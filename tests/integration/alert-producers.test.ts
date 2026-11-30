@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/server/db";
 import { CHECKUP_ALERTS_PER_HOUR, recordCheckupFindings, recordMeProtectionLost, recordNewDevices, recordQuietMePhones, recordSyncOutcome, SYNC_TROUBLE_AFTER_MS } from "@/server/alerts/producers";
 import { recordUpdateFinding } from "@/server/checkup";
+import { runCheckupNow } from "@/server/checkup-run";
+import { refreshUpdateCheck } from "@/server/update-check";
+import { createFixtureUnifiClient } from "@/server/unifi/dev-mock";
 import { settleUpdateRun } from "@/server/updater";
 import type { UpdateCheck } from "@/lib/types";
 import { ME_QUIET_AFTER_MS } from "@/lib/me-protection";
@@ -290,11 +293,11 @@ describe("alert producers", () => {
     const now = new Date();
     await recordCheckupFindings(
       [
-        { check: "gateway_drift", problem: false, details: { drift: { rule: { id: "r1", name: "Bedtime" } } } },
-        { check: "update_available", problem: true, details: { currentVersion: "2.2.0", latestVersion: "2.3.0" } },
-        { check: "private_addresses", problem: true, details: {} },
-        { check: "wifi_multicast", problem: true, details: {} },
-        { check: "casting_mdns", problem: false, details: {} },
+        { check: "gateway_drift", problem: false, isNew: true, details: { drift: { rule: { id: "r1", name: "Bedtime" } } } },
+        { check: "update_available", problem: true, isNew: true, details: { currentVersion: "2.2.0", latestVersion: "2.3.0" } },
+        { check: "private_addresses", problem: true, isNew: true, details: {} },
+        { check: "wifi_multicast", problem: true, isNew: true, details: {} },
+        { check: "casting_mdns", problem: false, isNew: true, details: {} },
       ],
       { now },
     );
@@ -311,10 +314,10 @@ describe("alert producers", () => {
   it("tells no problems from a household's first checkup, and at most four of a kind an hour", async () => {
     await registeredPhone();
     const now = new Date();
-    await recordCheckupFindings([{ check: "private_addresses", problem: true, details: {} }], { firstRun: true, now });
+    await recordCheckupFindings([{ check: "private_addresses", problem: true, isNew: true, details: {} }], { firstRun: true, now });
     expect(await events("checkup.problem")).toHaveLength(0);
     for (let i = 0; i < CHECKUP_ALERTS_PER_HOUR + 2; i++) {
-      await recordCheckupFindings([{ check: "gateway_drift", problem: false, details: { drift: { rule: { name: "Bedtime" } } } }], { now });
+      await recordCheckupFindings([{ check: "gateway_drift", problem: false, isNew: true, details: { drift: { rule: { name: "Bedtime" } } } }], { now });
     }
     expect(await events("gateway.changed")).toHaveLength(CHECKUP_ALERTS_PER_HOUR);
   });
@@ -350,5 +353,55 @@ describe("alert producers", () => {
     await settleUpdateRun({ currentVersion: "9.0.0" });
     await settleUpdateRun({ currentVersion: "9.0.0" });
     expect((await events("update.installed")).map((event) => [event.deviceId, event.detail])).toEqual([[phone, { v: "9.0.0" }]]);
+  });
+  describe("from Checkup and sync passes", () => {
+    let world: MockUnifiClient;
+
+    beforeEach(() => {
+      // The mock household's gateway: a leftover policy, two private addresses, mDNS off on IoT.
+      world = createFixtureUnifiClient({ friendlyNames: true });
+      setReconcileClientForTests(world);
+    });
+
+    it("tells no problems from the first checkup, nothing from one that finds the same, and a problem that is new", async () => {
+      await registeredPhone();
+      await runReconcileOnce();
+      expect(await prisma().checkupFinding.count({ where: { check: "private_addresses" } })).toBe(1);
+      await runCheckupNow();
+      expect(await events("checkup.problem")).toHaveLength(0);
+
+      // A problem that changes (another device with a private address) is not news.
+      world.state.clients.push({ id: "44444444-4444-4444-8444-000000000999", name: "New Pixel", type: "WIRELESS", macAddress: "0a:00:00:00:0f:01", ipAddress: "192.0.2.199" });
+      await runReconcileOnce();
+      await runCheckupNow();
+      expect(await events("checkup.problem")).toHaveLength(0);
+
+      // One the last checkup did not find is.
+      await prisma().checkupFinding.deleteMany({ where: { check: { in: ["private_addresses", "wifi_multicast"] } } });
+      await runCheckupNow();
+      expect((await events("checkup.problem")).map((event) => event.detail)).toEqual([{ n: 2 }]);
+      await runCheckupNow();
+      expect(await events("checkup.problem")).toHaveLength(1);
+    });
+
+    it("tells of a rule changed in UniFi once a pass finds it, and not again while it is the same change", async () => {
+      const phone = await registeredPhone();
+      await runReconcileOnce();
+      const [recorded] = await prisma().appPolicy.findMany();
+      const onGateway = world.state.policies.find((policy) => policy.id === recorded!.unifiPolicyId)!;
+      onGateway.enabled = !onGateway.enabled;
+      await runReconcileOnce();
+      await runReconcileOnce();
+      await runCheckupNow();
+      expect((await events("gateway.changed")).map((event) => [event.deviceId, event.detail])).toEqual([[phone, { r: "Quarantine" }]]);
+    });
+
+    it("tells of a newer FamilyFi after the next pass, once", async () => {
+      await registeredPhone();
+      await refreshUpdateCheck({ fetchImpl: async () => new Response(JSON.stringify([{ tag_name: "v999.0.0" }]), { status: 200 }) });
+      await runReconcileOnce();
+      await runReconcileOnce();
+      expect((await events("update.ready")).map((event) => event.detail)).toEqual([{ v: "999.0.0" }]);
+    });
   });
 });

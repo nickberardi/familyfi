@@ -1,7 +1,8 @@
 /**
  * The kinds of phone alert FamilyFi sends through the push relay (issue 263). This list is the
- * one place a kind is named: the server validates against it, the OpenAPI document lists it as an
- * `x-extensible-enum`, and the apps mirror it. Adding a kind changes nothing else on the wire: the
+ * one place a kind is named: the server validates against it, the OpenAPI document describes it (and
+ * lists it as an `x-extensible-enum`, the four added in 2.2.1 from the next minor version), and the
+ * apps mirror it. Adding a kind changes nothing else on the wire: the
  * envelope, the encryption and the relay are kind-agnostic, and a phone is only ever sent the kinds
  * it registered as understanding.
  */
