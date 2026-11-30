@@ -253,8 +253,7 @@ export function houseWifiLine(names: string[]): string {
 /** The sizes offered for a house area, in metres; the server takes 100 to 5,000. */
 export const HOUSE_RADIUS_CHOICES = [100, 200, 300, 500, 1000, 2000, 5000] as const;
 
-/** The size a house area starts at, and a console's offer takes when it gives no usable accuracy. */
-export const HOUSE_RADIUS_DEFAULT_METERS = 200;
+export { HOUSE_RADIUS_DEFAULT_METERS } from "./house-radius";
 
 /** A house area's size in both units, so a family in either reads it: "200 m (about 660 ft)". */
 export function houseRadiusLabel(meters: number): string {
