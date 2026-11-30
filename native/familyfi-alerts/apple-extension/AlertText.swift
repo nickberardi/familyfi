@@ -1,0 +1,88 @@
+import Foundation
+
+/// The words of an alert from the household's server: a Swift port of `alertText` in familyfi's
+/// `src/lib/alert-copy.ts`, shared by each app's notification service extension (linked beside its
+/// AlertOpener, as AlertEnvelope.swift is), which picks the kinds it shows. Pure: no
+/// UserNotifications. familyfi-mobile's `tests/watch` replays `tests/fixtures/alert-vectors.json`
+/// through it, and each app's `alerts-contract` test holds it to `alertText`'s words.
+enum AlertText {
+  /// familyfi `alertText`: an alert's words, or nil for a kind this build does not know.
+  static func text(kind: String, data: [String: Any]) -> (title: String, body: String)? {
+    switch kind {
+    case "device.new":
+      let count = (data["n"] as? Int).flatMap { $0 > 0 ? $0 : nil } ?? 1
+      if count > 1 { return ("New devices", "\(count) new devices are waiting in Unassigned.") }
+      let name = (data["h"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+      if let name, !name.isEmpty { return ("New device", "\(name) is waiting in Unassigned.") }
+      return ("New device", "A new device is waiting in Unassigned.")
+    case "ask.new":
+      let who = trimmed(data["n"]) ?? "Your child"
+      // On a shared Thing: what the child asked to use.
+      let thing = trimmed(data["t"])
+      let length = (data["m"] as? Int).flatMap { $0 > 0 ? minutesText($0) : nil }
+      if data["a"] as? String == "pause" {
+        let title: String
+        if let thing { title = "\(who) asked to unblock \(thing)" } else { title = "\(who) asked to be unpaused" }
+        return (length.map { "\(title) for \($0)" } ?? title, "Open FamilyFi to answer.")
+      }
+      let rule = trimmed(data["r"])
+      // Time off the rule's block, never "of" it: the child wants out of Bedtime, not more of it.
+      let body: String
+      if let length, let rule { body = "\(length) off \(rule)." }
+      else if let rule { body = "Time off \(rule)." }
+      else if let length { body = "\(length) more." }
+      else { body = "Open FamilyFi to answer." }
+      if let thing { return ("\(who) asked for more time on \(thing)", body) }
+      return ("\(who) asked for more time", body)
+    case "me.protection":
+      let body = "Allow FamilyFi Me in Screen Time on that phone so it can block apps."
+      if let phone = trimmed(data["p"]) { return ("Screen Time is off on \(phone)", body) }
+      return ("Screen Time is off on a child's phone", body)
+    case "me.quiet":
+      let body = "It hasn't reached FamilyFi for a day. It may be off or offline."
+      if let phone = trimmed(data["p"]) { return ("\(phone) isn't checking in", body) }
+      return ("A child's phone isn't checking in", body)
+    case "gateway.changed":
+      if let rule = trimmed(data["r"]) { return ("Rule changed in UniFi", "Checkup shows what someone changed in \(rule).") }
+      return ("Rule changed in UniFi", "Checkup shows what someone changed in one of your rules.")
+    case "checkup.problem":
+      let count = (data["n"] as? Int).flatMap { $0 > 0 ? $0 : nil } ?? 1
+      if count > 1 { return ("Checkup found \(count) problems", "Open Checkup to fix them.") }
+      return ("Checkup found a problem", "Open Checkup to fix it.")
+    case "update.ready":
+      if let version = trimmed(data["v"]) { return ("FamilyFi update ready", "FamilyFi \(version) is ready to install.") }
+      return ("FamilyFi update ready", "A FamilyFi update is ready to install.")
+    case "update.installed":
+      if let version = trimmed(data["v"]) { return ("FamilyFi updated", "FamilyFi is now on \(version).") }
+      return ("FamilyFi updated", "FamilyFi installed its update.")
+    case "ask.answered":
+      // To the child who asked, in FamilyFi Me. Names no rule and no length: a yes may lift one rule
+      // of several, for more or less than asked.
+      let by = trimmed(data["b"])
+      if data["a"] as? String == "no" {
+        return (by.map { "\($0) said not this time" } ?? "Not this time", "Open FamilyFi Me to see when you can ask again.")
+      }
+      return (by.map { "\($0) said yes" } ?? "You got a yes", "Open FamilyFi Me to see how long.")
+    case "sync.down":
+      return ("Can't reach your gateway", "Your rules may not apply until FamilyFi reaches it again.")
+    case "sync.up":
+      return ("Gateway reached", "FamilyFi can reach your gateway again.")
+    default:
+      return nil
+    }
+  }
+
+  /// familyfi `minutesText`: "30 minutes", "1 hour", "1 hour 30 minutes".
+  static func minutesText(_ minutes: Int) -> String {
+    let hours = minutes / 60, rest = minutes % 60
+    var parts: [String] = []
+    if hours > 0 { parts.append("\(hours) \(hours == 1 ? "hour" : "hours")") }
+    if rest > 0 { parts.append("\(rest) \(rest == 1 ? "minute" : "minutes")") }
+    return parts.joined(separator: " ")
+  }
+
+  private static func trimmed(_ value: Any?) -> String? {
+    guard let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+    return text
+  }
+}
