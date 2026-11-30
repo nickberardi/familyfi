@@ -52,7 +52,7 @@ function Guide({ href, children }: { href: string; children: string }) {
  * Remote access: the one route phones use to reach home from outside. Off publishes nothing; a
  * quick tunnel needs nothing at all; Tailscale and Cloudflare are permanent addresses; My domain
  * is any HTTPS address the household publishes itself. Switching publishes that route and turns
- * every other route off, on the server, in one step. Home access, the inside address, is apart.
+ * every other route off, on the server, in one step. In-home access, the inside address, is apart.
  */
 export function RemoteAccessCard({
   tunnel,

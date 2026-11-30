@@ -46,7 +46,7 @@ export function homeAddress(home: HomeAccess): string | null {
 
 /**
  * Whether an origin can only be reached inside a home: a private, loopback, link-local or
- * carrier-grade NAT address, `localhost`, or a `.local` or `.home.arpa` name. Home access
+ * carrier-grade NAT address, `localhost`, or a `.local` or `.home.arpa` name. In-home access
  * suggests the address the web app was opened at only when it is one of these; a public name
  * may sit behind a proxy's sign-in page, which an agent cannot get past.
  */
@@ -332,8 +332,8 @@ export const ASSISTANT_CHOICES: readonly { value: AssistantMode; label: string }
 /** Pair Agent's Remote access for AI assistants. */
 export const ASSISTANT_COPY = {
   title: "Remote access for AI assistants",
-  sub: "Choose how AI assistants reach FamilyFi from the internet. Agents on a computer at home use Home access.",
-  off: "AI assistants can’t connect from the internet. Agents on a computer at home still connect at Home access.",
+  sub: "Choose how AI assistants reach FamilyFi from the internet. Agents on a computer at home use In-home access.",
+  off: "AI assistants can’t connect from the internet. Agents on a computer at home still connect at In-home access.",
   devices: "Assistants use the address your devices use, from Pair Device’s Remote access.",
   devicesOff: "Your devices’ Remote access is off, so there is nothing for an assistant to reach. Turn it on in Pair Device, or choose an address for assistants here.",
   myDomain:

@@ -720,7 +720,7 @@ test("Pair Agent lists the agents connected, Pair Device leaves them out, and ea
     await expect(agents.getByTestId("phone-row").filter({ hasText: `Claude ${tag}` })).toContainText("Read only");
     await shot(page, "pair-agent");
 
-    // Pair Device keeps Home access beside Remote access, but not the agents, and its menu no longer connects one.
+    // Pair Device keeps In-home access beside Remote access, but not the agents, and its menu no longer connects one.
     await page.goto("/pair");
     await expect(page.getByTestId("home-access").getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/settings");
     await expect(page.getByTestId("paired-devices").getByText(`Claude ${tag}`)).toHaveCount(0);
@@ -746,7 +746,7 @@ test("Pair Agent lists the agents connected, Pair Device leaves them out, and ea
   }
 });
 
-test("Home access suggests this address, saves a home network address, and agents connect there", { tag: "@desktop" }, async ({ page }) => {
+test("In-home access suggests this address, saves a home network address, and agents connect there", { tag: "@desktop" }, async ({ page }) => {
   // An agent acts as whoever connects it, never the recovery admin.
   await signIn(page, "nick");
   const home = "http://192.168.1.10:7001";
@@ -965,7 +965,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
 });
 
-test("Home access warns, and agent codes are still issued, when FamilyFi was opened at a public address and none is saved", { tag: "@desktop" }, async ({ page }) => {
+test("In-home access warns, and agent codes are still issued, when FamilyFi was opened at a public address and none is saved", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page, "nick");
   // Stands in for a browser that reached FamilyFi through an authenticating proxy on a public name.
   await page.route("**/api/v1/connection/home", (route) =>

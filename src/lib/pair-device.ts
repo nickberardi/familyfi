@@ -455,7 +455,7 @@ export async function removeEachRevoked(send: Send, phones: readonly PairedPhone
   for (const phone of phones) if (phone.revokedAt) await removePhone(send, phone);
 }
 
-/** Pairing › Pair Agent: Home access, how AI assistants reach FamilyFi from outside, and the agents connected. */
+/** Pairing › Pair Agent: In-home access, how AI assistants reach FamilyFi from outside, and the agents connected. */
 export const AGENT_PAGE_COPY = {
   title: "Pair Agent",
   sub: "Connect AI agents and assistants that act for you, within what you let them do",

@@ -9,14 +9,14 @@ import { homeAddress, homeOrigin, type HomeAccess } from "@/lib/connection-route
 import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON } from "./SheetFrame";
 
 /**
- * Home access: where FamilyFi is on the home network, kept apart from Remote access, the route
+ * In-home access: where FamilyFi is on the home network, kept apart from Remote access, the route
  * phones use from outside. It is always on. AI agents pair here, so it must answer without a
  * proxy's sign-in page: with nothing saved, the address this page is open at stands in only when
  * it is a private one, and otherwise the card asks for an address. It also is where people open
  * FamilyFi in a browser at home. It is edited in Settings › Household; Pair Device and Pair Agent show
  * it as a `summary`, with a link to change it there.
  */
-/** Where Home access is edited. */
+/** Where In-home access is edited. */
 export const HOME_ACCESS_SETTINGS = "/settings";
 
 export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
@@ -29,7 +29,7 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
   useEffect(() => {
     api<{ home: HomeAccess }>("/api/v1/connection/home")
       .then((result) => setHome(result.home))
-      .catch((caught) => setError(apiErrorNotice(caught, "Could not load home access.")));
+      .catch((caught) => setError(apiErrorNotice(caught, "Could not load in-home access.")));
   }, []);
 
   async function save(url: string | null) {
@@ -59,7 +59,7 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
     <section data-testid="home-access" className="overflow-hidden rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]">
       <div className="flex flex-wrap items-center gap-3 border-b border-[var(--ff-hairline-card)] px-[18px] py-[15px]">
         <div className="min-w-[200px] flex-1">
-          <div className="text-[14px] font-semibold">Home access</div>
+          <div className="text-[14px] font-semibold">In-home access</div>
           <div className="mt-0.5 text-[14px] text-[var(--ff-ink-2)]">Where FamilyFi is on your home network. You open it here at home, and AI agents and Home Assistant connect here.</div>
         </div>
         <span className="text-[14px] font-semibold text-[var(--ff-on-ink)]">Always on</span>

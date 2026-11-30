@@ -7,9 +7,9 @@ import { readBody, withAdmin } from "@/server/guard";
 const Body = z.object({ url: z.string().max(2048).nullable() }).strict();
 
 /**
- * Home access: where FamilyFi is on the home network, apart from Remote access, the outside route.
+ * In-home access: where FamilyFi is on the home network, apart from Remote access, the outside route.
  * Agents pair here, so it must not sit behind a sign-in page. `current` is the address this request
- * reached FamilyFi at, which Home access suggests when nothing is saved and it is `private`.
+ * reached FamilyFi at, which In-home access suggests when nothing is saved and it is `private`.
  */
 function home(request: Request, url: string | null) {
   const current = requestOrigin(request);

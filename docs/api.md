@@ -185,7 +185,7 @@ both. To tell which house a device is at, each server describes itself: `GET /ap
 answers `house` with the household `timezone`, its `area` (a circle, `latitude`, `longitude` and
 `radiusMeters` from 100 to 5000, or null until an administrator sets one with
 `PUT /api/v1/settings/household`), its `wifiNames` (the enabled Wi-Fi networks the last network
-checkup read from UniFi, empty until it has), `subnets` (its networks' IPv4 ranges, which Checkup also reads), and `homeUrl`, its [Home access](#agents) address
+checkup read from UniFi, empty until it has), `subnets` (its networks' IPv4 ranges, which Checkup also reads), and `homeUrl`, its [In-home access](#agents) address
 or null. A device's own location never leaves it. `GET /api/v1/connection` serves an
 administrator's devices and FamilyFi Me, never an agent, and `GET /settings/household` returns `area`,
 `wifiNames` and `consoleArea` only to a browser and the full app. A household export carries the area.

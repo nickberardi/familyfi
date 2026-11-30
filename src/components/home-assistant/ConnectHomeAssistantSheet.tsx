@@ -24,7 +24,7 @@ export function ConnectHomeAssistantSheet({ onClose, onConnected }: { onClose: (
     onClaimed: onConnected,
   });
 
-  // Home access says whether there is an address Home Assistant can reach without a sign-in page.
+  // In-home access says whether there is an address Home Assistant can reach without a sign-in page.
   const [home, setHome] = useState<HomeAccess | null>(null);
   useEffect(() => {
     api<{ home: HomeAccess }>("/api/v1/connection/home")
@@ -32,8 +32,8 @@ export function ConnectHomeAssistantSheet({ onClose, onConnected }: { onClose: (
       .catch(() => setHome(null));
   }, []);
   const unsafe = home !== null && homeAddress(home) === null;
-  // Home access is edited in Settings › Household.
-  const homeLink = <span className="font-semibold">Settings › Household › Home access</span>;
+  // In-home access is edited in Settings › Household.
+  const homeLink = <span className="font-semibold">Settings › Household › In-home access</span>;
   const warning = unsafe ? (
     <p data-testid="ha-home-warning" role="status" className="rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 text-[14px]">
       <span className="font-semibold">Set your home network address.</span> This page isn&rsquo;t on your home network, so Home Assistant may not

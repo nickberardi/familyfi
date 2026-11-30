@@ -2938,7 +2938,7 @@ paths:
       tags: [Connection]
       summary: Where FamilyFi is on the home network
       description: |
-        Home access: the inside address, kept apart from the route remote access publishes. It is
+        In-home access: the inside address, kept apart from the route remote access publishes. It is
         always on. Agents pair at the saved address; without one they pair at the address their
         code was made at, which the web app suggests only when `current.private` is true.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
@@ -4094,7 +4094,7 @@ components:
               type: object
               additionalProperties: false
               required: [url, private]
-              description: The address this request reached FamilyFi at, which Home access suggests when nothing is saved and it is private.
+              description: The address this request reached FamilyFi at, which In-home access suggests when nothing is saved and it is private.
               properties:
                 url: { type: string, format: uri }
                 private:
@@ -4407,7 +4407,7 @@ components:
             within API 2.2.0.
         homeUrl:
           type: [string, "null"]
-          description: Home access, where FamilyFi is on the home network; null when none is saved.
+          description: In-home access, where FamilyFi is on the home network; null when none is saved.
     ConnectionUnifiStatus:
       type: object
       additionalProperties: false

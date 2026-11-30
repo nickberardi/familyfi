@@ -17,7 +17,7 @@ import { usePairDevice } from "@/ui/use-pair-device";
 const CARD = "overflow-hidden rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]";
 
 /**
- * Pairing › Pair Agent, on the web only: Connect an agent in the header, Home access (where agents on
+ * Pairing › Pair Agent, on the web only: Connect an agent in the header, In-home access (where agents on
  * a home computer connect), and the agents connected, which Pair Device leaves out. `connect` opens
  * Connect an agent once, from a link (`pairConnectLink`); closing it takes the parameter off the address.
  */
