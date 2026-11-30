@@ -6,6 +6,7 @@ import {
   checkupMessage,
   checkupSummary,
   dismissalHolds,
+  dismissedSubjects,
   driftRows,
   isPrivateMac,
   knownCheckupMessage,
@@ -64,7 +65,7 @@ const wifi = (over: Partial<CheckupWifi> & Pick<CheckupWifi, "id" | "name">): Ch
 });
 
 const phone = device({ mac: "06:00:00:00:0a:01", hostname: "Sam's iPhone" });
-const sonos = (n: number, connectionType: string, networkId = LAN) =>
+const sonos = (n: number, connectionType: string | null, networkId = LAN) =>
   device({ mac: `02:00:00:00:0b:0${n}`, hostname: `Room ${n}`, manufacturer: "Sonos, Inc.", connectionType, networkId, groupKind: "things" });
 
 const inputs = (over: Partial<CheckupInputs> = {}): CheckupInputs => ({
@@ -184,6 +185,14 @@ describe("network checkup", () => {
     // A wired speaker now on Wi-Fi, or a speaker the note never named, is a change.
     expect(dismissalHolds("sonos_mixed", intended, subject([sonos(1, "wired"), sonos(2, "wireless"), sonos(3, "wireless")]))).toBe(false);
     expect(dismissalHolds("sonos_mixed", intended, subject([sonos(1, "wired"), sonos(3, "wireless"), sonos(5, "wireless")]))).toBe(false);
+    // Marked intended while a speaker was asleep: it waking up, on either side, is no change.
+    const atNight = subject([sonos(1, "wired"), sonos(3, "wireless"), sonos(4, null)]);
+    expect(dismissalHolds("sonos_mixed", atNight, subject([sonos(1, "wired"), sonos(3, "wireless"), sonos(4, "wireless")]))).toBe(true);
+    expect(dismissalHolds("sonos_mixed", atNight, subject([sonos(1, "wired"), sonos(3, "wireless"), sonos(5, "wireless")]))).toBe(false);
+    // Marked intended again: what was accepted before stays accepted.
+    const again = dismissedSubjects("sonos_mixed", intended, subject([sonos(1, "wired"), sonos(2, "wired"), sonos(3, "wireless"), sonos(5, "wireless")]));
+    expect(dismissalHolds("sonos_mixed", again, subject([sonos(1, "wired"), sonos(4, "wireless"), sonos(5, "wireless")]))).toBe(true);
+    expect(dismissedSubjects("dns_override", "1.1.1.1", "8.8.8.8")).toBe("8.8.8.8");
     // Every list check the same: fewer is no change, anything new is.
     expect(dismissalHolds("private_addresses", "a,b", "a")).toBe(true);
     expect(dismissalHolds("private_addresses", "a,b", "a,c")).toBe(false);

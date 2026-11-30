@@ -4,6 +4,7 @@ import {
   CHECKUP_CHECKS,
   checkupMessage,
   dismissalHolds,
+  dismissedSubjects,
   gatewayDriftFindings,
   knownCheck,
   openProblemCount,
@@ -237,6 +238,7 @@ export async function recordDriftFindings(now = new Date()): Promise<void> {
     const appeared = await prisma().$transaction(async (tx) => {
       const stored = await storedFindings(tx, { check: "gateway_drift" });
       const appeared = await upsertFindings(tx, findings, stored, now);
+      // Gone, dismissed or not: a drift note's subject is when it was seen, so one coming back is always new.
       await tx.checkupFinding.deleteMany({ where: { check: "gateway_drift", key: { notIn: findings.map((finding) => finding.key) } } });
       return appeared;
     });
@@ -414,7 +416,9 @@ export async function setFindingDismissed(key: string, value: boolean): Promise<
   if (!row || row.goneAt) return false;
   await prisma().checkupFinding.update({
     where: { key },
-    data: value ? { dismissedAt: new Date(), dismissedSubject: row.subject } : { dismissedAt: null, dismissedSubject: null },
+    data: value
+      ? { dismissedAt: new Date(), dismissedSubject: dismissedSubjects(row.check, row.dismissedAt ? row.dismissedSubject : null, row.subject) }
+      : { dismissedAt: null, dismissedSubject: null },
   });
   return true;
 }

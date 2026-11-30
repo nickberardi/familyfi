@@ -181,7 +181,7 @@ describe("network checkup", () => {
     expect(await sonosMixed()).toMatchObject({ dismissed: true });
     expect((await sonosMixed())?.details.devices?.map((device) => device.name)).not.toContain("Kitchen Sonos Era 100");
 
-    // Both go: no speaker on Wi-Fi, so no note. Back again, it is still marked intended, and nobody is told.
+    // Both go: no speaker on Wi-Fi, so no note. Back again, it is still marked intended.
     away(bedroom);
     await runReconcileOnce();
     await checkNow();
@@ -199,6 +199,36 @@ describe("network checkup", () => {
     await runReconcileOnce();
     await checkNow();
     expect(await sonosMixed()).toMatchObject({ dismissed: false });
+  });
+
+  it("keeps the Sonos note marked intended at night when a sleeping speaker wakes, and after it is marked again", async () => {
+    const listed = (name: string) => client.state.clients.find((row) => row.name === name)!;
+    const kitchen = listed("Kitchen Sonos Era 100");
+    await runReconcileOnce();
+    client.state.clients.splice(client.state.clients.indexOf(kitchen), 1);
+    await runReconcileOnce();
+    await checkNow();
+    expect((await dismiss("sonos_mixed", true)).status).toBe(200);
+    client.state.clients.push(kitchen);
+    await runReconcileOnce();
+    await checkNow();
+    const sonosMixed = async () => (await checkup()).findings.find((finding) => finding.id === "sonos_mixed");
+    expect(await sonosMixed()).toMatchObject({ dismissed: true });
+    expect((await sonosMixed())?.details.devices?.map((device) => device.name)).toContain("Kitchen Sonos Era 100");
+
+    // A new speaker: shown, and marked intended again while the kitchen one sleeps; it waking stays covered.
+    client.state.clients.push({ ...kitchen, id: "44444444-4444-4444-8444-000000000998", name: "Office Sonos Roam", macAddress: "5c:aa:fd:00:0f:02", ipAddress: "192.0.2.198" });
+    await runReconcileOnce();
+    await checkNow();
+    expect(await sonosMixed()).toMatchObject({ dismissed: false });
+    client.state.clients.splice(client.state.clients.indexOf(kitchen), 1);
+    await runReconcileOnce();
+    await checkNow();
+    expect((await dismiss("sonos_mixed", true)).status).toBe(200);
+    client.state.clients.push(kitchen);
+    await runReconcileOnce();
+    await checkNow();
+    expect(await sonosMixed()).toMatchObject({ dismissed: true });
   });
 
   it("keeps the Wi-Fi findings, and passes neither, when Wi-Fi cannot be read", async () => {
