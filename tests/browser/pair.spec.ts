@@ -986,3 +986,66 @@ test("In-home access warns, and agent codes are still issued, when FamilyFi was 
   await expect(page.getByTestId("agent-prompt")).toContainText("pairing code is");
   await expect(page.getByTestId("agent-home-warning")).toBeVisible();
 });
+
+test("narrows paired devices by person and by access, the Rules page's way", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page, "nick");
+  const now = Date.now();
+  const device = (id: string, displayName: string, clientType: string, scope: string, actsAs: string) => ({
+    id,
+    displayName,
+    clientType,
+    scope,
+    actsAs: { username: actsAs.toLowerCase(), displayName: actsAs },
+    parentDeviceId: null,
+    enrolledAt: new Date(now - 3 * 86_400_000).toISOString(),
+    lastSeenAt: new Date(now - 10 * 60_000).toISOString(),
+    revokedAt: null,
+    pairedVia: null,
+    edgeTokens: [],
+    sessions: [{ id: `s-${id}`, username: actsAs.toLowerCase(), expiresAt: new Date(now + 80 * 86_400_000).toISOString(), createdAt: new Date(now).toISOString() }],
+  });
+  // Pairing another administrator's phone needs a second administrator, so the list carries these as FamilyFi sends them.
+  const devices = [
+    device("filter-phone", "Kitchen iPhone", "app", "app:full", "Nick"),
+    device("filter-watch", "Kitchen Watch", "app-watch", "app:rulesOnly", "Nick"),
+    device("filter-ipad", "Studio iPad", "app", "app:full", "Melinda"),
+    device("filter-agent", "Claude", "agent", "agent:readOnly", "Melinda"),
+    { ...device("filter-old", "Old iPad", "app", "app:full", "Melinda"), revokedAt: new Date(now - 86_400_000).toISOString() },
+  ];
+  await page.route(/\/api\/v1\/paired\/devices(\?.*)?$/, (route) => (route.request().method() === "GET" ? route.fulfill({ json: { devices } }) : route.fallback()));
+  await page.goto("/pair");
+  const card = page.getByTestId("paired-devices");
+  const names = async () => (await card.getByTestId("phone-row").allTextContents()).map((row) => devices.find((item) => row.startsWith(item.displayName))?.displayName);
+  // The agent is Pair Agent's, so neither its row nor its Read only access is here.
+  await expect(card.getByTestId("phone-row")).toHaveCount(3);
+  await expect(page.getByRole("group", { name: "Show devices for" }).getByRole("button")).toHaveText(["Everyone", "Melinda", "Nick"]);
+  await expect(page.getByRole("group", { name: "Show devices with" }).getByRole("button")).toHaveText(["Any access", "Full access", "Rules only"]);
+  await shot(page, "device-filters");
+
+  await page.getByTestId("device-person-account:melinda").click();
+  await expect(page.getByTestId("device-person-account:melinda")).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByTestId("phone-row")).toHaveCount(1);
+  expect(await names()).toEqual(["Studio iPad"]);
+
+  // On the web, Remove all revoked removes only the revoked devices shown, so it stays while the chips narrow the list.
+  await card.getByRole("button", { name: "Show revoked (1)" }).click();
+  await expect(card.getByTestId("phones-remove-revoked")).toBeVisible();
+  await card.getByRole("button", { name: "Hide revoked (1)" }).click();
+
+  await page.getByTestId("device-access-Full access").click();
+  await expect(card.getByTestId("phone-row")).toHaveCount(1);
+  expect(await names()).toEqual(["Studio iPad"]);
+  await shot(page, "device-filters-narrowed");
+
+  await page.getByTestId("device-access-Rules only").click();
+  await expect(card.getByTestId("phone-row")).toHaveCount(0);
+  await expect(card).toContainText("No paired devices match these filters.");
+
+  await page.getByTestId("device-person-all").click();
+  await expect(card.getByTestId("phone-row")).toHaveCount(1);
+  expect(await names()).toEqual(["Kitchen Watch"]);
+
+  await page.getByTestId("device-access-all").click();
+  await card.getByRole("button", { name: "Show revoked (1)" }).click();
+  await expect(card.getByTestId("phones-remove-revoked")).toBeVisible();
+});

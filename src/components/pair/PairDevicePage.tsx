@@ -16,6 +16,7 @@ import { PAIR_COPY, type AppStore, type PairConnectFlow, pairDeviceList, removeA
 import type { PairedPhone } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
 import { CardMenuButton } from "@/ui/CardActions";
+import { DeviceFilters, useDeviceFilter } from "@/ui/DeviceFilters";
 import { PairedDevicesCard } from "@/ui/PairedDevices";
 import { usePairDevice } from "@/ui/use-pair-device";
 
@@ -39,6 +40,7 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
   const [replacing, setReplacing] = useState<PairedPhone | null>(null);
   const [connectingHomeAssistant, setConnectingHomeAssistant] = useState(connect === "home-assistant");
   const [linked, setLinked] = useState(connect);
+  const devices = useDeviceFilter(pairDeviceList(phones, { agents: false }));
   // Once Home Assistant is signed in, its card says so instead of how to add it.
   const homeAssistantConnected = phones.some((device) => device.clientType === "home-assistant" && !device.revokedAt);
   // A link to Pair a device opens it once remote access lets it.
@@ -110,9 +112,12 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
 
         <RemoteAccessCard tunnel={tunnel} routes={routes} phones={remote} pairedThrough={pairedThrough} onTunnel={setTunnel} onChange={load} />
 
+        <DeviceFilters choices={devices.choices} filter={devices.filter} onChange={devices.setFilter} />
+
         <PairedDevicesCard
           list="devices"
           phones={phones}
+          filter={devices.matches}
           canPair={canPair}
           onRevoke={async (phone) => {
             if (!(await askConfirm({ ...revokeConfirm(phone), destructive: true }))) return;
@@ -126,10 +131,10 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
             if (!(await askConfirm({ ...removeConfirm(phone), destructive: true }))) return;
             void run(() => removePhone(request, phone));
           }}
-          onRemoveAllRevoked={async (count) => {
+          onRemoveAllRevoked={async (count, shown) => {
             if (!(await askConfirm({ ...removeAllConfirm(count), destructive: true }))) return;
             // Only the revoked devices listed here: revoked agents are Pair Agent's to remove.
-            void run(() => removeEachRevoked(request, pairDeviceList(phones, { agents: false })));
+            void run(() => removeEachRevoked(request, shown));
           }}
         />
       </div>

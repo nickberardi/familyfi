@@ -5,34 +5,19 @@ import { StyleSheet, Text, View } from "react-native";
 import { RULES_COPY as COPY, noRulesFor, rulesScopeHref, unruledLine } from "@/lib/rule-list";
 import type { Group } from "@/lib/types";
 
+import { FilterChips } from "./FilterChips";
 import { useUI } from "./UIContext";
 
 /** The groups some rule covers, to narrow the list to one; "All" shows every rule. */
 export function RuleScopeChips({ chips, scopedId }: { chips: Pick<Group, "id" | "name">[]; scopedId: string | null }) {
-  const ui = useUI();
   return (
-    <View role="navigation" aria-label={COPY.scopeLabel} style={styles.chips}>
-      {[{ id: null, name: COPY.all }, ...chips].map((chip) => {
-        const on = scopedId === chip.id;
-        return (
-          <ui.Link key={chip.id ?? "all"} href={rulesScopeHref(chip.id)} current={on} testID={`rule-scope-${chip.id ?? "all"}`}>
-            <Text
-              style={[
-                styles.chip,
-                {
-                  fontFamily: ui.font,
-                  backgroundColor: ui.color(on ? "accent-fill" : "card"),
-                  color: ui.color(on ? "accent-hover" : "ink"),
-                  borderColor: ui.color(on ? "accent-line" : "hairline-card"),
-                },
-              ]}
-            >
-              {chip.name}
-            </Text>
-          </ui.Link>
-        );
-      })}
-    </View>
+    <FilterChips
+      label={COPY.scopeLabel}
+      chips={[{ id: null, label: COPY.all }, ...chips.map((chip) => ({ id: chip.id, label: chip.name }))]}
+      selected={scopedId}
+      hrefOf={rulesScopeHref}
+      testID="rule-scope"
+    />
   );
 }
 
@@ -71,8 +56,6 @@ export function RulesFootnote() {
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, fontSize: 14, lineHeight: 21, fontWeight: "600", overflow: "hidden" },
   card: { borderRadius: 12, borderWidth: 1, padding: 18 },
   noRules: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 },
   unruled: { flexDirection: "row", flexWrap: "wrap", columnGap: 4 },

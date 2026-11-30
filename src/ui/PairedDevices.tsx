@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { remoteStatus, routeTrust, transportLabel } from "@/lib/connection-routes";
-import { AGENT_PAGE_COPY, agentList, canRepair, isApp, isAppControls, mePhones, PAIR_COPY as COPY, pairDeviceList, PHONES_SHOWN, phoneLines, revokedToggleLabel, showAllLabel, splitPhones } from "@/lib/pair-device";
+import { AGENT_PAGE_COPY, agentList, canRepair, DEVICE_FILTER_COPY, isApp, isAppControls, mePhones, PAIR_COPY as COPY, pairDeviceList, PHONES_SHOWN, phoneLines, revokedToggleLabel, showAllLabel, splitPhones } from "@/lib/pair-device";
 import type { ConnectionRoute, PairedPhone, RemoteAccess } from "@/lib/types";
 
 import { Tag } from "./Tag";
@@ -119,9 +119,12 @@ export function PairedDevicesCard({
   onRemoveAllRevoked,
   disabled,
   list = "all",
+  filter,
 }: {
   phones: PairedPhone[];
   list?: "all" | "devices" | "agents";
+  /** The person and access chips' pick (`useDeviceFilter`); every device while unset. */
+  filter?: (phone: PairedPhone) => boolean;
   /** The paired device showing this card, which cannot re-pair itself mid-flow. */
   selfId?: string | null;
   /** No changes while the phone's view of the household is stale. */
@@ -131,15 +134,30 @@ export function PairedDevicesCard({
   onRevoke: (phone: PairedPhone) => void;
   onRepair: (phone: PairedPhone) => void;
   onRemove: (phone: PairedPhone) => void;
-  onRemoveAllRevoked: (count: number) => void;
+  /** `shown` is the revoked devices the list shows, the ones a page that lists only some removes. */
+  onRemoveAllRevoked: (count: number, shown: PairedPhone[]) => void;
 }) {
   const ui = useUI();
   const text = useText();
   const [showAll, setShowAll] = useState(false);
   const [showRevoked, setShowRevoked] = useState(false);
   const agents = list === "agents";
-  const { active, revoked } = splitPhones(agents ? agentList(phones) : pairDeviceList(phones, { agents: list === "all" }));
-  const empty = agents ? AGENT_PAGE_COPY.empty : !canPair ? (list === "devices" ? COPY.remoteFirstPhones : COPY.remoteFirst) : mePhones(phones).length ? COPY.noPhonesMeElsewhere : list === "devices" ? COPY.noPhonesNoAgents : COPY.noPhones;
+  const listed = agents ? agentList(phones) : pairDeviceList(phones, { agents: list === "all" });
+  const { active, revoked } = splitPhones(filter ? listed.filter(filter) : listed);
+  const empty =
+    filter && listed.some((phone) => !phone.revokedAt)
+      ? DEVICE_FILTER_COPY.noMatch
+      : agents
+        ? AGENT_PAGE_COPY.empty
+        : !canPair
+          ? list === "devices"
+            ? COPY.remoteFirstPhones
+            : COPY.remoteFirst
+          : mePhones(phones).length
+            ? COPY.noPhonesMeElsewhere
+            : list === "devices"
+              ? COPY.noPhonesNoAgents
+              : COPY.noPhones;
   const nameOf = (id: string | null) => phones.find((phone) => phone.id === id)?.displayName ?? null;
   const repair = (phone: PairedPhone) => (canRepair(phone, { canPair, selfId }) ? () => onRepair(phone) : undefined);
   const rule = { borderTopWidth: 1, borderTopColor: ui.color("hairline") };
@@ -185,9 +203,13 @@ export function PairedDevicesCard({
                   onRemove={() => onRemove(phone)}
                 />
               ))}
-              <View style={[styles.listButton, rule]}>
-                <TextButton label={COPY.removeAllRevoked} token="danger" onPress={() => onRemoveAllRevoked(revoked.length)} disabled={disabled} testID="phones-remove-revoked" />
-              </View>
+              {/* The app's removes every revoked device in the household, so not while the chips hide some; the web's
+                  pages remove the ones shown (`removeEachRevoked`), so theirs stays. */}
+              {filter && list === "all" ? null : (
+                <View style={[styles.listButton, rule]}>
+                  <TextButton label={COPY.removeAllRevoked} token="danger" onPress={() => onRemoveAllRevoked(revoked.length, revoked)} disabled={disabled} testID="phones-remove-revoked" />
+                </View>
+              )}
             </>
           ) : null}
         </View>

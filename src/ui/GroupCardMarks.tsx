@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { MARK_ROW_GAP, MARK_ROW_PADDING, fitCardMarks, marksRoom, type CardMarks, type CategorySlotState } from "@/lib/category-marks";
+import { MARK_ROW_GAP, MARK_ROW_PADDING, fitCardMarks, marksRoom, ruleBlockingGroupNow, type CardMarks, type CategorySlotState } from "@/lib/category-marks";
 import type { InternetWindow } from "@/lib/rule-windows";
 import { appRulesForGroup, glyphForAppName, parentFacingRuleLabel, type Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
-import { appMarkState, ruleActivelyBlocking } from "@/lib/upstream";
+import { appMarkState } from "@/lib/upstream";
 
 import { AddAppMark, AppMark, CategoryMark, MoreMark, SectionLabel } from "./CategoryMarks";
 import { InternetMark } from "./InternetMark";
@@ -89,7 +89,7 @@ export function GroupCardMarks({
                   key={rule.id}
                   label={name}
                   glyph={glyphForAppName(name)}
-                  state={appMarkState(ruleActivelyBlocking(rule, timezone))}
+                  state={appMarkState(ruleBlockingGroupNow(rule, group.id, timezone, now))}
                   onPress={() => onApp(rule, name)}
                 />
               );

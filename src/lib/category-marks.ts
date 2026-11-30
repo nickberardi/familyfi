@@ -14,6 +14,7 @@ import {
   CURATED_CATEGORY_SLOTS,
   categoryRuleForSlot,
   categoryRulesForSlot,
+  parentFacingRuleLabel,
   ruleLiftedForGroup,
   rulePaused,
   type CuratedCategorySlot,
@@ -51,6 +52,14 @@ export type CategorySlotState = {
   state: CategoryMarkState;
 };
 
+/**
+ * Whether a category or app rule blocks the group at this moment: on, in one of its windows, and
+ * neither paused for everyone nor lifted for this group. A category mark and an app mark both read it.
+ */
+export function ruleBlockingGroupNow(rule: Rule, groupId: string, timezone: string, now: Date = new Date()): boolean {
+  return !rulePaused(rule, now) && !ruleLiftedForGroup(rule, groupId, now) && ruleActivelyBlocking(rule, timezone, now);
+}
+
 /** Every household category: the ones UniFi can block first, then the rest as listed. */
 export function categorySlotStates(
   group: Group,
@@ -75,9 +84,7 @@ export function categorySlotStates(
     // mark then stands for that rule.
     const check = upstream ? effectiveCheck(upstream.checks, group) : null;
     const blocker = slot
-      ? categoryRulesForSlot(rules, group.id, slot.categoryId).find(
-          (candidate) => !rulePaused(candidate, now) && !ruleLiftedForGroup(candidate, group.id, now) && ruleActivelyBlocking(candidate, timezone, now),
-        )
+      ? categoryRulesForSlot(rules, group.id, slot.categoryId).find((candidate) => ruleBlockingGroupNow(candidate, group.id, timezone, now))
       : undefined;
     const rule = blocker ?? (slot ? categoryRuleForSlot(rules, group.id, slot.categoryId) : undefined);
     const blocking = blocker !== undefined;
@@ -111,7 +118,18 @@ export type CategorySheetState =
       /** Whether the rule is blocking at this moment, not merely switched on. */
       activelyBlocking: boolean;
     }
-  | { kind: "app"; name: string; rule: Rule };
+  | {
+      kind: "app";
+      name: string;
+      rule: Rule;
+      /** Whether the rule blocks this group at this moment (`ruleBlockingGroupNow`); without it the sheet goes by its switch. */
+      activelyBlocking?: boolean;
+    };
+
+/** The sheet an app rule's mark opens: the app it blocks, and whether the rule blocks the group now. */
+export function appSheet(group: Pick<Group, "id">, rule: Rule, catalogNames: Map<string, string>, timezone: string, now: Date = new Date()): CategorySheetState {
+  return { kind: "app", name: parentFacingRuleLabel(rule, catalogNames), rule, activelyBlocking: ruleBlockingGroupNow(rule, group.id, timezone, now) };
+}
 
 /** The sheet a category's mark opens. */
 export function categorySheet(item: CategorySlotState): CategorySheetState {

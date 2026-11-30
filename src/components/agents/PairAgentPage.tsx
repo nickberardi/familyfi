@@ -11,6 +11,7 @@ import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
 import { AGENT_PAGE_COPY as COPY, PAIR_COPY, agentList, removeConfirm, removeEachRevoked, removePhone, revokeConfirm, revokePhone } from "@/lib/pair-device";
 import { Alert } from "@/ui/Alert";
+import { DeviceFilters, useDeviceFilter } from "@/ui/DeviceFilters";
 import { PairedDevicesCard } from "@/ui/PairedDevices";
 import { usePairDevice } from "@/ui/use-pair-device";
 
@@ -26,6 +27,8 @@ export function PairAgentPage({ connect = false }: { connect?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const [connecting, setConnecting] = useState(connect);
+  // Whose agents, and what they may do: the chips Pair Device and the Rules page use.
+  const agents = useDeviceFilter(agentList(phones));
 
   if (forbidden) {
     return (
@@ -60,9 +63,12 @@ export function PairAgentPage({ connect = false }: { connect?: boolean }) {
 
         <AssistantAccessCard />
 
+        <DeviceFilters choices={agents.choices} filter={agents.filter} onChange={agents.setFilter} />
+
         <PairedDevicesCard
           list="agents"
           phones={phones}
+          filter={agents.matches}
           canPair
           onRevoke={async (agent) => {
             if (!(await askConfirm({ ...revokeConfirm(agent), destructive: true }))) return;
@@ -74,9 +80,9 @@ export function PairAgentPage({ connect = false }: { connect?: boolean }) {
             if (!(await askConfirm({ ...removeConfirm(agent), destructive: true }))) return;
             void run(() => removePhone(request, agent));
           }}
-          onRemoveAllRevoked={async (count) => {
+          onRemoveAllRevoked={async (count, shown) => {
             if (!(await askConfirm({ ...COPY.removeAllConfirm(count), destructive: true }))) return;
-            void run(() => removeEachRevoked(request, agentList(phones)));
+            void run(() => removeEachRevoked(request, shown));
           }}
         />
       </div>
