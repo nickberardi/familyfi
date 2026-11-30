@@ -168,18 +168,19 @@ else
 fi
 # One line at the end of the notes, so they open with what changed; release.yml writes it the same way.
 footer="Image: \`$image_ref\` (linux/amd64 and linux/arm64)."
+gap=$'\n\n'
 strip() { sed -e '/^Image: `ghcr\.io\//d' -e '/^Licensed under the Business Source License/d' | sed '/./,$!d'; }
 
 # The GitHub Release step, always a Pre-release. Creating it creates the tag at HEAD.
 if ((force)) && gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
   # Name the rebuilt image, keeping the rest of the notes.
   rest=$(gh release view "$tag" --repo "$repo" --json body --jq .body | strip)
-  gh release edit "$tag" --repo "$repo" --notes "${rest:+$rest$'\n\n'}$footer" >/dev/null
+  gh release edit "$tag" --repo "$repo" --notes "${rest:+$rest$gap}$footer" >/dev/null
   echo "published $image_ref; GitHub Release $tag now names it"
   exit 0
 fi
 echo "==> GitHub Release $tag"
 generated=$(gh api "repos/$repo/releases/generate-notes" -f tag_name="$tag" -f target_commitish="$sha" --jq .body)
-gh release create "$tag" --repo "$repo" --target "$sha" --title "$tag" --prerelease --notes "${generated:+$generated$'\n\n'}$footer"
+gh release create "$tag" --repo "$repo" --target "$sha" --title "$tag" --prerelease --notes "${generated:+$generated$gap}$footer"
 git fetch --quiet origin "refs/tags/$tag:refs/tags/$tag"
 echo "published $tag: $image_ref"

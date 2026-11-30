@@ -360,7 +360,7 @@ describe("the :next and :latest tracks", () => {
       expect(text, file).toContain("generate-notes");
     }
     expect(read(".github/workflows/release.yml")).toContain('"$body$footer"');
-    expect(read("scripts/release.sh")).toMatch(/--notes "\$\{(rest|generated):\+\$\1\$'\\n\\n'\}\$footer"/);
+    expect(read("scripts/release.sh")).toMatch(/--notes "\$\{(rest|generated):\+\$\1\$gap\}\$footer"/);
   });
 
   it("publishes a build by its digest, tagging nothing but :next", () => {
