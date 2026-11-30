@@ -35,9 +35,9 @@ git show "$base:$spec" > "$work/base-openapi.yaml"
 {
   echo "### OpenAPI changed"
   echo
-  echo "Open an issue in \`familyfi-mobile\` for the companion app to adopt this contract change."
+  echo "Open a re-pin pull request in \`familyfi-mobile\` that adopts this contract change (AGENTS.md, OpenAPI consumer coordination)."
 } >> "$summary"
-echo "$spec changed: open an issue in familyfi-mobile for the companion app to adopt it."
+echo "$spec changed: open a re-pin pull request in familyfi-mobile that adopts it."
 
 if sh scripts/ci/oasdiff.sh breaking "$work/base-openapi.yaml" "$spec" --fail-on ERR; then
   echo "No breaking changes against $base_ref."
