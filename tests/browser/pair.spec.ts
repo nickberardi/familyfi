@@ -917,3 +917,55 @@ test("Home access warns, and agent codes are still issued, when FamilyFi was ope
   await expect(page.getByTestId("agent-prompt")).toContainText("pairing code is");
   await expect(page.getByTestId("agent-home-warning")).toBeVisible();
 });
+
+test("narrows paired devices by person and by access, the Rules page's way", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page, "nick");
+  const now = Date.now();
+  const device = (id: string, displayName: string, clientType: string, scope: string, actsAs: string) => ({
+    id,
+    displayName,
+    clientType,
+    scope,
+    actsAs: { username: actsAs.toLowerCase(), displayName: actsAs },
+    parentDeviceId: null,
+    enrolledAt: new Date(now - 3 * 86_400_000).toISOString(),
+    lastSeenAt: new Date(now - 10 * 60_000).toISOString(),
+    revokedAt: null,
+    pairedVia: null,
+    edgeTokens: [],
+    sessions: [{ id: `s-${id}`, username: actsAs.toLowerCase(), expiresAt: new Date(now + 80 * 86_400_000).toISOString(), createdAt: new Date(now).toISOString() }],
+  });
+  // Pairing another administrator's phone needs a second administrator, so the list carries these as FamilyFi sends them.
+  const devices = [
+    device("filter-phone", "Kitchen iPhone", "app", "app:full", "Nick"),
+    device("filter-watch", "Kitchen Watch", "app-watch", "app:rulesOnly", "Nick"),
+    device("filter-ipad", "Studio iPad", "app", "app:full", "Melinda"),
+    device("filter-agent", "Claude", "agent", "agent:readOnly", "Melinda"),
+  ];
+  await page.route(/\/api\/v1\/paired\/devices(\?.*)?$/, (route) => (route.request().method() === "GET" ? route.fulfill({ json: { devices } }) : route.fallback()));
+  await page.goto("/pair");
+  const card = page.getByTestId("paired-devices");
+  const names = async () => (await card.getByTestId("phone-row").allTextContents()).map((row) => devices.find((item) => row.startsWith(item.displayName))?.displayName);
+  await expect(card.getByTestId("phone-row")).toHaveCount(4);
+  await expect(page.getByRole("group", { name: "Show devices for" }).getByRole("button")).toHaveText(["Everyone", "Nick", "Melinda"]);
+  await expect(page.getByRole("group", { name: "Show devices with" }).getByRole("button")).toHaveText(["Any access", "Full access", "Rules only", "Read only"]);
+  await shot(page, "device-filters");
+
+  await page.getByTestId("device-person-Melinda").click();
+  await expect(page.getByTestId("device-person-Melinda")).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByTestId("phone-row")).toHaveCount(2);
+  expect(await names()).toEqual(["Studio iPad", "Claude"]);
+
+  await page.getByTestId("device-access-Full access").click();
+  await expect(card.getByTestId("phone-row")).toHaveCount(1);
+  expect(await names()).toEqual(["Studio iPad"]);
+  await shot(page, "device-filters-narrowed");
+
+  await page.getByTestId("device-access-Rules only").click();
+  await expect(card.getByTestId("phone-row")).toHaveCount(0);
+  await expect(card).toContainText("No paired devices match these filters.");
+
+  await page.getByTestId("device-person-all").click();
+  await expect(card.getByTestId("phone-row")).toHaveCount(1);
+  expect(await names()).toEqual(["Kitchen Watch"]);
+});

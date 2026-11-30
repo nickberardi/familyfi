@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { remoteStatus, routeTrust, transportLabel } from "@/lib/connection-routes";
-import { canRepair, isApp, isAppControls, mePhones, PAIR_COPY as COPY, pairDeviceList, PHONES_SHOWN, phoneLines, revokedToggleLabel, showAllLabel, splitPhones } from "@/lib/pair-device";
+import { canRepair, DEVICE_FILTER_COPY, isApp, isAppControls, mePhones, PAIR_COPY as COPY, pairDeviceList, PHONES_SHOWN, phoneLines, revokedToggleLabel, showAllLabel, splitPhones } from "@/lib/pair-device";
 import type { ConnectionRoute, PairedPhone, RemoteAccess } from "@/lib/types";
 
 import { Tag } from "./Tag";
@@ -117,8 +117,11 @@ export function PairedDevicesCard({
   onRemove,
   onRemoveAllRevoked,
   disabled,
+  filter,
 }: {
   phones: PairedPhone[];
+  /** The person and access chips' pick (`useDeviceFilter`); every device while unset. */
+  filter?: (phone: PairedPhone) => boolean;
   /** The paired device showing this card, which cannot re-pair itself mid-flow. */
   selfId?: string | null;
   /** No changes while the phone's view of the household is stale. */
@@ -134,7 +137,8 @@ export function PairedDevicesCard({
   const text = useText();
   const [showAll, setShowAll] = useState(false);
   const [showRevoked, setShowRevoked] = useState(false);
-  const { active, revoked } = splitPhones(pairDeviceList(phones));
+  const listed = pairDeviceList(phones);
+  const { active, revoked } = splitPhones(filter ? listed.filter(filter) : listed);
   const nameOf = (id: string | null) => phones.find((phone) => phone.id === id)?.displayName ?? null;
   const repair = (phone: PairedPhone) => (canRepair(phone, { canPair, selfId }) ? () => onRepair(phone) : undefined);
   const rule = { borderTopWidth: 1, borderTopColor: ui.color("hairline") };
@@ -146,7 +150,7 @@ export function PairedDevicesCard({
       </View>
       {active.length === 0 ? (
         <Text style={[text(14, 21, "muted"), styles.empty]}>
-          {!canPair ? COPY.remoteFirst : mePhones(phones).length ? COPY.noPhonesMeElsewhere : COPY.noPhones}
+          {filter && listed.some((phone) => !phone.revokedAt) ? DEVICE_FILTER_COPY.noMatch : !canPair ? COPY.remoteFirst : mePhones(phones).length ? COPY.noPhonesMeElsewhere : COPY.noPhones}
         </Text>
       ) : (
         (showAll ? active : active.slice(0, PHONES_SHOWN)).map((phone) => (

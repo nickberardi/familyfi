@@ -427,6 +427,37 @@ export function pairDeviceList(phones: readonly PairedPhone[]): PairedPhone[] {
   return phones.filter((phone) => !signsInForPerson(phone.clientType) || phone.revokedAt);
 }
 
+/** The two chip rows above a list of paired devices: whose they are, and what they may do. */
+export const DEVICE_FILTER_COPY = {
+  peopleLabel: "Show devices for",
+  everyone: "Everyone",
+  accessLabel: "Show devices with",
+  anyAccess: "Any access",
+  noMatch: "No paired devices match these filters.",
+} as const;
+
+/** A device's person: the adult whose account it acts as, or the person FamilyFi Me signs in for. */
+export function devicePerson(phone: Pick<PairedPhone, "actsAs" | "person">): string | null {
+  return phone.actsAs?.displayName ?? phone.person?.name ?? null;
+}
+
+export type DeviceFilter = { person: string | null; access: string | null };
+
+/**
+ * The people and access levels a list of paired devices has, each in the order first seen (the
+ * list is most recently seen first). A row with one value narrows nothing, so it comes back empty.
+ */
+export function deviceFilterChoices(phones: readonly PairedPhone[]): { people: string[]; access: string[] } {
+  const people = [...new Set(phones.map(devicePerson).filter((name): name is string => Boolean(name)))];
+  const access = [...new Set(phones.map((phone) => scopeLabel(phone.scope)))];
+  return { people: people.length > 1 ? people : [], access: access.length > 1 ? access : [] };
+}
+
+/** Whether a device shows under the chips picked; null in either row is everyone, or any access. */
+export function matchesDeviceFilter(phone: PairedPhone, filter: DeviceFilter): boolean {
+  return (filter.person === null || devicePerson(phone) === filter.person) && (filter.access === null || scopeLabel(phone.scope) === filter.access);
+}
+
 /** System › Pair FamilyFi Me: getting FamilyFi Me, the phones paired with it, asking for more time, and the Things it shows. */
 export const ME_PAGE_COPY = {
   title: PAIR_COPY.pairMe,

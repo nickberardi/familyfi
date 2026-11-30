@@ -13,10 +13,11 @@ import { RemoteAccessCard } from "@/components/pair/RemoteAccessCard";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
 import { HOME_ASSISTANT_GUIDE_COPY, HOME_ASSISTANT_STORES, type HomeAssistantSetupKind } from "@/lib/home-assistant";
-import { PAIR_COPY, type AppStore, type PairConnectFlow, removeAllConfirm, removeConfirm, removePhone, removeRevokedPhones, revokeConfirm, revokePhone } from "@/lib/pair-device";
+import { PAIR_COPY, type AppStore, type PairConnectFlow, pairDeviceList, removeAllConfirm, removeConfirm, removePhone, removeRevokedPhones, revokeConfirm, revokePhone } from "@/lib/pair-device";
 import type { PairedPhone } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
 import { CardMenuButton } from "@/ui/CardActions";
+import { DeviceFilters, useDeviceFilter } from "@/ui/DeviceFilters";
 import { PairedDevicesCard } from "@/ui/PairedDevices";
 import { usePairDevice } from "@/ui/use-pair-device";
 
@@ -39,6 +40,7 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
   const [connecting, setConnecting] = useState(connect === "agent");
   const [connectingHomeAssistant, setConnectingHomeAssistant] = useState(connect === "home-assistant");
   const [linked, setLinked] = useState(connect);
+  const devices = useDeviceFilter(pairDeviceList(phones));
   // Once Home Assistant is signed in, its card says so instead of how to add it.
   const homeAssistantConnected = phones.some((device) => device.clientType === "home-assistant" && !device.revokedAt);
   // A link to Pair a device opens it once remote access lets it.
@@ -111,8 +113,11 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
 
         <RemoteAccessCard tunnel={tunnel} routes={routes} phones={remote} pairedThrough={pairedThrough} onTunnel={setTunnel} onChange={load} />
 
+        <DeviceFilters choices={devices.choices} filter={devices.filter} onChange={devices.setFilter} />
+
         <PairedDevicesCard
           phones={phones}
+          filter={devices.matches}
           canPair={canPair}
           onRevoke={async (phone) => {
             if (!(await askConfirm({ ...revokeConfirm(phone), destructive: true }))) return;

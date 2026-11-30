@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { groupEditDraft } from "@/lib/group-form";
 import { updateGroup } from "@/lib/group-writes";
 import type { HouseholdStore } from "@/lib/household-store";
-import { CHILD_PHONES_COPY, ME_PAGE_COPY as COPY, mePhones } from "@/lib/pair-device";
+import { CHILD_PHONES_COPY, DEVICE_FILTER_COPY, ME_PAGE_COPY as COPY, mePhones } from "@/lib/pair-device";
 import type { Group, PairedPhone } from "@/lib/types";
 
 import { Alert } from "./Alert";
@@ -43,8 +43,11 @@ export function MePhonesCard({
   onRevoke,
   onRetry,
   disabled,
+  filter,
 }: {
   phones: readonly PairedPhone[];
+  /** The person and access chips' pick (`useDeviceFilter`); every phone while unset. */
+  filter?: (phone: PairedPhone) => boolean;
   canPair: boolean;
   status: "loading" | "failed" | "ready";
   onRevoke: (phone: PairedPhone) => void;
@@ -53,7 +56,8 @@ export function MePhonesCard({
 }) {
   const ui = useUI();
   const text = useText();
-  const paired = mePhones(phones);
+  const all = mePhones(phones);
+  const paired = filter ? all.filter(filter) : all;
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="me-phones">
       <CardHead title={COPY.phones} sub={COPY.phonesSub} />
@@ -69,7 +73,7 @@ export function MePhonesCard({
         <>
           {/* Why Pair FamilyFi Me is off, with phones listed or not. */}
           {!canPair ? <Text style={[text(14, 21, "muted"), styles.empty]}>{CHILD_PHONES_COPY.remoteFirst}</Text> : null}
-          {paired.length === 0 ? <Text style={[text(14, 21, "muted"), styles.empty]}>{COPY.empty}</Text> : null}
+          {paired.length === 0 ? <Text style={[text(14, 21, "muted"), styles.empty]}>{all.length ? DEVICE_FILTER_COPY.noMatch : COPY.empty}</Text> : null}
           {paired.map((phone) => (
             <PairedPhoneRow
               key={phone.id}
