@@ -4942,6 +4942,36 @@ components:
                 `resumeRule`: the Block button default, `/groups/{id}/rules/{ruleId}/resume`.
             ruleId: { type: string, description: "For `resumeRule`." }
             name: { type: string, description: "For `resumeRule`: the rule's name." }
+        internet:
+          type: boolean
+          description: |
+            Whether all internet is off for the group now: it is paused, or one of its internet rules'
+            windows blocks it. Unlike `blocked`, it never follows the Block button default. Absent from
+            an older FamilyFi.
+        rules:
+          type: array
+          description: |
+            Each category, app or website rule covering the group, switched on or not, in the order
+            `GET /rules` lists them, so a client can show one entry per rule ("Streaming TV blocked")
+            apart from `internet`. Built-in rules are left out. Absent from an older FamilyFi.
+          items: { $ref: "#/components/schemas/GroupRuleStatus" }
+    GroupRuleStatus:
+      type: object
+      additionalProperties: false
+      required: [id, name, blocking]
+      description: One of the group's category, app or website rules, as its card status reads it now.
+      properties:
+        id: { type: string }
+        name: { type: string, description: "The rule's own name, never the categories in it." }
+        blocking:
+          type: boolean
+          description: |
+            Whether the rule blocks the group now: switched on, not paused or allowed for everyone,
+            not lifted for this group, and in one of its windows (an always-on rule always is).
+        until:
+          type: string
+          format: date-time
+          description: While `blocking`, when its windows end; absent when they never end, and while it does not block.
     GroupAsk:
       type: object
       additionalProperties: false

@@ -14,7 +14,9 @@
 //     the break, as semver allows for 0.y.z.
 //   - While the base branch's version has not been released (it is above the latest release
 //     tag's), a change may keep that version: it is then held to the same rule against the
-//     latest release instead, so the changes between two releases share one increase.
+//     latest release instead, so the changes between two releases share one increase. A tag
+//     whose GitHub release is a pre-release is not a release yet: 2.2 is worked on through
+//     pre-releases until it is promoted.
 //
 // Usage: node scripts/ci/check-openapi-version.mjs [base-ref]
 // Without a ref it fetches origin/$BASE_REF (default main), the way CI runs it.
@@ -167,18 +169,52 @@ function git(...args) {
   return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
 }
 
-/** The spec at the latest release tag (`vX.Y.Z`, no prerelease), or null when it cannot be read. */
-function latestReleaseSpec() {
+/**
+ * The latest release tag: the highest `vX.Y.Z` (no semver prerelease) whose GitHub release is not
+ * marked a pre-release. Null when there is none.
+ * @param {string[]} tags
+ * @param {Set<string>} preReleases tags whose GitHub release is a pre-release
+ */
+export function latestReleaseTag(tags, preReleases) {
+  const released = tags
+    .map((tag) => ({ tag, version: parseSemver(tag.slice(1)) }))
+    .filter((entry) => entry.tag.startsWith("v") && entry.version && !entry.version.prerelease.length && !preReleases.has(entry.tag))
+    .sort((a, b) => compareSemver(b.version, a.version));
+  return released[0]?.tag ?? null;
+}
+
+/** The repository's tags whose GitHub release is a pre-release; empty when GitHub can't be asked. */
+async function preReleaseTags() {
+  const repository = process.env.GITHUB_REPOSITORY || "nickberardi/familyfi";
+  const headers = { accept: "application/vnd.github+json" };
+  if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  try {
+    const url = `https://api.github.com/repos/${repository}/releases?per_page=100`;
+    let response = await fetch(url, { headers });
+    // The repository is public: a token GitHub refuses is no reason not to ask without one.
+    if (response.status === 401 && headers.authorization) {
+      delete headers.authorization;
+      response = await fetch(url, { headers });
+    }
+    if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+    const releases = /** @type {{ tag_name: string, prerelease: boolean }[]} */ (await response.json());
+    return new Set(releases.filter((release) => release.prerelease).map((release) => release.tag_name));
+  } catch (error) {
+    console.error(`Could not read which releases are pre-releases (${error instanceof Error ? error.message : error}); counting every tag as released.`);
+    return new Set();
+  }
+}
+
+/** The spec at the latest release tag (`latestReleaseTag`), or null when it cannot be read. */
+async function latestReleaseSpec() {
   try {
     const tags = execFileSync("git", ["ls-remote", "--tags", "--refs", "origin", "v*"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
       .split("\n")
       .map((line) => line.split("refs/tags/")[1])
-      .filter(Boolean)
-      .map((tag) => ({ tag, version: parseSemver(tag.slice(1)) }))
-      .filter((entry) => entry.version && !entry.version.prerelease.length)
-      .sort((a, b) => compareSemver(b.version, a.version));
-    if (!tags[0]) return null;
-    execFileSync("git", ["fetch", "--quiet", "--depth=1", "origin", `refs/tags/${tags[0].tag}`], { stdio: "ignore" });
+      .filter(Boolean);
+    const tag = latestReleaseTag(tags, await preReleaseTags());
+    if (!tag) return null;
+    execFileSync("git", ["fetch", "--quiet", "--depth=1", "origin", `refs/tags/${tag}`], { stdio: "ignore" });
     return YAML.parse(execFileSync("git", ["show", `FETCH_HEAD:${SPEC}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
   } catch (error) {
     console.error(`Could not read the latest release's ${SPEC} (${error instanceof Error ? error.message.split("\n")[0] : error}); measuring from the base branch only.`);
@@ -186,7 +222,7 @@ function latestReleaseSpec() {
   }
 }
 
-function main() {
+async function main() {
   let baseRef = process.argv[2];
   let baseName = baseRef;
   if (!baseRef) {
@@ -207,7 +243,7 @@ function main() {
     breakingApproved: process.env.BREAKING_API_APPROVED === "true",
   };
   let outcome = checkVersion(input);
-  if (!outcome.ok) outcome = checkUnreleased({ ...input, releaseSpec: latestReleaseSpec() }) ?? outcome;
+  if (!outcome.ok) outcome = checkUnreleased({ ...input, releaseSpec: await latestReleaseSpec() }) ?? outcome;
 
   if (outcome.change !== "none" && process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
@@ -241,5 +277,5 @@ function main() {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  process.exitCode = main();
+  process.exitCode = await main();
 }
