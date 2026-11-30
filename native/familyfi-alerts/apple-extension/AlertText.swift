@@ -16,7 +16,7 @@ enum AlertText {
       if let name, !name.isEmpty { return ("New device", "\(name) is waiting in Unassigned.") }
       return ("New device", "A new device is waiting in Unassigned.")
     case "ask.new":
-      let who = trimmed(data["n"]) ?? "Your child"
+      let who = trimmed(data["n"]) ?? "Someone"
       // On a shared Thing: what the child asked to use.
       let thing = trimmed(data["t"])
       let length = (data["m"] as? Int).flatMap { $0 > 0 ? minutesText($0) : nil }
@@ -37,11 +37,11 @@ enum AlertText {
     case "me.protection":
       let body = "Allow FamilyFi Me in Screen Time on that phone so it can block apps."
       if let phone = trimmed(data["p"]) { return ("Screen Time is off on \(phone)", body) }
-      return ("Screen Time is off on a child's phone", body)
+      return ("Screen Time is off on a FamilyFi Me phone", body)
     case "me.quiet":
       let body = "It hasn't reached FamilyFi for a day. It may be off or offline."
       if let phone = trimmed(data["p"]) { return ("\(phone) isn't checking in", body) }
-      return ("A child's phone isn't checking in", body)
+      return ("A FamilyFi Me phone isn't checking in", body)
     case "gateway.changed":
       if let rule = trimmed(data["r"]) { return ("Rule changed in UniFi", "Checkup shows what someone changed in \(rule).") }
       return ("Rule changed in UniFi", "Checkup shows what someone changed in one of your rules.")

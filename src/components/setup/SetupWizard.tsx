@@ -346,7 +346,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
             Add your household
           </h2>
           <p className={BODY}>
-            Adults can be made admins later in Settings. People set as Teen or Child get rules and schedules, and never sign
+            Adults can be made admins later in Settings. People set as Child or Teen get rules, and never sign
             in to FamilyFi.
           </p>
           {people.length ? (
@@ -410,7 +410,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
           <h2 id="setup-step-title" className={TITLE}>
             Suggested schedules
           </h2>
-          <p className={BODY}>Common starting points for teens and children. Turn on the ones that fit; you can adjust times later.</p>
+          <p className={BODY}>Common starting points for people set as Child or Teen. Turn on the ones that fit; you can adjust times later.</p>
           {hasKids ? (
             <div className={LIST}>
               {suggestions.map(({ item, applies, on }) => (
