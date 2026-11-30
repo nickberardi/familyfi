@@ -50,14 +50,14 @@ describe("alert copy", () => {
 
   it("says what changed in UniFi, what Checkup found and which FamilyFi is ready or installed", () => {
     expect(alertText("gateway.changed", { r: "Bedtime" })).toEqual({
-      title: "A rule was changed in UniFi",
-      body: "Someone changed Bedtime in the UniFi app. Open Checkup to see what changed.",
+      title: "Rule changed in UniFi",
+      body: "Checkup shows what someone changed in Bedtime.",
     });
-    expect(alertText("gateway.changed", {})?.body).toBe("Someone changed one of FamilyFi's rules in the UniFi app. Open Checkup to see what changed.");
+    expect(alertText("gateway.changed", {})?.body).toBe("Checkup shows what someone changed in one of your rules.");
     expect(alertText("checkup.problem", { n: 1 })).toEqual({ title: "Checkup found a problem", body: "Open Checkup to fix it." });
     expect(alertText("checkup.problem", { n: 2 })).toEqual({ title: "Checkup found 2 problems", body: "Open Checkup to fix them." });
     expect(alertText("update.ready", { v: "2.3.0" })).toEqual({ title: "FamilyFi update ready", body: "FamilyFi 2.3.0 is ready to install." });
-    expect(alertText("update.ready", {})?.body).toBe("A new FamilyFi is ready to install.");
+    expect(alertText("update.ready", {})?.body).toBe("A FamilyFi update is ready to install.");
     expect(alertText("update.installed", { v: "2.3.0" })).toEqual({ title: "FamilyFi updated", body: "FamilyFi is now on 2.3.0." });
     expect(alertText("update.installed", {})?.body).toBe("FamilyFi installed its update.");
   });

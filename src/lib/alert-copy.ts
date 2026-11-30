@@ -70,8 +70,8 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
     case "gateway.changed": {
       const rule = text((data as GatewayChangedData).r);
       return {
-        title: "A rule was changed in UniFi",
-        body: rule ? `Someone changed ${rule} in the UniFi app. Open Checkup to see what changed.` : "Someone changed one of FamilyFi's rules in the UniFi app. Open Checkup to see what changed.",
+        title: "Rule changed in UniFi",
+        body: rule ? `Checkup shows what someone changed in ${rule}.` : "Checkup shows what someone changed in one of your rules.",
       };
     }
     case "checkup.problem": {
@@ -82,7 +82,7 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
     }
     case "update.ready": {
       const version = text((data as UpdateData).v);
-      return { title: "FamilyFi update ready", body: version ? `FamilyFi ${version} is ready to install.` : "A new FamilyFi is ready to install." };
+      return { title: "FamilyFi update ready", body: version ? `FamilyFi ${version} is ready to install.` : "A FamilyFi update is ready to install." };
     }
     case "update.installed": {
       const version = text((data as UpdateData).v);
@@ -115,8 +115,8 @@ export const ALERT_KIND_LABELS: Record<string, string> = {
   "me.quiet": "Child's phone not checking in",
   "gateway.changed": "Rules changed in UniFi",
   "checkup.problem": "Checkup problems",
-  "update.ready": "FamilyFi updates ready",
-  "update.installed": "FamilyFi updated",
+  "update.ready": "FamilyFi update ready",
+  "update.installed": "FamilyFi update installed",
 };
 
 /** The Alerts card in Settings. */
@@ -124,7 +124,7 @@ export const ALERTS_CARD_COPY = {
   title: "Alerts",
   switchLabel: "Send alerts to the FamilyFi app",
   description:
-    "Tells the FamilyFi app on your devices about new devices in Unassigned, your gateway, Checkup, FamilyFi updates, and your children's asks and phones.",
+    "Tells the FamilyFi app on your devices about your children's asks and phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.",
   disclosureTitle: "What leaves your home",
   disclosure: [
     "Alerts go through FamilyFi's push relay, which hands them to Apple or Google.",
