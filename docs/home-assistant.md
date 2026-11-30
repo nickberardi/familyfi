@@ -15,8 +15,10 @@ how a household installs them and what they add. This page is FamilyFi's side.
   installer is set up, and installs an update ([API](api.md)). It is not an agent: it never speaks
   MCP, and it works on the home network only.
 - **The group card's status.** `GET /api/v1/groups?include=status` gives each group its card as
-  FamilyFi draws it ([group states](group-states.md)): badge, status line, the Blocked switch and
-  what Unblock does. The integration shows these as they are, so it carries no copy of FamilyFi's
+  FamilyFi draws it ([group states](group-states.md)): badge, status line, the Blocked switch,
+  what Unblock does, whether all internet is off, and each category, app or website rule covering
+  the group by its own name with whether it blocks now, so Home Assistant shows "Internet blocked"
+  apart from "Streaming TV blocked". The integration shows these as they are, so it carries no copy of FamilyFi's
   display rules. It needs API 2.2.0.
 - **Inside the app** (`FAMILYFI_HOME_ASSISTANT_APP=1`, set by the app's image, with Home
   Assistant's `SUPERVISOR_TOKEN`), `src/server/home-assistant-app.ts` announces FamilyFi to Home
