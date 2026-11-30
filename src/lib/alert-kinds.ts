@@ -85,7 +85,7 @@ export type UpdateData = { v?: string };
 
 /**
  * `ask.answered`, to FamilyFi Me on the phone that asked: a parent said yes (`a` `yes`) or not this
- * time (`no`). `b` the parent's name, `t` the Thing's name on a shared Thing. No length: a parent's
- * yes may give more or less than was asked, and the app shows until when.
+ * time (`no`). `b` the parent's name. Nothing of what was asked or for how long: a yes may lift one
+ * rule of several, for more or less than was asked, and the app shows it.
  */
-export type AskAnsweredData = { a: "yes" | "no"; b?: string; t?: string };
+export type AskAnsweredData = { a: "yes" | "no"; b?: string };

@@ -3,14 +3,17 @@ import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, 
 /**
  * The words of phone alerts and of the Alerts card. A push carries only codes (src/lib/alert-kinds.ts);
  * the phone writes the sentence from them, so the apps restate `alertText` in Swift and Kotlin and
- * familyfi-mobile checks the copies against this file. Plain words for parents: Unassigned, never
- * quarantined.
+ * familyfi-mobile checks the copies against this file. Plain words for parents (Unassigned, never
+ * quarantined), and for children and teens in FamilyFi Me's one kind, `ask.answered`.
  */
 
 export type AlertText = { title: string; body: string };
 
 /** The line iOS shows when it cannot decrypt an alert (the relay sends only the code `A0` for it). */
 export const ALERT_FALLBACK_TEXT = "Something in FamilyFi needs your attention.";
+
+/** FamilyFi Me's line for the same: a child has nothing to look after. */
+export const ME_ALERT_FALLBACK_TEXT = "There's news in FamilyFi Me.";
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -90,11 +93,11 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
     }
     case "ask.answered": {
       // To the child who asked, in FamilyFi Me.
-      const { a, b, t } = data as Partial<AskAnsweredData>;
+      // Names no rule and no length: a yes may lift one rule of several, for more or less than asked.
+      const { a, b } = data as Partial<AskAnsweredData>;
       const by = text(b);
-      const thing = text(t);
-      if (a === "no") return { title: by ? `${by} said not this time` : "Not this time", body: "You can ask again later." };
-      return { title: by ? `${by} said yes` : "You got a yes", body: thing ? `${thing} is unblocked for now.` : "Open FamilyFi Me to see until when." };
+      if (a === "no") return { title: by ? `${by} said not this time` : "Not this time", body: "Open FamilyFi Me to see when you can ask again." };
+      return { title: by ? `${by} said yes` : "You got a yes", body: "Open FamilyFi Me to see how long." };
     }
     case "sync.down":
       return { title: "Can't reach your gateway", body: "Your rules may not apply until FamilyFi reaches it again." };
@@ -113,7 +116,7 @@ export const ALERT_ACTIONS: Partial<Record<string, string>> = {
   "device.new": "Assign",
 };
 
-/** The name of each kind on an Alerts screen or card, where a parent turns it on or off. */
+/** The name of each kind on an Alerts screen or card, where a parent, or a child in FamilyFi Me, turns it on or off. */
 export const ALERT_KIND_LABELS: Record<string, string> = {
   "device.new": "New devices",
   "sync.down": "Can't reach your gateway",
@@ -125,7 +128,7 @@ export const ALERT_KIND_LABELS: Record<string, string> = {
   "checkup.problem": "Checkup problems",
   "update.ready": "FamilyFi update ready",
   "update.installed": "FamilyFi update installed",
-  "ask.answered": "Answers to your asks",
+  "ask.answered": "When a parent answers",
 };
 
 /** The Alerts card in Settings. */

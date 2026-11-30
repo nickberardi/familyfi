@@ -3217,7 +3217,7 @@ paths:
       operationId: removePush
       tags: [Paired]
       summary: Turn off phone alerts for this app
-      description: Forgets the app's push token and key, and any alert still waiting for it. The app on device `id` only (403 `own_device_required`). Revoking or removing the device does the same. 403 `demo_locked` in the demo.
+      description: Forgets the app's push token and key, and any alert still waiting for it. The app on device `id` only, the FamilyFi app or FamilyFi Me (403 `own_device_required`). Revoking or removing the device does the same. 403 `demo_locked` in the demo.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/CsrfToken" }]
       responses:
@@ -4321,8 +4321,7 @@ components:
         version it runs now). These four were added in API 2.2.1; this list names them, and `x-extensible-enum`
         gains them with the next minor version. `ask.answered`, sent only to FamilyFi Me on the phone that
         asked: a parent answered its ask (data `a` `yes` or `no`, `b` the parent's name, never the recovery
-        account's, `t` the Thing's name on a Things group shared with children); added in API 2.2.1 like
-        those four. New kinds may be added; FamilyFi
+        account's); added in API 2.2.1 like those four. New kinds may be added; FamilyFi
         sends a phone only the kinds it registered.
       x-extensible-enum: [device.new, sync.down, sync.up, ask.new, me.protection, me.quiet]
     PushRegistration:
