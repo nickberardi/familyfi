@@ -62,7 +62,7 @@ object AlertOpener {
       }
     }
     "ask.new" -> {
-      val who = trimmed(data.opt("n")) ?: "Your child"
+      val who = trimmed(data.opt("n")) ?: "Someone"
       // On a shared Thing: what the child asked to use.
       val thing = trimmed(data.opt("t"))
       val m = data.opt("m")
@@ -85,12 +85,12 @@ object AlertOpener {
     "me.protection" -> {
       val body = "Allow FamilyFi Me in Screen Time on that phone so it can block apps."
       val phone = trimmed(data.opt("p"))
-      if (phone != null) "Screen Time is off on $phone" to body else "Screen Time is off on a child's phone" to body
+      if (phone != null) "Screen Time is off on $phone" to body else "Screen Time is off on a FamilyFi Me phone" to body
     }
     "me.quiet" -> {
       val body = "It hasn't reached FamilyFi for a day. It may be off or offline."
       val phone = trimmed(data.opt("p"))
-      if (phone != null) "$phone isn't checking in" to body else "A child's phone isn't checking in" to body
+      if (phone != null) "$phone isn't checking in" to body else "A FamilyFi Me phone isn't checking in" to body
     }
     "gateway.changed" -> {
       val rule = trimmed(data.opt("r"))

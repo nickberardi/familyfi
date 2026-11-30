@@ -100,7 +100,7 @@ export function alertDestination(kind: string, data: Record<string, unknown> = {
 /** The app's Alerts screen. */
 export const ALERTS_SCREEN_COPY = {
   title: "Alerts",
-  intro: "Get an alert on this device about asks for more time and FamilyFi Me phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.",
+  intro: "Get an alert on this device about asks for more time, FamilyFi Me phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.",
   /** The one switch for this device's alerts; turning it on asks to send notifications. */
   deviceSwitch: "Alerts on this device",
   /** The system's notification permission was refused. */

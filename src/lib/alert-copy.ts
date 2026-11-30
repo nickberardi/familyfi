@@ -47,7 +47,7 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
     }
     case "ask.new": {
       const { n, t, a, r, m } = data as Partial<AskData>;
-      const who = text(n) ?? "Your child";
+      const who = text(n) ?? "Someone";
       // On a shared Thing: what the child asked to use.
       const thing = text(t);
       const length = typeof m === "number" && Number.isInteger(m) && m > 0 ? minutesText(m) : null;
@@ -136,7 +136,7 @@ export const ALERTS_CARD_COPY = {
   title: "Alerts",
   switchLabel: "Send alerts to the FamilyFi app",
   description:
-    "Tells the FamilyFi app on your devices about asks for more time and FamilyFi Me phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.",
+    "Tells the FamilyFi app on your devices about asks for more time, FamilyFi Me phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.",
   disclosureTitle: "What leaves your home",
   disclosure: [
     "Alerts go through FamilyFi's push relay, which hands them to Apple or Google.",
