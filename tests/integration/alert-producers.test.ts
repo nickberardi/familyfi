@@ -342,6 +342,9 @@ describe("alert producers", () => {
       [phone, { v: "9.0.0" }],
       [phone, { v: "9.1.0" }],
     ]);
+    // Two readers that both saw 9.2.0 arrive at once tell it once.
+    await Promise.all([recordUpdateFinding(check("9.2.0")), recordUpdateFinding(check("9.2.0"))]);
+    expect((await events("update.ready")).map((event) => event.detail)).toEqual([{ v: "9.0.0" }, { v: "9.1.0" }, { v: "9.2.0" }]);
   });
 
   it("tells once that FamilyFi installed the update it was asked for", async () => {
