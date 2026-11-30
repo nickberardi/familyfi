@@ -39,6 +39,7 @@ export function RouteForm({
   extra,
   extraBody,
   canSave = true,
+  confirmSave,
 }: {
   transport: ConnectionTransport;
   /** The saved route being edited, if any. */
@@ -51,6 +52,8 @@ export function RouteForm({
   extraBody?: Record<string, unknown>;
   /** False while `extra` is incomplete. */
   canSave?: boolean;
+  /** Asked before saving, for a save that ends something; false keeps the form open, unsaved. */
+  confirmSave?: () => Promise<boolean>;
 }) {
   const [url, setUrl] = useState(route?.url ?? "");
   const [trust, setTrust] = useState<Trust>(route?.trustMode ?? "system");
@@ -86,6 +89,7 @@ export function RouteForm({
   }
 
   async function save() {
+    if (confirmSave && !(await confirmSave())) return;
     setError(null);
     setSaving(true);
     const trustMode: Trust = pinned ? "pinned" : "system";

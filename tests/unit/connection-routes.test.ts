@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessRollout, addressConflict, assistantBlocker, assistantBlockerNotice, assistantMcpAddress, canPin, countdown, homeAddress, homeOrigin, isPrivateOrigin, ownRouteStatus, remoteChoice, remoteStatus, removeRouteConfirm, routeForAddress, routeTrust, savedRoute, savedRoutes, shortPin, sortRoutes, transportLabel } from "@/lib/connection-routes";
+import { accessRollout, addressConflict, assistantBlocker, assistantBlockerNotice, assistantMcpAddress, endsAssistants, canPin, countdown, homeAddress, homeOrigin, isPrivateOrigin, ownRouteStatus, remoteChoice, remoteStatus, removeRouteConfirm, routeForAddress, routeTrust, savedRoute, savedRoutes, shortPin, sortRoutes, transportLabel } from "@/lib/connection-routes";
 import type { ConnectionRoute, ConnectionTransport, RouteKind } from "@/lib/types";
 
 function route(id: string, priority = 0, kind: RouteKind = "own", transport: ConnectionTransport = "lan"): ConnectionRoute {
@@ -20,6 +20,7 @@ describe("connection routes", () => {
     expect(assistantMcpAddress(lettingIn)).toBe("https://mcp.example.com/api/v1/mcp");
     expect(assistantMcpAddress(route("mine"))).toBeNull();
     expect(assistantBlockerNotice("access").body).toContain("Let assistants in");
+    expect(assistantBlockerNotice("access").body).not.toContain("Claude");
     expect(assistantBlockerNotice("tailscale").title).toBe("AI assistants can’t get through Tailscale");
     expect(assistantBlockerNotice("access").title).toBe("AI assistants can’t get through Cloudflare Access");
   });
@@ -227,5 +228,15 @@ describe("homeAddress", () => {
       expect(remoteStatus({ status: "running", reachability: null }, now)).toEqual({ label: "On", ink: "var(--ff-on-ink)", detail: null });
       expect(remoteStatus(null, now).label).toBe("Off");
     });
+  });
+});
+
+describe("endsAssistants", () => {
+  const saved = { url: "https://mcp.example.com", teamDomain: "household.cloudflareaccess.com", aud: "a".repeat(64) };
+  it("is true only when the assistants' team goes away", () => {
+    expect(endsAssistants(undefined, null)).toBe(false);
+    expect(endsAssistants(saved, null)).toBe(true);
+    expect(endsAssistants(saved, { teamDomain: "other" })).toBe(true);
+    for (const same of ["household", "Household.cloudflareaccess.com", "https://household.cloudflareaccess.com/"]) expect(endsAssistants(saved, { teamDomain: same })).toBe(false);
   });
 });

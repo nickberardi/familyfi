@@ -21,7 +21,7 @@ import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/r
 import type { ImportSummary } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { ArchiveError, readArchive, writeArchive } from "./archive";
-import { assertEndpoint, ensureConnectionIdentity, removeAccountDevices, revokeDevice } from "./connection";
+import { assertEndpoint, endAssistantLinks, ensureConnectionIdentity, removeAccountDevices, revokeDevice } from "./connection";
 import { dumpDatabase } from "./database-dump";
 import { assistantUpdate, EdgeAuthError, routeAssistant } from "./edge-auth";
 import { blockButtonCandidate } from "./groups";
@@ -626,7 +626,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       await tx.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR UPDATE`;
       const household = await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
       const endpoints = await tx.connectionEndpoint.findMany({
-        select: { url: true, kind: true, edgeAuth: true, tunnelCredentialCiphertext: true, edgeTokenCiphertext: true },
+        select: { url: true, kind: true, edgeAuth: true, tunnelCredentialCiphertext: true, edgeTokenCiphertext: true, cloudflareAccessTeamDomain: true },
       });
       const summary = summarize(household, endpoints, manifest, config, hasDump);
       assertNetworkRules(config, household, summary.gateway);
@@ -818,6 +818,8 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
         // Whatever showed the route worked before says nothing about it as imported.
         await tx.connectionEndpoint.upsert({ where: { url: endpoint.url }, update: { ...data, ...NO_EVIDENCE }, create: data });
       }
+      // Agents linked through a team the imported routes no longer let assistants in through can never be reached.
+      for (const team of new Set(endpoints.map((endpoint) => endpoint.cloudflareAccessTeamDomain))) await endAssistantLinks(team, tx as never);
       return summary;
     },
     { timeout: 60_000 },

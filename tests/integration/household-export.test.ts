@@ -425,6 +425,21 @@ describe("household export", () => {
     expect(await prisma().account.findUniqueOrThrow({ where: { username: "parent" } })).toMatchObject({ groupId: null, isAdmin: true });
   });
 
+  it("revokes the agents linked through a team the imported routes no longer let assistants in through", async () => {
+    await buildHousehold();
+    const auth = await recoveryAuth();
+    const files = readArchive(await exportArchive(), FILES);
+    // As from before API 2.2.0: no route lets assistants in.
+    const config = JSON.parse(files.get("config.json")!.toString()) as HouseholdConfig;
+    for (const endpoint of config.endpoints) delete (endpoint as { assistant?: unknown }).assistant;
+    const agent = await prisma().pairedDevice.create({ data: { displayName: "Claude", clientType: "agent", scope: "agent:rulesOnly" } });
+    const sealed = { refreshTokenCiphertext: SECRET_BYTES, refreshTokenIv: SECRET_BYTES, refreshTokenAuthTag: SECRET_BYTES };
+    await prisma().cloudflareAccessIdentity.create({ data: { teamDomain: "household.cloudflareaccess.com", subject: "person-1", deviceId: agent.id, ...sealed } });
+    await imported(auth, writeArchive([{ name: "manifest.json", data: files.get("manifest.json")! }, { name: "config.json", data: Buffer.from(JSON.stringify(config)) }]));
+    expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: agent.id } })).revokedAt).not.toBeNull();
+    expect(await prisma().cloudflareAccessIdentity.count()).toBe(0);
+  });
+
   it("refuses a route or a network rule the API would refuse, against what the import keeps", async () => {
     await buildHousehold();
     const auth = await recoveryAuth();

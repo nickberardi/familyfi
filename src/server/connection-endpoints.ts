@@ -3,7 +3,7 @@ import { isPersonDevice } from "@/lib/client-type";
 import { homeOrigin } from "@/lib/connection-routes";
 import { houseArea } from "@/lib/house-area";
 import type { SignedInSession } from "./auth";
-import { assertEndpoint, hasPendingPairing, isManagedRoute, isUniqueViolation, publicEndpoint, revokeDevice, signedEndpointManifest } from "./connection";
+import { assertEndpoint, hasPendingPairing, isManagedRoute, endAssistantLinks, isUniqueViolation, publicEndpoint, signedEndpointManifest } from "./connection";
 import { prisma } from "./db";
 import { type Assistant, EdgeAuthError, assistantUpdate, edgeTokenUpdate, routeAssistant } from "./edge-auth";
 import { loadHousehold } from "./household";
@@ -29,19 +29,6 @@ type Edge = { edgeAuth?: EdgeAuth; serviceToken?: { clientId: string; clientSecr
 function adminEndpoint(endpoint: Parameters<typeof publicEndpoint>[0] & Parameters<typeof routeAssistant>[0]) {
   const assistant = routeAssistant(endpoint);
   return { ...publicEndpoint(endpoint), ...(assistant ? { assistant } : {}) };
-}
-
-type Tx = Parameters<Parameters<ReturnType<typeof prisma>["$transaction"]>[0]>[0];
-
-/**
- * Once no route lets assistants in through a Cloudflare team any more, the agents its sign-ins linked
- * can never be reached again: they are revoked, which deletes the links and their refresh tokens.
- */
-async function endAssistantLinks(teamDomain: string | null, db: Tx) {
-  if (!teamDomain) return;
-  if (await db.connectionEndpoint.count({ where: { cloudflareAccessTeamDomain: teamDomain } })) return;
-  const links = await db.cloudflareAccessIdentity.findMany({ where: { teamDomain }, select: { deviceId: true } });
-  for (const link of links) await revokeDevice(link.deviceId, db as unknown as Parameters<typeof revokeDevice>[1]);
 }
 
 function endpointNotFound() {
@@ -179,6 +166,7 @@ export async function deleteEndpoint(id: string) {
     return removed;
   });
   if (!deleted.count) throw endpointNotFound();
+  forgetRouteReached();
 }
 
 /** Asks a route the household runs for this household's identity, from home, and keeps what it found. */

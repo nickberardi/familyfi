@@ -363,7 +363,8 @@ test("publishes your own Cloudflare Tunnel, puts it behind Access, and tracks a 
   const phone = `Access iPhone ${stamp}`;
   const first = { id: `${stamp}aaaaaaaaaaaaaaaaaaaa.access`, secret: `first-${stamp}-0123456789abcdef` };
   const second = { id: first.id, secret: `second-${stamp}-fedcba9876543210` };
-  await answerConfirms(page);
+  const asked: string[] = [];
+  await answerConfirms(page, (question) => asked.push(question));
   try {
     await page.goto("/pair");
     const card = page.getByTestId("remote-access");
@@ -437,9 +438,22 @@ test("publishes your own Cloudflare Tunnel, puts it behind Access, and tracks a 
     const listed = (await (await page.request.get("/api/v1/connection/endpoints")).json()) as { endpoints: { url: string; assistant?: object }[] };
     expect(listed.endpoints.find((item) => item.url === url)?.assistant).toEqual({ url: `https://${assistantHost}`, teamDomain: "household.cloudflareaccess.com", aud: "a".repeat(64) });
 
-    // Turning Access off lets assistants out with it.
+    // Another team domain disconnects the assistants connected through the old one, so it asks first.
+    await page.getByTestId("saved-route").getByRole("button", { name: "Edit" }).click();
+    await assistants.getByLabel("Team domain").fill("https://HOUSEHOLD.cloudflareaccess.com/");
+    await advanced.getByRole("button", { name: "Use this address" }).click();
+    await expect(page.getByTestId("saved-route").getByTestId("access-assistants")).toContainText(assistantHost);
+    expect(asked.filter((question) => question.includes("needs a new pairing code"))).toEqual([]);
+    await page.getByTestId("saved-route").getByRole("button", { name: "Edit" }).click();
+    await assistants.getByLabel("Team domain").fill("other");
+    await advanced.getByRole("button", { name: "Use this address" }).click();
+    await expect(page.getByTestId("saved-route").getByTestId("access-assistants")).toContainText(assistantHost);
+    expect(asked.pop()).toMatch(/^Change the team domain\? Any AI assistant connected through it is disconnected/);
+
+    // Turning Access off lets assistants out with it, and says so.
     await page.getByTestId("saved-route").getByRole("button", { name: "Turn off Access" }).click();
     await expect(page.getByTestId("saved-route")).toContainText("No Cloudflare Access");
+    expect(asked.pop()).toContain("Assistants are no longer let in: Any AI assistant connected through it is disconnected");
     const after = (await (await page.request.get("/api/v1/connection/endpoints")).json()) as { endpoints: { url: string; assistant?: object }[] };
     expect(after.endpoints.find((item) => item.url === url)).not.toHaveProperty("assistant");
     await page.request.delete(`/api/v1/paired/devices/${claimed.device.id}?remove=true`, { headers: await csrf(page) });
