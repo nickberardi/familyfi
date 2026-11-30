@@ -250,13 +250,18 @@ async function underHourlyCap(kind: AlertKind, phones: string[], perHour: number
   return phones.filter((phone) => !capped.has(phone));
 }
 
-/** A Checkup finding that just appeared, or changed what it is about, as `upsertFinding` wrote it. */
-export type AppearedFinding = { check: string; problem: boolean; details: unknown };
+/**
+ * A Checkup finding that just appeared (`isNew`), or changed what it is about, as `upsertFinding`
+ * wrote it.
+ */
+export type AppearedFinding = { check: string; problem: boolean; isNew: boolean; details: unknown };
 
 /**
  * Checkup findings that appeared or changed since they were last seen: a changed rule
- * (`gateway.changed`, one alert per rule), a newer FamilyFi (`update.ready`), and the other problems
- * (`checkup.problem`, one alert for all of a run's). Notes are never told. `firstRun` is the
+ * (`gateway.changed`, one alert per rule, each time UniFi changes it), a newer FamilyFi
+ * (`update.ready`, each newer one), and the other problems (`checkup.problem`, one alert for all of
+ * a run's), only those that were not found before: a problem that changes, as a device with a private
+ * address joining or leaving, or a leftover policy removed, is not news. Notes are never told. `firstRun` is the
  * household's first checkup, whose findings are all new: its problems are not told, as a household's
  * first sync tells of no new devices. Never throws into the checkup that calls it.
  */
@@ -277,7 +282,7 @@ export async function recordCheckupFindings(appeared: AppearedFinding[], options
       const detail: UpdateData = typeof version === "string" && version ? { v: version } : {};
       await writeEvents("update.ready", await recipients("update.ready", now), detail, now);
     }
-    const problems = appeared.filter((row) => row.problem && row.check !== "update_available" && row.check !== "gateway_drift");
+    const problems = appeared.filter((row) => row.problem && row.isNew && row.check !== "update_available" && row.check !== "gateway_drift");
     if (problems.length && !options.firstRun) {
       const detail: CheckupProblemData = { n: problems.length };
       await writeEvents("checkup.problem", await underHourlyCap("checkup.problem", await recipients("checkup.problem", now), CHECKUP_ALERTS_PER_HOUR, now), detail, now);

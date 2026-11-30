@@ -286,7 +286,8 @@ async function upsertFinding(tx: Prisma.TransactionClient, finding: CheckupResul
     create: { key: finding.key, check: finding.check, details, subject: finding.subject, firstSeenAt: now, lastSeenAt: now },
     update: { details, subject: finding.subject, lastSeenAt: now, ...(changed ? { dismissedAt: null, dismissedSubject: null } : {}) },
   });
-  return changed || !stored.has(finding.key) ? { check: finding.check, problem: CHECK_KIND[finding.check] === "problem", details: finding.details } : null;
+  const isNew = !stored.has(finding.key);
+  return changed || isNew ? { check: finding.check, problem: CHECK_KIND[finding.check] === "problem", isNew, details: finding.details } : null;
 }
 
 /** The findings `upsertFinding` says appeared. */

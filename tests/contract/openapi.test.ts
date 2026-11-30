@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { CHECKUP_CHECKS } from "@/lib/checkup";
+import { ALERT_KINDS } from "@/lib/alert-kinds";
+import { compareSemver, parseSemver } from "../../scripts/ci/check-openapi-version.mjs";
 
 describe("openapi contract", () => {
   const spec = YAML.parse(
@@ -161,5 +163,16 @@ describe("openapi contract", () => {
     const schema = spec.components.schemas.CheckupCheck as { enum?: string[]; "x-extensible-enum"?: string[] };
     expect(schema.enum).toBeUndefined();
     expect(schema["x-extensible-enum"]).toEqual([...CHECKUP_CHECKS]);
+  });
+
+  it("lists every alert kind the server sends, as a list that may grow", () => {
+    const schema = spec.components.schemas.AlertKind as { description: string; "x-extensible-enum"?: string[] };
+    // Added in 2.2.1, a patch, so named in the description only; the list takes them at the next
+    // minor version, which must keep 2.0's deprecation promise first.
+    const describedOnly = ["gateway.changed", "checkup.problem", "update.ready", "update.installed"];
+    const version = parseSemver((spec.info as { version: string }).version)!;
+    const listed = compareSemver(version, parseSemver("2.3.0")!) >= 0 ? [...ALERT_KINDS] : ALERT_KINDS.filter((kind) => !describedOnly.includes(kind));
+    expect(schema["x-extensible-enum"]).toEqual(listed);
+    for (const kind of ALERT_KINDS) expect(schema.description, kind).toContain(`\`${kind}\``);
   });
 });
