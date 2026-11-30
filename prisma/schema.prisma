@@ -526,6 +526,9 @@ model CheckupFinding {
   lastSeenAt       DateTime @default(now()) @db.Timestamptz(3)
   dismissedAt      DateTime? @db.Timestamptz(3)
   dismissedSubject String?
+  /// When a checkup stopped finding it. Only a dismissed finding is kept once gone, so its dismissal
+  /// still holds if it comes back about the same thing; null while it is found.
+  goneAt           DateTime? @db.Timestamptz(3)
 }
 
 model AppPolicy {

@@ -2676,8 +2676,11 @@ paths:
       tags: [Checkup]
       summary: Dismiss a finding, or show it again
       description: |
-        `dismissed: true` dismisses a problem or marks a note intended; it holds until what the
-        finding is about changes. `false` shows it again.
+        `dismissed: true` dismisses a problem or marks a note intended; it holds whenever the
+        finding is about what was dismissed, so one that changes and changes back, or goes and comes
+        back the same, stays dismissed. The `sonos_mixed` note names only speakers online now, so a
+        speaker that is off or gone is no change; a speaker wired or on Wi-Fi that was not when it was
+        marked intended is. `false` shows it again.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -5316,7 +5319,7 @@ components:
         lastSeenAt: { type: string, format: date-time }
         dismissed:
           type: boolean
-          description: Dismissed (or, for a note, marked intended) while it is about what was dismissed; it comes back when that changes.
+          description: Dismissed (or, for a note, marked intended) whenever it is about what was dismissed; it shows while that differs.
     CheckupState:
       type: object
       additionalProperties: false

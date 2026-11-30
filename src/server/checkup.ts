@@ -3,6 +3,7 @@ import {
   CHECK_KIND,
   CHECKUP_CHECKS,
   checkupMessage,
+  dismissalHolds,
   gatewayDriftFindings,
   knownCheck,
   openProblemCount,
@@ -92,13 +93,14 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
   const offered = location ? consoleHouseArea(location) : null;
   const run = runChecks(inputs);
   const appeared = await prisma().$transaction(async (tx) => {
-    const stored = new Map((await tx.checkupFinding.findMany({ select: { key: true, subject: true } })).map((row) => [row.key, row.subject]));
+    const stored = await storedFindings(tx);
     const appeared = await upsertFindings(tx, run.findings, stored, now);
     // A finding no longer seen goes, except for a check that could not look this time. A newer
-    // release is the update check's to record, not the run's.
-    await tx.checkupFinding.deleteMany({
-      where: { key: { notIn: run.findings.map((finding) => finding.key) }, check: { notIn: [...run.skipped, "update_available"] } },
-    });
+    // release is the update check's to record, not the run's. A dismissed one is kept, out of sight,
+    // so its dismissal still holds if it comes back about the same thing.
+    const unseen = { key: { notIn: run.findings.map((finding) => finding.key) }, check: { notIn: [...run.skipped, "update_available"] } };
+    await tx.checkupFinding.deleteMany({ where: { ...unseen, dismissedAt: null } });
+    await tx.checkupFinding.updateMany({ where: { ...unseen, dismissedAt: { not: null }, goneAt: null }, data: { goneAt: now } });
     await tx.household.update({
       where: { id: currentHouseholdId() },
       // The Wi-Fi names phones match to tell which house they are at; kept as they were when UniFi would not list them.
@@ -233,7 +235,7 @@ export async function recordDriftFindings(now = new Date()): Promise<void> {
   try {
     const findings = gatewayDriftFindings(await readDrift(now));
     const appeared = await prisma().$transaction(async (tx) => {
-      const stored = new Map((await tx.checkupFinding.findMany({ where: { check: "gateway_drift" }, select: { key: true, subject: true } })).map((row) => [row.key, row.subject]));
+      const stored = await storedFindings(tx, { check: "gateway_drift" });
       const appeared = await upsertFindings(tx, findings, stored, now);
       await tx.checkupFinding.deleteMany({ where: { check: "gateway_drift", key: { notIn: findings.map((finding) => finding.key) } } });
       return appeared;
@@ -255,7 +257,7 @@ export async function recordUpdateFinding(update: UpdateCheck = getUpdateCheckSn
   // Inside the Home Assistant app, Home Assistant offers each release once the app's own version
   // moves, which is after GitHub has it: a problem here would name an update nobody can install yet.
   const findings = process.env.FAMILYFI_HOME_ASSISTANT_APP === "1" ? [] : updateFindings(update);
-  const stored = await prisma().checkupFinding.findUnique({ where: { key: "update_available" }, select: { subject: true, details: true } });
+  const stored = await prisma().checkupFinding.findUnique({ where: { key: "update_available" }, select: { ...STORED_SELECT, details: true } });
   if (!findings) {
     if (stored && (stored.details as CheckupDetails).currentVersion !== update.currentVersion) {
       await prisma().checkupFinding.deleteMany({ where: { key: "update_available" } });
@@ -269,29 +271,39 @@ export async function recordUpdateFinding(update: UpdateCheck = getUpdateCheckSn
   }
   // Field by field: jsonb does not keep the order of keys.
   if (stored && stored.subject === finding.subject && (stored.details as CheckupDetails).currentVersion === finding.details.currentVersion) return;
-  const appeared = await prisma().$transaction((tx) => upsertFinding(tx, finding, new Map(stored ? [[finding.key, stored.subject]] : []), now));
+  const appeared = await prisma().$transaction((tx) => upsertFinding(tx, finding, new Map(stored ? [[finding.key, stored]] : []), now));
   if (appeared) await recordCheckupFindings([appeared], { now });
 }
 
+const STORED_SELECT = { key: true, check: true, subject: true, dismissedAt: true, dismissedSubject: true, goneAt: true } as const;
+type StoredFinding = Pick<FindingRow, "key" | "check" | "subject" | "dismissedAt" | "dismissedSubject" | "goneAt">;
+
+/** The findings on record, by key, as `upsertFinding` compares them. */
+async function storedFindings(tx: Prisma.TransactionClient, where: Prisma.CheckupFindingWhereInput = {}): Promise<Map<string, StoredFinding>> {
+  return new Map((await tx.checkupFinding.findMany({ where, select: STORED_SELECT })).map((row) => [row.key, row]));
+}
+
 /**
- * Writes one finding. Returns it as an alert would tell it when it is new, or now about something
- * else than when last seen (the same change that brings back a dismissed one), else null.
+ * Writes one finding. Returns it as an alert would tell it when it is new (or back after a checkup
+ * did not find it), or now about something else than when last seen, else null; never while it is
+ * dismissed. A dismissal is kept: it holds whenever the finding is about what was dismissed.
  */
-async function upsertFinding(tx: Prisma.TransactionClient, finding: CheckupResult, stored: Map<string, string>, now: Date): Promise<AppearedFinding | null> {
+async function upsertFinding(tx: Prisma.TransactionClient, finding: CheckupResult, stored: Map<string, StoredFinding>, now: Date): Promise<AppearedFinding | null> {
   const details = finding.details as Prisma.InputJsonValue;
-  // A dismissal lasts until the first change: one that changes back stays shown.
-  const changed = stored.has(finding.key) && stored.get(finding.key) !== finding.subject;
+  const row = stored.get(finding.key);
+  const isNew = !row || row.goneAt !== null;
+  const changed = !isNew && row.subject !== finding.subject;
   await tx.checkupFinding.upsert({
     where: { key: finding.key },
     create: { key: finding.key, check: finding.check, details, subject: finding.subject, firstSeenAt: now, lastSeenAt: now },
-    update: { details, subject: finding.subject, lastSeenAt: now, ...(changed ? { dismissedAt: null, dismissedSubject: null } : {}) },
+    update: { details, subject: finding.subject, lastSeenAt: now, goneAt: null, ...(row?.goneAt ? { firstSeenAt: now } : {}) },
   });
-  const isNew = !stored.has(finding.key);
-  return changed || isNew ? { check: finding.check, problem: CHECK_KIND[finding.check] === "problem", isNew, details: finding.details } : null;
+  if (!(changed || isNew) || dismissed({ check: finding.check, subject: finding.subject, dismissedAt: row?.dismissedAt ?? null, dismissedSubject: row?.dismissedSubject ?? null })) return null;
+  return { check: finding.check, problem: CHECK_KIND[finding.check] === "problem", isNew, details: finding.details };
 }
 
 /** The findings `upsertFinding` says appeared. */
-async function upsertFindings(tx: Prisma.TransactionClient, findings: CheckupResult[], stored: Map<string, string>, now: Date): Promise<AppearedFinding[]> {
+async function upsertFindings(tx: Prisma.TransactionClient, findings: CheckupResult[], stored: Map<string, StoredFinding>, now: Date): Promise<AppearedFinding[]> {
   const appeared: AppearedFinding[] = [];
   for (const finding of findings) {
     const row = await upsertFinding(tx, finding, stored, now);
@@ -342,17 +354,28 @@ async function readWifis(client: UnifiClient, siteId: string, defaultNetworkId: 
   }
 }
 
-type FindingRow = { key: string; check: string; details: Prisma.JsonValue; subject: string; firstSeenAt: Date; lastSeenAt: Date; dismissedAt: Date | null; dismissedSubject: string | null };
+type FindingRow = {
+  key: string;
+  check: string;
+  details: Prisma.JsonValue;
+  subject: string;
+  firstSeenAt: Date;
+  lastSeenAt: Date;
+  dismissedAt: Date | null;
+  dismissedSubject: string | null;
+  goneAt: Date | null;
+};
 
-/** A dismissal holds only while the finding is about what was dismissed. */
-const dismissed = (row: Pick<FindingRow, "dismissedAt" | "dismissedSubject" | "subject">) => row.dismissedAt !== null && row.dismissedSubject === row.subject;
+/** A dismissal holds while the finding is about what was dismissed, however often it changed between. */
+const dismissed = (row: Pick<FindingRow, "check" | "dismissedAt" | "dismissedSubject" | "subject">) =>
+  row.dismissedAt !== null && row.dismissedSubject !== null && dismissalHolds(row.check, row.dismissedSubject, row.subject);
 
 /** The checkup as `GET /checkup` returns it. */
 export async function checkupState(update: UpdateCheck = getUpdateCheckSnapshot()): Promise<CheckupState> {
   await recordUpdateFinding(update);
   const [household, rows] = await Promise.all([
     prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } }),
-    prisma().checkupFinding.findMany({ orderBy: { key: "asc" } }),
+    prisma().checkupFinding.findMany({ where: { goneAt: null }, orderBy: { key: "asc" } }),
   ]);
   const findings = rows
     .filter((row) => knownCheck(row.check))
@@ -381,14 +404,14 @@ export async function checkupState(update: UpdateCheck = getUpdateCheckSnapshot(
 /** The open problems, for the nav badge on `GET /sync`. */
 export async function checkupProblemCount(update: UpdateCheck = getUpdateCheckSnapshot()): Promise<number> {
   await recordUpdateFinding(update);
-  const rows = await prisma().checkupFinding.findMany({ select: { check: true, subject: true, dismissedAt: true, dismissedSubject: true } });
+  const rows = await prisma().checkupFinding.findMany({ where: { goneAt: null }, select: { check: true, subject: true, dismissedAt: true, dismissedSubject: true } });
   return openProblemCount(rows.filter((row) => knownCheck(row.check)).map((row) => ({ kind: CHECK_KIND[row.check as CheckupCheck], dismissed: dismissed(row) })));
 }
 
 /** Dismiss a finding, or show it again. Returns false when there is no such finding. */
 export async function setFindingDismissed(key: string, value: boolean): Promise<boolean> {
   const row = await prisma().checkupFinding.findUnique({ where: { key } });
-  if (!row) return false;
+  if (!row || row.goneAt) return false;
   await prisma().checkupFinding.update({
     where: { key },
     data: value ? { dismissedAt: new Date(), dismissedSubject: row.subject } : { dismissedAt: null, dismissedSubject: null },
