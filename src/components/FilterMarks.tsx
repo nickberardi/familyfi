@@ -8,8 +8,8 @@
 
 import { useState, type ReactNode } from "react";
 import { appRulesForGroup, glyphForAppName, parentFacingRuleLabel, type Rule } from "@/lib/rules";
-import { categorySheet, categorySlotStates } from "@/lib/category-marks";
-import { appMarkState, ruleActivelyBlocking, type UpstreamCategoryRow } from "@/lib/upstream";
+import { appSheet, categorySheet, categorySlotStates, ruleBlockingGroupNow } from "@/lib/category-marks";
+import { appMarkState, type UpstreamCategoryRow } from "@/lib/upstream";
 import { AddAppMark, AppMark, CategoryMark } from "@/ui/CategoryMarks";
 import { FilterSheet, type FilterSheetState } from "@/components/filters/FilterSheet";
 import { AddAppSheet } from "@/components/filters/AddAppSheet";
@@ -75,8 +75,8 @@ export function GroupFilterMarks({
                     key={rule.id}
                     label={name}
                     glyph={glyphForAppName(name)}
-                    state={appMarkState(ruleActivelyBlocking(rule, timezone))}
-                    onPress={() => setSheet({ kind: "app", name, rule })}
+                    state={appMarkState(ruleBlockingGroupNow(rule, group.id, timezone))}
+                    onPress={() => setSheet(appSheet(group, rule, catalogNames, timezone))}
                   />
                 );
               })}

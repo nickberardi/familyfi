@@ -57,6 +57,18 @@ describe("filter sheet", () => {
     expect(copy.windows[0]).toMatch(/^School · /);
   });
 
+  it("says a rule paused for everyone, or unblocked for this group, is not blocking, never 'blocked'", () => {
+    const now = Date.parse("2026-10-15T20:30:00Z");
+    const until = "2026-10-15T22:00:00Z";
+    const app = (over: Partial<Rule>) => ({ kind: "app", name: "TikTok", rule: rule({ name: "Block TikTok", kind: "app", ...over } as Partial<Rule>) }) as CategorySheetState;
+    const paused = filterSheetCopy(group, app({ pause: { active: true, until, kind: "pause", by: null } } as Partial<Rule>), now);
+    expect(paused).toMatchObject({ heading: "TikTok · paused", body: "The “Block TikTok” rule is paused for everyone, so it isn't blocking TikTok now.", actionLabel: "Turn off Block TikTok" });
+    const lifted = filterSheetCopy(group, app({ groupPauses: [{ groupId: "g1", pause: { active: true, until, kind: "allow", by: null } }] } as Partial<Rule>), now);
+    expect(lifted).toMatchObject({ heading: "TikTok · unblocked", body: "The “Block TikTok” rule is lifted for A child, so it isn't blocking TikTok now." });
+    const scheduled = filterSheetCopy(group, { ...app({ mode: "scheduled" } as Partial<Rule>), activelyBlocking: false } as CategorySheetState, now);
+    expect(scheduled.heading).toBe("TikTok · scheduled, not now");
+  });
+
   it("reports the resolver's verdict when FamilyFi is not blocking", () => {
     const upstream = { verdict: "partial", blockedCount: 2, totalCount: 5, checkedAt: new Date(0).toISOString() };
     const copy = filterSheetCopy(group, category({ upstream } as Partial<CategorySheetState> as never), 60 * 60_000);
