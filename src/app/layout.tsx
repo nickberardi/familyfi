@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { DemoAnalytics } from "@/components/DemoAnalytics";
 import { DemoBanner } from "@/components/DemoBanner";
 import { ConfirmHost } from "@/components/ui/ConfirmHost";
 import { ReactNativeWebStyles } from "@/components/ReactNativeWebStyles";
@@ -51,6 +52,7 @@ export default function RootLayout({
         <DemoBanner />
         <ReactNativeWebStyles>{children}</ReactNativeWebStyles>
         <ConfirmHost />
+        <DemoAnalytics />
       </body>
     </html>
   );

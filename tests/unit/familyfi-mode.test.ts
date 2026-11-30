@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { buildDatabaseUrl, memoryDatabase } from "@/server/database-url";
 import {
   ConfigurationError,
+  demoAnalyticsToken,
   demoModeEnabled,
   envIssues,
   familyfiMode,
@@ -51,6 +52,16 @@ describe("FAMILYFI_MODE", () => {
     expect(familyfiMode({ FAMILYFI_MODE: " Demo " })).toBe("demo");
     expect(demoModeEnabled({ FAMILYFI_MODE: "demo" })).toBe(true);
     expect(demoModeEnabled({ FAMILYFI_MODE: "dev" })).toBe(false);
+  });
+
+  it("loads the demo's analytics token in demo mode only", () => {
+    const token = "1e0c52cd06d54f8e830262ec6e9e3089";
+    expect(demoAnalyticsToken({ FAMILYFI_MODE: "demo", FAMILYFI_DEMO_ANALYTICS_TOKEN: ` ${token} ` })).toBe(token);
+    for (const mode of [undefined, "prod", "dev", "test"]) {
+      expect(demoAnalyticsToken({ FAMILYFI_MODE: mode, FAMILYFI_DEMO_ANALYTICS_TOKEN: token })).toBeNull();
+    }
+    expect(demoAnalyticsToken({ FAMILYFI_MODE: "demo" })).toBeNull();
+    expect(demoAnalyticsToken({ FAMILYFI_MODE: "demo", FAMILYFI_DEMO_ANALYTICS_TOKEN: `${token}"><script>` })).toBeNull();
   });
 
   it("starts only prod and demo in production, and test under CI", () => {
