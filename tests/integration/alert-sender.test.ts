@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
+import { GroupKind } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { decryptAlert } from "@/server/alerts/payload";
-import { recordNewDevices, recordSyncOutcome, SYNC_TROUBLE_AFTER_MS } from "@/server/alerts/producers";
+import { recordAskAnswered, recordNewDevices, recordSyncOutcome, SYNC_TROUBLE_AFTER_MS } from "@/server/alerts/producers";
 import { registerPush } from "@/server/alerts/registrations";
 import { ALERT_TTL_SECONDS, createAlertSender, GIVE_UP_AFTER_MS } from "@/server/alerts/sender";
 import { prisma } from "@/server/db";
 import { resetDatabase } from "../helpers/db";
-import { pairingAdminAuth, pairPhone } from "../helpers/pairing";
+import { pairChildPhone, pairingAdminAuth, pairPhone } from "../helpers/pairing";
 
 type Sent = { url: string; headers: Record<string, string>; body: Record<string, unknown> };
 
@@ -90,6 +91,18 @@ describe("alert sender", () => {
     const stored = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
     expect(stored.alertsInstallId).toBe("install-1");
     expect(Buffer.from(stored.alertsInstallSecretCiphertext!).toString("latin1")).not.toContain("secret-1");
+  });
+
+  it("sends FamilyFi Me's alerts to its own app", async () => {
+    const admin = await pairingAdminAuth();
+    const emma = await prisma().group.create({ data: { kind: GroupKind.family, name: "Emma" } });
+    const me = (await pairChildPhone(admin, emma.id)).device.id;
+    await registerPush({ deviceId: me }, me, { platform: "ios", channel: "release", token: TOKEN, key: KEY.toString("base64"), format: 1, kinds: ["ask.answered"] });
+    await recordAskAnswered(me, { a: "yes", b: "Nick" }, now);
+    await sender.flush();
+    expect(relay.sent).toHaveLength(1);
+    expect(relay.sent[0].body).toMatchObject({ platform: "ios", channel: "release", app: "me" });
+    expect(decryptAlert(KEY, String(relay.sent[0].body.ciphertext))).toMatchObject({ k: "ask.answered", d: { a: "yes", b: "Nick" } });
   });
 
   it("backs off on 429 and 5xx, and gives up after a day", async () => {

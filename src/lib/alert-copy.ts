@@ -1,4 +1,4 @@
-import type { AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "./alert-kinds";
+import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "./alert-kinds";
 
 /**
  * The words of phone alerts and of the Alerts card. A push carries only codes (src/lib/alert-kinds.ts);
@@ -88,6 +88,14 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
       const version = text((data as UpdateData).v);
       return { title: "FamilyFi updated", body: version ? `FamilyFi is now on ${version}.` : "FamilyFi installed its update." };
     }
+    case "ask.answered": {
+      // To the child who asked, in FamilyFi Me.
+      const { a, b, t } = data as Partial<AskAnsweredData>;
+      const by = text(b);
+      const thing = text(t);
+      if (a === "no") return { title: by ? `${by} said not this time` : "Not this time", body: "You can ask again later." };
+      return { title: by ? `${by} said yes` : "You got a yes", body: thing ? `${thing} is unblocked for now.` : "Open FamilyFi Me to see until when." };
+    }
     case "sync.down":
       return { title: "Can't reach your gateway", body: "Your rules may not apply until FamilyFi reaches it again." };
     case "sync.up":
@@ -117,6 +125,7 @@ export const ALERT_KIND_LABELS: Record<string, string> = {
   "checkup.problem": "Checkup problems",
   "update.ready": "FamilyFi update ready",
   "update.installed": "FamilyFi update installed",
+  "ask.answered": "Answers to your asks",
 };
 
 /** The Alerts card in Settings. */

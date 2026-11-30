@@ -1,6 +1,6 @@
 import { PushChannel, PushPlatform, type PushRegistration } from "@prisma/client";
 import { z } from "zod";
-import { ALERT_KINDS, isAlertKind } from "@/lib/alert-kinds";
+import { ALERT_KINDS, alertKindsFor, isAlertKind } from "@/lib/alert-kinds";
 import { encryptSecret } from "../crypto";
 import { prisma } from "../db";
 import { isFullApp } from "../device-scope";
@@ -8,7 +8,8 @@ import { ApiError } from "../http";
 import { parseAlertKey } from "./payload";
 
 /**
- * A paired app's own push registration and alert choices. Only the app itself may touch them: an
+ * A paired app's own push registration and alert choices. Only the app itself may touch them, the
+ * FamilyFi app (`app:full`) or FamilyFi Me on a child's phone (`me`), each only for its own kinds: an
  * administrator's browser, another phone, a Watch, Siri's `rulesOnly` sign-in and agents may not,
  * even though an `app:full` device counts as an administrator, so the own-id rule lives here rather
  * than in the guard (as `revokePairedDevice` does). The token and key are write-only.
@@ -37,7 +38,7 @@ function notRegistered() {
 async function ownApp(session: Caller, id: string) {
   const device = await prisma().pairedDevice.findUnique({ where: { id } });
   if (!device || device.revokedAt) throw new ApiError(404, "not_found", "Paired device not found.");
-  if (session.deviceId !== id || !isFullApp(device)) {
+  if (session.deviceId !== id || !(device.clientType === "me" || isFullApp(device))) {
     throw new ApiError(403, "own_device_required", "Only the FamilyFi app on this device can change its alerts.");
   }
   return device;
@@ -53,13 +54,15 @@ function choices(registration: Pick<PushRegistration, "supportedKinds" | "mutedK
 
 /** Stores or replaces this app's push token and key. Its alert choices stay as they were. */
 export async function registerPush(session: Caller, id: string, input: PushRegistrationInput): Promise<AlertChoices> {
-  await ownApp(session, id);
+  const device = await ownApp(session, id);
   const key = parseAlertKey(input.key);
   if (!key) throw new ApiError(400, "invalid_request", "key must be 32 bytes in base64.");
   const token = encryptSecret(input.token);
   const sealedKey = encryptSecret(key.toString("base64url"));
-  // A kind this server does not know is dropped: the phone may be newer than the server.
-  const supportedKinds = [...new Set(input.kinds.filter(isAlertKind))];
+  // A kind this server does not know is dropped: the phone may be newer than the server. So is one
+  // for the other app: FamilyFi Me hears only its own asks' answers, and the app never those.
+  const own = alertKindsFor(device.clientType);
+  const supportedKinds = [...new Set(input.kinds.filter((kind) => isAlertKind(kind) && own.includes(kind)))];
   const data = {
     platform: input.platform,
     channel: input.channel,

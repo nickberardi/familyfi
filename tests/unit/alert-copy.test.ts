@@ -46,6 +46,10 @@ describe("alert copy", () => {
       body: "It hasn't reached FamilyFi for a day. It may be off or offline.",
     });
     expect(alertText("me.quiet", {})?.title).toBe("A child's phone isn't checking in");
+    expect(alertText("ask.answered", { a: "yes", b: "Nick" })).toEqual({ title: "Nick said yes", body: "Open FamilyFi Me to see until when." });
+    expect(alertText("ask.answered", { a: "yes", t: "TV" })).toEqual({ title: "You got a yes", body: "TV is unblocked for now." });
+    expect(alertText("ask.answered", { a: "no", b: "Nick" })).toEqual({ title: "Nick said not this time", body: "You can ask again later." });
+    expect(alertText("ask.answered", { a: "no" })?.title).toBe("Not this time");
   });
 
   it("says what changed in UniFi, what Checkup found and which FamilyFi is ready or installed", () => {

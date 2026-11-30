@@ -13,7 +13,7 @@ import { ApiError } from "./http";
  * person, so FamilyFi Me tells the pause without a name.
  */
 
-async function recoveryAccountIds(): Promise<Set<string>> {
+export async function recoveryAccountIds(): Promise<Set<string>> {
   const accounts = await prisma().account.findMany({ where: { kind: AccountKind.recovery }, select: { id: true } });
   return new Set(accounts.map((account) => account.id));
 }

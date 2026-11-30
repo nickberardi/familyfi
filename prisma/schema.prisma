@@ -839,6 +839,9 @@ model Ask {
   answeredByName      String?
   /// After a no: when the child may ask again.
   askAgainAt          DateTime?     @db.Timestamptz(3)
+  /// When the child's phone was told the answer (`ask.answered`); a parent's yes by the ask's id sets
+  /// it when it takes the ask, and clears it if its write fails.
+  answerToldAt        DateTime?     @db.Timestamptz(3)
 
   @@index([groupId, createdAt])
   @@index([fromGroupId, createdAt])

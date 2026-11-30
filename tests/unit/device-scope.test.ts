@@ -56,16 +56,18 @@ describe("device scopes", () => {
     }
   });
 
-  it("me:askOnly reads its session, connection, own group, shared Things and their rules, asks for more time, and un-pairs or reports only itself", () => {
+  it("me:askOnly reads its session, connection, own group, shared Things and their rules, asks for more time, and un-pairs, reports or registers alerts only for itself", () => {
     // The group routes answer it only for its own group and the Things shared with children.
-    for (const [method, path] of [["GET", "/api/v1/auth/session"], ["GET", "/api/v1/connection"], ["GET", "/api/v1/groups"], ["GET", "/api/v1/groups/g1"], ["GET", "/api/v1/rules"], ["POST", "/api/v1/groups/g1/asks"], ["DELETE", "/api/v1/paired/devices/device-1"], ["PATCH", "/api/v1/paired/devices/device-1"]]) {
+    for (const [method, path] of [["GET", "/api/v1/auth/session"], ["GET", "/api/v1/connection"], ["GET", "/api/v1/groups"], ["GET", "/api/v1/groups/g1"], ["GET", "/api/v1/rules"], ["POST", "/api/v1/groups/g1/asks"], ["DELETE", "/api/v1/paired/devices/device-1"], ["PATCH", "/api/v1/paired/devices/device-1"], ["PUT", "/api/v1/paired/devices/device-1/push"], ["DELETE", "/api/v1/paired/devices/device-1/push"]]) {
       expect(allowed("me", "me:askOnly", method, path), `${method} ${path}`).toBe(true);
     }
-    const household: [string, string][] = [["GET", "/api/v1/rules/r1"], ["GET", "/api/v1/changes/c1"], ["GET", "/api/v1/paired/devices"], ["DELETE", "/api/v1/paired/devices/someone-else"], ["PATCH", "/api/v1/paired/devices/someone-else"], ["PUT", "/api/v1/groups/g1"], ["DELETE", "/api/v1/groups/g1"], ["GET", "/api/v1/groups/g1/devices"], ["POST", "/api/v1/groups/g1/asks/a1/decline"], ["GET", "/api/v1/groups/g1/asks"]];
+    const household: [string, string][] = [["GET", "/api/v1/rules/r1"], ["GET", "/api/v1/changes/c1"], ["GET", "/api/v1/paired/devices"], ["DELETE", "/api/v1/paired/devices/someone-else"], ["PATCH", "/api/v1/paired/devices/someone-else"], ["PUT", "/api/v1/groups/g1"], ["DELETE", "/api/v1/groups/g1"], ["GET", "/api/v1/groups/g1/devices"], ["POST", "/api/v1/groups/g1/asks/a1/decline"], ["GET", "/api/v1/groups/g1/asks"], ["PUT", "/api/v1/paired/devices/someone-else/push"], ["DELETE", "/api/v1/paired/devices/someone-else/push"]];
     // `GET /connection` is the one call it shares with the agents' never-list: it needs the manifest away from home.
-    // It also sets up its Watch (`POST /paired/invites`, which takes only `?claim=true` and `me-watch` from it).
+    // It also sets up its Watch (`POST /paired/invites`, which takes only `?claim=true` and `me-watch` from it),
+    // and registers its own alerts (`/push`, which takes only `ask.answered` from it).
     expect(allowed("me", "me:askOnly", "POST", "/api/v1/paired/invites")).toBe(true);
-    const never = NEVER_FOR_AGENTS.filter(([method, path]) => !(method === "GET" && path === "/api/v1/connection") && !(method === "POST" && path === "/api/v1/paired/invites"));
+    const mine = ["GET /api/v1/connection", "POST /api/v1/paired/invites", "PUT /api/v1/paired/devices/device-1/push", "DELETE /api/v1/paired/devices/device-1/push"];
+    const never = NEVER_FOR_AGENTS.filter(([method, path]) => !mine.includes(`${method} ${path}`));
     for (const [method, path] of [...household, ...RULE_VERBS, ...HOUSEHOLD_WRITES, ...never]) expect(allowed("me", "me:askOnly", method, path), `${method} ${path}`).toBe(false);
   });
 
@@ -73,7 +75,7 @@ describe("device scopes", () => {
     for (const [method, path] of [["GET", "/api/v1/auth/session"], ["GET", "/api/v1/connection"], ["GET", "/api/v1/groups"], ["GET", "/api/v1/groups/g1"], ["GET", "/api/v1/rules"], ["POST", "/api/v1/groups/g1/asks"], ["DELETE", "/api/v1/paired/devices/device-1"]]) {
       expect(allowed("me-watch", "me:askOnly", method, path), `${method} ${path}`).toBe(true);
     }
-    for (const [method, path] of [["POST", "/api/v1/paired/invites"], ["PATCH", "/api/v1/paired/devices/device-1"], ["DELETE", "/api/v1/paired/devices/someone-else"], ["GET", "/api/v1/paired/devices"], ...RULE_VERBS, ...HOUSEHOLD_WRITES]) {
+    for (const [method, path] of [["POST", "/api/v1/paired/invites"], ["PATCH", "/api/v1/paired/devices/device-1"], ["PUT", "/api/v1/paired/devices/device-1/push"], ["DELETE", "/api/v1/paired/devices/someone-else"], ["GET", "/api/v1/paired/devices"], ...RULE_VERBS, ...HOUSEHOLD_WRITES]) {
       expect(allowed("me-watch", "me:askOnly", method, path), `${method} ${path}`).toBe(false);
     }
   });

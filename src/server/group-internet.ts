@@ -1,6 +1,6 @@
 import { RuleKind, RuleLiftKind, RuleMode, RuleScope } from "@prisma/client";
 import { extendSuspensionUntil } from "@/lib/schedule";
-import { answerAsks, blockedBeyondPause, claimAsk, endEarlierUnblockYes, followPause, releaseAsk } from "./asks";
+import { answerAsks, blockedBeyondPause, claimAsk, endEarlierUnblockYes, followPause, releaseAsk, tellAnsweredAsks } from "./asks";
 import { isFullApp, isHomeAssistant } from "./device-scope";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
@@ -186,9 +186,20 @@ async function liftForAsk(session: AnsweringSession, action: LiftAction, target:
     }
   }
   const ask = await claimAsk(session, body.askId!, { groupId: target.groupId, about, ruleId: target.ruleId });
+  let answer;
   try {
     const rest: LiftBody = { ...body, askId: undefined };
-    if (about === "pause") return await liftGroupInternet(session, action, target.groupId, rest, ask.id);
+    if (about === "pause") answer = await liftGroupInternet(session, action, target.groupId, rest, ask.id);
+    else answer = await liftRuleForAsk();
+  } catch (error) {
+    await releaseAsk(ask.id);
+    throw error;
+  }
+  await tellAnsweredAsks(ask.id);
+  return answer;
+
+  async function liftRuleForAsk() {
+    const rest: LiftBody = { ...body, askId: undefined };
     const rule = await prisma().rule.findUnique({ where: { id: target.ruleId }, include: { windows: true } });
     if (!rule) throw new ApiError(404, "not_found", "Rule not found.");
     const now = new Date();
@@ -201,8 +212,5 @@ async function liftForAsk(session: AnsweringSession, action: LiftAction, target:
     const wanted = body.until === undefined ? new Date(window.from.getTime() + (ask.minutes ?? 0) * 60_000) : body.until ? new Date(body.until) : null;
     const until = windowEnd && (!wanted || windowEnd < wanted) ? windowEnd : wanted;
     return await liftRule(session, action, target, { ...rest, until: until?.toISOString() ?? null });
-  } catch (error) {
-    await releaseAsk(ask.id);
-    throw error;
   }
 }

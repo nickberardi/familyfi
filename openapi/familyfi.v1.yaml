@@ -3195,8 +3195,9 @@ paths:
       tags: [Paired]
       summary: Turn on phone alerts for this app
       description: |
-        The FamilyFi app on a phone, tablet or Mac (`app:full`) stores its own push token and alert key,
-        replacing any earlier ones; its alert choices stay as they were. Only the app on device `id` may
+        The FamilyFi app on a phone, tablet or Mac (`app:full`), or FamilyFi Me on a child's phone (`me`),
+        stores its own push token and alert key, replacing any earlier ones; its alert choices stay as
+        they were. FamilyFi Me keeps only `ask.answered`, and the FamilyFi app every other kind. Only the app on device `id` may
         call it: anyone else, an administrator's browser included, gets 403 `own_device_required`. The
         token and key are encrypted with `FAMILYFI_ENCRYPTION_KEY` and never returned. `key` is 32
         random bytes the app made, in base64; FamilyFi encrypts each alert for this app with it, so the
@@ -4318,7 +4319,10 @@ components:
         four an hour, never on a household's first checkup. `update.ready`: a newer FamilyFi is ready to install
         (data `v`, its version). `update.installed`: FamilyFi installed the update it was asked to (data `v`, the
         version it runs now). These four were added in API 2.2.1; this list names them, and `x-extensible-enum`
-        gains them with the next minor version. New kinds may be added; FamilyFi
+        gains them with the next minor version. `ask.answered`, sent only to FamilyFi Me on the phone that
+        asked: a parent answered its ask (data `a` `yes` or `no`, `b` the parent's name, never the recovery
+        account's, `t` the Thing's name on a Things group shared with children); added in API 2.2.1 like
+        those four. New kinds may be added; FamilyFi
         sends a phone only the kinds it registered.
       x-extensible-enum: [device.new, sync.down, sync.up, ask.new, me.protection, me.quiet]
     PushRegistration:

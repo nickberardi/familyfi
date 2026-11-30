@@ -171,7 +171,7 @@ export function createAlertSender(options: AlertSenderOptions = {}): AlertSender
       if (!switchOn?.alertsRelayEnabled) return;
       const current = await prisma().alertEvent.findFirst({
         where: { id: event.id, sentAt: null },
-        select: { device: { select: { pushRegistration: true } } },
+        select: { device: { select: { pushRegistration: true, clientType: true } } },
       });
       if (!current) continue;
       const registration = current.device.pushRegistration;
@@ -205,6 +205,8 @@ export function createAlertSender(options: AlertSenderOptions = {}): AlertSender
           installId: credential.installId,
           platform: registration.platform,
           channel: registration.channel,
+          // FamilyFi Me is its own iPhone app, so Apple needs its own topic; the relay sends to the FamilyFi app without it.
+          ...(current.device.clientType === "me" ? { app: "me" } : {}),
           token: unseal(registration.tokenCiphertext, registration.tokenIv, registration.tokenAuthTag),
           ciphertext,
           collapse: event.dedupeKey,
