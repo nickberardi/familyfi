@@ -94,6 +94,16 @@ export function demoModeEnabled(source: Record<string, string | undefined> = pro
   return familyfiMode(source) === "demo";
 }
 
+/**
+ * The hosted demo's Cloudflare Web Analytics site token (`FAMILYFI_DEMO_ANALYTICS_TOKEN`), or null.
+ * Read in demo mode only, so a household's own server never loads the beacon, whatever is set.
+ */
+export function demoAnalyticsToken(source: Record<string, string | undefined> = process.env): string | null {
+  if (!demoModeEnabled(source)) return null;
+  const token = source.FAMILYFI_DEMO_ANALYTICS_TOKEN?.trim() ?? "";
+  return /^[0-9a-f]{32}$/i.test(token) ? token : null;
+}
+
 /** The UniFi mock stands in for the gateway in every mode but `prod`. */
 export function unifiMockEnabled(source: Record<string, string | undefined> = process.env): boolean {
   return familyfiMode(source) !== "prod";
