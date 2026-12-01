@@ -197,8 +197,8 @@ describe("pair device", () => {
   });
 
   it("says how devices find a Quick tunnel's new address, and when they must pair again", () => {
-    expect(quickTunnelNote({ routeLookup: true, home: true })).toContain("Devices find the new one through FamilyFi's lookup service or on home Wi-Fi, which can take a moment.");
-    expect(quickTunnelNote({ routeLookup: undefined, home: false })).toContain("Devices find the new one through FamilyFi's lookup service, which can take a moment.");
+    expect(quickTunnelNote({ routeLookup: true, home: true })).toContain("Devices find the new one through FamilyFi's lookup service or on home Wi-Fi.");
+    expect(quickTunnelNote({ routeLookup: undefined, home: false })).toContain("Devices find the new one through FamilyFi's lookup service.");
     expect(quickTunnelNote({ routeLookup: false, home: true })).toContain("so devices find the new one. Until then they pick it up on home Wi-Fi.");
     expect(quickTunnelNote({ routeLookup: false, home: false })).toContain("Until then they must be paired again after a restart.");
     expect(quickTunnelNote({ routeLookup: false, home: false })).not.toContain(";");
