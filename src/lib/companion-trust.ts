@@ -175,12 +175,22 @@ export function edgeHeaders(endpoint: ConnectionRoute, credentials: EndpointCred
   return credential ? { "CF-Access-Client-Id": credential.clientId, "CF-Access-Client-Secret": credential.clientSecret } : {};
 }
 
+/** Statuses an edge in front of FamilyFi answers when it can't reach home: Cloudflare's 530 is a tunnel it no longer knows. */
+const EDGE_ORIGIN_DOWN = new Set([502, 503, 504, 530]);
+
+function isFamilyfiError(body: unknown): boolean {
+  const error = (body as { error?: { code?: unknown; message?: unknown } } | null | undefined)?.error;
+  return !!error && typeof error.code === "string" && typeof error.message === "string";
+}
+
 /**
- * Whether a response came from Cloudflare Access rather than FamilyFi: a redirect to its sign-in, or
- * a 401 or 403 without FamilyFi's `{ error: { code, message } }` body. Such a route is unavailable:
- * fail over, and never sign out.
+ * Whether a response came from an edge in front of FamilyFi rather than FamilyFi: Cloudflare Access's
+ * redirect to its sign-in, a 401 or 403 without FamilyFi's `{ error: { code, message } }` body, or a
+ * gateway status without it (a quick tunnel's old address after a restart answers 530). Such a route
+ * is unavailable: fail over, and never sign out.
  */
 export function isEdgeUnavailable(response: { status: number; location?: string | null; body?: unknown }): boolean {
+  if (EDGE_ORIGIN_DOWN.has(response.status)) return !isFamilyfiError(response.body);
   if (response.status >= 300 && response.status < 400) {
     try {
       return !!response.location && new URL(response.location).hostname.endsWith(".cloudflareaccess.com");
@@ -189,6 +199,5 @@ export function isEdgeUnavailable(response: { status: number; location?: string 
     }
   }
   if (response.status !== 401 && response.status !== 403) return false;
-  const error = (response.body as { error?: { code?: unknown; message?: unknown } } | null | undefined)?.error;
-  return !(error && typeof error.code === "string" && typeof error.message === "string");
+  return !isFamilyfiError(response.body);
 }

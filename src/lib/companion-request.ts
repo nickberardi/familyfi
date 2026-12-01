@@ -166,7 +166,7 @@ export function createCompanionRequest(transport: Transport, connection: Compani
         body = response.body;
       }
       if (isEdgeUnavailable({ status: response.status, location: header(response.headers, "location"), body })) {
-        lastFailure = new Error("Cloudflare Access turned this route away.");
+        lastFailure = new Error("Something in front of FamilyFi turned this route away.");
         if (retryable) continue;
         throw new TransportError(lastFailure);
       }
