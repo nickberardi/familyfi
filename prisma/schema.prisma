@@ -162,6 +162,16 @@ model Household {
   /// Where FamilyFi is on the home network (an http or https origin), apart from the route Remote
   /// access publishes. Agents pair here; null pairs them at the address the code was made at.
   homeUrl                String?
+  /// FamilyFi's own route on the home network (src/server/tunnel/home-route.ts): HTTPS on the home port
+  /// at `homeUrl`'s host, served with a self-signed certificate phones trust by its pin. It is an `own`
+  /// `lan` pinned route, the shape every phone already reads, which this id tells apart from the
+  /// household's; Remote access leaves it on whatever it publishes, so phones can pair and learn the
+  /// current routes at home. The certificate never expires; its key is encrypted with FAMILYFI_ENCRYPTION_KEY.
+  homeEndpointId         String?
+  homeCertificate        String?
+  homeKeyCiphertext      Bytes?
+  homeKeyIv              Bytes?
+  homeKeyAuthTag         Bytes?
   /// Remote access for AI assistants (Pair Agent), apart from the route Remote access publishes to
   /// devices: off, the devices' route, an address the household publishes (`myDomain`), or a hostname
   /// behind its own Cloudflare Access application with Managed OAuth (`cloudflare`), whose team domain

@@ -4036,7 +4036,7 @@ components:
         status: { type: string, enum: ["off", signing-in, starting, running, error, unavailable] }
         url: { type: [string, "null"], format: uri, description: "Where phones reach home: the tunnel's current public address, or an `own` route's address." }
         error: { type: [string, "null"] }
-        endpointId: { type: [string, "null"], description: "The route remote access publishes — the only one enabled. Null while off, or before a tunnel's first route exists." }
+        endpointId: { type: [string, "null"], description: "The route remote access publishes — the only one enabled, but for the home route (`homeEndpointId`). Null while off, or before a tunnel's first route exists." }
         cloudflared: { type: [string, "null"], description: "cloudflared version on this server, or null when it is not installed." }
         hostname: { type: [string, "null"], description: "The hostname of the `domain` route, when one is set up — even while another route is published." }
         loginUrl: { type: [string, "null"], format: uri, description: "While status is signing-in, the Cloudflare link a person opens to authorize FamilyFi." }
@@ -4046,6 +4046,14 @@ components:
             Null while FamilyFi's own tunnel is published, or nothing is, and in the demo, whose route is the
             website itself.
           oneOf: [{ $ref: "#/components/schemas/RouteReachability" }, { type: "null" }]
+        homeEndpointId:
+          type: [string, "null"]
+          description: |
+            FamilyFi's own route on the home network: an `own` `lan` route pinned to FamilyFi's self-signed
+            certificate, at the home network address's host on the home port. It stays enabled whatever
+            remote access publishes, so a phone can pair at home with remote access off, and is not a
+            route the household saved or may change (409 `managed_route`). Null while no home network
+            address is saved. Servers before 2.2.2 leave it out.
     RouteReachability:
       type: object
       additionalProperties: false

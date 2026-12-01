@@ -38,6 +38,9 @@ services:
       # forward, reverse proxy, Tailscale or its own tunnel) to point at. It answers nothing until
       # Pair Device → Remote access publishes such a route (docs/setup.md).
       FAMILYFI_REMOTE_ACCESS_PORT: ${FAMILYFI_REMOTE_ACCESS_PORT:-7002}
+      # The home port: the phone-only gateway over HTTPS with FamilyFi's own pinned certificate, where
+      # phones pair and reach home on home Wi-Fi once In-home access has an address (docs/setup.md).
+      FAMILYFI_HOME_PORT: ${FAMILYFI_HOME_PORT:-7003}
       # Reverse proxies in front of the web port whose X-Forwarded-For sign-in throttling believes (docs/setup.md).
       FAMILYFI_TRUSTED_PROXIES: ${FAMILYFI_TRUSTED_PROXIES:-}
       # The tag above, so the update check offers the releases of its track: `next` every release, a line
@@ -52,6 +55,7 @@ services:
     ports:
       - "${FAMILYFI_PORT:-7001}:7001"
       - "${FAMILYFI_REMOTE_ACCESS_PORT:-7002}:${FAMILYFI_REMOTE_ACCESS_PORT:-7002}"
+      - "${FAMILYFI_HOME_PORT:-7003}:${FAMILYFI_HOME_PORT:-7003}"
     volumes:
       - familyfi-app:/var/lib/familyfi/data
       - familyfi-updater:/var/lib/familyfi/updater

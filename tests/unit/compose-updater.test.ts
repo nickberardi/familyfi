@@ -70,6 +70,12 @@ describe("the updater in docker-compose.yml", () => {
     expect(app.ports).toContain("${FAMILYFI_REMOTE_ACCESS_PORT:-7002}:${FAMILYFI_REMOTE_ACCESS_PORT:-7002}");
   });
 
+  it("publishes the home port, where phones pair on home Wi-Fi", () => {
+    const { app } = compose.services;
+    expect(app.environment?.FAMILYFI_HOME_PORT).toBe("${FAMILYFI_HOME_PORT:-7003}");
+    expect(app.ports).toContain("${FAMILYFI_HOME_PORT:-7003}:${FAMILYFI_HOME_PORT:-7003}");
+  });
+
   it("runs the tag FAMILYFI_UPDATE_TAG names, and tells the app, so its update check follows that tag", () => {
     // Watchtower pulls the tag the app runs; the update check must offer releases of the same tag.
     const { app } = compose.services;

@@ -1,4 +1,5 @@
 import { createServer, request as forward, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer as createTlsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { ASSISTANT_HEADER, ROUTE_CHECK_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 
@@ -134,16 +135,16 @@ function refuse(res: ServerResponse) {
  * admitted and the request's headers, how it is let in (every request is a device's without it): at an
  * assistant address it reaches only the MCP address (and, at one the household publishes itself, its
  * OAuth sign-in), and behind Cloudflare Access it is marked with `ASSISTANT_HEADER`; null closes the
- * connection like a closed port.
+ * connection like a closed port. With `listen.tls` it serves HTTPS with that certificate: the home port.
  */
 export function startPhoneGateway<Admitted = true>(
   upstreamPort: number,
-  listen: { host: string; port: number } = { host: "127.0.0.1", port: 0 },
+  listen: { host: string; port: number; tls?: { cert: string; key: string } } = { host: "127.0.0.1", port: 0 },
   open?: () => Promise<Admitted | false | null>,
   answered?: (admitted: Admitted) => void,
   admit?: (admitted: Admitted, headers: IncomingHttpHeaders) => Admission | null,
 ): Promise<{ server: Server; port: number }> {
-  const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+  const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const admitted = open ? await open().catch(() => false as const) : (true as Admitted);
     if (admitted === false || admitted === null) {
       req.socket.destroy();
@@ -179,7 +180,8 @@ export function startPhoneGateway<Admitted = true>(
       res.end(JSON.stringify({ error: { code: "unavailable", message: "FamilyFi is starting. Try again shortly." } }));
     });
     req.pipe(upstream);
-  });
+  };
+  const server: Server = listen.tls ? createTlsServer({ cert: listen.tls.cert, key: listen.tls.key }, handle) : createServer(handle);
   server.on("upgrade", (_req, socket) => socket.destroy());
   return new Promise((resolve, reject) => {
     server.once("error", reject);

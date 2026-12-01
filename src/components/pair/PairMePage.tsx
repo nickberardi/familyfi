@@ -23,7 +23,7 @@ const CARD = "overflow-hidden rounded-[12px] border border-[var(--ff-hairline-ca
  */
 export function PairMePage() {
   const { groups, household, store } = useAppData();
-  const { phones, error, loaded, forbidden, load, run, published, canPair } = usePairDevice(request);
+  const { phones, error, loaded, forbidden, load, run, pairingRoute, pairsAtHome, canPair } = usePairDevice(request);
   const [pairing, setPairing] = useState(false);
   const devices = useDeviceFilter(mePhones(phones));
 
@@ -88,9 +88,10 @@ export function PairMePage() {
         <SharedThingsCard groups={groups} mutate={store.mutate} />
       </div>
 
-      {pairing && published ? (
+      {pairing && pairingRoute ? (
         <PairPhoneSheet
-          route={published}
+          route={pairingRoute}
+          home={pairsAtHome}
           child={{}}
           onClose={() => {
             setPairing(false);

@@ -22,9 +22,12 @@ export function usePairing({
   username,
   onPaired,
   child,
+  home = false,
 }: {
   request: ApiRequest;
   route: ConnectionRoute;
+  /** `route` is the home route: the phone must be on home Wi-Fi to pair. */
+  home?: boolean;
   replacing?: PairedPhone | null;
   /** Who is signed in here: a new phone signs in as them by default. */
   username: string | null;
@@ -127,7 +130,7 @@ export function usePairing({
     }
   }
 
-  const copy = pairingSheetCopy({ replacing, claimed, claimedName: state?.device?.displayName, child: forChild });
+  const copy = pairingSheetCopy({ replacing, claimed, claimedName: state?.device?.displayName, child: forChild, home });
   return {
     route,
     name,

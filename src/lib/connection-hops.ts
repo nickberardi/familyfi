@@ -35,7 +35,7 @@ export const HOP_COPY = {
   note: "Two independently authenticated hops. Your device never talks to UniFi.",
   offlineTitle: "Can't reach FamilyFi",
   offlineBody: "FamilyFi isn't answering on any of this device's routes. The app is paused until it does, and keeps trying by itself.",
-  offlineQuick: "If FamilyFi restarted, its Quick tunnel address changed. Re-pair this device from Pair Device in FamilyFi on the web, then unpair here and scan the new code. For an address that stays the same, set up Cloudflare on your own domain.",
+  offlineQuick: "If FamilyFi restarted, after an automatic update for example, its Quick tunnel address changed. Open FamilyFi on home Wi-Fi to pick up the new one. If it still can’t connect, re-pair this device from Pair Device in FamilyFi on the web. For an address that stays the same, set up Cloudflare on your own domain.",
   offlineQuickGuide: "Set up Cloudflare on your domain",
   retrying: "Trying again…",
   tryAgain: "Try again now",
