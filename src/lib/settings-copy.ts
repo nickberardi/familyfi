@@ -329,7 +329,7 @@ export const ROUTE_LOOKUP_COPY = {
   title: "Finding home",
   switchLabel: "Let devices find this home through FamilyFi's lookup service",
   description:
-    "When the address devices reach home at changes, as a Quick tunnel's does whenever FamilyFi restarts, devices find the new one through FamilyFi's lookup service without pairing again.",
+    "If the address devices use to reach home changes, as a Quick tunnel's does after a restart, they find the new one through FamilyFi's lookup service without pairing again.",
   disclosureTitle: "What leaves your home",
   disclosure: [
     "FamilyFi's lookup service keeps one copy of the address Remote access publishes, such as your Quick tunnel, Tailscale or domain address. Your FamilyFi signs it so devices can tell it is genuine. Devices ask for it only when they can't reach home.",

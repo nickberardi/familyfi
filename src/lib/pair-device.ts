@@ -295,7 +295,7 @@ export function quickTunnelNote({ routeLookup, home }: { routeLookup: boolean | 
       ? home
         ? "Turn on Finding home in Settings › Household so devices find the new one. Until then they pick it up on home Wi-Fi."
         : "Turn on Finding home in Settings › Household so devices find the new one. Until then they must be paired again after a restart."
-      : `Devices find the new one through FamilyFi's lookup service${home ? " or on home Wi-Fi" : ""}, which can take a moment.`;
+      : `Devices find the new one through FamilyFi's lookup service${home ? " or on home Wi-Fi" : ""}.`;
   return `${changes} ${finding} Cloudflare offers quick tunnels for trying things out, without an uptime promise. For an address that stays the same, use Cloudflare on your own domain.`;
 }
 

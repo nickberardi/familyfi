@@ -64,6 +64,8 @@ export function createSessionVault(storage: SecureStorage) {
       await storage.set(PROFILE, JSON.stringify(profile));
       await storage.set(EDGE, JSON.stringify(edgeCredentials));
     },
+    /** Only the profile, for a refresh that moved nothing but its signed sequence. */
+    saveProfile: (profile: ConnectionProfile) => storage.set(PROFILE, JSON.stringify(profile)),
     saveSession: (session: StoredSession) => storage.set(SESSION, JSON.stringify(session)),
     /** The route that last answered on each network (`networkKey`), so a launch starts there. */
     routesAnswered: async () => (await read<Record<string, string>>(ANSWERED)) ?? {},
@@ -363,9 +365,20 @@ export function createCompanionSession(deps: {
       const next = await refreshRoutes(request, asked, credentials);
       // Forgotten or re-paired while it was asked: the answer is for a household the phone no longer holds.
       if (!holds(asked)) return;
-      // Run on every household refresh: unchanged routes are neither saved again nor announced.
+      // Run on every household refresh: unchanged routes are not announced. Every manifest carries a
+      // newer sequence, though, which is kept quietly: a looked-up copy must be newer than it.
       const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-      if (same(next.profile, state.profile) && same(next.edgeCredentials, credentials)) return;
+      const routes = (profile: ConnectionProfile | null) => (profile ? { ...profile, sequence: null } : null);
+      if (same(routes(next.profile), routes(state.profile)) && same(next.edgeCredentials, credentials)) {
+        if (next.profile.sequence === state.profile?.sequence) return;
+        await vault.saveProfile(next.profile);
+        if (!holds(asked)) {
+          await (state.profile ? vault.saveProfile(state.profile) : vault.forget());
+          return;
+        }
+        state = { ...state, profile: next.profile };
+        return;
+      }
       await vault.saveRoutes(next.profile, next.edgeCredentials);
       if (!holds(asked)) {
         // Forgotten or re-paired while it was saved: put back what the phone holds now.

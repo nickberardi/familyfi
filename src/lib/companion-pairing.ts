@@ -40,8 +40,9 @@ export type ConnectionProfile = {
   deviceId: string;
   endpoints: ConnectionRoute[];
   /**
-   * The signed sequence of the manifest these routes came from; a looked-up list must be newer. It moves
-   * only when the routes do, so an unchanged refresh stores nothing. Absent from an older server's.
+   * The newest signed sequence the phone has verified, from a refresh or a lookup; a looked-up list must
+   * be newer, so the lookup service can't hand back a list the household replaced. Absent from an older
+   * server's.
    */
   sequence?: number | null;
   /** Where to look the household up when no route answers; absent while it publishes none. */
