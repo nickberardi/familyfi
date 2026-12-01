@@ -29,6 +29,7 @@ import {
   pairingChildGroups,
   pairingExpired,
   pairingSheetCopy,
+  quickTunnelNote,
   phoneLines,
   publishedRoute,
   removeAllConfirm,
@@ -193,6 +194,14 @@ describe("pair device", () => {
     }) as never;
     await invitePhone(server, { endpointId: "r1", displayName: "iPhone" });
     expect(sent).toEqual([["/api/v1/paired/invites", { clientType: "app", endpointId: "r1", displayName: "iPhone" }]]);
+  });
+
+  it("says how devices find a Quick tunnel's new address, and when they must pair again", () => {
+    expect(quickTunnelNote({ routeLookup: true, home: true })).toContain("Devices find the new one through FamilyFi's lookup service or on home Wi-Fi, which can take a moment.");
+    expect(quickTunnelNote({ routeLookup: undefined, home: false })).toContain("Devices find the new one through FamilyFi's lookup service, which can take a moment.");
+    expect(quickTunnelNote({ routeLookup: false, home: true })).toContain("so devices find the new one. Until then they pick it up on home Wi-Fi.");
+    expect(quickTunnelNote({ routeLookup: false, home: false })).toContain("Until then they must be paired again after a restart.");
+    expect(quickTunnelNote({ routeLookup: false, home: false })).not.toContain(";");
   });
 
   it("titles each step of the pairing sheet", () => {

@@ -13,7 +13,7 @@ const Body = z
     displayName: z.string().trim().min(1).max(80).optional(),
     quarantineEnforced: z.boolean().optional(),
     alertsRelay: z.boolean().optional(),
-    /** Whether phones may find this home through FamilyFi's lookup service. */
+    /** Whether devices may find this home through FamilyFi's lookup service. */
     routeLookup: z.boolean().optional(),
     /** How long a child's ask waits for an answer, 5 minutes to a day. */
     askTimeoutMinutes: z.number().int().min(5).max(1440).optional(),
