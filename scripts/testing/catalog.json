@@ -673,6 +673,12 @@
         "contracts"
       ]
     },
+    "tests/integration/home-route.test.ts": {
+      "categories": [
+        "trust",
+        "pairing"
+      ]
+    },
     "tests/integration/connection-api.test.ts": {
       "categories": [
         "trust",
@@ -1488,6 +1494,11 @@
     "tests/unit/me-watch-app-copy.test.ts": {
       "categories": [
         "display"
+      ]
+    },
+    "tests/unit/home-certificate.test.ts": {
+      "categories": [
+        "trust"
       ]
     }
   }

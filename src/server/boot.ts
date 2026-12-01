@@ -70,4 +70,16 @@ export async function boot() {
     console.error("FAMILYFI_REMOTE_ACCESS_PORT must be a port number; the remote access port is off.");
   }
   void resumeRemoteAccess().catch((error) => console.error("Remote access did not start:", error));
+  // The demo is reached only through its public route, never a home network.
+  if (settings.FAMILYFI_MODE !== "demo") {
+    const { homePort, startHomePort, syncHomeRoute } = await import("./tunnel/home-route");
+    const port = homePort();
+    if (port) {
+      void syncHomeRoute()
+        .then(() => startHomePort(Number(process.env.PORT || 3000), port))
+        .catch((error) => console.error("Home port did not start:", error));
+    } else {
+      console.error("FAMILYFI_HOME_PORT must be a port number; phones can't reach FamilyFi on the home network.");
+    }
+  }
 }

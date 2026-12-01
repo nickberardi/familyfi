@@ -67,12 +67,16 @@ export function usePairDevice(request: ApiRequest) {
   const { active } = splitPhones(phones);
   // Agents and Home Assistant are home-network only and never hold an Access token, so remote access counts phones and Watches.
   const remote = phones.filter((device) => !actsLikeAgent(device.clientType));
-  // Phones pair through the one published route, once it is live.
-  const published = publishedRoute(tunnel, routes);
+  // The home route is FamilyFi's own, not one the household saves, so lists never show it.
+  const home = routes?.find((route) => route.id === tunnel?.homeEndpointId && route.enabled) ?? null;
+  const saved = routes && home ? routes.filter((route) => route.id !== home.id) : routes;
+  // Phones pair through the one published route, once it is live, or else over the home network.
+  const published = publishedRoute(tunnel, saved);
+  const pairingRoute = published ?? home;
   return {
     tunnel,
     setTunnel,
-    routes,
+    routes: saved,
     phones,
     remote,
     forbidden,
@@ -81,7 +85,11 @@ export function usePairDevice(request: ApiRequest) {
     load,
     run,
     published,
-    canPair: published !== null,
+    /** The route a new phone pairs over: the published one, or the home route, which needs home Wi-Fi. */
+    pairingRoute,
+    /** Pairing goes over the home route, so the phone must be on home Wi-Fi. */
+    pairsAtHome: published === null && home !== null,
+    canPair: pairingRoute !== null,
     pairedThrough: (id: string) => active.filter((phone) => phone.pairedVia?.endpointId === id).length,
   };
 }

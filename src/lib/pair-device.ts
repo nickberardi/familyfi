@@ -37,8 +37,10 @@ export const PAIR_COPY = {
   noPhonesNoAgents: "No paired devices yet. Pair a device to add one. Agents are on Pair Agent.",
   /** Nothing here but FamilyFi Me phones, which Pair FamilyFi Me lists. */
   noPhonesMeElsewhere: "No devices paired here yet. FamilyFi Me phones are on Pair FamilyFi Me.",
-  remoteFirst: "Turn on remote access, then pair a device. Agents connect over the home network.",
-  remoteFirstPhones: "Turn on remote access, then pair a device.",
+  remoteFirst: "Save the home network address under In-home access, or turn on remote access, then pair a device. Agents connect over the home network.",
+  remoteFirstPhones: "Save the home network address under In-home access, or turn on remote access, then pair a device.",
+  /** Remote access is Off, so phones pair, and reach home, over home Wi-Fi only. */
+  pairAtHome: "Remote access is Off, so devices pair and connect on home Wi-Fi only.",
   expired: "Expired. Re-pair it to sign it in again.",
   /** Watches and agents are not re-paired from the list. */
   expiredPairAgain: "Expired. Revoke it and pair again.",
@@ -291,7 +293,8 @@ export function pairingSheetCopy({
   claimed,
   claimedName,
   child = false,
-}: { replacing?: Pick<PairedPhone, "displayName"> | null; claimed?: boolean; claimedName?: string | null; child?: boolean } = {}) {
+  home = false,
+}: { replacing?: Pick<PairedPhone, "displayName"> | null; claimed?: boolean; claimedName?: string | null; child?: boolean; home?: boolean } = {}) {
   return {
     name: child
       ? {
@@ -322,7 +325,11 @@ export function pairingSheetCopy({
             sub: "Open FamilyFi on the device and scan the QR, or copy the pairing code and paste it in the app. Then confirm the household it shows.",
           },
     route: "Route",
-    routeNote: child ? "The phone must reach this address while it pairs. Change it under Remote access." : "The device must reach this address while it pairs. Change it under Remote access.",
+    routeNote: home
+      ? `${child ? "The phone" : "The device"} must be on home Wi-Fi while it pairs. Turn on Remote access so it reaches home from anywhere.`
+      : child
+        ? "The phone must reach this address while it pairs. Change it under Remote access."
+        : "The device must reach this address while it pairs. Change it under Remote access.",
     phone: child ? "Phone name" : "Device name",
     signsInAs: "Signs in as",
     /** FamilyFi Me: the person it is for. */
@@ -425,7 +432,7 @@ export const CHILD_PHONES_COPY = {
   title: "FamilyFi Me",
   pair: PAIR_COPY.pairMe,
   empty: (name: string) => `Pair FamilyFi Me on ${name}'s phone so they can see their rules and ask you for more time.`,
-  remoteFirst: "Turn on remote access under Pair Device, then pair FamilyFi Me.",
+  remoteFirst: "Save the home network address under In-home access, or turn on remote access under Pair Device, then pair FamilyFi Me.",
   loading: "Loading…",
   loadFailed: "Couldn't load FamilyFi Me phones.",
   tryAgain: "Try again",

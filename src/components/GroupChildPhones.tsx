@@ -13,7 +13,7 @@ import { usePairDevice } from "@/ui/use-pair-device";
 
 /** A family member's FamilyFi Me phones on their page, with Pair FamilyFi Me for them and Revoke. */
 export function GroupChildPhones({ group }: { group: Group }) {
-  const { phones, error, loaded, forbidden, load, run, published, canPair } = usePairDevice(request);
+  const { phones, error, loaded, forbidden, load, run, pairingRoute, pairsAtHome, canPair } = usePairDevice(request);
   const [pairing, setPairing] = useState(false);
   return (
     <>
@@ -35,9 +35,10 @@ export function GroupChildPhones({ group }: { group: Group }) {
           void run(() => revokePhone(request, phone));
         }}
       />
-      {pairing && published ? (
+      {pairing && pairingRoute ? (
         <PairPhoneSheet
-          route={published}
+          route={pairingRoute}
+          home={pairsAtHome}
           child={{ groupId: group.id }}
           onClose={() => {
             setPairing(false);

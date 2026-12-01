@@ -120,7 +120,7 @@ test("publishes a My domain route, pairs a phone through it, and revokes it", { 
     await page.getByTestId("remote-access").getByRole("button", { name: "Off" }).click();
     // Nothing is published while Off, so there is nothing to pair through yet.
     await expect(page.getByRole("button", { name: "Pair a device" })).toBeDisabled();
-    await expect(page.getByText("Turn on remote access, then pair a device.")).toBeVisible();
+    await expect(page.getByText("Save the home network address under In-home access, or turn on remote access, then pair a device.")).toBeVisible();
 
     const card = await publishMyDomain(page, url);
     await expect(card.getByRole("link", { name: /Set up a reverse proxy/ })).toHaveAttribute("href", /\/wiki\/Remote-access-home-network$/);

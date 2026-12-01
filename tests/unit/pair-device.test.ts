@@ -207,6 +207,12 @@ describe("pair device", () => {
     expect(pairingSheetCopy({ claimed: true, replacing: { displayName: "Old" } }).code.sub).toBe("The device is paired and signed in; its old entry is gone.");
   });
 
+  it("says a device pairing over the home route must be on home Wi-Fi", () => {
+    expect(pairingSheetCopy({ home: true }).routeNote).toBe("The device must be on home Wi-Fi while it pairs. Turn on Remote access so it reaches home from anywhere.");
+    expect(pairingSheetCopy({ home: true, child: true }).routeNote).toMatch(/^The phone must be on home Wi-Fi/);
+    expect(pairingSheetCopy().routeNote).toBe("The device must reach this address while it pairs. Change it under Remote access.");
+  });
+
   it("speaks of any phone, not only an iPhone, since the app runs on Android too", () => {
     expect(PAIR_COPY.sub).not.toContain("iPhone");
     expect(pairingSheetCopy().defaultName).not.toContain("iPhone");
