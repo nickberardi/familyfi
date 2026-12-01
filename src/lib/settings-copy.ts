@@ -324,16 +324,16 @@ export function houseAreaChanged(area: HouseArea | null, place: string, radiusMe
   return !saved || typed.latitude !== saved.latitude || typed.longitude !== saved.longitude || radiusMeters !== area.radiusMeters;
 }
 
-/** Settings › Household: whether phones find this home through FamilyFi's lookup service. */
+/** Settings › Household: whether devices find this home through FamilyFi's lookup service. */
 export const ROUTE_LOOKUP_COPY = {
   title: "Finding home",
-  switchLabel: "Let phones find this home through FamilyFi",
+  switchLabel: "Let devices find this home through FamilyFi's lookup service",
   description:
-    "When the address phones reach home at changes, as a Quick tunnel's does whenever FamilyFi restarts, phones find the new one through FamilyFi's lookup service without pairing again.",
+    "When the address devices reach home at changes, as a Quick tunnel's does whenever FamilyFi restarts, devices find the new one through FamilyFi's lookup service without pairing again.",
   disclosureTitle: "What leaves your home",
   disclosure: [
-    "FamilyFi's lookup service keeps one copy of the address Remote access publishes, such as your Quick tunnel, Tailscale or domain address. Your FamilyFi signs it so phones can tell it is genuine. Phones ask for it only when they can't reach home.",
-    "Addresses on your home network and Cloudflare Access tokens never leave home. The lookup service never sees what phones send home.",
-    "Turning this off removes the copy. Turning it on again starts a new copy, which phones pick up the next time they reach home.",
+    "FamilyFi's lookup service keeps one copy of the address Remote access publishes, such as your Quick tunnel, Tailscale or domain address. Your FamilyFi signs it so devices can tell it is genuine. Devices ask for it only when they can't reach home.",
+    "Addresses on your home network and Cloudflare Access tokens never leave home. The lookup service never sees what devices send home.",
+    "Turning this off removes the copy. Turning it on again starts a new copy, which devices pick up the next time they reach home.",
   ],
 } as const;

@@ -61,7 +61,7 @@ export async function updateHouseholdSettings(input: {
   displayName?: string;
   quarantineEnforced?: boolean;
   alertsRelay?: boolean;
-  /** Whether phones may find this home through FamilyFi's lookup service (src/server/lookup.ts). */
+  /** Whether devices may find this home through FamilyFi's lookup service (src/server/lookup.ts). */
   routeLookup?: boolean;
   askTimeoutMinutes?: number;
   askWaitMinutes?: number;

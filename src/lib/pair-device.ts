@@ -37,8 +37,8 @@ export const PAIR_COPY = {
   noPhonesNoAgents: "No paired devices yet. Pair a device to add one. Agents are on Pair Agent.",
   /** Nothing here but FamilyFi Me phones, which Pair FamilyFi Me lists. */
   noPhonesMeElsewhere: "No devices paired here yet. FamilyFi Me phones are on Pair FamilyFi Me.",
-  remoteFirst: "Save the home network address in Settings › Household, or turn on remote access, then pair a device. Agents connect over the home network.",
-  remoteFirstPhones: "Save the home network address in Settings › Household, or turn on remote access, then pair a device.",
+  remoteFirst: "Save an In-home access address in Settings › Household, or turn on remote access, then pair a device. Agents connect over the home network.",
+  remoteFirstPhones: "Save an In-home access address in Settings › Household, or turn on remote access, then pair a device.",
   /** Remote access is Off, so phones pair, and reach home, over home Wi-Fi only. */
   pairAtHome: "Remote access is Off, so devices pair and connect on home Wi-Fi only.",
   expired: "Expired. Re-pair it to sign it in again.",
@@ -285,6 +285,21 @@ export function phoneLines(phone: PairedPhone, now = new Date(), parentName: str
 }
 
 /**
+ * Remote access's note on a Quick tunnel: its address changes with every restart, and how devices
+ * find the new one, through FamilyFi's lookup service (Finding home) or on home Wi-Fi.
+ */
+export function quickTunnelNote({ routeLookup, home }: { routeLookup: boolean | undefined; home: boolean }): string {
+  const changes = "A free Cloudflare quick tunnel: no account needed. Its address changes whenever FamilyFi restarts, automatic updates included.";
+  const finding =
+    routeLookup === false
+      ? home
+        ? "Turn on Finding home in Settings › Household so devices find the new one. Until then they pick it up on home Wi-Fi."
+        : "Turn on Finding home in Settings › Household so devices find the new one. Until then they must be paired again after a restart."
+      : `Devices find the new one through FamilyFi's lookup service${home ? " or on home Wi-Fi" : ""}, which can take a moment.`;
+  return `${changes} ${finding} Cloudflare offers quick tunnels for trying things out, without an uptime promise. For an address that stays the same, use Cloudflare on your own domain.`;
+}
+
+/**
  * What the pairing sheet says before a code exists, while one is showing, and once a phone used it.
  * `child`: the sheet pairs FamilyFi Me on a child's phone, for a family group rather than as an adult.
  */
@@ -432,7 +447,7 @@ export const CHILD_PHONES_COPY = {
   title: "FamilyFi Me",
   pair: PAIR_COPY.pairMe,
   empty: (name: string) => `Pair FamilyFi Me on ${name}'s phone so they can see their rules and ask you for more time.`,
-  remoteFirst: "Save the home network address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.",
+  remoteFirst: "Save an In-home access address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.",
   loading: "Loading…",
   loadFailed: "Couldn't load FamilyFi Me phones.",
   tryAgain: "Try again",

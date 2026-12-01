@@ -283,7 +283,7 @@ export function AlertsCard({
 
 /**
  * Finding home: the household's switch for publishing its signed routes to FamilyFi's lookup service,
- * where phones find a new address without pairing again, and what that service sees.
+ * where devices find a new address without pairing again, and what that service sees.
  */
 export function RouteLookupCard({ enabled, mutate, disabled }: { enabled: boolean; mutate: Mutate; disabled?: boolean }) {
   const ui = useUI();
