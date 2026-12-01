@@ -127,6 +127,13 @@ describe("the lookup service publisher", () => {
     expect(service.sent).toHaveLength(2);
   });
 
+  it("takes the service already holding a newer copy as done, not as a failure to retry", async () => {
+    service.statuses.push(409);
+    await publisher.flush();
+    await publisher.flush();
+    expect(service.sent).toHaveLength(1);
+  });
+
   it("sends nothing until it is started, and nothing in demo mode", async () => {
     publisher.wake();
     await new Promise((resolve) => setTimeout(resolve, 2_100));

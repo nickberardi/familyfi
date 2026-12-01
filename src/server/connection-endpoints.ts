@@ -128,6 +128,7 @@ export async function createEndpoint(
   try {
     // Routes created here are always the household's own; FamilyFi's tunnel routes come from Remote access.
     const endpoint = await prisma().connectionEndpoint.create({ data: { ...route, ...edge.data, url, kind: RouteKind.own } });
+    lookupPublisher().wake();
     return publicEndpoint(endpoint);
   } catch (error) {
     return endpointExists(error);

@@ -68,7 +68,14 @@ export function createLookupPublisher(options: LookupPublisherOptions = {}) {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     // A copy that is already gone is as good as deleted.
-    if (!response.ok && !(method === "DELETE" && response.status === 404)) throw new Error(`The lookup service answered ${response.status}.`);
+    if (method === "DELETE" && response.status === 404) return;
+    // It already holds a newer copy (another FamilyFi process published, or the clock stepped back):
+    // nothing to retry, and the next change or daily publish signs a later sequence.
+    if (method === "PUT" && response.status === 409) {
+      console.warn("The lookup service already holds a newer copy of this household's routes.");
+      return;
+    }
+    if (!response.ok) throw new Error(`The lookup service answered ${response.status}.`);
   }
 
   /** Publishes the routes now if they changed or the last copy is a day old. */

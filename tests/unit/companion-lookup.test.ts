@@ -198,4 +198,75 @@ describe("a paired phone whose household moved", () => {
     await expect(session.request("/api/v1/groups")).rejects.toBeInstanceOf(TransportError);
     expect(calls.filter((call) => call.url === LOOKUP)).toHaveLength(before);
   });
+
+  /** A phone holding OLD and HOME, whose lookup waits for `release`. */
+  async function waitingLookup(storage: ReturnType<typeof memory> | SecureStorage & { values: Map<string, string> }) {
+    const home = household();
+    storage.values.set("connectionProfile", JSON.stringify(home.profile));
+    storage.values.set("edgeCredentials", "[]");
+    storage.values.set("bearerSession", JSON.stringify({ token: "bearer-1", refreshToken: "refresh-1", session: { username: "admin", kind: "recovery", expiresAt: "2099-01-01T00:00:00Z" } }));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let asked!: () => void;
+    const lookingUp = new Promise<void>((resolve) => (asked = resolve));
+    const state = { atHome: false };
+    const NEWER: ConnectionRoute = { ...NEW, url: "https://newer-otter.trycloudflare.com" };
+    const transport: Transport = async (request) => {
+      if (request.url === LOOKUP) {
+        asked();
+        await gate;
+        return json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [NEW], sequence: 2_000, lookup: LOOKUP }) });
+      }
+      if (state.atHome && request.url.startsWith(HOME.url)) {
+        if (new URL(request.url).pathname === "/api/v1/connection") {
+          return json(200, { endpointManifest: home.signed({ instanceId: home.instanceId, endpoints: [NEWER, HOME], sequence: 5_000, lookup: LOOKUP }) });
+        }
+        return json(200, { ok: true });
+      }
+      return unreachable();
+    };
+    const session = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+    await session.load();
+    return { session, release, lookingUp, state, NEWER };
+  }
+
+  it("drops a lookup a refresh overtook, so it never puts back older routes", async () => {
+    const storage = memory();
+    const { session, release, lookingUp, state, NEWER } = await waitingLookup(storage);
+    const request = session.request("/api/v1/groups").catch((error: unknown) => error);
+    await lookingUp;
+    // Back on home Wi-Fi while the lookup waits: a refresh gets the household's newest routes.
+    state.atHome = true;
+    await session.refresh();
+    release();
+    await request;
+    expect(session.getState().profile).toMatchObject({ endpoints: [NEWER, HOME], sequence: 5_000 });
+    expect(JSON.parse(storage.values.get("connectionProfile")!)).toMatchObject({ endpoints: [NEWER, HOME], sequence: 5_000 });
+  });
+
+  it("leaves nothing behind when the household is forgotten while a lookup saves", async () => {
+    const base = memory();
+    let hold: Promise<void> | null = null;
+    let unhold!: () => void;
+    const storage = {
+      ...base,
+      set: async (key: string, value: string) => {
+        if (hold && key === "connectionProfile") await hold;
+        await base.set(key, value);
+      },
+    };
+    const { session, release, lookingUp } = await waitingLookup(storage);
+    const request = session.request("/api/v1/groups").catch((error: unknown) => error);
+    await lookingUp;
+    hold = new Promise<void>((resolve) => (unhold = resolve));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    // The lookup is saving its routes when the phone is unpaired.
+    hold = null;
+    await session.lost();
+    unhold();
+    await request;
+    expect(session.getState().profile).toBeNull();
+    expect(base.values.has("connectionProfile")).toBe(false);
+  });
 });

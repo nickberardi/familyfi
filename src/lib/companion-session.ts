@@ -148,10 +148,18 @@ export function createCompanionSession(deps: {
       const asked = state.profile;
       if (!asked?.lookup || Date.now() - lookedUpAt < LOOKUP_INTERVAL_MS) return false;
       lookedUpAt = Date.now();
-      const next = await lookupRoutes(transport, asked, credentials).catch(() => null);
-      if (!next || !holds(asked)) return false;
+      const held = credentials;
+      // Kept only while nothing changed meanwhile: a refresh that landed is newer, and a forget or
+      // re-pairing means the answer is for a household the phone no longer holds.
+      const unchanged = () => state.profile === asked && credentials === held;
+      const next = await lookupRoutes(transport, asked, held).catch(() => null);
+      if (!next || !unchanged()) return false;
       await vault.saveRoutes(next.profile, next.edgeCredentials).catch(() => undefined);
-      if (!holds(asked)) return false;
+      if (!unchanged()) {
+        // Changed while it was saved: put back what the phone holds now.
+        await (state.profile ? vault.saveRoutes(state.profile, credentials) : vault.forget()).catch(() => undefined);
+        return false;
+      }
       credentials = next.edgeCredentials;
       set({ profile: next.profile, activeRouteId: null });
       return true;
