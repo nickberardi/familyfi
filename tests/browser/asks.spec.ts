@@ -11,6 +11,12 @@ const shots = process.env.ASKS_SCREENSHOT_DIR;
 // household's, so these run one at a time.
 test.describe.configure({ mode: "serial" });
 
+// A page's faked answers can still be in flight when a test ends; drop them rather than fail the
+// test that is next to run.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 async function signIn(page: Page) {
   test.skip(!password, "FAMILYFI_DEFAULT_PASSWORD is required for browser tests");
   const login = await page.request.post("/api/v1/auth/login", { data: { username: "admin", password, client: "browser" } });
