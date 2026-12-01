@@ -34,6 +34,7 @@ import { prisma } from "./db";
 import { enqueueChange } from "./changes";
 import { ApiError, jsonError } from "./http";
 import { rescheduleAutoUpdate } from "./updater";
+import { lookupPublisher } from "./lookup";
 import { rescheduleUpstreamProbe } from "./upstream/schedule";
 import { NO_EVIDENCE } from "./tunnel/route-check";
 import { compareSemver, parseSemver } from "./update-check";
@@ -964,6 +965,8 @@ export async function importHousehold(mode: "preview" | "apply", upload: Buffer,
     const change = await enqueueChange("import");
     rescheduleUpstreamProbe();
     rescheduleAutoUpdate();
+    // The import may have brought routes the lookup service's copy should carry (src/server/lookup.ts).
+    lookupPublisher().wake();
     return { summary, change };
   } catch (error) {
     if (error instanceof HouseholdImportError) throw new ApiError(error.code === "export_too_new" ? 409 : 400, error.code, error.message);
