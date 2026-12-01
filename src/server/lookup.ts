@@ -136,6 +136,9 @@ export function createLookupPublisher(options: LookupPublisherOptions = {}) {
     async withdraw(lookupId: string) {
       sent = null;
       if (!started || demoModeEnabled()) return;
+      // A publish already under way read the household before it was turned off; let its PUT land
+      // first, so this DELETE is the last word and the id is not bound again after it.
+      await running?.catch(() => undefined);
       try {
         await send("DELETE", lookupId, "");
       } catch (error) {
