@@ -673,6 +673,12 @@
         "contracts"
       ]
     },
+    "tests/integration/lookup.test.ts": {
+      "categories": [
+        "trust",
+        "pairing"
+      ]
+    },
     "tests/integration/home-route.test.ts": {
       "categories": [
         "trust",
@@ -1240,6 +1246,12 @@
     },
     "tests/unit/companion-setup.test.ts": {
       "categories": [
+        "pairing"
+      ]
+    },
+    "tests/unit/companion-lookup.test.ts": {
+      "categories": [
+        "trust",
         "pairing"
       ]
     },

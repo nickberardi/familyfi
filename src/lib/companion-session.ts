@@ -2,6 +2,7 @@ import { ApiError, type ApiRequest } from "./api-client";
 import type { EndpointCredential } from "./companion-trust";
 import {
   claimHousehold,
+  lookupRoutes,
   refreshRoutes,
   renewPaired,
   verifyHousehold,
@@ -132,10 +133,35 @@ export function createCompanionSession(deps: {
       void vault.saveRoutesAnswered(answered).catch(() => undefined);
     },
   };
+  /** Look-ups at most this often: a phone with no signal must not ask on every request. */
+  const LOOKUP_INTERVAL_MS = 60_000;
+  let lookedUpAt = -Infinity;
+  let looking: Promise<boolean> | null = null;
+  /**
+   * Looks the household up when no route answered, and keeps a newer signed route list. One at a time,
+   * and at most once a minute.
+   */
+  const lookUp = (): Promise<boolean> => {
+    looking ??= (async () => {
+      const asked = state.profile;
+      if (!asked?.lookup || Date.now() - lookedUpAt < LOOKUP_INTERVAL_MS) return false;
+      lookedUpAt = Date.now();
+      const next = await lookupRoutes(transport, asked, credentials).catch(() => null);
+      if (!next || !holds(asked)) return false;
+      await vault.saveRoutes(next.profile, next.edgeCredentials).catch(() => undefined);
+      if (!holds(asked)) return false;
+      credentials = next.edgeCredentials;
+      set({ profile: next.profile, activeRouteId: null });
+      return true;
+    })().finally(() => {
+      looking = null;
+    });
+    return looking;
+  };
   /** One request over the trusted routes with the bearer held at the moment it is sent. */
-  const send: ApiRequest = createCompanionRequest(transport, { ...connection, token: () => state.session?.token ?? null });
+  const send: ApiRequest = createCompanionRequest(transport, { ...connection, lookUp, token: () => state.session?.token ?? null });
   /** The refresh call carries no bearer: its refresh token is the credential. */
-  const sendUnsigned: ApiRequest = createCompanionRequest(transport, { ...connection, token: () => null });
+  const sendUnsigned: ApiRequest = createCompanionRequest(transport, { ...connection, lookUp, token: () => null });
 
   let renewing: Promise<void> | null = null;
   /**

@@ -302,9 +302,9 @@ export function RemoteAccessCard({
         {choice === "quick" ? (
           <p className="text-[var(--ff-muted)]">
             A free Cloudflare quick tunnel: no account needed. Its address changes whenever FamilyFi restarts, automatic updates
-            included, and phones can&rsquo;t reach home from outside until they pick up the new one{" "}
-            {tunnel?.homeEndpointId ? "the next time they open FamilyFi on home Wi-Fi" : "by being paired again"}. Cloudflare offers
-            quick tunnels for trying things out, without an uptime promise.
+            included. Phones find the new one through FamilyFi (Settings &rsaquo; Household &rsaquo; Finding home)
+            {tunnel?.homeEndpointId ? " or on home Wi-Fi" : ""}, which can take a moment. Cloudflare offers quick tunnels for trying
+            things out, without an uptime promise.
             For an address that stays the same, use Cloudflare on your own domain.{" "}
             <Guide href={CLOUDFLARE_AUTOMATIC_GUIDE}>Set up Cloudflare on your domain</Guide>
           </p>

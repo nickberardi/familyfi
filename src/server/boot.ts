@@ -70,6 +70,10 @@ export async function boot() {
     console.error("FAMILYFI_REMOTE_ACCESS_PORT must be a port number; the remote access port is off.");
   }
   void resumeRemoteAccess().catch((error) => console.error("Remote access did not start:", error));
+  if (settings.FAMILYFI_MODE !== "demo") {
+    const { lookupPublisher } = await import("./lookup");
+    lookupPublisher().start();
+  }
   // The demo is reached only through its public route, never a home network.
   if (settings.FAMILYFI_MODE !== "demo") {
     const { homePort, startHomePort, syncHomeRoute } = await import("./tunnel/home-route");

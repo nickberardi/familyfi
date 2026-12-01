@@ -30,6 +30,7 @@ import {
 } from "./cloudflared";
 import { deleteTunnelDnsRecords } from "./cloudflare-dns";
 import { homeRoute, isHomeRoute } from "./home-route";
+import { lookupPublisher } from "../lookup";
 import { type Admission, atAssistantAddress, startPhoneGateway } from "./phone-gateway";
 import { NO_EVIDENCE, checkRoute, reachabilityOf, type RouteReachability } from "./route-check";
 import { currentHouseholdId } from "../household-context";
@@ -211,6 +212,8 @@ async function publish(db: Db, endpointId: string | null, enable: boolean) {
     data: { enabled: false },
   });
   if (endpointId) await db.connectionEndpoint.update({ where: { id: endpointId }, data: { enabled: enable } });
+  // Phones that can no longer reach home find the new route there (src/server/lookup.ts).
+  lookupPublisher().wake();
 }
 
 /**

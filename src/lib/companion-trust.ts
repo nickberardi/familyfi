@@ -27,7 +27,14 @@ export type EndpointManifest = { signedPayload: string; signature: string };
 /** An Access credential bound to one route of a manifest. */
 export type EndpointCredential = EdgeCredential & { endpointId: string };
 
-export type VerifiedManifest = { endpoints: ConnectionRoute[]; edgeCredentials: EndpointCredential[] };
+export type VerifiedManifest = {
+  endpoints: ConnectionRoute[];
+  edgeCredentials: EndpointCredential[];
+  /** When the household signed it, larger for every newer manifest; null from a server before API 2.2.2. */
+  sequence?: number | null;
+  /** Where to look the household up when no route answers (`lookupRoutes`); null while it publishes none. */
+  lookup?: string | null;
+};
 
 export class TrustError extends Error {
   constructor(message: string) {
@@ -76,7 +83,7 @@ export function verifyManifest(manifest: EndpointManifest, publicKeyX: string, i
   }
   if (!valid) throw new TrustError(MANIFEST_SIGNATURE_INVALID);
 
-  let body: { instanceId?: unknown; endpoints?: unknown; edgeCredentials?: unknown };
+  let body: { instanceId?: unknown; endpoints?: unknown; edgeCredentials?: unknown; sequence?: unknown; lookup?: unknown };
   try {
     body = JSON.parse(utf8Decode(payload!) ?? "");
   } catch {
@@ -88,7 +95,21 @@ export function verifyManifest(manifest: EndpointManifest, publicKeyX: string, i
   }
   const verified = { endpoints: body.endpoints as ConnectionRoute[], edgeCredentials: (body.edgeCredentials ?? []) as EndpointCredential[] };
   validateManifest(verified);
-  return verified;
+  // Unknown or malformed, they are left out: a manifest without them is one from an older server.
+  const sequence = typeof body.sequence === "number" && Number.isSafeInteger(body.sequence) && body.sequence > 0 ? body.sequence : null;
+  const lookup = typeof body.lookup === "string" && isLookupAddress(body.lookup) ? body.lookup : null;
+  return { ...verified, sequence, lookup };
+}
+
+/** A lookup address is HTTPS, with a path and nothing else: no credentials, query or fragment. */
+export function isLookupAddress(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  return url.protocol === "https:" && url.hostname !== "" && url.username === "" && url.password === "" && url.search === "" && url.hash === "";
 }
 
 /**

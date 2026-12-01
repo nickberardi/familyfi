@@ -9,6 +9,7 @@ import { EdgeAuthError, edgeTokenUpdate } from "./edge-auth";
 import { assistantAddress } from "./assistant-access";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
+import { lookupPublisher } from "./lookup";
 import { isHomeRoute, syncHomeRoute } from "./tunnel/home-route";
 import { forgetRouteReached } from "./tunnel/remote-access";
 import { NO_EVIDENCE, checkRoute } from "./tunnel/route-check";
@@ -154,6 +155,8 @@ export async function updateEndpoint(
       return db.connectionEndpoint.update({ where: { id }, data: { ...changes, ...edge.data, url, transport, trustMode, spkiSha256, ...NO_EVIDENCE } });
     });
     forgetRouteReached();
+    // The published route's address or trust may have changed.
+    lookupPublisher().wake();
     return publicEndpoint(endpoint);
   } catch (error) {
     return endpointExists(error);
@@ -174,6 +177,7 @@ export async function deleteEndpoint(id: string) {
   });
   if (!deleted.count) throw endpointNotFound();
   forgetRouteReached();
+  lookupPublisher().wake();
 }
 
 /** Asks a route the household runs for this household's identity, from home, and keeps what it found. */
