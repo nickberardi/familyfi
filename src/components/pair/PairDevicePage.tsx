@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useAppData } from "@/components/AppDataProvider";
 import { AppStoresCard } from "@/components/pair/AppStoresCard";
 import { HomeAssistantSetupSheet } from "@/components/home-assistant/HomeAssistantSetupSheet";
 import { ConnectHomeAssistantSheet } from "@/components/home-assistant/ConnectHomeAssistantSheet";
@@ -34,6 +35,7 @@ const SUB = PAIR_COPY.sub;
  */
 export function PairDevicePage({ stores, connect = null, homeAssistant = "server" }: { stores: readonly AppStore[]; connect?: PairConnectFlow | null; homeAssistant?: HomeAssistantSetupKind }) {
   const { tunnel, setTunnel, routes, phones, remote, forbidden, error, load, run, pairingRoute, pairsAtHome, canPair, pairedThrough } = usePairDevice(request);
+  const { household } = useAppData();
   const router = useRouter();
   const pathname = usePathname();
   const [pairingChosen, setPairing] = useState(false);
@@ -110,7 +112,7 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
 
         <HomeAccessCard summary />
 
-        <RemoteAccessCard tunnel={tunnel} routes={routes} phones={remote} pairedThrough={pairedThrough} onTunnel={setTunnel} onChange={load} />
+        <RemoteAccessCard tunnel={tunnel} routes={routes} phones={remote} pairedThrough={pairedThrough} onTunnel={setTunnel} onChange={load} routeLookup={household?.routeLookup} />
 
         <DeviceFilters choices={devices.choices} filter={devices.filter} onChange={devices.setFilter} />
 

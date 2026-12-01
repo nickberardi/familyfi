@@ -37,8 +37,8 @@ export const PAIR_COPY = {
   noPhonesNoAgents: "No paired devices yet. Pair a device to add one. Agents are on Pair Agent.",
   /** Nothing here but FamilyFi Me phones, which Pair FamilyFi Me lists. */
   noPhonesMeElsewhere: "No devices paired here yet. FamilyFi Me phones are on Pair FamilyFi Me.",
-  remoteFirst: "Save the home network address under In-home access, or turn on remote access, then pair a device. Agents connect over the home network.",
-  remoteFirstPhones: "Save the home network address under In-home access, or turn on remote access, then pair a device.",
+  remoteFirst: "Save the home network address in Settings › Household, or turn on remote access, then pair a device. Agents connect over the home network.",
+  remoteFirstPhones: "Save the home network address in Settings › Household, or turn on remote access, then pair a device.",
   /** Remote access is Off, so phones pair, and reach home, over home Wi-Fi only. */
   pairAtHome: "Remote access is Off, so devices pair and connect on home Wi-Fi only.",
   expired: "Expired. Re-pair it to sign it in again.",
@@ -432,7 +432,7 @@ export const CHILD_PHONES_COPY = {
   title: "FamilyFi Me",
   pair: PAIR_COPY.pairMe,
   empty: (name: string) => `Pair FamilyFi Me on ${name}'s phone so they can see their rules and ask you for more time.`,
-  remoteFirst: "Save the home network address under In-home access, or turn on remote access under Pair Device, then pair FamilyFi Me.",
+  remoteFirst: "Save the home network address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.",
   loading: "Loading…",
   loadFailed: "Couldn't load FamilyFi Me phones.",
   tryAgain: "Try again",
