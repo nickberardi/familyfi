@@ -104,6 +104,26 @@ trust the new key. A certificate phones already trust should use ordinary trust 
 FamilyFi does not manage your VPN, proxy, or certificate issuer. For Tailscale, the phone must be in
 the same tailnet; use Serve, never Funnel, which would expose the household service publicly.
 
+### Finding home through FamilyFi
+
+**Settings › Household › Finding home** is on unless an administrator turns it off. FamilyFi then
+publishes the routes Remote access publishes, signed with the household key, to FamilyFi's lookup
+service (`https://tunnel.getfamilyfi.com`, or `FAMILYFI_LOOKUP_URL`) under a random lookup id that only
+paired phones learn, from the signed manifest. It publishes when the published route changes and once
+a day. A phone that can reach none of its routes asks the service, keeps the answer only when the key
+it saved at pairing signed it and it is newer than what it holds, and tries again over the new
+route, so a quick tunnel's new address or a new domain needs no re-pair.
+
+The service is a mailbox, never between a phone and home. It sees the lookup id, the household's
+public key and instance id, and the published routes' addresses (a `…trycloudflare.com`, `…ts.net` or
+your own domain); home-network routes and Cloudflare Access tokens never leave home. It binds each
+lookup id to the first key that publishes there and forgets a copy nobody refreshes for 90 days. At
+worst a broken or hostile service means phones can't find home there; it can't stand in for it.
+Turning the setting off removes the copy and stops `lookup` in the manifest; turning it on again
+gives the household a new lookup id, which retires one that got out. After a Cloudflare Access token
+rotation, phones still need to reach home once (on home Wi-Fi, or a route that still works) to get
+the new token. Nothing is published in demo mode.
+
 ### Quick tunnel
 
 **Quick tunnel** needs no Cloudflare account, router change, DNS or certificate. FamilyFi runs the
@@ -116,9 +136,9 @@ reachable through it. Signing in remotely requires the FamilyFi app on a paired 
 device credential is checked before the password, so the internet cannot test passwords.
 
 A quick tunnel's address changes whenever FamilyFi restarts, and automatic updates restart it
-weekly by default. Away from home, phones can't reach the new address until they pick it up over the
-home route, the next time they open FamilyFi on home Wi-Fi; without a home route (no In-home access
-address) they must be re-paired from Pair Device. The app's offline screen says so. Cloudflare
+weekly by default. Phones find the new address through [FamilyFi's lookup service](#finding-home-through-familyfi),
+or over the home route the next time they open FamilyFi on home Wi-Fi; with neither they must be
+re-paired from Pair Device. The app's offline screen says so. Cloudflare
 offers quick tunnels for testing, with no uptime guarantee and a 200-request concurrency limit. For
 a permanent address, use **Cloudflare → Automatic** or **Tailscale**, or **My domain** for a VPN or
 reverse proxy you already run.

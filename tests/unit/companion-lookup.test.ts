@@ -1,0 +1,186 @@
+import { generateKeyPairSync, sign } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { TransportError } from "@/lib/api-client";
+import { lookupRoutes, refreshRoutes, type ConnectionProfile } from "@/lib/companion-pairing";
+import { createCompanionRequest, type Transport, type TransportRequest, type TransportResponse } from "@/lib/companion-request";
+import { createCompanionSession, type SecureStorage } from "@/lib/companion-session";
+import { MANIFEST_SIGNATURE_INVALID, MANIFEST_WRONG_HOUSEHOLD, verifyManifest, type EndpointCredential } from "@/lib/companion-trust";
+import type { ConnectionRoute } from "@/lib/types";
+
+const LOOKUP = "https://lookup.test/v1/h/q3VtR8pLx2NaZk7bWc4FhA";
+const HOME: ConnectionRoute = {
+  id: "r-home",
+  url: "https://192.168.1.20:7003",
+  kind: "own",
+  transport: "lan",
+  trustMode: "pinned",
+  spkiSha256: "p".repeat(43),
+  priority: 1000,
+  enabled: true,
+  edgeAuth: "none",
+  edgeTokenVersion: null,
+};
+const OLD: ConnectionRoute = { ...HOME, id: "r-quick", url: "https://old-otter.trycloudflare.com", kind: "quick", transport: "cloudflare", trustMode: "system", spkiSha256: null, priority: 0 };
+const NEW: ConnectionRoute = { ...OLD, url: "https://new-otter.trycloudflare.com" };
+const CREDENTIAL: EndpointCredential = { endpointId: "r-edge", version: 1, clientId: "id.access", clientSecret: "secret" };
+
+const json = (status: number, body: unknown): TransportResponse => ({ status, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const unreachable = () => Promise.reject(new TransportError(new Error("unreachable")));
+
+function household(instanceId = "ff_home") {
+  const keys = generateKeyPairSync("ed25519");
+  const x = (keys.publicKey.export({ format: "jwk" }) as { x: string }).x;
+  const signed = (body: unknown, signer = keys.privateKey) => {
+    const bytes = Buffer.from(JSON.stringify(body));
+    return { signedPayload: bytes.toString("base64url"), signature: sign(null, bytes, signer).toString("base64url") };
+  };
+  const profile: ConnectionProfile = {
+    instanceId,
+    householdName: "A household",
+    keyFingerprint: "f".repeat(43),
+    publicKeyX: x,
+    deviceId: "dev-1",
+    endpoints: [OLD, HOME],
+    sequence: 1_000,
+    lookup: LOOKUP,
+  };
+  return { profile, signed, instanceId };
+}
+
+/** A transport where only the lookup service and the routes in `live` answer. */
+function network(answer: () => TransportResponse, live: string[] = []) {
+  const calls: TransportRequest[] = [];
+  const transport: Transport = async (request) => {
+    calls.push(request);
+    if (request.url === LOOKUP) return answer();
+    if (live.some((origin) => request.url.startsWith(origin))) return json(200, { ok: true, from: new URL(request.url).origin });
+    return unreachable();
+  };
+  return { transport, calls };
+}
+
+describe("looking a household up", () => {
+  it("takes a newer list its household signed, keeping the home route and the Access tokens it holds", async () => {
+    const home = household();
+    const { transport, calls } = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [NEW], sequence: 2_000, lookup: LOOKUP }) }));
+    const found = await lookupRoutes(transport, home.profile, [CREDENTIAL]);
+    expect(found?.profile).toMatchObject({ endpoints: [NEW, HOME], sequence: 2_000, lookup: LOOKUP });
+    expect(found?.edgeCredentials).toEqual([CREDENTIAL]);
+    // The lookup service is asked with nothing of the phone's: no bearer, no Access token, the platform's trust.
+    expect(calls).toEqual([{ url: LOOKUP, method: "GET", headers: { Accept: "application/json" }, trustMode: "system", pin: null, timeoutMs: 10_000 }]);
+  });
+
+  it("refuses a list another key signed, or one for another household", async () => {
+    const home = household();
+    const stranger = generateKeyPairSync("ed25519");
+    const forged = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [NEW], sequence: 2_000 }, stranger.privateKey) }));
+    await expect(lookupRoutes(forged.transport, home.profile, [])).rejects.toThrow(MANIFEST_SIGNATURE_INVALID);
+    const elsewhere = network(() => json(200, { manifest: home.signed({ instanceId: "ff_other", endpoints: [NEW], sequence: 2_000 }) }));
+    await expect(lookupRoutes(elsewhere.transport, home.profile, [])).rejects.toThrow(MANIFEST_WRONG_HOUSEHOLD);
+  });
+
+  it("never goes back to a list as old as the one it holds, or one with no sequence", async () => {
+    const home = household();
+    for (const sequence of [500, 1_000, undefined]) {
+      const { transport } = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [NEW], ...(sequence ? { sequence } : {}) }) }));
+      expect(await lookupRoutes(transport, home.profile, [])).toBeNull();
+    }
+  });
+
+  it("finds nothing when the household publishes none, or the service has no copy", async () => {
+    const home = household();
+    const { transport, calls } = network(() => json(404, { error: { code: "not_found" } }));
+    expect(await lookupRoutes(transport, home.profile, [])).toBeNull();
+    expect(await lookupRoutes(transport, { ...home.profile, lookup: null }, [])).toBeNull();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("ignores a lookup address that is not plain HTTPS", () => {
+    const home = household();
+    const manifest = home.signed({ instanceId: home.instanceId, endpoints: [NEW], sequence: 2_000, lookup: "http://lookup.test/v1/h/x" });
+    expect(verifyManifest(manifest, home.profile.publicKeyX, home.instanceId).lookup).toBeNull();
+  });
+});
+
+describe("refreshing routes", () => {
+  it("keeps the sequence while the routes are the same, so an unchanged refresh stores nothing", async () => {
+    const home = household();
+    const reply = (endpoints: ConnectionRoute[], sequence: number) => async <T,>() => ({ endpointManifest: home.signed({ instanceId: home.instanceId, endpoints, sequence, lookup: LOOKUP }) }) as T;
+    expect((await refreshRoutes(reply([OLD, HOME], 5_000), home.profile, [])).profile).toEqual(home.profile);
+    expect((await refreshRoutes(reply([NEW, HOME], 6_000), home.profile, [])).profile).toMatchObject({ endpoints: [NEW, HOME], sequence: 6_000, lookup: LOOKUP });
+    // An older server signs neither.
+    const older = async <T,>() => ({ endpointManifest: home.signed({ instanceId: home.instanceId, endpoints: [NEW] }) }) as T;
+    const profile = (await refreshRoutes(older, home.profile, [])).profile;
+    expect(profile).not.toHaveProperty("lookup");
+    expect(profile).not.toHaveProperty("sequence");
+  });
+});
+
+describe("a request no route answers", () => {
+  it("looks the household up once and tries the routes it found", async () => {
+    let routes = [OLD];
+    let lookups = 0;
+    const { transport, calls } = network(() => json(500, {}), [NEW.url]);
+    const request = createCompanionRequest(transport, {
+      routes: () => routes,
+      edgeCredentials: () => [],
+      lookUp: async () => {
+        lookups += 1;
+        routes = [NEW];
+        return true;
+      },
+    });
+    await expect(request("/api/v1/groups")).resolves.toEqual({ ok: true, from: NEW.url });
+    expect(lookups).toBe(1);
+    expect(calls.map((call) => new URL(call.url).origin)).toEqual([OLD.url, NEW.url]);
+  });
+
+  it("never looks up for a household write, which may have landed", async () => {
+    let lookups = 0;
+    const { transport } = network(() => json(500, {}));
+    const request = createCompanionRequest(transport, { routes: () => [OLD], edgeCredentials: () => [], lookUp: async () => ++lookups > 0 });
+    await expect(request("/api/v1/groups/g/unblock", { method: "POST" })).rejects.toBeInstanceOf(TransportError);
+    expect(lookups).toBe(0);
+  });
+
+  it("reports the routes' failure when the lookup finds nothing new", async () => {
+    const { transport } = network(() => json(500, {}));
+    const request = createCompanionRequest(transport, { routes: () => [OLD], edgeCredentials: () => [], lookUp: async () => false });
+    await expect(request("/api/v1/groups")).rejects.toBeInstanceOf(TransportError);
+  });
+});
+
+describe("a paired phone whose household moved", () => {
+  function memory(): SecureStorage & { values: Map<string, string> } {
+    const values = new Map<string, string>();
+    return { values, get: async (key) => values.get(key) ?? null, set: async (key, value) => void values.set(key, value), delete: async (key) => void values.delete(key) };
+  }
+
+  it("finds the new address, keeps it, and asks the service at most once a minute", async () => {
+    const home = household();
+    const storage = memory();
+    storage.values.set("connectionProfile", JSON.stringify(home.profile));
+    storage.values.set("edgeCredentials", "[]");
+    storage.values.set("bearerSession", JSON.stringify({ token: "bearer-1", refreshToken: "refresh-1", session: { username: "admin", kind: "recovery", expiresAt: "2099-01-01T00:00:00Z" } }));
+    let published = [NEW];
+    let sequence = 2_000;
+    const live = [NEW.url];
+    const { transport, calls } = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: published, sequence, lookup: LOOKUP }) }), live);
+    const session = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+    await session.load();
+
+    await expect(session.request("/api/v1/groups")).resolves.toEqual({ ok: true, from: NEW.url });
+    expect(session.getState().profile).toMatchObject({ endpoints: [NEW, HOME], sequence: 2_000 });
+    expect(JSON.parse(storage.values.get("connectionProfile")!)).toMatchObject({ endpoints: [NEW, HOME], sequence: 2_000 });
+    // The bearer goes only to the household's routes, never to the lookup service.
+    expect(calls.filter((call) => call.url === LOOKUP).every((call) => !call.headers.Authorization)).toBe(true);
+
+    // It moves again at once: the phone waits out the minute before asking again.
+    live.length = 0;
+    published = [{ ...NEW, url: "https://newer-otter.trycloudflare.com" }];
+    sequence = 3_000;
+    const before = calls.filter((call) => call.url === LOOKUP).length;
+    await expect(session.request("/api/v1/groups")).rejects.toBeInstanceOf(TransportError);
+    expect(calls.filter((call) => call.url === LOOKUP)).toHaveLength(before);
+  });
+});

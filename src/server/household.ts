@@ -5,6 +5,7 @@ import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { ApiError } from "./http";
 import { storedQuarantineBlocking } from "./quarantine";
+import { setRouteLookup } from "./lookup";
 import { setQuarantineEnforced } from "./rules";
 import { rescheduleAutoUpdate } from "./updater";
 import { rescheduleUpstreamProbe } from "./upstream/schedule";
@@ -42,6 +43,7 @@ async function publicHousehold(
     quarantinePolicyCount: live.policyCount,
     displayName: household.displayName,
     alertsRelay: household.alertsRelayEnabled,
+    routeLookup: household.routeLookupEnabled,
     askTimeoutMinutes: household.askTimeoutMinutes,
     askWaitMinutes: household.askWaitMinutes,
     askAheadMinutes: household.askAheadMinutes,
@@ -59,6 +61,8 @@ export async function updateHouseholdSettings(input: {
   displayName?: string;
   quarantineEnforced?: boolean;
   alertsRelay?: boolean;
+  /** Whether phones may find this home through FamilyFi's lookup service (src/server/lookup.ts). */
+  routeLookup?: boolean;
   askTimeoutMinutes?: number;
   askWaitMinutes?: number;
   askAheadMinutes?: number;
@@ -108,6 +112,7 @@ export async function updateHouseholdSettings(input: {
   // Turned off, nothing more leaves for the relay, including alerts already waiting.
   if (input.alertsRelay === false)
     await prisma().alertEvent.deleteMany({ where: { sentAt: null } });
+  if (input.routeLookup !== undefined) await setRouteLookup(input.routeLookup);
   const change = await enqueueChange(
     input.quarantineEnforced !== undefined ? "quarantine" : "household",
   );
@@ -116,7 +121,7 @@ export async function updateHouseholdSettings(input: {
     rescheduleUpstreamProbe();
     rescheduleAutoUpdate();
   }
-  return { household: await publicHousehold(household), change };
+  return { household: await publicHousehold(input.routeLookup !== undefined ? await loadHousehold() : household), change };
 }
 
 /**

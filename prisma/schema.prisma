@@ -172,6 +172,12 @@ model Household {
   homeKeyCiphertext      Bytes?
   homeKeyIv              Bytes?
   homeKeyAuthTag         Bytes?
+  /// Where phones find this home when every route they hold fails (src/server/lookup.ts): FamilyFi
+  /// publishes its signed routes at the lookup service under this random id, which only paired phones
+  /// learn (in the signed manifest). Never the instance id or key fingerprint, which anyone who reached
+  /// the house can read. Null while `routeLookupEnabled` is off; turning it on again makes a new one.
+  lookupId               String?   @unique
+  routeLookupEnabled     Boolean   @default(true)
   /// Remote access for AI assistants (Pair Agent), apart from the route Remote access publishes to
   /// devices: off, the devices' route, an address the household publishes (`myDomain`), or a hostname
   /// behind its own Cloudflare Access application with Managed OAuth (`cloudflare`), whose team domain

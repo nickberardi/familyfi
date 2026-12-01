@@ -39,6 +39,13 @@ export type ConnectionProfile = {
   /** This phone's paired device, which "Unpair this phone" revokes. */
   deviceId: string;
   endpoints: ConnectionRoute[];
+  /**
+   * The signed sequence of the manifest these routes came from; a looked-up list must be newer. It moves
+   * only when the routes do, so an unchanged refresh stores nothing. Absent from an older server's.
+   */
+  sequence?: number | null;
+  /** Where to look the household up when no route answers; absent while it publishes none. */
+  lookup?: string | null;
 };
 
 /** A signed-in phone's session: its one-hour bearer and the rotating refresh token that renews it. */
@@ -175,6 +182,7 @@ export async function claimHousehold(
       publicKeyX: identity.publicKey.x,
       deviceId: claim.device.id,
       endpoints: manifest.endpoints,
+      ...lookupFields(manifest.sequence, manifest.lookup),
     },
     edgeCredentials: manifest.edgeCredentials,
     session: { token: claim.token, session: claim.session, refreshToken: claim.refreshToken },
@@ -204,8 +212,54 @@ export async function refreshRoutes(
 ): Promise<{ profile: ConnectionProfile; edgeCredentials: EndpointCredential[] }> {
   const connection = await request<{ endpointManifest: EndpointManifest }>("/api/v1/connection");
   const manifest = verifyManifest(connection.endpointManifest, profile.publicKeyX, profile.instanceId);
+  const same = JSON.stringify(manifest.endpoints) === JSON.stringify(profile.endpoints);
+  const next: ConnectionProfile = { ...profile, endpoints: manifest.endpoints };
+  delete next.sequence;
+  delete next.lookup;
   return {
-    profile: { ...profile, endpoints: manifest.endpoints },
+    profile: { ...next, ...lookupFields(same && profile.sequence != null ? profile.sequence : manifest.sequence, manifest.lookup) },
+    edgeCredentials: mergeEdgeCredentials(held, manifest.edgeCredentials),
+  };
+}
+
+/** A profile's lookup fields, left out when the manifest had none, as an older server's has not. */
+function lookupFields(sequence: number | null | undefined, lookup: string | null | undefined): Pick<ConnectionProfile, "sequence" | "lookup"> {
+  return { ...(sequence != null ? { sequence } : {}), ...(lookup ? { lookup } : {}) };
+}
+
+/** How long a lookup waits for FamilyFi's lookup service. */
+const LOOKUP_TIMEOUT_MS = 10_000;
+
+/**
+ * Asks FamilyFi's lookup service for the household's routes, when none it holds answers (a quick
+ * tunnel's address changed with a restart, or the household moved to a new domain). The service is
+ * only a mailbox: the answer counts only when the key saved at pairing signed it, it names this
+ * household, and it is newer than what the phone holds. Its copy has no home-network routes or Access
+ * tokens, so the phone keeps the ones it has. Null when there is nothing newer; throws when the service
+ * can't be reached or the copy fails its checks.
+ */
+export async function lookupRoutes(
+  transport: Transport,
+  profile: ConnectionProfile,
+  held: EndpointCredential[],
+): Promise<{ profile: ConnectionProfile; edgeCredentials: EndpointCredential[] } | null> {
+  if (!profile.lookup) return null;
+  const response = await transport({
+    url: profile.lookup,
+    method: "GET",
+    headers: { Accept: "application/json" },
+    trustMode: "system",
+    pin: null,
+    timeoutMs: LOOKUP_TIMEOUT_MS,
+  });
+  if (response.status !== 200) return null;
+  const body = JSON.parse(response.body) as { manifest?: EndpointManifest } | null;
+  if (!body?.manifest) return null;
+  const manifest = verifyManifest(body.manifest, profile.publicKeyX, profile.instanceId);
+  if (manifest.sequence == null || manifest.sequence <= (profile.sequence ?? 0)) return null;
+  const home = profile.endpoints.filter((route) => route.transport === "lan" && !manifest.endpoints.some((found) => found.id === route.id));
+  return {
+    profile: { ...profile, endpoints: [...manifest.endpoints, ...home], ...lookupFields(manifest.sequence, manifest.lookup ?? profile.lookup) },
     edgeCredentials: mergeEdgeCredentials(held, manifest.edgeCredentials),
   };
 }
