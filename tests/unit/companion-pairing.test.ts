@@ -348,6 +348,23 @@ describe("companion requests", () => {
     await expect(request("/api/v1/groups")).resolves.toEqual({ ok: true });
   });
 
+  it("moves on from a tunnel Cloudflare says is gone, as a quick tunnel's old address is after a restart", async () => {
+    const calls: TransportRequest[] = [];
+    const transport: Transport = async (request) => {
+      calls.push(request);
+      return request.url.startsWith(EDGE.url) ? { status: 530, headers: { "Content-Type": "text/html" }, body: "<html>Error 1033</html>" } : json(200, { ok: true });
+    };
+    const request = createCompanionRequest(transport, { routes: () => [EDGE, LAN], edgeCredentials: () => [CREDENTIAL] });
+    await expect(request("/api/v1/groups")).resolves.toEqual({ ok: true });
+    expect(calls.map((call) => new URL(call.url).origin)).toEqual([EDGE.url, LAN.url]);
+  });
+
+  it("still reports FamilyFi's own unavailable answer as the household's error", async () => {
+    const transport: Transport = async () => json(502, { error: { code: "unavailable", message: "FamilyFi is starting. Try again shortly." } });
+    const request = createCompanionRequest(transport, { routes: () => [EDGE, LAN], edgeCredentials: () => [CREDENTIAL] });
+    await expect(request("/api/v1/groups")).rejects.toMatchObject({ status: 502 });
+  });
+
   it("gives up on a route for a session refresh within half the server's grace, so the next route can still use the token", async () => {
     const calls: TransportRequest[] = [];
     const transport: Transport = async (request) => {

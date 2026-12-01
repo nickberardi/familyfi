@@ -208,5 +208,7 @@ describe("routes and Access credentials", () => {
     expect(isEdgeUnavailable({ status: 403, body: "<html>Forbidden</html>" })).toBe(true);
     expect(isEdgeUnavailable({ status: 401, body: { error: { code: "unauthorized", message: "Sign in." } } })).toBe(false);
     expect(isEdgeUnavailable({ status: 500, body: null })).toBe(false);
+    expect(isEdgeUnavailable({ status: 530, body: "<html>Error 1033</html>" })).toBe(true);
+    expect(isEdgeUnavailable({ status: 502, body: { error: { code: "unavailable", message: "FamilyFi is starting." } } })).toBe(false);
   });
 });
