@@ -162,6 +162,29 @@ describe("the lookup service publisher", () => {
     expect(service.sent[2]).toMatchObject({ method: "PUT", url: `${BASE}/v1/h/${on.lookupId}` });
   });
 
+  it("takes the copy down after a publish already under way, so turning it off is the last word", async () => {
+    await ensureConnectionIdentity();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const order: string[] = [];
+    const slow = (async (input: string | URL | Request, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "PUT") await gate;
+      order.push(method);
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    publisher = createLookupPublisher({ fetchImpl: slow, now: () => now, baseUrl: () => BASE });
+    setLookupPublisherForTests(publisher);
+    publisher.start();
+    // The publish has read the household and is waiting on the service when it is turned off.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const off = setRouteLookup(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    release();
+    await off;
+    expect(order).toEqual(["PUT", "DELETE"]);
+  });
+
   it("is on by default, and an administrator turns it off and on in household settings", async () => {
     const auth = await pairingAdminAuth();
     const read = async () => ((await (await getHousehold(request("/api/v1/settings/household", { auth }))).json()) as { household: { routeLookup: boolean } }).household;

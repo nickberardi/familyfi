@@ -189,7 +189,9 @@ export function createCompanionRequest(transport: Transport, connection: Compani
     const answered = await attempt();
     if (answered) return answered.body;
     // No route answered. The household may have moved: look it up, and try its new routes once.
-    if (retryable && connection.lookUp && (await connection.lookUp().catch(() => false))) {
+    // Never for a refresh: one that reached FamilyFi but lost its answer must be retried within
+    // seconds, or its refresh token reads as reused (REFRESH_REUSE_GRACE_MS). The next request looks up.
+    if (retryable && path !== REFRESH_PATH && connection.lookUp && (await connection.lookUp().catch(() => false))) {
       const again = await attempt();
       if (again) return again.body;
     }

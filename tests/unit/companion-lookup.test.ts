@@ -103,16 +103,23 @@ describe("looking a household up", () => {
 });
 
 describe("refreshing routes", () => {
-  it("keeps the sequence while the routes are the same, so an unchanged refresh stores nothing", async () => {
+  it("holds the newest sequence it verified, even when the routes are unchanged, so a replayed copy is refused", async () => {
     const home = household();
-    const reply = (endpoints: ConnectionRoute[], sequence: number) => async <T,>() => ({ endpointManifest: home.signed({ instanceId: home.instanceId, endpoints, sequence, lookup: LOOKUP }) }) as T;
-    expect((await refreshRoutes(reply([OLD, HOME], 5_000), home.profile, [])).profile).toEqual(home.profile);
-    expect((await refreshRoutes(reply([NEW, HOME], 6_000), home.profile, [])).profile).toMatchObject({ endpoints: [NEW, HOME], sequence: 6_000, lookup: LOOKUP });
-    // An older server signs neither.
+    const reply = (endpoints: ConnectionRoute[], sequence?: number) => async <T,>() =>
+      ({ endpointManifest: home.signed({ instanceId: home.instanceId, endpoints, ...(sequence ? { sequence } : {}), lookup: LOOKUP }) }) as T;
+    // The household briefly moved (sequence 2_000) and came back (3_000); this phone only ever saw the
+    // routes it already held, at 5_000.
+    const refreshed = (await refreshRoutes(reply([OLD, HOME], 5_000), home.profile, [])).profile;
+    expect(refreshed).toMatchObject({ endpoints: [OLD, HOME], sequence: 5_000, lookup: LOOKUP });
+    const replay = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [NEW], sequence: 2_000, lookup: LOOKUP }) }));
+    expect(await lookupRoutes(replay.transport, refreshed, [])).toBeNull();
+    // A manifest older than the one held never lowers it.
+    expect((await refreshRoutes(reply([NEW, HOME], 4_000), refreshed, [])).profile).toMatchObject({ endpoints: [NEW, HOME], sequence: 5_000 });
+    // An older server signs neither, and the phone keeps the sequence it held.
     const older = async <T,>() => ({ endpointManifest: home.signed({ instanceId: home.instanceId, endpoints: [NEW] }) }) as T;
     const profile = (await refreshRoutes(older, home.profile, [])).profile;
     expect(profile).not.toHaveProperty("lookup");
-    expect(profile).not.toHaveProperty("sequence");
+    expect(profile).toMatchObject({ sequence: home.profile.sequence });
   });
 });
 
@@ -140,6 +147,14 @@ describe("a request no route answers", () => {
     const { transport } = network(() => json(500, {}));
     const request = createCompanionRequest(transport, { routes: () => [OLD], edgeCredentials: () => [], lookUp: async () => ++lookups > 0 });
     await expect(request("/api/v1/groups/g/unblock", { method: "POST" })).rejects.toBeInstanceOf(TransportError);
+    expect(lookups).toBe(0);
+  });
+
+  it("never looks up for a refresh, which must be retried within seconds or its token reads as reused", async () => {
+    let lookups = 0;
+    const { transport } = network(() => json(500, {}));
+    const request = createCompanionRequest(transport, { routes: () => [OLD], edgeCredentials: () => [], lookUp: async () => ++lookups > 0 });
+    await expect(request("/api/v1/auth/refresh", { method: "POST", body: { refreshToken: "r" } })).rejects.toBeInstanceOf(TransportError);
     expect(lookups).toBe(0);
   });
 

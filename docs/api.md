@@ -193,13 +193,13 @@ publishes under it, and refuses a sequence no larger than the one it holds. Its 
 getfamilyfi.com repository, `lookup/`.
 
 A phone that reaches none of its routes for a request that may move between routes (a read, or
-a sign-in, sign-out or refresh) asks `GET <lookup>`, with no bearer and no Access token, at most
+a sign-in or sign-out; never a refresh, which must be retried within seconds) asks `GET <lookup>`, with no bearer and no Access token, at most
 once a minute (`lookupRoutes` in `src/lib/companion-pairing.ts`). The answer is
 `{ manifest: { signedPayload, signature } }`. The phone keeps it only if the key saved at pairing
 signed it, it names the same `instanceId`, and its `sequence` is larger than the one the phone holds.
 It keeps its own home-network routes and Access tokens beside the new routes, then tries the request
-once more. A phone stores a new `sequence` only when the routes change, so an unchanged refresh
-stores nothing.
+once more. A phone always keeps the largest `sequence` it has verified, from a refresh or a lookup,
+so the lookup service can't hand it back a list the household has since replaced.
 
 `system` routes use ordinary iOS hostname and certificate-chain validation. Use them for a
 valid LAN certificate, VPN, public reverse proxy, Tailscale Serve, or Cloudflare. A `pinned`

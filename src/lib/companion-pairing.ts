@@ -212,14 +212,20 @@ export async function refreshRoutes(
 ): Promise<{ profile: ConnectionProfile; edgeCredentials: EndpointCredential[] }> {
   const connection = await request<{ endpointManifest: EndpointManifest }>("/api/v1/connection");
   const manifest = verifyManifest(connection.endpointManifest, profile.publicKeyX, profile.instanceId);
-  const same = JSON.stringify(manifest.endpoints) === JSON.stringify(profile.endpoints);
   const next: ConnectionProfile = { ...profile, endpoints: manifest.endpoints };
   delete next.sequence;
   delete next.lookup;
   return {
-    profile: { ...next, ...lookupFields(same && profile.sequence != null ? profile.sequence : manifest.sequence, manifest.lookup) },
+    // The newest sequence the phone has verified, never an older one: a lookup copy is taken only when
+    // it is newer than this, so the lookup service can't hand back a list the household replaced.
+    profile: { ...next, ...lookupFields(newest(profile.sequence, manifest.sequence), manifest.lookup) },
     edgeCredentials: mergeEdgeCredentials(held, manifest.edgeCredentials),
   };
+}
+
+function newest(held: number | null | undefined, signed: number | null | undefined): number | null {
+  if (held == null) return signed ?? null;
+  return signed == null ? held : Math.max(held, signed);
 }
 
 /** A profile's lookup fields, left out when the manifest had none, as an older server's has not. */
