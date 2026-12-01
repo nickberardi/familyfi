@@ -60,6 +60,7 @@ export function RemoteAccessCard({
   pairedThrough,
   onTunnel,
   onChange,
+  routeLookup,
 }: {
   tunnel: RemoteAccess | null;
   routes: ConnectionRoute[] | null;
@@ -70,6 +71,8 @@ export function RemoteAccessCard({
   onTunnel: (tunnel: RemoteAccess) => void;
   /** Reloads the tunnel state and the routes after a change. */
   onChange: () => Promise<void>;
+  /** Settings › Household › Finding home; unknown (undefined) on a server before it. */
+  routeLookup?: boolean;
 }) {
   const [choice, setChoice] = useState<RemoteChoice>("off");
   /** The saved route open in its form, if any. */
@@ -302,9 +305,11 @@ export function RemoteAccessCard({
         {choice === "quick" ? (
           <p className="text-[var(--ff-muted)]">
             A free Cloudflare quick tunnel: no account needed. Its address changes whenever FamilyFi restarts, automatic updates
-            included. Phones find the new one through FamilyFi (Settings &rsaquo; Household &rsaquo; Finding home)
-            {tunnel?.homeEndpointId ? " or on home Wi-Fi" : ""}, which can take a moment. Cloudflare offers quick tunnels for trying
-            things out, without an uptime promise.
+            included.{" "}
+            {routeLookup === false
+              ? `Turn on Finding home in Settings › Household so phones find the new one${tunnel?.homeEndpointId ? "; until then they pick it up on home Wi-Fi" : ""}.`
+              : `Phones find the new one through FamilyFi's lookup service${tunnel?.homeEndpointId ? " or on home Wi-Fi" : ""}, which can take a moment.`}{" "}
+            Cloudflare offers quick tunnels for trying things out, without an uptime promise.
             For an address that stays the same, use Cloudflare on your own domain.{" "}
             <Guide href={CLOUDFLARE_AUTOMATIC_GUIDE}>Set up Cloudflare on your domain</Guide>
           </p>

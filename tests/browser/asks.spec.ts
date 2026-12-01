@@ -169,7 +169,7 @@ test("pairs FamilyFi Me for a family member from their page", { tag: "@desktop" 
     // With no route published there is nothing to pair through, and the card says how to get one.
     await page.goto(`/family/${group.id}`);
     const card = page.getByTestId("child-phones");
-    await expect(card).toContainText("Save the home network address under In-home access, or turn on remote access under Pair Device, then pair FamilyFi Me.");
+    await expect(card).toContainText("Save the home network address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.");
     await expect(card.getByRole("button", { name: "Pair FamilyFi Me" })).toBeDisabled();
 
     await page.request.put("/api/v1/connection/tunnel", { headers, data: { mode: "named", endpointId: route } });
@@ -395,7 +395,7 @@ test("the Family page's Pair FamilyFi Me says remote access comes first while no
   await page.goto("/family");
   await page.getByTestId("family-pair-me").click();
   const sheet = page.getByRole("dialog", { name: "Pair FamilyFi Me" });
-  await expect(sheet).toContainText("Save the home network address under In-home access, or turn on remote access under Pair Device, then pair FamilyFi Me.");
+  await expect(sheet).toContainText("Save the home network address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.");
   await sheet.getByRole("link", { name: "Open Pair Device" }).click();
   await expect(page).toHaveURL(/\/pair$/);
 });
@@ -414,7 +414,7 @@ test("the Family page's Pair FamilyFi Me says so when remote access can't be rea
   await expect(alert).toContainText("Could not load remote access.");
   fail = false;
   await alert.getByRole("button", { name: "Try again" }).click();
-  await expect(sheet).toContainText("Save the home network address under In-home access, or turn on remote access under Pair Device, then pair FamilyFi Me.");
+  await expect(sheet).toContainText("Save the home network address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.");
 });
 
 test("Pair FamilyFi Me's Shared Things switch shows a Thing in FamilyFi Me", { tag: "@desktop" }, async ({ page }) => {

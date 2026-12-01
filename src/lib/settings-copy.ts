@@ -329,11 +329,11 @@ export const ROUTE_LOOKUP_COPY = {
   title: "Finding home",
   switchLabel: "Let phones find this home through FamilyFi",
   description:
-    "When the address phones reach home at changes, as a Quick tunnel's does whenever FamilyFi restarts, phones find the new one through FamilyFi without pairing again.",
+    "When the address phones reach home at changes, as a Quick tunnel's does whenever FamilyFi restarts, phones find the new one through FamilyFi's lookup service without pairing again.",
   disclosureTitle: "What leaves your home",
   disclosure: [
-    "FamilyFi keeps one copy of the address Remote access publishes, such as your quick tunnel, Tailscale or domain address, signed by your FamilyFi so phones can tell it is genuine. Phones ask for it only when they can't reach home.",
-    "Addresses on your home network and Cloudflare Access tokens never leave home, and FamilyFi never sees what phones send home.",
-    "Turning this off removes the copy. Turning it on again gives your home a new private id, which phones pick up the next time they reach home.",
+    "FamilyFi's lookup service keeps one copy of the address Remote access publishes, such as your Quick tunnel, Tailscale or domain address. Your FamilyFi signs it so phones can tell it is genuine. Phones ask for it only when they can't reach home.",
+    "Addresses on your home network and Cloudflare Access tokens never leave home. The lookup service never sees what phones send home.",
+    "Turning this off removes the copy. Turning it on again starts a new copy, which phones pick up the next time they reach home.",
   ],
 } as const;
