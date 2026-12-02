@@ -34,3 +34,9 @@ describe("secret encryption", () => {
     );
   });
 
+it("a changed encryption key reads as one on every Node version", async () => {
+  const { isWrongKeyDecryptError } = await import("@/server/unifi/connection");
+  expect(isWrongKeyDecryptError("Unsupported state or unable to authenticate data")).toBe(true);
+  expect(isWrongKeyDecryptError("error:1C800064:Provider routines::bad decrypt")).toBe(true);
+  expect(isWrongKeyDecryptError("Invalid initialization vector")).toBe(false);
+});

@@ -39,7 +39,7 @@ function unguardedClientForHousehold(household: Household): UnifiClient {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (/authenticate data|Unsupported state/i.test(message)) {
+    if (isWrongKeyDecryptError(message)) {
       throw new UnifiConfigError(
         "Could not decrypt the stored UniFi API key. FAMILYFI_ENCRYPTION_KEY no longer matches the key used when it was saved. Restore the previous FAMILYFI_ENCRYPTION_KEY, or set a stable one and re-enter the API key in Settings.",
       );
@@ -71,3 +71,11 @@ export function probeClient(input: {
 }
 
 export { PolicyOwnerScope };
+
+/**
+ * Whether a decrypt failed AES-GCM's check, as a changed FAMILYFI_ENCRYPTION_KEY makes it: "Unsupported
+ * state or unable to authenticate data" before Node 26, "…Provider routines::bad decrypt" from it.
+ */
+export function isWrongKeyDecryptError(message: string): boolean {
+  return /authenticate data|Unsupported state|bad decrypt/i.test(message);
+}
