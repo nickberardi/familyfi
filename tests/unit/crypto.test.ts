@@ -27,8 +27,10 @@ describe("secret encryption", () => {
     const tag = cipher.getAuthTag();
     const decipher = createDecipheriv("aes-256-gcm", other, iv);
     decipher.setAuthTag(tag);
+    // Node's wording follows its OpenSSL: "Unsupported state or unable to authenticate data" before
+    // Node 26, "error:1C800064:Provider routines::bad decrypt" (ERR_OSSL_BAD_DECRYPT) from it.
     expect(() => Buffer.concat([decipher.update(ciphertext), decipher.final()])).toThrow(
-      /authenticate data|Unsupported state/i,
+      /authenticate data|Unsupported state|bad decrypt/i,
     );
   });
 
