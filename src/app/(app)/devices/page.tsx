@@ -29,6 +29,7 @@ import { DevicesHeader } from "@/ui/DevicesHeader";
 import { PrivateAddressMark } from "@/ui/PrivateAddress";
 import { DeviceSuggestionCard } from "@/ui/DeviceSuggestionCard";
 import { Tick } from "@/ui/Tick";
+import { useUI } from "@/ui/UIContext";
 import { useDeviceList } from "@/ui/use-device-list";
 import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 
@@ -67,7 +68,10 @@ function DevicesBody() {
     params: { assign: searchParams.get("assign"), private: searchParams.get("private"), filter: searchParams.get("filter") },
   });
   const { rows, filter, setFilter, query, setQuery, privateMacs, selection } = list;
-  const ticking = selection.enabled && rows.some((device) => !device.runsFamilyFi);
+  const tickable = selection.enabled ? rows.filter((device) => !device.runsFamilyFi) : [];
+  const ticking = tickable.length > 0;
+  const allTicked = ticking && selection.devices.length === tickable.length;
+  const ui = useUI();
   const networks = unifi?.networks ?? [];
   // The computer FamilyFi runs on: its ? and the notice's check open the same question.
   const [asking, setAsking] = useState(false);
@@ -156,19 +160,19 @@ function DevicesBody() {
                   <button
                     type="button"
                     role="checkbox"
-                    aria-checked={selection.devices.length > 0 && selection.devices.length === rows.filter((device) => !device.runsFamilyFi).length}
+                    aria-checked={allTicked ? true : selection.devices.length ? "mixed" : false}
                     aria-label={BULK.selectAll}
                     onClick={() => (selection.devices.length ? selection.clear() : selection.selectAll())}
                     className="flex"
                     data-testid="device-select-all"
                   >
-                    <Tick on={selection.devices.length > 0} />
+                    <Tick on={allTicked} mixed={!allTicked && selection.devices.length > 0} />
                   </button>
                 ) : null}
                 <div>Device</div>
                 <div className="hidden xl:block">Address</div>
                 <div className="hidden lg:block">Hardware</div>
-                <div>Belongs to</div>
+                <div className={ticking ? "hidden md:block" : undefined}>Belongs to</div>
                 <div aria-hidden="true" />
               </div>
               {rows.map((device) => {
@@ -232,7 +236,7 @@ function DevicesBody() {
                     <div className="hidden min-w-0 truncate font-mono text-[14px] text-[var(--ff-muted)] lg:block">
                       {device.mac.toUpperCase()}
                     </div>
-                    <div className="min-w-0">
+                    <div className={`min-w-0 ${ticking ? "ff-device-owner" : ""}`}>
                       <DeviceAssignSelect device={device} groups={groups} />
                     </div>
                     {device.runsFamilyFi ? (
@@ -265,7 +269,7 @@ function DevicesBody() {
             </div>
             {selection.devices.length ? (
               <div
-                className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-[var(--ff-hairline-card)] bg-[var(--ff-header-wash)] px-[18px] py-3 text-[14px] backdrop-blur"
+                className="sticky bottom-0 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--ff-hairline-card)] bg-[var(--ff-card)] px-[18px] py-3 text-[14px]"
                 role="region"
                 aria-label={BULK.selected(selection.devices.length)}
                 data-testid="device-selection-bar"
@@ -274,34 +278,29 @@ function DevicesBody() {
                 <button type="button" className="font-semibold text-[var(--ff-accent)] hover:underline" onClick={selection.clear} data-testid="device-selection-clear">
                   {BULK.clear}
                 </button>
-                <div className="flex-1" />
-                <label className="flex items-center gap-2 whitespace-nowrap text-[var(--ff-muted)]">
-                  {BULK.putPrompt}
-                  <select
-                    className="ff-input max-w-full px-2 py-1.5 text-[14px] leading-5"
+                {/* The group and the button stay together, right-most, and wrap as one onto their own line. */}
+                <div className="ml-auto flex min-w-0 items-center gap-2">
+                  <span className="whitespace-nowrap text-[var(--ff-muted)]" aria-hidden="true">
+                    {BULK.putPrompt}
+                  </span>
+                  <ui.Select
+                    label={BULK.menuTitle(selection.devices.length)}
                     value={selection.target?.id ?? ""}
-                    onChange={(event) => selection.setTarget(event.target.value || null)}
-                    data-testid="device-selection-group"
-                  >
-                    <option value="">{BULK.choose}</option>
-                    {deviceGroupOptions(groups)
-                      .filter((option) => option.value)
-                      .map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                    placeholder={BULK.choose}
+                    options={deviceGroupOptions(groups).filter((option) => option.value)}
+                    onChange={(next) => selection.setTarget(next || null)}
+                    testID="device-selection-group"
+                  />
                 <button
                   type="button"
-                  className={PRIMARY_BUTTON}
+                  className={`${PRIMARY_BUTTON} whitespace-nowrap`}
                   disabled={busy || !selection.target}
                   onClick={() => void selection.put()}
                   data-testid="device-selection-put"
                 >
                   {BULK.put(selection.devices.length, selection.target)}
                 </button>
+                </div>
               </div>
             ) : null}
           </div>

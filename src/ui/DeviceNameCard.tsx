@@ -8,6 +8,7 @@ import { DEVICES_COPY as COPY } from "@/lib/device-list";
 import type { Device } from "@/lib/types";
 
 import { Button } from "./Button";
+import { ErrorNote } from "./ErrorNote";
 import { useUI } from "./UIContext";
 
 /** The longest name FamilyFi keeps (the server's `DEVICE_NAME_MAX`). */
@@ -40,12 +41,17 @@ export function DeviceNameCard({
     setDraft(current);
   }
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const changed = draft.trim() !== current.trim() && !(draft.trim() === "" && !device.name);
   const save = async () => {
     if (!changed || saving) return;
     setSaving(true);
+    setFailed(false);
     try {
-      await onRename(draft);
+      // The store answers undefined when the write failed.
+      setFailed((await onRename(draft)) === undefined);
+    } catch {
+      setFailed(true);
     } finally {
       setSaving(false);
     }
@@ -81,6 +87,7 @@ export function DeviceNameCard({
           testID="device-name-save"
         />
       </View>
+      {failed ? <ErrorNote notice={{ text: COPY.nameFailed }} style={styles.note} testID="device-name-error" /> : null}
       <Text style={[text, styles.note, { color: ui.color("muted") }]}>{COPY.nameNote(device.hostname)}</Text>
     </View>
   );

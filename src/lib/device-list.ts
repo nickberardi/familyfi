@@ -142,6 +142,7 @@ export const DEVICES_COPY = {
   nameLabel: "Name",
   nameSave: "Save name",
   nameSaving: "Saving…",
+  nameFailed: "FamilyFi couldn’t save this name. Try again.",
   nameNote: (unifiName: string | null) =>
     `${unifiName ? `UniFi calls it “${unifiName}”.` : "UniFi has no name for it."} FamilyFi keeps this name for itself and never changes UniFi.`,
 } as const;
@@ -290,5 +291,5 @@ export const DEVICE_BULK_COPY = {
   menuTitle: (n: number) => `Put ${count(n)} in`,
   checkLabel: (name: string) => `Select ${name}`,
   notice: (n: number, group: Pick<Group, "name">) => `${count(n)} put in ${group.name}.`,
-  failed: (done: number, n: number) => `${done} of ${n} devices were put in the group. Try the rest again.`,
+  failed: (done: number, n: number, group: Pick<Group, "name">) => `FamilyFi put ${done} of ${n} devices in ${group.name}. Try the rest again.`,
 } as const;

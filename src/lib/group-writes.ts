@@ -263,7 +263,7 @@ export async function assignDevices(store: Pick<HouseholdStore, "mutate" | "relo
           last = await send<{ device: Device; change: { changeId: string } }>(assignDevicePath(device.mac), { method: "PUT", body: { groupId: group.id } });
         } catch (error) {
           if (done === 0) throw error;
-          throw new Error(DEVICE_BULK_COPY.failed(done, devices.length));
+          throw new Error(DEVICE_BULK_COPY.failed(done, devices.length, group));
         }
         done += 1;
       }

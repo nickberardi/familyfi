@@ -26,6 +26,7 @@ import type { Group } from "@/lib/types";
 import { Alert } from "./Alert";
 import { ExternalLink } from "./ExternalLink";
 import { RuleMark } from "./RuleMark";
+import { Tick } from "./Tick";
 import { Button } from "./Button";
 import { PRESS_OPACITY, useUI } from "./UIContext";
 
@@ -310,8 +311,8 @@ function LeftoverRow({
                 style={({ pressed }) => [styles.policy, index > 0 && { borderTopWidth: 1, borderTopColor: ui.color("hairline") }, pressed && { opacity: PRESS_OPACITY }]}
               >
                 {onRemovePolicies ? (
-                  <View aria-hidden style={[styles.tick, on ? { backgroundColor: ui.color("accent") } : { borderWidth: 1.5, borderColor: ui.color("line") }]}>
-                    {on ? <Text style={[styles.tickMark, { color: ui.color("ink-on-fill") }]}>✓</Text> : null}
+                  <View style={styles.tick}>
+                    <Tick on={on} />
                   </View>
                 ) : null}
                 <View style={styles.grow}>
@@ -511,8 +512,7 @@ const styles = StyleSheet.create({
   readOnly: { paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1 },
   policies: { marginTop: 10, borderRadius: 9, borderWidth: 1, overflow: "hidden" },
   policy: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
-  tick: { marginTop: 1, width: 18, height: 18, borderRadius: 5, alignItems: "center", justifyContent: "center" },
-  tickMark: { fontSize: 12, lineHeight: 14, fontWeight: "700" },
+  tick: { marginTop: 1 },
   strong: { fontWeight: "600" },
   copyNote: { marginTop: 2 },
   leftoverActions: { marginTop: 12, columnGap: 8, rowGap: 8 },
