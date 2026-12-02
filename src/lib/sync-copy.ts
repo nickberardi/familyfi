@@ -241,6 +241,8 @@ export const SYNC_FAILURE = {
   untrustedCertificate: "FamilyFi doesn’t trust your gateway’s certificate. Turn on Allow self-signed TLS in Settings › Gateway.",
   unreachable: "FamilyFi can’t reach your gateway. Check that it’s on, and that the computer running FamilyFi is on your home network.",
   timedOut: "Your gateway didn’t answer FamilyFi in time. Check that it’s on and not overloaded.",
+  cloudUnreachable:
+    "FamilyFi can’t reach your console through UniFi’s cloud. Check that the console and the computer running FamilyFi are online.",
   gatewayError: "UniFi Network on your gateway ran into a problem during a sync. FamilyFi tries again on the next sync.",
 } as const;
 
@@ -275,6 +277,14 @@ export function syncProblem(sync: Pick<SyncStatus, "lastRun" | "connectionStatus
       message: "FamilyFi couldn't connect to the gateway, so this sync stopped. Your rules already on the gateway keep working.",
       detail,
       fix: `${retry} If it keeps happening, check that the gateway is on, and that the computer running FamilyFi is on your home network.`,
+    };
+  }
+  if (error === SYNC_FAILURE.cloudUnreachable) {
+    return {
+      title: "FamilyFi can't reach the console",
+      message: "FamilyFi couldn't reach the console through UniFi's cloud, so this sync stopped. Your rules already on the gateway keep working.",
+      detail,
+      fix: `${retry} If it keeps happening, check that the console and the computer running FamilyFi are online.`,
     };
   }
   if (error === SYNC_FAILURE.gatewayError) {

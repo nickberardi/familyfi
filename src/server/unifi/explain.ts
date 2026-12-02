@@ -120,27 +120,31 @@ export function siteChoices(sites: { id: string; name: string }[]): UnifiSiteCho
 
 /**
  * Says why a sync with the gateway failed, for Settings and Sync, in the words a parent can act on.
- * Only UniFi's own failures are reworded; FamilyFi's own messages pass through. The raw error is
- * logged by the caller's `syncErrorText`.
+ * `cloud` is true when FamilyFi reaches the console through UniFi's cloud. Only failures whose cause
+ * is clear are reworded: a key UniFi refused, an error inside UniFi (5xx), a gateway that didn't
+ * answer or couldn't be reached. Any other refusal keeps UniFi's own words, status included, as do
+ * FamilyFi's own messages. The raw error is logged by `syncErrorText`.
  */
-export function explainSyncFailure(error: unknown): string {
-  if (error instanceof UnifiConfigError) return error.message;
+export function explainSyncFailure(error: unknown, cloud = false): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  if (error instanceof UnifiConfigError) return raw;
   if (error instanceof UnifiHttpError) {
     if (KEY_REJECTED.has(error.status)) return SYNC_FAILURE.keyRejected;
-    return SYNC_FAILURE.gatewayError;
+    return error.status >= 500 && !cloud ? SYNC_FAILURE.gatewayError : raw;
   }
+  if (cloud && (error instanceof UnifiTimeoutError || error instanceof UnifiNetworkError)) return SYNC_FAILURE.cloudUnreachable;
   if (error instanceof UnifiTimeoutError) return SYNC_FAILURE.timedOut;
   if (error instanceof UnifiNetworkError) {
     const codes = causeCodes(error);
     if (codes.some((code) => UNTRUSTED_CERTIFICATE.has(code))) return SYNC_FAILURE.untrustedCertificate;
     return SYNC_FAILURE.unreachable;
   }
-  return error instanceof Error ? error.message : String(error);
+  return raw;
 }
 
 /** `explainSyncFailure`, logging the raw error when the words differ, so the server log keeps the detail. */
-export function syncErrorText(error: unknown): string {
-  const text = explainSyncFailure(error);
+export function syncErrorText(error: unknown, cloud = false): string {
+  const text = explainSyncFailure(error, cloud);
   const raw = error instanceof Error ? error.message : String(error);
   if (text !== raw) console.warn("UniFi sync step failed:", error);
   return text;
