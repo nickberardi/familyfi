@@ -1,4 +1,5 @@
 import { createHash, createPrivateKey, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
+import { isPrivateOrigin } from "@/lib/connection-routes";
 import { isServerOrigin } from "@/lib/pairing-code";
 import { AccountKind, AssistantMode, ConnectionTransport, ConnectionTrustMode, EdgeAuth, RouteKind, type Household, type Session } from "@prisma/client";
 import { decryptSecret, encryptSecret, randomToken } from "./crypto";
@@ -97,15 +98,19 @@ export function isManagedRoute(endpoint: { kind: RouteKind }): boolean {
  * The routes phones may use, signed with the household key. A paired device (`deviceId`) also gets
  * the service tokens of the routes behind Cloudflare Access — never a browser session. The copy for
  * the lookup service (`published`) carries the route Remote access publishes, whatever its transport
- * (My domain's is `lan`), and leaves out the home route and every other home-network route, so the
- * household's own addresses never leave home. Every copy carries `sequence`, the time it was signed in milliseconds, so a phone
+ * (My domain's is `lan`) unless its address is private, and leaves out the home route and every other
+ * home-network route, so the household's own addresses never leave home. Every copy carries `sequence`, the time it was signed in milliseconds, so a phone
  * never trades the routes it holds for an older list, and `lookup`, where phones find newer ones.
  */
 export async function signedEndpointManifest(options: { deviceId?: string | null; published?: boolean } = {}) {
   const household = await ensureConnectionIdentity();
   const rows = await prisma().connectionEndpoint.findMany({ where: { householdId: household.id, enabled: true }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }] });
   const endpoints = options.published
-    ? rows.filter((row) => row.id !== household.homeEndpointId && (row.transport !== ConnectionTransport.lan || row.id === household.remoteEndpointId))
+    ? rows.filter(
+        (row) =>
+          row.id !== household.homeEndpointId &&
+          (row.transport !== ConnectionTransport.lan || (row.id === household.remoteEndpointId && !isPrivateOrigin(row.url))),
+      )
     : rows;
   const credentials = options.deviceId ? edgeCredentials(endpoints) : [];
   const issued = new Date();

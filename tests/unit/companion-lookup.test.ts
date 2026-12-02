@@ -4,7 +4,7 @@ import { TransportError } from "@/lib/api-client";
 import { lookupRoutes, refreshRoutes, type ConnectionProfile } from "@/lib/companion-pairing";
 import { createCompanionRequest, type Transport, type TransportRequest, type TransportResponse } from "@/lib/companion-request";
 import { createCompanionSession, type SecureStorage } from "@/lib/companion-session";
-import { MANIFEST_SIGNATURE_INVALID, MANIFEST_WRONG_HOUSEHOLD, verifyManifest, type EndpointCredential } from "@/lib/companion-trust";
+import { EDGE_CREDENTIAL_INVALID, MANIFEST_SIGNATURE_INVALID, MANIFEST_WRONG_HOUSEHOLD, verifyManifest, type EndpointCredential } from "@/lib/companion-trust";
 import type { ConnectionRoute } from "@/lib/types";
 
 const LOOKUP = "https://lookup.test/v1/h/q3VtR8pLx2NaZk7bWc4FhA";
@@ -88,7 +88,7 @@ describe("looking a household up", () => {
     expect(found?.edgeCredentials).toEqual([CREDENTIAL]);
     // A copy that does carry Access tokens is not the lookup service's: refused.
     const leaky = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [ACCESS], edgeCredentials: [CREDENTIAL], sequence: 2_000 }) }));
-    await expect(lookupRoutes(leaky.transport, home.profile, [CREDENTIAL])).rejects.toThrow();
+    await expect(lookupRoutes(leaky.transport, home.profile, [CREDENTIAL])).rejects.toThrow(EDGE_CREDENTIAL_INVALID);
   });
 
   it("replaces an old domain with the new one, keeping only routes on the home network", async () => {
