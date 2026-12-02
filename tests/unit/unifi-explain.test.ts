@@ -92,7 +92,7 @@ describe("explainSyncFailure", () => {
   });
 
   it("keeps the raw words for a connection failure whose cause it can't name", () => {
-    for (const code of ["EPROTO", "ERR_SSL_WRONG_VERSION_NUMBER", "CERT_NOT_YET_VALID", "ERR_INVALID_URL"]) {
+    for (const code of ["EPROTO", "ERR_SSL_WRONG_VERSION_NUMBER", "CERT_NOT_YET_VALID", "ERR_INVALID_URL", "ECONNRESET", "UND_ERR_SOCKET"]) {
       const failure = networkFailure(code);
       expect(explainSyncFailure(failure)).toBe(failure.message);
       expect(explainSyncFailure(failure, true)).toBe(failure.message);
