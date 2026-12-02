@@ -45,9 +45,9 @@ export function SetupCard({
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="setup-steps">
       <CardHead
         title={COPY.card}
-        // Once nothing is left, the success Alert above says so instead.
+        // Once nothing is left, the success Alert above says so instead, and the fold what was done or skipped.
         sub={open.length ? COPY.intro : undefined}
-        trailing={<Text style={[body, { color: ui.color("ink-3") }]}>{COPY.count(done, rows.length)}</Text>}
+        trailing={open.length ? <Text style={[body, { color: ui.color("ink-3") }]}>{COPY.count(done, rows.length)}</Text> : undefined}
       />
       {open.map(({ id, view }) => (
         <Row key={id} icon={view.icon} testID={`setup-step-${id}`}>

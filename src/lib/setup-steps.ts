@@ -160,7 +160,7 @@ export function setupStepView(
       title: "Turn on recommended protection",
       body: off.length
         ? `${list} ${off.length === 1 ? "is" : "are"} off. Checkup turns ${off.length === 1 ? "it" : "them"} on.`
-        : "Every recommended protection is on.",
+        : "Checkup turns on the protection FamilyFi recommends.",
       done: "Recommended protection is on",
       action: { label: "Open Checkup", href: "/checkup" },
     };
