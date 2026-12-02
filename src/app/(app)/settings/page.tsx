@@ -190,7 +190,7 @@ function Settings() {
               <HomeAccessCard />
               {household?.routeLookup !== undefined ? <RouteLookupCard enabled={household.routeLookup} mutate={store.mutate} /> : null}
               <AlertsCard enabled={household?.alertsRelay === true} mutate={store.mutate} disabled={household?.alertsRelay === undefined} />
-              {household && household.area !== undefined ? <HouseAreaCard area={household.area} wifiNames={household.wifiNames ?? []} consoleArea={household.consoleArea} mutate={store.mutate} /> : null}
+              {household && household.area !== undefined ? <HouseAreaCard area={household.area} wifiNames={household.wifiNames ?? []} consoleArea={household.consoleArea} consoleLink={unifi?.configured ? (unifi.consoleId ? "cloud" : "local") : undefined} mutate={store.mutate} /> : null}
             </div>
           </div>
         ) : null}

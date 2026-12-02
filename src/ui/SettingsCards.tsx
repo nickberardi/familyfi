@@ -152,6 +152,7 @@ export function HouseAreaCard({
   area,
   wifiNames,
   consoleArea,
+  consoleLink,
   mutate,
   disabled,
 }: {
@@ -159,6 +160,11 @@ export function HouseAreaCard({
   wifiNames: string[];
   /** Where the console's map puts the house, where FamilyFi could read it. */
   consoleArea?: HouseArea;
+  /**
+   * How FamilyFi reaches the UniFi console, where the reader knows. A local key can't read the
+   * console's map, so with one the card says a cloud key fills the area in, or to type it.
+   */
+  consoleLink?: "local" | "cloud";
   mutate: Mutate;
   disabled?: boolean;
 }) {
@@ -217,6 +223,11 @@ export function HouseAreaCard({
         <Text style={[text(14, 20, typed && !parsed ? "danger" : "muted"), styles.areaHint]} aria-live="polite">
           {typed && !parsed ? H.invalid : offered ? H.fromConsole : H.placeHint}
         </Text>
+        {consoleLink === "local" && !offered ? (
+          <Text style={[text(14, 20, "muted"), styles.areaHint]} testID="settings-house-cloud-key">
+            {H.cloudKeyNote}
+          </Text>
+        ) : null}
         <View style={[styles.areaRow, styles.wrap]}>
           <View style={styles.timezoneField}>
             <FormField label={H.radius}>
