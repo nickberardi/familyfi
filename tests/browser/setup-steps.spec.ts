@@ -22,7 +22,9 @@ test("Setup leads the navigation with its steps left, and Skip folds a step away
   const before = (await card.getByText(/^\d+ of \d+ done$/).textContent()) ?? "";
   await page.getByTestId("setup-skip-phone").click();
   await expect(pair).toHaveCount(0);
-  await expect(card.getByText(/^\d+ of \d+ done$/)).not.toHaveText(before);
+  // A skipped step isn't counted done; the fold says it was skipped.
+  await expect(card.getByText(/^\d+ of \d+ done$/)).toHaveText(before);
+  await expect(page.getByTestId("setup-done")).toContainText("1 skipped");
   await page.getByTestId("setup-done").click();
   await expect(page.getByTestId("setup-finished-phone")).toHaveText("Pair the FamilyFi app · Skipped");
 });

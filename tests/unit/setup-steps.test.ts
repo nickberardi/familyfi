@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { navBadge, navBadgeTone, navGroupBadge, navItems, SETUP_NAV_ITEM, type NavCounts } from "@/lib/nav";
-import { liveSetupDone, setupRows, setupStepsLeft, setupStepsNow, setupStepView, type SetupInputs } from "@/lib/setup-steps";
+import { liveSetupDone, SETUP_COPY, setupRows, setupStepsLeft, setupStepsNow, setupStepView, type SetupInputs } from "@/lib/setup-steps";
 
 /** A universally administered address, which reads as no private Wi-Fi one; built so the hygiene check's pattern for literal test addresses doesn't take it. */
 const universal = (last: string) => `f4${":00".repeat(4)}:${last}`;
@@ -67,6 +67,10 @@ describe("setup steps", () => {
     expect(liveSetupDone({ ...done, rules: [{ id: "quarantine", enabled: false }, ...done.rules.slice(1)] }).protection).toBe(false);
     expect(liveSetupDone({ ...done, accounts: [{ kind: "recovery", isAdmin: true }] }).logins).toBe(false);
     expect(liveSetupDone({ ...done, accounts: [{ kind: "personal", isAdmin: false }] }).logins).toBe(false);
+    const twoOff = { ...done, rules: [{ id: "quarantine", enabled: false }, { id: "dns", enabled: false }, { id: "countries", enabled: true }] };
+    expect(setupStepView("protection", twoOff).body).toBe("Quarantine and Lock DNS are off. Checkup turns them on.");
+    expect(setupStepView("phone", done).action).toEqual({ label: "Pair a device", href: "/pair?connect=device" });
+    expect([SETUP_COPY.doneCount(2, 0), SETUP_COPY.doneCount(2, 1), SETUP_COPY.doneCount(0, 1)]).toEqual(["2 done", "2 done, 1 skipped", "1 skipped"]);
   });
 
   it("shows a step done on the client at once, keeps recorded ones, and drops ids it doesn't know", () => {
