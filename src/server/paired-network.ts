@@ -192,12 +192,19 @@ export async function pairedAppsByMac(macs?: string[], db: Db = prisma() as unkn
     },
   });
   const byMac = new Map<string, PairedAppLink>();
-  // A phone's app names its device before a Watch that was ever matched to it.
-  const ordered = [...devices.filter((device) => !WATCHES.has(device.clientType)), ...devices.filter((device) => WATCHES.has(device.clientType))];
+  const personOf = (device: (typeof devices)[number]) =>
+    device.clientType === "me" || device.clientType === "me-watch"
+      ? device.group
+      : (device.clientType === "app" || device.clientType === "app-watch") && device.account?.group?.kind === "family"
+        ? device.account.group
+        : null;
+  // A person's app names its device (and keeps its lock) before one for nobody, and a phone's app before
+  // a Watch that was ever matched to it; otherwise the newest.
+  const rank = (device: (typeof devices)[number]) => (personOf(device) ? 0 : 2) + (WATCHES.has(device.clientType) ? 1 : 0);
+  const ordered = [...devices].sort((a, b) => rank(a) - rank(b));
   for (const device of ordered) {
     if (!device.networkMac || byMac.has(device.networkMac)) continue;
-    const accountGroup = device.account?.group?.kind === "family" ? device.account.group : null;
-    const person = device.clientType === "me" || device.clientType === "me-watch" ? device.group : accountGroup;
+    const person = personOf(device);
     byMac.set(device.networkMac, {
       id: device.id,
       clientType: device.clientType,

@@ -20,7 +20,7 @@ import { stopAutoUpdateForTests } from "@/server/updater";
 import { stopUpstreamProbeForTests } from "@/server/upstream/schedule";
 import { createFamilyGroup, resetDatabase, seedDevice } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
-import { bearer, claimInvite, homeRoute, issuedInvite, pairingAdmin, pairingAdminAuth } from "../helpers/pairing";
+import { bearer, claimInvite, homeRoute, issuedInvite, pairAgent, pairHomeAssistant, pairingAdmin, pairingAdminAuth, pairPhone } from "../helpers/pairing";
 
 const json = { "content-type": "application/json" };
 const PHONE = "02:00:00:00:02:01";
@@ -137,6 +137,37 @@ describe("a paired app's device on the network", () => {
     expect((await prisma().device.findUniqueOrThrow({ where: { mac: PHONE } })).groupId).toBeNull();
     // Out of its group, it moves freely, back in too.
     expect((await assign(admin, PHONE, { groupId: emma.id })).status).toBe(200);
+  });
+
+  it("lets only an administrator override, while an agent still assigns as before", async () => {
+    await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
+    const agent = bearer((await pairAgent(admin)).token);
+    const refused = await assign(agent, PHONE, { groupId: null, override: true });
+    expect(refused.status).toBe(403);
+    expect(await errorCode(refused)).toBe("administrator_required");
+    expect((await assign(agent, PHONE, { groupId: null })).status).toBe(409);
+    await seedDevice({ mac: TABLET });
+    expect((await assign(agent, TABLET, { groupId: emma.id })).status).toBe(200);
+  });
+
+  it("keeps a child's lock when an administrator's app for nobody runs on the same device", async () => {
+    await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
+    const parent = await pairPhone(admin);
+    await prisma().pairedDevice.update({ where: { id: parent.device.id }, data: { networkMac: PHONE, networkMacSource: "chosen" } });
+    expect((await devices(admin)).find((device) => device.mac === PHONE)?.pairedApp?.person).toBe("Emma");
+    expect((await assign(admin, PHONE, { groupId: null })).status).toBe(409);
+  });
+
+  it("never names a person for Home Assistant, even when its administrator is a family member", async () => {
+    const pairer = await pairingAdmin();
+    await prisma().account.update({ where: { id: pairer.id }, data: { groupId: emma.id } });
+    const ha = await pairHomeAssistant(admin);
+    await prisma().pairedDevice.update({ where: { id: ha.device.id }, data: { networkMac: PHONE, networkMacSource: "chosen" } });
+    await prisma().device.update({ where: { mac: PHONE }, data: { groupId: emma.id, assignment: "assigned" } });
+    const phone = (await devices(admin)).find((device) => device.mac === PHONE)!;
+    expect(phone.pairedApp).toMatchObject({ clientType: "home-assistant" });
+    expect(phone.pairedApp?.person).toBeUndefined();
+    expect((await assign(admin, PHONE, { groupId: null })).status).toBe(200);
   });
 
   it("keeps an administrator's override when the phone calls again from home", async () => {
