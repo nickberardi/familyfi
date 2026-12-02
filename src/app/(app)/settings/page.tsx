@@ -108,7 +108,7 @@ function Settings() {
         "/api/v1/settings/unifi/test",
         { method: "POST", body: JSON.stringify(body) },
       );
-      if (result.sites) setSiteChoices(result.sites);
+      setSiteChoices(result.sites ?? null);
       setProbe(
         `Reachable · Network ${result.applicationVersion} · site ${result.site.name} · ${result.networks.length} networks`,
       );
@@ -219,7 +219,11 @@ function Settings() {
                       <input
                         className={FIELD}
                         value={consoleHost}
-                        onChange={(e) => setConsoleHost(e.target.value)}
+                        onChange={(e) => {
+                          setConsoleHost(e.target.value);
+                          // Another console has its own sites.
+                          setSiteChoices(null);
+                        }}
                         autoComplete="off"
                         placeholder="10.1.2.1"
                       />
@@ -230,7 +234,14 @@ function Settings() {
                   ) : (
                     <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
                       Console ID
-                      <input className={FIELD} value={consoleId} onChange={(e) => setConsoleId(e.target.value)} />
+                      <input
+                        className={FIELD}
+                        value={consoleId}
+                        onChange={(e) => {
+                          setConsoleId(e.target.value);
+                          setSiteChoices(null);
+                        }}
+                      />
                     </label>
                   )}
                   {siteChoices ? (

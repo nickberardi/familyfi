@@ -129,7 +129,8 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
     try {
       await work();
     } catch (failure) {
-      if (failure instanceof ApiError && failure.sites) {
+      // Only the gateway step draws the sites; a later step shows the message as an error.
+      if (failure instanceof ApiError && failure.sites && step === 1) {
         setSites(failure.sites);
         setSiteNote(failure.message);
         return;
