@@ -146,6 +146,17 @@ describe("a paired app's device on the network", () => {
     expect((await prisma().device.findUniqueOrThrow({ where: { mac: PHONE } })).groupId).toBe(emma.id);
   });
 
+  it("leaves a device the import puts elsewhere when it wasn't locked to its person", async () => {
+    setDatabaseDumpForTests(async () => ({ data: null, reason: "Integration tests do not run pg_dump." }));
+    await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
+    expect((await assign(admin, PHONE, { groupId: null, override: true })).status).toBe(200);
+    const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV" } });
+    expect((await assign(admin, PHONE, { groupId: tv.id })).status).toBe(200);
+    const archive = (await exportHousehold()).archive;
+    expect((await importHousehold("apply", archive, { accountId: (await pairingAdmin()).id })).summary).toBeTruthy();
+    expect((await prisma().device.findUniqueOrThrow({ where: { mac: PHONE } })).groupId).toBe(tv.id);
+  });
+
   it("is chosen by an administrator, whose choice FamilyFi never replaces, and unmatched with notThisMac", async () => {
     const claim = await pairMe(admin, emma.id, { [TUNNEL_HEADER]: "tunnel" });
     await seedDevice({ mac: TABLET });

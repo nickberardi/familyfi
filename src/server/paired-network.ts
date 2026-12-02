@@ -62,9 +62,9 @@ export async function noteNetworkAddress(device: Linkable, address: string | nul
   try {
     if (!address || device.revokedAt || !isNetworkLinked(device.clientType) || device.networkMacSource === NetworkMacSource.chosen) return device.networkMac;
     const matches = await prisma().device.findMany({ where: { ip: address }, select: { mac: true, presenceOnline: true } });
-    // An offline device can keep an old address: one online now wins. Two still holding it: not sure which.
+    // An offline device can keep an old address: one online now wins, and one known offline never does. Two still holding it: not sure which.
     const online = matches.filter((match) => match.presenceOnline);
-    const mac = online.length === 1 ? online[0]!.mac : matches.length === 1 ? matches[0]!.mac : null;
+    const mac = online.length === 1 ? online[0]!.mac : matches.length === 1 && matches[0]!.presenceOnline !== false ? matches[0]!.mac : null;
     if (!mac || mac === device.notThisMac) return device.networkMac;
     // Already linked: nothing new, and an administrator who moved it out of the person's group keeps that.
     if (mac === device.networkMac) return mac;
@@ -154,27 +154,30 @@ export async function chooseNetworkDevice(id: string, input: { networkMac?: stri
 type Db = Parameters<Parameters<ReturnType<typeof prisma>["$transaction"]>[0]>[0];
 
 /**
- * After a household import: each device that runs a person's paired app goes back to that person's
- * group, whatever the export says, as an administrator's override would have to undo. Never the
- * computer FamilyFi runs on.
+ * Before a household import: each device locked to its person, in that person's group because it
+ * runs their paired app. Only these go back after the import, whatever the export says; a device an
+ * administrator moved out, or one in another group, is left as the export has it.
  */
-export async function keepPairedAppOwners(db: Db, familyfiMac: string | null): Promise<void> {
-  const linked = await db.pairedDevice.findMany({
-    where: { revokedAt: null, networkMac: { not: null }, clientType: { in: ["me", "me-watch", "app", "app-watch"] } },
-    orderBy: { createdAt: "asc" },
-    select: { clientType: true, networkMac: true, groupId: true, account: { select: { group: { select: { id: true, kind: true } } } } },
+export async function lockedPairedDevices(db: Db): Promise<{ mac: string; groupId: string }[]> {
+  const links = await pairedAppsByMac(undefined, db);
+  const devices = await db.device.findMany({ where: { mac: { in: [...links.keys()] } }, select: { mac: true, groupId: true } });
+  return devices.flatMap((device) => {
+    const groupId = links.get(device.mac)?.groupId;
+    return groupId && device.groupId === groupId ? [{ mac: device.mac, groupId }] : [];
   });
-  for (const app of linked) {
-    const groupId = app.clientType === "me" || app.clientType === "me-watch" ? app.groupId : app.account?.group?.kind === "family" ? app.account.group.id : null;
-    if (!groupId || !app.networkMac || app.networkMac === familyfiMac) continue;
-    if (!(await db.group.findUnique({ where: { id: groupId }, select: { id: true } }))) continue;
-    await db.device.updateMany({ where: { mac: app.networkMac }, data: { groupId, assignment: AssignmentState.assigned } });
+}
+
+/** After a household import: puts back the devices `lockedPairedDevices` found, when their group is still there. Never the computer FamilyFi runs on. */
+export async function restoreLockedPairedDevices(db: Db, locked: { mac: string; groupId: string }[], familyfiMac: string | null): Promise<void> {
+  for (const { mac, groupId } of locked) {
+    if (mac === familyfiMac || !(await db.group.findUnique({ where: { id: groupId }, select: { id: true } }))) continue;
+    await db.device.updateMany({ where: { mac }, data: { groupId, assignment: AssignmentState.assigned } });
   }
 }
 
 /** The paired apps each network device runs, by MAC address: the live ones, newest first. */
-export async function pairedAppsByMac(macs?: string[]) {
-  const devices = await prisma().pairedDevice.findMany({
+export async function pairedAppsByMac(macs?: string[], db: Db = prisma() as unknown as Db) {
+  const devices = await db.pairedDevice.findMany({
     where: { revokedAt: null, networkMac: macs ? { in: macs } : { not: null }, clientType: { in: [...NETWORK_LINKED_CLIENTS] } },
     orderBy: { createdAt: "desc" },
     select: {
