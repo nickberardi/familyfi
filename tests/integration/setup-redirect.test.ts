@@ -4,7 +4,8 @@ import { resetDatabase } from "../helpers/db";
 
 /**
  * Home is where a browser lands: a household with no gateway yet starts with first-time setup,
- * signed in or not, and every other household opens on Family, or sign-in without a session.
+ * signed in or not, and every other household opens on Setup while it has steps left, else on
+ * Family, or sign-in without a session.
  * Setup is open before sign-in only until the household has a gateway.
  */
 let sessionCookie: string | undefined;
@@ -59,8 +60,17 @@ describe("home", () => {
     expect(await landing()).toBe("/setup");
   });
 
-  it("opens Family once a gateway key is saved", async () => {
+  it("opens Setup once a gateway key is saved, while the household has steps left", async () => {
     await saveGateway();
+    expect(await landing()).toBe("/finish-setup");
+  });
+
+  it("opens Family once every Setup step is done or skipped", async () => {
+    await saveGateway();
+    await prisma().household.update({
+      where: { id: "default" },
+      data: { setupSteps: { timezone: "done", devices: "done", privateAddresses: "done", protection: "skipped", logins: "skipped", phone: "skipped" } },
+    });
     expect(await landing()).toBe("/family");
   });
 

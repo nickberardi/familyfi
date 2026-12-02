@@ -29,12 +29,14 @@ const Body = z
       .strict()
       .refine((value) => value.mac !== undefined || value.noticeSeen !== undefined, { message: "mac or noticeSeen is required." })
       .optional(),
+    /** One of Setup's steps the household skips; only the optional ones can be. */
+    skipSetupStep: z.string().min(1).max(64).optional(),
   })
   .refine(
     (value) => Object.values(value).some((field) => field !== undefined),
     {
       message:
-        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area or familyfiComputer is required.",
+        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area, familyfiComputer or skipSetupStep is required.",
     },
   );
 
@@ -55,7 +57,7 @@ export async function PUT(request: Request) {
       const parsed = await readBody(
         request,
         Body,
-        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area or familyfiComputer is required.",
+        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area, familyfiComputer or skipSetupStep is required.",
       );
       if (!parsed.ok) return parsed.response;
       return Response.json(await updateHouseholdSettings(parsed.data));

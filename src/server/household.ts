@@ -11,6 +11,8 @@ import { setQuarantineEnforced } from "./rules";
 import { rescheduleAutoUpdate } from "./updater";
 import { rescheduleUpstreamProbe } from "./upstream/schedule";
 import { currentHouseholdId } from "./household-context";
+import { demoModeEnabled } from "./env";
+import { assertSkippable, householdSetup, skipSetupStep } from "./setup-steps";
 
 /** The one household this deployment serves. */
 export function loadHousehold(): Promise<Household> {
@@ -53,6 +55,8 @@ async function publicHousehold(
     askAheadMinutes: household.askAheadMinutes,
     // The computer FamilyFi runs on; left out until FamilyFi knows anything about it.
     ...(familyfiComputer ? { familyfiComputer } : {}),
+    // Setup's steps, for the administrator's own screens; the demo has nothing to set up.
+    ...(options.withHouse === false || demoModeEnabled() ? {} : { setup: await householdSetup(household) }),
   };
 }
 
@@ -76,6 +80,8 @@ export async function updateHouseholdSettings(input: {
   area?: HouseArea | null;
   /** The computer FamilyFi runs on, or null when it isn't a device FamilyFi sees; or that Devices' notice was read. */
   familyfiComputer?: { mac?: string | null; noticeSeen?: true };
+  /** One of Setup's steps the household skips (src/lib/setup-steps.ts). */
+  skipSetupStep?: string;
 }) {
   if (input.timezone) {
     try {
@@ -83,6 +89,16 @@ export async function updateHouseholdSettings(input: {
     } catch {
       throw new ApiError(400, "invalid_timezone", "Use an IANA timezone name.");
     }
+  }
+  const skip = input.skipSetupStep;
+  if (skip !== undefined) {
+    // A skip alone changes nothing on the gateway; its change is the household's, as every write here has one.
+    if (Object.entries(input).every(([key, value]) => key === "skipSetupStep" || value === undefined)) {
+      await skipSetupStep(skip);
+      return { household: await publicHousehold(await loadHousehold()), change: await enqueueChange("household") };
+    }
+    // With other fields, it is recorded once they are saved, so a refused request skips nothing.
+    assertSkippable(skip);
   }
   const data = {
     ...(input.timezone ? { timezone: input.timezone } : {}),
@@ -131,7 +147,8 @@ export async function updateHouseholdSettings(input: {
     rescheduleUpstreamProbe();
     rescheduleAutoUpdate();
   }
-  return { household: await publicHousehold(input.routeLookup !== undefined ? await loadHousehold() : household), change };
+  if (skip !== undefined) await skipSetupStep(skip);
+  return { household: await publicHousehold(input.routeLookup !== undefined || skip !== undefined ? await loadHousehold() : household), change };
 }
 
 /**

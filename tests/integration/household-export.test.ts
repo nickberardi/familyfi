@@ -393,6 +393,15 @@ describe("household export", () => {
     expect(await prisma().group.findUnique({ where: { id: built.child.id } })).not.toBeNull();
   });
 
+  it("reads Setup's steps again after an import, so a step skipped for the old household comes back", async () => {
+    await buildHousehold();
+    const auth = await recoveryAuth();
+    const archive = await exportArchive();
+    await prisma().household.update({ where: { id: "default" }, data: { setupSteps: { phone: "skipped", logins: "skipped" } } });
+    await imported(auth, archive);
+    expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).setupSteps).toEqual({});
+  });
+
   it("refuses a rule or resolver the API would refuse, before changing anything", async () => {
     await buildHousehold();
     const auth = await recoveryAuth();

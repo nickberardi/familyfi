@@ -29,6 +29,7 @@ export type IconName =
   | "user-plus"
   | "gauge"
   | "info"
+  | "flag-checkered"
   // Actions
   | "copy"
   | "arrow-square-out"

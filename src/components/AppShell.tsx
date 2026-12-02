@@ -9,7 +9,8 @@ import { DeviceDetailModal } from "@/components/DeviceDetailModal";
 import { Icon } from "@/components/ui/Icon";
 import { Shield, Tagline, Wordmark } from "@/components/ui/Logo";
 import { api, request } from "@/lib/api";
-import { NAV, NAV_FOOTER_COPY, SOURCE_URL, navBadge, navBadgeTone, navCounts, navGroupBadge } from "@/lib/nav";
+import { setupRows, setupStepsLeft } from "@/lib/setup-steps";
+import { NAV, NAV_FOOTER_COPY, SOURCE_URL, navBadge, navBadgeTone, navCounts, navGroupBadge, navItems } from "@/lib/nav";
 import { reconcileNow } from "@/lib/sync-writes";
 import { AccountCard } from "@/ui/StatusCards";
 import { SidebarStatus } from "@/components/SidebarStatus";
@@ -142,6 +143,7 @@ function NavGroups({
   familyNeedsDevices,
   syncFailed,
   checkupProblems,
+  setupSteps,
   onNavigate,
   idPrefix,
 }: {
@@ -151,16 +153,19 @@ function NavGroups({
   syncFailed: boolean;
   /** Open problems the network checkup found; its badge is never urgent. */
   checkupProblems: number;
+  /** Setup's steps left: Setup leads Household while there are any. */
+  setupSteps: number;
   onNavigate?: () => void;
   /** Keeps the rail's and the drawer's section ids apart. */
   idPrefix: string;
 }) {
-  const counts = { unassignedCount, familyNeedsDevices, syncFailed, checkupProblems };
+  const counts = { unassignedCount, familyNeedsDevices, syncFailed, checkupProblems, setupSteps };
   const [collapsed, setCollapsed] = useCollapsedSections();
   // Arriving on a page opens its section. An effect rather than render, since it writes storage the
   // other list (rail or drawer) also reads.
   useEffect(() => {
-    const current = NAV.find((group) => group.items.some((item) => isActive(pathname, item.href)));
+    // Setup counted as shown, so being on it opens Household even once its last step is done.
+    const current = NAV.find((group) => navItems(group.title, { setupSteps: 1 }).some((item) => isActive(pathname, item.href)));
     const titles = parseCollapsed(readCollapsed());
     if (current && titles.includes(current.title)) {
       writeCollapsed(titles.filter((title) => title !== current.title));
@@ -189,7 +194,7 @@ function NavGroups({
               <Icon name={closed ? "caret-right" : "caret-down"} size={14} />
             </button>
             <div id={id} hidden={closed} className="flex flex-col gap-px">
-              {group.items.map((item) => {
+              {navItems(group.title, counts).map((item) => {
                 const active = isActive(pathname, item.href);
                 const badge = navBadge(item.href, counts);
                 return (
@@ -299,7 +304,7 @@ function RetryButton({ onRetry }: { onRetry: () => void }) {
 export function AppShell({ children, demo = false }: { children: React.ReactNode; demo?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { session, devices, sync, store, mutate, loading, stale, signedOut, error, errorLink, notice, noticeAction, busy, dismissFeedback, reload } = useAppData();
+  const { session, devices, sync, groups, rules, accounts, household, store, mutate, loading, stale, signedOut, error, errorLink, notice, noticeAction, busy, dismissFeedback, reload } = useAppData();
   const [navOpen, setNavOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const railNav = useRef<HTMLElement>(null);
@@ -315,6 +320,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
     if (navOpen) setNavOpen(false);
   }
   const { unassignedCount, familyNeedsDevices, syncFailed, checkupProblems } = navCounts(devices, sync);
+  const setupSteps = household ? setupStepsLeft(setupRows({ setup: household.setup, household, devices, groups, rules, accounts })) : 0;
 
   const navDrawer = useMemo(() => ({ toggle: () => setNavOpen((open) => !open) }), []);
 
@@ -345,6 +351,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
                 familyNeedsDevices={familyNeedsDevices}
                 syncFailed={syncFailed}
                 checkupProblems={checkupProblems}
+                setupSteps={setupSteps}
               />
             </div>
           </nav>
@@ -419,6 +426,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
                   familyNeedsDevices={familyNeedsDevices}
                   syncFailed={syncFailed}
                   checkupProblems={checkupProblems}
+                  setupSteps={setupSteps}
                   onNavigate={() => setNavOpen(false)}
                 />
               </nav>

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAppData } from "@/components/AppDataProvider";
@@ -242,7 +241,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
   function next() {
     if (pending) return;
     if (step === 6) {
-      router.replace("/family");
+      router.replace("/");
       return;
     }
     const problem = setupStepError(step, {
@@ -616,22 +615,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
               </div>
             ))}
           </dl>
-          <p className={BODY}>
-            Next, assign devices to people on the{" "}
-            <Link className="font-semibold text-[var(--ff-accent)]" href="/devices">
-              Devices
-            </Link>{" "}
-            page
-            {signedInAs ? (
-              <>
-                , then pair your phone on{" "}
-                <Link className="font-semibold text-[var(--ff-accent)]" href="/pair">
-                  Pair Device
-                </Link>
-              </>
-            ) : null}
-            .
-          </p>
+          <p className={BODY}>Next, finish the steps on the Setup page.</p>
         </>
       ) : null}
     </SetupFrame>

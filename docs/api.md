@@ -54,7 +54,7 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | GET/POST | `/api/v1/accounts` | Personal adult accounts; recovery `admin` is listed and cannot be created here |
 | GET/PUT/DELETE | `/api/v1/accounts/{id}` | Recovery admin cannot be edited or deleted; an adult who stops being an administrator (`isAdmin: false`) is signed out everywhere: their sessions end, every phone, Watch and agent acting as them is removed, and their pending invites are cancelled |
 | PUT | `/api/v1/accounts/{id}/password` | Revokes that account's sessions; recovery uses `.env` |
-| GET/PUT | `/api/v1/settings/household` | IANA timezone, and `consoleTimezone`, the UniFi console's own (when FamilyFi could read it: the older API's `get/setting/locale`, or, connected with Cloud console ID, the Site Manager host record), which Settings fills the field in with while it differs; `quarantineEnforced` false (a new household's default) keeps quarantine policies on UniFi with `enabled: false`. It is the built-in quarantine rule's switch, and turning it off ends a pause on that rule. `alertsRelay` turns [phone alerts](#phone-alerts) on or off (off by default). `askTimeoutMinutes` (5 to 1440, default 60) and `askWaitMinutes` (0 to 1440, default 30) time a child's [asks](#asking-for-more-time). `area` is the [house's area](#more-than-one-house), `wifiNames` its Wi-Fi names, and `consoleArea` where the UniFi console's map puts it (when FamilyFi could read it); only a browser and the full app receive them. `familyfiComputer` is [the computer FamilyFi runs on](#the-computer-familyfi-runs-on); PUT `familyfiComputer: { mac }` chooses it (null: it isn't a device FamilyFi sees) and `{ noticeSeen: true }` records that Devices' note about it was read |
+| GET/PUT | `/api/v1/settings/household` | IANA timezone, and `consoleTimezone`, the UniFi console's own (when FamilyFi could read it: the older API's `get/setting/locale`, or, connected with Cloud console ID, the Site Manager host record), which Settings fills the field in with while it differs; `quarantineEnforced` false (a new household's default) keeps quarantine policies on UniFi with `enabled: false`. It is the built-in quarantine rule's switch, and turning it off ends a pause on that rule. `alertsRelay` turns [phone alerts](#phone-alerts) on or off (off by default). `askTimeoutMinutes` (5 to 1440, default 60) and `askWaitMinutes` (0 to 1440, default 30) time a child's [asks](#asking-for-more-time). `area` is the [house's area](#more-than-one-house), `wifiNames` its Wi-Fi names, and `consoleArea` where the UniFi console's map puts it (when FamilyFi could read it); only a browser and the full app receive them. `familyfiComputer` is [the computer FamilyFi runs on](#the-computer-familyfi-runs-on); PUT `familyfiComputer: { mac }` chooses it (null: it isn't a device FamilyFi sees) and `{ noticeSeen: true }` records that Devices' note about it was read. `setup` (a browser and the full app only, never in the demo) lists [Setup's steps](#setup) and where each stands; PUT `skipSetupStep` skips an optional one |
 | GET | `/api/v1/connection/identity` | Public household identity for pairing; never returns a credential or UniFi state |
 | GET | `/api/v1/connection` | Authenticated endpoint manifest, FamilyFi-to-UniFi status, the account's last attributed change, and `house`: which house this server is ([more than one house](#more-than-one-house)) |
 | GET/POST | `/api/v1/connection/endpoints` | Every saved route with its `kind` (`quick`, `domain`, `own`), and whether Cloudflare Access guards it (`edgeAuth`, `edgeTokenVersion`). POST adds a route the household runs; publish it through `/connection/tunnel` |
@@ -752,3 +752,23 @@ Pairing makes the same check after the household's identity verifies and before 
 ### Values that grow
 
 A list the server is expected to extend, such as `CheckupCheck` or a paired device's `clientType` (`ClientType`), is declared with `x-extensible-enum` instead of `enum`, so adding a value is a minor version and not a breaking change. A client must accept a value it does not know. Where such a value is shown to the user, the object also carries a `Message`: a `key` (for example `checkup.leftover_policies`) that the client looks up in its own localized copy, and `text`, a short English line. A client with no copy for the key shows `text` and adds its own note that a newer app shows more. Clients keep their copy and localization; the server's `text` is only the fallback.
+
+## Setup
+
+After first-time setup, the Setup page lists the steps that finish setting the household up:
+`timezone` (FamilyFi's time zone is the UniFi console's), `devices` (a device is in a group and none
+is Unassigned), `privateAddresses` (no device in a family member's group uses a private Wi-Fi
+address), `protection` (quarantine, Lock DNS and Block countries are on), `logins` (a personal
+administrator login exists) and `phone` (a FamilyFi app is paired). `GET /settings/household` returns
+them in `setup.steps`, each `todo`, `done` or `skipped`, to a browser and the full app.
+
+FamilyFi records a step the first time it reads it done, so it stays done whatever changes later;
+Devices and Checkup flag what comes up after. A step FamilyFi can't tell about yet (the console's time
+zone unread) is left off until it can. `PUT /settings/household` with `skipSetupStep` skips one of
+the optional steps (`privateAddresses`, `protection`, `logins`, `phone`); any other id answers 400
+`invalid_setup_step`. While any step is `todo`, Setup leads the navigation and `/` opens on it; a step
+a newer server adds is missing from the record, so Setup comes back with only that step. Clients
+leave out an id they don't know. A skip writes nothing to the gateway, though like every household
+write it answers with a `change`; it combines with the other household fields in one PUT. The demo has
+no Setup, and a household export doesn't carry the record, so after an import each step is read
+again and the skipped ones come back.
