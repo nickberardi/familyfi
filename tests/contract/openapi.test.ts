@@ -57,6 +57,7 @@ describe("openapi contract", () => {
       "Household.wifiNames", // likewise
       "Household.consoleArea", // only where the console's map could be read, never to an agent
       "Household.consoleTimezone", // only where the console's time zone could be read
+      "Household.setup", // a browser and the full app only, never in the demo
       "Household.routeLookup", // always sent, but 2.2.2 pre-release servers built before it leave it out: required would raise x-min-server
       "RemoteAccess.homeEndpointId", // likewise
       "Household.familyfiComputer", // only once FamilyFi knows anything about the computer it runs on

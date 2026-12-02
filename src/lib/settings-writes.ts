@@ -59,3 +59,8 @@ export function createLogin(mutate: Mutate, group: Pick<Group, "id" | "name">, u
 export function saveHouseArea(mutate: Mutate, area: HouseArea | null) {
   return mutate((send) => send("/api/v1/settings/household", { method: "PUT", body: { area } }));
 }
+
+/** Skips one of Setup's optional steps; it stays skipped. */
+export function skipSetupStep(mutate: Mutate, id: string) {
+  return mutate((send) => send("/api/v1/settings/household", { method: "PUT", body: { skipSetupStep: id } }));
+}

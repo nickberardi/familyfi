@@ -1564,6 +1564,18 @@
       "categories": [
         "trust"
       ]
+    },
+    "tests/unit/setup-steps.test.ts": {
+      "categories": [
+        "display",
+        "navigation"
+      ]
+    },
+    "tests/integration/setup-steps.test.ts": {
+      "categories": [
+        "settings",
+        "devices"
+      ]
     }
   }
 }

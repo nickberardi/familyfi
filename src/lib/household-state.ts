@@ -1,5 +1,6 @@
 import type { HouseArea } from "@/lib/house-area";
 import type { Rule } from "@/lib/rules";
+import type { HouseholdSetup } from "@/lib/setup-steps";
 import type { Account, Device, Group, UnifiSettings } from "@/lib/types";
 
 export type HouseholdLists = {
@@ -33,6 +34,8 @@ export type HouseholdPublic = {
   familyfiComputer?: FamilyfiComputer;
   /** The UniFi console's own time zone, offered beside `timezone` in Settings; left out where FamilyFi couldn't read it. */
   consoleTimezone?: string;
+  /** Setup's steps and where each stands; left out for agents, in the demo, and by older servers. */
+  setup?: HouseholdSetup;
 };
 
 /**

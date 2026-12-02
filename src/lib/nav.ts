@@ -67,6 +67,13 @@ export const NAV: readonly NavGroup[] = [
   },
 ];
 
+/**
+ * Setup, which leads the navigation (the Household group on the web, the first tab in the app) only
+ * while the household has steps left, and is the page FamilyFi opens on then. It is not in `NAV`, so
+ * the app's More never lists it. `/setup` is first-time setup, before the household has a gateway.
+ */
+export const SETUP_NAV_ITEM: NavItem = { href: "/finish-setup", label: "Setup", icon: "flag-checkered" };
+
 /** What the navigation counts beside its destinations. */
 export type NavCounts = {
   /** Unassigned devices on a managed network. */
@@ -76,6 +83,8 @@ export type NavCounts = {
   syncFailed: boolean;
   /** Open problems the network checkup found. */
   checkupProblems: number;
+  /** Setup's steps left; Setup is in the navigation only while there are any. */
+  setupSteps?: number;
 };
 
 export function navCounts(
@@ -92,6 +101,7 @@ export function navCounts(
 
 /** The count beside a destination: devices waiting, family members without a device, Checkup's open problems, a failed sync. */
 export function navBadge(href: string, counts: NavCounts): number {
+  if (href === SETUP_NAV_ITEM.href) return counts.setupSteps ?? 0;
   if (href === "/devices") return counts.unassignedCount;
   if (href === "/family") return counts.familyNeedsDevices;
   if (href === "/checkup") return counts.checkupProblems;
@@ -100,7 +110,7 @@ export function navBadge(href: string, counts: NavCounts): number {
 
 /** A badge's tone: a family member without a device and Checkup's problems are never urgent. */
 export function navBadgeTone(href: string): "paused" | "danger" {
-  return href === "/family" || href === "/checkup" ? "paused" : "danger";
+  return href === "/family" || href === "/checkup" || href === SETUP_NAV_ITEM.href ? "paused" : "danger";
 }
 
 /**
@@ -108,8 +118,14 @@ export function navBadgeTone(href: string): "paused" | "danger" {
  * destinations badged somewhere else, as the app's Devices tab is.
  */
 export function navGroupBadge(title: string, counts: NavCounts, skip: readonly string[] = []): { total: number; tone: "paused" | "danger" } {
-  const items = (NAV.find((group) => group.title === title)?.items ?? []).filter((item) => !skip.includes(item.href));
+  const items = navItems(title, counts).filter((item) => !skip.includes(item.href));
   const total = items.reduce((sum, item) => sum + navBadge(item.href, counts), 0);
   const urgent = items.some((item) => navBadgeTone(item.href) === "danger" && navBadge(item.href, counts) > 0);
   return { total, tone: urgent ? "danger" : "paused" };
+}
+
+/** A group's destinations as the navigation lists them: Household leads with Setup while it has steps left. */
+export function navItems(title: string, counts: Pick<NavCounts, "setupSteps">): readonly NavItem[] {
+  const items = NAV.find((group) => group.title === title)?.items ?? [];
+  return title === "Household" && (counts.setupSteps ?? 0) > 0 ? [SETUP_NAV_ITEM, ...items] : items;
 }
