@@ -1239,6 +1239,12 @@
         "trust"
       ]
     },
+    "tests/unit/watch-session-edge.test.ts": {
+      "categories": [
+        "pairing",
+        "trust"
+      ]
+    },
     "tests/unit/sign-in.test.ts": {
       "categories": [
         "sessions"

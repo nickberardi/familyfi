@@ -97,14 +97,21 @@ enum FFTrust {
         return ["CF-Access-Client-Id": credential.clientId, "CF-Access-Client-Secret": credential.clientSecret]
     }
 
-    /// `isEdgeUnavailable`: Cloudflare Access answered, not FamilyFi. The route is unavailable: try the next.
+    /// `isEdgeUnavailable`: Cloudflare Access or an edge that can't reach FamilyFi answered, not FamilyFi. The route is unavailable: try the next.
     static func isEdgeUnavailable(status: Int, location: String?, body: Data) -> Bool {
+        // The edge could not reach FamilyFi (a quick tunnel that moved, an origin that is down): try the next route.
+        if [502, 503, 504, 530].contains(status) { return !isFamilyfiError(body) }
         if (300..<400).contains(status) {
             return location.flatMap { URL(string: $0)?.host?.hasSuffix(".cloudflareaccess.com") } ?? false
         }
         guard status == 401 || status == 403 else { return false }
+        return !isFamilyfiError(body)
+    }
+
+    /// FamilyFi's own error body: `{"error":{"code":…,"message":…}}`. Anything else came from something on the way.
+    private static func isFamilyfiError(_ body: Data) -> Bool {
         struct Wire: Decodable { struct E: Decodable { var code: String; var message: String }; var error: E }
-        return (try? JSONDecoder().decode(Wire.self, from: body)) == nil
+        return (try? JSONDecoder().decode(Wire.self, from: body)) != nil
     }
 
     /// How long a refresh waits on one route before trying the next (familyfi `companion-request.ts`
