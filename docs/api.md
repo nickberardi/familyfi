@@ -186,7 +186,7 @@ X-FamilyFi-Signature: <Ed25519, household key, over "PUT\n/v1/h/<lookupId>\n<tim
   "manifest": { "signedPayload": "<base64url>", "signature": "<base64url>" } }
 ```
 
-The published manifest is the anonymous one, without home-network routes or `edgeCredentials`.
+The published manifest is the anonymous one, without home-network routes or `edgeCredentials`. It always carries the route Remote access publishes, a My domain route (`transport: lan`) too; the home route and other `lan` routes stay home. A phone verifies it with `edgeCredentials` absent and keeps the Access tokens it holds.
 Turning `routeLookup` off sends a `DELETE` signed the same way over an empty body, and forgets the
 lookup id. Turning it on again makes a new one. The service binds each id to the first key that
 publishes under it, and refuses a sequence no larger than the one it holds. Its side is in the

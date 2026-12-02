@@ -37,7 +37,8 @@ describe("the home route's certificate", () => {
     try {
       const port = (server.address() as AddressInfo).port;
       const served = await new Promise<X509Certificate>((resolve, reject) => {
-        const socket = connect({ host: "127.0.0.1", port, rejectUnauthorized: false }, () => {
+        // Trusts only this certificate, as a phone trusts its pin; it names no host to check.
+        const socket = connect({ host: "127.0.0.1", port, ca: pair.certificate, checkServerIdentity: () => undefined }, () => {
           const certificate = socket.getPeerX509Certificate();
           socket.end();
           if (certificate) resolve(certificate);

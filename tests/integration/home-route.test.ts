@@ -1,3 +1,4 @@
+import { ConnectionTransport, ConnectionTrustMode } from "@prisma/client";
 import { createServer, type Server } from "node:http";
 import { request as httpsRequest } from "node:https";
 import type { AddressInfo } from "node:net";
@@ -51,6 +52,15 @@ describe("the home route", () => {
     expect(homeRouteUrl("http://familyfi.home.arpa", 7003)).toBe("https://familyfi.home.arpa:7003");
     expect(homeRouteUrl(null, 7003)).toBeNull();
     expect(homeRouteUrl("http://192.168.1.20", null)).toBeNull();
+    expect(homeRouteUrl("not an address", 7003)).toBeNull();
+  });
+
+  it("leaves an address a My domain route already uses to that route", async () => {
+    await prisma().connectionEndpoint.create({
+      data: { url: "https://192.168.1.20:7003", kind: "own", transport: ConnectionTransport.lan, trustMode: ConnectionTrustMode.system, enabled: true },
+    });
+    await saveHome(auth, "http://192.168.1.20:3000");
+    expect((await state(auth)).homeEndpointId).toBeNull();
   });
 
   it("comes with the home network address, pinned to the home port's certificate, and lets a phone pair with Remote access Off", async () => {
@@ -121,9 +131,11 @@ describe("the home route", () => {
       gateway = null;
     });
 
+    /** A GET that trusts only the home certificate, as a phone does by its pin; it names no host. */
     async function get(port: number, path: string) {
+      const { certificate } = await homeCertificate();
       return new Promise<{ status: number; pin: string | null }>((resolve, reject) => {
-        const req = httpsRequest({ host: "127.0.0.1", port, path, rejectUnauthorized: false }, (res) => {
+        const req = httpsRequest({ host: "127.0.0.1", port, path, ca: certificate, checkServerIdentity: () => undefined }, (res) => {
           const certificate = (res.socket as TLSSocket).getPeerX509Certificate();
           res.resume();
           resolve({ status: res.statusCode ?? 0, pin: certificate ? spkiSha256(certificate) : null });
