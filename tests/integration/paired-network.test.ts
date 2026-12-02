@@ -144,6 +144,25 @@ describe("a paired app's device on the network", () => {
     expect((await patch(admin, claim.device.id, { networkMac: "02:00:00:00:99:99" })).status).toBe(404);
   });
 
+  it("leaves the phone's device to the phone when its Watch calls through it", async () => {
+    const claim = await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
+    const watch = await invite(
+      request("/api/v1/paired/invites?claim=true", {
+        method: "POST",
+        auth: bearer(claim.token),
+        headers: { ...json, "x-forwarded-for": PHONE_IP },
+        body: JSON.stringify({ clientType: "me-watch", clientId: "f626e8d1-57bc-4c88-9068-7c9ce6d4d0d1" }),
+      }),
+    );
+    expect(watch.status).toBe(201);
+    const paired = (await watch.json()) as { device: { id: string }; token: string };
+    // Heard from a quarter of an hour later, from the phone's address.
+    await prisma().pairedDevice.update({ where: { id: paired.device.id }, data: { lastSeenAt: new Date(Date.now() - 20 * 60 * 1000) } });
+    await readSessionFromRequest(request("/api/v1/groups", { auth: bearer(paired.token), headers: { "x-forwarded-for": PHONE_IP } }));
+    expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: paired.device.id } })).networkMac).toBeNull();
+    expect((await devices(admin)).find((device) => device.mac === PHONE)?.pairedApp).toMatchObject({ id: claim.device.id, clientType: "me" });
+  });
+
   it("unlocks once the app is revoked", async () => {
     const claim = await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
     const revoked = await revokeRoute(request(`/api/v1/paired/devices/${claim.device.id}`, { method: "DELETE", auth: admin }), { params: Promise.resolve({ id: claim.device.id }) });

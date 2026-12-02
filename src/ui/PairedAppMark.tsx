@@ -13,7 +13,7 @@ export function PairedAppMark({ app }: { app: NonNullable<Device["pairedApp"]> }
   return (
     <View style={styles.mark} testID="paired-app-mark">
       <ui.Icon name={pairedAppIcon(app)} size={14} color={ui.color("ink-2")} />
-      <Text numberOfLines={1} style={[styles.markLabel, { fontFamily: ui.font, color: ui.color("ink-2") }]}>
+      <Text style={[styles.markLabel, { fontFamily: ui.font, color: ui.color("ink-2") }]}>
         {pairedAppMark(app)}
       </Text>
     </View>

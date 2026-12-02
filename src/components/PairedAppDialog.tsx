@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 
-import { CANCEL_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
+import { FIELD, SheetFrame } from "@/components/pair/SheetFrame";
+import { Field } from "@/components/ui/Controls";
 import { useAppData } from "@/components/AppDataProvider";
 import { Alert } from "@/ui/Alert";
+import { DialogFooter } from "@/ui/DialogParts";
 import { deviceName } from "@/lib/device-assign";
 import { deviceGroupOptions } from "@/lib/device-list";
 import { notPairedAppDevice } from "@/lib/device-writes";
@@ -48,34 +50,25 @@ export function PairedAppDialog({ device, onClose }: { device: Device; onClose: 
       onClose={onClose}
       testID="paired-app-dialog"
       footer={
-        <>
-          <button type="button" className={CANCEL_BUTTON} disabled={saving} onClick={onClose}>
-            {COPY.cancel}
-          </button>
-          <button type="button" className={SECONDARY_BUTTON} disabled={locked} onClick={() => void run(() => notPairedAppDevice(store.mutate, device))} data-testid="paired-app-not-theirs">
-            {COPY.notTheirsAction}
-          </button>
-          <button type="button" className={PRIMARY_BUTTON} disabled={locked} onClick={() => void run(() => assignDevice(store.mutate, device, target || null, true))} data-testid="paired-app-move">
-            {saving ? COPY.saving : COPY.move}
-          </button>
-        </>
+        <DialogFooter
+          cancelLabel={COPY.cancel}
+          onCancel={onClose}
+          actions={[
+            { label: COPY.notTheirsAction, kind: "secondary", disabled: locked, onPress: () => void run(() => notPairedAppDevice(store.mutate, device)), testID: "paired-app-not-theirs" },
+            { label: saving ? COPY.saving : COPY.move, disabled: locked, onPress: () => void run(() => assignDevice(store.mutate, device, target || null, true)), testID: "paired-app-move" },
+          ]}
+        />
       }
     >
-      <label className="flex flex-col gap-1 text-[14px] leading-[21px] text-[var(--ff-muted)]">
-        {COPY.moveTo}
-        <select
-          className="rounded-[7px] border border-[var(--ff-input-line)] px-2.5 py-2 text-[16px] text-[var(--ff-ink)] md:text-[14px]"
-          value={target}
-          onChange={(event) => setTarget(event.target.value)}
-          data-testid="paired-app-target"
-        >
+      <Field label={COPY.moveTo}>
+        <select className={FIELD} value={target} onChange={(event) => setTarget(event.target.value)} data-testid="paired-app-target">
           {options.map((option) => (
             <option key={option.value || "none"} value={option.value}>
               {option.label}
             </option>
           ))}
         </select>
-      </label>
+      </Field>
       <p className="text-[14px] leading-[21px] text-[var(--ff-muted)]">{COPY.notTheirs(person)}</p>
       {failure ? (
         <Alert tone="danger" role="alert" testID="paired-app-error">

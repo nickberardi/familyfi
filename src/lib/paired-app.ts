@@ -52,7 +52,7 @@ export function pairedAppLocked(device: Pick<Device, "groupId" | "pairedApp">): 
 /** What Devices says about a device that runs a person's paired app: its locked group and the ? that changes it. */
 export const PAIRED_APP_COPY = {
   ownerLabel: (person: string, app: string) => `Belongs to ${person}, because ${app} on it is paired for ${person}`,
-  ask: (person: string) => `Change who this belongs to, now ${person}`,
+  ask: (person: string) => `Move this device out of ${person}’s group?`,
   title: (name: string, person: string) => `${name} belongs to ${person}`,
   body: (app: string, person: string) =>
     `${app} on this device is paired for ${person}, so FamilyFi keeps it in ${person}’s group, where ${person}’s rules reach it on home Wi-Fi.`,
