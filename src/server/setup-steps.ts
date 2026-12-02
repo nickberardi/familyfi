@@ -23,7 +23,8 @@ function recorded(household: Pick<Household, "setupSteps">): Recorded {
  */
 export async function householdSetup(household: Pick<Household, "timezone" | "consoleTimezone" | "setupSteps">): Promise<HouseholdSetup> {
   const stored = recorded(household);
-  const open = SETUP_STEP_IDS.filter((id) => !stored[id]);
+  // The time zone can't be told before the console's is read; with nothing else open there is nothing to read.
+  const open = SETUP_STEP_IDS.filter((id) => !stored[id] && (id !== "timezone" || household.consoleTimezone));
   const live = open.length ? await liveDone(household) : null;
   const newly = open.filter((id) => live?.[id] === true);
   if (newly.length) {
@@ -53,10 +54,15 @@ async function liveDone(household: Pick<Household, "timezone" | "consoleTimezone
 
 /** Skips one of the steps a household may skip, recording it as skipped; a step already done stays done. */
 export async function skipSetupStep(id: string): Promise<void> {
+  assertSkippable(id);
+  await recordSteps({ [id]: "skipped" });
+}
+
+/** Refuses a step the household can't skip, before anything is written. */
+export function assertSkippable(id: string): void {
   if (!isSetupStepId(id) || !SKIPPABLE_SETUP_STEPS.includes(id as SetupStepId)) {
     throw new ApiError(400, "invalid_setup_step", "That setup step can't be skipped.");
   }
-  await recordSteps({ [id]: "skipped" });
 }
 
 /**
