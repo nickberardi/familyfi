@@ -1,3 +1,4 @@
+import { SYNC_FAILURE } from "@/lib/sync-copy";
 /**
  * Named reconciler scenarios for the paths the other suites do not reach: a gateway that
  * refuses a write, a policy that vanishes mid-pass, a rule whose policy must be kept or
@@ -241,7 +242,7 @@ describe("reconciler paths", () => {
       const partial = await lastRun();
       expect(partial.status).toBe(ChangeStatus.partial);
       // Sync says it in plain words; the policy keeps the raw error for diagnosis.
-      expect(partial.error).toBe("Your gateway didn’t finish a change from FamilyFi. FamilyFi tries again on the next sync.");
+      expect(partial.error).toBe(SYNC_FAILURE.gatewayError);
       const failed = await prisma().rulePolicy.findUniqueOrThrow({ where: { id: policy.id } });
       expect(failed.lastError).toMatch(/500/);
       expect(failed.unifiPolicyId).toBe(policy.unifiPolicyId);

@@ -10,6 +10,7 @@ import {
   syncFailed,
   syncLogRows,
   syncLogWhoLine,
+  SYNC_FAILURE,
   syncProblem,
   syncStats,
   syncStatusCard,
@@ -191,6 +192,11 @@ describe("sync copy", () => {
     expect(syncProblem(failed(timeout))).toMatchObject({ title: "UniFi isn't answering", detail: timeout });
     expect(syncProblem(failed(timeout))!.fix).toMatch(/every 30 seconds/);
     expect(syncProblem(failed("UniFi GET /v1/sites failed with HTTP 401: Unauthorized"))).toMatchObject({ title: "UniFi refused the API key" });
+    // The server's own words for a failed sync: the card tells which failure, and doesn't repeat them.
+    expect(syncProblem(failed(SYNC_FAILURE.keyRejected))).toMatchObject({ title: "UniFi refused the API key", detail: null });
+    expect(syncProblem(failed(SYNC_FAILURE.unreachable))).toMatchObject({ title: "FamilyFi can't reach the gateway", detail: null });
+    expect(syncProblem(failed(SYNC_FAILURE.untrustedCertificate))).toMatchObject({ title: "FamilyFi doesn't trust the gateway", detail: null });
+    expect(syncProblem(failed(SYNC_FAILURE.gatewayError))).toMatchObject({ title: "Sync couldn't reach UniFi", detail: null });
     expect(syncProblem(failed("No External/WAN firewall zone was found."))).toMatchObject({
       title: "Sync couldn't reach UniFi",
       detail: "No External/WAN firewall zone was found.",

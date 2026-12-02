@@ -1,4 +1,5 @@
 import { compareSemver, parseSemver } from "@/lib/semver";
+import { SYNC_FAILURE } from "@/lib/sync-copy";
 import { UnifiConfigError, UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "./errors";
 import { UNIFI_API_VERSION } from "./types";
 
@@ -117,9 +118,6 @@ export function siteChoices(sites: { id: string; name: string }[]): UnifiSiteCho
   return sites.map((site) => ({ id: site.id, name: site.name }));
 }
 
-const KEY_STOPPED_WORKING =
-  "UniFi stopped accepting FamilyFi’s API key. Create a new one in UniFi Network under Settings › Control Plane › Integrations, then paste it on Settings › Gateway.";
-
 /**
  * Says why a sync with the gateway failed, for Settings and Sync, in the words a parent can act on.
  * Only UniFi's own failures are reworded; FamilyFi's own messages pass through. The raw error is
@@ -128,15 +126,13 @@ const KEY_STOPPED_WORKING =
 export function explainSyncFailure(error: unknown): string {
   if (error instanceof UnifiConfigError) return error.message;
   if (error instanceof UnifiHttpError) {
-    if (KEY_REJECTED.has(error.status)) return KEY_STOPPED_WORKING;
-    return "Your gateway didn’t finish a change from FamilyFi. FamilyFi tries again on the next sync.";
+    if (KEY_REJECTED.has(error.status)) return SYNC_FAILURE.keyRejected;
+    return SYNC_FAILURE.gatewayError;
   }
   if (error instanceof UnifiTimeoutError || error instanceof UnifiNetworkError) {
     const codes = causeCodes(error);
-    if (codes.some((code) => UNTRUSTED_CERTIFICATE.has(code))) {
-      return "FamilyFi doesn’t trust your gateway’s certificate. Turn on Allow self-signed TLS in Settings › Gateway.";
-    }
-    return "FamilyFi can’t reach your gateway. Check that it’s on, and that the computer running FamilyFi is on your home network.";
+    if (codes.some((code) => UNTRUSTED_CERTIFICATE.has(code))) return SYNC_FAILURE.untrustedCertificate;
+    return SYNC_FAILURE.unreachable;
   }
   return error instanceof Error ? error.message : String(error);
 }
