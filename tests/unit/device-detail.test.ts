@@ -36,7 +36,7 @@ describe("a device's detail", () => {
     expect(detail.summary).toBe(`Wireless · Upstairs · connected since ${formatLogWhen("2026-03-04T13:00:00Z", tz)}`);
     expect(rows(detail, "Device")).toEqual({
       Group: "A child",
-      Name: "tablet",
+      "Name in UniFi": "tablet",
       "Device type": expect.any(String),
       Manufacturer: "Unknown",
       "MAC address": "02:00:00:00:00:0A",

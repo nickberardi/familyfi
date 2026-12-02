@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEVICE_BULK_COPY,
   DEVICE_FILTERS,
+  deviceJoinedLabel,
+  deviceJoinedLine,
+  deviceSuggestions,
   deviceFilterLabel,
   deviceGroupOptions,
   deviceOwner,
@@ -82,5 +86,80 @@ describe("the Devices list", () => {
     expect(deviceRemoveCopy(device({}), true).message).toBe(
       "FamilyFi forgets this device. While it’s connected, it comes back unassigned and stays offline until you assign it.",
     );
+  });
+});
+
+describe("putting many devices in a group", () => {
+  const family = [group({ id: "emma", name: "Emma" }), group({ id: "leo", name: "Leo" }), group({ id: "tv", name: "TV", kind: "things" }), group({ id: "room", name: "Living Room", kind: "things" })];
+  const loose = (mac: string, hostname: string | null, over: Partial<Device> = {}) => device({ mac, hostname, ...over });
+
+  it("suggests a group whose name is a whole word of the device's name, ignoring case, dashes and a trailing 's", () => {
+    const list = [
+      loose("02:00:00:00:00:01", "Emmas-iPhone", { firstSeenAt: "2026-12-02T09:00:00Z" }),
+      loose("02:00:00:00:00:02", "iPad (Emma)", { firstSeenAt: "2026-12-02T10:00:00Z" }),
+      loose("02:00:00:00:00:03", "Emma’s MacBook Air", { firstSeenAt: "2026-12-01T10:00:00Z" }),
+      loose("02:00:00:00:00:04", "Emmanuel-PC"),
+      loose("02:00:00:00:00:05", "LEO_CHROMEBOOK"),
+      loose("02:00:00:00:00:06", "Living-Room-TV"),
+      loose("02:00:00:00:00:07", "Den TV"),
+      loose("02:00:00:00:00:08", null),
+    ];
+    const suggestions = deviceSuggestions(list, family);
+    expect(suggestions.map((item) => [item.group.id, item.devices.map((entry) => entry.mac.slice(-2))])).toEqual([
+      // Newest first.
+      ["emma", ["02", "01", "03"]],
+      ["leo", ["05"]],
+      ["tv", ["07"]],
+    ]);
+  });
+
+  it("leaves out a device named for two groups, an assigned device, a renamed one by its old name, and the computer FamilyFi runs on", () => {
+    const list = [
+      loose("02:00:00:00:00:01", "Emma and Leo tablet"),
+      loose("02:00:00:00:00:02", "Emma-iPhone", { assignment: "assigned", groupId: "emma" }),
+      loose("02:00:00:00:00:03", "Emma-laptop", { runsFamilyFi: true }),
+      loose("02:00:00:00:00:04", "Emma-phone", { name: "Kitchen iPad" }),
+      loose("02:00:00:00:00:05", null, { name: "Leo’s Switch" }),
+    ];
+    expect(deviceSuggestions(list, family).map((item) => [item.group.id, item.devices.map((entry) => entry.mac.slice(-2))])).toEqual([["leo", ["05"]]]);
+  });
+
+  it("lists Unassigned newest first, and every other filter by name", () => {
+    const list = [
+      loose("02:00:00:00:00:01", "alpha", { firstSeenAt: "2026-12-01T10:00:00Z" }),
+      loose("02:00:00:00:00:02", "bravo", { firstSeenAt: "2026-12-02T10:00:00Z" }),
+      loose("02:00:00:00:00:03", "charlie"),
+    ];
+    expect(filterDevices(list, family, "loose", "").map((item) => item.hostname)).toEqual(["bravo", "alpha", "charlie"]);
+    expect(filterDevices(list, family, "all", "").map((item) => item.hostname)).toEqual(["alpha", "bravo", "charlie"]);
+  });
+
+  it("searches and names a device by the name given in FamilyFi, and UniFi's too", () => {
+    const named = loose("02:00:00:00:00:01", "Unnamed-7F", { name: "Leo’s iPad" });
+    expect(filterDevices([named], family, "all", "leo’s").length).toBe(1);
+    expect(filterDevices([named], family, "all", "7f").length).toBe(1);
+    expect(deviceRemoveCopy(named).title).toBe("Remove Leo’s iPad?");
+  });
+
+  it("says when a device joined, and who made it", () => {
+    const now = new Date("2026-12-02T12:00:00Z");
+    const at = (minutes: number) => ({ firstSeenAt: new Date(now.getTime() - minutes * 60_000).toISOString() });
+    expect(deviceJoinedLabel(at(0), now)).toBe("Joined just now");
+    expect(deviceJoinedLabel(at(1), now)).toBe("Joined 1 minute ago");
+    expect(deviceJoinedLabel(at(4), now)).toBe("Joined 4 minutes ago");
+    expect(deviceJoinedLabel(at(60), now)).toBe("Joined 1 hour ago");
+    expect(deviceJoinedLabel(at(60 * 30), now)).toBe("Joined yesterday");
+    expect(deviceJoinedLabel(at(60 * 24 * 3), now)).toBe("Joined 3 days ago");
+    expect(deviceJoinedLabel({}, now)).toBeNull();
+    expect(deviceJoinedLine({ ...at(4), manufacturer: "Apple" }, now)).toBe("Joined 4 minutes ago · Apple");
+    expect(deviceJoinedLine({ manufacturer: null }, now)).toBeNull();
+  });
+
+  it("words a suggestion for a person and for things", () => {
+    expect(DEVICE_BULK_COPY.suggestionTitle({ name: "Emma", kind: "family" }, 3)).toBe("Looks like Emma’s · 3 devices");
+    expect(DEVICE_BULK_COPY.suggestionTitle({ name: "TV", kind: "things" }, 1)).toBe("Looks like the TV group · 1 device");
+    expect(DEVICE_BULK_COPY.suggestionBody({ name: "TV" }, 1)).toBe("Its name has “TV” in it.");
+    expect(DEVICE_BULK_COPY.put(2, { name: "Leo" })).toBe("Put 2 in Leo");
+    expect(DEVICE_BULK_COPY.put(2, null)).toBe("Put 2 in a group");
   });
 });

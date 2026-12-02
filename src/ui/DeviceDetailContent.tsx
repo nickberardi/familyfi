@@ -2,10 +2,12 @@
 
 import { Platform, StyleSheet, Text, View } from "react-native";
 
+import { knownDeviceName } from "@/lib/device-assign";
 import { deviceDetail, groupHref, presenceTone, type DeviceDetailRow } from "@/lib/device-detail";
 import type { Device, Group } from "@/lib/types";
 
 import { DeviceMark } from "./DeviceMark";
+import { DeviceNameCard } from "./DeviceNameCard";
 import { useUI } from "./UIContext";
 import { useWide } from "./use-wide";
 
@@ -23,6 +25,8 @@ export function DeviceDetailContent({
   now,
   compact = false,
   named = true,
+  onRename,
+  disabled,
 }: {
   device: Device;
   group: Group | null | undefined;
@@ -32,6 +36,10 @@ export function DeviceDetailContent({
   compact?: boolean;
   /** Draws the device's name over its status; false where the page header already names it. */
   named?: boolean;
+  /** Names the device in FamilyFi; given, the page offers its Name field. */
+  onRename?: (name: string) => Promise<unknown>;
+  /** While a write is under way. */
+  disabled?: boolean;
 }) {
   const ui = useUI();
   const wide = useWide();
@@ -48,7 +56,7 @@ export function DeviceDetailContent({
     <View style={styles.stack} testID="device-detail">
       {compact ? (
         <View style={styles.compactHeader}>
-          <DeviceMark hostname={device.hostname} size="detail" />
+          <DeviceMark hostname={knownDeviceName(device)} size="detail" />
           <View style={styles.compactWords}>
             {pill}
             <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("muted") }]}>{detail.summary}</Text>
@@ -56,7 +64,7 @@ export function DeviceDetailContent({
         </View>
       ) : (
         <View style={[styles.header, card]}>
-          <DeviceMark hostname={device.hostname} size="detail" />
+          <DeviceMark hostname={knownDeviceName(device)} size="detail" />
           <View style={styles.headerWords}>
             <View style={styles.titleRow}>
               {named ? (
@@ -70,6 +78,7 @@ export function DeviceDetailContent({
           </View>
         </View>
       )}
+      {onRename ? <DeviceNameCard device={device} onRename={onRename} disabled={disabled} compact={compact} /> : null}
       <View style={wide ? (compact ? styles.compactColumns : styles.columns) : styles.stack}>
         {detail.sections.map((section) => (
           <View

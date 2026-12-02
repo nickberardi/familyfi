@@ -85,7 +85,7 @@ const AGENT_READS: RegExp[] = [
   /^\/openapi$/,
 ];
 
-/** Household controls: groups, rules and their verbs, device assignment, sync, the network checkup, and DNS reporting categories. */
+/** Household controls: groups, rules and their verbs, device assignment and names, sync, the network checkup, and DNS reporting categories. */
 const AGENT_WRITES: Record<string, RegExp[]> = {
   POST: [
     /^\/api\/v1\/groups$/,
@@ -100,7 +100,7 @@ const AGENT_WRITES: Record<string, RegExp[]> = {
     /^\/api\/v1\/upstream\/checks\/run$/,
   ],
   PUT: [/^\/api\/v1\/groups\/[^/]+$/, /^\/api\/v1\/devices\/[^/]+\/assignment$/],
-  PATCH: [/^\/api\/v1\/checkup\/findings\/[^/]+$/, /^\/api\/v1\/rules\/[^/]+$/, /^\/api\/v1\/upstream\/categories\/[^/]+$/],
+  PATCH: [/^\/api\/v1\/devices\/[^/]+$/, /^\/api\/v1\/checkup\/findings\/[^/]+$/, /^\/api\/v1\/rules\/[^/]+$/, /^\/api\/v1\/upstream\/categories\/[^/]+$/],
   DELETE: [/^\/api\/v1\/groups\/[^/]+$/, /^\/api\/v1\/rules\/[^/]+$/, /^\/api\/v1\/devices\/[^/]+$/, /^\/api\/v1\/upstream\/categories\/[^/]+$/],
 };
 

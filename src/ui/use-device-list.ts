@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 
 import { privateAddressDevices } from "@/lib/checkup";
 import { groupNeedingDevices } from "@/lib/device-assign";
-import { DEVICE_FILTERS, DEVICES_COPY, deviceRemoveCopy, filterDevices, quarantineTurnOnCopy, type DeviceFilterId } from "@/lib/device-list";
+import { DEVICE_FILTERS, DEVICES_COPY, deviceRemoveCopy, deviceSuggestions, filterDevices, quarantineTurnOnCopy, type DeviceFilterId } from "@/lib/device-list";
 import { deleteDevice, setQuarantineEnforced } from "@/lib/device-writes";
-import { runRuleAction } from "@/lib/group-writes";
+import { assignDevices, runRuleAction } from "@/lib/group-writes";
 import type { HouseholdPublic } from "@/lib/household-state";
 import type { HouseholdStore } from "@/lib/household-store";
 import { ruleStateLine } from "@/lib/rule-actions";
@@ -27,6 +27,10 @@ const isFilter = (value: string | null | undefined): value is DeviceFilterId => 
  * `?assign=<group>` shows the Unassigned devices for a group with none, `?private=1` those with a
  * private Wi-Fi address, and `?filter=` opens on one filter. A link that arrives while the list is
  * already showing applies again, on every client.
+ *
+ * On Unassigned it also offers the groups devices look like they belong to (`suggestions`, by name
+ * only, each one until Not now), and ticking several to put in one group: a group's link picks that
+ * group to start with.
  */
 export function useDeviceList({
   devices,
@@ -34,6 +38,7 @@ export function useDeviceList({
   rules,
   household,
   mutate,
+  reload,
   now,
   params,
 }: {
@@ -42,6 +47,8 @@ export function useDeviceList({
   rules: readonly Rule[];
   household: Pick<HouseholdPublic, "timezone" | "quarantineEnforced"> | null;
   mutate: HouseholdStore["mutate"];
+  /** Reads the household again after putting several devices in a group fails part way. */
+  reload?: HouseholdStore["reload"];
   now: Date;
   params: { assign?: string | null; private?: string | null; filter?: string | null };
 }) {
@@ -85,6 +92,26 @@ export function useDeviceList({
     return privateOnly && privates.length ? listed.filter((device) => privates.includes(device)) : listed;
   }, [devices, filter, groups, query, privateOnly, privates]);
 
+  // Suggestions and ticking belong to Unassigned. A suggestion put away with Not now stays away
+  // while the list is open; the devices stay on the list.
+  const unassigned = filter === "loose";
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const suggestions = useMemo(
+    () => (unassigned && !query.trim() && !privateOnly ? deviceSuggestions(devices, groups).filter((item) => !dismissed.includes(item.group.id)) : []),
+    [devices, groups, unassigned, query, privateOnly, dismissed],
+  );
+  const [picked, setPicked] = useState<string[]>([]);
+  // Only devices still on the list stay ticked: one assigned elsewhere, or filtered away, drops out.
+  const selected = unassigned ? rows.filter((device) => picked.includes(device.mac) && !device.runsFamilyFi) : [];
+  const [target, setTarget] = useState<string | null>(assignGroup?.id ?? null);
+  const [shownTarget, setShownTarget] = useState(assignGroup?.id ?? null);
+  if ((assignGroup?.id ?? null) !== shownTarget) {
+    setShownTarget(assignGroup?.id ?? null);
+    if (assignGroup) setTarget(assignGroup.id);
+  }
+  const targetGroup = groups.find((group) => group.id === target) ?? null;
+  const put = (list: Device[], group: Pick<Group, "id" | "name">) => assignDevices({ mutate, reload: reload ?? (async () => {}) }, list, group);
+
   const enforced = household?.quarantineEnforced === true;
   // Quarantine is also the built-in rule on Rules: while it is paused, the card says until when.
   const quarantineRule = rules.find((rule) => rule.id === QUARANTINE_RULE_ID);
@@ -102,6 +129,31 @@ export function useDeviceList({
     privateOnly,
     togglePrivateOnly: () => setPrivateOnly((showing) => !showing),
     rows,
+    /** Unassigned devices whose names have a group's name in them, by group. */
+    suggestions,
+    /** Puts a suggestion's devices, or the ones still ticked in it, in its group. */
+    acceptSuggestion: (suggestion: (typeof suggestions)[number], only?: string[]) =>
+      put(only ? suggestion.devices.filter((device) => only.includes(device.mac)) : suggestion.devices, suggestion.group),
+    dismissSuggestion: (groupId: string) => setDismissed((list) => [...list, groupId]),
+    /** Ticking rows on Unassigned, and the group they go to. */
+    selection: {
+      enabled: unassigned,
+      devices: selected,
+      isSelected: (device: Pick<Device, "mac">) => selected.some((item) => item.mac === device.mac),
+      toggle: (device: Pick<Device, "mac">) =>
+        setPicked((list) => (list.includes(device.mac) ? list.filter((mac) => mac !== device.mac) : [...list, device.mac])),
+      selectAll: () => setPicked(rows.filter((device) => !device.runsFamilyFi).map((device) => device.mac)),
+      clear: () => setPicked([]),
+      target: targetGroup,
+      setTarget,
+      /** Puts every ticked device in the chosen group, or `group` when given, then clears the ticks. */
+      put: async (group: Pick<Group, "id" | "name"> | null = targetGroup) => {
+        if (!group || !selected.length) return;
+        const list = selected;
+        setPicked([]);
+        await put(list, group);
+      },
+    },
     /** Why the list is empty: no devices at all, or none that match. */
     emptyText: devices.length === 0 ? DEVICES_COPY.noDevices : DEVICES_COPY.noMatch,
     /** Null until the household is known, so the switch never shows a state it has not read. */

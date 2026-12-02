@@ -370,6 +370,29 @@ input[type="search"]::-webkit-search-cancel-button {
   }
 }
 
+/* Unassigned: a tick box leads each row, to put several in a group at once. */
+.ff-device-grid.ff-device-grid-select {
+  grid-template-columns: 18px minmax(0, 1fr) minmax(105px, 120px) 20px;
+}
+
+@media (min-width: 768px) {
+  .ff-device-grid.ff-device-grid-select {
+    grid-template-columns: 18px minmax(140px, 2.2fr) minmax(120px, 160px) 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ff-device-grid.ff-device-grid-select {
+    grid-template-columns: 18px minmax(160px, 2.4fr) minmax(0, 150px) minmax(120px, 160px) 20px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .ff-device-grid.ff-device-grid-select {
+    grid-template-columns: 18px minmax(180px, 2.4fr) minmax(0, 110px) minmax(0, 150px) minmax(120px, 160px) 20px;
+  }
+}
+
 @media (min-width: 768px) {
   body:has(.ff-shell) {
     overflow: hidden;

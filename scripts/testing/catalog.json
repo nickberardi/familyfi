@@ -780,6 +780,11 @@
         "unifi"
       ]
     },
+    "tests/integration/device-name.test.ts": {
+      "categories": [
+        "devices"
+      ]
+    },
     "tests/integration/familyfi-computer.test.ts": {
       "categories": [
         "devices",

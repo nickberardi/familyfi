@@ -1,0 +1,96 @@
+"use client";
+
+import { useState } from "react";
+import { Platform, StyleSheet, Text, View } from "react-native";
+
+import { deviceName } from "@/lib/device-assign";
+import { DEVICES_COPY as COPY } from "@/lib/device-list";
+import type { Device } from "@/lib/types";
+
+import { Button } from "./Button";
+import { useUI } from "./UIContext";
+
+/** The longest name FamilyFi keeps (the server's `DEVICE_NAME_MAX`). */
+const MAX = 64;
+
+/**
+ * A device's own name in FamilyFi, on its page: a field holding the name it goes by, Save name once it
+ * differs, and a muted note with UniFi's name, which FamilyFi never changes. An empty field goes back
+ * to UniFi's name.
+ */
+export function DeviceNameCard({
+  device,
+  onRename,
+  disabled,
+  compact = false,
+}: {
+  device: Pick<Device, "mac" | "hostname" | "name">;
+  onRename: (name: string) => Promise<unknown>;
+  disabled?: boolean;
+  /** The web's device modal: no card of its own. */
+  compact?: boolean;
+}) {
+  const ui = useUI();
+  const current = device.name ?? device.hostname ?? "";
+  const [draft, setDraft] = useState(current);
+  // The name changed elsewhere (another client, or a save): the field follows while it isn't being edited.
+  const [shown, setShown] = useState(current);
+  if (current !== shown) {
+    setShown(current);
+    setDraft(current);
+  }
+  const [saving, setSaving] = useState(false);
+  const changed = draft.trim() !== current.trim() && !(draft.trim() === "" && !device.name);
+  const save = async () => {
+    if (!changed || saving) return;
+    setSaving(true);
+    try {
+      await onRename(draft);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
+  return (
+    <View
+      role="region"
+      aria-label={COPY.nameLabel}
+      style={[compact ? styles.compact : [styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]]}
+      testID="device-name"
+    >
+      <Text style={[text, styles.title, { color: ui.color("ink") }]}>{COPY.nameLabel}</Text>
+      <View style={styles.row}>
+        <View style={styles.field}>
+          <ui.TextField
+            label={`${COPY.nameLabel} for ${deviceName(device)}`}
+            value={draft}
+            onChange={setDraft}
+            placeholder={device.hostname ?? deviceName({ hostname: null })}
+            maxLength={MAX}
+            onSubmit={() => void save()}
+            disabled={disabled || saving}
+            testID="device-name-field"
+          />
+        </View>
+        <Button
+          label={saving ? COPY.nameSaving : COPY.nameSave}
+          size={Platform.OS === "web" ? "md" : "lg"}
+          disabled={disabled || !changed}
+          busy={saving}
+          onPress={() => void save()}
+          testID="device-name-save"
+        />
+      </View>
+      <Text style={[text, styles.note, { color: ui.color("muted") }]}>{COPY.nameNote(device.hostname)}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 14 },
+  compact: {},
+  title: { fontWeight: "600", marginBottom: 8 },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+  field: { flexGrow: 1, flexBasis: 220, minWidth: 0 },
+  note: { marginTop: 8 },
+});

@@ -1,5 +1,5 @@
 import type { HouseholdStore } from "./household-store";
-import { markFamilyfiComputerLocally, removeDeviceLocally } from "./household-state";
+import { markFamilyfiComputerLocally, removeDeviceLocally, renameDeviceLocally } from "./household-state";
 import type { Device } from "./types";
 
 /**
@@ -14,6 +14,14 @@ type Mutate = HouseholdStore["mutate"];
 export function deleteDevice(mutate: Mutate, device: Pick<Device, "mac">) {
   return mutate((send) => send(`/api/v1/devices/${encodeURIComponent(device.mac)}`, { method: "DELETE" }), {
     optimistic: (state) => removeDeviceLocally(state, device.mac),
+  });
+}
+
+/** Name a device in FamilyFi, or with an empty name go back to the one UniFi reports. FamilyFi keeps it; UniFi never hears it. */
+export function renameDevice(mutate: Mutate, device: Pick<Device, "mac">, name: string) {
+  const trimmed = name.trim();
+  return mutate((send) => send(`/api/v1/devices/${encodeURIComponent(device.mac)}`, { method: "PATCH", body: { name: trimmed || null } }), {
+    optimistic: (state) => renameDeviceLocally(state, device.mac, trimmed || null),
   });
 }
 

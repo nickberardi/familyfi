@@ -2,7 +2,7 @@
  * A device's detail, as every client shows it: its presence in a sentence and a colour, and its
  * Device and Connection sections row by row.
  */
-import { networkLabel } from "./device-assign";
+import { deviceName, knownDeviceName, networkLabel } from "./device-assign";
 import { connectionLabel, effectivePresence, presenceLabel, type Presence } from "./device-presence";
 import { deviceKindLabel } from "./display";
 import { formatLogWhen } from "./sync-copy";
@@ -37,7 +37,7 @@ export type DeviceDetail = {
 
 export function deviceDetail(device: Device, group: Group | null | undefined, networks: Network[], timezone: string, now: Date): DeviceDetail {
   const presence = effectivePresence(device, now);
-  const name = device.hostname ?? "Unnamed device";
+  const name = deviceName(device);
   const network = networks.find((item) => item.id === device.networkId)?.name ?? networkLabel(device, networks);
   const connection = connectionLabel(device.connectionType);
   const checked = device.presenceCheckedAt ? formatLogWhen(device.presenceCheckedAt, timezone) : "Never checked";
@@ -65,8 +65,8 @@ export function deviceDetail(device: Device, group: Group | null | undefined, ne
         title: "Device",
         rows: rows([
           group ? { label: "Group", value: group.name, group } : { label: "Group", value: device.runsFamilyFi ? "FamilyFi" : "Unassigned" },
-          { label: "Name", value: name },
-          { label: "Device type", value: deviceKindLabel(device.hostname) },
+          { label: "Name in UniFi", value: device.hostname ?? "None" },
+          { label: "Device type", value: deviceKindLabel(knownDeviceName(device)) },
           { label: "Manufacturer", value: device.manufacturer ?? "Unknown" },
           { label: "MAC address", value: device.mac.toUpperCase(), mono: true },
         ]),

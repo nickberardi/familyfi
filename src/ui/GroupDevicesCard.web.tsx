@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { DeviceLink } from "@/components/DeviceLink";
 import { Icon } from "@/components/ui/Icon";
-import { deviceName } from "@/lib/device-assign";
+import { deviceName, knownDeviceName } from "@/lib/device-assign";
 import { deviceKindLabel } from "@/lib/display";
 import { GROUP_DETAIL_COPY, rulesNeedDevice } from "@/lib/group-form";
 import type { Device, Group } from "@/lib/types";
@@ -52,11 +52,11 @@ export function GroupDevicesCard({ group, members }: { group: Group; members: De
               className="ff-group-device-grid grid items-center gap-3.5 border-t border-[var(--ff-hairline)] px-[18px] py-2.5 text-[var(--ff-ink)] hover:bg-[var(--ff-field-soft)]"
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <DeviceMark hostname={device.hostname} />
+                <DeviceMark hostname={knownDeviceName(device)} />
                 <div className="min-w-0">
                   <div className="truncate text-[14px]">{deviceName(device)}</div>
                   <div className="truncate text-[14px] text-[var(--ff-muted)]">
-                    {deviceKindLabel(device.hostname)}
+                    {deviceKindLabel(knownDeviceName(device))}
                     {/* The address columns hide on a phone, so the MAC tells unnamed devices apart there. */}
                     <span className="font-mono md:hidden"> · {device.mac.toUpperCase()}</span>
                   </div>

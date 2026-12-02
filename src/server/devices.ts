@@ -21,6 +21,7 @@ export function publicDevice(
   device: {
     mac: string;
     hostname: string | null;
+    name?: string | null;
     ip: string | null;
     networkId: string | null;
     zoneId: string | null;
@@ -55,6 +56,9 @@ export function publicDevice(
     mac: device.mac,
     manufacturer: device.manufacturer,
     hostname: device.hostname,
+    // Left out while the device has no name of its own in FamilyFi.
+    ...(device.name ? { name: device.name } : {}),
+    firstSeenAt: device.createdAt.toISOString(),
     ip: device.ip,
     networkId: device.networkId,
     zoneId: device.zoneId,
@@ -121,6 +125,21 @@ export async function forgetDevice(mac: string) {
   const removed = await prisma().device.deleteMany({ where: { mac } });
   if (removed.count === 0) throw deviceNotFound();
   return { change: await enqueueChange("device", mac) };
+}
+
+/** The longest name FamilyFi keeps for a device. */
+export const DEVICE_NAME_MAX = 64;
+
+/**
+ * Names a device in FamilyFi, or with an empty or null name goes back to the one UniFi reports. It
+ * stays in FamilyFi: nothing reaches UniFi, so no reconciliation is queued.
+ */
+export async function renameDevice(mac: string, name: string | null) {
+  const existing = await prisma().device.findUnique({ where: { mac } });
+  if (!existing) throw deviceNotFound();
+  const trimmed = name?.trim() || null;
+  const device = await prisma().device.update({ where: { mac }, data: { name: trimmed } });
+  return { device: await present(device) };
 }
 
 /** Assigns a device to a group, or with null puts it back in quarantine. */

@@ -8,6 +8,7 @@ import { PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 import { privateAddressDevices } from "@/lib/checkup";
 import { DEVICE_MODAL_PARAM, deviceDetail, deviceHref, deviceModalSearch } from "@/lib/device-detail";
 import { DEVICES_COPY } from "@/lib/device-list";
+import { renameDevice } from "@/lib/device-writes";
 import { DeviceDetailContent } from "@/ui/DeviceDetailContent";
 import { PrivateAddressCard } from "@/ui/PrivateAddress";
 
@@ -39,7 +40,7 @@ function DeviceModal({ mac }: { mac: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { devices, groups, unifi, household, loading, error } = useAppData();
+  const { devices, groups, unifi, household, loading, error, store, busy } = useAppData();
   const [now, setNow] = useState(() => new Date(0));
   useEffect(() => {
     const first = window.setTimeout(() => setNow(new Date()), 0);
@@ -97,7 +98,7 @@ function DeviceModal({ mac }: { mac: string }) {
       ) : (
         <div className="flex flex-col gap-4">
           {privateAddressDevices([device]).length ? <PrivateAddressCard compact /> : null}
-          <DeviceDetailContent device={device} group={group} networks={networks} timezone={timezone} now={now} compact />
+          <DeviceDetailContent device={device} group={group} networks={networks} timezone={timezone} now={now} compact onRename={(name) => renameDevice(store.mutate, device, name)} disabled={busy} />
         </div>
       )}
     </SheetFrame>

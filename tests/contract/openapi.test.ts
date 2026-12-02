@@ -63,6 +63,8 @@ describe("openapi contract", () => {
       "FamilyfiComputer.notice", // only until Devices' note is read
       "FamilyfiComputer.notice.movedFromGroup", // only when it was in a group
       "Device.runsFamilyFi", // only on the computer FamilyFi runs on
+      "Device.name", // only once a name is given in FamilyFi; older servers leave it out
+      "Device.firstSeenAt", // always sent, but 2.2.2 pre-release servers built before it leave it out: required would raise x-min-server
       "ConnectionStatus.house", // older servers leave it out
       "ConnectionHouse.subnets", // always sent, but 2.2.0 pre-release servers built before it leave it out: required would raise x-min-server
       "PairedDevice.appVersion", // always sent, but 2.0.0 pre-release servers built before it leave it out: required would raise x-min-server

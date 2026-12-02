@@ -158,6 +158,8 @@ const Config = z
       z.object({
         mac: z.string().regex(/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/),
         hostname: z.string().nullable(),
+        /** The name given in FamilyFi; left out when none, and by older exports. */
+        name: z.string().min(1).max(64).optional(),
         groupId: Id.nullable(),
         assignment: z.enum(AssignmentState),
       }),
@@ -337,7 +339,7 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       isAdmin: account.isAdmin,
       groupId: account.groupId,
     })),
-    devices: devices.map((device) => ({ mac: device.mac, hostname: device.hostname, groupId: device.groupId, assignment: device.assignment })),
+    devices: devices.map((device) => ({ mac: device.mac, hostname: device.hostname, ...(device.name ? { name: device.name } : {}), groupId: device.groupId, assignment: device.assignment })),
     rules: rules.map((rule) => ({
       id: rule.id,
       name: rule.name,
@@ -783,7 +785,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       const { familyfiMac } = await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() }, select: { familyfiMac: true } });
       for (const device of config.devices) {
         const assigned = device.groupId !== null && device.assignment === AssignmentState.assigned && device.mac !== familyfiMac;
-        const data = { groupId: assigned ? device.groupId : null, assignment: assigned ? AssignmentState.assigned : AssignmentState.quarantined };
+        const data = { name: device.name ?? null, groupId: assigned ? device.groupId : null, assignment: assigned ? AssignmentState.assigned : AssignmentState.quarantined };
         await tx.device.upsert({
           where: { mac: device.mac },
           update: data,

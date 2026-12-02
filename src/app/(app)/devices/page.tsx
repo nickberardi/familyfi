@@ -4,12 +4,15 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { DeviceLink } from "@/components/DeviceLink";
 import { useSearchParams } from "next/navigation";
 import { DeviceAssignSelect } from "@/components/DeviceAssign";
-import { deviceName } from "@/lib/device-assign";
+import { deviceName, knownDeviceName } from "@/lib/device-assign";
 import {
+  DEVICE_BULK_COPY as BULK,
   DEVICE_FILTERS,
   DEVICES_COPY as COPY,
   deviceAddressSuffix,
   deviceFilterLabel,
+  deviceGroupOptions,
+  deviceJoinedLine,
   deviceRemoveCopy,
   FAMILYFI_COMPUTER_COPY,
 } from "@/lib/device-list";
@@ -24,7 +27,10 @@ import { DeviceIdentity } from "@/ui/DeviceIdentity";
 import { DeviceMark } from "@/ui/DeviceMark";
 import { DevicesHeader } from "@/ui/DevicesHeader";
 import { PrivateAddressMark } from "@/ui/PrivateAddress";
+import { DeviceSuggestionCard } from "@/ui/DeviceSuggestionCard";
+import { Tick } from "@/ui/Tick";
 import { useDeviceList } from "@/ui/use-device-list";
+import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 
 /** How long the notice must have shown before leaving Devices puts it away: longer than StrictMode's remount. */
 const NOTICE_READ_MS = 1000;
@@ -56,10 +62,12 @@ function DevicesBody() {
     rules,
     household,
     mutate: store.mutate,
+    reload: store.reload,
     now,
     params: { assign: searchParams.get("assign"), private: searchParams.get("private"), filter: searchParams.get("filter") },
   });
-  const { rows, filter, setFilter, query, setQuery, privateMacs } = list;
+  const { rows, filter, setFilter, query, setQuery, privateMacs, selection } = list;
+  const ticking = selection.enabled && rows.some((device) => !device.runsFamilyFi);
   const networks = unifi?.networks ?? [];
   // The computer FamilyFi runs on: its ? and the notice's check open the same question.
   const [asking, setAsking] = useState(false);
@@ -124,14 +132,39 @@ function DevicesBody() {
           }
         />
 
+        {list.suggestions.map((suggestion) => (
+          <DeviceSuggestionCard
+            key={suggestion.group.id}
+            suggestion={suggestion}
+            now={now}
+            disabled={busy}
+            onPut={(macs) => void list.acceptSuggestion(suggestion, macs)}
+            onDismiss={() => list.dismissSuggestion(suggestion.group.id)}
+          />
+        ))}
+
         {rows.length === 0 ? (
           <p className="rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)] p-[18px] text-[14px] text-[var(--ff-muted)]">
             {list.emptyText}
           </p>
         ) : (
-          <div className="overflow-hidden rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]">
+          // Clipped rather than hidden, so the selection bar sticks to the bottom of the window.
+          <div className="overflow-clip rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]">
             <div>
-              <div className="ff-device-grid grid items-center gap-3.5 bg-[var(--ff-field-soft)] px-[18px] py-2.5 text-[14px] font-semibold text-[var(--ff-muted)]">
+              <div className={`ff-device-grid ${ticking ? "ff-device-grid-select" : ""} grid items-center gap-3.5 bg-[var(--ff-field-soft)] px-[18px] py-2.5 text-[14px] font-semibold text-[var(--ff-muted)]`}>
+                {ticking ? (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={selection.devices.length > 0 && selection.devices.length === rows.filter((device) => !device.runsFamilyFi).length}
+                    aria-label={BULK.selectAll}
+                    onClick={() => (selection.devices.length ? selection.clear() : selection.selectAll())}
+                    className="flex"
+                    data-testid="device-select-all"
+                  >
+                    <Tick on={selection.devices.length > 0} />
+                  </button>
+                ) : null}
                 <div>Device</div>
                 <div className="hidden xl:block">Address</div>
                 <div className="hidden lg:block">Hardware</div>
@@ -140,13 +173,32 @@ function DevicesBody() {
               </div>
               {rows.map((device) => {
                 const name = deviceName(device);
+                const ticked = selection.isSelected(device);
+                const joined = selection.enabled ? deviceJoinedLine(device, now) : null;
                 return (
                   <div
                     key={device.mac}
-                    className={`ff-device-grid grid items-center gap-3.5 border-t border-[var(--ff-hairline)] px-[18px] py-2.5 hover:bg-[var(--ff-field-soft)] ${device.runsFamilyFi ? "bg-[var(--ff-row-network)]" : ""}`}
+                    className={`ff-device-grid ${ticking ? "ff-device-grid-select" : ""} grid items-center gap-3.5 border-t border-[var(--ff-hairline)] px-[18px] py-2.5 hover:bg-[var(--ff-field-soft)] ${device.runsFamilyFi ? "bg-[var(--ff-row-network)]" : ticked ? "bg-[var(--ff-accent-wash)]" : ""}`}
                   >
+                    {ticking ? (
+                      device.runsFamilyFi ? (
+                        <div aria-hidden="true" />
+                      ) : (
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={ticked}
+                          aria-label={BULK.checkLabel(name)}
+                          onClick={() => selection.toggle(device)}
+                          className="-m-2 flex p-2"
+                          data-testid={`device-select-${device.mac}`}
+                        >
+                          <Tick on={ticked} />
+                        </button>
+                      )
+                    ) : null}
                     <DeviceLink device={device} className="flex min-w-0 items-center gap-2.5">
-                      <DeviceMark hostname={device.hostname} />
+                      <DeviceMark hostname={knownDeviceName(device)} />
                       <DeviceIdentity
                         device={device}
                         networks={networks}
@@ -157,15 +209,19 @@ function DevicesBody() {
                         below={
                           device.runsFamilyFi ? (
                             <div className="mt-0.5 flex items-center gap-2">
-                              <span className="hidden text-[14px] text-[var(--ff-muted)] lg:inline">{deviceKindLabel(device.hostname)}</span>
+                              <span className="hidden text-[14px] text-[var(--ff-muted)] lg:inline">{deviceKindLabel(knownDeviceName(device))}</span>
                               <FamilyfiComputerMark />
                             </div>
                           ) : privateMacs.has(device.mac) ? (
                             <div className="mt-0.5">
                               <PrivateAddressMark />
                             </div>
+                          ) : joined ? (
+                            <div className="mt-0.5 truncate text-[14px] text-[var(--ff-muted)]" data-testid={`device-joined-${device.mac}`}>
+                              {joined}
+                            </div>
                           ) : (
-                            <div className="mt-0.5 hidden truncate text-[14px] text-[var(--ff-muted)] lg:block">{deviceKindLabel(device.hostname)}</div>
+                            <div className="mt-0.5 hidden truncate text-[14px] text-[var(--ff-muted)] lg:block">{deviceKindLabel(knownDeviceName(device))}</div>
                           )
                         }
                       />
@@ -207,6 +263,47 @@ function DevicesBody() {
                 );
               })}
             </div>
+            {selection.devices.length ? (
+              <div
+                className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-[var(--ff-hairline-card)] bg-[var(--ff-header-wash)] px-[18px] py-3 text-[14px] backdrop-blur"
+                role="region"
+                aria-label={BULK.selected(selection.devices.length)}
+                data-testid="device-selection-bar"
+              >
+                <span className="font-semibold text-[var(--ff-ink)]">{BULK.selected(selection.devices.length)}</span>
+                <button type="button" className="font-semibold text-[var(--ff-accent)] hover:underline" onClick={selection.clear} data-testid="device-selection-clear">
+                  {BULK.clear}
+                </button>
+                <div className="flex-1" />
+                <label className="flex items-center gap-2 whitespace-nowrap text-[var(--ff-muted)]">
+                  {BULK.putPrompt}
+                  <select
+                    className="ff-input max-w-full px-2 py-1.5 text-[14px] leading-5"
+                    value={selection.target?.id ?? ""}
+                    onChange={(event) => selection.setTarget(event.target.value || null)}
+                    data-testid="device-selection-group"
+                  >
+                    <option value="">{BULK.choose}</option>
+                    {deviceGroupOptions(groups)
+                      .filter((option) => option.value)
+                      .map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className={PRIMARY_BUTTON}
+                  disabled={busy || !selection.target}
+                  onClick={() => void selection.put()}
+                  data-testid="device-selection-put"
+                >
+                  {BULK.put(selection.devices.length, selection.target)}
+                </button>
+              </div>
+            ) : null}
           </div>
         )}
         {devices.length > 0 && !computer ? (
