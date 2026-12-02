@@ -143,6 +143,7 @@ A mark's state word renders even when blank (as a non-breaking space) so a row o
 - **TimeField** ("Offline", "Back on") has its 14px label inline to the left, in `--ff-muted` like a label over a field, and a 14px value. The pause sheet's inline "Until", "hr" and "min" are the same.
 - **Every switch is the On/Off pill** (14px). A control that turns something on or off is a real switch, never a button labelled with its state. Quarantine's pill reads Enforced / Off.
 - Disabled is 0.4, or 0.6 on filled buttons, and nothing else.
+- **Choosing a UniFi site** (2026-12-02) is by name, never an ID, and only when the console has more than one. Setup's gateway step lists them as rows like its network list, with a muted note above saying why (a question, not an error), and choosing one tests again at once. Settings › Gateway shows a **Site** select in its editor; switching site saves with the API key, so a note says to paste it under UniFi API key. A failed gateway test is a danger `Alert` with the user guide's help as its one link in setup, and an `ErrorNote` in Settings.
 
 ## Pages and navigation
 
