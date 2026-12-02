@@ -103,11 +103,11 @@ RUN apt-get update \
 # downloads it at runtime. scripts/update-cloudflared.sh bumps the version and both hashes
 # together, and .github/workflows/cloudflared.yml opens a PR with it twice a month.
 ARG TARGETARCH
-ARG CLOUDFLARED_VERSION=2026.11.0
+ARG CLOUDFLARED_VERSION=2026.11.2
 ADD --chmod=755 https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-${TARGETARCH} /usr/local/bin/cloudflared
 RUN case "${TARGETARCH}" in \
-    amd64) sum=51f7c68b57ed7269164075d7e789efce5b59355982f06392deeb037d982a51fd ;; \
-    arm64) sum=abe54a006acf9faf2d19ee9d953cb0d0804e92f59c5382a162e57b84d086f56f ;; \
+    amd64) sum=56f13335143ec0e22772963290683a84a04114a35ec64cbc794a4d39ff9bb8cf ;; \
+    arm64) sum=04a7b7f08bce85d56b26ffe1fdbfbb21a074495a363d16f0783c40e25b5c5281 ;; \
     *) echo "no cloudflared hash for ${TARGETARCH}" >&2; exit 1 ;; \
   esac \
   && echo "${sum}  /usr/local/bin/cloudflared" | sha256sum -c - \
