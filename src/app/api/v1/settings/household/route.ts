@@ -23,12 +23,18 @@ const Body = z
     askAheadMinutes: z.number().int().min(0).max(30).optional(),
     /** The house's area, which phones use to tell which of a family's houses they are at; null clears it. */
     area: HouseAreaSchema.nullable().optional(),
+    /** The computer FamilyFi runs on (null: it isn't a device FamilyFi sees), or that Devices' notice about it was read. */
+    familyfiComputer: z
+      .object({ mac: z.string().min(1).nullable().optional(), noticeSeen: z.literal(true).optional() })
+      .strict()
+      .refine((value) => value.mac !== undefined || value.noticeSeen !== undefined, { message: "mac or noticeSeen is required." })
+      .optional(),
   })
   .refine(
     (value) => Object.values(value).some((field) => field !== undefined),
     {
       message:
-        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes or area is required.",
+        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area or familyfiComputer is required.",
     },
   );
 
@@ -49,7 +55,7 @@ export async function PUT(request: Request) {
       const parsed = await readBody(
         request,
         Body,
-        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes or area is required.",
+        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area or familyfiComputer is required.",
       );
       if (!parsed.ok) return parsed.response;
       return Response.json(await updateHouseholdSettings(parsed.data));

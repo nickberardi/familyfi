@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { DeviceLink } from "@/components/DeviceLink";
 import { useSearchParams } from "next/navigation";
 import { DeviceAssignSelect } from "@/components/DeviceAssign";
@@ -11,7 +11,12 @@ import {
   deviceAddressSuffix,
   deviceFilterLabel,
   deviceRemoveCopy,
+  FAMILYFI_COMPUTER_COPY,
 } from "@/lib/device-list";
+import { dismissFamilyfiNotice } from "@/lib/device-writes";
+import { FamilyfiComputerDialog } from "@/components/FamilyfiComputerDialog";
+import { Icon } from "@/components/ui/Icon";
+import { FamilyfiComputerMark, FamilyfiComputerNotice } from "@/ui/FamilyfiComputer";
 import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
 import { deviceKindLabel } from "@/lib/display";
@@ -20,6 +25,9 @@ import { DeviceMark } from "@/ui/DeviceMark";
 import { DevicesHeader } from "@/ui/DevicesHeader";
 import { PrivateAddressMark } from "@/ui/PrivateAddress";
 import { useDeviceList } from "@/ui/use-device-list";
+
+/** How long the notice must have shown before leaving Devices puts it away: longer than StrictMode's remount. */
+const NOTICE_READ_MS = 1000;
 
 export default function DevicesPage() {
   return (
@@ -53,11 +61,32 @@ function DevicesBody() {
   });
   const { rows, filter, setFilter, query, setQuery, privateMacs } = list;
   const networks = unifi?.networks ?? [];
+  // The computer FamilyFi runs on: its ? and the notice's check open the same question.
+  const [asking, setAsking] = useState(false);
+  const computer = devices.find((device) => device.runsFamilyFi) ?? null;
+  const notice = household?.familyfiComputer?.notice;
+  // The notice is said once: leaving the page after it showed puts it away. A second's grace keeps a
+  // development remount (React's StrictMode) from putting it away before anyone read it.
+  const noticeShown = useRef(0);
+  const showingNotice = Boolean(notice && computer);
+  useEffect(() => {
+    noticeShown.current = showingNotice ? Date.now() : 0;
+  }, [showingNotice]);
+  const mutate = store.mutate;
+  useEffect(
+    () => () => {
+      if (noticeShown.current && Date.now() - noticeShown.current > NOTICE_READ_MS) void dismissFamilyfiNotice(mutate);
+    },
+    [mutate],
+  );
 
   return (
     <>
       <PageHeader title={COPY.title} sub={COPY.subtitle} />
       <div className="flex flex-col gap-4 p-4 md:p-6">
+        {notice && computer ? (
+          <FamilyfiComputerNotice name={deviceName(computer)} movedFromGroup={notice.movedFromGroup} onCheck={() => setAsking(true)} />
+        ) : null}
         <DevicesHeader
           list={list}
           disabled={busy}
@@ -114,7 +143,7 @@ function DevicesBody() {
                 return (
                   <div
                     key={device.mac}
-                    className="ff-device-grid grid items-center gap-3.5 border-t border-[var(--ff-hairline)] px-[18px] py-2.5 hover:bg-[var(--ff-field-soft)]"
+                    className={`ff-device-grid grid items-center gap-3.5 border-t border-[var(--ff-hairline)] px-[18px] py-2.5 hover:bg-[var(--ff-field-soft)] ${device.runsFamilyFi ? "bg-[var(--ff-row-network)]" : ""}`}
                   >
                     <DeviceLink device={device} className="flex min-w-0 items-center gap-2.5">
                       <DeviceMark hostname={device.hostname} />
@@ -126,7 +155,12 @@ function DevicesBody() {
                         now={now}
                         inline={<span className="lg:hidden">{deviceAddressSuffix(device)}</span>}
                         below={
-                          privateMacs.has(device.mac) ? (
+                          device.runsFamilyFi ? (
+                            <div className="mt-0.5 flex items-center gap-2">
+                              <span className="hidden text-[14px] text-[var(--ff-muted)] lg:inline">{deviceKindLabel(device.hostname)}</span>
+                              <FamilyfiComputerMark />
+                            </div>
+                          ) : privateMacs.has(device.mac) ? (
                             <div className="mt-0.5">
                               <PrivateAddressMark />
                             </div>
@@ -145,23 +179,46 @@ function DevicesBody() {
                     <div className="min-w-0">
                       <DeviceAssignSelect device={device} groups={groups} />
                     </div>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void list.remove(device)}
-                      aria-label={deviceRemoveCopy(device).label}
-                      className="flex h-5 w-5 items-center justify-center rounded-md text-[14px] leading-none disabled:opacity-40"
-                      style={{ color: "var(--ff-danger)" }}
-                    >
-                      &times;
-                    </button>
+                    {device.runsFamilyFi ? (
+                      <button
+                        type="button"
+                        onClick={() => setAsking(true)}
+                        aria-label={FAMILYFI_COMPUTER_COPY.ask}
+                        title={FAMILYFI_COMPUTER_COPY.ask}
+                        className="-m-1.5 flex h-8 w-8 items-center justify-center rounded-md"
+                        style={{ color: "var(--ff-accent)" }}
+                        data-testid="familyfi-computer-ask-button"
+                      >
+                        <Icon name="question" size={18} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void list.remove(device)}
+                        aria-label={deviceRemoveCopy(device).label}
+                        className="flex h-5 w-5 items-center justify-center rounded-md text-[14px] leading-none disabled:opacity-40"
+                        style={{ color: "var(--ff-danger)" }}
+                      >
+                        &times;
+                      </button>
+                    )}
                   </div>
                 );
               })}
             </div>
           </div>
         )}
+        {devices.length > 0 && !computer ? (
+          <p className="text-[14px] leading-[21px] text-[var(--ff-muted)]" data-testid="familyfi-computer-unknown">
+            {FAMILYFI_COMPUTER_COPY.unknown}{" "}
+            <button type="button" className="font-semibold text-[var(--ff-accent)] hover:underline" onClick={() => setAsking(true)} data-testid="familyfi-computer-choose-button">
+              {FAMILYFI_COMPUTER_COPY.chooseIt}
+            </button>
+          </p>
+        ) : null}
       </div>
+      {asking ? <FamilyfiComputerDialog device={computer} now={now} onClose={() => setAsking(false)} /> : null}
     </>
   );
 }

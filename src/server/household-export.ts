@@ -779,8 +779,10 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       }
 
       await tx.device.updateMany({ data: { groupId: null, assignment: AssignmentState.quarantined } });
+      // The computer FamilyFi runs on stays out of groups, whatever the export says.
+      const { familyfiMac } = await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() }, select: { familyfiMac: true } });
       for (const device of config.devices) {
-        const assigned = device.groupId !== null && device.assignment === AssignmentState.assigned;
+        const assigned = device.groupId !== null && device.assignment === AssignmentState.assigned && device.mac !== familyfiMac;
         const data = { groupId: assigned ? device.groupId : null, assignment: assigned ? AssignmentState.assigned : AssignmentState.quarantined };
         await tx.device.upsert({
           where: { mac: device.mac },

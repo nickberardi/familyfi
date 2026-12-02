@@ -46,6 +46,8 @@ services:
       # The tag above, so the update check offers the releases of its track: `next` every release, a line
       # like `0.38` that line's promoted releases, anything else those promoted to `:latest` (docs/setup.md).
       FAMILYFI_UPDATE_TAG: ${FAMILYFI_UPDATE_TAG:-latest}
+      # The computer FamilyFi runs on, which it never blocks: recorded by the install step (docs/setup.md).
+      FAMILYFI_HOST_MAC: ${FAMILYFI_HOST_MAC:-}
     labels:
       # Watchtower updates this container and no other, after backing up the database. A failed
       # backup exits 75, which makes Watchtower skip the update.

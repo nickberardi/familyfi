@@ -391,6 +391,12 @@
         "sync"
       ]
     },
+    "tests/unit/familyfi-computer.test.ts": {
+      "categories": [
+        "devices",
+        "sync"
+      ]
+    },
     "tests/unit/plan-rules.test.ts": {
       "categories": [
         "rules",
@@ -772,6 +778,12 @@
       "categories": [
         "settings",
         "unifi"
+      ]
+    },
+    "tests/integration/familyfi-computer.test.ts": {
+      "categories": [
+        "devices",
+        "sync"
       ]
     },
     "tests/integration/quarantine-observe.test.ts": {

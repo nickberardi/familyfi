@@ -97,6 +97,13 @@ enum ChangeStatus {
   superseded
 }
 
+/// How FamilyFi knows the computer it runs on (Household.familyfiMacSource).
+enum FamilyfiMacSource {
+  install
+  address
+  chosen
+}
+
 /// How AI assistants reach the MCP address from the internet (Household.assistantMode).
 enum AssistantMode {
   off
@@ -223,6 +230,15 @@ model Household {
   wifiNames              String[]  @default([])
   /// The IPv4 ranges of the house's networks as the last checkup read them, for the same purpose.
   networkSubnets         String[]  @default([])
+  /// The computer FamilyFi runs on (src/server/familyfi-computer.ts), which no quarantine or rule
+  /// policy names and no group holds, and how FamilyFi knows it: recorded at install
+  /// (FAMILYFI_HOST_MAC), found from the address FamilyFi is opened at, or chosen by an
+  /// administrator. Chosen with no MAC means it isn't a device FamilyFi sees, and nothing is found
+  /// again. The group it was in when found, and whether the Devices notice is still to be read.
+  familyfiMac            String?
+  familyfiMacSource      FamilyfiMacSource?
+  familyfiMovedFrom      String?
+  familyfiNotice         Boolean   @default(false)
   revision               Int       @default(0)
   createdAt              DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt              DateTime  @updatedAt @db.Timestamptz(3)

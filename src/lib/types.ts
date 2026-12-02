@@ -81,6 +81,8 @@ export type Device = {
   accessPointName: string | null;
   unresolved: boolean;
   inScope: boolean;
+  /** The computer FamilyFi runs on: never blocked and never in a group. Left out for every other device, and by older servers. */
+  runsFamilyFi?: true;
 };
 
 export type Change = {

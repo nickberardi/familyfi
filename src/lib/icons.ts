@@ -64,6 +64,8 @@ export type IconName =
   | "wifi-high"
   | "network"
   | "question"
+  // The computer FamilyFi runs on
+  | "lock-simple"
   // Upstream categories
   | "prohibit"
   | "play-circle"

@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { networkLabel } from "@/lib/device-assign";
 import { presenceSummary } from "@/lib/device-presence";
+import { FAMILYFI_COMPUTER_COPY } from "@/lib/device-list";
 import type { Device } from "@/lib/types";
 
 import { useUI } from "./UIContext";
@@ -42,6 +43,7 @@ export function DeviceIdentity({
         {presenceSummary(device, timezone, now)}
         {inline}
         {!device.inScope ? ` · ${networkLabel(device, networks)}` : ""}
+        {device.runsFamilyFi ? ` · ${FAMILYFI_COMPUTER_COPY.neverBlocked}` : ""}
       </Text>
       {below}
     </View>

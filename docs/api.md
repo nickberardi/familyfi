@@ -54,7 +54,7 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | GET/POST | `/api/v1/accounts` | Personal adult accounts; recovery `admin` is listed and cannot be created here |
 | GET/PUT/DELETE | `/api/v1/accounts/{id}` | Recovery admin cannot be edited or deleted; an adult who stops being an administrator (`isAdmin: false`) is signed out everywhere: their sessions end, every phone, Watch and agent acting as them is removed, and their pending invites are cancelled |
 | PUT | `/api/v1/accounts/{id}/password` | Revokes that account's sessions; recovery uses `.env` |
-| GET/PUT | `/api/v1/settings/household` | IANA timezone; `quarantineEnforced` false (a new household's default) keeps quarantine policies on UniFi with `enabled: false`. It is the built-in quarantine rule's switch, and turning it off ends a pause on that rule. `alertsRelay` turns [phone alerts](#phone-alerts) on or off (off by default). `askTimeoutMinutes` (5 to 1440, default 60) and `askWaitMinutes` (0 to 1440, default 30) time a child's [asks](#asking-for-more-time). `area` is the [house's area](#more-than-one-house), `wifiNames` its Wi-Fi names, and `consoleArea` where the UniFi console's map puts it (when FamilyFi could read it); only a browser and the full app receive them |
+| GET/PUT | `/api/v1/settings/household` | IANA timezone; `quarantineEnforced` false (a new household's default) keeps quarantine policies on UniFi with `enabled: false`. It is the built-in quarantine rule's switch, and turning it off ends a pause on that rule. `alertsRelay` turns [phone alerts](#phone-alerts) on or off (off by default). `askTimeoutMinutes` (5 to 1440, default 60) and `askWaitMinutes` (0 to 1440, default 30) time a child's [asks](#asking-for-more-time). `area` is the [house's area](#more-than-one-house), `wifiNames` its Wi-Fi names, and `consoleArea` where the UniFi console's map puts it (when FamilyFi could read it); only a browser and the full app receive them. `familyfiComputer` is [the computer FamilyFi runs on](#the-computer-familyfi-runs-on); PUT `familyfiComputer: { mac }` chooses it (null: it isn't a device FamilyFi sees) and `{ noticeSeen: true }` records that Devices' note about it was read |
 | GET | `/api/v1/connection/identity` | Public household identity for pairing; never returns a credential or UniFi state |
 | GET | `/api/v1/connection` | Authenticated endpoint manifest, FamilyFi-to-UniFi status, the account's last attributed change, and `house`: which house this server is ([more than one house](#more-than-one-house)) |
 | GET/POST | `/api/v1/connection/endpoints` | Every saved route with its `kind` (`quick`, `domain`, `own`), and whether Cloudflare Access guards it (`edgeAuth`, `edgeTokenVersion`). POST adds a route the household runs; publish it through `/connection/tunnel` |
@@ -96,9 +96,9 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | POST | `/api/v1/rules/{id}/allow` | Overrides the rule, like a pause but recorded as an allowance. Default `until` is when the windows active now end (until disallowed for an always-on rule); 409 `not_in_window` when none is active, `rule_off` when the rule is off |
 | POST | `/api/v1/rules/{id}/disallow` | Ends an allowance; a pause is ended by `resume` |
 | POST | `/api/v1/groups/{id}/rules/{ruleId}/(pause\|resume\|extend\|allow\|disallow)` | The same five verbs for one group alone: its devices leave the rule's policies (a policy left with no one stays disabled with its devices). Same requests, states and errors as the rule-wide routes; 404 when the group does not have the rule. Rules list the active ones as `groupPauses`. `ruleId` may be the reserved `internet`, a group's built-in rule "this group has internet", and the verbs mean the same to it: `pause` suspends it (blocks all internet now; a hidden always-on block rule is enabled until `until` or until resumed, and its policy exists only meanwhile), `resume` ends that, `extend` adds time to it, `allow` overrides the group's internet rules until `until` (default: each rule's active windows end; 409 `not_in_window` when none is blocking), `disallow` ends that. Pause and allow replace each other. The response is `{ group, change }`. `Group.suspension`, `allowance` and `access` are read from these rules |
-| GET | `/api/v1/devices` | `?assignment=assigned` or `quarantined` |
+| GET | `/api/v1/devices` | `?assignment=assigned` or `quarantined`. `runsFamilyFi: true` marks [the computer FamilyFi runs on](#the-computer-familyfi-runs-on), left out for every other device |
 | GET/DELETE | `/api/v1/devices/{mac}` | GET includes `unresolved` when zone is unknown; DELETE removes the record and assignment, then sync rediscovers a still-present in-scope device as quarantined |
-| PUT | `/api/v1/devices/{mac}/assignment` | `{ "groupId": "…" }` or `null` for quarantine |
+| PUT | `/api/v1/devices/{mac}/assignment` | `{ "groupId": "…" }` or `null` for quarantine. The computer FamilyFi runs on stays out of groups: 409 `familyfi_computer` |
 | GET | `/api/v1/sync` | Revision, last run, app-owned policy counts, recent changes (each with `actor`, who asked: the adult and the paired device they used; never served to an agent), and `checkupProblems` for the Checkup badge (a newer FamilyFi release counts as one) |
 | POST | `/api/v1/sync/retry` | Enqueue another run |
 | GET | `/api/v1/changes/{id}` | Per-action status, with `actor` as on `/sync` |
@@ -121,6 +121,30 @@ returning a `change` would create a `ChangeResult` that stays `pending` until an
 unrelated sync runs, and never settles at all while UniFi is unconfigured.
 
 Settings is in the web app: UniFi key replacement, managed VLANs, timezone (Gateway card), family roles, and adult logins.
+
+### The computer FamilyFi runs on
+
+FamilyFi's own sync, remote access, phone alerts and updates go through the computer it runs on, so
+it never blocks that computer: no quarantine or rule policy names its MAC address, and no group holds
+it. Devices marks it `runsFamilyFi` and household settings' `familyfiComputer` say how FamilyFi knows
+it, the first of these that applies:
+
+- `chosen`: an administrator chose it on Devices (PUT `familyfiComputer: { mac }`), or said it isn't a
+  device FamilyFi sees (`mac: null`). Nothing found later replaces a choice.
+- `install`: `FAMILYFI_HOST_MAC`, which the install step records from the computer's network card
+  ([setup](setup.md#the-app)).
+- `address`: one device, and only one, holds the IP address FamilyFi is opened at: the home network
+  address, or the host an administrator's browser used at home (never a paired device's request, or
+  one through the tunnel). Kept once found.
+
+Found rather than chosen, it leaves the group it was in, and `familyfiComputer.notice` names that
+group until Devices' note is read. A rule on a whole network can't leave one device out, so it still
+covers this computer; Checkup's `familyfi_computer` note names each such rule.
+
+Behind a reverse proxy on another computer, the address FamilyFi is opened at is the proxy's, so
+`address` finds the proxy; set `FAMILYFI_HOST_MAC`, or choose the computer on Devices. A household
+export doesn't carry the computer or its choice, since a new install may run elsewhere; importing
+one never puts the computer FamilyFi knows back in a group.
 
 ## Companion connection and HTTPS
 

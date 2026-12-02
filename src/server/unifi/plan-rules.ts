@@ -109,6 +109,8 @@ export function planRulePolicies(input: {
   rules: PlanRule[];
   /** The household's own DNS, which Lock DNS leaves alone. */
   lockDnsExemptions?: LockDnsExemptions;
+  /** The computer FamilyFi runs on, which no policy names by its MAC (src/server/familyfi-computer.ts). */
+  familyfiMac?: string | null;
 }): { policies: PlannedRulePolicy[]; retainRuleIds: Set<string>; orphanRuleIds: Set<string> } {
   const groups = new Map(input.groups.map((group) => [group.id, group]));
   const networks = new Map((input.networks ?? []).map((network) => [network.id, network]));
@@ -155,7 +157,12 @@ export function planRulePolicies(input: {
     } else {
       const covered = new Set(rule.groupIds.filter((id) => groups.has(id)));
       const devices = input.devices.filter(
-        (device) => device.groupId && covered.has(device.groupId) && device.assignment === AssignmentState.assigned && device.mac,
+        (device) =>
+          device.groupId &&
+          covered.has(device.groupId) &&
+          device.assignment === AssignmentState.assigned &&
+          device.mac &&
+          device.mac !== input.familyfiMac,
       );
       // No devices left: the policies go, rather than keep blocking MACs that moved on.
       for (const device of devices) {

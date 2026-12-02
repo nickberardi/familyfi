@@ -2,6 +2,7 @@ import type { Household } from "@prisma/client";
 import { householdTimezone } from "@/lib/household-state";
 import { consoleArea, houseArea, type HouseArea } from "@/lib/house-area";
 import { enqueueChange } from "./changes";
+import { chooseFamilyfiComputer, dismissFamilyfiNotice, publicFamilyfiComputer } from "./familyfi-computer";
 import { prisma } from "./db";
 import { ApiError } from "./http";
 import { storedQuarantineBlocking } from "./quarantine";
@@ -27,6 +28,7 @@ async function publicHousehold(
   options: { withHouse?: boolean } = { withHouse: true },
 ) {
   const live = await storedQuarantineBlocking();
+  const familyfiComputer = publicFamilyfiComputer(household);
   return {
     ...(options.withHouse === false
       ? {}
@@ -47,6 +49,8 @@ async function publicHousehold(
     askTimeoutMinutes: household.askTimeoutMinutes,
     askWaitMinutes: household.askWaitMinutes,
     askAheadMinutes: household.askAheadMinutes,
+    // The computer FamilyFi runs on; left out until FamilyFi knows anything about it.
+    ...(familyfiComputer ? { familyfiComputer } : {}),
   };
 }
 
@@ -68,6 +72,8 @@ export async function updateHouseholdSettings(input: {
   askAheadMinutes?: number;
   /** The house's area; null clears it. */
   area?: HouseArea | null;
+  /** The computer FamilyFi runs on, or null when it isn't a device FamilyFi sees; or that Devices' notice was read. */
+  familyfiComputer?: { mac?: string | null; noticeSeen?: true };
 }) {
   if (input.timezone) {
     try {
@@ -101,6 +107,8 @@ export async function updateHouseholdSettings(input: {
         }
       : {}),
   };
+  if (input.familyfiComputer?.mac !== undefined) await chooseFamilyfiComputer(input.familyfiComputer.mac);
+  if (input.familyfiComputer?.noticeSeen) await dismissFamilyfiNotice();
   // The same switch as the built-in quarantine rule's: turning it off ends a pause on it.
   const household =
     input.quarantineEnforced !== undefined

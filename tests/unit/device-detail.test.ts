@@ -58,6 +58,8 @@ describe("a device's detail", () => {
     const detail = deviceDetail(device({ presence: "offline", connectionType: "wired" }), null, networks, tz, now);
     expect(detail.summary).toBe(`Last seen ${formatLogWhen("2026-03-04T14:59:00Z", tz)}`);
     expect(rows(detail, "Device").Group).toBe("Unassigned");
+    // The computer FamilyFi runs on belongs to FamilyFi, never Unassigned.
+    expect(rows(deviceDetail(device({ runsFamilyFi: true }), null, networks, tz, now), "Device").Group).toBe("FamilyFi");
     expect(rows(detail, "Connection")).not.toHaveProperty("Access point");
     expect(rows(detail, "Connection")).not.toHaveProperty("Connected since");
     expect(rows(detail, "Connection")["Last seen"]).toBe(formatLogWhen("2026-03-04T14:59:00Z", tz));

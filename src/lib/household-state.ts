@@ -29,6 +29,19 @@ export type HouseholdPublic = {
   wifiNames?: string[];
   /** Where the UniFi console's map puts the house, offered to fill `area` in; left out where FamilyFi couldn't read it, and like `area`. */
   consoleArea?: HouseArea;
+  /** The computer FamilyFi runs on; left out until FamilyFi knows anything about it, and by older servers. */
+  familyfiComputer?: FamilyfiComputer;
+};
+
+/**
+ * The computer FamilyFi runs on, and how FamilyFi knows it: recorded at install, found from the
+ * address FamilyFi is opened at, or chosen by an administrator (`mac` null: it isn't a device
+ * FamilyFi sees). `notice` is there until Devices' note about it is read.
+ */
+export type FamilyfiComputer = {
+  mac: string | null;
+  source: "install" | "address" | "chosen";
+  notice?: { movedFromGroup?: string };
 };
 
 export type MutationPayload = {
@@ -99,6 +112,22 @@ export function assignDeviceLocally(
     groups: shiftDeviceCount(state.groups, previousGroupId, groupId),
     devices,
   };
+}
+
+/** The computer FamilyFi runs on, marked at once: out of its group, and the one before it back to Unassigned. */
+export function markFamilyfiComputerLocally(state: HouseholdLists, mac: string | null): HouseholdLists {
+  let groups = state.groups;
+  const devices = state.devices.map((device) => {
+    if (device.mac !== mac) {
+      if (!device.runsFamilyFi) return device;
+      const rest: Device = { ...device };
+      delete rest.runsFamilyFi;
+      return rest;
+    }
+    groups = shiftDeviceCount(groups, device.groupId, null);
+    return { ...device, groupId: null, assignment: "quarantined" as const, runsFamilyFi: true as const };
+  });
+  return { groups, devices };
 }
 
 export function removeDeviceLocally(
