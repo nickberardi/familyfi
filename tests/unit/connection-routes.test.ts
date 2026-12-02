@@ -39,10 +39,10 @@ describe("connection routes", () => {
   });
 
   it("calls only addresses that can't be reached from outside a home private", () => {
-    for (const origin of ["http://10.0.0.5:7001", "http://172.16.0.1", "http://172.31.255.255", "http://192.168.1.10:7001", "http://127.0.0.1:7001", "http://169.254.1.1", "http://100.64.0.1", "http://localhost:7001", "http://familyfi.local:7001", "https://familyfi.home.arpa", "http://[::1]:7001", "http://[fd12:3456::1]", "http://[fe80::1]"]) {
+    for (const origin of ["http://10.0.0.5:7001", "http://172.16.0.1", "http://172.31.255.255", "http://192.168.1.10:7001", "http://127.0.0.1:7001", "http://169.254.1.1", "http://100.64.0.1", "http://localhost:7001", "http://familyfi.local:7001", "https://familyfi.home.arpa", "http://[::1]:7001", "http://[fd12:3456::1]", "http://[fe80::1]", "https://[::ffff:192.168.1.5]:7003", "http://[::ffff:10.0.0.5]"]) {
       expect(isPrivateOrigin(origin), origin).toBe(true);
     }
-    for (const origin of ["https://familyfi.example.com", "http://172.32.0.1", "http://100.128.0.1", "http://8.8.8.8", "http://192.169.1.1", "https://local.example.com", "http://[2001:db8::1]", "not a url"]) {
+    for (const origin of ["https://familyfi.example.com", "http://172.32.0.1", "http://100.128.0.1", "http://8.8.8.8", "http://192.169.1.1", "https://local.example.com", "http://[2001:db8::1]", "http://[::ffff:8.8.8.8]", "not a url"]) {
       expect(isPrivateOrigin(origin), origin).toBe(false);
     }
   });
