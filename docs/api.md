@@ -173,7 +173,7 @@ A device seen or chosen for FamilyFi Me (its group), or for an administrator's a
 family member, goes into that group when it is in none; a device already in another group stays, and
 Checkup's `me_phone_network` says so. Devices marks each such device `pairedApp`. While it is in its
 person's group, `PUT /api/v1/devices/{mac}/assignment` moving it elsewhere answers 409
-`paired_device_locked` unless the body says `"override": true`, and FamilyFi never puts it back on its own: it adopts a device only when it first matches it. A household import puts each such device back in its person's group, whatever the export says. A Watch near its phone calls through it, so a Watch never takes a device a phone's app runs on. Revoking the app ends the lock.
+`paired_device_locked` unless the body says `"override": true`, and FamilyFi never puts it back on its own: it adopts a device only when it first matches it. A household import puts back in its person's group each device that was locked there before, whatever the export says, and leaves the rest as the export has them. A Watch near its phone calls through it, so a Watch never takes a device a phone's app runs on. Revoking the app ends the lock.
 
 ### Cloudflare Access service tokens
 

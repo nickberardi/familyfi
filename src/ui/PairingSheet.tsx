@@ -111,8 +111,14 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
     return (
       <View style={styles.stack} testID="pairing-network-found">
         <Text style={text(14, 21, "ink")}>
-          <Text style={styles.bold}>{copy.found(deviceName(device))}</Text> {inOwnGroup ? copy.inGroup : elsewhere ? copy.otherGroup(pairing.child?.groups.find((group) => group.id === device.groupId)?.name ?? copy.anotherGroup) : ""}
+          <Text style={styles.bold}>{copy.found(deviceName(device))}</Text>
+          {inOwnGroup ? ` ${copy.inGroup}` : ""}
         </Text>
+        {elsewhere ? (
+          <Alert tone="warning" testID="pairing-network-elsewhere">
+            {copy.otherGroup(pairing.child?.groups.find((group) => group.id === device.groupId)?.name ?? copy.anotherGroup)}
+          </Alert>
+        ) : null}
         {elsewhere ? (
           <ui.Link href="/devices?filter=all">
             {/* Tall enough to touch in the app. */}
@@ -152,7 +158,11 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
           testID="pairing-network-select"
         />
       </FormField>
-      {pairing.picked ? null : <Text style={text(14, 21, "muted")}>{copy.notSeen}</Text>}
+      {pairing.picked ? null : (
+        <Alert tone="warning" testID="pairing-network-not-seen">
+          {copy.notSeen}
+        </Alert>
+      )}
     </View>
   );
 }

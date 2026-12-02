@@ -54,6 +54,7 @@ export function PairedAppDialog({ device, onClose }: { device: Device; onClose: 
         <DialogFooter
           cancelLabel={COPY.cancel}
           onCancel={onClose}
+          cancelDisabled={saving !== null}
           actions={[
             { label: saving === "notTheirs" ? COPY.saving : COPY.notTheirsAction, kind: "secondary", disabled: locked, onPress: () => void run("notTheirs", () => notPairedAppDevice(store.mutate, device)), testID: "paired-app-not-theirs" },
             { label: saving === "move" ? COPY.saving : COPY.move, disabled: locked, onPress: () => void run("move", () => assignDevice(store.mutate, device, target || null, true)), testID: "paired-app-move" },

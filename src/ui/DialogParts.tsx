@@ -41,17 +41,20 @@ export function DialogFooter({
   cancelLabel = "Cancel",
   onCancel,
   cancelTestID,
+  cancelDisabled,
   actions,
   leading,
 }: {
   cancelLabel?: string;
   onCancel: () => void;
   cancelTestID?: string;
+  /** Locks Cancel while a save runs. */
+  cancelDisabled?: boolean;
   /** Main action last. */
   actions: readonly DialogAction[];
   leading?: ReactNode;
 }) {
-  const cancel = <Button kind="cancel" size="md" label={cancelLabel} onPress={onCancel} testID={cancelTestID} grow={actions.length > 1} />;
+  const cancel = <Button kind="cancel" size="md" label={cancelLabel} onPress={onCancel} disabled={cancelDisabled} testID={cancelTestID} grow={actions.length > 1} />;
   if (actions.length > 1) {
     return (
       <View style={[styles.footer, styles.stacked]}>
