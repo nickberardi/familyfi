@@ -251,6 +251,13 @@ describe("network checkup", () => {
     expect(found(runChecks({ ...off, devices: [phone, sonos(1, "wireless", LAN)] }), "sonos_mdns")).toEqual([]);
   });
 
+  it("tells a casting target by UniFi's name, and calls it by the name given in FamilyFi", () => {
+    // Renamed "Living room" in FamilyFi: still a TV by UniFi's name, so the note stays.
+    const tv = device({ mac: "02:00:00:00:0d:02", hostname: "Den TV", name: "Living room", networkId: IOT, groupKind: "things" });
+    const run = runChecks(inputs({ devices: [phone, tv], networks: [network({ id: LAN, name: "LAN" }), network({ id: IOT, name: "IoT", mdnsForwardingEnabled: false })] }));
+    expect(found(run, "casting_mdns")[0]?.details.devices?.map((item) => item.name)).toEqual(["Living room"]);
+  });
+
   it("notes a managed network handing out its own DNS, keyed by network", () => {
     const run = runChecks(inputs({ networks: [network({ id: LAN, name: "LAN", dnsServers: ["192.0.2.53"] }), network({ id: IOT, name: "IoT", managed: false, dnsServers: ["192.0.2.54"] })] }));
     expect(found(run, "dns_override").map((finding) => [finding.key, finding.subject])).toEqual([["dns_override:lan", "192.0.2.53"]]);

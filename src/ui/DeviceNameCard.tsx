@@ -48,12 +48,17 @@ export function DeviceNameCard({
     if (!changed || saving) return;
     setSaving(true);
     setFailed(false);
+    const submitted = draft;
+    let ok = false;
     try {
       // The store answers undefined when the write failed.
-      setFailed((await onRename(draft)) === undefined);
+      ok = (await onRename(submitted)) !== undefined;
     } catch {
-      setFailed(true);
+      ok = false;
     } finally {
+      // A failed save rolls the name back, and the field with it: the typed name comes back to try again.
+      if (!ok) setDraft(submitted);
+      setFailed(!ok);
       setSaving(false);
     }
   };

@@ -178,8 +178,8 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
   return {
     devices: devices.map((device) => ({
       mac: normalizeMac(device.mac),
-      // The name given in FamilyFi, else UniFi's: what every list calls it.
-      hostname: device.name ?? device.hostname,
+      hostname: device.hostname,
+      name: device.name,
       manufacturer: device.manufacturer,
       connectionType: device.connectionType,
       networkId: device.networkId,

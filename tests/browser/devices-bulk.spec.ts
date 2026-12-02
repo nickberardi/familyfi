@@ -82,3 +82,19 @@ test("a device's page names it in FamilyFi, and an empty name goes back to UniFi
     });
   }
 });
+
+test("a name that fails to save stays in the field to try again", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  const device = (await household(page)).devices.find((item) => item.hostname === "Echo Dot")!;
+  await page.goto(`/devices/${encodeURIComponent(device.mac)}`);
+  const card = page.getByTestId("device-name");
+  await expect(card).toContainText("UniFi calls it “Echo Dot”.");
+  await page.route(`**/api/v1/devices/${encodeURIComponent(device.mac)}`, (route) =>
+    route.request().method() === "PATCH" ? route.fulfill({ status: 500, json: { error: "internal" } }) : route.fallback(),
+  );
+  await card.getByRole("textbox").fill("Kitchen speaker");
+  await card.getByTestId("device-name-save").click();
+  await expect(card.getByTestId("device-name-error")).toBeVisible();
+  await expect(card.getByRole("textbox")).toHaveValue("Kitchen speaker");
+  await expect(card.getByTestId("device-name-save")).toBeEnabled();
+});
