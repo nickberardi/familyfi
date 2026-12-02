@@ -70,13 +70,14 @@ The [install guide](https://github.com/nickberardi/familyfi/wiki/Install) covers
 
 ## First-time setup
 
-FamilyFi walks you through five short steps the first time you open it:
+FamilyFi walks you through six short steps the first time you open it:
 
 1. **Save your admin sign-in.** Copy the built-in admin password into your password manager. It's how you get back in if you ever lose every other account.
 2. **Connect your gateway.** In UniFi Network, create an API key under **Settings → Control Plane → Integrations**, then paste it into FamilyFi with your console's address.
 3. **Pick networks to watch.** Rules and schedules apply to devices on the networks you choose, such as your main and family Wi-Fi.
-4. **Add your household.** Add the people in your home. Adults can become admins later. Everyone else gets rules, not logins.
-5. **Turn on suggested schedules.** Common starting points, like bedtime for kids (set as **Teen** or **Child**). Turn on the ones that fit and adjust the times later.
+4. **Add your household.** Add the people in your home. Everyone set as **Teen** or **Child** gets rules, not logins.
+5. **Create your login.** Pick which adult you are and choose a password. You sign in with it from then on, and your phone pairs as you. Setting FamilyFi up for another family? Choose **I'm setting this up for them** and skip it.
+6. **Turn on suggested schedules.** Common starting points, like bedtime for kids (set as **Teen** or **Child**). Turn on the ones that fit and adjust the times later.
 
 <p align="center">
   <img src="docs/images/web-setup.png" alt="First-time setup, connecting the UniFi gateway" width="520">

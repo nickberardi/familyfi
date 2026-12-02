@@ -56,7 +56,7 @@ export function SetupFrame({
 
         {step < SETUP_STEP_COUNT ? (
           <div className="flex flex-col gap-2">
-            <div className="grid grid-cols-5 gap-1" aria-hidden>
+            <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${SETUP_STEP_COUNT}, minmax(0, 1fr))` }} aria-hidden>
               {Array.from({ length: SETUP_STEP_COUNT }, (_, index) => (
                 <div
                   key={index}

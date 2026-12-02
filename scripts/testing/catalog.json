@@ -1053,6 +1053,12 @@
         "pairing"
       ]
     },
+    "tests/browser/setup.spec.ts": {
+      "categories": [
+        "settings",
+        "pairing"
+      ]
+    },
     "tests/browser/upstream-marks.spec.ts": {
       "categories": [
         "categories"
