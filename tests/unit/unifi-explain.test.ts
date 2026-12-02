@@ -1,3 +1,4 @@
+import { SYNC_FAILURE } from "@/lib/sync-copy";
 import { describe, expect, it } from "vitest";
 import { UnifiConfigError, UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "@/server/unifi/errors";
 import { explainSyncFailure, explainUnifiFailure, MIN_UNIFI_NETWORK_VERSION, olderThanSupported, UnifiProbeError } from "@/server/unifi/explain";
@@ -87,7 +88,7 @@ describe("explainSyncFailure", () => {
     expect(explainSyncFailure(new UnifiTimeoutError("GET", "/v1/sites"))).toMatch(/^FamilyFi can’t reach your gateway\./);
     expect(explainSyncFailure(networkFailure("SELF_SIGNED_CERT_IN_CHAIN"))).toMatch(/Allow self-signed TLS/);
     const other = explainSyncFailure(new UnifiHttpError(500, "PUT", "/v1/sites/s/firewall/policies/p", "boom"));
-    expect(other).toBe("Your gateway didn’t finish a change from FamilyFi. FamilyFi tries again on the next sync.");
+    expect(other).toBe(SYNC_FAILURE.gatewayError);
   });
 
   it("keeps FamilyFi's own messages as they are", () => {
