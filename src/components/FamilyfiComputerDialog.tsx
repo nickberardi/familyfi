@@ -7,12 +7,14 @@ import { useAppData } from "@/components/AppDataProvider";
 import { Alert } from "@/ui/Alert";
 import { deviceName } from "@/lib/device-assign";
 import { connectionLabel } from "@/lib/device-presence";
-import { FAMILYFI_COMPUTER_COPY as COPY, familyfiCandidates } from "@/lib/device-list";
+import { DEVICES_COPY, FAMILYFI_COMPUTER_COPY as COPY, familyfiCandidates } from "@/lib/device-list";
 import { chooseFamilyfiComputer, dismissFamilyfiNotice } from "@/lib/device-writes";
 import type { Device } from "@/lib/types";
 
 /** The choice for "It isn't on this list". */
 const NONE = "";
+/** More computers than this, and the chooser offers a search above its list. */
+const SEARCH_FROM = 8;
 
 /**
  * The ? on the computer FamilyFi runs on, and the notice's "Check it's the right one": is this the
@@ -25,6 +27,7 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
   const candidates = familyfiCandidates(devices, now);
   const [picked, setPicked] = useState<string>(device?.mac ?? candidates[0]?.mac ?? NONE);
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState("");
   // Why the last save failed, kept in the dialog rather than only in the toast behind it.
   const [failure, setFailure] = useState("");
   const source = household?.familyfiComputer?.source ?? "address";
@@ -73,6 +76,11 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
   }
 
   const choice = candidates.find((item) => item.mac === picked) ?? null;
+  // The chosen one stays listed whatever the search, so the choice never disappears from view.
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? candidates.filter((item) => item.mac === picked || [item.hostname ?? "", item.ip ?? "", item.mac].some((field) => field.toLowerCase().includes(q)))
+    : candidates;
   const changing = picked !== (device?.mac ?? NONE);
   const consequence = [device ? COPY.goesBack(deviceName(device)) : null, choice ? null : COPY.notListedLine].filter(Boolean).join(" ");
   async function save() {
@@ -105,9 +113,21 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
         </>
       }
     >
-      <fieldset className="overflow-hidden rounded-[10px] border border-[var(--ff-hairline-card)]">
+      {candidates.length > SEARCH_FROM ? (
+        <input
+          type="search"
+          aria-label={DEVICES_COPY.search}
+          className="w-full rounded-[7px] border border-[var(--ff-input-line)] px-2.5 py-2 text-[16px] md:text-[14px]"
+          placeholder={DEVICES_COPY.search}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          data-testid="familyfi-computer-search"
+        />
+      ) : null}
+      {/* A long list scrolls here, so the question above and the buttons below stay in view. */}
+      <fieldset className="max-h-[min(360px,45dvh)] overflow-y-auto rounded-[10px] border border-[var(--ff-hairline-card)]">
         <legend className="sr-only">{COPY.chooseTitle}</legend>
-        {[...candidates, null].map((item, index) => {
+        {[...shown, null].map((item, index) => {
           const value = item?.mac ?? NONE;
           return (
             <label key={value || "none"} className={`flex cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[14px] leading-[21px] ${index ? "border-t border-[var(--ff-hairline)]" : ""}`}>
