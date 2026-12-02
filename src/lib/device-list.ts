@@ -241,9 +241,9 @@ export function deviceSuggestions(devices: Device[], groups: Pick<Group, "id" | 
     const name = knownDeviceName(device);
     if (!name) continue;
     const words = nameWords(name);
-    const matches = groupWords.filter((item) => nameHasGroup(words, item.words));
-    if (matches.length !== 1) continue;
-    const id = matches[0].group.id;
+    const [match, ...others] = groupWords.filter((item) => nameHasGroup(words, item.words));
+    if (!match || others.length) continue;
+    const id = match.group.id;
     byGroup.set(id, [...(byGroup.get(id) ?? []), device]);
   }
   return ordered
