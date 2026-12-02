@@ -104,21 +104,33 @@ function Settings() {
     setProbeError(null);
     try {
       const body = pasting && apiKey.length >= 8 ? { apiKey, ...targetBody() } : {};
-      const result = await api<{ applicationVersion: string; site: { name: string }; networks: { name: string }[] }>(
+      const result = await api<{ applicationVersion: string; site: { name: string }; sites?: SiteChoice[]; networks: { name: string }[] }>(
         "/api/v1/settings/unifi/test",
         { method: "POST", body: JSON.stringify(body) },
       );
+      if (result.sites) setSiteChoices(result.sites);
       setProbe(
         `Reachable · Network ${result.applicationVersion} · site ${result.site.name} · ${result.networks.length} networks`,
       );
     } catch (error) {
       if (error instanceof ApiError && error.sites) {
-        // The saved site is gone: choosing another one is saved with the key, as any other change of site is.
+        // The saved site is gone: offer the others in the gateway editor.
         setSiteChoices(error.sites);
         setEditingGateway(true);
-        setPasting(true);
       }
       setProbeError(errorNotice(error, "The test didn't finish. Try again in a minute."));
+    }
+  }
+
+  /** Opens the gateway editor, listing the console's sites when it has several, so another can be chosen. */
+  async function editGateway() {
+    setEditingGateway(true);
+    if (!unifi?.configured) return;
+    try {
+      const result = await api<{ sites?: SiteChoice[] }>("/api/v1/settings/unifi/test", { method: "POST", body: "{}" });
+      setSiteChoices(result.sites ?? null);
+    } catch (error) {
+      if (error instanceof ApiError && error.sites) setSiteChoices(error.sites);
     }
   }
 
@@ -224,7 +236,15 @@ function Settings() {
                   {siteChoices ? (
                     <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
                       Site
-                      <select className={FIELD} value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+                      <select
+                        className={FIELD}
+                        value={siteId}
+                        onChange={(e) => {
+                          setSiteId(e.target.value);
+                          // Another site is saved with the key, as any change of gateway is.
+                          if (e.target.value !== (unifi?.siteId ?? "")) setPasting(true);
+                        }}
+                      >
                         {siteChoices.some((site) => site.id === siteId) ? null : <option value="">Choose a site</option>}
                         {siteChoices.map((site) => (
                           <option key={site.id} value={site.id}>
@@ -232,6 +252,11 @@ function Settings() {
                           </option>
                         ))}
                       </select>
+                      {siteId !== (unifi?.siteId ?? "") ? (
+                        <span className="mt-1 block font-normal">
+                          FamilyFi switches sites when you paste your API key below and select Save and test.
+                        </span>
+                      ) : null}
                     </label>
                   ) : null}
                   <label className="flex items-center gap-2 text-[14px] font-normal text-[var(--ff-ink)]">
@@ -296,7 +321,7 @@ function Settings() {
                   <button
                     type="button"
                     className="text-[14px] font-semibold text-[var(--ff-accent)]"
-                    onClick={() => setEditingGateway(true)}
+                    onClick={() => void editGateway()}
                   >
                     Edit connection
                   </button>

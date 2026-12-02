@@ -717,6 +717,16 @@ paths:
                       id: { type: string }
                       name: { type: string }
                   siteCount: { type: integer }
+                  sites:
+                    type: array
+                    description: Every site on the console, by name, only when it has more than one, so a client can offer another.
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
                   networks:
                     type: array
                     items: { $ref: "#/components/schemas/UnifiNetwork" }

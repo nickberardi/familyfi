@@ -46,13 +46,13 @@ describe("explainUnifiFailure", () => {
 
   it("says when something else answers at the address", () => {
     expect(explainUnifiFailure(new UnifiHttpError(404, "GET", "/v1/info", ""), home).message).toMatch(
-      /^Something answered at 192\.168\.1\.1, but not as UniFi Network does\./,
+      /^The device at 192\.168\.1\.1 isn’t answering as a UniFi gateway\./,
     );
   });
 
-  it("keeps any other UniFi error short, with its status for support", () => {
+  it("keeps any other UniFi error short", () => {
     expect(explainUnifiFailure(new UnifiHttpError(500, "GET", "/v1/sites", "boom"), home, "10.6.106").message).toBe(
-      "UniFi Network couldn’t finish the test (error 500). Try again in a minute.",
+      "UniFi Network couldn’t finish the test. Try again in a minute.",
     );
     expect(explainUnifiFailure(new Error("odd"), home).message).toBe("FamilyFi couldn’t finish the test. Try again in a minute.");
   });

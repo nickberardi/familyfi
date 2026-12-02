@@ -11,7 +11,8 @@ import {
   resetDevMockClientForTests,
 } from "@/server/unifi/dev-mock";
 import { tryUnifiConnection, UnifiTestBody } from "@/server/unifi-settings";
-import { UNIFI_TEST_HELP } from "@/server/unifi/explain";
+import { MIN_UNIFI_NETWORK_VERSION, UNIFI_TEST_HELP } from "@/server/unifi/explain";
+import { UnifiHttpError } from "@/server/unifi/errors";
 import { answered } from "../helpers/answered";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
@@ -141,6 +142,23 @@ describe("POST /api/v1/settings/unifi/test", () => {
 
     const chosen = await probe(auth, { apiKey: DEV_MOCK_API_KEY, baseUrl: DEV_MOCK_BASE_URL, siteId: DEV_MOCK_SITE_ID });
     expect(chosen.status).toBe(200);
-    expect(((await chosen.json()) as { site: { id: string }; siteCount: number }).siteCount).toBe(2);
+    const body = (await chosen.json()) as { site: { id: string }; siteCount: number; sites?: unknown };
+    expect(body.siteCount).toBe(2);
+    expect(body.sites).toEqual([{ id: home.id, name: home.name }, { id: cabin.id, name: cabin.name }]);
+  });
+
+  it("reads the firewall policies, and explains their failure on an older UniFi Network as an update", async () => {
+    const mock = getSharedDevMockClient();
+    mock.state.version = "10.0.162";
+    mock.listPolicies = async (siteId: string) => {
+      throw new UnifiHttpError(404, "GET", `/v1/sites/${siteId}/firewall/policies`, "");
+    };
+    const response = await probe(auth, { apiKey: DEV_MOCK_API_KEY, baseUrl: DEV_MOCK_BASE_URL });
+    expect(response.status).toBe(400);
+    const { error } = (await response.json()) as { error: { code: string; message: string } };
+    expect(error.code).toBe("unifi_invalid");
+    expect(error.message).toBe(
+      `Your gateway runs UniFi Network 10.0.162. FamilyFi needs UniFi Network ${MIN_UNIFI_NETWORK_VERSION} or later. Update UniFi Network, then test again.`,
+    );
   });
 });
