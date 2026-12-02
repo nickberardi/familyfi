@@ -52,7 +52,7 @@ describe("the console's map location", () => {
   it("with a local key, never asks the cloud", async () => {
     const { client: unifi, urls } = client(() => Response.json({ data: [{ name: "default" }] }));
     expect(await unifi.getSiteLocation("s1")).toBeNull();
-    expect(urls.some((url) => url.includes("api.ui.com"))).toBe(false);
+    expect(urls.some((url) => new URL(url).host === "api.ui.com")).toBe(false);
   });
 
   it("takes only a real place from a host record", () => {
@@ -126,7 +126,7 @@ describe("the console's time zone", () => {
     expect(cloud.urls.at(-1)).toBe("https://api.ui.com/v1/hosts/abc");
     const local = client(() => new Response("Unauthorized", { status: 401 }));
     expect(await local.client.getSiteTimezone("s1")).toBeNull();
-    expect(local.urls.some((url) => url.includes("api.ui.com"))).toBe(false);
+    expect(local.urls.some((url) => new URL(url).host === "api.ui.com")).toBe(false);
   });
 
   it("takes only a real IANA zone", () => {
