@@ -112,6 +112,7 @@ model Household {
   unifiBaseUrl           String?
   unifiConsoleId         String?
   unifiSiteId            String?
+  unifiSiteName          String?
   unifiKeyCiphertext     Bytes?
   unifiKeyIv             Bytes?
   unifiKeyAuthTag        Bytes?

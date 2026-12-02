@@ -537,6 +537,18 @@ describe("reconciliation against mocked UniFi", () => {
     });
   });
 
+  it("says a key UniFi stopped accepting in plain words on the household and the run", async () => {
+    const client = fixtureUnifiClient();
+    vi.spyOn(client, "listZones").mockRejectedValueOnce(new UnifiHttpError(401, "GET", "/v1/sites/s/firewall/zones", "Unauthorized"));
+    setReconcileClientForTests(client);
+    await runReconcileOnce();
+    const household = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
+    expect(household.connectionError).toMatch(/^UniFi stopped accepting FamilyFi’s API key\./);
+    expect(household.connectionError).not.toMatch(/\/v1|HTTP/);
+    const run = await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" } });
+    expect(run?.error).toBe(household.connectionError);
+  });
+
   it("does not run while another owner holds the lock", async () => {
     await prisma().reconciliationLock.create({
       data: { id: "global", owner: "other", expiresAt: new Date(Date.now() + 60_000) },

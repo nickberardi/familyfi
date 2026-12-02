@@ -99,8 +99,13 @@ describe("POST /api/v1/settings/unifi/test", () => {
     expect(((await unsaved.json()) as { error: { code: string } }).error.code).toBe("unifi_invalid");
 
     await saveUnifiConnection({ apiKey: DEV_MOCK_API_KEY, baseUrl: DEV_MOCK_BASE_URL });
+    const named = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
+    expect(named.unifiSiteName).toBeTruthy();
+    await prisma().household.update({ where: { id: "default" }, data: { unifiSiteName: null } });
     const saved = await probe(auth, {});
     expect(saved.status).toBe(200);
+    // A test of the saved connection learns the site's name for Settings.
+    expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).unifiSiteName).toBe(named.unifiSiteName);
     expect(((await saved.json()) as { site: { id: string } }).site.id).toBe(DEV_MOCK_SITE_ID);
   });
 

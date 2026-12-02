@@ -238,7 +238,10 @@ describe("reconciler paths", () => {
       vi.spyOn(client, "updatePolicy").mockRejectedValueOnce(gatewayError(500, "PUT"));
       await runReconcileOnce();
 
-      expect((await lastRun()).status).toBe(ChangeStatus.partial);
+      const partial = await lastRun();
+      expect(partial.status).toBe(ChangeStatus.partial);
+      // Sync says it in plain words; the policy keeps the raw error for diagnosis.
+      expect(partial.error).toBe("Your gateway didn’t finish a change from FamilyFi. FamilyFi tries again on the next sync.");
       const failed = await prisma().rulePolicy.findUniqueOrThrow({ where: { id: policy.id } });
       expect(failed.lastError).toMatch(/500/);
       expect(failed.unifiPolicyId).toBe(policy.unifiPolicyId);

@@ -32,6 +32,12 @@ describe("settings copy", () => {
     expect(gatewayFacts(null).some((row) => row.mono)).toBe(false);
   });
 
+  it("names the site once FamilyFi has read its name, and shows its ID until then", () => {
+    const named = gatewayFacts({ ...unifi, siteName: "Home" }).find((row) => row.k === "Site");
+    expect(named).toEqual({ k: "Site", v: "Home" });
+    expect(gatewayFacts({ ...unifi, siteName: null }).find((row) => row.k === "Site")).toEqual({ k: "Site", v: "default", mono: true });
+  });
+
   it("describes family members without claiming kids can log in", () => {
     expect(householdMemberNote({ familyRole: "child", deviceCount: 2 })).toBe("Child · pause and bedtime · 2 devices");
     expect(

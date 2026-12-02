@@ -4529,6 +4529,9 @@ components:
         baseUrl: { type: [string, "null"] }
         consoleId: { type: [string, "null"] }
         siteId: { type: [string, "null"] }
+        siteName:
+          type: [string, "null"]
+          description: The site's name in UniFi, read when the connection is saved or tested; null until then. Servers before it leave it out.
         apiKeyMasked: { type: [string, "null"] }
         tlsInsecure: { type: boolean }
         manageAllNetworks: { type: boolean }

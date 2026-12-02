@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { UnifiConfigError, UnifiHttpError, UnifiTimeoutError } from "@/server/unifi/errors";
-import { explainUnifiFailure, MIN_UNIFI_NETWORK_VERSION, olderThanSupported, UnifiProbeError } from "@/server/unifi/explain";
+import { UnifiConfigError, UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "@/server/unifi/errors";
+import { explainSyncFailure, explainUnifiFailure, MIN_UNIFI_NETWORK_VERSION, olderThanSupported, UnifiProbeError } from "@/server/unifi/explain";
 import { UNIFI_API_VERSION } from "@/server/unifi/types";
 
 const home = { host: "192.168.1.1" };
@@ -72,5 +72,26 @@ describe("olderThanSupported", () => {
     expect(olderThanSupported("10.10.1")).toBe(false);
     expect(olderThanSupported("not a version")).toBe(false);
     expect(olderThanSupported(undefined)).toBe(false);
+  });
+});
+
+describe("explainSyncFailure", () => {
+  function networkFailure(code: string) {
+    const system = Object.assign(new Error(`connect ${code}`), { code });
+    return new UnifiNetworkError("UniFi GET /v1/sites failed: fetch failed", { cause: new TypeError("fetch failed", { cause: system }) });
+  }
+
+  it("says what a parent can do about UniFi's own failures, never the raw request", () => {
+    expect(explainSyncFailure(new UnifiHttpError(401, "GET", "/v1/sites", ""))).toMatch(/^UniFi stopped accepting FamilyFi’s API key\./);
+    expect(explainSyncFailure(networkFailure("EHOSTUNREACH"))).toMatch(/^FamilyFi can’t reach your gateway\./);
+    expect(explainSyncFailure(new UnifiTimeoutError("GET", "/v1/sites"))).toMatch(/^FamilyFi can’t reach your gateway\./);
+    expect(explainSyncFailure(networkFailure("SELF_SIGNED_CERT_IN_CHAIN"))).toMatch(/Allow self-signed TLS/);
+    const other = explainSyncFailure(new UnifiHttpError(500, "PUT", "/v1/sites/s/firewall/policies/p", "boom"));
+    expect(other).toBe("Your gateway didn’t finish a change from FamilyFi. FamilyFi tries again on the next sync.");
+  });
+
+  it("keeps FamilyFi's own messages as they are", () => {
+    expect(explainSyncFailure(new UnifiConfigError("No External/WAN zone."))).toBe("No External/WAN zone.");
+    expect(explainSyncFailure(new Error("Another sync took over."))).toBe("Another sync took over.");
   });
 });

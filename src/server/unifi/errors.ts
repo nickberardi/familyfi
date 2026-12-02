@@ -34,6 +34,14 @@ export class PreviousTargetError extends UnifiConfigError {
   }
 }
 
+/** A request that got no answer at all: the address refused it, couldn't be reached, or its certificate wasn't trusted. */
+export class UnifiNetworkError extends Error {
+  constructor(message: string, options: { cause: unknown }) {
+    super(message, options);
+    this.name = "UnifiNetworkError";
+  }
+}
+
 export class UnifiTimeoutError extends Error {
   constructor(method: string, path: string) {
     super(`UniFi ${method} ${path} timed out`);

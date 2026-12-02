@@ -83,7 +83,12 @@ export async function testStoredUnifiConnection() {
   if (!household.unifiKeyLastFour) {
     throw new UnifiConfigError("Save a UniFi API key first.");
   }
-  return probeWithClient(clientForHousehold(household), probeTarget({ baseUrl: household.unifiBaseUrl, consoleId: household.unifiConsoleId }), household.unifiSiteId ?? undefined);
+  const probed = await probeWithClient(clientForHousehold(household), probeTarget({ baseUrl: household.unifiBaseUrl, consoleId: household.unifiConsoleId }), household.unifiSiteId ?? undefined);
+  // A household saved before FamilyFi kept the site's name, or one renamed in UniFi since, learns it here.
+  if (household.unifiSiteName !== probed.site.name) {
+    await prisma().household.update({ where: { id: currentHouseholdId() }, data: { unifiSiteName: probed.site.name } });
+  }
+  return probed;
 }
 
 /**
@@ -212,6 +217,7 @@ async function switchUnifiTarget(
       unifiBaseUrl: input.baseUrl ?? null,
       unifiConsoleId: input.consoleId ?? null,
       unifiSiteId: probed.site.id,
+      unifiSiteName: probed.site.name,
       unifiTlsInsecure: input.tlsInsecure ?? false,
       unifiManageAllNetworks: scope.manageAllNetworks,
       unifiManagedNetworkIds: scope.managedNetworkIds,
@@ -278,6 +284,7 @@ export function publicUnifiSettings(
     unifiBaseUrl: string | null;
     unifiConsoleId: string | null;
     unifiSiteId: string | null;
+    unifiSiteName?: string | null;
     unifiKeyLastFour: string | null;
     unifiTlsInsecure: boolean;
     unifiManageAllNetworks: boolean;
@@ -293,6 +300,7 @@ export function publicUnifiSettings(
     baseUrl: household.unifiBaseUrl,
     consoleId: household.unifiConsoleId,
     siteId: household.unifiSiteId,
+    siteName: household.unifiSiteName ?? null,
     apiKeyMasked: household.unifiKeyLastFour ? `••••${household.unifiKeyLastFour}` : null,
     tlsInsecure: household.unifiTlsInsecure,
     manageAllNetworks: household.unifiManageAllNetworks,
