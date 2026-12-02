@@ -258,11 +258,11 @@ administrator's devices and FamilyFi Me, never an agent, and `GET /settings/hous
 offers as a starting point until an area is saved. The official Network API has no location, so each
 Checkup reads it best effort, read only: first from the console's older API (`GET
 /proxy/network/api/stat/sites`, `location_lat` and `location_lng`, with the same key), then, when
-FamilyFi is connected with a UniFi cloud key and console ID, from Ubiquiti's Site Manager API (`GET
+FamilyFi is connected with Cloud console ID (a Site Manager API key and console ID), from Ubiquiti's Site Manager API (`GET
 https://api.ui.com/v1/hosts/{consoleId}`, `data.reportedState.location` `{lat, long, radius}`). Current
 consoles (UniFi OS 6, Network 11.1) keep the map in UniFi OS's own settings and leave the older API's
 site list without a place, so with a local key it is usually left out and the area is typed in; House
-area says a cloud key fills it in. Its size is the console's accuracy or radius when that lies within
+area says Cloud console ID fills it in. Its size is the console's accuracy or radius when that lies within
 100 to 5000 m, else 200.
 
 A device keeps one pairing per house (`src/lib/companion-houses.ts`): the first house keeps the
