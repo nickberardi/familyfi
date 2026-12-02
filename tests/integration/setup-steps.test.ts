@@ -71,6 +71,9 @@ describe("Setup's steps", () => {
     // A guest's phone arrives: Devices says so, Setup doesn't come back for it.
     await seedDevice({ mac: universal("02") });
     expect(states(await setup(auth)).devices).toBe("done");
+    await prisma().household.update({ where: { id: "default" }, data: { setupSteps: { devices: "done" } } });
+    // Nor does it hold back private addresses, which only family members' devices decide.
+    expect(states(await setup(auth)).privateAddresses).toBe("done");
     expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).setupSteps).toMatchObject({ devices: "done" });
   });
 
@@ -95,6 +98,11 @@ describe("Setup's steps", () => {
     const saved = (await both.json()).household;
     expect(saved.displayName).toBe("The Smiths");
     expect(states(saved.setup).phone).toBe("skipped");
+
+    // A request refused for another field records no skip.
+    const bad = await put(auth, { skipSetupStep: "protection", timezone: "Not/AZone" });
+    expect(bad.status).toBe(400);
+    expect(states(await setup(auth)).protection).toBe("todo");
 
     for (const id of ["devices", "timezone", "made-up"]) {
       const refused = await put(auth, { skipSetupStep: id });

@@ -83,18 +83,18 @@ export async function updateHouseholdSettings(input: {
   /** One of Setup's steps the household skips (src/lib/setup-steps.ts). */
   skipSetupStep?: string;
 }) {
-  if (input.skipSetupStep !== undefined) {
-    await skipSetupStep(input.skipSetupStep);
-    // A skip alone changes nothing on the gateway; its change is the household's, as every write here has one.
-    if (Object.entries(input).every(([key, value]) => key === "skipSetupStep" || value === undefined)) {
-      return { household: await publicHousehold(await loadHousehold()), change: await enqueueChange("household") };
-    }
-  }
   if (input.timezone) {
     try {
       new Intl.DateTimeFormat("en-US", { timeZone: input.timezone });
     } catch {
       throw new ApiError(400, "invalid_timezone", "Use an IANA timezone name.");
+    }
+  }
+  if (input.skipSetupStep !== undefined) {
+    await skipSetupStep(input.skipSetupStep);
+    // A skip alone changes nothing on the gateway; its change is the household's, as every write here has one.
+    if (Object.entries(input).every(([key, value]) => key === "skipSetupStep" || value === undefined)) {
+      return { household: await publicHousehold(await loadHousehold()), change: await enqueueChange("household") };
     }
   }
   const data = {

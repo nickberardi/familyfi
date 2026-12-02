@@ -45,7 +45,10 @@ describe("setup steps", () => {
   });
 
   it("waits on an Unassigned device on a watched network, and not on one elsewhere or FamilyFi's own computer", () => {
-    expect(liveSetupDone({ ...done, devices: [...done.devices, device(universal("77"), null)] }).devices).toBe(false);
+    const guest = liveSetupDone({ ...done, devices: [...done.devices, device(universal("77"), null)] });
+    expect(guest.devices).toBe(false);
+    // Private addresses don't wait on it: the family's own devices are in their groups.
+    expect(guest.privateAddresses).toBe(true);
     expect(liveSetupDone({ ...done, devices: [...done.devices, device(universal("77"), null, { inScope: false })] }).devices).toBe(true);
     expect(liveSetupDone({ ...done, devices: [...done.devices, device(universal("77"), null, { runsFamilyFi: true })] }).devices).toBe(true);
   });

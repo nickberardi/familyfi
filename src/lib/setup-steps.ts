@@ -52,13 +52,15 @@ export function liveSetupDone(input: SetupInputs): Record<SetupStepId, boolean |
   const consoleZone = input.household.consoleTimezone;
   const inScope = input.devices.filter((device) => device.inScope && !device.runsFamilyFi);
   // A household no device is in a group yet hasn't put its devices anywhere, even before sync finds one.
-  const devices = inScope.some((device) => device.assignment === "assigned") && unassignedBadgeCount(input.devices) === 0;
+  const anyAssigned = inScope.some((device) => device.assignment === "assigned");
+  const devices = anyAssigned && unassignedBadgeCount(input.devices) === 0;
   const protection = recommendedRules(input.rules as Rule[]);
   return {
     timezone: consoleZone ? input.household.timezone === consoleZone : null,
     devices,
-    // Only once devices are in groups: before then no family member has one to check.
-    privateAddresses: devices && familyPrivateDevices(input.devices, input.groups).length === 0,
+    // Only once a device is in a group: before then no family member has one to check. A guest's phone
+    // waiting in Unassigned doesn't hold it back.
+    privateAddresses: anyAssigned && familyPrivateDevices(input.devices, input.groups).length === 0,
     protection: protection.length > 0 && protection.every((rule) => rule.enabled),
     logins: input.accounts.some((account) => account.kind === "personal" && account.isAdmin),
     phone: input.appPaired ?? null,

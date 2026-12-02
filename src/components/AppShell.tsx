@@ -164,6 +164,7 @@ function NavGroups({
   // Arriving on a page opens its section. An effect rather than render, since it writes storage the
   // other list (rail or drawer) also reads.
   useEffect(() => {
+    // Setup counted as shown, so being on it opens Household even once its last step is done.
     const current = NAV.find((group) => navItems(group.title, { setupSteps: 1 }).some((item) => isActive(pathname, item.href)));
     const titles = parseCollapsed(readCollapsed());
     if (current && titles.includes(current.title)) {
