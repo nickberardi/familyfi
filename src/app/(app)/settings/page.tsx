@@ -265,7 +265,7 @@ function Settings() {
                       </select>
                       {siteId !== (unifi?.siteId ?? "") ? (
                         <span className="mt-1 block font-normal">
-                          FamilyFi switches sites when you paste your API key below and select Save and test.
+                          FamilyFi switches sites when you paste your API key under UniFi API key and select Save and test.
                         </span>
                       ) : null}
                     </label>
