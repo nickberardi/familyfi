@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { SETUP_COPY as COPY, SKIPPABLE_SETUP_STEPS, type SetupStepId, type SetupStepState, type SetupStepView } from "@/lib/setup-steps";
 
@@ -9,6 +9,9 @@ import { Alert } from "./Alert";
 import { Button } from "./Button";
 import { CardHead, Fold, Row } from "./CheckupContent";
 import { useUI } from "./UIContext";
+
+/** A phone's controls are 44pt tall; the web's anchor and `md` button are their own targets. */
+const PHONE = Platform.OS !== "web";
 
 export type SetupRow = { id: SetupStepId; state: SetupStepState; view: SetupStepView };
 
@@ -53,7 +56,7 @@ export function SetupCard({
               {"save" in view.action ? (
                 <Button
                   label={view.action.label}
-                  size="md"
+                  size={PHONE ? "lg" : "md"}
                   busy={saving}
                   disabled={disabled}
                   onPress={() => "save" in view.action && onSave(view.action.save)}
@@ -65,9 +68,15 @@ export function SetupCard({
                 </ui.Link>
               )}
               {SKIPPABLE_SETUP_STEPS.includes(id) ? (
-                <Pressable role="button" aria-disabled={disabled} disabled={disabled} onPress={() => onSkip(id)} accessibilityLabel={`${COPY.skip}: ${view.title}`} testID={`setup-skip-${id}`}>
-                  <Text style={[styles.action, styles.target, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{COPY.skip}</Text>
-                </Pressable>
+                <Button
+                  kind="quiet"
+                  size={PHONE ? "lg" : "md"}
+                  label={COPY.skip}
+                  accessibilityLabel={`${COPY.skip}: ${view.title}`}
+                  disabled={disabled}
+                  onPress={() => onSkip(id)}
+                  testID={`setup-skip-${id}`}
+                />
               ) : null}
             </View>
           </View>
@@ -106,8 +115,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, lineHeight: 22, fontWeight: "600" },
   body: { fontSize: 14, lineHeight: 20 },
   action: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
-  // A 44pt touch target on a phone without moving the text: the web's anchor is its own box.
-  target: { paddingVertical: 4 },
+  // A link's 44pt touch target on a phone (21 of text and 23 of padding); the web's anchor is its own box.
+  target: PHONE ? { paddingVertical: 11.5 } : {},
   actions: { marginTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 4 },
   doneList: { gap: 4, paddingHorizontal: 16, paddingBottom: 12 },
 });

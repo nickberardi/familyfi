@@ -55,8 +55,9 @@ test("sign-in and household pages", async ({ page }) => {
   await page.unroute("**/api/v1/auth/login");
   await page.getByLabel("Password").fill(password!);
   await page.getByLabel("Password").press("Enter");
-  await expect(page).toHaveURL(/\/family/);
-  await expect(page.getByRole("heading", { name: "Family" })).toBeVisible();
+  // The seed household has Setup steps left (no FamilyFi app is paired), so FamilyFi opens on Setup.
+  await expect(page).toHaveURL(/\/finish-setup/);
+  await expect(page.getByRole("heading", { name: "Setup" })).toBeVisible();
 
   for (const path of ["/things", "/rules", "/devices", "/sync", "/settings", "/diagnostics", "/reference"]) {
     await page.goto(path);

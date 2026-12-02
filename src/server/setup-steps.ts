@@ -27,9 +27,8 @@ export async function householdSetup(household: Pick<Household, "timezone" | "co
   const live = open.length ? await liveDone(household) : null;
   const newly = open.filter((id) => live?.[id] === true);
   if (newly.length) {
-    const next = { ...stored, ...Object.fromEntries(newly.map((id) => [id, "done"])) };
-    await prisma().household.update({ where: { id: currentHouseholdId() }, data: { setupSteps: next as Prisma.InputJsonValue } });
-    Object.assign(stored, next);
+    // Merged in the database, under what is there, so a skip recorded meanwhile is never lost.
+    Object.assign(stored, await recordSteps(Object.fromEntries(newly.map((id) => [id, "done"]))));
   }
   return {
     steps: SETUP_STEP_IDS.flatMap((id): HouseholdSetup["steps"] => {
@@ -53,13 +52,22 @@ async function liveDone(household: Pick<Household, "timezone" | "consoleTimezone
 }
 
 /** Skips one of the steps a household may skip, recording it as skipped; a step already done stays done. */
-export async function skipSetupStep(id: string, household: Pick<Household, "setupSteps">): Promise<void> {
+export async function skipSetupStep(id: string): Promise<void> {
   if (!isSetupStepId(id) || !SKIPPABLE_SETUP_STEPS.includes(id as SetupStepId)) {
     throw new ApiError(400, "invalid_setup_step", "That setup step can't be skipped.");
   }
-  const stored = recorded(household);
-  if (stored[id]) return;
-  await prisma().household.update({ where: { id: currentHouseholdId() }, data: { setupSteps: { ...stored, [id]: "skipped" } as Prisma.InputJsonValue } });
+  await recordSteps({ [id]: "skipped" });
+}
+
+/**
+ * Records steps the household has not recorded yet, in one statement: what is recorded already wins,
+ * so a step stays as it was first recorded whatever reads and skips run at once. Returns the record.
+ */
+async function recordSteps(steps: Recorded): Promise<Recorded> {
+  const rows = await prisma().$queryRaw<{ setupSteps: unknown }[]>`
+    UPDATE "Household" SET "setupSteps" = ${JSON.stringify(steps)}::jsonb || "setupSteps"
+    WHERE "id" = ${currentHouseholdId()} RETURNING "setupSteps"`;
+  return recorded({ setupSteps: (rows[0]?.setupSteps ?? {}) as Prisma.JsonValue });
 }
 
 /** Where a signed-in visitor to FamilyFi's front door goes: Setup while it has steps left, else Family. */

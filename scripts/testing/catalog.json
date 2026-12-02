@@ -1576,6 +1576,12 @@
         "settings",
         "devices"
       ]
+    },
+    "tests/browser/setup-steps.spec.ts": {
+      "categories": [
+        "navigation",
+        "settings"
+      ]
     }
   }
 }

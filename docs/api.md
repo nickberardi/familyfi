@@ -768,4 +768,7 @@ zone unread) is left off until it can. `PUT /settings/household` with `skipSetup
 the optional steps (`privateAddresses`, `protection`, `logins`, `phone`); any other id answers 400
 `invalid_setup_step`. While any step is `todo`, Setup leads the navigation and `/` opens on it; a step
 a newer server adds is missing from the record, so Setup comes back with only that step. Clients
-leave out an id they don't know. Nothing here reaches the gateway, and the demo has no Setup.
+leave out an id they don't know. A skip writes nothing to the gateway, though like every household
+write it answers with a `change`; it combines with the other household fields in one PUT. The demo has
+no Setup, and a household export doesn't carry the record, so after an import each step is read
+again and the skipped ones come back.

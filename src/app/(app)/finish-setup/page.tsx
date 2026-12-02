@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAppData } from "@/components/AppDataProvider";
 import { PageHeader } from "@/components/PageHeader";
+import { EDITOR_PAGE } from "@/components/ui/BackLink";
 import { saveTimezone, skipSetupStep } from "@/lib/settings-writes";
 import { SETUP_COPY as COPY, setupRows, setupStepsLeft } from "@/lib/setup-steps";
 import { SetupCard, SetupDone } from "@/ui/SetupContent";
@@ -22,8 +23,8 @@ export default function FinishSetupPage() {
   return (
     <>
       <PageHeader title={COPY.title} sub={COPY.sub} />
-      <div className="flex max-w-[760px] flex-col gap-4 p-4 md:p-6">
-        {household && left === 0 ? <SetupDone onOpenFamily={() => router.push("/family")} /> : null}
+      <div className={EDITOR_PAGE}>
+        {rows.length && left === 0 ? <SetupDone onOpenFamily={() => router.push("/family")} /> : null}
         {rows.length ? (
           <SetupCard
             rows={rows}
