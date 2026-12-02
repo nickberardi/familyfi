@@ -1,5 +1,5 @@
 import { resolveIntegrationBase } from "./base-url";
-import { UnifiHttpError, UnifiTimeoutError } from "./errors";
+import { UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "./errors";
 import { collectPages } from "./paginate";
 import { recordUnifiRequest } from "./request-meter";
 import { UNIFI_PAGE_LIMIT } from "./types";
@@ -227,7 +227,7 @@ export class HttpUnifiClient implements UnifiClient {
         throw new UnifiTimeoutError(method, path);
       }
       if (error instanceof Error && error.cause) {
-        throw new Error(`UniFi ${method} ${path} failed: ${error.message} (${String(error.cause)})`, { cause: error });
+        throw new UnifiNetworkError(`UniFi ${method} ${path} failed: ${error.message} (${String(error.cause)})`, { cause: error });
       }
       throw error;
     } finally {
