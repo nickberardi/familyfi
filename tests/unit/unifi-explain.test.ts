@@ -91,6 +91,23 @@ describe("explainSyncFailure", () => {
     expect(other).toBe(SYNC_FAILURE.gatewayError);
   });
 
+  it("keeps UniFi's own words for a refusal whose cause it can't name", () => {
+    for (const status of [400, 404, 409]) {
+      const refused = new UnifiHttpError(status, "POST", "/v1/sites/s/firewall/policies", "bad");
+      expect(explainSyncFailure(refused)).toBe(refused.message);
+      expect(explainSyncFailure(refused)).toMatch(new RegExp(`HTTP ${status}`));
+    }
+  });
+
+  it("words a console reached through UniFi's cloud for the cloud, never the home network or its certificate", () => {
+    for (const error of [networkFailure("EHOSTUNREACH"), networkFailure("SELF_SIGNED_CERT_IN_CHAIN"), new UnifiTimeoutError("GET", "/v1/sites")]) {
+      expect(explainSyncFailure(error, true)).toBe(SYNC_FAILURE.cloudUnreachable);
+    }
+    expect(explainSyncFailure(new UnifiHttpError(401, "GET", "/v1/sites", ""), true)).toBe(SYNC_FAILURE.keyRejected);
+    const connector = new UnifiHttpError(502, "GET", "/v1/sites", "console offline");
+    expect(explainSyncFailure(connector, true)).toBe(connector.message);
+  });
+
   it("keeps FamilyFi's own messages as they are", () => {
     expect(explainSyncFailure(new UnifiConfigError("No External/WAN zone."))).toBe("No External/WAN zone.");
     expect(explainSyncFailure(new Error("Another sync took over."))).toBe("Another sync took over.");
