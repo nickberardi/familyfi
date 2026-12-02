@@ -164,16 +164,18 @@ export function createLookupPublisher(options: LookupPublisherOptions = {}) {
 
 export type LookupPublisher = ReturnType<typeof createLookupPublisher>;
 
-let publisher: LookupPublisher | null = null;
+// Next.js bundles instrumentation (which starts the publisher at boot) and route handlers (which
+// wake it when routes change) separately: one publisher per process, or a change waits for the hourly pass.
+const processState = globalThis as typeof globalThis & { familyfiLookupPublisher?: LookupPublisher | null };
 
 /** The process's publisher. */
 export function lookupPublisher(): LookupPublisher {
-  publisher ??= createLookupPublisher();
-  return publisher;
+  processState.familyfiLookupPublisher ??= createLookupPublisher();
+  return processState.familyfiLookupPublisher;
 }
 
 export function setLookupPublisherForTests(next: LookupPublisher | null) {
-  publisher = next;
+  processState.familyfiLookupPublisher = next;
 }
 
 /**
