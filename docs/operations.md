@@ -53,9 +53,9 @@ one route at a time, and turns every other route off:
 | --- | --- | --- |
 | **Off** | — | none: devices reach home and pair only on home Wi-Fi, over the home route |
 | **Quick tunnel** | FamilyFi (`cloudflared`) | a `…trycloudflare.com` address that changes on restart |
-| **Tailscale** | you (a Tailscale Serve sidecar) | `https://…ts.net`, trusted |
 | **Cloudflare → Automatic** | FamilyFi (`cloudflared`) | `https://<your hostname>` on your Cloudflare domain |
 | **Cloudflare → Advanced** | you (a `cloudflared` sidecar) | `https://<your hostname>`, trusted, optionally behind Cloudflare Access |
+| **Tailscale** | you (a Tailscale Serve sidecar) | `https://…ts.net`, trusted |
 | **My domain** | you (VPN or reverse proxy) | your HTTPS address, trusted or pinned |
 
 Switching is one step and can be done any time. Routes you have saved stay saved, so switching back
@@ -138,10 +138,11 @@ device credential is checked before the password, so the internet cannot test pa
 A quick tunnel's address changes whenever FamilyFi restarts, and automatic updates restart it
 weekly by default. Phones find the new address through [FamilyFi's lookup service](#finding-home-through-familyfi),
 or over the home route the next time they open FamilyFi on home Wi-Fi; with neither they must be
-re-paired from Pair Device. The app's offline screen says so. Cloudflare
-offers quick tunnels for testing, with no uptime guarantee and a 200-request concurrency limit. For
-a permanent address, use **Cloudflare → Automatic** or **Tailscale**, or **My domain** for a VPN or
-reverse proxy you already run.
+re-paired from Pair Device. The app's offline screen says so. Because phones
+follow the address, Quick tunnel is where a household without a domain on Cloudflare starts. Cloudflare
+gives quick tunnels no uptime guarantee and a 200-request concurrency limit. For an address that never
+changes, use **Cloudflare → Automatic**, or **Tailscale** or **My domain** for a VPN or reverse proxy
+you already run.
 
 ### Cloudflare Tunnel on your own domain (Automatic)
 
