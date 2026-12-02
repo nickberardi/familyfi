@@ -28,7 +28,9 @@ export type UnifiClient = {
   listSites(): Promise<SiteOverview[]>;
   /**
    * Where the console's map puts the site, read only and best effort: null when the console has none
-   * set, or doesn't answer the older API with this key. Never throws.
+   * set, or this key can't read it. Never throws. A local key reads only the older Network API's site
+   * list, which current consoles leave without a place (UniFi OS keeps it, out of a local key's reach);
+   * a cloud key also reads the console's host record from Ubiquiti's Site Manager API.
    */
   getSiteLocation(siteId: string): Promise<SiteLocation | null>;
   listNetworks(siteId: string): Promise<NetworkOverview[]>;
@@ -82,12 +84,14 @@ function withQuery(path: string, query: Record<string, string | number | undefin
 export class HttpUnifiClient implements UnifiClient {
   readonly baseUrl: string;
   private readonly apiKey: string;
+  private readonly consoleId: string | undefined;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: HttpUnifiClientOptions) {
     this.baseUrl = resolveIntegrationBase({ baseUrl: options.baseUrl, consoleId: options.consoleId });
     this.apiKey = options.apiKey;
+    this.consoleId = options.consoleId?.trim() || undefined;
     this.timeoutMs = options.timeoutMs ?? 15_000;
     this.fetchImpl = options.fetchImpl ?? (options.tlsInsecure ? insecureFetch : fetch);
   }
@@ -107,8 +111,13 @@ export class HttpUnifiClient implements UnifiClient {
       // The older Network API sits beside the official one on the same console, local or through the
       // cloud connector: `/proxy/network/api` for `/proxy/network/integration`.
       const legacy = this.baseUrl.replace(/\/integration$/, "/api");
-      const listed = await this.request<{ data?: unknown }>("GET", "/stat/sites", undefined, legacy);
-      return siteLocationOf(listed, site.internalReference);
+      const listed = await this.request<{ data?: unknown }>("GET", "/stat/sites", undefined, legacy).catch(() => null);
+      const fromSite = siteLocationOf(listed, site.internalReference);
+      if (fromSite || !this.consoleId) return fromSite;
+      // UniFi OS keeps the place now ("Edit Location on Map" in the console's settings), which only
+      // Ubiquiti's cloud shows a key: the host record's reported state, beside the connector.
+      const host = await this.request<unknown>("GET", `/v1/hosts/${encodeURIComponent(this.consoleId)}`, undefined, SITE_MANAGER_BASE);
+      return hostLocationOf(host);
     } catch {
       return null;
     }
@@ -255,6 +264,22 @@ export function siteLocationOf(listed: unknown, siteName: string): SiteLocation 
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || (latitude === 0 && longitude === 0)) return null;
   const accuracy = Number(site.location_accuracy);
   return { latitude, longitude, accuracyMeters: Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 0 };
+}
+
+/** Ubiquiti's Site Manager API, which a cloud key reaches; the connector to a console sits under it. */
+const SITE_MANAGER_BASE = "https://api.ui.com";
+
+/**
+ * The console's map location from a Site Manager host record (`{data: {reportedState: {location:
+ * {lat, long, radius}}}}`, as UniFi OS reports it); null when it isn't there or isn't a real place.
+ * The radius is taken as metres, as the console's map draws it.
+ */
+export function hostLocationOf(host: unknown): SiteLocation | null {
+  const data = (host as { data?: unknown } | null)?.data;
+  const reported = (data as { reportedState?: unknown } | null | undefined)?.reportedState;
+  const location = (reported as { location?: unknown } | null | undefined)?.location as Record<string, unknown> | null | undefined;
+  if (!location || typeof location !== "object") return null;
+  return siteLocationOf({ data: [{ name: "host", location_lat: location.lat, location_lng: location.long, location_accuracy: location.radius }] }, "host");
 }
 
 // One agent for the process, so requests reuse kept-alive connections instead of making the

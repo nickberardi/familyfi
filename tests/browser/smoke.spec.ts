@@ -1477,8 +1477,12 @@ test("Settings sets and clears the house area", { tag: "@desktop" }, async ({ pa
   await expect(card).toContainText("Not set");
   await expect(card.getByTestId("settings-house-wifi")).toContainText("Wi-Fi here");
   const place = card.getByRole("textbox", { name: "Location" });
+  // While the console's place is offered, nothing more is said; once it isn't, a local key's card
+  // says a cloud key fills it in, or to type it.
+  await expect(card.getByTestId("settings-house-cloud-key")).toHaveCount(0);
   await place.fill("38.8977");
   await expect(card).toContainText("Enter latitude and longitude");
+  await expect(card.getByTestId("settings-house-cloud-key")).toContainText("UniFi cloud API key");
   await expect(card.getByTestId("settings-house-save")).toHaveAttribute("aria-disabled", "true");
   await place.fill("38.8977° N, 77.0365° W");
   await card.getByRole("combobox", { name: "How far it reaches" }).selectOption("500");

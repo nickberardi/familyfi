@@ -4,12 +4,16 @@
  */
 import { describe, expect, it } from "vitest";
 import { consoleArea, consoleHouseArea } from "@/lib/house-area";
-import { HttpUnifiClient, siteLocationOf } from "@/server/unifi/client";
+import { HttpUnifiClient, hostLocationOf, siteLocationOf } from "@/server/unifi/client";
 
 const SITES = { data: [{ id: "s1", name: "Home", internalReference: "default" }], count: 1, totalCount: 1, offset: 0, limit: 200 };
 const LEGACY = { meta: { rc: "ok" }, data: [{ name: "other", location_lat: 1, location_lng: 2 }, { name: "default", location_lat: 38.8977, location_lng: -77.0365, location_accuracy: 0 }] };
 
-function client(legacy: () => Response, where: { baseUrl?: string; consoleId?: string } = { baseUrl: "https://192.168.0.1/proxy/network/integration" }) {
+function client(
+  legacy: () => Response,
+  where: { baseUrl?: string; consoleId?: string } = { baseUrl: "https://192.168.0.1/proxy/network/integration" },
+  host: () => Response = () => new Response("Not found", { status: 404 }),
+) {
   const urls: string[] = [];
   const methods: string[] = [];
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -17,6 +21,7 @@ function client(legacy: () => Response, where: { baseUrl?: string; consoleId?: s
     urls.push(url);
     methods.push(init?.method ?? "GET");
     if (url.includes("/v1/sites")) return Response.json(SITES);
+    if (url.startsWith("https://api.ui.com/v1/hosts/")) return host();
     return legacy();
   }) as typeof fetch;
   return { client: new HttpUnifiClient({ apiKey: "secret-key", ...where, fetchImpl }), urls, methods };
@@ -34,6 +39,30 @@ describe("the console's map location", () => {
     const { client: unifi, urls } = client(() => Response.json(LEGACY), { consoleId: "abc" });
     expect(await unifi.getSiteLocation("s1")).not.toBeNull();
     expect(urls.at(-1)).toBe("https://api.ui.com/v1/connector/consoles/abc/proxy/network/api/stat/sites");
+  });
+
+  it("with a cloud key, reads the console's host record when the site list has no place", async () => {
+    const host = { data: { id: "abc", reportedState: { location: { lat: 41.88, long: -87.63, radius: 200, text: "" }, timezone: "America/Chicago" } } };
+    const { client: unifi, urls, methods } = client(() => Response.json({ data: [{ name: "default" }] }), { consoleId: "abc" }, () => Response.json(host));
+    expect(await unifi.getSiteLocation("s1")).toEqual({ latitude: 41.88, longitude: -87.63, accuracyMeters: 200 });
+    expect(urls.at(-1)).toBe("https://api.ui.com/v1/hosts/abc");
+    expect(methods.every((method) => method === "GET")).toBe(true);
+  });
+
+  it("with a local key, never asks the cloud", async () => {
+    const { client: unifi, urls } = client(() => Response.json({ data: [{ name: "default" }] }));
+    expect(await unifi.getSiteLocation("s1")).toBeNull();
+    expect(urls.some((url) => url.includes("api.ui.com"))).toBe(false);
+  });
+
+  it("takes only a real place from a host record", () => {
+    const at = (location: unknown) => hostLocationOf({ data: { reportedState: { location } } });
+    expect(at({ lat: 51.5, long: -0.12, radius: 350 })).toEqual({ latitude: 51.5, longitude: -0.12, accuracyMeters: 350 });
+    expect(at({ lat: 0, long: 0, radius: 200 })).toBeNull();
+    expect(at(null)).toBeNull();
+    expect(at("here")).toBeNull();
+    expect(hostLocationOf({ data: {} })).toBeNull();
+    expect(hostLocationOf(null)).toBeNull();
   });
 
   it("is no offer when the console refuses, answers something else, or the site is unknown", async () => {
