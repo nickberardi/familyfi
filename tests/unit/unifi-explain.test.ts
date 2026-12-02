@@ -85,7 +85,7 @@ describe("explainSyncFailure", () => {
   it("says what a parent can do about UniFi's own failures, never the raw request", () => {
     expect(explainSyncFailure(new UnifiHttpError(401, "GET", "/v1/sites", ""))).toMatch(/^UniFi stopped accepting FamilyFi’s API key\./);
     expect(explainSyncFailure(networkFailure("EHOSTUNREACH"))).toMatch(/^FamilyFi can’t reach your gateway\./);
-    expect(explainSyncFailure(new UnifiTimeoutError("GET", "/v1/sites"))).toMatch(/^FamilyFi can’t reach your gateway\./);
+    expect(explainSyncFailure(new UnifiTimeoutError("GET", "/v1/sites"))).toBe(SYNC_FAILURE.timedOut);
     expect(explainSyncFailure(networkFailure("SELF_SIGNED_CERT_IN_CHAIN"))).toMatch(/Allow self-signed TLS/);
     const other = explainSyncFailure(new UnifiHttpError(500, "PUT", "/v1/sites/s/firewall/policies/p", "boom"));
     expect(other).toBe(SYNC_FAILURE.gatewayError);

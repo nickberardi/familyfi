@@ -129,7 +129,8 @@ export function explainSyncFailure(error: unknown): string {
     if (KEY_REJECTED.has(error.status)) return SYNC_FAILURE.keyRejected;
     return SYNC_FAILURE.gatewayError;
   }
-  if (error instanceof UnifiTimeoutError || error instanceof UnifiNetworkError) {
+  if (error instanceof UnifiTimeoutError) return SYNC_FAILURE.timedOut;
+  if (error instanceof UnifiNetworkError) {
     const codes = causeCodes(error);
     if (codes.some((code) => UNTRUSTED_CERTIFICATE.has(code))) return SYNC_FAILURE.untrustedCertificate;
     return SYNC_FAILURE.unreachable;

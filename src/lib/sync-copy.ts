@@ -240,6 +240,7 @@ export const SYNC_FAILURE = {
     "UniFi stopped accepting FamilyFi’s API key. Create a new one in UniFi Network under Settings › Control Plane › Integrations, then paste it on Settings › Gateway.",
   untrustedCertificate: "FamilyFi doesn’t trust your gateway’s certificate. Turn on Allow self-signed TLS in Settings › Gateway.",
   unreachable: "FamilyFi can’t reach your gateway. Check that it’s on, and that the computer running FamilyFi is on your home network.",
+  timedOut: "Your gateway didn’t answer FamilyFi in time. Check that it’s on and not overloaded.",
   gatewayError: "UniFi Network on your gateway ran into a problem during a sync. FamilyFi tries again on the next sync.",
 } as const;
 
@@ -276,7 +277,15 @@ export function syncProblem(sync: Pick<SyncStatus, "lastRun" | "connectionStatus
       fix: `${retry} If it keeps happening, check that the gateway is on, and that the computer running FamilyFi is on your home network.`,
     };
   }
-  if (error && /\btimed out$/.test(error)) {
+  if (error === SYNC_FAILURE.gatewayError) {
+    return {
+      title: "UniFi ran into a problem",
+      message: "The gateway answered FamilyFi with an error, so this sync stopped. Your rules already on the gateway keep working.",
+      detail,
+      fix: `${retry} If it keeps happening, check that UniFi Network is running and up to date in the UniFi app.`,
+    };
+  }
+  if (error === SYNC_FAILURE.timedOut || (error && /\btimed out$/.test(error))) {
     return {
       title: "UniFi isn't answering",
       message: "The gateway didn't answer FamilyFi in time, so this sync stopped. Your rules already on the gateway keep working.",
