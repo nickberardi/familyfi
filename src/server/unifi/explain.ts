@@ -56,14 +56,11 @@ const UNTRUSTED_CERTIFICATE = new Set([
   "CERT_HAS_EXPIRED",
 ]);
 
-<<<<<<< HEAD
 /** UniFi's cloud answers 403 "host not found" for a console ID it doesn't know, which is not the key's fault. */
 function consoleNotFound(error: UnifiHttpError): boolean {
   return error.status === 403 && /host not found/i.test(error.body);
 }
 
-=======
->>>>>>> f918fc887f8d414290eb3a1cbc5343950f2902d3
 /** The system error codes along an error's causes, outermost first. */
 function causeCodes(error: unknown): string[] {
   const codes: string[] = [];
@@ -96,12 +93,9 @@ function unreachable(target: ProbeTarget): string {
 export function explainUnifiFailure(error: unknown, target: ProbeTarget, version?: string): UnifiConfigError {
   if (error instanceof UnifiConfigError) return error;
   if (error instanceof UnifiHttpError) {
-<<<<<<< HEAD
     if ("cloud" in target && consoleNotFound(error)) {
       return new UnifiProbeError("UniFi’s cloud can’t find a console with that ID for this API key. Check the console ID.");
     }
-=======
->>>>>>> f918fc887f8d414290eb3a1cbc5343950f2902d3
     if (KEY_REJECTED.has(error.status)) {
       return new UnifiProbeError(
         "UniFi didn’t accept that API key. Check that you copied all of it, or create a new one in UniFi Network under Settings › Control Plane › Integrations.",
@@ -145,10 +139,7 @@ export function explainSyncFailure(error: unknown, cloud = false): string {
   const raw = error instanceof Error ? error.message : String(error);
   if (error instanceof UnifiConfigError) return raw;
   if (error instanceof UnifiHttpError) {
-<<<<<<< HEAD
     if (cloud && consoleNotFound(error)) return raw;
-=======
->>>>>>> f918fc887f8d414290eb3a1cbc5343950f2902d3
     if (KEY_REJECTED.has(error.status)) return SYNC_FAILURE.keyRejected;
     return error.status >= 500 && !cloud ? SYNC_FAILURE.gatewayError : raw;
   }
