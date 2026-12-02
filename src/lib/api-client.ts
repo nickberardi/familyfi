@@ -7,13 +7,17 @@
 /** Where an error points the person next (`error.link` in an API error): the link's words and its address, drawn under the message. */
 export type ErrorLink = { label: string; url: string };
 
-/** A response from the server with an error status; `code` is the API's `error.code`, `link` its `error.link`. */
+/** A UniFi site to choose from, when a gateway connection test needs one (`error.sites`). */
+export type SiteChoice = { id: string; name: string };
+
+/** A response from the server with an error status; `code` is the API's `error.code`, `link` its `error.link`, `sites` its `error.sites`. */
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
     readonly code?: string,
     readonly link?: ErrorLink,
+    readonly sites?: SiteChoice[],
   ) {
     super(message);
     this.name = "ApiError";
@@ -32,12 +36,21 @@ function httpsUrl(url: unknown): string | undefined {
 
 /** The error an API response body carries, read defensively: a `link` is kept only when its label is text and its url https. */
 export function apiErrorOf(body: unknown, status: number): ApiError {
-  const error = (body as { error?: { code?: unknown; message?: unknown; link?: { label?: unknown; url?: unknown } } } | null)?.error;
+  const error = (body as { error?: { code?: unknown; message?: unknown; link?: { label?: unknown; url?: unknown }; sites?: unknown } } | null)?.error;
   const message = typeof error?.message === "string" ? error.message : "Request failed.";
   const code = typeof error?.code === "string" ? error.code : undefined;
   const url = httpsUrl(error?.link?.url);
   const link = typeof error?.link?.label === "string" && url ? { label: error.link.label, url } : undefined;
-  return new ApiError(message, status, code, link);
+  return new ApiError(message, status, code, link, siteChoicesOf(error?.sites));
+}
+
+/** The sites an error offers, keeping only entries with a text id and name; none when it offers none. */
+function siteChoicesOf(value: unknown): SiteChoice[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const sites = value.flatMap((item: { id?: unknown; name?: unknown } | null) =>
+    typeof item?.id === "string" && typeof item.name === "string" ? [{ id: item.id, name: item.name }] : [],
+  );
+  return sites.length ? sites : undefined;
 }
 
 /** What a failed action shows: its message, and the error's link when it has one. */

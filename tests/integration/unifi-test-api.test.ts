@@ -4,12 +4,14 @@ import { POST as testConnection } from "@/app/api/v1/settings/unifi/test/route";
 import { prisma } from "@/server/db";
 import { saveUnifiConnection } from "@/server/unifi-settings";
 import {
+  getSharedDevMockClient,
   DEV_MOCK_API_KEY,
   DEV_MOCK_BASE_URL,
   DEV_MOCK_SITE_ID,
   resetDevMockClientForTests,
 } from "@/server/unifi/dev-mock";
 import { tryUnifiConnection, UnifiTestBody } from "@/server/unifi-settings";
+import { UNIFI_TEST_HELP } from "@/server/unifi/explain";
 import { answered } from "../helpers/answered";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
@@ -109,10 +111,36 @@ describe("POST /api/v1/settings/unifi/test", () => {
     expect(both.status).toBe(400);
   });
 
-  it("reports a console it cannot reach as a failed probe, not a server error", async () => {
+  it("reports a console it cannot reach as a failed probe in plain words, with the guide's help", async () => {
     delete process.env.FAMILYFI_MODE;
-    const response = await probe(auth, { apiKey: "not-a-real-key", baseUrl: "https://127.0.0.1:1/proxy/network/integration" });
+    const response = await probe(auth, { apiKey: "not-a-real-key", baseUrl: "https://127.0.0.1:65530/proxy/network/integration" });
     expect(response.status).toBe(400);
-    expect(((await response.json()) as { error: { code: string } }).error.code).toBe("unifi_invalid");
+    const { error } = (await response.json()) as { error: { code: string; message: string; link?: unknown; sites?: unknown } };
+    expect(error.code).toBe("unifi_invalid");
+    expect(error.message).toMatch(/^FamilyFi can’t reach a gateway at 127\.0\.0\.1:65530\./);
+    expect(error.link).toEqual(UNIFI_TEST_HELP);
+    expect(error.sites).toBeUndefined();
+  });
+
+  it("offers a console's sites by name when it has several and none is chosen, and tests the one chosen", async () => {
+    const mock = getSharedDevMockClient();
+    const cabin = { id: "44444444-4444-4444-8444-444444444444", internalReference: "cabin", name: "Cabin" };
+    mock.state.sites.push(cabin);
+    const home = mock.state.sites.find((site) => site.id === DEV_MOCK_SITE_ID)!;
+
+    const unchosen = await probe(auth, { apiKey: DEV_MOCK_API_KEY, baseUrl: DEV_MOCK_BASE_URL });
+    expect(unchosen.status).toBe(400);
+    const { error } = (await unchosen.json()) as { error: { code: string; message: string; sites?: unknown; link?: unknown } };
+    expect(error.code).toBe("unifi_invalid");
+    expect(error.message).toBe("Your gateway has more than one site. Choose the site your home uses.");
+    expect(error.sites).toEqual([{ id: home.id, name: home.name }, { id: cabin.id, name: cabin.name }]);
+    expect(error.link).toBeUndefined();
+
+    const gone = await probe(auth, { apiKey: DEV_MOCK_API_KEY, baseUrl: DEV_MOCK_BASE_URL, siteId: "not-a-site" });
+    expect(((await gone.json()) as { error: { message: string; sites?: unknown[] } }).error.sites).toHaveLength(2);
+
+    const chosen = await probe(auth, { apiKey: DEV_MOCK_API_KEY, baseUrl: DEV_MOCK_BASE_URL, siteId: DEV_MOCK_SITE_ID });
+    expect(chosen.status).toBe(200);
+    expect(((await chosen.json()) as { site: { id: string }; siteCount: number }).siteCount).toBe(2);
   });
 });

@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { UnifiConfigError, UnifiHttpError, UnifiTimeoutError } from "@/server/unifi/errors";
+import { explainUnifiFailure, MIN_UNIFI_NETWORK_VERSION, olderThanSupported, UnifiProbeError } from "@/server/unifi/explain";
+import { UNIFI_API_VERSION } from "@/server/unifi/types";
+
+const home = { host: "192.168.1.1" };
+
+/** A failed fetch as the UniFi client rethrows it: its message, then fetch's TypeError, then the system error. */
+function fetchFailure(code: string): Error {
+  const system = Object.assign(new Error(`connect ${code}`), { code });
+  const fetchError = new TypeError("fetch failed", { cause: system });
+  return new Error(`UniFi GET /v1/info failed: fetch failed (${String(system)})`, { cause: fetchError });
+}
+
+describe("explainUnifiFailure", () => {
+  it("says a key UniFi refused is the key, never the raw request", () => {
+    for (const status of [401, 403]) {
+      const explained = explainUnifiFailure(new UnifiHttpError(status, "GET", "/v1/sites", "Unauthorized"), home);
+      expect(explained).toBeInstanceOf(UnifiProbeError);
+      expect(explained.message).toMatch(/^UniFi didn’t accept that API key\./);
+      expect(explained.message).not.toMatch(/\/v1|HTTP/);
+    }
+  });
+
+  it("names the address it couldn’t reach, or UniFi’s cloud", () => {
+    for (const code of ["ECONNREFUSED", "EHOSTUNREACH", "ENOTFOUND", "UND_ERR_CONNECT_TIMEOUT"]) {
+      expect(explainUnifiFailure(fetchFailure(code), home).message).toMatch(/^FamilyFi can’t reach a gateway at 192\.168\.1\.1\./);
+    }
+    expect(explainUnifiFailure(new UnifiTimeoutError("GET", "/v1/info"), home).message).toMatch(/can’t reach a gateway at 192\.168\.1\.1/);
+    expect(explainUnifiFailure(fetchFailure("ECONNREFUSED"), { cloud: true }).message).toMatch(/through UniFi’s cloud/);
+  });
+
+  it("says when the gateway's certificate isn’t trusted", () => {
+    expect(explainUnifiFailure(fetchFailure("DEPTH_ZERO_SELF_SIGNED_CERT"), home).message).toMatch(/Allow self-signed TLS/);
+  });
+
+  it("explains a failure on an older UniFi Network as an update, and only a failure", () => {
+    const missing = new UnifiHttpError(404, "GET", "/v1/sites/s/firewall/policies", "");
+    const explained = explainUnifiFailure(missing, home, "10.0.162");
+    expect(explained.message).toBe(
+      `Your gateway runs UniFi Network 10.0.162. FamilyFi needs UniFi Network ${MIN_UNIFI_NETWORK_VERSION} or later. Update UniFi Network, then test again.`,
+    );
+    // A new enough console that fails is not told to update.
+    expect(explainUnifiFailure(missing, home, "10.6.106").message).not.toMatch(/Update UniFi Network/);
+  });
+
+  it("says when something else answers at the address", () => {
+    expect(explainUnifiFailure(new UnifiHttpError(404, "GET", "/v1/info", ""), home).message).toMatch(
+      /^Something answered at 192\.168\.1\.1, but not as UniFi Network does\./,
+    );
+  });
+
+  it("keeps any other UniFi error short, with its status for support", () => {
+    expect(explainUnifiFailure(new UnifiHttpError(500, "GET", "/v1/sites", "boom"), home, "10.6.106").message).toBe(
+      "UniFi Network couldn’t finish the test (error 500). Try again in a minute.",
+    );
+    expect(explainUnifiFailure(new Error("odd"), home).message).toBe("FamilyFi couldn’t finish the test. Try again in a minute.");
+  });
+
+  it("passes a message FamilyFi already wrote for a person through", () => {
+    const mine = new UnifiConfigError("Save a UniFi API key first.");
+    expect(explainUnifiFailure(mine, home)).toBe(mine);
+  });
+});
+
+describe("olderThanSupported", () => {
+  it("compares versions by number, and treats one it can’t read as new enough", () => {
+    expect(MIN_UNIFI_NETWORK_VERSION).toBe(UNIFI_API_VERSION);
+    expect(olderThanSupported("9.5.21")).toBe(true);
+    expect(olderThanSupported("10.4.9")).toBe(true);
+    expect(olderThanSupported("10.4.57")).toBe(false);
+    expect(olderThanSupported("10.10.1")).toBe(false);
+    expect(olderThanSupported("not a version")).toBe(false);
+    expect(olderThanSupported(undefined)).toBe(false);
+  });
+});

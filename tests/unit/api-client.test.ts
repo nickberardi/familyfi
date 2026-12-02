@@ -45,6 +45,16 @@ describe("API errors", () => {
     expect({ message: empty.message, code: empty.code }).toEqual({ message: "Request failed.", code: undefined });
   });
 
+  it("reads the sites a gateway test offers, keeping only entries with a text id and name", () => {
+    const error = apiErrorOf(
+      { error: { code: "unifi_invalid", message: "Choose a site.", sites: [{ id: "a", name: "Home" }, { id: 2, name: "Bad" }, null, { id: "b", name: "Cabin" }] } },
+      400,
+    );
+    expect(error.sites).toEqual([{ id: "a", name: "Home" }, { id: "b", name: "Cabin" }]);
+    expect(apiErrorOf({ error: { code: "x", message: "No.", sites: "a" } }, 400).sites).toBeUndefined();
+    expect(apiErrorOf({ error: { code: "x", message: "No.", sites: [] } }, 400).sites).toBeUndefined();
+  });
+
   it("turns a failure into what a card shows", () => {
     expect(errorNotice(apiErrorOf({ error: { code: "demo_locked", message: "Locked.", link } }, 403), "Failed.")).toEqual({ text: "Locked.", link });
     expect(errorNotice(new Error("Broke."), "Failed.")).toEqual({ text: "Broke." });

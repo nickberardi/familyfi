@@ -18,7 +18,7 @@ export async function answered(operation: `${Method} /api/v1/${string}`, work: (
   try {
     response = Response.json(await work(), { status });
   } catch (error) {
-    if (error instanceof ApiError) response = jsonError(error.status, error.code, error.message);
+    if (error instanceof ApiError) response = jsonError(error.status, error.code, error.message, error.extras);
     else if (error instanceof ResponseRefusal) response = error.response;
     else throw error;
   }

@@ -215,6 +215,8 @@ A create whose answer was lost (a timeout, a dropped connection, or a 5xx a prox
 
 `src/server/unifi` talks to the official Network Integration API (contract v10.4.57; live Network 10.6.106) with `X-API-KEY`. Pagination uses limit 200. Internet-block policies use firewall action `BLOCK` (live check: more effective than `REJECT` on this gateway). Policy enable/disable is PUT of the full write body. PATCH is logging-only. The client refuses PUT on policy ordering. `GET` ordering on this console requires `sourceFirewallZoneId`.
 
+The oldest UniFi Network FamilyFi states it supports is that contract's, 10.4.57 (`MIN_UNIFI_NETWORK_VERSION` in `src/server/unifi/explain.ts`); Ubiquiti's versioned API reference first lists the firewall policy endpoints in 10.1.84. FamilyFi never refuses a console by its version: a connection test reads the firewall policies along with the sites, zones and networks, and only when a step fails does the reported version explain it as an update to make (`explainUnifiFailure`, which also turns a refused key, an unreachable address or an untrusted certificate into a parent's words).
+
 Integration bases:
 
 - Local: `https://<console-ip>/proxy/network/integration` then `/v1/...`. A bare hostname is not an integration base.

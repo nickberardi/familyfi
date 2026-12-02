@@ -3,6 +3,8 @@
 import { FormEvent, Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, api, request } from "@/lib/api";
+import { errorNotice, type ErrorNotice, type SiteChoice } from "@/lib/api-client";
+import { ErrorNote } from "@/ui/ErrorNote";
 import { consoleHostFromBaseUrl, localIntegrationBaseFromHost } from "@/lib/unifi-host";
 import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
@@ -49,6 +51,9 @@ function Settings() {
   const [manageAll, setManageAll] = useState(false);
   const [managedIds, setManagedIds] = useState<string[]>([]);
   const [probe, setProbe] = useState("");
+  const [probeError, setProbeError] = useState<ErrorNotice | null>(null);
+  // The gateway's sites, once a test or save said there is more than one to choose from.
+  const [siteChoices, setSiteChoices] = useState<SiteChoice[] | null>(null);
   const [pasting, setPasting] = useState(false);
   // The old gateway couldn't be cleaned up: offer to save again forgetting it.
   const [offerForget, setOfferForget] = useState(false);
@@ -96,6 +101,7 @@ function Settings() {
   async function testConnection(event?: FormEvent) {
     event?.preventDefault();
     setProbe("");
+    setProbeError(null);
     try {
       const body = pasting && apiKey.length >= 8 ? { apiKey, ...targetBody() } : {};
       const result = await api<{ applicationVersion: string; site: { name: string }; networks: { name: string }[] }>(
@@ -106,12 +112,19 @@ function Settings() {
         `Reachable · Network ${result.applicationVersion} · site ${result.site.name} · ${result.networks.length} networks`,
       );
     } catch (error) {
-      setProbe(error instanceof Error ? error.message : "Probe failed.");
+      if (error instanceof ApiError && error.sites) {
+        // The saved site is gone: choosing another one is saved with the key, as any other change of site is.
+        setSiteChoices(error.sites);
+        setEditingGateway(true);
+        setPasting(true);
+      }
+      setProbeError(errorNotice(error, "The test didn't finish. Try again in a minute."));
     }
   }
 
   function saveKey(forgetPrevious = false) {
     setProbe("");
+    setProbeError(null);
     setOfferForget(false);
     try {
       const body = { apiKey, ...targetBody(), manageAllNetworks: manageAll, managedNetworkIds: managedIds, ...(forgetPrevious ? { forgetPrevious } : {}) };
@@ -128,6 +141,7 @@ function Settings() {
           return result;
         } catch (error) {
           if (error instanceof ApiError && error.code === "previous_gateway_unreachable") setOfferForget(true);
+          if (error instanceof ApiError && error.sites) setSiteChoices(error.sites);
           throw error;
         }
       });
@@ -207,10 +221,19 @@ function Settings() {
                       <input className={FIELD} value={consoleId} onChange={(e) => setConsoleId(e.target.value)} />
                     </label>
                   )}
-                  <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
-                    Site ID (optional)
-                    <input className={FIELD} value={siteId} onChange={(e) => setSiteId(e.target.value)} />
-                  </label>
+                  {siteChoices ? (
+                    <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
+                      Site
+                      <select className={FIELD} value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+                        {siteChoices.some((site) => site.id === siteId) ? null : <option value="">Choose a site</option>}
+                        {siteChoices.map((site) => (
+                          <option key={site.id} value={site.id}>
+                            {site.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
                   <label className="flex items-center gap-2 text-[14px] font-normal text-[var(--ff-ink)]">
                     <input type="checkbox" checked={tlsInsecure} onChange={(e) => setTlsInsecure(e.target.checked)} />
                     Allow self-signed TLS (local consoles)
@@ -358,6 +381,7 @@ function Settings() {
                 </div>
               )}
               {probe ? <p className="mt-2.5 text-[14px]">{probe}</p> : null}
+              {probeError ? <div className="mt-2.5"><ErrorNote notice={probeError} /></div> : null}
             </KeyCard>
           </div>
         ) : null}
