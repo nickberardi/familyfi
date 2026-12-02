@@ -132,12 +132,11 @@ export function explainSyncFailure(error: unknown, cloud = false): string {
     if (KEY_REJECTED.has(error.status)) return SYNC_FAILURE.keyRejected;
     return error.status >= 500 && !cloud ? SYNC_FAILURE.gatewayError : raw;
   }
-  if (cloud && (error instanceof UnifiTimeoutError || error instanceof UnifiNetworkError)) return SYNC_FAILURE.cloudUnreachable;
-  if (error instanceof UnifiTimeoutError) return SYNC_FAILURE.timedOut;
+  if (error instanceof UnifiTimeoutError) return cloud ? SYNC_FAILURE.cloudUnreachable : SYNC_FAILURE.timedOut;
   if (error instanceof UnifiNetworkError) {
     const codes = causeCodes(error);
-    if (codes.some((code) => UNTRUSTED_CERTIFICATE.has(code))) return SYNC_FAILURE.untrustedCertificate;
-    return SYNC_FAILURE.unreachable;
+    if (codes.some((code) => UNREACHABLE.has(code))) return cloud ? SYNC_FAILURE.cloudUnreachable : SYNC_FAILURE.unreachable;
+    if (!cloud && codes.some((code) => UNTRUSTED_CERTIFICATE.has(code))) return SYNC_FAILURE.untrustedCertificate;
   }
   return raw;
 }
