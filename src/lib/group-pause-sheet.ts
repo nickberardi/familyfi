@@ -44,7 +44,7 @@ export type GroupPauseSheetTarget = Exclude<GroupSheetTarget, { kind: "ask" }>;
 export function groupSheet(
   group: Group,
   rules: Rule[],
-  devices: Pick<Device, "groupId" | "hostname">[],
+  devices: Pick<Device, "groupId" | "hostname" | "name">[],
   target: GroupPauseSheetTarget,
   timezone: string,
   now: Date,
@@ -55,7 +55,7 @@ export function groupSheet(
   const confirm = mode === "extend" ? "Add time" : target.kind === "block" ? "Block" : unblocking ? "Unblock" : "Pause";
   let sheet: { title: string; body: string; options: PauseSheetOption[]; custom: (custom: CustomPause, at?: Date) => PauseSheetOption | null };
   if (target.kind === "block") {
-    const deviceNames = devices.filter((device) => device.groupId === group.id).map((device) => device.hostname ?? "");
+    const deviceNames = devices.filter((device) => device.groupId === group.id).map((device) => device.name ?? device.hostname ?? "");
     sheet = {
       title: pauseSheetTitle(group, mode),
       body: pauseSheetBody(group, mode, deviceNames),
@@ -89,7 +89,7 @@ export function groupSheet(
 export function groupPauseSheet(
   group: Group,
   rules: Rule[],
-  devices: Pick<Device, "groupId" | "hostname">[],
+  devices: Pick<Device, "groupId" | "hostname" | "name">[],
   mode: PauseSheetMode,
   timezone: string,
   now: Date,

@@ -560,6 +560,8 @@ model Device {
   id         String          @id @default(cuid())
   mac        String          @unique
   hostname   String?
+  /// The name an administrator gave the device in FamilyFi. Sync never writes it, and FamilyFi never sends it to UniFi.
+  name       String?
   ip         String?
   networkId  String?
   zoneId     String?

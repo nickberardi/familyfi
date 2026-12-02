@@ -179,6 +179,7 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
     devices: devices.map((device) => ({
       mac: normalizeMac(device.mac),
       hostname: device.hostname,
+      name: device.name,
       manufacturer: device.manufacturer,
       connectionType: device.connectionType,
       networkId: device.networkId,
@@ -266,7 +267,7 @@ async function readDrift(now = new Date()): Promise<CheckupDrift[]> {
     }),
   ]);
   if (!appPolicies.length && !rulePolicies.length) return [];
-  const names = new Map((await prisma().device.findMany({ select: { mac: true, hostname: true } })).map((device) => [normalizeMac(device.mac), device.hostname?.trim() || device.mac]));
+  const names = new Map((await prisma().device.findMany({ select: { mac: true, hostname: true, name: true } })).map((device) => [normalizeMac(device.mac), device.name?.trim() || device.hostname?.trim() || device.mac]));
   const named = (macs: string[]) => macs.map((mac) => names.get(normalizeMac(mac)) ?? mac).sort((a, b) => a.localeCompare(b));
   const drift = (row: { gatewayDrift: Prisma.JsonValue; driftSeenAt: Date | null; lastError: string | null }) => ({
     changes: (row.gatewayDrift as GatewayDriftChange[]).map((change): CheckupDriftChange =>

@@ -2,7 +2,7 @@
 
 import { Platform, StyleSheet, Text, View } from "react-native";
 
-import { deviceName } from "@/lib/device-assign";
+import { deviceName, knownDeviceName } from "@/lib/device-assign";
 import { deviceHref } from "@/lib/device-detail";
 import { deviceKindLabel } from "@/lib/display";
 import { GROUP_DETAIL_COPY, rulesNeedDevice } from "@/lib/group-form";
@@ -59,7 +59,7 @@ export function GroupDevicesCard({ group, members }: { group: Group; members: De
           <View key={device.mac} style={index > 0 && [styles.rowEdge, { borderTopColor: ui.color("hairline") }]}>
             <ui.Link href={deviceHref(device, group.id)} label={`View details for ${deviceName(device)}`} testID={`group-device-${device.mac}`}>
               <View style={styles.row}>
-                <DeviceMark hostname={device.hostname} />
+                <DeviceMark hostname={knownDeviceName(device)} />
                 <View style={styles.words}>
                   {/* Both lines wrap rather than cut off, so a long name and the MAC stay whole at large text. */}
                   <Text style={[text, { color: ui.color("ink") }]}>
@@ -67,12 +67,12 @@ export function GroupDevicesCard({ group, members }: { group: Group; members: De
                   </Text>
                   {large ? (
                     <>
-                      <Text style={[text, { color: ui.color("muted") }]}>{deviceKindLabel(device.hostname)}</Text>
+                      <Text style={[text, { color: ui.color("muted") }]}>{deviceKindLabel(knownDeviceName(device))}</Text>
                       <Text style={[text, { color: ui.color("muted"), fontFamily: MONO }]}>{device.mac.toUpperCase()}</Text>
                     </>
                   ) : (
                     <Text style={[text, { color: ui.color("muted") }]}>
-                      {deviceKindLabel(device.hostname)}
+                      {deviceKindLabel(knownDeviceName(device))}
                       <Text style={{ fontFamily: MONO }}> · {device.mac.toUpperCase()}</Text>
                     </Text>
                   )}

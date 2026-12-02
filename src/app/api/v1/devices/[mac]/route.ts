@@ -1,5 +1,8 @@
-import { deviceMac, forgetDevice, getDevice } from "@/server/devices";
-import { withMutation, withSession } from "@/server/guard";
+import { z } from "zod";
+import { DEVICE_NAME_MAX, deviceMac, forgetDevice, getDevice, renameDevice } from "@/server/devices";
+import { readBody, withMutation, withSession } from "@/server/guard";
+
+const Rename = z.object({ name: z.string().max(DEVICE_NAME_MAX).nullable() }).strict();
 
 type Ctx = { params: Promise<{ mac: string }> };
 
@@ -15,5 +18,14 @@ export async function DELETE(request: Request, ctx: Ctx) {
     const { mac } = await ctx.params;
     const { change } = await forgetDevice(deviceMac(mac));
     return Response.json({ ok: true, change });
+  });
+}
+
+export async function PATCH(request: Request, ctx: Ctx) {
+  return withMutation(request, async () => {
+    const mac = deviceMac((await ctx.params).mac);
+    const parsed = await readBody(request, Rename, `name is required: up to ${DEVICE_NAME_MAX} characters, or null for the name UniFi reports.`);
+    if (!parsed.ok) return parsed.response;
+    return Response.json(await renameDevice(mac, parsed.data.name));
   });
 }

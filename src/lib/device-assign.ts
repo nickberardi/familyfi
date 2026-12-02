@@ -4,14 +4,28 @@
  */
 import type { Device, Group } from "./types";
 
-/** A device's name in a list: its hostname, or "Unnamed device". */
-export function deviceName(device: Pick<Device, "hostname">): string {
-  return device.hostname ?? "Unnamed device";
+/** The name a device goes by: the one given in FamilyFi, else UniFi's, else null. Its kind is guessed from it. */
+export function knownDeviceName(device: Pick<Device, "hostname" | "name">): string | null {
+  return device.name ?? device.hostname;
+}
+
+/** A device's name in a list: the one given in FamilyFi, else UniFi's, or "Unnamed device". */
+export function deviceName(device: Pick<Device, "hostname" | "name">): string {
+  return knownDeviceName(device) ?? "Unnamed device";
 }
 
 /** Devices by name, then MAC, as every device list sorts them. */
-export function byDeviceName(a: Pick<Device, "hostname" | "mac">, b: Pick<Device, "hostname" | "mac">): number {
-  return (a.hostname ?? a.mac).localeCompare(b.hostname ?? b.mac);
+export function byDeviceName(a: Pick<Device, "hostname" | "name" | "mac">, b: Pick<Device, "hostname" | "name" | "mac">): number {
+  return (knownDeviceName(a) ?? a.mac).localeCompare(knownDeviceName(b) ?? b.mac);
+}
+
+/** The newest first, by when FamilyFi first saw them; devices an older server sent without one last, by name. */
+export function byNewestDevice(
+  a: Pick<Device, "hostname" | "name" | "mac" | "firstSeenAt">,
+  b: Pick<Device, "hostname" | "name" | "mac" | "firstSeenAt">,
+): number {
+  const seen = (device: Pick<Device, "firstSeenAt">) => (device.firstSeenAt ? Date.parse(device.firstSeenAt) : Number.NEGATIVE_INFINITY);
+  return seen(b) - seen(a) || byDeviceName(a, b);
 }
 
 /** The network a device is on, by name and VLAN. */

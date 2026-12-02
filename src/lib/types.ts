@@ -67,7 +67,12 @@ export type GroupAsk = {
 export type Device = {
   mac: string;
   manufacturer: string | null;
+  /** The name UniFi reports, or null. */
   hostname: string | null;
+  /** The name an administrator gave it in FamilyFi, shown in place of `hostname`. Left out when none, and by older servers. */
+  name?: string;
+  /** When FamilyFi first saw it. Left out by older servers. */
+  firstSeenAt?: string;
   ip: string | null;
   networkId: string | null;
   zoneId: string | null;

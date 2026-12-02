@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { deleteDevice, setQuarantineEnforced } from "@/lib/device-writes";
+import { deleteDevice, renameDevice, setQuarantineEnforced } from "@/lib/device-writes";
+import { assignDevices } from "@/lib/group-writes";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
 import type { Device, Group } from "@/lib/types";
 
@@ -35,5 +36,49 @@ describe("device writes", () => {
       { path: "/api/v1/settings/household", init: { method: "PUT", body: { quarantineEnforced: false } } },
       { path: "/api/v1/settings/household", init: { method: "PUT", body: { quarantineEnforced: true } } },
     ]);
+  });
+});
+
+describe("naming a device and putting several in a group", () => {
+  it("names a device in FamilyFi, and an empty name goes back to UniFi's", async () => {
+    const { mutate, sent, options } = recorder();
+    await renameDevice(mutate, { mac: "02:00:00:00:00:0a" }, "  Leo’s iPad ");
+    await renameDevice(mutate, { mac: "02:00:00:00:00:0a" }, " ");
+    expect(sent.map((item) => [item.path, item.init?.method, item.init?.body])).toEqual([
+      ["/api/v1/devices/02%3A00%3A00%3A00%3A00%3A0a", "PATCH", { name: "Leo’s iPad" }],
+      ["/api/v1/devices/02%3A00%3A00%3A00%3A00%3A0a", "PATCH", { name: null }],
+    ]);
+    const lists = { groups: [] as Group[], devices: [{ mac: "02:00:00:00:00:0a", name: "Old" } as Device] };
+    expect(options()?.optimistic?.(lists).devices[0]).not.toHaveProperty("name");
+  });
+
+  it("assigns each device through its own call, moves them all at once, and reads again when one fails part way", async () => {
+    const sent: string[] = [];
+    let optimistic: MutateOptions["optimistic"];
+    let reloads = 0;
+    const store = {
+      mutate: (async (run, opts) => {
+        optimistic = opts?.optimistic;
+        try {
+          return (await run(async (path) => {
+            sent.push(path);
+            if (sent.length === 3) throw new Error("gateway");
+            return { device: {}, change: { changeId: "c" } } as never;
+          })) as never;
+        } catch {
+          return undefined;
+        }
+      }) as HouseholdStore["mutate"],
+      reload: async () => {
+        reloads += 1;
+      },
+    };
+    const devices = ["02:00:00:00:00:01", "02:00:00:00:00:02", "02:00:00:00:00:03"].map((mac) => ({ mac }));
+    await assignDevices(store, devices, { id: "leo", name: "Leo" });
+    expect(sent).toEqual(devices.map((device) => `/api/v1/devices/${encodeURIComponent(device.mac)}/assignment`));
+    expect(reloads).toBe(1);
+    const lists = { groups: [{ id: "leo", deviceCount: 0 } as Group], devices: devices.map((device) => ({ ...device, groupId: null, assignment: "quarantined" }) as Device) };
+    const moved = optimistic!(lists);
+    expect(moved.devices.every((device) => device.groupId === "leo" && device.assignment === "assigned")).toBe(true);
   });
 });

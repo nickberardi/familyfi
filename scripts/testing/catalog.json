@@ -786,6 +786,11 @@
         "unifi"
       ]
     },
+    "tests/integration/device-name.test.ts": {
+      "categories": [
+        "devices"
+      ]
+    },
     "tests/integration/familyfi-computer.test.ts": {
       "categories": [
         "devices",
@@ -989,6 +994,11 @@
     "tests/browser/accessibility.spec.ts": {
       "categories": [
         "accessibility"
+      ]
+    },
+    "tests/browser/devices-bulk.spec.ts": {
+      "categories": [
+        "devices"
       ]
     },
     "tests/browser/checkup.spec.ts": {

@@ -179,6 +179,7 @@ const ACCESS: Record<string, Entry> = {
   "PUT /api/v1/connection/tunnel": { access: "administrator" },
   "GET /api/v1/devices": { access: "session", devices: READERS },
   "GET /api/v1/devices/{mac}": { access: "session", devices: READERS },
+  "PATCH /api/v1/devices/{mac}": { access: "session", devices: CONTROLLERS },
   "DELETE /api/v1/devices/{mac}": { access: "session", devices: CONTROLLERS },
   "PUT /api/v1/devices/{mac}/assignment": { access: "session", devices: CONTROLLERS },
   "POST /api/v1/paired/invites": { access: "administrator" },

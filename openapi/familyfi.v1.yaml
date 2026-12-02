@@ -2281,6 +2281,49 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404":
           $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateDevice
+      tags: [Devices]
+      summary: Name a device in FamilyFi
+      description: >-
+        Sets the name FamilyFi shows for the device in place of the one UniFi reports. An empty or null
+        name goes back to UniFi's. FamilyFi keeps it for itself: nothing is sent to UniFi and no
+        reconciliation is queued, so the response has no `change`.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Mac" }
+        - { $ref: "#/components/parameters/CsrfToken" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name:
+                  type: [string, "null"]
+                  maxLength: 64
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [device]
+                properties:
+                  device: { $ref: "#/components/schemas/Device" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
     delete:
       operationId: deleteDevice
       tags: [Devices]
@@ -5241,7 +5284,18 @@ components:
         manufacturer:
           type: [string, "null"]
           description: IEEE MAC address registrant, when the address has a public assignment. Locally administered addresses have no registrant here.
-        hostname: { type: [string, "null"] }
+        hostname:
+          type: [string, "null"]
+          description: The name UniFi reports for the client, or null when it has none.
+        name:
+          type: string
+          description: >-
+            The name an administrator gave the device in FamilyFi (PATCH /api/v1/devices/{mac}), shown in
+            place of `hostname`. FamilyFi never sends it to UniFi. Left out when none is set, and by older servers.
+        firstSeenAt:
+          type: string
+          format: date-time
+          description: When FamilyFi first saw the device on the network. Left out by older servers.
         ip: { type: [string, "null"] }
         networkId: { type: [string, "null"] }
         zoneId: { type: [string, "null"] }

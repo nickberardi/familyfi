@@ -132,6 +132,19 @@ export function markFamilyfiComputerLocally(state: HouseholdLists, mac: string |
   return { groups, devices };
 }
 
+/** A device's name in FamilyFi, changed at once; null goes back to UniFi's. */
+export function renameDeviceLocally(state: HouseholdLists, mac: string, name: string | null): HouseholdLists {
+  return {
+    ...state,
+    devices: state.devices.map((device) => {
+      if (device.mac !== mac) return device;
+      const next = { ...device };
+      delete next.name;
+      return name ? { ...next, name } : next;
+    }),
+  };
+}
+
 export function removeDeviceLocally(
   state: HouseholdLists,
   mac: string,

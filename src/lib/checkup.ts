@@ -59,7 +59,10 @@ export const CHECK_KIND: Record<CheckupCheck, CheckupKind> = {
 /** A device as the checks read it. `groupKind` is null while it is unassigned. */
 export type CheckupDevice = {
   mac: string;
+  /** UniFi's name: what the checks tell a TV or a phone by, whatever FamilyFi calls it. */
   hostname: string | null;
+  /** The name given in FamilyFi, for what a finding calls the device. */
+  name?: string | null;
   manufacturer: string | null;
   connectionType: string | null;
   networkId: string | null;
@@ -295,7 +298,7 @@ function byPhoneName<T extends { name: string }>(phones: T[]): T[] {
 }
 
 function deviceName(device: CheckupDevice): string {
-  return device.hostname?.trim() || device.mac;
+  return device.name?.trim() || device.hostname?.trim() || device.mac;
 }
 
 const byName = <T extends { name: string }>(items: T[]) => [...items].sort((a, b) => a.name.localeCompare(b.name));

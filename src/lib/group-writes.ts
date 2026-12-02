@@ -2,11 +2,12 @@ import { formatClock } from "./display";
 import { groupAddedNotice, groupEditBody, newGroupBody, type GroupEditDraft, type NewGroupDraft } from "./group-form";
 import { internetRulePath, type GroupRuleRun, type GroupRun } from "./group-actions";
 import type { GroupPauseSheetTarget, GroupSheetTarget } from "./group-pause-sheet";
-import type { ApiRequest } from "./api-client";
+import { TransportError, type ApiRequest } from "./api-client";
 import type { HouseholdStore } from "./household-store";
 import type { AskSheetOption } from "./group-ask";
 import type { PauseSheetRequest } from "./pause-sheet";
 import type { InternetRulePreset, Rule } from "./rules";
+import { DEVICE_BULK_COPY } from "./device-list";
 import { assignDeviceLocally } from "./household-state";
 import { ruleToggleNotice } from "./rule-list";
 import type { Device, Group, GroupAsk } from "./types";
@@ -248,6 +249,38 @@ export function assignDevice(mutate: Mutate, device: Pick<Device, "mac">, groupI
   return mutate((send) => send<{ device: Device; change: { changeId: string } }>(assignDevicePath(device.mac), { method: "PUT", body }), {
     optimistic: (state) => assignDeviceLocally(state, device.mac, groupId),
   });
+}
+
+/**
+ * Puts several devices in one group with one button, each through the same call as one device; the
+ * one sync pass that follows applies them all. They move at once. When one fails part way, the
+ * store reports it and reads the household again, since the ones before it did move.
+ */
+export async function assignDevices(store: Pick<HouseholdStore, "mutate" | "reload">, devices: Pick<Device, "mac">[], group: Pick<Group, "id" | "name">) {
+  if (!devices.length) return undefined;
+  let done = 0;
+  const result = await store.mutate(
+    async (send) => {
+      let last: unknown;
+      for (const device of devices) {
+        try {
+          last = await send<{ device: Device; change: { changeId: string } }>(assignDevicePath(device.mac), { method: "PUT", body: { groupId: group.id } });
+        } catch (error) {
+          // A lost connection keeps its own error, so the store says it may not have been sent.
+          if (done === 0 || error instanceof TransportError) throw error;
+          throw new Error(DEVICE_BULK_COPY.failed(done, devices.length, group));
+        }
+        done += 1;
+      }
+      return last;
+    },
+    {
+      optimistic: (state) => devices.reduce((next, device) => assignDeviceLocally(next, device.mac, group.id), state),
+      feedback: { notice: DEVICE_BULK_COPY.notice(devices.length, group) },
+    },
+  );
+  if (!result && done > 0) await store.reload();
+  return result;
 }
 
 /** Turn a rule on or off for every group it covers. */
