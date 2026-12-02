@@ -38,14 +38,16 @@ export function SetupCard({
   const [showDone, setShowDone] = useState(false);
   const open = rows.filter((row) => row.state === "todo");
   const finished = rows.filter((row) => row.state !== "todo");
+  const done = finished.filter((row) => row.state === "done").length;
   const body = [styles.body, { fontFamily: ui.font }];
   const action = [styles.action, { fontFamily: ui.font, color: ui.color("accent") }];
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="setup-steps">
       <CardHead
         title={COPY.card}
-        sub={COPY.intro}
-        trailing={<Text style={[body, { color: ui.color("ink-3") }]}>{COPY.count(finished.length, rows.length)}</Text>}
+        // Once nothing is left, the success Alert above says so instead.
+        sub={open.length ? COPY.intro : undefined}
+        trailing={<Text style={[body, { color: ui.color("ink-3") }]}>{COPY.count(done, rows.length)}</Text>}
       />
       {open.map(({ id, view }) => (
         <Row key={id} icon={view.icon} testID={`setup-step-${id}`}>
@@ -84,7 +86,7 @@ export function SetupCard({
       ))}
       {finished.length ? (
         <>
-          <Fold icon="check-circle" label={COPY.doneCount(finished.length)} open={showDone} onPress={() => setShowDone(!showDone)} testID="setup-done" />
+          <Fold icon="check-circle" label={COPY.doneCount(done, finished.length - done)} open={showDone} onPress={() => setShowDone(!showDone)} testID="setup-done" />
           {showDone ? (
             <View style={styles.doneList}>
               {finished.map(({ id, state, view }) => (
@@ -115,8 +117,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, lineHeight: 22, fontWeight: "600" },
   body: { fontSize: 14, lineHeight: 20 },
   action: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
-  // A link's 44pt touch target on a phone (21 of text and 23 of padding); the web's anchor is its own box.
-  target: PHONE ? { paddingVertical: 11.5 } : {},
+  // A link as tall as the Button beside it: 44pt on a phone, the web's 36px `md` (21 of text and the rest padding).
+  target: { paddingVertical: PHONE ? 11.5 : 7.5 },
   actions: { marginTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 4 },
   doneList: { gap: 4, paddingHorizontal: 16, paddingBottom: 12 },
 });

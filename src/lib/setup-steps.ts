@@ -1,4 +1,5 @@
-import { privateAddressDevices, recommendedRules } from "./checkup";
+import { privateAddressDevices, protectionTitle, recommendedRules } from "./checkup";
+import { pairConnectLink } from "./pair-device";
 import { unassignedBadgeCount } from "./device-list";
 import type { Rule } from "./rules";
 import type { Account, Device, Group } from "./types";
@@ -92,7 +93,8 @@ export const SETUP_COPY = {
   intro: "Setup goes away once each step is done or skipped.",
   skip: "Skip",
   skipped: "Skipped",
-  doneCount: (count: number) => `${count} done`,
+  /** The fold's line: the steps done, then any skipped. */
+  doneCount: (done: number, skipped: number) => [done ? `${done} done` : "", skipped ? `${skipped} skipped` : ""].filter(Boolean).join(", "),
   allDone: { title: "Setup is done", body: "FamilyFi opens on Family from now on.", action: "Open Family" },
 } as const;
 
@@ -148,12 +150,17 @@ export function setupStepView(
     };
   }
   if (id === "protection") {
-    const rules = recommendedRules(input.rules as Rule[]);
-    const on = rules.filter((rule) => rule.enabled).length;
+    // Built-in rules' ids are their kinds (src/lib/rules.ts), so each is named as Checkup names it.
+    const off = recommendedRules(input.rules as Rule[])
+      .filter((rule) => !rule.enabled)
+      .map((rule) => protectionTitle({ builtIn: rule.id as Rule["builtIn"] }));
+    const list = off.length > 1 ? `${off.slice(0, -1).join(", ")} and ${off[off.length - 1]}` : (off[0] ?? "");
     return {
       icon: "shield-check",
       title: "Turn on recommended protection",
-      body: `Quarantine keeps new devices offline until you assign them. ${on} of ${rules.length} on.`,
+      body: off.length
+        ? `${list} ${off.length === 1 ? "is" : "are"} off. Checkup turns ${off.length === 1 ? "it" : "them"} on.`
+        : "Every recommended protection is on.",
       done: "Recommended protection is on",
       action: { label: "Open Checkup", href: "/checkup" },
     };
@@ -164,7 +171,7 @@ export function setupStepView(
       title: "Add your own login",
       body: "Sign in as yourself instead of with the recovery admin.",
       done: "You have your own login",
-      action: { label: "Create a login", href: "/settings" },
+      action: { label: "Open Settings", href: "/settings" },
     };
   }
   return {
@@ -172,7 +179,7 @@ export function setupStepView(
     title: "Pair the FamilyFi app",
     body: "Block and unblock from your phone, tablet or Mac, and get alerts when you want them.",
     done: "The FamilyFi app is paired",
-    action: { label: "Pair a device", href: "/pair" },
+    action: { label: "Pair a device", href: pairConnectLink("device") },
   };
 }
 
