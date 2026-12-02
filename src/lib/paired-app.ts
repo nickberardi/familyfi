@@ -57,6 +57,7 @@ export const PAIRED_APP_COPY = {
   body: (app: string, person: string) =>
     `${app} on this device is paired for ${person}, so FamilyFi keeps it in ${person}’s group, where ${person}’s rules reach it on home Wi-Fi.`,
   moveTo: "Move it anyway to",
+  unassigned: "Unassigned devices are offline while quarantine is on, until they’re in a group.",
   notTheirs: (person: string) => `If this isn’t ${person}’s, choose Not theirs. FamilyFi stops matching it, and Checkup asks you to find the right one.`,
   cancel: "Cancel",
   notTheirsAction: "Not theirs",
@@ -96,6 +97,7 @@ export function meNetworkCopy(person: string) {
     notListed: "It isn’t on this list",
     notSeen: `FamilyFi didn’t see the phone on home Wi-Fi. Connect it to home Wi-Fi and open FamilyFi Me, or choose it on Devices later. Until then, ${person}’s rules don’t reach it at home.`,
     putIn: `Put it in ${person}`,
+    saving: "Saving…",
     later: "Later",
     failed: "Could not save that. Try again, or choose it on Devices later.",
   } as const;

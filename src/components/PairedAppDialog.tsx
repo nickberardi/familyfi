@@ -23,17 +23,18 @@ export function PairedAppDialog({ device, onClose }: { device: Device; onClose: 
   const { groups, store, busy, error } = useAppData();
   const app = device.pairedApp;
   const options = deviceGroupOptions(groups).filter((option) => option.value !== device.groupId);
-  const [target, setTarget] = useState(options[0]?.value ?? "");
-  const [saving, setSaving] = useState(false);
+  // A group first: Unassigned takes the device offline while quarantine is on.
+  const [target, setTarget] = useState((options.find((option) => option.value) ?? options[0])?.value ?? "");
+  const [saving, setSaving] = useState<"move" | "notTheirs" | null>(null);
   const [failure, setFailure] = useState("");
   if (!app?.person) return null;
   const person = app.person;
 
-  async function run(write: () => Promise<unknown>) {
-    setSaving(true);
+  async function run(action: "move" | "notTheirs", write: () => Promise<unknown>) {
+    setSaving(action);
     setFailure("");
     const saved = await write();
-    setSaving(false);
+    setSaving(null);
     if (saved === undefined) {
       setFailure(store.getState().error || error);
       return;
@@ -41,7 +42,7 @@ export function PairedAppDialog({ device, onClose }: { device: Device; onClose: 
     onClose();
   }
 
-  const locked = busy || saving;
+  const locked = busy || saving !== null;
   return (
     <SheetFrame
       title={COPY.title(deviceName(device), person)}
@@ -54,8 +55,8 @@ export function PairedAppDialog({ device, onClose }: { device: Device; onClose: 
           cancelLabel={COPY.cancel}
           onCancel={onClose}
           actions={[
-            { label: COPY.notTheirsAction, kind: "secondary", disabled: locked, onPress: () => void run(() => notPairedAppDevice(store.mutate, device)), testID: "paired-app-not-theirs" },
-            { label: saving ? COPY.saving : COPY.move, disabled: locked, onPress: () => void run(() => assignDevice(store.mutate, device, target || null, true)), testID: "paired-app-move" },
+            { label: saving === "notTheirs" ? COPY.saving : COPY.notTheirsAction, kind: "secondary", disabled: locked, onPress: () => void run("notTheirs", () => notPairedAppDevice(store.mutate, device)), testID: "paired-app-not-theirs" },
+            { label: saving === "move" ? COPY.saving : COPY.move, disabled: locked, onPress: () => void run("move", () => assignDevice(store.mutate, device, target || null, true)), testID: "paired-app-move" },
           ]}
         />
       }
@@ -69,6 +70,7 @@ export function PairedAppDialog({ device, onClose }: { device: Device; onClose: 
           ))}
         </select>
       </Field>
+      {target ? null : <p className="text-[14px] leading-[21px] text-[var(--ff-muted)]">{COPY.unassigned}</p>}
       <p className="text-[14px] leading-[21px] text-[var(--ff-muted)]">{COPY.notTheirs(person)}</p>
       {failure ? (
         <Alert tone="danger" role="alert" testID="paired-app-error">

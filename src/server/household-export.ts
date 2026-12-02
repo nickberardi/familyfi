@@ -31,6 +31,7 @@ import { assertManagedNetworkIds, ensureCountriesRule, normalizeCountries, norma
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
 import { customSlugFor } from "./upstream-seed";
 import { prisma } from "./db";
+import { keepPairedAppOwners } from "./paired-network";
 import { enqueueChange } from "./changes";
 import { ApiError, jsonError } from "./http";
 import { rescheduleAutoUpdate } from "./updater";
@@ -790,6 +791,8 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
           create: { mac: device.mac, hostname: device.hostname, ...data },
         });
       }
+      // A device running a person's paired app stays in their group, whatever the export says.
+      await keepPairedAppOwners(tx, familyfiMac);
 
       for (const rule of config.rules) {
         const { groupIds, windows, ...fields } = rule;

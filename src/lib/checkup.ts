@@ -871,8 +871,8 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         return {
           icon: "device-mobile",
           title,
-          seen: `${device ?? phone.name} runs FamilyFi Me for ${person}, but it’s in ${phone.group?.name ?? "another group"}.`,
-          why: `${person}’s rules don’t reach it at home, yet FamilyFi Me tells ${person} when they’re blocked.`,
+          seen: `${device ?? phone.name} runs FamilyFi Me for ${person}, but it’s ${phone.group ? `in ${phone.group.name}` : "Unassigned"}.`,
+          why: `${person}’s rules don’t reach it at home, though FamilyFi Me still shows ${person} as blocked.`,
           fix: [`On Devices, put ${device ?? "it"} in ${person}.`],
           ...show(devices[0] ? `/devices?filter=all` : "/devices"),
         };
@@ -895,11 +895,11 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         icon: "device-mobile",
         title,
         seen: `FamilyFi Me is paired on ${phone?.name ?? "a phone"} for ${person}, but FamilyFi hasn’t matched it to a device on your network.`,
-        why: `${person}’s rules don’t reach the phone at home, yet FamilyFi Me tells ${person} when they’re blocked.`,
+        why: `${person}’s rules don’t reach the phone at home, though FamilyFi Me still shows ${person} as blocked.`,
         fix: [
-          `${PRIVATE_ADDRESS_COPY.iphone.label} ${PRIVATE_ADDRESS_COPY.iphone.steps}`,
-          `${PRIVATE_ADDRESS_COPY.android.label} ${PRIVATE_ADDRESS_COPY.android.steps}`,
           `Open FamilyFi Me on the phone at home, and FamilyFi finds it. Or put the phone in ${person} on Devices.`,
+          `Then turn off its private Wi-Fi address, so it keeps one address. ${PRIVATE_ADDRESS_COPY.iphone.label} ${PRIVATE_ADDRESS_COPY.iphone.steps}`,
+          `${PRIVATE_ADDRESS_COPY.android.label} ${PRIVATE_ADDRESS_COPY.android.steps}`,
         ],
         ...show(phone ? `/devices?assign=${encodeURIComponent(phone.person.id)}` : "/devices"),
       };

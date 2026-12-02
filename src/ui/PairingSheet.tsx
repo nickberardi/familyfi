@@ -115,7 +115,10 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
         </Text>
         {elsewhere ? (
           <ui.Link href="/devices?filter=all">
-            <Text style={[text(14, 21, "accent"), styles.bold]}>{copy.openDevices}</Text>
+            {/* Tall enough to touch in the app. */}
+            <View style={Platform.OS === "web" ? undefined : styles.touch}>
+              <Text style={[text(14, 21, "accent"), styles.bold]}>{copy.openDevices}</Text>
+            </View>
           </ui.Link>
         ) : null}
         {isPrivate ? (
@@ -283,8 +286,8 @@ export function PairingActions({ pairing, onClose, disabled }: { pairing: Pairin
       const meCopy = meNetworkCopy(pairing.personName || "your family member");
       return (
         <>
-          <SheetButton label={meCopy.later} onPress={onClose} testID="pairing-network-later" />
-          <SheetButton label={meCopy.putIn} primary disabled={disabled || pairing.busy} onPress={() => void pairing.chooseNetworkDevice(pairing.picked)} testID="pairing-network-put" />
+          <SheetButton label={meCopy.later} disabled={pairing.busy} onPress={onClose} testID="pairing-network-later" />
+          <SheetButton label={pairing.busy ? meCopy.saving : meCopy.putIn} primary disabled={disabled || pairing.busy} onPress={() => void pairing.chooseNetworkDevice(pairing.picked)} testID="pairing-network-put" />
         </>
       );
     }
@@ -311,6 +314,7 @@ const styles = StyleSheet.create({
   veil: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
   center: { textAlign: "center" },
   note: { gap: 6, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 10 },
+  touch: { minHeight: 44, justifyContent: "center" },
   claimed: { borderRadius: 9, paddingHorizontal: 12, paddingVertical: 10, overflow: "hidden" },
   button: { borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
 });
