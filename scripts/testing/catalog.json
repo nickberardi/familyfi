@@ -397,6 +397,12 @@
         "sync"
       ]
     },
+    "tests/unit/paired-app.test.ts": {
+      "categories": [
+        "devices",
+        "pairing"
+      ]
+    },
     "tests/unit/plan-rules.test.ts": {
       "categories": [
         "rules",
@@ -784,6 +790,12 @@
       "categories": [
         "devices",
         "sync"
+      ]
+    },
+    "tests/integration/paired-network.test.ts": {
+      "categories": [
+        "devices",
+        "pairing"
       ]
     },
     "tests/integration/quarantine-observe.test.ts": {

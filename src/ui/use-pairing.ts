@@ -4,9 +4,23 @@ import { useEffect, useRef, useState } from "react";
 
 import { ApiError, type ApiRequest } from "@/lib/api-client";
 import { childPhoneName, defaultPairingAccount, inviteChildPhone, invitePhone, pairingAccounts, pairingChildGroups, pairingExpired, pairingSheetCopy } from "@/lib/pair-device";
-import type { Account, ConnectionRoute, Group, PairedPhone, PairingState } from "@/lib/types";
+import { meCandidates } from "@/lib/paired-app";
+import type { Account, ConnectionRoute, Device, Group, PairedPhone, PairingState } from "@/lib/types";
 
 export type IssuedPairing = { id: string; expiresAt: string; code: string };
+
+/** How often, and how many times, the sheet asks whether FamilyFi saw a just-paired child's phone at home. */
+const FIND_EVERY_MS = 3000;
+const FIND_TRIES = 7;
+
+/**
+ * After FamilyFi Me is paired: FamilyFi looks for the phone on the network (it sees it when the phone
+ * pairs over home Wi-Fi), then shows it, or offers the devices in no group to choose from.
+ */
+export type MeNetwork =
+  | { status: "looking" }
+  | { status: "found"; device: Device }
+  | { status: "notFound"; candidates: Device[] };
 
 /**
  * A pairing through the published route: name the phone, choose the administrator it signs in as
@@ -60,6 +74,10 @@ export function usePairing({
 
   const expired = pairingExpired(issued, state, now);
   const claimed = state?.status === "claimed";
+  const [network, setNetwork] = useState<MeNetwork | null>(null);
+  /** The device chosen as the child's phone when FamilyFi didn't see it: a MAC, or "" for none listed. */
+  const [picked, setPicked] = useState("");
+  const pairedId = state?.device?.id ?? null;
 
   // The administrators a phone may sign in as; the one signed in here is chosen once they arrive.
   // A child's phone signs in as none of them.
@@ -103,6 +121,65 @@ export function usePairing({
     }, 3000);
     return () => clearInterval(poll);
   }, [request, issued, claimed, expired, onPaired]);
+
+  // FamilyFi Me paired: find the phone on the network, as the server saw it pair over home Wi-Fi.
+  useEffect(() => {
+    if (!forChild || !claimed || !pairedId) return;
+    let live = true;
+    let tries = 0;
+    const look = async () => {
+      tries += 1;
+      const { device } = await request<{ device: { networkMac?: string | null } }>(`/api/v1/paired/devices/${encodeURIComponent(pairedId)}`);
+      if (device.networkMac) {
+        const found = await request<{ device: Device }>(`/api/v1/devices/${encodeURIComponent(device.networkMac)}`);
+        if (live) setNetwork({ status: "found", device: found.device });
+        return true;
+      }
+      if (tries < FIND_TRIES) return false;
+      const { devices } = await request<{ devices: Device[] }>("/api/v1/devices?assignment=quarantined");
+      const candidates = meCandidates(devices, new Date());
+      if (live) {
+        setNetwork({ status: "notFound", candidates });
+        setPicked(candidates[0]?.mac ?? "");
+      }
+      return true;
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = () => {
+      void look()
+        .catch(() => {
+          if (tries < FIND_TRIES) return false;
+          if (live) setNetwork({ status: "notFound", candidates: [] });
+          return true;
+        })
+        .then((done) => {
+          if (live && !done) timer = setTimeout(run, FIND_EVERY_MS);
+        });
+    };
+    run();
+    return () => {
+      live = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [request, forChild, claimed, pairedId]);
+
+  /** Chooses the device the child's phone is, which FamilyFi then puts in their group. Resolves to whether it saved. */
+  async function chooseNetworkDevice(mac: string): Promise<boolean> {
+    if (!pairedId) return false;
+    setBusy(true);
+    setError("");
+    try {
+      await request(`/api/v1/paired/devices/${encodeURIComponent(pairedId)}`, { method: "PATCH", body: { networkMac: mac } });
+      const found = await request<{ device: Device }>(`/api/v1/devices/${encodeURIComponent(mac)}`);
+      setNetwork({ status: "found", device: found.device });
+      return true;
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(
     () => () => {
@@ -151,6 +228,13 @@ export function usePairing({
     error,
     busy,
     generate,
+    /** FamilyFi Me paired: the phone on the network, found or to choose. Null for any other pairing. */
+    network: forChild && claimed && pairedId ? (network ?? { status: "looking" as const }) : null,
+    /** The family member FamilyFi Me was paired for. */
+    personName: familyGroups.find((group) => group.id === groupId)?.name ?? "",
+    chooseNetworkDevice,
+    picked,
+    setPicked,
     /** The sheet's title and line for the step it is on. */
     heading: issued ? copy.code : copy.name,
     copy,

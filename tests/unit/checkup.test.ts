@@ -84,7 +84,37 @@ describe("network checkup", () => {
     const run = runChecks(inputs());
     expect(run.findings).toEqual([]);
     expect(run.skipped).toEqual([]);
-    expect(run.passed).toHaveLength(12);
+    expect(run.passed).toHaveLength(13);
+  });
+
+  it("finds each FamilyFi Me phone the child's rules don't reach at home, and why", () => {
+    const emma = { id: "g-emma", name: "Emma" };
+    const phone = (id: string, device: NonNullable<CheckupInputs["mePhones"]>[number]["device"]) => ({ id, name: `${id} phone`, person: emma, device });
+    const run = runChecks(
+      inputs({
+        mePhones: [
+          phone("a", null),
+          phone("b", { mac: "02:00:00:00:02:01", name: "Emmas-iPhone", group: { id: "g-tv", name: "TV" }, wired: false }),
+          phone("c", { mac: "6e:2b:90:d1:93:4c", name: "Emmas-iPad", group: emma, wired: false }),
+          phone("d", { mac: "02:00:00:00:02:02", name: "Emmas-Mac", group: emma, wired: true }),
+        ],
+      }),
+    );
+    const mine = found(run, "me_phone_network");
+    expect(mine.map((finding) => [finding.key, finding.details.phone?.reason])).toEqual([
+      ["me_phone_network:a", "unmatched"],
+      ["me_phone_network:b", "other_group"],
+      ["me_phone_network:c", "private"],
+    ]);
+    expect(mine[1]!.details.phone?.group).toEqual({ id: "g-tv", name: "TV" });
+    expect(CHECK_KIND.me_phone_network).toBe("problem");
+    expect(checkupCopy(mine[0]!).title).toBe("Emma’s phone isn’t blocked on home Wi-Fi");
+    expect(checkupCopy(mine[0]!).show?.href).toBe("/devices?assign=g-emma");
+    expect(checkupCopy(mine[1]!).seen).toContain("it’s in TV");
+    expect(checkupCopy(mine[2]!).show?.href).toBe("/devices?private=1");
+    // A dismissal holds only while the reason and the device stay the same.
+    expect(mine[0]!.subject).not.toBe(mine[1]!.subject);
+    expect(runChecks(inputs({ mePhones: [phone("d", { mac: "02:00:00:00:02:02", name: "Emmas-Mac", group: emma, wired: true })] })).passed).toContain("me_phone_network");
   });
 
   it("finds leftover policies by FamilyFi's prefix only, and skips the check when policies could not be read", () => {

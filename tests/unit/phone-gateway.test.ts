@@ -1,8 +1,8 @@
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ASSISTANT_HEADER, TUNNEL_HEADER } from "@/lib/constants";
-import { allowedAtAssistantAddress, allowedAtOwnAssistantAddress, allowedThroughTunnel, assistantHeaders, atAssistantAddress, startPhoneGateway, tunnelHeaders } from "@/server/tunnel/phone-gateway";
+import { ASSISTANT_HEADER, HOME_HEADER, TUNNEL_HEADER } from "@/lib/constants";
+import { allowedAtAssistantAddress, allowedAtOwnAssistantAddress, allowedThroughTunnel, assistantHeaders, atAssistantAddress, homeHeaders, startPhoneGateway, tunnelHeaders } from "@/server/tunnel/phone-gateway";
 import { loginUrl, parseTunnelCredential, quickTunnelUrl, tunnelError, tunnelRegistered, validHostname } from "@/server/tunnel/cloudflared";
 
 describe("phone-only gateway rules", () => {
@@ -31,6 +31,16 @@ describe("phone-only gateway rules", () => {
       expect(allowedThroughTunnel(path)).toBe(false);
     }
     expect(allowedThroughTunnel("/api/v1/groups?q=a\\b")).toBe(true);
+  });
+
+  it("at the home port, passes on the address that connected and nothing a client claims", () => {
+    const headers = homeHeaders({ "x-forwarded-for": "203.0.113.9", "cf-connecting-ip": "203.0.113.9", [HOME_HEADER]: "1" }, "10.0.0.42");
+    expect(headers["x-forwarded-for"]).toBe("10.0.0.42");
+    expect(headers[HOME_HEADER]).toBe("1");
+    expect(headers[TUNNEL_HEADER]).toBe("tunnel");
+    // A client's own claim to be at home is dropped everywhere else.
+    expect(tunnelHeaders({ [HOME_HEADER]: "1" })[HOME_HEADER]).toBeUndefined();
+    expect(homeHeaders({ "cf-connecting-ip": "203.0.113.9" }, undefined)).not.toHaveProperty("x-forwarded-for");
   });
 
   it("drops cookies and client-claimed forwarding, keeps Cloudflare's client address, and marks the call", () => {

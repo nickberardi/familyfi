@@ -12,6 +12,12 @@ export const TUNNEL_HEADER = "x-familyfi-via";
  * address behind Cloudflare Access, where Cloudflare Access signs the caller in (src/server/mcp-cloudflare-access.ts).
  */
 export const ASSISTANT_HEADER = "x-familyfi-assistant";
+/**
+ * Stamped by the phone-only gateway beside `TUNNEL_HEADER` on a request that came in at the home port
+ * (src/server/tunnel/home-route.ts), from a device on the home network. The gateway then puts that
+ * device's own address in X-Forwarded-For, so FamilyFi can tell which device on the network it is.
+ */
+export const HOME_HEADER = "x-familyfi-home";
 /** Marks FamilyFi's own check of a route, which is not a phone coming in through it. */
 export const ROUTE_CHECK_HEADER = "x-familyfi-route-check";
 /** A paired device's bearer; it renews with its refresh token. Browser cookies use `SESSION_TTL_MS`. */

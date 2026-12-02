@@ -1,0 +1,102 @@
+/**
+ * Which paired app runs on a device on the network, as Devices marks it: the FamilyFi app, either
+ * Watch, FamilyFi Me on a child's phone, or Home Assistant (src/server/paired-network.ts). Shared by
+ * every client.
+ */
+import { effectivePresence } from "./device-presence";
+import { deviceKindLabel } from "./display";
+import type { Device } from "./types";
+
+/** The paired apps FamilyFi ties to a device on the network. Agents and the app's controls are not. */
+export const NETWORK_LINKED_CLIENTS = ["app", "app-watch", "me", "me-watch", "home-assistant"] as const;
+
+export function isNetworkLinked(clientType: string): boolean {
+  return (NETWORK_LINKED_CLIENTS as readonly string[]).includes(clientType);
+}
+
+/** Each paired app's name on Devices. */
+const APP_NAME: Record<string, string> = {
+  app: "FamilyFi app",
+  "app-watch": "FamilyFi Watch",
+  me: "FamilyFi Me",
+  "me-watch": "FamilyFi Me Watch",
+  "home-assistant": "Home Assistant",
+};
+
+/** The icon beside it. */
+const APP_ICON: Record<string, "device-mobile" | "watch" | "house-line"> = {
+  app: "device-mobile",
+  "app-watch": "watch",
+  me: "device-mobile",
+  "me-watch": "watch",
+  "home-assistant": "house-line",
+};
+
+type Linked = NonNullable<Device["pairedApp"]>;
+
+/** The mark under a device's name: "FamilyFi Me · Emma", "FamilyFi app · Nick", "Home Assistant". */
+export function pairedAppMark(app: Pick<Linked, "clientType" | "person">): string {
+  const name = APP_NAME[app.clientType] ?? "Paired app";
+  return app.person ? `${name} · ${app.person}` : name;
+}
+
+export function pairedAppIcon(app: Pick<Linked, "clientType">) {
+  return APP_ICON[app.clientType] ?? "device-mobile";
+}
+
+/** Whether Belongs to is locked: the device runs a person's paired app and is in that person's group. */
+export function pairedAppLocked(device: Pick<Device, "groupId" | "pairedApp">): boolean {
+  return Boolean(device.pairedApp?.groupId && device.pairedApp.groupId === device.groupId);
+}
+
+/** What Devices says about a device that runs a person's paired app: its locked group and the ? that changes it. */
+export const PAIRED_APP_COPY = {
+  ownerLabel: (person: string, app: string) => `Belongs to ${person}, because ${app} on it is paired for ${person}`,
+  ask: (person: string) => `Change who this belongs to, now ${person}`,
+  title: (name: string, person: string) => `${name} belongs to ${person}`,
+  body: (app: string, person: string) =>
+    `${app} on this device is paired for ${person}, so FamilyFi keeps it in ${person}’s group, where ${person}’s rules reach it on home Wi-Fi.`,
+  moveTo: "Move it anyway to",
+  notTheirs: (person: string) => `If this isn’t ${person}’s, choose Not theirs. FamilyFi stops matching it, and Checkup asks you to find the right one.`,
+  cancel: "Cancel",
+  notTheirsAction: "Not theirs",
+  move: "Move it",
+  saving: "Saving…",
+} as const;
+
+/** Phones and tablets lead the devices offered as a child's phone, then the rest, by name. */
+const PHONE_KINDS = new Set(["Phone", "Tablet"]);
+
+/**
+ * The devices offered after pairing FamilyFi Me, when FamilyFi didn't see the phone on home Wi-Fi:
+ * those online now in no group, phones and tablets first. Never the computer FamilyFi runs on, or a
+ * device another paired app already runs on.
+ */
+export function meCandidates(devices: Device[], now: Date): Device[] {
+  const rank = (device: Device) => (PHONE_KINDS.has(deviceKindLabel(device.hostname)) ? 0 : 1);
+  const online = (device: Device) => ["online", "stale_online"].includes(effectivePresence(device, now));
+  return devices
+    .filter((device) => !device.groupId && !device.runsFamilyFi && !device.pairedApp && online(device))
+    .sort((a, b) => rank(a) - rank(b) || (a.hostname ?? a.mac).localeCompare(b.hostname ?? b.mac));
+}
+
+/** What the pairing sheet says after FamilyFi Me is paired, while it finds the phone on the network. */
+export function meNetworkCopy(person: string) {
+  return {
+    looking: `Looking for ${person}’s phone on your network…`,
+    found: (name: string) => `Found it on your network: ${name}.`,
+    inGroup: `It’s in ${person}’s group, so ${person}’s rules reach it on home Wi-Fi.`,
+    otherGroup: (group: string) => `It’s in ${group}, so ${person}’s rules don’t reach it on home Wi-Fi. Move it to ${person} on Devices.`,
+    openDevices: "Open Devices",
+    anotherGroup: "another group",
+    privateTitle: "Private Wi-Fi address is on",
+    privateBody: `The phone can change its address and slip out of ${person}’s rules. Turn it off on the phone, and FamilyFi follows it to its new address the next time FamilyFi Me checks in at home:`,
+    choose: `Which of these is ${person}’s phone? FamilyFi blocks a phone on home Wi-Fi only once it’s in ${person}’s group. These are on now and in no group.`,
+    chooseLabel: `${person}’s phone`,
+    notListed: "It isn’t on this list",
+    notSeen: `FamilyFi didn’t see the phone on home Wi-Fi. Connect it to home Wi-Fi and open FamilyFi Me, or choose it on Devices later. Until then, ${person}’s rules don’t reach it at home.`,
+    putIn: `Put it in ${person}`,
+    later: "Later",
+    failed: "Could not save that. Try again, or choose it on Devices later.",
+  } as const;
+}

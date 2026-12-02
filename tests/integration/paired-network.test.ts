@@ -1,0 +1,154 @@
+/**
+ * Which device on the network a paired app runs on (src/server/paired-network.ts): seen when it
+ * pairs or calls from home Wi-Fi, or chosen by an administrator; a person's device then stays in
+ * their group unless an administrator overrides it, and Devices marks it.
+ */
+import { GroupKind } from "@prisma/client";
+import { beforeEach, describe, expect, it } from "vitest";
+import { GET as listDevices } from "@/app/api/v1/devices/route";
+import { PUT as assignRoute } from "@/app/api/v1/devices/[mac]/assignment/route";
+import { POST as invite } from "@/app/api/v1/paired/invites/route";
+import { DELETE as revokeRoute, GET as getPaired, PATCH as updatePaired } from "@/app/api/v1/paired/devices/[id]/route";
+import { HOME_HEADER, TUNNEL_HEADER } from "@/lib/constants";
+import type { Device } from "@/lib/types";
+import { readSessionFromRequest } from "@/server/auth";
+import { prisma } from "@/server/db";
+import { createFamilyGroup, resetDatabase, seedDevice } from "../helpers/db";
+import { request, type SessionAuth } from "../helpers/http";
+import { bearer, claimInvite, homeRoute, issuedInvite, pairingAdminAuth } from "../helpers/pairing";
+
+const json = { "content-type": "application/json" };
+const PHONE = "02:00:00:00:02:01";
+const PHONE_IP = "192.0.2.42";
+const TABLET = "6e:2b:90:d1:93:4c";
+
+async function pairMe(admin: SessionAuth, groupId: string, headers: Record<string, string>) {
+  const created = await invite(
+    request("/api/v1/paired/invites", {
+      method: "POST",
+      auth: admin,
+      headers: json,
+      body: JSON.stringify({ clientType: "me", displayName: "Emma's iPhone", endpointId: (await homeRoute()).id, personId: groupId }),
+    }),
+  );
+  expect(created.status).toBe(201);
+  const claimed = await claimInvite(await issuedInvite(created), "iPhone", headers);
+  expect(claimed.status).toBe(200);
+  return (await claimed.json()) as { device: { id: string }; token: string };
+}
+
+async function devices(admin: SessionAuth): Promise<Device[]> {
+  return ((await (await listDevices(request("/api/v1/devices", { auth: admin }))).json()) as { devices: Device[] }).devices;
+}
+
+function assign(admin: SessionAuth, mac: string, body: Record<string, unknown>) {
+  return assignRoute(request(`/api/v1/devices/${mac}/assignment`, { method: "PUT", auth: admin, headers: json, body: JSON.stringify(body) }), { params: Promise.resolve({ mac }) });
+}
+
+function patch(admin: SessionAuth, id: string, body: Record<string, unknown>) {
+  return updatePaired(request(`/api/v1/paired/devices/${id}`, { method: "PATCH", auth: admin, headers: json, body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
+}
+
+async function errorCode(response: Response) {
+  return ((await response.json()) as { error: { code: string } }).error.code;
+}
+
+describe("a paired app's device on the network", () => {
+  let admin: SessionAuth;
+  let emma: { id: string };
+
+  beforeEach(async () => {
+    await resetDatabase();
+    admin = await pairingAdminAuth();
+    emma = await createFamilyGroup("Emma");
+    await seedDevice({ mac: PHONE });
+    await prisma().device.update({ where: { mac: PHONE }, data: { ip: PHONE_IP, hostname: "Emmas-iPhone", connectionType: "wireless" } });
+  });
+
+  it("is found when FamilyFi Me pairs from home Wi-Fi, put in the child's group, and marked on Devices", async () => {
+    const claim = await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
+
+    const phone = (await devices(admin)).find((device) => device.mac === PHONE)!;
+    expect(phone.groupId).toBe(emma.id);
+    expect(phone.pairedApp).toEqual({ id: claim.device.id, clientType: "me", displayName: "Emma's iPhone", groupId: emma.id, person: "Emma" });
+    const paired = (await (await getPaired(request(`/api/v1/paired/devices/${claim.device.id}`, { auth: admin }), { params: Promise.resolve({ id: claim.device.id }) })).json()) as {
+      device: { networkMac: string; networkMacSource: string };
+    };
+    expect(paired.device).toMatchObject({ networkMac: PHONE, networkMacSource: "seen" });
+  });
+
+  it("is found at the home port, whose gateway passes on the address that connected", async () => {
+    await pairMe(admin, emma.id, { [TUNNEL_HEADER]: "tunnel", [HOME_HEADER]: "1", "x-forwarded-for": `${PHONE_IP}, 127.0.0.1` });
+    expect((await prisma().device.findUniqueOrThrow({ where: { mac: PHONE } })).groupId).toBe(emma.id);
+  });
+
+  it("is not found through a tunnel, whose address is the internet's", async () => {
+    const claim = await pairMe(admin, emma.id, { [TUNNEL_HEADER]: "tunnel", "x-forwarded-for": PHONE_IP });
+    expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claim.device.id } })).networkMac).toBeNull();
+    expect((await prisma().device.findUniqueOrThrow({ where: { mac: PHONE } })).groupId).toBeNull();
+  });
+
+  it("never moves a phone already in another group", async () => {
+    const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV" } });
+    await prisma().device.update({ where: { mac: PHONE }, data: { groupId: tv.id, assignment: "assigned" } });
+    await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
+    const phone = (await devices(admin)).find((device) => device.mac === PHONE)!;
+    expect(phone.groupId).toBe(tv.id);
+    expect(phone.pairedApp?.person).toBe("Emma");
+  });
+
+  it("follows the phone to a new address when it calls again from home", async () => {
+    const claim = await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
+    await seedDevice({ mac: TABLET });
+    await prisma().device.update({ where: { mac: PHONE }, data: { ip: null } });
+    await prisma().device.update({ where: { mac: TABLET }, data: { ip: PHONE_IP } });
+    // Heard from a quarter of an hour later.
+    await prisma().pairedDevice.update({ where: { id: claim.device.id }, data: { lastSeenAt: new Date(Date.now() - 20 * 60 * 1000) } });
+    await readSessionFromRequest(request("/api/v1/groups", { auth: bearer(claim.token), headers: { "x-forwarded-for": PHONE_IP } }));
+    expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claim.device.id } })).networkMac).toBe(TABLET);
+    expect((await prisma().device.findUniqueOrThrow({ where: { mac: TABLET } })).groupId).toBe(emma.id);
+  });
+
+  it("stays in its person's group unless an administrator overrides it", async () => {
+    await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
+    const refused = await assign(admin, PHONE, { groupId: null });
+    expect(refused.status).toBe(409);
+    expect(await errorCode(refused)).toBe("paired_device_locked");
+    expect((await assign(admin, PHONE, { groupId: null, override: true })).status).toBe(200);
+    expect((await prisma().device.findUniqueOrThrow({ where: { mac: PHONE } })).groupId).toBeNull();
+    // Out of its group, it moves freely, back in too.
+    expect((await assign(admin, PHONE, { groupId: emma.id })).status).toBe(200);
+  });
+
+  it("is chosen by an administrator, whose choice FamilyFi never replaces, and unmatched with notThisMac", async () => {
+    const claim = await pairMe(admin, emma.id, { [TUNNEL_HEADER]: "tunnel" });
+    await seedDevice({ mac: TABLET });
+    expect((await patch(admin, claim.device.id, { networkMac: TABLET })).status).toBe(200);
+    expect((await prisma().device.findUniqueOrThrow({ where: { mac: TABLET } })).groupId).toBe(emma.id);
+
+    // Seen elsewhere later: the choice stands.
+    await prisma().pairedDevice.update({ where: { id: claim.device.id }, data: { lastSeenAt: new Date(Date.now() - 20 * 60 * 1000) } });
+    await readSessionFromRequest(request("/api/v1/groups", { auth: bearer(claim.token), headers: { "x-forwarded-for": PHONE_IP } }));
+    expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claim.device.id } })).networkMac).toBe(TABLET);
+
+    // Not theirs: unlinked, and its group unlocks.
+    expect((await patch(admin, claim.device.id, { notThisMac: TABLET })).status).toBe(200);
+    const after = await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claim.device.id } });
+    expect(after).toMatchObject({ networkMac: null, notThisMac: TABLET });
+    expect((await assign(admin, TABLET, { groupId: null })).status).toBe(200);
+  });
+
+  it("refuses a child's phone choosing its own device, and an unknown device", async () => {
+    const claim = await pairMe(admin, emma.id, {});
+    expect((await patch(bearer(claim.token), claim.device.id, { networkMac: PHONE })).status).toBe(403);
+    expect((await patch(admin, claim.device.id, { networkMac: "02:00:00:00:99:99" })).status).toBe(404);
+  });
+
+  it("unlocks once the app is revoked", async () => {
+    const claim = await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
+    const revoked = await revokeRoute(request(`/api/v1/paired/devices/${claim.device.id}`, { method: "DELETE", auth: admin }), { params: Promise.resolve({ id: claim.device.id }) });
+    expect(revoked.status).toBe(200);
+    expect((await devices(admin)).find((device) => device.mac === PHONE)?.pairedApp).toBeUndefined();
+    expect((await assign(admin, PHONE, { groupId: null })).status).toBe(200);
+  });
+});

@@ -8,6 +8,8 @@ import { recordMeProtectionLost } from "./alerts/producers";
 import { prisma } from "./db";
 import { isFullApp, isValidScope } from "./device-scope";
 import { ApiError } from "./http";
+import { chooseNetworkDevice } from "./paired-network";
+import { isNetworkLinked } from "@/lib/paired-app";
 
 type Viewer = Parameters<typeof isAdministrator>[0];
 
@@ -57,6 +59,8 @@ function publicPairedDevice(device: Listed) {
     lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
     // The app version it last said it runs; null for an app before 2.0, which never says, and for agents.
     appVersion: device.appVersion,
+    // The device on the network it runs on, and how FamilyFi knows: only for apps FamilyFi ties to one.
+    ...(isNetworkLinked(device.clientType) ? { networkMac: device.networkMac, networkMacSource: device.networkMacSource } : {}),
     revokedAt: device.revokedAt?.toISOString() ?? null,
     pairedVia: route ? { endpointId: route.id, url: route.url, transport: route.transport } : null,
     edgeTokens: device.edgeTokens,
@@ -116,13 +120,14 @@ export async function getPairedDevice(session: Viewer, id: string) {
 }
 
 /**
- * Rename a paired device, or change an agent's scope among `agent:full`, `agent:rulesOnly` and `agent:readOnly`. No
+ * Rename a paired device, choose the device on the network it runs on, or change an agent's scope among `agent:full`, `agent:rulesOnly` and `agent:readOnly`. No
  * other client type changes scope: each holds only its own from the moment it joins.
  */
-export async function updatePairedDevice(session: Viewer, id: string, input: { displayName?: string; scope?: string }) {
+export async function updatePairedDevice(session: Viewer, id: string, input: { displayName?: string; scope?: string; networkMac?: string | null; notThisMac?: string }) {
   if (!isAdministrator(session)) throw new ApiError(403, "administrator_required", "A FamilyFi administrator is required.");
   const device = await prisma().pairedDevice.findUnique({ where: { id } });
   if (!device) throw deviceNotFound();
+  if (input.networkMac !== undefined || input.notThisMac !== undefined) await chooseNetworkDevice(id, input);
   const scope = input.scope && input.scope !== device.scope ? (device.clientType === "agent" && isValidScope("agent", input.scope) ? input.scope : null) : undefined;
   if (scope === null) throw new ApiError(400, "invalid_scope", `A device of client type ${device.clientType} cannot hold the ${input.scope} scope.`);
   await prisma().pairedDevice.update({ where: { id }, data: { displayName: input.displayName, ...(scope ? { scope } : {}) } });
