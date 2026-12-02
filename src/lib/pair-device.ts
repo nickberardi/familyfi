@@ -57,6 +57,8 @@ export const PAIR_COPY = {
   remove: "Remove",
   remote: "Remote access",
   remoteSub: "Choose how the FamilyFi app reaches home. Every device uses this one address.",
+  /** Remote access on the web, where it is chosen: which choice most households start with. */
+  remoteChoose: "Choose how the FamilyFi app reaches home when you’re out. Start with Quick tunnel, or Cloudflare if you have a domain there.",
   remoteOff: "No route is published, so devices can’t reach home or pair.",
   /** Where a client that cannot change remote access sends the household instead. */
   remoteOnWeb: "Change remote access under Pair Device in FamilyFi on the web.",
@@ -300,7 +302,7 @@ export function quickTunnelNote({ routeLookup, home }: { routeLookup: boolean | 
         ? "Turn on Finding home in Settings › Household so devices find the new one. Until then they pick it up on home Wi-Fi."
         : "Turn on Finding home in Settings › Household so devices find the new one. Until then they must be paired again after a restart."
       : `Devices find the new one through FamilyFi's lookup service${home ? " or on home Wi-Fi" : ""}.`;
-  return `${changes} ${finding} Cloudflare offers quick tunnels for trying things out, without an uptime promise. For an address that stays the same, use Cloudflare on your own domain.`;
+  return `${changes} ${finding} Cloudflare doesn’t promise quick tunnels stay up. For an address that never changes, use Cloudflare on your own domain.`;
 }
 
 /**
