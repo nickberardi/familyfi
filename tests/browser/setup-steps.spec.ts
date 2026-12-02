@@ -16,15 +16,22 @@ test("Setup leads the navigation with its steps left, and Skip folds a step away
   const links = page.locator("aside nav a");
   await expect(links.first()).toContainText("Setup");
 
+  // Other specs share the household and finish steps (a paired app finishes "Pair the FamilyFi app"),
+  // so skip whichever optional step is still left.
   const card = page.getByTestId("setup-steps");
-  const pair = page.getByTestId("setup-step-phone");
-  await expect(pair).toContainText("Pair the FamilyFi app");
+  const skip = card.locator('[data-testid^="setup-skip-"]').first();
+  const id = ((await skip.getAttribute("data-testid")) ?? "").replace("setup-skip-", "");
+  expect(id).not.toBe("");
+  const step = page.getByTestId(`setup-step-${id}`);
+  // Its accessible name is "Skip: <the step's title>".
+  const title = ((await skip.getAttribute("aria-label")) ?? "").replace(/^Skip: /, "");
+  expect(title).not.toBe("");
   const before = (await card.getByText(/^\d+ of \d+ done$/).textContent()) ?? "";
-  await page.getByTestId("setup-skip-phone").click();
-  await expect(pair).toHaveCount(0);
+  await skip.click();
+  await expect(step).toHaveCount(0);
   // A skipped step isn't counted done; the fold says it was skipped.
   await expect(card.getByText(/^\d+ of \d+ done$/)).toHaveText(before);
-  await expect(page.getByTestId("setup-done")).toContainText("1 skipped");
+  await expect(page.getByTestId("setup-done")).toContainText(/\d+ skipped/);
   await page.getByTestId("setup-done").click();
-  await expect(page.getByTestId("setup-finished-phone")).toHaveText("Pair the FamilyFi app · Skipped");
+  await expect(page.getByTestId(`setup-finished-${id}`)).toHaveText(`${title} · Skipped`);
 });
