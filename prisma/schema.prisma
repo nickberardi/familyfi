@@ -226,6 +226,9 @@ model Household {
   consoleLatitude        Float?
   consoleLongitude       Float?
   consoleRadiusMeters    Int?
+  /// The UniFi console's time zone (IANA) as the last network checkup read it (best effort, from the
+  /// console's older API or, with a cloud key, its host record), offered in Settings beside `timezone`.
+  consoleTimezone        String?
   /// The house's Wi-Fi names as the last network checkup read them from UniFi, for the same purpose.
   wifiNames              String[]  @default([])
   /// The IPv4 ranges of the house's networks as the last checkup read them, for the same purpose.

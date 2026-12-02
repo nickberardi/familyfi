@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { consoleArea, consoleHouseArea } from "@/lib/house-area";
-import { HttpUnifiClient, hostLocationOf, siteLocationOf } from "@/server/unifi/client";
+import { HttpUnifiClient, hostLocationOf, hostTimezoneOf, siteLocationOf, siteTimezoneOf } from "@/server/unifi/client";
 
 const SITES = { data: [{ id: "s1", name: "Home", internalReference: "default" }], count: 1, totalCount: 1, offset: 0, limit: 200 };
 const LEGACY = { meta: { rc: "ok" }, data: [{ name: "other", location_lat: 1, location_lng: 2 }, { name: "default", location_lat: 38.8977, location_lng: -77.0365, location_accuracy: 0 }] };
@@ -106,5 +106,37 @@ describe("the console's map location", () => {
     expect(consoleArea({ consoleLatitude: 1, consoleLongitude: 2, consoleRadiusMeters: 200 })).toEqual({ latitude: 1, longitude: 2, radiusMeters: 200 });
     expect(consoleArea({ consoleLatitude: null, consoleLongitude: 2, consoleRadiusMeters: 200 })).toBeNull();
     expect(consoleArea({ consoleLatitude: 1, consoleLongitude: 2, consoleRadiusMeters: null })).toBeNull();
+  });
+});
+
+describe("the console's time zone", () => {
+  const LOCALE = { meta: { rc: "ok" }, data: [{ key: "locale", timezone: "America/Chicago" }] };
+
+  it("reads the site's locale setting from the older API beside the official one, GET only", async () => {
+    const { client: unifi, urls, methods } = client(() => Response.json(LOCALE));
+    expect(await unifi.getSiteTimezone("s1")).toBe("America/Chicago");
+    expect(urls.at(-1)).toBe("https://192.168.0.1/proxy/network/api/s/default/get/setting/locale");
+    expect(methods.every((method) => method === "GET")).toBe(true);
+  });
+
+  it("with a cloud key, falls back to the console's host record; a local key never asks the cloud", async () => {
+    const host = { data: { reportedState: { timezone: "Europe/London" } } };
+    const cloud = client(() => new Response("Unauthorized", { status: 401 }), { consoleId: "abc" }, () => Response.json(host));
+    expect(await cloud.client.getSiteTimezone("s1")).toBe("Europe/London");
+    expect(cloud.urls.at(-1)).toBe("https://api.ui.com/v1/hosts/abc");
+    const local = client(() => new Response("Unauthorized", { status: 401 }));
+    expect(await local.client.getSiteTimezone("s1")).toBeNull();
+    expect(local.urls.some((url) => url.includes("api.ui.com"))).toBe(false);
+  });
+
+  it("takes only a real IANA zone", () => {
+    expect(siteTimezoneOf({ data: [{ key: "locale", timezone: "Asia/Taipei" }] })).toBe("Asia/Taipei");
+    expect(siteTimezoneOf({ data: [{ key: "locale", timezone: "Mars/Olympus" }] })).toBeNull();
+    expect(siteTimezoneOf({ data: [{ key: "locale", timezone: "" }] })).toBeNull();
+    expect(siteTimezoneOf({ data: [{ key: "country", code: "840" }] })).toBeNull();
+    expect(siteTimezoneOf(null)).toBeNull();
+    expect(hostTimezoneOf({ data: { reportedState: { timezone: "America/New_York" } } })).toBe("America/New_York");
+    expect(hostTimezoneOf({ data: { reportedState: {} } })).toBeNull();
+    expect(hostTimezoneOf("nope")).toBeNull();
   });
 });

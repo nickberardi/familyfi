@@ -3897,6 +3897,14 @@ components:
       properties:
         displayName: { type: string }
         timezone: { type: string }
+        consoleTimezone:
+          type: string
+          description: >-
+            The UniFi console's own IANA time zone, as the last network checkup read it: Settings fills the
+            time zone field in with it while it differs from `timezone`, which only a save sets. Best effort,
+            from the console's older API or, with a cloud key, its host record; left out where FamilyFi
+            couldn't read one. Servers before API 2.2.3 leave it out.
+          example: America/Chicago
         revision: { type: integer, minimum: 0 }
         quarantineEnforced: { type: boolean }
         quarantineObservedEnabled:

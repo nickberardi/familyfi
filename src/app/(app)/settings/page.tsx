@@ -197,7 +197,7 @@ function Settings() {
 
         {tab === "gateway" ? (
           <div className="grid grid-cols-1 items-start gap-[18px] xl:grid-cols-2">
-            <GatewayCard unifi={unifi} timezone={household?.timezone ?? "America/New_York"} mutate={store.mutate}>
+            <GatewayCard unifi={unifi} timezone={household?.timezone ?? "America/New_York"} consoleTimezone={household?.consoleTimezone} mutate={store.mutate}>
               {editingGateway ? (
                 <form
                   className="flex flex-col gap-3 border-t border-[var(--ff-hairline)] px-[18px] py-4"

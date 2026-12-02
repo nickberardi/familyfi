@@ -265,6 +265,31 @@ describe("network checkup", () => {
     expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleLatitude: 38.8977, consoleRadiusMeters: 200 });
   });
 
+  it("keeps the console's time zone, serves it beside the household's, and keeps it when the console won't say", async () => {
+    await runReconcileOnce();
+    await checkNow();
+    expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleTimezone: "America/Chicago" });
+    client.getSiteTimezone = async () => null;
+    await checkNow();
+    expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleTimezone: "America/Chicago" });
+    client.getSiteTimezone = async () => {
+      throw new Error("Older API unavailable");
+    };
+    await checkNow();
+    expect((await checkup()).error).toBeNull();
+    expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleTimezone: "America/Chicago" });
+  });
+
+  it("drops a console's time zone read while the connection moved to another console", async () => {
+    await runReconcileOnce();
+    client.getSiteTimezone = async () => {
+      await prisma().household.update({ where: { id: "default" }, data: { unifiBaseUrl: "https://10.0.0.2/proxy/network/integration", consoleTimezone: null } });
+      return "Europe/London";
+    };
+    await checkNow();
+    expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleTimezone: null });
+  });
+
   it("drops a console's place read while the connection moved to another console", async () => {
     await runReconcileOnce();
     client.getSiteLocation = async () => {

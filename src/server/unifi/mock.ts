@@ -27,6 +27,8 @@ export type MockUnifiState = {
   sites: SiteOverview[];
   /** Where the console's map puts the site (the older API); null when none is set or it can't be read. */
   siteLocation: SiteLocation | null;
+  /** The console's time zone (the older API's locale); null when it can't be read. */
+  siteTimezone: string | null;
   networks: NetworkDetails[];
   zones: FirewallZone[];
   wifiBroadcasts: WifiBroadcastDetails[];
@@ -50,6 +52,7 @@ export function createMockUnifiState(partial: Partial<MockUnifiState> = {}): Moc
     version: partial.version ?? "9.5.0",
     sites: partial.sites ?? [],
     siteLocation: partial.siteLocation ?? null,
+    siteTimezone: partial.siteTimezone ?? null,
     networks: partial.networks ?? [],
     zones: partial.zones ?? [],
     wifiBroadcasts: partial.wifiBroadcasts ?? [],
@@ -86,6 +89,11 @@ export class MockUnifiClient implements UnifiClient {
   async getSiteLocation(siteId: string): Promise<SiteLocation | null> {
     this.record("GET", "/stat/sites");
     return this.state.sites.some((site) => site.id === siteId) ? this.state.siteLocation : null;
+  }
+
+  async getSiteTimezone(siteId: string): Promise<string | null> {
+    this.record("GET", "/get/setting/locale");
+    return this.state.sites.some((site) => site.id === siteId) ? this.state.siteTimezone : null;
   }
 
   async listNetworks(siteId: string): Promise<NetworkOverview[]> {

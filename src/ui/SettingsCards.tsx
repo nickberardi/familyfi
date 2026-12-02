@@ -68,25 +68,33 @@ function FilledButton({ label, onPress, disabled, testID }: { label: string; onP
 export function GatewayCard({
   unifi,
   timezone,
+  consoleTimezone,
   mutate,
   disabled,
   children,
 }: {
   unifi: UnifiSettings | null;
   timezone: string;
+  /** The UniFi console's own time zone, where FamilyFi could read it: it fills the field in while it differs. */
+  consoleTimezone?: string;
   mutate: Mutate;
   disabled?: boolean;
   children?: ReactNode;
 }) {
   const ui = useUI();
   const text = useText();
-  const [draft, setDraft] = useState(timezone);
-  const [shown, setShown] = useState(timezone);
+  // The console's zone fills the field in while it differs from the saved one; nothing is saved until
+  // the parent saves, as the house area works.
+  const start = consoleTimezone ?? timezone;
+  const key = `${timezone}|${start}`;
+  const [draft, setDraft] = useState(start);
+  const [shown, setShown] = useState(key);
   // A saved or reloaded zone replaces the draft, as the web's page adopts the household's.
-  if (timezone !== shown) {
-    setShown(timezone);
-    setDraft(timezone);
+  if (key !== shown) {
+    setShown(key);
+    setDraft(start);
   }
+  const hint = consoleTimezone && draft === consoleTimezone ? (timezone === consoleTimezone ? COPY.timezoneFromConsole : COPY.timezoneConsoleOffer(timezone)) : null;
   return (
     <Card title={COPY.gateway} testID="settings-gateway">
       {gatewayFacts(unifi).map((fact, index) => (
@@ -101,6 +109,11 @@ export function GatewayCard({
         </View>
         <FilledButton label={COPY.saveTimezone} onPress={() => void saveTimezone(mutate, draft)} disabled={disabled} testID="settings-save-timezone" />
       </View>
+      {hint ? (
+        <Text style={[text(14, 20, "muted"), styles.timezoneHint]} aria-live="polite" testID="settings-timezone-console">
+          {hint}
+        </Text>
+      ) : null}
       {children}
     </Card>
   );
@@ -508,6 +521,7 @@ const styles = StyleSheet.create({
   factValue: { flex: 1, minWidth: 0, textAlign: "right", fontFamily: MONO },
   timezone: { flexWrap: "wrap", alignItems: "flex-end", paddingVertical: 12, borderTopWidth: 1 },
   timezoneField: { flexGrow: 1, flexBasis: 220, minWidth: 0 },
+  timezoneHint: { paddingHorizontal: 18, paddingBottom: 12, marginTop: -4 },
   filled: { flexShrink: 0, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
   keyBody: { paddingHorizontal: 18, paddingVertical: 16 },
   keyRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 10 },
