@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ApiError, type ApiRequest } from "@/lib/api-client";
 import { childPhoneName, defaultPairingAccount, inviteChildPhone, invitePhone, pairingAccounts, pairingChildGroups, pairingExpired, pairingSheetCopy } from "@/lib/pair-device";
-import { meCandidates } from "@/lib/paired-app";
+import { meCandidates, meNetworkCopy } from "@/lib/paired-app";
 import type { Account, ConnectionRoute, Device, Group, PairedPhone, PairingState } from "@/lib/types";
 
 export type IssuedPairing = { id: string; expiresAt: string; code: string };
@@ -174,7 +174,7 @@ export function usePairing({
       setNetwork({ status: "found", device: found.device });
       return true;
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "");
+      setError(caught instanceof ApiError ? caught.message : meNetworkCopy("").failed);
       return false;
     } finally {
       setBusy(false);

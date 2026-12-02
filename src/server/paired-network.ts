@@ -65,6 +65,8 @@ export async function noteNetworkAddress(device: Linkable, address: string | nul
     // Two devices holding one address (one left and another took it): not sure which.
     const mac = matches.length === 1 ? matches[0]!.mac : null;
     if (!mac || mac === device.notThisMac) return device.networkMac;
+    // A Watch near its phone calls through the phone, from the phone's address: that device is the phone's.
+    if (WATCHES.has(device.clientType) && (await heldByPhone(mac, device.id))) return device.networkMac;
     if (mac !== device.networkMac) {
       // Only while nobody has chosen meanwhile.
       const changed = await prisma().pairedDevice.updateMany({
@@ -81,11 +83,26 @@ export async function noteNetworkAddress(device: Linkable, address: string | nul
   }
 }
 
-/** Notes the device a just-paired app claimed its code from. */
+const WATCHES = new Set(["app-watch", "me-watch"]);
+
+/** Whether a live paired app other than a Watch already runs on this device. */
+async function heldByPhone(mac: string, exceptId: string): Promise<boolean> {
+  const holder = await prisma().pairedDevice.findFirst({
+    where: { id: { not: exceptId }, networkMac: mac, revokedAt: null, clientType: { in: NETWORK_LINKED_CLIENTS.filter((type) => !WATCHES.has(type)) } },
+    select: { id: true },
+  });
+  return Boolean(holder);
+}
+
+/** Notes the device a just-paired app claimed its code from. Never throws: the code is already spent. */
 export async function noteClaimAddress(id: string, address: string | null): Promise<void> {
   if (!address) return;
-  const device = await prisma().pairedDevice.findUnique({ where: { id } });
-  if (device) await noteNetworkAddress(device, address);
+  try {
+    const device = await prisma().pairedDevice.findUnique({ where: { id } });
+    if (device) await noteNetworkAddress(device, address);
+  } catch (error) {
+    console.warn("Could not note a paired device's network address:", error);
+  }
 }
 
 /**
@@ -146,7 +163,9 @@ export async function pairedAppsByMac(macs?: string[]) {
     },
   });
   const byMac = new Map<string, PairedAppLink>();
-  for (const device of devices) {
+  // A phone's app names its device before a Watch that was ever matched to it.
+  const ordered = [...devices.filter((device) => !WATCHES.has(device.clientType)), ...devices.filter((device) => WATCHES.has(device.clientType))];
+  for (const device of ordered) {
     if (!device.networkMac || byMac.has(device.networkMac)) continue;
     const accountGroup = device.account?.group?.kind === "family" ? device.account.group : null;
     const person = device.clientType === "me" || device.clientType === "me-watch" ? device.group : accountGroup;

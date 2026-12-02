@@ -127,9 +127,9 @@ export async function updatePairedDevice(session: Viewer, id: string, input: { d
   if (!isAdministrator(session)) throw new ApiError(403, "administrator_required", "A FamilyFi administrator is required.");
   const device = await prisma().pairedDevice.findUnique({ where: { id } });
   if (!device) throw deviceNotFound();
-  if (input.networkMac !== undefined || input.notThisMac !== undefined) await chooseNetworkDevice(id, input);
   const scope = input.scope && input.scope !== device.scope ? (device.clientType === "agent" && isValidScope("agent", input.scope) ? input.scope : null) : undefined;
   if (scope === null) throw new ApiError(400, "invalid_scope", `A device of client type ${device.clientType} cannot hold the ${input.scope} scope.`);
+  if (input.networkMac !== undefined || input.notThisMac !== undefined) await chooseNetworkDevice(id, input);
   await prisma().pairedDevice.update({ where: { id }, data: { displayName: input.displayName, ...(scope ? { scope } : {}) } });
   const updated = await prisma().pairedDevice.findUniqueOrThrow({ where: { id }, include: deviceInclude() });
   return publicPairedDevice(updated);
