@@ -34,12 +34,15 @@ export function planPolicies(input: {
   groups: PlanGroup[];
   devices: PlanDevice[];
   quarantineEnforced?: boolean;
+  /** The computer FamilyFi runs on, which no policy names (src/server/familyfi-computer.ts). */
+  familyfiMac?: string | null;
 }): { policies: PlannedPolicy[]; retainOwners: Set<string> } {
   const groups = new Map(input.groups.map((group) => [group.id, group]));
   const retainOwners = new Set<string>();
   const buckets = new Map<string, { owner: string; zoneId: string; macs: string[] }>();
 
   for (const device of input.devices) {
+    if (input.familyfiMac && device.mac === input.familyfiMac) continue;
     let owner = ownerKey(device);
     if (!owner) continue;
     if (owner.startsWith("group:")) {

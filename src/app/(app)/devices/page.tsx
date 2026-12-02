@@ -11,7 +11,12 @@ import {
   deviceAddressSuffix,
   deviceFilterLabel,
   deviceRemoveCopy,
+  FAMILYFI_COMPUTER_COPY,
 } from "@/lib/device-list";
+import { dismissFamilyfiNotice } from "@/lib/device-writes";
+import { FamilyfiComputerDialog } from "@/components/FamilyfiComputerDialog";
+import { Icon } from "@/components/ui/Icon";
+import { FamilyfiComputerMark, FamilyfiComputerNotice } from "@/ui/FamilyfiComputer";
 import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
 import { deviceKindLabel } from "@/lib/display";
@@ -53,11 +58,24 @@ function DevicesBody() {
   });
   const { rows, filter, setFilter, query, setQuery, privateMacs } = list;
   const networks = unifi?.networks ?? [];
+  // The computer FamilyFi runs on: its ? and the notice's check open the same question.
+  const [asking, setAsking] = useState(false);
+  const computer = devices.find((device) => device.runsFamilyFi) ?? null;
+  const notice = household?.familyfiComputer?.notice;
 
   return (
     <>
       <PageHeader title={COPY.title} sub={COPY.subtitle} />
       <div className="flex flex-col gap-4 p-4 md:p-6">
+        {notice && computer ? (
+          <FamilyfiComputerNotice
+            name={deviceName(computer)}
+            movedFromGroup={notice.movedFromGroup}
+            disabled={busy}
+            onDismiss={() => void dismissFamilyfiNotice(store.mutate)}
+            onCheck={() => setAsking(true)}
+          />
+        ) : null}
         <DevicesHeader
           list={list}
           disabled={busy}
@@ -115,6 +133,7 @@ function DevicesBody() {
                   <div
                     key={device.mac}
                     className="ff-device-grid grid items-center gap-3.5 border-t border-[var(--ff-hairline)] px-[18px] py-2.5 hover:bg-[var(--ff-field-soft)]"
+                    style={device.runsFamilyFi ? { background: "var(--ff-row-network)" } : undefined}
                   >
                     <DeviceLink device={device} className="flex min-w-0 items-center gap-2.5">
                       <DeviceMark hostname={device.hostname} />
@@ -126,7 +145,12 @@ function DevicesBody() {
                         now={now}
                         inline={<span className="lg:hidden">{deviceAddressSuffix(device)}</span>}
                         below={
-                          privateMacs.has(device.mac) ? (
+                          device.runsFamilyFi ? (
+                            <div className="mt-0.5 flex items-center gap-2">
+                              <span className="hidden text-[14px] text-[var(--ff-muted)] lg:inline">{deviceKindLabel(device.hostname)}</span>
+                              <FamilyfiComputerMark />
+                            </div>
+                          ) : privateMacs.has(device.mac) ? (
                             <div className="mt-0.5">
                               <PrivateAddressMark />
                             </div>
@@ -145,16 +169,30 @@ function DevicesBody() {
                     <div className="min-w-0">
                       <DeviceAssignSelect device={device} groups={groups} />
                     </div>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void list.remove(device)}
-                      aria-label={deviceRemoveCopy(device).label}
-                      className="flex h-5 w-5 items-center justify-center rounded-md text-[14px] leading-none disabled:opacity-40"
-                      style={{ color: "var(--ff-danger)" }}
-                    >
-                      &times;
-                    </button>
+                    {device.runsFamilyFi ? (
+                      <button
+                        type="button"
+                        onClick={() => setAsking(true)}
+                        aria-label={FAMILYFI_COMPUTER_COPY.ask}
+                        title={FAMILYFI_COMPUTER_COPY.ask}
+                        className="flex h-5 w-5 items-center justify-center rounded-md"
+                        style={{ color: "var(--ff-accent)" }}
+                        data-testid="familyfi-computer-ask-button"
+                      >
+                        <Icon name="question" size={18} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void list.remove(device)}
+                        aria-label={deviceRemoveCopy(device).label}
+                        className="flex h-5 w-5 items-center justify-center rounded-md text-[14px] leading-none disabled:opacity-40"
+                        style={{ color: "var(--ff-danger)" }}
+                      >
+                        &times;
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -162,6 +200,7 @@ function DevicesBody() {
           </div>
         )}
       </div>
+      {asking ? <FamilyfiComputerDialog device={computer} now={now} onClose={() => setAsking(false)} /> : null}
     </>
   );
 }

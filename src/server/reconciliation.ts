@@ -31,6 +31,7 @@ import type { UnifiClient } from "./unifi/client";
 import type { FirewallPolicy, FirewallPolicyWrite } from "./unifi/types";
 import { unrefTimer } from "./unref-timer";
 import { currentHouseholdId } from "./household-context";
+import { familyfiMac, findFamilyfiComputer } from "./familyfi-computer";
 
 const INTERVAL_MS = 30_000;
 // The lock outlives a stalled process by this much, and a running pass renews it well before then:
@@ -388,13 +389,16 @@ async function tick(owner: string): Promise<boolean> {
     await prisma().household.update({ where: { id: currentHouseholdId() }, data: { presenceCheckedAt: now } });
     // Phones hear about new devices, except on the household's first pass, when every device is new.
     await recordNewDevices(discovered, { firstPass: !household.presenceCheckedAt, now });
+    // The computer FamilyFi runs on, found now that this pass has seen the network's devices.
+    await findFamilyfiComputer();
+    const familyfiComputer = await familyfiMac();
     // An unassigned device unseen for a month is forgotten, so rotating private addresses do not grow
     // the list forever; one that comes back is discovered again. A device in a group stays.
     const forgetBefore = new Date(now.getTime() - UNASSIGNED_DEVICE_MS);
     await prisma().device.deleteMany({
       where: {
         assignment: AssignmentState.quarantined,
-        mac: { notIn: [...observedMacs] },
+        mac: { notIn: [...observedMacs, ...(familyfiComputer ? [familyfiComputer] : [])] },
         OR: [{ lastSeenAt: { lt: forgetBefore } }, { lastSeenAt: null, createdAt: { lt: forgetBefore } }],
       },
     });
@@ -419,6 +423,7 @@ async function tick(owner: string): Promise<boolean> {
         inScope: networkInScope(scope, device.networkId),
       })),
       quarantineEnforced: household.quarantineEnforced && !quarantinePaused,
+      familyfiMac: familyfiComputer,
     });
     const desiredKeys = new Set(desired.map((item) => item.key));
 
@@ -538,6 +543,7 @@ async function tick(owner: string): Promise<boolean> {
       })),
       networkScope: scope,
       lockDnsExemptions: lockDnsExempt ?? undefined,
+      familyfiMac: familyfiComputer,
       rules: rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
         ...rule,
         groupIds: rule.groups.map((link) => link.groupId),

@@ -2,6 +2,7 @@ import { AssignmentState } from "@prisma/client";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { loadHousehold } from "./household";
+import { familyfiMac, findFamilyfiComputer, refuseGroupForFamilyfi } from "./familyfi-computer";
 import { ApiError } from "./http";
 import { normalizeMac } from "./mac";
 import { networkInScope, type NetworkScope } from "./unifi/scope";
@@ -38,6 +39,8 @@ export function publicDevice(
   now = new Date(),
   /** `Household.presenceCheckedAt`: the last pass checked every device that existed then. */
   sweptAt: Date | null = null,
+  /** `Household.familyfiMac`: the computer FamilyFi runs on. */
+  familyfi: string | null = null,
 ) {
   const inScope = scope ? networkInScope(scope, device.networkId) : true;
   const swept = sweptAt && device.presenceOnline === false && device.presenceCheckedAt && device.createdAt <= sweptAt && sweptAt > device.presenceCheckedAt;
@@ -65,6 +68,8 @@ export function publicDevice(
     accessPointName: device.accessPointName,
     unresolved: !device.zoneId,
     inScope,
+    // Left out for every other device.
+    ...(familyfi === device.mac ? { runsFamilyFi: true as const } : {}),
   };
 }
 
@@ -83,11 +88,15 @@ export function deviceMac(raw: string): string {
 
 async function present(device: Parameters<typeof publicDevice>[0]) {
   const household = await loadHousehold();
-  return publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt);
+  return publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac);
 }
 
-/** Every device, or only the `quarantined` or `assigned` ones. */
-export async function listDevices(assignment: string | null) {
+/**
+ * Every device, or only the `quarantined` or `assigned` ones. `address` is the host the caller
+ * opened FamilyFi at, which can tell FamilyFi which device it runs on.
+ */
+export async function listDevices(assignment: string | null, address: string | null = null) {
+  if (await findFamilyfiComputer({ address })) await enqueueChange("household");
   const household = await loadHousehold();
   const devices = await prisma().device.findMany({
     where:
@@ -98,14 +107,14 @@ export async function listDevices(assignment: string | null) {
           : {},
     orderBy: { mac: "asc" },
   });
-  return devices.map((device) => publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt));
+  return devices.map((device) => publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac));
 }
 
 export async function getDevice(mac: string) {
   const household = await loadHousehold();
   const device = await prisma().device.findUnique({ where: { mac } });
   if (!device) throw deviceNotFound();
-  return publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt);
+  return publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac);
 }
 
 export async function forgetDevice(mac: string) {
@@ -118,6 +127,7 @@ export async function forgetDevice(mac: string) {
 export async function assignDevice(mac: string, groupId: string | null) {
   const existing = await prisma().device.findUnique({ where: { mac } });
   if (!existing) throw deviceNotFound();
+  refuseGroupForFamilyfi(mac, await familyfiMac(), groupId);
   if (groupId) {
     const group = await prisma().group.findUnique({ where: { id: groupId } });
     if (!group) throw new ApiError(404, "not_found", "Group not found.");

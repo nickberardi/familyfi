@@ -56,6 +56,10 @@ describe("openapi contract", () => {
       "Household.area", // never to an agent; older servers leave it out
       "Household.wifiNames", // likewise
       "Household.consoleArea", // only where the console's map could be read, never to an agent
+      "Household.familyfiComputer", // only once FamilyFi knows anything about the computer it runs on
+      "FamilyfiComputer.notice", // only until Devices' note is read
+      "FamilyfiComputer.notice.movedFromGroup", // only when it was in a group
+      "Device.runsFamilyFi", // only on the computer FamilyFi runs on
       "ConnectionStatus.house", // older servers leave it out
       "ConnectionHouse.subnets", // always sent, but 2.2.0 pre-release servers built before it leave it out: required would raise x-min-server
       "PairedDevice.appVersion", // always sent, but 2.0.0 pre-release servers built before it leave it out: required would raise x-min-server
@@ -73,6 +77,7 @@ describe("openapi contract", () => {
       "CheckupFinding.details.devices", // only for a check about devices
       "CheckupFinding.details.devices.wired", // only for Sonos wired and on Wi-Fi
       "CheckupFinding.details.networks", // only for a check about networks
+      "CheckupFinding.details.rules", // only for a rule covering the computer FamilyFi runs on
       "CheckupFinding.details.networks.clientCount", // only for networks FamilyFi doesn't manage
       "CheckupFinding.details.networks.dnsServers", // only for a network's own DNS
       "CheckupFinding.details.wifis", // only for a check about Wi-Fi

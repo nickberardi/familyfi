@@ -84,7 +84,7 @@ describe("network checkup", () => {
     const run = runChecks(inputs());
     expect(run.findings).toEqual([]);
     expect(run.skipped).toEqual([]);
-    expect(run.passed).toHaveLength(11);
+    expect(run.passed).toHaveLength(12);
   });
 
   it("finds leftover policies by FamilyFi's prefix only, and skips the check when policies could not be read", () => {

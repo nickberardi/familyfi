@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { request } from "@/lib/api";
 import { errorNotice, type ErrorNotice } from "@/lib/api-client";
 import {
@@ -18,6 +19,8 @@ import {
   type CheckupState,
 } from "@/lib/checkup";
 import { toggleRuleEnabled } from "@/lib/group-writes";
+import { quarantineTurnOnCopy } from "@/lib/device-list";
+import { useUI } from "@/ui/UIContext";
 import { PageHeader } from "@/components/PageHeader";
 import { CANCEL_BUTTON, DESTRUCTIVE_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 import { useAppData } from "@/components/AppDataProvider";
@@ -25,7 +28,17 @@ import { Alert } from "@/ui/Alert";
 import { NetworkCheckupCard, ProtectionCard } from "@/ui/CheckupContent";
 
 export default function CheckupPage() {
-  const { rules, groups, unifi, store, busy } = useAppData();
+  const { rules, groups, unifi, devices, store, busy } = useAppData();
+  const ui = useUI();
+  const router = useRouter();
+  // Quarantine takes unassigned devices offline the moment it is on: it asks first, and declining
+  // shows them on Devices, to assign first.
+  async function quarantineAgreed(): Promise<boolean> {
+    const ask = quarantineTurnOnCopy(devices);
+    if (!ask || (await ui.confirm(ask))) return true;
+    router.push("/devices?filter=loose");
+    return false;
+  }
   const [checkup, setCheckup] = useState<CheckupState | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<ErrorNotice | null>(null);
@@ -125,8 +138,18 @@ export default function CheckupPage() {
           groups={groups}
           networks={unifi?.networks ?? []}
           disabled={busy}
-          onToggle={(rule) => void toggleRuleEnabled(store.mutate, rule)}
-          onTurnOnAll={() => void turnOnRecommended(store.mutate, rules)}
+          onToggle={(rule) =>
+            void (async () => {
+              if (rule.builtIn === "quarantine" && !rule.enabled && !(await quarantineAgreed())) return;
+              await toggleRuleEnabled(store.mutate, rule);
+            })()
+          }
+          onTurnOnAll={() =>
+            void (async () => {
+              if (protections.some((rule) => rule.builtIn === "quarantine" && !rule.enabled) && !(await quarantineAgreed())) return;
+              await turnOnRecommended(store.mutate, rules);
+            })()
+          }
         />
         <NetworkCheckupCard
           checkup={checkup}

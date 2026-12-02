@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { privateAddressDevices } from "@/lib/checkup";
 import { groupNeedingDevices } from "@/lib/device-assign";
-import { DEVICE_FILTERS, DEVICES_COPY, deviceRemoveCopy, filterDevices, type DeviceFilterId } from "@/lib/device-list";
+import { DEVICE_FILTERS, DEVICES_COPY, deviceRemoveCopy, filterDevices, quarantineTurnOnCopy, type DeviceFilterId } from "@/lib/device-list";
 import { deleteDevice, setQuarantineEnforced } from "@/lib/device-writes";
 import { runRuleAction } from "@/lib/group-writes";
 import type { HouseholdPublic } from "@/lib/household-state";
@@ -109,7 +109,16 @@ export function useDeviceList({
       ? {
           enforced,
           pausedLine,
-          toggle: () => void setQuarantineEnforced(mutate, !enforced),
+          // Turning it on asks first while devices aren't in a group; declining shows them, to assign first.
+          toggle: () =>
+            void (async () => {
+              const ask = enforced ? null : quarantineTurnOnCopy(devices);
+              if (ask && !(await ui.confirm(ask))) {
+                setFilter("loose");
+                return;
+              }
+              await setQuarantineEnforced(mutate, !enforced);
+            })(),
           resume: quarantineRule ? () => void runRuleAction(mutate, quarantineRule, "resume") : undefined,
         }
       : null,

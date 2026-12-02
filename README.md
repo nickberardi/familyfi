@@ -57,11 +57,12 @@ On that computer, run:
 mkdir familyfi && cd familyfi
 curl -fsSLO https://raw.githubusercontent.com/nickberardi/familyfi/main/docker/docker-compose.yml
 echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+echo "FAMILYFI_HOST_MAC=$(cat /sys/class/net/$(ip route show default 2>/dev/null | awk '{print $5; exit}')/address 2>/dev/null)" >> .env
 docker compose up -d
 # Open http://<your-host>:7001
 ```
 
-This makes a `familyfi` folder, downloads FamilyFi into it, makes a random password for its database, and starts it. You never need to type that password, but keep the `.env` file.
+This makes a `familyfi` folder, downloads FamilyFi into it, makes a random password for its database, notes which computer it's on so your rules never block FamilyFi itself, and starts it. You never need to type that password, but keep the `.env` file.
 
 Then open **http://&lt;your-host&gt;:7001** in a browser, where *your-host* is that computer's address, for example `http://192.168.1.20:7001`. Keep this address on your home network; don't forward it from your router.
 

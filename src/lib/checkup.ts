@@ -33,6 +33,7 @@ export const CHECKUP_CHECKS = [
   "unmanaged_networks",
   "update_tag",
   "update_available",
+  "familyfi_computer",
 ] as const;
 export type CheckupCheck = (typeof CHECKUP_CHECKS)[number];
 export type CheckupKind = "problem" | "note";
@@ -50,6 +51,7 @@ export const CHECK_KIND: Record<CheckupCheck, CheckupKind> = {
   unmanaged_networks: "note",
   update_tag: "problem",
   update_available: "problem",
+  familyfi_computer: "note",
 };
 
 /** A device as the checks read it. `groupKind` is null while it is unassigned. */
@@ -176,6 +178,10 @@ export type CheckupInputs = {
   drift: CheckupDrift[];
   /** `FAMILYFI_UPDATE_TAG`, the tag this install runs and takes updates from. */
   updateTag?: string;
+  /** The computer FamilyFi runs on, when FamilyFi knows it and sees it on a network. */
+  familyfiComputer?: { mac: string; name: string; networkId: string } | null;
+  /** Rules on whole networks that block something now or on a schedule, with the networks they cover. */
+  networkRules?: (CheckupRef & { networkIds: string[] })[];
 };
 
 export type CheckupRef = { id: string; name: string };
@@ -184,6 +190,8 @@ export type CheckupRef = { id: string; name: string };
 export type CheckupDetails = {
   devices?: { mac: string; name: string; wired?: boolean }[];
   networks?: (CheckupRef & { dnsServers?: string[]; clientCount?: number })[];
+  /** The rules a finding is about, for `familyfi_computer`. */
+  rules?: CheckupRef[];
   wifis?: (CheckupRef & { settings: string[] })[];
   policies?: CheckupPolicy[];
   drift?: CheckupDrift;
@@ -433,6 +441,21 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
             subject: ids(unmanaged.map((network) => network.id)),
           },
         ]
+      : [],
+  );
+
+  // A rule on a whole network covers the computer FamilyFi runs on, which rules for groups never reach.
+  const computer = inputs.familyfiComputer;
+  const computerNetwork = computer ? networks.get(computer.networkId) : undefined;
+  add(
+    "familyfi_computer",
+    computer && computerNetwork
+      ? byName((inputs.networkRules ?? []).filter((rule) => rule.networkIds.includes(computer.networkId))).map((rule) => ({
+          key: `familyfi_computer:${rule.id}`,
+          check: "familyfi_computer" as const,
+          details: { devices: [{ mac: computer.mac, name: computer.name }], rules: [{ id: rule.id, name: rule.name }], networks: [{ id: computerNetwork.id, name: computerNetwork.name }] },
+          subject: `${computer.mac};${computer.networkId}`,
+        }))
       : [],
   );
 
@@ -781,6 +804,19 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
           "Then run docker compose up -d in that folder.",
         ],
       };
+    case "familyfi_computer": {
+      const rule = finding.details.rules?.[0];
+      const computer = devices[0]?.name ?? "the computer FamilyFi runs on";
+      const name = rule?.name ?? "A rule";
+      return {
+        icon: "desktop-tower",
+        title: "A rule covers the computer FamilyFi runs on",
+        seen: `${name} covers everything on ${networks[0]?.name ?? "its network"}, including ${computer}.`,
+        why: "If it blocks a service FamilyFi uses, remote access, alerts or updates could stop. Rules for people and Things never reach it.",
+        fix: [`Edit ${name} to cover groups instead of the whole network, or move ${computer} to a network it doesn’t cover.`],
+        ...(rule ? { show: { label: `Edit ${name}`, href: ruleHref(rule) } } : {}),
+      };
+    }
     case "update_available": {
       const latest = versionLabel(finding.details.latestVersion ?? "");
       return {
@@ -1027,5 +1063,6 @@ export const CHECKUP_COPY = {
     unmanaged_networks: "Networks FamilyFi doesn’t manage",
     update_tag: "Update setting",
     update_available: "FamilyFi is up to date",
+    familyfi_computer: "Rules on whole networks leave FamilyFi’s computer alone",
   } satisfies Record<CheckupCheck, string>,
 } as const;

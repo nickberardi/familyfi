@@ -1,0 +1,140 @@
+import { isIP } from "node:net";
+import { AssignmentState, FamilyfiMacSource, type Household } from "@prisma/client";
+import { prisma } from "./db";
+import { currentHouseholdId } from "./household-context";
+import { ApiError } from "./http";
+import { normalizeMac } from "./mac";
+
+/**
+ * The computer FamilyFi runs on. Its own sync, remote access, alerts and updates go through it, so
+ * no quarantine or rule policy names it and no group holds it: blocking it would cut FamilyFi off.
+ * A rule on a whole network still covers it, which Checkup says.
+ *
+ * FamilyFi knows it in one of three ways, the first that applies:
+ * - an administrator chose it, or said it isn't a device FamilyFi sees (`chosen`, kept for good);
+ * - the install recorded its MAC address in `FAMILYFI_HOST_MAC` (`install`);
+ * - a device on the network has the address FamilyFi is opened at, the home network address or the
+ *   one a browser used, when that is an IP address (`address`). Kept once found.
+ *
+ * Found by FamilyFi (not chosen), it leaves the group it was in, and Devices says so once.
+ */
+
+/** `FAMILYFI_HOST_MAC`, or null when it is unset or not a MAC address. */
+export function installedHostMac(source: Record<string, string | undefined> = process.env): string | null {
+  const raw = source.FAMILYFI_HOST_MAC?.trim();
+  if (!raw) return null;
+  try {
+    return normalizeMac(raw);
+  } catch {
+    return null;
+  }
+}
+
+/** The household's FamilyFi computer as household settings serve it; left out until FamilyFi knows anything. */
+export function publicFamilyfiComputer(household: Pick<Household, "familyfiMac" | "familyfiMacSource" | "familyfiMovedFrom" | "familyfiNotice">) {
+  if (!household.familyfiMacSource) return undefined;
+  return {
+    mac: household.familyfiMac,
+    source: household.familyfiMacSource,
+    ...(household.familyfiNotice ? { notice: household.familyfiMovedFrom ? { movedFromGroup: household.familyfiMovedFrom } : {} } : {}),
+  };
+}
+
+/** The address in an origin or host, when it is an IP address; brackets come off an IPv6 one. */
+function ipOf(host: string | null | undefined): string | null {
+  if (!host) return null;
+  let name = host;
+  try {
+    name = new URL(host.includes("://") ? host : `http://${host}`).hostname;
+  } catch {
+    return null;
+  }
+  name = name.replace(/^\[|\]$/g, "");
+  return isIP(name) ? name : null;
+}
+
+/**
+ * Records `mac` as the FamilyFi computer and takes it out of its group. Returns whether anything
+ * changed, so a caller outside a sync pass knows to enqueue one.
+ */
+async function adopt(mac: string, source: FamilyfiMacSource): Promise<boolean> {
+  return prisma().$transaction(async (tx) => {
+    const device = await tx.device.findUnique({ where: { mac }, select: { groupId: true } });
+    const group = device?.groupId ? await tx.group.findUnique({ where: { id: device.groupId }, select: { name: true } }) : null;
+    if (device?.groupId) await tx.device.update({ where: { mac }, data: { groupId: null, assignment: AssignmentState.quarantined } });
+    await tx.household.update({
+      where: { id: currentHouseholdId() },
+      data: {
+        familyfiMac: mac,
+        familyfiMacSource: source,
+        familyfiMovedFrom: group?.name ?? null,
+        // An administrator who chose it needs no notice.
+        familyfiNotice: source !== FamilyfiMacSource.chosen,
+      },
+    });
+    return true;
+  });
+}
+
+/**
+ * Finds the FamilyFi computer when it isn't known yet, from the install's record or an address.
+ * `address` is the host a browser opened FamilyFi at. Returns whether anything changed.
+ */
+export async function findFamilyfiComputer(input: { address?: string | null } = {}): Promise<boolean> {
+  const household = await prisma().household.findUniqueOrThrow({
+    where: { id: currentHouseholdId() },
+    select: { familyfiMac: true, familyfiMacSource: true, homeUrl: true },
+  });
+  if (household.familyfiMacSource === FamilyfiMacSource.chosen) return false;
+  const installed = installedHostMac();
+  if (installed) {
+    if (household.familyfiMac === installed && household.familyfiMacSource === FamilyfiMacSource.install) return false;
+    return adopt(installed, FamilyfiMacSource.install);
+  }
+  if (household.familyfiMac) return false;
+  for (const ip of [ipOf(household.homeUrl), ipOf(input.address)]) {
+    if (!ip) continue;
+    const devices = await prisma().device.findMany({ where: { ip }, select: { mac: true } });
+    // Two devices claiming one address (one went offline and the other took it): not sure which.
+    if (devices.length === 1) return adopt(devices[0]!.mac, FamilyfiMacSource.address);
+  }
+  return false;
+}
+
+/** An administrator's choice: `mac` runs FamilyFi, or null when it isn't a device FamilyFi sees. */
+export async function chooseFamilyfiComputer(mac: string | null): Promise<void> {
+  if (mac === null) {
+    await prisma().household.update({
+      where: { id: currentHouseholdId() },
+      data: { familyfiMac: null, familyfiMacSource: FamilyfiMacSource.chosen, familyfiMovedFrom: null, familyfiNotice: false },
+    });
+    return;
+  }
+  let normalized: string;
+  try {
+    normalized = normalizeMac(mac);
+  } catch {
+    throw new ApiError(400, "invalid_mac", "MAC address must contain 12 hex digits.");
+  }
+  const device = await prisma().device.findUnique({ where: { mac: normalized }, select: { mac: true } });
+  if (!device) throw new ApiError(404, "not_found", "Device not found.");
+  await adopt(normalized, FamilyfiMacSource.chosen);
+}
+
+/** Devices' notice was read. */
+export async function dismissFamilyfiNotice(): Promise<void> {
+  await prisma().household.update({ where: { id: currentHouseholdId() }, data: { familyfiNotice: false } });
+}
+
+/** The FamilyFi computer's MAC address, or null. */
+export async function familyfiMac(): Promise<string | null> {
+  const household = await prisma().household.findUnique({ where: { id: currentHouseholdId() }, select: { familyfiMac: true } });
+  return household?.familyfiMac ?? null;
+}
+
+/** Refuses to put the FamilyFi computer in a group. */
+export function refuseGroupForFamilyfi(mac: string, familyfi: string | null, groupId: string | null): void {
+  if (groupId && familyfi === mac) {
+    throw new ApiError(409, "familyfi_computer", "This computer runs FamilyFi, so it stays out of groups and is never blocked.");
+  }
+}

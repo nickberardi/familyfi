@@ -1,5 +1,5 @@
 import type { HouseholdStore } from "./household-store";
-import { removeDeviceLocally } from "./household-state";
+import { markFamilyfiComputerLocally, removeDeviceLocally } from "./household-state";
 import type { Device } from "./types";
 
 /**
@@ -20,4 +20,16 @@ export function deleteDevice(mutate: Mutate, device: Pick<Device, "mac">) {
 /** Turn quarantine of unassigned devices on or off. */
 export function setQuarantineEnforced(mutate: Mutate, enforced: boolean) {
   return mutate((send) => send("/api/v1/settings/household", { method: "PUT", body: { quarantineEnforced: enforced } }));
+}
+
+/** Choose the computer FamilyFi runs on, or null when it isn't a device FamilyFi sees. */
+export function chooseFamilyfiComputer(mutate: Mutate, mac: string | null) {
+  return mutate((send) => send("/api/v1/settings/household", { method: "PUT", body: { familyfiComputer: { mac } } }), {
+    optimistic: (state) => markFamilyfiComputerLocally(state, mac),
+  });
+}
+
+/** Devices' notice that FamilyFi found its computer was read. */
+export function dismissFamilyfiNotice(mutate: Mutate) {
+  return mutate((send) => send("/api/v1/settings/household", { method: "PUT", body: { familyfiComputer: { noticeSeen: true } } }));
 }

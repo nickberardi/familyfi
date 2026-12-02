@@ -1,4 +1,4 @@
-import type { Household, Prisma } from "@prisma/client";
+import { RuleKind, RuleScope, type Household, type Prisma } from "@prisma/client";
 import {
   CHECK_KIND,
   CHECKUP_CHECKS,
@@ -30,7 +30,8 @@ import type { UnifiClient } from "./unifi/client";
 import { checkupPolicy, recordedPurposes, unrecordedPolicies } from "./leftover-policies";
 import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
 import { loadNetworkClientIds, loadNetworkDetails } from "./unifi/networks";
-import { networkInScope } from "./unifi/scope";
+import { networkInScope, type NetworkScope } from "./unifi/scope";
+import { familyfiMac } from "./familyfi-computer";
 import { mapClientsToZones } from "./unifi/mapping";
 import type { ClientOverview, FirewallZone, NetworkDetails } from "./unifi/types";
 import type { CheckupPolicy } from "@/lib/checkup";
@@ -193,6 +194,27 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
     unrecordedPolicies: await readUnrecordedPolicies(household, client, siteId, zones),
     drift: await readDrift(),
     updateTag: process.env.FAMILYFI_UPDATE_TAG,
+    ...(await readFamilyfiCoverage(devices, scope)),
+  };
+}
+
+/** The computer FamilyFi runs on and the rules on whole networks, which are the only rules that can reach it. */
+async function readFamilyfiCoverage(
+  devices: { mac: string; hostname: string | null; networkId: string | null }[],
+  scope: NetworkScope,
+): Promise<Pick<CheckupInputs, "familyfiComputer" | "networkRules">> {
+  // Read now: the sync pass this checkup follows may have just found it.
+  const mac = await familyfiMac();
+  const computer = mac ? devices.find((device) => device.mac === mac) : undefined;
+  if (!computer?.networkId) return { familyfiComputer: null, networkRules: [] };
+  // A rule on a whole network never blocks all internet (sync gives it no policy), so only the rest count.
+  const rules = await prisma().rule.findMany({
+    where: { scope: RuleScope.network, enabled: true, kind: { not: RuleKind.internet } },
+    select: { id: true, name: true, networkIds: true },
+  });
+  return {
+    familyfiComputer: { mac: computer.mac, name: computer.hostname?.trim() || computer.mac, networkId: computer.networkId },
+    networkRules: rules.map((rule) => ({ id: rule.id, name: rule.name, networkIds: rule.networkIds.filter((id) => networkInScope(scope, id)) })),
   };
 }
 
