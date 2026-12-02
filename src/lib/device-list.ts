@@ -5,6 +5,7 @@
 import { byDeviceName, byNewestDevice, deviceName, knownDeviceName } from "./device-assign";
 import { effectivePresence } from "./device-presence";
 import { deviceKindLabel } from "./display";
+import { pairedAppMark } from "./paired-app";
 import type { Device, Group } from "./types";
 
 export const DEVICE_FILTERS = [
@@ -20,11 +21,12 @@ export function deviceOwner(device: Pick<Device, "groupId">, groups: Group[]): G
   return groups.find((group) => group.id === device.groupId) ?? null;
 }
 
-/** Whether a device matches a search: its name in FamilyFi or UniFi, MAC, IP or, given its group's name, that. */
-export function matchesDeviceSearch(device: Pick<Device, "hostname" | "name" | "mac" | "ip">, query: string, groupName?: string): boolean {
+/** Whether a device matches a search: its name in FamilyFi or UniFi, MAC, IP, the paired app it runs or, given its group's name, that. */
+export function matchesDeviceSearch(device: Pick<Device, "hostname" | "name" | "mac" | "ip" | "pairedApp">, query: string, groupName?: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [device.name ?? "", device.hostname ?? "", device.mac, device.ip ?? "", groupName ?? ""].join(" ").toLowerCase().includes(q);
+  const app = device.pairedApp ? pairedAppMark(device.pairedApp) : "";
+  return [device.name ?? "", device.hostname ?? "", device.mac, device.ip ?? "", app, groupName ?? ""].join(" ").toLowerCase().includes(q);
 }
 
 /**

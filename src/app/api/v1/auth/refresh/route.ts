@@ -2,6 +2,7 @@ import { z } from "zod";
 import { TUNNEL_HEADER } from "@/lib/constants";
 import { originAllowed, refreshSession, toPublicSession } from "@/server/auth";
 import { namedAppVersion } from "@/server/device-token";
+import { homeNetworkAddress } from "@/server/paired-network";
 import { readBody } from "@/server/guard";
 import { jsonCaughtError, jsonError } from "@/server/http";
 
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
     const result = await refreshSession(parsed.data.refreshToken, {
       tunnelled: request.headers.get(TUNNEL_HEADER) === "tunnel",
       appVersion: namedAppVersion(parsed.data.appVersion),
+      address: homeNetworkAddress(request),
     });
     if (!result.ok) return jsonError(403, result.code, result.message);
     return Response.json({

@@ -5,6 +5,7 @@ import { loadHousehold } from "./household";
 import { familyfiMac, findFamilyfiComputer, refuseGroupForFamilyfi } from "./familyfi-computer";
 import { ApiError } from "./http";
 import { normalizeMac } from "./mac";
+import { pairedAppsByMac, refuseMoveFromOwner, type PairedAppLink } from "./paired-network";
 import { networkInScope, type NetworkScope } from "./unifi/scope";
 
 export function deviceScope(household: {
@@ -42,6 +43,8 @@ export function publicDevice(
   sweptAt: Date | null = null,
   /** `Household.familyfiMac`: the computer FamilyFi runs on. */
   familyfi: string | null = null,
+  /** The paired app this device runs, if any. */
+  pairedApp: PairedAppLink | undefined = undefined,
 ) {
   const inScope = scope ? networkInScope(scope, device.networkId) : true;
   const swept = sweptAt && device.presenceOnline === false && device.presenceCheckedAt && device.createdAt <= sweptAt && sweptAt > device.presenceCheckedAt;
@@ -74,6 +77,7 @@ export function publicDevice(
     inScope,
     // Left out for every other device.
     ...(familyfi === device.mac ? { runsFamilyFi: true as const } : {}),
+    ...(pairedApp ? { pairedApp } : {}),
   };
 }
 
@@ -92,7 +96,8 @@ export function deviceMac(raw: string): string {
 
 async function present(device: Parameters<typeof publicDevice>[0]) {
   const household = await loadHousehold();
-  return publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac);
+  const apps = await pairedAppsByMac([device.mac]);
+  return publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac, apps.get(device.mac));
 }
 
 /**
@@ -111,14 +116,16 @@ export async function listDevices(assignment: string | null, address: string | n
           : {},
     orderBy: { mac: "asc" },
   });
-  return devices.map((device) => publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac));
+  const apps = await pairedAppsByMac();
+  return devices.map((device) => publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac, apps.get(device.mac)));
 }
 
 export async function getDevice(mac: string) {
   const household = await loadHousehold();
   const device = await prisma().device.findUnique({ where: { mac } });
   if (!device) throw deviceNotFound();
-  return publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac);
+  const apps = await pairedAppsByMac([mac]);
+  return publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac, apps.get(mac));
 }
 
 export async function forgetDevice(mac: string) {
@@ -142,11 +149,15 @@ export async function renameDevice(mac: string, name: string | null) {
   return { device: await present(device) };
 }
 
-/** Assigns a device to a group, or with null puts it back in quarantine. */
-export async function assignDevice(mac: string, groupId: string | null) {
+/**
+ * Assigns a device to a group, or with null puts it back in quarantine. A device running a person's
+ * paired app leaves that person's group only with `override`.
+ */
+export async function assignDevice(mac: string, groupId: string | null, options: { override?: boolean } = {}) {
   const existing = await prisma().device.findUnique({ where: { mac } });
   if (!existing) throw deviceNotFound();
   refuseGroupForFamilyfi(mac, await familyfiMac(), groupId);
+  await refuseMoveFromOwner(mac, existing.groupId, groupId, options.override ?? false);
   if (groupId) {
     const group = await prisma().group.findUnique({ where: { id: groupId } });
     if (!group) throw new ApiError(404, "not_found", "Group not found.");

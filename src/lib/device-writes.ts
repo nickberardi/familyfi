@@ -41,3 +41,20 @@ export function chooseFamilyfiComputer(mutate: Mutate, mac: string | null) {
 export function dismissFamilyfiNotice(mutate: Mutate) {
   return mutate((send) => send("/api/v1/settings/household", { method: "PUT", body: { familyfiComputer: { noticeSeen: true } } }));
 }
+
+/**
+ * A device isn't the one this paired app runs on: FamilyFi stops matching the app to it, and its
+ * group unlocks at once.
+ */
+export function notPairedAppDevice(mutate: Mutate, device: Pick<Device, "mac" | "pairedApp">) {
+  const app = device.pairedApp;
+  if (!app) return Promise.resolve(undefined);
+  return mutate((send) => send(`/api/v1/paired/devices/${encodeURIComponent(app.id)}`, { method: "PATCH", body: { notThisMac: device.mac } }), {
+    optimistic: (state) => ({ ...state, devices: state.devices.map((item) => (item.mac === device.mac ? { ...item, pairedApp: undefined } : item)) }),
+  });
+}
+
+/** Chooses the device on the network a paired app runs on; FamilyFi puts it in the person's group when it is in none. */
+export function choosePairedAppDevice(mutate: Mutate, pairedDeviceId: string, mac: string) {
+  return mutate((send) => send(`/api/v1/paired/devices/${encodeURIComponent(pairedDeviceId)}`, { method: "PATCH", body: { networkMac: mac } }));
+}

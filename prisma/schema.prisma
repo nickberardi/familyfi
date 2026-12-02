@@ -97,6 +97,12 @@ enum ChangeStatus {
   superseded
 }
 
+/// How FamilyFi knows the device a paired app runs on (PairedDevice.networkMacSource).
+enum NetworkMacSource {
+  seen
+  chosen
+}
+
 /// How FamilyFi knows the computer it runs on (Household.familyfiMacSource).
 enum FamilyfiMacSource {
   install
@@ -319,6 +325,14 @@ model PairedDevice {
   /// The app version it last said it runs, at pairing or at its last token refresh
   /// (src/server/device-token.ts). Null for apps before 2.0, which never say, and for agents.
   appVersion      String?
+  /// The device on the network this app runs on, by MAC address (src/server/paired-network.ts): seen
+  /// when it called FamilyFi from home Wi-Fi, or chosen by an administrator. By MAC, not a Device
+  /// row, since a device unseen for a month is forgotten and comes back as a new row. While it is in
+  /// its person's group it stays there unless an administrator overrides it. `notThisMac` is a
+  /// device an administrator said isn't this one, which FamilyFi never matches it to again.
+  networkMac       String?
+  networkMacSource NetworkMacSource?
+  notThisMac       String?
   createdAt       DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
   sessions        Session[]
@@ -330,6 +344,8 @@ model PairedDevice {
   alertEvents     AlertEvent[]
   asks            Ask[]
   cloudflareAccessIdentity  CloudflareAccessIdentity?
+
+  @@index([networkMac])
 }
 
 /// A Cloudflare identity at the assistant address (src/server/mcp-cloudflare-access.ts), linked once to the

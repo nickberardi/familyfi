@@ -1,3 +1,4 @@
+import { homeNetworkAddress, noteNetworkAddress } from "./paired-network";
 import { hash, verify } from "@node-rs/argon2";
 import { homeNetworkOnly, homeNetworkRefusal, isPersonDevice, signsInForPerson } from "@/lib/client-type";
 import { cookies } from "next/headers";
@@ -311,7 +312,7 @@ function awaitingUse(previousRefreshUntil: Date | null, now: Date) {
  */
 export async function refreshSession(
   refreshToken: string,
-  options: { tunnelled?: boolean; now?: Date; reread?: boolean; appVersion?: string | null } = {},
+  options: { tunnelled?: boolean; now?: Date; reread?: boolean; appVersion?: string | null; address?: string | null } = {},
 ): Promise<RefreshResult> {
   const now = options.now ?? new Date();
   const presented = sha256(refreshToken);
@@ -374,6 +375,8 @@ export async function refreshSession(
     where: { id: session.device.id },
     data: { lastSeenAt: now, quietAlertedAt: null, ...(options.appVersion ? { appVersion: options.appVersion } : {}) },
   });
+  // An app opened after an hour away refreshes first: note where it called from here too.
+  await noteNetworkAddress(session.device, options.address ?? null);
   return { ok: true, session: { username: session.username, expiresAt: next.expiresAt, account: session.account, device: session.device }, token: next.token, refreshToken: next.refreshToken, refreshExpiresAt: next.refreshExpiresAt };
 }
 
@@ -417,6 +420,8 @@ export async function readSessionFromRequest(request: Request) {
   if (session.device && (!session.device.lastSeenAt || session.device.lastSeenAt < new Date(Date.now() - 15 * 60 * 1000))) {
     // Heard from again: a child's phone told as quiet can be told again next time.
     await prisma().pairedDevice.update({ where: { id: session.device.id }, data: { lastSeenAt: new Date(), quietAlertedAt: null } });
+    // And, from the home network, which device on it this is now.
+    await noteNetworkAddress(session.device, homeNetworkAddress(request));
   }
   // The app version the bearer carries, read from the token itself; null for a bare one.
   return Object.assign(session, { appVersion: presented.bearer ? deviceTokenAppVersion(raw) : null });

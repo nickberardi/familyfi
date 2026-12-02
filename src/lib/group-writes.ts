@@ -240,9 +240,13 @@ export function assignDevicePath(mac: string): string {
   return `/api/v1/devices/${encodeURIComponent(mac)}/assignment`;
 }
 
-/** Puts a device in a group, or leaves it Unassigned (`null`); the card updates at once. */
-export function assignDevice(mutate: Mutate, device: Pick<Device, "mac">, groupId: string | null) {
-  return mutate((send) => send<{ device: Device; change: { changeId: string } }>(assignDevicePath(device.mac), { method: "PUT", body: { groupId } }), {
+/**
+ * Puts a device in a group, or leaves it Unassigned (`null`); the card updates at once. `override`
+ * moves a device out of the group of the person whose paired app it runs.
+ */
+export function assignDevice(mutate: Mutate, device: Pick<Device, "mac">, groupId: string | null, override = false) {
+  const body = override ? { groupId, override: true } : { groupId };
+  return mutate((send) => send<{ device: Device; change: { changeId: string } }>(assignDevicePath(device.mac), { method: "PUT", body }), {
     optimistic: (state) => assignDeviceLocally(state, device.mac, groupId),
   });
 }

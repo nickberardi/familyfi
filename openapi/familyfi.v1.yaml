@@ -2360,7 +2360,10 @@ paths:
       summary: Assign a device or return it to quarantine
       description: >-
         groupId null quarantines the device. The computer FamilyFi runs on (`runsFamilyFi`) stays out
-        of groups: a group answers 409 `familyfi_computer`.
+        of groups: a group answers 409 `familyfi_computer`. A device running a person's paired app
+        (`pairedApp.groupId`) stays in that person's group: moving it out answers 409
+        `paired_device_locked` unless `override` is true, which only an administrator may send
+        (403 `administrator_required` otherwise).
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/Mac" }
@@ -2376,6 +2379,9 @@ paths:
               properties:
                 groupId:
                   type: [string, "null"]
+                override:
+                  type: boolean
+                  description: Move a device out of the group of the person whose paired app it runs. Administrators only.
       responses:
         "200":
           description: Updated
@@ -3285,14 +3291,15 @@ paths:
     patch:
       operationId: updatePairedDevice
       tags: [Paired]
-      summary: Rename a paired device, change its scope, or tell a child's phone's Screen Time permission
+      summary: Rename a paired device, change its scope, choose its device on the network, or tell a child's phone's Screen Time permission
       description: |
         An administrator renames a device or changes an agent's scope, between `agent:full` and
         `agent:readOnly`; any other scope change answers 400 `invalid_scope`. FamilyFi Me on a child's
         phone (`me:askOnly`) sends only `protection`, for its own id: an administrator sending
         `protection` gets 403 `own_device_required`, a child's phone sending anything else 403
         `administrator_required`, and anyone else is refused before the body is read. A `protection` that was `on` and changes tells parents' phones
-        (`me.protection`).
+        (`me.protection`). An administrator chooses the device on the network a paired app runs on
+        (`networkMac`) or says one isn't it (`notThisMac`).
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/CsrfToken" }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PairedDeviceUpdate" } } } }
@@ -4467,6 +4474,16 @@ components:
         parentDeviceId: { type: [string, "null"], description: "The paired device whose invite this one joined with: a Watch's phone, or the phone that paired a phone or agent. Revoking it revokes this device. A child's phone has none: it belongs to its group." }
         enrolledAt: { type: string, format: date-time }
         lastSeenAt: { type: [string, "null"], format: date-time }
+        networkMac:
+          type: [string, "null"]
+          description: >-
+            The device on the network this app runs on, by MAC address, for `app`, `app-watch`, `me`,
+            `me-watch` and `home-assistant` only: seen when it called FamilyFi from home Wi-Fi, or chosen
+            by an administrator. Left out for other client types.
+        networkMacSource:
+          type: [string, "null"]
+          x-extensible-enum: [seen, chosen]
+          description: How FamilyFi knows `networkMac`. Left out with it.
         appVersion:
           type: [string, "null"]
           description: "The app version the device last said it runs, at pairing or its last token refresh. Null for an app before 2.0, which never says, and for an agent. A Watch and the app's Siri sign-in take the version of the app that set them up. Absent from servers built before this field, including the first 2.0.0 pre-releases."
@@ -4559,6 +4576,16 @@ components:
         displayName: { type: string, minLength: 1, maxLength: 80 }
         scope: { type: string, enum: ["agent:full", "agent:rulesOnly", "agent:readOnly"], description: An agent's new scope. No other device changes scope. }
         protection: { $ref: "#/components/schemas/MeProtection" }
+        networkMac:
+          type: [string, "null"]
+          description: >-
+            Administrator only, for the apps FamilyFi ties to a device on the network (`app`, `app-watch`,
+            `me`, `me-watch`, `home-assistant`): the MAC address of the device it runs on, which FamilyFi
+            then never replaces with one it sees, and puts in the person's group when it is in none;
+            null when it runs on no device FamilyFi sees. 404 when no such device. Not with `notThisMac`.
+        notThisMac:
+          type: string
+          description: Administrator only. A device this app doesn't run on; FamilyFi stops matching it there, and unlinks it if it was linked.
     MeProtection:
       type: string
       description: |
@@ -5290,6 +5317,23 @@ components:
           description: Name of the wireless uplink access point, when UniFi can resolve it.
         unresolved: { type: boolean }
         inScope: { type: boolean }
+        pairedApp:
+          type: object
+          additionalProperties: false
+          required: [id, clientType, displayName]
+          description: >-
+            The paired app this device runs (`app`, `app-watch`, `me`, `me-watch` or `home-assistant`):
+            FamilyFi sees it when the app calls from home Wi-Fi, or an administrator chooses it
+            (`PATCH /api/v1/paired/devices/{id}` `networkMac`). `groupId` and `person` name the family
+            member it is for: FamilyFi Me's, or the administrator's whose account is a family member.
+            While the device is in that group, moving it out answers 409 `paired_device_locked` unless
+            the assignment sends `override: true`. Left out for every other device.
+          properties:
+            id: { type: string, description: The paired device. }
+            clientType: { $ref: "#/components/schemas/ClientType" }
+            displayName: { type: string }
+            groupId: { type: string }
+            person: { type: string, description: The family member's name. }
         runsFamilyFi:
           type: boolean
           enum: [true]
@@ -5391,7 +5435,7 @@ components:
         text: { type: string, description: "The message in short English, for a client without copy for `key`." }
     CheckupCheck:
       type: string
-      x-extensible-enum: [leftover_policies, gateway_drift, sonos_mixed, private_addresses, wifi_multicast, sonos_mdns, casting_mdns, dns_override, smart_home_wifi, unmanaged_networks, update_tag, update_available, familyfi_computer]
+      x-extensible-enum: [leftover_policies, gateway_drift, sonos_mixed, private_addresses, wifi_multicast, sonos_mdns, casting_mdns, dns_override, smart_home_wifi, unmanaged_networks, update_tag, update_available, familyfi_computer, me_phone_network]
       description: |
         One check. New checks are added over time without a breaking change: a client that does not
         know a value shows the finding's `message` and asks to update the app, and ignores the value
@@ -5419,6 +5463,12 @@ components:
         FamilyFi runs on is on (household settings' `familyfiComputer`). Rules for groups and
         quarantine never name that computer, but a rule on a whole network can't leave one device
         out. One finding per rule; `details` names the computer, the rule and the network.
+        me_phone_network: FamilyFi Me on a child's phone that the child's rules don't reach on home
+        Wi-Fi. `details.phone.reason` says why: `unmatched` (FamilyFi hasn't matched the phone to a
+        device on the network: it hasn't called FamilyFi from home Wi-Fi, and no administrator has
+        chosen it), `other_group` (its device is in another group, `details.phone.group`) or
+        `private` (its device uses a private Wi-Fi address). One finding per phone; `details.devices`
+        names its device once it is matched.
     CheckupFinding:
       type: object
       additionalProperties: false
@@ -5457,6 +5507,32 @@ components:
                   name: { type: string }
                   dnsServers: { type: array, items: { type: string } }
                   clientCount: { type: integer, minimum: 0 }
+            phone:
+              type: object
+              additionalProperties: false
+              required: [id, name, person, reason]
+              description: FamilyFi Me's phone, the family member it is for, and why their rules don't reach it, for `me_phone_network`.
+              properties:
+                id: { type: string, description: The paired device. }
+                name: { type: string }
+                person:
+                  type: object
+                  additionalProperties: false
+                  required: [id, name]
+                  properties:
+                    id: { type: string }
+                    name: { type: string }
+                reason:
+                  type: string
+                  x-extensible-enum: [unmatched, other_group, private]
+                group:
+                  type: object
+                  additionalProperties: false
+                  required: [id, name]
+                  description: The group its device is in, for `other_group`.
+                  properties:
+                    id: { type: string }
+                    name: { type: string }
             rules:
               type: array
               description: The rules a finding is about, for `familyfi_computer`.

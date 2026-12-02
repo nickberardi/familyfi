@@ -88,6 +88,12 @@ export type Device = {
   inScope: boolean;
   /** The computer FamilyFi runs on: never blocked and never in a group. Left out for every other device, and by older servers. */
   runsFamilyFi?: true;
+  /**
+   * The paired app this device runs (src/lib/paired-app.ts), and the family member it is paired for,
+   * if any: while the device is in that person's group it stays there unless an administrator
+   * overrides it. Left out for every other device, and by older servers.
+   */
+  pairedApp?: { id: string; clientType: string; displayName: string; groupId?: string; person?: string };
 };
 
 export type Change = {

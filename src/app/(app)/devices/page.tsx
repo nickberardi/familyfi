@@ -18,6 +18,9 @@ import {
 } from "@/lib/device-list";
 import { dismissFamilyfiNotice } from "@/lib/device-writes";
 import { FamilyfiComputerDialog } from "@/components/FamilyfiComputerDialog";
+import { PairedAppDialog } from "@/components/PairedAppDialog";
+import { PAIRED_APP_COPY, pairedAppLocked } from "@/lib/paired-app";
+import { PairedAppMark } from "@/ui/PairedAppMark";
 import { Icon } from "@/components/ui/Icon";
 import { FamilyfiComputerMark, FamilyfiComputerNotice } from "@/ui/FamilyfiComputer";
 import { PageHeader } from "@/components/PageHeader";
@@ -75,6 +78,9 @@ function DevicesBody() {
   const networks = unifi?.networks ?? [];
   // The computer FamilyFi runs on: its ? and the notice's check open the same question.
   const [asking, setAsking] = useState(false);
+  // A device running a person's paired app: its ? asks whether to move it anyway.
+  const [moving, setMoving] = useState<string | null>(null);
+  const movingDevice = moving ? (devices.find((device) => device.mac === moving) ?? null) : null;
   const computer = devices.find((device) => device.runsFamilyFi) ?? null;
   const notice = household?.familyfiComputer?.notice;
   // The notice is said once: leaving the page after it showed puts it away. A second's grace keeps a
@@ -216,6 +222,11 @@ function DevicesBody() {
                               <span className="hidden text-[14px] text-[var(--ff-muted)] lg:inline">{deviceKindLabel(knownDeviceName(device))}</span>
                               <FamilyfiComputerMark />
                             </div>
+                          ) : device.pairedApp ? (
+                            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
+                              <PairedAppMark app={device.pairedApp} />
+                              {privateMacs.has(device.mac) ? <PrivateAddressMark /> : null}
+                            </div>
                           ) : privateMacs.has(device.mac) ? (
                             <div className="mt-0.5">
                               <PrivateAddressMark />
@@ -248,6 +259,19 @@ function DevicesBody() {
                         className="-m-1.5 flex h-8 w-8 items-center justify-center rounded-md"
                         style={{ color: "var(--ff-accent)" }}
                         data-testid="familyfi-computer-ask-button"
+                      >
+                        <Icon name="question" size={18} />
+                      </button>
+                    ) : pairedAppLocked(device) && device.pairedApp?.person ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setMoving(device.mac)}
+                        aria-label={PAIRED_APP_COPY.ask(device.pairedApp.person)}
+                        title={PAIRED_APP_COPY.ask(device.pairedApp.person)}
+                        className="-m-1.5 flex h-8 w-8 items-center justify-center rounded-md disabled:opacity-40"
+                        style={{ color: "var(--ff-accent)" }}
+                        data-testid={`paired-app-ask-${device.mac}`}
                       >
                         <Icon name="question" size={18} />
                       </button>
@@ -315,6 +339,7 @@ function DevicesBody() {
         ) : null}
       </div>
       {asking ? <FamilyfiComputerDialog device={computer} now={now} onClose={() => setAsking(false)} /> : null}
+      {movingDevice ? <PairedAppDialog device={movingDevice} onClose={() => setMoving(null)} /> : null}
     </>
   );
 }

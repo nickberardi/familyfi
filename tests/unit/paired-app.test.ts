@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { matchesDeviceSearch } from "@/lib/device-list";
+import { meCandidates, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
+import type { Device } from "@/lib/types";
+
+const NOW = new Date("2026-12-02T12:00:00Z");
+
+function device(over: Partial<Device>): Device {
+  return {
+    mac: "02:00:00:00:00:01",
+    hostname: null,
+    ip: null,
+    groupId: null,
+    assignment: "quarantined",
+    presence: "online",
+    presenceCheckedAt: NOW.toISOString(),
+    ...over,
+  } as Device;
+}
+
+describe("paired apps on Devices", () => {
+  it("names the app and who it is for", () => {
+    expect(pairedAppMark({ clientType: "me", person: "Emma" })).toBe("FamilyFi Me · Emma");
+    expect(pairedAppMark({ clientType: "me-watch", person: "Emma" })).toBe("FamilyFi Me Watch · Emma");
+    expect(pairedAppMark({ clientType: "app", person: "Sam" })).toBe("FamilyFi app · Sam");
+    expect(pairedAppMark({ clientType: "app-watch" })).toBe("FamilyFi Watch");
+    expect(pairedAppMark({ clientType: "home-assistant" })).toBe("Home Assistant");
+  });
+
+  it("locks Belongs to only while the device is in its person's group", () => {
+    const app = { id: "p", clientType: "me", displayName: "Emma's iPhone", groupId: "g-emma", person: "Emma" };
+    expect(pairedAppLocked(device({ groupId: "g-emma", pairedApp: app }))).toBe(true);
+    expect(pairedAppLocked(device({ groupId: "g-tv", pairedApp: app }))).toBe(false);
+    expect(pairedAppLocked(device({ groupId: "g-ha", pairedApp: { id: "h", clientType: "home-assistant", displayName: "Home Assistant" } }))).toBe(false);
+  });
+
+  it("finds a device by the app it runs", () => {
+    const phone = device({ hostname: "iPhone", pairedApp: { id: "p", clientType: "me", displayName: "x", person: "Emma" } });
+    expect(matchesDeviceSearch(phone, "familyfi me")).toBe(true);
+    expect(matchesDeviceSearch(phone, "home assistant")).toBe(false);
+  });
+
+  it("offers the devices on now in no group, phones first, never one another app runs on", () => {
+    const list = meCandidates(
+      [
+        device({ mac: "a", hostname: "Living-Room-TV" }),
+        device({ mac: "b", hostname: "Galaxy-S25" }),
+        device({ mac: "c", hostname: "iPhone" }),
+        device({ mac: "d", hostname: "iPhone-2", groupId: "g" }),
+        device({ mac: "e", hostname: "iPhone-3", pairedApp: { id: "p", clientType: "app", displayName: "x" } }),
+        device({ mac: "f", hostname: "iPhone-4", presence: "offline" }),
+      ],
+      NOW,
+    );
+    expect(list.map((item) => item.mac)).toEqual(["b", "c", "a"]);
+  });
+});

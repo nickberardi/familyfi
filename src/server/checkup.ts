@@ -201,7 +201,35 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
     drift: await readDrift(),
     updateTag: process.env.FAMILYFI_UPDATE_TAG,
     ...(await readFamilyfiCoverage(devices, scope)),
+    mePhones: await readMePhones(),
   };
+}
+
+/** FamilyFi Me on each child's phone, the family member it is for, and the device on the network it runs on. */
+async function readMePhones(): Promise<NonNullable<CheckupInputs["mePhones"]>> {
+  const phones = await prisma().pairedDevice.findMany({
+    where: { clientType: "me", revokedAt: null, group: { isNot: null } },
+    select: { id: true, displayName: true, networkMac: true, group: { select: { id: true, name: true } } },
+  });
+  const macs = phones.flatMap((phone) => (phone.networkMac ? [phone.networkMac] : []));
+  const devices = macs.length
+    ? await prisma().device.findMany({ where: { mac: { in: macs } }, select: { mac: true, hostname: true, connectionType: true, group: { select: { id: true, name: true } } } })
+    : [];
+  const byMac = new Map(devices.map((device) => [device.mac, device]));
+  return phones.flatMap((phone) => {
+    if (!phone.group) return [];
+    const device = phone.networkMac ? byMac.get(phone.networkMac) : undefined;
+    return [
+      {
+        id: phone.id,
+        name: phone.displayName,
+        person: phone.group,
+        device: device
+          ? { mac: device.mac, name: device.hostname?.trim() || device.mac, group: device.group, wired: device.connectionType === "wired" }
+          : null,
+      },
+    ];
+  });
 }
 
 /** The computer FamilyFi runs on and the rules on whole networks, which are the only rules that can reach it. */

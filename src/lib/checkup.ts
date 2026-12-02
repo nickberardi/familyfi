@@ -34,6 +34,7 @@ export const CHECKUP_CHECKS = [
   "update_tag",
   "update_available",
   "familyfi_computer",
+  "me_phone_network",
 ] as const;
 export type CheckupCheck = (typeof CHECKUP_CHECKS)[number];
 export type CheckupKind = "problem" | "note";
@@ -52,6 +53,7 @@ export const CHECK_KIND: Record<CheckupCheck, CheckupKind> = {
   update_tag: "problem",
   update_available: "problem",
   familyfi_computer: "note",
+  me_phone_network: "problem",
 };
 
 /** A device as the checks read it. `groupKind` is null while it is unassigned. */
@@ -185,7 +187,15 @@ export type CheckupInputs = {
   familyfiComputer?: { mac: string; name: string; networkId: string } | null;
   /** Rules on whole networks that block something now or on a schedule, with the networks they cover. */
   networkRules?: (CheckupRef & { networkIds: string[] })[];
+  /**
+   * FamilyFi Me on each child's phone: the family member it is for, and the device on the network
+   * it runs on, when FamilyFi knows it (src/server/paired-network.ts), with that device's group.
+   */
+  mePhones?: { id: string; name: string; person: CheckupRef; device: { mac: string; name: string; group: CheckupRef | null; wired: boolean } | null }[];
 };
+
+/** Why FamilyFi Me's phone isn't blocked on home Wi-Fi, for `me_phone_network`. */
+export type MePhoneReason = "unmatched" | "other_group" | "private";
 
 export type CheckupRef = { id: string; name: string };
 
@@ -195,6 +205,8 @@ export type CheckupDetails = {
   networks?: (CheckupRef & { dnsServers?: string[]; clientCount?: number })[];
   /** The rules a finding is about, for `familyfi_computer`. */
   rules?: CheckupRef[];
+  /** FamilyFi Me's phone, the family member it is for, and why their rules don't reach it, for `me_phone_network`. */
+  phone?: CheckupRef & { person: CheckupRef; reason: MePhoneReason; group?: CheckupRef };
   wifis?: (CheckupRef & { settings: string[] })[];
   policies?: CheckupPolicy[];
   drift?: CheckupDrift;
@@ -280,6 +292,10 @@ const isCastTarget = (device: CheckupDevice) =>
   ["TV", "Speaker", "Printer"].includes(deviceKindLabel(device.hostname)) || /sonos|roku|google|brother|epson|canon/i.test(device.manufacturer ?? "");
 const wired = (device: CheckupDevice) => device.connectionType === "wired";
 const wireless = (device: CheckupDevice) => device.connectionType === "wireless";
+
+function byPhoneName<T extends { name: string }>(phones: T[]): T[] {
+  return [...phones].sort((a, b) => a.name.localeCompare(b.name));
+}
 
 function deviceName(device: CheckupDevice): string {
   return device.name?.trim() || device.hostname?.trim() || device.mac;
@@ -460,6 +476,34 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
           subject: `${computer.mac};${computer.networkId}`,
         }))
       : [],
+  );
+
+  // FamilyFi Me on a child's phone that the child's rules don't reach on home Wi-Fi: FamilyFi hasn't
+  // matched it to a device, the device is in another group, or its address is a private one.
+  add(
+    "me_phone_network",
+    byPhoneName(inputs.mePhones ?? []).flatMap((phone) => {
+      const device = phone.device;
+      const reason: MePhoneReason | null = !device
+        ? "unmatched"
+        : device.group?.id !== phone.person.id
+          ? "other_group"
+          : !device.wired && isPrivateMac(device.mac)
+            ? "private"
+            : null;
+      if (!reason) return [];
+      return [
+        {
+          key: `me_phone_network:${phone.id}`,
+          check: "me_phone_network" as const,
+          details: {
+            phone: { id: phone.id, name: phone.name, person: phone.person, reason, ...(reason === "other_group" && device?.group ? { group: device.group } : {}) },
+            ...(device ? { devices: [{ mac: device.mac, name: device.name }] } : {}),
+          },
+          subject: `${reason};${device?.mac ?? ""};${device?.group?.id ?? ""}`,
+        },
+      ];
+    }),
   );
 
   // An update tag FamilyFi doesn't know: updates follow latest until it is fixed.
@@ -820,6 +864,49 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         ...(rule ? { show: { label: `Edit ${name}`, href: ruleHref(rule) } } : {}),
       };
     }
+    case "me_phone_network": {
+      const phone = finding.details.phone;
+      const person = phone?.person.name ?? "your child";
+      const device = devices[0]?.name;
+      const title = `${person}’s phone isn’t blocked on home Wi-Fi`;
+      const show = (href: string) => ({ show: { label: "Find it on Devices", href } });
+      if (phone?.reason === "other_group") {
+        return {
+          icon: "device-mobile",
+          title,
+          seen: `${device ?? phone.name} runs FamilyFi Me for ${person}, but it’s ${phone.group ? `in ${phone.group.name}` : "Unassigned"}.`,
+          why: `${person}’s rules don’t reach it at home, though FamilyFi Me still shows ${person} as blocked.`,
+          fix: [`On Devices, put ${device ?? "it"} in ${person}.`],
+          ...show(devices[0] ? `/devices?filter=all` : "/devices"),
+        };
+      }
+      if (phone?.reason === "private") {
+        return {
+          icon: "device-mobile",
+          title,
+          seen: `${device ?? phone.name} runs FamilyFi Me for ${person} with a private Wi-Fi address on.`,
+          why: `The phone can change its address and come back as a new, unassigned device, out of ${person}’s rules.`,
+          fix: [
+            `${PRIVATE_ADDRESS_COPY.iphone.label} ${PRIVATE_ADDRESS_COPY.iphone.steps}`,
+            `${PRIVATE_ADDRESS_COPY.android.label} ${PRIVATE_ADDRESS_COPY.android.steps}`,
+            "FamilyFi follows the phone to its new address the next time FamilyFi Me checks in at home.",
+          ],
+          ...show("/devices?private=1"),
+        };
+      }
+      return {
+        icon: "device-mobile",
+        title,
+        seen: `FamilyFi Me is paired on ${phone?.name ?? "a phone"} for ${person}, but FamilyFi hasn’t matched it to a device on your network.`,
+        why: `${person}’s rules don’t reach the phone at home, though FamilyFi Me still shows ${person} as blocked.`,
+        fix: [
+          `Open FamilyFi Me on the phone at home, and FamilyFi finds it. Or put the phone in ${person} on Devices.`,
+          `Then turn off its private Wi-Fi address, so it keeps one address. ${PRIVATE_ADDRESS_COPY.iphone.label} ${PRIVATE_ADDRESS_COPY.iphone.steps}`,
+          `${PRIVATE_ADDRESS_COPY.android.label} ${PRIVATE_ADDRESS_COPY.android.steps}`,
+        ],
+        ...show(phone ? `/devices?assign=${encodeURIComponent(phone.person.id)}` : "/devices"),
+      };
+    }
     case "update_available": {
       const latest = versionLabel(finding.details.latestVersion ?? "");
       return {
@@ -1067,5 +1154,6 @@ export const CHECKUP_COPY = {
     update_tag: "Update setting",
     update_available: "FamilyFi is up to date",
     familyfi_computer: "Rules on whole networks leave FamilyFi’s computer alone",
+    me_phone_network: "Rules reach every FamilyFi Me phone at home",
   } satisfies Record<CheckupCheck, string>,
 } as const;

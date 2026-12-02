@@ -31,6 +31,7 @@ import { assertManagedNetworkIds, ensureCountriesRule, normalizeCountries, norma
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
 import { customSlugFor } from "./upstream-seed";
 import { prisma } from "./db";
+import { lockedPairedDevices, restoreLockedPairedDevices } from "./paired-network";
 import { enqueueChange } from "./changes";
 import { ApiError, jsonError } from "./http";
 import { rescheduleAutoUpdate } from "./updater";
@@ -731,6 +732,8 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       // made again keep it where its group came back with the same id, and sign it out where it did not.
       const childPhones = await tx.pairedDevice.findMany({ where: { clientType: { in: ["me", "me-watch"] }, revokedAt: null, groupId: { not: null } }, select: { id: true, groupId: true } });
       const childInvites = await tx.pairing.findMany({ where: { clientType: "me", claimedAt: null, expiresAt: { gt: now }, groupId: { not: null } }, select: { id: true, groupId: true } });
+      // Devices locked to their person by a paired app go back after, whatever the export says.
+      const locked = await lockedPairedDevices(tx);
       await tx.group.deleteMany({});
       // A group's Block button default names one of its rules, made below: it is set once they are.
       for (const { blockButtonRuleId: _rule, ...group } of config.groups) await tx.group.create({ data: group });
@@ -792,6 +795,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
           create: { mac: device.mac, hostname: device.hostname, ...data },
         });
       }
+      await restoreLockedPairedDevices(tx, locked, familyfiMac);
 
       for (const rule of config.rules) {
         const { groupIds, windows, ...fields } = rule;

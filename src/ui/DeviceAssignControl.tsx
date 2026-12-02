@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { FAMILYFI_COMPUTER_COPY, deviceGroupLabel, deviceGroupOptions } from "@/lib/device-list";
 import { assignDevice } from "@/lib/group-writes";
+import { PAIRED_APP_COPY, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
 import type { HouseholdStore } from "@/lib/household-store";
 import type { Device, Group } from "@/lib/types";
 
@@ -12,6 +13,8 @@ import { useUI } from "./UIContext";
 /**
  * The group a device belongs to, changed in place: Unassigned, a family group, or a things group.
  * The computer FamilyFi runs on belongs to FamilyFi and stays out of groups, so it shows that, locked.
+ * A device running a person's paired app, in that person's group, shows the person, locked: an
+ * administrator moves it through the row's ? (PairedAppDialog on the web).
  */
 export function DeviceAssignControl({
   device,
@@ -31,6 +34,17 @@ export function DeviceAssignControl({
         <ui.Icon name="lock-simple" size={15} color={ui.color("locked")} />
         <Text numberOfLines={1} style={[styles.ownerText, { fontFamily: ui.font, color: ui.color("ink") }]}>
           {FAMILYFI_COMPUTER_COPY.owner}
+        </Text>
+      </View>
+    );
+  }
+  const app = device.pairedApp;
+  if (app?.person && pairedAppLocked(device)) {
+    return (
+      <View accessible accessibilityLabel={PAIRED_APP_COPY.ownerLabel(app.person, pairedAppMark({ clientType: app.clientType }))} style={styles.owner} testID={`device-group-${device.mac}`}>
+        <ui.Icon name="lock-simple" size={15} color={ui.color("locked")} />
+        <Text numberOfLines={1} style={[styles.ownerText, { fontFamily: ui.font, color: ui.color("ink") }]}>
+          {app.person}
         </Text>
       </View>
     );

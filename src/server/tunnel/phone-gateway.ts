@@ -1,7 +1,7 @@
 import { createServer, request as forward, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createTlsServer } from "node:https";
 import type { AddressInfo } from "node:net";
-import { ASSISTANT_HEADER, ROUTE_CHECK_HEADER, TUNNEL_HEADER } from "@/lib/constants";
+import { ASSISTANT_HEADER, HOME_HEADER, ROUTE_CHECK_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 
 /**
  * The only thing a tunnel ever points at. It listens on loopback, passes nothing but
@@ -75,7 +75,7 @@ export function tunnelHeaders(incoming: IncomingHttpHeaders): Record<string, str
   const headers: Record<string, string | string[]> = {};
   for (const [name, value] of Object.entries(incoming)) {
     if (value === undefined || HOP_BY_HOP.has(name)) continue;
-    if (name === "cookie" || name === TUNNEL_HEADER || name === ASSISTANT_HEADER || name === ROUTE_CHECK_HEADER || name === "x-forwarded-for" || name === "x-real-ip") continue;
+    if (name === "cookie" || name === TUNNEL_HEADER || name === ASSISTANT_HEADER || name === HOME_HEADER || name === ROUTE_CHECK_HEADER || name === "x-forwarded-for" || name === "x-real-ip") continue;
     // A Cloudflare Access service token is for Cloudflare alone; the app never needs it, so it can never log it.
     if (EDGE_TOKEN_HEADERS.has(name)) continue;
     headers[name] = value;
@@ -88,6 +88,21 @@ export function tunnelHeaders(incoming: IncomingHttpHeaders): Record<string, str
   const client = incoming["cf-connecting-ip"];
   if (typeof client === "string" && client) headers["x-forwarded-for"] = client;
   headers[TUNNEL_HEADER] = "tunnel";
+  return headers;
+}
+
+/**
+ * The headers the app sees for a device's call at the home port: a tunnelled call, from the device on
+ * the home network that connected, whose address is the one X-Forwarded-For carries. Nothing a client
+ * sends there says otherwise: CF-Connecting-IP means nothing on the home network.
+ */
+export function homeHeaders(incoming: IncomingHttpHeaders, peer: string | undefined): Record<string, string | string[]> {
+  const headers = tunnelHeaders(incoming);
+  delete headers["x-forwarded-for"];
+  if (peer) {
+    headers["x-forwarded-for"] = peer;
+    headers[HOME_HEADER] = "1";
+  }
   return headers;
 }
 
@@ -164,7 +179,14 @@ export function startPhoneGateway<Admitted = true>(
     }
     if (!allowedThroughTunnel(req.url)) return refuse(res);
     const upstream = forward(
-      { host: "127.0.0.1", port: upstreamPort, method: req.method, path: req.url, headers: assistant ? assistantHeaders(req.headers) : admission === "assistant" ? ownAssistantHeaders(req.headers) : tunnelHeaders(req.headers) },
+      { host: "127.0.0.1", port: upstreamPort, method: req.method, path: req.url, headers: assistant
+          ? assistantHeaders(req.headers)
+          : admission === "assistant"
+            ? ownAssistantHeaders(req.headers)
+            : listen.tls
+              ? homeHeaders(req.headers, req.socket.remoteAddress)
+              : tunnelHeaders(req.headers),
+      },
       (reply) => {
         const headers = { ...reply.headers };
         delete headers["set-cookie"];

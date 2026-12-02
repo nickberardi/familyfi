@@ -68,7 +68,7 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | GET/DELETE | `/api/v1/paired/invites/{id}` | Administrator reads an invite's status (`pending`, `claimed`, `expired`) or cancels it early |
 | POST | `/api/v1/paired/invites/{id}/claim` | Join with the code: every client is signed in at once (bearer and refresh token, never a password or device credential); a phone also gets its route and signed manifest |
 | GET | `/api/v1/paired/devices` | Paired devices with each one's `scope`, the account it acts as (`actsAs`) and its parent: all of them for an administrator, itself and what it set up for a paired device; `?clientType=` and `?status=` narrow it; the route each phone paired through (`pairedVia`), the Cloudflare Access token version it last received per route (`edgeTokens`), and active sessions |
-| GET/PATCH/DELETE | `/api/v1/paired/devices/{id}` | Read one; an administrator renames it or changes an agent's scope (no other kind changes scope: 400 `invalid_scope`), and FamilyFi Me on a child's phone tells its own Screen Time permission (`protection` only); an administrator, the device itself or its parent phone revokes it and its sessions. Only an administrator may use `?remove=true` to delete its record |
+| GET/PATCH/DELETE | `/api/v1/paired/devices/{id}` | Read one; an administrator renames it, changes an agent's scope (no other kind changes scope: 400 `invalid_scope`), or chooses [the device on the network it runs on](#a-paired-apps-device-on-the-network) (`networkMac`, or `notThisMac` for one it isn't), and FamilyFi Me on a child's phone tells its own Screen Time permission (`protection` only); an administrator, the device itself or its parent phone revokes it and its sessions. Only an administrator may use `?remove=true` to delete its record |
 | PUT/DELETE | `/api/v1/paired/devices/{id}/push` | The app on that device (`app:full`, or FamilyFi Me with `me:askOnly` for `ask.answered` alone; its own id only: 403 `own_device_required` for anyone else, a browser included) stores or forgets its push token and alert key; see [Phone alerts](#phone-alerts) |
 | GET/PUT | `/api/v1/paired/devices/{id}/alerts` | The same app, the FamilyFi app only (FamilyFi Me turns its one kind off with `DELETE /push`), reads or sets which alert kinds it gets (`{ "kinds": { "device.new": true } }`); 404 `push_not_registered` before it registered |
 | DELETE | `/api/v1/paired/devices?status=revoked` | Administrator removes every revoked device's record; active ones are untouched |
@@ -96,9 +96,9 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | POST | `/api/v1/rules/{id}/allow` | Overrides the rule, like a pause but recorded as an allowance. Default `until` is when the windows active now end (until disallowed for an always-on rule); 409 `not_in_window` when none is active, `rule_off` when the rule is off |
 | POST | `/api/v1/rules/{id}/disallow` | Ends an allowance; a pause is ended by `resume` |
 | POST | `/api/v1/groups/{id}/rules/{ruleId}/(pause\|resume\|extend\|allow\|disallow)` | The same five verbs for one group alone: its devices leave the rule's policies (a policy left with no one stays disabled with its devices). Same requests, states and errors as the rule-wide routes; 404 when the group does not have the rule. Rules list the active ones as `groupPauses`. `ruleId` may be the reserved `internet`, a group's built-in rule "this group has internet", and the verbs mean the same to it: `pause` suspends it (blocks all internet now; a hidden always-on block rule is enabled until `until` or until resumed, and its policy exists only meanwhile), `resume` ends that, `extend` adds time to it, `allow` overrides the group's internet rules until `until` (default: each rule's active windows end; 409 `not_in_window` when none is blocking), `disallow` ends that. Pause and allow replace each other. The response is `{ group, change }`. `Group.suspension`, `allowance` and `access` are read from these rules |
-| GET | `/api/v1/devices` | `?assignment=assigned` or `quarantined`. `runsFamilyFi: true` marks [the computer FamilyFi runs on](#the-computer-familyfi-runs-on), left out for every other device. `hostname` is the name UniFi reports; `name`, left out until one is given, is the name an administrator gave the device in FamilyFi, which clients show in its place; `firstSeenAt` is when FamilyFi first saw it, which Unassigned sorts by, newest first |
+| GET | `/api/v1/devices` | `?assignment=assigned` or `quarantined`. `runsFamilyFi: true` marks [the computer FamilyFi runs on](#the-computer-familyfi-runs-on), and `pairedApp` [the paired app a device runs](#a-paired-apps-device-on-the-network); each left out for every other device. `hostname` is the name UniFi reports; `name`, left out until one is given, is the name an administrator gave the device in FamilyFi, which clients show in its place; `firstSeenAt` is when FamilyFi first saw it, which Unassigned sorts by, newest first |
 | GET/PATCH/DELETE | `/api/v1/devices/{mac}` | GET includes `unresolved` when zone is unknown; PATCH `{ "name": "…" }` names the device in FamilyFi (64 characters at most; empty or `null` goes back to UniFi's name), which never reaches UniFi, so it answers with no `change`; DELETE removes the record and assignment, then sync rediscovers a still-present in-scope device as quarantined |
-| PUT | `/api/v1/devices/{mac}/assignment` | `{ "groupId": "…" }` or `null` for quarantine. The computer FamilyFi runs on stays out of groups: 409 `familyfi_computer`. Clients put several devices in one group with one call each; the sync pass that follows applies them together |
+| PUT | `/api/v1/devices/{mac}/assignment` | `{ "groupId": "…" }` or `null` for quarantine. The computer FamilyFi runs on stays out of groups: 409 `familyfi_computer`. A device running a person's paired app leaves their group only with `"override": true`, which only an administrator sends (403 `administrator_required`): 409 `paired_device_locked`. Clients put several devices in one group with one call each; the sync pass that follows applies them together |
 | GET | `/api/v1/sync` | Revision, last run, app-owned policy counts, recent changes (each with `actor`, who asked: the adult and the paired device they used; never served to an agent), and `checkupProblems` for the Checkup badge (a newer FamilyFi release counts as one) |
 | POST | `/api/v1/sync/retry` | Enqueue another run |
 | GET | `/api/v1/changes/{id}` | Per-action status, with `actor` as on `/sync` |
@@ -155,6 +155,27 @@ FamilyFi's `domain` tunnel on the household's Cloudflare domain, or the househol
 see both as labels only. FamilyFi stores two credentials for a tunnel provider, both encrypted: the
 `domain` route's tunnel credential, which is never served, and an `own` Cloudflare route's Access
 service token, which is served only to phones (below).
+
+
+### A paired app's device on the network
+
+FamilyFi ties the FamilyFi app, either Watch, FamilyFi Me and Home Assistant to the device on the
+network they run on (`src/server/paired-network.ts`), so a child's rules reach the phone FamilyFi Me
+runs on. It sees the device when the app claims its code, renews its sign-in, or, every quarter of an hour it
+is heard from, calls from the home network: straight to FamilyFi, or at the home port, whose gateway passes on
+the address that connected (`x-familyfi-home`). Through a tunnel the address is the internet's, so
+nothing is seen. The one device holding that address is recorded as `networkMac` (`seen`); an
+administrator can choose it instead with `PATCH /api/v1/paired/devices/{id}` `networkMac`
+(`chosen`, never replaced; `null` says it runs on no device FamilyFi sees, and FamilyFi stops looking
+until an administrator chooses one), or say a device isn't it with `notThisMac`. Only an IPv4
+address matches, since UniFi records devices by theirs. Agents and the app's controls
+are never tied to a device.
+
+A device seen or chosen for FamilyFi Me (its group), or for an administrator's app whose account is a
+family member, goes into that group when it is in none; a device already in another group stays, and
+Checkup's `me_phone_network` says so. Devices marks each such device `pairedApp`. While it is in its
+person's group, `PUT /api/v1/devices/{mac}/assignment` moving it elsewhere answers 409
+`paired_device_locked` unless the body says `"override": true`, and FamilyFi never puts it back on its own: it adopts a device only when it first matches it. A household import puts back in its person's group each device that was locked there before, whatever the export says, and leaves the rest as the export has them. A Watch near its phone calls through it, so a Watch never takes a device a phone's app runs on. Only an administrator sends `override`; an agent or Home Assistant gets 403 `administrator_required`. When several apps run on one device, one paired for a person names it and keeps its lock. Home Assistant is never anyone's. Revoking the app ends the lock.
 
 ### Cloudflare Access service tokens
 
