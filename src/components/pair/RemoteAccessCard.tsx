@@ -249,7 +249,7 @@ export function RemoteAccessCard({
       <div className="flex flex-wrap items-center gap-3 border-b border-[var(--ff-hairline-card)] px-[18px] py-[15px]">
         <div className="min-w-[200px] flex-1">
           <div className="text-[14px] font-semibold">Remote access</div>
-          <div className="mt-0.5 text-[14px] text-[var(--ff-ink-2)]">{PAIR_COPY.remoteSub}</div>
+          <div className="mt-0.5 text-[14px] text-[var(--ff-ink-2)]">{PAIR_COPY.remoteChoose}</div>
         </div>
         {tunnel && tunnel.status !== "off" ? (
           <span data-testid="remote-status" className="text-[14px] font-semibold" style={{ color: status.ink }}>
@@ -267,8 +267,8 @@ export function RemoteAccessCard({
           segments={[
             { value: "off", label: "Off", disabled: busy || loading },
             { value: "quick", label: "Quick tunnel", disabled: busy || loading || noBinary },
-            { value: "tailscale", label: "Tailscale", disabled: busy || loading || settingUp },
             { value: "cloudflare", label: "Cloudflare", disabled: busy || loading },
+            { value: "tailscale", label: "Tailscale", disabled: busy || loading || settingUp },
             { value: "myDomain", label: "My domain", disabled: busy || loading || settingUp },
           ]}
         />

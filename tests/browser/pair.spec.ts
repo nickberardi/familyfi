@@ -637,7 +637,7 @@ test("lays out remote access on a phone", { tag: "@phone" }, async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Pair Device" })).toBeVisible();
   const card = page.getByTestId("remote-access");
   await expect(card.getByRole("group", { name: "Remote access" })).toBeVisible();
-  for (const name of ["Off", "Quick tunnel", "Tailscale", "Cloudflare", "My domain"]) await expect(card.getByRole("button", { name, exact: true })).toBeVisible();
+  for (const name of ["Off", "Quick tunnel", "Cloudflare", "Tailscale", "My domain"]) await expect(card.getByRole("button", { name, exact: true })).toBeVisible();
   await shot(page, "remote-access");
 });
 
