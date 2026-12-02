@@ -227,7 +227,6 @@ export function setupCta(step: number, connected: boolean, login: "create" | "sk
 }
 
 export function setupFoot(step: number): string {
-  if (step === 4) return "You can add logins for other adults later in Settings.";
   return step === 5
     ? "You can change times, add rules and assign devices any time in Rules."
     : "You can change all of this later in Settings.";

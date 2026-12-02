@@ -21,6 +21,7 @@ import {
   saveMembers,
   saveSchedules,
   saveSetupLogin,
+  SETUP_STEP_COUNT,
   setupCta,
   setupNeedsLogin,
   setupStepError,
@@ -68,8 +69,9 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
   // Whether setup asks for a login: decided once, so the step stays in place after it makes one.
   const [asksLogin, setAsksLogin] = useState<boolean | null>(null);
   const [login, setLogin] = useState<SetupLogin | null>(null);
-  // The login the step made and signed in with, kept so a retry never makes it twice.
+  // The login the step made, kept so a retry never makes it twice, and whether this browser signed in with it.
   const [madeLogin, setMadeLogin] = useState<string | null>(null);
+  const [signedInAs, setSignedInAs] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [errorLink, setErrorLink] = useState<ErrorLink | undefined>(undefined);
   // The gateway's sites, once a test said there is more than one to choose from.
@@ -118,10 +120,15 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
     on: Boolean(scheduled?.[item.id]) && suggestionApplies(item, people),
   }));
   const hasKids = people.some((member) => member.role !== "adult");
-  // The adults saved on the household step, who a login can belong to.
-  const adults = people.filter((member): member is SetupMember & { id: string } => member.role === "adult" && Boolean(member.id));
+  // The adults saved on the household step with no login yet (besides the one this step made), who a login can belong to.
+  const adults = people.filter(
+    (member): member is SetupMember & { id: string } =>
+      member.role === "adult" &&
+      Boolean(member.id) &&
+      !accounts.some((account) => account.groupId === member.id && account.username !== madeLogin),
+  );
   const loginFor = adults.find((member) => member.id === login?.groupId) ?? null;
-  const madeFor = madeLogin ? adults.find((member) => member.id === login?.groupId)?.name ?? madeLogin : null;
+  const signedInLine = signedInAs ? `${loginFor?.name ?? signedInAs} (${signedInAs})` : null;
 
   function changeGateway(next: { host?: string; apiKey?: string; siteId?: string }) {
     if (next.host !== undefined) setHost(next.host);
@@ -205,6 +212,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
     const result = await saveSetupLogin(request, browserSignIn, { ...login, groupId: login.groupId }, loginFor.name, madeLogin);
     setMadeLogin(result.made);
     if (result.error) throw new Error(result.error);
+    setSignedInAs(result.made);
     // This browser is now the new login; read the household as them.
     await reload();
   }
@@ -241,7 +249,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       apiKey,
       selectedNetworks: chosen,
       members: people,
-      login: madeLogin ? undefined : login ?? undefined,
+      login: signedInAs ? undefined : login ?? undefined,
     });
     if (problem) {
       showError(problem);
@@ -250,7 +258,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
     if (step === 1 && !connected) return void run(testGateway);
     if (step === 2) return void run(async () => (await saveGateway(), enter(3)));
     if (step === 3) return void run(async () => (await saveHousehold(), enter(asksLogin ? 4 : 5)));
-    if (step === 4 && !madeLogin && login?.groupId) return void run(async () => (await saveLogin(), enter(5)));
+    if (step === 4 && !signedInAs && login?.groupId) return void run(async () => (await saveLogin(), enter(5)));
     if (step === 5) return void run(async () => (await saveChosenSchedules(), enter(6)));
     showError("");
     enter(step + 1);
@@ -269,7 +277,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
     { label: "Gateway", value: [hostValue.trim(), probe ? `site ${probe.site.name}` : null].filter(Boolean).join(" · ") },
     { label: "Networks", value: monitored.manageAllNetworks ? "Every network" : `${monitored.managedNetworkIds.length} watched` },
     { label: "Household", value: `${people.length} ${people.length === 1 ? "person" : "people"}` },
-    ...(madeLogin ? [{ label: "Signed in as", value: `${madeFor} (${madeLogin})` }] : []),
+    ...(signedInLine ? [{ label: "Signed in as", value: signedInLine }] : []),
     { label: "Schedules", value: `${suggestions.filter((entry) => entry.on).length} on` },
   ];
 
@@ -279,7 +287,9 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       error={error || (!ready && loadError) || ""}
       errorLink={error ? errorLink : undefined}
       pending={pending}
-      cta={setupCta(step, connected, madeLogin ? "made" : login?.groupId ? "create" : "skip")}
+      // Without the login step, the steps after it count one fewer.
+      progress={asksLogin === false ? { at: step > 4 ? step - 1 : step, of: SETUP_STEP_COUNT - 1 } : undefined}
+      cta={setupCta(step, connected, signedInAs ? "made" : login?.groupId ? "create" : "skip")}
       disabled={!ready}
       onBack={
         step > 0 && step < 6
@@ -499,16 +509,16 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
             Create your login
           </h2>
           <p className={BODY}>
-            You sign in with this from now on, and your phone pairs as you. The built-in admin stays for getting
+            You sign in with this from now on, and your devices pair as you. The built-in admin stays for getting
             back in.
           </p>
-          {madeLogin ? (
+          {signedInAs ? (
             <p
               role="status"
               className="m-0 flex items-center gap-2 rounded-[9px] bg-[var(--ff-on-tint)] px-3 py-2.5 text-[14px] text-[var(--ff-on)]"
             >
               <Icon name="check-circle" size={16} />
-              Signed in as {madeFor} ({madeLogin})
+              Signed in as {signedInLine}
             </p>
           ) : (
             <>
@@ -517,6 +527,8 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
                 <select
                   className={FIELD}
                   value={login?.groupId ?? FOR_THEM}
+                  // Once the login is made, only signing in with it is left to retry.
+                  disabled={Boolean(madeLogin)}
                   onChange={(event) => chooseLoginFor(event.target.value)}
                 >
                   {adults.map((member) => (
@@ -539,7 +551,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
                 />
               ) : (
                 <p className={`rounded-[10px] bg-[var(--ff-field)] px-3.5 py-3 ${BODY}`}>
-                  Each adult can get a login later in Settings › Household. A phone needs one to pair.
+                  Each adult can get a login later in Settings › Household. A device needs one to pair.
                 </p>
               )}
             </>
@@ -606,7 +618,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
               Devices
             </Link>{" "}
             page
-            {madeLogin ? (
+            {signedInAs ? (
               <>
                 , then pair your phone on{" "}
                 <Link className="font-semibold text-[var(--ff-accent)]" href="/pair">

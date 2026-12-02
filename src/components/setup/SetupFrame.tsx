@@ -30,8 +30,14 @@ export function SetupFrame({
   onBack,
   onNext,
   children,
+  progress,
 }: {
   step: number;
+  /**
+   * The step as the bar counts it, where it differs from `step`: a run of setup that leaves a step
+   * out counts only the steps it shows.
+   */
+  progress?: { at: number; of: number };
   error: string;
   /** Where the error points next, such as the user guide's help for a failed gateway test. */
   errorLink?: ErrorLink;
@@ -43,6 +49,7 @@ export function SetupFrame({
   onNext: () => void;
   children: ReactNode;
 }) {
+  const { at, of } = progress ?? { at: step, of: SETUP_STEP_COUNT };
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--ff-page)] px-4 py-10 md:px-6">
       <div className="flex w-full max-w-[460px] flex-col gap-4">
@@ -56,14 +63,14 @@ export function SetupFrame({
 
         {step < SETUP_STEP_COUNT ? (
           <div className="flex flex-col gap-2">
-            <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${SETUP_STEP_COUNT}, minmax(0, 1fr))` }} aria-hidden>
-              {Array.from({ length: SETUP_STEP_COUNT }, (_, index) => (
+            <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${of}, minmax(0, 1fr))` }} aria-hidden>
+              {Array.from({ length: of }, (_, index) => (
                 <div
                   key={index}
                   className="h-1 rounded-sm"
                   style={{
                     background:
-                      index <= step
+                      index <= at
                         ? "var(--ff-accent)"
                         : "var(--ff-hairline-strong)",
                   }}
@@ -71,7 +78,7 @@ export function SetupFrame({
               ))}
             </div>
             <p className="m-0 text-[14px] font-semibold text-[var(--ff-muted)]">
-              Step {step + 1} of {SETUP_STEP_COUNT}
+              Step {at + 1} of {of}
             </p>
           </div>
         ) : null}

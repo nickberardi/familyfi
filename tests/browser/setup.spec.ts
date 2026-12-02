@@ -31,7 +31,10 @@ test("setup makes the parent's own login and signs in with it, or skips it for s
   const signIns: unknown[] = [];
   await page.route("**/api/v1/auth/login", (route) => {
     signIns.push(route.request().postDataJSON());
-    return route.fulfill({ json: {} });
+    // The first sign-in with the new login fails, as a dropped connection would.
+    return signIns.length === 1
+      ? route.fulfill({ status: 503, json: { error: { code: "unavailable", message: "FamilyFi didn’t answer. Try again." } } })
+      : route.fulfill({ json: {} });
   });
   // Saving the gateway again changes nothing; keep the shared household's settings as they are.
   await page.route("**/api/v1/settings/unifi", (route) => (route.request().method() === "PUT" ? route.fulfill({ json: {} }) : route.fallback()));
@@ -58,7 +61,7 @@ test("setup makes the parent's own login and signs in with it, or skips it for s
   // Setting it up for someone else skips the login and says where one is made later.
   await who.selectOption({ label: "I’m setting this up for them" });
   await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Each adult can get a login later in Settings › Household. A phone needs one to pair.")).toBeVisible();
+  await expect(page.getByText("Each adult can get a login later in Settings › Household. A device needs one to pair.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Skip for now" })).toBeVisible();
 
   await who.selectOption({ label: first ?? "" });
@@ -72,9 +75,15 @@ test("setup makes the parent's own login and signs in with it, or skips it for s
   await page.getByLabel("Password", { exact: true }).fill("long-enough");
   await page.getByLabel("Confirm password").fill("long-enough");
   await page.getByRole("button", { name: "Create login" }).click();
+  // Made, but not signed in: setup says so, claims nothing, and trying again only signs in.
+  await expect(step.getByRole("alert")).toHaveText("FamilyFi didn’t answer. Try again.");
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByLabel("Which one is you?")).toBeDisabled();
+  await page.getByRole("button", { name: "Create login" }).click();
   await expect(page.getByRole("heading", { name: "Suggested schedules" })).toBeVisible();
   expect(created).toEqual([expect.objectContaining({ username: "parent", displayName: first, password: "long-enough", isAdmin: true })]);
-  expect(signIns).toEqual([{ username: "parent", password: "long-enough", client: "browser" }]);
+  const parentSignIn = { username: "parent", password: "long-enough", client: "browser" };
+  expect(signIns).toEqual([parentSignIn, parentSignIn]);
 
   // Going back shows the login made, and never makes it again.
   await page.getByRole("button", { name: "Back" }).click();
@@ -82,4 +91,22 @@ test("setup makes the parent's own login and signs in with it, or skips it for s
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Suggested schedules" })).toBeVisible();
   expect(created).toHaveLength(1);
+});
+
+test("setup run again leaves the login step out once an adult has an admin login", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/v1/settings/unifi", (route) => (route.request().method() === "PUT" ? route.fulfill({ json: {} }) : route.fallback()));
+  await page.goto("/setup");
+  await page.getByLabel("I’ve saved this password").check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Test connection" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Add your household" })).toBeVisible();
+  await expect(page.getByText("Step 4 of 5")).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Suggested schedules" })).toBeVisible();
+  await expect(page.getByText("Step 5 of 5")).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("heading", { name: "Add your household" })).toBeVisible();
 });
