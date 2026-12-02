@@ -7,7 +7,7 @@ import { useAppData } from "@/components/AppDataProvider";
 import { Alert } from "@/ui/Alert";
 import { deviceName } from "@/lib/device-assign";
 import { connectionLabel } from "@/lib/device-presence";
-import { DEVICES_COPY, FAMILYFI_COMPUTER_COPY as COPY, familyfiCandidates } from "@/lib/device-list";
+import { DEVICES_COPY, FAMILYFI_COMPUTER_COPY as COPY, familyfiCandidates, matchesDeviceSearch } from "@/lib/device-list";
 import { chooseFamilyfiComputer, dismissFamilyfiNotice } from "@/lib/device-writes";
 import type { Device } from "@/lib/types";
 
@@ -77,10 +77,8 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
 
   const choice = candidates.find((item) => item.mac === picked) ?? null;
   // The chosen one stays listed whatever the search, so the choice never disappears from view.
-  const q = query.trim().toLowerCase();
-  const shown = q
-    ? candidates.filter((item) => item.mac === picked || [item.hostname ?? "", item.ip ?? "", item.mac].some((field) => field.toLowerCase().includes(q)))
-    : candidates;
+  const shown = candidates.filter((item) => item.mac === picked || matchesDeviceSearch(item, query));
+  const nothingFound = query.trim() !== "" && !candidates.some((item) => item.mac !== picked && matchesDeviceSearch(item, query));
   const changing = picked !== (device?.mac ?? NONE);
   const consequence = [device ? COPY.goesBack(deviceName(device)) : null, choice ? null : COPY.notListedLine].filter(Boolean).join(" ");
   async function save() {
@@ -124,6 +122,7 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
           data-testid="familyfi-computer-search"
         />
       ) : null}
+      {nothingFound ? <p className="text-[14px] leading-[21px] text-[var(--ff-muted)]">{COPY.noMatch}</p> : null}
       {/* A long list scrolls here, so the question above and the buttons below stay in view. */}
       <fieldset className="max-h-[min(360px,45dvh)] overflow-y-auto rounded-[10px] border border-[var(--ff-hairline-card)]">
         <legend className="sr-only">{COPY.chooseTitle}</legend>

@@ -1,7 +1,7 @@
 import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { checkupCopy, runChecks, type CheckupInputs } from "@/lib/checkup";
-import { familyfiCandidates, filterDevices, quarantineTurnOnCopy } from "@/lib/device-list";
+import { familyfiCandidates, filterDevices, matchesDeviceSearch, quarantineTurnOnCopy } from "@/lib/device-list";
 import { installedHostMac, policyNamesMac } from "@/server/familyfi-computer";
 import { planPolicies } from "@/server/unifi/plan";
 import { planRulePolicies, type PlanRule } from "@/server/unifi/plan-rules";
@@ -150,6 +150,13 @@ describe("Devices and the computer FamilyFi runs on", () => {
     expect(copy?.message).toContain("raspberrypi runs FamilyFi and stays online.");
     // Cancel is a plain back-out, labelled Cancel.
     expect(copy).not.toHaveProperty("cancelLabel");
+  });
+
+  it("searches the chooser the way Devices does: name, MAC or IP", () => {
+    const nas = { hostname: "Synology NAS", mac: "02:00:00:00:01:15", ip: "192.0.2.38" };
+    for (const query of ["synology", " NAS ", "01:15", "192.0.2.38", ""]) expect(matchesDeviceSearch(nas, query)).toBe(true);
+    expect(matchesDeviceSearch(nas, "imac")).toBe(false);
+    expect(matchesDeviceSearch(nas, "servers", "Servers")).toBe(true);
   });
 
   it("doesn't ask when quarantine would take nothing offline", () => {

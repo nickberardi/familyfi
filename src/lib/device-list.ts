@@ -20,6 +20,13 @@ export function deviceOwner(device: Pick<Device, "groupId">, groups: Group[]): G
   return groups.find((group) => group.id === device.groupId) ?? null;
 }
 
+/** Whether a device matches a search: its name, MAC, IP or, given its group's name, that. */
+export function matchesDeviceSearch(device: Pick<Device, "hostname" | "mac" | "ip">, query: string, groupName?: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [device.hostname ?? "", device.mac, device.ip ?? "", groupName ?? ""].join(" ").toLowerCase().includes(q);
+}
+
 /** The devices a filter and a search show, by name: a search matches the name, MAC, IP or group. */
 export function filterDevices(devices: Device[], groups: Group[], filter: DeviceFilterId, query: string): Device[] {
   const q = query.trim().toLowerCase();
@@ -29,12 +36,7 @@ export function filterDevices(devices: Device[], groups: Group[], filter: Device
       if (filter === "loose") return device.assignment === "quarantined" && !device.runsFamilyFi;
       return true;
     })
-    .filter((device) => {
-      if (!q) return true;
-      const owner = deviceOwner(device, groups);
-      const hay = [device.hostname ?? "", device.mac, device.ip ?? "", owner?.name ?? "unassigned"].join(" ").toLowerCase();
-      return hay.includes(q);
-    })
+    .filter((device) => !q || matchesDeviceSearch(device, q, deviceOwner(device, groups)?.name ?? "unassigned"))
     // The computer FamilyFi runs on leads, so its mark is the first thing on the list.
     .sort((a, b) => Number(Boolean(b.runsFamilyFi)) - Number(Boolean(a.runsFamilyFi)) || byDeviceName(a, b));
 }
@@ -166,6 +168,7 @@ export const FAMILYFI_COMPUTER_COPY = {
   check: "Check it’s the right one",
   unknown: "FamilyFi doesn’t know which computer it runs on, so your rules could block it.",
   chooseIt: "Choose it",
+  noMatch: "No computer that’s on matches this search.",
 } as const;
 
 /** What a device's group control is called: its group "for" the device. */
