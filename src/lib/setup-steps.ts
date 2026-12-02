@@ -44,6 +44,12 @@ export function familyPrivateDevices<T extends Pick<Device, "mac" | "groupId" | 
   return privateAddressDevices(devices.filter((device) => device.groupId !== null && family.has(device.groupId) && !device.runsFamilyFi));
 }
 
+/** Whether any device is in a family member's group. */
+function inFamily(devices: Pick<Device, "groupId">[], groups: Pick<Group, "id" | "kind">[]): boolean {
+  const family = new Set(groups.filter((group) => group.kind === "family").map((group) => group.id));
+  return devices.some((device) => device.groupId !== null && family.has(device.groupId));
+}
+
 /**
  * Whether each step is done now, from what FamilyFi knows: true, false, or null where it can't tell
  * yet (the console's time zone unread, or a paired app on a client, which can't see them). A step
@@ -59,9 +65,9 @@ export function liveSetupDone(input: SetupInputs): Record<SetupStepId, boolean |
   return {
     timezone: consoleZone ? input.household.timezone === consoleZone : null,
     devices,
-    // Only once a device is in a group: before then no family member has one to check. A guest's phone
-    // waiting in Unassigned doesn't hold it back.
-    privateAddresses: anyAssigned && familyPrivateDevices(input.devices, input.groups).length === 0,
+    // Only once a family member has a device in their group: before then there is none to check. A
+    // guest's phone waiting in Unassigned doesn't hold it back.
+    privateAddresses: inFamily(inScope, input.groups) && familyPrivateDevices(input.devices, input.groups).length === 0,
     protection: protection.length > 0 && protection.every((rule) => rule.enabled),
     logins: input.accounts.some((account) => account.kind === "personal" && account.isAdmin),
     phone: input.appPaired ?? null,
