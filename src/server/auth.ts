@@ -312,7 +312,7 @@ function awaitingUse(previousRefreshUntil: Date | null, now: Date) {
  */
 export async function refreshSession(
   refreshToken: string,
-  options: { tunnelled?: boolean; now?: Date; reread?: boolean; appVersion?: string | null } = {},
+  options: { tunnelled?: boolean; now?: Date; reread?: boolean; appVersion?: string | null; address?: string | null } = {},
 ): Promise<RefreshResult> {
   const now = options.now ?? new Date();
   const presented = sha256(refreshToken);
@@ -375,6 +375,8 @@ export async function refreshSession(
     where: { id: session.device.id },
     data: { lastSeenAt: now, quietAlertedAt: null, ...(options.appVersion ? { appVersion: options.appVersion } : {}) },
   });
+  // An app opened after an hour away refreshes first: note where it called from here too.
+  await noteNetworkAddress(session.device, options.address ?? null);
   return { ok: true, session: { username: session.username, expiresAt: next.expiresAt, account: session.account, device: session.device }, token: next.token, refreshToken: next.refreshToken, refreshExpiresAt: next.refreshExpiresAt };
 }
 
