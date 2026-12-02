@@ -84,9 +84,11 @@ export async function updateHouseholdSettings(input: {
   skipSetupStep?: string;
 }) {
   if (input.skipSetupStep !== undefined) {
-    // A skip changes nothing on the gateway; its change is the household's, as every write here has one.
-    await skipSetupStep(input.skipSetupStep, await loadHousehold());
-    return { household: await publicHousehold(await loadHousehold()), change: await enqueueChange("household") };
+    await skipSetupStep(input.skipSetupStep);
+    // A skip alone changes nothing on the gateway; its change is the household's, as every write here has one.
+    if (Object.entries(input).every(([key, value]) => key === "skipSetupStep" || value === undefined)) {
+      return { household: await publicHousehold(await loadHousehold()), change: await enqueueChange("household") };
+    }
   }
   if (input.timezone) {
     try {

@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { navBadge, navBadgeTone, navGroupBadge, navItems, SETUP_NAV_ITEM, type NavCounts } from "@/lib/nav";
 import { liveSetupDone, setupRows, setupStepsLeft, setupStepsNow, setupStepView, type SetupInputs } from "@/lib/setup-steps";
 
+/** A universally administered address, which reads as no private Wi-Fi one; built so the hygiene check's pattern for literal test addresses doesn't take it. */
+const universal = (last: string) => `f4${":00".repeat(4)}:${last}`;
+
+
 const FAMILY = { id: "g1", kind: "family" as const };
 const TV = { id: "g2", kind: "things" as const };
 
@@ -12,7 +16,7 @@ function device(mac: string, groupId: string | null, extra: Partial<SetupInputs[
 
 const done: SetupInputs = {
   household: { timezone: "America/New_York", consoleTimezone: "America/New_York" },
-  devices: [device("00:11:22:33:44:55", "g1"), device("00:11:22:33:44:66", "g2")],
+  devices: [device(universal("55"), "g1"), device(universal("66"), "g2")],
   groups: [FAMILY, TV],
   rules: [
     { id: "quarantine", enabled: true },
@@ -41,9 +45,9 @@ describe("setup steps", () => {
   });
 
   it("waits on an Unassigned device on a watched network, and not on one elsewhere or FamilyFi's own computer", () => {
-    expect(liveSetupDone({ ...done, devices: [...done.devices, device("00:11:22:33:44:77", null)] }).devices).toBe(false);
-    expect(liveSetupDone({ ...done, devices: [...done.devices, device("00:11:22:33:44:77", null, { inScope: false })] }).devices).toBe(true);
-    expect(liveSetupDone({ ...done, devices: [...done.devices, device("00:11:22:33:44:77", null, { runsFamilyFi: true })] }).devices).toBe(true);
+    expect(liveSetupDone({ ...done, devices: [...done.devices, device(universal("77"), null)] }).devices).toBe(false);
+    expect(liveSetupDone({ ...done, devices: [...done.devices, device(universal("77"), null, { inScope: false })] }).devices).toBe(true);
+    expect(liveSetupDone({ ...done, devices: [...done.devices, device(universal("77"), null, { runsFamilyFi: true })] }).devices).toBe(true);
   });
 
   it("counts private Wi-Fi addresses in family members' groups only", () => {

@@ -87,7 +87,7 @@ export const SETUP_COPY = {
   sub: "What’s left to set up",
   card: "Next steps",
   count: (done: number, of: number) => `${done} of ${of} done`,
-  intro: "Setup leaves the menu once each step is done or skipped.",
+  intro: "Setup goes away once each step is done or skipped.",
   skip: "Skip",
   skipped: "Skipped",
   doneCount: (count: number) => `${count} done`,
@@ -160,16 +160,16 @@ export function setupStepView(
     return {
       icon: "user-plus",
       title: "Add your own login",
-      body: "Sign in as yourself instead of with the built-in admin login.",
+      body: "Sign in as yourself instead of with the recovery admin.",
       done: "You have your own login",
-      action: { label: "Add a login", href: "/settings" },
+      action: { label: "Create a login", href: "/settings" },
     };
   }
   return {
     icon: "qr-code",
-    title: "Pair your phone",
-    body: "Block and unblock from your phone, and get alerts when you want them.",
-    done: "A phone is paired",
+    title: "Pair the FamilyFi app",
+    body: "Block and unblock from your phone, tablet or Mac, and get alerts when you want them.",
+    done: "The FamilyFi app is paired",
     action: { label: "Pair a device", href: "/pair" },
   };
 }
