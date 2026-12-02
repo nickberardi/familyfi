@@ -812,7 +812,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         icon: "desktop-tower",
         title: "A rule covers the computer FamilyFi runs on",
         seen: `${name} covers everything on ${networks[0]?.name ?? "its network"}, including ${computer}.`,
-        why: "If it blocks a service FamilyFi uses, remote access, alerts or updates could stop. Rules for people and Things never reach it.",
+        why: "Remote access, alerts and updates stop working if it blocks a service FamilyFi uses. Rules for people and Things never reach it.",
         fix: [`Edit ${name} to cover groups instead of the whole network, or move ${computer} to a network it doesn’t cover.`],
         ...(rule ? { show: { label: `Edit ${name}`, href: ruleHref(rule) } } : {}),
       };

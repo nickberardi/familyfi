@@ -80,8 +80,7 @@ export function quarantineTurnOnCopy(devices: Pick<Device, "assignment" | "inSco
     title: "Turn on quarantine?",
     message:
       `${one ? "1 device isn’t" : `${offline.length} devices aren’t`} in a group yet, so ${one ? "it goes" : "they go"} offline as soon as quarantine is on: ${listed}.` +
-      (computer ? (computer.hostname ? ` ${computer.hostname} runs FamilyFi and stays online.` : " The computer FamilyFi runs on stays online.") : "") +
-      ` To keep ${one ? "it" : "them"} online, cancel and put ${one ? "it" : "them"} in a group first.`,
+      (computer ? (computer.hostname ? ` ${computer.hostname} runs FamilyFi and stays online.` : " The computer FamilyFi runs on stays online.") : ""),
     confirmLabel: `Turn on, take ${offline.length} offline`,
     destructive: true,
   } as const;
@@ -144,7 +143,7 @@ export const FAMILYFI_COMPUTER_COPY = {
   ownerLabel: "Belongs to FamilyFi, which never blocks the computer it runs on",
   ask: "Is this the computer FamilyFi runs on?",
   askBody: {
-    install: "FamilyFi keeps this device online whatever your rules say, so remote access, alerts and updates keep working. It was recorded when FamilyFi was installed.",
+    install: "FamilyFi keeps this device online whatever your rules say, so remote access, alerts and updates keep working. You set it when you installed FamilyFi.",
     address: "FamilyFi keeps this device online whatever your rules say, so remote access, alerts and updates keep working. FamilyFi found it from the address you open FamilyFi at.",
     chosen: "FamilyFi keeps this device online whatever your rules say, so remote access, alerts and updates keep working. You chose it.",
   },
@@ -152,12 +151,11 @@ export const FAMILYFI_COMPUTER_COPY = {
   yes: "Yes, that’s it",
   no: "No, choose another",
   chooseTitle: "Which computer runs FamilyFi?",
-  chooseBody: "Computers that are on now. The one you pick stays online whatever your rules say.",
+  chooseBody: "These computers are on now. The one you pick stays online whatever your rules say.",
   chosenNow: "Chosen now",
   notListed: "It isn’t on this list",
   notListedLine: "FamilyFi stops looking for it, and every device follows your rules.",
   goesBack: (name: string) => `${name} goes back to Unassigned and follows your rules like any other device.`,
-  back: "Back",
   cancel: "Cancel",
   pick: (name: string) => `Use ${name}`,
   pickNone: "Stop looking",

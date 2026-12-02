@@ -62,16 +62,17 @@ function DevicesBody() {
   const [asking, setAsking] = useState(false);
   const computer = devices.find((device) => device.runsFamilyFi) ?? null;
   const notice = household?.familyfiComputer?.notice;
-  // The notice is said once: leaving the page after it showed puts it away.
-  const noticeShown = useRef(false);
+  // The notice is said once: leaving the page after it showed puts it away. A second's grace keeps a
+  // development remount (React's StrictMode) from putting it away before anyone read it.
+  const noticeShown = useRef(0);
   const showingNotice = Boolean(notice && computer);
   useEffect(() => {
-    noticeShown.current = showingNotice;
+    noticeShown.current = showingNotice ? Date.now() : 0;
   }, [showingNotice]);
   const mutate = store.mutate;
   useEffect(
     () => () => {
-      if (noticeShown.current) void dismissFamilyfiNotice(mutate);
+      if (noticeShown.current && Date.now() - noticeShown.current > 1000) void dismissFamilyfiNotice(mutate);
     },
     [mutate],
   );
@@ -139,8 +140,7 @@ function DevicesBody() {
                 return (
                   <div
                     key={device.mac}
-                    className="ff-device-grid grid items-center gap-3.5 border-t border-[var(--ff-hairline)] px-[18px] py-2.5 hover:bg-[var(--ff-field-soft)]"
-                    style={device.runsFamilyFi ? { background: "var(--ff-row-network)" } : undefined}
+                    className={`ff-device-grid grid items-center gap-3.5 border-t border-[var(--ff-hairline)] px-[18px] py-2.5 hover:bg-[var(--ff-field-soft)] ${device.runsFamilyFi ? "bg-[var(--ff-row-network)]" : ""}`}
                   >
                     <DeviceLink device={device} className="flex min-w-0 items-center gap-2.5">
                       <DeviceMark hostname={device.hostname} />

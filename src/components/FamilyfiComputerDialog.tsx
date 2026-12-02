@@ -99,11 +99,6 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
           <button type="button" className={CANCEL_BUTTON} disabled={saving} onClick={close}>
             {COPY.cancel}
           </button>
-          {device ? (
-            <button type="button" className={SECONDARY_BUTTON} disabled={saving} onClick={() => setStep("ask")}>
-              {COPY.back}
-            </button>
-          ) : null}
           <button type="button" className={PRIMARY_BUTTON} disabled={locked || !changing} onClick={() => void save()}>
             {saving ? COPY.saving : choice ? COPY.pick(deviceName(choice)) : COPY.pickNone}
           </button>

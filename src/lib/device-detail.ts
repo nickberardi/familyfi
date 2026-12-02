@@ -64,7 +64,7 @@ export function deviceDetail(device: Device, group: Group | null | undefined, ne
       {
         title: "Device",
         rows: rows([
-          group ? { label: "Group", value: group.name, group } : { label: "Group", value: "Unassigned" },
+          group ? { label: "Group", value: group.name, group } : { label: "Group", value: device.runsFamilyFi ? "FamilyFi" : "Unassigned" },
           { label: "Name", value: name },
           { label: "Device type", value: deviceKindLabel(device.hostname) },
           { label: "Manufacturer", value: device.manufacturer ?? "Unknown" },

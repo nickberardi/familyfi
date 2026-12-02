@@ -179,4 +179,12 @@ describe("the computer FamilyFi runs on", () => {
     expect(named()).not.toContain(device.mac);
     expect(named().length).toBeGreaterThan(0);
   });
+
+  it("doesn't announce the same computer again when the install records it later", async () => {
+    await seedDevice({ mac: PI });
+    await prisma().household.update({ where: { id: "default" }, data: { familyfiMac: PI, familyfiMacSource: "address", familyfiMovedFrom: "Servers", familyfiNotice: false } });
+    process.env.FAMILYFI_HOST_MAC = PI;
+    await devicesAt(await signedIn(), "localhost:3000");
+    expect(await household()).toMatchObject({ familyfiMac: PI, familyfiMacSource: "install", familyfiNotice: false, familyfiMovedFrom: "Servers" });
+  });
 });

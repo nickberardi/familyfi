@@ -60,6 +60,9 @@ function ipOf(host: string | null | undefined): string | null {
 async function adopt(mac: string, source: FamilyfiMacSource): Promise<boolean> {
   return prisma().$transaction(async (tx) => {
     const device = await tx.device.findUnique({ where: { mac }, select: { groupId: true } });
+    const before = await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() }, select: { familyfiMac: true, familyfiNotice: true, familyfiMovedFrom: true } });
+    // The same computer, now known another way, was already announced: say nothing new.
+    const known = before.familyfiMac === mac && !device?.groupId;
     const group = device?.groupId ? await tx.group.findUnique({ where: { id: device.groupId }, select: { name: true } }) : null;
     if (device?.groupId) await tx.device.update({ where: { mac }, data: { groupId: null, assignment: AssignmentState.quarantined } });
     await tx.household.update({
@@ -67,9 +70,9 @@ async function adopt(mac: string, source: FamilyfiMacSource): Promise<boolean> {
       data: {
         familyfiMac: mac,
         familyfiMacSource: source,
-        familyfiMovedFrom: group?.name ?? null,
+        familyfiMovedFrom: known ? before.familyfiMovedFrom : (group?.name ?? null),
         // An administrator who chose it needs no notice.
-        familyfiNotice: source !== FamilyfiMacSource.chosen,
+        familyfiNotice: known ? before.familyfiNotice : source !== FamilyfiMacSource.chosen,
       },
     });
     return true;
