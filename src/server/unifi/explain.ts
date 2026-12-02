@@ -45,6 +45,8 @@ const UNREACHABLE = new Set([
   "UND_ERR_CONNECT_TIMEOUT",
   "UND_ERR_SOCKET",
 ]);
+/** For a sync, only codes that say the connection was never made: a reset mid-request is not "can't reach". */
+const NEVER_CONNECTED = new Set([...UNREACHABLE].filter((code) => code !== "ECONNRESET" && code !== "UND_ERR_SOCKET"));
 const UNTRUSTED_CERTIFICATE = new Set([
   "DEPTH_ZERO_SELF_SIGNED_CERT",
   "SELF_SIGNED_CERT_IN_CHAIN",
@@ -135,7 +137,7 @@ export function explainSyncFailure(error: unknown, cloud = false): string {
   if (error instanceof UnifiTimeoutError) return cloud ? SYNC_FAILURE.cloudUnreachable : SYNC_FAILURE.timedOut;
   if (error instanceof UnifiNetworkError) {
     const codes = causeCodes(error);
-    if (codes.some((code) => UNREACHABLE.has(code))) return cloud ? SYNC_FAILURE.cloudUnreachable : SYNC_FAILURE.unreachable;
+    if (codes.some((code) => NEVER_CONNECTED.has(code))) return cloud ? SYNC_FAILURE.cloudUnreachable : SYNC_FAILURE.unreachable;
     if (!cloud && codes.some((code) => UNTRUSTED_CERTIFICATE.has(code))) return SYNC_FAILURE.untrustedCertificate;
   }
   return raw;
