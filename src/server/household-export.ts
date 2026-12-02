@@ -846,9 +846,10 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
 
       // An export from before Block countries brings none: the household gets it back, off.
       await ensureCountriesRule(tx);
-      // The checkup was about the household this replaces; the next sync checks the imported one.
+      // The checkup was about the household this replaces; the next sync checks the imported one, and
+      // Setup reads its steps again (docs/api.md, Setup).
       await tx.checkupFinding.deleteMany();
-      await tx.household.update({ where: { id: currentHouseholdId() }, data: { checkupRanAt: null, checkupError: null, checkupSkipped: [] } });
+      await tx.household.update({ where: { id: currentHouseholdId() }, data: { checkupRanAt: null, checkupError: null, checkupSkipped: [], setupSteps: {} } });
 
       await importCategories(tx, config.categories, now);
 
