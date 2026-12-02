@@ -284,8 +284,8 @@ export const DEVICE_BULK_COPY = {
   /** "Put 3 in Emma"; with none chosen, "Put 3 in a group". */
   put: (n: number, group: Pick<Group, "name"> | null | undefined) => `Put ${n} in ${group ? group.name : "a group"}`,
   putPrompt: "Put in",
-  /** The apps' group menu in Select mode, before a group is chosen. */
-  putMenu: "Put in…",
+  /** The apps' group menu in Select mode: its label, naming the group an Assign devices link opened the page with. */
+  putMenu: (group?: Pick<Group, "name"> | null) => (group ? `Put in ${group.name}…` : "Put in…"),
   choose: "Choose a group",
   selected: (n: number) => `${n} selected`,
   select: "Select",

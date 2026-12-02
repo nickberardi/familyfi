@@ -42,7 +42,8 @@ export function DeviceNameCard({
   }
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const changed = draft.trim() !== current.trim() && !(draft.trim() === "" && !device.name);
+  const changed =
+    draft.trim() !== current.trim() && !(draft.trim() === "" && !device.name);
   const save = async () => {
     if (!changed || saving) return;
     setSaving(true);
@@ -61,10 +62,26 @@ export function DeviceNameCard({
     <View
       role="region"
       aria-label={COPY.nameLabel}
-      style={[compact ? styles.compact : [styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]]}
+      style={[
+        compact
+          ? styles.compact
+          : [
+              styles.card,
+              {
+                backgroundColor: ui.color("card"),
+                borderColor: ui.color("hairline-card"),
+              },
+            ],
+      ]}
       testID="device-name"
     >
-      <Text style={[text, styles.title, { color: ui.color("ink") }]}>{COPY.nameLabel}</Text>
+      <Text
+        role="heading"
+        aria-level={3}
+        style={[text, styles.title, { color: ui.color("ink") }]}
+      >
+        {COPY.nameLabel}
+      </Text>
       <View style={styles.row}>
         <View style={styles.field}>
           <ui.TextField
@@ -87,17 +104,35 @@ export function DeviceNameCard({
           testID="device-name-save"
         />
       </View>
-      {failed ? <ErrorNote notice={{ text: COPY.nameFailed }} style={styles.note} testID="device-name-error" /> : null}
-      <Text style={[text, styles.note, { color: ui.color("muted") }]}>{COPY.nameNote(device.hostname)}</Text>
+      {failed ? (
+        <ErrorNote
+          notice={{ text: COPY.nameFailed }}
+          style={styles.note}
+          testID="device-name-error"
+        />
+      ) : null}
+      <Text style={[text, styles.note, { color: ui.color("muted") }]}>
+        {COPY.nameNote(device.hostname)}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 14 },
+  card: {
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+  },
   compact: {},
   title: { fontWeight: "600", marginBottom: 8 },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+  row: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 10,
+  },
   field: { flexGrow: 1, flexBasis: 220, minWidth: 0 },
   note: { marginTop: 8 },
 });
