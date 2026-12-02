@@ -5,7 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
-import { ASKS_CARD_COPY, HOUSE_AREA_COPY, ROUTE_LOOKUP_COPY, HOUSE_RADIUS_DEFAULT_METERS, houseAreaChanged, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm } from "@/lib/settings-copy";
+import { ASKS_CARD_COPY, HOUSE_AREA_COPY, ROUTE_LOOKUP_COPY, HOUSE_RADIUS_DEFAULT_METERS, houseAreaChanged, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm, consoleTimezoneHint } from "@/lib/settings-copy";
 import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
 import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole, setRouteLookup } from "@/lib/settings-writes";
 import { lastSweepAt, relativeSweep } from "@/lib/sync-copy";
@@ -94,7 +94,7 @@ export function GatewayCard({
     setShown(key);
     setDraft(start);
   }
-  const hint = consoleTimezone && draft === consoleTimezone ? (timezone === consoleTimezone ? COPY.timezoneFromConsole : COPY.timezoneConsoleOffer(timezone)) : null;
+  const hint = consoleTimezoneHint(timezone, consoleTimezone, draft);
   return (
     <Card title={COPY.gateway} testID="settings-gateway">
       {gatewayFacts(unifi).map((fact, index) => (

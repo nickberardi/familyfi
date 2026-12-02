@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOUSE_AREA_COPY, houseAreaChanged, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace } from "@/lib/settings-copy";
+import { HOUSE_AREA_COPY, houseAreaChanged, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace, consoleTimezoneHint } from "@/lib/settings-copy";
 import { createLoginLede, createLoginTitle, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, recoveryNote, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
 import type { UnifiSettings } from "@/lib/types";
 
@@ -176,5 +176,14 @@ describe("the house area card", () => {
     expect(houseRadiusLabel(5000)).toBe("5 km (about 3.1 mi)");
     expect(houseRadiusChoices(200).map((choice) => choice.value)).toEqual([100, 200, 300, 500, 1000, 2000, 5000]);
     expect(houseRadiusChoices(250).map((choice) => choice.value)).toEqual([100, 200, 250, 300, 500, 1000, 2000, 5000]);
+  });
+});
+
+describe("the time zone's line from the UniFi console", () => {
+  it("says it came from the console, saved or only filled in, and nothing once the parent types another", () => {
+    expect(consoleTimezoneHint("America/Chicago", "America/Chicago", "America/Chicago")).toBe("From your UniFi console.");
+    expect(consoleTimezoneHint("America/New_York", "America/Chicago", "America/Chicago")).toBe("Filled in from your UniFi console. FamilyFi uses America/New_York until you save.");
+    expect(consoleTimezoneHint("America/New_York", "America/Chicago", "Europe/London")).toBeNull();
+    expect(consoleTimezoneHint("America/New_York", undefined, "America/New_York")).toBeNull();
   });
 });
