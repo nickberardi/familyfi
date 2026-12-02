@@ -13,6 +13,7 @@ import type { HouseArea } from "@/lib/house-area";
 import type { Account, Group, SyncStatus, UnifiSettings } from "@/lib/types";
 
 import { AddMemberField } from "./AddMemberField";
+import { Alert } from "./Alert";
 import { Button } from "./Button";
 import { AdminControl } from "./AdminControl";
 import { Disclosure } from "./Disclosure";
@@ -230,17 +231,19 @@ export function HouseAreaCard({
   return (
     <Card title={H.title} sub={H.sub} testID="settings-house-area">
       <View style={styles.areaBody}>
+        {consoleLink === "local" && !offered ? (
+          <View style={styles.areaNotice}>
+            <Alert tone="info" title={H.cloudKeyTitle} role="status" testID="settings-house-cloud-key">
+              {H.cloudKeyNote}
+            </Alert>
+          </View>
+        ) : null}
         <FormField label={H.place}>
           <ui.TextField label={H.place} value={place} onChange={setPlace} placeholder={H.placePlaceholder} onSubmit={save} disabled={disabled} mono testID="settings-house-place" />
         </FormField>
         <Text style={[text(14, 20, typed && !parsed ? "danger" : "muted"), styles.areaHint]} aria-live="polite">
           {typed && !parsed ? H.invalid : offered ? H.fromConsole : H.placeHint}
         </Text>
-        {consoleLink === "local" && !offered ? (
-          <Text style={[text(14, 20, "muted"), styles.areaHint]} testID="settings-house-cloud-key">
-            {H.cloudKeyNote}
-          </Text>
-        ) : null}
         <View style={[styles.areaRow, styles.wrap]}>
           <View style={styles.timezoneField}>
             <FormField label={H.radius}>
@@ -535,6 +538,7 @@ const styles = StyleSheet.create({
   avatar: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   addRow: { gap: 10, paddingVertical: 12, borderTopWidth: 1 },
   areaBody: { paddingHorizontal: 18, paddingVertical: 14 },
+  areaNotice: { marginBottom: 14 },
   areaHint: { marginTop: 6 },
   areaRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, marginTop: 12 },
   areaButtons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 12, flexShrink: 1, marginLeft: "auto" },

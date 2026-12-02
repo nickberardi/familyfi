@@ -244,8 +244,9 @@ export const HOUSE_AREA_COPY = {
   placePlaceholder: "38.8977, -77.0365",
   placeHint: "Latitude and longitude, as a map app shares them.",
   fromConsole: "Filled in from your UniFi console’s map. Check it, then save.",
-  /** Under the hint while FamilyFi reaches the console with a local key, which can’t read the console’s map. */
-  cloudKeyNote: "To fill this in from your UniFi console automatically, connect FamilyFi with a UniFi cloud API key in the web’s Gateway settings. With a local key, type it in here.",
+  /** An info notice atop the card while FamilyFi reaches the console as a Local console, whose key can’t read the console’s map. */
+  cloudKeyTitle: "Location can’t come from UniFi yet",
+  cloudKeyNote: "FamilyFi reads your console’s map location only when it connects with Cloud console ID, in the web’s Gateway settings. Until then, type the location in here.",
   radius: "How far it reaches",
   save: "Save area",
   saving: "Saving…",
