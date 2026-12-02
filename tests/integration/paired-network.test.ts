@@ -11,6 +11,7 @@ import { POST as invite } from "@/app/api/v1/paired/invites/route";
 import { DELETE as revokeRoute, GET as getPaired, PATCH as updatePaired } from "@/app/api/v1/paired/devices/[id]/route";
 import { HOME_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 import type { Device } from "@/lib/types";
+import { POST as refreshRoute } from "@/app/api/v1/auth/refresh/route";
 import { readSessionFromRequest } from "@/server/auth";
 import { setDatabaseDumpForTests } from "@/server/database-dump";
 import { prisma } from "@/server/db";
@@ -38,7 +39,7 @@ async function pairMe(admin: SessionAuth, groupId: string, headers: Record<strin
   expect(created.status).toBe(201);
   const claimed = await claimInvite(await issuedInvite(created), "iPhone", headers);
   expect(claimed.status).toBe(200);
-  return (await claimed.json()) as { device: { id: string }; token: string };
+  return (await claimed.json()) as { device: { id: string }; token: string; refreshToken: string };
 }
 
 async function devices(admin: SessionAuth): Promise<Device[]> {
@@ -117,6 +118,14 @@ describe("a paired app's device on the network", () => {
     await readSessionFromRequest(request("/api/v1/groups", { auth: bearer(claim.token), headers: { "x-forwarded-for": PHONE_IP } }));
     expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claim.device.id } })).networkMac).toBe(TABLET);
     expect((await prisma().device.findUniqueOrThrow({ where: { mac: TABLET } })).groupId).toBe(emma.id);
+  });
+
+  it("is found when an app paired through a tunnel refreshes its sign-in from home", async () => {
+    const claim = await pairMe(admin, emma.id, { [TUNNEL_HEADER]: "tunnel" });
+    const refreshed = await refreshRoute(request("/api/v1/auth/refresh", { method: "POST", headers: { ...json, "x-forwarded-for": PHONE_IP }, body: JSON.stringify({ refreshToken: claim.refreshToken }) }));
+    expect(refreshed.status).toBe(200);
+    expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claim.device.id } })).networkMac).toBe(PHONE);
+    expect((await prisma().device.findUniqueOrThrow({ where: { mac: PHONE } })).groupId).toBe(emma.id);
   });
 
   it("stays in its person's group unless an administrator overrides it", async () => {
