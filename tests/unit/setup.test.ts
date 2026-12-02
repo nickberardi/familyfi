@@ -73,6 +73,7 @@ describe("setup steps", () => {
     expect(setupCta(1, true)).toBe("Continue");
     expect(setupCta(4, true)).toBe("Create login");
     expect(setupCta(4, true, "skip")).toBe("Skip for now");
+    expect(setupCta(4, true, "retry")).toBe("Sign in");
     expect(setupCta(4, true, "made")).toBe("Continue");
     expect(setupCta(5, true)).toBe("Finish setup");
     expect(setupCta(6, true)).toBe("Open FamilyFi");

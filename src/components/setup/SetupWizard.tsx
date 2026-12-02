@@ -127,6 +127,10 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       Boolean(member.id) &&
       !accounts.some((account) => account.groupId === member.id && account.username !== madeLogin),
   );
+  if (step === 4 && login === null) {
+    const first = adults[0];
+    setLogin({ groupId: first?.id ?? null, username: first ? usernameFromName(first.name) : "", password: "", confirm: "" });
+  }
   const loginFor = adults.find((member) => member.id === login?.groupId) ?? null;
   const signedInLine = signedInAs ? `${loginFor?.name ?? signedInAs} (${signedInAs})` : null;
 
@@ -227,11 +231,9 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
 
   function enter(next: number) {
     if (next === 2 && selected === null) setSelected(initialNetworkSelection(unifi, networks));
-    // The login step starts on the first adult; going back to it keeps what was typed.
-    if (next === 4 && (login === null || (login.groupId && !adults.some((member) => member.id === login.groupId)))) {
-      const first = adults[0];
-      setLogin({ groupId: first?.id ?? null, username: first ? usernameFromName(first.name) : "", password: "", confirm: "" });
-    }
+    // The login step starts on the first adult, chosen when it draws: the household step has only just
+    // given new people their ids. Going back to it keeps what was typed.
+    if (next === 4 && login?.groupId && !madeLogin && !adults.some((member) => member.id === login.groupId)) setLogin(null);
     setStep(next);
   }
 
@@ -289,7 +291,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       pending={pending}
       // Without the login step, the steps after it count one fewer.
       progress={asksLogin === false ? { at: step > 4 ? step - 1 : step, of: SETUP_STEP_COUNT - 1 } : undefined}
-      cta={setupCta(step, connected, signedInAs ? "made" : login?.groupId ? "create" : "skip")}
+      cta={setupCta(step, connected, signedInAs ? "made" : madeLogin ? "retry" : login?.groupId ? "create" : "skip")}
       disabled={!ready}
       onBack={
         step > 0 && step < 6

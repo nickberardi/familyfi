@@ -79,7 +79,7 @@ test("setup makes the parent's own login and signs in with it, or skips it for s
   await expect(step.getByRole("alert")).toHaveText("FamilyFi didn’t answer. Try again.");
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.getByLabel("Which one is you?")).toBeDisabled();
-  await page.getByRole("button", { name: "Create login" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Suggested schedules" })).toBeVisible();
   expect(created).toEqual([expect.objectContaining({ username: "parent", displayName: first, password: "long-enough", isAdmin: true })]);
   const parentSignIn = { username: "parent", password: "long-enough", client: "browser" };
@@ -109,4 +109,42 @@ test("setup run again leaves the login step out once an adult has an admin login
   await expect(page.getByText("Step 5 of 5")).toBeVisible();
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("heading", { name: "Add your household" })).toBeVisible();
+});
+
+test("on a new household, the login step starts on the first adult just added", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  const recovery = { id: "a-recovery", username, displayName: "Admin", kind: "recovery", isAdmin: true, groupId: null, recovery: true };
+  await page.route("**/api/v1/accounts", (route) =>
+    route.request().method() === "GET" ? route.fulfill({ json: { accounts: [recovery] } }) : route.fallback(),
+  );
+  // Nobody lives here yet; the people added on the household step are answered here.
+  await page.route("**/api/v1/groups", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { name: string };
+      return route.fulfill({ status: 201, json: { group: { id: `g-${body.name.toLowerCase()}` } } });
+    }
+    const response = await route.fetch();
+    const { groups } = (await response.json()) as { groups: { kind: string }[] };
+    return route.fulfill({ response, json: { groups: groups.filter((group) => group.kind !== "family") } });
+  });
+  await page.route("**/api/v1/groups/*", (route) => (route.request().method() === "PUT" ? route.fulfill({ json: {} }) : route.fallback()));
+  await page.route("**/api/v1/settings/unifi", (route) => (route.request().method() === "PUT" ? route.fulfill({ json: {} }) : route.fallback()));
+
+  await page.goto("/setup");
+  await page.getByLabel("I’ve saved this password").check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Test connection" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  for (const name of ["Robin", "Kit"]) {
+    await page.getByLabel("Name").fill(name);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+  }
+  await page.getByRole("radiogroup", { name: "Robin role" }).getByRole("radio", { name: "adult" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByRole("heading", { name: "Create your login" })).toBeVisible();
+  await expect(page.getByLabel("Which one is you?")).toHaveValue("g-robin");
+  await expect(page.getByLabel("Username")).toHaveValue("robin");
+  await expect(page.getByRole("button", { name: "Create login" })).toBeVisible();
 });

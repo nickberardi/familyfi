@@ -216,10 +216,11 @@ export function setupStepError(step: number, fields: SetupFields): string | null
 
 /**
  * The button that moves a step on. `login` is the login step's state: a login to make, skipped by
- * someone setting FamilyFi up for another family, or made already.
+ * someone setting FamilyFi up for another family, made but not yet signed in with, or made and signed in.
  */
-export function setupCta(step: number, connected: boolean, login: "create" | "skip" | "made" = "create"): string {
+export function setupCta(step: number, connected: boolean, login: "create" | "skip" | "retry" | "made" = "create"): string {
   if (step === 1 && !connected) return "Test connection";
+  if (step === 4 && login === "retry") return "Sign in";
   if (step === 4 && login !== "made") return login === "skip" ? "Skip for now" : "Create login";
   if (step === 5) return "Finish setup";
   if (step === 6) return "Open FamilyFi";
