@@ -1,3 +1,4 @@
+import { homeNetworkAddress, noteNetworkAddress } from "./paired-network";
 import { hash, verify } from "@node-rs/argon2";
 import { homeNetworkOnly, homeNetworkRefusal, isPersonDevice, signsInForPerson } from "@/lib/client-type";
 import { cookies } from "next/headers";
@@ -417,6 +418,8 @@ export async function readSessionFromRequest(request: Request) {
   if (session.device && (!session.device.lastSeenAt || session.device.lastSeenAt < new Date(Date.now() - 15 * 60 * 1000))) {
     // Heard from again: a child's phone told as quiet can be told again next time.
     await prisma().pairedDevice.update({ where: { id: session.device.id }, data: { lastSeenAt: new Date(), quietAlertedAt: null } });
+    // And, from the home network, which device on it this is now.
+    await noteNetworkAddress(session.device, homeNetworkAddress(request));
   }
   // The app version the bearer carries, read from the token itself; null for a bare one.
   return Object.assign(session, { appVersion: presented.bearer ? deviceTokenAppVersion(raw) : null });

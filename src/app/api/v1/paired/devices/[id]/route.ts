@@ -13,8 +13,14 @@ const Update = z
     displayName: z.string().trim().min(1).max(80).optional(),
     scope: z.enum(AGENT_SCOPE_VALUES).optional(),
     protection: z.enum(ME_PROTECTION).optional(),
+    networkMac: z.string().trim().min(1).nullable().optional(),
+    notThisMac: z.string().trim().min(1).optional(),
   })
-  .refine((body) => body.displayName !== undefined || body.scope !== undefined || body.protection !== undefined, "Nothing to change.");
+  .refine(
+    (body) => body.displayName !== undefined || body.scope !== undefined || body.protection !== undefined || body.networkMac !== undefined || body.notThisMac !== undefined,
+    "Nothing to change.",
+  )
+  .refine((body) => body.networkMac === undefined || body.notThisMac === undefined, "Send networkMac or notThisMac, not both.");
 
 export async function GET(request: Request, context: Ctx) {
   return withSession(request, async (session) => {
@@ -24,7 +30,8 @@ export async function GET(request: Request, context: Ctx) {
 }
 
 /**
- * An administrator renames a device or changes an agent's scope. A child's phone (FamilyFi Me) tells
+ * An administrator renames a device, changes an agent's scope, or chooses the device on the network a
+ * paired app runs on (`networkMac`) or says a device isn't it (`notThisMac`). A child's phone (FamilyFi Me) tells
  * its own Screen Time permission, `protection`, and nothing else; no one else may set it.
  */
 export async function PATCH(request: Request, context: Ctx) {
@@ -32,11 +39,14 @@ export async function PATCH(request: Request, context: Ctx) {
     const { id } = await context.params;
     // Anyone but an administrator or the device itself is turned away before its body is read.
     if (!isAdministrator(session) && session.deviceId !== id) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
-    const parsed = await readBody(request, Update, "Send a displayName, a scope or a protection.");
+    const parsed = await readBody(request, Update, "Send a displayName, a scope, a protection, a networkMac or a notThisMac.");
     if (!parsed.ok) return parsed.response;
-    const { protection, ...update } = parsed.data;
-    if (protection !== undefined) return Response.json({ device: await setMeProtection(session, id, protection, update) });
-    return Response.json({ device: await updatePairedDevice(session, id, update) });
+    const { protection, networkMac, notThisMac, ...update } = parsed.data;
+    if (protection !== undefined) {
+      if (networkMac !== undefined || notThisMac !== undefined) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
+      return Response.json({ device: await setMeProtection(session, id, protection, update) });
+    }
+    return Response.json({ device: await updatePairedDevice(session, id, { ...update, networkMac, notThisMac }) });
   });
 }
 
