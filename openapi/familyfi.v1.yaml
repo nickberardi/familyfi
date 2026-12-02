@@ -2319,7 +2319,8 @@ paths:
         groupId null quarantines the device. The computer FamilyFi runs on (`runsFamilyFi`) stays out
         of groups: a group answers 409 `familyfi_computer`. A device running a person's paired app
         (`pairedApp.groupId`) stays in that person's group: moving it out answers 409
-        `paired_device_locked` unless `override` is true.
+        `paired_device_locked` unless `override` is true, which only an administrator may send
+        (403 `administrator_required` otherwise).
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/Mac" }
@@ -2337,7 +2338,7 @@ paths:
                   type: [string, "null"]
                 override:
                   type: boolean
-                  description: Move a device out of the group of the person whose paired app it runs.
+                  description: Move a device out of the group of the person whose paired app it runs. Administrators only.
       responses:
         "200":
           description: Updated
