@@ -60,8 +60,18 @@ export function isPrivateOrigin(origin: string): boolean {
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host === "home.arpa" || host.endsWith(".home.arpa")) return true;
   if (host.startsWith("[")) {
     const v6 = host.slice(1, -1);
+    // An IPv4 address written the IPv6 way (`[::ffff:192.168.1.5]`, which URL keeps as `[::ffff:c0a8:105]`).
+    const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(v6);
+    if (mapped) {
+      const [high, low] = [parseInt(mapped[1]!, 16), parseInt(mapped[2]!, 16)];
+      return isPrivateIPv4(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`);
+    }
     return v6 === "::1" || /^f[cd][0-9a-f]{0,2}:/.test(v6) || /^fe[89ab][0-9a-f]?:/.test(v6);
   }
+  return isPrivateIPv4(host);
+}
+
+function isPrivateIPv4(host: string): boolean {
   const octets = host.split(".");
   if (octets.length !== 4 || !octets.every((octet) => /^\d{1,3}$/.test(octet) && Number(octet) <= 255)) return false;
   const [a = 0, b = 0] = octets.map(Number);
