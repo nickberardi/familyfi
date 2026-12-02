@@ -146,11 +146,13 @@ export function useDeviceList({
       clear: () => setPicked([]),
       target: targetGroup,
       setTarget,
-      /** Puts every ticked device in the chosen group, or `group` when given, then clears the ticks. */
+      /** Puts every ticked device in the chosen group, or `group` when given, then clears the ticks; true once it landed. */
       put: async (group: Pick<Group, "id" | "name"> | null = targetGroup) => {
-        if (!group || !selected.length) return;
+        if (!group || !selected.length) return false;
         // Ticks stay until the write lands, so a failed one can be sent again as it was.
-        if (await put(selected, group)) setPicked([]);
+        if (!(await put(selected, group))) return false;
+        setPicked([]);
+        return true;
       },
     },
     /** Why the list is empty: no devices at all, or none that match. */
