@@ -196,7 +196,8 @@ describe("sync copy", () => {
     expect(syncProblem(failed(SYNC_FAILURE.keyRejected))).toMatchObject({ title: "UniFi refused the API key", detail: null });
     expect(syncProblem(failed(SYNC_FAILURE.unreachable))).toMatchObject({ title: "FamilyFi can't reach the gateway", detail: null });
     expect(syncProblem(failed(SYNC_FAILURE.untrustedCertificate))).toMatchObject({ title: "FamilyFi doesn't trust the gateway", detail: null });
-    expect(syncProblem(failed(SYNC_FAILURE.gatewayError))).toMatchObject({ title: "Sync couldn't reach UniFi", detail: null });
+    expect(syncProblem(failed(SYNC_FAILURE.gatewayError))).toMatchObject({ title: "UniFi ran into a problem", detail: null });
+    expect(syncProblem(failed(SYNC_FAILURE.timedOut))).toMatchObject({ title: "UniFi isn't answering", detail: null });
     expect(syncProblem(failed("No External/WAN firewall zone was found."))).toMatchObject({
       title: "Sync couldn't reach UniFi",
       detail: "No External/WAN firewall zone was found.",
