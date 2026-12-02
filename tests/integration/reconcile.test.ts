@@ -1,3 +1,6 @@
+import { syncProblem } from "@/lib/sync-copy";
+import type { SyncStatus } from "@/lib/types";
+import { syncStatus } from "@/server/sync-status";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind, Prisma } from "@prisma/client";
 import { UnifiHttpError } from "@/server/unifi/errors";
@@ -535,6 +538,20 @@ describe("reconciliation against mocked UniFi", () => {
       connectionStatus: "connected",
       connectionError: null,
     });
+  });
+
+  it("says a key UniFi stopped accepting in plain words on the household and the run", async () => {
+    const client = fixtureUnifiClient();
+    vi.spyOn(client, "listZones").mockRejectedValueOnce(new UnifiHttpError(401, "GET", "/v1/sites/s/firewall/zones", "Unauthorized"));
+    setReconcileClientForTests(client);
+    await runReconcileOnce();
+    const household = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
+    expect(household.connectionError).toMatch(/^UniFi stopped accepting FamilyFi’s API key\./);
+    expect(household.connectionError).not.toMatch(/\/v1|HTTP/);
+    const run = await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" } });
+    expect(run?.error).toBe(household.connectionError);
+    // The Sync card tells this failure as a key UniFi refused, without repeating the stored words beneath.
+    expect(syncProblem((await syncStatus()) as unknown as SyncStatus)).toMatchObject({ title: "UniFi refused the API key", detail: null });
   });
 
   it("does not run while another owner holds the lock", async () => {

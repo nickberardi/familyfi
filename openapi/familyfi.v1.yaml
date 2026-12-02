@@ -698,6 +698,11 @@ paths:
       operationId: testUnifiSettings
       tags: [Settings]
       summary: Probe UniFi without saving; omit apiKey to test the stored key
+      description: |
+        Reads the console's version, its sites, the chosen site's zones and networks, and its firewall
+        policies. A failure answers 400 `unifi_invalid` with a message a parent can act on (a key UniFi
+        refused, an address FamilyFi can't reach, a UniFi Network older than FamilyFi needs) and a `link`
+        to the user guide's help, or, when a site must be chosen, `sites` to choose from.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
       requestBody:
@@ -725,6 +730,16 @@ paths:
                       id: { type: string }
                       name: { type: string }
                   siteCount: { type: integer }
+                  sites:
+                    type: array
+                    description: Every site on the console, by name, only when it has more than one, so a client can offer another.
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
                   networks:
                     type: array
                     items: { $ref: "#/components/schemas/UnifiNetwork" }
@@ -4563,6 +4578,9 @@ components:
         baseUrl: { type: [string, "null"] }
         consoleId: { type: [string, "null"] }
         siteId: { type: [string, "null"] }
+        siteName:
+          type: [string, "null"]
+          description: The site's name in UniFi, read when the connection is saved or tested; null until then. Servers before it leave it out.
         apiKeyMasked: { type: [string, "null"] }
         tlsInsecure: { type: boolean }
         manageAllNetworks: { type: boolean }
@@ -5513,6 +5531,19 @@ components:
               properties:
                 label: { type: string, description: "The link's words, such as \"Set up your own\"." }
                 url: { type: string, format: uri, description: "An https address; clients ignore a link to anything else." }
+            sites:
+              type: array
+              description: |
+                Only on a UniFi connection test or save (`unifi_invalid`) that needs a site chosen: the
+                console has more than one site and none was sent, or the `siteId` sent is not one of them.
+                The client offers these by name and sends the chosen `id` as `siteId`.
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
     UpstreamDomain:
       type: object
       additionalProperties: false

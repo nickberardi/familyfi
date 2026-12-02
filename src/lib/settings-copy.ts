@@ -28,7 +28,8 @@ export function gatewayFacts(unifi: UnifiSettings | null): { k: string; v: strin
   return [
     { k: "Console", v: unifi.mode === "cloud" ? "Cloud" : "Local" },
     { k: unifi.mode === "cloud" ? "Console ID" : "Host", v: host, ...(host !== "—" ? { mono: true as const } : {}) },
-    { k: "Site", v: unifi.siteId || "—", ...(unifi.siteId ? { mono: true as const } : {}) },
+    // The site's name once FamilyFi has read it; until then its ID.
+    unifi.siteName ? { k: "Site", v: unifi.siteName } : { k: "Site", v: unifi.siteId || "—", ...(unifi.siteId ? { mono: true as const } : {}) },
     { k: "Networks", v: managedNetworksLabel(unifi) },
     { k: "TLS", v: unifi.tlsInsecure ? "Allow self-signed" : "Verify certificates" },
     { k: "Status", v: connectionStatusLabel(unifi.connectionStatus) },

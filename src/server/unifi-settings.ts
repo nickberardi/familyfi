@@ -3,6 +3,8 @@ import { encryptSecret } from "./crypto";
 import { prisma } from "./db";
 import { unifiMockEnabled } from "./env";
 import { PreviousTargetError, UnifiConfigError, UnifiHttpError } from "./unifi/errors";
+import { explainUnifiFailure, siteChoices, UNIFI_TEST_HELP, UnifiProbeError, type ProbeTarget } from "./unifi/explain";
+import { consoleHostFromBaseUrl } from "@/lib/unifi-host";
 import { clientForHousehold, connectionIdentity, probeClient } from "./unifi/connection";
 import { enqueueChange } from "./changes";
 import { ApiError } from "./http";
@@ -16,27 +18,54 @@ import { PolicyOperationIntent, Prisma, type Household } from "@prisma/client";
 import { withReconcileLock } from "./reconciliation";
 import { currentHouseholdId } from "./household-context";
 
-async function probeWithClient(client: ReturnType<typeof probeClient>, siteId?: string) {
-  const [info, sites] = await Promise.all([client.getInfo(), client.listSites()]);
-  if (sites.length === 0) throw new UnifiConfigError("UniFi returned no sites.");
-  const site = siteId
-    ? sites.find((item) => item.id === siteId)
-    : sites.length === 1
-      ? sites[0]
-      : undefined;
-  if (!site) {
-    throw new UnifiConfigError(
-      `Set siteId. Sites: ${sites.map((item) => `${item.name} (${item.id})`).join(", ")}`,
-    );
+/**
+ * Reads what saving needs: the console's version, its sites, the chosen site's zones and networks, and
+ * its firewall policies, which a console too old for FamilyFi doesn't have. A failure is explained in
+ * a parent's words; with several sites and none chosen, the error lists them to choose from.
+ */
+async function probeWithClient(client: ReturnType<typeof probeClient>, target: ProbeTarget, siteId?: string) {
+  let version: string | undefined;
+  try {
+    version = (await client.getInfo()).applicationVersion;
+    const sites = await client.listSites();
+    if (sites.length === 0) {
+      throw new UnifiProbeError("UniFi Network has no sites yet. Finish setting up your gateway in UniFi, then test again.");
+    }
+    const site = siteId
+      ? sites.find((item) => item.id === siteId)
+      : sites.length === 1
+        ? sites[0]
+        : undefined;
+    if (!site) {
+      throw new UnifiProbeError(
+        siteId
+          ? "That site isn’t on this gateway any more. Choose the site your home uses."
+          : "Your gateway has more than one site. Choose the site your home uses.",
+        siteChoices(sites),
+      );
+    }
+    const [, networks] = await Promise.all([
+      client.listZones(site.id),
+      loadNetworkDetails(client, site.id),
+      client.listPolicies(site.id),
+    ]);
+    return {
+      applicationVersion: version,
+      site: { id: site.id, name: site.name },
+      siteCount: sites.length,
+      // With several, the client offers them by name to switch sites.
+      ...(sites.length > 1 ? { sites: siteChoices(sites) } : {}),
+      networks: networks.map(publicUnifiNetwork),
+    };
+  } catch (error) {
+    const explained = explainUnifiFailure(error, target, version);
+    if (explained !== error) console.warn("UniFi connection test failed:", error);
+    throw explained;
   }
-  const [zones, networks] = await Promise.all([client.listZones(site.id), loadNetworkDetails(client, site.id)]);
-  void zones;
-  return {
-    applicationVersion: info.applicationVersion,
-    site: { id: site.id, name: site.name },
-    siteCount: sites.length,
-    networks: networks.map(publicUnifiNetwork),
-  };
+}
+
+function probeTarget(input: { baseUrl?: string | null; consoleId?: string | null }): ProbeTarget {
+  return input.consoleId ? { cloud: true } : { host: consoleHostFromBaseUrl(input.baseUrl) || "that address" };
 }
 
 export async function testUnifiConnection(input: {
@@ -46,7 +75,7 @@ export async function testUnifiConnection(input: {
   siteId?: string;
   tlsInsecure?: boolean;
 }) {
-  return probeWithClient(probeClient(input), input.siteId);
+  return probeWithClient(probeClient(input), probeTarget(input), input.siteId);
 }
 
 export async function testStoredUnifiConnection() {
@@ -54,7 +83,12 @@ export async function testStoredUnifiConnection() {
   if (!household.unifiKeyLastFour) {
     throw new UnifiConfigError("Save a UniFi API key first.");
   }
-  return probeWithClient(clientForHousehold(household), household.unifiSiteId ?? undefined);
+  const probed = await probeWithClient(clientForHousehold(household), probeTarget({ baseUrl: household.unifiBaseUrl, consoleId: household.unifiConsoleId }), household.unifiSiteId ?? undefined);
+  // A household saved before FamilyFi kept the site's name, or one renamed in UniFi since, learns it here.
+  if (household.unifiSiteName !== probed.site.name) {
+    await prisma().household.update({ where: { id: currentHouseholdId() }, data: { unifiSiteName: probed.site.name } });
+  }
+  return probed;
 }
 
 /**
@@ -183,6 +217,7 @@ async function switchUnifiTarget(
       unifiBaseUrl: input.baseUrl ?? null,
       unifiConsoleId: input.consoleId ?? null,
       unifiSiteId: probed.site.id,
+      unifiSiteName: probed.site.name,
       unifiTlsInsecure: input.tlsInsecure ?? false,
       unifiManageAllNetworks: scope.manageAllNetworks,
       unifiManagedNetworkIds: scope.managedNetworkIds,
@@ -249,6 +284,7 @@ export function publicUnifiSettings(
     unifiBaseUrl: string | null;
     unifiConsoleId: string | null;
     unifiSiteId: string | null;
+    unifiSiteName?: string | null;
     unifiKeyLastFour: string | null;
     unifiTlsInsecure: boolean;
     unifiManageAllNetworks: boolean;
@@ -264,6 +300,7 @@ export function publicUnifiSettings(
     baseUrl: household.unifiBaseUrl,
     consoleId: household.unifiConsoleId,
     siteId: household.unifiSiteId,
+    siteName: household.unifiSiteName ?? null,
     apiKeyMasked: household.unifiKeyLastFour ? `••••${household.unifiKeyLastFour}` : null,
     tlsInsecure: household.unifiTlsInsecure,
     manageAllNetworks: household.unifiManageAllNetworks,
@@ -328,6 +365,9 @@ async function settingsWithNetworks(always: boolean) {
 
 function unifiInvalid(error: unknown) {
   const message = error instanceof UnifiConfigError || error instanceof Error ? error.message : "UniFi probe failed.";
+  if (error instanceof UnifiProbeError) {
+    return new ApiError(400, "unifi_invalid", message, error.sites ? { sites: error.sites } : { link: UNIFI_TEST_HELP });
+  }
   return new ApiError(400, "unifi_invalid", message);
 }
 

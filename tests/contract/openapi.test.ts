@@ -73,6 +73,9 @@ describe("openapi contract", () => {
       "Change.actor", // never to an agent, nor once the adult's account is removed; servers before 1.5.0 leave it out
       "Change.actor.device", // only through a paired device that is still on record, never for a web sign-in
       "Error.error.link", // only where there is somewhere to go next, such as demo_locked
+      "Error.error.sites", // only on a UniFi connection test or save that needs a site chosen
+      "UnifiSettings.siteName", // always sent, but servers before 2.2.2 leave it out: required would raise x-min-server
+      "POST /api/v1/settings/unifi/test 200.sites", // only when the console has more than one site
       "PairedClaim.connection", // never for agents
       "PairedClaim.connection.endpoint", // only when the invite named a route
       "PairedInviteIssued.invite.url", // only for an agent

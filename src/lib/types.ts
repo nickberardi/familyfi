@@ -116,6 +116,8 @@ export type UnifiSettings = {
   baseUrl: string | null;
   consoleId: string | null;
   siteId: string | null;
+  /** The site's name in UniFi; null until FamilyFi has read it, absent from older servers. */
+  siteName?: string | null;
   apiKeyMasked: string | null;
   tlsInsecure: boolean;
   manageAllNetworks: boolean;

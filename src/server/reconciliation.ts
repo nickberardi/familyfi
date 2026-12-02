@@ -32,6 +32,7 @@ import type { FirewallPolicy, FirewallPolicyWrite } from "./unifi/types";
 import { unrefTimer } from "./unref-timer";
 import { currentHouseholdId } from "./household-context";
 import { familyfiMac, findFamilyfiComputer, policyNamesMac } from "./familyfi-computer";
+import { syncErrorText } from "./unifi/explain";
 
 const INTERVAL_MS = 30_000;
 // The lock outlives a stalled process by this much, and a running pass renews it well before then:
@@ -252,6 +253,8 @@ async function tick(owner: string): Promise<boolean> {
   if (!household || household.connectionStatus === "unconfigured" || !household.unifiSiteId) return true;
 
   const revision = household.revision;
+  // Through UniFi's cloud rather than the gateway's address: a failure to reach it is worded for that.
+  const cloud = Boolean(household.unifiConsoleId);
   const run = await prisma().syncRun.create({
     data: { requestedRevision: revision, status: ChangeStatus.pending },
   });
@@ -428,7 +431,13 @@ async function tick(owner: string): Promise<boolean> {
     const desiredKeys = new Set(desired.map((item) => item.key));
 
     let failed = 0;
+    // Each failure's raw text, kept on its policy for diagnosis; the run reports the first in plain words.
     const errors: string[] = [];
+    let firstFailure: unknown;
+    const noteFailure = (error: unknown) => {
+      if (errors.length === 0) firstFailure = error;
+      errors.push(error instanceof Error ? error.message : String(error));
+    };
 
     for (const planned of desired) {
       stillHeld();
@@ -448,7 +457,7 @@ async function tick(owner: string): Promise<boolean> {
         await applyDesiredPolicy(client, siteId, identity, revision, planned, write, fingerprint, existing, onGateway, gatewayCopies, adopted);
       } catch (error) {
         failed += 1;
-        errors.push(error instanceof Error ? error.message : String(error));
+        noteFailure(error);
         if (existing) {
           await prisma().appPolicy.update({
             where: { id: existing.id },
@@ -489,7 +498,7 @@ async function tick(owner: string): Promise<boolean> {
         await prisma().appPolicy.delete({ where: { id: row.id } });
       } catch (error) {
         failed += 1;
-        errors.push(error instanceof Error ? error.message : String(error));
+        noteFailure(error);
         await prisma().appPolicy.update({
           where: { id: row.id },
           data: { lastError: errors[errors.length - 1] },
@@ -575,7 +584,7 @@ async function tick(owner: string): Promise<boolean> {
         await applyDesiredRulePolicy(client, siteId, identity, revision, planned, write, fingerprint, existing, onGateway, gatewayCopies, adopted);
       } catch (error) {
         failed += 1;
-        errors.push(error instanceof Error ? error.message : String(error));
+        noteFailure(error);
         if (existing) {
           await prisma().rulePolicy.update({
             where: { id: existing.id },
@@ -614,7 +623,7 @@ async function tick(owner: string): Promise<boolean> {
         await prisma().rulePolicy.delete({ where: { id: row.id } });
       } catch (error) {
         failed += 1;
-        errors.push(error instanceof Error ? error.message : String(error));
+        noteFailure(error);
         await prisma().rulePolicy.update({
           where: { id: row.id },
           data: { lastError: errors[errors.length - 1] },
@@ -632,7 +641,7 @@ async function tick(owner: string): Promise<boolean> {
 
     const orphanErrors = await removeOrphanedPolicies(client, siteId, identity, onGateway, stillHeld);
     failed += orphanErrors.length;
-    errors.push(...orphanErrors);
+    for (const error of orphanErrors) noteFailure(error);
 
     const { issues } = await storedCoverage({
       now,
@@ -652,6 +661,7 @@ async function tick(owner: string): Promise<boolean> {
     await recordUpdateFinding().catch((error) => console.warn("The newer-release note could not be recorded:", error));
 
     const status = failed === 0 ? ChangeStatus.applied : ChangeStatus.partial;
+    const runError = errors.length === 0 ? undefined : firstFailure !== undefined ? syncErrorText(firstFailure, cloud) : errors[0];
     // The pass that took over settles the pending changes against what it wrote.
     stillHeld();
     await prisma().syncRun.update({
@@ -660,7 +670,7 @@ async function tick(owner: string): Promise<boolean> {
         status,
         appliedRevision: revision,
         finishedAt: new Date(),
-        error: errors[0],
+        error: runError,
       },
     });
     // The pass reached the gateway, so an error left by an earlier failed pass no longer holds.
@@ -673,7 +683,7 @@ async function tick(owner: string): Promise<boolean> {
       data: {
         status,
         appliedRevision: revision,
-        error: errors[0],
+        error: runError,
         syncRunId: run.id,
       },
     });
@@ -682,7 +692,7 @@ async function tick(owner: string): Promise<boolean> {
     await checkupAfterSync(household, client, { zones, networks, clients, networkClientIds });
     await recordSyncOutcome(true, now);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = syncErrorText(error, cloud);
     await prisma().syncRun.update({
       where: { id: run.id },
       data: { status: ChangeStatus.failed, finishedAt: new Date(), error: message },
@@ -1070,7 +1080,7 @@ async function removeOrphanedPolicies(
   identity: string,
   onGateway: Set<string>,
   stillHeld: () => void,
-): Promise<string[]> {
+): Promise<unknown[]> {
   const scope = { connectionIdentity: identity, siteId };
   const [appPolicies, rulePolicies, creations] = await Promise.all([
     prisma().appPolicy.findMany({ where: scope, select: { unifiPolicyId: true } }),
@@ -1080,7 +1090,7 @@ async function removeOrphanedPolicies(
     }),
   ]);
   const recorded = new Set([...appPolicies, ...rulePolicies].map((row) => row.unifiPolicyId));
-  const errors: string[] = [];
+  const errors: unknown[] = [];
   for (const creation of creations) {
     const policyId = creation.unifiPolicyId!;
     if (recorded.has(policyId)) continue;
@@ -1090,7 +1100,7 @@ async function removeOrphanedPolicies(
       // Gone from the gateway and from the records: no longer evidence of anything.
       await prisma().policyOperation.update({ where: { id: creation.id }, data: { status: "removed" } });
     } catch (error) {
-      errors.push(error instanceof Error ? error.message : String(error));
+      errors.push(error);
     }
   }
   return errors;

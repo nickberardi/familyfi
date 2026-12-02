@@ -3,6 +3,8 @@
 import { FormEvent, Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, api, request } from "@/lib/api";
+import { errorNotice, type ErrorNotice, type SiteChoice } from "@/lib/api-client";
+import { ErrorNote } from "@/ui/ErrorNote";
 import { consoleHostFromBaseUrl, localIntegrationBaseFromHost } from "@/lib/unifi-host";
 import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
@@ -49,6 +51,9 @@ function Settings() {
   const [manageAll, setManageAll] = useState(false);
   const [managedIds, setManagedIds] = useState<string[]>([]);
   const [probe, setProbe] = useState("");
+  const [probeError, setProbeError] = useState<ErrorNotice | null>(null);
+  // The gateway's sites, once a test or save said there is more than one to choose from.
+  const [siteChoices, setSiteChoices] = useState<SiteChoice[] | null>(null);
   const [pasting, setPasting] = useState(false);
   // The old gateway couldn't be cleaned up: offer to save again forgetting it.
   const [offerForget, setOfferForget] = useState(false);
@@ -96,22 +101,42 @@ function Settings() {
   async function testConnection(event?: FormEvent) {
     event?.preventDefault();
     setProbe("");
+    setProbeError(null);
     try {
       const body = pasting && apiKey.length >= 8 ? { apiKey, ...targetBody() } : {};
-      const result = await api<{ applicationVersion: string; site: { name: string }; networks: { name: string }[] }>(
+      const result = await api<{ applicationVersion: string; site: { name: string }; sites?: SiteChoice[]; networks: { name: string }[] }>(
         "/api/v1/settings/unifi/test",
         { method: "POST", body: JSON.stringify(body) },
       );
+      setSiteChoices(result.sites ?? null);
       setProbe(
         `Reachable · Network ${result.applicationVersion} · site ${result.site.name} · ${result.networks.length} networks`,
       );
     } catch (error) {
-      setProbe(error instanceof Error ? error.message : "Probe failed.");
+      if (error instanceof ApiError && error.sites) {
+        // The saved site is gone: offer the others in the gateway editor.
+        setSiteChoices(error.sites);
+        setEditingGateway(true);
+      }
+      setProbeError(errorNotice(error, "The test didn't finish. Try again in a minute."));
+    }
+  }
+
+  /** Opens the gateway editor, listing the console's sites when it has several, so another can be chosen. */
+  async function editGateway() {
+    setEditingGateway(true);
+    if (!unifi?.configured) return;
+    try {
+      const result = await api<{ sites?: SiteChoice[] }>("/api/v1/settings/unifi/test", { method: "POST", body: "{}" });
+      setSiteChoices(result.sites ?? null);
+    } catch (error) {
+      if (error instanceof ApiError && error.sites) setSiteChoices(error.sites);
     }
   }
 
   function saveKey(forgetPrevious = false) {
     setProbe("");
+    setProbeError(null);
     setOfferForget(false);
     try {
       const body = { apiKey, ...targetBody(), manageAllNetworks: manageAll, managedNetworkIds: managedIds, ...(forgetPrevious ? { forgetPrevious } : {}) };
@@ -128,6 +153,7 @@ function Settings() {
           return result;
         } catch (error) {
           if (error instanceof ApiError && error.code === "previous_gateway_unreachable") setOfferForget(true);
+          if (error instanceof ApiError && error.sites) setSiteChoices(error.sites);
           throw error;
         }
       });
@@ -193,7 +219,11 @@ function Settings() {
                       <input
                         className={FIELD}
                         value={consoleHost}
-                        onChange={(e) => setConsoleHost(e.target.value)}
+                        onChange={(e) => {
+                          setConsoleHost(e.target.value);
+                          // Another console has its own sites.
+                          setSiteChoices(null);
+                        }}
                         autoComplete="off"
                         placeholder="10.1.2.1"
                       />
@@ -204,13 +234,42 @@ function Settings() {
                   ) : (
                     <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
                       Console ID
-                      <input className={FIELD} value={consoleId} onChange={(e) => setConsoleId(e.target.value)} />
+                      <input
+                        className={FIELD}
+                        value={consoleId}
+                        onChange={(e) => {
+                          setConsoleId(e.target.value);
+                          setSiteChoices(null);
+                        }}
+                      />
                     </label>
                   )}
-                  <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
-                    Site ID (optional)
-                    <input className={FIELD} value={siteId} onChange={(e) => setSiteId(e.target.value)} />
-                  </label>
+                  {siteChoices ? (
+                    <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
+                      Site
+                      <select
+                        className={FIELD}
+                        value={siteId}
+                        onChange={(e) => {
+                          setSiteId(e.target.value);
+                          // Another site is saved with the key, as any change of gateway is.
+                          if (e.target.value !== (unifi?.siteId ?? "")) setPasting(true);
+                        }}
+                      >
+                        {siteChoices.some((site) => site.id === siteId) ? null : <option value="">Choose a site</option>}
+                        {siteChoices.map((site) => (
+                          <option key={site.id} value={site.id}>
+                            {site.name}
+                          </option>
+                        ))}
+                      </select>
+                      {siteId !== (unifi?.siteId ?? "") ? (
+                        <span className="mt-1 block font-normal">
+                          FamilyFi switches sites when you paste your API key under UniFi API key and select Save and test.
+                        </span>
+                      ) : null}
+                    </label>
+                  ) : null}
                   <label className="flex items-center gap-2 text-[14px] font-normal text-[var(--ff-ink)]">
                     <input type="checkbox" checked={tlsInsecure} onChange={(e) => setTlsInsecure(e.target.checked)} />
                     Allow self-signed TLS (local consoles)
@@ -273,7 +332,7 @@ function Settings() {
                   <button
                     type="button"
                     className="text-[14px] font-semibold text-[var(--ff-accent)]"
-                    onClick={() => setEditingGateway(true)}
+                    onClick={() => void editGateway()}
                   >
                     Edit connection
                   </button>
@@ -358,6 +417,7 @@ function Settings() {
                 </div>
               )}
               {probe ? <p className="mt-2.5 text-[14px]">{probe}</p> : null}
+              {probeError ? <div className="mt-2.5"><ErrorNote notice={probeError} /></div> : null}
             </KeyCard>
           </div>
         ) : null}
