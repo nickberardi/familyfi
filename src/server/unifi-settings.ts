@@ -53,6 +53,8 @@ async function probeWithClient(client: ReturnType<typeof probeClient>, target: P
       applicationVersion: version,
       site: { id: site.id, name: site.name },
       siteCount: sites.length,
+      // With several, the client offers them by name to switch sites.
+      ...(sites.length > 1 ? { sites: siteChoices(sites) } : {}),
       networks: networks.map(publicUnifiNetwork),
     };
   } catch (error) {

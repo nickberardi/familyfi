@@ -97,16 +97,16 @@ export function explainUnifiFailure(error: unknown, target: ProbeTarget, version
     }
     if (error.status === 404 && version === undefined && "host" in target) {
       return new UnifiProbeError(
-        `Something answered at ${target.host}, but not as UniFi Network does. Check that this is your gateway’s address, and that it runs UniFi Network ${MIN_UNIFI_NETWORK_VERSION} or later.`,
+        `The device at ${target.host} isn’t answering as a UniFi gateway. Check the address, and that it runs UniFi Network ${MIN_UNIFI_NETWORK_VERSION} or later.`,
       );
     }
-    return new UnifiProbeError(`UniFi Network couldn’t finish the test (error ${error.status}). Try again in a minute.`);
+    return new UnifiProbeError("UniFi Network couldn’t finish the test. Try again in a minute.");
   }
   if (error instanceof UnifiTimeoutError) return new UnifiProbeError(unreachable(target));
   const codes = causeCodes(error);
   if (codes.some((code) => UNTRUSTED_CERTIFICATE.has(code))) {
     return new UnifiProbeError(
-      "FamilyFi doesn’t trust your gateway’s certificate. Turn on Allow self-signed TLS, then test again.",
+      "FamilyFi doesn’t trust your gateway’s certificate. Turn on Allow self-signed TLS in Settings › Gateway, then test again.",
     );
   }
   if (codes.some((code) => UNREACHABLE.has(code))) return new UnifiProbeError(unreachable(target));
