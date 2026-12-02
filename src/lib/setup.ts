@@ -18,7 +18,7 @@ export const SETUP_LEDES = [
   "Choose what FamilyFi watches.",
   "Who lives here?",
   "Start with a few common schedules.",
-  "You’re all set.",
+  "Your household is ready.",
 ] as const;
 
 /** A person on the household step. `id` is set once their family group exists, so a retry never adds them twice. */

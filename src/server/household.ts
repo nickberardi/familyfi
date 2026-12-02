@@ -11,6 +11,8 @@ import { setQuarantineEnforced } from "./rules";
 import { rescheduleAutoUpdate } from "./updater";
 import { rescheduleUpstreamProbe } from "./upstream/schedule";
 import { currentHouseholdId } from "./household-context";
+import { demoModeEnabled } from "./env";
+import { householdSetup, skipSetupStep } from "./setup-steps";
 
 /** The one household this deployment serves. */
 export function loadHousehold(): Promise<Household> {
@@ -53,6 +55,8 @@ async function publicHousehold(
     askAheadMinutes: household.askAheadMinutes,
     // The computer FamilyFi runs on; left out until FamilyFi knows anything about it.
     ...(familyfiComputer ? { familyfiComputer } : {}),
+    // Setup's steps, for the administrator's own screens; the demo has nothing to set up.
+    ...(options.withHouse === false || demoModeEnabled() ? {} : { setup: await householdSetup(household) }),
   };
 }
 
@@ -76,7 +80,14 @@ export async function updateHouseholdSettings(input: {
   area?: HouseArea | null;
   /** The computer FamilyFi runs on, or null when it isn't a device FamilyFi sees; or that Devices' notice was read. */
   familyfiComputer?: { mac?: string | null; noticeSeen?: true };
+  /** One of Setup's steps the household skips (src/lib/setup-steps.ts). */
+  skipSetupStep?: string;
 }) {
+  if (input.skipSetupStep !== undefined) {
+    // A skip changes nothing on the gateway; its change is the household's, as every write here has one.
+    await skipSetupStep(input.skipSetupStep, await loadHousehold());
+    return { household: await publicHousehold(await loadHousehold()), change: await enqueueChange("household") };
+  }
   if (input.timezone) {
     try {
       new Intl.DateTimeFormat("en-US", { timeZone: input.timezone });

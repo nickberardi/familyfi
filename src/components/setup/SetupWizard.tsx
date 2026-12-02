@@ -191,7 +191,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
   function next() {
     if (pending) return;
     if (step === 5) {
-      router.replace("/family");
+      router.replace("/");
       return;
     }
     const problem = setupStepError(step, {
@@ -504,7 +504,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
               </div>
             ))}
           </dl>
-          <p className={BODY}>Next, assign devices to people on the Devices page.</p>
+          <p className={BODY}>Next, finish the steps on the Setup page.</p>
         </>
       ) : null}
     </SetupFrame>

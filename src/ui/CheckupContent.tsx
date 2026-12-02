@@ -422,7 +422,7 @@ function DriftRow({
   );
 }
 
-function CardHead({ title, sub, trailing }: { title: string; sub?: string; trailing?: ReactNode }) {
+export function CardHead({ title, sub, trailing }: { title: string; sub?: string; trailing?: ReactNode }) {
   const ui = useUI();
   return (
     <View style={styles.head}>
@@ -444,7 +444,7 @@ const MARK_TONE = {
 } as const;
 
 /** A row led by a finding's tinted icon (`icon` and `tone`), or by a mark of the caller's own (`mark`). */
-function Row({
+export function Row({
   icon,
   tone = "accent",
   mark,
@@ -476,7 +476,7 @@ function SubHead({ children }: { children: string }) {
   return <Text style={[styles.label, styles.subhead, { fontFamily: ui.font, color: ui.color("ink-3"), backgroundColor: ui.color("field-soft"), borderTopColor: ui.color("hairline") }]}>{children}</Text>;
 }
 
-function Fold({ icon, label, open, onPress, testID }: { icon: IconName; label: string; open: boolean; onPress: () => void; testID?: string }) {
+export function Fold({ icon, label, open, onPress, testID }: { icon: IconName; label: string; open: boolean; onPress: () => void; testID?: string }) {
   const ui = useUI();
   return (
     <Pressable role="button" aria-expanded={open} onPress={onPress} testID={testID} style={({ pressed }) => [styles.fold, { borderTopColor: ui.color("hairline") }, pressed && { opacity: PRESS_OPACITY }]}>

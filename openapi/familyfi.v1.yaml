@@ -538,6 +538,12 @@ paths:
                   properties:
                     mac: { type: [string, "null"] }
                     noticeSeen: { type: boolean, enum: [true] }
+                skipSetupStep:
+                  type: string
+                  description: >-
+                    Skips one of Setup's optional steps (`privateAddresses`, `protection`, `logins`, `phone`),
+                    which then stays skipped; 400 `invalid_setup_step` for any other. A step already done
+                    stays done. Servers before API 2.2.2 refuse it.
       responses:
         "200":
           description: Updated
@@ -4015,6 +4021,38 @@ components:
             couldn't read one. Given to a browser and the full app only; servers before API 2.2.0 leave it out.
         familyfiComputer:
           $ref: "#/components/schemas/FamilyfiComputer"
+        setup:
+          $ref: "#/components/schemas/HouseholdSetup"
+    HouseholdSetup:
+      type: object
+      additionalProperties: false
+      required: [steps]
+      description: >-
+        The steps that finish setting the household up, in order, and where each stands. A step done
+        or skipped is recorded and stays so whatever changes later; a step FamilyFi can't tell about
+        yet (the console's time zone unread) is left out until it can. Setup shows while any step is
+        `todo`, and a step a newer server adds brings it back. Given to a browser and the full app
+        only, never in the demo; servers before API 2.2.2 leave it out.
+      properties:
+        steps:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, state]
+            properties:
+              id:
+                type: string
+                x-extensible-enum: [timezone, devices, privateAddresses, protection, logins, phone]
+                description: >-
+                  `timezone`: FamilyFi's time zone is the UniFi console's. `devices`: a device is in a group
+                  and none is Unassigned. `privateAddresses`: no device in a family member's group uses a
+                  private Wi-Fi address. `protection`: quarantine, Lock DNS and Block countries are on.
+                  `logins`: a personal administrator login exists. `phone`: a FamilyFi app is paired.
+                  A client leaves out an id it doesn't know.
+              state:
+                type: string
+                enum: [todo, done, skipped]
     FamilyfiComputer:
       type: object
       additionalProperties: false

@@ -106,6 +106,11 @@ async function present(device: Parameters<typeof publicDevice>[0]) {
  */
 export async function listDevices(assignment: string | null, address: string | null = null) {
   if (await findFamilyfiComputer({ address })) await enqueueChange("household");
+  return publicDevices(assignment);
+}
+
+/** Every device, or only the `quarantined` or `assigned` ones, as the API serves them, without looking for the FamilyFi computer. */
+export async function publicDevices(assignment: string | null = null) {
   const household = await loadHousehold();
   const devices = await prisma().device.findMany({
     where:
