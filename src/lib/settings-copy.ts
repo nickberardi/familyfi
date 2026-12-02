@@ -84,6 +84,15 @@ export const TIMEZONES = [
 
 export const FAMILY_ROLE_CHOICES = ["child", "teen", "adult"] as const;
 
+/**
+ * The line under the Gateway card's time zone: where FamilyFi could read the UniFi console's zone and
+ * the field shows it, whether it is already saved or only filled in; else none.
+ */
+export function consoleTimezoneHint(saved: string, consoleZone: string | undefined, draft: string): string | null {
+  if (!consoleZone || draft !== consoleZone) return null;
+  return saved === consoleZone ? SETTINGS_COPY.timezoneFromConsole : SETTINGS_COPY.timezoneConsoleOffer(saved);
+}
+
 /** The Settings page's words. */
 export const SETTINGS_COPY = {
   title: "Settings",

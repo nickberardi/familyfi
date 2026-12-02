@@ -268,6 +268,9 @@ describe("network checkup", () => {
   it("keeps the console's time zone, serves it beside the household's, and keeps it when the console won't say", async () => {
     await runReconcileOnce();
     await checkNow();
+    expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleTimezone: "America/New_York" });
+    client.getSiteTimezone = async () => "America/Chicago";
+    await checkNow();
     expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ consoleTimezone: "America/Chicago" });
     client.getSiteTimezone = async () => null;
     await checkNow();

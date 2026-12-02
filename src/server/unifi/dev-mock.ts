@@ -130,8 +130,8 @@ export function createFixtureUnifiState(options?: { friendlyNames?: boolean }): 
     sites: readJson<UnifiPage<SiteOverview>>("sites.page.json").data,
     // The map location a console holds, as the examples in House area show it, with no accuracy given.
     siteLocation: { latitude: 38.8977, longitude: -77.0365, accuracyMeters: 0 },
-    // The console's own time zone, unlike the sample household's, so Settings shows its offer.
-    siteTimezone: "America/Chicago",
+    // The console's own time zone, the sample household's too, so dev and the demo say it came from the console.
+    siteTimezone: "America/New_York",
     networks: readJson<UnifiPage<NetworkDetails>>("networks.page.json").data,
     zones: readJson<UnifiPage<FirewallZone>>("zones.page.json").data,
     clients: readJson<UnifiPage<ClientOverview>>("clients.page.json").data,
