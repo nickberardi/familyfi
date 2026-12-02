@@ -64,7 +64,7 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
           {facts.map(([label, value, mono], index) => (
             <div key={label} className={`flex gap-3 px-3.5 py-2 text-[14px] leading-[21px] ${index ? "border-t border-[var(--ff-hairline)]" : ""}`}>
               <dt className="w-[110px] flex-none text-[var(--ff-muted)]">{label}</dt>
-              <dd className={`min-w-0 flex-1 truncate text-[var(--ff-ink)] ${mono ? "font-mono" : ""}`}>{value}</dd>
+              <dd className={`min-w-0 flex-1 text-[var(--ff-ink)] ${mono ? "truncate font-mono" : "break-words"}`}>{value}</dd>
             </div>
           ))}
         </dl>

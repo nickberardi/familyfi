@@ -26,6 +26,9 @@ import { DevicesHeader } from "@/ui/DevicesHeader";
 import { PrivateAddressMark } from "@/ui/PrivateAddress";
 import { useDeviceList } from "@/ui/use-device-list";
 
+/** How long the notice must have shown before leaving Devices puts it away: longer than StrictMode's remount. */
+const NOTICE_READ_MS = 1000;
+
 export default function DevicesPage() {
   return (
     <Suspense fallback={<p className="px-6 py-4 text-[14px] text-[var(--ff-muted)]">{COPY.loading}</p>}>
@@ -72,7 +75,7 @@ function DevicesBody() {
   const mutate = store.mutate;
   useEffect(
     () => () => {
-      if (noticeShown.current && Date.now() - noticeShown.current > 1000) void dismissFamilyfiNotice(mutate);
+      if (noticeShown.current && Date.now() - noticeShown.current > NOTICE_READ_MS) void dismissFamilyfiNotice(mutate);
     },
     [mutate],
   );
