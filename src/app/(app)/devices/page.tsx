@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { DeviceLink } from "@/components/DeviceLink";
 import { useSearchParams } from "next/navigation";
 import { DeviceAssignSelect } from "@/components/DeviceAssign";
@@ -62,19 +62,26 @@ function DevicesBody() {
   const [asking, setAsking] = useState(false);
   const computer = devices.find((device) => device.runsFamilyFi) ?? null;
   const notice = household?.familyfiComputer?.notice;
+  // The notice is said once: leaving the page after it showed puts it away.
+  const noticeShown = useRef(false);
+  const showingNotice = Boolean(notice && computer);
+  useEffect(() => {
+    noticeShown.current = showingNotice;
+  }, [showingNotice]);
+  const mutate = store.mutate;
+  useEffect(
+    () => () => {
+      if (noticeShown.current) void dismissFamilyfiNotice(mutate);
+    },
+    [mutate],
+  );
 
   return (
     <>
       <PageHeader title={COPY.title} sub={COPY.subtitle} />
       <div className="flex flex-col gap-4 p-4 md:p-6">
         {notice && computer ? (
-          <FamilyfiComputerNotice
-            name={deviceName(computer)}
-            movedFromGroup={notice.movedFromGroup}
-            disabled={busy}
-            onDismiss={() => void dismissFamilyfiNotice(store.mutate)}
-            onCheck={() => setAsking(true)}
-          />
+          <FamilyfiComputerNotice name={deviceName(computer)} movedFromGroup={notice.movedFromGroup} onCheck={() => setAsking(true)} />
         ) : null}
         <DevicesHeader
           list={list}
@@ -175,7 +182,7 @@ function DevicesBody() {
                         onClick={() => setAsking(true)}
                         aria-label={FAMILYFI_COMPUTER_COPY.ask}
                         title={FAMILYFI_COMPUTER_COPY.ask}
-                        className="flex h-5 w-5 items-center justify-center rounded-md"
+                        className="-m-1.5 flex h-8 w-8 items-center justify-center rounded-md"
                         style={{ color: "var(--ff-accent)" }}
                         data-testid="familyfi-computer-ask-button"
                       >

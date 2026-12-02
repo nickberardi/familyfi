@@ -1,6 +1,7 @@
 import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { checkupCopy, runChecks, type CheckupInputs } from "@/lib/checkup";
+import { familyfiCandidates, filterDevices, quarantineTurnOnCopy } from "@/lib/device-list";
 import { installedHostMac } from "@/server/familyfi-computer";
 import { planPolicies } from "@/server/unifi/plan";
 import { planRulePolicies, type PlanRule } from "@/server/unifi/plan-rules";
@@ -127,5 +128,44 @@ describe("Checkup: a rule covers the computer FamilyFi runs on", () => {
   it("passes when no rule covers its network, or FamilyFi doesn't know it", () => {
     expect(runChecks(inputs({ familyfiComputer: computer, networkRules: [{ id: "guest", name: "Guest apps", networkIds: ["net-2"] }] })).passed).toContain("familyfi_computer");
     expect(runChecks(inputs({ familyfiComputer: null, networkRules: [{ id: "countries", name: "Block countries", networkIds: ["net-1"] }] })).passed).toContain("familyfi_computer");
+  });
+});
+
+describe("Devices and the computer FamilyFi runs on", () => {
+  const device = (mac: string, patch: Record<string, unknown> = {}) =>
+    ({ mac, hostname: null, ip: null, assignment: "quarantined", inScope: true, groupId: null, online: true, ...patch }) as never;
+
+  it("asks before quarantine takes unassigned devices offline, naming them and the computer that stays online", () => {
+    const copy = quarantineTurnOnCopy([device(OTHER, { hostname: "Old laptop" }), device(FAMILYFI, { hostname: "raspberrypi", runsFamilyFi: true })]);
+    expect(copy).toMatchObject({ title: "Turn on quarantine?", confirmLabel: "Turn on, take 1 offline", destructive: true });
+    expect(copy?.message).toContain("Old laptop");
+    expect(copy?.message).toContain("raspberrypi runs FamilyFi and stays online.");
+    // Cancel is a plain back-out, labelled Cancel.
+    expect(copy).not.toHaveProperty("cancelLabel");
+  });
+
+  it("doesn't ask when quarantine would take nothing offline", () => {
+    expect(quarantineTurnOnCopy([device(FAMILYFI, { runsFamilyFi: true })])).toBeNull();
+  });
+
+  it("never lists it as Unassigned", () => {
+    const listed = filterDevices([device(OTHER), device(FAMILYFI, { runsFamilyFi: true })], [], "loose", "");
+    expect(listed.map((item: { mac: string }) => item.mac)).toEqual([OTHER]);
+  });
+
+  it("offers the computer chosen now first, then other computers that are on, never a phone or one that is off", () => {
+    const now = new Date("2026-12-02T12:00:00Z");
+    const on = { presence: "online", presenceCheckedAt: "2026-12-02T11:59:30Z" };
+    const off = { presence: "offline", presenceCheckedAt: "2026-12-02T11:59:30Z" };
+    const listed = familyfiCandidates(
+      [
+        device("02:00:00:00:00:02", { ...on, hostname: "synology-nas" }),
+        device("02:00:00:00:00:03", { ...on, hostname: "Nick's iPhone" }),
+        device("02:00:00:00:00:04", { ...off, hostname: "old-desktop" }),
+        device(FAMILYFI, { ...on, hostname: "raspberrypi", runsFamilyFi: true }),
+      ],
+      now,
+    );
+    expect(listed.map((item) => item.mac)).toEqual([FAMILYFI, "02:00:00:00:00:02"]);
   });
 });

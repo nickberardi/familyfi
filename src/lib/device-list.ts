@@ -80,9 +80,9 @@ export function quarantineTurnOnCopy(devices: Pick<Device, "assignment" | "inSco
     title: "Turn on quarantine?",
     message:
       `${one ? "1 device isn’t" : `${offline.length} devices aren’t`} in a group yet, so ${one ? "it goes" : "they go"} offline as soon as quarantine is on: ${listed}.` +
-      (computer ? ` ${computer.hostname ?? "The computer FamilyFi runs on"} runs FamilyFi and stays online.` : ""),
+      (computer ? (computer.hostname ? ` ${computer.hostname} runs FamilyFi and stays online.` : " The computer FamilyFi runs on stays online.") : "") +
+      ` To keep ${one ? "it" : "them"} online, cancel and put ${one ? "it" : "them"} in a group first.`,
     confirmLabel: `Turn on, take ${offline.length} offline`,
-    cancelLabel: "Assign them first",
     destructive: true,
   } as const;
 }
@@ -158,12 +158,13 @@ export const FAMILYFI_COMPUTER_COPY = {
   notListedLine: "FamilyFi stops looking for it, and every device follows your rules.",
   goesBack: (name: string) => `${name} goes back to Unassigned and follows your rules like any other device.`,
   back: "Back",
+  cancel: "Cancel",
   pick: (name: string) => `Use ${name}`,
-  pickNone: "Save",
+  pickNone: "Stop looking",
+  saving: "Saving…",
   noticeTitle: "FamilyFi found the computer it runs on",
   noticeBody: (name: string, group: string | undefined) =>
     `${group ? `${name} was in ${group}. FamilyFi took it out, and it` : name} now stays online whatever your rules say, so remote access, alerts and updates keep working.`,
-  gotIt: "Got it",
   check: "Check it’s the right one",
 } as const;
 

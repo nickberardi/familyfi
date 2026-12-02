@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { CANCEL_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 import { useAppData } from "@/components/AppDataProvider";
+import { Alert } from "@/ui/Alert";
 import { deviceName } from "@/lib/device-assign";
 import { connectionLabel } from "@/lib/device-presence";
 import { FAMILYFI_COMPUTER_COPY as COPY, familyfiCandidates } from "@/lib/device-list";
@@ -19,10 +20,13 @@ const NONE = "";
  * other unassigned device; "It isn't on this list" stops FamilyFi looking.
  */
 export function FamilyfiComputerDialog({ device, now, onClose }: { device: Device | null; now: Date; onClose: () => void }) {
-  const { devices, household, store, busy } = useAppData();
+  const { devices, household, store, busy, error } = useAppData();
   const [step, setStep] = useState<"ask" | "choose">(device ? "ask" : "choose");
   const candidates = familyfiCandidates(devices, now);
   const [picked, setPicked] = useState<string>(device?.mac ?? candidates[0]?.mac ?? NONE);
+  const [saving, setSaving] = useState(false);
+  // Why the last save failed, kept in the dialog rather than only in the toast behind it.
+  const [failure, setFailure] = useState("");
   const source = household?.familyfiComputer?.source ?? "address";
 
   function close() {
@@ -34,7 +38,7 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
   if (step === "ask" && device) {
     const facts: [string, string, boolean?][] = [
       [COPY.facts.device, deviceName(device)],
-      [COPY.facts.address, device.ip ?? "—"],
+      [COPY.facts.address, device.ip ?? "—", Boolean(device.ip)],
       [COPY.facts.hardware, device.mac.toUpperCase(), true],
       [COPY.facts.connected, connectionLabel(device.connectionType) ?? "—"],
     ];
@@ -72,9 +76,17 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
   const changing = picked !== (device?.mac ?? NONE);
   const consequence = [device ? COPY.goesBack(deviceName(device)) : null, choice ? null : COPY.notListedLine].filter(Boolean).join(" ");
   async function save() {
-    await chooseFamilyfiComputer(store.mutate, choice?.mac ?? null);
+    setSaving(true);
+    setFailure("");
+    const saved = await chooseFamilyfiComputer(store.mutate, choice?.mac ?? null);
+    setSaving(false);
+    if (saved === undefined) {
+      setFailure(store.getState().error || error);
+      return;
+    }
     close();
   }
+  const locked = busy || saving;
   return (
     <SheetFrame
       title={COPY.chooseTitle}
@@ -84,11 +96,16 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
       testID="familyfi-computer-choose"
       footer={
         <>
-          <button type="button" className={CANCEL_BUTTON} onClick={() => (device ? setStep("ask") : close())}>
-            {COPY.back}
+          <button type="button" className={CANCEL_BUTTON} disabled={saving} onClick={close}>
+            {COPY.cancel}
           </button>
-          <button type="button" className={PRIMARY_BUTTON} disabled={busy || !changing} onClick={() => void save()}>
-            {choice ? COPY.pick(deviceName(choice)) : COPY.pickNone}
+          {device ? (
+            <button type="button" className={SECONDARY_BUTTON} disabled={saving} onClick={() => setStep("ask")}>
+              {COPY.back}
+            </button>
+          ) : null}
+          <button type="button" className={PRIMARY_BUTTON} disabled={locked || !changing} onClick={() => void save()}>
+            {saving ? COPY.saving : choice ? COPY.pick(deviceName(choice)) : COPY.pickNone}
           </button>
         </>
       }
@@ -107,6 +124,11 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
         })}
       </fieldset>
       {changing && consequence ? <p className="text-[14px] leading-[21px] text-[var(--ff-muted)]">{consequence}</p> : null}
+      {failure ? (
+        <Alert tone="danger" role="alert" testID="familyfi-computer-error">
+          {failure}
+        </Alert>
+      ) : null}
     </SheetFrame>
   );
 }

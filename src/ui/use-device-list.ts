@@ -109,14 +109,11 @@ export function useDeviceList({
       ? {
           enforced,
           pausedLine,
-          // Turning it on asks first while devices aren't in a group; declining shows them, to assign first.
+          // Turning it on asks first while devices aren't in a group.
           toggle: () =>
             void (async () => {
               const ask = enforced ? null : quarantineTurnOnCopy(devices);
-              if (ask && !(await ui.confirm(ask))) {
-                setFilter("loose");
-                return;
-              }
+              if (ask && !(await ui.confirm(ask))) return;
               await setQuarantineEnforced(mutate, !enforced);
             })(),
           resume: quarantineRule ? () => void runRuleAction(mutate, quarantineRule, "resume") : undefined,

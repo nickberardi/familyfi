@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { request } from "@/lib/api";
 import { errorNotice, type ErrorNotice } from "@/lib/api-client";
 import {
@@ -30,14 +29,10 @@ import { NetworkCheckupCard, ProtectionCard } from "@/ui/CheckupContent";
 export default function CheckupPage() {
   const { rules, groups, unifi, devices, store, busy } = useAppData();
   const ui = useUI();
-  const router = useRouter();
-  // Quarantine takes unassigned devices offline the moment it is on: it asks first, and declining
-  // shows them on Devices, to assign first.
+  // Quarantine takes unassigned devices offline the moment it is on, so it asks first.
   async function quarantineAgreed(): Promise<boolean> {
     const ask = quarantineTurnOnCopy(devices);
-    if (!ask || (await ui.confirm(ask))) return true;
-    router.push("/devices?filter=loose");
-    return false;
+    return !ask || (await ui.confirm(ask));
   }
   const [checkup, setCheckup] = useState<CheckupState | null>(null);
   const [checking, setChecking] = useState(false);
