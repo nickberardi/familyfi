@@ -7,7 +7,8 @@ import { BackupImport } from "@/components/BackupImport";
 import { FIELD, SECONDARY_BUTTON } from "@/components/pair/SheetFrame";
 import { AdminSignInStep, BODY, CHECKBOX, ROW_RULE, SetupFrame, TITLE } from "@/components/setup/SetupFrame";
 import { Icon } from "@/components/ui/Icon";
-import { api, request } from "@/lib/api";
+import { api, ApiError, request } from "@/lib/api";
+import type { ErrorLink, SiteChoice } from "@/lib/api-client";
 import { consoleHostFromBaseUrl, localIntegrationBaseFromHost } from "@/lib/unifi-host";
 import {
   SCHEDULE_SUGGESTIONS,
@@ -56,6 +57,9 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
   const [scheduled, setScheduled] = useState<Record<string, boolean> | null>(null);
   const [createdRules, setCreatedRules] = useState<CreatedRules | null>(null);
   const [error, setError] = useState("");
+  const [errorLink, setErrorLink] = useState<ErrorLink | undefined>(undefined);
+  // The gateway's sites, once a test said there is more than one to choose from.
+  const [sites, setSites] = useState<SiteChoice[] | null>(null);
   const [pending, setPending] = useState(false);
 
   // Start from what the household already has, once it has loaded. A failed first load leaves
@@ -102,36 +106,45 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
     if (next.host !== undefined) setHost(next.host);
     if (next.apiKey !== undefined) setApiKey(next.apiKey);
     if (next.siteId !== undefined) setSiteId(next.siteId);
+    // Another gateway or key may have other sites.
+    if (next.host !== undefined || next.apiKey !== undefined) setSites(null);
     setProbe(null);
     setSelected(null);
-    setError("");
+    showError("");
+  }
+
+  function showError(message: string, link?: ErrorLink) {
+    setError(message);
+    setErrorLink(link);
   }
 
   async function run(work: () => Promise<void>) {
     setPending(true);
-    setError("");
+    showError("");
     try {
       await work();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Something went wrong.");
+      if (failure instanceof ApiError && failure.sites) setSites(failure.sites);
+      showError(failure instanceof Error ? failure.message : "Something went wrong.", failure instanceof ApiError ? failure.link : undefined);
     } finally {
       setPending(false);
     }
   }
 
-  function gatewayTarget() {
+  function gatewayTarget(site = siteValue) {
     return {
       apiKey: apiKey.trim(),
       baseUrl: localIntegrationBaseFromHost(hostValue),
-      siteId: siteValue.trim() || undefined,
+      siteId: site.trim() || undefined,
       // Local consoles use self-signed certificates; a household that turned checking on keeps it.
       tlsInsecure: unifi?.configured ? unifi.tlsInsecure : true,
     };
   }
 
-  async function testGateway() {
+  /** `site` is a site just chosen, before the state holding it has updated; it is only sent with a new key. */
+  async function testGateway(site?: string) {
     // An empty body tests the saved connection.
-    const body = usingSaved ? {} : gatewayTarget();
+    const body = usingSaved && site === undefined ? {} : gatewayTarget(site);
     const result = await api<Probe>("/api/v1/settings/unifi/test", { method: "POST", body: JSON.stringify(body) });
     setProbe(result);
   }
@@ -179,14 +192,14 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       members: people,
     });
     if (problem) {
-      setError(problem);
+      showError(problem);
       return;
     }
     if (step === 1 && !connected) return void run(testGateway);
     if (step === 2) return void run(async () => (await saveGateway(), enter(3)));
     if (step === 3) return void run(async () => (await saveHousehold(), enter(4)));
     if (step === 4) return void run(async () => (await saveChosenSchedules(), enter(5)));
-    setError("");
+    showError("");
     enter(step + 1);
   }
 
@@ -195,7 +208,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
     if (!name) return;
     setMembers([...people, { name, role: "child" }]);
     setNewName("");
-    setError("");
+    showError("");
   }
 
   const monitored = networkSelectionBody(unifi, networks, chosen);
@@ -210,13 +223,14 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
     <SetupFrame
       step={step}
       error={error || (!ready && loadError) || ""}
+      errorLink={error ? errorLink : undefined}
       pending={pending}
       cta={setupCta(step, connected)}
       disabled={!ready}
       onBack={
         step > 0 && step < 5
           ? () => {
-              setError("");
+              showError("");
               setStep(step - 1);
             }
           : undefined
@@ -229,7 +243,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
           wrote={wrote}
           onWrote={() => {
             setWrote(!wrote);
-            setError("");
+            showError("");
           }}
         />
       ) : null}
@@ -268,15 +282,29 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
               autoComplete="off"
             />
           </label>
-          <label className={LABEL}>
-            Site ID (only for a console with more than one site)
-            <input
-              className={`${FIELD} font-mono`}
-              value={siteValue}
-              onChange={(event) => changeGateway({ siteId: event.target.value })}
-              autoComplete="off"
-            />
-          </label>
+          {sites ? (
+            <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+              <legend className={`${LABEL} mb-1.5 p-0`}>Site</legend>
+              <div className={LIST}>
+                {sites.map((site) => (
+                  <label key={site.id} className={`flex cursor-pointer items-center gap-3 px-3.5 py-3 ${ROW_RULE}`}>
+                    <input
+                      type="radio"
+                      name="setup-site"
+                      className={CHECKBOX}
+                      checked={siteValue === site.id}
+                      onChange={() => {
+                        changeGateway({ siteId: site.id });
+                        // Choosing the site is the answer the test asked for: test it at once, with the key just pasted.
+                        if (apiKey.trim()) void run(() => testGateway(site.id));
+                      }}
+                    />
+                    <span className="text-[14px] text-[var(--ff-ink)]">{site.name}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
           {probe ? (
             <p
               role="status"
@@ -327,7 +355,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
                     className={CHECKBOX}
                     checked={chosen.includes(network.id)}
                     onChange={(event) => {
-                      setError("");
+                      showError("");
                       setSelected(event.target.checked ? [...chosen, network.id] : chosen.filter((id) => id !== network.id));
                     }}
                   />
@@ -359,7 +387,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
                     // A member with a login stays an adult, as in Settings.
                     locked={accounts.some((account) => account.groupId === member.id)}
                     onChange={(role) => {
-                      setError("");
+                      showError("");
                       setMembers(people.map((entry, at) => (at === index ? { ...entry, role } : entry)));
                     }}
                   />

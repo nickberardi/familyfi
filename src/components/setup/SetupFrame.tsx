@@ -8,6 +8,7 @@ import { RECOVERY_USERNAME } from "@/lib/constants";
 import { SETUP_LEDES, SETUP_STEP_COUNT, setupFoot } from "@/lib/setup";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { Alert } from "@/ui/Alert";
+import type { ErrorLink } from "@/lib/api-client";
 
 export const TITLE =
   "m-0 text-[17px] font-semibold tracking-tight text-[var(--ff-ink)]";
@@ -22,6 +23,7 @@ export const CHECKBOX = "h-4 w-4 flex-none accent-[var(--ff-accent)]";
 export function SetupFrame({
   step,
   error,
+  errorLink,
   pending,
   cta,
   disabled = false,
@@ -31,6 +33,8 @@ export function SetupFrame({
 }: {
   step: number;
   error: string;
+  /** Where the error points next, such as the user guide's help for a failed gateway test. */
+  errorLink?: ErrorLink;
   pending: boolean;
   cta: string;
   disabled?: boolean;
@@ -79,7 +83,7 @@ export function SetupFrame({
           {children}
 
           {error ? (
-            <Alert tone="danger" role="alert">
+            <Alert tone="danger" role="alert" action={errorLink ? { label: errorLink.label, href: errorLink.url } : undefined}>
               {error}
             </Alert>
           ) : null}

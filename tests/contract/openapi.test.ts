@@ -69,6 +69,7 @@ describe("openapi contract", () => {
       "Change.actor", // never to an agent, nor once the adult's account is removed; servers before 1.5.0 leave it out
       "Change.actor.device", // only through a paired device that is still on record, never for a web sign-in
       "Error.error.link", // only where there is somewhere to go next, such as demo_locked
+      "Error.error.sites", // only on a UniFi connection test or save that needs a site chosen
       "PairedClaim.connection", // never for agents
       "PairedClaim.connection.endpoint", // only when the invite named a route
       "PairedInviteIssued.invite.url", // only for an agent

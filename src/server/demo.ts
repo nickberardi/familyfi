@@ -43,7 +43,7 @@ export const DEMO_LOCKED = "Settings and setup are locked in this shared demo. Y
  * household settings, accounts, resolvers and how phones connect stay as the demo set them.
  */
 export function demoLocked(): Response | null {
-  return demoModeEnabled() ? jsonError(403, "demo_locked", DEMO_LOCKED, DEMO_SET_UP_LINK) : null;
+  return demoModeEnabled() ? jsonError(403, "demo_locked", DEMO_LOCKED, { link: DEMO_SET_UP_LINK }) : null;
 }
 
 /**

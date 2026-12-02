@@ -3,17 +3,22 @@ import { NextResponse } from "next/server";
 import type { ErrorLink } from "@/lib/api-client";
 import { ConfigurationError } from "./env";
 
+/** What an error may carry beside its message: where to go next, or the UniFi sites to choose from. */
+export type ApiErrorExtras = {
+  link?: ErrorLink;
+  sites?: { id: string; name: string }[];
+};
+
 export type ApiErrorBody = {
   error: {
     code: string;
     message: string;
-    link?: ErrorLink;
-  };
+  } & ApiErrorExtras;
 };
 
-/** `link`: somewhere the person can go next, shown as a link under the message. */
-export function jsonError(status: number, code: string, message: string, link?: ErrorLink): NextResponse<ApiErrorBody> {
-  return NextResponse.json({ error: link ? { code, message, link } : { code, message } }, { status });
+/** `extras.link`: somewhere the person can go next, shown as a link under the message. */
+export function jsonError(status: number, code: string, message: string, extras: ApiErrorExtras = {}): NextResponse<ApiErrorBody> {
+  return NextResponse.json({ error: { code, message, ...extras } }, { status });
 }
 
 /**
@@ -25,6 +30,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly extras?: ApiErrorExtras,
   ) {
     super(message);
   }
@@ -41,7 +47,7 @@ export class ResponseRefusal extends Error {
 }
 
 export function jsonCaughtError(error: unknown): NextResponse<ApiErrorBody> {
-  if (error instanceof ApiError) return jsonError(error.status, error.code, error.message);
+  if (error instanceof ApiError) return jsonError(error.status, error.code, error.message, error.extras);
   if (error instanceof ResponseRefusal) return error.response as NextResponse<ApiErrorBody>;
   console.error(error);
   if (error instanceof ConfigurationError) {
