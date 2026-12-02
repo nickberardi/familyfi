@@ -237,8 +237,8 @@ export function syncFailed(sync: Pick<SyncStatus, "lastRun" | "connectionStatus"
  */
 export const SYNC_FAILURE = {
   keyRejected:
-    "UniFi stopped accepting FamilyFi’s API key. Create a new one in UniFi Network under Settings › Control Plane › Integrations, then paste it on Settings › Gateway.",
-  untrustedCertificate: "FamilyFi doesn’t trust your gateway’s certificate. Turn on Allow self-signed TLS in Settings › Gateway.",
+    "UniFi stopped accepting FamilyFi’s API key. Create a new one in UniFi Network under Settings › Control Plane › Integrations, then paste it in FamilyFi’s web Settings, under Gateway.",
+  untrustedCertificate: "FamilyFi doesn’t trust your gateway’s certificate. Turn on Allow self-signed TLS in FamilyFi’s web Settings, under Gateway.",
   unreachable: "FamilyFi can’t reach your gateway. Check that it’s on, and that the computer running FamilyFi is on your home network.",
   timedOut: "Your gateway didn’t answer FamilyFi in time. Check that it’s on and not overloaded.",
   cloudUnreachable:
