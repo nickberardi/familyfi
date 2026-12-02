@@ -2,7 +2,7 @@ import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@pris
 import { describe, expect, it } from "vitest";
 import { checkupCopy, runChecks, type CheckupInputs } from "@/lib/checkup";
 import { familyfiCandidates, filterDevices, quarantineTurnOnCopy } from "@/lib/device-list";
-import { installedHostMac } from "@/server/familyfi-computer";
+import { installedHostMac, policyNamesMac } from "@/server/familyfi-computer";
 import { planPolicies } from "@/server/unifi/plan";
 import { planRulePolicies, type PlanRule } from "@/server/unifi/plan-rules";
 
@@ -29,6 +29,14 @@ const rule = (patch: Partial<PlanRule>): PlanRule => ({
 });
 
 describe("the computer FamilyFi runs on", () => {
+  it("knows a policy on the gateway that still names it, which sync never keeps as it is", () => {
+    const policy = (macAddresses: string[]) => ({ source: { zoneId: "z", trafficFilter: { type: "MAC_ADDRESS", macAddressFilter: { macAddresses } } } }) as never;
+    expect(policyNamesMac(policy([OTHER, FAMILYFI.toUpperCase()]), FAMILYFI)).toBe(true);
+    expect(policyNamesMac(policy([OTHER]), FAMILYFI)).toBe(false);
+    expect(policyNamesMac(policy([FAMILYFI]), null)).toBe(false);
+    expect(policyNamesMac(undefined, FAMILYFI)).toBe(false);
+  });
+
   it("reads FAMILYFI_HOST_MAC in any common spelling, and ignores one that isn't a MAC address", () => {
     expect(installedHostMac({ FAMILYFI_HOST_MAC: "02-00-00-00-01-14" })).toBe(FAMILYFI);
     expect(installedHostMac({ FAMILYFI_HOST_MAC: " 02:00:00:00:01:14\n" })).toBe(FAMILYFI);

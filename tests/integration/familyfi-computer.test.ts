@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentState } from "@prisma/client";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { GET as getDevices } from "@/app/api/v1/devices/route";
@@ -7,6 +7,7 @@ import { GET as getHousehold, PUT as putHousehold } from "@/app/api/v1/settings/
 import { TUNNEL_HEADER } from "@/lib/constants";
 import { setDatabaseDumpForTests } from "@/server/database-dump";
 import { prisma } from "@/server/db";
+import { chooseFamilyfiComputer, findFamilyfiComputer } from "@/server/familyfi-computer";
 import { exportHousehold, importHousehold } from "@/server/household-export";
 import { stopAutoUpdateForTests } from "@/server/updater";
 import { stopUpstreamProbeForTests } from "@/server/upstream/schedule";
@@ -178,6 +179,26 @@ describe("the computer FamilyFi runs on", () => {
     expect(await household()).toMatchObject({ familyfiMac: device.mac, familyfiMacSource: "install", familyfiNotice: true, familyfiMovedFrom: null });
     expect(named()).not.toContain(device.mac);
     expect(named().length).toBeGreaterThan(0);
+  });
+
+  it("never lets a computer it finds replace one an administrator chose after it looked", async () => {
+    await seedDevice({ mac: PI });
+    await seedDevice({ mac: NAS });
+    process.env.FAMILYFI_HOST_MAC = PI;
+    // FamilyFi reads the household before the administrator's choice lands, then adopts after it.
+    const households = prisma().household;
+    const read = households.findUniqueOrThrow.bind(households);
+    const stale = vi.spyOn(households, "findUniqueOrThrow").mockImplementationOnce((async (args: never) => {
+      const before = await read(args);
+      await chooseFamilyfiComputer(NAS);
+      return before;
+    }) as never);
+    try {
+      expect(await findFamilyfiComputer()).toBe(false);
+    } finally {
+      stale.mockRestore();
+    }
+    expect(await household()).toMatchObject({ familyfiMac: NAS, familyfiMacSource: "chosen" });
   });
 
   it("doesn't announce the same computer again when the install records it later", async () => {

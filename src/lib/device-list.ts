@@ -164,6 +164,8 @@ export const FAMILYFI_COMPUTER_COPY = {
   noticeBody: (name: string, group: string | undefined) =>
     `${group ? `${name} was in ${group}. FamilyFi took it out, and it` : name} now stays online whatever your rules say, so remote access, alerts and updates keep working.`,
   check: "Check it’s the right one",
+  unknown: "FamilyFi doesn’t know which computer it runs on, so your rules could block it.",
+  chooseIt: "Choose it",
 } as const;
 
 /** What a device's group control is called: its group "for" the device. */

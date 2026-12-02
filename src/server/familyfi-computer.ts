@@ -4,6 +4,7 @@ import { prisma } from "./db";
 import { currentHouseholdId } from "./household-context";
 import { ApiError } from "./http";
 import { normalizeMac } from "./mac";
+import type { FirewallPolicy } from "./unifi/types";
 
 /**
  * The computer FamilyFi runs on. Its own sync, remote access, alerts and updates go through it, so
@@ -59,6 +60,16 @@ function ipOf(host: string | null | undefined): string | null {
  */
 async function adopt(mac: string, source: FamilyfiMacSource): Promise<boolean> {
   return prisma().$transaction(async (tx) => {
+    // Found, never chosen: only while no administrator has chosen. The conditional write holds the
+    // household's row, so a choice saved meanwhile waits for this one and then replaces it, and a
+    // choice saved first stops it here.
+    if (source !== FamilyfiMacSource.chosen) {
+      const open = await tx.household.updateMany({
+        where: { id: currentHouseholdId(), OR: [{ familyfiMacSource: null }, { familyfiMacSource: { not: FamilyfiMacSource.chosen } }] },
+        data: { familyfiMacSource: source },
+      });
+      if (open.count === 0) return false;
+    }
     const device = await tx.device.findUnique({ where: { mac }, select: { groupId: true } });
     const before = await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() }, select: { familyfiMac: true, familyfiNotice: true, familyfiMovedFrom: true } });
     // The same computer, now known another way, was already announced: say nothing new.
@@ -127,6 +138,16 @@ export async function chooseFamilyfiComputer(mac: string | null): Promise<void> 
 /** Devices' notice was read. */
 export async function dismissFamilyfiNotice(): Promise<void> {
   await prisma().household.update({ where: { id: currentHouseholdId() }, data: { familyfiNotice: false } });
+}
+
+/**
+ * Whether a FamilyFi policy on the gateway names the computer FamilyFi runs on. Sync keeps a policy
+ * it can't replan as it is; one that names this computer goes instead, so it never blocks it.
+ */
+export function policyNamesMac(policy: Pick<FirewallPolicy, "source"> | undefined, mac: string | null): boolean {
+  if (!policy || !mac) return false;
+  const macs = policy.source?.trafficFilter?.type === "MAC_ADDRESS" ? (policy.source.trafficFilter.macAddressFilter?.macAddresses ?? []) : [];
+  return macs.some((item) => item.toLowerCase() === mac.toLowerCase());
 }
 
 /** The FamilyFi computer's MAC address, or null. */

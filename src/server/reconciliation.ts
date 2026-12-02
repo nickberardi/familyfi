@@ -31,7 +31,7 @@ import type { UnifiClient } from "./unifi/client";
 import type { FirewallPolicy, FirewallPolicyWrite } from "./unifi/types";
 import { unrefTimer } from "./unref-timer";
 import { currentHouseholdId } from "./household-context";
-import { familyfiMac, findFamilyfiComputer } from "./familyfi-computer";
+import { familyfiMac, findFamilyfiComputer, policyNamesMac } from "./familyfi-computer";
 
 const INTERVAL_MS = 30_000;
 // The lock outlives a stalled process by this much, and a running pass renews it well before then:
@@ -478,7 +478,8 @@ async function tick(owner: string): Promise<boolean> {
       if (desiredKeys.has(key)) continue;
       const owner = row.ownerScope === PolicyOwnerScope.quarantine ? "quarantine" : `group:${row.groupId}`;
       // Kept while its devices are out of view, unless the console already removed it.
-      if (retainOwners.has(owner) && !goneFromGateway(row.unifiPolicyId, onGateway)) continue;
+      // Never one that still names the computer FamilyFi runs on.
+      if (retainOwners.has(owner) && !goneFromGateway(row.unifiPolicyId, onGateway) && !policyNamesMac(gatewayCopies.get(row.unifiPolicyId ?? ""), familyfiComputer)) continue;
       if (!row.unifiPolicyId) {
         await prisma().appPolicy.delete({ where: { id: row.id } });
         continue;
@@ -602,7 +603,7 @@ async function tick(owner: string): Promise<boolean> {
       stillHeld();
       const key = plannedRuleKey(row.ruleId, row.windowKey, row.zoneId);
       if (desiredRuleKeys.has(key)) continue;
-      if (retainRuleIds.has(row.ruleId) && !goneFromGateway(row.unifiPolicyId, onGateway)) continue;
+      if (retainRuleIds.has(row.ruleId) && !goneFromGateway(row.unifiPolicyId, onGateway) && !policyNamesMac(gatewayCopies.get(row.unifiPolicyId ?? ""), familyfiComputer)) continue;
       if (!row.unifiPolicyId) {
         await prisma().rulePolicy.delete({ where: { id: row.id } });
         continue;
