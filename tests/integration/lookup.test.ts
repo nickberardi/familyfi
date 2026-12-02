@@ -93,6 +93,15 @@ describe("the lookup service publisher", () => {
     expect(payload).not.toHaveProperty("edgeCredentials");
   });
 
+  it("publishes a My domain route, which is a lan route, but no other route on the home network", async () => {
+    const household = await ensureConnectionIdentity();
+    const domain = await prisma().connectionEndpoint.create({ data: { url: "https://familyfi.example.com", kind: "own", transport: ConnectionTransport.lan, enabled: true } });
+    await prisma().connectionEndpoint.create({ data: { url: "https://192.168.1.30:8443", kind: "own", transport: ConnectionTransport.lan, enabled: true } });
+    await prisma().household.update({ where: { id: household.id }, data: { remoteEndpointId: domain.id } });
+    const manifest = verifyManifest(await signedEndpointManifest({ published: true }), JSON.parse(household.instancePublicKey!).x, household.instanceId!);
+    expect(manifest.endpoints.map((route) => route.url)).toEqual(["https://familyfi.example.com"]);
+  });
+
   it("signs a newer sequence into every manifest a phone gets, and where to look the household up", async () => {
     const household = await ensureConnectionIdentity();
     const first = decoded((await signedEndpointManifest()).signedPayload);

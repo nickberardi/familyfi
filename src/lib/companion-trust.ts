@@ -71,7 +71,11 @@ export function verifyIdentity(identity: Pick<ConnectionIdentity, "keyFingerprin
  * that every route and credential in it is well formed. Returns what it signed; the unsigned copies
  * of `instanceId` and `endpoints` beside it in a response are never read.
  */
-export function verifyManifest(manifest: EndpointManifest, publicKeyX: string, instanceId: string): VerifiedManifest {
+/**
+ * `withoutCredentials` is for the lookup service's copy, which carries no Access tokens by design:
+ * a route behind Access may then come without one, and the phone uses the token it already holds.
+ */
+export function verifyManifest(manifest: EndpointManifest, publicKeyX: string, instanceId: string, options: { withoutCredentials?: boolean } = {}): VerifiedManifest {
   const payload = base64UrlDecode(manifest.signedPayload);
   const signature = base64UrlDecode(manifest.signature);
   const key = base64UrlDecode(publicKeyX);
@@ -94,7 +98,8 @@ export function verifyManifest(manifest: EndpointManifest, publicKeyX: string, i
     throw new TrustError(EDGE_CREDENTIAL_INVALID);
   }
   const verified = { endpoints: body.endpoints as ConnectionRoute[], edgeCredentials: (body.edgeCredentials ?? []) as EndpointCredential[] };
-  validateManifest(verified);
+  if (options.withoutCredentials && verified.edgeCredentials.length > 0) throw new TrustError(EDGE_CREDENTIAL_INVALID);
+  validateManifest(verified, options);
   // Unknown or malformed, they are left out: a manifest without them is one from an older server.
   const sequence = typeof body.sequence === "number" && Number.isSafeInteger(body.sequence) && body.sequence > 0 ? body.sequence : null;
   const lookup = typeof body.lookup === "string" && isLookupAddress(body.lookup) ? body.lookup : null;
@@ -116,7 +121,7 @@ export function isLookupAddress(value: string): boolean {
  * Every route an HTTPS origin with a known trust mode, a pinned route with a well-formed pin, ids
  * unique, and each route's Access credential matching its binding.
  */
-export function validateManifest({ endpoints, edgeCredentials }: VerifiedManifest): void {
+export function validateManifest({ endpoints, edgeCredentials }: VerifiedManifest, options: { withoutCredentials?: boolean } = {}): void {
   const ids = new Set(endpoints.map((endpoint) => endpoint.id));
   const bound = new Set(edgeCredentials.map((credential) => credential.endpointId));
   if (ids.size !== endpoints.length || bound.size !== edgeCredentials.length) throw new TrustError(EDGE_CREDENTIAL_INVALID);
@@ -126,7 +131,7 @@ export function validateManifest({ endpoints, edgeCredentials }: VerifiedManifes
     if (endpoint.trustMode === "pinned" ? typeof endpoint.spkiSha256 !== "string" || !SPKI_PIN.test(endpoint.spkiSha256) : endpoint.trustMode !== "system") {
       throw new TrustError(EDGE_CREDENTIAL_INVALID);
     }
-    validateEdgeCredential(edgeCredentials.find((credential) => credential.endpointId === endpoint.id) ?? null, endpoint);
+    validateEdgeCredential(edgeCredentials.find((credential) => credential.endpointId === endpoint.id) ?? null, endpoint, options);
   }
   if (!edgeCredentials.every((credential) => ids.has(credential.endpointId))) throw new TrustError(EDGE_CREDENTIAL_INVALID);
 }
@@ -136,7 +141,7 @@ export function validateManifest({ endpoints, edgeCredentials }: VerifiedManifes
  * system-trusted Cloudflare route whose credential has the route's current version and printable
  * header values.
  */
-export function validateEdgeCredential(credential: EdgeCredential | null, endpoint: ConnectionRoute): void {
+export function validateEdgeCredential(credential: EdgeCredential | null, endpoint: ConnectionRoute, options: { withoutCredentials?: boolean } = {}): void {
   if (endpoint.edgeAuth === "none") {
     if (credential !== null || endpoint.edgeTokenVersion !== null) throw new TrustError(EDGE_CREDENTIAL_INVALID);
     return;
@@ -146,8 +151,13 @@ export function validateEdgeCredential(credential: EdgeCredential | null, endpoi
     endpoint.trustMode !== "system" ||
     !endpoint.enabled ||
     !isServerOrigin(endpoint.url) ||
+    !(typeof endpoint.edgeTokenVersion === "number" && endpoint.edgeTokenVersion > 0)
+  ) {
+    throw new TrustError(EDGE_CREDENTIAL_INVALID);
+  }
+  if (!credential && options.withoutCredentials) return;
+  if (
     !credential ||
-    !(credential.version > 0) ||
     credential.version !== endpoint.edgeTokenVersion ||
     !isEdgeHeaderValue(credential.clientId) ||
     !isEdgeHeaderValue(credential.clientSecret)

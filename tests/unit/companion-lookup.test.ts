@@ -79,6 +79,29 @@ describe("looking a household up", () => {
     await expect(lookupRoutes(elsewhere.transport, home.profile, [])).rejects.toThrow(MANIFEST_WRONG_HOUSEHOLD);
   });
 
+  it("takes a route behind Cloudflare Access without its token, and keeps the one it holds", async () => {
+    const home = household();
+    const ACCESS: ConnectionRoute = { ...NEW, id: "r-edge", url: "https://familyfi.example.com", kind: "own", edgeAuth: "serviceToken", edgeTokenVersion: 1 };
+    const { transport } = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [ACCESS], sequence: 2_000 }) }));
+    const found = await lookupRoutes(transport, home.profile, [CREDENTIAL]);
+    expect(found?.profile.endpoints).toEqual([ACCESS, HOME]);
+    expect(found?.edgeCredentials).toEqual([CREDENTIAL]);
+    // A copy that does carry Access tokens is not the lookup service's: refused.
+    const leaky = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [ACCESS], edgeCredentials: [CREDENTIAL], sequence: 2_000 }) }));
+    await expect(lookupRoutes(leaky.transport, home.profile, [CREDENTIAL])).rejects.toThrow();
+  });
+
+  it("replaces an old domain with the new one, keeping only routes on the home network", async () => {
+    const home = household();
+    const OLD_DOMAIN: ConnectionRoute = { ...HOME, id: "r-domain", url: "https://old.example.com", trustMode: "system", spkiSha256: null, priority: 0 };
+    // A new My domain route (the old one was removed), so the copy doesn't name the old one's id.
+    const NEW_DOMAIN: ConnectionRoute = { ...OLD_DOMAIN, id: "r-domain-2", url: "https://new.example.com" };
+    const OTHER_LAN: ConnectionRoute = { ...OLD_DOMAIN, id: "r-lan", url: "https://192.168.1.30:8443" };
+    const { transport } = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [NEW_DOMAIN], sequence: 2_000 }) }));
+    const found = await lookupRoutes(transport, { ...home.profile, endpoints: [OLD_DOMAIN, OTHER_LAN, HOME] }, []);
+    expect(found?.profile.endpoints).toEqual([NEW_DOMAIN, OTHER_LAN, HOME]);
+  });
+
   it("never goes back to a list as old as the one it holds, or one with no sequence", async () => {
     const home = household();
     for (const sequence of [500, 1_000, undefined]) {
