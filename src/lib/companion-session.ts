@@ -2,6 +2,7 @@ import { ApiError, type ApiRequest } from "./api-client";
 import type { EndpointCredential } from "./companion-trust";
 import {
   claimHousehold,
+  lookupRoutes,
   refreshRoutes,
   renewPaired,
   verifyHousehold,
@@ -63,6 +64,8 @@ export function createSessionVault(storage: SecureStorage) {
       await storage.set(PROFILE, JSON.stringify(profile));
       await storage.set(EDGE, JSON.stringify(edgeCredentials));
     },
+    /** Only the profile, for a refresh that moved nothing but its signed sequence. */
+    saveProfile: (profile: ConnectionProfile) => storage.set(PROFILE, JSON.stringify(profile)),
     saveSession: (session: StoredSession) => storage.set(SESSION, JSON.stringify(session)),
     /** The route that last answered on each network (`networkKey`), so a launch starts there. */
     routesAnswered: async () => (await read<Record<string, string>>(ANSWERED)) ?? {},
@@ -132,10 +135,43 @@ export function createCompanionSession(deps: {
       void vault.saveRoutesAnswered(answered).catch(() => undefined);
     },
   };
+  /** Look-ups at most this often: a phone with no signal must not ask on every request. */
+  const LOOKUP_INTERVAL_MS = 60_000;
+  let lookedUpAt = -Infinity;
+  let looking: Promise<boolean> | null = null;
+  /**
+   * Looks the household up when no route answered, and keeps a newer signed route list. One at a time,
+   * and at most once a minute.
+   */
+  const lookUp = (): Promise<boolean> => {
+    looking ??= (async () => {
+      const asked = state.profile;
+      if (!asked?.lookup || Date.now() - lookedUpAt < LOOKUP_INTERVAL_MS) return false;
+      lookedUpAt = Date.now();
+      const held = credentials;
+      // Kept only while nothing changed meanwhile: a refresh that landed is newer, and a forget or
+      // re-pairing means the answer is for a household the phone no longer holds.
+      const unchanged = () => state.profile === asked && credentials === held;
+      const next = await lookupRoutes(transport, asked, held).catch(() => null);
+      if (!next || !unchanged()) return false;
+      await vault.saveRoutes(next.profile, next.edgeCredentials).catch(() => undefined);
+      if (!unchanged()) {
+        // Changed while it was saved: put back what the phone holds now.
+        await (state.profile ? vault.saveRoutes(state.profile, credentials) : vault.forget()).catch(() => undefined);
+        return false;
+      }
+      credentials = next.edgeCredentials;
+      set({ profile: next.profile, activeRouteId: null });
+      return true;
+    })().finally(() => {
+      looking = null;
+    });
+    return looking;
+  };
   /** One request over the trusted routes with the bearer held at the moment it is sent. */
-  const send: ApiRequest = createCompanionRequest(transport, { ...connection, token: () => state.session?.token ?? null });
+  const send: ApiRequest = createCompanionRequest(transport, { ...connection, lookUp, token: () => state.session?.token ?? null });
   /** The refresh call carries no bearer: its refresh token is the credential. */
-  const sendUnsigned: ApiRequest = createCompanionRequest(transport, { ...connection, token: () => null });
+  const sendUnsigned: ApiRequest = createCompanionRequest(transport, { ...connection, lookUp, token: () => null });
 
   let renewing: Promise<void> | null = null;
   /**
@@ -337,9 +373,20 @@ export function createCompanionSession(deps: {
       const next = await refreshRoutes(request, asked, credentials);
       // Forgotten or re-paired while it was asked: the answer is for a household the phone no longer holds.
       if (!holds(asked)) return;
-      // Run on every household refresh: unchanged routes are neither saved again nor announced.
+      // Run on every household refresh: unchanged routes are not announced. Every manifest carries a
+      // newer sequence, though, which is kept quietly: a looked-up copy must be newer than it.
       const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-      if (same(next.profile, state.profile) && same(next.edgeCredentials, credentials)) return;
+      const routes = (profile: ConnectionProfile | null) => (profile ? { ...profile, sequence: null } : null);
+      if (same(routes(next.profile), routes(state.profile)) && same(next.edgeCredentials, credentials)) {
+        if (next.profile.sequence === state.profile?.sequence) return;
+        await vault.saveProfile(next.profile);
+        if (!holds(asked)) {
+          await (state.profile ? vault.saveProfile(state.profile) : vault.forget());
+          return;
+        }
+        state = { ...state, profile: next.profile };
+        return;
+      }
       await vault.saveRoutes(next.profile, next.edgeCredentials);
       if (!holds(asked)) {
         // Forgotten or re-paired while it was saved: put back what the phone holds now.

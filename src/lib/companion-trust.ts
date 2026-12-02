@@ -27,7 +27,14 @@ export type EndpointManifest = { signedPayload: string; signature: string };
 /** An Access credential bound to one route of a manifest. */
 export type EndpointCredential = EdgeCredential & { endpointId: string };
 
-export type VerifiedManifest = { endpoints: ConnectionRoute[]; edgeCredentials: EndpointCredential[] };
+export type VerifiedManifest = {
+  endpoints: ConnectionRoute[];
+  edgeCredentials: EndpointCredential[];
+  /** When the household signed it, larger for every newer manifest; null from a server before API 2.2.2. */
+  sequence?: number | null;
+  /** Where to look the household up when no route answers (`lookupRoutes`); null while it publishes none. */
+  lookup?: string | null;
+};
 
 export class TrustError extends Error {
   constructor(message: string) {
@@ -64,7 +71,11 @@ export function verifyIdentity(identity: Pick<ConnectionIdentity, "keyFingerprin
  * that every route and credential in it is well formed. Returns what it signed; the unsigned copies
  * of `instanceId` and `endpoints` beside it in a response are never read.
  */
-export function verifyManifest(manifest: EndpointManifest, publicKeyX: string, instanceId: string): VerifiedManifest {
+/**
+ * `withoutCredentials` is for the lookup service's copy, which carries no Access tokens by design:
+ * a route behind Access may then come without one, and the phone uses the token it already holds.
+ */
+export function verifyManifest(manifest: EndpointManifest, publicKeyX: string, instanceId: string, options: { withoutCredentials?: boolean } = {}): VerifiedManifest {
   const payload = base64UrlDecode(manifest.signedPayload);
   const signature = base64UrlDecode(manifest.signature);
   const key = base64UrlDecode(publicKeyX);
@@ -76,7 +87,7 @@ export function verifyManifest(manifest: EndpointManifest, publicKeyX: string, i
   }
   if (!valid) throw new TrustError(MANIFEST_SIGNATURE_INVALID);
 
-  let body: { instanceId?: unknown; endpoints?: unknown; edgeCredentials?: unknown };
+  let body: { instanceId?: unknown; endpoints?: unknown; edgeCredentials?: unknown; sequence?: unknown; lookup?: unknown };
   try {
     body = JSON.parse(utf8Decode(payload!) ?? "");
   } catch {
@@ -87,15 +98,30 @@ export function verifyManifest(manifest: EndpointManifest, publicKeyX: string, i
     throw new TrustError(EDGE_CREDENTIAL_INVALID);
   }
   const verified = { endpoints: body.endpoints as ConnectionRoute[], edgeCredentials: (body.edgeCredentials ?? []) as EndpointCredential[] };
-  validateManifest(verified);
-  return verified;
+  if (options.withoutCredentials && verified.edgeCredentials.length > 0) throw new TrustError(EDGE_CREDENTIAL_INVALID);
+  validateManifest(verified, options);
+  // Unknown or malformed, they are left out: a manifest without them is one from an older server.
+  const sequence = typeof body.sequence === "number" && Number.isSafeInteger(body.sequence) && body.sequence > 0 ? body.sequence : null;
+  const lookup = typeof body.lookup === "string" && isLookupAddress(body.lookup) ? body.lookup : null;
+  return { ...verified, sequence, lookup };
+}
+
+/** A lookup address is HTTPS, with a path and nothing else: no credentials, query or fragment. */
+export function isLookupAddress(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  return url.protocol === "https:" && url.hostname !== "" && url.username === "" && url.password === "" && url.search === "" && url.hash === "";
 }
 
 /**
  * Every route an HTTPS origin with a known trust mode, a pinned route with a well-formed pin, ids
  * unique, and each route's Access credential matching its binding.
  */
-export function validateManifest({ endpoints, edgeCredentials }: VerifiedManifest): void {
+export function validateManifest({ endpoints, edgeCredentials }: VerifiedManifest, options: { withoutCredentials?: boolean } = {}): void {
   const ids = new Set(endpoints.map((endpoint) => endpoint.id));
   const bound = new Set(edgeCredentials.map((credential) => credential.endpointId));
   if (ids.size !== endpoints.length || bound.size !== edgeCredentials.length) throw new TrustError(EDGE_CREDENTIAL_INVALID);
@@ -105,7 +131,7 @@ export function validateManifest({ endpoints, edgeCredentials }: VerifiedManifes
     if (endpoint.trustMode === "pinned" ? typeof endpoint.spkiSha256 !== "string" || !SPKI_PIN.test(endpoint.spkiSha256) : endpoint.trustMode !== "system") {
       throw new TrustError(EDGE_CREDENTIAL_INVALID);
     }
-    validateEdgeCredential(edgeCredentials.find((credential) => credential.endpointId === endpoint.id) ?? null, endpoint);
+    validateEdgeCredential(edgeCredentials.find((credential) => credential.endpointId === endpoint.id) ?? null, endpoint, options);
   }
   if (!edgeCredentials.every((credential) => ids.has(credential.endpointId))) throw new TrustError(EDGE_CREDENTIAL_INVALID);
 }
@@ -115,7 +141,7 @@ export function validateManifest({ endpoints, edgeCredentials }: VerifiedManifes
  * system-trusted Cloudflare route whose credential has the route's current version and printable
  * header values.
  */
-export function validateEdgeCredential(credential: EdgeCredential | null, endpoint: ConnectionRoute): void {
+export function validateEdgeCredential(credential: EdgeCredential | null, endpoint: ConnectionRoute, options: { withoutCredentials?: boolean } = {}): void {
   if (endpoint.edgeAuth === "none") {
     if (credential !== null || endpoint.edgeTokenVersion !== null) throw new TrustError(EDGE_CREDENTIAL_INVALID);
     return;
@@ -125,8 +151,13 @@ export function validateEdgeCredential(credential: EdgeCredential | null, endpoi
     endpoint.trustMode !== "system" ||
     !endpoint.enabled ||
     !isServerOrigin(endpoint.url) ||
+    !(typeof endpoint.edgeTokenVersion === "number" && endpoint.edgeTokenVersion > 0)
+  ) {
+    throw new TrustError(EDGE_CREDENTIAL_INVALID);
+  }
+  if (!credential && options.withoutCredentials) return;
+  if (
     !credential ||
-    !(credential.version > 0) ||
     credential.version !== endpoint.edgeTokenVersion ||
     !isEdgeHeaderValue(credential.clientId) ||
     !isEdgeHeaderValue(credential.clientSecret)
@@ -175,12 +206,22 @@ export function edgeHeaders(endpoint: ConnectionRoute, credentials: EndpointCred
   return credential ? { "CF-Access-Client-Id": credential.clientId, "CF-Access-Client-Secret": credential.clientSecret } : {};
 }
 
+/** Statuses an edge in front of FamilyFi answers when it can't reach home: Cloudflare's 530 is a tunnel it no longer knows. */
+const EDGE_ORIGIN_DOWN = new Set([502, 503, 504, 530]);
+
+function isFamilyfiError(body: unknown): boolean {
+  const error = (body as { error?: { code?: unknown; message?: unknown } } | null | undefined)?.error;
+  return !!error && typeof error.code === "string" && typeof error.message === "string";
+}
+
 /**
- * Whether a response came from Cloudflare Access rather than FamilyFi: a redirect to its sign-in, or
- * a 401 or 403 without FamilyFi's `{ error: { code, message } }` body. Such a route is unavailable:
- * fail over, and never sign out.
+ * Whether a response came from an edge in front of FamilyFi rather than FamilyFi: Cloudflare Access's
+ * redirect to its sign-in, a 401 or 403 without FamilyFi's `{ error: { code, message } }` body, or a
+ * gateway status without it (a quick tunnel's old address after a restart answers 530). Such a route
+ * is unavailable: fail over, and never sign out.
  */
 export function isEdgeUnavailable(response: { status: number; location?: string | null; body?: unknown }): boolean {
+  if (EDGE_ORIGIN_DOWN.has(response.status)) return !isFamilyfiError(response.body);
   if (response.status >= 300 && response.status < 400) {
     try {
       return !!response.location && new URL(response.location).hostname.endsWith(".cloudflareaccess.com");
@@ -189,6 +230,5 @@ export function isEdgeUnavailable(response: { status: number; location?: string 
     }
   }
   if (response.status !== 401 && response.status !== 403) return false;
-  const error = (response.body as { error?: { code?: unknown; message?: unknown } } | null | undefined)?.error;
-  return !(error && typeof error.code === "string" && typeof error.message === "string");
+  return !isFamilyfiError(response.body);
 }

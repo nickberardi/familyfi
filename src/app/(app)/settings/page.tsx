@@ -14,7 +14,7 @@ import type { Group } from "@/lib/types";
 import { installedVersion } from "@/lib/update-copy";
 import { APP_VERSION } from "@/lib/version";
 import { NewLoginFields } from "@/ui/NewLoginFields";
-import { AlertsCard, GatewayCard, HouseAreaCard, HouseholdCard, KeyCard } from "@/ui/SettingsCards";
+import { AlertsCard, GatewayCard, HouseAreaCard, HouseholdCard, KeyCard, RouteLookupCard } from "@/ui/SettingsCards";
 import { SettingsTabs } from "@/ui/SettingsTabs";
 import { UpdateContent } from "@/ui/UpdateContent";
 import { UpdateScheduleCard } from "@/ui/UpdateScheduleCard";
@@ -162,6 +162,7 @@ function Settings() {
             <div className="flex flex-col gap-[18px]">
               {/* Where FamilyFi is on the home network: where people open it at home and agents connect. Pair Device and Pair Agent show it. */}
               <HomeAccessCard />
+              {household?.routeLookup !== undefined ? <RouteLookupCard enabled={household.routeLookup} mutate={store.mutate} /> : null}
               <AlertsCard enabled={household?.alertsRelay === true} mutate={store.mutate} disabled={household?.alertsRelay === undefined} />
               {household && household.area !== undefined ? <HouseAreaCard area={household.area} wifiNames={household.wifiNames ?? []} consoleArea={household.consoleArea} mutate={store.mutate} /> : null}
             </div>

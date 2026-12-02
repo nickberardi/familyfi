@@ -5,9 +5,9 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
-import { ASKS_CARD_COPY, HOUSE_AREA_COPY, HOUSE_RADIUS_DEFAULT_METERS, houseAreaChanged, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm } from "@/lib/settings-copy";
+import { ASKS_CARD_COPY, HOUSE_AREA_COPY, ROUTE_LOOKUP_COPY, HOUSE_RADIUS_DEFAULT_METERS, houseAreaChanged, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm } from "@/lib/settings-copy";
 import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
-import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole } from "@/lib/settings-writes";
+import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole, setRouteLookup } from "@/lib/settings-writes";
 import { lastSweepAt, relativeSweep } from "@/lib/sync-copy";
 import type { HouseArea } from "@/lib/house-area";
 import type { Account, Group, SyncStatus, UnifiSettings } from "@/lib/types";
@@ -271,6 +271,36 @@ export function AlertsCard({
         <Disclosure title={COPY.disclosureTitle} testID="settings-alerts-disclosure">
           {COPY.disclosure.map((line) => (
             // One paragraph each: on the web a bare Text is inline and runs into the next.
+            <View key={line} style={styles.alertsLine}>
+              <Text style={text(14, 20, "ink-2")}>{line}</Text>
+            </View>
+          ))}
+        </Disclosure>
+      </View>
+    </Card>
+  );
+}
+
+/**
+ * Finding home: the household's switch for publishing its signed routes to FamilyFi's lookup service,
+ * where devices find a new address without pairing again, and what that service sees.
+ */
+export function RouteLookupCard({ enabled, mutate, disabled }: { enabled: boolean; mutate: Mutate; disabled?: boolean }) {
+  const ui = useUI();
+  const text = useText();
+  const COPY = ROUTE_LOOKUP_COPY;
+  return (
+    <Card title={COPY.title} testID="settings-route-lookup">
+      <View style={styles.alertsBody}>
+        <View style={styles.alertsRow}>
+          <View style={styles.grow}>
+            <Text style={[text(14, 21, "ink"), styles.bold]}>{COPY.switchLabel}</Text>
+            <Text style={text(14, 20, "muted")}>{COPY.description}</Text>
+          </View>
+          <ui.Toggle label={COPY.switchLabel} on={enabled} disabled={disabled} onToggle={() => void setRouteLookup(mutate, !enabled)} testID="settings-route-lookup-toggle" />
+        </View>
+        <Disclosure title={COPY.disclosureTitle} testID="settings-route-lookup-disclosure">
+          {COPY.disclosure.map((line) => (
             <View key={line} style={styles.alertsLine}>
               <Text style={text(14, 20, "ink-2")}>{line}</Text>
             </View>

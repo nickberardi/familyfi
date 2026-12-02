@@ -335,6 +335,8 @@ export type RemoteAccess = {
   loginUrl: string | null;
   /** For a published route the household runs: the evidence that it works. Null for FamilyFi's own tunnel or Off. */
   reachability: RouteReachability | null;
+  /** FamilyFi's home network route, on whatever is published; null with no home network address, absent from older servers. */
+  homeEndpointId?: string | null;
 };
 
 /** Evidence a route the household runs works, since it was last published or changed. */

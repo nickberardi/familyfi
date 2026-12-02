@@ -35,7 +35,9 @@ export const HOP_COPY = {
   note: "Two independently authenticated hops. Your device never talks to UniFi.",
   offlineTitle: "Can't reach FamilyFi",
   offlineBody: "FamilyFi isn't answering on any of this device's routes. The app is paused until it does, and keeps trying by itself.",
-  offlineQuick: "If FamilyFi restarted, its Quick tunnel address changed. Re-pair this device from Pair Device in FamilyFi on the web, then unpair here and scan the new code. For an address that stays the same, set up Cloudflare on your own domain.",
+  offlineQuick: "If FamilyFi restarted, after an automatic update for example, its Quick tunnel address changed. Re-pair this device from Pair Device in FamilyFi on the web, then unpair here and scan the new code. For an address that stays the same, set up Cloudflare on your own domain.",
+  /** The same, for a device that also holds the home route, which brings the new address on home Wi-Fi. */
+  offlineQuickHome: "If FamilyFi restarted, after an automatic update for example, its Quick tunnel address changed. Connect this device to home Wi-Fi to pick up the new one. If it still can't connect, re-pair this device from Pair Device in FamilyFi on the web. For an address that stays the same, set up Cloudflare on your own domain.",
   offlineQuickGuide: "Set up Cloudflare on your domain",
   retrying: "Trying again…",
   tryAgain: "Try again now",
@@ -44,14 +46,17 @@ export const HOP_COPY = {
 export type OfflineCopy = { body: string; guide: { label: string; url: string } | null };
 
 /**
- * What the offline screen says. A phone that holds only Quick tunnel routes can't follow a restart's
- * new address, since it refreshes its routes only over the ones it has, so it is told to pair again
- * and pointed at a permanent Cloudflare address.
+ * What the offline screen says. A phone whose only way in from outside is a Quick tunnel can't follow
+ * a restart's new address when its lookup found nothing either: with a home-network route it picks
+ * the address up on home Wi-Fi, without one it is told to pair again. Either way it is pointed at a
+ * permanent Cloudflare address.
  */
-export function offlineCopy(routes: readonly Pick<ConnectionRoute, "kind">[]): OfflineCopy {
-  const quickOnly = routes.length > 0 && routes.every((route) => route.kind === "quick");
+export function offlineCopy(routes: readonly Pick<ConnectionRoute, "kind" | "transport">[]): OfflineCopy {
+  const outside = routes.filter((route) => route.transport !== "lan");
+  const quickOnly = outside.length > 0 && outside.every((route) => route.kind === "quick");
   if (!quickOnly) return { body: HOP_COPY.offlineBody, guide: null };
-  return { body: `${HOP_COPY.offlineBody} ${HOP_COPY.offlineQuick}`, guide: { label: HOP_COPY.offlineQuickGuide, url: CLOUDFLARE_AUTOMATIC_GUIDE } };
+  const home = outside.length < routes.length;
+  return { body: `${HOP_COPY.offlineBody} ${home ? HOP_COPY.offlineQuickHome : HOP_COPY.offlineQuick}`, guide: { label: HOP_COPY.offlineQuickGuide, url: CLOUDFLARE_AUTOMATIC_GUIDE } };
 }
 
 export type Hop = {

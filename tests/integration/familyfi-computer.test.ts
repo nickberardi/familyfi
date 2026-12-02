@@ -5,7 +5,11 @@ import { GET as getDevices } from "@/app/api/v1/devices/route";
 import { PUT as assignDevice } from "@/app/api/v1/devices/[mac]/assignment/route";
 import { GET as getHousehold, PUT as putHousehold } from "@/app/api/v1/settings/household/route";
 import { TUNNEL_HEADER } from "@/lib/constants";
+import { setDatabaseDumpForTests } from "@/server/database-dump";
 import { prisma } from "@/server/db";
+import { exportHousehold, importHousehold } from "@/server/household-export";
+import { stopAutoUpdateForTests } from "@/server/updater";
+import { stopUpstreamProbeForTests } from "@/server/upstream/schedule";
 import { runReconcileOnce } from "@/server/reconciliation";
 import { saveUnifiConnection } from "@/server/unifi-settings";
 import { DEV_MOCK_API_KEY, DEV_MOCK_BASE_URL, getSharedDevMockClient, resetDevMockClientForTests } from "@/server/unifi/dev-mock";
@@ -99,6 +103,26 @@ describe("the computer FamilyFi runs on", () => {
     await prisma().device.update({ where: { mac: NAS }, data: { ip: "192.0.2.39" } });
     await devicesAt(auth, "192.0.2.39:7001");
     expect((await household()).familyfiMacSource).toBeNull();
+  });
+
+  it("isn't put back in a group by importing an export taken while it was in one", async () => {
+    const group = await createFamilyGroup("Servers");
+    await seedDevice({ mac: PI, groupId: group.id, assignment: AssignmentState.assigned });
+    await seedDevice({ mac: NAS, groupId: group.id, assignment: AssignmentState.assigned });
+    setDatabaseDumpForTests(async () => ({ data: Buffer.from("dump") }));
+    try {
+      const { archive } = await exportHousehold();
+      await prisma().device.update({ where: { mac: PI }, data: { groupId: null, assignment: AssignmentState.quarantined } });
+      await prisma().household.update({ where: { id: "default" }, data: { familyfiMac: PI, familyfiMacSource: "chosen" } });
+      const admin = await prisma().account.findUniqueOrThrow({ where: { username: "admin" } });
+      expect((await importHousehold("apply", archive, { accountId: admin.id })).summary).toBeTruthy();
+    } finally {
+      stopUpstreamProbeForTests();
+      stopAutoUpdateForTests();
+      setDatabaseDumpForTests(async () => ({ data: null, reason: "Integration tests do not run pg_dump." }));
+    }
+    expect(await prisma().device.findUniqueOrThrow({ where: { mac: PI } })).toMatchObject({ groupId: null });
+    expect(await prisma().device.findUniqueOrThrow({ where: { mac: NAS } })).toMatchObject({ groupId: group.id, assignment: AssignmentState.assigned });
   });
 
   it("stays out of groups", async () => {

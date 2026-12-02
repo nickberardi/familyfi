@@ -504,6 +504,11 @@ paths:
                 alertsRelay:
                   type: boolean
                   description: Turns phone alerts through the push relay on or off. Off drops alerts still waiting to be sent.
+                routeLookup:
+                  type: boolean
+                  description: |
+                    Turns finding this home through FamilyFi's lookup service on or off. Off removes the
+                    copy there and the manifest's `lookup`; on again gives the household a new lookup id.
                 askTimeoutMinutes:
                   type: integer
                   minimum: 5
@@ -3891,6 +3896,12 @@ components:
           description: >-
             Whether FamilyFi sends phone alerts through the project push relay. Off until an
             administrator turns it on. Servers before API 1.4.0 leave it out.
+        routeLookup:
+          type: boolean
+          description: >-
+            Whether FamilyFi publishes the household's signed routes to its lookup service, where a
+            paired phone finds a new address when every route it holds fails. On unless an
+            administrator turns it off. Servers before API 2.2.2 leave it out.
         askTimeoutMinutes:
           type: integer
           minimum: 5
@@ -4085,7 +4096,7 @@ components:
         status: { type: string, enum: ["off", signing-in, starting, running, error, unavailable] }
         url: { type: [string, "null"], format: uri, description: "Where phones reach home: the tunnel's current public address, or an `own` route's address." }
         error: { type: [string, "null"] }
-        endpointId: { type: [string, "null"], description: "The route remote access publishes — the only one enabled. Null while off, or before a tunnel's first route exists." }
+        endpointId: { type: [string, "null"], description: "The route remote access publishes — the only one enabled, but for the home route (`homeEndpointId`). Null while off, or before a tunnel's first route exists." }
         cloudflared: { type: [string, "null"], description: "cloudflared version on this server, or null when it is not installed." }
         hostname: { type: [string, "null"], description: "The hostname of the `domain` route, when one is set up — even while another route is published." }
         loginUrl: { type: [string, "null"], format: uri, description: "While status is signing-in, the Cloudflare link a person opens to authorize FamilyFi." }
@@ -4095,6 +4106,14 @@ components:
             Null while FamilyFi's own tunnel is published, or nothing is, and in the demo, whose route is the
             website itself.
           oneOf: [{ $ref: "#/components/schemas/RouteReachability" }, { type: "null" }]
+        homeEndpointId:
+          type: [string, "null"]
+          description: |
+            FamilyFi's own route on the home network: an `own` `lan` route pinned to FamilyFi's self-signed
+            certificate, at the home network address's host on the home port. It stays enabled whatever
+            remote access publishes, so a phone can pair at home with remote access off, and is not a
+            route the household saved or may change (409 `managed_route`). Null while no home network
+            address is saved. Servers before 2.2.2 leave it out.
     RouteReachability:
       type: object
       additionalProperties: false
@@ -4346,7 +4365,13 @@ components:
             paired device's session, and in the claim response, it also holds `edgeCredentials`:
             `[{ endpointId, version, clientId, clientSecret }]`, one per enabled route behind
             Cloudflare Access. Send `CF-Access-Client-Id` and `CF-Access-Client-Secret` to that route
-            only. A browser session never receives `edgeCredentials`.
+            only. A browser session never receives `edgeCredentials`. From API 2.2.2 it also holds
+            `sequence` (when it was signed, in milliseconds since the epoch, larger for every newer
+            manifest), `issuedAt`, and, while the household publishes to the lookup service,
+            `lookup`: the HTTPS address where a phone that can reach no route fetches
+            `{ manifest: { signedPayload, signature } }`, signed the same way, and keeps it only when
+            its `sequence` is larger than the one it holds. The looked-up copy leaves out
+            home-network routes and `edgeCredentials`.
         signature: { type: string, description: Base64url Ed25519 signature over signedPayload bytes. }
     PairedDevice:
       type: object

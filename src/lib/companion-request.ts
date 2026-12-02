@@ -119,6 +119,12 @@ export type CompanionConnection = {
    * often it lands: a device revoking itself, whose second arrival finds it already revoked.
    */
   failover?: boolean;
+  /**
+   * Called once when a request that may move between routes found none that answered: looks the
+   * household up (`lookupRoutes`) and says whether `routes` now holds newer ones, which the request
+   * then tries once.
+   */
+  lookUp?: () => Promise<boolean>;
 };
 
 export function createCompanionRequest(transport: Transport, connection: CompanionConnection): ApiRequest {
@@ -132,49 +138,62 @@ export function createCompanionRequest(transport: Transport, connection: Compani
 
     // Read once: a request that outlasts a change of network still reports the network it was ordered for.
     const network = connection.network?.() ?? null;
-    const ordered = orderRoutes(connection.routes(), connection.activeRouteId?.() ?? null, network);
-    for (const [index, route] of ordered.entries()) {
-      const headers: Record<string, string> = {
-        Accept: "application/json",
-        ...edgeHeaders(route, connection.edgeCredentials()),
-      };
-      if (token) headers.Authorization = `Bearer ${token}`;
-      if (init.body !== undefined) headers["Content-Type"] = "application/json";
-      let response;
-      try {
-        response = await transport({
-          url: `${route.url}${path}`,
-          method,
-          headers,
-          body: init.body === undefined ? undefined : JSON.stringify(init.body),
-          trustMode: route.trustMode,
-          pin: route.trustMode === "pinned" ? route.spkiSha256 : null,
-          timeoutMs: path === REFRESH_PATH ? REFRESH_TIMEOUT_MS : TIMEOUT_MS,
-          // Only where a next route could answer: a lone home route keeps the whole timeout.
-          ...(retryable && route.transport === "lan" && index < ordered.length - 1 ? { connectTimeoutMs: LAN_CONNECT_TIMEOUT_MS } : {}),
-        });
-      } catch (error) {
-        lastFailure = error;
-        if (retryable) continue;
-        throw error instanceof TransportError ? error : new TransportError(error);
-      }
+    const attempt = async (): Promise<{ body: T } | null> => {
+      const ordered = orderRoutes(connection.routes(), connection.activeRouteId?.() ?? null, network);
+      for (const [index, route] of ordered.entries()) {
+        const headers: Record<string, string> = {
+          Accept: "application/json",
+          ...edgeHeaders(route, connection.edgeCredentials()),
+        };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        if (init.body !== undefined) headers["Content-Type"] = "application/json";
+        let response;
+        try {
+          response = await transport({
+            url: `${route.url}${path}`,
+            method,
+            headers,
+            body: init.body === undefined ? undefined : JSON.stringify(init.body),
+            trustMode: route.trustMode,
+            pin: route.trustMode === "pinned" ? route.spkiSha256 : null,
+            timeoutMs: path === REFRESH_PATH ? REFRESH_TIMEOUT_MS : TIMEOUT_MS,
+            // Only where a next route could answer: a lone home route keeps the whole timeout.
+            ...(retryable && route.transport === "lan" && index < ordered.length - 1 ? { connectTimeoutMs: LAN_CONNECT_TIMEOUT_MS } : {}),
+          });
+        } catch (error) {
+          lastFailure = error;
+          if (retryable) continue;
+          throw error instanceof TransportError ? error : new TransportError(error);
+        }
 
-      let body: unknown = null;
-      try {
-        body = response.body ? JSON.parse(response.body) : null;
-      } catch {
-        body = response.body;
+        let body: unknown = null;
+        try {
+          body = response.body ? JSON.parse(response.body) : null;
+        } catch {
+          body = response.body;
+        }
+        if (isEdgeUnavailable({ status: response.status, location: header(response.headers, "location"), body })) {
+          lastFailure = new Error("Something in front of FamilyFi turned this route away.");
+          if (retryable) continue;
+          throw new TransportError(lastFailure);
+        }
+        connection.onRoute?.(route, network);
+        if (response.status < 200 || response.status >= 300) {
+          throw apiErrorOf(body, response.status);
+        }
+        return { body: body as T };
       }
-      if (isEdgeUnavailable({ status: response.status, location: header(response.headers, "location"), body })) {
-        lastFailure = new Error("Cloudflare Access turned this route away.");
-        if (retryable) continue;
-        throw new TransportError(lastFailure);
-      }
-      connection.onRoute?.(route, network);
-      if (response.status < 200 || response.status >= 300) {
-        throw apiErrorOf(body, response.status);
-      }
-      return body as T;
+      return null;
+    };
+
+    const answered = await attempt();
+    if (answered) return answered.body;
+    // No route answered. The household may have moved: look it up, and try its new routes once.
+    // Never for a refresh: one that reached FamilyFi but lost its answer must be retried within
+    // seconds, or its refresh token reads as reused (REFRESH_REUSE_GRACE_MS). The next request looks up.
+    if (retryable && path !== REFRESH_PATH && connection.lookUp && (await connection.lookUp().catch(() => false))) {
+      const again = await attempt();
+      if (again) return again.body;
     }
     throw lastFailure instanceof TransportError ? lastFailure : new TransportError(lastFailure);
   };

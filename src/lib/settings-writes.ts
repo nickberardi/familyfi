@@ -13,6 +13,11 @@ export function saveTimezone(mutate: Mutate, timezone: string) {
   return mutate((send) => send("/api/v1/settings/household", { method: "PUT", body: { timezone } }));
 }
 
+/** Turns finding this home through FamilyFi's lookup service on or off. */
+export function setRouteLookup(mutate: Mutate, routeLookup: boolean) {
+  return mutate((send) => send("/api/v1/settings/household", { method: "PUT", body: { routeLookup } }));
+}
+
 /** Turns phone alerts through the push relay on or off for the household. */
 export function setAlertsRelay(mutate: Mutate, alertsRelay: boolean) {
   return mutate((send) => send("/api/v1/settings/household", { method: "PUT", body: { alertsRelay } }));

@@ -29,6 +29,8 @@ import {
   type TunnelCredential,
 } from "./cloudflared";
 import { deleteTunnelDnsRecords } from "./cloudflare-dns";
+import { homeRoute, isHomeRoute } from "./home-route";
+import { lookupPublisher } from "../lookup";
 import { type Admission, atAssistantAddress, startPhoneGateway } from "./phone-gateway";
 import { NO_EVIDENCE, checkRoute, reachabilityOf, type RouteReachability } from "./route-check";
 import { currentHouseholdId } from "../household-context";
@@ -52,6 +54,8 @@ export type RemoteAccessState = {
   loginUrl: string | null;
   /** For a route the household runs, the evidence that it works; null for FamilyFi's own tunnel or Off. */
   reachability: RouteReachability | null;
+  /** FamilyFi's home network route (src/server/tunnel/home-route.ts), on beside whatever is published; null while there is none. */
+  homeEndpointId: string | null;
 };
 
 type Runtime = {
@@ -196,16 +200,28 @@ function storedCredential(route: ConnectionEndpoint): TunnelCredential | null {
 
 /**
  * Makes `endpointId` the one route Remote access publishes, and turns every other route
- * off. A route you run goes on straight away; a tunnel's route waits for its tunnel, so
+ * off but the home route. A route you run goes on straight away; a tunnel's route waits for its tunnel, so
  * phones are never handed an address nothing answers yet.
  */
 async function publish(db: Db, endpointId: string | null, enable: boolean) {
-  await db.household.update({ where: { id: currentHouseholdId() }, data: { remoteEndpointId: endpointId } });
+  const household = await db.household.update({ where: { id: currentHouseholdId() }, data: { remoteEndpointId: endpointId } });
+  // The home route stays on beside whatever is published (src/server/tunnel/home-route.ts).
+  const kept = [endpointId, household.homeEndpointId].filter((id): id is string => !!id);
   await db.connectionEndpoint.updateMany({
-    where: { householdId: currentHouseholdId(), ...(endpointId ? { id: { not: endpointId } } : {}) },
+    where: { householdId: currentHouseholdId(), ...(kept.length ? { id: { notIn: kept } } : {}) },
     data: { enabled: false },
   });
   if (endpointId) await db.connectionEndpoint.update({ where: { id: endpointId }, data: { enabled: enable } });
+}
+
+/**
+ * Runs `change` (which calls `publish`) in one transaction, then wakes the lookup publisher once it has
+ * committed, so the copy phones find (src/server/lookup.ts) is read from the routes just saved.
+ */
+async function publishing<T>(change: (db: Db) => Promise<T>): Promise<T> {
+  const result = await prisma().$transaction(change);
+  lookupPublisher().wake();
+  return result;
 }
 
 /**
@@ -213,7 +229,7 @@ async function publish(db: Db, endpointId: string | null, enable: boolean) {
  * whether it ran: a choice changed while the tunnel came up publishes nothing.
  */
 async function adoptWhileWanted(kind: typeof RouteKind.quick | typeof RouteKind.domain, save: (db: Db) => Promise<void>): Promise<boolean> {
-  return prisma().$transaction(async (db) => {
+  return publishing(async (db) => {
     if (runtime.wanted !== kind) return false;
     await save(db);
     return true;
@@ -222,8 +238,9 @@ async function adoptWhileWanted(kind: typeof RouteKind.quick | typeof RouteKind.
 
 /**
  * Points the quick-tunnel route at the tunnel's current address and turns it on, keeping
- * its id rather than adding a route. Phones paired through the old address can't reach this
- * one and must pair again. The first quick tunnel creates the route and publishes it.
+ * its id rather than adding a route. Phones paired through the old address find this one through
+ * the lookup service (src/server/lookup.ts) or on home Wi-Fi. The first quick tunnel creates the route
+ * and publishes it.
  */
 function adoptQuickUrl(url: string) {
   return adoptWhileWanted(RouteKind.quick, async (db) => {
@@ -607,6 +624,7 @@ export async function remoteAccessState(): Promise<RemoteAccessState> {
     loginUrl,
     // The demo's route is the website every visitor is using, and nothing there can record or check it.
     reachability: own && !demoModeEnabled() ? reachabilityOf(route) : null,
+    homeEndpointId: (await homeRoute())?.id ?? null,
   };
 }
 
@@ -637,6 +655,7 @@ async function namedTarget(change: Extract<RemoteAccessChange, { mode: "named" }
     const route = await prisma().connectionEndpoint.findUnique({ where: { id: change.endpointId } });
     if (!route || route.householdId !== currentHouseholdId()) throw new RemoteAccessError("That route doesn't exist.");
     if (route.kind !== RouteKind.own) throw new RemoteAccessError("That route belongs to FamilyFi's own tunnel. Choose Quick tunnel or Cloudflare Automatic instead.");
+    if (await isHomeRoute(route.id)) throw new RemoteAccessError("That is FamilyFi's home network route, which phones use at home whatever Remote access publishes.");
     return { own: route } as const;
   }
   const domain = await routeOfKind(RouteKind.domain);
@@ -672,7 +691,7 @@ export async function setRemoteAccess(change: RemoteAccessChange) {
   if (change.mode === "off") {
     await stopTunnel();
     const domain = change.forget ? await routeOfKind(RouteKind.domain) : null;
-    await prisma().$transaction(async (db) => {
+    await publishing(async (db) => {
       await publish(db, null, false);
       // The credential lives on the domain route, so forgetting the domain deletes it with the route.
       if (change.forget) await db.connectionEndpoint.deleteMany({ where: { householdId: currentHouseholdId(), kind: RouteKind.domain } });
@@ -684,7 +703,7 @@ export async function setRemoteAccess(change: RemoteAccessChange) {
   if (change.mode === "quick") {
     runtime.wanted = RouteKind.quick;
     const current = await routeOfKind(RouteKind.quick);
-    await prisma().$transaction((db) => publish(db, current?.id ?? null, false));
+    await publishing((db) => publish(db, current?.id ?? null, false));
     await launch();
     return;
   }
@@ -693,7 +712,7 @@ export async function setRemoteAccess(change: RemoteAccessChange) {
   // before it was published again says nothing about it now.
   if (target?.own) {
     await stopTunnel();
-    await prisma().$transaction(async (db) => {
+    await publishing(async (db) => {
       await publish(db, target.own.id, true);
       await db.connectionEndpoint.update({ where: { id: target.own.id }, data: NO_EVIDENCE });
     });
@@ -704,14 +723,14 @@ export async function setRemoteAccess(change: RemoteAccessChange) {
 
   if (target?.domain) {
     runtime.wanted = RouteKind.domain;
-    await prisma().$transaction((db) => publish(db, target.domain.id, false));
+    await publishing((db) => publish(db, target.domain.id, false));
     await launch();
     return;
   }
 
   // New hostname: stop publishing whatever ran before, then set up in the background while the page polls.
   const before = await publishedRoute();
-  await prisma().$transaction((db) => publish(db, null, false));
+  await publishing((db) => publish(db, null, false));
   runtime.wanted = RouteKind.domain;
   const setup = new AbortController();
   runtime.setup = setup;
@@ -721,7 +740,7 @@ export async function setRemoteAccess(change: RemoteAccessChange) {
       if (setup.signal.aborted || runtime.setup !== setup) return;
       runtime.setup = null;
       const route = await routeOfKind(RouteKind.domain);
-      if (route) await prisma().$transaction((db) => publish(db, route.id, false));
+      if (route) await publishing((db) => publish(db, route.id, false));
       await launch();
       if (warning) runtime.error = [runtime.error, warning].filter(Boolean).join(" ");
     })
@@ -732,7 +751,7 @@ export async function setRemoteAccess(change: RemoteAccessChange) {
       const message = error instanceof Error ? error.message : String(error);
       // A failed hostname change leaves the domain that was running untouched: run it again.
       if (before?.kind === RouteKind.domain && readCredential(await routeOfKind(RouteKind.domain))) {
-        await prisma().$transaction((db) => publish(db, before.id, false));
+        await publishing((db) => publish(db, before.id, false));
         await launch();
         runtime.error = [message, runtime.error].filter(Boolean).join(" ");
         return;

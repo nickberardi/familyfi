@@ -129,14 +129,18 @@ with it ([API](api.md#familyfi-mes-watch)).
 
 Remote routes reach the [phone-only gateway](../src/server/tunnel/phone-gateway.ts), which forwards
 only API traffic, strips cookies and stamps tunnel provenance. The ordinary web UI is not exposed
-through this path. A route the household runs behind Cloudflare Access may also name an assistant
+through this path. The home port ([`src/server/tunnel/home-route.ts`](../src/server/tunnel/home-route.ts), `FAMILYFI_HOME_PORT`)
+serves the same gateway over HTTPS on the home network, with a self-signed certificate phones trust by
+its pin; its route, `Household.homeEndpointId`, stays on whatever Remote access publishes, so phones
+pair with Remote access Off and pick up a new address on home Wi-Fi. Calls through it are marked as
+remote like any tunnel's. A route the household runs behind Cloudflare Access may also name an assistant
 address, a second hostname on the same tunnel behind its own Cloudflare Access application with Managed OAuth:
 there the gateway passes only the MCP address, and Cloudflare's JWT, checked against the team's keys
 and the application's AUD tag, is the assistant's sign-in; each Cloudflare identity is linked once to
 the rules-only or read-only agent it connects with ([API](api.md#behind-cloudflare-access)). [API connection guidance](api.md#companion-connection-and-https) explains identity,
 signed manifests, pins and revocation. Evidence lives in the
 [connection tests](../tests/integration/connection-api.test.ts),
-[remote access tests](../tests/integration/remote-access.test.ts) and authorization matrix.
+[remote access tests](../tests/integration/remote-access.test.ts), [home route tests](../tests/integration/home-route.test.ts) and authorization matrix.
 
 ### Saved, applied and observed
 

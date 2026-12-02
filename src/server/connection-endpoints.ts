@@ -9,6 +9,8 @@ import { EdgeAuthError, edgeTokenUpdate } from "./edge-auth";
 import { assistantAddress } from "./assistant-access";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
+import { lookupPublisher } from "./lookup";
+import { isHomeRoute, syncHomeRoute } from "./tunnel/home-route";
 import { forgetRouteReached } from "./tunnel/remote-access";
 import { NO_EVIDENCE, checkRoute } from "./tunnel/route-check";
 import { currentHouseholdId } from "./household-context";
@@ -19,6 +21,13 @@ import { currentHouseholdId } from "./household-context";
  */
 
 const MANAGED = "This route follows FamilyFi's own tunnel. Change it from Remote access instead.";
+const HOME_MANAGED = "This is FamilyFi's home network route. It follows the home network address; change that instead.";
+
+/** Refuses a change to a route FamilyFi keeps itself: its own tunnel's, or the home route. */
+async function refuseManaged(route: Parameters<typeof isManagedRoute>[0] & { id: string }, tunnelMessage = MANAGED) {
+  if (isManagedRoute(route)) throw new ApiError(409, "managed_route", tunnelMessage);
+  if (await isHomeRoute(route.id)) throw new ApiError(409, "managed_route", HOME_MANAGED);
+}
 
 type Edge = { edgeAuth?: EdgeAuth; serviceToken?: { clientId: string; clientSecret: string } };
 
@@ -97,6 +106,8 @@ export async function setHomeUrl(raw: string | null): Promise<string | null> {
   const url = blank ? null : homeOrigin(raw!);
   if (!blank && !url) throw new ApiError(400, "invalid_home_url", "Use an http or https address with no path, such as http://192.168.1.10:7001.");
   const household = await prisma().household.update({ where: { id: currentHouseholdId() }, data: { homeUrl: url } });
+  // The home route follows the address, so phones at home reach FamilyFi there.
+  await syncHomeRoute();
   return household.homeUrl;
 }
 
@@ -117,6 +128,7 @@ export async function createEndpoint(
   try {
     // Routes created here are always the household's own; FamilyFi's tunnel routes come from Remote access.
     const endpoint = await prisma().connectionEndpoint.create({ data: { ...route, ...edge.data, url, kind: RouteKind.own } });
+    lookupPublisher().wake();
     return publicEndpoint(endpoint);
   } catch (error) {
     return endpointExists(error);
@@ -129,7 +141,7 @@ export async function updateEndpoint(
 ) {
   const current = await prisma().connectionEndpoint.findUnique({ where: { id } });
   if (!current) throw endpointNotFound();
-  if (isManagedRoute(current)) throw new ApiError(409, "managed_route", MANAGED);
+  await refuseManaged(current);
   const { edgeAuth, serviceToken, ...changes } = input;
   const trustMode = changes.trustMode ?? current.trustMode;
   const transport = changes.transport ?? current.transport;
@@ -144,6 +156,8 @@ export async function updateEndpoint(
       return db.connectionEndpoint.update({ where: { id }, data: { ...changes, ...edge.data, url, transport, trustMode, spkiSha256, ...NO_EVIDENCE } });
     });
     forgetRouteReached();
+    // The published route's address or trust may have changed.
+    lookupPublisher().wake();
     return publicEndpoint(endpoint);
   } catch (error) {
     return endpointExists(error);
@@ -153,7 +167,7 @@ export async function updateEndpoint(
 export async function deleteEndpoint(id: string) {
   const current = await prisma().connectionEndpoint.findUnique({ where: { id } });
   if (!current) throw endpointNotFound();
-  if (isManagedRoute(current)) throw new ApiError(409, "managed_route", MANAGED);
+  await refuseManaged(current);
   if (await hasPendingPairing(id)) {
     throw new ApiError(409, "endpoint_in_use", "A pairing code for this route is still active. Cancel it or wait for it to expire.");
   }
@@ -164,13 +178,14 @@ export async function deleteEndpoint(id: string) {
   });
   if (!deleted.count) throw endpointNotFound();
   forgetRouteReached();
+  lookupPublisher().wake();
 }
 
 /** Asks a route the household runs for this household's identity, from home, and keeps what it found. */
 export async function checkEndpoint(id: string) {
   const route = await prisma().connectionEndpoint.findUnique({ where: { id } });
   if (!route) throw endpointNotFound();
-  if (isManagedRoute(route)) throw new ApiError(409, "managed_route", "This route follows FamilyFi's own tunnel, which reports its own status.");
+  await refuseManaged(route, "This route follows FamilyFi's own tunnel, which reports its own status.");
   const reachability = await checkRoute(id);
   if (!reachability) throw endpointNotFound();
   return reachability;

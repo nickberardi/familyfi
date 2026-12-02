@@ -24,15 +24,16 @@ describe("connection hops", () => {
   });
 
   it("tells a phone holding only Quick tunnel routes to pair again, and how to get a permanent address", () => {
-    const quick = { kind: "quick" } as const;
+    const quick = { kind: "quick", transport: "cloudflare" } as const;
     const plain = { body: HOP_COPY.offlineBody, guide: null };
-    expect(offlineCopy([quick])).toEqual({
-      body: `${HOP_COPY.offlineBody} ${HOP_COPY.offlineQuick}`,
-      guide: { label: "Set up Cloudflare on your domain", url: "https://github.com/nickberardi/familyfi/wiki/Remote-access-Cloudflare-Automatic" },
-    });
-    expect(offlineCopy([quick, { kind: "own" }])).toEqual(plain);
-    expect(offlineCopy([{ kind: "domain" }])).toEqual(plain);
+    const guide = { label: "Set up Cloudflare on your domain", url: "https://github.com/nickberardi/familyfi/wiki/Remote-access-Cloudflare-Automatic" };
+    expect(offlineCopy([quick])).toEqual({ body: `${HOP_COPY.offlineBody} ${HOP_COPY.offlineQuick}`, guide });
+    expect(offlineCopy([quick, { kind: "own", transport: "tailscale" }])).toEqual(plain);
+    expect(offlineCopy([{ kind: "domain", transport: "cloudflare" }])).toEqual(plain);
     expect(offlineCopy([])).toEqual(plain);
+    // Only a home route besides: home Wi-Fi brings the new address.
+    expect(offlineCopy([quick, { kind: "own", transport: "lan" }])).toEqual({ body: `${HOP_COPY.offlineBody} ${HOP_COPY.offlineQuickHome}`, guide });
+    expect(offlineCopy([{ kind: "own", transport: "lan" }])).toEqual(plain);
   });
 
   it("reports this phone's hop as measured", () => {

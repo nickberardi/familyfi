@@ -1,10 +1,13 @@
-import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { createHash, createPrivateKey, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
+import { isPrivateOrigin } from "@/lib/connection-routes";
 import { isServerOrigin } from "@/lib/pairing-code";
-import { AccountKind, AssistantMode, ConnectionTransport, ConnectionTrustMode, EdgeAuth, RouteKind, type Session } from "@prisma/client";
+import { AccountKind, AssistantMode, ConnectionTransport, ConnectionTrustMode, EdgeAuth, RouteKind, type Household, type Session } from "@prisma/client";
 import { decryptSecret, encryptSecret, randomToken } from "./crypto";
 import { prisma } from "./db";
 import { isFullApp } from "./device-scope";
 import { edgeCredentials, recordDelivered } from "./edge-auth";
+import { demoModeEnabled } from "./env";
+import { lookupAddress } from "./lookup-address";
 import { currentHouseholdId } from "./household-context";
 
 const SPKI_SHA256 = /^[A-Za-z0-9_-]{43}$/;
@@ -24,7 +27,7 @@ export async function ensureConnectionIdentity() {
   await prisma().household.upsert({ where: { id: currentHouseholdId() }, update: {}, create: { id: currentHouseholdId() } });
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
   if (household.instanceId && household.instancePublicKey && household.instancePrivateKeyCiphertext && household.instancePrivateKeyIv && household.instancePrivateKeyAuthTag) {
-    return household;
+    return household.routeLookupEnabled && !household.lookupId ? ensureLookupId() : household;
   }
   const keys = generateKeyPairSync("ed25519");
   const publicKey = JSON.stringify(keys.publicKey.export({ format: "jwk" }));
@@ -38,8 +41,33 @@ export async function ensureConnectionIdentity() {
       instancePrivateKeyCiphertext: new Uint8Array(secret.ciphertext),
       instancePrivateKeyIv: new Uint8Array(secret.iv),
       instancePrivateKeyAuthTag: new Uint8Array(secret.authTag),
+      ...(household.routeLookupEnabled && !household.lookupId ? { lookupId: newLookupId() } : {}),
     },
   });
+}
+
+/** 128 random bits: only the household and its paired phones know it, so nobody can claim it first. */
+function newLookupId(): string {
+  return randomToken(16);
+}
+
+/** Gives the household a lookup id, once, whichever process gets there first. */
+async function ensureLookupId() {
+  await prisma().household.updateMany({ where: { id: currentHouseholdId(), lookupId: null, routeLookupEnabled: true }, data: { lookupId: newLookupId() } });
+  return prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
+}
+
+/** The household's signing key: what makes a manifest, or a request to the lookup service, its own. */
+export function householdSigningKey(household: Pick<Household, "instancePrivateKeyCiphertext" | "instancePrivateKeyIv" | "instancePrivateKeyAuthTag">): KeyObject {
+  const privateJwk = JSON.parse(decryptSecret({
+    ciphertext: Buffer.from(household.instancePrivateKeyCiphertext!), iv: Buffer.from(household.instancePrivateKeyIv!), authTag: Buffer.from(household.instancePrivateKeyAuthTag!),
+  }));
+  return createPrivateKey({ key: privateJwk, format: "jwk" });
+}
+
+/** Where paired phones look this household up, or null while it is not published there. */
+export function householdLookup(household: Pick<Household, "lookupId" | "routeLookupEnabled">): string | null {
+  return household.routeLookupEnabled && household.lookupId && !demoModeEnabled() ? lookupAddress(household.lookupId) : null;
 }
 
 export function instanceFingerprint(publicKey: string): string {
@@ -68,27 +96,39 @@ export function isManagedRoute(endpoint: { kind: RouteKind }): boolean {
 
 /**
  * The routes phones may use, signed with the household key. A paired device (`deviceId`) also gets
- * the service tokens of the routes behind Cloudflare Access — never a browser session.
+ * the service tokens of the routes behind Cloudflare Access — never a browser session. The copy for
+ * the lookup service (`published`) carries the route Remote access publishes, whatever its transport
+ * (My domain's is `lan`) unless its address is private, and leaves out the home route and every other
+ * home-network route, so the household's own addresses never leave home. Every copy carries `sequence`, the time it was signed in milliseconds, so a phone
+ * never trades the routes it holds for an older list, and `lookup`, where phones find newer ones.
  */
-export async function signedEndpointManifest(options: { deviceId?: string | null } = {}) {
+export async function signedEndpointManifest(options: { deviceId?: string | null; published?: boolean } = {}) {
   const household = await ensureConnectionIdentity();
-  const endpoints = await prisma().connectionEndpoint.findMany({ where: { householdId: household.id, enabled: true }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }] });
+  const rows = await prisma().connectionEndpoint.findMany({ where: { householdId: household.id, enabled: true }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }] });
+  const endpoints = options.published
+    ? rows.filter(
+        (row) =>
+          row.id !== household.homeEndpointId &&
+          (row.transport !== ConnectionTransport.lan || (row.id === household.remoteEndpointId && !isPrivateOrigin(row.url))),
+      )
+    : rows;
   const credentials = options.deviceId ? edgeCredentials(endpoints) : [];
+  const issued = new Date();
+  const lookup = householdLookup(household);
   const payload = JSON.stringify({
     instanceId: household.instanceId,
     endpoints: endpoints.map(publicEndpoint),
     ...(options.deviceId ? { edgeCredentials: credentials } : {}),
+    sequence: issued.getTime(),
+    issuedAt: issued.toISOString(),
+    ...(lookup ? { lookup } : {}),
   });
-  const privateJwk = JSON.parse(decryptSecret({
-    ciphertext: Buffer.from(household.instancePrivateKeyCiphertext!), iv: Buffer.from(household.instancePrivateKeyIv!), authTag: Buffer.from(household.instancePrivateKeyAuthTag!),
-  }));
-  const { createPrivateKey } = await import("node:crypto");
   if (options.deviceId) await recordDelivered(options.deviceId, credentials);
   return {
     instanceId: household.instanceId!,
     endpoints: endpoints.map(publicEndpoint),
     signedPayload: Buffer.from(payload).toString("base64url"),
-    signature: sign(null, Buffer.from(payload), createPrivateKey({ key: privateJwk, format: "jwk" })).toString("base64url"),
+    signature: sign(null, Buffer.from(payload), householdSigningKey(household)).toString("base64url"),
   };
 }
 

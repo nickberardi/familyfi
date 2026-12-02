@@ -127,8 +127,13 @@ object FFTrust {
     return mapOf("CF-Access-Client-Id" to credential.clientId, "CF-Access-Client-Secret" to credential.clientSecret)
   }
 
-  /** `isEdgeUnavailable`: Cloudflare Access answered, not FamilyFi. The route is unavailable: try the next. */
+  /** Statuses an edge (Cloudflare, a proxy) gives when it can't reach FamilyFi (familyfi `EDGE_ORIGIN_DOWN`). */
+  private val EDGE_ORIGIN_DOWN = setOf(502, 503, 504, 530)
+
+  /** `isEdgeUnavailable`: Cloudflare Access or an edge that can't reach FamilyFi answered, not FamilyFi. The route is unavailable: try the next. */
   fun isEdgeUnavailable(status: Int, location: String?, body: String): Boolean {
+    // The edge could not reach FamilyFi (a quick tunnel that moved, an origin that is down): try the next route.
+    if (status in EDGE_ORIGIN_DOWN) return errorCode(body) == null
     if (status in 300 until 400) {
       return location?.let { runCatching { URI(it).host?.endsWith(".cloudflareaccess.com") }.getOrNull() } ?: false
     }

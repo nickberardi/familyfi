@@ -13,6 +13,8 @@ const Body = z
     displayName: z.string().trim().min(1).max(80).optional(),
     quarantineEnforced: z.boolean().optional(),
     alertsRelay: z.boolean().optional(),
+    /** Whether devices may find this home through FamilyFi's lookup service. */
+    routeLookup: z.boolean().optional(),
     /** How long a child's ask waits for an answer, 5 minutes to a day. */
     askTimeoutMinutes: z.number().int().min(5).max(1440).optional(),
     /** How long after a Not now a child can ask again, up to a day. */
@@ -32,7 +34,7 @@ const Body = z
     (value) => Object.values(value).some((field) => field !== undefined),
     {
       message:
-        "timezone, displayName, quarantineEnforced, alertsRelay, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area or familyfiComputer is required.",
+        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area or familyfiComputer is required.",
     },
   );
 
@@ -53,7 +55,7 @@ export async function PUT(request: Request) {
       const parsed = await readBody(
         request,
         Body,
-        "timezone, displayName, quarantineEnforced, alertsRelay, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area or familyfiComputer is required.",
+        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area or familyfiComputer is required.",
       );
       if (!parsed.ok) return parsed.response;
       return Response.json(await updateHouseholdSettings(parsed.data));

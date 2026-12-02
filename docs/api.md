@@ -141,6 +141,11 @@ Found rather than chosen, it leaves the group it was in, and `familyfiComputer.n
 group until Devices' note is read. A rule on a whole network can't leave one device out, so it still
 covers this computer; Checkup's `familyfi_computer` note names each such rule.
 
+Behind a reverse proxy on another computer, the address FamilyFi is opened at is the proxy's, so
+`address` finds the proxy; set `FAMILYFI_HOST_MAC`, or choose the computer on Devices. A household
+export doesn't carry the computer or its choice, since a new install may run elsewhere; importing
+one never puts the computer FamilyFi knows back in a group.
+
 ## Companion connection and HTTPS
 
 The household administrator owns connection routes. Each route is a HTTPS origin with a
@@ -179,7 +184,46 @@ as that route being unavailable and fails over; it never signs out over one. A p
 replacement entirely is turned away until it is paired again.
 
 Remote access publishes one route at a time: `PUT /api/v1/connection/tunnel` turns the chosen route
-on and every other route off, so the signed manifest carries exactly that route (or none while off).
+on and every other route off, so the signed manifest carries that route (or none while off). Once
+In-home access has an address, the manifest also carries the **home route**: an `own` `lan` `pinned`
+route at `https://<In-home access host>:7003` (`FAMILYFI_HOME_PORT`), FamilyFi's phone-only gateway
+with a self-signed certificate that never expires. `GET /connection/tunnel` names it as
+`homeEndpointId`. Remote access leaves it on, the endpoint writes refuse it (409 `managed_route`),
+and phones pair over it while nothing else is published. Like any route, it is marked as
+coming through a tunnel.
+
+### Finding a household that moved
+
+From API 2.2.2, every signed payload carries `sequence` (when it was signed, in milliseconds;
+larger for every newer manifest) and `issuedAt`. While the household publishes to the lookup service
+(`routeLookup` in `/settings/household`, on by default), it also carries `lookup`, an HTTPS address
+such as `https://tunnel.getfamilyfi.com/v1/h/<lookupId>`. The lookup id is 128 random bits, unrelated
+to the instance id or key fingerprint, which `/connection/identity` serves to anyone.
+
+FamilyFi publishes there (`src/server/lookup.ts`) when the published route changes and once a day:
+
+```
+PUT /v1/h/<lookupId>
+X-FamilyFi-Timestamp: 2026-12-01T18:04:11.000Z
+X-FamilyFi-Signature: <Ed25519, household key, over "PUT\n/v1/h/<lookupId>\n<timestamp>\n<base64url SHA-256 of body>">
+{ "instanceId": "ff_…", "publicKey": { "kty": "OKP", "crv": "Ed25519", "x": "…" }, "sequence": 1764612251000,
+  "manifest": { "signedPayload": "<base64url>", "signature": "<base64url>" } }
+```
+
+The published manifest is the anonymous one, without home-network routes or `edgeCredentials`. It carries the route Remote access publishes, a My domain route (`transport: lan`) too, unless its address is private (a home-network IP or a `.local` or `.home.arpa` name); the home route and other `lan` routes stay home. A phone verifies it with `edgeCredentials` absent and keeps the Access tokens it holds.
+Turning `routeLookup` off sends a `DELETE` signed the same way over an empty body, and forgets the
+lookup id. Turning it on again makes a new one. The service binds each id to the first key that
+publishes under it, and refuses a sequence no larger than the one it holds. Its side is in the
+getfamilyfi.com repository, `lookup/`.
+
+A phone that reaches none of its routes for a request that may move between routes (a read, or
+a sign-in or sign-out; never a refresh, which must be retried within seconds) asks `GET <lookup>`, with no bearer and no Access token, at most
+once a minute (`lookupRoutes` in `src/lib/companion-pairing.ts`). The answer is
+`{ manifest: { signedPayload, signature } }`. The phone keeps it only if the key saved at pairing
+signed it, it names the same `instanceId`, and its `sequence` is larger than the one the phone holds.
+It keeps its own home-network routes and Access tokens beside the new routes, then tries the request
+once more. A phone always keeps the largest `sequence` it has verified, from a refresh or a lookup,
+so the lookup service can't hand it back a list the household has since replaced.
 
 `system` routes use ordinary iOS hostname and certificate-chain validation. Use them for a
 valid LAN certificate, VPN, public reverse proxy, Tailscale Serve, or Cloudflare. A `pinned`

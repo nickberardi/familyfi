@@ -253,7 +253,7 @@ export function RemoteAccessSummary({ tunnel, published }: { tunnel: RemoteAcces
             ) : null}
           </View>
         ) : (
-          <Text style={text(14, 21, "muted")}>{COPY.remoteOff}</Text>
+          <Text style={text(14, 21, "muted")}>{tunnel?.homeEndpointId ? COPY.pairAtHome : COPY.remoteOff}</Text>
         )}
         <Text style={text(14, 21, "muted")}>{COPY.remoteOnWeb}</Text>
       </View>

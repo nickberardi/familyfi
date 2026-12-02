@@ -29,6 +29,7 @@ import {
   pairingChildGroups,
   pairingExpired,
   pairingSheetCopy,
+  quickTunnelNote,
   phoneLines,
   publishedRoute,
   removeAllConfirm,
@@ -195,6 +196,14 @@ describe("pair device", () => {
     expect(sent).toEqual([["/api/v1/paired/invites", { clientType: "app", endpointId: "r1", displayName: "iPhone" }]]);
   });
 
+  it("says how devices find a Quick tunnel's new address, and when they must pair again", () => {
+    expect(quickTunnelNote({ routeLookup: true, home: true })).toContain("Devices find the new one through FamilyFi's lookup service or on home Wi-Fi.");
+    expect(quickTunnelNote({ routeLookup: undefined, home: false })).toContain("Devices find the new one through FamilyFi's lookup service.");
+    expect(quickTunnelNote({ routeLookup: false, home: true })).toContain("so devices find the new one. Until then they pick it up on home Wi-Fi.");
+    expect(quickTunnelNote({ routeLookup: false, home: false })).toContain("Until then they must be paired again after a restart.");
+    expect(quickTunnelNote({ routeLookup: false, home: false })).not.toContain(";");
+  });
+
   it("titles each step of the pairing sheet", () => {
     expect(pairingSheetCopy().name.title).toBe("Pair a device");
     expect(pairingSheetCopy({ replacing: { displayName: "Old phone" } }).name.title).toBe("Re-pair Old phone");
@@ -205,6 +214,12 @@ describe("pair device", () => {
     expect(pairingSheetCopy().name.sub).toBe("Makes a single-use code that pairs one device and signs it in as the adult you choose. It expires in five minutes.");
     expect(pairingSheetCopy({ claimed: true, claimedName: "New phone" }).code).toEqual({ title: "Device paired", sub: "New phone is paired and signed in." });
     expect(pairingSheetCopy({ claimed: true, replacing: { displayName: "Old" } }).code.sub).toBe("The device is paired and signed in; its old entry is gone.");
+  });
+
+  it("says a device pairing over the home route must be on home Wi-Fi", () => {
+    expect(pairingSheetCopy({ home: true }).routeNote).toBe("The device must be on home Wi-Fi while it pairs. Turn on Remote access so it reaches home from anywhere.");
+    expect(pairingSheetCopy({ home: true, child: true }).routeNote).toMatch(/^The phone must be on home Wi-Fi/);
+    expect(pairingSheetCopy().routeNote).toBe("The device must reach this address while it pairs. Change it under Remote access.");
   });
 
   it("speaks of any phone, not only an iPhone, since the app runs on Android too", () => {

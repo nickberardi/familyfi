@@ -34,6 +34,7 @@ import { prisma } from "./db";
 import { enqueueChange } from "./changes";
 import { ApiError, jsonError } from "./http";
 import { rescheduleAutoUpdate } from "./updater";
+import { lookupPublisher } from "./lookup";
 import { rescheduleUpstreamProbe } from "./upstream/schedule";
 import { NO_EVIDENCE } from "./tunnel/route-check";
 import { compareSemver, parseSemver } from "./update-check";
@@ -367,7 +368,8 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       enabled: category.enabled,
       domains: category.domains.map((domain) => ({ domain: domain.domain, source: domain.source, removed: domain.removedAt !== null })),
     })),
-    endpoints: endpoints.map((endpoint) => ({
+    // The home route is this install's own, with this install's certificate: it never moves to another.
+    endpoints: endpoints.filter((endpoint) => endpoint.id !== household.homeEndpointId).map((endpoint) => ({
       url: endpoint.url,
       kind: endpoint.kind,
       transport: endpoint.transport,
@@ -777,8 +779,10 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       }
 
       await tx.device.updateMany({ data: { groupId: null, assignment: AssignmentState.quarantined } });
+      // The computer FamilyFi runs on stays out of groups, whatever the export says.
+      const { familyfiMac } = await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() }, select: { familyfiMac: true } });
       for (const device of config.devices) {
-        const assigned = device.groupId !== null && device.assignment === AssignmentState.assigned;
+        const assigned = device.groupId !== null && device.assignment === AssignmentState.assigned && device.mac !== familyfiMac;
         const data = { groupId: assigned ? device.groupId : null, assignment: assigned ? AssignmentState.assigned : AssignmentState.quarantined };
         await tx.device.upsert({
           where: { mac: device.mac },
@@ -843,8 +847,10 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       await importCategories(tx, config.categories, now);
 
       const byUrl = new Map(endpoints.map((endpoint) => [endpoint.url, endpoint]));
+      // The home route's address stays this install's home route (src/server/tunnel/home-route.ts).
+      const home = household.homeEndpointId ? await tx.connectionEndpoint.findUnique({ where: { id: household.homeEndpointId }, select: { url: true } }) : null;
       // An address FamilyFi's own tunnel uses here stays that tunnel's; the export's route is left out.
-      for (const endpoint of config.endpoints.filter((candidate) => imports(candidate, byUrl.get(candidate.url)))) {
+      for (const endpoint of config.endpoints.filter((candidate) => candidate.url !== home?.url && imports(candidate, byUrl.get(candidate.url)))) {
         const existing = byUrl.get(endpoint.url);
         const missingToken = needsToken(endpoint, existing);
         const { assistant: _assistant, ...route } = endpoint;
@@ -961,6 +967,8 @@ export async function importHousehold(mode: "preview" | "apply", upload: Buffer,
     const change = await enqueueChange("import");
     rescheduleUpstreamProbe();
     rescheduleAutoUpdate();
+    // The import may have brought routes the lookup service's copy should carry (src/server/lookup.ts).
+    lookupPublisher().wake();
     return { summary, change };
   } catch (error) {
     if (error instanceof HouseholdImportError) throw new ApiError(error.code === "export_too_new" ? 409 : 400, error.code, error.message);

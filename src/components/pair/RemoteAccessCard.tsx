@@ -20,7 +20,7 @@ import {
   transportLabel,
   type RemoteChoice,
 } from "@/lib/connection-routes";
-import { pairedHereLabel, PAIR_COPY } from "@/lib/pair-device";
+import { pairedHereLabel, PAIR_COPY, quickTunnelNote } from "@/lib/pair-device";
 import type { ConnectionRoute, PairedPhone, RemoteAccess, RouteReachability } from "@/lib/types";
 import { Icon } from "@/components/ui/Icon";
 import { Segmented } from "@/components/ui/Segmented";
@@ -60,6 +60,7 @@ export function RemoteAccessCard({
   pairedThrough,
   onTunnel,
   onChange,
+  routeLookup,
 }: {
   tunnel: RemoteAccess | null;
   routes: ConnectionRoute[] | null;
@@ -70,6 +71,8 @@ export function RemoteAccessCard({
   onTunnel: (tunnel: RemoteAccess) => void;
   /** Reloads the tunnel state and the routes after a change. */
   onChange: () => Promise<void>;
+  /** Settings › Household › Finding home; unknown (undefined) on a server before it. */
+  routeLookup?: boolean;
 }) {
   const [choice, setChoice] = useState<RemoteChoice>("off");
   /** The saved route open in its form, if any. */
@@ -270,7 +273,7 @@ export function RemoteAccessCard({
           ]}
         />
 
-        {choice === "off" ? <p className="text-[var(--ff-muted)]">{PAIR_COPY.remoteOff}</p> : null}
+        {choice === "off" ? <p className="text-[var(--ff-muted)]">{tunnel?.homeEndpointId ? PAIR_COPY.pairAtHome : PAIR_COPY.remoteOff}</p> : null}
         {choice === "off" && (settingUp || tunnel?.status === "starting") ? (
           // Forget domain's last step: one more sign-in, so FamilyFi can delete its tunnel and DNS record.
           <div data-testid="remote-login" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5">
@@ -301,9 +304,7 @@ export function RemoteAccessCard({
 
         {choice === "quick" ? (
           <p className="text-[var(--ff-muted)]">
-            A free Cloudflare quick tunnel: no account needed. Its address changes whenever FamilyFi restarts, and phones paired
-            through it must then be paired again. Cloudflare offers quick tunnels for trying things out, without an uptime promise.
-            For an address that stays the same, use Cloudflare on your own domain.{" "}
+            {quickTunnelNote({ routeLookup, home: Boolean(tunnel?.homeEndpointId) })}{" "}
             <Guide href={CLOUDFLARE_AUTOMATIC_GUIDE}>Set up Cloudflare on your domain</Guide>
           </p>
         ) : null}

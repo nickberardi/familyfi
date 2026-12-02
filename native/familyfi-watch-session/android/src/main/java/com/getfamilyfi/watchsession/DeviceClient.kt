@@ -207,8 +207,8 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
   }
 
   /**
-   * Tries each route in order. A read or a refresh that cannot reach a route, or meets an Access
-   * wall, moves on; a household write never does, since it may have landed.
+   * Tries each route in order. A read or a refresh that cannot reach a route, meets an Access
+   * wall, or meets an edge that can't reach FamilyFi (a quick tunnel's 530), moves on; a household write never does, since it may have landed.
    */
   suspend fun attempt(path: String, method: String, body: JSONObject?, bearer: String?): String = withContext(Dispatchers.IO) {
     require(path.startsWith("/api/v1/")) { "Only the household API" }

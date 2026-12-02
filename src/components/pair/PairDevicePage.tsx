@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useAppData } from "@/components/AppDataProvider";
 import { AppStoresCard } from "@/components/pair/AppStoresCard";
 import { HomeAssistantSetupSheet } from "@/components/home-assistant/HomeAssistantSetupSheet";
 import { ConnectHomeAssistantSheet } from "@/components/home-assistant/ConnectHomeAssistantSheet";
@@ -28,12 +29,13 @@ const SUB = PAIR_COPY.sub;
  * Pairing → Pair Device. `stores` comes from the server, which knows the release track it runs.
  * `connect` is the flow a link opened the page for (`?connect=`, `pairConnectLink`): it opens once,
  * and closing it takes the parameter off the address, so a reload or Back does not open it again.
- * Pairing a device waits for remote access, so that link opens nothing until a route is published.
+ * Pairing a device waits for a route to pair over (the published one, or the home route), so that link opens nothing until there is one.
  * AI agents are on Pair Agent; Home Assistant, a device, stays here. In-home access is shown here and
  * on Pair Agent, and edited in Settings › Household.
  */
 export function PairDevicePage({ stores, connect = null, homeAssistant = "server" }: { stores: readonly AppStore[]; connect?: PairConnectFlow | null; homeAssistant?: HomeAssistantSetupKind }) {
-  const { tunnel, setTunnel, routes, phones, remote, forbidden, error, load, run, published, canPair, pairedThrough } = usePairDevice(request);
+  const { tunnel, setTunnel, routes, phones, remote, forbidden, error, load, run, pairingRoute, pairsAtHome, canPair, pairedThrough } = usePairDevice(request);
+  const { household } = useAppData();
   const router = useRouter();
   const pathname = usePathname();
   const [pairingChosen, setPairing] = useState(false);
@@ -70,7 +72,7 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
         sub={SUB}
         secondary={
           <div className="flex basis-full justify-end md:basis-auto">
-            {/* Phones pair through the published route, so there is nothing to pair through while remote access is Off; the dropdown still works. */}
+            {/* Phones pair through the published route or the home route; with neither there is nothing to pair through; the dropdown still works. */}
             <CardMenuButton
               action={{ label: PAIR_COPY.pairPhone, onPress: () => setPairing(true), disabled: !canPair, testID: "pair-device" }}
               menu={[
@@ -110,7 +112,7 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
 
         <HomeAccessCard summary />
 
-        <RemoteAccessCard tunnel={tunnel} routes={routes} phones={remote} pairedThrough={pairedThrough} onTunnel={setTunnel} onChange={load} />
+        <RemoteAccessCard tunnel={tunnel} routes={routes} phones={remote} pairedThrough={pairedThrough} onTunnel={setTunnel} onChange={load} routeLookup={household?.routeLookup} />
 
         <DeviceFilters choices={devices.choices} filter={devices.filter} onChange={devices.setFilter} />
 
@@ -149,9 +151,10 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
         />
       ) : null}
 
-      {pairing && published ? (
+      {pairing && pairingRoute ? (
         <PairPhoneSheet
-          route={published}
+          route={pairingRoute}
+          home={pairsAtHome}
           replacing={replacing}
           onClose={() => {
             setPairing(false);

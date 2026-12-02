@@ -679,6 +679,18 @@
         "contracts"
       ]
     },
+    "tests/integration/lookup.test.ts": {
+      "categories": [
+        "trust",
+        "pairing"
+      ]
+    },
+    "tests/integration/home-route.test.ts": {
+      "categories": [
+        "trust",
+        "pairing"
+      ]
+    },
     "tests/integration/connection-api.test.ts": {
       "categories": [
         "trust",
@@ -1239,6 +1251,12 @@
         "trust"
       ]
     },
+    "tests/unit/watch-session-edge.test.ts": {
+      "categories": [
+        "pairing",
+        "trust"
+      ]
+    },
     "tests/unit/sign-in.test.ts": {
       "categories": [
         "sessions"
@@ -1246,6 +1264,12 @@
     },
     "tests/unit/companion-setup.test.ts": {
       "categories": [
+        "pairing"
+      ]
+    },
+    "tests/unit/companion-lookup.test.ts": {
+      "categories": [
+        "trust",
         "pairing"
       ]
     },
@@ -1500,6 +1524,11 @@
     "tests/unit/me-watch-app-copy.test.ts": {
       "categories": [
         "display"
+      ]
+    },
+    "tests/unit/home-certificate.test.ts": {
+      "categories": [
+        "trust"
       ]
     }
   }

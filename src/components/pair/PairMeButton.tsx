@@ -26,8 +26,8 @@ export function PairMeButton() {
 }
 
 function PairMeFlow({ onClose }: { onClose: () => void }) {
-  const { loaded, published, load, error, forbidden } = usePairDevice(request);
-  if (loaded && published) return <PairPhoneSheet route={published} child={{}} onClose={onClose} onPaired={() => void load()} />;
+  const { loaded, pairingRoute, pairsAtHome, load, error, forbidden } = usePairDevice(request);
+  if (loaded && pairingRoute) return <PairPhoneSheet route={pairingRoute} home={pairsAtHome} child={{}} onClose={onClose} onPaired={() => void load()} />;
   // Until remote access has loaded the sheet says so; a failed read is a danger Alert with Try again.
   const failed = !loaded && (forbidden || Boolean(error));
   const cancel = (

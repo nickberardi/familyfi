@@ -173,6 +173,15 @@ describe("endpoint manifest", () => {
     expect(check({ endpoints: [route()], edgeCredentials: [credential] })).toThrow(EDGE_CREDENTIAL_INVALID); // credential for no route
   });
 
+  it("takes the lookup copy's Access routes without tokens, but still checks the route", () => {
+    const home = household();
+    const lookup = (body: unknown) => () => verifyManifest(home.manifest({ instanceId: "ff_home", ...(body as object) }), home.x, "ff_home", { withoutCredentials: true });
+    expect(lookup({ endpoints: [edgeRoute] })()).toMatchObject({ endpoints: [edgeRoute], edgeCredentials: [] });
+    expect(lookup({ endpoints: [{ ...edgeRoute, transport: "tailscale" }] })).toThrow(EDGE_CREDENTIAL_INVALID);
+    expect(lookup({ endpoints: [{ ...edgeRoute, edgeTokenVersion: null }] })).toThrow(EDGE_CREDENTIAL_INVALID);
+    expect(lookup({ endpoints: [edgeRoute], edgeCredentials: [credential] })).toThrow(EDGE_CREDENTIAL_INVALID);
+  });
+
   it("refuses a pinned route without a well-formed pin, an unknown trust mode, and a route with no enabled flag", () => {
     const home = household();
     const check = (endpoint: unknown) => () => verifyManifest(home.manifest({ instanceId: "ff_home", endpoints: [endpoint] }), home.x, "ff_home");
@@ -208,5 +217,7 @@ describe("routes and Access credentials", () => {
     expect(isEdgeUnavailable({ status: 403, body: "<html>Forbidden</html>" })).toBe(true);
     expect(isEdgeUnavailable({ status: 401, body: { error: { code: "unauthorized", message: "Sign in." } } })).toBe(false);
     expect(isEdgeUnavailable({ status: 500, body: null })).toBe(false);
+    expect(isEdgeUnavailable({ status: 530, body: "<html>Error 1033</html>" })).toBe(true);
+    expect(isEdgeUnavailable({ status: 502, body: { error: { code: "unavailable", message: "FamilyFi is starting." } } })).toBe(false);
   });
 });
