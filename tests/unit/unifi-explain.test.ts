@@ -23,6 +23,14 @@ describe("explainUnifiFailure", () => {
     }
   });
 
+  it("says a console ID UniFi's cloud doesn't know is the ID, not the key", () => {
+    // What api.ui.com answers for an unknown console ID (checked 2026-12-02).
+    const unknown = new UnifiHttpError(403, "GET", "/v1/info", '{"code":"forbidden","httpStatusCode":403,"message":"forbidden: host not found"}');
+    expect(explainUnifiFailure(unknown, { cloud: true }).message).toBe("UniFi’s cloud can’t find a console with that ID for this API key. Check the console ID.");
+    expect(explainSyncFailure(unknown, true)).toBe(unknown.message);
+    expect(explainUnifiFailure(new UnifiHttpError(403, "GET", "/v1/info", "forbidden"), { cloud: true }).message).toMatch(/^UniFi didn’t accept that API key\./);
+  });
+
   it("names the address it couldn’t reach, or UniFi’s cloud", () => {
     for (const code of ["ECONNREFUSED", "EHOSTUNREACH", "ENOTFOUND", "UND_ERR_CONNECT_TIMEOUT"]) {
       expect(explainUnifiFailure(fetchFailure(code), home).message).toMatch(/^FamilyFi can’t reach a gateway at 192\.168\.1\.1\./);
