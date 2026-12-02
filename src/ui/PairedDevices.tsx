@@ -144,15 +144,15 @@ export function PairedDevicesCard({
   const agents = list === "agents";
   const listed = agents ? agentList(phones) : pairDeviceList(phones, { agents: list === "all" });
   const { active, revoked } = splitPhones(filter ? listed.filter(filter) : listed);
+  // The app changes neither In-home access nor remote access, so it points to the web.
+  const noRoute = Platform.OS === "web" ? [COPY.remoteFirstPhones, COPY.remoteFirst] : [COPY.remoteFirstPhonesOnWeb, COPY.remoteFirstOnWeb];
   const empty =
     filter && listed.some((phone) => !phone.revokedAt)
       ? DEVICE_FILTER_COPY.noMatch
       : agents
         ? AGENT_PAGE_COPY.empty
         : !canPair
-          ? list === "devices"
-            ? COPY.remoteFirstPhones
-            : COPY.remoteFirst
+          ? noRoute[list === "devices" ? 0 : 1]
           : mePhones(phones).length
             ? COPY.noPhonesMeElsewhere
             : list === "devices"

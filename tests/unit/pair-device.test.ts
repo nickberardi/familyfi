@@ -292,6 +292,22 @@ describe("pair device", () => {
   });
 });
 
+describe("with no route to pair over", () => {
+  // The app has no In-home access or remote access setting, so its wording sends the household to the web.
+  it("tells the app where on the web to set one up, and keeps the web's own wording", () => {
+    const app = [PAIR_COPY.remoteFirstOnWeb, PAIR_COPY.remoteFirstPhonesOnWeb, CHILD_PHONES_COPY.remoteFirstOnWeb];
+    for (const words of app) {
+      expect(words).toMatch(/^In FamilyFi on the web, save an In-home access address in Settings › Household, or turn on remote access under Pair Device\. Then pair /);
+    }
+    expect(PAIR_COPY.remoteFirstOnWeb).toContain("Agents connect over the home network.");
+    expect(PAIR_COPY.remoteFirstPhonesOnWeb).not.toContain("Agents");
+    expect(CHILD_PHONES_COPY.remoteFirstOnWeb).toMatch(/Then pair FamilyFi Me\.$/);
+    expect(PAIR_COPY.remoteFirst).toBe("Save an In-home access address in Settings › Household, or turn on remote access, then pair a device. Agents connect over the home network.");
+    expect(PAIR_COPY.remoteFirstPhones).toBe("Save an In-home access address in Settings › Household, or turn on remote access, then pair a device.");
+    expect(CHILD_PHONES_COPY.remoteFirst).toBe("Save an In-home access address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.");
+  });
+});
+
 describe("FamilyFi Me on a child's phone", () => {
   const child = (over: Partial<PairedPhone> = {}) =>
     phone({ id: "m1", displayName: "Emma's phone", clientType: "me", scope: "me:askOnly", actsAs: null, person: { id: "g1", name: "Emma" }, ...over });

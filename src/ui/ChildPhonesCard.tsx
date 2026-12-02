@@ -1,6 +1,6 @@
 "use client";
 
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { CHILD_PHONES_COPY as COPY } from "@/lib/pair-device";
 import type { Group, PairedPhone } from "@/lib/types";
@@ -71,7 +71,7 @@ export function ChildPhonesCard({
       ) : (
         <>
           {/* Why Pair FamilyFi Me is off, with phones listed or not. */}
-          {!canPair ? <Text style={[text, styles.empty, { color: ui.color("muted") }]}>{COPY.remoteFirst}</Text> : null}
+          {!canPair ? <Text style={[text, styles.empty, { color: ui.color("muted") }]}>{Platform.OS === "web" ? COPY.remoteFirst : COPY.remoteFirstOnWeb}</Text> : null}
           {phones.length === 0 && canPair ? <Text style={[text, styles.empty, { color: ui.color("muted") }]}>{COPY.empty(group.name)}</Text> : null}
           {phones.map((phone) => (
             <PairedPhoneRow key={phone.id} phone={phone} disabled={disabled} onRevoke={() => onRevoke(phone)} />
