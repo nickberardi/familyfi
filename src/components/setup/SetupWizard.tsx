@@ -212,7 +212,9 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
   }
 
   async function saveLogin() {
-    if (!login?.groupId || !loginFor) return;
+    if (!login?.groupId) return;
+    // A login made for someone since set as Child or Teen can't be signed in with here.
+    if (!loginFor) throw new Error("Set them as Adult on the household step, then sign in.");
     const result = await saveSetupLogin(request, browserSignIn, { ...login, groupId: login.groupId }, loginFor.name, madeLogin);
     setMadeLogin(result.made);
     if (result.error) throw new Error(result.error);
