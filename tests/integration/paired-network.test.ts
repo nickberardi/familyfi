@@ -4,7 +4,7 @@
  * their group unless an administrator overrides it, and Devices marks it.
  */
 import { GroupKind } from "@prisma/client";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { GET as listDevices } from "@/app/api/v1/devices/route";
 import { PUT as assignRoute } from "@/app/api/v1/devices/[mac]/assignment/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
@@ -12,10 +12,14 @@ import { DELETE as revokeRoute, GET as getPaired, PATCH as updatePaired } from "
 import { HOME_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 import type { Device } from "@/lib/types";
 import { readSessionFromRequest } from "@/server/auth";
+import { setDatabaseDumpForTests } from "@/server/database-dump";
 import { prisma } from "@/server/db";
+import { exportHousehold, importHousehold } from "@/server/household-export";
+import { stopAutoUpdateForTests } from "@/server/updater";
+import { stopUpstreamProbeForTests } from "@/server/upstream/schedule";
 import { createFamilyGroup, resetDatabase, seedDevice } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
-import { bearer, claimInvite, homeRoute, issuedInvite, pairingAdminAuth } from "../helpers/pairing";
+import { bearer, claimInvite, homeRoute, issuedInvite, pairingAdmin, pairingAdminAuth } from "../helpers/pairing";
 
 const json = { "content-type": "application/json" };
 const PHONE = "02:00:00:00:02:01";
@@ -52,6 +56,12 @@ function patch(admin: SessionAuth, id: string, body: Record<string, unknown>) {
 async function errorCode(response: Response) {
   return ((await response.json()) as { error: { code: string } }).error.code;
 }
+
+afterEach(() => {
+  // Import re-arms both schedules; a later test's reset must not race them.
+  stopUpstreamProbeForTests();
+  stopAutoUpdateForTests();
+});
 
 describe("a paired app's device on the network", () => {
   let admin: SessionAuth;
@@ -118,6 +128,22 @@ describe("a paired app's device on the network", () => {
     expect((await prisma().device.findUniqueOrThrow({ where: { mac: PHONE } })).groupId).toBeNull();
     // Out of its group, it moves freely, back in too.
     expect((await assign(admin, PHONE, { groupId: emma.id })).status).toBe(200);
+  });
+
+  it("keeps an administrator's override when the phone calls again from home", async () => {
+    const claim = await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
+    expect((await assign(admin, PHONE, { groupId: null, override: true })).status).toBe(200);
+    await prisma().pairedDevice.update({ where: { id: claim.device.id }, data: { lastSeenAt: new Date(Date.now() - 20 * 60 * 1000) } });
+    await readSessionFromRequest(request("/api/v1/groups", { auth: bearer(claim.token), headers: { "x-forwarded-for": PHONE_IP } }));
+    expect((await prisma().device.findUniqueOrThrow({ where: { mac: PHONE } })).groupId).toBeNull();
+  });
+
+  it("stays in its person's group through a household import made before it was found", async () => {
+    setDatabaseDumpForTests(async () => ({ data: null, reason: "Integration tests do not run pg_dump." }));
+    const before = (await exportHousehold()).archive;
+    await pairMe(admin, emma.id, { "x-forwarded-for": PHONE_IP });
+    expect((await importHousehold("apply", before, { accountId: (await pairingAdmin()).id })).summary).toBeTruthy();
+    expect((await prisma().device.findUniqueOrThrow({ where: { mac: PHONE } })).groupId).toBe(emma.id);
   });
 
   it("is chosen by an administrator, whose choice FamilyFi never replaces, and unmatched with notThisMac", async () => {

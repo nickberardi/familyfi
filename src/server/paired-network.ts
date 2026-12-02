@@ -61,19 +61,24 @@ async function adoptIntoOwnerGroup(mac: string, device: Linkable): Promise<void>
 export async function noteNetworkAddress(device: Linkable, address: string | null): Promise<string | null> {
   try {
     if (!address || device.revokedAt || !isNetworkLinked(device.clientType) || device.networkMacSource === NetworkMacSource.chosen) return device.networkMac;
-    const matches = await prisma().device.findMany({ where: { ip: address }, select: { mac: true } });
-    // Two devices holding one address (one left and another took it): not sure which.
-    const mac = matches.length === 1 ? matches[0]!.mac : null;
+    const matches = await prisma().device.findMany({ where: { ip: address }, select: { mac: true, presenceOnline: true } });
+    // An offline device can keep an old address: one online now wins. Two still holding it: not sure which.
+    const online = matches.filter((match) => match.presenceOnline);
+    const mac = online.length === 1 ? online[0]!.mac : matches.length === 1 ? matches[0]!.mac : null;
     if (!mac || mac === device.notThisMac) return device.networkMac;
+    // Already linked: nothing new, and an administrator who moved it out of the person's group keeps that.
+    if (mac === device.networkMac) return mac;
     // A Watch near its phone calls through the phone, from the phone's address: that device is the phone's.
     if (WATCHES.has(device.clientType) && (await heldByPhone(mac, device.id))) return device.networkMac;
-    if (mac !== device.networkMac) {
-      // Only while nobody has chosen meanwhile.
-      const changed = await prisma().pairedDevice.updateMany({
-        where: { id: device.id, OR: [{ networkMacSource: null }, { networkMacSource: NetworkMacSource.seen }] },
-        data: { networkMac: mac, networkMacSource: NetworkMacSource.seen },
-      });
-      if (!changed.count) return device.networkMac;
+    // Only while nobody has chosen meanwhile.
+    const changed = await prisma().pairedDevice.updateMany({
+      where: { id: device.id, OR: [{ networkMacSource: null }, { networkMacSource: NetworkMacSource.seen }] },
+      data: { networkMac: mac, networkMacSource: NetworkMacSource.seen },
+    });
+    if (!changed.count) return device.networkMac;
+    // A Watch that was matched to this phone before the phone was: the device is the phone's.
+    if (!WATCHES.has(device.clientType)) {
+      await prisma().pairedDevice.updateMany({ where: { networkMac: mac, networkMacSource: NetworkMacSource.seen, clientType: { in: [...WATCHES] } }, data: { networkMac: null, networkMacSource: null } });
     }
     await adoptIntoOwnerGroup(mac, device);
     return mac;
@@ -144,6 +149,27 @@ export async function chooseNetworkDevice(id: string, input: { networkMac?: stri
     data: { networkMac: chosen, networkMacSource: NetworkMacSource.chosen, ...(device.notThisMac === chosen ? { notThisMac: null } : {}) },
   });
   await adoptIntoOwnerGroup(chosen, updated);
+}
+
+type Db = Parameters<Parameters<ReturnType<typeof prisma>["$transaction"]>[0]>[0];
+
+/**
+ * After a household import: each device that runs a person's paired app goes back to that person's
+ * group, whatever the export says, as an administrator's override would have to undo. Never the
+ * computer FamilyFi runs on.
+ */
+export async function keepPairedAppOwners(db: Db, familyfiMac: string | null): Promise<void> {
+  const linked = await db.pairedDevice.findMany({
+    where: { revokedAt: null, networkMac: { not: null }, clientType: { in: ["me", "me-watch", "app", "app-watch"] } },
+    orderBy: { createdAt: "asc" },
+    select: { clientType: true, networkMac: true, groupId: true, account: { select: { group: { select: { id: true, kind: true } } } } },
+  });
+  for (const app of linked) {
+    const groupId = app.clientType === "me" || app.clientType === "me-watch" ? app.groupId : app.account?.group?.kind === "family" ? app.account.group.id : null;
+    if (!groupId || !app.networkMac || app.networkMac === familyfiMac) continue;
+    if (!(await db.group.findUnique({ where: { id: groupId }, select: { id: true } }))) continue;
+    await db.device.updateMany({ where: { mac: app.networkMac }, data: { groupId, assignment: AssignmentState.assigned } });
+  }
 }
 
 /** The paired apps each network device runs, by MAC address: the live ones, newest first. */
