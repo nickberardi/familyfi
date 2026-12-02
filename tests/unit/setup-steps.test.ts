@@ -59,6 +59,8 @@ describe("setup steps", () => {
     const wiredPrivate = { ...done, devices: [...done.devices, device("02:11:22:33:44:88", "g1", { connectionType: "wired" })] };
     expect(liveSetupDone(privateInFamily).privateAddresses).toBe(false);
     expect(liveSetupDone(privateOnTv).privateAddresses).toBe(true);
+    // A TV in its group says nothing about the family's phones yet.
+    expect(liveSetupDone({ ...done, devices: [device(universal("55"), "g2")] }).privateAddresses).toBe(false);
     expect(liveSetupDone(wiredPrivate).privateAddresses).toBe(true);
     expect(setupStepView("privateAddresses", privateInFamily).body).toBe("1 device in your family’s groups uses one. When the address changes, the device loses its rules.");
   });

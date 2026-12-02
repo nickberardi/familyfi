@@ -100,9 +100,11 @@ describe("Setup's steps", () => {
     expect(states(saved.setup).phone).toBe("skipped");
 
     // A request refused for another field records no skip.
-    const bad = await put(auth, { skipSetupStep: "protection", timezone: "Not/AZone" });
-    expect(bad.status).toBe(400);
-    expect(states(await setup(auth)).protection).toBe("todo");
+    for (const body of [{ timezone: "Not/AZone" }, { familyfiComputer: { mac: "not-a-mac" } }]) {
+      const bad = await put(auth, { skipSetupStep: "protection", ...body });
+      expect(bad.status).toBe(400);
+      expect(states(await setup(auth)).protection).toBe("todo");
+    }
 
     for (const id of ["devices", "timezone", "made-up"]) {
       const refused = await put(auth, { skipSetupStep: id });
