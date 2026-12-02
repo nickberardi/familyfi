@@ -39,6 +39,8 @@ async function publicHousehold(
           ...(consoleArea(household) ? { consoleArea: consoleArea(household) } : {}),
         }),
     timezone: household.timezone,
+    // The UniFi console's own time zone, offered beside the household's, where FamilyFi could read it.
+    ...(household.consoleTimezone ? { consoleTimezone: household.consoleTimezone } : {}),
     revision: household.revision,
     quarantineEnforced: household.quarantineEnforced,
     quarantineObservedEnabled: live.observedEnabled,

@@ -93,6 +93,8 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
   // the console wouldn't say (best effort: the older API may not take FamilyFi's key).
   const location = await client.getSiteLocation(siteId).catch(() => null);
   const offered = location ? consoleHouseArea(location) : null;
+  // The console's time zone, offered beside the household's in Settings; kept as it was when unread.
+  const consoleTimezone = await client.getSiteTimezone(siteId).catch(() => null);
   const run = runChecks(inputs);
   const appeared = await prisma().$transaction(async (tx) => {
     const stored = await storedFindings(tx);
@@ -115,9 +117,12 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
         ...(inputs.wifis ? { wifiNames: wifiNames(inputs.wifis) } : {}),
         // The address ranges phones match to tell which house they are at.
         ...(inputs.subnets ? { networkSubnets: inputs.subnets } : {}),
-        // Only for the console it was read from: a connection changed meanwhile has forgotten the old place.
-        ...(offered && connectionIdentity(await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() } })) === connectionIdentity(household)
-          ? { consoleLatitude: offered.latitude, consoleLongitude: offered.longitude, consoleRadiusMeters: offered.radiusMeters }
+        // Only for the console they were read from: a connection changed meanwhile has forgotten the old ones.
+        ...((offered || consoleTimezone) && connectionIdentity(await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() } })) === connectionIdentity(household)
+          ? {
+              ...(offered ? { consoleLatitude: offered.latitude, consoleLongitude: offered.longitude, consoleRadiusMeters: offered.radiusMeters } : {}),
+              ...(consoleTimezone ? { consoleTimezone } : {}),
+            }
           : {}),
       },
     });

@@ -92,6 +92,10 @@ export const SETTINGS_COPY = {
   gateway: "Gateway",
   timezone: "Timezone",
   saveTimezone: "Save timezone",
+  /** Under the time zone while the saved one is the UniFi console's own. */
+  timezoneFromConsole: "From your UniFi console.",
+  /** Under the time zone while it is filled in from the console but not saved. */
+  timezoneConsoleOffer: (saved: string) => `Filled in from your UniFi console. FamilyFi uses ${saved} until you save.`,
   /** Saves a new gateway again when the old one couldn't be reached, leaving its rules there. */
   forgetOldGateway: "Forget it and switch",
   editConnection: "Edit connection",

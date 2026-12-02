@@ -33,6 +33,11 @@ export type UnifiClient = {
    * a cloud key also reads the console's host record from Ubiquiti's Site Manager API.
    */
   getSiteLocation(siteId: string): Promise<SiteLocation | null>;
+  /**
+   * The console's time zone (IANA), read only and best effort: the older Network API's locale setting
+   * for the site, else, with a cloud key, the console's host record. Null when neither says. Never throws.
+   */
+  getSiteTimezone(siteId: string): Promise<string | null>;
   listNetworks(siteId: string): Promise<NetworkOverview[]>;
   getNetwork(siteId: string, networkId: string): Promise<NetworkDetails>;
   getNetworkReferences(siteId: string, networkId: string): Promise<NetworkReferences>;
@@ -118,6 +123,21 @@ export class HttpUnifiClient implements UnifiClient {
       // Ubiquiti's cloud shows a key: the host record's reported state, beside the connector.
       const host = await this.request<unknown>("GET", `/v1/hosts/${encodeURIComponent(this.consoleId)}`, undefined, SITE_MANAGER_BASE);
       return hostLocationOf(host);
+    } catch {
+      return null;
+    }
+  }
+
+  async getSiteTimezone(siteId: string): Promise<string | null> {
+    try {
+      const site = (await this.listSites()).find((candidate) => candidate.id === siteId);
+      if (!site) return null;
+      const legacy = this.baseUrl.replace(/\/integration$/, "/api");
+      const locale = await this.request<unknown>("GET", `/s/${encodeURIComponent(site.internalReference)}/get/setting/locale`, undefined, legacy).catch(() => null);
+      const fromSite = siteTimezoneOf(locale);
+      if (fromSite || !this.consoleId) return fromSite;
+      const host = await this.request<unknown>("GET", `/v1/hosts/${encodeURIComponent(this.consoleId)}`, undefined, SITE_MANAGER_BASE);
+      return hostTimezoneOf(host);
     } catch {
       return null;
     }
@@ -280,6 +300,30 @@ export function hostLocationOf(host: unknown): SiteLocation | null {
   const location = (reported as { location?: unknown } | null | undefined)?.location as Record<string, unknown> | null | undefined;
   if (!location || typeof location !== "object") return null;
   return siteLocationOf({ data: [{ name: "host", location_lat: location.lat, location_lng: location.long, location_accuracy: location.radius }] }, "host");
+}
+
+/** A real IANA time zone name, else null. */
+function ianaZone(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: value.trim() }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+}
+
+/** The site's time zone from the older API's locale setting (`{data: [{key: "locale", timezone}]}`). */
+export function siteTimezoneOf(locale: unknown): string | null {
+  const rows = (locale as { data?: unknown } | null)?.data;
+  if (!Array.isArray(rows)) return null;
+  return ianaZone((rows.find((row) => (row as { key?: unknown } | null)?.key === "locale") as { timezone?: unknown } | undefined)?.timezone);
+}
+
+/** The console's time zone from a Site Manager host record (`{data: {reportedState: {timezone}}}`). */
+export function hostTimezoneOf(host: unknown): string | null {
+  const data = (host as { data?: unknown } | null)?.data;
+  const reported = (data as { reportedState?: unknown } | null | undefined)?.reportedState;
+  return ianaZone((reported as { timezone?: unknown } | null | undefined)?.timezone);
 }
 
 // One agent for the process, so requests reuse kept-alive connections instead of making the

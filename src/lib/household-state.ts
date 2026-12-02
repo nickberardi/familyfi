@@ -31,6 +31,8 @@ export type HouseholdPublic = {
   consoleArea?: HouseArea;
   /** The computer FamilyFi runs on; left out until FamilyFi knows anything about it, and by older servers. */
   familyfiComputer?: FamilyfiComputer;
+  /** The UniFi console's own time zone, offered beside `timezone` in Settings; left out where FamilyFi couldn't read it. */
+  consoleTimezone?: string;
 };
 
 /**
