@@ -2,7 +2,7 @@ import { formatClock } from "./display";
 import { groupAddedNotice, groupEditBody, newGroupBody, type GroupEditDraft, type NewGroupDraft } from "./group-form";
 import { internetRulePath, type GroupRuleRun, type GroupRun } from "./group-actions";
 import type { GroupPauseSheetTarget, GroupSheetTarget } from "./group-pause-sheet";
-import type { ApiRequest } from "./api-client";
+import { TransportError, type ApiRequest } from "./api-client";
 import type { HouseholdStore } from "./household-store";
 import type { AskSheetOption } from "./group-ask";
 import type { PauseSheetRequest } from "./pause-sheet";
@@ -262,7 +262,8 @@ export async function assignDevices(store: Pick<HouseholdStore, "mutate" | "relo
         try {
           last = await send<{ device: Device; change: { changeId: string } }>(assignDevicePath(device.mac), { method: "PUT", body: { groupId: group.id } });
         } catch (error) {
-          if (done === 0) throw error;
+          // A lost connection keeps its own error, so the store says it may not have been sent.
+          if (done === 0 || error instanceof TransportError) throw error;
           throw new Error(DEVICE_BULK_COPY.failed(done, devices.length, group));
         }
         done += 1;

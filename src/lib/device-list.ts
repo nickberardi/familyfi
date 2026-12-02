@@ -203,12 +203,14 @@ export function deviceRemoveCopy(device: Pick<Device, "hostname" | "name" | "mac
   } as const;
 }
 
-/** The words of a name, for matching a group's name in a device's: lowercase, without a trailing 's. */
+/** The words of a name, for matching a group's name in a device's: lowercase, accents dropped ("José" is "jose"), without a trailing 's. */
 function nameWords(name: string): string[] {
   return name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[’‘`]/g, "'")
-    .split(/[^a-z0-9']+/)
+    .split(/[^\p{L}\p{N}']+/u)
     .map((word) => word.replace(/'s$|'$/, "").replace(/'/g, ""))
     .filter(Boolean);
 }

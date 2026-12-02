@@ -90,7 +90,7 @@ describe("the Devices list", () => {
 });
 
 describe("putting many devices in a group", () => {
-  const family = [group({ id: "emma", name: "Emma" }), group({ id: "leo", name: "Leo" }), group({ id: "tv", name: "TV", kind: "things" }), group({ id: "room", name: "Living Room", kind: "things" })];
+  const family = [group({ id: "emma", name: "Emma" }), group({ id: "leo", name: "Leo" }), group({ id: "jose", name: "Jose" }), group({ id: "rene", name: "René" }), group({ id: "tv", name: "TV", kind: "things" }), group({ id: "room", name: "Living Room", kind: "things" })];
   const loose = (mac: string, hostname: string | null, over: Partial<Device> = {}) => device({ mac, hostname, ...over });
 
   it("suggests a group whose name is a whole word of the device's name, ignoring case, dashes and a trailing 's", () => {
@@ -103,12 +103,15 @@ describe("putting many devices in a group", () => {
       loose("02:00:00:00:00:06", "Living-Room-TV"),
       loose("02:00:00:00:00:07", "Den TV"),
       loose("02:00:00:00:00:08", null),
+      loose("02:00:00:00:00:09", "José-iPad"),
+      loose("02:00:00:00:00:0a", "Ren-PC"),
     ];
     const suggestions = deviceSuggestions(list, family);
     expect(suggestions.map((item) => [item.group.id, item.devices.map((entry) => entry.mac.slice(-2))])).toEqual([
       // Newest first.
       ["emma", ["02", "01", "03"]],
       ["leo", ["05"]],
+      ["jose", ["09"]],
       ["tv", ["07"]],
     ]);
   });

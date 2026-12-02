@@ -984,6 +984,11 @@
         "accessibility"
       ]
     },
+    "tests/browser/devices-bulk.spec.ts": {
+      "categories": [
+        "devices"
+      ]
+    },
     "tests/browser/checkup.spec.ts": {
       "categories": [
         "devices",
