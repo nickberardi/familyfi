@@ -129,6 +129,17 @@ describe("the console's time zone", () => {
     expect(local.urls.some((url) => new URL(url).host === "api.ui.com")).toBe(false);
   });
 
+  it("is no offer, for the time zone or the place, when the site is unknown or the console can't list its sites", async () => {
+    expect(await client(() => Response.json({ data: [{ key: "locale", timezone: "America/Chicago" }] })).client.getSiteTimezone("unknown")).toBeNull();
+    const refused = new HttpUnifiClient({
+      apiKey: "secret-key",
+      baseUrl: "https://192.168.0.1/proxy/network/integration",
+      fetchImpl: (async () => new Response("Unauthorized", { status: 401 })) as typeof fetch,
+    });
+    expect(await refused.getSiteTimezone("s1")).toBeNull();
+    expect(await refused.getSiteLocation("s1")).toBeNull();
+  });
+
   it("takes only a real IANA zone", () => {
     expect(siteTimezoneOf({ data: [{ key: "locale", timezone: "Asia/Taipei" }] })).toBe("Asia/Taipei");
     expect(siteTimezoneOf({ data: [{ key: "locale", timezone: "Mars/Olympus" }] })).toBeNull();

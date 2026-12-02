@@ -35,6 +35,7 @@ describe("UniFi mock", () => {
 
   afterEach(() => {
     setMode(previousMode);
+    vi.unstubAllEnvs();
     resetDevMockClientForTests();
   });
 
@@ -73,6 +74,18 @@ describe("UniFi mock", () => {
     const policies = await again.listPolicies("11111111-1111-4111-8111-111111111111");
     expect(policies.some((policy) => policy.id === created.id)).toBe(true);
     expect(getSharedDevMockClient().state.clients.some((client) => client.name === "Cassie's iPad")).toBe(true);
+  });
+
+  it("says the encryption key changed when the stored UniFi key won't decrypt", async () => {
+    setMode("prod");
+    for (const [name, value] of Object.entries(validEnv)) vi.stubEnv(name, value);
+    const { createCipheriv, randomBytes } = await import("node:crypto");
+    const iv = randomBytes(12);
+    // Saved under another FAMILYFI_ENCRYPTION_KEY than this process has.
+    const cipher = createCipheriv("aes-256-gcm", randomBytes(32), iv);
+    const ciphertext = Buffer.concat([cipher.update("unifi-key-example", "utf8"), cipher.final()]);
+    const household = { ...stubHousehold(), unifiKeyCiphertext: ciphertext, unifiKeyIv: iv, unifiKeyAuthTag: cipher.getAuthTag() } as Household;
+    expect(() => clientForHousehold(household)).toThrow(/FAMILYFI_ENCRYPTION_KEY no longer matches/);
   });
 
   it("uses HttpUnifiClient in prod", () => {
