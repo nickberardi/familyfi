@@ -284,10 +284,13 @@ export const DEVICE_BULK_COPY = {
   /** "Put 3 in Emma"; with none chosen, "Put 3 in a group". */
   put: (n: number, group: Pick<Group, "name"> | null | undefined) => `Put ${n} in ${group ? group.name : "a group"}`,
   putPrompt: "Put in",
+  /** The apps' group menu in Select mode, before a group is chosen. */
+  putMenu: "Put in…",
   choose: "Choose a group",
   selected: (n: number) => `${n} selected`,
   select: "Select",
   selectAll: "Select all",
+  deselectAll: "Deselect all",
   done: "Done",
   clear: "Clear",
   menuTitle: (n: number) => `Put ${count(n)} in`,

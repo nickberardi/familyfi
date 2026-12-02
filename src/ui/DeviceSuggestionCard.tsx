@@ -78,11 +78,12 @@ export function DeviceSuggestionCard({
             <Tick on={on} />
             <DeviceMark hostname={knownDeviceName(device)} />
             <View style={styles.words}>
-              <Text numberOfLines={1} style={[text, { color: ui.color("ink") }]}>
+              {/* Names wrap: the word the suggestion is built on must stay readable at large text. */}
+              <Text style={[text, { color: ui.color("ink") }]}>
                 {deviceName(device)}
               </Text>
               {line ? (
-                <Text numberOfLines={1} style={[text, { color: ui.color("muted") }]}>
+                <Text style={[text, { color: ui.color("muted") }]}>
                   {line}
                 </Text>
               ) : null}
@@ -92,6 +93,8 @@ export function DeviceSuggestionCard({
       })}
       {phone ? (
         <View style={[styles.phoneActions, { borderTopColor: ui.color("hairline") }]}>
+          {/* Primary right-most, as everywhere: Not now first, Put filling the rest of the row. */}
+          <Button kind="quiet" label={COPY.suggestionNot} onPress={onDismiss} disabled={disabled} testID={`device-suggestion-dismiss-${group.id}`} />
           <Button
             label={COPY.put(ticked.length, group)}
             onPress={() => onPut(ticked.map((device) => device.mac))}
@@ -99,7 +102,6 @@ export function DeviceSuggestionCard({
             grow
             testID={`device-suggestion-put-${group.id}`}
           />
-          <Button kind="quiet" label={COPY.suggestionNot} onPress={onDismiss} disabled={disabled} testID={`device-suggestion-dismiss-${group.id}`} />
         </View>
       ) : null}
     </View>
