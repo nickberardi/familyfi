@@ -1,6 +1,6 @@
 "use client";
 
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { groupEditDraft } from "@/lib/group-form";
 import { updateGroup } from "@/lib/group-writes";
@@ -72,7 +72,7 @@ export function MePhonesCard({
       ) : (
         <>
           {/* Why Pair FamilyFi Me is off, with phones listed or not. */}
-          {!canPair ? <Text style={[text(14, 21, "muted"), styles.empty]}>{CHILD_PHONES_COPY.remoteFirst}</Text> : null}
+          {!canPair ? <Text style={[text(14, 21, "muted"), styles.empty]}>{Platform.OS === "web" ? CHILD_PHONES_COPY.remoteFirst : CHILD_PHONES_COPY.remoteFirstOnWeb}</Text> : null}
           {paired.length === 0 ? <Text style={[text(14, 21, "muted"), styles.empty]}>{all.length ? DEVICE_FILTER_COPY.noMatch : COPY.empty}</Text> : null}
           {paired.map((phone) => (
             <PairedPhoneRow

@@ -39,6 +39,10 @@ export const PAIR_COPY = {
   noPhonesMeElsewhere: "No devices paired here yet. FamilyFi Me phones are on Pair FamilyFi Me.",
   remoteFirst: "Save an In-home access address in Settings › Household, or turn on remote access, then pair a device. Agents connect over the home network.",
   remoteFirstPhones: "Save an In-home access address in Settings › Household, or turn on remote access, then pair a device.",
+  /** The app's: it changes neither, so it sends the household to the web, as `remoteOnWeb` does. */
+  remoteFirstOnWeb:
+    "In FamilyFi on the web, save an In-home access address in Settings › Household, or turn on remote access under Pair Device. Then pair a device. Agents connect over the home network.",
+  remoteFirstPhonesOnWeb: "In FamilyFi on the web, save an In-home access address in Settings › Household, or turn on remote access under Pair Device. Then pair a device.",
   /** Remote access is Off, so phones pair, and reach home, over home Wi-Fi only. */
   pairAtHome: "Remote access is Off, so devices pair and connect on home Wi-Fi only.",
   expired: "Expired. Re-pair it to sign it in again.",
@@ -55,7 +59,7 @@ export const PAIR_COPY = {
   remoteSub: "Choose how the FamilyFi app reaches home. Every device uses this one address.",
   remoteOff: "No route is published, so devices can’t reach home or pair.",
   /** Where a client that cannot change remote access sends the household instead. */
-  remoteOnWeb: "Change remote access on FamilyFi’s web Pair Device page.",
+  remoteOnWeb: "Change remote access under Pair Device in FamilyFi on the web.",
   getApp: "Get the FamilyFi app",
   getAppSub: "Install it on each device before you pair it.",
   getHomeAssistant: "Get FamilyFi for Home Assistant",
@@ -448,6 +452,8 @@ export const CHILD_PHONES_COPY = {
   pair: PAIR_COPY.pairMe,
   empty: (name: string) => `Pair FamilyFi Me on ${name}'s phone so they can see their rules and ask you for more time.`,
   remoteFirst: "Save an In-home access address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.",
+  /** The app's, which changes neither. */
+  remoteFirstOnWeb: "In FamilyFi on the web, save an In-home access address in Settings › Household, or turn on remote access under Pair Device. Then pair FamilyFi Me.",
   loading: "Loading…",
   loadFailed: "Couldn't load FamilyFi Me phones.",
   tryAgain: "Try again",
