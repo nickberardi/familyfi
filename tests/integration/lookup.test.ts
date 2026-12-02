@@ -100,6 +100,11 @@ describe("the lookup service publisher", () => {
     await prisma().household.update({ where: { id: household.id }, data: { remoteEndpointId: domain.id } });
     const manifest = verifyManifest(await signedEndpointManifest({ published: true }), JSON.parse(household.instancePublicKey!).x, household.instanceId!);
     expect(manifest.endpoints.map((route) => route.url)).toEqual(["https://familyfi.example.com"]);
+
+    // A My domain route on a private address is no use away from home, and stays home.
+    await prisma().connectionEndpoint.update({ where: { id: domain.id }, data: { url: "https://familyfi.local" } });
+    const kept = verifyManifest(await signedEndpointManifest({ published: true }), JSON.parse(household.instancePublicKey!).x, household.instanceId!);
+    expect(kept.endpoints).toEqual([]);
   });
 
   it("signs a newer sequence into every manifest a phone gets, and where to look the household up", async () => {
