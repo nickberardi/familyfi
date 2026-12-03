@@ -1291,6 +1291,12 @@
         "trust"
       ]
     },
+    "tests/unit/lookup-publishing.test.ts": {
+      "categories": [
+        "pairing",
+        "trust"
+      ]
+    },
     "tests/unit/watch-session-edge.test.ts": {
       "categories": [
         "pairing",
