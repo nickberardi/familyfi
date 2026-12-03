@@ -60,9 +60,9 @@ export type NewDeviceData = { n: number; h?: string };
  * `ask.new`: a child asked for more time in FamilyFi Me. `g` the id of the group asked about and `n`
  * the child's name; `t` the Thing's name when the ask is on a Things group shared with children
  * (then `g` is that Thing's); `a` `pause` (to be unpaused) or `rule` (more time in a rule's window),
- * with `r` the rule's name and `m` the minutes asked for. `w`, on an ask about a rule, is when its
- * window started or starts, in seconds since the epoch: a yes for the length asked counts from it, so
- * the parent's alert can say until when, and `e` when the block asked about ends (the window, or a pause with an end), past which nothing is allowed. `i` is the ask's id, so an answer from the alert answers
+ * with `r` the rule's name and `m` the minutes asked for. `w`, on an ask about a rule's window still
+ * to start, is when it starts, in seconds since the epoch: a yes for the length asked counts from it
+ * (from the answer once the window is on), so the parent's alert can say until when, and `e` when the block asked about ends (the window, or a pause with an end), past which nothing is allowed. `i` is the ask's id, so an answer from the alert answers
  * that ask and no other (older servers leave both out).
  */
 export type AskData = { g: string; n: string; t?: string; a: "pause" | "rule"; r?: string; m?: number; w?: number; e?: number; i?: string };

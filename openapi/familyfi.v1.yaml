@@ -4569,7 +4569,7 @@ components:
         only to phones told `sync.down`. `ask.new`: a child asked for more time in FamilyFi Me (data `g` the
         id of the group asked about, `n` the child's name, `t` the Thing's name on a Things group shared
         with children, `a` `pause` or `rule`, with `r` the rule's name and `m` the minutes, `w` for a rule
-        when its window starts or started and `e` when it ends, in seconds since the epoch, and `i` the ask's id).
+        whose window is still to start, when it starts, and `e` when it ends, in seconds since the epoch, and `i` the ask's id).
         `me.protection`: a child's phone said its Screen Time permission, on until then, is not any more.
         `me.quiet`: a child's phone has not reached FamilyFi for a day, told once until it does. Both
         carry `p` the phone's name, and `g` and `n` its family member's group id and name.

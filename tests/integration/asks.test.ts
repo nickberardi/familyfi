@@ -257,6 +257,14 @@ describe("asking for more time", () => {
     const link = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: bedtime.id, groupId: emma.id } } });
     expect(link).toMatchObject({ pauseActive: true, pauseKind: "allow" });
     expect(link.pauseUntil!.getTime()).toBe(start.getTime() + 30 * MINUTE);
+
+    // A window already on: a yes counts from the answer (askableWindows), so the alert carries no start.
+    const reading = await windowRule(emma.id, 60 * MINUTE, "Reading");
+    const during = await askOf(await ask(child, emma.id, { about: "rule", ruleId: reading.id, minutes: 30 }));
+    const latest = await prisma().alertEvent.findFirstOrThrow({ where: { kind: "ask.new" }, orderBy: { createdAt: "desc" } });
+    expect(latest.detail).toMatchObject({ r: "Reading", m: 30, i: during.id });
+    expect(latest.detail).not.toHaveProperty("w");
+    expect(latest.detail).toHaveProperty("e");
   });
 
   it("asks as early as the household's heads-up says, and not at all with it off", async () => {

@@ -15,7 +15,7 @@ import { formatHhmm } from "@/lib/display";
 export type AskCard = {
   /** The block's sign: the pause, or the window's (the moon for Bedtime, the book for Homework time, else the clock). */
   sign: "pause" | "moon" | "book" | "clock";
-  /** "Bedtime started at 9 PM", "Bedtime starts at 9 PM", "Emma is paused", "TV is blocked". */
+  /** "Bedtime starts at 9 PM", "Bedtime" once on, "Emma is paused", "TV is blocked". */
   line: string;
   /** "Emma asked for", "Emma asked to be unpaused", "Cassie asked to unblock TV". */
   title: string;
@@ -74,8 +74,11 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date): As
   const rule = text(data.r);
   const from = typeof data.w === "number" && Number.isFinite(data.w) ? new Date(data.w * 1000) : null;
   const line = rule && from ? `${rule} ${from.getTime() > now.getTime() ? "starts" : "started"} at ${clock(from, timeZone)}` : (rule ?? "More time");
-  // A yes for the length asked counts from the window's start (familyfi's askSheetOptions).
-  const back = minutes && from ? from.getTime() + minutes * 60_000 : null;
+  // A yes for the length asked counts from the window's start, or from now once it is on, as the
+  // answer counts it (askableWindows). The server sends the start only for a window still to come, and
+  // with neither start nor end (an older server) the card can't tell.
+  const base = from ? Math.max(from.getTime(), now.getTime()) : end !== null ? now.getTime() : null;
+  const back = minutes && base !== null ? base + minutes * 60_000 : null;
   // Past the window's end the sheet offers Until it ends instead, as the server caps it: the app answers.
   const until = back !== null && (end === null || back <= end) ? clock(new Date(back), timeZone) : null;
   return {
