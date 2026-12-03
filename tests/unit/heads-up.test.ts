@@ -123,9 +123,9 @@ describe("the heads-up before a block starts or ends", () => {
     expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).map(({ from, title, pause }) => [from.toISOString(), title, pause])).toEqual([
       ["2026-11-17T01:00:00.000Z", "Paused", true],
       ["2026-11-17T02:30:00.000Z", "Bedtime", false],
-      ["2026-11-17T12:00:00.000Z", "Open", false],
+      ["2026-11-17T12:00:00.000Z", "Not blocked", false],
     ]);
-    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).map((entry) => entry.short)).toEqual(["Bedtime ends in", "Bedtime ends in", "Open · Nothing planned"]);
+    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).map((entry) => entry.short)).toEqual(["Bedtime ends in", "Bedtime ends in", "Not blocked · Nothing planned"]);
   });
 
   it("names a chain of blocks by the pause until it ends, then by what ends the chain", () => {
@@ -136,7 +136,7 @@ describe("the heads-up before a block starts or ends", () => {
     expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).map(({ from, title }) => [from.toISOString(), title])).toEqual([
       ["2026-11-17T01:00:00.000Z", "Paused"],
       ["2026-11-17T02:30:00.000Z", "Bedtime"],
-      ["2026-11-17T12:00:00.000Z", "Open"],
+      ["2026-11-17T12:00:00.000Z", "Not blocked"],
     ]);
   });
 
@@ -145,14 +145,14 @@ describe("the heads-up before a block starts or ends", () => {
     expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).map(({ from, blocked, title, line, until, ask }) => [from.toISOString(), blocked, title, line, until?.toISOString() ?? null, ask])).toEqual([
       ["2026-11-17T01:00:00.000Z", false, "Bedtime", "Starts at 9 PM", "2026-11-17T02:00:00.000Z", true],
       ["2026-11-17T02:00:00.000Z", true, "Bedtime", "Ends at 7 AM", "2026-11-17T12:00:00.000Z", false],
-      ["2026-11-17T12:00:00.000Z", false, "Open", "Nothing planned", null, false],
+      ["2026-11-17T12:00:00.000Z", false, "Not blocked", "Nothing planned", null, false],
     ]);
   });
 
   it("says the widget is not up to date when the plan runs out and windows go on", () => {
     const blocks = headsUpBlocks(me({ windows: [bedtime()] }), MONDAY_EVENING, 1);
     expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE, true).at(-1)).toMatchObject({ title: HEADS_UP_WORDS.unknownTitle, line: HEADS_UP_WORDS.unknownLine, until: null, unknown: true });
-    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).at(-1)).toMatchObject({ title: "Open", unknown: false });
+    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).at(-1)).toMatchObject({ title: "Not blocked", unknown: false });
   });
 
   it("offers no ask on a countdown to the end of extra time", () => {

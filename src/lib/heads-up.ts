@@ -196,7 +196,7 @@ function endWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, mi
 export type HeadsUpEntry = {
   from: Date;
   blocked: boolean;
-  /** "Bedtime", "Paused", or "Open" when nothing blocks. */
+  /** "Bedtime", "Paused", or "Not blocked" when nothing blocks (the day's own words). */
   title: string;
   /** "Starts at 9 PM", "Ends at 7 AM", "No end time", "Nothing planned". */
   line: string;
@@ -212,7 +212,7 @@ export type HeadsUpEntry = {
   ask: boolean;
   /**
    * The one-line widget's words before its relative time: "Bedtime starts in", "Bedtime ends in",
-   * "Your pause ends in"; with no `until` the whole line: "Paused · No end time", "Open · Nothing planned".
+   * "Your pause ends in"; with no `until` the whole line: "Paused · No end time", "Not blocked · Nothing planned".
    */
   short: string;
   /** Whether the block named is the group's pause, which the widget draws with the pause sign rather than the block sign. */
@@ -260,7 +260,8 @@ function withShort(entry: Omit<HeadsUpEntry, "short"> & { short?: string }): Hea
   return { ...entry, short: entry.pause ? "Your pause ends in" : `${entry.title} ends in` };
 }
 
-const OPEN_TITLE = "Open";
+/** Nothing blocks: the words FamilyFi Me's day uses, never "Open", which a child reads as nothing. */
+const OPEN_TITLE = "Not blocked";
 
 /** "9 PM", "9:30 PM": the household's wall clock at `date`. */
 function timeAt(date: Date, timeZone: string): string {

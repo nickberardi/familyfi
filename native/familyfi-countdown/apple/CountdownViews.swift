@@ -28,6 +28,9 @@ struct FFCountdown {
     var stale = false
     /// The line once it is past its end: "Block ended", or "Started" for a block that began.
     var staleLine = ""
+    /// The SF Symbol drawn for the block where it has no monogram: FamilyFi Me names the day's own
+    /// sign ("moon.fill" for Bedtime); nil draws the pause mark, as the FamilyFi app does.
+    var symbol: String? = nil
 
     /// The line to show now.
     var shownLine: String { stale ? staleLine : line }
@@ -71,7 +74,7 @@ struct FFCountdownLockScreen: View {
         let ink = FFCountdownPalette.paused(scheme)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                FFCountdownMark(monogram: countdown.monogram, ink: ink, scheme: scheme)
+                FFCountdownMark(monogram: countdown.monogram, symbol: countdown.symbol, ink: ink, scheme: scheme)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(countdown.name).font(.headline).lineLimit(1)
                     Text(countdown.shownLine).font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(2)
@@ -96,7 +99,7 @@ struct FFCountdownIslandLeading: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            FFCountdownMark(monogram: countdown.monogram, ink: FFCountdownPalette.pausedDark, scheme: .dark)
+            FFCountdownMark(monogram: countdown.monogram, symbol: countdown.symbol, ink: FFCountdownPalette.pausedDark, scheme: .dark)
             Text(countdown.name).font(.headline).lineLimit(1)
         }
         .frame(maxHeight: .infinity)
@@ -137,7 +140,7 @@ struct FFCountdownCompactLeading: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            FFCountdownGlyph(ink: FFCountdownPalette.pausedDark, size: 20)
+            FFCountdownGlyph(symbol: countdown.symbol, ink: FFCountdownPalette.pausedDark, size: 20)
             Text(countdown.name).font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: 64, alignment: .leading)
         }
     }
@@ -176,7 +179,7 @@ struct FFCountdownMinimal: View {
         ProgressView(timerInterval: countdown.span, countsDown: true) {
             EmptyView()
         } currentValueLabel: {
-            Image(systemName: "pause.fill").font(.system(size: 9, weight: .bold))
+            Image(systemName: countdown.symbol ?? "pause.fill").font(.system(size: 9, weight: .bold))
         }
         .progressViewStyle(.circular)
         .tint(FFCountdownPalette.pausedDark)
@@ -193,7 +196,7 @@ struct FFCountdownSmall: View {
         let ink = FFCountdownPalette.paused(scheme)
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                FFCountdownGlyph(ink: ink, size: 16)
+                FFCountdownGlyph(symbol: countdown.symbol, ink: ink, size: 16)
                 Text(countdown.name).font(.headline).lineLimit(1)
             }
             if countdown.stale {
@@ -273,6 +276,7 @@ struct FFCountdownActions: View {
 /// The countdown's mark: the group's monogram on the paused tint, or the pause mark when it has none.
 struct FFCountdownMark: View {
     let monogram: String?
+    var symbol: String? = nil
     let ink: Color
     let scheme: ColorScheme
 
@@ -281,7 +285,7 @@ struct FFCountdownMark: View {
             if let monogram, !monogram.isEmpty {
                 Text(monogram).font(.system(size: 13, weight: .bold)).foregroundStyle(ink)
             } else {
-                FFCountdownGlyph(ink: ink, size: 18)
+                FFCountdownGlyph(symbol: symbol, ink: ink, size: 18)
             }
         }
         .frame(width: 30, height: 30)
@@ -289,14 +293,17 @@ struct FFCountdownMark: View {
     }
 }
 
-/// The pause mark: SF Symbols' pause in a circle, which Android draws with Material's `pause_circle`.
+/// The pause mark: SF Symbols' pause in a circle, which Android draws with Material's `pause_circle`;
+/// or, where the countdown names one (`FFCountdown.symbol`), that sign, fitted to the same size.
 struct FFCountdownGlyph: View {
+    var symbol: String? = nil
     let ink: Color
     let size: CGFloat
 
     var body: some View {
-        Image(systemName: "pause.circle.fill")
+        Image(systemName: symbol ?? "pause.circle.fill")
             .resizable()
+            .scaledToFit()
             .frame(width: size, height: size)
             .foregroundStyle(ink)
     }
