@@ -58,21 +58,23 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date): As
   const thing = text(data.t);
   const minutes = typeof data.m === "number" && Number.isInteger(data.m) && data.m > 0 ? data.m : null;
   const allow = minutes ? `Allow ${minutesText(minutes)}` : null;
+  const end = typeof data.e === "number" && Number.isFinite(data.e) ? data.e * 1000 : null;
   if (data.a === "pause") {
+    // A pause that ends before the length runs out is only ended, which the sheet offers as Unblock: the app answers.
+    const fits = minutes !== null && (end === null || now.getTime() + minutes * 60_000 < end);
     return {
       sign: "pause",
       line: thing ? `${thing} is blocked` : name ? `${name} is paused` : "Paused",
       title: thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unpaused`,
       asked: minutes ? `for ${minutesText(minutes)}` : null,
-      body: minutes ? `Yes ${thing ? `unblocks ${thing}` : `unpauses ${them}`} for ${minutesText(minutes)}.` : "Open FamilyFi to answer.",
-      allow,
+      body: fits ? `Yes ${thing ? `unblocks ${thing}` : `unpauses ${them}`} for ${minutesText(minutes!)}.` : "Open FamilyFi to answer.",
+      allow: fits ? allow : null,
     };
   }
   const rule = text(data.r);
   const from = typeof data.w === "number" && Number.isFinite(data.w) ? new Date(data.w * 1000) : null;
   const line = rule && from ? `${rule} ${from.getTime() > now.getTime() ? "starts" : "started"} at ${clock(from, timeZone)}` : (rule ?? "More time");
   // A yes for the length asked counts from the window's start (familyfi's askSheetOptions).
-  const end = typeof data.e === "number" && Number.isFinite(data.e) ? data.e * 1000 : null;
   const back = minutes && from ? from.getTime() + minutes * 60_000 : null;
   // Past the window's end the sheet offers Until it ends instead, as the server caps it: the app answers.
   const until = back !== null && (end === null || back <= end) ? clock(new Date(back), timeZone) : null;

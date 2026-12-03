@@ -146,7 +146,7 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
   });
   const child = thing ? await prisma().group.findUnique({ where: { id: fromGroupId }, select: { name: true } }) : group;
   await recordAsk(
-    { id: ask.id, groupId, groupName: child?.name ?? group.name, ...(thing ? { thingName: thing } : {}), about: input.about, ruleName, minutes: ask.minutes ?? undefined, windowFrom, windowEnd: input.about === "rule" ? (blockEnd ?? undefined) : undefined },
+    { id: ask.id, groupId, groupName: child?.name ?? group.name, ...(thing ? { thingName: thing } : {}), about: input.about, ruleName, minutes: ask.minutes ?? undefined, windowFrom, blockEnd: blockEnd ?? undefined },
     now,
   );
   const fresh = await prisma().group.findUniqueOrThrow({ where: { id: groupId }, include: groupInclude });
