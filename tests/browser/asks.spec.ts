@@ -353,7 +353,7 @@ test("Checkup's Choose it on Devices links FamilyFi Me to the device chosen, and
   test.skip((await select.count()) === 0, "the seed household has no device on now to choose");
   const mac = await select.inputValue();
   await shot(page, "me-device-choose");
-  await card.getByRole("button", { name: "Save" }).click();
+  await card.getByRole("button", { name: "Put it in Cassie" }).click();
   await expect(page.getByTestId("me-device-linked")).toContainText("in Cassie’s group now");
   await expect(card).toHaveCount(0);
   expect(chosen).toEqual([{ networkMac: mac }]);

@@ -4,19 +4,9 @@ import { unassignedBadgeCount } from "./device-list";
 import type { Rule } from "./rules";
 import type { Account, Device, Group } from "./types";
 
-/**
- * The steps that finish setting a household up, in the order Setup lists them. Each has a lasting
- * id: a step once done or skipped is recorded by it and stays so, and a step a later release adds
- * brings Setup back with only that step.
- */
-export const SETUP_STEP_IDS = ["timezone", "devices", "privateAddresses", "protection", "logins", "phone"] as const;
-export type SetupStepId = (typeof SETUP_STEP_IDS)[number];
+import { SETUP_STEP_IDS, type HouseholdSetup, type SetupStepId, type SetupStepState } from "./setup-step-ids";
 
-/** A step as the household records it: still to do, done, or skipped. */
-export type SetupStepState = "todo" | "done" | "skipped";
-export type SetupStep = { id: string; state: SetupStepState };
-/** The household's Setup, as `GET /settings/household` serves it to a browser and the full app. */
-export type HouseholdSetup = { steps: SetupStep[] };
+export { SETUP_STEP_IDS, type HouseholdSetup, type SetupStep, type SetupStepId, type SetupStepState } from "./setup-step-ids";
 
 /** The steps a household may skip. Without the time zone and devices in groups, rules don't work as set. */
 export const SKIPPABLE_SETUP_STEPS: readonly SetupStepId[] = ["privateAddresses", "protection", "logins", "phone"];

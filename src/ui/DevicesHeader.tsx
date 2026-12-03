@@ -5,7 +5,7 @@ import { StyleSheet, View } from "react-native";
 
 import { DEVICE_FILTERS, deviceFilterLabel, type DeviceFilterId } from "@/lib/device-list";
 
-import type { ApiRequest } from "@/lib/api-client";
+import type { ApiRequest, ErrorNotice } from "@/lib/api-client";
 
 import { AssignNeededBanner } from "./AssignNeededBanner";
 import { MeDeviceCard } from "./MeDeviceCard";
@@ -30,8 +30,8 @@ export function DevicesHeader({
   list: DeviceList;
   /** Reads the paired app Checkup's "Choose it on Devices" names; without it that choice isn't offered. */
   request?: ApiRequest;
-  /** The household's error after a write that did not land. */
-  getError?: () => string;
+  /** The household's error, and its link, after a write that did not land. */
+  getError?: () => ErrorNotice | null;
   /** While a write is under way or the household is stale. */
   disabled?: boolean;
   filter?: ReactNode;

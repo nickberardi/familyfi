@@ -101,7 +101,7 @@ export function meChooseCopy(paired: string, person: string) {
     body: `Choose it so ${person}’s rules reach it on home Wi-Fi. These are on now, in ${person}’s group or in no group.`,
     label: paired,
     none: `None of the devices on now could be ${paired}. Connect it to home Wi-Fi, then come back.`,
-    save: "Save",
+    save: `Put it in ${person}`,
     saving: "Saving…",
     done: (device: string) => `FamilyFi keeps ${device} in ${person}’s group now, so ${person}’s rules reach it on home Wi-Fi.`,
     failed: "Could not save that. Try again.",

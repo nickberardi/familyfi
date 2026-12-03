@@ -1,6 +1,6 @@
 import type { HouseArea } from "@/lib/house-area";
 import type { Rule } from "@/lib/rules";
-import type { HouseholdSetup } from "@/lib/setup-steps";
+import type { HouseholdSetup } from "@/lib/setup-step-ids";
 import type { Account, Device, Group, UnifiSettings } from "@/lib/types";
 
 export type HouseholdLists = {
