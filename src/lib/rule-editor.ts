@@ -332,7 +332,7 @@ export const RULE_EDITOR_COPY = {
     manyNote: "Rule name, then the window name. The FamilyFi prefix is fixed, so you can tell FamilyFi’s entries apart.",
     /** After the note on names: why a rule blocking Video has a websites entry beside each entry. */
     websitesNote: (domains: string[]) =>
-      `Your gateway’s video category misses ${domains.join(", ")}, so FamilyFi blocks ${domains.length === 1 ? "it" : "them"} in a websites entry beside each one, for the same devices and times. Like any website block, a device using its own DNS can get around it unless Lock DNS covers its group.`,
+      `Your gateway’s Video category misses ${domains.join(", ")}, so FamilyFi blocks ${domains.length === 1 ? "it" : "them"} in a websites entry beside each entry, for the same devices and times. As with any website rule, a device using its own DNS can get around it unless Lock DNS covers its group.`,
   },
   blocks: { title: "What it blocks", savedKind: "A saved rule keeps what it blocks. Make a new rule to block something else." },
   domains: {
