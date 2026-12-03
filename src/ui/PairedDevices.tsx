@@ -120,6 +120,7 @@ export function PairedDevicesCard({
   disabled,
   list = "all",
   filter,
+  explained,
 }: {
   phones: PairedPhone[];
   list?: "all" | "devices" | "agents";
@@ -131,6 +132,8 @@ export function PairedDevicesCard({
   disabled?: boolean;
   /** Whether a route is published, so a phone can pair (or re-pair) now. */
   canPair: boolean;
+  /** The page already says why pairing is off (the web's notice under its header), so the empty list doesn't. */
+  explained?: boolean;
   onRevoke: (phone: PairedPhone) => void;
   onRepair: (phone: PairedPhone) => void;
   onRemove: (phone: PairedPhone) => void;
@@ -151,7 +154,7 @@ export function PairedDevicesCard({
       ? DEVICE_FILTER_COPY.noMatch
       : agents
         ? AGENT_PAGE_COPY.empty
-        : !canPair
+        : !canPair && !explained
           ? noRoute[list === "devices" ? 0 : 1]
           : mePhones(phones).length
             ? COPY.noPhonesMeElsewhere

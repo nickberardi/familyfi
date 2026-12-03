@@ -417,6 +417,36 @@ test("the Family page's Pair FamilyFi Me says so when remote access can't be rea
   await expect(sheet).toContainText("Save an In-home access address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.");
 });
 
+test("Pair FamilyFi Me says why it can't pair yet, and opens In-home access", { tag: "@phone" }, async ({ page }) => {
+  await signIn(page);
+  const headers = await csrf(page);
+  const url = `https://me-none-${Date.now()}.tail1234.ts.net`;
+  const route = ((await (await page.request.post("/api/v1/connection/endpoints", { headers, data: { url, transport: "tailscale", trustMode: "system", priority: 0 } })).json()) as { endpoint: { id: string } }).endpoint.id;
+  try {
+    // No route yet: the button is off, and the notice under the header says why, on a touch screen too.
+    await page.goto("/pair-me");
+    const notice = page.getByTestId("pair-me-no-route");
+    await expect(notice).toContainText("Phones can’t reach FamilyFi yet");
+    await expect(notice).toContainText("Save FamilyFi’s address on your home network under In-home access, or turn on remote access on Pair Device. Then you can pair FamilyFi Me.");
+    await expect(page.getByTestId("pair-me-header")).toBeDisabled();
+    await expect(page.getByTestId("me-phones")).not.toContainText("Save an In-home access address");
+    await shot(page, "pair-me-no-route");
+    await expectAccessible(page, "Pair FamilyFi Me with no route");
+    await notice.getByRole("button", { name: "Open In-home access" }).click();
+    await expect(page).toHaveURL(/\/settings#in-home-access$/);
+    await expect(page.locator("#in-home-access")).toBeInViewport();
+
+    // Once a route is published the notice goes and the button works.
+    await page.request.put("/api/v1/connection/tunnel", { headers, data: { mode: "named", endpointId: route } });
+    await page.goto("/pair-me");
+    await expect(page.getByTestId("pair-me-header")).toBeEnabled();
+    await expect(page.getByTestId("pair-me-no-route")).toHaveCount(0);
+  } finally {
+    await page.request.put("/api/v1/connection/tunnel", { headers, data: { mode: "off" } });
+    await page.request.delete(`/api/v1/connection/endpoints/${route}`, { headers });
+  }
+});
+
 test("Pair FamilyFi Me's Shared Things switch shows a Thing in FamilyFi Me", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   const headers = await csrf(page);

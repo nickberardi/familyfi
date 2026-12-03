@@ -44,11 +44,14 @@ export function MePhonesCard({
   onRetry,
   disabled,
   filter,
+  explained,
 }: {
   phones: readonly PairedPhone[];
   /** The person and access chips' pick (`useDeviceFilter`); every phone while unset. */
   filter?: (phone: PairedPhone) => boolean;
   canPair: boolean;
+  /** The page already says why pairing is off (the web's notice under its header), so the card doesn't. */
+  explained?: boolean;
   status: "loading" | "failed" | "ready";
   onRevoke: (phone: PairedPhone) => void;
   onRetry: () => void;
@@ -72,7 +75,7 @@ export function MePhonesCard({
       ) : (
         <>
           {/* Why Pair FamilyFi Me is off, with phones listed or not. */}
-          {!canPair ? <Text style={[text(14, 21, "muted"), styles.empty]}>{Platform.OS === "web" ? CHILD_PHONES_COPY.remoteFirst : CHILD_PHONES_COPY.remoteFirstOnWeb}</Text> : null}
+          {!canPair && !explained ? <Text style={[text(14, 21, "muted"), styles.empty]}>{Platform.OS === "web" ? CHILD_PHONES_COPY.remoteFirst : CHILD_PHONES_COPY.remoteFirstOnWeb}</Text> : null}
           {paired.length === 0 ? <Text style={[text(14, 21, "muted"), styles.empty]}>{all.length ? DEVICE_FILTER_COPY.noMatch : COPY.empty}</Text> : null}
           {paired.map((phone) => (
             <PairedPhoneRow

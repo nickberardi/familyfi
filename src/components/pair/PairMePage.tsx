@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useAppData } from "@/components/AppDataProvider";
 import { PageHeader } from "@/components/PageHeader";
 import { AppStoresCard } from "@/components/pair/AppStoresCard";
+import { NoRouteAlert } from "@/components/pair/NoRouteAlert";
 import { PairPhoneSheet } from "@/components/pair/PairPhoneSheet";
 import { PRIMARY_BUTTON } from "@/components/pair/SheetFrame";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
-import { CHILD_PHONES_COPY, ME_APP_STORES, ME_PAGE_COPY as COPY, mePhones, PAIR_COPY, revokeConfirm, revokePhone } from "@/lib/pair-device";
+import { ME_APP_STORES, NO_ROUTE_COPY, ME_PAGE_COPY as COPY, mePhones, PAIR_COPY, revokeConfirm, revokePhone } from "@/lib/pair-device";
 import { Alert } from "@/ui/Alert";
 import { DeviceFilters, useDeviceFilter } from "@/ui/DeviceFilters";
 import { MePhonesCard, SharedThingsCard } from "@/ui/PairMeCards";
@@ -43,13 +44,12 @@ export function PairMePage() {
       <PageHeader
         title={COPY.title}
         sub={COPY.sub}
-        // The page's one action, in the secondary slot because it is disabled, with why, while remote access is off.
+        // The page's one action, in the secondary slot because it can be disabled; the notice below says why.
         secondary={
           <button
             type="button"
             className={PRIMARY_BUTTON}
             disabled={!canPair}
-            title={canPair || !loaded ? undefined : CHILD_PHONES_COPY.remoteFirst}
             onClick={() => setPairing(true)}
             data-testid="pair-me-header"
           >
@@ -64,6 +64,7 @@ export function PairMePage() {
             {error}
           </Alert>
         ) : null}
+        {loaded && !canPair ? <NoRouteAlert testID="pair-me-no-route">{NO_ROUTE_COPY.me}</NoRouteAlert> : null}
 
         <AppStoresCard stores={ME_APP_STORES} title={COPY.getApp} sub={COPY.getAppSub} testId="me-app-stores" />
 
@@ -73,6 +74,7 @@ export function PairMePage() {
           phones={phones}
           filter={devices.matches}
           canPair={canPair}
+          explained
           status={loaded ? "ready" : error ? "failed" : "loading"}
           onRetry={() => void load()}
           onRevoke={async (phone) => {
