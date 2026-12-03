@@ -25,6 +25,9 @@ import {
   createCompanionRequest,
   LAN_CONNECT_TIMEOUT_MS,
   orderRoutes,
+  forgetLanTries,
+  LAN_RETRY_MS,
+  type DeviceNetwork,
   type Transport,
   type TransportRequest,
   type TransportResponse,
@@ -420,6 +423,51 @@ describe("companion requests", () => {
       [LAN.url, undefined],
       [EDGE.url, undefined],
     ]);
+  });
+
+  it("tries the home route first on Wi-Fi now and then, while another route answers there", async () => {
+    forgetLanTries();
+    const calls: TransportRequest[] = [];
+    let atHome = false;
+    let active: string | null = EDGE.id;
+    let now = 0;
+    const transport: Transport = async (request) => {
+      calls.push(request);
+      return request.url.startsWith(LAN.url) && !atHome ? unreachable() : json(200, { ok: true });
+    };
+    const over = (network: DeviceNetwork) =>
+      createCompanionRequest(transport, {
+        routes: () => routes,
+        edgeCredentials: () => [CREDENTIAL],
+        activeRouteId: () => active,
+        onRoute: (route) => void (active = route.id),
+        network: () => network,
+        now: () => now,
+      });
+    const wifi = over({ kind: "wifi", key: "192.168.1.0/24" });
+    const origins = () => calls.splice(0).map((call) => new URL(call.url).origin);
+
+    // Away from home: one short try, then Cloudflare, and not again for a while.
+    await wifi("/api/v1/groups");
+    expect(calls.map((call) => call.connectTimeoutMs)).toEqual([LAN_CONNECT_TIMEOUT_MS, undefined]);
+    expect(origins()).toEqual([LAN.url, EDGE.url]);
+    now += LAN_RETRY_MS - 1;
+    await wifi("/api/v1/groups");
+    expect(origins()).toEqual([EDGE.url]);
+
+    // Never a write, a refresh, or on cellular.
+    now += 1;
+    await wifi("/api/v1/groups/g/rules/internet/pause", { method: "POST", body: {} });
+    await wifi("/api/v1/auth/refresh", { method: "POST", body: { refreshToken: "r" } });
+    await over({ kind: "cellular" })("/api/v1/groups");
+    expect(origins()).toEqual([EDGE.url, EDGE.url, EDGE.url]);
+
+    // At home it answers, and stays the route that answers.
+    atHome = true;
+    await wifi("/api/v1/groups");
+    await wifi("/api/v1/groups");
+    expect(origins()).toEqual([LAN.url, LAN.url]);
+    expect(active).toBe(LAN.id);
   });
 
   it("refuses any path outside /api/v1", async () => {

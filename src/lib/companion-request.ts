@@ -45,7 +45,8 @@ export function asTransport(send: (request: TransportRequest) => Promise<Transpo
 /**
  * A companion's `/api/v1` requests over its trusted routes: the route order and Access rules of
  * `companion-trust.ts` over the phone's transport. Each request starts at the route that last
- * answered, then the rest in manifest order. A read (or a sign-in,
+ * answered, then the rest in manifest order; on Wi-Fi a read tries the home-network routes first now
+ * and then (`LAN_RETRY_MS`). A read (or a sign-in,
  * sign-out or session refresh, which change nothing in the household) that finds a route unreachable,
  * or behind a Cloudflare Access wall, moves to the next route; a household write never does, since it
  * may have landed, except on a connection made for a device revoking itself (`failover`). A refresh that landed unanswered may be sent again: the server honours the token it
@@ -68,6 +69,15 @@ const REFRESH_TIMEOUT_MS = 5_000;
  * before moving on; at home the connection is made well within it.
  */
 export const LAN_CONNECT_TIMEOUT_MS = 3_000;
+/**
+ * On Wi-Fi, while another route is the one that answers, a read tries the home-network routes first
+ * once in this long: a phone that first reached home over Cloudflare (paired before In-home access, say)
+ * otherwise keeps using it at home, and FamilyFi never sees which device on the network it is
+ * (`src/server/paired-network.ts`). Away from home that costs one `LAN_CONNECT_TIMEOUT_MS` at most.
+ */
+export const LAN_RETRY_MS = 15 * 60 * 1000;
+/** When each Wi-Fi network last tried its home-network routes first, by network and routes. */
+const lanTried = new Map<string, number>();
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 /** Writes that change nothing in the household, so any route may take them. */
 const FAILOVER_WRITES = new Set(["/api/v1/auth/login", "/api/v1/auth/logout", REFRESH_PATH]);
@@ -88,15 +98,43 @@ export function networkKey(network: DeviceNetwork): string {
  * The order a request tries routes in: the enabled routes in manifest order, but on cellular a
  * home-network (`lan`) route last, since it answers there only over a VPN; then the route that last
  * answered on this network first, whatever its kind, so a phone that reached home over a VPN keeps
- * doing so.
+ * doing so. With `lanFirst`, the home-network routes go before even that one (`LAN_RETRY_MS`).
  */
-export function orderRoutes(routes: ConnectionRoute[], activeId: string | null, network: DeviceNetwork | null): ConnectionRoute[] {
+export function orderRoutes(
+  routes: ConnectionRoute[],
+  activeId: string | null,
+  network: DeviceNetwork | null,
+  lanFirst = false,
+): ConnectionRoute[] {
   const candidates = candidateRoutes(routes);
   const byNetwork =
     network?.kind === "cellular"
       ? [...candidates.filter((route) => route.transport !== "lan"), ...candidates.filter((route) => route.transport === "lan")]
       : candidates;
-  return [...byNetwork.filter((route) => route.id === activeId), ...byNetwork.filter((route) => route.id !== activeId)];
+  const byActive = [...byNetwork.filter((route) => route.id === activeId), ...byNetwork.filter((route) => route.id !== activeId)];
+  return lanFirst ? [...byActive.filter((route) => route.transport === "lan"), ...byActive.filter((route) => route.transport !== "lan")] : byActive;
+}
+
+/**
+ * Whether this request tries the home-network routes first: a read on Wi-Fi, while a route that is
+ * not one answers there, at most once per `LAN_RETRY_MS` for that network. Notes the try.
+ */
+function tryLanFirst(routes: ConnectionRoute[], activeId: string | null, network: DeviceNetwork | null, now: number): boolean {
+  if (network?.kind !== "wifi") return false;
+  const candidates = candidateRoutes(routes);
+  const active = candidates.find((route) => route.id === activeId);
+  const lan = candidates.filter((route) => route.transport === "lan");
+  if (!active || active.transport === "lan" || !lan.length) return false;
+  const key = `${networkKey(network)}|${lan.map((route) => route.id).join(",")}`;
+  const last = lanTried.get(key);
+  if (last !== undefined && now - last < LAN_RETRY_MS) return false;
+  lanTried.set(key, now);
+  return true;
+}
+
+/** Forgets when each network last tried its home-network routes first. For tests. */
+export function forgetLanTries(): void {
+  lanTried.clear();
 }
 
 export type CompanionConnection = {
@@ -125,6 +163,8 @@ export type CompanionConnection = {
    * then tries once.
    */
   lookUp?: () => Promise<boolean>;
+  /** The time now, in milliseconds; `Date.now` when absent. */
+  now?: () => number;
 };
 
 export function createCompanionRequest(transport: Transport, connection: CompanionConnection): ApiRequest {
@@ -139,7 +179,11 @@ export function createCompanionRequest(transport: Transport, connection: Compani
     // Read once: a request that outlasts a change of network still reports the network it was ordered for.
     const network = connection.network?.() ?? null;
     const attempt = async (): Promise<{ body: T } | null> => {
-      const ordered = orderRoutes(connection.routes(), connection.activeRouteId?.() ?? null, network);
+      const routes = connection.routes();
+      const activeId = connection.activeRouteId?.() ?? null;
+      // Only a read: a refresh must reach a route within the server's grace, and a device revoking itself starts where it last answered.
+      const lanFirst = SAFE_METHODS.has(method) && tryLanFirst(routes, activeId, network, (connection.now ?? Date.now)());
+      const ordered = orderRoutes(routes, activeId, network, lanFirst);
       for (const [index, route] of ordered.entries()) {
         const headers: Record<string, string> = {
           Accept: "application/json",

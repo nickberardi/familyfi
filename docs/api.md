@@ -254,7 +254,10 @@ rejects every other public key. FamilyFi does not distribute a household CA.
 A phone tries the enabled routes in manifest order (`src/lib/companion-request.ts`
 `orderRoutes`), except that on cellular a `lan` route goes last, since it answers there only over
 a VPN. It starts at the route that last answered on the network it is on (Wi-Fi networks told apart
-by subnet where the platform reports one), kept between launches. A read gives a `lan` route
+by subnet where the platform reports one), kept between launches. On Wi-Fi, while a route that is
+not `lan` answers there, a read tries the `lan` routes first once every 15 minutes (`LAN_RETRY_MS`),
+so a phone that first reached home over Cloudflare moves to the home route once it can, and FamilyFi
+sees which device it is. A read gives a `lan` route
 `LAN_CONNECT_TIMEOUT_MS` to connect when another route could answer instead; a household write
 keeps the whole timeout, since it never moves to another route. The one write that does move on is
 a device revoking itself when it unpairs (`DELETE /paired/devices/{its id}`), which starts at the
