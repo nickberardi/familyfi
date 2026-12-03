@@ -380,6 +380,27 @@ test("Choose it on Devices still offers a choice when FamilyFi Me's device was f
   await expect(page.getByRole("region", { name: "Which device is Cassie's iPad?" })).toBeVisible();
 });
 
+test("Choose it on Devices says it's done once FamilyFi matches FamilyFi Me itself", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  const group = await cassie(page);
+  // The paired record was read before FamilyFi matched it; the household's devices already mark the match.
+  const phone = { id: "me-matched", displayName: "Cassie's iPad", clientType: "me", scope: "me:askOnly", person: { id: group.id, name: group.name }, networkMac: null, revokedAt: null };
+  await page.route(`**/api/v1/paired/devices/${phone.id}`, (route) => route.fulfill({ json: { device: phone } }));
+  await page.route(/\/api\/v1\/devices(\?.*)?$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const body = (await response.json()) as { devices: { mac: string; hostname: string | null; groupId: string | null; pairedApp?: unknown }[] };
+    const devices = body.devices.map((device) =>
+      device.hostname === "Cassie's iPad" && device.groupId === group.id ? { ...device, pairedApp: { id: phone.id, clientType: "me", displayName: phone.displayName, groupId: group.id, person: group.name } } : device,
+    );
+    expect(devices.some((device) => device.pairedApp)).toBe(true);
+    await route.fulfill({ response, json: { ...body, devices } });
+  });
+  await page.goto(`/devices?me=${phone.id}`);
+  await expect(page.getByTestId("me-device-linked")).toContainText("in Cassie’s group now");
+  await expect(page.getByTestId("me-device-choose")).toHaveCount(0);
+});
+
 test("Pair FamilyFi Me lists only its paired phones and pairs one for a person; Pair Device leaves them out", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   const group = await cassie(page);
