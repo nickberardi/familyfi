@@ -786,8 +786,10 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       await tx.device.updateMany({ data: { groupId: null, assignment: AssignmentState.quarantined } });
       // The computer FamilyFi runs on stays out of groups, whatever the export says.
       const { familyfiMac } = await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() }, select: { familyfiMac: true } });
+      let anyAssigned = false;
       for (const device of config.devices) {
         const assigned = device.groupId !== null && device.assignment === AssignmentState.assigned && device.mac !== familyfiMac;
+        anyAssigned ||= assigned;
         const data = { name: device.name ?? null, groupId: assigned ? device.groupId : null, assignment: assigned ? AssignmentState.assigned : AssignmentState.quarantined };
         await tx.device.upsert({
           where: { mac: device.mac },
@@ -847,9 +849,10 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       // An export from before Block countries brings none: the household gets it back, off.
       await ensureCountriesRule(tx);
       // The checkup was about the household this replaces; the next sync checks the imported one, and
-      // Setup reads its steps again (docs/api.md, Setup).
+      // Setup reads its steps again (docs/api.md, Setup). A household that brings devices in groups has
+      // put them there, so the guests' left Unassigned don't hold Setup's devices step, which can't be skipped.
       await tx.checkupFinding.deleteMany();
-      await tx.household.update({ where: { id: currentHouseholdId() }, data: { checkupRanAt: null, checkupError: null, checkupSkipped: [], setupSteps: {} } });
+      await tx.household.update({ where: { id: currentHouseholdId() }, data: { checkupRanAt: null, checkupError: null, checkupSkipped: [], setupSteps: anyAssigned ? { devices: "done" } : {} } });
 
       await importCategories(tx, config.categories, now);
 

@@ -773,4 +773,5 @@ a newer server adds is missing from the record, so Setup comes back with only th
 leave out an id they don't know. A skip writes nothing to the gateway, though like every household
 write it answers with a `change`; it combines with the other household fields in one PUT. The demo has
 no Setup, and a household export doesn't carry the record, so after an import each step is read
-again and the skipped ones come back.
+again and the skipped ones come back; an import that brings a device in a group records `devices`
+done, as an updated household's does.
