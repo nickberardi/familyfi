@@ -326,6 +326,41 @@ test("Pair FamilyFi Me and its pairing sheet fit a phone", { tag: "@phone" }, as
   }
 });
 
+test("Checkup's Choose it on Devices links FamilyFi Me to the device chosen, and Checkup runs again", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  const group = await cassie(page);
+  const phone = { id: "me-unmatched", displayName: "Cassie's iPad", clientType: "me", scope: "me:askOnly", person: { id: group.id, name: group.name }, networkMac: null, revokedAt: null };
+  // A child's phone can't pair in a browser test, so FamilyFi Me's record is answered as FamilyFi sends it.
+  const chosen: unknown[] = [];
+  let networkMac: string | null = null;
+  await page.route(`**/api/v1/paired/devices/${phone.id}`, async (route) => {
+    if (route.request().method() === "PATCH") {
+      chosen.push(route.request().postDataJSON());
+      networkMac = (route.request().postDataJSON() as { networkMac: string }).networkMac;
+    }
+    return route.fulfill({ json: { device: { ...phone, networkMac, ...(networkMac ? { networkMacSource: "chosen" } : {}) } } });
+  });
+  let checkupRan = false;
+  await page.route("**/api/v1/checkup/run", async (route) => {
+    checkupRan = true;
+    await route.fulfill({ json: { findings: [], passed: [], skipped: [] } });
+  });
+  await page.goto(`/devices?me=${phone.id}`);
+  const card = page.getByRole("region", { name: "Which device is Cassie's iPad?" });
+  await expect(card).toBeVisible();
+  await expectAccessible(page, "Choosing FamilyFi Me's device", '[data-testid="me-device-choose"]');
+  const select = card.getByLabel("Cassie's iPad");
+  test.skip((await select.count()) === 0, "the seed household has no device on now to choose");
+  const mac = await select.inputValue();
+  await shot(page, "me-device-choose");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("me-device-linked")).toContainText("in Cassie’s group now");
+  await expect(card).toHaveCount(0);
+  expect(chosen).toEqual([{ networkMac: mac }]);
+  await expect.poll(() => checkupRan).toBe(true);
+  await shot(page, "me-device-linked");
+});
+
 test("Pair FamilyFi Me lists only its paired phones and pairs one for a person; Pair Device leaves them out", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   const group = await cassie(page);

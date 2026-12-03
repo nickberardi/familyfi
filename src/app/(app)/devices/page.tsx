@@ -25,6 +25,7 @@ import { Icon } from "@/components/ui/Icon";
 import { FamilyfiComputerMark, FamilyfiComputerNotice } from "@/ui/FamilyfiComputer";
 import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
+import { request } from "@/lib/api";
 import { deviceKindLabel } from "@/lib/display";
 import { DeviceIdentity } from "@/ui/DeviceIdentity";
 import { DeviceMark } from "@/ui/DeviceMark";
@@ -59,7 +60,7 @@ function DevicesBody() {
       window.clearInterval(timer);
     };
   }, []);
-  // Checkup's "Show on Devices" arrives with `?private=1`, and a group with no devices with `?assign=`.
+  // Checkup's "Show on Devices" arrives with `?private=1`, its "Choose it on Devices" with `?me=`, and a group with no devices with `?assign=`.
   const list = useDeviceList({
     devices,
     groups,
@@ -68,7 +69,7 @@ function DevicesBody() {
     mutate: store.mutate,
     reload: store.reload,
     now,
-    params: { assign: searchParams.get("assign"), private: searchParams.get("private"), filter: searchParams.get("filter") },
+    params: { assign: searchParams.get("assign"), private: searchParams.get("private"), filter: searchParams.get("filter"), me: searchParams.get("me") },
   });
   const { rows, filter, setFilter, query, setQuery, privateMacs, selection } = list;
   const tickable = selection.enabled ? rows.filter((device) => !device.runsFamilyFi) : [];
@@ -108,6 +109,8 @@ function DevicesBody() {
         <DevicesHeader
           list={list}
           disabled={busy}
+          request={request}
+          getError={() => store.getState().error}
           filter={
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex gap-0.5 rounded-lg bg-[var(--ff-field)] p-0.5">

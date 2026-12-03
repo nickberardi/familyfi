@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { deleteDevice, renameDevice, setQuarantineEnforced } from "@/lib/device-writes";
+import { choosePairedAppDevice, deleteDevice, notPairedAppDevice, renameDevice, setQuarantineEnforced } from "@/lib/device-writes";
+import { applyMutationResult, asMutationPayload } from "@/lib/household-state";
 import { assignDevices } from "@/lib/group-writes";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
 import type { Device, Group } from "@/lib/types";
@@ -36,6 +37,32 @@ describe("device writes", () => {
       { path: "/api/v1/settings/household", init: { method: "PUT", body: { quarantineEnforced: false } } },
       { path: "/api/v1/settings/household", init: { method: "PUT", body: { quarantineEnforced: true } } },
     ]);
+  });
+});
+
+describe("a paired app's device on the network", () => {
+  it("chooses it or says it isn't the one, and never takes the paired device answered for a device on the network", async () => {
+    const paired = { device: { id: "me-1", displayName: "Leo’s iPad", clientType: "me", networkMac: "02:00:00:00:00:0a" } };
+    const results: unknown[] = [];
+    const sent: unknown[] = [];
+    const mutate: HouseholdStore["mutate"] = async (run) => {
+      results.push(
+        await run(async (path, init) => {
+          sent.push([path, init?.method, init?.body]);
+          return paired as never;
+        }),
+      );
+      return undefined;
+    };
+    await choosePairedAppDevice(mutate, "me-1", "02:00:00:00:00:0a");
+    await notPairedAppDevice(mutate, { mac: "02:00:00:00:00:0b", pairedApp: { id: "me-1", clientType: "me", displayName: "Leo’s iPad" } });
+    expect(sent).toEqual([
+      ["/api/v1/paired/devices/me-1", "PATCH", { networkMac: "02:00:00:00:00:0a" }],
+      ["/api/v1/paired/devices/me-1", "PATCH", { notThisMac: "02:00:00:00:00:0b" }],
+    ]);
+    // The answer's `device` is the paired app: in the household's lists it would be a device with no MAC or name.
+    const lists = { groups: [] as Group[], devices: [{ mac: "02:00:00:00:00:0a", hostname: "iPad" } as Device] };
+    for (const result of results) expect(applyMutationResult(lists, asMutationPayload(result)).devices).toEqual(lists.devices);
   });
 });
 

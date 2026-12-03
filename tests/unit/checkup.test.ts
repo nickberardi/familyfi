@@ -89,7 +89,7 @@ describe("network checkup", () => {
 
   it("finds each FamilyFi Me phone the child's rules don't reach at home, and why", () => {
     const emma = { id: "g-emma", name: "Emma" };
-    const phone = (id: string, device: NonNullable<CheckupInputs["mePhones"]>[number]["device"]) => ({ id, name: `${id} phone`, person: emma, device });
+    const phone = (id: string, device: NonNullable<CheckupInputs["mePhones"]>[number]["device"]) => ({ id, name: id === "a" ? "Emma’s iPad" : `Emma’s phone ${id}`, person: emma, device });
     const run = runChecks(
       inputs({
         mePhones: [
@@ -108,8 +108,15 @@ describe("network checkup", () => {
     ]);
     expect(mine[1]!.details.phone?.group).toEqual({ id: "g-tv", name: "TV" });
     expect(CHECK_KIND.me_phone_network).toBe("problem");
-    expect(checkupCopy(mine[0]!).title).toBe("Emma’s phone isn’t blocked on home Wi-Fi");
-    expect(checkupCopy(mine[0]!).show?.href).toBe("/devices?assign=g-emma");
+    // Named as it was paired, never "phone": it may be a tablet, and FamilyFi can't tell.
+    const unmatched = checkupCopy(mine[0]!);
+    expect(unmatched.title).toBe("Emma’s rules don’t reach Emma’s iPad at home");
+    expect(unmatched.why).toBe("When Emma’s rules block, FamilyFi Me says so, but Emma’s iPad still has internet at home.");
+    // Choosing it on Devices links the app to its device, which clears this; the private-address steps are one step.
+    expect(unmatched.show).toEqual({ label: "Choose it on Devices", href: "/devices?me=a" });
+    expect(unmatched.fix).toHaveLength(2);
+    expect(unmatched.fix[1]).toContain("iPhone and iPad:");
+    expect(unmatched.fix[1]).toContain("Android:");
     expect(checkupCopy(mine[1]!).seen).toContain("it’s in TV");
     expect(checkupCopy(mine[2]!).show?.href).toBe("/devices?private=1");
     // A dismissal holds only while the reason and the device stay the same.

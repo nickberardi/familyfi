@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchesDeviceSearch } from "@/lib/device-list";
-import { meCandidates, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
+import { meCandidates, meChooseCopy, meDeviceChoices, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
 import type { Device } from "@/lib/types";
 
 const NOW = new Date("2026-12-02T12:00:00Z");
@@ -53,5 +53,24 @@ describe("paired apps on Devices", () => {
       NOW,
     );
     expect(list.map((item) => item.mac)).toEqual(["b", "c", "a"]);
+  });
+
+  it("offers, from Checkup, the devices on now in the child's group first, then in no group, never another group's", () => {
+    const list = meDeviceChoices(
+      [
+        device({ mac: "a", hostname: "Living-Room-TV" }),
+        device({ mac: "b", hostname: "Galaxy-S25" }),
+        device({ mac: "c", hostname: "iPad", groupId: "g-emma" }),
+        device({ mac: "d", hostname: "iPhone-2", groupId: "g-tv" }),
+        device({ mac: "e", hostname: "iPhone-3", groupId: "g-emma", pairedApp: { id: "p", clientType: "app", displayName: "x" } }),
+        device({ mac: "f", hostname: "iPhone-4", groupId: "g-emma", presence: "offline" }),
+        device({ mac: "g", hostname: "Server", runsFamilyFi: true }),
+      ],
+      "g-emma",
+      NOW,
+    );
+    expect(list.map((item) => item.mac)).toEqual(["c", "b", "a"]);
+    // Named as it was paired: it may be a tablet.
+    expect(meChooseCopy("Emma’s iPad", "Emma").title).toBe("Which device is Emma’s iPad?");
   });
 });

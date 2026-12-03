@@ -1,3 +1,4 @@
+import type { ApiRequest } from "./api-client";
 import type { HouseholdStore } from "./household-store";
 import { markFamilyfiComputerLocally, removeDeviceLocally, renameDeviceLocally } from "./household-state";
 import type { Device } from "./types";
@@ -49,12 +50,21 @@ export function dismissFamilyfiNotice(mutate: Mutate) {
 export function notPairedAppDevice(mutate: Mutate, device: Pick<Device, "mac" | "pairedApp">) {
   const app = device.pairedApp;
   if (!app) return Promise.resolve(undefined);
-  return mutate((send) => send(`/api/v1/paired/devices/${encodeURIComponent(app.id)}`, { method: "PATCH", body: { notThisMac: device.mac } }), {
+  return mutate((send) => pairedDeviceWrite(send, app.id, { notThisMac: device.mac }), {
     optimistic: (state) => ({ ...state, devices: state.devices.map((item) => (item.mac === device.mac ? { ...item, pairedApp: undefined } : item)) }),
   });
 }
 
 /** Chooses the device on the network a paired app runs on; FamilyFi puts it in the person's group when it is in none. */
 export function choosePairedAppDevice(mutate: Mutate, pairedDeviceId: string, mac: string) {
-  return mutate((send) => send(`/api/v1/paired/devices/${encodeURIComponent(pairedDeviceId)}`, { method: "PATCH", body: { networkMac: mac } }));
+  return mutate((send) => pairedDeviceWrite(send, pairedDeviceId, { networkMac: mac }));
+}
+
+/**
+ * Writes a paired app's device on the network. Its answer is the paired device, never a device on
+ * the network, so none of it goes into the household's lists: the store would take its `device` for one.
+ */
+async function pairedDeviceWrite(send: ApiRequest, pairedDeviceId: string, body: { networkMac: string } | { notThisMac: string }) {
+  await send(`/api/v1/paired/devices/${encodeURIComponent(pairedDeviceId)}`, { method: "PATCH", body });
+  return {};
 }
