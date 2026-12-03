@@ -338,7 +338,7 @@ and never sent by the server.
   with no sentence in it: the phone writes the words from `k` and `d` (`src/lib/alert-copy.ts`).
   `device.new` carries `n`, the number of new devices, and `h`, the hostname when `n` is 1.
   `ask.new` carries `g` and `n`, the group's id and name, `a` (`pause` or `rule`), for a rule
-  `r`, its name, and `m`, the minutes asked for (for `pause` only when the child chose a length); a tap opens the group. `me.protection` and
+  `r`, its name, and `m`, the minutes asked for (for `pause` only when the child chose a length), `w`, for a rule, when its window starts or started and `e` when it ends (seconds since the epoch), and `i`, the ask's id; a tap opens the group, and on an iPhone Allow and Not now answer that ask from the alert (docs/design.md). `me.protection` and
   `me.quiet` carry `p`, the phone's name, and `g` and `n`, its family member's group id and name; a
   tap opens that family member. `gateway.changed` carries `r`, the rule's name, and `checkup.problem`
   `n`, how many problems appeared; a tap opens Checkup. `update.ready` and `update.installed` carry `v`,
