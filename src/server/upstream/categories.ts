@@ -1,8 +1,10 @@
 import { UpstreamSource } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../db";
+import { enqueueChange } from "../changes";
 import { ApiError } from "../http";
 import {
+  categoryBlocksWebsites,
   assertCategoryDeletable,
   assertCategoryFound,
   checkIsFresh,
@@ -18,11 +20,12 @@ import { probeCategory, probeEnabledCategories } from "./probe";
 import { withUpstreamLock } from "./transaction";
 
 /**
- * Reporting only. These categories never produce a UniFi policy, so nothing here
- * calls `enqueueChange` and no result carries a `change`.
+ * Reporting only, but for one list. A category's `domains` only check a resolver, so nothing that
+ * changes them calls `enqueueChange`. Its `blockedWebsites`, on a category a rule can block, reach
+ * the gateway through those rules: a save that changes them enqueues a change and answers with it.
  */
 
-const WITH_CHILDREN = { domains: true, checks: true } as const;
+const WITH_CHILDREN = { domains: true, blockedWebsites: true, checks: true } as const;
 
 /** What `POST /upstream/categories` may carry. */
 export const UpstreamCategoryCreateBody = z.object({
@@ -38,6 +41,8 @@ export const UpstreamCategoryUpdateBody = z.object({
   monogram: z.string().min(1).max(4).optional(),
   enabled: z.boolean().optional(),
   domains: z.array(z.string()).optional(),
+  /** The whole active list of websites a rule blocking the category blocks too, like `domains`. */
+  blockedWebsites: z.array(z.string()).optional(),
 });
 
 function categoryNotFound() {
@@ -104,7 +109,10 @@ export async function createUpstreamCategory(input: { label: string; monogram?: 
  * out strikes it. Deliberately not add/remove sub-routes, so the client never has
  * to know which case a given edit is.
  */
-export async function updateUpstreamCategory(id: string, input: { label?: string; monogram?: string; enabled?: boolean; domains?: string[] }) {
+export async function updateUpstreamCategory(
+  id: string,
+  input: { label?: string; monogram?: string; enabled?: boolean; domains?: string[]; blockedWebsites?: string[] },
+) {
   const existing = await prisma().upstreamCategory.findUnique({ where: { id }, include: WITH_CHILDREN });
   if (!existing) throw categoryNotFound();
 
@@ -114,9 +122,15 @@ export async function updateUpstreamCategory(id: string, input: { label?: string
     throw new ApiError(409, "seed_category", "A built-in category's name follows FamilyFi updates and cannot be changed.");
   }
 
+  if (input.blockedWebsites !== undefined && !categoryBlocksWebsites(existing)) {
+    throw new ApiError(409, "category_not_blockable", "No rule blocks this category, so it has no websites to block too.");
+  }
+
   let nextDomains: string[] | undefined;
+  let nextBlocked: string[] | undefined;
   try {
     nextDomains = input.domains ? normalizeDomains(input.domains) : undefined;
+    nextBlocked = input.blockedWebsites ? normalizeDomains(input.blockedWebsites) : undefined;
   } catch (error) {
     throw refusal(error, "invalid_domain", "Invalid domain.");
   }
@@ -145,6 +159,23 @@ export async function updateUpstreamCategory(id: string, input: { label?: string
     ]);
   }
 
+  let blockedChanged = false;
+  if (nextBlocked) {
+    const diff = diffDomains(existing.blockedWebsites, nextBlocked);
+    blockedChanged = diff.insert.length + diff.restore.length + diff.tombstone.length + diff.delete.length > 0;
+    const now = new Date();
+    const where = (domains: string[]) => ({ categoryId: existing.id, domain: { in: domains } });
+    await prisma().$transaction([
+      prisma().upstreamBlockedWebsite.createMany({
+        data: diff.insert.map((domain) => ({ categoryId: existing.id, domain, source: UpstreamSource.user })),
+        skipDuplicates: true,
+      }),
+      prisma().upstreamBlockedWebsite.updateMany({ where: where(diff.restore), data: { removedAt: null } }),
+      prisma().upstreamBlockedWebsite.updateMany({ where: where(diff.tombstone), data: { removedAt: now } }),
+      prisma().upstreamBlockedWebsite.deleteMany({ where: { ...where(diff.delete), source: UpstreamSource.user } }),
+    ]);
+  }
+
   const category = await withUpstreamLock(async (tx) => {
     if (input.enabled === false) await tx.upstreamCheck.deleteMany({ where: { categoryId: id } });
     return tx.upstreamCategory.update({
@@ -158,7 +189,9 @@ export async function updateUpstreamCategory(id: string, input: { label?: string
       include: WITH_CHILDREN,
     });
   });
-  return publicUpstreamCategory(category);
+  // Only the websites to block reach the gateway, through the rules that block this category.
+  const change = blockedChanged ? await enqueueChange("category") : undefined;
+  return { category: publicUpstreamCategory(category), ...(change ? { change } : {}) };
 }
 
 export async function deleteUpstreamCategory(id: string) {

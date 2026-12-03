@@ -84,6 +84,8 @@ describe("openapi contract", () => {
       "Error.error.link", // only where there is somewhere to go next, such as demo_locked
       "Error.error.sites", // only on a UniFi connection test or save that needs a site chosen
       "UnifiSettings.siteName", // always sent, but servers before 2.2.2 leave it out: required would raise x-min-server
+      "UpstreamCategory.blockedWebsites", // only on a category a rule can block
+      "PATCH /api/v1/upstream/categories/{id} 200.change", // only when the save changed the websites to block too
       "POST /api/v1/settings/unifi/test 200.sites", // only when the console has more than one site
       "PairedClaim.connection", // never for agents
       "PairedClaim.connection.endpoint", // only when the invite named a route

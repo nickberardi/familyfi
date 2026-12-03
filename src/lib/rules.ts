@@ -128,6 +128,25 @@ export const CURATED_CATEGORY_SLOTS: readonly CuratedCategorySlot[] = [
   { slot: "messaging", label: "Messaging", categoryId: 0, catalogName: "Instant messengers" },
 ] as const;
 
+/**
+ * The curated slot a Categories entry stands for, when a rule can block it: a built-in category whose
+ * slug is a slot's. Only these have websites to block too (`blockedWebsites`).
+ */
+export function curatedSlotOfCategory(category: { slug: string; source: "seed" | "user" }): CuratedCategorySlot | undefined {
+  return category.source === "seed" ? CURATED_CATEGORY_SLOTS.find((slot) => slot.slot === category.slug) : undefined;
+}
+
+/** Websites each curated slot blocks too, by slot; what `GET /upstream/categories` says, as the editor reads it. */
+export type CategoryWebsites = Partial<Record<CuratedSlot, readonly string[]>>;
+
+/** The websites a category rule blocks too, because its gateway categories miss them. */
+export function ruleCategoryWebsites(rule: { kind: RuleKind; targetIds?: readonly number[] }, websites: CategoryWebsites): string[] {
+  if (rule.kind !== "category") return [];
+  const ids = new Set(rule.targetIds ?? []);
+  const domains = CURATED_CATEGORY_SLOTS.filter((slot) => ids.has(slot.categoryId)).flatMap((slot) => websites[slot.slot] ?? []);
+  return [...new Set(domains)].sort();
+}
+
 /** Each curated slot's Phosphor glyph, the same set the seeded upstream categories draw from. */
 export const CURATED_SLOT_ICONS: Record<CuratedSlot, IconName> = {
   video: "play-circle",

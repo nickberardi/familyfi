@@ -16,7 +16,15 @@ import {
   type UpstreamCategoryRow,
 } from "@/lib/upstream";
 import { upstreamCategoryIcon } from "@/lib/upstream-domains";
-import { CATEGORIES_COPY, checkCategory, deleteCategory, deleteCategoryCopy, patchCategoryDomains, setCategoryChecking } from "@/lib/upstream-writes";
+import {
+  CATEGORIES_COPY,
+  checkCategory,
+  deleteCategory,
+  deleteCategoryCopy,
+  patchCategoryBlockedWebsites,
+  patchCategoryDomains,
+  setCategoryChecking,
+} from "@/lib/upstream-writes";
 
 import { MonoTile } from "./MonoTile";
 import { NetworkCheckDetails } from "./NetworkCheckResults";
@@ -28,8 +36,8 @@ const COPY = CATEGORIES_COPY.detail;
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
 
 /**
- * A category's page: its latest verdict and where it was measured, whether it is checked, and its
- * domains. Every domain edit sends the whole active list; the server decides whether leaving one out
+ * A category's page: its latest verdict and where it was measured, whether it is checked, its
+ * domains, and, on a category a rule can block, the websites those rules block too. Every domain edit sends the whole active list; the server decides whether leaving one out
  * strikes it through (seeded) or deletes it (added here), so no client has to know which.
  */
 export function CategoryDetailContent({
@@ -52,11 +60,13 @@ export function CategoryDetailContent({
 }) {
   const ui = useUI();
   const [newDomain, setNewDomain] = useState("");
+  const [newWebsite, setNewWebsite] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const off = busy || !enabled;
   const check = effectiveCheck(category.checks);
   const active = activeDomainList(category.domains);
+  const blocked = category.blockedWebsites ? activeDomainList(category.blockedWebsites) : [];
   const small = (size: number, lineHeight: number, token = "ink-3") => ({ fontFamily: ui.font, fontSize: size, lineHeight, color: ui.color(token) });
   const card = { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") };
 
@@ -77,6 +87,12 @@ export function CategoryDetailContent({
     const value = newDomain.trim();
     if (!value || off) return;
     void run(() => patchCategoryDomains(request, category, [...active, value]), COPY.addFailed).then(() => setNewDomain(""));
+  }
+
+  function addWebsite() {
+    const value = newWebsite.trim();
+    if (!value || off) return;
+    void run(() => patchCategoryBlockedWebsites(request, category, [...blocked, value]), COPY.addWebsiteFailed).then(() => setNewWebsite(""));
   }
 
   async function remove() {
@@ -181,6 +197,65 @@ export function CategoryDetailContent({
         <Text style={[small(14, 20, "ink-4"), styles.cost]}>{category.costNote}</Text>
       </View>
 
+      {category.blockedWebsites ? (
+        <View style={[styles.card, styles.domains, card]} testID="category-also-block">
+          <View style={[styles.sectionHead, { borderBottomColor: ui.color("hairline-card") }]}>
+            <Text role="heading" aria-level={2} style={[styles.sectionTitle, { fontFamily: ui.font, color: ui.color("ink") }]}>
+              {COPY.alsoBlock}
+            </Text>
+            <Text style={small(14, 20, "ink-2")}>{COPY.alsoBlockNote(category.label)}</Text>
+          </View>
+          {category.blockedWebsites.length === 0 ? <Text style={[small(14, 20), styles.empty]}>{COPY.alsoBlockEmpty}</Text> : null}
+          {category.blockedWebsites.map((website) => (
+            <View key={website.id} style={[styles.domainRow, { borderTopColor: ui.color("hairline") }]} testID={`category-website-${website.domain}`}>
+              <Text
+                style={[
+                  styles.domainName,
+                  { fontFamily: MONO, color: ui.color(website.removed ? "ink-struck" : "ink") },
+                  website.removed && styles.struck,
+                ]}
+              >
+                {website.domain}
+              </Text>
+              {textButton(
+                website.removed ? COPY.restore : COPY.remove,
+                "accent",
+                () =>
+                  void run(
+                    () => patchCategoryBlockedWebsites(request, category, domainListAfter(blocked, website)),
+                    website.removed ? COPY.restoreWebsiteFailed : COPY.removeWebsiteFailed,
+                  ),
+                `category-website-${website.removed ? "restore" : "remove"}-${website.domain}`,
+              )}
+            </View>
+          ))}
+          <View style={[styles.addRow, { borderTopColor: ui.color("hairline") }]}>
+            <View style={styles.grow}>
+              <ui.TextField
+                label={COPY.addWebsiteLabel}
+                value={newWebsite}
+                onChange={setNewWebsite}
+                placeholder={COPY.addWebsitePlaceholder}
+                mono
+                onSubmit={addWebsite}
+                disabled={!enabled}
+                testID="category-website-add"
+              />
+            </View>
+            <Pressable
+              role="button"
+              aria-disabled={off || !newWebsite.trim()}
+              disabled={off || !newWebsite.trim()}
+              onPress={addWebsite}
+              testID="category-website-add-button"
+              style={({ pressed }) => [styles.add, { backgroundColor: ui.color("accent") }, (off || !newWebsite.trim()) && { opacity: 0.6 }, pressed && { opacity: PRESS_OPACITY }]}
+            >
+              <Text style={[small(14, 20, "ink-on-fill"), styles.bold]}>{COPY.add}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
       {error ? <Text style={small(14, 20, "danger")}>{error}</Text> : null}
     </View>
   );
@@ -210,5 +285,8 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: "line-through" },
   addRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 18, paddingVertical: 13, borderTopWidth: 1 },
   add: { flexShrink: 0, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
+  sectionHead: { paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: 1, gap: 2 },
+  sectionTitle: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  empty: { paddingHorizontal: 18, paddingVertical: 12 },
   cost: { paddingHorizontal: 18, paddingBottom: 14, paddingTop: 2 },
 });

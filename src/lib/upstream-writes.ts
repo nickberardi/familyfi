@@ -1,9 +1,11 @@
 /**
  * Loading and changing DNS categories and the household resolver, as every client does. These are
- * reporting only: none creates a UniFi policy, so they go straight to the API rather than through the
- * household store, and a failure rejects with the server's message.
+ * reporting only, but for a category's websites to block too, which reach the gateway through the
+ * rules blocking it. All go straight to the API rather than through the household store, and a
+ * failure rejects with the server's message.
  */
 import type { ApiRequest } from "./api-client";
+import { curatedSlotOfCategory, type CategoryWebsites } from "./rules";
 import type { UpstreamCategoryRow, UpstreamResolverSettings } from "./upstream";
 
 /** Every category, and the resolver when the server can describe one. */
@@ -35,6 +37,33 @@ export function checkCategory(request: ApiRequest, category: Pick<UpstreamCatego
 /** Replace a category's active domains (`domainListAfter` in `upstream.ts` builds the list). */
 export function patchCategoryDomains(request: ApiRequest, category: Pick<UpstreamCategoryRow, "id">, domains: string[]) {
   return request(`/api/v1/upstream/categories/${category.id}`, { method: "PATCH", body: { domains } });
+}
+
+/**
+ * Replace the websites every rule blocking the category blocks too (`domainListAfter` builds the
+ * list from `blockedWebsites`). The gateway follows on the next sync.
+ */
+export function patchCategoryBlockedWebsites(request: ApiRequest, category: Pick<UpstreamCategoryRow, "id">, blockedWebsites: string[]) {
+  return request(`/api/v1/upstream/categories/${category.id}`, { method: "PATCH", body: { blockedWebsites } });
+}
+
+/** The websites each category a rule can block blocks too, as the rule editor reads them. */
+export function categoryWebsitesOf(categories: readonly UpstreamCategoryRow[]): CategoryWebsites {
+  const websites: Record<string, string[]> = {};
+  for (const category of categories) {
+    const slot = curatedSlotOfCategory(category);
+    if (!slot) continue;
+    const active = (category.blockedWebsites ?? []).filter((row) => !row.removed).map((row) => row.domain);
+    if (active.length) websites[slot.slot] = active;
+  }
+  return websites as CategoryWebsites;
+}
+
+/** `categoryWebsitesOf` every category, for the rule editor. Empty when they can't be read. */
+export function loadCategoryWebsites(request: ApiRequest): Promise<CategoryWebsites> {
+  return request<{ categories: UpstreamCategoryRow[] }>("/api/v1/upstream/categories")
+    .then((res) => categoryWebsitesOf(res.categories))
+    .catch(() => ({}));
 }
 
 export function deleteCategory(request: ApiRequest, category: Pick<UpstreamCategoryRow, "id">) {
@@ -109,6 +138,15 @@ export const CATEGORIES_COPY = {
     add: "Add",
     addFailed: "Could not add the domain.",
     resultsByNetwork: "Results by network",
+    /** The websites a category's rules block too; only on a category a rule can block. */
+    alsoBlock: "Also block",
+    alsoBlockNote: (label: string) => `Websites your gateway’s ${label} category misses. Every rule that blocks ${label} blocks these too.`,
+    alsoBlockEmpty: "No websites yet.",
+    addWebsiteLabel: "Add a website to block",
+    addWebsitePlaceholder: "Add a website, e.g. example.com",
+    addWebsiteFailed: "Could not add the website.",
+    removeWebsiteFailed: "Could not remove the website.",
+    restoreWebsiteFailed: "Could not restore the website.",
   },
   resolver: {
     title: "DNS resolver",

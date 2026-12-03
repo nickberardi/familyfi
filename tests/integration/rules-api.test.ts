@@ -10,6 +10,8 @@ import { POST as login } from "@/app/api/v1/auth/login/route";
 import { POST as createRuleRoute } from "@/app/api/v1/rules/route";
 import { DELETE as deleteRuleRoute, GET as getRuleRoute, PATCH as patchRuleRoute } from "@/app/api/v1/rules/[id]/route";
 import { prisma } from "@/server/db";
+import { updateUpstreamCategory } from "@/server/upstream/categories";
+import { ensureUpstreamCategories } from "@/server/upstream-seed";
 import { liftGroupRule } from "@/server/group-internet";
 import { readUnblockBody, unblockGroup as unblockGroupFn, type UnblockAction } from "@/server/group-unblock";
 import { deleteGroup as deleteGroupFn, getGroup as getGroupFn } from "@/server/groups";
@@ -300,6 +302,40 @@ describe("household rules", () => {
 
     const generated = await patch(rule.id, { useGeneratedName: true });
     expect(((await generated.json()) as { rule: PublicRule }).rule.policyNames).toEqual([`FamilyFi Rule ${rule.id.slice(-4).toUpperCase()}`]);
+  });
+
+  it("blocks the websites Categories adds to Video beside each Video policy, as the household's list says", async () => {
+    await ensureUpstreamCategories();
+    const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", monogram: "TV" } });
+    await seedDevice({ mac: MAC, groupId: tv.id, zoneId: INTERNAL_ZONE, assignment: AssignmentState.assigned });
+    const created = await postRule({
+      name: "Streaming TV",
+      kind: "category",
+      groupIds: [tv.id],
+      targetIds: [4],
+      mode: "scheduled",
+      windows: [{ name: "Evening", days: EVERY_DAY, start: "19:00", end: "22:00" }],
+    });
+    expect(created.status).toBe(201);
+    await runReconcileOnce();
+    const ours = () => client.state.policies.filter((policy) => policyMacs(policy).includes(MAC));
+    expect(ours().map((policy) => [policy.name, policy.destination.trafficFilter?.type])).toEqual([
+      ["FamilyFi Streaming TV", "APPLICATION_CATEGORY"],
+      ["FamilyFi Streaming TV (websites)", "DOMAIN"],
+    ]);
+    expect(ours()[1]!.destination.trafficFilter).toMatchObject({ domainFilter: { domains: ["peacocktv.com"] } });
+    expect(ours()[1]!.schedule).toEqual(ours()[0]!.schedule);
+    // The rule names both, as the gateway shows them.
+    expect(((await created.clone().json()) as { rule: PublicRule }).rule.policyNames).toEqual(ours().map((policy) => policy.name));
+
+    // The household's list decides: another website joins the same policy, and an empty list removes it.
+    const video = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" } });
+    await updateUpstreamCategory(video.id, { blockedWebsites: ["peacocktv.com", "example.com"] });
+    await runReconcileOnce();
+    expect(ours()[1]!.destination.trafficFilter).toMatchObject({ domainFilter: { domains: ["example.com", "peacocktv.com"] } });
+    await updateUpstreamCategory(video.id, { blockedWebsites: [] });
+    await runReconcileOnce();
+    expect(ours().map((policy) => policy.name)).toEqual(["FamilyFi Streaming TV"]);
   });
 
   it("filters Video on a TV group on a schedule with no internet rule (US-5–US-7)", async () => {

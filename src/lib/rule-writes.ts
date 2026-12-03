@@ -1,7 +1,7 @@
 import { daysLabel, windowTimes } from "./display";
-import { FAMILYFI_POLICY_PREFIX, rulePolicyNames } from "./policy-names";
+import { FAMILYFI_POLICY_PREFIX, rulePolicyNames, websitesPolicyName } from "./policy-names";
 import { windowOverlaps } from "./rule-windows";
-import type { RuleKind, RuleWindow } from "./rules";
+import { ruleCategoryWebsites, type CategoryWebsites, type RuleKind, type RuleWindow } from "./rules";
 
 /** A rule as the editor holds it. A window without an id has not been saved yet. */
 export type RuleDraft = {
@@ -26,9 +26,23 @@ const sameList = (a: readonly (string | number)[], b: readonly (string | number)
  * was saved (null for a new rule). A window keeps its policy through an edit, so a
  * rename or a new time is a change to that policy, not a delete and a create.
  */
-export function ruleWritePlan(saved: RuleDraft | null, draft: RuleDraft): RuleWrite[] {
-  const names = rulePolicyNames(draft);
-  const savedNames = saved ? rulePolicyNames(saved) : [];
+export function ruleWritePlan(saved: RuleDraft | null, draft: RuleDraft, categoryWebsites: CategoryWebsites = {}): RuleWrite[] {
+  const writes = windowWrites(saved, draft, rulePolicyNames(draft), saved ? rulePolicyNames(saved) : []);
+  // The websites policies its categories add (the Categories page) follow the category policies, window by window.
+  const websites = ruleCategoryWebsites(draft, categoryWebsites).length > 0;
+  const savedWebsites = saved !== null && ruleCategoryWebsites(saved, categoryWebsites).length > 0;
+  if (websites) {
+    const before = savedWebsites ? saved : null;
+    writes.push(
+      ...windowWrites(before, draft, rulePolicyNames(draft).map(websitesPolicyName), before ? rulePolicyNames(before).map(websitesPolicyName) : []),
+    );
+  } else if (savedWebsites) {
+    rulePolicyNames(saved).forEach((name) => writes.push({ verb: "DELETE", name: websitesPolicyName(name), detail: "Blocks changed" }));
+  }
+  return writes;
+}
+
+function windowWrites(saved: RuleDraft | null, draft: RuleDraft, names: string[], savedNames: string[]): RuleWrite[] {
   const blocksChanged =
     saved !== null &&
     (saved.kind !== draft.kind || !sameList(saved.targetIds, draft.targetIds) || !sameList(saved.domains, draft.domains));
