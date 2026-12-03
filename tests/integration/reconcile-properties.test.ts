@@ -17,6 +17,7 @@ import { LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { prisma } from "@/server/db";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { createFixtureUnifiClient } from "@/server/unifi/dev-mock";
+import { WEBSITES_WINDOW_SUFFIX } from "@/server/unifi/plan-rules";
 import { toUnifiSchedule } from "@/server/unifi/schedule-map";
 import type { FirewallPolicy } from "@/server/unifi/types";
 import { INTERNAL_NETWORK, IOT_NETWORK, configureConnectedHousehold, resetDatabase } from "../helpers/db";
@@ -440,7 +441,9 @@ async function checkGateway(client: Client, admin: Map<string, string>) {
     );
     if (inView && (!rule.enabled || rulePaused(rule))) expect(policy.enabled, `${policy.name} off or paused`).toBe(false);
     expect(policy.name.startsWith(`FamilyFi ${rule.name}`), policy.name).toBe(true);
-    const window = rule.windows.find((item) => item.id === row.windowKey);
+    // A category rule's websites policy (issue 538) keeps the window of the category policy it sits beside.
+    const windowId = row.windowKey.endsWith(WEBSITES_WINDOW_SUFFIX) ? row.windowKey.slice(0, -WEBSITES_WINDOW_SUFFIX.length) : row.windowKey;
+    const window = rule.windows.find((item) => item.id === windowId);
     const schedule = window ? toUnifiSchedule({ enabled: true, days: window.days, start: window.start, end: window.end }) : undefined;
     expect((policy as FirewallPolicy).schedule ?? undefined, `${policy.name} schedule`).toEqual(schedule);
   }
