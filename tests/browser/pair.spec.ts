@@ -120,13 +120,18 @@ test("publishes a My domain route, pairs a phone through it, and revokes it", { 
     await page.getByTestId("remote-access").getByRole("button", { name: "Off" }).click();
     // Nothing is published while Off, so there is nothing to pair through yet.
     await expect(page.getByRole("button", { name: "Pair a device" })).toBeDisabled();
-    await expect(page.getByText("Save an In-home access address in Settings › Household, or turn on remote access, then pair a device.")).toBeVisible();
+    // The notice under the header says why, where a touch screen shows it too, and the list doesn't repeat it.
+    const notice = page.getByTestId("pair-device-no-route");
+    await expect(notice).toContainText("Phones can’t reach FamilyFi yet");
+    await expect(notice).toContainText("Save FamilyFi’s address on your home network under In-home access, or turn on remote access below. Then you can pair a device.");
+    await expect(page.getByTestId("paired-devices")).not.toContainText("Save an In-home access address");
 
     const card = await publishMyDomain(page, url);
     await expect(card.getByRole("link", { name: /Set up a reverse proxy/ })).toHaveAttribute("href", /\/wiki\/Remote-access-home-network$/);
     await shot(page, "home-network-form");
     await card.getByRole("button", { name: "Use this address" }).click();
     await expect(card.getByTestId("remote-url")).toHaveText(url);
+    await expect(notice).toHaveCount(0);
     // Publishing is not evidence the address works: never "On" on its say-so.
     await expect(card.getByTestId("remote-status")).toHaveText(/^(Published|Not reached)$/);
     expect(await enabledUrls(page)).toEqual([url]);
@@ -777,7 +782,8 @@ test("In-home access suggests this address, saves a home network address, and ag
     // The test server is on 127.0.0.1, a private address, so it stands in until one is saved.
     const current = new URL(page.url()).origin;
     await expect(card.getByTestId("home-url")).toHaveText(current);
-    await expect(card.getByText("The address you opened FamilyFi at")).toBeVisible();
+    // Phones pair at home only through a saved address, so the stand-in says so.
+    await expect(card.getByText("The address you opened FamilyFi at. Phones pair at home once it’s saved.")).toBeVisible();
     await expect(card.getByTestId("home-warning")).toHaveCount(0);
 
     await card.getByRole("button", { name: "Edit" }).click();

@@ -8,12 +8,13 @@ import { HomeAssistantSetupSheet } from "@/components/home-assistant/HomeAssista
 import { ConnectHomeAssistantSheet } from "@/components/home-assistant/ConnectHomeAssistantSheet";
 import { PageHeader } from "@/components/PageHeader";
 import { HomeAccessCard } from "@/components/pair/HomeAccessCard";
+import { NoRouteAlert } from "@/components/pair/NoRouteAlert";
 import { PairPhoneSheet } from "@/components/pair/PairPhoneSheet";
 import { RemoteAccessCard } from "@/components/pair/RemoteAccessCard";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
 import { HOME_ASSISTANT_GUIDE_COPY, HOME_ASSISTANT_STORES, type HomeAssistantSetupKind } from "@/lib/home-assistant";
-import { PAIR_COPY, type AppStore, type PairConnectFlow, pairDeviceList, removeAllConfirm, removeConfirm, removeEachRevoked, removePhone, revokeConfirm, revokePhone } from "@/lib/pair-device";
+import { NO_ROUTE_COPY, PAIR_COPY, type AppStore, type PairConnectFlow, pairDeviceList, removeAllConfirm, removeConfirm, removeEachRevoked, removePhone, revokeConfirm, revokePhone } from "@/lib/pair-device";
 import type { PairedPhone } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
 import { CardMenuButton } from "@/ui/CardActions";
@@ -34,7 +35,7 @@ const SUB = PAIR_COPY.sub;
  * on Pair Agent, and edited in Settings › Household.
  */
 export function PairDevicePage({ stores, connect = null, homeAssistant = "server" }: { stores: readonly AppStore[]; connect?: PairConnectFlow | null; homeAssistant?: HomeAssistantSetupKind }) {
-  const { tunnel, setTunnel, routes, phones, remote, forbidden, error, load, run, pairingRoute, pairsAtHome, canPair, pairedThrough } = usePairDevice(request);
+  const { tunnel, setTunnel, routes, phones, remote, forbidden, error, loaded, load, run, pairingRoute, pairsAtHome, canPair, pairedThrough } = usePairDevice(request);
   const { household } = useAppData();
   const router = useRouter();
   const pathname = usePathname();
@@ -90,6 +91,7 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
             {error}
           </Alert>
         ) : null}
+        {loaded && !canPair ? <NoRouteAlert testID="pair-device-no-route">{NO_ROUTE_COPY.device}</NoRouteAlert> : null}
 
         <AppStoresCard stores={stores} />
 
@@ -121,6 +123,7 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
           phones={phones}
           filter={devices.matches}
           canPair={canPair}
+          explained
           onRevoke={async (phone) => {
             if (!(await askConfirm({ ...revokeConfirm(phone), destructive: true }))) return;
             void run(() => revokePhone(request, phone));

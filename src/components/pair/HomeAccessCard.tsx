@@ -16,8 +16,9 @@ import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON } from "./SheetFrame";
  * FamilyFi in a browser at home. It is edited in Settings › Household; Pair Device and Pair Agent show
  * it as a `summary`, with a link to change it there.
  */
-/** Where In-home access is edited. */
+/** Where In-home access is edited, and the card's anchor there. */
 export const HOME_ACCESS_SETTINGS = "/settings";
+export const HOME_ACCESS_ANCHOR = "in-home-access";
 
 export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
   const [home, setHome] = useState<HomeAccess | null>(null);
@@ -56,7 +57,7 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
   const valid = trimmed === "" || homeOrigin(trimmed) !== null;
 
   return (
-    <section data-testid="home-access" className="overflow-hidden rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]">
+    <section id={summary ? undefined : HOME_ACCESS_ANCHOR} data-testid="home-access" className="scroll-mt-24 overflow-hidden rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]">
       <div className="flex flex-wrap items-center gap-3 border-b border-[var(--ff-hairline-card)] px-[18px] py-[15px]">
         <div className="min-w-[200px] flex-1">
           <div className="text-[14px] font-semibold">In-home access</div>
@@ -105,7 +106,7 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
               <div data-testid="home-url" className="font-mono break-all">
                 {address}
               </div>
-              <div className="mt-0.5 text-[var(--ff-muted)]">{home.url ? "Saved home network address" : "The address you opened FamilyFi at"}</div>
+              <div className="mt-0.5 text-[var(--ff-muted)]">{home.url ? "Saved home network address" : "The address you opened FamilyFi at. Phones pair at home once it’s saved."}</div>
             </div>
             {summary ? (
               <Link href={HOME_ACCESS_SETTINGS} className="font-semibold text-[var(--ff-accent)]">

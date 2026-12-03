@@ -448,6 +448,17 @@ export function childPhonesOf(phones: readonly PairedPhone[], groupId: string): 
   return phones.filter((phone) => phone.clientType === "me" && !phone.revokedAt && phone.person?.id === groupId);
 }
 
+/**
+ * The notice under Pair Device's and Pair FamilyFi Me's header while no phone can reach FamilyFi: no
+ * saved In-home access address and no published remote access route (`canPair` is false).
+ */
+export const NO_ROUTE_COPY = {
+  title: "Phones can’t reach FamilyFi yet",
+  device: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access below. Then you can pair a device.",
+  me: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access on Pair Device. Then you can pair FamilyFi Me.",
+  openHomeAccess: "Open In-home access",
+} as const;
+
 /** The FamilyFi Me block on a family member's page. */
 export const CHILD_PHONES_COPY = {
   title: "FamilyFi Me",
