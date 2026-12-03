@@ -1,22 +1,24 @@
 /**
- * First-time setup: the five steps a new household walks through, and the writes each one sends. Every write is an existing API call (the gateway, groups and rules), so
+ * First-time setup: the six steps a new household walks through, and the writes each one sends. Every write is an existing API call (the gateway, groups, accounts and rules), so
  * setup is a guided path over Settings and Rules, not a separate store.
  */
 import type { ApiRequest } from "./api-client";
 import { CURATED_CATEGORY_SLOTS } from "./rules";
 import { daysLabel, windowTimes } from "./display";
-import type { Group, UnifiNetwork, UnifiSettings } from "./types";
+import { loginFormState } from "./settings-copy";
+import type { Account, Group, UnifiNetwork, UnifiSettings } from "./types";
 
 export type FamilyRole = NonNullable<Group["familyRole"]>;
 
-export const SETUP_STEP_COUNT = 5;
+export const SETUP_STEP_COUNT = 6;
 
-/** Steps 0–4 are the work; step 5 is the summary. */
+/** Steps 0–5 are the work; step 6 is the summary. */
 export const SETUP_LEDES = [
   "Welcome. Let’s set up your household.",
   "Point FamilyFi at your UniFi gateway.",
   "Choose what FamilyFi watches.",
   "Who lives here?",
+  "Make the login you’ll use.",
   "Start with a few common schedules.",
   "Your household is ready.",
 ] as const;
@@ -183,7 +185,15 @@ export type SetupFields = {
   apiKey: string;
   selectedNetworks: readonly string[];
   members: readonly SetupMember[];
+  /** The login step's answer; absent before it. */
+  login?: SetupLogin;
 };
+
+/**
+ * The login step: the adult who is setting up FamilyFi (their family group), or null when they set it
+ * up for someone else and skip it, and the login they choose.
+ */
+export type SetupLogin = { groupId: string | null; username: string; password: string; confirm: string };
 
 /** Why a step cannot continue yet, or null when it can. */
 export function setupStepError(step: number, fields: SetupFields): string | null {
@@ -194,21 +204,68 @@ export function setupStepError(step: number, fields: SetupFields): string | null
   }
   if (step === 2 && fields.selectedNetworks.length === 0) return "Pick at least one network.";
   if (step === 3 && !fields.members.some((member) => member.role === "adult")) return "Add at least one adult.";
+  if (step === 4 && fields.login?.groupId) {
+    const { username, password, confirm } = fields.login;
+    if (username.trim().length < 2) return "Enter a username of at least 2 characters.";
+    if (!loginFormState(username, password, confirm).passwordsOk) {
+      return password.length < 8 ? "Use at least 8 characters for the password." : "The two passwords must match.";
+    }
+  }
   return null;
 }
 
-/** The button that moves a step on. */
-export function setupCta(step: number, connected: boolean): string {
+/**
+ * The button that moves a step on. `login` is the login step's state: a login to make, skipped by
+ * someone setting FamilyFi up for another family, made but not yet signed in with, or made and signed in.
+ */
+export function setupCta(step: number, connected: boolean, login: "create" | "skip" | "retry" | "made" = "create"): string {
   if (step === 1 && !connected) return "Test connection";
-  if (step === 4) return "Finish setup";
-  if (step === 5) return "Open FamilyFi";
+  if (step === 4 && login === "retry") return "Sign in";
+  if (step === 4 && login !== "made") return login === "skip" ? "Skip for now" : "Create login";
+  if (step === 5) return "Finish setup";
+  if (step === 6) return "Open FamilyFi";
   return "Continue";
 }
 
 export function setupFoot(step: number): string {
-  return step === 4
+  return step === 5
     ? "You can change times, add rules and assign devices any time in Rules."
     : "You can change all of this later in Settings.";
+}
+
+/**
+ * Whether setup asks for the login step: only while no adult has an admin login of their own, so running
+ * setup again never asks for a second one.
+ */
+export function setupNeedsLogin(accounts: readonly Pick<Account, "recovery" | "isAdmin">[]): boolean {
+  return !accounts.some((account) => account.isAdmin && !account.recovery);
+}
+
+/**
+ * Makes the login step's admin login and signs this browser in with it. A login made on an earlier
+ * try (`made`, its username) is not made again; only the sign-in is tried again. It returns the
+ * username made, and the error that stopped it, if any.
+ */
+export async function saveSetupLogin(
+  request: ApiRequest,
+  signIn: (username: string, password: string) => Promise<string | null>,
+  login: SetupLogin & { groupId: string },
+  displayName: string,
+  made: string | null,
+): Promise<{ made: string | null; error: string | null }> {
+  let username = made;
+  try {
+    if (!username) {
+      const result = await request<{ account: { username: string } }>("/api/v1/accounts", {
+        method: "POST",
+        body: { username: login.username.trim(), displayName, password: login.password, groupId: login.groupId, isAdmin: true },
+      });
+      username = result.account.username;
+    }
+    return { made: username, error: await signIn(username, login.password) };
+  } catch (error) {
+    return { made: username, error: failure(error) };
+  }
 }
 
 function failure(error: unknown): string {

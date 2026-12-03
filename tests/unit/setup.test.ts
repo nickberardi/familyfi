@@ -6,7 +6,9 @@ import {
   networkSelectionBody,
   saveMembers,
   saveSchedules,
+  saveSetupLogin,
   setupCta,
+  setupNeedsLogin,
   isHomeAddress,
   setupRedirect,
   setupStepError,
@@ -54,14 +56,34 @@ describe("setup steps", () => {
     expect(setupStepError(1, { ...fields, connected: false, savedKey: true, host: "", apiKey: "" })).toBeNull();
     expect(setupStepError(2, { ...fields, selectedNetworks: [] })).toBe("Pick at least one network.");
     expect(setupStepError(3, { ...fields, members: household.filter((member) => member.role !== "adult") })).toBe("Add at least one adult.");
-    for (const step of [0, 1, 2, 3, 4]) expect(setupStepError(step, fields)).toBeNull();
+    for (const step of [0, 1, 2, 3, 4, 5]) expect(setupStepError(step, fields)).toBeNull();
+  });
+
+  it("holds the login step until the login is whole, and lets someone setting up for others skip it", () => {
+    const login = { groupId: "g-nick", username: "nick", password: "long-enough", confirm: "long-enough" };
+    expect(setupStepError(4, { ...fields, login })).toBeNull();
+    expect(setupStepError(4, { ...fields, login: { ...login, username: " n " } })).toMatch(/username/);
+    expect(setupStepError(4, { ...fields, login: { ...login, password: "short", confirm: "short" } })).toMatch(/8 characters/);
+    expect(setupStepError(4, { ...fields, login: { ...login, confirm: "different" } })).toBe("The two passwords must match.");
+    expect(setupStepError(4, { ...fields, login: { groupId: null, username: "", password: "", confirm: "" } })).toBeNull();
   });
 
   it("tests the gateway before it moves on, and names the last steps", () => {
     expect(setupCta(1, false)).toBe("Test connection");
     expect(setupCta(1, true)).toBe("Continue");
-    expect(setupCta(4, true)).toBe("Finish setup");
-    expect(setupCta(5, true)).toBe("Open FamilyFi");
+    expect(setupCta(4, true)).toBe("Create login");
+    expect(setupCta(4, true, "skip")).toBe("Skip for now");
+    expect(setupCta(4, true, "retry")).toBe("Sign in");
+    expect(setupCta(4, true, "made")).toBe("Continue");
+    expect(setupCta(5, true)).toBe("Finish setup");
+    expect(setupCta(6, true)).toBe("Open FamilyFi");
+  });
+
+  it("asks for a login only while no adult has an admin login of their own", () => {
+    const recovery = { recovery: true, isAdmin: true };
+    expect(setupNeedsLogin([recovery])).toBe(true);
+    expect(setupNeedsLogin([recovery, { recovery: false, isAdmin: false }])).toBe(true);
+    expect(setupNeedsLogin([recovery, { recovery: false, isAdmin: true }])).toBe(false);
   });
 });
 
@@ -142,6 +164,35 @@ function fakeApi(answer: (call: Call, index: number) => unknown, failAt?: number
   }) as ApiRequest;
   return { request, calls };
 }
+
+describe("saving the login", () => {
+  const login = { groupId: "g-nick", username: " nick ", password: "long-enough", confirm: "long-enough" };
+
+  it("makes an admin login for the adult and signs this browser in with it", async () => {
+    const { request, calls } = fakeApi(() => ({ account: { username: "nick" } }));
+    const signIns: string[][] = [];
+    const result = await saveSetupLogin(request, async (...args) => (signIns.push(args), null), login, "Nick", null);
+    expect(calls).toEqual([
+      { path: "/api/v1/accounts", method: "POST", body: { username: "nick", displayName: "Nick", password: "long-enough", groupId: "g-nick", isAdmin: true } },
+    ]);
+    expect(signIns).toEqual([["nick", "long-enough"]]);
+    expect(result).toEqual({ made: "nick", error: null });
+  });
+
+  it("keeps a login it made when signing in fails, so trying again only signs in", async () => {
+    const { request, calls } = fakeApi(() => ({ account: { username: "nick" } }));
+    const failed = await saveSetupLogin(request, async () => "FamilyFi didn’t answer.", login, "Nick", null);
+    expect(failed).toEqual({ made: "nick", error: "FamilyFi didn’t answer." });
+    const retried = await saveSetupLogin(request, async () => null, login, "Nick", failed.made);
+    expect(calls).toHaveLength(1);
+    expect(retried).toEqual({ made: "nick", error: null });
+  });
+
+  it("says why the server refused the login, and made nothing", async () => {
+    const { request } = fakeApi(() => ({}), 0);
+    expect(await saveSetupLogin(request, async () => null, login, "Nick", null)).toEqual({ made: null, error: "The server said no." });
+  });
+});
 
 describe("saving the household", () => {
   it("adds new people, changes changed roles, and leaves the rest alone", async () => {

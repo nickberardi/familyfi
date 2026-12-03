@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { POST as createAccount } from "@/app/api/v1/accounts/route";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { POST as createGroup } from "@/app/api/v1/groups/route";
 import { PUT as updateGroup } from "@/app/api/v1/groups/[id]/route";
 import { POST as createRule } from "@/app/api/v1/rules/route";
 import { PATCH as patchRule } from "@/app/api/v1/rules/[id]/route";
 import type { ApiRequest } from "@/lib/api-client";
-import { SCHEDULE_SUGGESTIONS, saveMembers, saveSchedules, type SetupMember } from "@/lib/setup";
+import { SCHEDULE_SUGGESTIONS, saveMembers, saveSchedules, saveSetupLogin, type SetupMember } from "@/lib/setup";
 import { prisma } from "@/server/db";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
@@ -18,6 +19,7 @@ const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password"
 
 type Handler = (request: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
 const ROUTES: { pattern: RegExp; method: string; handler: Handler }[] = [
+  { pattern: /^\/api\/v1\/accounts$/, method: "POST", handler: createAccount as Handler },
   { pattern: /^\/api\/v1\/groups$/, method: "POST", handler: createGroup as Handler },
   { pattern: /^\/api\/v1\/groups\/([^/]+)$/, method: "PUT", handler: updateGroup },
   { pattern: /^\/api\/v1\/rules$/, method: "POST", handler: createRule as Handler },
@@ -57,6 +59,23 @@ describe("setup writes", () => {
       }),
     );
     api = routeRequest(authFromLogin(response));
+  });
+
+  it("makes the parent's admin login for the adult the household step just added", async () => {
+    const saved = await saveMembers(api, [{ name: "Sam", role: "adult" }]);
+    const sam = saved.members[0]!;
+    const signIns: string[] = [];
+    const result = await saveSetupLogin(
+      api,
+      async (username) => (signIns.push(username), null),
+      { groupId: sam.id!, username: "Sam", password: "long-enough", confirm: "long-enough" },
+      sam.name,
+      null,
+    );
+    expect(result).toEqual({ made: "sam", error: null });
+    expect(signIns).toEqual(["sam"]);
+    const account = await prisma().account.findUnique({ where: { username: "sam" } });
+    expect(account).toMatchObject({ groupId: sam.id, displayName: "Sam", isAdmin: true, kind: "personal" });
   });
 
   it("adds the household and its suggested schedules", async () => {
