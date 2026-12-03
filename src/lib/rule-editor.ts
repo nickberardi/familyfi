@@ -6,7 +6,7 @@
 import type { HouseholdStore } from "./household-store";
 import { rulePolicyNames, withWebsitesPolicyNames } from "./policy-names";
 import { overlapNotices, ruleWritePlan, type RuleDraft, type RuleWrite } from "./rule-writes";
-import { blocksCuratedWebsites, MAX_RULE_NAME, MAX_RULE_WINDOWS, normalizeDomain, type Rule, type RuleKind, type RuleWindow } from "./rules";
+import { curatedWebsites, MAX_RULE_NAME, MAX_RULE_WINDOWS, normalizeDomain, type Rule, type RuleKind, type RuleWindow } from "./rules";
 import type { Group } from "./types";
 
 export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -277,7 +277,8 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null) {
   const windows = liveWindows(draft);
   const scheduled = draft.mode === "scheduled";
   const id = saved?.id ?? "new0";
-  const websites = blocksCuratedWebsites(current);
+  const websiteDomains = curatedWebsites(current);
+  const websites = websiteDomains.length > 0;
   const policyNames = withWebsitesPolicyNames(rulePolicyNames({ ...current, id }), websites);
   const writes: RuleWrite[] = ruleWritePlan(saved ? liveDraft(fromRule(saved)) : null, { ...current, id });
   const summary = [
@@ -291,6 +292,7 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null) {
     windows,
     policyNames,
     websites,
+    websiteDomains,
     writes,
     overlaps: scheduled ? overlapNotices(windows) : [],
     dirty: !saved || JSON.stringify(current) !== JSON.stringify(liveDraft(fromRule(saved))),
@@ -325,8 +327,9 @@ export const RULE_EDITOR_COPY = {
     useGenerated: "Use generated name",
     oneNote: "Follows the rule name. With a second window each entry gets the window’s name on the end.",
     manyNote: "Rule name, then the window name. The FamilyFi prefix is fixed, so you can tell FamilyFi’s entries apart.",
-    websites: "Names on the gateway",
-    websitesNote: "Your gateway’s Video category misses some streaming sites, such as Peacock, so FamilyFi blocks those websites in an entry of their own, at the same times.",
+    /** After the note on names: why a rule blocking Video has a websites entry beside each entry. */
+    websitesNote: (domains: string[]) =>
+      `Your gateway’s video category misses ${domains.join(", ")}, so FamilyFi blocks ${domains.length === 1 ? "it" : "them"} in a websites entry beside each one, for the same devices and times. Like any website block, a device using its own DNS can get around it unless Lock DNS covers its group.`,
   },
   blocks: { title: "What it blocks", savedKind: "A saved rule keeps what it blocks. Make a new rule to block something else." },
   domains: {
@@ -337,9 +340,11 @@ export const RULE_EDITOR_COPY = {
   when: {
     title: "When",
     note: "Each window is a separate entry on your gateway. Windows can cross midnight.",
+    websitesNote: "Each window is a separate entry on your gateway, with one more for its websites. Windows can cross midnight.",
     always: "Always",
     scheduled: "Scheduled",
     alwaysNote: "Blocked all day, every day. One entry on your gateway.",
+    alwaysWebsitesNote: "Blocked all day, every day. Two entries on your gateway: the category and its websites.",
     removed: "removed on save.",
     undo: "Undo",
     newWindow: "New · adds 1 window",
@@ -347,6 +352,7 @@ export const RULE_EDITOR_COPY = {
     overlap: "Both block while they overlap; access comes back when the later one ends.",
     add: "+ Add window",
     addNote: "Each window adds one entry on your gateway.",
+    addWebsitesNote: "Each window adds two entries on your gateway: the category and its websites.",
   },
   appliesTo: {
     title: "Applies to",
