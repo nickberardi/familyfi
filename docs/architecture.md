@@ -273,7 +273,7 @@ Mocks and fixtures do not prove enforcement. `FAMILYFI_MODE` `dev`, `test` and `
 
 A second, independent signal: domain lists resolved through the DNS servers UniFi DHCP gives
 managed networks, or a DoH override. **Reporting only**: nothing here touches a UniFi policy or
-enqueues reconciliation. How verdicts, the seed, the schedule, resolvers, category marks and the
+enqueues reconciliation, except a curated category's Also block list (Curated category slots, above). How verdicts, the seed, the schedule, resolvers, category marks and the
 DNS wire format work is [DNS categories](dns-categories.md).
 
 ## Secrets

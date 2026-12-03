@@ -106,8 +106,8 @@ Platform-specific navigation, typography and layout are owned by each implementa
 | POST | `/api/v1/checkup/run` | Check now; 409 `unifi_not_configured` before UniFi is set up |
 | PATCH | `/api/v1/checkup/findings/{id}` | `{ "dismissed": true }` dismisses a problem or marks a note intended whenever it is about what was dismissed, even after it changed or went in between; a finding that lists devices, networks, policies or Wi-Fi networks holds while it lists nothing new (a device asleep or gone is no change; a new one, or a Sonos speaker moved between cable and Wi-Fi, is); `false` shows it again |
 | POST | `/api/v1/checkup/leftover-policies/remove` | Administrators only. `{ "policyIds": [...] }` removes leftover policies (`leftover_policies`: named with FamilyFi's prefix, claimed by no FamilyFi record) the administrator ticked and confirmed. Each is checked against the gateway again first; one that is gone, renamed or now FamilyFi's is in `skipped`, never deleted. One the gateway refuses to delete is in `failed`. Returns `{ checkup, removed, skipped, failed }`. 403 `demo_locked` in the demo; 409 `sync_running` while a sync pass holds the gateway |
-| GET/POST | `/api/v1/upstream/categories` | Domain-list categories with their domains and last verdict, including each check's per-domain results. **No `change` object** — see below |
-| GET/PATCH/DELETE | `/api/v1/upstream/categories/{id}` | `domains` is the whole *active* list and replaces what is stored. A built-in category cannot be renamed or deleted |
+| GET/POST | `/api/v1/upstream/categories` | Domain-list categories with their domains and last verdict, including each check's per-domain results, and on a category a rule can block its `blockedWebsites`. **No `change` object** — see below |
+| GET/PATCH/DELETE | `/api/v1/upstream/categories/{id}` | `domains` is the whole *active* list and replaces what is stored. A built-in category cannot be renamed or deleted. `blockedWebsites` (Also block) is replaced the same way, only on a category a rule can block (409 `category_not_blockable` otherwise); a save that changes it answers with a `change` |
 | POST | `/api/v1/upstream/categories/{id}/check` | Check one category now; 200 even when the resolver was unreachable |
 | GET | `/api/v1/upstream/checks` | Latest verdict per category, including source and per-network results; results older than seven days are omitted |
 | POST | `/api/v1/upstream/checks/run` | Sweep every category with checking on |
@@ -115,10 +115,11 @@ Platform-specific navigation, typography and layout are owned by each implementa
 
 Both device GET responses include `presence`, `presenceCheckedAt`, `connectedAt`, `connectionType`, `accessPointName`, and `manufacturer`. Presence is `online`, `offline`, `stale_online`, `stale_offline`, or `unknown`; the last-known forms mean the successful client observation is over 90 seconds old. A failed UniFi read does not mark devices offline. Manufacturer is the public IEEE MAC registrant recorded at the last sync, not a verified hardware model; it is null for private or unlisted addresses and until a sync next sees the device connected. Connection fields can be null when unavailable or offline.
 
-The `upstream` resource never returns the `change` envelope. Those rows are
-reporting only and never produce a UniFi policy, so there is nothing to reconcile —
-returning a `change` would create a `ChangeResult` that stays `pending` until an
-unrelated sync runs, and never settles at all while UniFi is unconfigured.
+The `upstream` resource returns the `change` envelope only when a category save changes
+its `blockedWebsites`, which every rule blocking that category blocks too. Everything else
+there is reporting only and never produces a UniFi policy, so there is nothing to reconcile —
+returning a `change` would create a `ChangeResult` that stays `pending` until an unrelated
+sync runs, and never settles at all while UniFi is unconfigured.
 
 Settings is in the web app: UniFi key replacement, managed VLANs, timezone (Gateway card), family roles, and adult logins.
 
