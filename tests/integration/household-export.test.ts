@@ -399,7 +399,8 @@ describe("household export", () => {
     const archive = await exportArchive();
     await prisma().household.update({ where: { id: "default" }, data: { setupSteps: { phone: "skipped", logins: "skipped" } } });
     await imported(auth, archive);
-    expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).setupSteps).toEqual({});
+    // Its devices came in groups, so a guest's device left Unassigned doesn't hold Setup's devices step.
+    expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).setupSteps).toEqual({ devices: "done" });
   });
 
   it("refuses a rule or resolver the API would refuse, before changing anything", async () => {

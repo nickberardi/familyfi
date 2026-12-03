@@ -156,13 +156,15 @@ describe("Setup's steps", () => {
     const emma = await createFamilyGroup("Emma");
     await seedDevice({ mac: universal("01"), groupId: emma.id });
     await seedDevice({ mac: universal("02") });
-    await prisma().household.update({ where: { id: "default" }, data: { setupSteps: {} } });
+    await prisma().household.update({ where: { id: "default" }, data: { setupSteps: { logins: "skipped" } } });
     await setupDevicesBeforeSetup();
+    // What was recorded stays as it was, beside the devices step.
+    expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).setupSteps).toEqual({ logins: "skipped", devices: "done" });
     const auth = await recoveryAdmin();
     expect(states(await setup(auth)).devices).toBe("done");
     // The steps it can skip still show once.
     expect(states(await setup(auth)).protection).toBe("todo");
-    for (const id of ["protection", "logins", "phone"]) expect((await put(auth, { skipSetupStep: id })).status).toBe(200);
+    for (const id of ["protection", "phone"]) expect((await put(auth, { skipSetupStep: id })).status).toBe(200);
     expect(await homePage()).toBe("/family");
   });
 
