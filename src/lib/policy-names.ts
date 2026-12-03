@@ -95,7 +95,10 @@ export function lockDnsPolicyName(part: LockDnsPart, zoneName = "Internal"): str
  * more policy beside each of its category policies, named like it with this on the end.
  */
 export function websitesPolicyName(name: string): string {
-  return clipName(`${name} (websites)`);
+  // Clip the name, never the mark, so the two entries never share a name.
+  const mark = " (websites)";
+  const base = name.length + mark.length <= MAX_POLICY_NAME ? name : `${name.slice(0, MAX_POLICY_NAME - mark.length - 1).trimEnd()}…`;
+  return `${base}${mark}`;
 }
 
 /** The rule's names with its websites policies' after them, when it has any. */

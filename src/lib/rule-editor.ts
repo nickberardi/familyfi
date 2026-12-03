@@ -323,6 +323,9 @@ export const RULE_EDITOR_COPY = {
   policyNames: {
     one: "Name on the gateway",
     many: "Names on the gateway · one per window",
+    /** A rule blocking Video has a websites entry beside each window's (issue 538). */
+    websitesOne: "Names on the gateway",
+    websitesMany: "Names on the gateway · two per window",
     useRuleName: "Use rule name",
     useGenerated: "Use generated name",
     oneNote: "Follows the rule name. With a second window each entry gets the window’s name on the end.",
@@ -340,11 +343,11 @@ export const RULE_EDITOR_COPY = {
   when: {
     title: "When",
     note: "Each window is a separate entry on your gateway. Windows can cross midnight.",
-    websitesNote: "Each window is a separate entry on your gateway, with one more for its websites. Windows can cross midnight.",
+    websitesNote: "Each window is a separate entry on your gateway, plus one for the websites the categories miss. Windows can cross midnight.",
     always: "Always",
     scheduled: "Scheduled",
     alwaysNote: "Blocked all day, every day. One entry on your gateway.",
-    alwaysWebsitesNote: "Blocked all day, every day. Two entries on your gateway: the category and its websites.",
+    alwaysWebsitesNote: "Blocked all day, every day. Two entries on your gateway: the categories, and the websites they miss.",
     removed: "removed on save.",
     undo: "Undo",
     newWindow: "New · adds 1 window",
@@ -352,7 +355,7 @@ export const RULE_EDITOR_COPY = {
     overlap: "Both block while they overlap; access comes back when the later one ends.",
     add: "+ Add window",
     addNote: "Each window adds one entry on your gateway.",
-    addWebsitesNote: "Each window adds two entries on your gateway: the category and its websites.",
+    addWebsitesNote: "Each window adds two entries on your gateway: the categories, and the websites they miss.",
   },
   appliesTo: {
     title: "Applies to",
