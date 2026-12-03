@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect, test, type Page } from "./fixtures";
 
 import { answerConfirm, answerConfirms } from "./confirm-dialog";
+import { withoutHomeRoute } from "./home-route";
 
 const password = process.env.FAMILYFI_DEFAULT_PASSWORD;
 const shots = process.env.PHONES_SCREENSHOT_DIR;
@@ -89,6 +90,7 @@ async function publishMyDomain(page: Page, url: string) {
 
 test("going back to Off from an unsaved My domain choice switches the picker to Off", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
+  await withoutHomeRoute(page);
   try {
     await page.request.put("/api/v1/connection/tunnel", { headers: await csrf(page), data: { mode: "off" } });
     await page.goto("/pair");
@@ -111,6 +113,7 @@ test("publishes a My domain route, pairs a phone through it, and revokes it", { 
   await signIn(page);
   const url = `https://pair-e2e-${Date.now()}.home`;
   await answerConfirms(page);
+  await withoutHomeRoute(page);
   // A browser on a Mac, where the app can be: the sheet offers the code as a link too.
   await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15" }));
 
@@ -839,6 +842,7 @@ test("Pair Device links open each connection flow, and closing one returns to th
   await expect(page.getByRole("heading", { name: "Pair Agent" })).toBeVisible();
 
   // Pairing a device waits for remote access, so its link opens nothing while it is Off.
+  await withoutHomeRoute(page);
   await page.goto("/pair?connect=device");
   await expect(page.getByRole("heading", { name: "Pair Device" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Pair a device" })).toHaveCount(0);
