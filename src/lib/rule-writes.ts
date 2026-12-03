@@ -1,7 +1,7 @@
 import { daysLabel, windowTimes } from "./display";
-import { FAMILYFI_POLICY_PREFIX, rulePolicyNames } from "./policy-names";
+import { FAMILYFI_POLICY_PREFIX, rulePolicyNames, websitesPolicyName } from "./policy-names";
 import { windowOverlaps } from "./rule-windows";
-import type { RuleKind, RuleWindow } from "./rules";
+import { blocksCuratedWebsites, type RuleKind, type RuleWindow } from "./rules";
 
 /** A rule as the editor holds it. A window without an id has not been saved yet. */
 export type RuleDraft = {
@@ -27,8 +27,22 @@ const sameList = (a: readonly (string | number)[], b: readonly (string | number)
  * rename or a new time is a change to that policy, not a delete and a create.
  */
 export function ruleWritePlan(saved: RuleDraft | null, draft: RuleDraft): RuleWrite[] {
-  const names = rulePolicyNames(draft);
-  const savedNames = saved ? rulePolicyNames(saved) : [];
+  const writes = windowWrites(saved, draft, rulePolicyNames(draft), saved ? rulePolicyNames(saved) : []);
+  // Video's websites policies (issue 538) follow its category policies, window by window.
+  const websites = blocksCuratedWebsites(draft);
+  const savedWebsites = saved !== null && blocksCuratedWebsites(saved);
+  if (websites) {
+    const before = savedWebsites ? saved : null;
+    writes.push(
+      ...windowWrites(before, draft, rulePolicyNames(draft).map(websitesPolicyName), before ? rulePolicyNames(before).map(websitesPolicyName) : []),
+    );
+  } else if (savedWebsites) {
+    rulePolicyNames(saved).forEach((name) => writes.push({ verb: "DELETE", name: websitesPolicyName(name), detail: "Blocks changed" }));
+  }
+  return writes;
+}
+
+function windowWrites(saved: RuleDraft | null, draft: RuleDraft, names: string[], savedNames: string[]): RuleWrite[] {
   const blocksChanged =
     saved !== null &&
     (saved.kind !== draft.kind || !sameList(saved.targetIds, draft.targetIds) || !sameList(saved.domains, draft.domains));

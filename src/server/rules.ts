@@ -1,10 +1,11 @@
 import { GroupKind, Prisma, RuleKind, RuleLiftKind, RuleMode, RuleScope } from "@prisma/client";
 import { z } from "zod";
 import { encryptedDnsHosts } from "@/lib/encrypted-dns";
-import { lockDnsParts, lockDnsPolicyName, rulePolicyNames } from "@/lib/policy-names";
+import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, withWebsitesPolicyNames } from "@/lib/policy-names";
 import { isCountryCode, RECOMMENDED_BLOCKED_COUNTRIES } from "@/lib/countries";
 import {
   alwaysWindow,
+  blocksCuratedWebsites,
   COUNTRIES_RULE_ID,
   LOCK_DNS_RULE_ID,
   MAX_RULE_DOMAINS,
@@ -105,7 +106,7 @@ export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean): 
       ? [quarantinePolicyName("Internal")]
       : builtIn === "dns"
         ? lockDnsParts(rule.blockPrivateRelay).map((part) => lockDnsPolicyName(part))
-        : rulePolicyNames({ ...rule, windows }),
+        : withWebsitesPolicyNames(rulePolicyNames({ ...rule, windows }), blocksCuratedWebsites(rule)),
     builtIn,
   };
 }

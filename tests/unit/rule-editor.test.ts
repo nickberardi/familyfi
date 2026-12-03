@@ -271,3 +271,14 @@ describe("what the editor shows", () => {
     expect(deleteRuleCopy(saved()).title).toBe("Delete “School nights”?");
   });
 });
+
+describe("Video's websites entries (issue 538)", () => {
+  it("lists them on the gateway after the category's, and says what they are", () => {
+    const video = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null);
+    expect(video.websites).toBe(true);
+    expect(video.policyNames).toEqual(["FamilyFi Streaming TV", "FamilyFi Streaming TV (websites)"]);
+    const social = ruleEditorState(fromRule(saved({ name: "No social", kind: "category", targetIds: [24], mode: "always", windows: [] })), null);
+    expect(social.websites).toBe(false);
+    expect(social.policyNames).toEqual(["FamilyFi No social"]);
+  });
+});
