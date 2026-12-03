@@ -125,6 +125,26 @@
       }
     },
     {
+      "name": "to be unpaused for longer than the pause has left",
+      "data": {
+        "g": "g1",
+        "n": "Emma",
+        "a": "pause",
+        "m": 60,
+        "e": 1795315320
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T02:22:00Z",
+      "card": {
+        "sign": "pause",
+        "line": "Emma is paused",
+        "title": "Emma asked to be unpaused",
+        "asked": "for 1 hour",
+        "body": "Open FamilyFi to answer.",
+        "allow": null
+      }
+    },
+    {
       "name": "to be unpaused, with no length",
       "data": {
         "g": "g1",

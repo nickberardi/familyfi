@@ -122,7 +122,7 @@ describe("asking for more time", () => {
     expect(Date.parse(waiting.expiresAt!) - Date.parse(waiting.at)).toBe(60 * MINUTE);
     expect((await readGroup(admin, emma.id)).ask).toMatchObject({ id: waiting.id, state: "waiting" });
     const alerts = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
-    expect(alerts.map((alert) => [alert.deviceId, alert.detail])).toEqual([[phone, { g: emma.id, n: "Emma", a: "pause", i: waiting.id }]]);
+    expect(alerts.map((alert) => [alert.deviceId, alert.detail])).toEqual([[phone, { g: emma.id, n: "Emma", a: "pause", e: expect.any(Number), i: waiting.id }]]);
 
     const yes = await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id });
     expect(yes.status).toBe(200);
@@ -146,7 +146,7 @@ describe("asking for more time", () => {
     const waiting = await askOf(await ask(child, emma.id, { about: "pause", minutes: 30 }));
     expect(waiting).toMatchObject({ about: "pause", state: "waiting", minutes: 30 });
     const alerts = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
-    expect(alerts.map((alert) => alert.detail)).toEqual([{ g: emma.id, n: "Emma", a: "pause", m: 30, i: waiting.id }]);
+    expect(alerts.map((alert) => alert.detail)).toEqual([{ g: emma.id, n: "Emma", a: "pause", m: 30, e: Math.floor(pauseEnd.getTime() / 1000), i: waiting.id }]);
     // Outside the limits a window's ask has.
     expect(await errorCode(await ask(child, emma.id, { about: "pause", minutes: 1 }))).toBe("invalid_request");
 
@@ -252,7 +252,7 @@ describe("asking for more time", () => {
     expect(waiting).toMatchObject({ about: "rule", ruleId: bedtime.id, minutes: 30, state: "waiting" });
     // The parent's alert says until when a yes gives: from the window's start.
     const alerts = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
-    expect(alerts.map((alert) => alert.detail)).toEqual([{ g: emma.id, n: "Emma", a: "rule", r: bedtime.name, m: 30, w: Math.floor(start.getTime() / 1000), e: expect.any(Number), i: waiting.id }]);
+    expect(alerts.map((alert) => alert.detail)).toEqual([{ g: emma.id, n: "Emma", a: "rule", r: bedtime.name, m: 30, w: Math.floor(start.getTime() / 1000), e: Math.floor(start.getTime() / 1000) + 3600, i: waiting.id }]);
     expect((await verb(allowRoute, "allow", admin, emma.id, bedtime.id, { askId: waiting.id })).status).toBe(200);
     const link = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: bedtime.id, groupId: emma.id } } });
     expect(link).toMatchObject({ pauseActive: true, pauseKind: "allow" });
