@@ -17,6 +17,7 @@ describe("publishing to the lookup service", () => {
     expect(lookupPublishingEnabled({ FAMILYFI_MODE: "test", CI: "true" })).toBe(false);
     expect(lookupPublishingEnabled({ FAMILYFI_MODE: "dev", FAMILYFI_LOOKUP_URL: " " })).toBe(false);
     expect(lookupPublishingEnabled({ FAMILYFI_MODE: "dev", FAMILYFI_LOOKUP_URL: "http://localhost:8787" })).toBe(true);
+    expect(lookupPublishingEnabled({ FAMILYFI_MODE: "test", FAMILYFI_LOOKUP_URL: "https://tunnel.getfamilyfi.com/" })).toBe(false);
   });
 
   it("is never on in the demo", () => {
