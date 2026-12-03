@@ -63,6 +63,8 @@ export function CategoryDetailContent({
   const [newWebsite, setNewWebsite] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Only an Also block save reaches the gateway, so only it says what happens next.
+  const [websitesSaved, setWebsitesSaved] = useState(false);
   const off = busy || !enabled;
   const check = effectiveCheck(category.checks);
   const active = activeDomainList(category.domains);
@@ -70,12 +72,14 @@ export function CategoryDetailContent({
   const small = (size: number, lineHeight: number, token = "ink-3") => ({ fontFamily: ui.font, fontSize: size, lineHeight, color: ui.color(token) });
   const card = { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") };
 
-  async function run(work: () => Promise<unknown>, failure: string) {
+  async function run(work: () => Promise<unknown>, failure: string, gateway = false) {
     setBusy(true);
     setError("");
+    setWebsitesSaved(false);
     try {
       await work();
       await onChanged();
+      setWebsitesSaved(gateway);
     } catch (err) {
       setError(err instanceof Error ? err.message : failure);
     } finally {
@@ -92,7 +96,7 @@ export function CategoryDetailContent({
   function addWebsite() {
     const value = newWebsite.trim();
     if (!value || off) return;
-    void run(() => patchCategoryBlockedWebsites(request, category, [...blocked, value]), COPY.addWebsiteFailed).then(() => setNewWebsite(""));
+    void run(() => patchCategoryBlockedWebsites(request, category, [...blocked, value]), COPY.addWebsiteFailed, true).then(() => setNewWebsite(""));
   }
 
   async function remove() {
@@ -224,6 +228,7 @@ export function CategoryDetailContent({
                   void run(
                     () => patchCategoryBlockedWebsites(request, category, domainListAfter(blocked, website)),
                     website.removed ? COPY.restoreWebsiteFailed : COPY.removeWebsiteFailed,
+                    true,
                   ),
                 `category-website-${website.removed ? "restore" : "remove"}-${website.domain}`,
                 `${website.removed ? COPY.restore : COPY.remove} ${website.domain}`,
@@ -254,6 +259,11 @@ export function CategoryDetailContent({
               <Text style={[small(14, 20, "ink-on-fill"), styles.bold]}>{COPY.add}</Text>
             </Pressable>
           </View>
+          {websitesSaved ? (
+            <Text role="status" style={[small(14, 20, "ink-2"), styles.cost]} testID="category-websites-saved">
+              {COPY.websitesSaved}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 

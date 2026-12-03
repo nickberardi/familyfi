@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
 import {
   RULE_EDITOR_COPY,
+  categoryWithWebsitesNote,
   DEFAULT_WINDOW,
   NEW_WINDOW,
   addDomain,
@@ -285,6 +286,15 @@ describe("websites entries from Categories' Also block lists", () => {
     expect(ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null).websites).toBe(false);
     const social = ruleEditorState(fromRule(saved({ name: "No social", kind: "category", targetIds: [24], mode: "always", windows: [] })), null, websites);
     expect(social.policyNames).toEqual(["FamilyFi No social"]);
+  });
+
+  it("counts the rule's categories for this or these, and names the ones that miss the websites", () => {
+    const both = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4, 24], mode: "always", windows: [] })), null, websites);
+    expect(both.ruleCategoryCount).toBe(2);
+    expect(categoryWithWebsitesNote(both.websiteDomains, both.ruleCategoryCount, both.websiteCategories)).toBe(
+      "Only these categories, and peacocktv.com, which Video misses. Everything else stays on.",
+    );
+    expect(RULE_EDITOR_COPY.when.alwaysWebsitesNote(false)).toContain("the categories, and the websites they miss");
   });
 
   it("keeps the websites mark when a long name is clipped", () => {
