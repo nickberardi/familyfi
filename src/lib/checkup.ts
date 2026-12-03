@@ -870,7 +870,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
       const device = devices[0]?.name;
       // The name it was paired with ("Cassie’s iPad"): FamilyFi doesn't know whether it's a phone or a tablet.
       const paired = phone?.name ?? "their device";
-      const title = `${person}’s rules don’t reach ${paired} at home`;
+      const title = `${person.charAt(0).toUpperCase()}${person.slice(1)}’s rules don’t reach ${paired} at home`;
       const show = (label: string, href: string) => ({ show: { label, href } });
       const privateSteps = `${PRIVATE_ADDRESS_COPY.iphone.label} ${PRIVATE_ADDRESS_COPY.iphone.steps} ${PRIVATE_ADDRESS_COPY.android.label} ${PRIVATE_ADDRESS_COPY.android.steps}`;
       if (phone?.reason === "other_group") {
