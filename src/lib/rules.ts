@@ -130,11 +130,17 @@ export const CURATED_CATEGORY_SLOTS: readonly CuratedCategorySlot[] = [
   { slot: "messaging", label: "Messaging", categoryId: 0, catalogName: "Instant messengers" },
 ] as const;
 
-/** Whether a rule blocking these categories also blocks websites its gateway category misses (Video, issue 538). */
-export function blocksCuratedWebsites(rule: { kind: RuleKind; targetIds?: readonly number[] }): boolean {
-  if (rule.kind !== "category") return false;
+/** The websites a category rule also blocks because its gateway category misses them (Video, issue 538). */
+export function curatedWebsites(rule: { kind: RuleKind; targetIds?: readonly number[] }): string[] {
+  if (rule.kind !== "category") return [];
   const ids = new Set(rule.targetIds ?? []);
-  return CURATED_CATEGORY_SLOTS.some((slot) => ids.has(slot.categoryId) && (slot.extraDomains?.length ?? 0) > 0);
+  const domains = CURATED_CATEGORY_SLOTS.filter((slot) => ids.has(slot.categoryId)).flatMap((slot) => slot.extraDomains ?? []);
+  return [...new Set(domains)].sort();
+}
+
+/** Whether the rule has a websites entry beside each of its entries on the gateway. */
+export function blocksCuratedWebsites(rule: { kind: RuleKind; targetIds?: readonly number[] }): boolean {
+  return curatedWebsites(rule).length > 0;
 }
 
 /** Each curated slot's Phosphor glyph, the same set the seeded upstream categories draw from. */
