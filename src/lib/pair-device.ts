@@ -453,7 +453,7 @@ export function childPhonesOf(phones: readonly PairedPhone[], groupId: string): 
  * saved In-home access address and no published remote access route (`canPair` is false).
  */
 export const NO_ROUTE_COPY = {
-  title: "Phones can’t reach FamilyFi yet",
+  title: "Devices can’t reach FamilyFi yet",
   device: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access below. Then you can pair a device.",
   me: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access on Pair Device. Then you can pair FamilyFi Me.",
   openHomeAccess: "Open In-home access",
