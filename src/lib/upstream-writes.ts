@@ -148,7 +148,7 @@ export const CATEGORIES_COPY = {
     removeWebsiteFailed: "Could not remove the website.",
     restoreWebsiteFailed: "Could not restore the website.",
     /** After an Also block save, which changes the gateway, unlike every other save here. */
-    websitesSaved: "Saved. FamilyFi writes it to the gateway next.",
+    websitesSaved: (label: string) => `Saved. Every rule that blocks ${label} follows this list from the next sync.`,
   },
   resolver: {
     title: "DNS resolver",

@@ -261,7 +261,7 @@ export function CategoryDetailContent({
           </View>
           {websitesSaved ? (
             <Text role="status" style={[small(14, 20, "ink-2"), styles.cost]} testID="category-websites-saved">
-              {COPY.websitesSaved}
+              {COPY.websitesSaved(category.label)}
             </Text>
           ) : null}
         </View>

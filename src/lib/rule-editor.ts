@@ -348,7 +348,7 @@ export const RULE_EDITOR_COPY = {
     websitesOne: "Names on the gateway",
     websitesMany: "Names on the gateway · two per window",
     /** Under the names when the Categories lists couldn't be read for a category rule. */
-    websitesUnknown: "FamilyFi couldn’t read the websites your categories add, so these names may leave some out.",
+    websitesUnknown: "FamilyFi couldn’t read the Also block lists on Categories, so these names may leave some out.",
     useRuleName: "Use rule name",
     useGenerated: "Use generated name",
     oneNote: "Follows the rule name. With a second window each entry gets the window’s name on the end.",
