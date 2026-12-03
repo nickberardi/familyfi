@@ -9,8 +9,7 @@ export async function GET(request: Request) {
       categories: await listDpi("categories", filter),
       curated: {
         status: CURATED_MAP_STATUS,
-        // The API names each slot's category; the websites a slot adds stay server-side.
-        candidates: CURATED_CATEGORY_CANDIDATES.map(({ slot, label, categoryId, catalogName }) => ({ slot, label, categoryId, catalogName })),
+        candidates: CURATED_CATEGORY_CANDIDATES,
       },
     });
   });

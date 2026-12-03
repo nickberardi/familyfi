@@ -271,23 +271,3 @@ describe("what the editor shows", () => {
     expect(deleteRuleCopy(saved()).title).toBe("Delete “School nights”?");
   });
 });
-
-describe("Video's websites entries (issue 538)", () => {
-  it("lists them on the gateway after the category's, and says what they are", () => {
-    const video = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null);
-    expect(video.websites).toBe(true);
-    expect(video.websiteDomains).toEqual(["peacocktv.com"]);
-    expect(video.policyNames).toEqual(["FamilyFi Streaming TV", "FamilyFi Streaming TV (websites)"]);
-    const social = ruleEditorState(fromRule(saved({ name: "No social", kind: "category", targetIds: [24], mode: "always", windows: [] })), null);
-    expect(social.websites).toBe(false);
-    expect(social.policyNames).toEqual(["FamilyFi No social"]);
-  });
-
-  it("keeps the websites mark when a long name is clipped", () => {
-    const long = "x".repeat(120);
-    const names = ruleEditorState(fromRule(saved({ name: long, kind: "category", targetIds: [4], mode: "always", windows: [] })), null).policyNames;
-    expect(names[1]!.endsWith("… (websites)")).toBe(true);
-    expect(names[1]!.length).toBeLessThanOrEqual(100);
-    expect(names[0]).not.toBe(names[1]);
-  });
-});

@@ -20,8 +20,7 @@ const rule = (patch: Partial<PlanRule>): PlanRule => ({
   scope: RuleScope.group,
   groupIds: ["g1"],
   networkIds: [],
-  // Social: Video (4) also plans a websites policy (#538), which a test asks for by name.
-  targetIds: [24],
+  targetIds: [4],
   domains: [],
   enabled: true,
   paused: false,
@@ -239,41 +238,13 @@ describe("rulePolicyWrite", () => {
     const [category] = plan([rule({})]).policies;
     expect(rulePolicyWrite(category!).destination.trafficFilter).toEqual({
       type: "APPLICATION_CATEGORY",
-      applicationCategoryFilter: { applicationCategoryIds: [24] },
+      applicationCategoryFilter: { applicationCategoryIds: [4] },
     });
     const [app] = plan([rule({ kind: RuleKind.app, targetIds: [10001] })]).policies;
     expect(rulePolicyWrite(app!).destination.trafficFilter).toEqual({
       type: "APPLICATION",
       applicationFilter: { applicationIds: [10001] },
     });
-  });
-
-  it("blocks the websites the gateway's Video category misses beside it, as one rule (#538)", () => {
-    const streaming = rule({
-      id: "streaming",
-      name: "Streaming TV",
-      targetIds: [4, 24],
-      mode: RuleMode.scheduled,
-      liftedGroupIds: [],
-      windows: [{ id: "w-evening", position: 0, name: "Evening", days: [1, 2, 3, 4, 5], start: "19:00", end: "22:00" }],
-    });
-    const { policies } = plan([streaming]);
-    expect(policies.map((policy) => [policy.key, policy.kind, policy.name])).toEqual([
-      [plannedRuleKey("streaming", "w-evening", "zone-1"), RuleKind.category, "FamilyFi Streaming TV"],
-      [plannedRuleKey("streaming", "w-evening+websites", "zone-1"), RuleKind.domain, "FamilyFi Streaming TV (websites)"],
-    ]);
-    const [category, websites] = policies.map((policy) => rulePolicyWrite(policy));
-    expect(category!.destination.trafficFilter).toEqual({
-      type: "APPLICATION_CATEGORY",
-      applicationCategoryFilter: { applicationCategoryIds: [4, 24] },
-    });
-    expect(websites!.destination.trafficFilter).toEqual({ type: "DOMAIN", domainFilter: { type: "DOMAINS", domains: ["peacocktv.com"] } });
-    expect(websites!.schedule).toEqual(category!.schedule);
-    expect(websites!.source).toEqual(category!.source);
-
-    // The websites go with the rule: paused, lifted and enabled together, and never for a category without any.
-    expect(plan([{ ...streaming, paused: true }]).policies.map((policy) => policy.enabled)).toEqual([false, false]);
-    expect(plan([rule({ targetIds: [24] })]).policies).toHaveLength(1);
   });
 
   it("blocks Block countries' regions for its groups' devices, whatever its kind", () => {

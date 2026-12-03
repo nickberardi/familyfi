@@ -27,16 +27,10 @@ export type CuratedCategorySlot = {
   categoryId: number;
   /** Generic catalog name hint for docs/UI — not written into UniFi policy bodies. */
   catalogName: string;
-  /**
-   * Websites the slot blocks that the gateway's category misses, so a rule that blocks the slot
-   * blocks them too: one more policy beside the category's in each of the rule's windows.
-   */
-  extraDomains?: readonly string[];
 };
 
 export const CURATED_CATEGORY_CANDIDATES: readonly CuratedCategorySlot[] = [
-  // Peacock streams on while category 4 blocks (issue 538).
-  { slot: "video", label: "Video", categoryId: 4, catalogName: "Media streaming services", extraDomains: ["peacocktv.com"] },
+  { slot: "video", label: "Video", categoryId: 4, catalogName: "Media streaming services" },
   { slot: "social", label: "Social", categoryId: 24, catalogName: "Social networks" },
   { slot: "gaming", label: "Gaming", categoryId: 8, catalogName: "Online games" },
   { slot: "vpn", label: "VPN", categoryId: 11, catalogName: "Tunneling and proxy services" },
@@ -46,11 +40,4 @@ export const CURATED_CATEGORY_CANDIDATES: readonly CuratedCategorySlot[] = [
 
 export function curatedCategoryIds(): number[] {
   return CURATED_CATEGORY_CANDIDATES.map((item) => item.categoryId);
-}
-
-/** The websites a category rule blocking these ids also blocks, for the slots the gateway's category misses some of. */
-export function curatedExtraDomains(categoryIds: readonly number[]): string[] {
-  const ids = new Set(categoryIds);
-  const domains = CURATED_CATEGORY_CANDIDATES.filter((item) => ids.has(item.categoryId)).flatMap((item) => item.extraDomains ?? []);
-  return [...new Set(domains)].sort();
 }
