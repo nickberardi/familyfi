@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
-import type { ApiRequest, ErrorNotice } from "@/lib/api-client";
+import { apiErrorNotice, type ApiRequest, type ErrorNotice } from "@/lib/api-client";
 import { deviceName } from "@/lib/device-assign";
 import { choosePairedAppDevice } from "@/lib/device-writes";
 import type { HouseholdStore } from "@/lib/household-store";
-import { meChooseCopy, meDeviceChoices } from "@/lib/paired-app";
+import { ME_CHOOSE_LOAD_COPY, meChooseCopy, meDeviceChoices } from "@/lib/paired-app";
 import type { Device } from "@/lib/types";
 
 import { Alert } from "./Alert";
@@ -49,6 +49,8 @@ export function MeDeviceCard({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<ErrorNotice | null>(null);
   const [linked, setLinked] = useState<string | null>(null);
+  const [loadFailure, setLoadFailure] = useState<ErrorNotice | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   // Another link can arrive while Devices stays open: start again for the app it names.
   const [shownId, setShownId] = useState(pairedId);
@@ -57,6 +59,7 @@ export function MeDeviceCard({
     setPhone(null);
     setLinked(null);
     setFailure(null);
+    setLoadFailure(null);
   }
 
   useEffect(() => {
@@ -65,19 +68,51 @@ export function MeDeviceCard({
       .then(({ device }) => {
         if (live) setPhone(device);
       })
-      .catch(() => undefined);
+      .catch((caught: unknown) => {
+        if (live) setLoadFailure(apiErrorNotice(caught, ME_CHOOSE_LOAD_COPY.failed));
+      });
     return () => {
       live = false;
     };
-  }, [request, pairedId]);
+  }, [request, pairedId, attempt]);
 
   const person = phone?.person;
   const choices = person ? meDeviceChoices(devices, person.id, now) : [];
   const value = choices.some((device) => device.mac === picked) ? picked : (choices[0]?.mac ?? "");
-  // Nothing to choose for another kind of app, or one revoked.
-  if (!phone || !person || phone.clientType !== "me" || phone.revokedAt) return null;
-  const copy = meChooseCopy(phone.displayName, person.name);
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
+  const frame = [styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("accent-line") }];
+  // The link was followed, so the page says it is reading the app, or why it couldn't.
+  if (!phone && loadFailure) {
+    return (
+      <Alert
+        tone="danger"
+        role="alert"
+        action={{
+          label: ME_CHOOSE_LOAD_COPY.tryAgain,
+          onPress: () => {
+            setLoadFailure(null);
+            setAttempt((count) => count + 1);
+          },
+          testID: "me-device-retry",
+        }}
+        testID="me-device-load-failed"
+      >
+        {loadFailure.text}
+      </Alert>
+    );
+  }
+  if (!phone) {
+    return (
+      <View style={frame} testID="me-device-loading">
+        <Text role="status" style={[text, { color: ui.color("muted") }]}>
+          {ME_CHOOSE_LOAD_COPY.loading}
+        </Text>
+      </View>
+    );
+  }
+  // Nothing to choose for another kind of app, or one revoked.
+  if (!person || phone.clientType !== "me" || phone.revokedAt) return null;
+  const copy = meChooseCopy(phone.displayName, person.name);
 
   // Chosen here, or matched already (FamilyFi saw it, or the list reloaded after choosing) and in the child's group: say so.
   const matched = phone.networkMac ? devices.find((device) => device.mac === phone.networkMac) : undefined;
@@ -114,7 +149,7 @@ export function MeDeviceCard({
     <View
       role="region"
       aria-label={copy.title}
-      style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("accent-line") }]}
+      style={frame}
       testID="me-device-choose"
     >
       <Text style={[text, styles.title, { color: ui.color("ink") }]}>{copy.title}</Text>
@@ -132,7 +167,7 @@ export function MeDeviceCard({
             />
           </FormField>
           <View style={Platform.OS === "web" ? styles.webAction : undefined}>
-            <Button size={Platform.OS === "web" ? "md" : "lg"} label={saving ? copy.saving : copy.save} onPress={() => void save()} busy={saving} disabled={disabled || saving || !value} testID="me-device-save" />
+            <Button size={Platform.OS === "web" ? "md" : "lg"} label={saving ? copy.saving : copy.save(choices.find((device) => device.mac === value)?.groupId === person.id)} onPress={() => void save()} busy={saving} disabled={disabled || saving || !value} testID="me-device-save" />
           </View>
         </View>
       ) : null}

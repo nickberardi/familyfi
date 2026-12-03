@@ -1152,6 +1152,6 @@ export const CHECKUP_COPY = {
     update_tag: "Update setting",
     update_available: "FamilyFi is up to date",
     familyfi_computer: "Rules on whole networks leave FamilyFi’s computer alone",
-    me_phone_network: "Rules reach every FamilyFi Me phone at home",
+    me_phone_network: "Rules reach every device FamilyFi Me is on at home",
   } satisfies Record<CheckupCheck, string>,
 } as const;

@@ -94,14 +94,22 @@ export function meDeviceChoices(devices: Device[], groupId: string, now: Date): 
     .sort((a, b) => rank(a) - rank(b) || (a.hostname ?? a.mac).localeCompare(b.hostname ?? b.mac));
 }
 
+/** While Devices reads the FamilyFi Me that Checkup's link names, or when it couldn't. */
+export const ME_CHOOSE_LOAD_COPY = {
+  loading: "Loading FamilyFi Me…",
+  failed: "Could not load FamilyFi Me.",
+  tryAgain: "Try again",
+} as const;
+
 /** What Devices says while choosing the device FamilyFi Me runs on, from Checkup's "Choose it on Devices". */
 export function meChooseCopy(paired: string, person: string) {
   return {
     title: `Which device is ${paired}?`,
     body: `Choose it so ${person}’s rules reach it on home Wi-Fi. These are on now, in ${person}’s group or in no group.`,
-    label: paired,
+    label: "Device on your network",
     none: `None of the devices on now could be ${paired}. Connect it to home Wi-Fi, then come back.`,
-    save: `Put it in ${person}`,
+    /** The button: the device chosen is in the child's group already, or goes into it. */
+    save: (inGroup: boolean) => (inGroup ? `This is ${paired}` : `Put it in ${person}`),
     saving: "Saving…",
     done: (device: string) => `FamilyFi keeps ${device} in ${person}’s group now, so ${person}’s rules reach it on home Wi-Fi.`,
     failed: "Could not save that. Try again.",
