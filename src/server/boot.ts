@@ -70,7 +70,10 @@ export async function boot() {
     console.error("FAMILYFI_REMOTE_ACCESS_PORT must be a port number; the remote access port is off.");
   }
   void resumeRemoteAccess().catch((error) => console.error("Remote access did not start:", error));
-  if (settings.FAMILYFI_MODE !== "demo") {
+  // Only a household's own server publishes to the project's lookup service: a dev or test seed
+  // household would leave a copy there on every fresh database.
+  const { lookupPublishingEnabled } = await import("./lookup-address");
+  if (lookupPublishingEnabled()) {
     const { lookupPublisher } = await import("./lookup");
     lookupPublisher().start();
   }

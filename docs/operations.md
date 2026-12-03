@@ -122,7 +122,8 @@ worst a broken or hostile service means phones can't find home there; it can't s
 Turning the setting off removes the copy and stops `lookup` in the manifest; turning it on again
 gives the household a new lookup id, which retires one that got out. After a Cloudflare Access token
 rotation, phones still need to reach home once (on home Wi-Fi, or a route that still works) to get
-the new token. Nothing is published in demo mode.
+the new token. Nothing is published in demo mode, and `dev` and `test` publish only to a service
+`FAMILYFI_LOOKUP_URL` names, never `tunnel.getfamilyfi.com`.
 
 ### Quick tunnel
 
