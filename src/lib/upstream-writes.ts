@@ -11,77 +11,137 @@ import type { UpstreamCategoryRow, UpstreamResolverSettings } from "./upstream";
 /** Every category, and the resolver when the server can describe one. */
 export async function loadUpstreamCategories(request: ApiRequest) {
   const [categories, resolver] = await Promise.all([
-    request<{ categories: UpstreamCategoryRow[] }>("/api/v1/upstream/categories"),
-    request<{ resolver: UpstreamResolverSettings }>("/api/v1/upstream/resolver").catch(() => null),
+    request<{ categories: UpstreamCategoryRow[] }>(
+      "/api/v1/upstream/categories",
+    ),
+    request<{ resolver: UpstreamResolverSettings }>(
+      "/api/v1/upstream/resolver",
+    ).catch(() => null),
   ]);
-  return { categories: categories.categories, resolver: resolver?.resolver ?? null };
+  return {
+    categories: categories.categories,
+    resolver: resolver?.resolver ?? null,
+  };
 }
 
 export function loadUpstreamCategory(request: ApiRequest, id: string) {
-  return request<{ category: UpstreamCategoryRow }>(`/api/v1/upstream/categories/${id}`).then((res) => res.category);
+  return request<{ category: UpstreamCategoryRow }>(
+    `/api/v1/upstream/categories/${id}`,
+  ).then((res) => res.category);
 }
 
 /** Turn a category's automatic checks on or off; it never blocks or unblocks anything. */
-export function setCategoryChecking(request: ApiRequest, category: Pick<UpstreamCategoryRow, "id">, enabled: boolean) {
-  return request(`/api/v1/upstream/categories/${category.id}`, { method: "PATCH", body: { enabled } });
+export function setCategoryChecking(
+  request: ApiRequest,
+  category: Pick<UpstreamCategoryRow, "id">,
+  enabled: boolean,
+) {
+  return request(`/api/v1/upstream/categories/${category.id}`, {
+    method: "PATCH",
+    body: { enabled },
+  });
 }
 
 export function runAllChecks(request: ApiRequest) {
   return request("/api/v1/upstream/checks/run", { method: "POST" });
 }
 
-export function checkCategory(request: ApiRequest, category: Pick<UpstreamCategoryRow, "id">) {
-  return request(`/api/v1/upstream/categories/${category.id}/check`, { method: "POST" });
+export function checkCategory(
+  request: ApiRequest,
+  category: Pick<UpstreamCategoryRow, "id">,
+) {
+  return request(`/api/v1/upstream/categories/${category.id}/check`, {
+    method: "POST",
+  });
 }
 
 /** Replace a category's active domains (`domainListAfter` in `upstream.ts` builds the list). */
-export function patchCategoryDomains(request: ApiRequest, category: Pick<UpstreamCategoryRow, "id">, domains: string[]) {
-  return request(`/api/v1/upstream/categories/${category.id}`, { method: "PATCH", body: { domains } });
+export function patchCategoryDomains(
+  request: ApiRequest,
+  category: Pick<UpstreamCategoryRow, "id">,
+  domains: string[],
+) {
+  return request(`/api/v1/upstream/categories/${category.id}`, {
+    method: "PATCH",
+    body: { domains },
+  });
 }
 
 /**
  * Replace the websites every rule blocking the category blocks too (`domainListAfter` builds the
  * list from `blockedWebsites`). The gateway follows on the next sync.
  */
-export function patchCategoryBlockedWebsites(request: ApiRequest, category: Pick<UpstreamCategoryRow, "id">, blockedWebsites: string[]) {
-  return request(`/api/v1/upstream/categories/${category.id}`, { method: "PATCH", body: { blockedWebsites } });
+export function patchCategoryBlockedWebsites(
+  request: ApiRequest,
+  category: Pick<UpstreamCategoryRow, "id">,
+  blockedWebsites: string[],
+) {
+  return request(`/api/v1/upstream/categories/${category.id}`, {
+    method: "PATCH",
+    body: { blockedWebsites },
+  });
 }
 
 /** The websites each category a rule can block blocks too, as the rule editor reads them. */
-export function categoryWebsitesOf(categories: readonly UpstreamCategoryRow[]): CategoryWebsites {
+export function categoryWebsitesOf(
+  categories: readonly UpstreamCategoryRow[],
+): CategoryWebsites {
   const websites: Record<string, string[]> = {};
   for (const category of categories) {
     const slot = curatedSlotOfCategory(category);
     if (!slot) continue;
-    const active = (category.blockedWebsites ?? []).filter((row) => !row.removed).map((row) => row.domain);
+    const active = (category.blockedWebsites ?? [])
+      .filter((row) => !row.removed)
+      .map((row) => row.domain);
     if (active.length) websites[slot.slot] = active;
   }
   return websites as CategoryWebsites;
 }
 
-/** `categoryWebsitesOf` every category, for the rule editor. Empty when they can't be read. */
-export function loadCategoryWebsites(request: ApiRequest): Promise<CategoryWebsites> {
-  return request<{ categories: UpstreamCategoryRow[] }>("/api/v1/upstream/categories")
+/** `categoryWebsitesOf` every category, for the rule editor; null when they can't be read, never "none". */
+export function loadCategoryWebsites(
+  request: ApiRequest,
+): Promise<CategoryWebsites | null> {
+  return request<{ categories: UpstreamCategoryRow[] }>(
+    "/api/v1/upstream/categories",
+  )
     .then((res) => categoryWebsitesOf(res.categories))
-    .catch(() => ({}));
+    .catch(() => null);
 }
 
-export function deleteCategory(request: ApiRequest, category: Pick<UpstreamCategoryRow, "id">) {
-  return request(`/api/v1/upstream/categories/${category.id}`, { method: "DELETE" });
+export function deleteCategory(
+  request: ApiRequest,
+  category: Pick<UpstreamCategoryRow, "id">,
+) {
+  return request(`/api/v1/upstream/categories/${category.id}`, {
+    method: "DELETE",
+  });
 }
 
 /** A custom category: report-only by construction, with a typed monogram when one is given. */
-export function createCategory(request: ApiRequest, label: string, monogram: string) {
+export function createCategory(
+  request: ApiRequest,
+  label: string,
+  monogram: string,
+) {
   return request("/api/v1/upstream/categories", {
     method: "POST",
-    body: { label: label.trim(), ...(monogram.trim() ? { monogram: monogram.trim() } : {}) },
+    body: {
+      label: label.trim(),
+      ...(monogram.trim() ? { monogram: monogram.trim() } : {}),
+    },
   });
 }
 
 /** Change the resolver's endpoint, its checking, or its schedule. */
 export function updateResolver(
   request: ApiRequest,
-  patch: Partial<Pick<UpstreamResolverSettings, "url" | "probeEnabled" | "probeTime" | "probeDays">>,
+  patch: Partial<
+    Pick<
+      UpstreamResolverSettings,
+      "url" | "probeEnabled" | "probeTime" | "probeDays"
+    >
+  >,
 ) {
   return request("/api/v1/upstream/resolver", { method: "PUT", body: patch });
 }
@@ -109,8 +169,10 @@ export const CATEGORIES_COPY = {
   count: (count: number) => `${count} categories`,
   checkAll: "Check all now",
   checkingLabel: (label: string) => `Checking ${label}`,
-  checkingTitle: "Only turns checking on or off — never blocks or unblocks anything",
-  rowDetail: (domains: number, detail: string) => `${domains} domains · ${detail}`,
+  checkingTitle:
+    "Only turns checking on or off — never blocks or unblocks anything",
+  rowDetail: (domains: number, detail: string) =>
+    `${domains} domains · ${detail}`,
   loadFailed: "Could not load categories.",
   toggleFailed: "Could not change checking.",
   sweepFailed: "Could not run the checks.",
@@ -140,7 +202,8 @@ export const CATEGORIES_COPY = {
     resultsByNetwork: "Results by network",
     /** The websites a category's rules block too; only on a category a rule can block. */
     alsoBlock: "Also block",
-    alsoBlockNote: (label: string) => `Websites your gateway’s ${label} category misses. Every rule that blocks ${label} blocks these too.`,
+    alsoBlockNote: (label: string) =>
+      `Websites your gateway’s ${label} category misses. Every rule that blocks ${label} blocks these too.`,
     alsoBlockEmpty: "No websites yet.",
     addWebsiteLabel: "Add a website to block",
     addWebsitePlaceholder: "Add a website, e.g. example.com",
@@ -167,13 +230,15 @@ export const CATEGORIES_COPY = {
     /** Turning checking off clears every category's results, so it asks first. */
     turnOff: {
       title: "Turn off checking?",
-      message: "Earlier results for every category are cleared. Check now stays available.",
+      message:
+        "Earlier results for every category are cleared. Check now stays available.",
       confirm: "Turn off checking",
     },
     remove: "Remove",
     removeConfirm: {
       title: "Remove the DoH override?",
-      message: "Checks go back to the DNS servers your gateway hands out, and earlier results are cleared.",
+      message:
+        "Checks go back to the DNS servers your gateway hands out, and earlier results are cleared.",
       confirm: "Remove override",
     },
     daysFailed: "Could not change the check days.",
@@ -198,10 +263,13 @@ export const CATEGORIES_COPY = {
 } as const;
 
 /** What deleting a custom category says before it goes, where a client asks. */
-export function deleteCategoryCopy(category: Pick<UpstreamCategoryRow, "label">) {
+export function deleteCategoryCopy(
+  category: Pick<UpstreamCategoryRow, "label">,
+) {
   return {
     title: `Delete ${category.label}?`,
-    message: "Its domains and check results are removed. Nothing is blocked or unblocked.",
+    message:
+      "Its domains and check results are removed. Nothing is blocked or unblocked.",
     confirm: "Delete category",
   } as const;
 }

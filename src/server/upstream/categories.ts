@@ -1,6 +1,7 @@
 import { UpstreamSource } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../db";
+import { MAX_RULE_DOMAINS } from "@/lib/rules";
 import { enqueueChange } from "../changes";
 import { ApiError } from "../http";
 import {
@@ -42,7 +43,7 @@ export const UpstreamCategoryUpdateBody = z.object({
   enabled: z.boolean().optional(),
   domains: z.array(z.string()).optional(),
   /** The whole active list of websites a rule blocking the category blocks too, like `domains`. */
-  blockedWebsites: z.array(z.string()).optional(),
+  blockedWebsites: z.array(z.string()).max(MAX_RULE_DOMAINS).optional(),
 });
 
 function categoryNotFound() {
