@@ -99,7 +99,7 @@ export function RuleEditorForm({
             testID="rule-name"
           />
         </RuleNameField>
-        <PolicyNames names={state.policyNames} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
+        <PolicyNames names={state.policyNames} websites={state.websites} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
       </EditorSection>
 
       <EditorSection title={COPY.blocks.title} note={KIND_NOTE[draft.kind]}>
@@ -258,9 +258,12 @@ function TextButton({ label, onPress, disabled = false, testID }: { label: strin
 }
 
 /** The names UniFi will show, one per window, with the FamilyFi prefix set apart and each name's length. */
-function PolicyNames({ names, generated, onToggle, disabled }: { names: string[]; generated: boolean; onToggle: () => void; disabled: boolean }) {
+function PolicyNames({ names, websites, generated, onToggle, disabled }: { names: string[]; websites: boolean; generated: boolean; onToggle: () => void; disabled: boolean }) {
   const ui = useUI();
   const many = names.length > 1;
+  // Video's websites entries (issue 538) aren't one per window, so the heading and note say what they are.
+  const heading = websites ? COPY.policyNames.websites : many ? COPY.policyNames.many : COPY.policyNames.one;
+  const note = websites ? COPY.policyNames.websitesNote : many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote;
   const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 21 };
   // At large text sizes the length goes under the name, which would otherwise wrap a few letters a line.
   const stacked = useLargeText();
@@ -268,7 +271,7 @@ function PolicyNames({ names, generated, onToggle, disabled }: { names: string[]
     <View style={[styles.policyBox, { backgroundColor: ui.color("field-soft") }]} testID="rule-policy-names">
       <View style={styles.policyHead}>
         <Text style={[styles.grow, { fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600", color: ui.color("ink") }]}>
-          {many ? COPY.policyNames.many : COPY.policyNames.one}
+          {heading}
         </Text>
         <TextButton label={generated ? COPY.policyNames.useRuleName : COPY.policyNames.useGenerated} onPress={onToggle} disabled={disabled} />
       </View>
@@ -286,7 +289,7 @@ function PolicyNames({ names, generated, onToggle, disabled }: { names: string[]
         ))}
       </View>
       <Text style={[styles.policyNote, { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") }]}>
-        {many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote}
+        {note}
       </Text>
     </View>
   );

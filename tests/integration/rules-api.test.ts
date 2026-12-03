@@ -333,6 +333,8 @@ describe("household rules", () => {
     ]);
     expect(ours[2]!.schedule).toEqual(ours[0]!.schedule);
     expect(ours[3]!.schedule).toEqual(ours[1]!.schedule);
+    // The rule names every one of them, as the gateway shows them.
+    expect(((await created.clone().json()) as { rule: PublicRule }).rule.policyNames).toEqual(ours.map((policy) => policy.name));
 
     // Adding and then removing an internet rule leaves the Video schedule as it was.
     const internet = await postRule({

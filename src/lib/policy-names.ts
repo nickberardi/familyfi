@@ -89,3 +89,16 @@ export function lockDnsParts(blockPrivateRelay: boolean): LockDnsPart[] {
 export function lockDnsPolicyName(part: LockDnsPart, zoneName = "Internal"): string {
   return withZone(`${FAMILYFI_POLICY_PREFIX}${LOCK_DNS_TAILS[part]}`, zoneName);
 }
+
+/**
+ * A category rule whose slot names websites the gateway's category misses (Video, issue 538) has one
+ * more policy beside each of its category policies, named like it with this on the end.
+ */
+export function websitesPolicyName(name: string): string {
+  return clipName(`${name} (websites)`);
+}
+
+/** The rule's names with its websites policies' after them, when it has any. */
+export function withWebsitesPolicyNames(names: string[], websites: boolean): string[] {
+  return websites ? [...names, ...names.map(websitesPolicyName)] : names;
+}

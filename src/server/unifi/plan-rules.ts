@@ -1,5 +1,5 @@
 import { AssignmentState, type GroupKind, type RuleKind, type RuleMode, type RuleScope } from "@prisma/client";
-import { clipName, lockDnsParts, lockDnsPolicyName, rulePolicyNames, type LockDnsPart } from "@/lib/policy-names";
+import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, websitesPolicyName, type LockDnsPart } from "@/lib/policy-names";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { lockDnsTargets, type LockDnsExemptions, type LockDnsTargets } from "./lock-dns";
 import { networkInScope, type NetworkScope } from "./scope";
@@ -229,11 +229,6 @@ export function planRulePolicies(input: {
   }
 
   return { policies, retainRuleIds, orphanRuleIds };
-}
-
-/** The websites policy carries its category policy's name, marked, so the two read apart on the gateway. */
-function websitesPolicyName(name: string): string {
-  return clipName(`${name} (websites)`);
 }
 
 const LOCK_DNS_PART_LIST: Record<LockDnsPart, keyof LockDnsTargets | null> = {

@@ -4826,7 +4826,8 @@ components:
       additionalProperties: false
       required: [id, name, days, start, end]
       description: |
-        One recurring window, and one UniFi policy. `days` are the days it starts on
+        One recurring window, and one UniFi policy (two for a rule blocking Video, whose websites
+        policy follows it). `days` are the days it starts on
         (0 = Sunday); a window may cross midnight, so 22:00–06:00 on Friday ends Saturday.
       properties:
         id: { type: string }
@@ -4920,7 +4921,7 @@ components:
         mode:
           type: string
           enum: [always, scheduled]
-          description: always = one policy with no schedule; scheduled = one policy per window. An internet rule is always group-scoped, never a whole network.
+          description: always = one policy with no schedule; scheduled = one policy per window. A category rule blocking Video has one more beside each, for the websites the gateway's category misses. An internet rule is always group-scoped, never a whole network.
         windows:
           type: array
           items: { $ref: "#/components/schemas/RuleWindow" }
@@ -4958,7 +4959,9 @@ components:
           description: |
             What UniFi's policy table shows for the rule in the Internal zone, one per
             policy: "FamilyFi " and the rule name, then " – " and the window name when it
-            has more than one window. Another zone's policy adds " (<zone>)".
+            has more than one window. Another zone's policy adds " (<zone>)". A category rule
+            blocking Video lists its websites policies after them, each named like its
+            category policy with " (websites)" on the end.
     LockDnsOpen:
       type: object
       additionalProperties: false
