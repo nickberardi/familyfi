@@ -25,7 +25,8 @@ const isFilter = (value: string | null | undefined): value is DeviceFilterId => 
  * Checkup's private-address filter), the group a link asked devices for, quarantine's switch and
  * its paused line, and removing a device after asking. The page's parameters are the web's:
  * `?assign=<group>` shows the Unassigned devices for a group with none, `?private=1` those with a
- * private Wi-Fi address, and `?filter=` opens on one filter. A link that arrives while the list is
+ * private Wi-Fi address, `?filter=` opens on one filter, and `?me=<paired device>` asks which device
+ * FamilyFi Me runs on (Checkup's "Choose it on Devices"). A link that arrives while the list is
  * already showing applies again, on every client.
  *
  * On Unassigned it also offers the groups devices look like they belong to (`suggestions`, by name
@@ -50,7 +51,7 @@ export function useDeviceList({
   /** Reads the household again after putting several devices in a group fails part way. */
   reload?: HouseholdStore["reload"];
   now: Date;
-  params: { assign?: string | null; private?: string | null; filter?: string | null };
+  params: { assign?: string | null; private?: string | null; filter?: string | null; me?: string | null };
 }) {
   const ui = useUI();
   const assignGroup = groups.find((group) => group.id === params.assign) ?? null;
@@ -120,6 +121,8 @@ export function useDeviceList({
   return {
     devices,
     needsDevices,
+    /** FamilyFi Me that a Checkup link asks to choose the device of, and what choosing it needs. */
+    me: params.me ? { pairedId: params.me, now, mutate, reload } : null,
     filter,
     setFilter,
     query,

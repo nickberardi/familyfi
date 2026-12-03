@@ -81,6 +81,33 @@ export function meCandidates(devices: Device[], now: Date): Device[] {
     .sort((a, b) => rank(a) - rank(b) || (a.hostname ?? a.mac).localeCompare(b.hostname ?? b.mac));
 }
 
+/**
+ * The devices offered when choosing, from Checkup, which device FamilyFi Me runs on: those online
+ * now that are in the child's group or in no group, the child's own first, then phones and tablets,
+ * then by name. Never the computer FamilyFi runs on, or a device another paired app already runs on.
+ */
+export function meDeviceChoices(devices: Device[], groupId: string, now: Date): Device[] {
+  const rank = (device: Device) => (device.groupId === groupId ? 0 : 2) + (PHONE_KINDS.has(deviceKindLabel(device.hostname)) ? 0 : 1);
+  const online = (device: Device) => ["online", "stale_online"].includes(effectivePresence(device, now));
+  return devices
+    .filter((device) => (!device.groupId || device.groupId === groupId) && !device.runsFamilyFi && !device.pairedApp && online(device))
+    .sort((a, b) => rank(a) - rank(b) || (a.hostname ?? a.mac).localeCompare(b.hostname ?? b.mac));
+}
+
+/** What Devices says while choosing the device FamilyFi Me runs on, from Checkup's "Choose it on Devices". */
+export function meChooseCopy(paired: string, person: string) {
+  return {
+    title: `Which device is ${paired}?`,
+    body: `Choose it so ${person}’s rules reach it on home Wi-Fi. These are on now, in ${person}’s group or in no group.`,
+    label: paired,
+    none: `None of the devices on now could be ${paired}. Connect it to home Wi-Fi, then come back.`,
+    save: "Save",
+    saving: "Saving…",
+    done: (device: string) => `FamilyFi keeps ${device} in ${person}’s group now, so ${person}’s rules reach it on home Wi-Fi.`,
+    failed: "Could not save that. Try again.",
+  } as const;
+}
+
 /** What the pairing sheet says after FamilyFi Me is paired, while it finds the phone on the network. */
 export function meNetworkCopy(person: string) {
   return {

@@ -173,7 +173,7 @@ are never tied to a device.
 
 A device seen or chosen for FamilyFi Me (its group), or for an administrator's app whose account is a
 family member, goes into that group when it is in none; a device already in another group stays, and
-Checkup's `me_phone_network` says so. Devices marks each such device `pairedApp`. While it is in its
+Checkup's `me_phone_network` says so. While FamilyFi Me is matched to no device, that finding links Devices with `?me=<paired device>`, where an administrator chooses it (`networkMac`). Devices marks each such device `pairedApp`. While it is in its
 person's group, `PUT /api/v1/devices/{mac}/assignment` moving it elsewhere answers 409
 `paired_device_locked` unless the body says `"override": true`, and FamilyFi never puts it back on its own: it adopts a device only when it first matches it. A household import puts back in its person's group each device that was locked there before, whatever the export says, and leaves the rest as the export has them. A Watch near its phone calls through it, so a Watch never takes a device a phone's app runs on. Only an administrator sends `override`; an agent or Home Assistant gets 403 `administrator_required`. When several apps run on one device, one paired for a person names it and keeps its lock. Home Assistant is never anyone's. Revoking the app ends the lock.
 

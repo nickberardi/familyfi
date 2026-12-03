@@ -868,16 +868,19 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
       const phone = finding.details.phone;
       const person = phone?.person.name ?? "your child";
       const device = devices[0]?.name;
-      const title = `${person}’s phone isn’t blocked on home Wi-Fi`;
-      const show = (href: string) => ({ show: { label: "Find it on Devices", href } });
+      // The name it was paired with ("Cassie’s iPad"): FamilyFi doesn't know whether it's a phone or a tablet.
+      const paired = phone?.name ?? "their device";
+      const title = `${person}’s rules don’t reach ${paired} at home`;
+      const show = (label: string, href: string) => ({ show: { label, href } });
+      const privateSteps = `${PRIVATE_ADDRESS_COPY.iphone.label} ${PRIVATE_ADDRESS_COPY.iphone.steps} ${PRIVATE_ADDRESS_COPY.android.label} ${PRIVATE_ADDRESS_COPY.android.steps}`;
       if (phone?.reason === "other_group") {
         return {
           icon: "device-mobile",
           title,
           seen: `${device ?? phone.name} runs FamilyFi Me for ${person}, but it’s ${phone.group ? `in ${phone.group.name}` : "Unassigned"}.`,
-          why: `${person}’s rules don’t reach it at home, though FamilyFi Me still shows ${person} as blocked.`,
+          why: `When ${person}’s rules block, FamilyFi Me says so, but ${paired} still has internet at home.`,
           fix: [`On Devices, put ${device ?? "it"} in ${person}.`],
-          ...show(devices[0] ? `/devices?filter=all` : "/devices"),
+          ...show("Find it on Devices", devices[0] ? `/devices?filter=all` : "/devices"),
         };
       }
       if (phone?.reason === "private") {
@@ -885,26 +888,21 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
           icon: "device-mobile",
           title,
           seen: `${device ?? phone.name} runs FamilyFi Me for ${person} with a private Wi-Fi address on.`,
-          why: `The phone can change its address and come back as a new, unassigned device, out of ${person}’s rules.`,
-          fix: [
-            `${PRIVATE_ADDRESS_COPY.iphone.label} ${PRIVATE_ADDRESS_COPY.iphone.steps}`,
-            `${PRIVATE_ADDRESS_COPY.android.label} ${PRIVATE_ADDRESS_COPY.android.steps}`,
-            "FamilyFi follows the phone to its new address the next time FamilyFi Me checks in at home.",
-          ],
-          ...show("/devices?private=1"),
+          why: `It can change its address and come back as a new, unassigned device, out of ${person}’s rules.`,
+          fix: [privateSteps, "FamilyFi follows it to its new address the next time FamilyFi Me checks in at home."],
+          ...show("Find it on Devices", "/devices?private=1"),
         };
       }
       return {
         icon: "device-mobile",
         title,
-        seen: `FamilyFi Me is paired on ${phone?.name ?? "a phone"} for ${person}, but FamilyFi hasn’t matched it to a device on your network.`,
-        why: `${person}’s rules don’t reach the phone at home, though FamilyFi Me still shows ${person} as blocked.`,
+        seen: `FamilyFi Me is set up on ${paired} for ${person}, but FamilyFi doesn’t know which device on your network it is.`,
+        why: `When ${person}’s rules block, FamilyFi Me says so, but ${paired} still has internet at home.`,
         fix: [
-          `Open FamilyFi Me on the phone at home, and FamilyFi finds it. Or put the phone in ${person} on Devices.`,
-          `Then turn off its private Wi-Fi address, so it keeps one address. ${PRIVATE_ADDRESS_COPY.iphone.label} ${PRIVATE_ADDRESS_COPY.iphone.steps}`,
-          `${PRIVATE_ADDRESS_COPY.android.label} ${PRIVATE_ADDRESS_COPY.android.steps}`,
+          `Choose it on Devices. Or open FamilyFi Me on ${paired} while it’s on home Wi-Fi, and FamilyFi finds it.`,
+          `Then turn off its private Wi-Fi address, so it keeps one address. ${privateSteps}`,
         ],
-        ...show(phone ? `/devices?assign=${encodeURIComponent(phone.person.id)}` : "/devices"),
+        ...show("Choose it on Devices", phone ? `/devices?me=${encodeURIComponent(phone.id)}` : "/devices"),
       };
     }
     case "update_available": {
