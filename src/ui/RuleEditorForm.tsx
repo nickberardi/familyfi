@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { ApiRequest } from "@/lib/api-client";
@@ -25,7 +25,8 @@ import {
   type EditorDraft,
 } from "@/lib/rule-editor";
 import type { RuleWrite } from "@/lib/rule-writes";
-import { MAX_RULE_NAME, MAX_WINDOW_NAME, type Rule } from "@/lib/rules";
+import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type Rule } from "@/lib/rules";
+import { loadCategoryWebsites } from "@/lib/upstream-writes";
 import type { Group } from "@/lib/types";
 
 import { Alert } from "./Alert";
@@ -74,7 +75,8 @@ export function RuleEditorForm({
   onError: (message: string) => void;
 }) {
   const ui = useUI();
-  const state = ruleEditorState(draft, saved);
+  const categoryWebsites = useCategoryWebsites(request);
+  const state = ruleEditorState(draft, saved, categoryWebsites);
   const text = (size: number, lineHeight: number) => ({ fontFamily: ui.font, fontSize: size, lineHeight });
   const note = [text(14, 20), { color: ui.color("ink-2") }];
   const set = (patch: Partial<EditorDraft>) => edit((current) => ({ ...current, ...patch }));
@@ -99,7 +101,7 @@ export function RuleEditorForm({
             testID="rule-name"
           />
         </RuleNameField>
-        <PolicyNames names={state.policyNames} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
+        <PolicyNames names={state.policyNames} websiteDomains={state.websiteDomains} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
       </EditorSection>
 
       <EditorSection title={COPY.blocks.title} note={KIND_NOTE[draft.kind]}>
@@ -118,7 +120,7 @@ export function RuleEditorForm({
         {draft.kind === "domain" ? <DomainPicker draft={draft} edit={edit} onError={onError} disabled={disabled} /> : null}
       </EditorSection>
 
-      <EditorSection title={COPY.when.title} note={COPY.when.note}>
+      <EditorSection title={COPY.when.title} note={state.websites ? COPY.when.websitesNote : COPY.when.note}>
         <ui.Segmented
           name={COPY.when.title}
           value={draft.mode}
@@ -132,7 +134,7 @@ export function RuleEditorForm({
           testID="rule-mode"
         />
         {!state.scheduled ? (
-          <Text style={note}>{COPY.when.alwaysNote}</Text>
+          <Text style={note}>{state.websites ? COPY.when.alwaysWebsitesNote : COPY.when.alwaysNote}</Text>
         ) : (
           <>
             <RuleBar rule={{ kind: draft.kind, mode: "scheduled", windows: state.windows }} />
@@ -211,7 +213,7 @@ export function RuleEditorForm({
             ) : null}
             <View style={styles.addRow}>
               <TextButton label={COPY.when.add} onPress={() => edit(addWindow)} disabled={disabled || !canAddWindow(draft)} testID="rule-add-window" />
-              <Text style={[text(14, 21), { color: ui.color("ink-2") }]}>{COPY.when.addNote}</Text>
+              <Text style={[text(14, 21), { color: ui.color("ink-2") }]}>{state.websites ? COPY.when.addWebsitesNote : COPY.when.addNote}</Text>
             </View>
           </>
         )}
@@ -257,10 +259,31 @@ function TextButton({ label, onPress, disabled = false, testID }: { label: strin
   );
 }
 
+/** The websites each category blocks too (Categories' Also block lists), read once when the editor opens. */
+function useCategoryWebsites(request: ApiRequest): CategoryWebsites {
+  const [websites, setWebsites] = useState<CategoryWebsites>({});
+  // The first request is enough: the lists change on another page, never while this one is open.
+  const first = useRef(request);
+  useEffect(() => {
+    let live = true;
+    void loadCategoryWebsites(first.current).then((next) => {
+      if (live) setWebsites(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return websites;
+}
+
 /** The names UniFi will show, one per window, with the FamilyFi prefix set apart and each name's length. */
-function PolicyNames({ names, generated, onToggle, disabled }: { names: string[]; generated: boolean; onToggle: () => void; disabled: boolean }) {
+function PolicyNames({ names, websiteDomains, generated, onToggle, disabled }: { names: string[]; websiteDomains: string[]; generated: boolean; onToggle: () => void; disabled: boolean }) {
   const ui = useUI();
-  const many = names.length > 1;
+  // The websites entries follow the window entries, one each, so they don't count as windows.
+  const many = names.length > (websiteDomains.length > 0 ? 2 : 1);
+  const heading =
+    websiteDomains.length > 0 ? (many ? COPY.policyNames.websitesMany : COPY.policyNames.websitesOne) : many ? COPY.policyNames.many : COPY.policyNames.one;
+  const note = [many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote, ...(websiteDomains.length > 0 ? [COPY.policyNames.websitesNote(websiteDomains)] : [])].join(" ");
   const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 21 };
   // At large text sizes the length goes under the name, which would otherwise wrap a few letters a line.
   const stacked = useLargeText();
@@ -268,7 +291,7 @@ function PolicyNames({ names, generated, onToggle, disabled }: { names: string[]
     <View style={[styles.policyBox, { backgroundColor: ui.color("field-soft") }]} testID="rule-policy-names">
       <View style={styles.policyHead}>
         <Text style={[styles.grow, { fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600", color: ui.color("ink") }]}>
-          {many ? COPY.policyNames.many : COPY.policyNames.one}
+          {heading}
         </Text>
         <TextButton label={generated ? COPY.policyNames.useRuleName : COPY.policyNames.useGenerated} onPress={onToggle} disabled={disabled} />
       </View>
@@ -286,7 +309,7 @@ function PolicyNames({ names, generated, onToggle, disabled }: { names: string[]
         ))}
       </View>
       <Text style={[styles.policyNote, { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") }]}>
-        {many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote}
+        {note}
       </Text>
     </View>
   );

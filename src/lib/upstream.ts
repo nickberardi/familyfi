@@ -47,6 +47,8 @@ export type UpstreamCategoryRow = {
   source: "seed" | "user";
   enabled: boolean;
   domains: UpstreamDomainRow[];
+  /** Websites every rule blocking this category blocks too. Only on a category a rule can block. */
+  blockedWebsites?: UpstreamDomainRow[];
   activeDomainCount: number;
   costNote: string;
   /** Every measured verdict. Resolve with `effectiveCheck`, never by indexing. */

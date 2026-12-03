@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { categoryWebsites } from "./upstream/blocked-websites";
 import { AssignmentState, ChangeStatus, IpVersion, PolicyOperationIntent, PolicyOwnerScope, Prisma, RuleScope, type Household } from "@prisma/client";
 import { LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
@@ -554,6 +555,7 @@ async function tick(owner: string): Promise<boolean> {
       networkScope: scope,
       lockDnsExemptions: lockDnsExempt ?? undefined,
       familyfiMac: familyfiComputer,
+      categoryWebsites: await categoryWebsites(),
       rules: rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
         ...rule,
         groupIds: rule.groups.map((link) => link.groupId),

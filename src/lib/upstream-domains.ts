@@ -250,6 +250,17 @@ export const UPSTREAM_CATEGORY_DOMAINS: Record<UpstreamCategory, readonly string
  */
 export const UPSTREAM_SEED_DOMAIN_CEILING = 20;
 
+/**
+ * Unlike the samples above, these are blocked: websites a rule blocking the category blocks too,
+ * because the gateway's category misses them. Only the categories a rule can block have a list.
+ * Seeded once into the database like the samples; after that the household's list decides, and
+ * a website removed there stays removed.
+ */
+export const UPSTREAM_SEED_BLOCKED_WEBSITES: Partial<Record<UpstreamCategory, readonly string[]>> = {
+  // The gateway's Media streaming services category lets Peacock stream (familyfi issue 538).
+  video: ["peacocktv.com"],
+};
+
 export const UPSTREAM_CATEGORIES = Object.keys(UPSTREAM_CATEGORY_DOMAINS) as UpstreamCategory[];
 
 export type UpstreamSeedCategory = {

@@ -2572,6 +2572,11 @@ paths:
         it. A domain the household added is deleted outright when left out, because
         there is nothing to restore it to. A built-in category's label follows
         FamilyFi updates and cannot be changed here.
+
+        `blockedWebsites` is replaced the same way, on a category a rule can block
+        (409 `category_not_blockable` on any other). Unlike `domains`, it reaches the
+        gateway: every rule blocking the category blocks these websites too, so a save
+        that changes it answers with a `change`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }
@@ -2591,6 +2596,9 @@ paths:
                 required: [category]
                 properties:
                   category: { $ref: "#/components/schemas/UpstreamCategory" }
+                  change:
+                    description: Present only when the save changed `blockedWebsites`.
+                    allOf: [{ $ref: "#/components/schemas/ChangeSummary" }]
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -5781,6 +5789,15 @@ components:
         domains:
           type: array
           items: { $ref: "#/components/schemas/UpstreamDomain" }
+        blockedWebsites:
+          type: array
+          description: |
+            Websites every rule blocking this category blocks too, because the gateway's
+            category misses them; they go to the gateway in a websites policy beside each
+            of those rules' category policies. Removed seeded ones are listed, struck
+            through, to restore. Only on a category a rule can block (Video, Social,
+            Gaming, VPN, Messaging); left out on the others.
+          items: { $ref: "#/components/schemas/UpstreamDomain" }
         activeDomainCount: { type: integer }
         costNote: { type: string }
         checks:
@@ -5811,6 +5828,10 @@ components:
         domains:
           type: array
           description: The whole active list, replacing what is stored.
+          items: { type: string }
+        blockedWebsites:
+          type: array
+          description: The whole active list of websites to block too, replacing what is stored. Only on a category a rule can block.
           items: { type: string }
     UpstreamCheckRow:
       type: object

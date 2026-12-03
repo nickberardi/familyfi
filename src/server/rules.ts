@@ -1,10 +1,13 @@
 import { GroupKind, Prisma, RuleKind, RuleLiftKind, RuleMode, RuleScope } from "@prisma/client";
 import { z } from "zod";
 import { encryptedDnsHosts } from "@/lib/encrypted-dns";
-import { lockDnsParts, lockDnsPolicyName, rulePolicyNames } from "@/lib/policy-names";
+import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, withWebsitesPolicyNames } from "@/lib/policy-names";
+import { categoryWebsites } from "./upstream/blocked-websites";
 import { isCountryCode, RECOMMENDED_BLOCKED_COUNTRIES } from "@/lib/countries";
 import {
   alwaysWindow,
+  ruleCategoryWebsites,
+  type CategoryWebsites,
   COUNTRIES_RULE_ID,
   LOCK_DNS_RULE_ID,
   MAX_RULE_DOMAINS,
@@ -60,7 +63,7 @@ function publicPause(state: LiftColumns) {
  * quarantine (`quarantineEnforced`), which callers pass; `presentRules` reads it for them. Lock DNS
  * shows the encrypted DNS services' host names it blocks as its `domains`.
  */
-export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean): Rule {
+export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, websites: CategoryWebsites = {}): Rule {
   const windows = [...rule.windows].sort((a, b) => a.position - b.position);
   const builtIn = builtInRule(rule);
   const quarantine = builtIn === "quarantine";
@@ -105,7 +108,7 @@ export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean): 
       ? [quarantinePolicyName("Internal")]
       : builtIn === "dns"
         ? lockDnsParts(rule.blockPrivateRelay).map((part) => lockDnsPolicyName(part))
-        : rulePolicyNames({ ...rule, windows }),
+        : withWebsitesPolicyNames(rulePolicyNames({ ...rule, windows }), ruleCategoryWebsites(rule, websites).length > 0),
     builtIn,
   };
 }
@@ -115,7 +118,8 @@ export async function presentRules(rules: RuleWithWindows[]) {
   const enforced = rules.some(isQuarantineRule)
     ? (await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } })).quarantineEnforced
     : false;
-  return rules.map((rule) => publicRule(rule, enforced));
+  const websites = rules.some((rule) => rule.kind === RuleKind.category) ? await categoryWebsites() : {};
+  return rules.map((rule) => publicRule(rule, enforced, websites));
 }
 
 export async function presentRule(rule: RuleWithWindows) {

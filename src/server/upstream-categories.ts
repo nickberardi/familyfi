@@ -1,4 +1,5 @@
-import { UpstreamSource, type UpstreamCategory, type UpstreamCheck, type UpstreamDomain } from "@prisma/client";
+import { UpstreamSource, type UpstreamBlockedWebsite, type UpstreamCategory, type UpstreamCheck, type UpstreamDomain } from "@prisma/client";
+import { curatedSlotOfCategory } from "@/lib/rules";
 import { probeCostNote } from "@/lib/upstream-domains";
 
 export type PublicUpstreamDomain = {
@@ -37,6 +38,11 @@ export type PublicUpstreamCategory = {
   source: "seed" | "user";
   enabled: boolean;
   domains: PublicUpstreamDomain[];
+  /**
+   * Websites every rule blocking this category blocks too, because the gateway's category misses
+   * them. Only on a category a rule can block; the others leave it out.
+   */
+  blockedWebsites?: PublicUpstreamDomain[];
   activeDomainCount: number;
   costNote: string;
   /**
@@ -49,6 +55,7 @@ export type PublicUpstreamCategory = {
 
 type CategoryWithChildren = UpstreamCategory & {
   domains: UpstreamDomain[];
+  blockedWebsites?: UpstreamBlockedWebsite[];
   checks?: UpstreamCheck[];
 };
 
@@ -57,14 +64,7 @@ type CategoryWithChildren = UpstreamCategory & {
  * out of a seeded list in order to put it back.
  */
 export function publicUpstreamCategory(category: CategoryWithChildren): PublicUpstreamCategory {
-  const domains = [...category.domains]
-    .sort((a, b) => a.domain.localeCompare(b.domain))
-    .map((domain) => ({
-      id: domain.id,
-      domain: domain.domain,
-      source: domain.source === UpstreamSource.seed ? ("seed" as const) : ("user" as const),
-      removed: domain.removedAt !== null,
-    }));
+  const domains = publicDomains(category.domains);
   const activeDomainCount = domains.filter((domain) => !domain.removed).length;
   return {
     id: category.id,
@@ -74,10 +74,31 @@ export function publicUpstreamCategory(category: CategoryWithChildren): PublicUp
     source: category.source === UpstreamSource.seed ? "seed" : "user",
     enabled: category.enabled,
     domains,
+    ...(curatedSlotOfCategory(publicSource(category)) ? { blockedWebsites: publicDomains(category.blockedWebsites ?? []) } : {}),
     activeDomainCount,
     costNote: probeCostNote(activeDomainCount),
     checks: (category.checks ?? []).filter((check) => checkIsFresh(check)).map(publicUpstreamCheck),
   };
+}
+
+function publicSource(category: Pick<UpstreamCategory, "slug" | "source">) {
+  return { slug: category.slug, source: category.source === UpstreamSource.seed ? ("seed" as const) : ("user" as const) };
+}
+
+/** Whether a rule can block this category, so it has websites to block too. */
+export function categoryBlocksWebsites(category: Pick<UpstreamCategory, "slug" | "source">): boolean {
+  return curatedSlotOfCategory(publicSource(category)) !== undefined;
+}
+
+function publicDomains(rows: readonly (UpstreamDomain | UpstreamBlockedWebsite)[]): PublicUpstreamDomain[] {
+  return [...rows]
+    .sort((a, b) => a.domain.localeCompare(b.domain))
+    .map((domain) => ({
+      id: domain.id,
+      domain: domain.domain,
+      source: domain.source === UpstreamSource.seed ? ("seed" as const) : ("user" as const),
+      removed: domain.removedAt !== null,
+    }));
 }
 
 /**
@@ -241,7 +262,7 @@ export type DomainDiff = {
  * is struck through and kept, so it can be restored by including it again, while a
  * customer's own domain is deleted because there is nothing to restore it to.
  */
-export function diffDomains(existing: UpstreamDomain[], nextActive: string[]): DomainDiff {
+export function diffDomains(existing: readonly Pick<UpstreamDomain, "domain" | "source" | "removedAt">[], nextActive: string[]): DomainDiff {
   const wanted = new Set(nextActive);
   const byDomain = new Map(existing.map((domain) => [domain.domain, domain]));
   const diff: DomainDiff = { insert: [], restore: [], tombstone: [], delete: [] };

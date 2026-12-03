@@ -1,6 +1,7 @@
 import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { planRulePolicies, plannedRuleKey, rulePolicyWrite, type PlanRule } from "@/server/unifi/plan-rules";
+import type { CategoryWebsites } from "@/lib/rules";
 
 const device = (mac: string, groupId: string, zoneId = "zone-1") => ({
   mac,
@@ -245,6 +246,34 @@ describe("rulePolicyWrite", () => {
       type: "APPLICATION",
       applicationFilter: { applicationIds: [10001] },
     });
+  });
+
+  it("blocks the websites a category's Also block list names beside it, as one rule", () => {
+    const streaming = rule({
+      id: "streaming",
+      name: "Streaming TV",
+      targetIds: [4, 24],
+      mode: RuleMode.scheduled,
+      windows: [{ id: "w-evening", position: 0, name: "Evening", days: [1, 2, 3, 4, 5], start: "19:00", end: "22:00" }],
+    });
+    const withWebsites = (rules: PlanRule[], categoryWebsites: CategoryWebsites = { video: ["peacocktv.com"] }) =>
+      planRulePolicies({ destinationZoneId: "ext", zoneNames: { "zone-1": "Internal" }, groups: [group("g1")], devices: [device("02:00:00:00:00:01", "g1")], rules, categoryWebsites });
+    const { policies } = withWebsites([streaming]);
+    expect(policies.map((policy) => [policy.key, policy.kind, policy.name])).toEqual([
+      [plannedRuleKey("streaming", "w-evening", "zone-1"), RuleKind.category, "FamilyFi Streaming TV"],
+      [plannedRuleKey("streaming", "w-evening+websites", "zone-1"), RuleKind.domain, "FamilyFi Streaming TV (websites)"],
+    ]);
+    const [category, websites] = policies.map((policy) => rulePolicyWrite(policy));
+    expect(websites!.destination.trafficFilter).toEqual({ type: "DOMAIN", domainFilter: { type: "DOMAINS", domains: ["peacocktv.com"] } });
+    expect(websites!.schedule).toEqual(category!.schedule);
+    expect(websites!.source).toEqual(category!.source);
+
+    // The websites go with the rule: paused together, and only from the household's list, never built in.
+    expect(withWebsites([{ ...streaming, paused: true }]).policies.map((policy) => policy.enabled)).toEqual([false, false]);
+    expect(plan([streaming]).policies).toHaveLength(1);
+    expect(withWebsites([streaming], { social: ["example.com"] }).policies.at(-1)!.domains).toEqual(["example.com"]);
+    expect(withWebsites([rule({ targetIds: [8] })]).policies).toHaveLength(1);
+    expect(withWebsites([rule({ kind: RuleKind.app, targetIds: [4] })]).policies).toHaveLength(1);
   });
 
   it("blocks Block countries' regions for its groups' devices, whatever its kind", () => {

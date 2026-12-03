@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
 import {
+  RULE_EDITOR_COPY,
   DEFAULT_WINDOW,
   NEW_WINDOW,
   addDomain,
@@ -269,5 +270,28 @@ describe("what the editor shows", () => {
   it("says deleting a rule takes it off the gateway and discards unsaved edits", () => {
     expect(deleteRuleCopy(saved()).message).toBe("Removes it from your gateway at the next sync and discards unsaved edits. Other rules aren’t affected. This can’t be undone.");
     expect(deleteRuleCopy(saved()).title).toBe("Delete “School nights”?");
+  });
+});
+
+describe("websites entries from Categories' Also block lists", () => {
+  const websites = { video: ["peacocktv.com"] };
+  it("lists them on the gateway after the category's, and says what they are", () => {
+    const video = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null, websites);
+    expect(video.websites).toBe(true);
+    expect(video.websiteDomains).toEqual(["peacocktv.com"]);
+    expect(video.policyNames).toEqual(["FamilyFi Streaming TV", "FamilyFi Streaming TV (websites)"]);
+    expect(RULE_EDITOR_COPY.policyNames.websitesNote(video.websiteDomains)).toContain("Categories lists peacocktv.com as a website these categories miss");
+    // Without a list, and for a category with none, there are none.
+    expect(ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null).websites).toBe(false);
+    const social = ruleEditorState(fromRule(saved({ name: "No social", kind: "category", targetIds: [24], mode: "always", windows: [] })), null, websites);
+    expect(social.policyNames).toEqual(["FamilyFi No social"]);
+  });
+
+  it("keeps the websites mark when a long name is clipped", () => {
+    const long = "x".repeat(120);
+    const names = ruleEditorState(fromRule(saved({ name: long, kind: "category", targetIds: [4], mode: "always", windows: [] })), null, websites).policyNames;
+    expect(names[1]!.endsWith("… (websites)")).toBe(true);
+    expect(names[1]!.length).toBeLessThanOrEqual(100);
+    expect(names[0]).not.toBe(names[1]);
   });
 });

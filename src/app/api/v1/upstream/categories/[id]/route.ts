@@ -15,7 +15,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     const { id } = await ctx.params;
     const parsed = await readBody(request, UpstreamCategoryUpdateBody, "Invalid category update.");
     if (!parsed.ok) return parsed.response;
-    return Response.json({ category: await updateUpstreamCategory(id, parsed.data) });
+    return Response.json(await updateUpstreamCategory(id, parsed.data));
   });
 }
 

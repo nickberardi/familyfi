@@ -41,6 +41,7 @@ type PublicCategory = {
   source: "seed" | "user";
   enabled: boolean;
   domains: { domain: string; source: "seed" | "user"; removed: boolean }[];
+  blockedWebsites?: { domain: string; source: "seed" | "user"; removed: boolean }[];
   activeDomainCount: number;
   costNote: string;
   checks: UpstreamCheckRow[];
@@ -70,7 +71,7 @@ async function createCategory(body: Record<string, unknown>) {
 
 async function patch(id: string, body: Record<string, unknown>) {
   const parsed = UpstreamCategoryUpdateBody.safeParse(body);
-  if (parsed.success) return answered("PATCH /api/v1/upstream/categories/{id}", async () => ({ category: await updateUpstreamCategory(id, parsed.data) }));
+  if (parsed.success) return answered("PATCH /api/v1/upstream/categories/{id}", () => updateUpstreamCategory(id, parsed.data));
   return patchCategoryRoute(request(`/api/v1/upstream/categories/${id}`, { method: "PATCH", auth: await signedIn(), headers: json, body: JSON.stringify(body) }), {
     params: Promise.resolve({ id }),
   });
@@ -147,6 +148,60 @@ describe("upstream categories API", () => {
     youtube = after.domains.find((domain) => domain.domain === "youtube.com");
     expect(youtube?.removed).toBe(false);
     expect(after.activeDomainCount).toBe(20);
+  });
+
+  it("answers with no change when only the domains change, which only check", async () => {
+    const video = await bySlug("video");
+    const before = await prisma().changeResult.count();
+    const response = await patch(video.id, { domains: video.domains.map((domain) => domain.domain).slice(1) });
+    expect(response.status).toBe(200);
+    expect((await response.json()).change).toBeUndefined();
+    expect(await prisma().changeResult.count()).toBe(before);
+  });
+
+  describe("Also block (blockedWebsites)", () => {
+    it("lists it only on a category a rule can block, Video starting with peacocktv.com", async () => {
+      const all = await categories();
+      const listed = all.filter((category) => category.blockedWebsites).map((category) => category.slug).sort();
+      expect(listed).toEqual(["gaming", "messaging", "social", "video", "vpn"]);
+      expect((await bySlug("video")).blockedWebsites).toEqual([expect.objectContaining({ domain: "peacocktv.com", source: "seed", removed: false })]);
+      expect((await bySlug("social")).blockedWebsites).toEqual([]);
+    });
+
+    it("replaces the list like domains, and every change answers with a change for the gateway", async () => {
+      const video = await bySlug("video");
+      const added = await patch(video.id, { blockedWebsites: ["peacocktv.com", "https://www.example.com/watch"] });
+      expect(added.status).toBe(200);
+      let body = (await added.json()) as { category: PublicCategory; change?: { changeId: string } };
+      expect(body.category.blockedWebsites!.map((row) => [row.domain, row.source, row.removed])).toEqual([
+        ["peacocktv.com", "seed", false],
+        ["www.example.com", "user", false],
+      ]);
+      expect(body.change?.changeId).toEqual(expect.any(String));
+
+      // Leaving the seeded one out strikes it; leaving out one the household added deletes it.
+      body = (await (await patch(video.id, { blockedWebsites: [] })).json()) as typeof body;
+      expect(body.category.blockedWebsites!.map((row) => [row.domain, row.removed])).toEqual([["peacocktv.com", true]]);
+      expect(body.change).toBeDefined();
+
+      // A removed seeded website stays removed after the next start.
+      await ensureUpstreamCategories();
+      expect((await bySlug("video")).blockedWebsites!.map((row) => [row.domain, row.removed])).toEqual([["peacocktv.com", true]]);
+
+      // The same list again changes nothing, so there is nothing for the gateway.
+      expect((await (await patch(video.id, { blockedWebsites: [] })).json()).change).toBeUndefined();
+    });
+
+    it("refuses it on a category no rule can block", async () => {
+      const adult = await bySlug("adult");
+      expect(adult.blockedWebsites).toBeUndefined();
+      const response = await patch(adult.id, { blockedWebsites: ["example.com"] });
+      expect(response.status).toBe(409);
+      expect((await response.json()).error.code).toBe("category_not_blockable");
+      const custom = ((await (await createCategory({ label: "Video clips" })).json()) as { category: PublicCategory }).category;
+      expect(custom.blockedWebsites).toBeUndefined();
+      expect((await patch(custom.id, { blockedWebsites: ["example.com"] })).status).toBe(409);
+    });
   });
 
   it("deletes a customer-added domain outright rather than striking it", async () => {

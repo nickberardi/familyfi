@@ -1,6 +1,6 @@
 import { AssignmentState, type GroupKind, type RuleKind, type RuleMode, type RuleScope } from "@prisma/client";
-import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, type LockDnsPart } from "@/lib/policy-names";
-import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
+import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, websitesPolicyName, type LockDnsPart } from "@/lib/policy-names";
+import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, ruleCategoryWebsites, type CategoryWebsites } from "@/lib/rules";
 import { lockDnsTargets, type LockDnsExemptions, type LockDnsTargets } from "./lock-dns";
 import { networkInScope, type NetworkScope } from "./scope";
 import { toUnifiSchedule } from "./schedule-map";
@@ -87,6 +87,9 @@ export type PlannedRulePolicy = {
   lockDnsTargets?: LockDnsTargets;
 };
 
+/** A category rule's websites policy sits beside its category policy, keyed by the window with this. */
+export const WEBSITES_WINDOW_SUFFIX = "+websites";
+
 export function plannedRuleKey(ruleId: string, windowKey: string, zoneId: string): string {
   return `rule:${ruleId}:${windowKey}|${zoneId}`;
 }
@@ -111,6 +114,8 @@ export function planRulePolicies(input: {
   lockDnsExemptions?: LockDnsExemptions;
   /** The computer FamilyFi runs on, which no policy names by its MAC (src/server/familyfi-computer.ts). */
   familyfiMac?: string | null;
+  /** Websites each curated slot blocks too, from the Categories page (`categoryWebsites`). */
+  categoryWebsites?: CategoryWebsites;
 }): { policies: PlannedRulePolicy[]; retainRuleIds: Set<string>; orphanRuleIds: Set<string> } {
   const groups = new Map(input.groups.map((group) => [group.id, group]));
   const networks = new Map((input.networks ?? []).map((network) => [network.id, network]));
@@ -206,6 +211,21 @@ export function planRulePolicies(input: {
           ...(lockDns ? { lockDns: window.id as LockDnsPart, lockDnsTargets: lockDnsBlocks } : {}),
         });
       });
+      // The websites the gateway's categories miss go with the rule: same devices, windows, pause and lifts.
+      const websites = lockDns || rule.countries?.length ? [] : ruleCategoryWebsites(rule, input.categoryWebsites ?? {});
+      if (websites.length === 0) continue;
+      for (const planned of policies.filter((item) => item.ruleId === rule.id && item.zoneId === zoneId && item.kind === "category")) {
+        const windowKey = `${planned.windowKey}${WEBSITES_WINDOW_SUFFIX}`;
+        policies.push({
+          ...planned,
+          key: plannedRuleKey(rule.id, windowKey, zoneId),
+          windowKey,
+          kind: "domain",
+          targetIds: [],
+          domains: websites,
+          name: websitesPolicyName(planned.name),
+        });
+      }
     }
   }
 

@@ -4,9 +4,15 @@ How FamilyFi observes DNS filtering. [Architecture](architecture.md) has the sys
 
 A second, independent signal: domain-list categories resolved through the DNS servers
 UniFi DHCP gives managed networks, or an explicit DoH override. **Reporting only.**
-Nothing here creates, changes or deletes a UniFi policy, so these routes return no
-`change` object and never enqueue reconciliation. UniFi remains the sole enforcement
-path.
+A category's domains never create, change or delete a UniFi policy, so a save that changes
+only those returns no `change` object and never enqueues reconciliation. UniFi remains the
+sole enforcement path.
+
+The one list that does reach the gateway sits beside them: a built-in category a rule can
+block (Video, Social, Gaming, VPN, Messaging) has **Also block**, `blockedWebsites`, the
+websites its gateway category misses. Every rule blocking that category blocks them too, so a
+save that changes them returns a `change` ([Curated category slots](architecture.md)). The
+probe never reads it, and the domains it checks never block anything.
 
 A verdict has four values and the fourth carries the weight. Every canary blocked is
 `blocked`, some is `partial`, none is `open`, and any domain we could not resolve makes
