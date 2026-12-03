@@ -19,7 +19,7 @@ export function lookupBaseUrl(source: Partial<NodeJS.ProcessEnv> = process.env):
 export function lookupPublishingEnabled(source: Partial<NodeJS.ProcessEnv> = process.env): boolean {
   const mode = familyfiMode(source);
   if (mode === "demo") return false;
-  return mode === "prod" || Boolean(source.FAMILYFI_LOOKUP_URL?.trim());
+  return mode === "prod" || (Boolean(source.FAMILYFI_LOOKUP_URL?.trim()) && lookupBaseUrl(source) !== DEFAULT_LOOKUP_URL);
 }
 
 /** The path a household's routes are kept at: the same for publishing and for phones reading them. */
