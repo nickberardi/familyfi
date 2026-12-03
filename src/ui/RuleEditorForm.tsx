@@ -26,7 +26,12 @@ import {
   type EditorDraft,
 } from "@/lib/rule-editor";
 import type { RuleWrite } from "@/lib/rule-writes";
-import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type Rule } from "@/lib/rules";
+import {
+  MAX_RULE_NAME,
+  MAX_WINDOW_NAME,
+  type CategoryWebsites,
+  type Rule,
+} from "@/lib/rules";
 import { loadCategoryWebsites } from "@/lib/upstream-writes";
 import type { Group } from "@/lib/types";
 
@@ -40,7 +45,11 @@ import { RuleWindowFrame } from "./RuleWindowFrame";
 import { PRESS_OPACITY, useUI } from "./UIContext";
 import { useLargeText } from "./use-large-text";
 
-const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
+const MONO = Platform.select({
+  web: "var(--font-mono)",
+  ios: "Menlo",
+  default: "monospace",
+});
 
 type Edit = (next: (draft: EditorDraft) => EditorDraft) => void;
 
@@ -77,10 +86,18 @@ export function RuleEditorForm({
 }) {
   const ui = useUI();
   const categoryWebsites = useCategoryWebsites(request);
-  const state = ruleEditorState(draft, saved, categoryWebsites);
-  const text = (size: number, lineHeight: number) => ({ fontFamily: ui.font, fontSize: size, lineHeight });
+  const state = ruleEditorState(draft, saved, categoryWebsites ?? {});
+  // A category rule's websites entries come from Categories; when those can't be read, say so rather than show none.
+  const websitesUnknown =
+    categoryWebsites === null && draft.kind === "category";
+  const text = (size: number, lineHeight: number) => ({
+    fontFamily: ui.font,
+    fontSize: size,
+    lineHeight,
+  });
   const note = [text(14, 20), { color: ui.color("ink-2") }];
-  const set = (patch: Partial<EditorDraft>) => edit((current) => ({ ...current, ...patch }));
+  const set = (patch: Partial<EditorDraft>) =>
+    edit((current) => ({ ...current, ...patch }));
 
   return (
     <View style={styles.form}>
@@ -102,26 +119,70 @@ export function RuleEditorForm({
             testID="rule-name"
           />
         </RuleNameField>
-        <PolicyNames names={state.policyNames} websiteDomains={state.websiteDomains} websiteCategories={state.websiteCategories} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
+        <PolicyNames
+          names={state.policyNames}
+          websiteDomains={state.websiteDomains}
+          websiteCategories={state.websiteCategories}
+          websitesUnknown={websitesUnknown}
+          generated={draft.useGeneratedName}
+          onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })}
+          disabled={disabled}
+        />
       </EditorSection>
 
-      <EditorSection title={COPY.blocks.title} note={state.websites ? categoryWithWebsitesNote(state.websiteDomains) : KIND_NOTE[draft.kind]}>
+      <EditorSection
+        title={COPY.blocks.title}
+        note={
+          state.websites
+            ? categoryWithWebsitesNote(
+                state.websiteDomains,
+                state.websiteCategories.length === 1,
+              )
+            : KIND_NOTE[draft.kind]
+        }
+      >
         <ui.Segmented
           name={COPY.blocks.title}
           value={draft.kind}
-          segments={RULE_KINDS.map((item) => ({ ...item, disabled: Boolean(saved) && item.value !== draft.kind }))}
-          onChange={(kind) => edit((current) => changeKind(current, kind as EditorDraft["kind"]))}
+          segments={RULE_KINDS.map((item) => ({
+            ...item,
+            disabled: Boolean(saved) && item.value !== draft.kind,
+          }))}
+          onChange={(kind) =>
+            edit((current) => changeKind(current, kind as EditorDraft["kind"]))
+          }
           disabled={disabled}
           testID="rule-kind"
         />
         {saved ? <Text style={note}>{COPY.blocks.savedKind}</Text> : null}
         {draft.kind === "category" || draft.kind === "app" ? (
-          <CatalogPicker key={draft.kind} kind={draft.kind} targetIds={draft.targetIds} onChange={(targetIds) => set({ targetIds })} request={request} disabled={disabled} />
+          <CatalogPicker
+            key={draft.kind}
+            kind={draft.kind}
+            targetIds={draft.targetIds}
+            onChange={(targetIds) => set({ targetIds })}
+            request={request}
+            disabled={disabled}
+          />
         ) : null}
-        {draft.kind === "domain" ? <DomainPicker draft={draft} edit={edit} onError={onError} disabled={disabled} /> : null}
+        {draft.kind === "domain" ? (
+          <DomainPicker
+            draft={draft}
+            edit={edit}
+            onError={onError}
+            disabled={disabled}
+          />
+        ) : null}
       </EditorSection>
 
-      <EditorSection title={COPY.when.title} note={state.websites ? COPY.when.websitesNote(state.websiteCategories.length === 1) : COPY.when.note}>
+      <EditorSection
+        title={COPY.when.title}
+        note={
+          state.websites
+            ? COPY.when.websitesNote(state.websiteCategories.length === 1)
+            : COPY.when.note
+        }
+      >
         <ui.Segmented
           name={COPY.when.title}
           value={draft.mode}
@@ -129,55 +190,111 @@ export function RuleEditorForm({
             { value: "always", label: COPY.when.always },
             { value: "scheduled", label: COPY.when.scheduled },
           ]}
-          onChange={(mode) => edit((current) => changeMode(current, mode as EditorDraft["mode"]))}
+          onChange={(mode) =>
+            edit((current) => changeMode(current, mode as EditorDraft["mode"]))
+          }
           disabled={disabled}
           fit
           testID="rule-mode"
         />
         {!state.scheduled ? (
-          <Text style={note}>{state.websites ? COPY.when.alwaysWebsitesNote(state.websiteCategories.length === 1) : COPY.when.alwaysNote}</Text>
+          <Text style={note}>
+            {state.websites
+              ? COPY.when.alwaysWebsitesNote(
+                  state.websiteCategories.length === 1,
+                )
+              : COPY.when.alwaysNote}
+          </Text>
         ) : (
           <>
-            <RuleBar rule={{ kind: draft.kind, mode: "scheduled", windows: state.windows }} />
+            <RuleBar
+              rule={{
+                kind: draft.kind,
+                mode: "scheduled",
+                windows: state.windows,
+              }}
+            />
             {draft.windows.map((window) => {
               const index = state.windows.indexOf(window);
               if (window.removed) {
                 return (
-                  <View key={window.key} style={[styles.removed, { backgroundColor: ui.color("field-soft") }]}>
-                    <Text style={[text(14, 21), styles.grow, { color: ui.color("ink") }]}>
-                      <Text style={styles.struck}>{window.name || "Window"}</Text> · {COPY.when.removed}
+                  <View
+                    key={window.key}
+                    style={[
+                      styles.removed,
+                      { backgroundColor: ui.color("field-soft") },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        text(14, 21),
+                        styles.grow,
+                        { color: ui.color("ink") },
+                      ]}
+                    >
+                      <Text style={styles.struck}>
+                        {window.name || "Window"}
+                      </Text>{" "}
+                      · {COPY.when.removed}
                     </Text>
-                    <TextButton label={COPY.when.undo} onPress={() => edit((current) => undoRemoveWindow(current, window.key))} disabled={disabled} />
+                    <TextButton
+                      label={COPY.when.undo}
+                      onPress={() =>
+                        edit((current) => undoRemoveWindow(current, window.key))
+                      }
+                      disabled={disabled}
+                    />
                   </View>
                 );
               }
               const times = windowTimeLabels(draft.kind);
               return (
-                <RuleWindowFrame key={window.key} legend={windowTitle(window, index)} testID={`rule-window-${index}`}>
+                <RuleWindowFrame
+                  key={window.key}
+                  legend={windowTitle(window, index)}
+                  testID={`rule-window-${index}`}
+                >
                   <View style={styles.windowHead}>
                     <View style={styles.grow}>
                       <ui.TextField
                         label={`Window ${index + 1} name`}
                         value={window.name}
-                        onChange={(name) => edit((current) => updateWindow(current, window.key, { name }))}
+                        onChange={(name) =>
+                          edit((current) =>
+                            updateWindow(current, window.key, { name }),
+                          )
+                        }
                         placeholder={`Window ${index + 1} name`}
                         maxLength={MAX_WINDOW_NAME}
                         disabled={disabled}
                         testID={`rule-window-${index}-name`}
                       />
                     </View>
-                    {saved && !window.id ? <Text style={[text(14, 21), { color: ui.color("on") }]}>{COPY.when.newWindow}</Text> : null}
+                    {saved && !window.id ? (
+                      <Text style={[text(14, 21), { color: ui.color("on") }]}>
+                        {COPY.when.newWindow}
+                      </Text>
+                    ) : null}
                     {state.windows.length > 1 ? (
                       <Pressable
                         role="button"
                         aria-label={`Remove ${window.name || `window ${index + 1}`}`}
                         aria-disabled={disabled}
                         disabled={disabled}
-                        onPress={() => edit((current) => removeWindow(current, window.key))}
+                        onPress={() =>
+                          edit((current) => removeWindow(current, window.key))
+                        }
                         testID={`rule-window-${index}-remove`}
                         style={styles.remove}
                       >
-                        <Text style={[text(17, 25.5), { color: ui.color("danger") }]}>×</Text>
+                        <Text
+                          style={[
+                            text(17, 25.5),
+                            { color: ui.color("danger") },
+                          ]}
+                        >
+                          ×
+                        </Text>
                       </Pressable>
                     ) : null}
                   </View>
@@ -185,25 +302,39 @@ export function RuleEditorForm({
                     <ui.TimeField
                       label={times.start}
                       value={window.start}
-                      onChange={(start) => edit((current) => updateWindow(current, window.key, { start }))}
+                      onChange={(start) =>
+                        edit((current) =>
+                          updateWindow(current, window.key, { start }),
+                        )
+                      }
                       disabled={disabled}
                       testID={`rule-window-${index}-start`}
                     />
                     <ui.TimeField
                       label={times.end}
                       value={window.end}
-                      onChange={(end) => edit((current) => updateWindow(current, window.key, { end }))}
+                      onChange={(end) =>
+                        edit((current) =>
+                          updateWindow(current, window.key, { end }),
+                        )
+                      }
                       disabled={disabled}
                       testID={`rule-window-${index}-end`}
                     />
                     <ui.DayPicker
                       days={window.days}
-                      onToggle={(day) => edit((current) => toggleWindowDay(current, window.key, day))}
+                      onToggle={(day) =>
+                        edit((current) =>
+                          toggleWindowDay(current, window.key, day),
+                        )
+                      }
                       disabled={disabled}
                       testID={`rule-window-${index}-day`}
                     />
                   </View>
-                  {state.windows.length === 1 ? <Text style={note}>{COPY.when.lastWindow}</Text> : null}
+                  {state.windows.length === 1 ? (
+                    <Text style={note}>{COPY.when.lastWindow}</Text>
+                  ) : null}
                 </RuleWindowFrame>
               );
             })}
@@ -213,8 +344,19 @@ export function RuleEditorForm({
               </Alert>
             ) : null}
             <View style={styles.addRow}>
-              <TextButton label={COPY.when.add} onPress={() => edit(addWindow)} disabled={disabled || !canAddWindow(draft)} testID="rule-add-window" />
-              <Text style={[text(14, 21), { color: ui.color("ink-2") }]}>{state.websites ? COPY.when.addWebsitesNote(state.websiteCategories.length === 1) : COPY.when.addNote}</Text>
+              <TextButton
+                label={COPY.when.add}
+                onPress={() => edit(addWindow)}
+                disabled={disabled || !canAddWindow(draft)}
+                testID="rule-add-window"
+              />
+              <Text style={[text(14, 21), { color: ui.color("ink-2") }]}>
+                {state.websites
+                  ? COPY.when.addWebsitesNote(
+                      state.websiteCategories.length === 1,
+                    )
+                  : COPY.when.addNote}
+              </Text>
             </View>
           </>
         )}
@@ -225,13 +367,31 @@ export function RuleEditorForm({
         groups={groups}
         networks={networks}
         edit={edit}
-        locked={{ group: Boolean(saved) && draft.scope !== "group", network: draft.kind === "internet" || (Boolean(saved) && draft.scope !== "network") }}
+        locked={{
+          group: Boolean(saved) && draft.scope !== "group",
+          network:
+            draft.kind === "internet" ||
+            (Boolean(saved) && draft.scope !== "network"),
+        }}
         disabled={disabled}
         testID="rule"
       >
-        {draft.kind === "internet" ? <Text style={note}>{COPY.appliesTo.internetNote}</Text> : null}
+        {draft.kind === "internet" ? (
+          <Text style={note}>{COPY.appliesTo.internetNote}</Text>
+        ) : null}
         {outsideDns ? (
-          <Text role="note" style={[text(14, 20), styles.note, { backgroundColor: ui.color("field-soft"), color: ui.color("ink-2") }]} testID="rule-outside-dns">
+          <Text
+            role="note"
+            style={[
+              text(14, 20),
+              styles.note,
+              {
+                backgroundColor: ui.color("field-soft"),
+                color: ui.color("ink-2"),
+              },
+            ]}
+            testID="rule-outside-dns"
+          >
             {outsideDns}
           </Text>
         ) : null}
@@ -244,7 +404,17 @@ export function RuleEditorForm({
   );
 }
 
-function TextButton({ label, onPress, disabled = false, testID }: { label: string; onPress: () => void; disabled?: boolean; testID?: string }) {
+function TextButton({
+  label,
+  onPress,
+  disabled = false,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  testID?: string;
+}) {
   const ui = useUI();
   return (
     <Pressable
@@ -253,16 +423,36 @@ function TextButton({ label, onPress, disabled = false, testID }: { label: strin
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: PRESS_OPACITY }]}
+      style={({ pressed }) => [
+        disabled && { opacity: 0.4 },
+        pressed && !disabled && { opacity: PRESS_OPACITY },
+      ]}
     >
-      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600", color: ui.color("accent") }}>{label}</Text>
+      <Text
+        style={{
+          fontFamily: ui.font,
+          fontSize: 14,
+          lineHeight: 21,
+          fontWeight: "600",
+          color: ui.color("accent"),
+        }}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
-/** The websites each category blocks too (Categories' Also block lists), read once when the editor opens. */
-function useCategoryWebsites(request: ApiRequest): CategoryWebsites {
-  const [websites, setWebsites] = useState<CategoryWebsites>({});
+/**
+ * The websites each category blocks too (Categories' Also block lists), read once when the editor
+ * opens: undefined while reading, null when they couldn't be read.
+ */
+function useCategoryWebsites(
+  request: ApiRequest,
+): CategoryWebsites | null | undefined {
+  const [websites, setWebsites] = useState<CategoryWebsites | null | undefined>(
+    undefined,
+  );
   // The first request is enough: the lists change on another page, never while this one is open.
   const first = useRef(request);
   useEffect(() => {
@@ -282,6 +472,7 @@ function PolicyNames({
   names,
   websiteDomains,
   websiteCategories,
+  websitesUnknown,
   generated,
   onToggle,
   disabled,
@@ -289,29 +480,79 @@ function PolicyNames({
   names: string[];
   websiteDomains: string[];
   websiteCategories: string[];
-  generated: boolean; onToggle: () => void; disabled: boolean }) {
+  websitesUnknown: boolean;
+  generated: boolean;
+  onToggle: () => void;
+  disabled: boolean;
+}) {
   const ui = useUI();
   // The websites entries follow the window entries, one each, so they don't count as windows.
   const many = names.length > (websiteDomains.length > 0 ? 2 : 1);
   const heading =
-    websiteDomains.length > 0 ? (many ? COPY.policyNames.websitesMany : COPY.policyNames.websitesOne) : many ? COPY.policyNames.many : COPY.policyNames.one;
-  const note = [many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote, ...(websiteDomains.length > 0 ? [COPY.policyNames.websitesNote(websiteCategories, websiteDomains)] : [])].join(" ");
+    websiteDomains.length > 0
+      ? many
+        ? COPY.policyNames.websitesMany
+        : COPY.policyNames.websitesOne
+      : many
+        ? COPY.policyNames.many
+        : COPY.policyNames.one;
+  const note = [
+    many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote,
+    ...(websiteDomains.length > 0
+      ? [COPY.policyNames.websitesNote(websiteCategories, websiteDomains)]
+      : []),
+    ...(websitesUnknown ? [COPY.policyNames.websitesUnknown] : []),
+  ].join(" ");
   const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 21 };
   // At large text sizes the length goes under the name, which would otherwise wrap a few letters a line.
   const stacked = useLargeText();
   return (
-    <View style={[styles.policyBox, { backgroundColor: ui.color("field-soft") }]} testID="rule-policy-names">
+    <View
+      style={[styles.policyBox, { backgroundColor: ui.color("field-soft") }]}
+      testID="rule-policy-names"
+    >
       <View style={styles.policyHead}>
-        <Text style={[styles.grow, { fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600", color: ui.color("ink") }]}>
+        <Text
+          style={[
+            styles.grow,
+            {
+              fontFamily: ui.font,
+              fontSize: 14,
+              lineHeight: 21,
+              fontWeight: "600",
+              color: ui.color("ink"),
+            },
+          ]}
+        >
           {heading}
         </Text>
-        <TextButton label={generated ? COPY.policyNames.useRuleName : COPY.policyNames.useGenerated} onPress={onToggle} disabled={disabled} />
+        <TextButton
+          label={
+            generated
+              ? COPY.policyNames.useRuleName
+              : COPY.policyNames.useGenerated
+          }
+          onPress={onToggle}
+          disabled={disabled}
+        />
       </View>
       <View role="list" style={styles.policyList}>
         {names.map((name, index) => (
-          <View key={index} role="listitem" style={stacked ? null : styles.policyRow}>
-            <Text style={[mono, !stacked && styles.grow, { color: ui.color("ink") }]}>
-              <Text style={{ color: ui.color("ink-3") }}>{FAMILYFI_POLICY_PREFIX}</Text>
+          <View
+            key={index}
+            role="listitem"
+            style={stacked ? null : styles.policyRow}
+          >
+            <Text
+              style={[
+                mono,
+                !stacked && styles.grow,
+                { color: ui.color("ink") },
+              ]}
+            >
+              <Text style={{ color: ui.color("ink-3") }}>
+                {FAMILYFI_POLICY_PREFIX}
+              </Text>
               {name.slice(FAMILYFI_POLICY_PREFIX.length)}
             </Text>
             <Text style={[mono, { color: ui.color("ink-3") }]}>
@@ -320,7 +561,17 @@ function PolicyNames({
           </View>
         ))}
       </View>
-      <Text style={[styles.policyNote, { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") }]}>
+      <Text
+        style={[
+          styles.policyNote,
+          {
+            fontFamily: ui.font,
+            fontSize: 14,
+            lineHeight: 20,
+            color: ui.color("ink-2"),
+          },
+        ]}
+      >
         {note}
       </Text>
     </View>
@@ -328,7 +579,17 @@ function PolicyNames({
 }
 
 /** A Websites rule's domains: each one picked, and a field to add another. */
-function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; edit: Edit; onError: (message: string) => void; disabled: boolean }) {
+function DomainPicker({
+  draft,
+  edit,
+  onError,
+  disabled,
+}: {
+  draft: EditorDraft;
+  edit: Edit;
+  onError: (message: string) => void;
+  disabled: boolean;
+}) {
   const ui = useUI();
   const [domain, setDomain] = useState("");
   const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 21 };
@@ -343,9 +604,21 @@ function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; 
   }
   return (
     <View style={styles.domainPicker}>
-      <View style={[styles.domainBox, { borderColor: ui.color("input-line"), backgroundColor: ui.color("card") }]}>
+      <View
+        style={[
+          styles.domainBox,
+          {
+            borderColor: ui.color("input-line"),
+            backgroundColor: ui.color("card"),
+          },
+        ]}
+      >
         {draft.domains.map((item) => (
-          <View key={item} style={[styles.domain, { backgroundColor: ui.color("field") }]} testID={`rule-domain-${item}`}>
+          <View
+            key={item}
+            style={[styles.domain, { backgroundColor: ui.color("field") }]}
+            testID={`rule-domain-${item}`}
+          >
             <Text style={[mono, { color: ui.color("ink") }]}>{item}</Text>
             <Pressable
               role="button"
@@ -359,10 +632,28 @@ function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; 
           </View>
         ))}
         <View style={styles.domainField}>
-          <ui.TextField label={COPY.domains.label} value={domain} onChange={setDomain} onSubmit={add} placeholder={COPY.domains.placeholder} mono disabled={disabled} testID="rule-domain-add" />
+          <ui.TextField
+            label={COPY.domains.label}
+            value={domain}
+            onChange={setDomain}
+            onSubmit={add}
+            placeholder={COPY.domains.placeholder}
+            mono
+            disabled={disabled}
+            testID="rule-domain-add"
+          />
         </View>
       </View>
-      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") }}>{COPY.domains.note}</Text>
+      <Text
+        style={{
+          fontFamily: ui.font,
+          fontSize: 14,
+          lineHeight: 20,
+          color: ui.color("ink-2"),
+        }}
+      >
+        {COPY.domains.note}
+      </Text>
     </View>
   );
 }
@@ -383,21 +674,50 @@ export function RuleWritesList({ writes }: { writes: RuleWrite[] }) {
         <View
           key={`${write.verb}:${write.name}:${index}`}
           role="listitem"
-          style={[styles.write, index > 0 && { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}
+          style={[
+            styles.write,
+            index > 0 && {
+              borderTopWidth: 1,
+              borderTopColor: ui.color("hairline"),
+            },
+          ]}
         >
-          <Text style={[styles.verb, { fontFamily: ui.font, backgroundColor: ui.color(VERB_STYLE[write.verb].fill), color: ui.color(VERB_STYLE[write.verb].ink) }]}>
+          <Text
+            style={[
+              styles.verb,
+              {
+                fontFamily: ui.font,
+                backgroundColor: ui.color(VERB_STYLE[write.verb].fill),
+                color: ui.color(VERB_STYLE[write.verb].ink),
+              },
+            ]}
+          >
             {write.verb}
           </Text>
           <View style={styles.grow}>
             <Text
               style={[
-                { fontFamily: MONO, fontSize: 14, lineHeight: 21, color: ui.color("ink") },
+                {
+                  fontFamily: MONO,
+                  fontSize: 14,
+                  lineHeight: 21,
+                  color: ui.color("ink"),
+                },
                 write.verb === "DELETE" && styles.struck,
               ]}
             >
               {write.name}
             </Text>
-            <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 21, color: ui.color("ink-2") }}>{write.detail}</Text>
+            <Text
+              style={{
+                fontFamily: ui.font,
+                fontSize: 14,
+                lineHeight: 21,
+                color: ui.color("ink-2"),
+              }}
+            >
+              {write.detail}
+            </Text>
           </View>
         </View>
       ))}
@@ -407,13 +727,36 @@ export function RuleWritesList({ writes }: { writes: RuleWrite[] }) {
 
 const styles = StyleSheet.create({
   form: { gap: 16 },
-  note: { borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8, overflow: "hidden" },
+  note: {
+    borderRadius: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    overflow: "hidden",
+  },
   grow: { flex: 1, minWidth: 0 },
   struck: { textDecorationLine: "line-through" },
-  removed: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 },
+  removed: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
   windowHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  remove: { width: 28, height: 28, borderRadius: 6, alignItems: "center", justifyContent: "center" },
-  windowControls: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 },
+  remove: {
+    width: 28,
+    height: 28,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  windowControls: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 12,
+  },
   addRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   policyBox: { borderRadius: 9, padding: 12 },
   policyHead: { flexDirection: "row", alignItems: "baseline", gap: 8 },
@@ -421,9 +764,38 @@ const styles = StyleSheet.create({
   policyRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   policyNote: { marginTop: 8 },
   domainPicker: { gap: 8 },
-  domainBox: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, borderRadius: 9, borderWidth: 1, padding: 8 },
-  domain: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
+  domainBox: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 9,
+    borderWidth: 1,
+    padding: 8,
+  },
+  domain: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
   domainField: { minWidth: 180, flex: 1 },
-  write: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 8 },
-  verb: { borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, fontSize: 14, lineHeight: 20, fontWeight: "700", letterSpacing: 0.3, overflow: "hidden" },
+  write: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    paddingVertical: 8,
+  },
+  verb: {
+    borderRadius: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+    overflow: "hidden",
+  },
 });

@@ -4966,7 +4966,9 @@ components:
           description: |
             What UniFi's policy table shows for the rule in the Internal zone, one per
             policy: "FamilyFi " and the rule name, then " – " and the window name when it
-            has more than one window. Another zone's policy adds " (<zone>)".
+            has more than one window. Another zone's policy adds " (<zone>)". A category
+            rule whose categories list websites to block too (`blockedWebsites`) lists,
+            after those, one more per window, the same name with " (websites)" on the end.
     LockDnsOpen:
       type: object
       additionalProperties: false
@@ -5832,6 +5834,7 @@ components:
         blockedWebsites:
           type: array
           description: The whole active list of websites to block too, replacing what is stored. Only on a category a rule can block.
+          maxItems: 100
           items: { type: string }
     UpstreamCheckRow:
       type: object
