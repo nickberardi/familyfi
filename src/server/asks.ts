@@ -112,7 +112,9 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
     }
     blockEnd = window.end;
     ruleName = rule.name;
-    windowFrom = window.from;
+    // Only a window still to start: once one is on, a yes counts from the answer (`askableWindows`
+    // says `now`), so the alert has no start to give.
+    if (window.from > now) windowFrom = window.from;
   }
   const timeout = new Date(now.getTime() + household.askTimeoutMinutes * 60_000);
   const endsWithBlock = blockEnd !== null && blockEnd <= timeout;

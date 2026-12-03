@@ -18,7 +18,7 @@
         "line": "Bedtime started at 9 PM",
         "title": "Emma asked for",
         "asked": "30 more minutes",
-        "body": "Yes gives Emma until 9:30 PM.",
+        "body": "Yes gives Emma until 9:52 PM.",
         "allow": "Allow 30 minutes"
       }
     },
@@ -59,7 +59,7 @@
         "line": "Late started at 9 PM",
         "title": "Your child asked for",
         "asked": "1 more hour",
-        "body": "Yes gives your child until 10 PM.",
+        "body": "Yes gives your child until 10:22 PM.",
         "allow": "Allow 1 hour"
       }
     },
@@ -81,7 +81,7 @@
         "line": "School nights started at 9 PM",
         "title": "Cassie asked for more time on TV",
         "asked": "15 more minutes",
-        "body": "Yes lifts School nights on TV until 9:15 PM.",
+        "body": "Yes lifts School nights on TV until 9:37 PM.",
         "allow": "Allow 15 minutes"
       }
     },
@@ -203,7 +203,29 @@
         "line": "Bedtime started at 9 PM",
         "title": "Emma asked for",
         "asked": "30 more minutes",
-        "body": "Yes gives Emma until 9:30 PM.",
+        "body": "Yes gives Emma until 9:52 PM.",
+        "allow": "Allow 30 minutes"
+      }
+    },
+    {
+      "name": "more time in a window already on, counted from now",
+      "data": {
+        "g": "g1",
+        "n": "Emma",
+        "a": "rule",
+        "r": "Bedtime",
+        "m": 30,
+        "e": 1795348800,
+        "i": "a2"
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T02:22:00Z",
+      "card": {
+        "sign": "moon",
+        "line": "Bedtime",
+        "title": "Emma asked for",
+        "asked": "30 more minutes",
+        "body": "Yes gives Emma until 9:52 PM.",
         "allow": "Allow 30 minutes"
       }
     },
