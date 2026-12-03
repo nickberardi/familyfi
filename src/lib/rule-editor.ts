@@ -343,7 +343,7 @@ export const RULE_EDITOR_COPY = {
   when: {
     title: "When",
     note: "Each window is a separate entry on your gateway. Windows can cross midnight.",
-    websitesNote: "Each window is a separate entry on your gateway, plus one for the websites the categories miss. Windows can cross midnight.",
+    websitesNote: "Each window is two entries on your gateway: the categories, and the websites they miss. Windows can cross midnight.",
     always: "Always",
     scheduled: "Scheduled",
     alwaysNote: "Blocked all day, every day. One entry on your gateway.",
