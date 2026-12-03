@@ -244,9 +244,15 @@ describe("asking for more time", () => {
     expect(early.status).toBe(409);
     expect(await errorCode(early)).toBe("not_blocked");
 
+    await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
+    const phone = (await pairPhone(admin)).device.id;
+    await registerPush({ deviceId: phone }, phone, { platform: "ios", channel: "release", token: "t", key: randomBytes(32).toString("base64"), format: 1, kinds: ["ask.new"] });
     const { rule: bedtime, start } = await upcomingRule(emma.id, 2 * MINUTE);
     const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: bedtime.id, minutes: 30 }));
     expect(waiting).toMatchObject({ about: "rule", ruleId: bedtime.id, minutes: 30, state: "waiting" });
+    // The parent's alert says until when a yes gives: from the window's start.
+    const alerts = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
+    expect(alerts.map((alert) => alert.detail)).toEqual([{ g: emma.id, n: "Emma", a: "rule", r: bedtime.name, m: 30, w: Math.floor(start.getTime() / 1000) }]);
     expect((await verb(allowRoute, "allow", admin, emma.id, bedtime.id, { askId: waiting.id })).status).toBe(200);
     const link = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: bedtime.id, groupId: emma.id } } });
     expect(link).toMatchObject({ pauseActive: true, pauseKind: "allow" });

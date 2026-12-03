@@ -1,0 +1,166 @@
+{
+  "about": "familyfi src/lib/ask-alert.ts askCard: each alert's data, time zone and moment, and the card the phone draws. familyfi-mobile's Swift AskCard replays them.",
+  "cards": [
+    {
+      "name": "more time in Bedtime, after it started",
+      "data": {
+        "g": "g1",
+        "n": "Emma",
+        "a": "rule",
+        "r": "Bedtime",
+        "m": 30,
+        "w": 1795312800
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T02:22:00Z",
+      "card": {
+        "sign": "moon",
+        "line": "Bedtime started at 9 PM",
+        "title": "Emma asked for",
+        "asked": "30 more minutes",
+        "body": "Yes gives Emma until 9:30 PM.",
+        "allow": "Allow 30 minutes"
+      }
+    },
+    {
+      "name": "an hour and a half off Homework time, before it starts",
+      "data": {
+        "g": "g1",
+        "n": "Sam",
+        "a": "rule",
+        "r": "Homework time",
+        "m": 90,
+        "w": 1795312800
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T01:57:00Z",
+      "card": {
+        "sign": "book",
+        "line": "Homework time starts at 9 PM",
+        "title": "Sam asked for",
+        "asked": "1 hour 30 minutes more",
+        "body": "Yes gives Sam until 10:30 PM.",
+        "allow": "Allow 1 hour 30 minutes"
+      }
+    },
+    {
+      "name": "more time in another window, with no name",
+      "data": {
+        "g": "g1",
+        "a": "rule",
+        "r": "Late",
+        "m": 60,
+        "w": 1795312800
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T02:22:00Z",
+      "card": {
+        "sign": "clock",
+        "line": "Late started at 9 PM",
+        "title": "Your child asked for",
+        "asked": "1 more hour",
+        "body": "Yes gives your child until 10 PM.",
+        "allow": "Allow 1 hour"
+      }
+    },
+    {
+      "name": "more time on a shared Thing",
+      "data": {
+        "g": "g2",
+        "n": "Cassie",
+        "t": "TV",
+        "a": "rule",
+        "r": "School nights",
+        "m": 15,
+        "w": 1795312800
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T02:22:00Z",
+      "card": {
+        "sign": "clock",
+        "line": "School nights started at 9 PM",
+        "title": "Cassie asked for more time on TV",
+        "asked": "15 more minutes",
+        "body": "Yes lifts School nights on TV until 9:15 PM.",
+        "allow": "Allow 15 minutes"
+      }
+    },
+    {
+      "name": "to be unpaused for a length",
+      "data": {
+        "g": "g1",
+        "n": "Emma",
+        "a": "pause",
+        "m": 30
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T02:22:00Z",
+      "card": {
+        "sign": "pause",
+        "line": "Emma is paused",
+        "title": "Emma asked to be unpaused",
+        "asked": "for 30 minutes",
+        "body": "Yes unpauses Emma for 30 minutes.",
+        "allow": "Allow 30 minutes"
+      }
+    },
+    {
+      "name": "to unblock a Thing for a length",
+      "data": {
+        "g": "g2",
+        "n": "Cassie",
+        "t": "TV",
+        "a": "pause",
+        "m": 120
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T02:22:00Z",
+      "card": {
+        "sign": "pause",
+        "line": "TV is blocked",
+        "title": "Cassie asked to unblock TV",
+        "asked": "for 2 hours",
+        "body": "Yes unblocks TV for 2 hours.",
+        "allow": "Allow 2 hours"
+      }
+    },
+    {
+      "name": "to be unpaused, with no length",
+      "data": {
+        "g": "g1",
+        "n": "Emma",
+        "a": "pause"
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T02:22:00Z",
+      "card": {
+        "sign": "pause",
+        "line": "Emma is paused",
+        "title": "Emma asked to be unpaused",
+        "asked": null,
+        "body": "Open FamilyFi to answer.",
+        "allow": null
+      }
+    },
+    {
+      "name": "more time from an older server, with no window start",
+      "data": {
+        "g": "g1",
+        "n": "Emma",
+        "a": "rule",
+        "r": "Bedtime",
+        "m": 30
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T02:22:00Z",
+      "card": {
+        "sign": "moon",
+        "line": "Bedtime",
+        "title": "Emma asked for",
+        "asked": "30 more minutes",
+        "body": "Open FamilyFi to answer.",
+        "allow": null
+      }
+    }
+  ]
+}

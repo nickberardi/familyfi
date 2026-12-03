@@ -1515,6 +1515,11 @@
         "trust"
       ]
     },
+    "tests/unit/ask-alert.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/alert-copy.test.ts": {
       "categories": [
         "display"
