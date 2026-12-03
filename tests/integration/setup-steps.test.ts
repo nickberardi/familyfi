@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { GET as getHousehold, PUT as putHousehold } from "@/app/api/v1/settings/household/route";
 import { prisma } from "@/server/db";
@@ -36,6 +38,12 @@ function put(auth: SessionAuth, body: unknown) {
 }
 
 const states = (value: { steps: { id: string; state: string }[] } | undefined) => Object.fromEntries((value?.steps ?? []).map((step) => [step.id, step.state]));
+
+/** The migration that records the devices step for a household running before Setup existed. */
+async function setupDevicesBeforeSetup() {
+  const sql = readFileSync(path.join(__dirname, "../../prisma/migrations/20261203020000_setup_devices_before_setup/migration.sql"), "utf8");
+  for (const statement of sql.split(/;\s*$/m).map((part) => part.replace(/^--.*$/gm, "").trim()).filter(Boolean)) await prisma().$executeRawUnsafe(statement);
+}
 
 describe("Setup's steps", () => {
   const previousMode = process.env.FAMILYFI_MODE;
@@ -141,5 +149,28 @@ describe("Setup's steps", () => {
     process.env.FAMILYFI_MODE = "demo";
     expect(await setup(admin)).toBeUndefined();
     expect(await homePage()).toBe("/family");
+  });
+
+  it("opens an updated household on Family when its devices were in groups before Setup existed", async () => {
+    // A household from before Setup, with nothing recorded: its family's devices in groups, a guest's phone left Unassigned.
+    const emma = await createFamilyGroup("Emma");
+    await seedDevice({ mac: universal("01"), groupId: emma.id });
+    await seedDevice({ mac: universal("02") });
+    await prisma().household.update({ where: { id: "default" }, data: { setupSteps: {} } });
+    await setupDevicesBeforeSetup();
+    const auth = await recoveryAdmin();
+    expect(states(await setup(auth)).devices).toBe("done");
+    // The steps it can skip still show once.
+    expect(states(await setup(auth)).protection).toBe("todo");
+    for (const id of ["protection", "logins", "phone"]) expect((await put(auth, { skipSetupStep: id })).status).toBe(200);
+    expect(await homePage()).toBe("/family");
+  });
+
+  it("leaves the devices step to do for a household with no device in a group yet", async () => {
+    await seedDevice({ mac: universal("02") });
+    await prisma().household.update({ where: { id: "default" }, data: { setupSteps: {} } });
+    await setupDevicesBeforeSetup();
+    expect(states(await setup(await recoveryAdmin())).devices).toBe("todo");
+    expect(await homePage()).toBe("/finish-setup");
   });
 });

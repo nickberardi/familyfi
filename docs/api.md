@@ -763,7 +763,9 @@ administrator login exists) and `phone` (a FamilyFi app is paired). `GET /settin
 them in `setup.steps`, each `todo`, `done` or `skipped`, to a browser and the full app.
 
 FamilyFi records a step the first time it reads it done, so it stays done whatever changes later;
-Devices and Checkup flag what comes up after. A step FamilyFi can't tell about yet (the console's time
+Devices and Checkup flag what comes up after. A household that was running before Setup existed, with
+a device already in a group, has `devices` recorded done as it updates, so the guests' devices it left
+Unassigned don't hold Setup open. A step FamilyFi can't tell about yet (the console's time
 zone unread) is left off until it can. `PUT /settings/household` with `skipSetupStep` skips one of
 the optional steps (`privateAddresses`, `protection`, `logins`, `phone`); any other id answers 400
 `invalid_setup_step`. While any step is `todo`, Setup leads the navigation and `/` opens on it; a step
