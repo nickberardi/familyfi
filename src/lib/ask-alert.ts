@@ -1,0 +1,84 @@
+import { minutesText } from "@/lib/alert-copy";
+import type { AskData } from "@/lib/alert-kinds";
+import { lengthText } from "@/lib/child-day";
+import { zonedFormat } from "@/lib/clock";
+import { formatHhmm } from "@/lib/display";
+
+/**
+ * A child's ask, held open on a parent's iPhone (familyfi-mobile's ask alert, docs/design.md "A
+ * child's ask, to a parent and back"): a navy card with the block's sign and line, who asked and for
+ * how long, what a yes gives, and the button that gives it. Written from the alert's own codes
+ * (`AskData`) on the phone, like every alert's words, so the push carries no sentence; the app
+ * restates it in Swift (`AskCard.swift`), checked against `tests/fixtures/ask-card-vectors.json`.
+ * Times are the phone's wall clock, as iOS shows an alert's own time.
+ */
+export type AskCard = {
+  /** The block's sign: the pause, or the window's (the moon for Bedtime, the book for Homework time, else the clock). */
+  sign: "pause" | "moon" | "book" | "clock";
+  /** "Bedtime started at 9 PM", "Bedtime starts at 9 PM", "Emma is paused", "TV is blocked". */
+  line: string;
+  /** "Emma asked for", "Emma asked to be unpaused", "Cassie asked to unblock TV". */
+  title: string;
+  /** What was asked, in the paused ink under the title: "30 more minutes", "for 2 hours"; null with no length. */
+  asked: string | null;
+  /** What a yes gives: "Yes gives Emma until 9:30 PM.", or where to answer without a length. */
+  body: string;
+  /** The yes for the length asked, the alert's first button: "Allow 30 minutes"; null with no length, when only the app answers. */
+  allow: string | null;
+};
+
+/** The windows with a sign of their own, by name, as FamilyFi Me draws them; any other is the clock. */
+const WINDOW_SIGNS: Record<string, AskCard["sign"]> = { Bedtime: "moon", "Homework time": "book" };
+
+/** The alert's other two buttons: the answer sheet in the app, and Not now. */
+export const ASK_CARD_ANOTHER = "Another time…";
+export const ASK_CARD_NOT_NOW = "Not now";
+/** The buttons with no length to allow: the app's answer sheet, and Not now. */
+export const ASK_CARD_ANSWER = "Answer…";
+
+/** What a phone says when a yes or Not now from the alert did not go through. */
+export const ASK_CARD_FAILED = { title: "Couldn't answer from the alert", body: "Open FamilyFi to answer." };
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/** "9 PM", "9:30 PM" on the phone's clock. */
+function clock(date: Date, timeZone: string): string {
+  const parts = zonedFormat({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, timeZone).formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "00";
+  return formatHhmm(`${get("hour")}:${get("minute")}`);
+}
+
+export function askCard(data: Partial<AskData>, timeZone: string, now: Date): AskCard {
+  const name = text(data.n);
+  const who = name ?? "Your child";
+  // Inside a sentence.
+  const them = name ?? "your child";
+  const thing = text(data.t);
+  const minutes = typeof data.m === "number" && Number.isInteger(data.m) && data.m > 0 ? data.m : null;
+  const allow = minutes ? `Allow ${minutesText(minutes)}` : null;
+  if (data.a === "pause") {
+    return {
+      sign: "pause",
+      line: thing ? `${thing} is blocked` : name ? `${name} is paused` : "Paused",
+      title: thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unpaused`,
+      asked: minutes ? `for ${minutesText(minutes)}` : null,
+      body: minutes ? `Yes ${thing ? `unblocks ${thing}` : `unpauses ${them}`} for ${minutesText(minutes)}.` : "Open FamilyFi to answer.",
+      allow,
+    };
+  }
+  const rule = text(data.r);
+  const from = typeof data.w === "number" && Number.isFinite(data.w) ? new Date(data.w * 1000) : null;
+  const line = rule && from ? `${rule} ${from.getTime() > now.getTime() ? "starts" : "started"} at ${clock(from, timeZone)}` : (rule ?? "More time");
+  // A yes for the length asked counts from the window's start (familyfi's askSheetOptions).
+  const until = minutes && from ? clock(new Date(from.getTime() + minutes * 60_000), timeZone) : null;
+  return {
+    sign: (rule && WINDOW_SIGNS[rule]) || "clock",
+    line,
+    title: thing ? `${who} asked for more time on ${thing}` : `${who} asked for`,
+    asked: minutes ? lengthText(minutes) : thing ? null : "more time",
+    body: until ? (thing ? `Yes lifts ${rule} on ${thing} until ${until}.` : `Yes gives ${them} until ${until}.`) : "Open FamilyFi to answer.",
+    allow: until ? allow : null,
+  };
+}

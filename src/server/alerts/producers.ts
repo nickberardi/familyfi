@@ -173,7 +173,7 @@ export async function recordSyncBackFor(deviceId: string, now = new Date()): Pro
  * producer it reads and writes nothing on the gateway.
  */
 export async function recordAsk(
-  ask: { groupId: string; groupName: string; thingName?: string; about: "pause" | "rule"; ruleName?: string; minutes?: number },
+  ask: { groupId: string; groupName: string; thingName?: string; about: "pause" | "rule"; ruleName?: string; minutes?: number; windowFrom?: Date },
   now = new Date(),
 ): Promise<void> {
   try {
@@ -185,6 +185,7 @@ export async function recordAsk(
       a: ask.about,
       ...(ask.ruleName ? { r: ask.ruleName } : {}),
       ...(ask.minutes ? { m: ask.minutes } : {}),
+      ...(ask.windowFrom ? { w: Math.floor(ask.windowFrom.getTime() / 1000) } : {}),
     };
     await writeEvents("ask.new", await recipients("ask.new", now), detail, now);
   } catch (error) {

@@ -93,6 +93,7 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
   // What blocks the child now, and when it ends on its own; null: it has no end.
   let blockEnd: Date | null;
   let ruleName: string | undefined;
+  let windowFrom: Date | undefined;
   if (input.about === "pause") {
     // An ask to unblock is the group's Unblock: it may be asked while the group is paused, or while
     // its Block button rule blocks it (Video on TV), and it ends with the last of them.
@@ -111,6 +112,7 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
     }
     blockEnd = window.end;
     ruleName = rule.name;
+    windowFrom = window.from;
   }
   const timeout = new Date(now.getTime() + household.askTimeoutMinutes * 60_000);
   const endsWithBlock = blockEnd !== null && blockEnd <= timeout;
@@ -144,7 +146,7 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
   });
   const child = thing ? await prisma().group.findUnique({ where: { id: fromGroupId }, select: { name: true } }) : group;
   await recordAsk(
-    { groupId, groupName: child?.name ?? group.name, ...(thing ? { thingName: thing } : {}), about: input.about, ruleName, minutes: ask.minutes ?? undefined },
+    { groupId, groupName: child?.name ?? group.name, ...(thing ? { thingName: thing } : {}), about: input.about, ruleName, minutes: ask.minutes ?? undefined, windowFrom },
     now,
   );
   const fresh = await prisma().group.findUniqueOrThrow({ where: { id: groupId }, include: groupInclude });
