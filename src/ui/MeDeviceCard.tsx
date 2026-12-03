@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
-import type { ApiRequest } from "@/lib/api-client";
+import type { ApiRequest, ErrorNotice } from "@/lib/api-client";
 import { deviceName } from "@/lib/device-assign";
 import { choosePairedAppDevice } from "@/lib/device-writes";
 import type { HouseholdStore } from "@/lib/household-store";
@@ -12,6 +12,7 @@ import type { Device } from "@/lib/types";
 
 import { Alert } from "./Alert";
 import { Button } from "./Button";
+import { ErrorNote } from "./ErrorNote";
 import { FormField } from "./FormField";
 import { useUI } from "./UIContext";
 
@@ -38,15 +39,15 @@ export function MeDeviceCard({
   request: ApiRequest;
   mutate: HouseholdStore["mutate"];
   reload?: HouseholdStore["reload"];
-  /** The household's error after a write that did not land. */
-  getError?: () => string;
+  /** The household's error, and its link, after a write that did not land. */
+  getError?: () => ErrorNotice | null;
   disabled?: boolean;
 }) {
   const ui = useUI();
   const [phone, setPhone] = useState<MePhone | null>(null);
   const [picked, setPicked] = useState("");
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<ErrorNotice | null>(null);
   const [linked, setLinked] = useState<string | null>(null);
 
   // Another link can arrive while Devices stays open: start again for the app it names.
@@ -55,7 +56,7 @@ export function MeDeviceCard({
     setShownId(pairedId);
     setPhone(null);
     setLinked(null);
-    setFailure("");
+    setFailure(null);
   }
 
   useEffect(() => {
@@ -95,11 +96,11 @@ export function MeDeviceCard({
     const device = choices.find((item) => item.mac === value);
     if (!device) return;
     setSaving(true);
-    setFailure("");
+    setFailure(null);
     const saved = await choosePairedAppDevice(mutate, pairedId, device.mac);
     if (saved === undefined) {
       setSaving(false);
-      setFailure(getError?.() || copy.failed);
+      setFailure(getError?.() ?? { text: copy.failed });
       return;
     }
     // The device may have moved into the child's group, and Devices marks it; Checkup follows.
@@ -131,15 +132,11 @@ export function MeDeviceCard({
             />
           </FormField>
           <View style={Platform.OS === "web" ? styles.webAction : undefined}>
-            <Button label={saving ? copy.saving : copy.save} onPress={() => void save()} busy={saving} disabled={disabled || saving || !value} testID="me-device-save" />
+            <Button size={Platform.OS === "web" ? "md" : "lg"} label={saving ? copy.saving : copy.save} onPress={() => void save()} busy={saving} disabled={disabled || saving || !value} testID="me-device-save" />
           </View>
         </View>
       ) : null}
-      {failure ? (
-        <Text role="alert" style={[text, styles.title, { color: ui.color("danger") }]}>
-          {failure}
-        </Text>
-      ) : null}
+      {failure ? <ErrorNote notice={failure} testID="me-device-error" /> : null}
     </View>
   );
 }

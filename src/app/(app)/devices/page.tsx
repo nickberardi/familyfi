@@ -110,7 +110,10 @@ function DevicesBody() {
           list={list}
           disabled={busy}
           request={request}
-          getError={() => store.getState().error}
+          getError={() => {
+            const { error: text, errorLink } = store.getState();
+            return text ? { text, ...(errorLink ? { link: errorLink } : {}) } : null;
+          }}
           filter={
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex gap-0.5 rounded-lg bg-[var(--ff-field)] p-0.5">
