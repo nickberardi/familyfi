@@ -262,7 +262,8 @@ function PolicyNames({ names, websiteDomains, generated, onToggle, disabled }: {
   const ui = useUI();
   // Video's websites entries (issue 538) follow the window entries, one each, so they don't count as windows.
   const many = names.length > (websiteDomains.length > 0 ? 2 : 1);
-  const heading = many ? COPY.policyNames.many : COPY.policyNames.one;
+  const heading =
+    websiteDomains.length > 0 ? (many ? COPY.policyNames.websitesMany : COPY.policyNames.websitesOne) : many ? COPY.policyNames.many : COPY.policyNames.one;
   const note = [many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote, ...(websiteDomains.length > 0 ? [COPY.policyNames.websitesNote(websiteDomains)] : [])].join(" ");
   const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 21 };
   // At large text sizes the length goes under the name, which would otherwise wrap a few letters a line.
