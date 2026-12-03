@@ -113,6 +113,8 @@ export type CuratedCategorySlot = {
   label: string;
   categoryId: number;
   catalogName: string;
+  /** Websites a rule blocking the slot blocks too, because the gateway's category misses them. */
+  extraDomains?: readonly string[];
 };
 
 /**
@@ -121,7 +123,7 @@ export type CuratedCategorySlot = {
  * is a real DPI category, so never test a target id for truthiness.
  */
 export const CURATED_CATEGORY_SLOTS: readonly CuratedCategorySlot[] = [
-  { slot: "video", label: "Video", categoryId: 4, catalogName: "Media streaming services" },
+  { slot: "video", label: "Video", categoryId: 4, catalogName: "Media streaming services", extraDomains: ["peacocktv.com"] },
   { slot: "social", label: "Social", categoryId: 24, catalogName: "Social networks" },
   { slot: "gaming", label: "Gaming", categoryId: 8, catalogName: "Online games" },
   { slot: "vpn", label: "VPN", categoryId: 11, catalogName: "Tunneling and proxy services" },

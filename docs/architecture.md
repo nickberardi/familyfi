@@ -239,6 +239,15 @@ cannot drift. Only ids go into a policy body; `catalogName` is the console's own
 that id and exists for docs and UI. Adult is deliberately not a slot, though the full
 catalog still lists it for an arbitrary id pick.
 
+A slot may also name `extraDomains`, websites the gateway's category misses: Video names
+`peacocktv.com`, because Peacock kept streaming while category 4 blocked (issue 538). A
+category rule blocking that slot then has a second policy beside each of its category
+policies, a `DOMAIN` block of those websites with the same devices, schedule, pause and
+lifts, keyed by the window with `+websites` and named like its category policy with
+` (websites)`. It is still one rule everywhere a household sees it. Like any website
+block it matches DNS lookups through the gateway, so Lock DNS closes the way around it.
+The API's curated list leaves `extraDomains` out.
+
 Video, Social and Gaming were read off a household console. VPN and Messaging were added
 against a catalog dump of Network 10.6.106 whose ids 4 / 8 / 22 / 24 / 28 reproduce the
 already-confirmed map and the fixture's names exactly; that agreement on known ids is
