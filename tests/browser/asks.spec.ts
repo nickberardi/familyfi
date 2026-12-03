@@ -426,7 +426,7 @@ test("Pair FamilyFi Me says why it can't pair yet, and opens In-home access", { 
     // No route yet: the button is off, and the notice under the header says why, on a touch screen too.
     await page.goto("/pair-me");
     const notice = page.getByTestId("pair-me-no-route");
-    await expect(notice).toContainText("Phones can’t reach FamilyFi yet");
+    await expect(notice).toContainText("Devices can’t reach FamilyFi yet");
     await expect(notice).toContainText("Save FamilyFi’s address on your home network under In-home access, or turn on remote access on Pair Device. Then you can pair FamilyFi Me.");
     await expect(page.getByTestId("pair-me-header")).toBeDisabled();
     await expect(page.getByTestId("me-phones")).not.toContainText("Save an In-home access address");

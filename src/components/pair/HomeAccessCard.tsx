@@ -106,7 +106,7 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
               <div data-testid="home-url" className="font-mono break-all">
                 {address}
               </div>
-              <div className="mt-0.5 text-[var(--ff-muted)]">{home.url ? "Saved home network address" : "The address you opened FamilyFi at. Phones pair at home once it’s saved."}</div>
+              <div className="mt-0.5 text-[var(--ff-muted)]">{home.url ? "Saved home network address" : "The address you opened FamilyFi at. Devices pair at home once it’s saved."}</div>
             </div>
             {summary ? (
               <Link href={HOME_ACCESS_SETTINGS} className="font-semibold text-[var(--ff-accent)]">
