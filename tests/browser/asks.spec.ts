@@ -370,6 +370,16 @@ test("Checkup's Choose it on Devices links FamilyFi Me to the device chosen, and
   await shot(page, "me-device-linked");
 });
 
+test("Choose it on Devices still offers a choice when FamilyFi Me's device was forgotten", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  const group = await cassie(page);
+  // Matched once to a device FamilyFi has since forgotten: Checkup counts it as unmatched, so it is chosen again.
+  const phone = { id: "me-forgotten", displayName: "Cassie's iPad", clientType: "me", scope: "me:askOnly", person: { id: group.id, name: group.name }, networkMac: "02:00:00:00:99:99", networkMacSource: "seen", revokedAt: null };
+  await page.route(`**/api/v1/paired/devices/${phone.id}`, (route) => route.fulfill({ json: { device: phone } }));
+  await page.goto(`/devices?me=${phone.id}`);
+  await expect(page.getByRole("region", { name: "Which device is Cassie's iPad?" })).toBeVisible();
+});
+
 test("Pair FamilyFi Me lists only its paired phones and pairs one for a person; Pair Device leaves them out", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   const group = await cassie(page);

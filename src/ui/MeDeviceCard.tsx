@@ -115,9 +115,12 @@ export function MeDeviceCard({
   const copy = meChooseCopy(phone.displayName, person.name);
 
   // Chosen here, or matched already (FamilyFi saw it, or the list reloaded after choosing) and in the child's group: say so.
-  const matched = phone.networkMac ? devices.find((device) => device.mac === phone.networkMac) : undefined;
-  // One matched elsewhere, or not listed, is Checkup's other finding: nothing to choose here.
-  if (phone.networkMac && !linked && matched?.groupId !== person.id) return null;
+  // FamilyFi may also match it while the card is open (FamilyFi Me checked in at home): Devices then marks it.
+  const matched =
+    (phone.networkMac ? devices.find((device) => device.mac === phone.networkMac) : undefined) ?? devices.find((device) => device.pairedApp?.id === pairedId);
+  // One matched in another group is Checkup's other finding: nothing to choose here. One whose device
+  // FamilyFi has since forgotten is chosen again.
+  if (!linked && matched && matched.groupId !== person.id) return null;
   const done = linked ?? (matched ? deviceName(matched) : null);
   if (done) {
     return (
