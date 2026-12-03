@@ -280,7 +280,7 @@ describe("websites entries from Categories' Also block lists", () => {
     expect(video.websites).toBe(true);
     expect(video.websiteDomains).toEqual(["peacocktv.com"]);
     expect(video.policyNames).toEqual(["FamilyFi Streaming TV", "FamilyFi Streaming TV (websites)"]);
-    expect(RULE_EDITOR_COPY.policyNames.websitesNote(video.websiteDomains)).toContain("Categories lists peacocktv.com as a website these categories miss");
+    expect(RULE_EDITOR_COPY.policyNames.websitesNote(video.websiteCategories, video.websiteDomains)).toContain("Your gateway’s Video category misses peacocktv.com, so FamilyFi blocks it");
     // Without a list, and for a category with none, there are none.
     expect(ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null).websites).toBe(false);
     const social = ruleEditorState(fromRule(saved({ name: "No social", kind: "category", targetIds: [24], mode: "always", windows: [] })), null, websites);

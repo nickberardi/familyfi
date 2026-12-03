@@ -6,7 +6,7 @@
 import type { HouseholdStore } from "./household-store";
 import { rulePolicyNames, withWebsitesPolicyNames } from "./policy-names";
 import { overlapNotices, ruleWritePlan, type RuleDraft, type RuleWrite } from "./rule-writes";
-import { MAX_RULE_NAME, ruleCategoryWebsites, type CategoryWebsites, MAX_RULE_WINDOWS, normalizeDomain, type Rule, type RuleKind, type RuleWindow } from "./rules";
+import { MAX_RULE_NAME, ruleCategoryWebsites, ruleWebsiteSlots, type CategoryWebsites, MAX_RULE_WINDOWS, normalizeDomain, type Rule, type RuleKind, type RuleWindow } from "./rules";
 import type { Group } from "./types";
 
 export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -24,6 +24,17 @@ export const KIND_NOTE: Record<RuleKind, string> = {
   app: "Only these apps, matched by the gateway’s app detection. Everything else stays on.",
   domain: "Only these websites and their subdomains. Everything else stays on.",
 };
+
+/** What it blocks, for a category rule whose categories have websites to block too. */
+export const categoryWithWebsitesNote = (domains: string[]) => `Only this category, and ${andList(domains)}, which it misses. Everything else stays on.`;
+
+/** "a", "a and b", "a, b and c". */
+function andList(items: string[]): string {
+  return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+/** The two entries of a window, for one category or several. */
+const missing = (one: boolean) => (one ? "the category, and the websites it misses" : "the categories, and the websites they miss");
 
 /** A new rule's first window: overnight, every day. */
 export const DEFAULT_WINDOW: RuleWindow = { name: "", days: EVERY_DAY, start: "21:00", end: "07:00" };
@@ -280,6 +291,8 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null, category
   const id = saved?.id ?? "new0";
   const websiteDomains = ruleCategoryWebsites(current, categoryWebsites);
   const websites = websiteDomains.length > 0;
+  /** The categories those websites are for, by their FamilyFi names ("Video"). */
+  const websiteCategories = ruleWebsiteSlots(current, categoryWebsites).map((slot) => slot.label);
   const policyNames = withWebsitesPolicyNames(rulePolicyNames({ ...current, id }), websites);
   const writes: RuleWrite[] = ruleWritePlan(saved ? liveDraft(fromRule(saved)) : null, { ...current, id }, categoryWebsites);
   const summary = [
@@ -293,6 +306,7 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null, category
     windows,
     policyNames,
     websites,
+    websiteCategories,
     websiteDomains,
     writes,
     overlaps: scheduled ? overlapNotices(windows) : [],
@@ -332,8 +346,8 @@ export const RULE_EDITOR_COPY = {
     oneNote: "Follows the rule name. With a second window each entry gets the window’s name on the end.",
     manyNote: "Rule name, then the window name. The FamilyFi prefix is fixed, so you can tell FamilyFi’s entries apart.",
     /** After the note on names: why the rule has a websites entry beside each entry. */
-    websitesNote: (domains: string[]) =>
-      `Categories lists ${domains.join(", ")} as ${domains.length === 1 ? "a website" : "websites"} these categories miss, so FamilyFi blocks ${domains.length === 1 ? "it" : "them"} in a websites entry beside each entry, for the same devices and times. As with any website rule, a device using its own DNS can get around it unless Lock DNS covers its group.`,
+    websitesNote: (categories: string[], domains: string[]) =>
+      `Your gateway’s ${andList(categories)} ${categories.length === 1 ? "category misses" : "categories miss"} ${andList(domains)}, so FamilyFi blocks ${domains.length === 1 ? "it" : "them"} in a second entry with the same devices and times. A device using another DNS server can get around that entry unless Lock DNS covers it.`,
   },
   blocks: { title: "What it blocks", savedKind: "A saved rule keeps what it blocks. Make a new rule to block something else." },
   domains: {
@@ -344,11 +358,11 @@ export const RULE_EDITOR_COPY = {
   when: {
     title: "When",
     note: "Each window is a separate entry on your gateway. Windows can cross midnight.",
-    websitesNote: "Each window is two entries on your gateway: the categories, and the websites they miss. Windows can cross midnight.",
+    websitesNote: (one: boolean) => `Each window is two entries on your gateway: ${missing(one)}. Windows can cross midnight.`,
     always: "Always",
     scheduled: "Scheduled",
     alwaysNote: "Blocked all day, every day. One entry on your gateway.",
-    alwaysWebsitesNote: "Blocked all day, every day. Two entries on your gateway: the categories, and the websites they miss.",
+    alwaysWebsitesNote: (one: boolean) => `Blocked all day, every day. Two entries on your gateway: ${missing(one)}.`,
     removed: "removed on save.",
     undo: "Undo",
     newWindow: "New · adds 1 window",
@@ -356,7 +370,7 @@ export const RULE_EDITOR_COPY = {
     overlap: "Both block while they overlap; access comes back when the later one ends.",
     add: "+ Add window",
     addNote: "Each window adds one entry on your gateway.",
-    addWebsitesNote: "Each window adds two entries on your gateway: the categories, and the websites they miss.",
+    addWebsitesNote: (one: boolean) => `Each window adds two entries on your gateway: ${missing(one)}.`,
   },
   appliesTo: {
     title: "Applies to",

@@ -7,6 +7,7 @@ import type { ApiRequest } from "@/lib/api-client";
 import { FAMILYFI_POLICY_PREFIX, MAX_POLICY_NAME } from "@/lib/policy-names";
 import {
   KIND_NOTE,
+  categoryWithWebsitesNote,
   RULE_EDITOR_COPY as COPY,
   RULE_KINDS,
   addDomain,
@@ -101,10 +102,10 @@ export function RuleEditorForm({
             testID="rule-name"
           />
         </RuleNameField>
-        <PolicyNames names={state.policyNames} websiteDomains={state.websiteDomains} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
+        <PolicyNames names={state.policyNames} websiteDomains={state.websiteDomains} websiteCategories={state.websiteCategories} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
       </EditorSection>
 
-      <EditorSection title={COPY.blocks.title} note={KIND_NOTE[draft.kind]}>
+      <EditorSection title={COPY.blocks.title} note={state.websites ? categoryWithWebsitesNote(state.websiteDomains) : KIND_NOTE[draft.kind]}>
         <ui.Segmented
           name={COPY.blocks.title}
           value={draft.kind}
@@ -120,7 +121,7 @@ export function RuleEditorForm({
         {draft.kind === "domain" ? <DomainPicker draft={draft} edit={edit} onError={onError} disabled={disabled} /> : null}
       </EditorSection>
 
-      <EditorSection title={COPY.when.title} note={state.websites ? COPY.when.websitesNote : COPY.when.note}>
+      <EditorSection title={COPY.when.title} note={state.websites ? COPY.when.websitesNote(state.websiteCategories.length === 1) : COPY.when.note}>
         <ui.Segmented
           name={COPY.when.title}
           value={draft.mode}
@@ -134,7 +135,7 @@ export function RuleEditorForm({
           testID="rule-mode"
         />
         {!state.scheduled ? (
-          <Text style={note}>{state.websites ? COPY.when.alwaysWebsitesNote : COPY.when.alwaysNote}</Text>
+          <Text style={note}>{state.websites ? COPY.when.alwaysWebsitesNote(state.websiteCategories.length === 1) : COPY.when.alwaysNote}</Text>
         ) : (
           <>
             <RuleBar rule={{ kind: draft.kind, mode: "scheduled", windows: state.windows }} />
@@ -213,7 +214,7 @@ export function RuleEditorForm({
             ) : null}
             <View style={styles.addRow}>
               <TextButton label={COPY.when.add} onPress={() => edit(addWindow)} disabled={disabled || !canAddWindow(draft)} testID="rule-add-window" />
-              <Text style={[text(14, 21), { color: ui.color("ink-2") }]}>{state.websites ? COPY.when.addWebsitesNote : COPY.when.addNote}</Text>
+              <Text style={[text(14, 21), { color: ui.color("ink-2") }]}>{state.websites ? COPY.when.addWebsitesNote(state.websiteCategories.length === 1) : COPY.when.addNote}</Text>
             </View>
           </>
         )}
@@ -277,13 +278,24 @@ function useCategoryWebsites(request: ApiRequest): CategoryWebsites {
 }
 
 /** The names UniFi will show, one per window, with the FamilyFi prefix set apart and each name's length. */
-function PolicyNames({ names, websiteDomains, generated, onToggle, disabled }: { names: string[]; websiteDomains: string[]; generated: boolean; onToggle: () => void; disabled: boolean }) {
+function PolicyNames({
+  names,
+  websiteDomains,
+  websiteCategories,
+  generated,
+  onToggle,
+  disabled,
+}: {
+  names: string[];
+  websiteDomains: string[];
+  websiteCategories: string[];
+  generated: boolean; onToggle: () => void; disabled: boolean }) {
   const ui = useUI();
   // The websites entries follow the window entries, one each, so they don't count as windows.
   const many = names.length > (websiteDomains.length > 0 ? 2 : 1);
   const heading =
     websiteDomains.length > 0 ? (many ? COPY.policyNames.websitesMany : COPY.policyNames.websitesOne) : many ? COPY.policyNames.many : COPY.policyNames.one;
-  const note = [many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote, ...(websiteDomains.length > 0 ? [COPY.policyNames.websitesNote(websiteDomains)] : [])].join(" ");
+  const note = [many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote, ...(websiteDomains.length > 0 ? [COPY.policyNames.websitesNote(websiteCategories, websiteDomains)] : [])].join(" ");
   const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 21 };
   // At large text sizes the length goes under the name, which would otherwise wrap a few letters a line.
   const stacked = useLargeText();

@@ -226,6 +226,7 @@ export function CategoryDetailContent({
                     website.removed ? COPY.restoreWebsiteFailed : COPY.removeWebsiteFailed,
                   ),
                 `category-website-${website.removed ? "restore" : "remove"}-${website.domain}`,
+                `${website.removed ? COPY.restore : COPY.remove} ${website.domain}`,
               )}
             </View>
           ))}

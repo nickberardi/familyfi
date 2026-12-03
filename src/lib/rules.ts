@@ -139,11 +139,16 @@ export function curatedSlotOfCategory(category: { slug: string; source: "seed" |
 /** Websites each curated slot blocks too, by slot; what `GET /upstream/categories` says, as the editor reads it. */
 export type CategoryWebsites = Partial<Record<CuratedSlot, readonly string[]>>;
 
-/** The websites a category rule blocks too, because its gateway categories miss them. */
-export function ruleCategoryWebsites(rule: { kind: RuleKind; targetIds?: readonly number[] }, websites: CategoryWebsites): string[] {
+/** The curated slots whose lists give a category rule websites to block too, in slot order. */
+export function ruleWebsiteSlots(rule: { kind: RuleKind; targetIds?: readonly number[] }, websites: CategoryWebsites): CuratedCategorySlot[] {
   if (rule.kind !== "category") return [];
   const ids = new Set(rule.targetIds ?? []);
-  const domains = CURATED_CATEGORY_SLOTS.filter((slot) => ids.has(slot.categoryId)).flatMap((slot) => websites[slot.slot] ?? []);
+  return CURATED_CATEGORY_SLOTS.filter((slot) => ids.has(slot.categoryId) && (websites[slot.slot]?.length ?? 0) > 0);
+}
+
+/** The websites a category rule blocks too, because its gateway categories miss them. */
+export function ruleCategoryWebsites(rule: { kind: RuleKind; targetIds?: readonly number[] }, websites: CategoryWebsites): string[] {
+  const domains = ruleWebsiteSlots(rule, websites).flatMap((slot) => websites[slot.slot] ?? []);
   return [...new Set(domains)].sort();
 }
 
