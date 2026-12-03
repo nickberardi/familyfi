@@ -27,8 +27,8 @@ export type AskCard = {
   allow: string | null;
 };
 
-/** The windows with a sign of their own, by name, as FamilyFi Me draws them; any other is the clock. */
-const WINDOW_SIGNS: Record<string, AskCard["sign"]> = { Bedtime: "moon", "Homework time": "book" };
+/** The windows with a sign of their own, by name; any other is the clock. FamilyFi Me draws the same signs. */
+export const WINDOW_SIGNS: Record<string, AskCard["sign"]> = { Bedtime: "moon", "Homework time": "book" };
 
 /** The alert's other two buttons: the answer sheet in the app, and Not now. */
 export const ASK_CARD_ANOTHER = "Another time…";
@@ -72,7 +72,10 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date): As
   const from = typeof data.w === "number" && Number.isFinite(data.w) ? new Date(data.w * 1000) : null;
   const line = rule && from ? `${rule} ${from.getTime() > now.getTime() ? "starts" : "started"} at ${clock(from, timeZone)}` : (rule ?? "More time");
   // A yes for the length asked counts from the window's start (familyfi's askSheetOptions).
-  const until = minutes && from ? clock(new Date(from.getTime() + minutes * 60_000), timeZone) : null;
+  const end = typeof data.e === "number" && Number.isFinite(data.e) ? data.e * 1000 : null;
+  const back = minutes && from ? from.getTime() + minutes * 60_000 : null;
+  // Past the window's end the sheet offers Until it ends instead, as the server caps it: the app answers.
+  const until = back !== null && (end === null || back <= end) ? clock(new Date(back), timeZone) : null;
   return {
     sign: (rule && WINDOW_SIGNS[rule]) || "clock",
     line,

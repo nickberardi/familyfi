@@ -175,7 +175,7 @@ describe("shared Things", () => {
     const waiting = await askOf(await ask(cassie, tv.id, { about: "pause" }));
     expect(waiting).toMatchObject({ about: "pause", state: "waiting", from: { groupId: cassieGroup.id, name: "Cassie" } });
     const alerts = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
-    expect(alerts.map((alert) => alert.detail)).toEqual([{ g: tv.id, n: "Cassie", t: "TV", a: "pause" }]);
+    expect(alerts.map((alert) => alert.detail)).toEqual([{ g: tv.id, n: "Cassie", t: "TV", a: "pause", i: waiting.id }]);
     // The parent sees who asked on the Thing's card.
     expect((await readGroup(admin, tv.id)).ask).toMatchObject({ id: waiting.id, from: { groupId: cassieGroup.id, name: "Cassie" } });
     // Cassie's own group has no ask.

@@ -143,6 +143,51 @@
       }
     },
     {
+      "name": "more time past the window's end, which the app answers",
+      "data": {
+        "g": "g1",
+        "n": "Emma",
+        "a": "rule",
+        "r": "Bedtime",
+        "m": 60,
+        "w": 1795312800,
+        "e": 1795314600
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T02:22:00Z",
+      "card": {
+        "sign": "moon",
+        "line": "Bedtime started at 9 PM",
+        "title": "Emma asked for",
+        "asked": "1 more hour",
+        "body": "Open FamilyFi to answer.",
+        "allow": null
+      }
+    },
+    {
+      "name": "more time that fits before the window's end",
+      "data": {
+        "g": "g1",
+        "n": "Emma",
+        "a": "rule",
+        "r": "Bedtime",
+        "m": 30,
+        "w": 1795312800,
+        "e": 1795348800,
+        "i": "a1"
+      },
+      "timeZone": "America/New_York",
+      "now": "2026-11-22T02:22:00Z",
+      "card": {
+        "sign": "moon",
+        "line": "Bedtime started at 9 PM",
+        "title": "Emma asked for",
+        "asked": "30 more minutes",
+        "body": "Yes gives Emma until 9:30 PM.",
+        "allow": "Allow 30 minutes"
+      }
+    },
+    {
       "name": "more time from an older server, with no window start",
       "data": {
         "g": "g1",
