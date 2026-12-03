@@ -30,6 +30,7 @@ import { blockButtonCandidate } from "./groups";
 import { assertManagedNetworkIds, ensureCountriesRule, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
 import { customSlugFor } from "./upstream-seed";
+import { categoryBlocksWebsites } from "./upstream-categories";
 import { prisma } from "./db";
 import { lockedPairedDevices, restoreLockedPairedDevices } from "./paired-network";
 import { enqueueChange } from "./changes";
@@ -375,7 +376,8 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       source: category.source,
       enabled: category.enabled,
       domains: category.domains.map((domain) => ({ domain: domain.domain, source: domain.source, removed: domain.removedAt !== null })),
-      ...(category.blockedWebsites.length
+      // A blockable category always carries its list, even empty, so an import puts an empty one back.
+      ...(categoryBlocksWebsites(category)
         ? { blockedWebsites: category.blockedWebsites.map((website) => ({ domain: website.domain, source: website.source, removed: website.removedAt !== null })) }
         : {}),
     })),

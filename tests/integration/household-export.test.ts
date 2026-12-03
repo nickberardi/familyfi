@@ -187,12 +187,17 @@ describe("household export", () => {
       { domain: "peacocktv.com", source: "seed", removed: true },
       { domain: "tv.example.com", source: "user", removed: false },
     ]);
+    // An empty list goes too, so an import puts it back empty; a category no rule can block has none.
+    expect(before.categories.find((category) => category.slug === "social")?.blockedWebsites).toEqual([]);
+    expect(before.categories.find((category) => category.slug === "homework")).not.toHaveProperty("blockedWebsites");
 
     // Undo most of it, as a mistake would, then restore.
     await prisma().rule.deleteMany({ where: { id: { not: "quarantine" } } });
     await prisma().group.deleteMany({ where: { id: { in: [built.child.id, built.things.id] } } });
     await prisma().upstreamCategory.deleteMany({ where: { slug: "homework" } });
     await updateUpstreamCategory(videoCategory.id, { blockedWebsites: ["peacocktv.com"] });
+    const socialCategory = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "social" } });
+    await updateUpstreamCategory(socialCategory.id, { blockedWebsites: ["social.example.com"] });
     await prisma().household.update({ where: { id: "default" }, data: { timezone: "UTC", updateScheduleEnabled: false, alertsRelayEnabled: false, assistantMode: "off" } });
     await prisma().account.create({ data: { username: "stranger", displayName: "Stranger", kind: AccountKind.personal, isAdmin: true } });
 
