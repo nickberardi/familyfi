@@ -164,9 +164,8 @@ function macsNamed(client: ReturnType<typeof fixtureUnifiClient>, prefix: string
   return policiesNamed(client, prefix).flatMap((policy) => policyMacs(policy)).sort();
 }
 
-/** A rule's category, app or website policies; a Video rule's websites policies (issue 538) follow them and are left out. */
 function policiesNamed(client: ReturnType<typeof fixtureUnifiClient>, prefix: string): FirewallPolicy[] {
-  return client.state.policies.filter((policy) => policy.name.startsWith(prefix) && !policy.name.endsWith(" (websites)"));
+  return client.state.policies.filter((policy) => policy.name.startsWith(prefix));
 }
 
 describe("household rules", () => {
@@ -323,18 +322,12 @@ describe("household rules", () => {
     const group = await readGroup(tv.id);
     expect(group.internetRuleIds).toEqual([]);
     expect(group.access).toBe("available");
-    // Only the Video policies, and beside each the websites Video's category misses (issue 538): nothing blocks the TV's other traffic.
+    // Only the Video policies: nothing blocks the TV's other traffic.
     const ours = client.state.policies.filter((policy) => policyMacs(policy).includes(MAC));
     expect(ours.map((policy) => [policy.name, policy.destination.trafficFilter?.type])).toEqual([
       ["FamilyFi TV video evenings – After school", "APPLICATION_CATEGORY"],
       ["FamilyFi TV video evenings – Late", "APPLICATION_CATEGORY"],
-      ["FamilyFi TV video evenings – After school (websites)", "DOMAIN"],
-      ["FamilyFi TV video evenings – Late (websites)", "DOMAIN"],
     ]);
-    expect(ours[2]!.schedule).toEqual(ours[0]!.schedule);
-    expect(ours[3]!.schedule).toEqual(ours[1]!.schedule);
-    // The rule names every one of them, as the gateway shows them.
-    expect(((await created.clone().json()) as { rule: PublicRule }).rule.policyNames).toEqual(ours.map((policy) => policy.name));
 
     // Adding and then removing an internet rule leaves the Video schedule as it was.
     const internet = await postRule({
@@ -351,8 +344,6 @@ describe("household rules", () => {
     expect(client.state.policies.filter((policy) => policyMacs(policy).includes(MAC)).map((policy) => policy.name)).toEqual([
       "FamilyFi TV video evenings – After school",
       "FamilyFi TV video evenings – Late",
-      "FamilyFi TV video evenings – After school (websites)",
-      "FamilyFi TV video evenings – Late (websites)",
     ]);
   });
 

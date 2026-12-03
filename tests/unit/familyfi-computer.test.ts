@@ -65,8 +65,7 @@ describe("the computer FamilyFi runs on", () => {
       rules: [rule({}), rule({ id: "r2", kind: RuleKind.category, targetIds: [4], mode: RuleMode.scheduled, windows: [{ id: "w1", position: 0, name: "Bedtime", days: [1], start: "21:00", end: "07:00" }] })],
       familyfiMac: FAMILYFI,
     });
-    // Video's websites policy (issue 538) leaves it out as well.
-    expect(policies.length).toBe(3);
+    expect(policies.length).toBe(2);
     for (const policy of policies) expect(policy.macAddresses).toEqual([OTHER]);
   });
 
@@ -90,7 +89,7 @@ describe("the computer FamilyFi runs on", () => {
       rules: [rule({ kind: RuleKind.category, targetIds: [4], scope: RuleScope.network, groupIds: [], networkIds: ["net-1"] })],
       familyfiMac: FAMILYFI,
     });
-    expect(policies.map((policy) => policy.networkIds)).toEqual([["net-1"], ["net-1"]]);
+    expect(policies.map((policy) => policy.networkIds)).toEqual([["net-1"]]);
   });
 });
 

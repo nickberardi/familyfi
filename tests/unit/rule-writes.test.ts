@@ -64,24 +64,13 @@ describe("ruleWritePlan", () => {
   it("swaps between always and scheduled", () => {
     const video = { ...saved, kind: "category" as const, name: "Video", targetIds: [4] };
     const always = { ...video, mode: "always" as const, windows: [] };
-    // Video's websites entries (issue 538) follow its category entries.
     expect(ruleWritePlan(video, always)).toEqual([
       { verb: "NEW", name: "FamilyFi Video", detail: "Always on" },
       { verb: "DELETE", name: "FamilyFi Video – Dinner", detail: "Replaced by the always-on entry" },
       { verb: "DELETE", name: "FamilyFi Video – Overnight", detail: "Replaced by the always-on entry" },
-      { verb: "NEW", name: "FamilyFi Video (websites)", detail: "Always on" },
-      { verb: "DELETE", name: "FamilyFi Video – Dinner (websites)", detail: "Replaced by the always-on entry" },
-      { verb: "DELETE", name: "FamilyFi Video – Overnight (websites)", detail: "Replaced by the always-on entry" },
     ]);
     expect(ruleWritePlan(always, video)[0]).toEqual({ verb: "DELETE", name: "FamilyFi Video", detail: "Replaced by scheduled windows" });
-    expect(ruleWritePlan(always, { ...always, targetIds: [24] })).toEqual([
-      { verb: "CHANGE", name: "FamilyFi Video", detail: "Blocks changed" },
-      { verb: "DELETE", name: "FamilyFi Video (websites)", detail: "Blocks changed" },
-    ]);
-    expect(ruleWritePlan({ ...always, targetIds: [24] }, always)).toEqual([
-      { verb: "CHANGE", name: "FamilyFi Video", detail: "Blocks changed" },
-      { verb: "NEW", name: "FamilyFi Video (websites)", detail: "Always on" },
-    ]);
+    expect(ruleWritePlan(always, { ...always, targetIds: [24] })).toEqual([{ verb: "CHANGE", name: "FamilyFi Video", detail: "Blocks changed" }]);
   });
 });
 

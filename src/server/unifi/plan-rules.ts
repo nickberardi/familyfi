@@ -1,9 +1,8 @@
 import { AssignmentState, type GroupKind, type RuleKind, type RuleMode, type RuleScope } from "@prisma/client";
-import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, websitesPolicyName, type LockDnsPart } from "@/lib/policy-names";
+import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, type LockDnsPart } from "@/lib/policy-names";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { lockDnsTargets, type LockDnsExemptions, type LockDnsTargets } from "./lock-dns";
 import { networkInScope, type NetworkScope } from "./scope";
-import { curatedExtraDomains } from "./curated-categories";
 import { toUnifiSchedule } from "./schedule-map";
 import {
   dpiAppBlockPolicy,
@@ -87,9 +86,6 @@ export type PlannedRulePolicy = {
   /** And what it blocks, leaving out the household's own DNS. */
   lockDnsTargets?: LockDnsTargets;
 };
-
-/** A category rule's websites policy sits beside its category policy, keyed by the window with this. */
-export const WEBSITES_WINDOW_SUFFIX = "+websites";
 
 export function plannedRuleKey(ruleId: string, windowKey: string, zoneId: string): string {
   return `rule:${ruleId}:${windowKey}|${zoneId}`;
@@ -210,21 +206,6 @@ export function planRulePolicies(input: {
           ...(lockDns ? { lockDns: window.id as LockDnsPart, lockDnsTargets: lockDnsBlocks } : {}),
         });
       });
-      // The websites the gateway's category misses go with the rule: same devices, windows, pause and lifts.
-      const extraDomains = rule.kind === "category" && !lockDns && !rule.countries?.length ? curatedExtraDomains(rule.targetIds) : [];
-      if (extraDomains.length === 0) continue;
-      for (const planned of policies.filter((item) => item.ruleId === rule.id && item.zoneId === zoneId && item.kind === "category")) {
-        const windowKey = `${planned.windowKey}${WEBSITES_WINDOW_SUFFIX}`;
-        policies.push({
-          ...planned,
-          key: plannedRuleKey(rule.id, windowKey, zoneId),
-          windowKey,
-          kind: "domain",
-          targetIds: [],
-          domains: extraDomains,
-          name: websitesPolicyName(planned.name),
-        });
-      }
     }
   }
 

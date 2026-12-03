@@ -113,8 +113,6 @@ export type CuratedCategorySlot = {
   label: string;
   categoryId: number;
   catalogName: string;
-  /** Websites a rule blocking the slot blocks too, because the gateway's category misses them. */
-  extraDomains?: readonly string[];
 };
 
 /**
@@ -123,25 +121,12 @@ export type CuratedCategorySlot = {
  * is a real DPI category, so never test a target id for truthiness.
  */
 export const CURATED_CATEGORY_SLOTS: readonly CuratedCategorySlot[] = [
-  { slot: "video", label: "Video", categoryId: 4, catalogName: "Media streaming services", extraDomains: ["peacocktv.com"] },
+  { slot: "video", label: "Video", categoryId: 4, catalogName: "Media streaming services" },
   { slot: "social", label: "Social", categoryId: 24, catalogName: "Social networks" },
   { slot: "gaming", label: "Gaming", categoryId: 8, catalogName: "Online games" },
   { slot: "vpn", label: "VPN", categoryId: 11, catalogName: "Tunneling and proxy services" },
   { slot: "messaging", label: "Messaging", categoryId: 0, catalogName: "Instant messengers" },
 ] as const;
-
-/** The websites a category rule also blocks because its gateway category misses them (Video, issue 538). */
-export function curatedWebsites(rule: { kind: RuleKind; targetIds?: readonly number[] }): string[] {
-  if (rule.kind !== "category") return [];
-  const ids = new Set(rule.targetIds ?? []);
-  const domains = CURATED_CATEGORY_SLOTS.filter((slot) => ids.has(slot.categoryId)).flatMap((slot) => slot.extraDomains ?? []);
-  return [...new Set(domains)].sort();
-}
-
-/** Whether the rule has a websites entry beside each of its entries on the gateway. */
-export function blocksCuratedWebsites(rule: { kind: RuleKind; targetIds?: readonly number[] }): boolean {
-  return curatedWebsites(rule).length > 0;
-}
 
 /** Each curated slot's Phosphor glyph, the same set the seeded upstream categories draw from. */
 export const CURATED_SLOT_ICONS: Record<CuratedSlot, IconName> = {

@@ -56,7 +56,7 @@ once per request or background pass ([#374](https://github.com/nickberardi/famil
 | `Account` → `Session` | Login identity and permissions. An account can link to a family group; group membership and authentication are separate concepts. |
 | `PairedDevice` → `Session` | Paired apps (on phones, tablets and Macs), Watches, agents and FamilyFi Me on children's phones (with their scope, the account they act as or, for a child's phone, its family group, and the parent app of a Watch or of an app's Siri and shortcuts sign-in) and their device-bound sessions. This is distinct from a network `Device`, even if the same physical phone appears in both. |
 | `ConnectionEndpoint`, `Pairing`, `DeviceEdgeToken` | Routes, one-time enrollment and delivery records for encrypted edge credentials; see [connection guidance](api.md#companion-connection-and-https) |
-| `Rule` → `RuleGroup`, `RuleWindow`, `RulePolicy`; `Group` → `AppPolicy` | A household rule blocks all internet, a DPI category, apps or websites for one or more groups (or managed networks), always or in named windows; `RulePolicy` records one UniFi policy per window and zone, and a Video rule's websites policy beside each (Curated category slots, below). A group's `AppPolicy` is its pause policy, and app policies also represent quarantine. `PolicyOperation` records external write attempts and creation evidence. |
+| `Rule` → `RuleGroup`, `RuleWindow`, `RulePolicy`; `Group` → `AppPolicy` | A household rule blocks all internet, a DPI category, apps or websites for one or more groups (or managed networks), always or in named windows; `RulePolicy` records one UniFi policy per window and zone. A group's `AppPolicy` is its pause policy, and app policies also represent quarantine. `PolicyOperation` records external write attempts and creation evidence. |
 | `ChangeResult` → `SyncRun` | A requested revision and its outcome versus a reconciliation pass that may settle multiple requests. Actor account/device links attribute the request. |
 | `UpstreamCategory` → `UpstreamDomain`, `UpstreamCheck` | Domain lists and observed DNS results. A check belongs to a category and resolver context; an optional group selects a group override. |
 
@@ -238,15 +238,6 @@ integer DPI category ids: Video (4), Social (24), Gaming (8), VPN (11) and Messa
 cannot drift. Only ids go into a policy body; `catalogName` is the console's own name for
 that id and exists for docs and UI. Adult is deliberately not a slot, though the full
 catalog still lists it for an arbitrary id pick.
-
-A slot may also name `extraDomains`, websites the gateway's category misses: Video names
-`peacocktv.com`, because Peacock kept streaming while category 4 blocked (issue 538). A
-category rule blocking that slot then has a second policy beside each of its category
-policies, a `DOMAIN` block of those websites with the same devices, schedule, pause and
-lifts, keyed by the window with `+websites` and named like its category policy with
-` (websites)`. It is still one rule everywhere a household sees it. Like any website
-block it matches DNS lookups through the gateway, so Lock DNS closes the way around it.
-The API's curated list leaves `extraDomains` out.
 
 Video, Social and Gaming were read off a household console. VPN and Messaging were added
 against a catalog dump of Network 10.6.106 whose ids 4 / 8 / 22 / 24 / 28 reproduce the
