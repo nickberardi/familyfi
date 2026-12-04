@@ -28,6 +28,7 @@ import {
 import type { Device } from "@/lib/types";
 
 import { Alert } from "./Alert";
+import { Button } from "./Button";
 import { DeviceMark } from "./DeviceMark";
 import { DialogFooter, DialogHeader } from "./DialogParts";
 import { PRESS_OPACITY, useUI } from "./UIContext";
@@ -109,13 +110,23 @@ export function MeDeviceSheet({
   }, [request, pairedId, attempt]);
 
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
-  const closeOnly = (label = "Cancel") => (
+  // Backing out while the app loads is Cancel; a sheet that ends on what it found closes with a primary Done.
+  const closeOnly = () => (
     <DialogFooter
-      cancelLabel={label}
       onCancel={onClose}
       cancelTestID="me-device-close"
       actions={[]}
     />
+  );
+  const doneOnly = () => (
+    <View style={styles.done}>
+      <Button
+        size="md"
+        label={ME_CHOOSE_LOAD_COPY.close}
+        onPress={onClose}
+        testID="me-device-done"
+      />
+    </View>
   );
 
   // The link was followed, so the sheet says it is reading the app, or why it couldn't.
@@ -189,7 +200,7 @@ export function MeDeviceSheet({
             {ME_CHOOSE_LOAD_COPY.nothing}
           </Text>
         </View>
-        {closeOnly(ME_CHOOSE_LOAD_COPY.close)}
+        {doneOnly()}
       </View>
     );
   }
@@ -205,7 +216,7 @@ export function MeDeviceSheet({
             {copy.done(done)}
           </Alert>
         </View>
-        {closeOnly(copy.close)}
+        {doneOnly()}
       </View>
     );
   }
@@ -398,7 +409,7 @@ export function MeDeviceSheet({
           ]}
         />
       ) : (
-        closeOnly()
+        doneOnly()
       )}
     </View>
   );
@@ -407,6 +418,13 @@ export function MeDeviceSheet({
 const styles = StyleSheet.create({
   content: { gap: 12, paddingHorizontal: 18, paddingVertical: 14 },
   sections: { gap: 12 },
+  done: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: 18,
+    paddingTop: 4,
+    paddingBottom: 18,
+  },
   section: { gap: 6 },
   label: { fontWeight: "600" },
   list: { borderWidth: 1.5, borderRadius: 7, overflow: "hidden" },
