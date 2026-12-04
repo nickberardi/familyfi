@@ -54,8 +54,9 @@ export type UnifiClient = {
   updatePolicy(siteId: string, policyId: string, body: FirewallPolicyWrite): Promise<FirewallPolicy>;
   deletePolicy(siteId: string, policyId: string): Promise<void>;
   getPolicyOrdering(siteId: string, sourceFirewallZoneId?: string): Promise<PolicyOrdering>;
-  listDpiCategories(filter?: string): Promise<DpiCatalogItem[]>;
-  listDpiApplications(filter?: string): Promise<DpiCatalogItem[]>;
+  /** The whole catalog: the gateway's `filter` takes an expression, never a search word. */
+  listDpiCategories(): Promise<DpiCatalogItem[]>;
+  listDpiApplications(): Promise<DpiCatalogItem[]>;
 };
 
 export type HttpUnifiClientOptions = {
@@ -212,12 +213,12 @@ export class HttpUnifiClient implements UnifiClient {
     );
   }
 
-  async listDpiCategories(filter?: string): Promise<DpiCatalogItem[]> {
-    return this.paginate("/v1/dpi/categories", filter);
+  async listDpiCategories(): Promise<DpiCatalogItem[]> {
+    return this.paginate("/v1/dpi/categories");
   }
 
-  async listDpiApplications(filter?: string): Promise<DpiCatalogItem[]> {
-    return this.paginate("/v1/dpi/applications", filter);
+  async listDpiApplications(): Promise<DpiCatalogItem[]> {
+    return this.paginate("/v1/dpi/applications");
   }
 
   private async paginate<T>(path: string, filter?: string): Promise<T[]> {
