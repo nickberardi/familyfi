@@ -400,7 +400,7 @@ because a copy exists. Once the new refresh token has been used, the replaced on
 device, signing out, a password change or removing the account ends them together. Removing an
 account also removes the paired devices that act as it.
 
-Every client names its installed version, `appVersion`, when it claims its code and each time it
+Every client FamilyFi ships names its installed version, `appVersion`, when it claims its code and each time it
 refreshes: the apps and FamilyFi Me from 2.0, and the Watches, the app's controls, Home Assistant and
 the MCP server from 2.3.0. The tokens it gets then carry that version (base64url JSON
 `{ "v": 1, "appVersion": "2.1.0", "token": "<random>" }`, `src/server/device-token.ts`), so every
