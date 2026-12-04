@@ -1,6 +1,6 @@
-import { UpstreamSource, type UpstreamBlockedWebsite, type UpstreamCategory, type UpstreamCheck, type UpstreamDomain } from "@prisma/client";
+import { UpstreamSource, type UpstreamCategory, type UpstreamCheck, type UpstreamDomain } from "@prisma/client";
 import { curatedSlotOfCategory } from "@/lib/rules";
-import { probeCostNote } from "@/lib/upstream-domains";
+import { gatewayHasDomain, probeCostNote } from "@/lib/upstream-domains";
 
 export type PublicUpstreamDomain = {
   id: string;
@@ -8,7 +8,14 @@ export type PublicUpstreamDomain = {
   source: "seed" | "user";
   /** A seeded domain the household took out. Rendered struck through, restorable. */
   removed: boolean;
+  /**
+   * Only on a category a rule can block. `gateway`: the gateway's own category already has it.
+   * `on`: every rule blocking the category blocks it too. `off`: those rules leave it alone.
+   */
+  block?: DomainBlock;
 };
+
+export type DomainBlock = "gateway" | "on" | "off";
 
 export type PublicUpstreamDomainResult = {
   domain: string;
@@ -38,11 +45,6 @@ export type PublicUpstreamCategory = {
   source: "seed" | "user";
   enabled: boolean;
   domains: PublicUpstreamDomain[];
-  /**
-   * Websites every rule blocking this category blocks too, because the gateway's category misses
-   * them. Only on a category a rule can block; the others leave it out.
-   */
-  blockedWebsites?: PublicUpstreamDomain[];
   activeDomainCount: number;
   costNote: string;
   /**
@@ -55,7 +57,6 @@ export type PublicUpstreamCategory = {
 
 type CategoryWithChildren = UpstreamCategory & {
   domains: UpstreamDomain[];
-  blockedWebsites?: UpstreamBlockedWebsite[];
   checks?: UpstreamCheck[];
 };
 
@@ -64,7 +65,7 @@ type CategoryWithChildren = UpstreamCategory & {
  * out of a seeded list in order to put it back.
  */
 export function publicUpstreamCategory(category: CategoryWithChildren): PublicUpstreamCategory {
-  const domains = publicDomains(category.domains);
+  const domains = publicDomains(category, categoryBlocksWebsites(category));
   const activeDomainCount = domains.filter((domain) => !domain.removed).length;
   return {
     id: category.id,
@@ -74,7 +75,6 @@ export function publicUpstreamCategory(category: CategoryWithChildren): PublicUp
     source: category.source === UpstreamSource.seed ? "seed" : "user",
     enabled: category.enabled,
     domains,
-    ...(curatedSlotOfCategory(publicSource(category)) ? { blockedWebsites: publicDomains(category.blockedWebsites ?? []) } : {}),
     activeDomainCount,
     costNote: probeCostNote(activeDomainCount),
     checks: (category.checks ?? []).filter((check) => checkIsFresh(check)).map(publicUpstreamCheck),
@@ -90,14 +90,22 @@ export function categoryBlocksWebsites(category: Pick<UpstreamCategory, "slug" |
   return curatedSlotOfCategory(publicSource(category)) !== undefined;
 }
 
-function publicDomains(rows: readonly (UpstreamDomain | UpstreamBlockedWebsite)[]): PublicUpstreamDomain[] {
-  return [...rows]
+/** A domain's Block setting, on a category a rule can block: the gateway's own, or FamilyFi's switch. */
+export function domainBlock(category: Pick<UpstreamCategory, "slug">, domain: Pick<UpstreamDomain, "domain" | "source" | "blocked">): DomainBlock {
+  const source = domain.source === UpstreamSource.seed ? ("seed" as const) : ("user" as const);
+  if (gatewayHasDomain(category.slug, { domain: domain.domain, source })) return "gateway";
+  return domain.blocked ? "on" : "off";
+}
+
+function publicDomains(category: CategoryWithChildren, blockable: boolean): PublicUpstreamDomain[] {
+  return [...category.domains]
     .sort((a, b) => a.domain.localeCompare(b.domain))
     .map((domain) => ({
       id: domain.id,
       domain: domain.domain,
       source: domain.source === UpstreamSource.seed ? ("seed" as const) : ("user" as const),
       removed: domain.removedAt !== null,
+      ...(blockable ? { block: domainBlock(category, domain) } : {}),
     }));
 }
 

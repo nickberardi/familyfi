@@ -239,15 +239,16 @@ cannot drift. Only ids go into a policy body; `catalogName` is the console's own
 that id and exists for docs and UI. Adult is deliberately not a slot, though the full
 catalog still lists it for an arbitrary id pick.
 
-Each slot's built-in category on the Categories page also holds an **Also block** list
-(`UpstreamBlockedWebsite`): websites the gateway's category misses, which the household edits
-there. Video starts with `peacocktv.com`, because Peacock kept streaming while category 4
-blocked (issue 538); after that seed the household's list decides, and a removed seeded
-website stays removed. A category rule blocking a slot with websites on its list has a
+Each slot's built-in category on the Categories page also has a **Block** switch on its
+domains (`UpstreamDomain.blocked`): a seeded domain the gateway's category already has reads
+Gateway and has none, and every other is the household's to switch. Video's `peacocktv.com`
+comes switched on (`UPSTREAM_GATEWAY_MISSES`), because Peacock kept streaming while category 4
+blocked (issue 538); after that seed the household's switch decides. A category rule blocking
+a slot with domains switched on has a
 second policy beside each of its category policies, a `DOMAIN` block of those websites with
 the same devices, schedule, pause and lifts, keyed by the window with `+websites` and named
 like its category policy with ` (websites)`. It is still one rule everywhere a household
-sees it. Saving the list enqueues a change; emptying it removes those policies on the next
+sees it. A save that changes which domains are on enqueues a change; switching the last one off removes those policies on the next
 pass. Like any website block it matches DNS lookups through the gateway, so Lock DNS closes
 the way around it.
 
@@ -273,7 +274,7 @@ Mocks and fixtures do not prove enforcement. `FAMILYFI_MODE` `dev`, `test` and `
 
 A second, independent signal: domain lists resolved through the DNS servers UniFi DHCP gives
 managed networks, or a DoH override. **Reporting only**: nothing here touches a UniFi policy or
-enqueues reconciliation, except a curated category's Also block list (Curated category slots, above). How verdicts, the seed, the schedule, resolvers, category marks and the
+enqueues reconciliation, except a curated category's Block switches (Curated category slots, above). How verdicts, the seed, the schedule, resolvers, category marks and the
 DNS wire format work is [DNS categories](dns-categories.md).
 
 ## Secrets

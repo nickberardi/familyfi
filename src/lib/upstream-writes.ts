@@ -1,7 +1,7 @@
 /**
  * Loading and changing DNS categories and the household resolver, as every client does. These are
- * reporting only, but for a category's websites to block too, which reach the gateway through the
- * rules blocking it. All go straight to the API rather than through the household store, and a
+ * reporting only, but for a category's domains whose Block switch is on, which reach the gateway
+ * through the rules blocking it. All go straight to the API rather than through the household store, and a
  * failure rejects with the server's message.
  */
 import type { ApiRequest } from "./api-client";
@@ -40,8 +40,8 @@ export function patchCategoryDomains(request: ApiRequest, category: Pick<Upstrea
 }
 
 /**
- * Replace the websites every rule blocking the category blocks too (`domainListAfter` builds the
- * list from `blockedWebsites`). The gateway follows on the next sync.
+ * Replace the domains whose Block switch is on (`blockedListAfter` builds the list), which every
+ * rule blocking the category blocks too. The gateway follows on the next sync.
  */
 export function patchCategoryBlockedWebsites(request: ApiRequest, category: Pick<UpstreamCategoryRow, "id">, blockedWebsites: string[]) {
   return request(`/api/v1/upstream/categories/${category.id}`, { method: "PATCH", body: { blockedWebsites } });
@@ -53,7 +53,7 @@ export function categoryWebsitesOf(categories: readonly UpstreamCategoryRow[]): 
   for (const category of categories) {
     const slot = curatedSlotOfCategory(category);
     if (!slot) continue;
-    const active = (category.blockedWebsites ?? []).filter((row) => !row.removed).map((row) => row.domain);
+    const active = category.domains.filter((row) => !row.removed && row.block === "on").map((row) => row.domain);
     if (active.length) websites[slot.slot] = active;
   }
   return websites as CategoryWebsites;
@@ -138,17 +138,27 @@ export const CATEGORIES_COPY = {
     add: "Add",
     addFailed: "Could not add the domain.",
     resultsByNetwork: "Results by network",
-    /** The websites a category's rules block too; only on a category a rule can block. */
-    alsoBlock: "Also block",
-    alsoBlockNote: (label: string) => `Websites your gateway’s ${label} category misses. Every rule that blocks ${label} blocks these too.`,
-    alsoBlockEmpty: "No websites yet.",
-    addWebsiteLabel: "Add a website to block",
-    addWebsitePlaceholder: "Add a website, e.g. example.com",
-    addWebsiteFailed: "Could not add the website.",
-    removeWebsiteFailed: "Could not remove the website.",
-    restoreWebsiteFailed: "Could not restore the website.",
-    /** After an Also block save, which changes the gateway, unlike every other save here. */
-    websitesSaved: (label: string) => `Saved. Every rule that blocks ${label} follows this list from the next sync.`,
+    /** The Block column, only on a category a rule can block. */
+    domainColumn: "Domain",
+    checkupColumn: "Checkup",
+    blockColumn: "Block",
+    blockNote: (label: string) =>
+      `Your gateway’s ${label} category already blocks the ones marked Gateway. For a website it misses, switch Block on and every rule that blocks ${label} blocks it too.`,
+    gateway: "Gateway",
+    blockLabel: (domain: string) => `Block ${domain}`,
+    blockFailed: "Could not change the Block switch.",
+    removeLabel: (domain: string) => `Remove ${domain}`,
+    /** Asked before a domain leaves the list, as a device's × asks on Devices. */
+    removeTitle: (domain: string) => `Remove ${domain}?`,
+    removeMessage: (domain: { block?: "gateway" | "on" | "off"; source: "seed" | "user" }, label: string) =>
+      [
+        domain.block === "on" ? `Rules that block ${label} stop blocking it.` : "Checkup stops looking it up.",
+        domain.source === "seed" ? "You can restore it here." : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    /** After a Block switch changes, which changes the gateway, unlike every other save here. */
+    blockSaved: (label: string) => `Saved. Every rule that blocks ${label} picks this up at the next sync.`,
   },
   resolver: {
     title: "DNS resolver",

@@ -2573,10 +2573,12 @@ paths:
         there is nothing to restore it to. A built-in category's label follows
         FamilyFi updates and cannot be changed here.
 
-        `blockedWebsites` is replaced the same way, on a category a rule can block
-        (409 `category_not_blockable` on any other). Unlike `domains`, it reaches the
-        gateway: every rule blocking the category blocks these websites too, so a save
-        that changes it answers with a `change`.
+        `blockedWebsites` is every domain whose Block switch is on, replaced the same
+        way, on a category a rule can block (409 `category_not_blockable` on any other).
+        Each must be one of the category's domains after the save and not one the
+        gateway's category already has (400 `invalid_domain`). Unlike the rest, it
+        reaches the gateway: every rule blocking the category blocks those domains too,
+        so a save that changes which domains are on answers with a `change`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }
@@ -2597,7 +2599,7 @@ paths:
                 properties:
                   category: { $ref: "#/components/schemas/UpstreamCategory" }
                   change:
-                    description: Present only when the save changed `blockedWebsites`.
+                    description: Present only when the save changed which domains have their Block switch on.
                     allOf: [{ $ref: "#/components/schemas/ChangeSummary" }]
         "400":
           $ref: "#/components/responses/Error"
@@ -4967,7 +4969,7 @@ components:
             What UniFi's policy table shows for the rule in the Internal zone, one per
             policy: "FamilyFi " and the rule name, then " – " and the window name when it
             has more than one window. Another zone's policy adds " (<zone>)". A category
-            rule whose categories list websites to block too (`blockedWebsites`) lists,
+            rule whose categories have domains switched on to block too lists,
             after those, one more per window, the same name with " (websites)" on the end.
     LockDnsOpen:
       type: object
@@ -5742,6 +5744,14 @@ components:
         removed:
           type: boolean
           description: A seeded domain the household removed. Shown struck through and restorable.
+        block:
+          type: string
+          x-extensible-enum: [gateway, "on", "off"]
+          description: |
+            Only on a category a rule can block (Video, Social, Gaming, VPN, Messaging).
+            `gateway`: a seeded domain the gateway's own category already has, with no
+            switch. `on`: every rule blocking the category blocks it too, in a websites
+            policy beside each category policy. `off`: those rules leave it alone.
     UpstreamDomainResult:
       type: object
       additionalProperties: false
@@ -5791,15 +5801,6 @@ components:
         domains:
           type: array
           items: { $ref: "#/components/schemas/UpstreamDomain" }
-        blockedWebsites:
-          type: array
-          description: |
-            Websites every rule blocking this category blocks too, because the gateway's
-            category misses them; they go to the gateway in a websites policy beside each
-            of those rules' category policies. Removed seeded ones are listed, struck
-            through, to restore. Only on a category a rule can block (Video, Social,
-            Gaming, VPN, Messaging); left out on the others.
-          items: { $ref: "#/components/schemas/UpstreamDomain" }
         activeDomainCount: { type: integer }
         costNote: { type: string }
         checks:
@@ -5833,7 +5834,7 @@ components:
           items: { type: string }
         blockedWebsites:
           type: array
-          description: The whole active list of websites to block too, replacing what is stored. Only on a category a rule can block.
+          description: Every domain whose Block switch is on, replacing which are on. Only on a category a rule can block.
           maxItems: 100
           items: { type: string }
     UpstreamCheckRow:

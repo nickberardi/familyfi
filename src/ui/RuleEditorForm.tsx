@@ -263,7 +263,7 @@ function TextButton({ label, onPress, disabled = false, testID }: { label: strin
 }
 
 /**
- * The websites each category blocks too (Categories' Also block lists), read once when the editor
+ * The websites each category blocks too (the domains switched on to Block on Categories), read once when the editor
  * opens: undefined while reading, null when they couldn't be read.
  */
 function useCategoryWebsites(request: ApiRequest): CategoryWebsites | null | undefined {

@@ -10,6 +10,11 @@ export type UpstreamDomainRow = {
   domain: string;
   source: "seed" | "user";
   removed: boolean;
+  /**
+   * Only on a category a rule can block. `gateway`: the gateway's own category already has it.
+   * `on`: every rule blocking the category blocks it too. `off`: those rules leave it alone.
+   */
+  block?: "gateway" | "on" | "off";
 };
 
 export type UpstreamDomainResult = {
@@ -47,8 +52,6 @@ export type UpstreamCategoryRow = {
   source: "seed" | "user";
   enabled: boolean;
   domains: UpstreamDomainRow[];
-  /** Websites every rule blocking this category blocks too. Only on a category a rule can block. */
-  blockedWebsites?: UpstreamDomainRow[];
   activeDomainCount: number;
   costNote: string;
   /** Every measured verdict. Resolve with `effectiveCheck`, never by indexing. */
@@ -246,6 +249,12 @@ export function categoryCheckLine(check: UpstreamCheckRow | null, now = Date.now
  */
 export function domainListAfter(active: string[], domain: Pick<UpstreamDomainRow, "domain" | "removed">): string[] {
   return domain.removed ? [...active, domain.domain] : active.filter((name) => name !== domain.domain);
+}
+
+/** The domains whose Block switch is on, as `blockedWebsites` replaces them, after turning one on or off. */
+export function blockedListAfter(domains: readonly UpstreamDomainRow[], toggled: Pick<UpstreamDomainRow, "domain">, on: boolean): string[] {
+  const blocked = domains.filter((row) => !row.removed && row.block === "on" && row.domain !== toggled.domain).map((row) => row.domain);
+  return on ? [...blocked, toggled.domain] : blocked;
 }
 
 /** The active domain list a PATCH replaces, derived from what the UI is showing. */

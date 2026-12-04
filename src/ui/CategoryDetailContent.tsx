@@ -6,6 +6,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { ApiRequest } from "@/lib/api-client";
 import {
   activeDomainList,
+  blockedListAfter,
   categoryCheckLine,
   domainListAfter,
   domainVerdictStyle,
@@ -14,6 +15,7 @@ import {
   sourceNoteText,
   verdictStyle,
   type UpstreamCategoryRow,
+  type UpstreamDomainRow,
 } from "@/lib/upstream";
 import { upstreamCategoryIcon } from "@/lib/upstream-domains";
 import {
@@ -36,9 +38,11 @@ const COPY = CATEGORIES_COPY.detail;
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
 
 /**
- * A category's page: its latest verdict and where it was measured, whether it is checked, its
- * domains, and, on a category a rule can block, the websites those rules block too. Every domain edit sends the whole active list; the server decides whether leaving one out
- * strikes it through (seeded) or deletes it (added here), so no client has to know which.
+ * A category's page: its latest verdict and where it was measured, whether it is checked, and its
+ * domains. On a category a rule can block, each domain also says whether those rules block it: the
+ * gateway's own category has the seeded ones, and the rest have a Block switch. Every domain edit
+ * sends the whole active list; the server decides whether leaving one out strikes it through
+ * (seeded) or deletes it (added here), so no client has to know which.
  */
 export function CategoryDetailContent({
   category,
@@ -60,26 +64,26 @@ export function CategoryDetailContent({
 }) {
   const ui = useUI();
   const [newDomain, setNewDomain] = useState("");
-  const [newWebsite, setNewWebsite] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // Only an Also block save reaches the gateway, so only it says what happens next.
-  const [websitesSaved, setWebsitesSaved] = useState(false);
+  // Only a Block switch reaches the gateway, so only it says what happens next.
+  const [blockSaved, setBlockSaved] = useState(false);
   const off = busy || !enabled;
   const check = effectiveCheck(category.checks);
   const active = activeDomainList(category.domains);
-  const blocked = category.blockedWebsites ? activeDomainList(category.blockedWebsites) : [];
+  // Only a category a rule can block carries a Block setting on its domains.
+  const blockable = category.domains.some((domain) => domain.block !== undefined);
   const small = (size: number, lineHeight: number, token = "ink-3") => ({ fontFamily: ui.font, fontSize: size, lineHeight, color: ui.color(token) });
   const card = { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") };
 
   async function run(work: () => Promise<unknown>, failure: string, gateway = false) {
     setBusy(true);
     setError("");
-    setWebsitesSaved(false);
+    setBlockSaved(false);
     try {
       await work();
       await onChanged();
-      setWebsitesSaved(gateway);
+      setBlockSaved(gateway);
     } catch (err) {
       setError(err instanceof Error ? err.message : failure);
     } finally {
@@ -93,10 +97,38 @@ export function CategoryDetailContent({
     void run(() => patchCategoryDomains(request, category, [...active, value]), COPY.addFailed).then(() => setNewDomain(""));
   }
 
-  function addWebsite() {
-    const value = newWebsite.trim();
-    if (!value || off) return;
-    void run(() => patchCategoryBlockedWebsites(request, category, [...blocked, value]), COPY.addWebsiteFailed, true).then(() => setNewWebsite(""));
+  async function removeDomain(domain: UpstreamDomainRow) {
+    const confirmed = await ui.confirm({
+      title: COPY.removeTitle(domain.domain),
+      message: COPY.removeMessage(domain, category.label),
+      confirmLabel: COPY.remove,
+      destructive: true,
+    });
+    if (!confirmed) return;
+    void run(() => patchCategoryDomains(request, category, domainListAfter(active, domain)), COPY.removeFailed, domain.block === "on");
+  }
+
+  function blockCell(domain: UpstreamDomainRow) {
+    if (domain.block === undefined) return null;
+    if (domain.block === "gateway" || domain.removed) {
+      return (
+        <View style={styles.blockCell}>
+          {domain.block === "gateway" ? <Text style={small(14, 20, "ink-3")}>{COPY.gateway}</Text> : null}
+        </View>
+      );
+    }
+    const on = domain.block === "on";
+    return (
+      <View style={styles.blockCell}>
+        <ui.Toggle
+          label={COPY.blockLabel(domain.domain)}
+          on={on}
+          onToggle={() => void run(() => patchCategoryBlockedWebsites(request, category, blockedListAfter(category.domains, domain, !on)), COPY.blockFailed, true)}
+          disabled={off}
+          testID={`category-domain-block-${domain.domain}`}
+        />
+      </View>
+    );
   }
 
   async function remove() {
@@ -159,9 +191,20 @@ export function CategoryDetailContent({
       </View>
 
       <View style={[styles.card, styles.domains, card]}>
-        <Text role="heading" aria-level={2} style={[styles.domainsTitle, { fontFamily: ui.font, color: ui.color("ink"), borderBottomColor: ui.color("hairline-card") }]}>
-          {COPY.domains}
-        </Text>
+        <View style={[styles.sectionHead, { borderBottomColor: ui.color("hairline-card") }]}>
+          <Text role="heading" aria-level={2} style={[styles.sectionTitle, { fontFamily: ui.font, color: ui.color("ink") }]}>
+            {COPY.domains}
+          </Text>
+          {blockable ? <Text style={small(14, 20, "ink-2")}>{COPY.blockNote(category.label)}</Text> : null}
+        </View>
+        {blockable ? (
+          <View style={styles.columns} aria-hidden>
+            <Text style={[small(14, 20), styles.grow]}>{COPY.domainColumn}</Text>
+            <Text style={small(14, 20)}>{COPY.checkupColumn}</Text>
+            <Text style={[small(14, 20), styles.blockCell, styles.center]}>{COPY.blockColumn}</Text>
+            <View style={styles.removeCell} />
+          </View>
+        ) : null}
         {category.domains.map((domain) => (
           <View key={domain.id} style={[styles.domainRow, { borderTopColor: ui.color("hairline") }]} testID={`category-domain-${domain.domain}`}>
             <Text
@@ -174,11 +217,29 @@ export function CategoryDetailContent({
               {domain.domain}
             </Text>
             <VerdictChip style={domainVerdictStyle(domain, check)} />
-            {textButton(
-              domain.removed ? COPY.restore : COPY.remove,
-              "accent",
-              () => void run(() => patchCategoryDomains(request, category, domainListAfter(active, domain)), domain.removed ? COPY.restoreFailed : COPY.removeFailed),
-              `category-domain-${domain.removed ? "restore" : "remove"}-${domain.domain}`,
+            {blockCell(domain)}
+            {domain.removed ? (
+              textButton(
+                COPY.restore,
+                "accent",
+                () => void run(() => patchCategoryDomains(request, category, domainListAfter(active, domain)), COPY.restoreFailed, domain.block === "on"),
+                `category-domain-restore-${domain.domain}`,
+                `${COPY.restore} ${domain.domain}`,
+              )
+            ) : (
+              // The same row remove as a device's on Devices: a red ×, asked first.
+              <Pressable
+                role="button"
+                aria-label={COPY.removeLabel(domain.domain)}
+                aria-disabled={off}
+                disabled={off}
+                onPress={() => void removeDomain(domain)}
+                testID={`category-domain-remove-${domain.domain}`}
+                hitSlop={8}
+                style={({ pressed }) => [styles.removeCell, off && { opacity: 0.4 }, pressed && !off && { opacity: PRESS_OPACITY }]}
+              >
+                <Text style={[styles.remove, { fontFamily: ui.font, color: ui.color("danger") }]}>×</Text>
+              </Pressable>
             )}
           </View>
         ))}
@@ -199,73 +260,12 @@ export function CategoryDetailContent({
         </View>
         {/* Lists are uncapped by decision; this is how growth is priced. */}
         <Text style={[small(14, 20, "ink-4"), styles.cost]}>{category.costNote}</Text>
+        {blockSaved ? (
+          <Text role="status" style={[small(14, 20, "ink-2"), styles.cost]} testID="category-block-saved">
+            {COPY.blockSaved(category.label)}
+          </Text>
+        ) : null}
       </View>
-
-      {category.blockedWebsites ? (
-        <View style={[styles.card, styles.domains, card]} testID="category-also-block">
-          <View style={[styles.sectionHead, { borderBottomColor: ui.color("hairline-card") }]}>
-            <Text role="heading" aria-level={2} style={[styles.sectionTitle, { fontFamily: ui.font, color: ui.color("ink") }]}>
-              {COPY.alsoBlock}
-            </Text>
-            <Text style={small(14, 20, "ink-2")}>{COPY.alsoBlockNote(category.label)}</Text>
-          </View>
-          {category.blockedWebsites.length === 0 ? <Text style={[small(14, 20), styles.empty]}>{COPY.alsoBlockEmpty}</Text> : null}
-          {category.blockedWebsites.map((website) => (
-            <View key={website.id} style={[styles.domainRow, { borderTopColor: ui.color("hairline") }]} testID={`category-website-${website.domain}`}>
-              <Text
-                style={[
-                  styles.domainName,
-                  { fontFamily: MONO, color: ui.color(website.removed ? "ink-struck" : "ink") },
-                  website.removed && styles.struck,
-                ]}
-              >
-                {website.domain}
-              </Text>
-              {textButton(
-                website.removed ? COPY.restore : COPY.remove,
-                "accent",
-                () =>
-                  void run(
-                    () => patchCategoryBlockedWebsites(request, category, domainListAfter(blocked, website)),
-                    website.removed ? COPY.restoreWebsiteFailed : COPY.removeWebsiteFailed,
-                    true,
-                  ),
-                `category-website-${website.removed ? "restore" : "remove"}-${website.domain}`,
-                `${website.removed ? COPY.restore : COPY.remove} ${website.domain}`,
-              )}
-            </View>
-          ))}
-          <View style={[styles.addRow, { borderTopColor: ui.color("hairline") }]}>
-            <View style={styles.grow}>
-              <ui.TextField
-                label={COPY.addWebsiteLabel}
-                value={newWebsite}
-                onChange={setNewWebsite}
-                placeholder={COPY.addWebsitePlaceholder}
-                mono
-                onSubmit={addWebsite}
-                disabled={!enabled}
-                testID="category-website-add"
-              />
-            </View>
-            <Pressable
-              role="button"
-              aria-disabled={off || !newWebsite.trim()}
-              disabled={off || !newWebsite.trim()}
-              onPress={addWebsite}
-              testID="category-website-add-button"
-              style={({ pressed }) => [styles.add, { backgroundColor: ui.color("accent") }, (off || !newWebsite.trim()) && { opacity: 0.6 }, pressed && { opacity: PRESS_OPACITY }]}
-            >
-              <Text style={[small(14, 20, "ink-on-fill"), styles.bold]}>{COPY.add}</Text>
-            </Pressable>
-          </View>
-          {websitesSaved ? (
-            <Text role="status" style={[small(14, 20, "ink-2"), styles.cost]} testID="category-websites-saved">
-              {COPY.websitesSaved(category.label)}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
 
       {error ? <Text style={small(14, 20, "danger")}>{error}</Text> : null}
     </View>
@@ -290,7 +290,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   bold: { fontWeight: "600" },
   domains: { overflow: "hidden" },
-  domainsTitle: { paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: 1, fontSize: 14, lineHeight: 21, fontWeight: "600" },
   domainRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 10, borderTopWidth: 1 },
   domainName: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 20 },
   struck: { textDecorationLine: "line-through" },
@@ -298,6 +297,10 @@ const styles = StyleSheet.create({
   add: { flexShrink: 0, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
   sectionHead: { paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: 1, gap: 2 },
   sectionTitle: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
-  empty: { paddingHorizontal: 18, paddingVertical: 12 },
+  columns: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 8 },
+  blockCell: { width: 76, alignItems: "center" },
+  center: { textAlign: "center" },
+  removeCell: { width: 20, alignItems: "center" },
+  remove: { fontSize: 18, lineHeight: 20 },
   cost: { paddingHorizontal: 18, paddingBottom: 14, paddingTop: 2 },
 });

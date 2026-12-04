@@ -130,7 +130,7 @@ export const CURATED_CATEGORY_SLOTS: readonly CuratedCategorySlot[] = [
 
 /**
  * The curated slot a Categories entry stands for, when a rule can block it: a built-in category whose
- * slug is a slot's. Only these have websites to block too (`blockedWebsites`).
+ * slug is a slot's. Only these have domains with a Block switch (`UpstreamDomain.block`).
  */
 export function curatedSlotOfCategory(category: { slug: string; source: "seed" | "user" }): CuratedCategorySlot | undefined {
   return category.source === "seed" ? CURATED_CATEGORY_SLOTS.find((slot) => slot.slot === category.slug) : undefined;

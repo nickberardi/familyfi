@@ -328,9 +328,12 @@ describe("household rules", () => {
     // The rule names both, as the gateway shows them.
     expect(((await created.clone().json()) as { rule: PublicRule }).rule.policyNames).toEqual(ours().map((policy) => policy.name));
 
-    // The household's list decides: another website joins the same policy, and an empty list removes it.
-    const video = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" } });
-    await updateUpstreamCategory(video.id, { blockedWebsites: ["peacocktv.com", "example.com"] });
+    // The household's switches decide: another website joins the same policy, and none on removes it.
+    const video = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" }, include: { domains: true } });
+    await updateUpstreamCategory(video.id, {
+      domains: [...video.domains.map((row) => row.domain), "example.com"],
+      blockedWebsites: ["peacocktv.com", "example.com"],
+    });
     await runReconcileOnce();
     expect(ours()[1]!.destination.trafficFilter).toMatchObject({ domainFilter: { domains: ["example.com", "peacocktv.com"] } });
     await updateUpstreamCategory(video.id, { blockedWebsites: [] });
