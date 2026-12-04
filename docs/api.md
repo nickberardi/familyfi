@@ -463,7 +463,7 @@ TV (`me-tv`, `me:askOnly`) pairs through a short code and FamilyFi's lookup serv
 ([`src/lib/tv-pairing.ts`](../src/lib/tv-pairing.ts), getfamilyfi.com's `lookup/README.md`):
 
 1. The TV makes an X25519 key pair, leaves its public key with the lookup service (`POST /v1/tv`),
-   and shows the 6-letter code it gets back, with a QR code of `familyfi://pair-tv?code=<code>`.
+   and shows the 6-letter code it gets back, with a QR code of `https://getfamilyfi.com/tv#<code>` (the code after `#` never reaches the site).
 2. An administrator enters that code: `POST /paired/invites` with
    `{ clientType: "me-tv", displayName, groupId, tvCode }`, for a Things group. FamilyFi reads the
    TV's key by its code, makes the invite over In-home access (409 `home_route_required` while there

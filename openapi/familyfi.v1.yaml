@@ -4337,7 +4337,7 @@ components:
         scope: { type: string, enum: ["agent:full", "agent:rulesOnly", "agent:readOnly", "home-assistant:full"], description: "An agent's scope, or Home Assistant's one." }
         personId: { type: string, description: "The person a child's phone (`me`) signs in for: the id of their family group." }
         groupId: { type: string, description: "The Things group a TV (`me-tv`) signs in for and asks for." }
-        tvCode: { type: string, minLength: 1, maxLength: 64, description: "The 6 letters and numbers the TV shows. Case, spaces, a dash and the `familyfi://pair-tv?code=` link its QR code carries are ignored." }
+        tvCode: { type: string, minLength: 1, maxLength: 64, description: "The 6 letters and numbers the TV shows. Case, spaces, a dash and the `https://getfamilyfi.com/tv#` link its QR code carries are ignored." }
     PairedWatchCreate:
       type: object
       additionalProperties: false

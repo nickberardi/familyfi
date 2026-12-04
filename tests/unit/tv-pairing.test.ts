@@ -6,7 +6,7 @@ describe("pairing a TV", () => {
     expect(normalizeTvCode("qrc-def")).toBe("QRCDEF");
     expect(normalizeTvCode(" k7m 2xp ")).toBe("K7M2XP");
     expect(normalizeTvCode(tvCodeLink("K7M2XP"))).toBe("K7M2XP");
-    expect(normalizeTvCode("familyfi-dev://pair-tv?code=k7m-2xp")).toBe("K7M2XP");
+    expect(normalizeTvCode("https://getfamilyfi.com/tv#k7m-2xp")).toBe("K7M2XP");
     for (const bad of ["K7M2X", "K7M2XPQ", "K0M2XP", "KIM2XP", "", "https://example.com/?code=K7M2XP"]) {
       expect(() => normalizeTvCode(bad), bad).toThrow(TV_CODE_INVALID);
     }
@@ -14,7 +14,7 @@ describe("pairing a TV", () => {
 
   it("shows a code in two groups of three, from letters nobody misreads", () => {
     expect(formatTvCode("K7M2XP")).toBe("K7M-2XP");
-    expect(tvCodeLink("K7M2XP")).toBe("familyfi://pair-tv?code=K7M2XP");
+    expect(tvCodeLink("K7M2XP")).toBe("https://getfamilyfi.com/tv#K7M2XP");
     for (const letter of "01OI") expect(TV_CODE_ALPHABET).not.toContain(letter);
   });
 

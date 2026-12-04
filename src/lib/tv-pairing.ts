@@ -38,12 +38,12 @@ export const TV_CODE_INVALID = "Enter the 6 letters and numbers the TV shows.";
 
 /**
  * A code as a person typed or scanned it, normalized to what the lookup service holds: six of
- * `TV_CODE_ALPHABET`, upper case, without the dash, spaces or the link a QR code carries. Throws
+ * `TV_CODE_ALPHABET`, upper case, without the dash, spaces or the link its QR code carries. Throws
  * `TvCodeError` for anything else, before anything touches the network.
  */
 export function normalizeTvCode(text: string): string {
   let value = text.trim();
-  const link = /^familyfi(?:-dev)?:\/\/pair-tv\/?\?code=([^&#]+)/i.exec(value);
+  const link = /^https:\/\/getfamilyfi\.com\/tv\/?#([^&?]+)$/i.exec(value);
   if (link) value = decodeURIComponent(link[1]!);
   value = value.replace(/[\s-]/g, "").toUpperCase();
   if (value.length !== TV_CODE_LENGTH || ![...value].every((char) => TV_CODE_ALPHABET.includes(char))) throw new TvCodeError(TV_CODE_INVALID);
@@ -56,11 +56,11 @@ export function formatTvCode(code: string): string {
 }
 
 /**
- * What the TV's QR code carries: a link the FamilyFi app opens on Pair a TV, so a parent's phone camera
- * can scan it as well as the app's own scanner.
+ * What the TV's QR code carries: getfamilyfi.com's TV page with the code after `#`, so the code never
+ * reaches the site. The FamilyFi app's scanner reads it on Pair a TV.
  */
 export function tvCodeLink(code: string): string {
-  return `familyfi://pair-tv?code=${code}`;
+  return `https://getfamilyfi.com/tv#${code}`;
 }
 
 /** A TV's key pair. Its secret key never leaves the TV. */
