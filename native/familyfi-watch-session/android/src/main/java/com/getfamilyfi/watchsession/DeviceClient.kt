@@ -116,7 +116,12 @@ interface FFSessionStore {
 /** ISO 8601 instants as JavaScript's `Date.toISOString()` writes them. */
 internal fun isoDate(value: String): Instant? = runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
 
-class FFDeviceClient(private val store: FFSessionStore, private val words: FFDeviceWords) {
+/**
+ * `appVersion` is the watch app's own version (its `versionName`), sent when it renews, as every
+ * device does from API 2.3.0. Null only from a caller not yet updated: FamilyFi then keeps the version
+ * of the app that set the watch up.
+ */
+class FFDeviceClient(private val store: FFSessionStore, private val words: FFDeviceWords, private val appVersion: String? = null) {
   private val renewLock = Mutex()
   private var renewing: CompletableDeferred<Unit>? = null
   private val base = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
@@ -188,7 +193,9 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
   private suspend fun renewNow() {
     val held = store.session ?: throw FFDeviceException.SignedOut(words.signedOut)
     val data = try {
-      attempt("/api/v1/auth/refresh", "POST", JSONObject().put("refreshToken", held.refreshToken), null)
+      val body = JSONObject().put("refreshToken", held.refreshToken)
+      appVersion?.let { body.put("appVersion", it) }
+      attempt("/api/v1/auth/refresh", "POST", body, null)
     } catch (error: FFDeviceException.Server) {
       if (!FFTrust.refusesRefresh(error.status)) throw error
       // Spent, reused, revoked or expired: the household has ended this device's session.

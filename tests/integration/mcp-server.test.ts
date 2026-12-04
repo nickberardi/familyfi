@@ -21,7 +21,7 @@ import { GET as getChange } from "@/app/api/v1/changes/[id]/route";
 import { GET as syncStatus } from "@/app/api/v1/sync/route";
 import { DELETE as revokeDevice } from "@/app/api/v1/paired/devices/[id]/route";
 import { GET as listPaired } from "@/app/api/v1/paired/devices/route";
-import { createConnection, createServer, createTools } from "../../mcp/familyfi-mcp.mjs";
+import { MCP_VERSION, createConnection, createServer, createTools } from "../../mcp/familyfi-mcp.mjs";
 import { request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
 import { pairingAdminAuth, invitePhoneRequest, homeRoute } from "../helpers/pairing";
@@ -209,7 +209,9 @@ describe("FamilyFi MCP server", () => {
     expect(first).toHaveProperty("groups");
     expect(second).toHaveProperty("groups");
     expect(calls.filter((call) => call === "POST /api/v1/auth/refresh")).toHaveLength(1);
-    const after = JSON.parse(await readFile(statePath, "utf8")) as { refreshToken: string };
+    const after = JSON.parse(await readFile(statePath, "utf8")) as { refreshToken: string; deviceId: string };
+    // It names its own version when it pairs and renews, as every device does from 2.3.0.
+    expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: after.deviceId } })).appVersion).toBe(MCP_VERSION);
     expect(after.refreshToken).not.toBe(before.refreshToken);
 
     // The new pair keeps working.
