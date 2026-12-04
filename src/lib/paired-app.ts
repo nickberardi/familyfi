@@ -120,7 +120,6 @@ export function meChooseCopy(paired: string, person: string) {
     save: (inGroup: boolean) => (inGroup ? `This is ${paired}` : `Put it in ${person}`),
     saving: "Saving…",
     done: (device: string) => `FamilyFi keeps ${device} in ${person}’s group now, so ${person}’s rules reach it on home Wi-Fi.`,
-    close: "Done",
     failed: "Could not save that. Try again.",
   } as const;
 }
