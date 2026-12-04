@@ -230,4 +230,15 @@ describe("moving websites to block onto the category's domains", () => {
     });
     expect(await switchedOn("video")).toEqual([]);
   });
+
+  it("brings back a domain struck from the category but still listed to block", async () => {
+    await migrateFromSeparateList(async (website) => {
+      const video = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" }, select: { id: true } });
+      await prisma().upstreamDomain.updateMany({ where: { categoryId: video.id, domain: "crunchyroll.com" }, data: { removedAt: new Date() } });
+      await website(video.id, "crunchyroll.com");
+    });
+    const video = (await categoryBySlug("video"))!;
+    const crunchyroll = await prisma().upstreamDomain.findFirstOrThrow({ where: { categoryId: video.id, domain: "crunchyroll.com" } });
+    expect(crunchyroll).toMatchObject({ blocked: true, removedAt: null });
+  });
 });

@@ -8,8 +8,9 @@ FROM "UpstreamBlockedWebsite"
 WHERE "removedAt" IS NULL
 ON CONFLICT ("categoryId", "domain") DO NOTHING;
 
+-- One struck from the domains but still listed to block comes back, so it stays blocked.
 UPDATE "UpstreamDomain" AS d
-SET "blocked" = true
+SET "blocked" = true, "removedAt" = NULL
 FROM "UpstreamBlockedWebsite" AS w
 WHERE w."categoryId" = d."categoryId" AND w."domain" = d."domain" AND w."removedAt" IS NULL;
 

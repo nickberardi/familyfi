@@ -68,6 +68,7 @@ test("a seeded domain strikes through on remove and comes back on restore", { ta
   expect(total).toBeGreaterThan(0);
 
   await removes.first().click();
+  expect(await answerConfirm(page)).toMatch(/Checkup stops looking it up/);
 
   // Kept on record and struck through, not deleted — that is what makes it restorable.
   await expect(page.getByRole("button", { name: "Restore" })).toHaveCount(1);
@@ -77,6 +78,26 @@ test("a seeded domain strikes through on remove and comes back on restore", { ta
   await page.getByRole("button", { name: "Restore" }).first().click();
   await expect(page.getByRole("button", { name: "Remove" })).toHaveCount(total);
   await expect.poll(() => struckDomains(page)).toBe(0);
+});
+
+test("Video's own domains say Gateway, and Peacock's Block switch saves", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  await page.goto("/categories");
+  await page.getByText("Video", { exact: true }).click();
+
+  await expect(page.getByText(/already blocks the ones marked Gateway/)).toBeVisible();
+  // A domain the gateway's category has offers no switch.
+  await expect(page.getByTestId("category-domain-netflix.com").getByText("Gateway", { exact: true })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Block netflix.com" })).toHaveCount(0);
+
+  // One it misses starts blocked, and turning it off and on again saves each time.
+  const peacock = page.getByRole("switch", { name: "Block peacocktv.com" });
+  await expect(peacock).toHaveAttribute("aria-checked", "true");
+  await peacock.click();
+  await expect(peacock).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByTestId("category-block-saved")).toContainText("Every rule that blocks Video");
+  await peacock.click();
+  await expect(peacock).toHaveAttribute("aria-checked", "true");
 });
 
 test("a custom category is created report-only and can be deleted", { tag: "@desktop" }, async ({ page }) => {
