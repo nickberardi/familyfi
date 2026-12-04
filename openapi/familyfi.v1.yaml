@@ -4536,7 +4536,7 @@ components:
           description: How FamilyFi knows `networkMac`. Left out with it.
         appVersion:
           type: [string, "null"]
-          description: "The app version the device last said it runs, at pairing or its last token refresh. Null for an app before 2.0, which never says, and for an agent. A Watch and the app's Siri sign-in take the version of the app that set them up. Absent from servers built before this field, including the first 2.0.0 pre-releases."
+          description: "The app version the device last said it runs, at pairing or its last token refresh. Null for an app before 2.0, which never says, for an MCP server before 2.3.0, and for an assistant FamilyFi claims for itself. A Watch and the app's controls start with the version of the app that set them up, and name their own from 2.3.0. Absent from servers built before this field, including the first 2.0.0 pre-releases."
         protection: { $ref: "#/components/schemas/MeProtection", description: "A child's phone (`me`) only, once it has said: its Screen Time permission. Absent on Android and on every other device." }
         protectionAt: { type: [string, "null"], format: date-time, description: "When a child's phone last changed `protection`; present with it." }
         revokedAt: { type: [string, "null"], format: date-time }
