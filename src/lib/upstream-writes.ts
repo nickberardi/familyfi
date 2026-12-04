@@ -151,12 +151,13 @@ export const CATEGORIES_COPY = {
     /** Asked before a domain leaves the list, as a device's × asks on Devices. */
     removeTitle: (domain: string) => `Remove ${domain}?`,
     removeMessage: (domain: { block?: "gateway" | "on" | "off"; source: "seed" | "user" }, label: string) =>
-      [
-        domain.block === "on" ? `Rules that block ${label} stop blocking it.` : "Checkup stops looking it up.",
-        domain.source === "seed" ? "You can restore it here." : "",
-      ]
-        .filter(Boolean)
-        .join(" "),
+      domain.block === "on"
+        ? `Rules that block ${label} stop blocking it, and Checkup stops looking it up.`
+        : domain.source === "seed"
+          ? "Checkup stops looking it up until you restore it."
+          : "Checkup stops looking it up.",
+    removeConfirm: "Remove domain",
+    gatewayLabel: (domain: string, label: string) => `${domain}: your gateway’s ${label} category has it`,
     /** After a Block switch changes, which changes the gateway, unlike every other save here. */
     blockSaved: (label: string) => `Saved. Every rule that blocks ${label} picks this up at the next sync.`,
   },
