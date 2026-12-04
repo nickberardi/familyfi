@@ -75,6 +75,7 @@ export function CategoryDetailContent({
   const blockable = category.domains.some((domain) => domain.block !== undefined);
   const small = (size: number, lineHeight: number, token = "ink-3") => ({ fontFamily: ui.font, fontSize: size, lineHeight, color: ui.color(token) });
   const card = { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") };
+  const columnTitle = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: ui.color("ink-2") };
 
   async function run(work: () => Promise<unknown>, failure: string, gateway = false) {
     setBusy(true);
@@ -101,7 +102,7 @@ export function CategoryDetailContent({
     const confirmed = await ui.confirm({
       title: COPY.removeTitle(domain.domain),
       message: COPY.removeMessage(domain, category.label),
-      confirmLabel: COPY.remove,
+      confirmLabel: COPY.removeConfirm,
       destructive: true,
     });
     if (!confirmed) return;
@@ -113,7 +114,11 @@ export function CategoryDetailContent({
     if (domain.block === "gateway" || domain.removed) {
       return (
         <View style={styles.blockCell}>
-          {domain.block === "gateway" ? <Text style={small(14, 20, "ink-3")}>{COPY.gateway}</Text> : null}
+          {domain.block === "gateway" ? (
+            <Text aria-label={COPY.gatewayLabel(domain.domain, category.label)} style={small(14, 20, "ink-3")}>
+              {COPY.gateway}
+            </Text>
+          ) : null}
         </View>
       );
     }
@@ -198,10 +203,11 @@ export function CategoryDetailContent({
           {blockable ? <Text style={small(14, 20, "ink-2")}>{COPY.blockNote(category.label)}</Text> : null}
         </View>
         {blockable ? (
-          <View style={styles.columns} aria-hidden>
-            <Text style={[small(14, 20), styles.grow]}>{COPY.domainColumn}</Text>
-            <Text style={small(14, 20)}>{COPY.checkupColumn}</Text>
-            <Text style={[small(14, 20), styles.blockCell, styles.center]}>{COPY.blockColumn}</Text>
+          // Devices' table header: 14px semibold ink-2 on the field-soft band. Each cell names itself.
+          <View style={[styles.columns, { backgroundColor: ui.color("field-soft") }]} aria-hidden>
+            <Text style={[columnTitle, styles.grow]}>{COPY.domainColumn}</Text>
+            <Text style={[columnTitle, styles.chipCell, styles.center]}>{COPY.checkupColumn}</Text>
+            <Text style={[columnTitle, styles.blockCell, styles.center]}>{COPY.blockColumn}</Text>
             <View style={styles.removeCell} />
           </View>
         ) : null}
@@ -216,7 +222,9 @@ export function CategoryDetailContent({
             >
               {domain.domain}
             </Text>
-            <VerdictChip style={domainVerdictStyle(domain, check)} />
+            <View style={blockable ? [styles.chipCell, styles.middle] : undefined}>
+              <VerdictChip style={domainVerdictStyle(domain, check)} />
+            </View>
             {blockCell(domain)}
             {domain.removed ? (
               textButton(
@@ -235,7 +243,6 @@ export function CategoryDetailContent({
                 disabled={off}
                 onPress={() => void removeDomain(domain)}
                 testID={`category-domain-remove-${domain.domain}`}
-                hitSlop={8}
                 style={({ pressed }) => [styles.removeCell, off && { opacity: 0.4 }, pressed && !off && { opacity: PRESS_OPACITY }]}
               >
                 <Text style={[styles.remove, { fontFamily: ui.font, color: ui.color("danger") }]}>×</Text>
@@ -298,9 +305,12 @@ const styles = StyleSheet.create({
   sectionHead: { paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: 1, gap: 2 },
   sectionTitle: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
   columns: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 8 },
+  chipCell: { width: 116 },
+  middle: { alignItems: "center" },
   blockCell: { width: 76, alignItems: "center" },
   center: { textAlign: "center" },
-  removeCell: { width: 20, alignItems: "center" },
-  remove: { fontSize: 18, lineHeight: 20 },
+  // The Devices page's row remove, with a target a finger or pointer can hit: 32px on the web, 44pt in the app.
+  removeCell: { width: Platform.OS === "web" ? 32 : 44, minHeight: Platform.OS === "web" ? 32 : 44, alignItems: "center", justifyContent: "center" },
+  remove: { fontSize: 14, lineHeight: 20 },
   cost: { paddingHorizontal: 18, paddingBottom: 14, paddingTop: 2 },
 });
