@@ -32,9 +32,12 @@ import { MonoTile } from "./MonoTile";
 import { NetworkCheckDetails } from "./NetworkCheckResults";
 import { Button } from "./Button";
 import { PRESS_OPACITY, useUI } from "./UIContext";
+import { useLargeText } from "./use-large-text";
 import { VerdictChip } from "./VerdictChip";
 
 const COPY = CATEGORIES_COPY.detail;
+/** The Domains card's width below which a blockable category's rows stack: room for a domain beside the three cells. */
+const STACKED_BELOW = 560;
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
 
 /**
@@ -73,6 +76,10 @@ export function CategoryDetailContent({
   const active = activeDomainList(category.domains);
   // Only a category a rule can block carries a Block setting on its domains.
   const blockable = category.domains.some((domain) => domain.block !== undefined);
+  // Its columns need room: on a phone, or at large text, each row stacks instead.
+  const [width, setWidth] = useState(0);
+  const largeText = useLargeText();
+  const stacked = blockable && ((width > 0 && width < STACKED_BELOW) || largeText);
   const small = (size: number, lineHeight: number, token = "ink-3") => ({ fontFamily: ui.font, fontSize: size, lineHeight, color: ui.color(token) });
   const card = { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") };
   const columnTitle = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: ui.color("ink-2") };
@@ -113,18 +120,28 @@ export function CategoryDetailContent({
     if (domain.block === undefined) return null;
     if (domain.block === "gateway" || domain.removed) {
       return (
-        <View style={styles.blockCell}>
+        <View style={stacked ? undefined : styles.blockCell}>
           {domain.block === "gateway" ? (
-            <Text aria-label={COPY.gatewayLabel(domain.domain, category.label)} style={small(14, 20, "ink-3")}>
-              {COPY.gateway}
-            </Text>
+            Platform.OS === "web" ? (
+              // A screen reader ignores aria-label on the web's text, so the full words go beside it, hidden.
+              <View>
+                <Text aria-hidden style={small(14, 20, "ink-3")}>
+                  {COPY.gateway}
+                </Text>
+                <Text style={styles.visuallyHidden}>{COPY.gatewayLabel(domain.domain, category.label)}</Text>
+              </View>
+            ) : (
+              <Text accessibilityLabel={COPY.gatewayLabel(domain.domain, category.label)} style={small(14, 20, "ink-3")}>
+                {COPY.gateway}
+              </Text>
+            )
           ) : null}
         </View>
       );
     }
     const on = domain.block === "on";
     return (
-      <View style={styles.blockCell}>
+      <View style={stacked ? undefined : styles.blockCell}>
         <ui.Toggle
           label={COPY.blockLabel(domain.domain)}
           on={on}
@@ -195,14 +212,14 @@ export function CategoryDetailContent({
         </View>
       </View>
 
-      <View style={[styles.card, styles.domains, card]}>
+      <View style={[styles.card, styles.domains, card]} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         <View style={[styles.sectionHead, { borderBottomColor: ui.color("hairline-card") }]}>
           <Text role="heading" aria-level={2} style={[styles.sectionTitle, { fontFamily: ui.font, color: ui.color("ink") }]}>
             {COPY.domains}
           </Text>
           {blockable ? <Text style={small(14, 20, "ink-2")}>{COPY.blockNote(category.label)}</Text> : null}
         </View>
-        {blockable ? (
+        {blockable && !stacked ? (
           // Devices' table header: 14px semibold ink-2 on the field-soft band. Each cell names itself.
           <View style={[styles.columns, { backgroundColor: ui.color("field-soft") }]} aria-hidden>
             <Text style={[columnTitle, styles.grow]}>{COPY.domainColumn}</Text>
@@ -211,8 +228,8 @@ export function CategoryDetailContent({
             <View style={styles.removeCell} />
           </View>
         ) : null}
-        {category.domains.map((domain) => (
-          <View key={domain.id} style={[styles.domainRow, { borderTopColor: ui.color("hairline") }]} testID={`category-domain-${domain.domain}`}>
+        {category.domains.map((domain) => {
+          const name = (
             <Text
               style={[
                 styles.domainName,
@@ -222,34 +239,61 @@ export function CategoryDetailContent({
             >
               {domain.domain}
             </Text>
-            <View style={blockable ? [styles.chipCell, styles.middle] : undefined}>
+          );
+          const chip = (
+            <View style={blockable && !stacked ? [styles.chipCell, styles.middle] : undefined}>
               <VerdictChip style={domainVerdictStyle(domain, check)} />
             </View>
-            {blockCell(domain)}
-            {domain.removed ? (
-              textButton(
-                COPY.restore,
-                "accent",
-                () => void run(() => patchCategoryDomains(request, category, domainListAfter(active, domain)), COPY.restoreFailed, domain.block === "on"),
-                `category-domain-restore-${domain.domain}`,
-                `${COPY.restore} ${domain.domain}`,
-              )
-            ) : (
-              // The same row remove as a device's on Devices: a red ×, asked first.
-              <Pressable
-                role="button"
-                aria-label={COPY.removeLabel(domain.domain)}
-                aria-disabled={off}
-                disabled={off}
-                onPress={() => void removeDomain(domain)}
-                testID={`category-domain-remove-${domain.domain}`}
-                style={({ pressed }) => [styles.removeCell, off && { opacity: 0.4 }, pressed && !off && { opacity: PRESS_OPACITY }]}
-              >
-                <Text style={[styles.remove, { fontFamily: ui.font, color: ui.color("danger") }]}>×</Text>
-              </Pressable>
-            )}
-          </View>
-        ))}
+          );
+          const action = domain.removed ? (
+            textButton(
+              COPY.restore,
+              "accent",
+              () => void run(() => patchCategoryDomains(request, category, domainListAfter(active, domain)), COPY.restoreFailed, domain.block === "on"),
+              `category-domain-restore-${domain.domain}`,
+              `${COPY.restore} ${domain.domain}`,
+            )
+          ) : (
+            // The same row remove as a device's on Devices: a red ×, asked first.
+            <Pressable
+              role="button"
+              aria-label={COPY.removeLabel(domain.domain)}
+              aria-disabled={off}
+              disabled={off}
+              onPress={() => void removeDomain(domain)}
+              testID={`category-domain-remove-${domain.domain}`}
+              style={({ pressed }) => [styles.removeCell, off && { opacity: 0.4 }, pressed && !off && { opacity: PRESS_OPACITY }]}
+            >
+              <Text style={[styles.remove, { fontFamily: ui.font, color: ui.color("danger") }]}>×</Text>
+            </Pressable>
+          );
+          // Too narrow for the columns (a phone, or large text): the name and its remove, then the chip and Block under them.
+          return stacked ? (
+            <View key={domain.id} style={[styles.stackedRow, { borderTopColor: ui.color("hairline") }]} testID={`category-domain-${domain.domain}`}>
+              <View style={styles.stackedLine}>
+                {name}
+                {action}
+              </View>
+              <View style={styles.stackedCells}>
+                {chip}
+                {/* Without the column titles, Block names its own cell. */}
+                {domain.block !== undefined && !(domain.removed && domain.block !== "gateway") ? (
+                  <Text aria-hidden style={small(14, 20, "ink-2")}>
+                    {COPY.blockColumn}
+                  </Text>
+                ) : null}
+                {blockCell(domain)}
+              </View>
+            </View>
+          ) : (
+            <View key={domain.id} style={[styles.domainRow, { borderTopColor: ui.color("hairline") }]} testID={`category-domain-${domain.domain}`}>
+              {name}
+              {chip}
+              {blockCell(domain)}
+              {action}
+            </View>
+          );
+        })}
         <View style={[styles.addRow, { borderTopColor: ui.color("hairline") }]}>
           <View style={styles.grow}>
             <ui.TextField label={COPY.addLabel} value={newDomain} onChange={setNewDomain} placeholder={COPY.addPlaceholder} mono onSubmit={add} disabled={!enabled} testID="category-domain-add" />
@@ -312,5 +356,9 @@ const styles = StyleSheet.create({
   // The Devices page's row remove, with a target a finger or pointer can hit: 32px on the web, 44pt in the app.
   removeCell: { width: Platform.OS === "web" ? 32 : 44, minHeight: Platform.OS === "web" ? 32 : 44, alignItems: "center", justifyContent: "center" },
   remove: { fontSize: 14, lineHeight: 20 },
+  stackedRow: { gap: 6, paddingHorizontal: 18, paddingVertical: 10, borderTopWidth: 1 },
+  stackedLine: { flexDirection: "row", alignItems: "center", gap: 12 },
+  stackedCells: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 },
+  visuallyHidden: { position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0 },
   cost: { paddingHorizontal: 18, paddingBottom: 14, paddingTop: 2 },
 });
