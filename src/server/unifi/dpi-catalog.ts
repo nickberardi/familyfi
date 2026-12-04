@@ -38,8 +38,9 @@ export function forgetDpiCatalogs() {
 }
 
 /**
- * The gateway's DPI applications or categories for a rule's picker. A filtered search asks the
- * gateway; the whole catalog is shared between requests.
+ * The gateway's DPI applications or categories for a rule's picker: those whose name (or id)
+ * contains the search, whatever its case, from the catalog shared between requests. The gateway's
+ * own `filter` takes an expression (`name.like('*You*')`), not a word, and refuses a bare one.
  */
 export async function listDpi(kind: "applications" | "categories", filter: string | undefined): Promise<DpiCatalogItem[]> {
   const household = await prisma().household.findUnique({ where: { id: currentHouseholdId() } });
@@ -48,8 +49,9 @@ export async function listDpi(kind: "applications" | "categories", filter: strin
   }
   try {
     const client = clientForHousehold(household);
-    if (!filter) return await dpiCatalog(connectionIdentity(household), kind, client);
-    return await (kind === "applications" ? client.listDpiApplications(filter) : client.listDpiCategories(filter));
+    const items = await dpiCatalog(connectionIdentity(household), kind, client);
+    const search = filter?.trim().toLowerCase();
+    return search ? items.filter((item) => item.name.toLowerCase().includes(search) || String(item.id).includes(search)) : items;
   } catch (error) {
     if (error instanceof UnifiConfigError) throw new ApiError(409, "unifi_unconfigured", error.message);
     throw error;

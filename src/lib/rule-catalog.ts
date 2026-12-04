@@ -1,6 +1,7 @@
 /**
- * The categories and apps a rule can block, from the gateway's own DPI catalogs: a search asks the
- * catalog (`?filter=`) for matches, so whatever the gateway supports can be found.
+ * The categories and apps a rule can block, from the gateway's own DPI catalogs: a search
+ * (`?filter=`) finds the names containing it, whatever their case, so whatever the gateway
+ * supports can be found.
  */
 import type { ApiRequest } from "./api-client";
 import { CURATED_CATEGORY_SLOTS } from "./rules";
