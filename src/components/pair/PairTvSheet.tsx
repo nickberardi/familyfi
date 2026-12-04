@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
+import {
+  CANCEL_BUTTON,
+  FIELD,
+  PRIMARY_BUTTON,
+  SheetFrame,
+} from "@/components/pair/SheetFrame";
 import { api, ApiError, request } from "@/lib/api";
-import { inviteTv, pairingTvGroups, TV_PAIR_COPY as COPY } from "@/lib/pair-device";
-import { normalizeTvCode, TV_CODE_INVALID, TvCodeError } from "@/lib/tv-pairing";
+import {
+  inviteTv,
+  pairingTvGroups,
+  TV_PAIR_COPY as COPY,
+} from "@/lib/pair-device";
+import { normalizeTvCode, TV_CODE_INVALID, TvCodeError } from "@/lib/tv-code";
 import type { Group, PairingState } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
 
@@ -15,11 +24,22 @@ type Issued = { id: string; expiresAt: string };
  * FamilyFi hands the TV its pairing code through the lookup service (`src/lib/tv-pairing.ts`); the
  * sheet waits until the TV claims it.
  */
-export function PairTvSheet({ groups, onClose, onPaired }: { groups: readonly Group[]; onClose: () => void; onPaired: () => void }) {
+export function PairTvSheet({
+  groups,
+  onClose,
+  onPaired,
+}: {
+  groups: readonly Group[];
+  onClose: () => void;
+  onPaired: () => void;
+}) {
   const things = pairingTvGroups(groups);
   const [code, setCode] = useState("");
   const [groupId, setGroupId] = useState(things[0]?.id ?? "");
-  const [name, setName] = useState<string>(COPY.defaultName);
+  // The TV is named for the group it asks for until someone types a name of their own.
+  const [typedName, setName] = useState<string | null>(null);
+  const chosen = things.find((group) => group.id === groupId);
+  const name = typedName ?? chosen?.name ?? COPY.defaultName;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState<Issued | null>(null);
@@ -31,7 +51,9 @@ export function PairTvSheet({ groups, onClose, onPaired }: { groups: readonly Gr
   useEffect(() => {
     if (!issued || claimed || expired) return;
     const poll = setInterval(() => {
-      void api<{ invite: PairingState }>(`/api/v1/paired/invites/${encodeURIComponent(issued.id)}`)
+      void api<{ invite: PairingState }>(
+        `/api/v1/paired/invites/${encodeURIComponent(issued.id)}`,
+      )
         .then(({ invite }) => {
           setState(invite);
           if (invite.status === "claimed") onPaired();
@@ -47,15 +69,25 @@ export function PairTvSheet({ groups, onClose, onPaired }: { groups: readonly Gr
     try {
       tvCode = normalizeTvCode(code);
     } catch (caught) {
-      setError(caught instanceof TvCodeError ? caught.message : TV_CODE_INVALID);
+      setError(
+        caught instanceof TvCodeError ? caught.message : TV_CODE_INVALID,
+      );
       return;
     }
     setBusy(true);
     try {
-      const { invite } = await inviteTv<{ invite: Issued }>(request, { groupId, displayName: name.trim(), tvCode });
+      const { invite } = await inviteTv<{ invite: Issued }>(request, {
+        groupId,
+        displayName: name.trim(),
+        tvCode,
+      });
       setIssued(invite);
     } catch (caught) {
-      setError(caught instanceof ApiError || caught instanceof Error ? caught.message : String(caught));
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : String(caught),
+      );
     } finally {
       setBusy(false);
     }
@@ -69,9 +101,23 @@ export function PairTvSheet({ groups, onClose, onPaired }: { groups: readonly Gr
 
   if (issued) {
     return (
-      <SheetFrame title={COPY.title} size="form" onClose={onClose} footer={cancel} testID="pair-tv-sheet">
-        <p data-testid="pair-tv-status" className="text-[14px] leading-5" role="status">
-          {claimed ? COPY.paired(state?.device?.displayName ?? name.trim()) : expired ? COPY.expired : COPY.waiting}
+      <SheetFrame
+        title={COPY.title}
+        size="form"
+        onClose={onClose}
+        footer={cancel}
+        testID="pair-tv-sheet"
+      >
+        <p
+          data-testid="pair-tv-status"
+          className="text-[14px] leading-5"
+          role="status"
+        >
+          {claimed
+            ? COPY.paired(state?.device?.displayName ?? name.trim())
+            : expired
+              ? COPY.expired
+              : COPY.waiting}
         </p>
       </SheetFrame>
     );
@@ -87,7 +133,13 @@ export function PairTvSheet({ groups, onClose, onPaired }: { groups: readonly Gr
       footer={
         <>
           {cancel}
-          <button type="submit" form="pair-tv-form" className={PRIMARY_BUTTON} disabled={busy || !things.length || !code.trim() || !name.trim()} data-testid="pair-tv-submit">
+          <button
+            type="submit"
+            form="pair-tv-form"
+            className={PRIMARY_BUTTON}
+            disabled={busy || !things.length || !code.trim() || !name.trim()}
+            data-testid="pair-tv-submit"
+          >
             {COPY.pair}
           </button>
         </>
@@ -125,7 +177,13 @@ export function PairTvSheet({ groups, onClose, onPaired }: { groups: readonly Gr
         <div>
           <label className="font-semibold text-[var(--ff-muted)]">
             {COPY.group}
-            <select className={FIELD} value={groupId} onChange={(event) => setGroupId(event.target.value)} disabled={busy || !things.length} data-testid="pair-tv-group">
+            <select
+              className={FIELD}
+              value={groupId}
+              onChange={(event) => setGroupId(event.target.value)}
+              disabled={busy || !things.length}
+              data-testid="pair-tv-group"
+            >
               {things.map((group) => (
                 <option key={group.id} value={group.id}>
                   {group.name}
@@ -133,11 +191,20 @@ export function PairTvSheet({ groups, onClose, onPaired }: { groups: readonly Gr
               ))}
             </select>
           </label>
-          <p className="mt-1 text-[var(--ff-muted)]">{COPY.groupHint}</p>
+          <p className="mt-1 text-[var(--ff-muted)]">
+            {chosen ? COPY.groupHintFor(chosen.name) : COPY.groupHint}
+          </p>
         </div>
         <label className="font-semibold text-[var(--ff-muted)]">
           {COPY.name}
-          <input className={FIELD} value={name} onChange={(event) => setName(event.target.value)} maxLength={80} disabled={busy} data-testid="pair-tv-name" />
+          <input
+            className={FIELD}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={80}
+            disabled={busy}
+            data-testid="pair-tv-name"
+          />
         </label>
       </form>
     </SheetFrame>

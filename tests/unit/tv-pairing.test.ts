@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatTvCode, normalizeTvCode, openOnTv, sealForTv, TV_CODE_ALPHABET, TV_CODE_INVALID, tvCodeLink, tvKeyPair } from "@/lib/tv-pairing";
+import { formatTvCode, normalizeTvCode, TV_CODE_ALPHABET, TV_CODE_INVALID, tvCodeLink } from "@/lib/tv-code";
+import { openOnTv, sealForTv, tvKeyPair } from "@/lib/tv-pairing";
 
 describe("pairing a TV", () => {
   it("reads a code however a parent typed or scanned it", () => {

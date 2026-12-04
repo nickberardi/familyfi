@@ -13,7 +13,8 @@ import { currentHouseholdId } from "./household-context";
 import { demoModeEnabled } from "./env";
 import { homeRoute } from "./tunnel/home-route";
 import { leaveForTv, tvPublicKey } from "./tv-pairing";
-import { normalizeTvCode, sealForTv, TvCodeError } from "@/lib/tv-pairing";
+import { normalizeTvCode, TvCodeError } from "@/lib/tv-code";
+import { sealForTv } from "@/lib/tv-pairing";
 
 /**
  * How every paired device joins: an invite, then a claim that signs the device in. Pairing is the
