@@ -102,6 +102,20 @@ export function homeNetworkOnly(device: { clientType: string; scope: string | nu
   return device?.clientType === "agent" && !agentMayUseRemoteAccess(device.scope);
 }
 
+/**
+ * Whether a `homeNetworkOnly` device is refused where this call came in: through a tunnel, but not, for
+ * a TV, through the home port (In-home access), which the phone gateway marks as a tunnel too
+ * (`homeHeaders`). A TV pairs and connects there and nowhere else. Home Assistant and an agent with
+ * full access call the app's own port, and stay refused at the home port as through remote access.
+ */
+export function homeNetworkRefused(
+  device: { clientType: string; scope: string | null } | null | undefined,
+  via: { tunnelled: boolean; home?: boolean },
+): boolean {
+  if (!via.tunnelled || !homeNetworkOnly(device)) return false;
+  return !(via.home && device?.clientType === "me-tv");
+}
+
 /** The code and message remote access refuses a `homeNetworkOnly` device with. */
 export function homeNetworkRefusal(clientType: string): { code: "agent_remote" | "home_assistant_remote" | "tv_remote"; message: string } {
   if (clientType === "home-assistant") return { code: "home_assistant_remote", message: HOME_ASSISTANT_REMOTE };

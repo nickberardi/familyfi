@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TUNNEL_HEADER } from "@/lib/constants";
+import { HOME_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 import { namedAppVersion } from "@/server/device-token";
 import { readBody } from "@/server/guard";
 import { jsonError } from "@/server/http";
@@ -22,6 +22,7 @@ export async function POST(request: Request, context: Ctx) {
     appVersion: namedAppVersion(parsed.data.appVersion),
     userAgent: request.headers.get("user-agent"),
     tunnelled: request.headers.get(TUNNEL_HEADER) === "tunnel",
+    home: request.headers.get(HOME_HEADER) === "1",
   });
   if (!joined.ok) return jsonError(joined.status, joined.code, joined.message);
   // Paired from the home network: which device on it this is.

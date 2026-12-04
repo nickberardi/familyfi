@@ -1,22 +1,11 @@
-import {
-  actsLikeAgent,
-  CLIENT_SCOPE_VALUES,
-  signsInForGroup,
-} from "./client-type";
+import { actsLikeAgent, CLIENT_SCOPE_VALUES, signsInForGroup } from "./client-type";
 import { ME_QUIET_AFTER_MS } from "./me-protection";
 import { ALERTS_CARD_COPY } from "./alert-copy";
 import { scopeLabel } from "./agent-prompt";
 import type { ApiRequest } from "./api-client";
 import { relativeSweep } from "./sync-copy";
 import { transportLabel } from "./connection-routes";
-import type {
-  Account,
-  ConnectionRoute,
-  Group,
-  PairedPhone,
-  PairingState,
-  RemoteAccess,
-} from "./types";
+import type { Account, ConnectionRoute, Group, PairedPhone, PairingState, RemoteAccess } from "./types";
 import type { UpdateTrack } from "./update-track";
 
 /**
@@ -41,30 +30,21 @@ export const PAIR_COPY = {
   loadFailed: "Could not load remote access.",
   actionFailed: "That didn't work.",
   paired: "Paired devices",
-  pairedSub:
-    "Apps, Watches, agents, Home Assistant and what they set up; revoke any one of them",
+  pairedSub: "Apps, Watches, agents, Home Assistant and what they set up; revoke any one of them",
   /** The web's Pair Device, where agents are on Pair Agent. */
-  pairedSubNoAgents:
-    "Apps, Watches, Home Assistant and what they set up; revoke any one of them",
-  noPhones:
-    "No paired devices yet. Pair a device or connect an agent to add one.",
-  noPhonesNoAgents:
-    "No paired devices yet. Pair a device to add one. Agents are on Pair Agent.",
+  pairedSubNoAgents: "Apps, Watches, Home Assistant and what they set up; revoke any one of them",
+  noPhones: "No paired devices yet. Pair a device or connect an agent to add one.",
+  noPhonesNoAgents: "No paired devices yet. Pair a device to add one. Agents are on Pair Agent.",
   /** Nothing here but FamilyFi Me phones, which Pair FamilyFi Me lists. */
-  noPhonesMeElsewhere:
-    "No devices paired here yet. FamilyFi Me phones are on Pair FamilyFi Me.",
-  remoteFirst:
-    "Save an In-home access address in Settings › Household, or turn on remote access, then pair a device. Agents connect over the home network.",
-  remoteFirstPhones:
-    "Save an In-home access address in Settings › Household, or turn on remote access, then pair a device.",
+  noPhonesMeElsewhere: "No devices paired here yet. FamilyFi Me phones are on Pair FamilyFi Me.",
+  remoteFirst: "Save an In-home access address in Settings › Household, or turn on remote access, then pair a device. Agents connect over the home network.",
+  remoteFirstPhones: "Save an In-home access address in Settings › Household, or turn on remote access, then pair a device.",
   /** The app's: it changes neither, so it sends the household to the web, as `remoteOnWeb` does. */
   remoteFirstOnWeb:
     "In FamilyFi on the web, save an In-home access address in Settings › Household, or turn on remote access under Pair Device. Then pair a device. Agents connect over the home network.",
-  remoteFirstPhonesOnWeb:
-    "In FamilyFi on the web, save an In-home access address in Settings › Household, or turn on remote access under Pair Device. Then pair a device.",
+  remoteFirstPhonesOnWeb: "In FamilyFi on the web, save an In-home access address in Settings › Household, or turn on remote access under Pair Device. Then pair a device.",
   /** Remote access is Off, so phones pair, and reach home, over home Wi-Fi only. */
-  pairAtHome:
-    "Remote access is Off, so devices pair and connect on home Wi-Fi only.",
+  pairAtHome: "Remote access is Off, so devices pair and connect on home Wi-Fi only.",
   expired: "Expired. Re-pair it to sign it in again.",
   /** Watches and agents are not re-paired from the list. */
   expiredPairAgain: "Expired. Revoke it and pair again.",
@@ -76,19 +56,16 @@ export const PAIR_COPY = {
   repair: "Re-pair",
   remove: "Remove",
   remote: "Remote access",
-  remoteSub:
-    "Choose how the FamilyFi app reaches home. Every device uses this one address.",
+  remoteSub: "Choose how the FamilyFi app reaches home. Every device uses this one address.",
   /** Remote access on the web, where it is chosen: which choice most households start with. */
-  remoteChoose:
-    "Choose how the FamilyFi app reaches home when you’re out. Start with Quick tunnel, or Cloudflare if you have a domain there.",
+  remoteChoose: "Choose how the FamilyFi app reaches home when you’re out. Start with Quick tunnel, or Cloudflare if you have a domain there.",
   remoteOff: "No route is published, so devices can’t reach home or pair.",
   /** Where a client that cannot change remote access sends the household instead. */
   remoteOnWeb: "Change remote access under Pair Device in FamilyFi on the web.",
   getApp: "Get the FamilyFi app",
   getAppSub: "Install it on each device before you pair it.",
   getHomeAssistant: "Get FamilyFi for Home Assistant",
-  getHomeAssistantSub:
-    "Add the FamilyFi integration to Home Assistant before you connect it.",
+  getHomeAssistantSub: "Add the FamilyFi integration to Home Assistant before you connect it.",
   cancel: "Cancel",
   /** Where a FamilyFi Me pairing goes to turn remote access on first. */
   openPairDevice: "Open Pair Device",
@@ -106,21 +83,8 @@ export const TESTFLIGHT_URL = "https://testflight.apple.com/join/5nuDQjJq";
  */
 export function appStoresFor(track: UpdateTrack) {
   return [
-    {
-      id: "apple",
-      label: "Download on the App Store",
-      badge: "/stores/app-store.svg",
-      badgeWidth: 120,
-      url: track === "next" ? TESTFLIGHT_URL : APP_STORE_URL,
-    },
-    {
-      id: "google",
-      label: "Get it on Google Play",
-      badge: "/stores/google-play.svg",
-      badgeWidth: 135,
-      url: "https://getfamilyfi.com/android/",
-      steps: true,
-    },
+    { id: "apple", label: "Download on the App Store", badge: "/stores/app-store.svg", badgeWidth: 120, url: track === "next" ? TESTFLIGHT_URL : APP_STORE_URL },
+    { id: "google", label: "Get it on Google Play", badge: "/stores/google-play.svg", badgeWidth: 135, url: "https://getfamilyfi.com/android/", steps: true },
   ] as const satisfies readonly AppStore[];
 }
 
@@ -134,36 +98,17 @@ export const APP_STORES = appStoresFor("next");
  * `badgeWidth` is the badge drawn 40 points tall, the height both are shown at. A store with
  * `steps` opens `PLAY_BETA`'s steps instead of its link, which is their full version.
  */
-export type AppStore = {
-  id: string;
-  label: string;
-  badge: string;
-  badgeWidth: number;
-  url: string | null;
-  steps?: boolean;
-};
+export type AppStore = { id: string; label: string; badge: string; badgeWidth: number; url: string | null; steps?: boolean };
 
 /** Google Play's closed beta: a tester signs in to their phone's Google account, joins the group, opts in, then installs. */
 export const PLAY_BETA = {
   title: "Join the Android beta",
   sub: "FamilyFi is in a closed beta on Google Play.",
   steps: [
-    {
-      text: "Sign in to the Google account you use on your Android phone",
-      url: "https://accounts.google.com",
-    },
-    {
-      text: "Join the beta group",
-      url: "https://groups.google.com/g/familyfi-beta",
-    },
-    {
-      text: "Become a tester",
-      url: "https://play.google.com/apps/testing/com.getfamilyfi",
-    },
-    {
-      text: "Install FamilyFi from Google Play",
-      url: "https://play.google.com/store/apps/details?id=com.getfamilyfi",
-    },
+    { text: "Sign in to the Google account you use on your Android phone", url: "https://accounts.google.com" },
+    { text: "Join the beta group", url: "https://groups.google.com/g/familyfi-beta" },
+    { text: "Become a tester", url: "https://play.google.com/apps/testing/com.getfamilyfi" },
+    { text: "Install FamilyFi from Google Play", url: "https://play.google.com/store/apps/details?id=com.getfamilyfi" },
   ],
   more: "Full instructions",
   done: "Done",
@@ -176,20 +121,8 @@ export const ME_APP_STORE_URL = "https://apps.apple.com/app/id6836159703";
 
 /** Where to get FamilyFi Me, as each store's badge: the App Store, and Google Play once it has a release. */
 export const ME_APP_STORES = [
-  {
-    id: "apple",
-    label: "Download FamilyFi Me on the App Store",
-    badge: "/stores/app-store.svg",
-    badgeWidth: 120,
-    url: ME_APP_STORE_URL,
-  },
-  {
-    id: "google",
-    label: "Get FamilyFi Me on Google Play",
-    badge: "/stores/google-play.svg",
-    badgeWidth: 135,
-    url: null,
-  },
+  { id: "apple", label: "Download FamilyFi Me on the App Store", badge: "/stores/app-store.svg", badgeWidth: 120, url: ME_APP_STORE_URL },
+  { id: "google", label: "Get FamilyFi Me on Google Play", badge: "/stores/google-play.svg", badgeWidth: 135, url: null },
 ] as const satisfies readonly AppStore[];
 
 export function showAllLabel(count: number): string {
@@ -202,20 +135,14 @@ export function revokedToggleLabel(open: boolean, count: number): string {
 
 /** Devices still able to sign in, and those revoked, each in the API's order. */
 export function splitPhones(phones: readonly PairedPhone[]) {
-  return {
-    active: phones.filter((phone) => !phone.revokedAt),
-    revoked: phones.filter((phone) => phone.revokedAt),
-  };
+  return { active: phones.filter((phone) => !phone.revokedAt), revoked: phones.filter((phone) => phone.revokedAt) };
 }
 
 /**
  * Whether a device's row offers Re-pair: any phone, active or revoked, while a route is published,
  * except the phone showing the list, which would sign itself out mid-flow.
  */
-export function canRepair(
-  phone: Pick<PairedPhone, "id" | "clientType">,
-  { canPair, selfId }: { canPair: boolean; selfId?: string | null },
-): boolean {
+export function canRepair(phone: Pick<PairedPhone, "id" | "clientType">, { canPair, selfId }: { canPair: boolean; selfId?: string | null }): boolean {
   return canPair && isApp(phone) && phone.id !== selfId;
 }
 
@@ -225,21 +152,13 @@ export function isApp(device: Pick<PairedPhone, "clientType">): boolean {
 }
 
 /** Whether a paired device is an app's Siri, Shortcuts and system controls. */
-export function isAppControls(
-  device: Pick<PairedPhone, "clientType">,
-): boolean {
+export function isAppControls(device: Pick<PairedPhone, "clientType">): boolean {
   return device.clientType === "app-controls";
 }
 
 /** The one route remote access publishes, once it is live: the address phones pair over. */
-export function publishedRoute(
-  tunnel: Pick<RemoteAccess, "endpointId"> | null,
-  routes: readonly ConnectionRoute[] | null,
-): ConnectionRoute | null {
-  return (
-    routes?.find((route) => route.id === tunnel?.endpointId && route.enabled) ??
-    null
-  );
+export function publishedRoute(tunnel: Pick<RemoteAccess, "endpointId"> | null, routes: readonly ConnectionRoute[] | null): ConnectionRoute | null {
+  return routes?.find((route) => route.id === tunnel?.endpointId && route.enabled) ?? null;
 }
 
 /** Revoking a phone also revokes the Watches, phones and agents it paired. */
@@ -248,17 +167,16 @@ function whose(phone: Partial<Pick<PairedPhone, "person">>): string {
   return phone.person ? `${phone.person.name}'s` : "their";
 }
 
-export function revokeConfirm(
-  phone: Pick<PairedPhone, "displayName"> &
-    Partial<Pick<PairedPhone, "clientType" | "person">>,
-) {
+export function revokeConfirm(phone: Pick<PairedPhone, "displayName"> & Partial<Pick<PairedPhone, "clientType" | "person">>) {
   const kind = phone.clientType ? { clientType: phone.clientType } : null;
   // Nothing pairs an app's Siri and shortcuts again: the app sets them up itself when it next opens.
   if (kind && isAppControls(kind)) {
+    return { title: `Revoke ${phone.displayName}?`, message: "They stop working now, until you next open FamilyFi on that device. The app itself stays paired.", confirmLabel: PAIR_COPY.revoke };
+  }
+  if (phone.clientType === "me-tv") {
     return {
       title: `Revoke ${phone.displayName}?`,
-      message:
-        "They stop working now, until you next open FamilyFi on that device. The app itself stays paired.",
+      message: `FamilyFi Me on the TV signs out now and can't ask to unblock ${phone.person?.name ?? "it"} until it is paired again.`,
       confirmLabel: PAIR_COPY.revoke,
     };
   }
@@ -269,81 +187,36 @@ export function revokeConfirm(
       confirmLabel: PAIR_COPY.revoke,
     };
   }
-  if (phone.clientType === "me-tv") {
-    return {
-      title: `Revoke ${phone.displayName}?`,
-      message: `FamilyFi Me on the TV signs out now and can't ask to unblock ${phone.person?.name ?? "it"} until it is paired again.`,
-      confirmLabel: PAIR_COPY.revoke,
-    };
-  }
   // FamilyFi Me sets its Watch up again itself, from the phone.
   if (phone.clientType === "me-watch") {
-    return {
-      title: `Revoke ${phone.displayName}?`,
-      message: `FamilyFi Me on it signs out now and can't show ${whose(phone)} rules or ask for more time until FamilyFi Me is next opened on ${whose(phone)} phone. The phone stays paired.`,
-      confirmLabel: PAIR_COPY.revoke,
-    };
+    return { title: `Revoke ${phone.displayName}?`, message: `FamilyFi Me on it signs out now and can't show ${whose(phone)} rules or ask for more time until FamilyFi Me is next opened on ${whose(phone)} phone. The phone stays paired.`, confirmLabel: PAIR_COPY.revoke };
   }
-  const paired =
-    kind && isApp(kind)
-      ? " Its shortcuts and system controls, and any Watch, phone or agent it paired, stop working too."
-      : "";
-  return {
-    title: `Revoke ${phone.displayName}?`,
-    message: `It is signed out now and must be paired again.${paired}`,
-    confirmLabel: PAIR_COPY.revoke,
-  };
+  const paired = kind && isApp(kind) ? " Its shortcuts and system controls, and any Watch, phone or agent it paired, stop working too." : "";
+  return { title: `Revoke ${phone.displayName}?`, message: `It is signed out now and must be paired again.${paired}`, confirmLabel: PAIR_COPY.revoke };
 }
 
-export function removeConfirm(
-  phone: Pick<PairedPhone, "displayName"> &
-    Partial<Pick<PairedPhone, "clientType">>,
-) {
+export function removeConfirm(phone: Pick<PairedPhone, "displayName"> & Partial<Pick<PairedPhone, "clientType">>) {
   // An app sets its own Siri and shortcuts up again, so there is no setup to warn about.
-  const controls =
-    phone.clientType !== undefined &&
-    isAppControls({ clientType: phone.clientType });
-  return {
-    title: `Remove ${phone.displayName} from the list?`,
-    message: controls
-      ? "This can't be undone."
-      : "This can't be undone; setup would be needed again.",
-    confirmLabel: PAIR_COPY.remove,
-  };
+  const controls = phone.clientType !== undefined && isAppControls({ clientType: phone.clientType });
+  return { title: `Remove ${phone.displayName} from the list?`, message: controls ? "This can't be undone." : "This can't be undone; setup would be needed again.", confirmLabel: PAIR_COPY.remove };
 }
 
 export function removeAllConfirm(count: number) {
-  return {
-    title: `Remove all ${count} revoked devices from the list?`,
-    message: "This can't be undone.",
-    confirmLabel: PAIR_COPY.removeAllRevoked,
-  };
+  return { title: `Remove all ${count} revoked devices from the list?`, message: "This can't be undone.", confirmLabel: PAIR_COPY.removeAllRevoked };
 }
 
 function pairedDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 /** The flows Pair Device opens from a link: pair a device, connect an agent, or connect Home Assistant. */
-export const PAIR_CONNECT_FLOWS = [
-  "device",
-  "agent",
-  "home-assistant",
-] as const;
+export const PAIR_CONNECT_FLOWS = ["device", "agent", "home-assistant"] as const;
 export type PairConnectFlow = (typeof PAIR_CONNECT_FLOWS)[number];
 
 /** The flow a `?connect=` value names, or null for none or one this page does not know. */
-export function pairConnect(
-  value: string | string[] | undefined | null,
-): PairConnectFlow | null {
+export function pairConnect(value: string | string[] | undefined | null): PairConnectFlow | null {
   const one = Array.isArray(value) ? value[0] : value;
-  return (PAIR_CONNECT_FLOWS as readonly string[]).includes(one ?? "")
-    ? (one as PairConnectFlow)
-    : null;
+  return (PAIR_CONNECT_FLOWS as readonly string[]).includes(one ?? "") ? (one as PairConnectFlow) : null;
 }
 
 /** Pair Agent's address. */
@@ -355,22 +228,14 @@ export const PAIR_AGENT_PATH = "/pair-agent";
  * `/pair?connect=agent` link on to Pair Agent.
  */
 export function pairConnectLink(flow: PairConnectFlow): string {
-  return flow === "agent"
-    ? `${PAIR_AGENT_PATH}?connect=agent`
-    : `/pair?connect=${flow}`;
+  return flow === "agent" ? `${PAIR_AGENT_PATH}?connect=agent` : `/pair?connect=${flow}`;
 }
 
 /** Where a device came from when it paired through no listed route: the phone that set it up, the home network, or a removed route. */
-function origin(
-  device: Pick<PairedPhone, "clientType">,
-  parentName: string | null,
-): string {
-  if (device.clientType === "app-watch")
-    return `Paired automatically from ${parentName ?? "an iPhone"}`;
-  if (device.clientType === "me-watch")
-    return `Paired automatically from ${parentName ?? "a FamilyFi Me phone"}`;
-  if (isAppControls(device))
-    return `Set up automatically by ${parentName ?? "the FamilyFi app"}`;
+function origin(device: Pick<PairedPhone, "clientType">, parentName: string | null): string {
+  if (device.clientType === "app-watch") return `Paired automatically from ${parentName ?? "an iPhone"}`;
+  if (device.clientType === "me-watch") return `Paired automatically from ${parentName ?? "a FamilyFi Me phone"}`;
+  if (isAppControls(device)) return `Set up automatically by ${parentName ?? "the FamilyFi app"}`;
   if (actsLikeAgent(device.clientType)) return "On the home network";
   return "via a route that was removed";
 }
@@ -379,15 +244,7 @@ function origin(
 export type TagTone = "neutral" | "green" | "yellow" | "red" | "blue";
 
 /** Each access in its colour, as the operator chose: full green, rules only blue, read only red. */
-const SCOPE_TONES: Record<string, TagTone> = {
-  "app:full": "green",
-  "agent:full": "green",
-  "app:rulesOnly": "blue",
-  "agent:rulesOnly": "blue",
-  "agent:readOnly": "red",
-  "me:askOnly": "neutral",
-  "home-assistant:full": "green",
-};
+const SCOPE_TONES: Record<string, TagTone> = { "app:full": "green", "agent:full": "green", "app:rulesOnly": "blue", "agent:rulesOnly": "blue", "agent:readOnly": "red", "me:askOnly": "neutral", "home-assistant:full": "green" };
 
 /** What a child's phone's tags say: its Screen Time permission, and that it has gone quiet. */
 export const CHILD_PHONE_TAGS = {
@@ -400,32 +257,12 @@ export const CHILD_PHONE_TAGS = {
  * A child's phone (FamilyFi Me): whether Screen Time is on, once an iPhone or iPad has said (Android
  * never does), and that it hasn't been heard from for `ME_QUIET_AFTER_MS`, as parents are alerted.
  */
-function childPhoneTags(
-  phone: PairedPhone,
-  now: Date,
-): { label: string; name: string; tone: TagTone }[] {
+function childPhoneTags(phone: PairedPhone, now: Date): { label: string; name: string; tone: TagTone }[] {
   const tags: { label: string; name: string; tone: TagTone }[] = [];
-  if (phone.protection === "on")
-    tags.push({
-      label: CHILD_PHONE_TAGS.on,
-      name: CHILD_PHONE_TAGS.on,
-      tone: "green",
-    });
-  else if (phone.protection === "notAllowed" || phone.protection === "removed")
-    tags.push({
-      label: CHILD_PHONE_TAGS.off,
-      name: CHILD_PHONE_TAGS.off,
-      tone: "red",
-    });
-  if (
-    phone.lastSeenAt &&
-    now.getTime() - Date.parse(phone.lastSeenAt) > ME_QUIET_AFTER_MS
-  ) {
-    tags.push({
-      label: CHILD_PHONE_TAGS.quiet,
-      name: CHILD_PHONE_TAGS.quiet,
-      tone: "yellow",
-    });
+  if (phone.protection === "on") tags.push({ label: CHILD_PHONE_TAGS.on, name: CHILD_PHONE_TAGS.on, tone: "green" });
+  else if (phone.protection === "notAllowed" || phone.protection === "removed") tags.push({ label: CHILD_PHONE_TAGS.off, name: CHILD_PHONE_TAGS.off, tone: "red" });
+  if (phone.lastSeenAt && now.getTime() - Date.parse(phone.lastSeenAt) > ME_QUIET_AFTER_MS) {
+    tags.push({ label: CHILD_PHONE_TAGS.quiet, name: CHILD_PHONE_TAGS.quiet, tone: "yellow" });
   }
   return tags;
 }
@@ -435,58 +272,24 @@ function childPhoneTags(
  * what it may do, whose account it acts as and, for an app, whether it takes alerts; the lines say
  * when it was last seen, how it reaches home, and when it paired and its sign-in ends.
  */
-export function phoneLines(
-  phone: PairedPhone,
-  now = new Date(),
-  parentName: string | null = null,
-) {
-  const seen = phone.lastSeenAt
-    ? relativeSweep(phone.lastSeenAt, now)
-    : "never";
+export function phoneLines(phone: PairedPhone, now = new Date(), parentName: string | null = null) {
+  const seen = phone.lastSeenAt ? relativeSweep(phone.lastSeenAt, now) : "never";
   const ends = phone.sessions.map((session) => session.expiresAt).sort()[0];
   const tags: { label: string; name: string; tone: TagTone }[] = [
-    {
-      label: scopeLabel(phone.scope),
-      name: scopeLabel(phone.scope),
-      tone: SCOPE_TONES[phone.scope] ?? "neutral",
-    },
+    { label: scopeLabel(phone.scope), name: scopeLabel(phone.scope), tone: SCOPE_TONES[phone.scope] ?? "neutral" },
   ];
-  if (phone.actsAs)
-    tags.push({
-      label: phone.actsAs.displayName,
-      name: `Acts as ${phone.actsAs.displayName}`,
-      tone: "neutral",
-    });
+  if (phone.actsAs) tags.push({ label: phone.actsAs.displayName, name: `Acts as ${phone.actsAs.displayName}`, tone: "neutral" });
   // A child's phone signs in for its family group, never as an account.
-  if (phone.person)
-    tags.push({
-      label: `For ${phone.person.name}`,
-      name: `For ${phone.person.name}`,
-      tone: "neutral",
-    });
-  if (phone.clientType === "me" && !phone.revokedAt)
-    tags.push(...childPhoneTags(phone, now));
+  if (phone.person) tags.push({ label: `For ${phone.person.name}`, name: `For ${phone.person.name}`, tone: "neutral" });
+  if (phone.clientType === "me" && !phone.revokedAt) tags.push(...childPhoneTags(phone, now));
   if (phone.alerts !== undefined && !phone.revokedAt) {
-    const alerts = phone.alerts
-      ? ALERTS_CARD_COPY.accessOn
-      : ALERTS_CARD_COPY.accessOff;
-    tags.push({
-      label: alerts,
-      name: alerts,
-      tone: phone.alerts ? "green" : "yellow",
-    });
+    const alerts = phone.alerts ? ALERTS_CARD_COPY.accessOn : ALERTS_CARD_COPY.accessOff;
+    tags.push({ label: alerts, name: alerts, tone: phone.alerts ? "green" : "yellow" });
   }
   return {
     tags,
-    access: phone.revokedAt
-      ? `Revoked ${pairedDate(phone.revokedAt)}`
-      : `Last seen ${seen === "now" || seen === "never" ? seen : `${seen} ago`}`,
-    via: phone.pairedVia
-      ? {
-          url: phone.pairedVia.url,
-          transport: transportLabel(phone.pairedVia.transport),
-        }
-      : null,
+    access: phone.revokedAt ? `Revoked ${pairedDate(phone.revokedAt)}` : `Last seen ${seen === "now" || seen === "never" ? seen : `${seen} ago`}`,
+    via: phone.pairedVia ? { url: phone.pairedVia.url, transport: transportLabel(phone.pairedVia.transport) } : null,
     origin: origin(phone, parentName),
     // A phone or agent another phone paired goes when that phone is revoked; a Watch or an app's Siri and shortcuts says so in its origin.
     dates: `Paired ${pairedDate(phone.enrolledAt)}${parentName && phone.clientType !== "app-watch" && phone.clientType !== "me-watch" && !isAppControls(phone) ? ` from ${parentName}` : ""}${ends ? ` · expires ${pairedDate(ends)}` : ""}`,
@@ -498,15 +301,8 @@ export function phoneLines(
  * Remote access's note on a Quick tunnel: its address changes with every restart, and how devices
  * find the new one, through FamilyFi's lookup service (Finding home) or on home Wi-Fi.
  */
-export function quickTunnelNote({
-  routeLookup,
-  home,
-}: {
-  routeLookup: boolean | undefined;
-  home: boolean;
-}): string {
-  const changes =
-    "A free Cloudflare quick tunnel: no account needed. Its address changes whenever FamilyFi restarts, automatic updates included.";
+export function quickTunnelNote({ routeLookup, home }: { routeLookup: boolean | undefined; home: boolean }): string {
+  const changes = "A free Cloudflare quick tunnel: no account needed. Its address changes whenever FamilyFi restarts, automatic updates included.";
   const finding =
     routeLookup === false
       ? home
@@ -526,13 +322,7 @@ export function pairingSheetCopy({
   claimedName,
   child = false,
   home = false,
-}: {
-  replacing?: Pick<PairedPhone, "displayName"> | null;
-  claimed?: boolean;
-  claimedName?: string | null;
-  child?: boolean;
-  home?: boolean;
-} = {}) {
+}: { replacing?: Pick<PairedPhone, "displayName"> | null; claimed?: boolean; claimedName?: string | null; child?: boolean; home?: boolean } = {}) {
   return {
     name: child
       ? {
@@ -540,9 +330,7 @@ export function pairingSheetCopy({
           sub: "Makes a single-use code that pairs FamilyFi Me on a person's phone. It shows them their own rules and lets them ask you for more time. It expires in five minutes.",
         }
       : {
-          title: replacing
-            ? `Re-pair ${replacing.displayName}`
-            : PAIR_COPY.pairPhone,
+          title: replacing ? `Re-pair ${replacing.displayName}` : PAIR_COPY.pairPhone,
           sub: replacing
             ? "Makes a new single-use code for this device. Its old pairing keeps working until the code is used, then is signed out and removed, and its Watch moves to the new pairing."
             : "Makes a single-use code that pairs one device and signs it in as the adult you choose. It expires in five minutes.",
@@ -554,10 +342,7 @@ export function pairingSheetCopy({
             // The phone's own app limits (Screen Time, Family Link) can lock FamilyFi Me, the app they ask from.
             sub: `${claimedName ?? "The phone"} is paired. If it has downtime or app limits, add FamilyFi Me to its always allowed apps so they can still ask you for more time.`,
           }
-        : {
-            title: "Device paired",
-            sub: `${claimedName ?? "The device"} is paired and signed in${replacing ? "; its old entry is gone" : ""}.`,
-          }
+        : { title: "Device paired", sub: `${claimedName ?? "The device"} is paired and signed in${replacing ? "; its old entry is gone" : ""}.` }
       : child
         ? {
             title: "Scan with FamilyFi Me",
@@ -588,13 +373,10 @@ export function pairingSheetCopy({
     expiredLine: "This code expired. Make a new one.",
     claimedLine: `Paired ${claimedName ?? ""} ✓`,
     issueFailed: "Could not create a pairing code.",
-    accountsFailed:
-      "Could not load the administrators a device can sign in as.",
-    noAccounts:
-      "A device signs in as an adult with administrator access, never as the built-in admin. Give an adult admin access under Settings › Household, then pair this device.",
+    accountsFailed: "Could not load the administrators a device can sign in as.",
+    noAccounts: "A device signs in as an adult with administrator access, never as the built-in admin. Give an adult admin access under Settings › Household, then pair this device.",
     noAccountsLink: "Open Settings",
-    noGroups:
-      "FamilyFi Me is for a person in your family. Add them under Family, then pair their phone.",
+    noGroups: "FamilyFi Me is for a person in your family. Add them under Family, then pair their phone.",
     copy: "Copy",
     copied: "Copied",
   };
@@ -605,14 +387,8 @@ export function expiresLine(countdownText: string): string {
 }
 
 /** Whether a pairing code can no longer be used: past its expiry, or the server says so. */
-export function pairingExpired(
-  issued: { expiresAt: string } | null,
-  state: Pick<PairingState, "status"> | null,
-  now: number,
-): boolean {
-  return issued
-    ? new Date(issued.expiresAt).getTime() <= now || state?.status === "expired"
-    : false;
+export function pairingExpired(issued: { expiresAt: string } | null, state: Pick<PairingState, "status"> | null, now: number): boolean {
+  return issued ? new Date(issued.expiresAt).getTime() <= now || state?.status === "expired" : false;
 }
 
 /**
@@ -620,42 +396,25 @@ export function pairingExpired(
  * phones and none acts as the recovery account.
  */
 export function pairingAccounts(accounts: readonly Account[]): Account[] {
-  return accounts.filter(
-    (account) => account.isAdmin && account.kind !== "recovery",
-  );
+  return accounts.filter((account) => account.isAdmin && account.kind !== "recovery");
 }
 
 /** The adult a new phone signs in as by default: the one signed in here, else the first who may. */
-export function defaultPairingAccount(
-  accounts: readonly Account[],
-  username: string | null | undefined,
-): string {
+export function defaultPairingAccount(accounts: readonly Account[], username: string | null | undefined): string {
   const allowed = pairingAccounts(accounts);
-  return (
-    allowed.find((account) => account.username === username)?.id ??
-    allowed[0]?.id ??
-    ""
-  );
+  return allowed.find((account) => account.username === username)?.id ?? allowed[0]?.id ?? "";
 }
 
-type Send = <T>(
-  path: string,
-  init?: { method?: string; body?: unknown },
-) => Promise<T>;
+type Send = <T>(path: string, init?: { method?: string; body?: unknown }) => Promise<T>;
 
 /** Sign a paired device out now; it must pair again. Revoking a phone revokes everything paired from it too. */
 export function revokePhone(send: Send, phone: Pick<PairedPhone, "id">) {
-  return send(`/api/v1/paired/devices/${encodeURIComponent(phone.id)}`, {
-    method: "DELETE",
-  });
+  return send(`/api/v1/paired/devices/${encodeURIComponent(phone.id)}`, { method: "DELETE" });
 }
 
 /** Take a revoked device off the list for good. */
 export function removePhone(send: Send, phone: Pick<PairedPhone, "id">) {
-  return send(
-    `/api/v1/paired/devices/${encodeURIComponent(phone.id)}?remove=true`,
-    { method: "DELETE" },
-  );
+  return send(`/api/v1/paired/devices/${encodeURIComponent(phone.id)}?remove=true`, { method: "DELETE" });
 }
 
 /** Take every revoked device off the list. */
@@ -664,32 +423,18 @@ export function removeRevokedPhones(send: Send) {
 }
 
 /** What an administrator's invite for a phone carries. */
-export type PhoneInvite = {
-  endpointId: string;
-  displayName: string;
-  accountId?: string;
-  replacesDeviceId?: string;
-};
+export type PhoneInvite = { endpointId: string; displayName: string; accountId?: string; replacesDeviceId?: string };
 
 /** Invites the app on a phone, tablet or Mac. */
-export async function invitePhone<T>(
-  request: ApiRequest,
-  invite: PhoneInvite,
-): Promise<T> {
-  return request<T>("/api/v1/paired/invites", {
-    method: "POST",
-    body: { clientType: "app", ...invite },
-  });
+export async function invitePhone<T>(request: ApiRequest, invite: PhoneInvite): Promise<T> {
+  return request<T>("/api/v1/paired/invites", { method: "POST", body: { clientType: "app", ...invite } });
 }
 
 /** The family members a child's phone may be paired for: children, then teens, then adults. */
 export function pairingChildGroups(groups: readonly Group[]): Group[] {
-  const order = (group: Group) =>
-    group.familyRole === "child" ? 0 : group.familyRole === "teen" ? 1 : 2;
+  const order = (group: Group) => (group.familyRole === "child" ? 0 : group.familyRole === "teen" ? 1 : 2);
   // Children and teens first, so the first one is who a phone is most likely for; the sort keeps the household's order within each.
-  return groups
-    .filter((group) => group.kind === "family")
-    .sort((a, b) => order(a) - order(b));
+  return groups.filter((group) => group.kind === "family").sort((a, b) => order(a) - order(b));
 }
 
 /** A child's phone's name until someone changes it: "Emma's phone". */
@@ -698,34 +443,16 @@ export function childPhoneName(group: Pick<Group, "name"> | undefined): string {
 }
 
 /** What an administrator's invite for FamilyFi Me on a child's phone carries: the person it is for (their family group's id), never an account. */
-export type ChildPhoneInvite = {
-  endpointId: string;
-  displayName: string;
-  personId: string;
-};
+export type ChildPhoneInvite = { endpointId: string; displayName: string; personId: string };
 
 /** Invites FamilyFi Me on a child's phone, for its family group. */
-export async function inviteChildPhone<T>(
-  request: ApiRequest,
-  invite: ChildPhoneInvite,
-): Promise<T> {
-  return request<T>("/api/v1/paired/invites", {
-    method: "POST",
-    body: { clientType: "me", ...invite },
-  });
+export async function inviteChildPhone<T>(request: ApiRequest, invite: ChildPhoneInvite): Promise<T> {
+  return request<T>("/api/v1/paired/invites", { method: "POST", body: { clientType: "me", ...invite } });
 }
 
 /** A family member's FamilyFi Me phones that are still paired, most recently seen first. */
-export function childPhonesOf(
-  phones: readonly PairedPhone[],
-  groupId: string,
-): PairedPhone[] {
-  return phones.filter(
-    (phone) =>
-      phone.clientType === "me" &&
-      !phone.revokedAt &&
-      phone.person?.id === groupId,
-  );
+export function childPhonesOf(phones: readonly PairedPhone[], groupId: string): PairedPhone[] {
+  return phones.filter((phone) => phone.clientType === "me" && !phone.revokedAt && phone.person?.id === groupId);
 }
 
 /**
@@ -734,9 +461,9 @@ export function childPhonesOf(
  */
 export const NO_ROUTE_COPY = {
   title: "Devices can’t reach FamilyFi yet",
-  device:
-    "Save FamilyFi’s address on your home network under In-home access, or turn on remote access below. Then you can pair a device.",
+  device: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access below. Then you can pair a device.",
   me: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access on Pair Device. Then you can pair FamilyFi Me.",
+  tv: "Save FamilyFi’s address on your home network under In-home access. Then you can pair a TV: it reaches FamilyFi only on your home Wi-Fi.",
   openHomeAccess: "Open In-home access",
 } as const;
 
@@ -744,13 +471,10 @@ export const NO_ROUTE_COPY = {
 export const CHILD_PHONES_COPY = {
   title: "FamilyFi Me",
   pair: PAIR_COPY.pairMe,
-  empty: (name: string) =>
-    `Pair FamilyFi Me on ${name}'s phone so they can see their rules and ask you for more time.`,
-  remoteFirst:
-    "Save an In-home access address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.",
+  empty: (name: string) => `Pair FamilyFi Me on ${name}'s phone so they can see their rules and ask you for more time.`,
+  remoteFirst: "Save an In-home access address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.",
   /** The app's, which changes neither. */
-  remoteFirstOnWeb:
-    "In FamilyFi on the web, save an In-home access address in Settings › Household, or turn on remote access under Pair Device. Then pair FamilyFi Me.",
+  remoteFirstOnWeb: "In FamilyFi on the web, save an In-home access address in Settings › Household, or turn on remote access under Pair Device. Then pair FamilyFi Me.",
   loading: "Loading…",
   loadFailed: "Couldn't load FamilyFi Me phones.",
   tryAgain: "Try again",
@@ -762,15 +486,8 @@ export const CHILD_PHONES_COPY = {
  * Pair FamilyFi Me lists. On the web, `agents: false` also leaves out AI agents, active or revoked,
  * which Pair Agent lists (`agentList`); the app has no Pair Agent, so it keeps them.
  */
-export function pairDeviceList(
-  phones: readonly PairedPhone[],
-  { agents = true }: { agents?: boolean } = {},
-): PairedPhone[] {
-  return phones.filter(
-    (phone) =>
-      (!signsInForGroup(phone.clientType) || phone.revokedAt) &&
-      (agents || phone.clientType !== "agent"),
-  );
+export function pairDeviceList(phones: readonly PairedPhone[], { agents = true }: { agents?: boolean } = {}): PairedPhone[] {
+  return phones.filter((phone) => (!signsInForGroup(phone.clientType) || phone.revokedAt) && (agents || phone.clientType !== "agent"));
 }
 
 /** Pair Agent's list: the AI agents, active and revoked. Home Assistant is a device, on Pair Device. */
@@ -783,12 +500,8 @@ export function agentList(phones: readonly PairedPhone[]): PairedPhone[] {
  * does when it shows only some of the household's devices, so a revoked device another page lists
  * is never removed unseen (`removeRevokedPhones` removes every one).
  */
-export async function removeEachRevoked(
-  send: Send,
-  phones: readonly PairedPhone[],
-): Promise<void> {
-  for (const phone of phones)
-    if (phone.revokedAt) await removePhone(send, phone);
+export async function removeEachRevoked(send: Send, phones: readonly PairedPhone[]): Promise<void> {
+  for (const phone of phones) if (phone.revokedAt) await removePhone(send, phone);
 }
 
 /** Pairing › Pair Agent: In-home access, how AI assistants reach FamilyFi from outside, and the agents connected. */
@@ -799,11 +512,7 @@ export const AGENT_PAGE_COPY = {
   agentsSub: "AI agents and assistants you connected; revoke any one of them",
   empty: "No agents connected yet. Choose Connect an agent to add one.",
   showAll: (count: number) => `Show all ${count} agents`,
-  removeAllConfirm: (count: number) => ({
-    title: `Remove all ${count} revoked agents from the list?`,
-    message: "This can't be undone.",
-    confirmLabel: PAIR_COPY.removeAllRevoked,
-  }),
+  removeAllConfirm: (count: number) => ({ title: `Remove all ${count} revoked agents from the list?`, message: "This can't be undone.", confirmLabel: PAIR_COPY.removeAllRevoked }),
 } as const;
 
 /** The two chip rows above a list of paired devices: whose they are, and what they may do. */
@@ -819,17 +528,9 @@ export const DEVICE_FILTER_COPY = {
  * A device's person: the adult whose account it acts as, or the person FamilyFi Me signs in for.
  * `id` tells two people of the same name apart, as the Rules page's chips go by group id.
  */
-export function devicePerson(
-  phone: Pick<PairedPhone, "actsAs" | "person">,
-): { id: string; name: string } | null {
-  if (phone.actsAs)
-    return {
-      id: `account:${phone.actsAs.username}`,
-      name: phone.actsAs.displayName,
-    };
-  return phone.person
-    ? { id: `person:${phone.person.id}`, name: phone.person.name }
-    : null;
+export function devicePerson(phone: Pick<PairedPhone, "actsAs" | "person">): { id: string; name: string } | null {
+  if (phone.actsAs) return { id: `account:${phone.actsAs.username}`, name: phone.actsAs.displayName };
+  return phone.person ? { id: `person:${phone.person.id}`, name: phone.person.name } : null;
 }
 
 /** The person's `id` (`devicePerson`) and the access label picked; null in either is everyone, or any access. */
@@ -837,9 +538,7 @@ export type DeviceFilter = { person: string | null; access: string | null };
 
 /** An access label's place: that of its first scope in `CLIENT_SCOPE_VALUES`, most access first; one from a newer server goes last. */
 function accessRank(label: string): number {
-  const index = CLIENT_SCOPE_VALUES.findIndex(
-    (scope) => scopeLabel(scope) === label,
-  );
+  const index = CLIENT_SCOPE_VALUES.findIndex((scope) => scopeLabel(scope) === label);
   return index < 0 ? CLIENT_SCOPE_VALUES.length : index;
 }
 
@@ -848,53 +547,29 @@ function accessRank(label: string): number {
  * to least, so a chip keeps its place as devices check in. Revoked devices, folded away, add none.
  * A row with one value narrows nothing, so it comes back empty.
  */
-export function deviceFilterChoices(phones: readonly PairedPhone[]): {
-  people: { id: string; name: string }[];
-  access: string[];
-} {
+export function deviceFilterChoices(phones: readonly PairedPhone[]): { people: { id: string; name: string }[]; access: string[] } {
   const active = phones.filter((phone) => !phone.revokedAt);
-  const people = [
-    ...new Map(
-      active
-        .map(devicePerson)
-        .filter((person) => person !== null)
-        .map((person) => [person.id, person]),
-    ).values(),
-  ].sort((a, b) => a.name.localeCompare(b.name));
-  const access = [
-    ...new Set(active.map((phone) => scopeLabel(phone.scope))),
-  ].sort((a, b) => accessRank(a) - accessRank(b));
-  return {
-    people: people.length > 1 ? people : [],
-    access: access.length > 1 ? access : [],
-  };
+  const people = [...new Map(active.map(devicePerson).filter((person) => person !== null).map((person) => [person.id, person])).values()].sort((a, b) => a.name.localeCompare(b.name));
+  const access = [...new Set(active.map((phone) => scopeLabel(phone.scope)))].sort((a, b) => accessRank(a) - accessRank(b));
+  return { people: people.length > 1 ? people : [], access: access.length > 1 ? access : [] };
 }
 
 /** Whether a device shows under the chips picked. */
-export function matchesDeviceFilter(
-  phone: PairedPhone,
-  filter: DeviceFilter,
-): boolean {
-  return (
-    (filter.person === null || devicePerson(phone)?.id === filter.person) &&
-    (filter.access === null || scopeLabel(phone.scope) === filter.access)
-  );
+export function matchesDeviceFilter(phone: PairedPhone, filter: DeviceFilter): boolean {
+  return (filter.person === null || devicePerson(phone)?.id === filter.person) && (filter.access === null || scopeLabel(phone.scope) === filter.access);
 }
 
 /** System › Pair FamilyFi Me: getting FamilyFi Me, the phones paired with it, asking for more time, and the Things it shows. */
 export const ME_PAGE_COPY = {
   title: PAIR_COPY.pairMe,
-  sub: "FamilyFi Me shows a person their own rules and lets them ask you for more time, and on a TV asks you to unblock it",
+  sub: "FamilyFi Me shows a family member their own rules and lets them ask you for more time, or ask to unblock a TV",
   getApp: "Get FamilyFi Me",
   getAppSub: "Install it on their phone before you pair it.",
   phones: "Paired devices",
-  phonesSub:
-    "FamilyFi Me on each person's phone and Watch, and on TVs; revoke any one of them",
-  empty:
-    "No FamilyFi Me phones paired yet. Choose Pair FamilyFi Me to pair a person's phone.",
+  phonesSub: "FamilyFi Me on each family member's phone and Watch, and on TVs; revoke any one of them",
+  empty: "No FamilyFi Me phones or TVs paired yet. Choose Pair FamilyFi Me to pair a family member's phone.",
   shared: "Shared Things",
-  sharedSub:
-    "Things everyone with FamilyFi Me sees and can ask you for more time on",
+  sharedSub: "Things everyone with FamilyFi Me sees and can ask you for more time on",
   noThings: "No Things groups yet.",
 } as const;
 
@@ -902,32 +577,32 @@ export const ME_PAGE_COPY = {
 export const TV_PAIR_COPY = {
   title: "Pair a TV",
   menu: "Pair a TV",
-  sub: "Open FamilyFi Me on the TV. It shows a code; enter it here. The TV can only ask to be unblocked. It can't change anything.",
+  sub: "Open FamilyFi Me on the TV and enter the code it shows. The TV can only ask to be unblocked. It can't change anything.",
   code: "Code on the TV",
   group: "Group it asks for",
-  groupHint: "Its asks show on this group's card, and your alerts name it.",
+  groupHint: "Its asks show on this group's card, and your alerts name the TV.",
   noThings: "Make a Things group for the TV first, under Things.",
   name: "Name",
   defaultName: "TV",
   pair: "Pair TV",
+  cancel: "Cancel",
+  done: "Done",
+  /** After a code ran out: back to the form, with the group and name kept. */
+  enterNewCode: "Enter new code",
   waiting: "Waiting for the TV…",
   paired: (name: string) => `${name} is paired.`,
-  expired:
-    "The TV didn't pair in time. Check it's on your home Wi-Fi, then enter its new code.",
+  expired: "The TV didn't pair in time. Check it's on your home Wi-Fi, then enter the new code it shows.",
   // The app scans the QR code the TV shows, or takes its code typed.
   scanTitle: "Scan the code on the TV",
-  scanBody:
-    "Open FamilyFi Me on the TV and point your camera at the code. You can do this from across the room.",
+  scanBody: "Open FamilyFi Me on the TV and point your camera at the code. You can do this from across the room.",
   typeInstead: "Type the code instead",
   /** iOS, when the camera is off for FamilyFi: the scan step says so, with Open Settings. */
   cameraOff: "Camera access is off for FamilyFi. Allow it in Settings, or type the code instead.",
   scanInstead: "Scan the code instead",
   next: "Next",
   confirmTitle: "Pair this TV",
-  confirmBody: (code: string) =>
-    `Code ${code}. It can only ask to be unblocked. It can't change anything.`,
-  groupHintFor: (group: string) =>
-    `Its asks show on ${group}'s card, and your alerts name it.`,
+  confirmBody: (code: string) => `Code ${code}. It can only ask to be unblocked. It can't change anything.`,
+  groupHintFor: (group: string) => `Its asks show on the card for ${group}, and your alerts name the TV.`,
 } as const;
 
 /** The groups a TV may ask for: Things groups, in the household's order. */
@@ -939,21 +614,13 @@ export function pairingTvGroups(groups: readonly Group[]): Group[] {
 export type TvInvite = { groupId: string; displayName: string; tvCode: string };
 
 /** Invites FamilyFi Me on a TV by the code it shows; FamilyFi hands the TV its pairing code itself. */
-export async function inviteTv<T>(
-  request: ApiRequest,
-  invite: TvInvite,
-): Promise<T> {
-  return request<T>("/api/v1/paired/invites", {
-    method: "POST",
-    body: { clientType: "me-tv", ...invite },
-  });
+export async function inviteTv<T>(request: ApiRequest, invite: TvInvite): Promise<T> {
+  return request<T>("/api/v1/paired/invites", { method: "POST", body: { clientType: "me-tv", ...invite } });
 }
 
 /** Pair FamilyFi Me's list: the FamilyFi Me phones and Watches still paired, the ones Pair Device leaves out (`pairDeviceList`). */
 export function mePhones(phones: readonly PairedPhone[]): PairedPhone[] {
-  return phones.filter(
-    (phone) => signsInForGroup(phone.clientType) && !phone.revokedAt,
-  );
+  return phones.filter((phone) => signsInForGroup(phone.clientType) && !phone.revokedAt);
 }
 
 /**

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { NoRouteAlert } from "@/components/pair/NoRouteAlert";
 import {
   CANCEL_BUTTON,
   FIELD,
@@ -10,6 +11,7 @@ import {
 import { api, ApiError, request } from "@/lib/api";
 import {
   inviteTv,
+  NO_ROUTE_COPY,
   pairingTvGroups,
   TV_PAIR_COPY as COPY,
 } from "@/lib/pair-device";
@@ -26,10 +28,13 @@ type Issued = { id: string; expiresAt: string };
  */
 export function PairTvSheet({
   groups,
+  canPair,
   onClose,
   onPaired,
 }: {
   groups: readonly Group[];
+  /** False without In-home access, the one way a TV reaches FamilyFi. */
+  canPair: boolean;
   onClose: () => void;
   onPaired: () => void;
 }) {
@@ -95,17 +100,46 @@ export function PairTvSheet({
 
   const cancel = (
     <button type="button" className={CANCEL_BUTTON} onClick={onClose}>
-      {claimed ? "Done" : "Cancel"}
+      {COPY.cancel}
     </button>
   );
 
   if (issued) {
+    // Ends on what happened: a lone Done once paired; after a code ran out, a way to enter the new one.
+    const footer = claimed ? (
+      <button
+        type="button"
+        className={PRIMARY_BUTTON}
+        onClick={onClose}
+        data-testid="pair-tv-done"
+      >
+        {COPY.done}
+      </button>
+    ) : expired ? (
+      <>
+        {cancel}
+        <button
+          type="button"
+          className={PRIMARY_BUTTON}
+          onClick={() => {
+            setIssued(null);
+            setState(null);
+            setCode("");
+          }}
+          data-testid="pair-tv-new-code"
+        >
+          {COPY.enterNewCode}
+        </button>
+      </>
+    ) : (
+      cancel
+    );
     return (
       <SheetFrame
         title={COPY.title}
         size="form"
         onClose={onClose}
-        footer={cancel}
+        footer={footer}
         testID="pair-tv-sheet"
       >
         <p
@@ -137,7 +171,9 @@ export function PairTvSheet({
             type="submit"
             form="pair-tv-form"
             className={PRIMARY_BUTTON}
-            disabled={busy || !things.length || !code.trim() || !name.trim()}
+            disabled={
+              busy || !canPair || !things.length || !code.trim() || !name.trim()
+            }
             data-testid="pair-tv-submit"
           >
             {COPY.pair}
@@ -145,12 +181,12 @@ export function PairTvSheet({
         </>
       }
     >
-      {error ? (
-        <Alert tone="danger" role="alert">
-          {error}
-        </Alert>
+      {!canPair ? (
+        <NoRouteAlert testID="pair-tv-no-route">
+          {NO_ROUTE_COPY.tv}
+        </NoRouteAlert>
       ) : null}
-      {!things.length ? <Alert tone="info">{COPY.noThings}</Alert> : null}
+      {!things.length ? <Alert tone="warning">{COPY.noThings}</Alert> : null}
       <form
         id="pair-tv-form"
         className="flex flex-col gap-3 text-[14px] leading-5"
@@ -164,12 +200,15 @@ export function PairTvSheet({
           <input
             className={`${FIELD} font-mono tracking-[0.2em] uppercase`}
             value={code}
-            onChange={(event) => setCode(event.target.value)}
+            onChange={(event) => {
+              setCode(event.target.value);
+              setError("");
+            }}
             placeholder="K7M-2XP"
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            maxLength={16}
+            maxLength={40}
             disabled={busy}
             data-testid="pair-tv-code"
           />
@@ -207,6 +246,12 @@ export function PairTvSheet({
           />
         </label>
       </form>
+      {/* A failed pairing shows above the footer, as any failed save does. */}
+      {error ? (
+        <Alert tone="danger" role="alert">
+          {error}
+        </Alert>
+      ) : null}
     </SheetFrame>
   );
 }

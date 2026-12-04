@@ -26,7 +26,7 @@ const CARD = "overflow-hidden rounded-[12px] border border-[var(--ff-hairline-ca
  */
 export function PairMePage() {
   const { groups, household, store } = useAppData();
-  const { phones, error, loaded, forbidden, load, run, pairingRoute, pairsAtHome, canPair } = usePairDevice(request);
+  const { phones, error, loaded, forbidden, load, run, pairingRoute, pairsAtHome, canPair, canPairTv } = usePairDevice(request);
   const [pairing, setPairing] = useState(false);
   const [pairingTv, setPairingTv] = useState(false);
   const devices = useDeviceFilter(mePhones(phones));
@@ -48,7 +48,7 @@ export function PairMePage() {
         title={COPY.title}
         sub={COPY.sub}
         // The page's action, in the secondary slot because it can be disabled; the notice below says why.
-        // A TV pairs over In-home access, which the server checks and its sheet explains.
+        // A TV pairs over In-home access alone: without it, its sheet says so before anything is typed.
         secondary={
           <div className="flex basis-full justify-end md:basis-auto">
             <CardMenuButton
@@ -109,6 +109,7 @@ export function PairMePage() {
       {pairingTv ? (
         <PairTvSheet
           groups={groups}
+          canPair={!loaded || canPairTv}
           onClose={() => {
             setPairingTv(false);
             void load();

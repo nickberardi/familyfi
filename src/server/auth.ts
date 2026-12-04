@@ -1,6 +1,6 @@
 import { homeNetworkAddress, noteNetworkAddress } from "./paired-network";
 import { hash, verify } from "@node-rs/argon2";
-import { homeNetworkOnly, homeNetworkRefusal, isGroupDevice, signsInForGroup } from "@/lib/client-type";
+import { homeNetworkRefusal, homeNetworkRefused, isGroupDevice, signsInForGroup } from "@/lib/client-type";
 import { cookies } from "next/headers";
 import { type Account, AccountKind, SessionKind } from "@prisma/client";
 import { cookieValue } from "@/lib/cookie";
@@ -21,6 +21,7 @@ import {
   REFRESH_TOKEN_TTL_MS,
   SESSION_COOKIE,
   SESSION_TTL_MS,
+  HOME_HEADER,
   TUNNEL_HEADER,
 } from "@/lib/constants";
 import { jsonError } from "./http";
@@ -312,7 +313,7 @@ function awaitingUse(previousRefreshUntil: Date | null, now: Date) {
  */
 export async function refreshSession(
   refreshToken: string,
-  options: { tunnelled?: boolean; now?: Date; reread?: boolean; appVersion?: string | null; address?: string | null } = {},
+  options: { tunnelled?: boolean; home?: boolean; now?: Date; reread?: boolean; appVersion?: string | null; address?: string | null } = {},
 ): Promise<RefreshResult> {
   const now = options.now ?? new Date();
   const presented = sha256(refreshToken);
@@ -340,7 +341,7 @@ export async function refreshSession(
   if (!deviceMaySignIn(session)) return INVALID_REFRESH;
   // Remote access is for the household's phones and for rules-only and read-only agents; Home
   // Assistant and an agent with full access renew from the home network or not at all.
-  if (options.tunnelled && homeNetworkOnly(session.device)) return { ok: false, ...homeNetworkRefusal(session.device.clientType) };
+  if (homeNetworkRefused(session.device, { tunnelled: options.tunnelled ?? false, home: options.home })) return { ok: false, ...homeNetworkRefusal(session.device.clientType) };
 
   // An app that names no version is one before 2.0, and gets bare tokens. A Watch or the app's Siri
   // sign-in (or FamilyFi Me's Watch) never names one when it refreshes: it keeps the version of the
@@ -460,7 +461,7 @@ export async function requireSession(request: Request) {
   if (!session) return { session: null, error: jsonError(401, "unauthenticated", "Sign in required.") };
   const device = session.device;
   if (device) {
-    if (homeNetworkOnly(device) && request.headers.get(TUNNEL_HEADER) === "tunnel") {
+    if (homeNetworkRefused(device, { tunnelled: request.headers.get(TUNNEL_HEADER) === "tunnel", home: request.headers.get(HOME_HEADER) === "1" })) {
       const refusal = homeNetworkRefusal(device.clientType);
       return { session: null, error: jsonError(403, refusal.code, refusal.message) };
     }

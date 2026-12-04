@@ -90,6 +90,8 @@ export function usePairDevice(request: ApiRequest) {
     /** Pairing goes over the home route, so the phone must be on home Wi-Fi. */
     pairsAtHome: published === null && home !== null,
     canPair: pairingRoute !== null,
+    /** A TV pairs over the home route alone (In-home access), whatever else is published. */
+    canPairTv: home !== null,
     pairedThrough: (id: string) => active.filter((phone) => phone.pairedVia?.endpointId === id).length,
   };
 }

@@ -1,5 +1,5 @@
 import { ConnectionTrustMode, GroupKind, SessionKind, type Account, type Pairing } from "@prisma/client";
-import { actsLikeAgent, homeNetworkOnly, homeNetworkRefusal, type ClientScope, type ClientType } from "@/lib/client-type";
+import { actsLikeAgent, homeNetworkRefusal, homeNetworkRefused, type ClientScope, type ClientType } from "@/lib/client-type";
 import { bearerSessionData, isAdministratorAccount, mayPairAs, meSessionUsername, toPublicSession, type SignedInSession } from "./auth";
 import { ensureConnectionIdentity, instanceFingerprint, publicEndpoint, removeDevice, signedEndpointManifest } from "./connection";
 import { randomToken, safeEqual, sha256 } from "./crypto";
@@ -540,10 +540,10 @@ export async function getInvite(id: string) {
  * with full access never join through the tunnel; a rules-only or read-only agent may. A refusal
  * comes back as a result, not a throw: the claim route has no guard to answer one.
  */
-export async function claimInviteFrom(input: Parameters<typeof claimInvite>[0] & { tunnelled: boolean }) {
+export async function claimInviteFrom(input: Parameters<typeof claimInvite>[0] & { tunnelled: boolean; home?: boolean }) {
   if (input.tunnelled) {
     const invite = await prisma().pairing.findUnique({ where: { id: input.id }, select: { clientType: true, scope: true } });
-    if (invite && homeNetworkOnly(invite)) {
+    if (invite && homeNetworkRefused(invite, input)) {
       return { ok: false as const, status: 403, ...homeNetworkRefusal(invite.clientType) };
     }
   }

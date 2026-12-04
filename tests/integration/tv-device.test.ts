@@ -13,6 +13,7 @@ import { GET as groups } from "@/app/api/v1/groups/route";
 import { GET as oneGroup } from "@/app/api/v1/groups/[id]/route";
 import { POST as fileAsk } from "@/app/api/v1/groups/[id]/asks/route";
 import { POST as pauseGroup } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
+import { POST as refresh } from "@/app/api/v1/auth/refresh/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
 import { GET as inviteStatus } from "@/app/api/v1/paired/invites/[id]/route";
 import { GET as listRules } from "@/app/api/v1/rules/route";
@@ -239,6 +240,29 @@ describe("FamilyFi Me on a TV", () => {
     const read = await groups(new Request("http://localhost/api/v1/groups", { headers: { authorization: `Bearer ${claim.token}`, "x-familyfi-via": "tunnel" } }));
     expect(read.status).toBe(403);
     expect(await errorCode(read)).toBe("tv_remote");
+    const renewed = await refresh(
+      new Request("http://localhost/api/v1/auth/refresh", { method: "POST", headers: { ...json, "x-familyfi-via": "tunnel" }, body: JSON.stringify({ refreshToken: claim.refreshToken }) }),
+    );
+    expect(renewed.status).toBe(403);
+    expect(await errorCode(renewed)).toBe("tv_remote");
+  });
+
+  it("pairs, reads and renews through the home port, which the gateway marks as a tunnel too", async () => {
+    await inHomeAccess();
+    const tv = mailbox.tv();
+    await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code });
+    const decoded = decodePairingCode(openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!));
+    // What the phone gateway's home port hands the app (`homeHeaders`).
+    const homePort = { "x-familyfi-via": "tunnel", "x-familyfi-home": "1" };
+    const claimed = await claimInvite(decoded, "Apple TV", homePort);
+    expect(claimed.status).toBe(200);
+    const claim = (await claimed.json()) as Claim;
+    const read = await groups(new Request("http://localhost/api/v1/groups", { headers: { authorization: `Bearer ${claim.token}`, ...homePort } }));
+    expect(read.status).toBe(200);
+    const renewed = await refresh(
+      new Request("http://localhost/api/v1/auth/refresh", { method: "POST", headers: { ...json, ...homePort }, body: JSON.stringify({ refreshToken: claim.refreshToken, appVersion: "1.3.0" }) }),
+    );
+    expect(renewed.status).toBe(200);
   });
 
   it("is signed out when its group is deleted", async () => {
