@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { apiCompatibility } from "@/lib/api-compat";
-import { CLIENT_SCOPES, actsLikeAgent, agentMayUseRemoteAccess, homeNetworkOnly, homeNetworkRefusal, mayHoldScope, signsInForGroup } from "@/lib/client-type";
+import { CLIENT_SCOPES, actsLikeAgent, agentMayUseRemoteAccess, homeNetworkOnly, homeNetworkRefusal, homeNetworkRefused, mayHoldScope, signsInForGroup } from "@/lib/client-type";
 import { parsePairingCode } from "@/lib/pairing-code";
 
 describe("client types and scopes", () => {
@@ -65,5 +65,21 @@ describe("client types and scopes", () => {
     expect(apiCompatibility({ apiVersion: "1.7.0", minAppApiVersion: "1.0.0", minApiVersion: "1.7.0" }, client).status).toBe("update_app");
     expect(apiCompatibility({ apiVersion: "1.7.0", minAppApiVersion: "1.7.0", minApiVersion: "1.0.0" }, client).status).toBe("ok");
     expect(apiCompatibility({ apiVersion: "1.7.0", minAppApiVersion: "1.7.0" }, client).status).toBe("update_app");
+  });
+
+  it("lets only a TV through the home port, and refuses Home Assistant and a full agent there as through remote access", () => {
+    const cases: [{ clientType: string; scope: string }, [boolean, boolean, boolean]][] = [
+      [{ clientType: "home-assistant", scope: "home-assistant:full" }, [false, true, true]],
+      [{ clientType: "agent", scope: "agent:full" }, [false, true, true]],
+      [{ clientType: "me-tv", scope: "me:askOnly" }, [false, true, false]],
+      [{ clientType: "app", scope: "app:full" }, [false, false, false]],
+      [{ clientType: "agent", scope: "agent:rulesOnly" }, [false, false, false]],
+      [{ clientType: "me", scope: "me:askOnly" }, [false, false, false]],
+    ];
+    for (const [device, [direct, tunnel, home]] of cases) {
+      expect(homeNetworkRefused(device, { tunnelled: false }), `${device.scope} direct`).toBe(direct);
+      expect(homeNetworkRefused(device, { tunnelled: true }), `${device.scope} tunnel`).toBe(tunnel);
+      expect(homeNetworkRefused(device, { tunnelled: true, home: true }), `${device.scope} home port`).toBe(home);
+    }
   });
 });

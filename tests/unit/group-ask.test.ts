@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { askSheetChoices, askSheetCustom, groupAskLine } from "@/lib/group-ask";
+import { askSheetChoices, askSheetCustom, askSheetTitle, groupAskLine } from "@/lib/group-ask";
 import { answerAsk, runGroupCardAction } from "@/lib/group-writes";
 import type { HouseholdLists } from "@/lib/household-state";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
@@ -139,6 +139,9 @@ describe("a child's ask, as a parent answers it", () => {
     const timed: GroupAsk = { ...pauseAsk, minutes: 120, from: { groupId: "g1", name: "Cassie" } };
     const tv = { ...emma(timed), id: "tv", kind: "things", name: "TV", familyRole: null, blockButtonRuleId: "r-video" } as unknown as Group;
     expect(groupAskLine(tv, [video], NOW)).toBe("Cassie asked to unblock it for 2 hours");
+    expect(askSheetTitle(tv, timed, [video])).toBe("Cassie asked to unblock TV for 2 hours");
+    // A TV named after its own group asks to be unblocked, never to unblock itself.
+    expect(askSheetTitle(tv, { ...timed, from: { groupId: "tv", name: "TV" } }, [video])).toBe("TV asked to be unblocked for 2 hours");
     const [allow] = askSheetChoices(timed, [video], TZ, NOW, 30, tv);
     expect(allow).toMatchObject({ label: "Allow 2 hours", note: "lifts Video until 12:30 AM", request: { kind: "unblockFor", run: "pauseRule", ruleId: "r-video", minutes: 120 } });
     const { sent, mutate } = recorder({ groups: [tv], devices: [] });

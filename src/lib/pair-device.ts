@@ -463,7 +463,9 @@ export const NO_ROUTE_COPY = {
   title: "Devices can’t reach FamilyFi yet",
   device: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access below. Then you can pair a device.",
   me: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access on Pair Device. Then you can pair FamilyFi Me.",
-  tv: "Save FamilyFi’s address on your home network under In-home access. Then you can pair a TV: it reaches FamilyFi only on your home Wi-Fi.",
+  /** A TV reaches FamilyFi only on the home Wi-Fi, so remote access alone never lets one pair. */
+  tvTitle: "A TV can’t reach FamilyFi yet",
+  tv: "A TV reaches FamilyFi only on your home Wi-Fi. Save FamilyFi’s address on your home network under In-home access, then you can pair one.",
   openHomeAccess: "Open In-home access",
 } as const;
 
@@ -562,12 +564,12 @@ export function matchesDeviceFilter(phone: PairedPhone, filter: DeviceFilter): b
 /** System › Pair FamilyFi Me: getting FamilyFi Me, the phones paired with it, asking for more time, and the Things it shows. */
 export const ME_PAGE_COPY = {
   title: PAIR_COPY.pairMe,
-  sub: "FamilyFi Me shows a family member their own rules and lets them ask you for more time, or ask to unblock a TV",
+  sub: "FamilyFi Me shows a family member their own rules and lets them ask you for more time, and lets a TV ask to be unblocked",
   getApp: "Get FamilyFi Me",
   getAppSub: "Install it on their phone before you pair it.",
   phones: "Paired devices",
   phonesSub: "FamilyFi Me on each family member's phone and Watch, and on TVs; revoke any one of them",
-  empty: "No FamilyFi Me phones or TVs paired yet. Choose Pair FamilyFi Me to pair a family member's phone.",
+  empty: "No FamilyFi Me phones or TVs paired yet. Choose Pair FamilyFi Me to pair a family member's phone, or Pair a TV from its menu.",
   shared: "Shared Things",
   sharedSub: "Things everyone with FamilyFi Me sees and can ask you for more time on",
   noThings: "No Things groups yet.",
@@ -577,7 +579,7 @@ export const ME_PAGE_COPY = {
 export const TV_PAIR_COPY = {
   title: "Pair a TV",
   menu: "Pair a TV",
-  sub: "Open FamilyFi Me on the TV and enter the code it shows. The TV can only ask to be unblocked. It can't change anything.",
+  sub: "Open FamilyFi Me on the TV and enter the code it shows. The TV can ask to be unblocked, and can't change anything else.",
   code: "Code on the TV",
   group: "Group it asks for",
   groupHint: "Its asks show on this group's card, and your alerts name the TV.",
@@ -585,6 +587,7 @@ export const TV_PAIR_COPY = {
   name: "Name",
   defaultName: "TV",
   pair: "Pair TV",
+  pairing: "Pairing…",
   cancel: "Cancel",
   done: "Done",
   /** After a code ran out: back to the form, with the group and name kept. */
@@ -601,7 +604,7 @@ export const TV_PAIR_COPY = {
   scanInstead: "Scan the code instead",
   next: "Next",
   confirmTitle: "Pair this TV",
-  confirmBody: (code: string) => `Code ${code}. It can only ask to be unblocked. It can't change anything.`,
+  confirmBody: (code: string) => `Code ${code}. The TV can ask to be unblocked, and can't change anything else.`,
   groupHintFor: (group: string) => `Its asks show on the card for ${group}, and your alerts name the TV.`,
 } as const;
 

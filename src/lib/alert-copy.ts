@@ -52,7 +52,8 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
       const thing = text(t);
       const length = typeof m === "number" && Number.isInteger(m) && m > 0 ? minutesText(m) : null;
       if (a === "pause") {
-        const title = thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unpaused`;
+        // A TV named after its own group: "Den TV asked to be unblocked", not "to unblock Den TV".
+        const title = thing === who ? `${who} asked to be unblocked` : thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unpaused`;
         return { title: length ? `${title} for ${length}` : title, body: "Open FamilyFi to answer." };
       }
       const rule = text(r);

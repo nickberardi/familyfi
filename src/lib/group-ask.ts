@@ -49,10 +49,13 @@ function ruleOf<R extends Pick<Rule, "id">>(ask: GroupAsk, rules: R[]): R | unde
  * What the child asked for: "to be unpaused", "for 30 minutes off Bedtime". On a shared Thing (`thing`
  * its name, or "it" on its own card): "to unblock TV".
  */
-function askedFor(ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], thing?: string): string {
+/** `askedFor`'s thing when the asker is the thing itself: a TV asking for its own group. */
+const SELF = Symbol("self");
+
+function askedFor(ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], thing?: string | typeof SELF): string {
   const length = ask.minutes ? minutesText(ask.minutes) : null;
   if (ask.about === "pause") {
-    const what = thing ? `to unblock ${thing}` : "to be unpaused";
+    const what = thing === SELF ? "to be unblocked" : thing ? `to unblock ${thing}` : "to be unpaused";
     return length ? `${what} for ${length}` : what;
   }
   const name = ruleOf(ask, rules)?.name;
@@ -75,6 +78,8 @@ export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" |
 
 /** The answer sheet's title: "Sam asked to be unpaused"; on a shared Thing "Cassie asked to unblock TV". */
 export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: Pick<Rule, "id" | "name">[]): string {
+  // A TV named after its own group: "Den TV asked to be unblocked", never "to unblock Den TV".
+  if (ask.from?.name === group.name) return `${group.name} asked ${askedFor(ask, rules, SELF)}`;
   return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, group.name)}` : `${group.name} asked ${askedFor(ask, rules)}`;
 }
 

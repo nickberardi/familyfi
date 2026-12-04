@@ -368,13 +368,14 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
   // Without In-home access the sheet says so before anything is typed, and can't pair.
   await openSheet();
   await expect(sheet.getByTestId("pair-tv-no-route")).toBeVisible();
+  await expect(sheet.getByTestId("pair-tv-no-route")).toContainText("A TV can’t reach FamilyFi yet");
   await expect(sheet.getByRole("button", { name: "Pair TV" })).toBeDisabled();
   await sheet.getByRole("button", { name: "Cancel" }).click();
 
   home = true;
   await page.reload();
   await openSheet();
-  await expect(sheet).toContainText("The TV can only ask to be unblocked.");
+  await expect(sheet).toContainText("The TV can ask to be unblocked");
   await expect(sheet.getByTestId("pair-tv-no-route")).toHaveCount(0);
 
   // A 0 or an O is never in a TV's code, so it is refused before anything is sent.

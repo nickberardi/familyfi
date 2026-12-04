@@ -99,7 +99,12 @@ export function PairTvSheet({
   }
 
   const cancel = (
-    <button type="button" className={CANCEL_BUTTON} onClick={onClose}>
+    <button
+      type="button"
+      className={CANCEL_BUTTON}
+      onClick={onClose}
+      disabled={busy}
+    >
       {COPY.cancel}
     </button>
   );
@@ -176,13 +181,13 @@ export function PairTvSheet({
             }
             data-testid="pair-tv-submit"
           >
-            {COPY.pair}
+            {busy ? COPY.pairing : COPY.pair}
           </button>
         </>
       }
     >
       {!canPair ? (
-        <NoRouteAlert testID="pair-tv-no-route">
+        <NoRouteAlert title={NO_ROUTE_COPY.tvTitle} testID="pair-tv-no-route">
           {NO_ROUTE_COPY.tv}
         </NoRouteAlert>
       ) : null}
