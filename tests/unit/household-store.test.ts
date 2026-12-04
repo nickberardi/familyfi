@@ -990,6 +990,6 @@ describe("household store compatibility check", () => {
   it("never asks /health when the client doesn't check (the web)", async () => {
     const { store, server } = setup(reads(() => childGroup()));
     await store.reload();
-    expect(server.calls.map((call) => call.path)).not.toContain("/api/v1/health?clientType=app");
+    expect(server.calls.filter((call) => call.path.startsWith("/api/v1/health"))).toEqual([]);
   });
 });

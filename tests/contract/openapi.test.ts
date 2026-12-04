@@ -41,6 +41,8 @@ describe("openapi contract", () => {
     // server really omits belong here. Integration tests check every response against these schemas.
     const sometimesOmitted = [
       "Health.apiVersion", // always sent, but servers before 0.41.0 leave it out: required would raise x-min-server
+      "Health.minAppApiVersion", // always sent until 2.5.0, but servers before 0.41.0 leave it out: required would raise x-min-server
+      "Health.minWatchApiVersion", // likewise
       "Health.minApiVersion", // only with ?clientType= naming a client type this server knows
       "Health.revision", // only when the database answered
       "Health.error", // only when degraded by configuration
