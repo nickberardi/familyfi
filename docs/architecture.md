@@ -58,7 +58,7 @@ once per request or background pass ([#374](https://github.com/nickberardi/famil
 | `ConnectionEndpoint`, `Pairing`, `DeviceEdgeToken` | Routes, one-time enrollment and delivery records for encrypted edge credentials; see [connection guidance](api.md#companion-connection-and-https) |
 | `Rule` → `RuleGroup`, `RuleWindow`, `RulePolicy`; `Group` → `AppPolicy` | A household rule blocks all internet, a DPI category, apps or websites for one or more groups (or managed networks), always or in named windows; `RulePolicy` records one UniFi policy per window and zone, and a websites policy beside each when the rule's categories list websites to block too (Curated category slots, below). A group's `AppPolicy` is its pause policy, and app policies also represent quarantine. `PolicyOperation` records external write attempts and creation evidence. |
 | `ChangeResult` → `SyncRun` | A requested revision and its outcome versus a reconciliation pass that may settle multiple requests. Actor account/device links attribute the request. |
-| `UpstreamCategory` → `UpstreamDomain`, `UpstreamBlockedWebsite`, `UpstreamCheck` | Domain lists and observed DNS results, and the websites a curated slot's rules block too. A check belongs to a category and resolver context; an optional group selects a group override. |
+| `UpstreamCategory` → `UpstreamDomain`, `UpstreamCheck` | Domain lists and observed DNS results, and each curated slot's domains switched on to Block (`UpstreamDomain.blocked`), which its rules block too. A check belongs to a category and resolver context; an optional group selects a group override. |
 
 ### Code boundaries
 

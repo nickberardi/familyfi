@@ -179,41 +179,55 @@ async function runMigration(name: string) {
   for (const statement of sql.split(/;\s*$/m).map((part) => part.replace(/^--.*$/gm, "").trim()).filter(Boolean)) await prisma().$executeRawUnsafe(statement);
 }
 
+/** Seeds, puts the schema back as it was before the switch, lists old websites, then migrates. */
+async function migrateFromSeparateList(listed: (website: (categoryId: string, domain: string, removed?: boolean) => Promise<unknown>) => Promise<void>) {
+  await ensureUpstreamCategories();
+  await prisma().$executeRawUnsafe(`ALTER TABLE "UpstreamDomain" DROP COLUMN "blocked"`);
+  try {
+    await runMigration("20261204010000_upstream_blocked_websites");
+    await listed((categoryId, domain, removed = false) =>
+      prisma().$executeRawUnsafe(
+        `INSERT INTO "UpstreamBlockedWebsite" ("id", "categoryId", "domain", "source", "removedAt", "updatedAt") VALUES ($1, $2, $3, 'user', $4, now())`,
+        `${categoryId}-${domain}`,
+        categoryId,
+        domain,
+        removed ? new Date() : null,
+      ),
+    );
+    await runMigration("20261204030000_upstream_domain_block");
+  } finally {
+    await prisma().$executeRawUnsafe(`ALTER TABLE "UpstreamDomain" ADD COLUMN IF NOT EXISTS "blocked" BOOLEAN NOT NULL DEFAULT false`);
+    await prisma().$executeRawUnsafe(`DROP TABLE IF EXISTS "UpstreamBlockedWebsite"`);
+  }
+}
+
+async function switchedOn(slug: string) {
+  const category = (await categoryBySlug(slug))!;
+  return (await prisma().upstreamDomain.findMany({ where: { categoryId: category.id, blocked: true }, orderBy: { domain: "asc" } })).map((row) => [row.domain, row.source]);
+}
+
 describe("moving websites to block onto the category's domains", () => {
   beforeEach(async () => {
     await resetDatabase();
   });
 
   it("switches on what the separate list blocked, and Peacock for a household that never had it", async () => {
-    await ensureUpstreamCategories();
-    const video = (await categoryBySlug("video"))!;
-    const social = (await categoryBySlug("social"))!;
-    // The schema as it was: the separate list, no switch.
-    await prisma().$executeRawUnsafe(`ALTER TABLE "UpstreamDomain" DROP COLUMN "blocked"`);
-    try {
-      await runMigration("20261204010000_upstream_blocked_websites");
-      const website = (categoryId: string, domain: string, removed = false) =>
-        prisma().$executeRawUnsafe(
-          `INSERT INTO "UpstreamBlockedWebsite" ("id", "categoryId", "domain", "source", "removedAt", "updatedAt") VALUES ($1, $2, $3, 'user', $4, now())`,
-          `${categoryId}-${domain}`,
-          categoryId,
-          domain,
-          removed ? new Date() : null,
-        );
+    await migrateFromSeparateList(async (website) => {
       // Social listed a website of its own and one it took out; Video never had the list.
+      const social = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "social" }, select: { id: true } });
       await website(social.id, "social.example.com");
       await website(social.id, "gone.example.com", true);
-
-      await runMigration("20261204030000_upstream_domain_block");
-    } finally {
-      await prisma().$executeRawUnsafe(`ALTER TABLE "UpstreamDomain" ADD COLUMN IF NOT EXISTS "blocked" BOOLEAN NOT NULL DEFAULT false`);
-      await prisma().$executeRawUnsafe(`DROP TABLE IF EXISTS "UpstreamBlockedWebsite"`);
-    }
-
-    const on = async (categoryId: string) =>
-      (await prisma().upstreamDomain.findMany({ where: { categoryId, blocked: true }, orderBy: { domain: "asc" } })).map((row) => [row.domain, row.source]);
-    expect(await on(video.id)).toEqual([["peacocktv.com", "seed"]]);
-    expect(await on(social.id)).toEqual([["social.example.com", "user"]]);
+    });
+    expect(await switchedOn("video")).toEqual([["peacocktv.com", "seed"]]);
+    expect(await switchedOn("social")).toEqual([["social.example.com", "user"]]);
     expect(await prisma().upstreamDomain.count({ where: { domain: "gone.example.com" } })).toBe(0);
+  });
+
+  it("keeps Peacock off for a household that took it out of the separate list", async () => {
+    await migrateFromSeparateList(async (website) => {
+      const video = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" }, select: { id: true } });
+      await website(video.id, "peacocktv.com", true);
+    });
+    expect(await switchedOn("video")).toEqual([]);
   });
 });
