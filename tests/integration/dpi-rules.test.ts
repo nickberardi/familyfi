@@ -88,7 +88,7 @@ describe("Phase 2 DPI rules", () => {
     }
   });
 
-  it("reads the whole catalog from the gateway once, and a filtered search every time", async () => {
+  it("reads the whole catalog from the gateway once, and searches it without asking again", async () => {
     const auth = await signedIn();
     await prisma().household.update({
       where: { id: "default" },
@@ -106,7 +106,33 @@ describe("Phase 2 DPI rules", () => {
 
     await listApplications(request("/api/v1/dpi/applications?filter=Fixture", { auth }));
     await listApplications(request("/api/v1/dpi/applications?filter=Fixture", { auth }));
-    expect(reads()).toBe(3);
+    expect(reads()).toBe(1);
+  });
+
+  // #555: the gateway's filter takes an expression and refuses a bare word, so a search never sends one.
+  it("finds a search's matches in any case, and never hands the gateway the search", async () => {
+    const auth = await signedIn();
+    await prisma().household.update({
+      where: { id: "default" },
+      data: { unifiKeyCiphertext: Buffer.from("x"), unifiKeyIv: Buffer.from("y"), unifiKeyAuthTag: Buffer.from("z") },
+    });
+    process.env.FAMILYFI_MODE = "dev";
+    const gateway = getSharedDevMockClient();
+    await expect(gateway.listDpiApplications("You")).rejects.toMatchObject({ status: 400 });
+
+    for (const [list, path, key] of [
+      [listApplications, "/api/v1/dpi/applications", "applications"],
+      [listCategories, "/api/v1/dpi/categories", "categories"],
+    ] as const) {
+      const all = ((await (await list(request(path, { auth }))).json()) as Record<string, { id: number; name: string }[]>)[key];
+      const name = all[0].name;
+      const search = name.slice(1, 4).toUpperCase();
+      const found = await list(request(`${path}?filter=${encodeURIComponent(` ${search} `)}`, { auth }));
+      expect(found.status).toBe(200);
+      const items = ((await found.json()) as Record<string, { id: number; name: string }[]>)[key];
+      expect(items.map((item) => item.name)).toContain(name);
+      expect(items.every((item) => item.name.toLowerCase().includes(search.toLowerCase()) || String(item.id).includes(search.toLowerCase()))).toBe(true);
+    }
   });
 
   it("passes on a gateway failure that is not its configuration, for the guard to answer", async () => {
