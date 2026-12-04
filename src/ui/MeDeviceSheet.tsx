@@ -326,6 +326,7 @@ export function MeDeviceSheet({
                         role="radio"
                         aria-checked={selected}
                         aria-label={`${name}, ${state}`}
+                        aria-disabled={saving}
                         disabled={saving}
                         onPress={() => setPicked(device.mac)}
                         style={({ pressed }) => [
