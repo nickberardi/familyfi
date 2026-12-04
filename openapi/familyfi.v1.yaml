@@ -3,7 +3,8 @@ info:
   title: FamilyFi API
   version: 2.3.0
   # The oldest app API version this server still serves: raised to `version` when a change breaks
-  # old apps (oasdiff `breaking`). GET /api/v1/health?clientType=app reports it as `minApiVersion`.
+  # old apps (oasdiff `breaking`). GET /api/v1/health?clientType=app reports it as `minApiVersion` (and,
+  # until 2.5.0, to anyone as `minAppApiVersion`).
   x-min-app: 2.0.0
   # 1.4.0 until 2.3.0 for app 1.4 paired before a server's upgrade (familyfi#454); 2.0.0 from 2.3.0, as
   # x-min-app-by promised and tests/unit/api-deprecations.test.ts holds.
@@ -14,7 +15,7 @@ info:
   x-min-server: 2.0.0
   # The oldest watch app API version this server still serves. The watches read only a few routes,
   # so this is set by hand until CI can tell which changes reach them. GET /api/v1/health reports it
-  # as `minApiVersion` to `?clientType=app-watch`.
+  # as `minApiVersion` to `?clientType=app-watch` (and, until 2.5.0, to anyone as `minWatchApiVersion`).
   x-min-app-watch: 0.30.0
   # The oldest FamilyFi Me API version this server still serves. Set by hand, like x-min-app-watch.
   # GET /api/v1/health?clientType=me reports it as `minApiVersion`.
@@ -3671,13 +3672,30 @@ components:
             This document's `info.version`: the API contract the server speaks. A client compares it
             with the oldest server it can read. A server from before 0.41.0 omits it; compare `version`
             instead.
+        minAppApiVersion:
+          type: string
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: |
+            Deprecated, and removed in 2.5.0: send `?clientType=` and read `minApiVersion`. The oldest
+            client API version this server still serves (`info.x-min-app`). A client whose API version is
+            older must ask to be updated instead of reading the household. Apps 2.0 to 2.2 ask `/health`
+            without `?clientType=` and read only this, so it stays until they no longer need telling to update.
+        minWatchApiVersion:
+          type: string
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: |
+            Deprecated, and removed in 2.5.0: send `?clientType=app-watch` and read `minApiVersion`. The
+            oldest watch app API version this server still serves (`info.x-min-app-watch`). A watch app
+            whose API version is older must ask to be updated once a read it needs fails. Watches up to
+            2.2 read only this.
         minApiVersion:
           type: string
           description: |
             Only with `?clientType=`: the oldest API version this server serves that client type. A client
             whose API version is older must ask to be updated. Absent for a client type the server does
-            not know. Servers before 2.0.0 sent none; they sent `minAppApiVersion` and `minWatchApiVersion`
-            (removed in 2.3.0), which a client may still read from them.
+            not know, and from servers before 2.0.0; read `minAppApiVersion` or `minWatchApiVersion` then.
         revision:
           type: integer
           minimum: 0

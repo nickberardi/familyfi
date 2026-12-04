@@ -26331,6 +26331,48 @@
       }
     },
     {
+      "fn": "apiCompatibility",
+      "name": "watch app older than its own floor, named with ?clientType",
+      "input": {
+        "health": {
+          "version": "2.3.0",
+          "apiVersion": "2.3.0",
+          "minAppApiVersion": "2.0.0",
+          "minWatchApiVersion": "0.30.0",
+          "minApiVersion": "2.3.0"
+        },
+        "client": {
+          "apiVersion": "2.2.0",
+          "minServerApi": "2.0.0",
+          "watch": true
+        }
+      },
+      "expected": {
+        "status": "update_app",
+        "appApiVersion": "2.2.0",
+        "serverApiVersion": "2.3.0"
+      }
+    },
+    {
+      "fn": "apiCompatibility",
+      "name": "app served by its own floor though the old fields say otherwise",
+      "input": {
+        "health": {
+          "version": "2.3.0",
+          "apiVersion": "2.3.0",
+          "minAppApiVersion": "2.3.0",
+          "minApiVersion": "2.0.0"
+        },
+        "client": {
+          "apiVersion": "2.2.0",
+          "minServerApi": "2.0.0"
+        }
+      },
+      "expected": {
+        "status": "ok"
+      }
+    },
+    {
       "fn": "blockSwitch",
       "name": "a category rule blocking now",
       "input": {
