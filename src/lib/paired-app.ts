@@ -96,7 +96,12 @@ export function meDeviceChoices(devices: Device[], groupId: string): Device[] {
 
 /** While the sheet reads the FamilyFi Me that Checkup's link names, or when it couldn't. */
 export const ME_CHOOSE_LOAD_COPY = {
+  /** The sheet's title until it knows whose app it is. */
+  title: "Which device is it?",
   loading: "Loading FamilyFi Me…",
+  /** A link for an app that is gone, or another kind of app: Checkup has moved on. */
+  nothing: "There’s nothing to choose for this FamilyFi Me now. Checkup has the latest.",
+  close: "Done",
   failed: "Could not load FamilyFi Me.",
   tryAgain: "Try again",
 } as const;
@@ -108,6 +113,7 @@ export function meChooseCopy(paired: string, person: string) {
     body: `FamilyFi Me is set up on ${paired}, but FamilyFi doesn’t know which device on your network it is. Choose it so ${person}’s rules reach it on home Wi-Fi.`,
     inGroup: `In ${person}’s group`,
     noGroup: "In no group",
+    noMatch: "No device here matches this search.",
     notListed: `Not listed? Open FamilyFi Me on ${paired} while it’s on home Wi-Fi, and FamilyFi finds it.`,
     none: `No device in ${person}’s group or in no group could be ${paired}. Open FamilyFi Me on it while it’s on home Wi-Fi, and FamilyFi finds it.`,
     /** The button: the device chosen is in the child's group already, or goes into it. */

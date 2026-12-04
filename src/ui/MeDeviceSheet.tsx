@@ -1,23 +1,48 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
-import { apiErrorNotice, type ApiRequest, type ErrorNotice } from "@/lib/api-client";
+import {
+  apiErrorNotice,
+  type ApiRequest,
+  type ErrorNotice,
+} from "@/lib/api-client";
 import { deviceName } from "@/lib/device-assign";
+import { DEVICES_COPY, matchesDeviceSearch } from "@/lib/device-list";
 import { presenceSummary } from "@/lib/device-presence";
 import { choosePairedAppDevice } from "@/lib/device-writes";
 import type { HouseholdStore } from "@/lib/household-store";
-import { ME_CHOOSE_LOAD_COPY, meChooseCopy, meDeviceChoices } from "@/lib/paired-app";
+import {
+  ME_CHOOSE_LOAD_COPY,
+  meChooseCopy,
+  meDeviceChoices,
+} from "@/lib/paired-app";
 import type { Device } from "@/lib/types";
 
 import { Alert } from "./Alert";
 import { DeviceMark } from "./DeviceMark";
 import { DialogFooter, DialogHeader } from "./DialogParts";
-import { ErrorNote } from "./ErrorNote";
 import { PRESS_OPACITY, useUI } from "./UIContext";
 
-type MePhone = { id: string; displayName: string; clientType: string; person?: { id: string; name: string } | null; networkMac?: string | null; revokedAt: string | null };
+type MePhone = {
+  id: string;
+  displayName: string;
+  clientType: string;
+  person?: { id: string; name: string } | null;
+  networkMac?: string | null;
+  revokedAt: string | null;
+};
+
+/** Past this many devices a search sits above the list, as in "Which computer runs FamilyFi?". */
+const SEARCH_FROM = 8;
 
 /** The heading's id, for the web dialog that names itself by it. */
 export const ME_DEVICE_TITLE_ID = "me-device-title";
@@ -61,15 +86,22 @@ export function MeDeviceSheet({
   const [linked, setLinked] = useState<string | null>(null);
   const [loadFailure, setLoadFailure] = useState<ErrorNotice | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState("");
+  // A long list scrolls inside the sheet, so the question above and the buttons below stay in view.
+  const { height } = useWindowDimensions();
+  const listHeight = Math.min(360, height * 0.45);
 
   useEffect(() => {
     let live = true;
-    request<{ device: MePhone }>(`/api/v1/paired/devices/${encodeURIComponent(pairedId)}`)
+    request<{ device: MePhone }>(
+      `/api/v1/paired/devices/${encodeURIComponent(pairedId)}`,
+    )
       .then(({ device }) => {
         if (live) setPhone(device);
       })
       .catch((caught: unknown) => {
-        if (live) setLoadFailure(apiErrorNotice(caught, ME_CHOOSE_LOAD_COPY.failed));
+        if (live)
+          setLoadFailure(apiErrorNotice(caught, ME_CHOOSE_LOAD_COPY.failed));
       });
     return () => {
       live = false;
@@ -77,13 +109,23 @@ export function MeDeviceSheet({
   }, [request, pairedId, attempt]);
 
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
-  const closeOnly = (label = "Cancel") => <DialogFooter cancelLabel={label} onCancel={onClose} cancelTestID="me-device-close" actions={[]} />;
+  const closeOnly = (label = "Cancel") => (
+    <DialogFooter
+      cancelLabel={label}
+      onCancel={onClose}
+      cancelTestID="me-device-close"
+      actions={[]}
+    />
+  );
 
   // The link was followed, so the sheet says it is reading the app, or why it couldn't.
   if (!phone) {
     return (
       <View testID="me-device-sheet">
-        <DialogHeader title={ME_CHOOSE_LOAD_COPY.loading.replace("…", "")} titleId={ME_DEVICE_TITLE_ID} />
+        <DialogHeader
+          title={ME_CHOOSE_LOAD_COPY.title}
+          titleId={ME_DEVICE_TITLE_ID}
+        />
         <View style={styles.content}>
           {loadFailure ? (
             <Alert
@@ -102,7 +144,11 @@ export function MeDeviceSheet({
               {loadFailure.text}
             </Alert>
           ) : (
-            <Text role="status" style={[text, { color: ui.color("muted") }]} testID="me-device-loading">
+            <Text
+              role="status"
+              style={[text, { color: ui.color("muted") }]}
+              testID="me-device-loading"
+            >
               {ME_CHOOSE_LOAD_COPY.loading}
             </Text>
           )}
@@ -113,15 +159,40 @@ export function MeDeviceSheet({
   }
 
   const person = phone.person;
-  // Nothing to choose for another kind of app, or one revoked: the sheet closes itself.
+  // Nothing to choose for another kind of app, or one revoked: Checkup has moved on, and the sheet says so.
   // Chosen here, or matched already (FamilyFi saw it, or the list reloaded after choosing) and in the child's group: say so.
   // One matched in another group is Checkup's other finding: nothing to choose here. One whose device
   // FamilyFi has since forgotten is chosen again.
   const matched = person
-    ? ((phone.networkMac ? devices.find((device) => device.mac === phone.networkMac) : undefined) ?? devices.find((device) => device.pairedApp?.id === pairedId))
+    ? ((phone.networkMac
+        ? devices.find((device) => device.mac === phone.networkMac)
+        : undefined) ??
+      devices.find((device) => device.pairedApp?.id === pairedId))
     : undefined;
-  const nothingToChoose = !person || phone.clientType !== "me" || Boolean(phone.revokedAt) || (!linked && matched && matched.groupId !== person.id);
-  if (nothingToChoose || !person) return <ClosesItself onClose={onClose} />;
+  const nothingToChoose =
+    !person ||
+    phone.clientType !== "me" ||
+    Boolean(phone.revokedAt) ||
+    (!linked && matched && matched.groupId !== person.id);
+  if (nothingToChoose || !person) {
+    return (
+      <View testID="me-device-sheet">
+        <DialogHeader
+          title={ME_CHOOSE_LOAD_COPY.title}
+          titleId={ME_DEVICE_TITLE_ID}
+        />
+        <View style={styles.content}>
+          <Text
+            style={[text, { color: ui.color("ink-2") }]}
+            testID="me-device-nothing"
+          >
+            {ME_CHOOSE_LOAD_COPY.nothing}
+          </Text>
+        </View>
+        {closeOnly(ME_CHOOSE_LOAD_COPY.close)}
+      </View>
+    );
+  }
   const copy = meChooseCopy(phone.displayName, person.name);
 
   const done = linked ?? (matched ? deviceName(matched) : null);
@@ -140,11 +211,29 @@ export function MeDeviceSheet({
   }
 
   const choices = meDeviceChoices(devices, person.id);
-  const value = choices.some((device) => device.mac === picked) ? picked : (choices[0]?.mac ?? "");
-  const chosen = choices.find((device) => device.mac === value);
+  // Nothing is chosen until the parent taps a row: the first one may be off, or someone else's.
+  const chosen = choices.find((device) => device.mac === picked);
+  const value = chosen?.mac ?? "";
+  // The chosen one stays listed whatever the search.
+  const shown = choices.filter(
+    (device) => device.mac === value || matchesDeviceSearch(device, query),
+  );
+  const nothingFound =
+    query.trim() !== "" &&
+    !choices.some(
+      (device) => device.mac !== value && matchesDeviceSearch(device, query),
+    );
   const sections = [
-    { label: copy.inGroup, devices: choices.filter((device) => device.groupId === person.id), testID: "me-device-in-group" },
-    { label: copy.noGroup, devices: choices.filter((device) => !device.groupId), testID: "me-device-no-group" },
+    {
+      label: copy.inGroup,
+      devices: shown.filter((device) => device.groupId === person.id),
+      testID: "me-device-in-group",
+    },
+    {
+      label: copy.noGroup,
+      devices: shown.filter((device) => !device.groupId),
+      testID: "me-device-no-group",
+    },
   ].filter((section) => section.devices.length);
 
   async function save() {
@@ -159,56 +248,137 @@ export function MeDeviceSheet({
     }
     // The device may have moved into the child's group, and Devices marks it; Checkup follows.
     await reload?.();
-    void request("/api/v1/checkup/run", { method: "POST" }).catch(() => undefined);
+    void request("/api/v1/checkup/run", { method: "POST" }).catch(
+      () => undefined,
+    );
     setSaving(false);
     setLinked(deviceName(chosen));
   }
 
   return (
     <View testID="me-device-sheet">
-      <DialogHeader title={copy.title} body={choices.length ? copy.body : undefined} titleId={ME_DEVICE_TITLE_ID} />
+      <DialogHeader
+        title={copy.title}
+        body={choices.length ? copy.body : undefined}
+        titleId={ME_DEVICE_TITLE_ID}
+      />
       <View style={styles.content}>
-        {choices.length ? null : <Text style={[text, { color: ui.color("ink-2") }]}>{copy.none}</Text>}
-        {sections.map((section) => (
-          <View key={section.testID} style={styles.section}>
-            <Text aria-hidden style={[text, styles.label, { color: ui.color("muted") }]}>
-              {section.label}
-            </Text>
-            <View role="radiogroup" aria-label={section.label} style={[styles.list, { borderColor: ui.color("control-line") }]} testID={section.testID}>
-              {section.devices.map((device, index) => {
-                const selected = device.mac === value;
-                const name = deviceName(device);
-                const state = presenceSummary(device, timezone, now);
-                return (
-                  <Pressable
-                    key={device.mac}
-                    role="radio"
-                    aria-checked={selected}
-                    aria-label={`${name}, ${state}`}
-                    disabled={saving}
-                    onPress={() => setPicked(device.mac)}
-                    style={({ pressed }) => [
-                      styles.row,
-                      index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ui.color("hairline") },
-                      selected && { backgroundColor: ui.color("accent-wash") },
-                      pressed && { opacity: PRESS_OPACITY },
-                    ]}
-                    testID={`me-device-option-${device.mac}`}
-                  >
-                    <DeviceMark hostname={device.hostname} />
-                    <View style={styles.rowText}>
-                      <Text style={[text, styles.name, { color: ui.color("ink") }]}>{name}</Text>
-                      <Text style={[text, { color: ui.color("ink-2") }]}>{state}</Text>
-                    </View>
-                    {selected ? <ui.Icon name="check" size={20} color={ui.color("accent")} /> : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ))}
-        {choices.length ? <Text style={[text, { color: ui.color("ink-2") }]}>{copy.notListed}</Text> : null}
-        {failure ? <ErrorNote notice={failure} testID="me-device-error" /> : null}
+        {choices.length ? null : (
+          <Text style={[text, { color: ui.color("ink-2") }]}>{copy.none}</Text>
+        )}
+        {choices.length > SEARCH_FROM ? (
+          <ui.TextField
+            label={DEVICES_COPY.search}
+            placeholder={DEVICES_COPY.search}
+            value={query}
+            onChange={setQuery}
+            search
+            testID="me-device-search"
+          />
+        ) : null}
+        {nothingFound ? (
+          <Text style={[text, { color: ui.color("muted") }]}>
+            {copy.noMatch}
+          </Text>
+        ) : null}
+        {sections.length ? (
+          <ScrollView
+            style={{ maxHeight: listHeight }}
+            contentContainerStyle={styles.sections}
+            nestedScrollEnabled
+            testID="me-device-list"
+          >
+            {sections.map((section) => (
+              <View key={section.testID} style={styles.section}>
+                <Text
+                  aria-hidden
+                  style={[text, styles.label, { color: ui.color("muted") }]}
+                >
+                  {section.label}
+                </Text>
+                <View
+                  role="radiogroup"
+                  aria-label={section.label}
+                  style={[
+                    styles.list,
+                    { borderColor: ui.color("control-line") },
+                  ]}
+                  testID={section.testID}
+                >
+                  {section.devices.map((device, index) => {
+                    const selected = device.mac === value;
+                    const name = deviceName(device);
+                    const state = presenceSummary(device, timezone, now);
+                    return (
+                      <Pressable
+                        key={device.mac}
+                        role="radio"
+                        aria-checked={selected}
+                        aria-label={`${name}, ${state}`}
+                        disabled={saving}
+                        onPress={() => setPicked(device.mac)}
+                        style={({ pressed }) => [
+                          styles.row,
+                          index > 0 && {
+                            borderTopWidth: StyleSheet.hairlineWidth,
+                            borderTopColor: ui.color("hairline"),
+                          },
+                          selected && {
+                            backgroundColor: ui.color("accent-wash"),
+                          },
+                          pressed && { opacity: PRESS_OPACITY },
+                        ]}
+                        testID={`me-device-option-${device.mac}`}
+                      >
+                        <DeviceMark hostname={device.hostname} />
+                        <View style={styles.rowText}>
+                          <Text
+                            style={[
+                              text,
+                              styles.name,
+                              { color: ui.color("ink") },
+                            ]}
+                          >
+                            {name}
+                          </Text>
+                          <Text style={[text, { color: ui.color("ink-2") }]}>
+                            {state}
+                          </Text>
+                        </View>
+                        {selected ? (
+                          <ui.Icon
+                            name="check"
+                            size={20}
+                            color={ui.color("accent")}
+                          />
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+        ) : null}
+        {choices.length ? (
+          <Text style={[text, { color: ui.color("ink-2") }]}>
+            {copy.notListed}
+          </Text>
+        ) : null}
+        {failure ? (
+          <Alert
+            tone="danger"
+            role="alert"
+            action={
+              failure.link
+                ? { label: failure.link.label, href: failure.link.url }
+                : undefined
+            }
+            testID="me-device-error"
+          >
+            {failure.text}
+          </Alert>
+        ) : null}
       </View>
       {choices.length ? (
         <DialogFooter
@@ -217,7 +387,9 @@ export function MeDeviceSheet({
           cancelTestID="me-device-close"
           actions={[
             {
-              label: saving ? copy.saving : copy.save(chosen?.groupId === person.id),
+              label: saving
+                ? copy.saving
+                : copy.save(chosen?.groupId === person.id),
               onPress: () => void save(),
               busy: saving,
               disabled: disabled || saving || !chosen,
@@ -232,21 +404,20 @@ export function MeDeviceSheet({
   );
 }
 
-/** A link for an app there is nothing to choose for: the sheet closes as soon as it shows. */
-function ClosesItself({ onClose }: { onClose: () => void }) {
-  const close = useRef(onClose);
-  useEffect(() => {
-    close.current();
-  }, []);
-  return null;
-}
-
 const styles = StyleSheet.create({
   content: { gap: 12, paddingHorizontal: 18, paddingVertical: 14 },
+  sections: { gap: 12 },
   section: { gap: 6 },
   label: { fontWeight: "600" },
   list: { borderWidth: 1.5, borderRadius: 7, overflow: "hidden" },
-  row: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  row: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
   rowText: { flex: 1, minWidth: 0 },
   name: { fontWeight: "500" },
 });
