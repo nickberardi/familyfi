@@ -361,6 +361,8 @@ test("Checkup's Choose it on Devices asks in a sheet over Devices, offers device
   const group1 = sheet.getByRole("radiogroup", { name: "In Cassie’s group" });
   const kindle = group1.getByRole("radio", { name: /^Cassie's Kindle, Offline/ });
   await expect(kindle).toBeVisible();
+  // Its address is on the row too: two devices can share a name and a state.
+  await expect(kindle).toHaveAccessibleName(/^Cassie's Kindle, Offline.* · \d+\.\d+\.\d+\.\d+$/);
   await expect(sheet.getByRole("radiogroup", { name: "In no group" })).toBeVisible();
   // Nothing is chosen until a row is tapped.
   await expect(sheet.getByRole("button", { name: "Put it in Cassie" })).toBeDisabled();
