@@ -106,3 +106,37 @@ export function openOnTv(secretKey: Uint8Array, sealed: string): string {
   const key = boxKey(x25519.getSharedSecret(secretKey, senderPublic), senderPublic, x25519.getPublicKey(secretKey));
   return new TextDecoder().decode(xchacha20poly1305(key, nonce).decrypt(frame.subarray(33 + NONCE_BYTES)));
 }
+
+/** The lookup service a TV leaves its key with: the one FamilyFi reads it from (`src/server/lookup-address.ts`). */
+export const TV_LOOKUP_URL = "https://tunnel.getfamilyfi.com";
+
+/** What the lookup service hands a TV for its key: the code to show, the token to poll with, and when the code ends. */
+export type TvCode = { code: string; pollToken: string; expiresAt: string };
+
+/** The TV's side failed to reach the lookup service, or it answered something else. */
+export class TvLookupError extends Error {}
+
+type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;
+
+/** Step 1 on the TV: leaves its public key and gets a code to show (`POST /v1/tv`). */
+export async function requestTvCode(fetchImpl: Fetch, publicKey: string, base = TV_LOOKUP_URL): Promise<TvCode> {
+  const response = await fetchImpl(`${base}/v1/tv`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ publicKey }) }).catch(() => null);
+  const body = response?.ok ? ((await response.json().catch(() => null)) as Partial<TvCode> | null) : null;
+  if (typeof body?.code !== "string" || typeof body.pollToken !== "string" || typeof body.expiresAt !== "string") throw new TvLookupError("No code from the lookup service.");
+  return { code: body.code, pollToken: body.pollToken, expiresAt: body.expiresAt };
+}
+
+/**
+ * Step 3 on the TV: asks once whether its sealed pairing code has arrived (`GET /v1/tv/poll`). The
+ * sealed text once it has, `null` while it waits, and `"expired"` once the code is gone (expired, or
+ * already taken), when the TV asks for a new one.
+ */
+export async function pollTvCode(fetchImpl: Fetch, pollToken: string, base = TV_LOOKUP_URL): Promise<string | null | "expired"> {
+  const response = await fetchImpl(`${base}/v1/tv/poll`, { headers: { authorization: `Bearer ${pollToken}` } }).catch(() => null);
+  if (!response) return null;
+  if (response.status === 204) return null;
+  if (response.status === 404 || response.status === 401) return "expired";
+  if (!response.ok) return null;
+  const body = (await response.json().catch(() => null)) as { sealed?: unknown } | null;
+  return typeof body?.sealed === "string" ? body.sealed : null;
+}

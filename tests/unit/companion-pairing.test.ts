@@ -512,6 +512,12 @@ describe("a companion session", () => {
     await phone.verify(encodePairingCode({ version: 1, url: LAN.url, code: "cm1.token-1", fingerprint: family.fingerprint, pin: LAN.spkiSha256!, clientType: "me" }));
     await phone.trust();
     expect(phone.getState()).toMatchObject({ status: "signedIn", session: { session: { kind: "person", personId: "g1" } } });
+    // FamilyFi Me on a TV keeps its sign-in for its Things group the same way.
+    const den = household({ claimSession: { username: "device:dev-1", displayName: "Den TV", kind: "person", personId: "t1", expiresAt: "2030-01-01T00:00:00Z" } });
+    const tv = createCompanionSession({ transport: den.transport, storage: memory(), deviceName: () => "Den TV", client: "me-tv" });
+    await tv.verify(encodePairingCode({ version: 1, url: LAN.url, code: "cm1.token-1", fingerprint: den.fingerprint, pin: LAN.spkiSha256!, clientType: "me-tv" }));
+    await tv.trust();
+    expect(tv.getState()).toMatchObject({ status: "signedIn", session: { session: { personId: "t1" } } });
     // The app's session, without a client, refuses the child's code.
     const app = createCompanionSession({ transport: home.transport, storage: memory(), deviceName: () => "A phone" });
     await expect(app.verify(meCode)).rejects.toThrow(PAIRING_CODE_OTHER_CLIENT.app);
