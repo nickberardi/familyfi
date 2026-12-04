@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { DeviceLink } from "@/components/DeviceLink";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { DeviceAssignSelect } from "@/components/DeviceAssign";
 import { deviceName, knownDeviceName } from "@/lib/device-assign";
 import {
@@ -19,6 +19,8 @@ import {
 import { dismissFamilyfiNotice } from "@/lib/device-writes";
 import { FamilyfiComputerDialog } from "@/components/FamilyfiComputerDialog";
 import { PairedAppDialog } from "@/components/PairedAppDialog";
+import { Modal } from "@/components/ui/Modal";
+import { ME_DEVICE_TITLE_ID, MeDeviceSheet } from "@/ui/MeDeviceSheet";
 import { PAIRED_APP_COPY, pairedAppLocked } from "@/lib/paired-app";
 import { PairedAppMark } from "@/ui/PairedAppMark";
 import { Icon } from "@/components/ui/Icon";
@@ -60,7 +62,7 @@ function DevicesBody() {
       window.clearInterval(timer);
     };
   }, []);
-  // Checkup's "Show on Devices" arrives with `?private=1`, its "Choose it on Devices" with `?me=`, and a group with no devices with `?assign=`.
+  // Checkup's "Show on Devices" arrives with `?private=1`, and a group with no devices with `?assign=`.
   const list = useDeviceList({
     devices,
     groups,
@@ -69,8 +71,23 @@ function DevicesBody() {
     mutate: store.mutate,
     reload: store.reload,
     now,
-    params: { assign: searchParams.get("assign"), private: searchParams.get("private"), filter: searchParams.get("filter"), me: searchParams.get("me") },
+    params: { assign: searchParams.get("assign"), private: searchParams.get("private"), filter: searchParams.get("filter") },
   });
+  // Checkup's "Choose it on Devices" arrives with `?me=<paired device>` and opens a sheet over the
+  // list. Closing it drops the parameter, so coming back to Devices doesn't open it again.
+  const router = useRouter();
+  const pathname = usePathname();
+  const choosingMe = searchParams.get("me");
+  const closeMe = () => {
+    const rest = new URLSearchParams(searchParams.toString());
+    rest.delete("me");
+    const query = rest.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+  const getError = () => {
+    const { error: text, errorLink } = store.getState();
+    return text ? { text, ...(errorLink ? { link: errorLink } : {}) } : null;
+  };
   const { rows, filter, setFilter, query, setQuery, privateMacs, selection } = list;
   const tickable = selection.enabled ? rows.filter((device) => !device.runsFamilyFi) : [];
   const ticking = tickable.length > 0;
@@ -109,11 +126,6 @@ function DevicesBody() {
         <DevicesHeader
           list={list}
           disabled={busy}
-          request={request}
-          getError={() => {
-            const { error: text, errorLink } = store.getState();
-            return text ? { text, ...(errorLink ? { link: errorLink } : {}) } : null;
-          }}
           filter={
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex gap-0.5 rounded-lg bg-[var(--ff-field)] p-0.5">
@@ -346,6 +358,23 @@ function DevicesBody() {
       </div>
       {asking ? <FamilyfiComputerDialog device={computer} now={now} onClose={() => setAsking(false)} /> : null}
       {movingDevice ? <PairedAppDialog device={movingDevice} onClose={() => setMoving(null)} /> : null}
+      {choosingMe ? (
+        <Modal labelledBy={ME_DEVICE_TITLE_ID} size="form" onClose={closeMe} testID="me-device-dialog">
+          <MeDeviceSheet
+            key={choosingMe}
+            pairedId={choosingMe}
+            devices={devices}
+            now={now}
+            timezone={household?.timezone ?? "UTC"}
+            request={request}
+            mutate={store.mutate}
+            reload={store.reload}
+            getError={getError}
+            disabled={busy}
+            onClose={closeMe}
+          />
+        </Modal>
+      ) : null}
     </>
   );
 }

@@ -55,7 +55,7 @@ describe("paired apps on Devices", () => {
     expect(list.map((item) => item.mac)).toEqual(["b", "c", "a"]);
   });
 
-  it("offers, from Checkup, the devices on now in the child's group first, then in no group, never another group's", () => {
+  it("offers, from Checkup, the devices in the child's group first, on or off, then in no group, never another group's", () => {
     const list = meDeviceChoices(
       [
         device({ mac: "a", hostname: "Living-Room-TV" }),
@@ -67,9 +67,9 @@ describe("paired apps on Devices", () => {
         device({ mac: "g", hostname: "Server", runsFamilyFi: true }),
       ],
       "g-emma",
-      NOW,
     );
-    expect(list.map((item) => item.mac)).toEqual(["c", "b", "a"]);
+    // Offline devices are offered too: the phone may be away or asleep when the parent chooses it.
+    expect(list.map((item) => item.mac)).toEqual(["c", "f", "b", "a"]);
     // Named as it was paired: it may be a tablet.
     expect(meChooseCopy("Emma’s iPad", "Emma").title).toBe("Which device is Emma’s iPad?");
   });

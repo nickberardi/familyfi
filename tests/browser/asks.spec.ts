@@ -326,7 +326,7 @@ test("Pair FamilyFi Me and its pairing sheet fit a phone", { tag: "@phone" }, as
   }
 });
 
-test("Checkup's Choose it on Devices links FamilyFi Me to the device chosen, and Checkup runs again", { tag: "@desktop" }, async ({ page }) => {
+test("Checkup's Choose it on Devices asks in a sheet over Devices, offers devices that are off, and links FamilyFi Me to the one chosen", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   const group = await cassie(page);
   const phone = { id: "me-unmatched", displayName: "Cassie's iPad", clientType: "me", scope: "me:askOnly", person: { id: group.id, name: group.name }, networkMac: null, revokedAt: null };
@@ -354,20 +354,44 @@ test("Checkup's Choose it on Devices links FamilyFi Me to the device chosen, and
   await page.goto(`/devices?me=${phone.id}`);
   await expect(page.getByTestId("me-device-load-failed")).toContainText("FamilyFi had a problem.");
   await page.getByTestId("me-device-retry").click();
-  const card = page.getByRole("region", { name: "Which device is Cassie's iPad?" });
-  await expect(card).toBeVisible();
-  await expectAccessible(page, "Choosing FamilyFi Me's device", '[data-testid="me-device-choose"]');
-  const select = card.getByLabel("Device on your network");
-  // The seed household has Cassie's iPad on now and in Cassie's group, so it is offered first.
-  await expect(select).toHaveCount(1);
-  const mac = await select.inputValue();
+  const sheet = page.getByRole("dialog", { name: "Which device is Cassie's iPad?" });
+  await expect(sheet).toBeVisible();
+  await expectAccessible(page, "Choosing FamilyFi Me's device", '[data-testid="me-device-dialog"]');
+  // The seed household has Cassie's Kindle off and in Cassie's group: it is offered, saying when it was last seen.
+  const group1 = sheet.getByRole("radiogroup", { name: "In Cassie’s group" });
+  const kindle = group1.getByRole("radio", { name: /^Cassie's Kindle, Offline/ });
+  await expect(kindle).toBeVisible();
+  await expect(sheet.getByRole("radiogroup", { name: "In no group" })).toBeVisible();
   await shot(page, "me-device-choose");
-  await card.getByRole("button", { name: "This is Cassie's iPad" }).click();
+  await kindle.click();
+  await expect(kindle).toHaveAttribute("aria-checked", "true");
+  const mac = (await kindle.getAttribute("data-testid"))!.replace("me-device-option-", "");
+  await sheet.getByRole("button", { name: "This is Cassie's iPad" }).click();
   await expect(page.getByTestId("me-device-linked")).toContainText("in Cassie’s group now");
-  await expect(card).toHaveCount(0);
   expect(chosen).toEqual([{ networkMac: mac }]);
   await expect.poll(() => checkupRan).toBe(true);
   await shot(page, "me-device-linked");
+  // Done closes the sheet and drops the link, so Devices doesn't ask again when it is opened later.
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/devices$/);
+  await page.goto("/checkup");
+  await page.goto("/devices");
+  await expect(page.getByTestId("me-device-dialog")).toHaveCount(0);
+});
+
+test("Choose it on Devices closes on Cancel and doesn't come back", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  const group = await cassie(page);
+  const phone = { id: "me-cancel", displayName: "Cassie's iPad", clientType: "me", scope: "me:askOnly", person: { id: group.id, name: group.name }, networkMac: null, revokedAt: null };
+  await page.route(`**/api/v1/paired/devices/${phone.id}`, (route) => route.fulfill({ json: { device: phone } }));
+  await page.goto(`/devices?me=${phone.id}&filter=loose`);
+  const sheet = page.getByRole("dialog", { name: "Which device is Cassie's iPad?" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet).toHaveCount(0);
+  // Only the sheet's own parameter goes.
+  await expect(page).toHaveURL(/\/devices\?filter=loose$/);
 });
 
 test("Choose it on Devices still offers a choice when FamilyFi Me's device was forgotten", { tag: "@desktop" }, async ({ page }) => {
@@ -377,7 +401,7 @@ test("Choose it on Devices still offers a choice when FamilyFi Me's device was f
   const phone = { id: "me-forgotten", displayName: "Cassie's iPad", clientType: "me", scope: "me:askOnly", person: { id: group.id, name: group.name }, networkMac: "02:00:00:00:99:99", networkMacSource: "seen", revokedAt: null };
   await page.route(`**/api/v1/paired/devices/${phone.id}`, (route) => route.fulfill({ json: { device: phone } }));
   await page.goto(`/devices?me=${phone.id}`);
-  await expect(page.getByRole("region", { name: "Which device is Cassie's iPad?" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Which device is Cassie's iPad?" }).getByRole("radio").first()).toBeVisible();
 });
 
 test("Choose it on Devices says it's done once FamilyFi matches FamilyFi Me itself", { tag: "@desktop" }, async ({ page }) => {
@@ -398,7 +422,7 @@ test("Choose it on Devices says it's done once FamilyFi matches FamilyFi Me itse
   });
   await page.goto(`/devices?me=${phone.id}`);
   await expect(page.getByTestId("me-device-linked")).toContainText("in Cassie’s group now");
-  await expect(page.getByTestId("me-device-choose")).toHaveCount(0);
+  await expect(page.getByRole("radio")).toHaveCount(0);
 });
 
 test("Pair FamilyFi Me lists only its paired phones and pairs one for a person; Pair Device leaves them out", { tag: "@desktop" }, async ({ page }) => {
