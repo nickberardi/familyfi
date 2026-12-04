@@ -40,8 +40,7 @@ type PublicCategory = {
   monogram: string;
   source: "seed" | "user";
   enabled: boolean;
-  domains: { domain: string; source: "seed" | "user"; removed: boolean }[];
-  blockedWebsites?: { domain: string; source: "seed" | "user"; removed: boolean }[];
+  domains: { domain: string; source: "seed" | "user"; removed: boolean; block?: "gateway" | "on" | "off" }[];
   activeDomainCount: number;
   costNote: string;
   checks: UpstreamCheckRow[];
@@ -159,48 +158,66 @@ describe("upstream categories API", () => {
     expect(await prisma().changeResult.count()).toBe(before);
   });
 
-  describe("Also block (blockedWebsites)", () => {
-    it("lists it only on a category a rule can block, Video starting with peacocktv.com", async () => {
+  describe("Block switch (block, blockedWebsites)", () => {
+    const blocks = (category: PublicCategory) => category.domains.map((row) => [row.domain, row.block]);
+
+    it("is only on a category a rule can block: the gateway's own seeded domains, and Peacock on", async () => {
       const all = await categories();
-      const listed = all.filter((category) => category.blockedWebsites).map((category) => category.slug).sort();
+      const listed = all.filter((category) => category.domains.some((row) => row.block)).map((category) => category.slug).sort();
       expect(listed).toEqual(["gaming", "messaging", "social", "video", "vpn"]);
-      expect((await bySlug("video")).blockedWebsites).toEqual([expect.objectContaining({ domain: "peacocktv.com", source: "seed", removed: false })]);
-      expect((await bySlug("social")).blockedWebsites).toEqual([]);
+      const video = await bySlug("video");
+      expect(video.domains.every((row) => row.block !== undefined)).toBe(true);
+      expect(blocks(video).filter(([, block]) => block !== "gateway")).toEqual([["peacocktv.com", "on"]]);
+      expect((await bySlug("adult")).domains.every((row) => row.block === undefined)).toBe(true);
     });
 
-    it("replaces the list like domains, and every change answers with a change for the gateway", async () => {
+    it("switches a domain the gateway misses on and off, and only a change to what is on answers with a change", async () => {
       const video = await bySlug("video");
-      const added = await patch(video.id, { blockedWebsites: ["peacocktv.com", "https://www.example.com/watch"] });
-      expect(added.status).toBe(200);
-      let body = (await added.json()) as { category: PublicCategory; change?: { changeId: string } };
-      expect(body.category.blockedWebsites!.map((row) => [row.domain, row.source, row.removed])).toEqual([
-        ["peacocktv.com", "seed", false],
-        ["www.example.com", "user", false],
+      const active = video.domains.map((row) => row.domain);
+      // An added domain comes off.
+      let body = (await (await patch(video.id, { domains: [...active, "stream.example.com"] })).json()) as { category: PublicCategory; change?: unknown };
+      expect(blocks(body.category)).toContainEqual(["stream.example.com", "off"]);
+      expect(body.change).toBeUndefined();
+
+      body = (await (await patch(video.id, { blockedWebsites: ["peacocktv.com", "stream.example.com"] })).json()) as typeof body;
+      expect(blocks(body.category).filter(([, block]) => block !== "gateway")).toEqual([
+        ["peacocktv.com", "on"],
+        ["stream.example.com", "on"],
       ]);
-      expect(body.change?.changeId).toEqual(expect.any(String));
+      expect(body.change).toEqual(expect.objectContaining({ changeId: expect.any(String) }));
 
-      // Leaving the seeded one out strikes it; leaving out one the household added deletes it.
-      body = (await (await patch(video.id, { blockedWebsites: [] })).json()) as typeof body;
-      expect(body.category.blockedWebsites!.map((row) => [row.domain, row.removed])).toEqual([["peacocktv.com", true]]);
+      // The same switches again change nothing, so there is nothing for the gateway.
+      expect((await (await patch(video.id, { blockedWebsites: ["stream.example.com", "peacocktv.com"] })).json()).change).toBeUndefined();
+
+      // Removing a domain that is on reaches the gateway too; switching Peacock off sticks after a restart.
+      body = (await (await patch(video.id, { domains: active, blockedWebsites: [] })).json()) as typeof body;
+      expect(body.category.domains.map((row) => row.domain)).not.toContain("stream.example.com");
+      expect(blocks(body.category)).toContainEqual(["peacocktv.com", "off"]);
       expect(body.change).toBeDefined();
-
-      // A removed seeded website stays removed after the next start.
       await ensureUpstreamCategories();
-      expect((await bySlug("video")).blockedWebsites!.map((row) => [row.domain, row.removed])).toEqual([["peacocktv.com", true]]);
+      expect(blocks(await bySlug("video"))).toContainEqual(["peacocktv.com", "off"]);
+    });
 
-      // The same list again changes nothing, so there is nothing for the gateway.
-      expect((await (await patch(video.id, { blockedWebsites: [] })).json()).change).toBeUndefined();
+    it("refuses a domain the gateway's category already has, or one the category doesn't list", async () => {
+      const video = await bySlug("video");
+      const gateway = video.domains.find((row) => row.block === "gateway")!.domain;
+      let response = await patch(video.id, { blockedWebsites: [gateway] });
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toMatchObject({ code: "invalid_domain", message: `Your gateway’s Video category already blocks ${gateway}.` });
+      response = await patch(video.id, { blockedWebsites: ["example.com"] });
+      expect(response.status).toBe(400);
+      expect((await response.json()).error.message).toBe("Add example.com to Video before blocking it.");
+      // Nothing was written.
+      expect(blocks(await bySlug("video"))).toContainEqual(["peacocktv.com", "on"]);
     });
 
     it("refuses it on a category no rule can block", async () => {
       const adult = await bySlug("adult");
-      expect(adult.blockedWebsites).toBeUndefined();
-      const response = await patch(adult.id, { blockedWebsites: ["example.com"] });
+      const response = await patch(adult.id, { blockedWebsites: [adult.domains[0]!.domain] });
       expect(response.status).toBe(409);
       expect((await response.json()).error.code).toBe("category_not_blockable");
       const custom = ((await (await createCategory({ label: "Video clips" })).json()) as { category: PublicCategory }).category;
-      expect(custom.blockedWebsites).toBeUndefined();
-      expect((await patch(custom.id, { blockedWebsites: ["example.com"] })).status).toBe(409);
+      expect((await patch(custom.id, { blockedWebsites: [] })).status).toBe(409);
     });
   });
 

@@ -1,7 +1,7 @@
 import { UpstreamSource, type Prisma } from "@prisma/client";
 import {
   UPSTREAM_CATEGORY_DOMAINS,
-  UPSTREAM_SEED_BLOCKED_WEBSITES,
+  UPSTREAM_GATEWAY_MISSES,
   UPSTREAM_SEED_CATEGORIES,
   type UpstreamSeedCategory,
 } from "@/lib/upstream-domains";
@@ -19,9 +19,9 @@ import { withUpstreamLock } from "./upstream/transaction";
  *
  * - A missing seed category is created; its label and monogram then follow the seed
  *   on every boot, so renaming a category in a release reaches existing households.
- * - The same holds for the websites a category's rules block too (`UPSTREAM_SEED_BLOCKED_WEBSITES`).
  * - A missing seed domain is inserted active. **This is how an upgrade delivers new
- *   domains.**
+ *   domains.** One the gateway's category misses (`UPSTREAM_GATEWAY_MISSES`) is inserted with
+ *   its Block switch on; after that the household's switch decides.
  * - A seed domain the household removed keeps its `removedAt`. Re-adding it here
  *   would silently undo a deliberate edit on the next restart.
  * - A seed domain that has since left the shipped seed is left alone rather than
@@ -30,8 +30,8 @@ import { withUpstreamLock } from "./upstream/transaction";
  *   Its id, label, source, domains and checks stay attached and unchanged.
  *
  * Deliberately does not call `enqueueChange`: a `ChangeResult` would sit `pending` forever
- * while UniFi is unconfigured (`reconciliation.ts` bails before settling anything). The samples
- * never produce a UniFi policy; a seeded blocked website reaches the gateway on the next sync pass.
+ * while UniFi is unconfigured (`reconciliation.ts` bails before settling anything). A seeded
+ * domain with its Block switch on reaches the gateway on the next sync pass.
  */
 export async function ensureUpstreamCategories(): Promise<void> {
   for (const seed of UPSTREAM_SEED_CATEGORIES) {
@@ -75,15 +75,6 @@ async function ensureSeedCategory(seed: UpstreamSeedCategory): Promise<void> {
       select: { id: true },
     });
 
-    const blocked = UPSTREAM_SEED_BLOCKED_WEBSITES[seed.slug] ?? [];
-    if (blocked.length > 0) {
-      // Like the samples: a seeded website the household removed keeps its removal.
-      await tx.upstreamBlockedWebsite.createMany({
-        data: blocked.map((domain) => ({ categoryId: category.id, domain, source: UpstreamSource.seed })),
-        skipDuplicates: true,
-      });
-    }
-
     const seeded = UPSTREAM_CATEGORY_DOMAINS[seed.slug];
     if (seeded.length === 0) return;
 
@@ -100,6 +91,7 @@ async function ensureSeedCategory(seed: UpstreamSeedCategory): Promise<void> {
         categoryId: category.id,
         domain,
         source: UpstreamSource.seed,
+        blocked: (UPSTREAM_GATEWAY_MISSES[seed.slug] ?? []).includes(domain),
       })),
       // A concurrent boot may have inserted the same row between the read and the write.
       skipDuplicates: true,

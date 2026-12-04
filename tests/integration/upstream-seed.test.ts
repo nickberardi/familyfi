@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { UpstreamSource } from "@prisma/client";
 import { UPSTREAM_CATEGORY_DOMAINS, UPSTREAM_SEED_CATEGORIES } from "@/lib/upstream-domains";
 import { prisma } from "@/server/db";
@@ -168,5 +170,50 @@ describe("upstream seed reconcile", () => {
     expect(await prisma().upstreamCategory.findUnique({ where: { id: custom.id } })).toMatchObject({
       slug: "video-custom-2", label: "My video list", source: "user", enabled: false,
     });
+  });
+});
+
+/** Runs a migration's statements against this database, as `prisma migrate` would. */
+async function runMigration(name: string) {
+  const sql = readFileSync(path.join(__dirname, `../../prisma/migrations/${name}/migration.sql`), "utf8");
+  for (const statement of sql.split(/;\s*$/m).map((part) => part.replace(/^--.*$/gm, "").trim()).filter(Boolean)) await prisma().$executeRawUnsafe(statement);
+}
+
+describe("moving websites to block onto the category's domains", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+  });
+
+  it("switches on what the separate list blocked, and Peacock for a household that never had it", async () => {
+    await ensureUpstreamCategories();
+    const video = (await categoryBySlug("video"))!;
+    const social = (await categoryBySlug("social"))!;
+    // The schema as it was: the separate list, no switch.
+    await prisma().$executeRawUnsafe(`ALTER TABLE "UpstreamDomain" DROP COLUMN "blocked"`);
+    try {
+      await runMigration("20261204010000_upstream_blocked_websites");
+      const website = (categoryId: string, domain: string, removed = false) =>
+        prisma().$executeRawUnsafe(
+          `INSERT INTO "UpstreamBlockedWebsite" ("id", "categoryId", "domain", "source", "removedAt", "updatedAt") VALUES ($1, $2, $3, 'user', $4, now())`,
+          `${categoryId}-${domain}`,
+          categoryId,
+          domain,
+          removed ? new Date() : null,
+        );
+      // Social listed a website of its own and one it took out; Video never had the list.
+      await website(social.id, "social.example.com");
+      await website(social.id, "gone.example.com", true);
+
+      await runMigration("20261204030000_upstream_domain_block");
+    } finally {
+      await prisma().$executeRawUnsafe(`ALTER TABLE "UpstreamDomain" ADD COLUMN IF NOT EXISTS "blocked" BOOLEAN NOT NULL DEFAULT false`);
+      await prisma().$executeRawUnsafe(`DROP TABLE IF EXISTS "UpstreamBlockedWebsite"`);
+    }
+
+    const on = async (categoryId: string) =>
+      (await prisma().upstreamDomain.findMany({ where: { categoryId, blocked: true }, orderBy: { domain: "asc" } })).map((row) => [row.domain, row.source]);
+    expect(await on(video.id)).toEqual([["peacocktv.com", "seed"]]);
+    expect(await on(social.id)).toEqual([["social.example.com", "user"]]);
+    expect(await prisma().upstreamDomain.count({ where: { domain: "gone.example.com" } })).toBe(0);
   });
 });

@@ -30,7 +30,7 @@ import { blockButtonCandidate } from "./groups";
 import { assertManagedNetworkIds, ensureCountriesRule, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
 import { customSlugFor } from "./upstream-seed";
-import { categoryBlocksWebsites } from "./upstream-categories";
+import { categoryBlocksWebsites, domainBlock } from "./upstream-categories";
 import { prisma } from "./db";
 import { lockedPairedDevices, restoreLockedPairedDevices } from "./paired-network";
 import { enqueueChange } from "./changes";
@@ -193,9 +193,15 @@ const Config = z
         monogram: z.string(),
         source: z.enum(UpstreamSource),
         enabled: z.boolean(),
-        domains: z.array(z.object({ domain: z.string().min(1), source: z.enum(UpstreamSource), removed: z.boolean() })),
-        /** Websites a rule blocking the category blocks too; absent from exports made before the list. */
-        blockedWebsites: z.array(z.object({ domain: z.string().min(1), source: z.enum(UpstreamSource), removed: z.boolean() })).optional(),
+        domains: z.array(
+          z.object({
+            domain: z.string().min(1),
+            source: z.enum(UpstreamSource),
+            removed: z.boolean(),
+            /** Its Block switch, on a category a rule can block; absent from exports made before the switch. */
+            blocked: z.boolean().optional(),
+          }),
+        ),
       }),
     ),
     endpoints: z.array(
@@ -290,7 +296,7 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       orderBy: { createdAt: "asc" },
     }),
     db.upstreamCategory.findMany({
-      include: { domains: { orderBy: { domain: "asc" } }, blockedWebsites: { orderBy: { domain: "asc" } } },
+      include: { domains: { orderBy: { domain: "asc" } } },
       orderBy: { slug: "asc" },
     }),
     db.connectionEndpoint.findMany({ orderBy: [{ priority: "asc" }, { url: "asc" }] }),
@@ -375,11 +381,13 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       monogram: category.monogram,
       source: category.source,
       enabled: category.enabled,
-      domains: category.domains.map((domain) => ({ domain: domain.domain, source: domain.source, removed: domain.removedAt !== null })),
-      // A blockable category always carries its list, even empty, so an import puts an empty one back.
-      ...(categoryBlocksWebsites(category)
-        ? { blockedWebsites: category.blockedWebsites.map((website) => ({ domain: website.domain, source: website.source, removed: website.removedAt !== null })) }
-        : {}),
+      domains: category.domains.map((domain) => ({
+        domain: domain.domain,
+        source: domain.source,
+        removed: domain.removedAt !== null,
+        // Every switch goes, off included, so an import puts each back as it was.
+        ...(categoryBlocksWebsites(category) && domainBlock(category, domain) !== "gateway" ? { blocked: domain.blocked } : {}),
+      })),
     })),
     // The home route is this install's own, with this install's certificate: it never moves to another.
     endpoints: endpoints.filter((endpoint) => endpoint.id !== household.homeEndpointId).map((endpoint) => ({
@@ -963,32 +971,15 @@ async function importCategories(tx: Prisma.TransactionClient, categories: Househ
         // A seeded domain this release no longer ships is not brought back.
         await tx.upstreamDomain.updateMany({
           where: { categoryId: row.id, domain: domain.domain, source: UpstreamSource.seed },
-          data: { removedAt: domain.removed ? now : null },
+          // An export from before the Block switch leaves a seeded domain's as it is.
+          data: { removedAt: domain.removed ? now : null, ...(domain.blocked !== undefined ? { blocked: domain.blocked } : {}) },
         });
       } else if (!domain.removed) {
         await tx.upstreamDomain.upsert({
           where: { categoryId_domain: { categoryId: row.id, domain: domain.domain } },
-          update: { removedAt: null },
-          create: { categoryId: row.id, domain: domain.domain, source: UpstreamSource.user },
+          update: { removedAt: null, blocked: domain.blocked ?? false },
+          create: { categoryId: row.id, domain: domain.domain, source: UpstreamSource.user, blocked: domain.blocked ?? false },
         });
-      }
-    }
-    // An export from before the list leaves the household's as it is.
-    if (category.blockedWebsites) {
-      await tx.upstreamBlockedWebsite.deleteMany({ where: { categoryId: row.id, source: UpstreamSource.user } });
-      for (const website of category.blockedWebsites) {
-        if (website.source === UpstreamSource.seed) {
-          await tx.upstreamBlockedWebsite.updateMany({
-            where: { categoryId: row.id, domain: website.domain, source: UpstreamSource.seed },
-            data: { removedAt: website.removed ? now : null },
-          });
-        } else if (!website.removed) {
-          await tx.upstreamBlockedWebsite.upsert({
-            where: { categoryId_domain: { categoryId: row.id, domain: website.domain } },
-            update: { removedAt: null },
-            create: { categoryId: row.id, domain: website.domain, source: UpstreamSource.user },
-          });
-        }
       }
     }
   }

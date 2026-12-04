@@ -832,9 +832,6 @@ model UpstreamCategory {
   createdAt DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt DateTime         @updatedAt @db.Timestamptz(3)
   domains   UpstreamDomain[]
-  /// Websites a rule blocking this category blocks too, because the gateway's category misses them.
-  /// Only the categories a rule can block (Video, Social, Gaming, VPN, Messaging) use it.
-  blockedWebsites UpstreamBlockedWebsite[]
   checks    UpstreamCheck[]
 
   @@index([source])
@@ -847,22 +844,9 @@ model UpstreamDomain {
   domain     String
   source     UpstreamSource
   removedAt  DateTime? @db.Timestamptz(3)
-  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime         @updatedAt @db.Timestamptz(3)
-
-  @@unique([categoryId, domain])
-  @@index([categoryId])
-}
-
-/// A website a rule blocking the category blocks too. Unlike `UpstreamDomain`, which only checks a
-/// resolver, these reach the gateway; seeded and removed the same way.
-model UpstreamBlockedWebsite {
-  id         String           @id @default(cuid())
-  categoryId String
-  category   UpstreamCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  domain     String
-  source     UpstreamSource
-  removedAt  DateTime? @db.Timestamptz(3)
+  /// Every rule blocking the category blocks this website too, because the gateway's category misses it.
+  /// Only on a category a rule can block, and never on a seeded domain the gateway's category already has.
+  blocked    Boolean          @default(false)
   createdAt  DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt  DateTime         @updatedAt @db.Timestamptz(3)
 

@@ -165,9 +165,10 @@ describe("household export", () => {
       data: { name: "TV video", kind: RuleKind.category, mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: built.things.id } } },
     });
     await prisma().group.update({ where: { id: built.things.id }, data: { blockButtonRuleId: video.id, kidsCanAsk: true } });
-    // Categories' Also block list goes with it: the seeded website struck, one of the household's added.
-    const videoCategory = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" } });
-    await updateUpstreamCategory(videoCategory.id, { blockedWebsites: ["tv.example.com"] });
+    // Categories' Block switches go with it: the seeded Peacock off, one of the household's on.
+    const videoCategory = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" }, include: { domains: true } });
+    const videoDomains = videoCategory.domains.map((row) => row.domain);
+    await updateUpstreamCategory(videoCategory.id, { domains: [...videoDomains, "tv.example.com"], blockedWebsites: ["tv.example.com"] });
     // Phone alerts belong to this install and its phones: never exported, never imported.
     await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true, alertsInstallId: "relay-install-1" } });
     const auth = await recoveryAuth();
@@ -183,21 +184,19 @@ describe("household export", () => {
     expect(before.household.lockDns).toEqual({ enabled: true, scope: "group", groupIds: [built.child.id], networkIds: [], blockPrivateRelay: true });
     expect(before.rules.map((rule) => rule.id)).not.toContain("dns");
     expect(before.groups.find((group) => group.id === built.things.id)?.blockButtonRuleId).toBe(video.id);
-    expect(before.categories.find((category) => category.slug === "video")?.blockedWebsites).toEqual([
-      { domain: "peacocktv.com", source: "seed", removed: true },
-      { domain: "tv.example.com", source: "user", removed: false },
+    const exported = (slug: string) => before.categories.find((category) => category.slug === slug)!.domains;
+    expect(exported("video").filter((row) => "blocked" in row)).toEqual([
+      { domain: "peacocktv.com", source: "seed", removed: false, blocked: false },
+      { domain: "tv.example.com", source: "user", removed: false, blocked: true },
     ]);
-    // An empty list goes too, so an import puts it back empty; a category no rule can block has none.
-    expect(before.categories.find((category) => category.slug === "social")?.blockedWebsites).toEqual([]);
-    expect(before.categories.find((category) => category.slug === "homework")).not.toHaveProperty("blockedWebsites");
+    // A switch the gateway's own domains don't have, and a category no rule can block, carry none.
+    expect(exported("homework").some((row) => "blocked" in row)).toBe(false);
 
     // Undo most of it, as a mistake would, then restore.
     await prisma().rule.deleteMany({ where: { id: { not: "quarantine" } } });
     await prisma().group.deleteMany({ where: { id: { in: [built.child.id, built.things.id] } } });
     await prisma().upstreamCategory.deleteMany({ where: { slug: "homework" } });
-    await updateUpstreamCategory(videoCategory.id, { blockedWebsites: ["peacocktv.com"] });
-    const socialCategory = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "social" } });
-    await updateUpstreamCategory(socialCategory.id, { blockedWebsites: ["social.example.com"] });
+    await updateUpstreamCategory(videoCategory.id, { domains: videoDomains, blockedWebsites: ["peacocktv.com"] });
     await prisma().household.update({ where: { id: "default" }, data: { timezone: "UTC", updateScheduleEnabled: false, alertsRelayEnabled: false, assistantMode: "off" } });
     await prisma().account.create({ data: { username: "stranger", displayName: "Stranger", kind: AccountKind.personal, isAdmin: true } });
 

@@ -1,4 +1,4 @@
-import { UpstreamSource } from "@prisma/client";
+import { UpstreamSource, type UpstreamCategory, type UpstreamDomain } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../db";
 import { MAX_RULE_DOMAINS } from "@/lib/rules";
@@ -6,6 +6,7 @@ import { enqueueChange } from "../changes";
 import { ApiError } from "../http";
 import {
   categoryBlocksWebsites,
+  domainBlock,
   assertCategoryDeletable,
   assertCategoryFound,
   checkIsFresh,
@@ -21,12 +22,12 @@ import { probeCategory, probeEnabledCategories } from "./probe";
 import { withUpstreamLock } from "./transaction";
 
 /**
- * Reporting only, but for one list. A category's `domains` only check a resolver, so nothing that
- * changes them calls `enqueueChange`. Its `blockedWebsites`, on a category a rule can block, reach
- * the gateway through those rules: a save that changes them enqueues a change and answers with it.
+ * Reporting only, but for one switch. A category's `domains` only check a resolver, except those
+ * whose Block switch is on, on a category a rule can block: every rule blocking the category blocks
+ * them too. A save that changes which of them reach the gateway enqueues a change and answers with it.
  */
 
-const WITH_CHILDREN = { domains: true, blockedWebsites: true, checks: true } as const;
+const WITH_CHILDREN = { domains: true, checks: true } as const;
 
 /** What `POST /upstream/categories` may carry. */
 export const UpstreamCategoryCreateBody = z.object({
@@ -42,7 +43,7 @@ export const UpstreamCategoryUpdateBody = z.object({
   monogram: z.string().min(1).max(4).optional(),
   enabled: z.boolean().optional(),
   domains: z.array(z.string()).optional(),
-  /** The whole active list of websites a rule blocking the category blocks too, like `domains`. */
+  /** Every domain whose Block switch is on, the rest off, like `domains` the whole list. */
   blockedWebsites: z.array(z.string()).max(MAX_RULE_DOMAINS).optional(),
 });
 
@@ -136,6 +137,20 @@ export async function updateUpstreamCategory(
     throw refusal(error, "invalid_domain", "Invalid domain.");
   }
 
+  // Every domain switched on must be one of the category's own after this save, and not one the
+  // gateway's category already has; checked before anything is written.
+  if (nextBlocked) {
+    const listed = new Set(nextDomains ?? existing.domains.filter((domain) => domain.removedAt === null).map((domain) => domain.domain));
+    for (const domain of nextBlocked) {
+      const row = existing.domains.find((candidate) => candidate.domain === domain);
+      if (row && domainBlock(existing, row) === "gateway") {
+        throw new ApiError(400, "invalid_domain", `Your gateway’s ${existing.label} category already blocks ${domain}.`);
+      }
+      if (!listed.has(domain)) throw new ApiError(400, "invalid_domain", `Add ${domain} to ${existing.label} before blocking it.`);
+    }
+  }
+  const blockedBefore = blockedDomains(existing);
+
   if (nextDomains) {
     const diff = diffDomains(existing.domains, nextDomains);
     const now = new Date();
@@ -160,20 +175,10 @@ export async function updateUpstreamCategory(
     ]);
   }
 
-  let blockedChanged = false;
   if (nextBlocked) {
-    const diff = diffDomains(existing.blockedWebsites, nextBlocked);
-    blockedChanged = diff.insert.length + diff.restore.length + diff.tombstone.length + diff.delete.length > 0;
-    const now = new Date();
-    const where = (domains: string[]) => ({ categoryId: existing.id, domain: { in: domains } });
     await prisma().$transaction([
-      prisma().upstreamBlockedWebsite.createMany({
-        data: diff.insert.map((domain) => ({ categoryId: existing.id, domain, source: UpstreamSource.user })),
-        skipDuplicates: true,
-      }),
-      prisma().upstreamBlockedWebsite.updateMany({ where: where(diff.restore), data: { removedAt: null } }),
-      prisma().upstreamBlockedWebsite.updateMany({ where: where(diff.tombstone), data: { removedAt: now } }),
-      prisma().upstreamBlockedWebsite.deleteMany({ where: { ...where(diff.delete), source: UpstreamSource.user } }),
+      prisma().upstreamDomain.updateMany({ where: { categoryId: existing.id, removedAt: null, domain: { in: nextBlocked } }, data: { blocked: true } }),
+      prisma().upstreamDomain.updateMany({ where: { categoryId: existing.id, removedAt: null, domain: { notIn: nextBlocked } }, data: { blocked: false } }),
     ]);
   }
 
@@ -190,9 +195,20 @@ export async function updateUpstreamCategory(
       include: WITH_CHILDREN,
     });
   });
-  // Only the websites to block reach the gateway, through the rules that block this category.
-  const change = blockedChanged ? await enqueueChange("category") : undefined;
+  // Only the domains switched on reach the gateway, through the rules that block this category, so
+  // only a save that changes which of them are active and on enqueues a change.
+  const blockedAfter = blockedDomains(category);
+  const change = blockedBefore.join() !== blockedAfter.join() ? await enqueueChange("category") : undefined;
   return { category: publicUpstreamCategory(category), ...(change ? { change } : {}) };
+}
+
+/** The category's active domains whose Block switch is on, sorted; none on a category no rule blocks. */
+function blockedDomains(category: UpstreamCategory & { domains: UpstreamDomain[] }) {
+  if (!categoryBlocksWebsites(category)) return [];
+  return category.domains
+    .filter((domain) => domain.removedAt === null && domainBlock(category, domain) === "on")
+    .map((domain) => domain.domain)
+    .sort();
 }
 
 export async function deleteUpstreamCategory(id: string) {
