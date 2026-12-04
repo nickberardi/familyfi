@@ -305,6 +305,12 @@ jobs:
             const bumped = source.replace(/^(export const API_VERSION: string = ")[^"]+(";)$/m, `$1${process.argv[1]}$2`);
             if (bumped === source) throw new Error(`no API_VERSION to change in ${compat}`);
             fs.writeFileSync(compat, bumped);
+            // MCP_VERSION is the release the MCP server came with (tests/unit/version.test.ts).
+            const mcp = "mcp/familyfi-mcp.mjs";
+            const server = fs.readFileSync(mcp, "utf8");
+            const stamped = server.replace(/^(export const MCP_VERSION = ")[^"]+(";)$/m, `$1${process.argv[1]}$2`);
+            if (stamped === server) throw new Error(`no MCP_VERSION to change in ${mcp}`);
+            fs.writeFileSync(mcp, stamped);
           ' "$tag_version"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
