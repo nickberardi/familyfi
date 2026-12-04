@@ -362,6 +362,8 @@ test("Checkup's Choose it on Devices asks in a sheet over Devices, offers device
   const kindle = group1.getByRole("radio", { name: /^Cassie's Kindle, Offline/ });
   await expect(kindle).toBeVisible();
   await expect(sheet.getByRole("radiogroup", { name: "In no group" })).toBeVisible();
+  // Nothing is chosen until a row is tapped.
+  await expect(sheet.getByRole("button", { name: "Put it in Cassie" })).toBeDisabled();
   await shot(page, "me-device-choose");
   await kindle.click();
   await expect(kindle).toHaveAttribute("aria-checked", "true");
@@ -392,6 +394,19 @@ test("Choose it on Devices closes on Cancel and doesn't come back", { tag: "@des
   await expect(sheet).toHaveCount(0);
   // Only the sheet's own parameter goes.
   await expect(page).toHaveURL(/\/devices\?filter=loose$/);
+});
+
+test("Choose it on Devices says there's nothing to choose for FamilyFi Me that was removed since", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  const group = await cassie(page);
+  const phone = { id: "me-revoked", displayName: "Cassie's iPad", clientType: "me", scope: "me:askOnly", person: { id: group.id, name: group.name }, networkMac: null, revokedAt: "2026-12-04T10:00:00Z" };
+  await page.route(`**/api/v1/paired/devices/${phone.id}`, (route) => route.fulfill({ json: { device: phone } }));
+  await page.goto(`/devices?me=${phone.id}`);
+  const sheet = page.getByRole("dialog", { name: "Which device is it?" });
+  await expect(sheet.getByTestId("me-device-nothing")).toContainText("nothing to choose");
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/devices$/);
 });
 
 test("Choose it on Devices still offers a choice when FamilyFi Me's device was forgotten", { tag: "@desktop" }, async ({ page }) => {
