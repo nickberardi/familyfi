@@ -274,7 +274,7 @@ describe("what the editor shows", () => {
   });
 });
 
-describe("websites entries from Categories' Also block lists", () => {
+describe("websites entries from the domains switched on to Block on Categories", () => {
   const websites = { video: ["peacocktv.com"] };
   it("lists them on the gateway after the category's, and says what they are", () => {
     const video = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null, websites);

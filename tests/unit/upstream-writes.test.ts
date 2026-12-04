@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { formatHhmm } from "@/lib/display";
-import { categoryCheckLine, domainListAfter, probeScheduleWhen, resolverScheduleLine, toggleProbeDay, type UpstreamCheckRow } from "@/lib/upstream";
+import { blockedListAfter, categoryCheckLine, domainListAfter, type UpstreamCategoryRow, probeScheduleWhen, resolverScheduleLine, toggleProbeDay, type UpstreamCheckRow } from "@/lib/upstream";
 import {
   canSaveResolverUrl,
+  categoryWebsitesOf,
   checkCategory,
   clearResolver,
   createCategory,
@@ -113,3 +114,23 @@ describe("category lines", () => {
     expect(domainListAfter(["a.com", "b.com"], { domain: "a.com", removed: false })).toEqual(["b.com"]);
   });
 });
+
+describe("Block switches on a category's domains", () => {
+  const row = (domain: string, block: "gateway" | "on" | "off" | undefined, removed = false) => ({ id: domain, domain, source: "user" as const, removed, block });
+  const video = {
+    slug: "video",
+    source: "seed",
+    domains: [row("netflix.com", "gateway"), row("peacocktv.com", "on"), row("old.example.com", "on", true), row("tv.example.com", "off")],
+  } as unknown as UpstreamCategoryRow;
+
+  it("sends every active domain switched on, with the one toggled", () => {
+    expect(blockedListAfter(video.domains, { domain: "tv.example.com" }, true)).toEqual(["peacocktv.com", "tv.example.com"]);
+    expect(blockedListAfter(video.domains, { domain: "peacocktv.com" }, false)).toEqual([]);
+  });
+
+  it("gives the rule editor each slot's active domains switched on, never the gateway's own or a removed one", () => {
+    const custom = { ...video, slug: "video-custom", source: "user" } as UpstreamCategoryRow;
+    expect(categoryWebsitesOf([video, custom])).toEqual({ video: ["peacocktv.com"] });
+  });
+});
+

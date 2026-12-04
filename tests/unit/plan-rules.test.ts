@@ -248,7 +248,7 @@ describe("rulePolicyWrite", () => {
     });
   });
 
-  it("blocks the websites a category's Also block list names beside it, as one rule", () => {
+  it("blocks the websites a category's domains switched on to Block name beside it, as one rule", () => {
     const streaming = rule({
       id: "streaming",
       name: "Streaming TV",
