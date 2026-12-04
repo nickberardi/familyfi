@@ -322,7 +322,8 @@ export function MeDeviceSheet({
                   {section.devices.map((device, index) => {
                     const selected = device.mac === value;
                     const name = deviceName(device);
-                    const state = presenceSummary(device, timezone, now);
+                    // Its address too, or its MAC without one: two devices can share a name and a state.
+                    const state = `${presenceSummary(device, timezone, now)} · ${device.ip ?? device.mac}`;
                     return (
                       <Pressable
                         key={device.mac}
