@@ -312,7 +312,10 @@ export function MeDeviceSheet({
                   aria-label={section.label}
                   style={[
                     styles.list,
-                    { borderColor: ui.color("control-line") },
+                    {
+                      backgroundColor: ui.color("field-soft"),
+                      borderColor: ui.color("control-line"),
+                    },
                   ]}
                   testID={section.testID}
                 >
@@ -338,7 +341,7 @@ export function MeDeviceSheet({
                           selected && {
                             backgroundColor: ui.color("accent-wash"),
                           },
-                          pressed && { opacity: PRESS_OPACITY },
+                          (pressed || saving) && { opacity: PRESS_OPACITY },
                         ]}
                         testID={`me-device-option-${device.mac}`}
                       >
