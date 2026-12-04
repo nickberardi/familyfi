@@ -919,6 +919,8 @@ export const TV_PAIR_COPY = {
   scanBody:
     "Open FamilyFi Me on the TV and point your camera at the code. You can do this from across the room.",
   typeInstead: "Type the code instead",
+  /** iOS, when the camera is off for FamilyFi: the scan step says so, with Open Settings. */
+  cameraOff: "Camera access is off for FamilyFi. Allow it in Settings, or type the code instead.",
   scanInstead: "Scan the code instead",
   next: "Next",
   confirmTitle: "Pair this TV",
