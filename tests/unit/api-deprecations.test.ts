@@ -33,8 +33,8 @@ const reached = (due: unknown) => compareSemver(version, parseSemver(String(due)
 
 describe("what 2.0 deprecates ends on time", () => {
   it("names the version that removes everything deprecated", () => {
+    // None is left after 2.3.0; anything deprecated later is held to the same promise.
     const deprecated = all.filter(({ node }) => node.deprecated === true);
-    expect(deprecated.length).toBeGreaterThan(0);
     for (const { at, node } of deprecated) {
       expect(parseSemver(String(node["x-removed-in"])), `${at} is deprecated but names no x-removed-in`).not.toBeNull();
     }
@@ -57,11 +57,5 @@ describe("what 2.0 deprecates ends on time", () => {
       if (!reached(by)) continue;
       expect(compareSemver(parseSemver(spec.info["x-min-app"])!, parseSemver(floor)!), `x-min-app must be ${floor} or later from ${by}`).toBeGreaterThanOrEqual(0);
     }
-  });
-
-  it("would fail at 2.3.0 as things stand", () => {
-    const at = parseSemver("2.3.0")!;
-    const overdue = all.filter(({ node }) => ["x-removed-in", "x-required-in"].some((key) => node[key] !== undefined && compareSemver(at, parseSemver(String(node[key]))!) >= 0));
-    expect(overdue.length).toBeGreaterThan(0);
   });
 });

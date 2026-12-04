@@ -4,7 +4,6 @@ import path from "node:path";
 import YAML from "yaml";
 import { CHECKUP_CHECKS } from "@/lib/checkup";
 import { ALERT_KINDS } from "@/lib/alert-kinds";
-import { compareSemver, parseSemver } from "../../scripts/ci/check-openapi-version.mjs";
 
 describe("openapi contract", () => {
   const spec = YAML.parse(
@@ -42,8 +41,6 @@ describe("openapi contract", () => {
     // server really omits belong here. Integration tests check every response against these schemas.
     const sometimesOmitted = [
       "Health.apiVersion", // always sent, but servers before 0.41.0 leave it out: required would raise x-min-server
-      "Health.minAppApiVersion", // likewise
-      "Health.minWatchApiVersion", // likewise
       "Health.minApiVersion", // only with ?clientType= naming a client type this server knows
       "Health.revision", // only when the database answered
       "Health.error", // only when degraded by configuration
@@ -195,12 +192,7 @@ describe("openapi contract", () => {
 
   it("lists every alert kind the server sends, as a list that may grow", () => {
     const schema = spec.components.schemas.AlertKind as { description: string; "x-extensible-enum"?: string[] };
-    // Added in 2.2.1, a patch, so named in the description only; the list takes them at the next
-    // minor version, which must keep 2.0's deprecation promise first.
-    const describedOnly = ["gateway.changed", "checkup.problem", "update.ready", "update.installed", "ask.answered"];
-    const version = parseSemver((spec as unknown as { info: { version: string } }).info.version)!;
-    const listed = compareSemver(version, parseSemver("2.3.0")!) >= 0 ? [...ALERT_KINDS] : ALERT_KINDS.filter((kind) => !describedOnly.includes(kind));
-    expect(schema["x-extensible-enum"]).toEqual(listed);
+    expect(schema["x-extensible-enum"]).toEqual([...ALERT_KINDS]);
     for (const kind of ALERT_KINDS) expect(schema.description, kind).toContain(`\`${kind}\``);
   });
 });
