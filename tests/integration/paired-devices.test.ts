@@ -66,8 +66,9 @@ describe("/paired/devices", () => {
     const { phone, watch, agent } = await household();
     const ids = async (query: string) => (await list(bearer(phone.token), query)).map((device) => device.id).sort();
     // Ignored: the whole list, as with no filter.
+    expect(await ids("?client=watch")).toEqual(expect.arrayContaining([phone.device.id, watch.device.id, agent.device.id]));
     expect(await ids("?client=watch")).toEqual(await ids(""));
-    expect(await ids("")).toEqual(expect.arrayContaining([watch.device.id, agent.device.id]));
+    expect(await ids("")).toEqual(expect.arrayContaining([phone.device.id, watch.device.id, agent.device.id]));
   });
 
   it("lets a phone set up several Watches, each listed under it", async () => {
