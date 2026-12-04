@@ -46,7 +46,10 @@ function fakeMailbox() {
     if (!key) return new Response(null, { status: 404 });
     if ((init?.method ?? "GET") === "GET") return Response.json({ publicKey: key, expiresAt: new Date(Date.now() + 10 * MINUTE).toISOString() });
     if (boxes.has(code)) return new Response(null, { status: 409 });
-    boxes.set(code, (JSON.parse(String(init!.body)) as { sealed: string }).sealed);
+    const { sealed } = JSON.parse(String(init!.body)) as { sealed: string };
+    // The lookup service's own limit (getfamilyfi.com lookup/src/tv.js): a real pairing code fits.
+    if (!/^[A-Za-z0-9_-]{1,4096}$/.test(sealed)) return new Response(null, { status: 400 });
+    boxes.set(code, sealed);
     return new Response(null, { status: 204 });
   }) as typeof fetch;
   return {

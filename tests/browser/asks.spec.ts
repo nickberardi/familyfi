@@ -356,6 +356,7 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
   await sheet.getByLabel("Code on the TV").fill("k7m-2xp");
   await sheet.getByLabel("Name").fill("Den TV");
   await expectAccessible(page, "the Pair a TV sheet", "[role=dialog]");
+  await shot(page, "pair-tv");
   await sheet.getByRole("button", { name: "Pair TV" }).click();
   await expect(sheet.getByTestId("pair-tv-status")).toContainText("Waiting");
   expect(sent).toEqual([expect.objectContaining({ clientType: "me-tv", tvCode: "K7M2XP", displayName: "Den TV" })]);
