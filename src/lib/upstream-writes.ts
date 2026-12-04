@@ -152,7 +152,7 @@ export const CATEGORIES_COPY = {
     removeTitle: (domain: string) => `Remove ${domain}?`,
     removeMessage: (domain: { block?: "gateway" | "on" | "off"; source: "seed" | "user" }, label: string) =>
       domain.block === "on"
-        ? `Rules that block ${label} stop blocking it, and Checkup stops looking it up.`
+        ? `Rules that block ${label} stop blocking it, and Checkup stops looking it up${domain.source === "seed" ? " until you restore it" : ""}.`
         : domain.source === "seed"
           ? "Checkup stops looking it up until you restore it."
           : "Checkup stops looking it up.",
