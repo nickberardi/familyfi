@@ -400,19 +400,21 @@ because a copy exists. Once the new refresh token has been used, the replaced on
 device, signing out, a password change or removing the account ends them together. Removing an
 account also removes the paired devices that act as it.
 
-An app from 2.0 on names its installed version, `appVersion`, when it claims its code and each time
-it refreshes. The tokens it gets then carry that version (base64url JSON
+Every client names its installed version, `appVersion`, when it claims its code and each time it
+refreshes: the apps and FamilyFi Me from 2.0, and the Watches, the app's controls, Home Assistant and
+the MCP server from 2.3.0. The tokens it gets then carry that version (base64url JSON
 `{ "v": 1, "appVersion": "2.1.0", "token": "<random>" }`, `src/server/device-token.ts`), so every
 request it makes names the app that sent it, and the device's `appVersion` in `/paired/devices` records
 the last one it named. An app before 2.0 never names one and keeps getting a bare random token, so a
 bearer with no payload is an app before 2.0. Tokens are still opaque to the device and only their
 hashes are stored: the payload is not a secret, and changing it changes the token, which then matches
 no session. An app that refreshes without naming a version gets bare tokens again, and its device
-keeps the last version it named. A Watch and the app's Siri sign-in take the version of the app that
-set them up and keep it through their own refreshes, which never name one. A version is X.Y (the
+keeps the last version it named. A Watch and the app's Siri sign-in start with the version of the app that
+set them up; from 2.3.0 their own refreshes name theirs, and one built before keeps that first version. A version is X.Y (the
 apps' marketing version) or X.Y.Z; one that can't be read is ignored, never refused, since a refused
-refresh signs the app out. `appVersion` is optional while apps before 2.0 are served; it
-becomes required once they are not.
+refresh signs the app out. `appVersion` stays optional, so a client not yet updated still
+pairs and renews. An assistant FamilyFi claims and renews for itself (at the MCP address over OAuth,
+or behind Cloudflare Access) names none.
 The iPhone invites and claims its reachable Watch in one call (`POST /paired/invites?claim=true`),
 without an administrator: the Watch makes no network call to join, the phone hands it its bearer,
 refresh token and manifest, and the phone is recorded as its parent. The Watch acts as the phone's
@@ -741,7 +743,7 @@ An app and a server on different contract versions can each send something the o
 
 Any of them may rise on purpose and none ever falls or passes `info.version`. `scripts/ci/check-openapi-floors.mjs` (`make test-api-floors`) enforces the rule against the base branch, in CI's first job, `contract`, before the long jobs start. Their first values came from replaying the rule over the document's history: 0.34 and 0.36 broke old apps, and 0.36 added required response fields, so both started at 0.36.0; 2.0.0 removed the older client words and named FamilyFi Me's sign-in for a person, and raised both, and `x-min-me` by hand, to 2.0.0. `x-min-app-watch` started at 0.30.0, set by hand. `x-min-app` then went back to 1.4.0, once, on the operator's decision (familyfi#454): app 1.4 paired before a server's upgrade keeps reading the household, its Watch and its Siri sign-in, and the paired-devices list read 1.4's `?client=` filter again (until 2.3.0). Setting up a new Watch, Siri or phone from 1.4 still needs the 2.0 app.
 
-**Deprecated in 2.0, gone in 2.3.0.** Everything 2.0 kept only for apps before it ended in 2.3.0, on the operator's decision: the paired-devices list's `?client=` filter is gone, and `x-min-app` is 2.0.0 (`info.x-min-app-by`). Health's `minAppApiVersion` and `minWatchApiVersion` stay until 2.5.0, because the apps and watches 2.0 to 2.2 ask `/health` without `?clientType=` and read only them to learn they must update; from 2.3.0 every client asks with its type and reads `minApiVersion`. `appVersion` at pairing and refresh stays optional in the contract, so a client not yet updated still pairs and renews, but from 2.3.0 every client sends its own: the FamilyFi app, FamilyFi Me, the Watches and the app's controls (their own app's version), Home Assistant (its integration's) and the MCP server (its release's). Every `deprecated: true` in the contract names its `x-removed-in`, every field that will become required its `x-required-in`, and `tests/unit/api-deprecations.test.ts` fails once `info.version` reaches either while the promise is unkept. Anything deprecated later in 2.x is marked for removal the same way.
+**Deprecated in 2.0, gone in 2.3.0.** Everything 2.0 kept only for apps before it ended in 2.3.0, on the operator's decision: the paired-devices list's `?client=` filter is gone, and `x-min-app` is 2.0.0 (`info.x-min-app-by`). Health's `minAppApiVersion` and `minWatchApiVersion` stay until 2.5.0, because the apps and watches 2.0 to 2.2 ask `/health` without `?clientType=` and read only them to learn they must update; from 2.3.0 every client asks with its type and reads `minApiVersion`. `appVersion` at pairing and refresh stays optional in the contract, so a client not yet updated still pairs and renews, but from 2.3.0 every client sends its own: the FamilyFi app, FamilyFi Me, the Watches and the app's controls (their own app's version), Home Assistant (its integration's) and the MCP server on a computer at home (its release's). Every `deprecated: true` in the contract names its `x-removed-in`, every field that will become required its `x-required-in`, and `tests/unit/api-deprecations.test.ts` fails once `info.version` reaches either while the promise is unkept. Anything deprecated later in 2.x is marked for removal the same way.
 
 `GET /api/v1/health` reports `apiVersion` (this document's `info.version`) to anyone, in every answer. A client names its client type, `GET /api/v1/health?clientType=app`, and gets `minApiVersion`, its own floor from the server's table (`MIN_API_VERSION_BY_CLIENT` in `src/lib/api-compat.ts`): `x-min-app` for `app`, `agent` and `home-assistant`, `x-min-app-watch` for `app-watch` and `app-controls`, `x-min-me` for `me` and `me-watch`. A client type the server does not know gets none. Until 2.5.0 every answer also carries `minAppApiVersion` and `minWatchApiVersion`, for the apps and watches up to 2.2 that name no type; a server before 2.0.0 sent only those, which a client still falls back to. A client that can meet a server of another version, the companion app, compares them before it reads the household (`src/lib/api-compat.ts`, and the household store's `checkCompatibility`):
 

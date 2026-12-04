@@ -6,7 +6,7 @@ import { homeNetworkAddress } from "@/server/paired-network";
 import { readBody } from "@/server/guard";
 import { jsonCaughtError, jsonError } from "@/server/http";
 
-/** `appVersion` is optional while apps before 2.0, which never send it, still refresh; an unreadable one is ignored. */
+/** `appVersion` is optional, so a client not yet updated still refreshes; an unreadable one is ignored. */
 const Body = z.object({ refreshToken: z.string().min(1), appVersion: z.unknown().optional() });
 
 /** A paired device trades its refresh token for a new access token and refresh token. */

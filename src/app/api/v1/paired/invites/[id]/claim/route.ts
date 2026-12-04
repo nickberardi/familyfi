@@ -6,7 +6,7 @@ import { jsonError } from "@/server/http";
 import { claimInviteFrom } from "@/server/pairing";
 import { homeNetworkAddress, noteClaimAddress } from "@/server/paired-network";
 
-/** `appVersion` is optional while apps before 2.0, which never send it, still pair; an unreadable one is ignored. */
+/** `appVersion` is optional, so a client not yet updated still pairs; an unreadable one is ignored. */
 const Body = z.object({ token: z.string().min(1), deviceName: z.string().trim().min(1).max(80), appVersion: z.unknown().optional() });
 type Ctx = { params: Promise<{ id: string }> };
 
