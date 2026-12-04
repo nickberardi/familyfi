@@ -11,6 +11,8 @@ const Name = z.string().trim().min(1).max(80);
 const Invite = z.discriminatedUnion("clientType", [
   z.object({ clientType: z.literal("app"), displayName: Name, endpointId: z.string().min(1), accountId: z.string().min(1).optional(), replacesDeviceId: z.string().min(1).optional() }).strict(),
   z.object({ clientType: z.literal("me"), displayName: Name, endpointId: z.string().min(1), personId: z.string().min(1) }).strict(),
+  // A TV pairs over the home route by the short code it shows; the answer carries no code (src/lib/tv-pairing.ts).
+  z.object({ clientType: z.literal("me-tv"), displayName: Name, groupId: z.string().min(1), tvCode: z.string().trim().min(1).max(64) }).strict(),
   z.object({ clientType: z.literal("agent"), displayName: Name, scope: z.enum(AGENT_SCOPE_VALUES) }).strict(),
   // Home Assistant holds one scope, so an invite may name it or leave it out.
   z.object({ clientType: z.literal("home-assistant"), displayName: Name.optional(), scope: z.literal("home-assistant:full").optional() }).strict(),
@@ -19,7 +21,8 @@ const Companion = z.object({ clientType: z.enum(["app-watch", "app-controls"]), 
 const MeWatch = z.object({ clientType: z.literal("me-watch"), clientId: z.string().uuid(), displayName: Name.optional() }).strict();
 
 /**
- * Invite a device to join. An administrator invites a phone, a child's phone (FamilyFi Me) or an agent and gets a single-use code.
+ * Invite a device to join. An administrator invites a phone, a child's phone (FamilyFi Me) or an agent and gets a single-use code;
+ * for a TV (FamilyFi Me on a TV) it enters the code the TV shows, and FamilyFi hands the TV its code.
  * With `?claim=true`, a signed-in paired app invites its Watch, or its own `rulesOnly` sign-in, and claims it at once;
  * FamilyFi Me on a person's phone does the same for its own Watch (`me-watch`).
  */
@@ -33,7 +36,7 @@ export async function POST(request: Request) {
       if (isCompanionRequest(body.value)) {
         return jsonError(400, "invalid_request", "A Watch (app-watch or me-watch) or an app's Siri and shortcuts (app-controls) is set up by its paired app or phone with ?claim=true.");
       }
-      return jsonError(400, "invalid_request", "An app (clientType app) needs its name and route; FamilyFi Me (clientType me) its name, route and the person it is for (personId); an agent (clientType agent) its name and scope (agent:full, agent:rulesOnly or agent:readOnly).");
+      return jsonError(400, "invalid_request", "An app (clientType app) needs its name and route; FamilyFi Me (clientType me) its name, route and the person it is for (personId); a TV (clientType me-tv) its name, the Things group it asks for (groupId) and the code it shows (tvCode); an agent (clientType agent) its name and scope (agent:full, agent:rulesOnly or agent:readOnly).");
     }
     const from = { tunnelled: request.headers.get(TUNNEL_HEADER) === "tunnel", origin: requestOrigin(request) };
     return Response.json(await inviteDevice(session, parsed.data, from), { status: 201 });

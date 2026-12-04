@@ -746,23 +746,26 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       // Rules (system rules go with their groups), then groups; devices and accounts let go of them.
       // The built-in rules stay: Lock DNS loses its groups with them and takes the export's below.
       await tx.rule.deleteMany({ where: { systemGroupId: null, id: { notIn: [QUARANTINE_RULE_ID, LOCK_DNS_RULE_ID] } } });
-      // A child's phone signs in for its group: read which before the groups go, and after they are
-      // made again keep it where its group came back with the same id, and sign it out where it did not.
-      const childPhones = await tx.pairedDevice.findMany({ where: { clientType: { in: ["me", "me-watch"] }, revokedAt: null, groupId: { not: null } }, select: { id: true, groupId: true } });
-      const childInvites = await tx.pairing.findMany({ where: { clientType: "me", claimedAt: null, expiresAt: { gt: now }, groupId: { not: null } }, select: { id: true, groupId: true } });
+      // A child's phone signs in for its group, and a TV for its Things group: read which before the
+      // groups go, and after they are made again keep it where its group came back with the same id and
+      // kind, and sign it out where it did not.
+      const childPhones = await tx.pairedDevice.findMany({ where: { clientType: { in: ["me", "me-watch", "me-tv"] }, revokedAt: null, groupId: { not: null } }, select: { id: true, groupId: true, clientType: true } });
+      const childInvites = await tx.pairing.findMany({ where: { clientType: { in: ["me", "me-tv"] }, claimedAt: null, expiresAt: { gt: now }, groupId: { not: null } }, select: { id: true, groupId: true, clientType: true } });
       // Devices locked to their person by a paired app go back after, whatever the export says.
       const locked = await lockedPairedDevices(tx);
       await tx.group.deleteMany({});
       // A group's Block button default names one of its rules, made below: it is set once they are.
       for (const { blockButtonRuleId: _rule, ...group } of config.groups) await tx.group.create({ data: group });
       const family = new Set(config.groups.filter((group) => group.kind === GroupKind.family).map((group) => group.id));
+      const things = new Set(config.groups.filter((group) => group.kind === GroupKind.things).map((group) => group.id));
+      const cameBack = (device: { clientType: string; groupId: string | null }) => (device.clientType === "me-tv" ? things : family).has(device.groupId!);
       for (const phone of childPhones) {
-        if (family.has(phone.groupId!)) await tx.pairedDevice.update({ where: { id: phone.id }, data: { groupId: phone.groupId } });
+        if (cameBack(phone)) await tx.pairedDevice.update({ where: { id: phone.id }, data: { groupId: phone.groupId } });
         else await revokeDevice(phone.id, tx as never);
       }
       // An invite still waiting keeps its group where it came back; otherwise it can never be claimed.
       for (const invite of childInvites) {
-        if (family.has(invite.groupId!)) await tx.pairing.update({ where: { id: invite.id }, data: { groupId: invite.groupId } });
+        if (cameBack(invite)) await tx.pairing.update({ where: { id: invite.id }, data: { groupId: invite.groupId } });
       }
 
       // A login links only to an adult in the family. A group's role can change after its login was

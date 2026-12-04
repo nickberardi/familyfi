@@ -6,13 +6,14 @@ import { PageHeader } from "@/components/PageHeader";
 import { AppStoresCard } from "@/components/pair/AppStoresCard";
 import { NoRouteAlert } from "@/components/pair/NoRouteAlert";
 import { PairPhoneSheet } from "@/components/pair/PairPhoneSheet";
-import { PRIMARY_BUTTON } from "@/components/pair/SheetFrame";
+import { PairTvSheet } from "@/components/pair/PairTvSheet";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
-import { ME_APP_STORES, NO_ROUTE_COPY, ME_PAGE_COPY as COPY, mePhones, PAIR_COPY, revokeConfirm, revokePhone } from "@/lib/pair-device";
+import { ME_APP_STORES, NO_ROUTE_COPY, ME_PAGE_COPY as COPY, mePhones, PAIR_COPY, revokeConfirm, revokePhone, TV_PAIR_COPY } from "@/lib/pair-device";
 import { Alert } from "@/ui/Alert";
 import { DeviceFilters, useDeviceFilter } from "@/ui/DeviceFilters";
 import { MePhonesCard, SharedThingsCard } from "@/ui/PairMeCards";
+import { CardMenuButton } from "@/ui/CardActions";
 import { AsksCard } from "@/ui/SettingsCards";
 import { usePairDevice } from "@/ui/use-pair-device";
 
@@ -20,12 +21,14 @@ const CARD = "overflow-hidden rounded-[12px] border border-[var(--ff-hairline-ca
 
 /**
  * System › Pair FamilyFi Me: where to get FamilyFi Me, the FamilyFi Me phones paired, how long an ask
- * waits, and the Things FamilyFi Me shows. The header's Pair FamilyFi Me asks which person in the sheet.
+ * waits, and the Things FamilyFi Me shows. The header's Pair FamilyFi Me asks which person in the sheet;
+ * its dropdown's Pair a TV pairs FamilyFi Me on a TV by the code the TV shows.
  */
 export function PairMePage() {
   const { groups, household, store } = useAppData();
   const { phones, error, loaded, forbidden, load, run, pairingRoute, pairsAtHome, canPair } = usePairDevice(request);
   const [pairing, setPairing] = useState(false);
+  const [pairingTv, setPairingTv] = useState(false);
   const devices = useDeviceFilter(mePhones(phones));
 
   if (forbidden) {
@@ -44,17 +47,17 @@ export function PairMePage() {
       <PageHeader
         title={COPY.title}
         sub={COPY.sub}
-        // The page's one action, in the secondary slot because it can be disabled; the notice below says why.
+        // The page's action, in the secondary slot because it can be disabled; the notice below says why.
+        // A TV pairs over In-home access, which the server checks and its sheet explains.
         secondary={
-          <button
-            type="button"
-            className={PRIMARY_BUTTON}
-            disabled={!canPair}
-            onClick={() => setPairing(true)}
-            data-testid="pair-me-header"
-          >
-            {PAIR_COPY.pairMe}
-          </button>
+          <div className="flex basis-full justify-end md:basis-auto">
+            <CardMenuButton
+              action={{ label: PAIR_COPY.pairMe, onPress: () => setPairing(true), disabled: !canPair, testID: "pair-me-header" }}
+              menu={[{ label: TV_PAIR_COPY.menu, onPress: () => setPairingTv(true), testID: "pair-tv" }]}
+              menuLabel={PAIR_COPY.moreWays}
+              menuAlwaysEnabled
+            />
+          </div>
         }
       />
       <div className="flex flex-col gap-4 p-4 md:p-6">
@@ -97,6 +100,17 @@ export function PairMePage() {
           child={{}}
           onClose={() => {
             setPairing(false);
+            void load();
+          }}
+          onPaired={() => void load()}
+        />
+      ) : null}
+
+      {pairingTv ? (
+        <PairTvSheet
+          groups={groups}
+          onClose={() => {
+            setPairingTv(false);
             void load();
           }}
           onPaired={() => void load()}

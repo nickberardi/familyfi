@@ -1,6 +1,6 @@
 import { homeNetworkAddress, noteNetworkAddress } from "./paired-network";
 import { hash, verify } from "@node-rs/argon2";
-import { homeNetworkOnly, homeNetworkRefusal, isPersonDevice, signsInForPerson } from "@/lib/client-type";
+import { homeNetworkOnly, homeNetworkRefusal, isGroupDevice, signsInForGroup } from "@/lib/client-type";
 import { cookies } from "next/headers";
 import { type Account, AccountKind, SessionKind } from "@prisma/client";
 import { cookieValue } from "@/lib/cookie";
@@ -189,7 +189,7 @@ export function deviceMaySignIn(session: {
   account: Pick<Account, "kind" | "isAdmin"> | null;
   device: { clientType: string; accountId: string | null; groupId: string | null } | null;
 }): boolean {
-  if (isPersonDevice(session.device)) return !session.account && !session.device.accountId && Boolean(session.device.groupId);
+  if (isGroupDevice(session.device)) return !session.account && !session.device.accountId && Boolean(session.device.groupId);
   return mayPairAs(session.account);
 }
 
@@ -288,7 +288,7 @@ export function bearerSessionData(now = new Date(), appVersion?: string | null) 
 
 export type RefreshResult =
   | { ok: true; session: SessionView; token: string; refreshToken: string; refreshExpiresAt: Date }
-  | { ok: false; code: "invalid_refresh" | "refresh_reused" | "agent_remote" | "home_assistant_remote"; message: string };
+  | { ok: false; code: "invalid_refresh" | "refresh_reused" | "agent_remote" | "home_assistant_remote" | "tv_remote"; message: string };
 
 const INVALID_REFRESH = { ok: false as const, code: "invalid_refresh" as const, message: "This refresh token is invalid or expired. Sign in again." };
 
@@ -437,7 +437,7 @@ export type SessionView = {
 
 export function toPublicSession(session: SessionView): PublicSession {
   // A child's phone has no account: it is named for the person (family group) it signs in for.
-  if (isPersonDevice(session.device) && !session.account) {
+  if (isGroupDevice(session.device) && !session.account) {
     const personId = session.device.groupId ?? session.device.group?.id;
     return {
       username: session.username,
@@ -487,7 +487,7 @@ export function deviceScopeRefusal(
   if (device.clientType === "agent") {
     return jsonError(403, "agent_scope", "This agent's scope does not cover that request. Ask the person you are helping to do it in the FamilyFi web app.");
   }
-  if (signsInForPerson(device.clientType)) {
+  if (signsInForGroup(device.clientType)) {
     return jsonError(403, "me_scope", "FamilyFi Me cannot use that endpoint.");
   }
   if (device.clientType === "app-controls") {

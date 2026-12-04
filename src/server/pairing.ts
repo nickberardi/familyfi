@@ -10,6 +10,10 @@ import { loadHousehold } from "./household";
 import { ApiError } from "./http";
 import { encodePairingCode, PAIRING_CODE_VERSION } from "./pairing-code";
 import { currentHouseholdId } from "./household-context";
+import { demoModeEnabled } from "./env";
+import { homeRoute } from "./tunnel/home-route";
+import { leaveForTv, tvPublicKey } from "./tv-pairing";
+import { normalizeTvCode, sealForTv, TvCodeError } from "@/lib/tv-pairing";
 
 /**
  * How every paired device joins: an invite, then a claim that signs the device in. Pairing is the
@@ -28,6 +32,10 @@ import { currentHouseholdId } from "./household-context";
  *   so re-pairing or revoking the phone that invited it leaves it alone.
  * - FamilyFi Me's Watch (`me-watch`) is invited and claimed at once by its child's phone, its parent,
  *   as an app's Watch is; it signs in for the same family group, never as an account.
+ * - FamilyFi Me on a TV (`me-tv`) is invited by an administrator with the short code the TV shows.
+ *   Its code carries the home route only, and FamilyFi leaves it for the TV in the lookup service's
+ *   mailbox, sealed to the TV's key (`src/lib/tv-pairing.ts`), never in the answer. It signs in for the
+ *   Things group the invite names, and connects from the home network only.
  *
  * An invite a paired phone makes names that phone as the new device's parent, as a Watch's does:
  * revoking a phone revokes everything paired from it. No device ever acts as the recovery account.
@@ -48,19 +56,20 @@ function inviteStatus(invite: { claimedAt: Date | null; expiresAt: Date }, now =
 
 /**
  * A phone invite, over the published route the phone pairs through: the app's, acting as an account,
- * or a child's (`me`), signing in for a family group.
+ * or a child's (`me`), signing in for a family group; or a TV's (`me-tv`), over the home route, signing
+ * in for a Things group.
  */
-async function invitePhone(input: { endpointId: string; displayName: string; createdByAccountId: string; parentDeviceId?: string | null; madeByDeviceId?: string | null; replacesDeviceId?: string | null } & ({ clientType: "app"; accountId: string } | { clientType: "me"; groupId: string })) {
+async function invitePhone(input: { endpointId: string; displayName: string; createdByAccountId: string; parentDeviceId?: string | null; madeByDeviceId?: string | null; replacesDeviceId?: string | null } & ({ clientType: "app"; accountId: string } | { clientType: "me" | "me-tv"; groupId: string })) {
   const token = randomToken();
   const clientType = input.clientType;
   const invite = await prisma().pairing.create({
     data: {
       clientType,
-      scope: clientType === "me" ? "me:askOnly" : "app:full",
+      scope: clientType === "app" ? "app:full" : "me:askOnly",
       endpointId: input.endpointId,
       displayName: input.displayName,
       accountId: input.clientType === "app" ? input.accountId : null,
-      groupId: input.clientType === "me" ? input.groupId : null,
+      groupId: input.clientType === "app" ? null : input.groupId,
       createdByAccountId: input.createdByAccountId,
       parentDeviceId: input.parentDeviceId ?? null,
       madeByDeviceId: input.madeByDeviceId ?? null,
@@ -74,7 +83,8 @@ async function invitePhone(input: { endpointId: string; displayName: string; cre
   const endpoint = invite.endpoint!;
   // A route behind Cloudflare Access is unreachable without its token, so the code carries it: a phone
   // pairs over the protected route itself. The token only gets past Cloudflare; joining still needs the single-use code.
-  const edgeToken = storedServiceToken(endpoint);
+  // A TV pairs over the home route alone and is never handed one.
+  const edgeToken = clientType === "me-tv" ? null : storedServiceToken(endpoint);
   const code = encodePairingCode({
     version: PAIRING_CODE_VERSION,
     clientType,
@@ -126,7 +136,7 @@ class ClientIdInUseError extends Error {
   }
 }
 
-/** Who a device signs in as: an account, or for a child's phone (`me`) its family group. */
+/** Who a device signs in as: an account, or for a child's phone (`me`) its family group, or for a TV (`me-tv`) its Things group. */
 type Signer = { account: Account; group?: undefined } | { account: null; group: { id: string; name: string } };
 
 type Joined = { invite: Pairing; device: { id: string; displayName: string; clientType: string; scope: string }; bearer: ReturnType<typeof bearerSessionData> } & Signer;
@@ -197,6 +207,8 @@ export function publicDeviceKind(device: { id: string; displayName: string; clie
 export async function claimResponse(joined: Joined, endpoint: Parameters<typeof publicEndpoint>[0] | null) {
   const { invite, device, bearer } = joined;
   const remote = !actsLikeAgent(invite.clientType);
+  // A TV connects from the home network only, so its manifest names the home-network routes alone.
+  const homeNetwork = invite.clientType === "me-tv";
   const session = joined.account
     ? toPublicSession({ username: joined.account.username, expiresAt: bearer.expiresAt, account: joined.account })
     : toPublicSession({ username: meSessionUsername(device.id), expiresAt: bearer.expiresAt, account: null, device: { clientType: device.clientType, group: joined.group } });
@@ -208,7 +220,7 @@ export async function claimResponse(joined: Joined, endpoint: Parameters<typeof 
     refreshToken: bearer.refreshToken,
     refreshExpiresAt: bearer.refreshExpiresAt.toISOString(),
     ...(remote
-      ? { connection: { ...(endpoint ? { endpoint: publicEndpoint(endpoint) } : {}), manifest: await signedEndpointManifest({ deviceId: device.id }) } }
+      ? { connection: { ...(endpoint ? { endpoint: publicEndpoint(endpoint) } : {}), manifest: await signedEndpointManifest({ deviceId: device.id, homeNetwork }) } }
       : {}),
   };
 }
@@ -217,11 +229,13 @@ export async function claimResponse(joined: Joined, endpoint: Parameters<typeof 
 export async function claimInvite(input: { id: string; token: string; displayName: string; userAgent?: string | null; appVersion?: string | null }) {
   const invite = await prisma().pairing.findUnique({ where: { id: input.id }, include: { endpoint: true, account: true, group: { select: { id: true, name: true, kind: true } } } });
   if (!invite || !invite.scope || isCompanion(invite.clientType) || invite.claimedAt || invite.expiresAt <= new Date() || !safeEqual(invite.tokenHash, sha256(input.token))) return null;
-  if ((invite.clientType === "app" || invite.clientType === "me") && !invite.endpoint) return null;
+  if ((invite.clientType === "app" || invite.clientType === "me" || invite.clientType === "me-tv") && !invite.endpoint) return null;
   let signer: Signer;
-  if (invite.clientType === "me") {
-    // A child's phone signs in for its family group, never as an account; one whose group is gone is void.
-    if (invite.accountId || !invite.group || invite.group.kind !== GroupKind.family) return null;
+  if (invite.clientType === "me" || invite.clientType === "me-tv") {
+    // A child's phone signs in for its family group, and a TV for its Things group, never as an
+    // account; one whose group is gone is void.
+    const kind = invite.clientType === "me" ? GroupKind.family : GroupKind.things;
+    if (invite.accountId || !invite.group || invite.group.kind !== kind) return null;
     signer = { account: null, group: { id: invite.group.id, name: invite.group.name } };
   } else {
     // Only administrators' own accounts have paired devices: an invite for an adult who has since lost
@@ -241,7 +255,7 @@ export async function claimInvite(input: { id: string; token: string; displayNam
       if (!held.length) throw new VoidInvite();
     }
     // A phone is called what the administrator named it when inviting it; what it calls itself is often just "iPhone".
-    const displayName = invite.clientType === "app" || invite.clientType === "me" ? invite.displayName : input.displayName;
+    const displayName = invite.clientType === "app" || invite.clientType === "me" || invite.clientType === "me-tv" ? invite.displayName : input.displayName;
     return join(db, { invite, signer, displayName, userAgent: input.userAgent, appVersion: input.appVersion, now });
   }).catch((caught: unknown) => {
     if (caught instanceof VoidInvite) return null;
@@ -342,6 +356,7 @@ function inviteBody(invite: { id: string; expiresAt: Date }, code: string) {
 type InviteInput =
   | { clientType: "app"; displayName: string; endpointId: string; accountId?: string; replacesDeviceId?: string }
   | { clientType: "me"; displayName: string; endpointId: string; personId: string }
+  | { clientType: "me-tv"; displayName: string; groupId: string; tvCode: string }
   | { clientType: "agent"; displayName: string; scope: ClientScope }
   | { clientType: "home-assistant"; displayName?: string };
 
@@ -375,6 +390,7 @@ export async function inviteDevice(session: SignedInSession, input: InviteInput,
     const body = inviteBody(invite, code);
     return { invite: { ...body.invite, url } };
   }
+  if (input.clientType === "me-tv") return inviteTv(session.accountId, input, parentDeviceId);
   const endpoint = await prisma().connectionEndpoint.findFirst({ where: { id: input.endpointId, householdId: currentHouseholdId(), enabled: true } });
   if (!endpoint) throw new ApiError(404, "not_found", "Connection endpoint not found.");
   if (input.clientType === "me") {
@@ -398,6 +414,42 @@ export async function inviteDevice(session: SignedInSession, input: InviteInput,
   }
   const { invite, code } = await invitePhone({ clientType: "app", endpointId: endpoint.id, displayName: input.displayName, accountId, createdByAccountId: session.accountId, parentDeviceId, replacesDeviceId: input.replacesDeviceId });
   return inviteBody(invite, code);
+}
+
+/**
+ * FamilyFi Me on a TV, for a Things group: the code the TV shows finds its key at the lookup service,
+ * and the TV's pairing code goes there sealed to it. The answer's `code` is the TV's own short code,
+ * never the pairing code, which only the TV can open. The screen that made the invite reads its
+ * status (`GET /paired/invites/{id}`) to see the TV join.
+ */
+async function inviteTv(createdByAccountId: string, input: { displayName: string; groupId: string; tvCode: string }, madeByDeviceId: string | null) {
+  // The demo's visitors share one household and reach no service outside it.
+  if (demoModeEnabled()) throw new ApiError(403, "demo_locked", "Pairing a TV is off in the demo.");
+  let tvCode: string;
+  try {
+    tvCode = normalizeTvCode(input.tvCode);
+  } catch (caught) {
+    if (caught instanceof TvCodeError) throw new ApiError(400, "invalid_tv_code", caught.message);
+    throw caught;
+  }
+  const group = await prisma().group.findUnique({ where: { id: input.groupId }, select: { id: true, kind: true } });
+  if (!group) throw new ApiError(404, "not_found", "Group not found.");
+  if (group.kind !== GroupKind.things) throw new ApiError(400, "things_group_required", "A TV asks for a group of things, such as the TV's own group, not a person.");
+  // A TV pairs and connects on the home network only, over In-home access.
+  const home = await homeRoute();
+  if (!home?.enabled) throw new ApiError(409, "home_route_required", "Save FamilyFi's address on your home network under In-home access first. A TV pairs on home Wi-Fi.");
+  const publicKey = await tvPublicKey(tvCode);
+  const { invite, code } = await invitePhone({ clientType: "me-tv", endpointId: home.id, displayName: input.displayName, groupId: group.id, createdByAccountId, madeByDeviceId });
+  try {
+    await leaveForTv(tvCode, sealForTv(publicKey, code));
+  } catch (caught) {
+    // The TV never got it, so nobody can claim it.
+    await cancelInvite(invite.id);
+    if (caught instanceof TvCodeError) throw new ApiError(502, "tv_unreachable", "The lookup service gave a key that isn't a TV's. Try again.");
+    throw caught;
+  }
+  // Its `code` is the TV's own short code: the pairing code is the TV's alone.
+  return inviteBody(invite, tvCode);
 }
 
 /**

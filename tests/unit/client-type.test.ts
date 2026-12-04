@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { apiCompatibility } from "@/lib/api-compat";
-import { CLIENT_SCOPES, actsLikeAgent, agentMayUseRemoteAccess, homeNetworkOnly, homeNetworkRefusal, mayHoldScope, signsInForPerson } from "@/lib/client-type";
+import { CLIENT_SCOPES, actsLikeAgent, agentMayUseRemoteAccess, homeNetworkOnly, homeNetworkRefusal, mayHoldScope, signsInForGroup } from "@/lib/client-type";
 import { parsePairingCode } from "@/lib/pairing-code";
 
 describe("client types and scopes", () => {
@@ -11,6 +11,7 @@ describe("client types and scopes", () => {
       "app-controls": ["app:rulesOnly"],
       me: ["me:askOnly"],
       "me-watch": ["me:askOnly"],
+      "me-tv": ["me:askOnly"],
       agent: ["agent:full", "agent:rulesOnly", "agent:readOnly"],
       "home-assistant": ["home-assistant:full"],
     });
@@ -23,13 +24,15 @@ describe("client types and scopes", () => {
     expect(mayHoldScope("agent", null)).toBe(false);
     expect(mayHoldScope("me-watch", "me:askOnly")).toBe(true);
     expect(mayHoldScope("me-watch", "app:rulesOnly")).toBe(false);
+    expect(mayHoldScope("me-tv", "me:askOnly")).toBe(true);
+    expect(mayHoldScope("me-tv", "app:full")).toBe(false);
   });
 
   it("lets only rules-only and read-only agents use remote access", () => {
     expect(["agent:full", "agent:rulesOnly", "agent:readOnly", "app:full", "app:rulesOnly", "me:askOnly", null].filter(agentMayUseRemoteAccess)).toEqual(["agent:rulesOnly", "agent:readOnly"]);
   });
 
-  it("keeps Home Assistant and full agents on the home network, and says which one was refused", () => {
+  it("keeps Home Assistant, a TV and full agents on the home network, and says which one was refused", () => {
     const home = [
       { clientType: "home-assistant", scope: "home-assistant:full" },
       { clientType: "agent", scope: "agent:full" },
@@ -37,15 +40,17 @@ describe("client types and scopes", () => {
       { clientType: "agent", scope: "agent:readOnly" },
       { clientType: "app", scope: "app:full" },
       { clientType: "me", scope: "me:askOnly" },
+      { clientType: "me-tv", scope: "me:askOnly" },
     ].filter(homeNetworkOnly);
-    expect(home.map((device) => device.scope)).toEqual(["home-assistant:full", "agent:full"]);
+    expect(home.map((device) => device.clientType)).toEqual(["home-assistant", "agent", "me-tv"]);
     expect(homeNetworkRefusal("home-assistant").code).toBe("home_assistant_remote");
+    expect(homeNetworkRefusal("me-tv")).toEqual({ code: "tv_remote", message: "A TV connects from the home network only." });
     expect(homeNetworkRefusal("agent").code).toBe("agent_remote");
     expect(["app", "app-watch", "app-controls", "me", "me-watch", "agent", "home-assistant"].filter(actsLikeAgent)).toEqual(["agent", "home-assistant"]);
   });
 
-  it("signs FamilyFi Me and its Watch in for a person, and nothing else", () => {
-    expect(["app", "app-watch", "app-controls", "me", "me-watch", "agent", "home-assistant"].filter(signsInForPerson)).toEqual(["me", "me-watch"]);
+  it("signs FamilyFi Me, its Watch and its TV in for a group, and nothing else", () => {
+    expect(["app", "app-watch", "app-controls", "me", "me-watch", "me-tv", "agent", "home-assistant"].filter(signsInForGroup)).toEqual(["me", "me-watch", "me-tv"]);
   });
 
   it("reads a pairing code's client type, and a code without one from an older server", () => {

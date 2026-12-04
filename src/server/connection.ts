@@ -99,10 +99,11 @@ export function isManagedRoute(endpoint: { kind: RouteKind }): boolean {
  * the service tokens of the routes behind Cloudflare Access — never a browser session. The copy for
  * the lookup service (`published`) carries the route Remote access publishes, whatever its transport
  * (My domain's is `lan`) unless its address is private, and leaves out the home route and every other
- * home-network route, so the household's own addresses never leave home. Every copy carries `sequence`, the time it was signed in milliseconds, so a phone
+ * home-network route, so the household's own addresses never leave home. A TV's copy (`homeNetwork`)
+ * is the reverse: the home-network routes alone. Every copy carries `sequence`, the time it was signed in milliseconds, so a phone
  * never trades the routes it holds for an older list, and `lookup`, where phones find newer ones.
  */
-export async function signedEndpointManifest(options: { deviceId?: string | null; published?: boolean } = {}) {
+export async function signedEndpointManifest(options: { deviceId?: string | null; published?: boolean; homeNetwork?: boolean } = {}) {
   const household = await ensureConnectionIdentity();
   const rows = await prisma().connectionEndpoint.findMany({ where: { householdId: household.id, enabled: true }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }] });
   const endpoints = options.published
@@ -111,10 +112,15 @@ export async function signedEndpointManifest(options: { deviceId?: string | null
           row.id !== household.homeEndpointId &&
           (row.transport !== ConnectionTransport.lan || (row.id === household.remoteEndpointId && !isPrivateOrigin(row.url))),
       )
-    : rows;
+    : options.homeNetwork
+      ? // A TV's copy (`homeNetwork`): it connects from the home network only, so it gets the home
+        // route and the routes on a private address, and never a route behind Cloudflare Access.
+        rows.filter((row) => row.id === household.homeEndpointId || (row.transport === ConnectionTransport.lan && isPrivateOrigin(row.url)))
+      : rows;
   const credentials = options.deviceId ? edgeCredentials(endpoints) : [];
   const issued = new Date();
-  const lookup = householdLookup(household);
+  // The lookup service's copy has no home-network routes, so a TV has nothing to find there.
+  const lookup = options.homeNetwork ? null : householdLookup(household);
   const payload = JSON.stringify({
     instanceId: household.instanceId,
     endpoints: endpoints.map(publicEndpoint),

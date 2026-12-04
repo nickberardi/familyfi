@@ -15,7 +15,7 @@ import { compareSemver, parseSemver } from "./semver";
  * A literal rather than package.json's, so a client that vendors this module, such as the companion
  * app, never bundles familyfi's package.json; `tests/unit/api-compat.test.ts` fails when it drifts.
  */
-export const API_VERSION: string = "2.2.5";
+export const API_VERSION: string = "2.3.0";
 /** The oldest client API version this server still serves (`info.x-min-app`). */
 export const MIN_APP_API_VERSION = "1.4.0";
 /** The oldest server API version a client built from this contract can read (`info.x-min-server`). */
@@ -39,6 +39,8 @@ export const MIN_API_VERSION_BY_CLIENT: Record<ClientType, string> = {
   me: MIN_ME_API_VERSION,
   // FamilyFi Me's Watch app ships inside FamilyFi Me, so it is served from the same floor.
   "me-watch": MIN_ME_API_VERSION,
+  // FamilyFi Me on a TV is FamilyFi Me's own TV build, served from the same floor.
+  "me-tv": MIN_ME_API_VERSION,
 };
 
 /** The versions `GET /api/v1/health` reports. A server from before API 0.41.0 sends only `version`. */

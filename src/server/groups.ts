@@ -19,7 +19,7 @@ export type GroupAccess = "available" | "blocked" | "paused" | "allowed";
 export const groupInclude = {
   _count: { select: { devices: true } },
   rules: { include: { rule: { include: { windows: true } } } },
-  asks: { orderBy: { createdAt: "desc" }, take: 1, include: { fromGroup: { select: { name: true } } } },
+  asks: { orderBy: { createdAt: "desc" }, take: 1, include: { fromGroup: { select: { name: true } }, device: { select: { displayName: true, clientType: true } } } },
 } satisfies Prisma.GroupInclude;
 
 export type GroupWithRules = Prisma.GroupGetPayload<{ include: typeof groupInclude }>;
@@ -154,15 +154,20 @@ export const ASK_SHOWN_MS = 24 * 60 * 60_000;
  * An ask as the API shows it. One left waiting past `expiresAt` reads as closed, before the next
  * sync pass's sweep writes it: `ended` when that was the block's end, else `timedOut`.
  */
-export function presentAsk(ask: Ask & { fromGroup?: { name: string } | null }, now: Date) {
+export function presentAsk(ask: Ask & { fromGroup?: { name: string } | null; device?: { displayName: string; clientType: string } | null }, now: Date) {
   const lapsed = ask.state === AskState.waiting && ask.expiresAt <= now;
   const state = lapsed ? (ask.endsWithBlock ? AskState.ended : AskState.timedOut) : ask.state;
   const answered = state === AskState.yes || state === AskState.no;
   return {
     id: ask.id,
     about: ask.about as "pause" | "rule",
-    // On a shared Thing: the child who asked. Left out on a child's own group, which asked itself.
-    ...(ask.fromGroupId !== ask.groupId && ask.fromGroup ? { from: { groupId: ask.fromGroupId, name: ask.fromGroup.name } } : {}),
+    // On a shared Thing: the child who asked, or the TV that asked for its own group (FamilyFi Me on a
+    // TV), by the TV's name. Left out on a child's own group, which asked itself.
+    ...(ask.device?.clientType === "me-tv"
+      ? { from: { groupId: ask.fromGroupId, name: ask.device.displayName } }
+      : ask.fromGroupId !== ask.groupId && ask.fromGroup
+        ? { from: { groupId: ask.fromGroupId, name: ask.fromGroup.name } }
+        : {}),
     ...(ask.ruleId ? { ruleId: ask.ruleId } : {}),
     ...(ask.minutes !== null ? { minutes: ask.minutes } : {}),
     state,

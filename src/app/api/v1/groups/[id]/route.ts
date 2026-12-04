@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isPersonDevice } from "@/lib/client-type";
+import { isGroupDevice } from "@/lib/client-type";
 import { withCardStatus, wantsCardStatus } from "@/server/group-card-status";
 import { deleteGroup, getGroup, updateGroup } from "@/server/groups";
 import { groupForChild, requireChildReads } from "@/server/child-day";
@@ -21,7 +21,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function GET(request: Request, ctx: Ctx) {
   return withSession(request, async (session) => {
     const { id } = await ctx.params;
-    if (!isPersonDevice(session.device)) {
+    if (!isGroupDevice(session.device)) {
       const group = await getGroup(id);
       return Response.json({ group: wantsCardStatus(request) ? (await withCardStatus([group]))[0] : group });
     }

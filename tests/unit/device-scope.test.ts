@@ -47,7 +47,7 @@ const PARENT_FOR_HOME_ASSISTANT: [string, string][] = [
 describe("device scopes", () => {
   it("lets each client type hold only its own scopes", () => {
     const valid = CLIENT_TYPES.flatMap((clientType) => CLIENT_SCOPE_VALUES.filter((scope) => isValidScope(clientType, scope)).map((scope) => `${clientType} ${scope}`));
-    expect(valid.sort()).toEqual(["agent agent:full", "agent agent:readOnly", "agent agent:rulesOnly", "app app:full", "app-controls app:rulesOnly", "app-watch app:rulesOnly", "home-assistant home-assistant:full", "me me:askOnly", "me-watch me:askOnly"]);
+    expect(valid.sort()).toEqual(["agent agent:full", "agent agent:readOnly", "agent agent:rulesOnly", "app app:full", "app-controls app:rulesOnly", "app-watch app:rulesOnly", "home-assistant home-assistant:full", "me me:askOnly", "me-tv me:askOnly", "me-watch me:askOnly"]);
   });
 
   it("refuses everything for a scope its client type may not hold, or one it does not know", () => {
@@ -77,6 +77,15 @@ describe("device scopes", () => {
     }
     for (const [method, path] of [["POST", "/api/v1/paired/invites"], ["PATCH", "/api/v1/paired/devices/device-1"], ["PUT", "/api/v1/paired/devices/device-1/push"], ["DELETE", "/api/v1/paired/devices/someone-else"], ["GET", "/api/v1/paired/devices"], ...RULE_VERBS, ...HOUSEHOLD_WRITES]) {
       expect(allowed("me-watch", "me:askOnly", method, path), `${method} ${path}`).toBe(false);
+    }
+  });
+
+  it("me:askOnly on a TV reads and asks for its group, un-pairs itself, and sets up, reports and registers nothing", () => {
+    for (const [method, path] of [["GET", "/api/v1/auth/session"], ["GET", "/api/v1/connection"], ["GET", "/api/v1/groups"], ["GET", "/api/v1/groups/g1"], ["GET", "/api/v1/rules"], ["POST", "/api/v1/groups/g1/asks"], ["DELETE", "/api/v1/paired/devices/device-1"]]) {
+      expect(allowed("me-tv", "me:askOnly", method, path), `${method} ${path}`).toBe(true);
+    }
+    for (const [method, path] of [["POST", "/api/v1/paired/invites"], ["PATCH", "/api/v1/paired/devices/device-1"], ["PUT", "/api/v1/paired/devices/device-1/push"], ["DELETE", "/api/v1/paired/devices/someone-else"], ["GET", "/api/v1/paired/devices"], ...RULE_VERBS, ...HOUSEHOLD_WRITES]) {
+      expect(allowed("me-tv", "me:askOnly", method, path), `${method} ${path}`).toBe(false);
     }
   });
 

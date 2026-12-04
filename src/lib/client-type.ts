@@ -4,8 +4,9 @@
  * - The **client type** says which client it is: `app` (the FamilyFi app on a phone, tablet or Mac),
  *   `app-watch` (its Watch), `app-controls` (its Siri, Shortcuts and system controls, which run
  *   outside the app), `me` (FamilyFi Me on a child's phone), `me-watch` (FamilyFi Me's own Watch, set
- *   up by that phone and signed in for the same person), `agent` (an AI agent) or `home-assistant`
- *   (Home Assistant, through the FamilyFi integration).
+ *   up by that phone and signed in for the same person), `me-tv` (FamilyFi Me on a TV, signed in for
+ *   the Things group it asks for), `agent` (an AI agent) or `home-assistant` (Home Assistant, through
+ *   the FamilyFi integration).
  * - The **scope** is one value, `group:scope`: `app:full`, `app:rulesOnly`, `agent:full`,
  *   `agent:rulesOnly`, `agent:readOnly`, `me:askOnly` or `home-assistant:full`. It names one
  *   allowlist in `src/server/device-scope.ts`.
@@ -15,7 +16,7 @@
  * names them the same way: `clientType`, and `scope` as its whole value.
  */
 
-export const CLIENT_TYPES = ["app", "app-watch", "app-controls", "me", "me-watch", "agent", "home-assistant"] as const;
+export const CLIENT_TYPES = ["app", "app-watch", "app-controls", "me", "me-watch", "me-tv", "agent", "home-assistant"] as const;
 export type ClientType = (typeof CLIENT_TYPES)[number];
 
 export const CLIENT_SCOPE_VALUES = ["app:full", "app:rulesOnly", "agent:full", "agent:rulesOnly", "agent:readOnly", "me:askOnly", "home-assistant:full"] as const;
@@ -28,6 +29,7 @@ export const CLIENT_SCOPES: Record<ClientType, readonly ClientScope[]> = {
   "app-controls": ["app:rulesOnly"],
   me: ["me:askOnly"],
   "me-watch": ["me:askOnly"],
+  "me-tv": ["me:askOnly"],
   agent: ["agent:full", "agent:rulesOnly", "agent:readOnly"],
   "home-assistant": ["home-assistant:full"],
 };
@@ -63,16 +65,17 @@ export function mayHoldScope(clientType: string, scope: string | null | undefine
 }
 
 /**
- * Whether a client type signs in for a person (a family group) rather than as an account: FamilyFi Me
- * on a child's phone (`me`) and its Watch (`me-watch`).
+ * Whether a client type signs in for a group rather than as an account: FamilyFi Me on a child's phone
+ * (`me`) and its Watch (`me-watch`), for the child's family group, and FamilyFi Me on a TV (`me-tv`),
+ * for the Things group it asks for.
  */
-export function signsInForPerson(clientType: string | null | undefined): boolean {
-  return clientType === "me" || clientType === "me-watch";
+export function signsInForGroup(clientType: string | null | undefined): boolean {
+  return clientType === "me" || clientType === "me-watch" || clientType === "me-tv";
 }
 
-/** Whether a device signs in for a person (`signsInForPerson`). */
-export function isPersonDevice<T extends { clientType: string }>(device: T | null | undefined): device is T {
-  return Boolean(device) && signsInForPerson(device!.clientType);
+/** Whether a device signs in for a group (`signsInForGroup`). */
+export function isGroupDevice<T extends { clientType: string }>(device: T | null | undefined): device is T {
+  return Boolean(device) && signsInForGroup(device!.clientType);
 }
 
 /**
@@ -87,16 +90,21 @@ export function actsLikeAgent(clientType: string | null | undefined): boolean {
 /** Why remote access refused Home Assistant. */
 export const HOME_ASSISTANT_REMOTE = "Home Assistant connects from the home network only.";
 
+/** Why remote access refused a TV. */
+export const TV_REMOTE = "A TV connects from the home network only.";
+
 /**
  * Whether a device connects from the home network only, never through remote access: Home
- * Assistant, and an agent with full access (`agentMayUseRemoteAccess`).
+ * Assistant, a TV (`me-tv`), and an agent with full access (`agentMayUseRemoteAccess`).
  */
 export function homeNetworkOnly(device: { clientType: string; scope: string | null } | null | undefined): boolean {
-  if (device?.clientType === "home-assistant") return true;
+  if (device?.clientType === "home-assistant" || device?.clientType === "me-tv") return true;
   return device?.clientType === "agent" && !agentMayUseRemoteAccess(device.scope);
 }
 
 /** The code and message remote access refuses a `homeNetworkOnly` device with. */
-export function homeNetworkRefusal(clientType: string): { code: "agent_remote" | "home_assistant_remote"; message: string } {
-  return clientType === "home-assistant" ? { code: "home_assistant_remote", message: HOME_ASSISTANT_REMOTE } : { code: "agent_remote", message: AGENT_REMOTE };
+export function homeNetworkRefusal(clientType: string): { code: "agent_remote" | "home_assistant_remote" | "tv_remote"; message: string } {
+  if (clientType === "home-assistant") return { code: "home_assistant_remote", message: HOME_ASSISTANT_REMOTE };
+  if (clientType === "me-tv") return { code: "tv_remote", message: TV_REMOTE };
+  return { code: "agent_remote", message: AGENT_REMOTE };
 }

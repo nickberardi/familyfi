@@ -1,0 +1,248 @@
+/**
+ * FamilyFi Me on a TV (`me-tv`, `me:askOnly`): it pairs by the short code it shows, through the lookup
+ * service's mailbox, over the home route only. It signs in for one Things group, reads that group
+ * alone, asks for it under its own name, never connects through remote access, and is never handed a
+ * Cloudflare Access token.
+ */
+import { randomBytes } from "node:crypto";
+import { ConnectionTrustMode, ConnectionTransport, GroupKind } from "@prisma/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { POST as createEndpoint } from "@/app/api/v1/connection/endpoints/route";
+import { GET as connection } from "@/app/api/v1/connection/route";
+import { GET as groups } from "@/app/api/v1/groups/route";
+import { GET as oneGroup } from "@/app/api/v1/groups/[id]/route";
+import { POST as fileAsk } from "@/app/api/v1/groups/[id]/asks/route";
+import { POST as pauseGroup } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
+import { POST as invite } from "@/app/api/v1/paired/invites/route";
+import { GET as inviteStatus } from "@/app/api/v1/paired/invites/[id]/route";
+import { GET as listRules } from "@/app/api/v1/rules/route";
+import { verifyManifest } from "@/lib/companion-trust";
+import { openOnTv, tvKeyPair } from "@/lib/tv-pairing";
+import type { Group } from "@/lib/types";
+import { registerPush } from "@/server/alerts/registrations";
+import { ensureConnectionIdentity } from "@/server/connection";
+import { prisma } from "@/server/db";
+import { deleteGroup } from "@/server/groups";
+import { currentHouseholdId } from "@/server/household-context";
+import { setTvMailboxFetchForTests } from "@/server/tv-pairing";
+import { resetDatabase } from "../helpers/db";
+import { request, type SessionAuth } from "../helpers/http";
+import { bearer, claimInvite, type Claim, decodePairingCode, pairChildPhone, pairingAdminAuth, pairPhone } from "../helpers/pairing";
+
+const json = { "content-type": "application/json" };
+const ACCESS_TOKEN = { clientId: "0123456789abcdef0123456789abcdef.access", clientSecret: "s3cr3t-0123456789abcdef0123456789abcdef0123456789abcdef" };
+const MINUTE = 60_000;
+const params = (id: string) => ({ params: Promise.resolve({ id }) });
+
+/** A stand-in for the lookup service's TV mailbox: TVs leave keys under codes, FamilyFi leaves boxes. */
+function fakeMailbox() {
+  const keys = new Map<string, string>();
+  const boxes = new Map<string, string>();
+  let down = false;
+  const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+    if (down) throw new TypeError("fetch failed");
+    const code = new URL(String(input)).pathname.split("/").at(-1)!;
+    const key = keys.get(code);
+    if (!key) return new Response(null, { status: 404 });
+    if ((init?.method ?? "GET") === "GET") return Response.json({ publicKey: key, expiresAt: new Date(Date.now() + 10 * MINUTE).toISOString() });
+    if (boxes.has(code)) return new Response(null, { status: 409 });
+    boxes.set(code, (JSON.parse(String(init!.body)) as { sealed: string }).sealed);
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
+  return {
+    fetchImpl,
+    boxes,
+    /** A TV showing a code: its key pair is its own. */
+    tv(code = "K7M2XP") {
+      const pair = tvKeyPair();
+      keys.set(code, pair.publicKey);
+      return { code, ...pair };
+    },
+    goDown() {
+      down = true;
+    },
+  };
+}
+
+/** The household's In-home access route, which a TV pairs over. */
+async function inHomeAccess() {
+  const route = await prisma().connectionEndpoint.create({
+    data: { url: "https://192.168.1.20:7003", transport: ConnectionTransport.lan, trustMode: ConnectionTrustMode.pinned, spkiSha256: "a".repeat(43), enabled: true },
+  });
+  await prisma().household.update({ where: { id: currentHouseholdId() }, data: { homeEndpointId: route.id } });
+  return route;
+}
+
+function inviteTv(auth: SessionAuth, body: Record<string, unknown>) {
+  return invite(request("/api/v1/paired/invites", { method: "POST", auth, headers: json, body: JSON.stringify({ clientType: "me-tv", displayName: "Living room TV", ...body }) }));
+}
+
+async function errorCode(response: Response) {
+  return ((await response.json()) as { error: { code: string } }).error.code;
+}
+
+describe("FamilyFi Me on a TV", () => {
+  let admin: SessionAuth;
+  let mailbox: ReturnType<typeof fakeMailbox>;
+  let denTv: { id: string };
+
+  beforeEach(async () => {
+    await resetDatabase();
+    admin = await pairingAdminAuth();
+    mailbox = fakeMailbox();
+    setTvMailboxFetchForTests(mailbox.fetchImpl);
+    denTv = await prisma().group.create({ data: { kind: GroupKind.things, name: "Den TV" } });
+  });
+
+  afterEach(() => setTvMailboxFetchForTests(null));
+
+  /** Pairs a TV the way it happens: the parent enters the TV's code, and the TV opens its box and claims it. */
+  async function pairTv(groupId = denTv.id): Promise<Claim> {
+    const tv = mailbox.tv();
+    const created = await inviteTv(admin, { groupId, tvCode: "k7m-2xp" });
+    expect(created.status).toBe(201);
+    const { invite: made } = (await created.json()) as { invite: { id: string; code: string } };
+    // Only the TV can read its pairing code: the answer carries the TV's own short code instead.
+    expect(made.code).toBe("K7M2XP");
+    const code = openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!);
+    const decoded = decodePairingCode(code);
+    expect(decoded.inviteId).toBe(made.id);
+    const claimed = await claimInvite(decoded, "Apple TV");
+    expect(claimed.status).toBe(200);
+    expect(((await (await inviteStatus(request(`/api/v1/paired/invites/${made.id}`, { auth: admin }), params(made.id))).json()) as { invite: { status: string } }).invite.status).toBe("claimed");
+    return (await claimed.json()) as Claim;
+  }
+
+  it("pairs by the code the TV shows, over In-home access alone, for a Things group", async () => {
+    const home = await inHomeAccess();
+    const tv = mailbox.tv();
+    const created = await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code });
+    const { invite: made } = (await created.json()) as { invite: { id: string } };
+    const payload = decodePairingCode(openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!)).payload;
+    expect(payload).toMatchObject({ clientType: "me-tv", url: home.url, pin: "a".repeat(43) });
+    expect(payload.access).toBeUndefined();
+
+    const claimed = (await (await claimInvite(decodePairingCode(openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!)), "Apple TV")).json()) as Claim & { session: { displayName: string } };
+    // It is called what the parent named it, and signs in for the Things group, as no account.
+    expect(claimed.device).toMatchObject({ displayName: "Living room TV", clientType: "me-tv", scope: "me:askOnly" });
+    expect(claimed.session.displayName).toBe("Den TV");
+    const device = await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claimed.device.id } });
+    expect(device).toMatchObject({ groupId: denTv.id, accountId: null, parentDeviceId: null });
+    expect(made.id).toBeTruthy();
+  });
+
+  it("is handed the home-network routes alone, never a Cloudflare Access token", async () => {
+    const home = await inHomeAccess();
+    const route = await createEndpoint(
+      request("/api/v1/connection/endpoints", { method: "POST", auth: admin, headers: json, body: JSON.stringify({ url: "https://familyfi.example.com", transport: "cloudflare", trustMode: "system", serviceToken: ACCESS_TOKEN }) }),
+    );
+    expect(route.status).toBe(201);
+    // A child's phone is handed it; the TV is not.
+    const child = await pairChildPhone(admin, (await prisma().group.create({ data: { kind: GroupKind.family, name: "Emma" } })).id);
+    const signed = (manifest: { signedPayload: string }) => JSON.parse(Buffer.from(manifest.signedPayload, "base64url").toString("utf8")) as { edgeCredentials?: unknown[] };
+    expect(signed(child.connection!.manifest).edgeCredentials).toHaveLength(1);
+    const claim = await pairTv();
+    const household = await ensureConnectionIdentity();
+    const manifest = verifyManifest(claim.connection!.manifest, JSON.parse(household.instancePublicKey!).x, household.instanceId!);
+    // The home route, and the child's on familyfi.local, a home-network name; never the route behind Access.
+    expect(manifest.endpoints.map((route) => route.url).sort()).toEqual([home.url, "https://familyfi.local"]);
+    expect(manifest.edgeCredentials).toEqual([]);
+    expect(manifest.lookup ?? null).toBeNull();
+    const read = await connection(request("/api/v1/connection", { auth: bearer(claim.token) }));
+    expect(read.status).toBe(200);
+    const again = (await read.json()) as { endpointManifest: { signedPayload: string } };
+    expect(JSON.parse(Buffer.from(again.endpointManifest.signedPayload, "base64url").toString("utf8")).edgeCredentials).toEqual([]);
+  });
+
+  it("refuses a person's group, a code no TV shows, no In-home access, and a lookup service it can't reach", async () => {
+    const emma = await prisma().group.create({ data: { kind: GroupKind.family, name: "Emma" } });
+    mailbox.tv();
+    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "K7M2XP" }))).toBe("home_route_required");
+    await inHomeAccess();
+    expect(await errorCode(await inviteTv(admin, { groupId: emma.id, tvCode: "K7M2XP" }))).toBe("things_group_required");
+    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "K0M2XP" }))).toBe("invalid_tv_code");
+    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "ZZZ999" }))).toBe("tv_code_not_found");
+    mailbox.goDown();
+    const unreachable = await inviteTv(admin, { groupId: denTv.id, tvCode: "K7M2XP" });
+    expect(unreachable.status).toBe(502);
+    expect(await errorCode(unreachable)).toBe("tv_unreachable");
+    // Nothing anyone could claim was left behind.
+    expect(await prisma().pairing.count({ where: { clientType: "me-tv", expiresAt: { gt: new Date() } } })).toBe(0);
+  });
+
+  it("refuses a second parent pairing the same TV code, and cancels the second invite", async () => {
+    await inHomeAccess();
+    mailbox.tv();
+    expect((await inviteTv(admin, { groupId: denTv.id, tvCode: "K7M2XP" })).status).toBe(201);
+    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "K7M2XP" }))).toBe("tv_code_used");
+    expect(await prisma().pairing.count({ where: { clientType: "me-tv", expiresAt: { gt: new Date() } } })).toBe(1);
+  });
+
+  it("reads its own group alone, never a shared Thing or a child's", async () => {
+    await inHomeAccess();
+    const emma = await prisma().group.create({ data: { kind: GroupKind.family, name: "Emma" } });
+    const xbox = await prisma().group.create({ data: { kind: GroupKind.things, name: "Xbox", kidsCanAsk: true } });
+    const claim = await pairTv();
+    const auth = bearer(claim.token);
+    const listed = ((await (await groups(request("/api/v1/groups", { auth }))).json()) as { groups: Group[] }).groups;
+    expect(listed.map((group) => group.name)).toEqual(["Den TV"]);
+    expect((await oneGroup(request(`/api/v1/groups/${xbox.id}`, { auth }), params(xbox.id))).status).toBe(404);
+    expect((await oneGroup(request(`/api/v1/groups/${emma.id}`, { auth }), params(emma.id))).status).toBe(404);
+    expect((await listRules(request(`/api/v1/rules?groupId=${xbox.id}`, { auth }))).status).toBe(404);
+    // A child's phone does not see the TV's group unless a parent shares it.
+    const child = await pairChildPhone(admin, emma.id);
+    const childReads = ((await (await groups(request("/api/v1/groups", { auth: bearer(child.token) }))).json()) as { groups: Group[] }).groups;
+    expect(childReads.map((group) => group.name)).toEqual(["Emma", "Xbox"]);
+  });
+
+  it("asks to unblock its group under its own name, and parents' phones hear which TV asked", async () => {
+    await inHomeAccess();
+    await prisma().household.update({ where: { id: currentHouseholdId() }, data: { alertsRelayEnabled: true } });
+    const phone = (await pairPhone(admin)).device.id;
+    await registerPush({ deviceId: phone }, phone, { platform: "ios", channel: "release", token: "t", key: randomBytes(32).toString("base64"), format: 1, kinds: ["ask.new"] });
+    const xbox = await prisma().group.create({ data: { kind: GroupKind.things, name: "Xbox", kidsCanAsk: true } });
+    const claim = await pairTv();
+    const until = new Date(Date.now() + 3 * 60 * MINUTE).toISOString();
+    for (const group of [denTv.id, xbox.id]) {
+      const paused = await pauseGroup(request(`/api/v1/groups/${group}/rules/internet/pause`, { method: "POST", auth: admin, headers: json, body: JSON.stringify({ until }) }), { params: Promise.resolve({ id: group, ruleId: "internet" }) });
+      expect(paused.status).toBe(200);
+    }
+
+    const asked = await fileAsk(request(`/api/v1/groups/${denTv.id}/asks`, { method: "POST", auth: bearer(claim.token), headers: json, body: JSON.stringify({ about: "pause", minutes: 60 }) }), params(denTv.id));
+    expect(asked.status).toBe(200);
+    const ask = ((await asked.json()) as { group: Group }).group.ask!;
+    expect(ask).toMatchObject({ about: "pause", minutes: 60, state: "waiting" });
+
+    // The parent's card names the TV that asked, as it names a child on a shared Thing.
+    const card = ((await (await oneGroup(request(`/api/v1/groups/${denTv.id}`, { auth: admin }), params(denTv.id))).json()) as { group: Group }).group;
+    expect(card.ask?.from).toEqual({ groupId: denTv.id, name: "Living room TV" });
+    const alerts = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
+    expect(alerts.map((alert) => alert.detail)).toEqual([{ g: denTv.id, n: "Living room TV", t: "Den TV", a: "pause", m: 60, e: expect.any(Number), i: ask.id }]);
+
+    // It asks for its own group alone.
+    const elsewhere = await fileAsk(request(`/api/v1/groups/${xbox.id}/asks`, { method: "POST", auth: bearer(claim.token), headers: json, body: JSON.stringify({ about: "pause" }) }), params(xbox.id));
+    expect(elsewhere.status).toBe(404);
+  });
+
+  it("never connects through remote access, from its claim on", async () => {
+    await inHomeAccess();
+    const tv = mailbox.tv();
+    await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code });
+    const decoded = decodePairingCode(openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!));
+    const tunnelled = await claimInvite(decoded, "Apple TV", { "x-familyfi-via": "tunnel" });
+    expect(tunnelled.status).toBe(403);
+    expect(await errorCode(tunnelled)).toBe("tv_remote");
+    const claim = (await (await claimInvite(decoded, "Apple TV")).json()) as Claim;
+    const read = await groups(new Request("http://localhost/api/v1/groups", { headers: { authorization: `Bearer ${claim.token}`, "x-familyfi-via": "tunnel" } }));
+    expect(read.status).toBe(403);
+    expect(await errorCode(read)).toBe("tv_remote");
+  });
+
+  it("is signed out when its group is deleted", async () => {
+    await inHomeAccess();
+    const claim = await pairTv();
+    await deleteGroup(denTv.id);
+    expect((await groups(request("/api/v1/groups", { auth: bearer(claim.token) }))).status).toBe(401);
+    expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claim.device.id } })).revokedAt).not.toBeNull();
+  });
+});

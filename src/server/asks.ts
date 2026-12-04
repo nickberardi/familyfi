@@ -1,5 +1,5 @@
 import { AskState, GroupKind, RuleMode, type Ask } from "@prisma/client";
-import { isPersonDevice } from "@/lib/client-type";
+import { isGroupDevice } from "@/lib/client-type";
 import { z } from "zod";
 import { ASK_MINUTES } from "@/lib/child-day";
 import { recordAsk, recordAskAnswered } from "./alerts/producers";
@@ -67,9 +67,9 @@ export function blockedBeyondPause(group: GroupWithRules, now: Date, timezone: s
   return button !== undefined && ends.get(button.rule.id) !== undefined;
 }
 
-/** Refuses anyone but FamilyFi Me on a child's phone, which alone asks for more time. */
+/** Refuses anyone but FamilyFi Me, on a child's phone, its Watch or a TV, which alone asks for more time. */
 export function requireChild(session: SignedInSession) {
-  if (!isPersonDevice(session.device)) throw new ApiError(403, "child_only", "Only FamilyFi Me asks for more time.");
+  if (!isGroupDevice(session.device)) throw new ApiError(403, "child_only", "Only FamilyFi Me asks for more time.");
   return session.device;
 }
 
@@ -85,8 +85,10 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
   await requireChildReads(fromGroupId, groupId);
   const group = await prisma().group.findUnique({ where: { id: groupId }, include: groupInclude });
   if (!group) throw new ApiError(404, "not_found", "Group not found.");
+  // A TV (FamilyFi Me on a TV) asks for its own Things group, under its own name.
+  const tv = device.clientType === "me-tv";
   // A Thing's words name it; the child's own group is "you".
-  const thing = groupId !== fromGroupId ? group.name : null;
+  const thing = groupId !== fromGroupId || tv ? group.name : null;
   const household = await loadHousehold();
   const now = new Date();
 
@@ -146,7 +148,8 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
       },
     });
   });
-  const child = thing ? await prisma().group.findUnique({ where: { id: fromGroupId }, select: { name: true } }) : group;
+  // Who asked: the child, or the TV by its name ("Living room TV asked to unblock Den TV").
+  const child = tv ? { name: device.displayName } : thing ? await prisma().group.findUnique({ where: { id: fromGroupId }, select: { name: true } }) : group;
   await recordAsk(
     { id: ask.id, groupId, groupName: child?.name ?? group.name, ...(thing ? { thingName: thing } : {}), about: input.about, ruleName, minutes: ask.minutes ?? undefined, windowFrom, blockEnd: blockEnd ?? undefined },
     now,

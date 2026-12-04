@@ -1,0 +1,145 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
+import { api, ApiError, request } from "@/lib/api";
+import { inviteTv, pairingTvGroups, TV_PAIR_COPY as COPY } from "@/lib/pair-device";
+import { normalizeTvCode, TV_CODE_INVALID, TvCodeError } from "@/lib/tv-pairing";
+import type { Group, PairingState } from "@/lib/types";
+import { Alert } from "@/ui/Alert";
+
+type Issued = { id: string; expiresAt: string };
+
+/**
+ * Pair FamilyFi Me › Pair a TV: the code the TV shows, the Things group it asks for and its name.
+ * FamilyFi hands the TV its pairing code through the lookup service (`src/lib/tv-pairing.ts`); the
+ * sheet waits until the TV claims it.
+ */
+export function PairTvSheet({ groups, onClose, onPaired }: { groups: readonly Group[]; onClose: () => void; onPaired: () => void }) {
+  const things = pairingTvGroups(groups);
+  const [code, setCode] = useState("");
+  const [groupId, setGroupId] = useState(things[0]?.id ?? "");
+  const [name, setName] = useState<string>(COPY.defaultName);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [issued, setIssued] = useState<Issued | null>(null);
+  const [state, setState] = useState<PairingState | null>(null);
+
+  const claimed = state?.status === "claimed";
+  const expired = state?.status === "expired";
+
+  useEffect(() => {
+    if (!issued || claimed || expired) return;
+    const poll = setInterval(() => {
+      void api<{ invite: PairingState }>(`/api/v1/paired/invites/${encodeURIComponent(issued.id)}`)
+        .then(({ invite }) => {
+          setState(invite);
+          if (invite.status === "claimed") onPaired();
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => clearInterval(poll);
+  }, [issued, claimed, expired, onPaired]);
+
+  async function pair() {
+    setError("");
+    let tvCode: string;
+    try {
+      tvCode = normalizeTvCode(code);
+    } catch (caught) {
+      setError(caught instanceof TvCodeError ? caught.message : TV_CODE_INVALID);
+      return;
+    }
+    setBusy(true);
+    try {
+      const { invite } = await inviteTv<{ invite: Issued }>(request, { groupId, displayName: name.trim(), tvCode });
+      setIssued(invite);
+    } catch (caught) {
+      setError(caught instanceof ApiError || caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const cancel = (
+    <button type="button" className={CANCEL_BUTTON} onClick={onClose}>
+      {claimed ? "Done" : "Cancel"}
+    </button>
+  );
+
+  if (issued) {
+    return (
+      <SheetFrame title={COPY.title} size="form" onClose={onClose} footer={cancel} testID="pair-tv-sheet">
+        <p data-testid="pair-tv-status" className="text-[14px] leading-5" role="status">
+          {claimed ? COPY.paired(state?.device?.displayName ?? name.trim()) : expired ? COPY.expired : COPY.waiting}
+        </p>
+      </SheetFrame>
+    );
+  }
+
+  return (
+    <SheetFrame
+      title={COPY.title}
+      sub={COPY.sub}
+      size="form"
+      onClose={onClose}
+      testID="pair-tv-sheet"
+      footer={
+        <>
+          {cancel}
+          <button type="submit" form="pair-tv-form" className={PRIMARY_BUTTON} disabled={busy || !things.length || !code.trim() || !name.trim()} data-testid="pair-tv-submit">
+            {COPY.pair}
+          </button>
+        </>
+      }
+    >
+      {error ? (
+        <Alert tone="danger" role="alert">
+          {error}
+        </Alert>
+      ) : null}
+      {!things.length ? <Alert tone="info">{COPY.noThings}</Alert> : null}
+      <form
+        id="pair-tv-form"
+        className="flex flex-col gap-3 text-[14px] leading-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void pair();
+        }}
+      >
+        <label className="font-semibold text-[var(--ff-muted)]">
+          {COPY.code}
+          <input
+            className={`${FIELD} font-mono tracking-[0.2em] uppercase`}
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            placeholder="K7M-2XP"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={16}
+            disabled={busy}
+            data-testid="pair-tv-code"
+          />
+        </label>
+        <div>
+          <label className="font-semibold text-[var(--ff-muted)]">
+            {COPY.group}
+            <select className={FIELD} value={groupId} onChange={(event) => setGroupId(event.target.value)} disabled={busy || !things.length} data-testid="pair-tv-group">
+              {things.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="mt-1 text-[var(--ff-muted)]">{COPY.groupHint}</p>
+        </div>
+        <label className="font-semibold text-[var(--ff-muted)]">
+          {COPY.name}
+          <input className={FIELD} value={name} onChange={(event) => setName(event.target.value)} maxLength={80} disabled={busy} data-testid="pair-tv-name" />
+        </label>
+      </form>
+    </SheetFrame>
+  );
+}

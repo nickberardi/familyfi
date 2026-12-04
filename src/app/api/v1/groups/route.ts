@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isPersonDevice } from "@/lib/client-type";
+import { isGroupDevice } from "@/lib/client-type";
 import { childGroupIds, groupForChild } from "@/server/child-day";
 import { withCardStatus, wantsCardStatus } from "@/server/group-card-status";
 import { createGroup, listGroups } from "@/server/groups";
@@ -15,7 +15,7 @@ const Create = z.object({
 
 export async function GET(request: Request) {
   return withSession(request, async (session) => {
-    if (!isPersonDevice(session.device)) {
+    if (!isGroupDevice(session.device)) {
       const groups = await listGroups();
       return Response.json({ groups: wantsCardStatus(request) ? await withCardStatus(groups) : groups });
     }
