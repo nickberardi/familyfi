@@ -446,7 +446,7 @@ async function inviteTv(createdByAccountId: string, input: { displayName: string
   } catch (caught) {
     // The TV never got it, so nobody can claim it.
     await cancelInvite(invite.id);
-    if (caught instanceof TvCodeError) throw new ApiError(502, "tv_unreachable", "The lookup service gave a key that isn't a TV's. Try again.");
+    if (caught instanceof TvCodeError) throw new ApiError(502, "tv_unreachable", "That code didn't come from FamilyFi Me on a TV. Check the code on the TV and try again.");
     throw caught;
   }
   // Its `code` is the TV's own short code: the pairing code is the TV's alone.

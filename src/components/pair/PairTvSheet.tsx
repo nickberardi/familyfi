@@ -167,7 +167,7 @@ export function PairTvSheet({
       title={COPY.title}
       sub={COPY.sub}
       size="form"
-      onClose={onClose}
+      onClose={busy ? () => {} : onClose}
       testID="pair-tv-sheet"
       footer={
         <>
@@ -226,6 +226,7 @@ export function PairTvSheet({
               value={groupId}
               onChange={(event) => setGroupId(event.target.value)}
               disabled={busy || !things.length}
+              aria-describedby="pair-tv-group-hint"
               data-testid="pair-tv-group"
             >
               {things.map((group) => (
@@ -235,7 +236,7 @@ export function PairTvSheet({
               ))}
             </select>
           </label>
-          <p className="mt-1 text-[var(--ff-muted)]">
+          <p id="pair-tv-group-hint" className="mt-1 text-[var(--ff-muted)]">
             {chosen ? COPY.groupHintFor(chosen.name) : COPY.groupHint}
           </p>
         </div>
