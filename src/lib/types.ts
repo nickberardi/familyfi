@@ -310,7 +310,7 @@ export type PairedPhone = {
   parentDeviceId: string | null;
   enrolledAt: string;
   lastSeenAt: string | null;
-  /** The app version it last said it runs; null for an app before 2.0 and for agents. Absent from servers built before it. */
+  /** The app version it last said it runs; null for an app before 2.0, an MCP server before 2.3.0, and an assistant FamilyFi claims for itself. Absent from servers built before it. */
   appVersion?: string | null;
   revokedAt: string | null;
   pairedVia: { endpointId: string; url: string; transport: ConnectionTransport } | null;

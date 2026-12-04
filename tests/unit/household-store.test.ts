@@ -876,22 +876,22 @@ describe("household store compatibility check", () => {
   }
 
   it("asks /health beside the household and loads when the server is compatible", async () => {
-    const { store, server } = checking({ ...reads(() => childGroup()), "GET /api/v1/health": health(current) });
+    const { store, server } = checking({ ...reads(() => childGroup()), "GET /api/v1/health?clientType=app": health(current) });
     await store.reload();
     expect(store.getState()).toMatchObject({ status: "ready", compatibility: null });
-    expect(server.calls.map((call) => call.path)).toContain("/api/v1/health");
+    expect(server.calls.map((call) => call.path)).toContain("/api/v1/health?clientType=app");
     expect(server.calls).toHaveLength(9);
   });
 
   it("decides nothing from a health answer with no body", async () => {
-    const { store } = checking({ ...reads(() => childGroup()), "GET /api/v1/health": () => ({ json: null }) });
+    const { store } = checking({ ...reads(() => childGroup()), "GET /api/v1/health?clientType=app": () => ({ json: null }) });
     await store.reload();
     expect(store.getState()).toMatchObject({ status: "ready", compatibility: null });
   });
 
   it("keeps the household unread from a server older than this client can read", async () => {
     // A server from before API 0.41.0 sends only its release version: 0.34 left out Checkup's message.
-    const { store } = checking({ ...reads(() => childGroup()), "GET /api/v1/health": health({ version: "0.34.0" }) });
+    const { store } = checking({ ...reads(() => childGroup()), "GET /api/v1/health?clientType=app": health({ version: "0.34.0" }) });
     await store.reload();
     const state = store.getState();
     expect(state).toMatchObject({
@@ -907,7 +907,7 @@ describe("household store compatibility check", () => {
   it("asks for an app update when the server no longer serves this client", async () => {
     const { store } = checking({
       ...reads(() => childGroup()),
-      "GET /api/v1/health": health({ version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" }),
+      "GET /api/v1/health?clientType=app": health({ version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" }),
     });
     await store.reload();
     expect(store.getState()).toMatchObject({ status: "incompatible", compatibility: { status: "update_app", serverApiVersion: "99.0.0" } });
@@ -916,7 +916,7 @@ describe("household store compatibility check", () => {
 
   it("loads once the server is updated, and a refresh while incompatible checks again", async () => {
     let answer: Record<string, unknown> = { version: "0.34.0" };
-    const { store, server } = checking({ ...reads(() => childGroup()), "GET /api/v1/health": () => ({ json: answer }) });
+    const { store, server } = checking({ ...reads(() => childGroup()), "GET /api/v1/health?clientType=app": () => ({ json: answer }) });
     await store.reload();
     expect(store.getState().status).toBe("incompatible");
     answer = current;
@@ -926,13 +926,13 @@ describe("household store compatibility check", () => {
     stop();
     expect(store.getState()).toMatchObject({ status: "ready", compatibility: null });
     expect(store.getState().groups.map((group) => group.id)).toEqual(["group-child"]);
-    expect(server.calls.filter((call) => call.path === "/api/v1/health")).toHaveLength(2);
+    expect(server.calls.filter((call) => call.path === "/api/v1/health?clientType=app")).toHaveLength(2);
   });
 
   it("drops the household it had once the server can't be read, and sends no write", async () => {
     let answer: Record<string, unknown> = current;
     const routes = reads(() => childGroup());
-    const server = fakeServer({ ...routes, "GET /api/v1/health": () => ({ json: answer }) });
+    const server = fakeServer({ ...routes, "GET /api/v1/health?clientType=app": () => ({ json: answer }) });
     // No offline guard: the check alone keeps writes from going out.
     const store = createHouseholdStore({ request: server.request, checkCompatibility: true });
     await store.reload();
@@ -947,7 +947,7 @@ describe("household store compatibility check", () => {
 
   it("checks again on a live refresh, so a server updated in between is never read unchecked", async () => {
     let answer: Record<string, unknown> = current;
-    const { store, server } = checking({ ...reads(() => childGroup()), "GET /api/v1/health": () => ({ json: answer }) });
+    const { store, server } = checking({ ...reads(() => childGroup()), "GET /api/v1/health?clientType=app": () => ({ json: answer }) });
     vi.useFakeTimers();
     const stop = store.startRefreshing(1000, 60_000);
     await vi.advanceTimersByTimeAsync(0);
@@ -963,7 +963,7 @@ describe("household store compatibility check", () => {
 
   it("keeps a known mismatch when a later check can't be made", async () => {
     let health: Handler = () => ({ json: { version: "0.34.0" } });
-    const { store } = checking({ ...reads(() => childGroup()), "GET /api/v1/health": (body) => health(body) });
+    const { store } = checking({ ...reads(() => childGroup()), "GET /api/v1/health?clientType=app": (body) => health(body) });
     await store.reload();
     expect(store.getState().status).toBe("incompatible");
     health = () => ({ status: 503, json: { error: { message: "Degraded." } } });
@@ -972,7 +972,7 @@ describe("household store compatibility check", () => {
   });
 
   it("lets a check that fails decide nothing", async () => {
-    const { store } = checking({ ...reads(() => childGroup()), "GET /api/v1/health": () => ({ status: 503, json: { error: { message: "Degraded." } } }) });
+    const { store } = checking({ ...reads(() => childGroup()), "GET /api/v1/health?clientType=app": () => ({ status: 503, json: { error: { message: "Degraded." } } }) });
     await store.reload();
     expect(store.getState()).toMatchObject({ status: "ready", compatibility: null });
   });
@@ -980,7 +980,7 @@ describe("household store compatibility check", () => {
   it("reports a 401 when the household load fails on a compatible server", async () => {
     const { store } = checking({
       ...reads(() => childGroup()),
-      "GET /api/v1/health": health(current),
+      "GET /api/v1/health?clientType=app": health(current),
       "GET /api/v1/auth/session": () => ({ status: 401, json: { error: { message: "Sign in." } } }),
     });
     await store.reload();
@@ -990,6 +990,6 @@ describe("household store compatibility check", () => {
   it("never asks /health when the client doesn't check (the web)", async () => {
     const { store, server } = setup(reads(() => childGroup()));
     await store.reload();
-    expect(server.calls.map((call) => call.path)).not.toContain("/api/v1/health");
+    expect(server.calls.filter((call) => call.path.startsWith("/api/v1/health"))).toEqual([]);
   });
 });

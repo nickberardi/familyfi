@@ -57,7 +57,7 @@ function publicPairedDevice(device: Listed) {
     parentDeviceId: device.parentDeviceId,
     enrolledAt: device.createdAt.toISOString(),
     lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
-    // The app version it last said it runs; null for an app before 2.0, which never says, and for agents.
+    // The app version it last said it runs; null for an app before 2.0, an MCP server before 2.3.0, and an assistant FamilyFi claims for itself.
     appVersion: device.appVersion,
     // The device on the network it runs on, and how FamilyFi knows: only for apps FamilyFi ties to one.
     ...(isNetworkLinked(device.clientType) ? { networkMac: device.networkMac, networkMacSource: device.networkMacSource } : {}),

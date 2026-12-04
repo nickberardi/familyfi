@@ -111,7 +111,11 @@ actor FFDeviceClient {
         guard held.token == token else { return }
         let data: Data
         do {
-            data = try await attempt("/api/v1/auth/refresh", method: "POST", body: ["refreshToken": held.refreshToken], bearer: nil)
+            // Every device names its own version when it renews (API 2.3.0): this watch app's, or the
+            // widget's or Siri extension's, which ship at their app's version.
+            var body = ["refreshToken": held.refreshToken]
+            if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String { body["appVersion"] = version }
+            data = try await attempt("/api/v1/auth/refresh", method: "POST", body: body, bearer: nil)
         } catch let FFWatchAPIError.server(status, _, _) where FFTrust.refusesRefresh(status: status) {
             // Spent, reused, revoked or expired: the household has ended this device's session.
             store.clear()

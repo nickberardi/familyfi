@@ -3,10 +3,11 @@ info:
   title: FamilyFi API
   version: 2.3.0
   # The oldest app API version this server still serves: raised to `version` when a change breaks
-  # old apps (oasdiff `breaking`). GET /api/v1/health reports it as `minAppApiVersion`.
-  x-min-app: 1.4.0
-  # Back to 1.4.0 for app 1.4 paired before a server's upgrade (familyfi#454), and only until 2.3.0,
-  # when it returns to 2.0.0 or later: x-min-app-by records that, and tests/unit/api-deprecations.test.ts holds it.
+  # old apps (oasdiff `breaking`). GET /api/v1/health?clientType=app reports it as `minApiVersion` (and,
+  # until 2.5.0, to anyone as `minAppApiVersion`).
+  x-min-app: 2.0.0
+  # 1.4.0 until 2.3.0 for app 1.4 paired before a server's upgrade (familyfi#454); 2.0.0 from 2.3.0, as
+  # x-min-app-by promised and tests/unit/api-deprecations.test.ts holds.
   x-min-app-by:
     2.3.0: 2.0.0
   # The oldest server API version an app built from this document can read: raised to `version`
@@ -14,7 +15,7 @@ info:
   x-min-server: 2.0.0
   # The oldest watch app API version this server still serves. The watches read only a few routes,
   # so this is set by hand until CI can tell which changes reach them. GET /api/v1/health reports it
-  # as `minWatchApiVersion`.
+  # as `minApiVersion` to `?clientType=app-watch` (and, until 2.5.0, to anyone as `minWatchApiVersion`).
   x-min-app-watch: 0.30.0
   # The oldest FamilyFi Me API version this server still serves. Set by hand, like x-min-app-watch.
   # GET /api/v1/health?clientType=me reports it as `minApiVersion`.
@@ -3287,8 +3288,7 @@ paths:
       description: An administrator sees every paired device; a paired device sees itself and the companions it vouched for (an app's Watch and its controls' sign-in). Anyone else is refused.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
-        - { name: clientType, in: query, required: false, explode: true, schema: { type: array, items: { type: string, enum: [app, app-watch, app-controls, me, me-watch, agent, home-assistant] } }, description: "Only devices of these client types. An unknown client type answers 400." }
-        - { name: client, in: query, required: false, deprecated: true, x-removed-in: 2.3.0, explode: true, schema: { type: array, items: { type: string, enum: [app, phone, watch, agent] } }, description: "Deprecated, and removed in 2.3.0. The filter apps before 2.0 send, still read so their Watch screen lists only Watches: `watch` is `app-watch`, `app` and `phone` are `app` and `app-controls`, `agent` is `agent`. Use `clientType`." }
+        - { name: clientType, in: query, required: false, explode: true, schema: { type: array, items: { type: string, enum: [app, app-watch, app-controls, me, me-watch, me-tv, agent, home-assistant] } }, description: "Only devices of these client types. An unknown client type answers 400." }
         - { name: status, in: query, required: false, schema: { type: string, enum: [active, revoked] } }
       responses:
         "200": { description: Devices, content: { application/json: { schema: { type: object, additionalProperties: false, required: [devices], properties: { devices: { type: array, items: { $ref: "#/components/schemas/PairedDevice" } } } } } } }
@@ -3690,21 +3690,21 @@ components:
         minAppApiVersion:
           type: string
           deprecated: true
-          x-removed-in: 2.3.0
+          x-removed-in: 2.5.0
           description: |
-            Deprecated, and removed in 2.3.0: send `?clientType=` and read
-            `minApiVersion`. The oldest client API version this server still serves (`info.x-min-app`).
-            A client whose API version is older must ask to be updated instead of reading the household.
-            Apps built before 2.0.0 read only this, so it stays until they no longer need telling to update.
+            Deprecated, and removed in 2.5.0: send `?clientType=` and read `minApiVersion`. The oldest
+            client API version this server still serves (`info.x-min-app`). A client whose API version is
+            older must ask to be updated instead of reading the household. Apps 2.0 to 2.2 ask `/health`
+            without `?clientType=` and read only this, so it stays until they no longer need telling to update.
         minWatchApiVersion:
           type: string
           deprecated: true
-          x-removed-in: 2.3.0
+          x-removed-in: 2.5.0
           description: |
-            Deprecated, and removed in 2.3.0: send `?clientType=app-watch` and read
-            `minApiVersion`. The oldest watch app API version this server still serves
-            (`info.x-min-app-watch`). A watch app whose API version is older must ask to be updated once
-            a read it needs fails.
+            Deprecated, and removed in 2.5.0: send `?clientType=app-watch` and read `minApiVersion`. The
+            oldest watch app API version this server still serves (`info.x-min-app-watch`). A watch app
+            whose API version is older must ask to be updated once a read it needs fails. Watches up to
+            2.2 read only this.
         minApiVersion:
           type: string
           description: |
@@ -3906,11 +3906,12 @@ components:
           maxLength: 64
           pattern: "^[0-9]{1,4}[.][0-9]{1,4}([.][0-9]{1,6})?([-+][0-9A-Za-z.-]+)?$"
           description: |
-            The installed app's version, X.Y or X.Y.Z. Apps from 2.0 on send it, and the tokens answered
-            then carry it, so every request names the app that sent it; the device's `appVersion` records
-            it. Optional while apps before 2.0, which never send it and keep getting bare tokens, are
-            served. One that does not match is ignored, never refused. Required from 2.3.0.
-          x-required-in: 2.3.0
+            The installed app's version, X.Y or X.Y.Z: the FamilyFi app's, FamilyFi Me's, the Watch's,
+            Home Assistant integration's or the agent's own. Every client sends it from 2.3.0, and the tokens
+            answered then carry it, so every request names the app that sent it; the device's `appVersion`
+            records it. It stays optional so a client not yet updated still pairs and renews: it gets bare
+            tokens, and a Watch or the app's controls keep the version of the app that set them up. One that
+            does not match is ignored, never refused.
     RefreshResponse:
       type: object
       additionalProperties: false
@@ -4438,11 +4439,12 @@ components:
           maxLength: 64
           pattern: "^[0-9]{1,4}[.][0-9]{1,4}([.][0-9]{1,6})?([-+][0-9A-Za-z.-]+)?$"
           description: |
-            The installed app's version, X.Y or X.Y.Z. Apps from 2.0 on send it, and the tokens answered
-            then carry it, so every request names the app that sent it; the device's `appVersion` records
-            it. Optional while apps before 2.0, which never send it and keep getting bare tokens, are
-            served. One that does not match is ignored, never refused. Required from 2.3.0.
-          x-required-in: 2.3.0
+            The installed app's version, X.Y or X.Y.Z: the FamilyFi app's, FamilyFi Me's, the Watch's,
+            Home Assistant integration's or the agent's own. Every client sends it from 2.3.0, and the tokens
+            answered then carry it, so every request names the app that sent it; the device's `appVersion`
+            records it. It stays optional so a client not yet updated still pairs and renews: it gets bare
+            tokens, and a Watch or the app's controls keep the version of the app that set them up. One that
+            does not match is ignored, never refused.
     PairedClaim:
       type: object
       additionalProperties: false
@@ -4557,7 +4559,7 @@ components:
           description: How FamilyFi knows `networkMac`. Left out with it.
         appVersion:
           type: [string, "null"]
-          description: "The app version the device last said it runs, at pairing or its last token refresh. Null for an app before 2.0, which never says, and for an agent. A Watch and the app's Siri sign-in take the version of the app that set them up. Absent from servers built before this field, including the first 2.0.0 pre-releases."
+          description: "The app version the device last said it runs, at pairing or its last token refresh. Null for an app before 2.0, which never says, for an MCP server before 2.3.0, and for an assistant FamilyFi claims for itself. A Watch and the app's controls start with the version of the app that set them up, and name their own from 2.3.0. Absent from servers built before this field, including the first 2.0.0 pre-releases."
         protection: { $ref: "#/components/schemas/MeProtection", description: "A child's phone (`me`) only, once it has said: its Screen Time permission. Absent on Android and on every other device." }
         protectionAt: { type: [string, "null"], format: date-time, description: "When a child's phone last changed `protection`; present with it." }
         revokedAt: { type: [string, "null"], format: date-time }
@@ -4610,12 +4612,11 @@ components:
         name), at most four an hour. `checkup.problem`: Checkup found new problems (data `n`, how many), at most
         four an hour, never on a household's first checkup. `update.ready`: a newer FamilyFi is ready to install
         (data `v`, its version). `update.installed`: FamilyFi installed the update it was asked to (data `v`, the
-        version it runs now). These four were added in API 2.2.1; this list names them, and `x-extensible-enum`
-        gains them with the next minor version. `ask.answered`, sent only to FamilyFi Me on the phone that
+        version it runs now). These four were added in API 2.2.1, and `x-extensible-enum` lists them from 2.3.0. `ask.answered`, sent only to FamilyFi Me on the phone that
         asked: a parent answered its ask (data `a` `yes` or `no`, `b` the parent's name, never the recovery
         account's); added in API 2.2.1 like those four. New kinds may be added; FamilyFi
         sends a phone only the kinds it registered.
-      x-extensible-enum: [device.new, sync.down, sync.up, ask.new, me.protection, me.quiet]
+      x-extensible-enum: [device.new, sync.down, sync.up, ask.new, me.protection, me.quiet, gateway.changed, checkup.problem, update.ready, update.installed, ask.answered]
     PushRegistration:
       type: object
       additionalProperties: false

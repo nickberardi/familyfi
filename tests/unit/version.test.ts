@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { APP_VERSION, appVersionLabel } from "@/lib/version";
+import { MCP_VERSION } from "../../mcp/familyfi-mcp.mjs";
 
 const repoRoot = path.resolve(__dirname, "../..");
 
@@ -31,6 +32,10 @@ describe("app version", () => {
   it("matches package.json", () => {
     expect(APP_VERSION).toBe(packageVersion());
     expect(appVersionLabel()).toBe(`v${packageVersion()}`);
+  });
+
+  it("is the version the MCP server sends as its appVersion", () => {
+    expect(MCP_VERSION).toBe(APP_VERSION);
   });
 
   it("matches the OpenAPI contract", () => {

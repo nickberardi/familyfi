@@ -87,6 +87,13 @@ function delay(ms) {
 }
 
 /**
+ * This file's version, the FamilyFi release it came with. It is sent as `appVersion` when it pairs and
+ * renews, so Pair Agent names the version each agent runs (`tests/unit/version.test.ts` keeps it equal
+ * to the release's).
+ */
+export const MCP_VERSION = "2.3.0";
+
+/**
  * The signed-in connection to one household, kept in a state file. Several copies of this server
  * may share the file (one per AI app), so a refresh happens under a lock and re-reads the file
  * first: a spent refresh token sent again ends the pairing.
@@ -238,7 +245,7 @@ export function createConnection(options = {}) {
       const response = await send(`${state.url}/api/v1/auth/refresh`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ refreshToken: state.refreshToken }),
+        body: JSON.stringify({ refreshToken: state.refreshToken, appVersion: MCP_VERSION }),
       });
       const payload = await body(response);
       if (!response.ok) {
@@ -282,7 +289,7 @@ export function createConnection(options = {}) {
       const response = await send(`${url}/api/v1/paired/invites/${encodeURIComponent(inviteId)}/claim`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token, deviceName }),
+        body: JSON.stringify({ token, deviceName, appVersion: MCP_VERSION }),
       });
       const payload = await body(response);
       if (!response.ok) {

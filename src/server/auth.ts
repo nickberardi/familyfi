@@ -344,8 +344,8 @@ export async function refreshSession(
   if (homeNetworkRefused(session.device, { tunnelled: options.tunnelled ?? false, home: options.home })) return { ok: false, ...homeNetworkRefusal(session.device.clientType) };
 
   // An app that names no version is one before 2.0, and gets bare tokens. A Watch or the app's Siri
-  // sign-in (or FamilyFi Me's Watch) never names one when it refreshes: it keeps the version of the
-  // app that set it up.
+  // sign-in (or FamilyFi Me's Watch) built before 2.3.0 names none when it refreshes: it keeps the
+  // version of the app that set it up.
   const companion = session.device.clientType === "app-watch" || session.device.clientType === "app-controls" || session.device.clientType === "me-watch";
   const appVersion = options.appVersion ?? (companion ? deviceTokenAppVersion(refreshToken) : null);
   const next = bearerSessionData(now, appVersion);
@@ -371,7 +371,7 @@ export async function refreshSession(
     }
     return INVALID_REFRESH;
   }
-  // An app that names its version records it; one that does not (before 2.0, or a Watch) leaves it as it was.
+  // An app that names its version records it; one that does not (before 2.0, or a Watch built before 2.3.0) leaves it as it was.
   await prisma().pairedDevice.update({
     where: { id: session.device.id },
     data: { lastSeenAt: now, quietAlertedAt: null, ...(options.appVersion ? { appVersion: options.appVersion } : {}) },
