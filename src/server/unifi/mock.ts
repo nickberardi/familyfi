@@ -229,14 +229,14 @@ export class MockUnifiClient implements UnifiClient {
     };
   }
 
-  async listDpiCategories(filter?: string): Promise<DpiCatalogItem[]> {
+  async listDpiCategories(): Promise<DpiCatalogItem[]> {
     this.record("GET", "/v1/dpi/categories");
-    return filterCatalog(this.state.dpiCategories, "/v1/dpi/categories", filter);
+    return [...this.state.dpiCategories];
   }
 
-  async listDpiApplications(filter?: string): Promise<DpiCatalogItem[]> {
+  async listDpiApplications(): Promise<DpiCatalogItem[]> {
     this.record("GET", "/v1/dpi/applications");
-    return filterCatalog(this.state.dpiApplications, "/v1/dpi/applications", filter);
+    return [...this.state.dpiApplications];
   }
 
   pageForTests<T>(items: T[], offset: number, limit = UNIFI_PAGE_LIMIT): UnifiPage<T> {
@@ -251,26 +251,4 @@ export class MockUnifiClient implements UnifiClient {
 /** What the Integration API answers for an id it does not have, as `HttpUnifiClient` surfaces it. */
 function notFound(method: string, path: string): UnifiHttpError {
   return new UnifiHttpError(404, method, path, "Not Found");
-}
-
-/**
- * The catalog matching a `name.like('…')` filter, as the gateway reads it: `*` any run of
- * characters, `.` any one, a backslash escaping either, a doubled quote one quote. Anything else is
- * refused as the gateway refuses it.
- */
-function filterCatalog(items: DpiCatalogItem[], path: string, filter?: string): DpiCatalogItem[] {
-  if (filter === undefined) return [...items];
-  const like = /^name\.like\('((?:[^']|'')*)'\)$/.exec(filter);
-  if (!like) throw new UnifiHttpError(400, "GET", path, "api.request.invalid-filter");
-  const pattern = like[1].replace(/''/g, "'");
-  let source = "";
-  for (let i = 0; i < pattern.length; i += 1) {
-    const char = pattern[i];
-    if (char === "\\" && i + 1 < pattern.length) source += pattern[++i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    else if (char === "*") source += ".*";
-    else if (char === ".") source += ".";
-    else source += char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  }
-  const match = new RegExp(`^${source}$`);
-  return items.filter((item) => match.test(item.name));
 }

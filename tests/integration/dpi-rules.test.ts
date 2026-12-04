@@ -109,7 +109,7 @@ describe("Phase 2 DPI rules", () => {
     expect(reads()).toBe(1);
   });
 
-  // #555: the gateway's filter takes an expression and refuses a bare word, so a search never sends one.
+  // #555: the gateway's filter takes an expression and refuses a bare word, so a search is FamilyFi's own.
   it("finds a search's matches in any case, and never hands the gateway the search", async () => {
     const auth = await signedIn();
     await prisma().household.update({
@@ -117,8 +117,6 @@ describe("Phase 2 DPI rules", () => {
       data: { unifiKeyCiphertext: Buffer.from("x"), unifiKeyIv: Buffer.from("y"), unifiKeyAuthTag: Buffer.from("z") },
     });
     process.env.FAMILYFI_MODE = "dev";
-    const gateway = getSharedDevMockClient();
-    await expect(gateway.listDpiApplications("You")).rejects.toMatchObject({ status: 400 });
 
     for (const [list, path, key] of [
       [listApplications, "/api/v1/dpi/applications", "applications"],
