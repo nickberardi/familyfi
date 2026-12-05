@@ -922,18 +922,18 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         ...show("Choose it on Devices", phone ? `/devices?me=${encodeURIComponent(phone.id)}` : "/devices"),
       };
     }
-    case "home_port":
+    case "home_port": {
+      const address = finding.details.homePort;
+      const port = address?.slice(address.lastIndexOf(":") + 1) || "7003";
       return {
-        icon: "wifi-high",
-        title: "Phones can’t reach FamilyFi on your home Wi-Fi",
-        seen: `Nothing answers at ${finding.details.homePort ?? "FamilyFi’s home port"}.`,
-        why: "While your child is blocked, FamilyFi Me reaches FamilyFi only through this port, so they can’t ask you for more time. Phones can’t pair at home either. Installing an update from FamilyFi keeps your old Docker setup, which doesn’t open it.",
-        fix: [
-          "In docker-compose.yml, add - \"7003:7003\" under the app’s ports:, or take the new docker-compose.yml.",
-          "Then run docker compose up -d in that folder.",
-        ],
-        guide: { label: "How to open port 7003", href: "https://github.com/nickberardi/familyfi/wiki/Checkup#port-7003-isnt-open" },
+        icon: "network",
+        title: "Devices can’t reach FamilyFi through In-home access",
+        seen: `Nothing answers at ${address ?? "FamilyFi’s home port"}.`,
+        why: `While your child’s internet is off, paused or by an internet rule, FamilyFi Me can reach FamilyFi only through port ${port}, so they can’t ask you for more time. A TV with FamilyFi Me can’t reach FamilyFi at all, and devices can’t pair through In-home access. Installing an update from FamilyFi keeps your old Docker setup, which may not open this port.`,
+        fix: [`In docker-compose.yml, under the app’s ports, add the line - "${port}:${port}".`, "Then run docker compose up -d in that folder."],
+        guide: { label: "FamilyFi’s guide", href: "https://github.com/nickberardi/familyfi/wiki/Checkup#port-7003-isnt-open" },
       };
+    }
     case "update_available": {
       const latest = versionLabel(finding.details.latestVersion ?? "");
       return {
@@ -1182,6 +1182,6 @@ export const CHECKUP_COPY = {
     update_available: "FamilyFi is up to date",
     familyfi_computer: "Rules on whole networks leave FamilyFi’s computer alone",
     me_phone_network: "Rules reach every device FamilyFi Me is on at home",
-    home_port: "Phones can reach FamilyFi on home Wi-Fi",
+    home_port: "Devices can reach FamilyFi through In-home access",
   } satisfies Record<CheckupCheck, string>,
 } as const;

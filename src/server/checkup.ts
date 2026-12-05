@@ -215,7 +215,8 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
  * closed; a timeout or a name FamilyFi can't look up says nothing.
  */
 async function readHomePort(timeoutMs = 3000): Promise<CheckupInputs["homePort"]> {
-  if (demoModeEnabled()) return null;
+  // Home Assistant publishes the app's ports itself, from its own settings, not a Compose file.
+  if (demoModeEnabled() || process.env.FAMILYFI_HOME_ASSISTANT_APP === "1") return null;
   const { homeRoute } = await import("./tunnel/home-route");
   const route = await homeRoute();
   if (!route?.enabled) return null;
