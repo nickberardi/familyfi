@@ -462,7 +462,15 @@ test("removing an adult's admin access asks first, and declining changes nothing
 test("a new key the old gateway can't be cleaned up for offers to forget it and switch", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   const sent: Record<string, unknown>[] = [];
+  // The settings are held back until the key is typed: until they load, the console's address
+  // isn't in the form, so Save and test waits for them rather than say the address is missing.
+  let loadSettings = () => {};
+  const settingsHeld = new Promise<void>((resolve) => (loadSettings = resolve));
   await page.route("**/api/v1/settings/unifi", async (route) => {
+    if (route.request().method() === "GET") {
+      await settingsHeld;
+      return route.continue();
+    }
     if (route.request().method() !== "PUT") return route.continue();
     sent.push(route.request().postDataJSON() as Record<string, unknown>);
     const message =
@@ -476,7 +484,10 @@ test("a new key the old gateway can't be cleaned up for offers to forget it and 
   await page.getByPlaceholder("Paste the key from your UniFi console").fill("a-new-unifi-key");
   const forget = page.getByRole("button", { name: "Forget it and switch" });
   await expect(forget).toHaveCount(0);
-  await page.getByRole("button", { name: "Save and test" }).click();
+  const save = page.getByRole("button", { name: "Save and test" });
+  await expect(save).toBeDisabled();
+  loadSettings();
+  await save.click();
   await expect(page.getByText("couldn't reach the old gateway", { exact: false }).filter({ visible: true }).first()).toBeVisible();
   await expect(forget).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("forget-old-gateway.png") });
@@ -1473,6 +1484,8 @@ test("Settings turns alerts on for the household", { tag: "@desktop" }, async ({
 
 test("Settings sets and clears the house area", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
+  // A retry starts from no area, even when the last attempt stopped before clearing it.
+  expect((await page.request.put("/api/v1/settings/household", { headers: await csrfHeaders(page), data: { area: null } })).ok()).toBeTruthy();
   await page.goto("/settings");
   const card = page.getByRole("region", { name: "Page content" }).getByTestId("settings-house-area");
   await expect(card).toContainText("Not set");
@@ -1487,9 +1500,12 @@ test("Settings sets and clears the house area", { tag: "@desktop" }, async ({ pa
   await expect(card.getByTestId("settings-house-save")).toHaveAttribute("aria-disabled", "true");
   await place.fill("38.8977° N, 77.0365° W");
   await card.getByRole("combobox", { name: "How far it reaches" }).selectOption("500");
-  const saved = page.waitForRequest((request) => request.url().endsWith("/api/v1/settings/household") && request.method() === "PUT");
+  // The reload waits for the save to land, so it reads the saved area.
+  const saved = page.waitForResponse((response) => response.url().endsWith("/api/v1/settings/household") && response.request().method() === "PUT");
   await card.getByTestId("settings-house-save").click();
-  expect((await saved).postDataJSON()).toEqual({ area: { latitude: 38.8977, longitude: -77.0365, radiusMeters: 500 } });
+  const response = await saved;
+  expect(response.ok()).toBeTruthy();
+  expect(response.request().postDataJSON()).toEqual({ area: { latitude: 38.8977, longitude: -77.0365, radiusMeters: 500 } });
   await page.reload();
   const reloaded = page.getByRole("region", { name: "Page content" }).getByTestId("settings-house-area");
   await expect(reloaded.getByRole("textbox", { name: "Location" })).toHaveValue("38.8977, -77.0365");
