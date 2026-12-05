@@ -929,7 +929,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         icon: "network",
         title: "Devices can’t reach FamilyFi through In-home access",
         seen: `Nothing answers at ${address ?? "FamilyFi’s home port"}.`,
-        why: `While your child’s internet is off, paused or by an internet rule, FamilyFi Me can reach FamilyFi only through port ${port}, so they can’t ask you for more time. A TV with FamilyFi Me can’t reach FamilyFi at all, and devices can’t pair through In-home access. Installing an update from FamilyFi keeps your old Docker setup, which may not open this port.`,
+        why: `While your child is paused or an internet rule blocks them, FamilyFi Me can reach FamilyFi only through port ${port}, so they can’t ask you for more time. A TV with FamilyFi Me can’t reach FamilyFi at all, and devices can’t pair through In-home access. Installing an update from FamilyFi keeps your old Docker setup, which may not open this port.`,
         fix: [`In docker-compose.yml, under the app’s ports, add the line - "${port}:${port}".`, "Then run docker compose up -d in that folder."],
         guide: { label: "FamilyFi’s guide", href: "https://github.com/nickberardi/familyfi/wiki/Checkup#port-7003-isnt-open" },
       };

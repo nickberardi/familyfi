@@ -143,6 +143,14 @@ describe("network checkup", () => {
       expect(closed).toMatchObject({ kind: "problem", details: { homePort: `127.0.0.1:${port}` } });
       expect(closed!.message).toEqual(checkupMessage(closed!));
 
+      // Home Assistant publishes the app's ports from its own settings, so the check stays out of it there.
+      vi.stubEnv("FAMILYFI_HOME_ASSISTANT_APP", "1");
+      await checkNow();
+      expect(checks(await checkup())).toContain("home_port");
+      const skipped = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
+      expect(skipped.checkupSkipped).toContain("home_port");
+      vi.stubEnv("FAMILYFI_HOME_ASSISTANT_APP", "");
+
       const open = createServer((socket) => socket.end());
       await new Promise<void>((resolve) => open.listen(port, "127.0.0.1", resolve));
       try {
