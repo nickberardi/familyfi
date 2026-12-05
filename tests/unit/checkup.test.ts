@@ -337,6 +337,7 @@ describe("network checkup", () => {
     expect(copy.title).toBe("Phones can’t reach FamilyFi on your home Wi-Fi");
     expect(copy.seen).toBe("Nothing answers at 10.1.2.23:7003.");
     expect(copy.fix.join(" ")).toContain("docker compose up -d");
+    expect(copy.guide?.href).toBe("https://github.com/nickberardi/familyfi/wiki/Checkup#port-7003-isnt-open");
     for (const homePort of [null, undefined]) {
       const run = runChecks(inputs({ homePort }));
       expect(run.skipped).toEqual(["home_port"]);
