@@ -466,6 +466,8 @@ export const NO_ROUTE_COPY = {
   /** A TV reaches FamilyFi only on the home Wi-Fi, so remote access alone never lets one pair. */
   tvTitle: "A TV can’t reach FamilyFi yet",
   tv: "A TV reaches FamilyFi only on your home Wi-Fi. Save FamilyFi’s address on your home network under In-home access, then you can pair one.",
+  /** The app's Pair a TV, which can't set up In-home access itself. */
+  tvOnWeb: "A TV reaches FamilyFi only on your home Wi-Fi. In FamilyFi on the web, save an In-home access address in Settings › Household, then you can pair one.",
   openHomeAccess: "Open In-home access",
 } as const;
 
