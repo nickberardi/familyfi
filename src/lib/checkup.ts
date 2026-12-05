@@ -709,7 +709,7 @@ export type CheckupCopy = {
   why: string;
   /** The steps to change it, in UniFi or on the device. */
   fix: string[];
-  /** A vendor's guide. */
+  /** A guide elsewhere: a vendor's, or FamilyFi's wiki. */
   guide?: { label: string; href: string };
   /** A page in FamilyFi that shows it. */
   show?: { label: string; href: string };
@@ -932,6 +932,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
           "In docker-compose.yml, add - \"7003:7003\" under the app’s ports:, or take the new docker-compose.yml.",
           "Then run docker compose up -d in that folder.",
         ],
+        guide: { label: "How to open port 7003", href: "https://github.com/nickberardi/familyfi/wiki/Checkup#port-7003-isnt-open" },
       };
     case "update_available": {
       const latest = versionLabel(finding.details.latestVersion ?? "");
