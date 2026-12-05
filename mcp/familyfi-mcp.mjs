@@ -82,6 +82,56 @@ export function decodePairingCode(text) {
   throw new FamilyFiError("That is not a FamilyFi agent pairing code. Make one with Connect an agent on the Pair Agent page of the FamilyFi web app.");
 }
 
+/** Addresses only a home network reaches: private and link-local IPv4 and IPv6, and local names. */
+export function isLocalAddress(hostname) {
+  const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const ipv4 = host.match(/^(\d+)\.(\d+)\.\d+\.\d+$/);
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+    return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+  }
+  if (host.includes(":")) return /^f[cd]/.test(host) || /^fe[89ab]/.test(host);
+  if (host === "localhost") return false;
+  return host.endsWith(".local") || host.endsWith(".home.arpa") || host.endsWith(".lan") || !host.includes(".");
+}
+
+/**
+ * Says why a call never reached FamilyFi. Node's fetch says only "fetch failed" and keeps the
+ * system's reason (EHOSTUNREACH, ECONNREFUSED…) in `cause`, so name that. On a Mac, an app the
+ * person has not allowed on the local network (System Settings, Privacy & Security, Local Network)
+ * cannot reach a home address even while a terminal on the same Mac can, so say where to allow it.
+ * @param {string} url @param {unknown} error @param {string} platform
+ */
+export function unreachable(url, error, platform) {
+  const { origin, hostname } = new URL(url);
+  const cause = error instanceof Error && error.cause && typeof error.cause === "object" ? /** @type {{ code?: unknown, message?: unknown }} */ (error.cause) : null;
+  const code = cause && typeof cause.code === "string" ? cause.code : undefined;
+  const timedOut = error instanceof Error && error.name === "TimeoutError";
+  const reason = timedOut
+    ? `no answer in ${REQUEST_TIMEOUT_MS / 1000} seconds`
+    : [error instanceof Error ? error.message : String(error), code ?? (cause && typeof cause.message === "string" ? cause.message : undefined)].filter(Boolean).join(": ");
+  const refused = code === "ECONNREFUSED";
+  const hint = refused
+    ? "Something answered at that address but FamilyFi is not listening there: check FamilyFi is running."
+    : platform === "darwin" && isLocalAddress(hostname)
+      ? "If this Mac is on the home network, macOS may be keeping the app that runs this server off the local network, even while a terminal can reach it: the person allows that app in System Settings, Privacy & Security, Local Network (macOS may be asking now), then you try again."
+      : "Check this computer is on the home network and FamilyFi is running.";
+  return new FamilyFiError(`Could not reach FamilyFi at ${origin} (${reason}). ${hint}`, { code: code ?? (timedOut ? "timeout" : undefined) });
+}
+
+/** System reasons a request fails for before any connection to FamilyFi is made, so nothing reached it. */
+const NEVER_CONNECTED = new Set(["ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ENOTFOUND", "EAI_AGAIN", "EADDRNOTAVAIL", "UND_ERR_CONNECT_TIMEOUT"]);
+
+/** -1, 0 or 1 as release `a` is older than, the same as or newer than `b`; a pre-release tag is ignored. */
+export function compareVersions(a, b) {
+  const parts = (version) => String(version).split(/[-+]/)[0].split(".").map((part) => Number.parseInt(part, 10) || 0);
+  const [x, y] = [parts(a), parts(b)];
+  for (let index = 0; index < 3; index += 1) {
+    if ((x[index] ?? 0) !== (y[index] ?? 0)) return (x[index] ?? 0) < (y[index] ?? 0) ? -1 : 1;
+  }
+  return 0;
+}
+
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -97,7 +147,7 @@ export const MCP_VERSION = "2.3.0";
  * The signed-in connection to one household, kept in a state file. Several copies of this server
  * may share the file (one per AI app), so a refresh happens under a lock and re-reads the file
  * first: a spent refresh token sent again ends the pairing.
- * @param {{ statePath?: string, fetch?: typeof fetch, now?: () => number, deviceName?: string }} [options]
+ * @param {{ statePath?: string, fetch?: typeof fetch, now?: () => number, deviceName?: string, platform?: string }} [options]
  */
 export function createConnection(options = {}) {
   const statePath = options.statePath ?? defaultStatePath();
@@ -105,6 +155,7 @@ export function createConnection(options = {}) {
   const now = options.now ?? Date.now;
   const deviceName = (options.deviceName ?? `FamilyFi MCP on ${hostname()}`).slice(0, 80);
   const lockPath = `${statePath}.lock`;
+  const platform = options.platform ?? process.platform;
 
   async function load() {
     try {
@@ -202,9 +253,7 @@ export function createConnection(options = {}) {
     try {
       return await fetchImpl(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
     } catch (error) {
-      throw new FamilyFiError(
-        `Could not reach FamilyFi at ${new URL(url).origin} (${error instanceof Error ? error.message : String(error)}). This computer must be on the home network.`,
-      );
+      throw unreachable(url, error, platform);
     }
   }
 
@@ -286,11 +335,22 @@ export function createConnection(options = {}) {
     /** Claims a pairing code, replacing any connection this file held. */
     async connect(pairingCode) {
       const { url, inviteId, token } = decodePairingCode(pairingCode);
-      const response = await send(`${url}/api/v1/paired/invites/${encodeURIComponent(inviteId)}/claim`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token, deviceName, appVersion: MCP_VERSION }),
-      });
+      let response;
+      try {
+        response = await send(`${url}/api/v1/paired/invites/${encodeURIComponent(inviteId)}/claim`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ token, deviceName, appVersion: MCP_VERSION }),
+        });
+      } catch (error) {
+        // Claiming the code some other way would leave this server unconnected, so say whether it is still good.
+        const code = error instanceof FamilyFiError ? error.code : undefined;
+        const unspent = code !== undefined && NEVER_CONNECTED.has(code);
+        const next = unspent
+          ? "The pairing code was not used: call connect again with the same code once FamilyFi can be reached."
+          : "The pairing code may have been used: call connect with it once more, and if FamilyFi says it was used, ask the person for a new one.";
+        throw new FamilyFiError(`${error instanceof Error ? error.message : String(error)} ${next}`, { code });
+      }
       const payload = await body(response);
       if (!response.ok) {
         const error = failure(response, payload);
@@ -355,6 +415,11 @@ export function createConnection(options = {}) {
       }
     },
   };
+}
+
+/** What to tell the person when this copy is older than the FamilyFi it talks to. */
+function outdated(url, version) {
+  return `This FamilyFi MCP server is ${MCP_VERSION}, older than FamilyFi ${version}, so its tools and wording may be out of date. Tell the person to update it: in Claude Desktop, install ${url}/mcp/familyfi.mcpb again; anywhere else, download ${url}/mcp/familyfi-mcp.mjs over the copy the app runs. The connection is kept.`;
 }
 
 const ID = { type: "string", minLength: 1 };
@@ -439,7 +504,7 @@ export function createTools(connection, options = {}) {
       name: "household",
       title: "Household and connection",
       description:
-        "Start here. Says whether this server is connected, which adult it acts for, its scope, FamilyFi's version and the household time zone. Read and write every time in that time zone.",
+        "Start here. Says whether this server is connected, which adult it acts for, its scope, FamilyFi's version and the household time zone. Read and write every time in that time zone. If it gives an update, tell the person.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: { ...READ, title: "Household and connection" },
       connected: false,
@@ -451,7 +516,11 @@ export function createTools(connection, options = {}) {
           connection.request("GET", "/api/v1/settings/household"),
           connection.request("GET", "/api/v1/health"),
         ]);
-        return { connected, session, household: settings?.household?.displayName ?? null, timezone: settings?.household?.timezone ?? null, version: health?.version ?? null, apiVersion: health?.apiVersion ?? null };
+        const version = health?.version ?? null;
+        const answer = { connected, session, household: settings?.household?.displayName ?? null, timezone: settings?.household?.timezone ?? null, version, apiVersion: health?.apiVersion ?? null };
+        // FamilyFi serves the tools at its MCP addresses itself, so only a copy on a computer can fall behind.
+        const behind = !options.remote && version && compareVersions(MCP_VERSION, version) < 0;
+        return behind ? { ...answer, mcpServer: MCP_VERSION, update: outdated(connected.url, version) } : { ...answer, mcpServer: MCP_VERSION };
       },
     },
     {
@@ -770,7 +839,7 @@ async function main(argv) {
   }
   if (command) throw new FamilyFiError(`Unknown command ${command}. Use pair <code>, status, or nothing to serve MCP.`);
   let output = null;
-  const server = createServer({ connection, notify: (message) => output?.(message) });
+  const server = createServer({ connection, version: MCP_VERSION, notify: (message) => output?.(message) });
   output = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
   serveStdio(server);
 }

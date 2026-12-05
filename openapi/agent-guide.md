@@ -8,8 +8,18 @@ steps in order, then help the person who gave you this guide.
 ## 1. Connect
 
 **If you already have FamilyFi's MCP server** (a `familyfi` server with a `connect` tool, as the
-FamilyFi extension for Claude Desktop gives you), call `connect` with the pairing code and skip the
-rest of this step.
+FamilyFi extension for Claude Desktop gives you), call `connect` with the pairing code, then its
+`household` tool, and skip the rest of this step:
+
+- If `connect` says it could not reach FamilyFi, do what its message says (on a Mac, that may be
+  allowing the app on the local network). If it says the code was not used, call `connect` again
+  with the same code. Otherwise, or if the message gives no reason after "fetch failed", the code may
+  have been used: call `connect` with it once more, and if FamilyFi says it was used, ask for a new
+  one. Never claim the code yourself with `curl`: that spends it and leaves the tool unconnected.
+- If `household` gives an `update`, or has no `mcpServer`, or its `mcpServer` is older than
+  {{version}}, the tool is an older copy. Tell the person to update it: in Claude Desktop, install
+  `{{origin}}/mcp/familyfi.mcpb` again; anywhere else, download `{{origin}}/mcp/familyfi-mcp.mjs` over
+  the copy the app runs. Keep using it meanwhile.
 
 **If you can add MCP servers** (Claude Code, Codex, Grok Build and others), use FamilyFi's instead of
 the calls in this step. It claims the same code, keeps the bearer and refresh token in a file only
