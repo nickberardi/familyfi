@@ -571,7 +571,7 @@ export const ME_PAGE_COPY = {
   getAppSub: "Install it on their phone before you pair it.",
   phones: "Paired devices",
   phonesSub: "FamilyFi Me on each family member's phone and Watch, and on TVs; revoke any one of them",
-  empty: "No FamilyFi Me phones or TVs paired yet. Choose Pair FamilyFi Me to pair a family member's phone, or Pair a TV from its caret menu.",
+  empty: "No FamilyFi Me phones or TVs paired yet. Choose Pair FamilyFi Me to pair a family member's phone, or Pair a TV to pair a TV.",
   shared: "Shared Things",
   sharedSub: "Things everyone with FamilyFi Me sees and can ask you for more time on",
   noThings: "No Things groups yet.",

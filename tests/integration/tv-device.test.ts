@@ -12,6 +12,7 @@ import { GET as connection } from "@/app/api/v1/connection/route";
 import { GET as groups } from "@/app/api/v1/groups/route";
 import { GET as oneGroup } from "@/app/api/v1/groups/[id]/route";
 import { POST as fileAsk } from "@/app/api/v1/groups/[id]/asks/route";
+import { POST as declineAsk } from "@/app/api/v1/groups/[id]/asks/[askId]/decline/route";
 import { POST as pauseGroup } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
 import { POST as refresh } from "@/app/api/v1/auth/refresh/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
@@ -226,6 +227,38 @@ describe("FamilyFi Me on a TV", () => {
     // It asks for its own group alone.
     const elsewhere = await fileAsk(request(`/api/v1/groups/${xbox.id}/asks`, { method: "POST", auth: bearer(claim.token), headers: json, body: JSON.stringify({ about: "pause" }) }), params(xbox.id));
     expect(elsewhere.status).toBe(404);
+  });
+
+  it("keeps its own ask on a group a parent also shares with children, never a child's", async () => {
+    await inHomeAccess();
+    await prisma().group.update({ where: { id: denTv.id }, data: { kidsCanAsk: true } });
+    const emma = await prisma().group.create({ data: { kind: GroupKind.family, name: "Emma" } });
+    const claim = await pairTv();
+    const child = await pairChildPhone(admin, emma.id);
+    const until = new Date(Date.now() + 3 * 60 * MINUTE).toISOString();
+    expect((await pauseGroup(request(`/api/v1/groups/${denTv.id}/rules/internet/pause`, { method: "POST", auth: admin, headers: json, body: JSON.stringify({ until }) }), { params: Promise.resolve({ id: denTv.id, ruleId: "internet" }) })).status).toBe(200);
+
+    // Emma asks about the TV from her phone, and a parent says Not now.
+    const asked = await fileAsk(request(`/api/v1/groups/${denTv.id}/asks`, { method: "POST", auth: bearer(child.token), headers: json, body: JSON.stringify({ about: "pause" }) }), params(denTv.id));
+    expect(asked.status).toBe(200);
+    const emmasAsk = ((await asked.json()) as { group: Group }).group.ask!;
+    const declined = await declineAsk(request(`/api/v1/groups/${denTv.id}/asks/${emmasAsk.id}/decline`, { method: "POST", auth: admin }), { params: Promise.resolve({ id: denTv.id, askId: emmasAsk.id }) });
+    expect(declined.status).toBe(200);
+
+    // The TV never reads Emma's Not now as its own, so it can still ask.
+    const auth = bearer(claim.token);
+    const listed = ((await (await groups(request("/api/v1/groups", { auth }))).json()) as { groups: Group[] }).groups;
+    expect(listed[0]?.ask).toBeUndefined();
+    const one = ((await (await oneGroup(request(`/api/v1/groups/${denTv.id}`, { auth }), params(denTv.id))).json()) as { group: Group }).group;
+    expect(one.ask).toBeUndefined();
+
+    // Its own ask is the one it reads, even after Emma asks again.
+    const mine = await fileAsk(request(`/api/v1/groups/${denTv.id}/asks`, { method: "POST", auth, headers: json, body: JSON.stringify({ about: "pause", minutes: 60 }) }), params(denTv.id));
+    expect(mine.status).toBe(200);
+    const tvAsk = ((await mine.json()) as { group: Group }).group.ask!;
+    expect(tvAsk).toMatchObject({ minutes: 60, state: "waiting" });
+    const reread = ((await (await groups(request("/api/v1/groups", { auth }))).json()) as { groups: Group[] }).groups;
+    expect(reread[0]?.ask?.id).toBe(tvAsk.id);
   });
 
   it("never connects through remote access, from its claim on", async () => {

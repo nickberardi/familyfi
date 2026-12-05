@@ -64,7 +64,9 @@ async function ownAskOn(thingId: string, ownGroupId: string, now = new Date()): 
 export async function groupForChild(group: Group, ownGroupId: string = group.id): Promise<Group> {
   const actor = unnamed(await recoveryAccountIds());
   const { ask, ...rest } = group;
-  const own = group.id === ownGroupId ? ask : ask?.from?.groupId === ownGroupId ? ask : await ownAskOn(group.id, ownGroupId);
+  // A child's own family group asked itself. A Things group may be read by a TV signed in for it and
+  // by children it is shared with: the TV keeps its own ask, never a child's.
+  const own = group.id === ownGroupId && group.kind === "family" ? ask : ask?.from?.groupId === ownGroupId ? ask : await ownAskOn(group.id, ownGroupId);
   return {
     ...rest,
     suspension: { ...group.suspension, by: actor(group.suspension.by) },
