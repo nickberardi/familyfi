@@ -103,6 +103,7 @@ describe("openapi contract", () => {
       "CheckupFinding.details.updateTag", // only for an update tag FamilyFi does not know
       "CheckupFinding.details.currentVersion", // only for a newer release on offer
       "CheckupFinding.details.latestVersion", // only for a newer release on offer
+      "CheckupFinding.details.homePort", // only for a home port that refused FamilyFi
       "CheckupFinding.details.drift", // only for a rule changed in UniFi
       "CheckupFinding.details.drift.group", // only for a group's pause
       "CheckupFinding.details.drift.changes.familyfi", // every change but `other`
