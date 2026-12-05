@@ -4,6 +4,7 @@
  * thing, and Block countries is a built-in rule enforced through UniFi's region filter.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createServer, type AddressInfo } from "node:net";
 import { FamilyRole, GroupKind } from "@prisma/client";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { PATCH as patchRuleRoute } from "@/app/api/v1/rules/[id]/route";
@@ -14,6 +15,7 @@ import { createGroup as createGroupFn, deleteGroup as deleteGroupFn } from "@/se
 import { deleteRule as deleteRuleFn, switchRule, updateRule } from "@/server/rule-lifts";
 import { listRules, RuleUpdateBody } from "@/server/rules";
 import { syncStatus } from "@/server/sync-status";
+import { setHomeUrl } from "@/server/connection-endpoints";
 import { checkupMessage, type CheckupState } from "@/lib/checkup";
 import type { Rule } from "@/lib/rules";
 import { APP_VERSION } from "@/lib/version";
@@ -125,6 +127,35 @@ describe("network checkup", () => {
     // And its networks' address ranges, for the same.
     expect(stored.networkSubnets.length).toBeGreaterThan(0);
     for (const subnet of stored.networkSubnets) expect(subnet).toMatch(/^\d+\.\d+\.\d+\.\d+\/\d+$/);
+  });
+
+  it("finds a home port that refuses FamilyFi itself, and passes once it answers", async () => {
+    // A port nothing listens on, as on a host whose Compose file from before 2.2 doesn't publish it.
+    const server = createServer((socket) => socket.end());
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    vi.stubEnv("FAMILYFI_HOME_PORT", String(port));
+    try {
+      await setHomeUrl("http://127.0.0.1:7001");
+      await checkNow();
+      const closed = (await checkup()).findings.find((finding) => finding.check === "home_port");
+      expect(closed).toMatchObject({ kind: "problem", details: { homePort: `127.0.0.1:${port}` } });
+      expect(closed!.message).toEqual(checkupMessage(closed!));
+
+      const open = createServer((socket) => socket.end());
+      await new Promise<void>((resolve) => open.listen(port, "127.0.0.1", resolve));
+      try {
+        await checkNow();
+        const state = await checkup();
+        expect(checks(state)).not.toContain("home_port");
+        expect(state.passed).toContain("home_port");
+      } finally {
+        await new Promise<void>((resolve) => open.close(() => resolve()));
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("runs at most once an interval from sync, and at once on Check now", async () => {

@@ -35,6 +35,7 @@ export const CHECKUP_CHECKS = [
   "update_available",
   "familyfi_computer",
   "me_phone_network",
+  "home_port",
 ] as const;
 export type CheckupCheck = (typeof CHECKUP_CHECKS)[number];
 export type CheckupKind = "problem" | "note";
@@ -54,6 +55,7 @@ export const CHECK_KIND: Record<CheckupCheck, CheckupKind> = {
   update_available: "problem",
   familyfi_computer: "note",
   me_phone_network: "problem",
+  home_port: "problem",
 };
 
 /** A device as the checks read it. `groupKind` is null while it is unassigned. */
@@ -192,6 +194,11 @@ export type CheckupInputs = {
    * it runs on, when FamilyFi knows it (src/server/paired-network.ts), with that device's group.
    */
   mePhones?: { id: string; name: string; person: CheckupRef; device: { mac: string; name: string; group: CheckupRef | null; wired: boolean } | null }[];
+  /**
+   * The home port at the home route's host (`10.1.2.23:7003`), and whether it took a connection from
+   * FamilyFi itself; null or absent when there is no home route or FamilyFi could not tell.
+   */
+  homePort?: { address: string; open: boolean } | null;
 };
 
 /** Why FamilyFi Me's phone isn't blocked on home Wi-Fi, for `me_phone_network`. */
@@ -215,6 +222,8 @@ export type CheckupDetails = {
   /** The release running and the newer one on offer, for `update_available`. */
   currentVersion?: string;
   latestVersion?: string;
+  /** The home port's address that refused the connection, `10.1.2.23:7003`, for `home_port`. */
+  homePort?: string;
 };
 
 export type CheckupResult = {
@@ -509,6 +518,14 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
   // An update tag FamilyFi doesn't know: updates follow latest until it is fixed.
   const tag = inputs.updateTag?.trim() ?? "";
   add("update_tag", knownUpdateTag(tag) ? [] : [{ key: "update_tag", check: "update_tag", details: { updateTag: tag }, subject: tag }]);
+
+  // The home port refused FamilyFi itself: Docker doesn't publish it, so a blocked child's FamilyFi Me can't reach FamilyFi.
+  if (!inputs.homePort) skipped.push("home_port");
+  else
+    add(
+      "home_port",
+      inputs.homePort.open ? [] : [{ key: "home_port", check: "home_port", details: { homePort: inputs.homePort.address }, subject: inputs.homePort.address }],
+    );
 
   return { findings, passed, skipped };
 }
@@ -905,6 +922,17 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         ...show("Choose it on Devices", phone ? `/devices?me=${encodeURIComponent(phone.id)}` : "/devices"),
       };
     }
+    case "home_port":
+      return {
+        icon: "wifi-high",
+        title: "Phones can’t reach FamilyFi on your home Wi-Fi",
+        seen: `Nothing answers at ${finding.details.homePort ?? "FamilyFi’s home port"}.`,
+        why: "While your child is blocked, FamilyFi Me reaches FamilyFi only through this port, so they can’t ask you for more time. Phones can’t pair at home either. Installing an update from FamilyFi keeps your old Docker setup, which doesn’t open it.",
+        fix: [
+          "In docker-compose.yml, add - \"7003:7003\" under the app’s ports:, or take the new docker-compose.yml.",
+          "Then run docker compose up -d in that folder.",
+        ],
+      };
     case "update_available": {
       const latest = versionLabel(finding.details.latestVersion ?? "");
       return {
@@ -1153,5 +1181,6 @@ export const CHECKUP_COPY = {
     update_available: "FamilyFi is up to date",
     familyfi_computer: "Rules on whole networks leave FamilyFi’s computer alone",
     me_phone_network: "Rules reach every device FamilyFi Me is on at home",
+    home_port: "Phones can reach FamilyFi on home Wi-Fi",
   } satisfies Record<CheckupCheck, string>,
 } as const;
