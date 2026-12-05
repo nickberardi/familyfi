@@ -365,7 +365,8 @@ function Settings() {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      disabled={apiKey.length < 8}
+                      // Until the settings load, the console's address isn't in the form yet.
+                      disabled={apiKey.length < 8 || !unifi}
                       className={PRIMARY_BUTTON}
                       onClick={() => saveKey()}
                     >
