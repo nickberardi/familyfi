@@ -7,6 +7,8 @@ on:
   pull_request:
     branches:
     - main
+    # A fix for an older line, released from its branch (docs/operations.md, Releases).
+    - release/**
   workflow_call:
 
 concurrency:

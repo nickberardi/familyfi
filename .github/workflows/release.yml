@@ -23,8 +23,18 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/runner-cleanup
-      - name: Tag points at a commit on main
-        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      # A fix for a line main has moved past is released from that line's branch, release/X.Y
+      # (docs/operations.md, Releases).
+      - name: Tag points at a commit on main, or on its line's release branch
+        run: |
+          line="$(sed -E 's/^v([0-9]+\.[0-9]+)\..*/\1/' <<< "$GITHUB_REF_NAME")"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main && exit 0
+          if git rev-parse --verify --quiet "origin/release/$line" >/dev/null &&
+            git merge-base --is-ancestor "$GITHUB_SHA" "origin/release/$line"; then
+            exit 0
+          fi
+          echo "$GITHUB_REF_NAME is on neither main nor release/$line" >&2
+          exit 1
       # scripts/release.sh pushes this version's image before it creates the Release that created
       # this tag, and names it by digest in the last line of the Release's notes. A Release made on GitHub has no
       # image yet, so it builds as always.
