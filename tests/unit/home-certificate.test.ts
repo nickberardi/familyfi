@@ -17,6 +17,15 @@ describe("the home route's certificate", () => {
     expect(new Date(certificate.validTo).getUTCFullYear()).toBe(9999);
   });
 
+  it("parses whatever its random serial starts with", () => {
+    // About one serial in 512 starts with a zero byte and a byte under 0x80, which DER must drop.
+    for (const first of [[0x00, 0x12], [0x00, 0x00, 0x7f], [0x00, 0x80], [0xff]]) {
+      const serial = Buffer.concat([Buffer.from(first), Buffer.alloc(16 - first.length, 0x34)]);
+      const certificate = new X509Certificate(makeHomeCertificate(new Date("2026-12-01T00:00:00Z"), serial).certificate);
+      expect(BigInt(`0x${certificate.serialNumber}`)).toBe(BigInt(`0x${serial.toString("hex")}`));
+    }
+  });
+
   it("makes a new key each time, so no two households share a pin", () => {
     const one = new X509Certificate(makeHomeCertificate().certificate);
     const two = new X509Certificate(makeHomeCertificate().certificate);
