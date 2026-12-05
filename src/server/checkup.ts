@@ -38,6 +38,8 @@ import type { CheckupPolicy } from "@/lib/checkup";
 import type { UpdateCheck } from "@/lib/types";
 import { getUpdateCheckSnapshot } from "./update-check";
 import { currentHouseholdId } from "./household-context";
+import { connect } from "node:net";
+import { demoModeEnabled } from "./env";
 
 /**
  * The network checkup (`src/lib/checkup.ts` holds the checks): it reads what sync already read, plus
@@ -202,7 +204,40 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
     updateTag: process.env.FAMILYFI_UPDATE_TAG,
     ...(await readFamilyfiCoverage(devices, scope)),
     mePhones: await readMePhones(),
+    homePort: await readHomePort(),
   };
+}
+
+/**
+ * Whether the home port takes a connection at the home route's host, tried from FamilyFi itself. An
+ * install that took updates from FamilyFi keeps the Compose file it started with, which may not
+ * publish the port: Docker then refuses it on the host, as it does a phone's. Only a refusal counts as
+ * closed; a timeout or a name FamilyFi can't look up says nothing.
+ */
+async function readHomePort(timeoutMs = 3000): Promise<CheckupInputs["homePort"]> {
+  if (demoModeEnabled()) return null;
+  const { homeRoute } = await import("./tunnel/home-route");
+  const route = await homeRoute();
+  if (!route?.enabled) return null;
+  let url: URL;
+  try {
+    url = new URL(route.url);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const port = Number(url.port || 443);
+  const open = await new Promise<boolean | null>((resolve) => {
+    const socket = connect({ host, port, timeout: timeoutMs });
+    const done = (value: boolean | null) => {
+      socket.destroy();
+      resolve(value);
+    };
+    socket.once("connect", () => done(true));
+    socket.once("timeout", () => done(null));
+    socket.once("error", (error: NodeJS.ErrnoException) => done(error.code === "ECONNREFUSED" ? false : null));
+  });
+  return open === null ? null : { address: `${url.hostname}:${port}`, open };
 }
 
 /** FamilyFi Me on each child's phone, the family member it is for, and the device on the network it runs on. */

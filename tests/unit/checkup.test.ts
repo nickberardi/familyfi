@@ -74,6 +74,7 @@ const inputs = (over: Partial<CheckupInputs> = {}): CheckupInputs => ({
   wifis: [],
   unrecordedPolicies: [],
   drift: [],
+  homePort: { address: "192.168.1.10:7003", open: true },
   ...over,
 });
 
@@ -84,7 +85,7 @@ describe("network checkup", () => {
     const run = runChecks(inputs());
     expect(run.findings).toEqual([]);
     expect(run.skipped).toEqual([]);
-    expect(run.passed).toHaveLength(13);
+    expect(run.passed).toHaveLength(14);
   });
 
   it("finds each FamilyFi Me phone the child's rules don't reach at home, and why", () => {
@@ -327,6 +328,20 @@ describe("network checkup", () => {
     expect(finding).toMatchObject({ key: "update_tag", details: { updateTag: "nxt" }, subject: "nxt" });
     expect(checkupCopy({ check: "update_tag", details: finding!.details }).seen).toBe("FAMILYFI_UPDATE_TAG is “nxt”, which isn’t latest, next or a version such as 0.38.");
     expect(checkupMessage(finding!)).toEqual({ key: "checkup.update_tag", text: "FamilyFi can’t follow your update setting" });
+  });
+
+  it("finds a home port that refused FamilyFi itself, and skips the check without a home route or an answer", () => {
+    const [finding] = found(runChecks(inputs({ homePort: { address: "10.1.2.23:7003", open: false } })), "home_port");
+    expect(finding).toMatchObject({ key: "home_port", details: { homePort: "10.1.2.23:7003" }, subject: "10.1.2.23:7003" });
+    const copy = checkupCopy({ check: "home_port", details: finding!.details });
+    expect(copy.title).toBe("Phones can’t reach FamilyFi on your home Wi-Fi");
+    expect(copy.seen).toBe("Nothing answers at 10.1.2.23:7003.");
+    expect(copy.fix.join(" ")).toContain("docker compose up -d");
+    for (const homePort of [null, undefined]) {
+      const run = runChecks(inputs({ homePort }));
+      expect(run.skipped).toEqual(["home_port"]);
+      expect(run.passed).not.toContain("home_port");
+    }
   });
 
   it("offers a newer release from the update check, keyed by that release, and nothing while the check has no answer", () => {

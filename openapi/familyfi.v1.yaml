@@ -5510,7 +5510,7 @@ components:
         text: { type: string, description: "The message in short English, for a client without copy for `key`." }
     CheckupCheck:
       type: string
-      x-extensible-enum: [leftover_policies, gateway_drift, sonos_mixed, private_addresses, wifi_multicast, sonos_mdns, casting_mdns, dns_override, smart_home_wifi, unmanaged_networks, update_tag, update_available, familyfi_computer, me_phone_network]
+      x-extensible-enum: [leftover_policies, gateway_drift, sonos_mixed, private_addresses, wifi_multicast, sonos_mdns, casting_mdns, dns_override, smart_home_wifi, unmanaged_networks, update_tag, update_available, familyfi_computer, me_phone_network, home_port]
       description: |
         One check. New checks are added over time without a breaking change: a client that does not
         know a value shows the finding's `message` and asks to update the app, and ignores the value
@@ -5544,6 +5544,12 @@ components:
         chosen it), `other_group` (its device is in another group, `details.phone.group`) or
         `private` (its device uses a private Wi-Fi address). One finding per phone; `details.devices`
         names its device once it is matched.
+        home_port: the home port (`FAMILYFI_HOME_PORT`) refused a connection FamilyFi made to it at
+        the home route's host, so phones can't reach FamilyFi there: a blocked child's FamilyFi Me
+        has no other way in, and phones can't pair at home. An install that took updates from
+        FamilyFi keeps the Compose file it started with, which may not publish the port.
+        `details.homePort` names the address. Skipped while there is no home route, or when FamilyFi
+        could not tell.
     CheckupFinding:
       type: object
       additionalProperties: false
@@ -5702,6 +5708,7 @@ components:
             updateTag: { type: string, description: "For `update_tag`, the `FAMILYFI_UPDATE_TAG` FamilyFi does not know." }
             currentVersion: { type: string, description: "For `update_available`, the release running." }
             latestVersion: { type: string, description: "For `update_available`, the newer release on offer." }
+            homePort: { type: string, description: "For `home_port`, the address that refused the connection, such as `192.168.1.10:7003`." }
         firstSeenAt: { type: string, format: date-time }
         lastSeenAt: { type: string, format: date-time }
         dismissed:
