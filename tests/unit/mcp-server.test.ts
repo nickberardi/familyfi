@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { proxy } from "@/proxy";
 import { crc32, mcpBundle, mcpServerSource, storedZip } from "@/server/mcp-bundle";
-import { PROTOCOL_VERSIONS, checkedApiPath, createConnection, createServer, createTools, decodePairingCode, serveStdio } from "../../mcp/familyfi-mcp.mjs";
+import { MCP_VERSION, PROTOCOL_VERSIONS, checkedApiPath, compareVersions, createConnection, createServer, createTools, decodePairingCode, isLocalAddress, serveStdio } from "../../mcp/familyfi-mcp.mjs";
 
 function code(payload: Record<string, unknown>) {
   return Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -119,6 +119,77 @@ describe("MCP protocol", () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+});
+
+describe("MCP connect when FamilyFi can't be reached", () => {
+  /** Node's fetch: "fetch failed", with the system's reason in `cause`. */
+  function failing(code: string) {
+    return (() => Promise.reject(new TypeError("fetch failed", { cause: Object.assign(new Error(`connect ${code} 10.0.0.2:3000`), { code }) }))) as unknown as typeof fetch;
+  }
+
+  async function connectWith(fetchImpl: typeof fetch, platform: string) {
+    const directory = await mkdtemp(path.join(tmpdir(), "familyfi-mcp-unit-"));
+    try {
+      const connection = createConnection({ statePath: path.join(directory, "mcp.json"), fetch: fetchImpl, platform });
+      return await connection.connect(AGENT_CODE).then(
+        () => "connected",
+        (error: Error) => error.message,
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+
+  it("names the system's reason, says the code is unspent, and on a Mac points at Local Network", async () => {
+    const mac = await connectWith(failing("EHOSTUNREACH"), "darwin");
+    expect(mac).toMatch(/fetch failed: EHOSTUNREACH/);
+    expect(mac).toMatch(/Privacy & Security, Local Network/);
+    expect(mac).toMatch(/pairing code was not used: call connect again with the same code/);
+
+    const linux = await connectWith(failing("EHOSTUNREACH"), "linux");
+    expect(linux).toMatch(/Check this computer is on the home network/);
+    expect(linux).not.toMatch(/Local Network/);
+
+    expect(await connectWith(failing("ECONNREFUSED"), "darwin")).toMatch(/check FamilyFi is running/);
+
+    // A reset after the claim was sent may have spent the code: never promise it is unused.
+    const reset = await connectWith(failing("ECONNRESET"), "darwin");
+    expect(reset).toMatch(/may have been used/);
+    expect(reset).not.toMatch(/was not used/);
+  });
+
+  it("tells home addresses from public ones", () => {
+    for (const host of ["10.1.2.23", "172.20.0.1", "192.168.1.5", "169.254.0.9", "[fd00::1]", "nas.local", "nas.home.arpa", "nas"]) expect(isLocalAddress(host)).toBe(true);
+    for (const host of ["localhost", "8.8.8.8", "172.32.0.1", "familyfi.example.com", "[2001:db8::1]"]) expect(isLocalAddress(host)).toBe(false);
+  });
+});
+
+describe("MCP server version", () => {
+  it("compares releases by number", () => {
+    expect(compareVersions("2.2.5", "2.3.0")).toBe(-1);
+    expect(compareVersions("2.10.0", "2.9.9")).toBe(1);
+    expect(compareVersions("2.3.0-rc.1", "2.3.0")).toBe(0);
+  });
+
+  it("household says when this copy is older than FamilyFi, and only for a copy on a computer", async () => {
+    const household = async (version: string, remote?: boolean) => {
+      const connection = {
+        describe: async () => ({ url: "http://10.0.0.2:3000", deviceId: "d", deviceName: "n", scope: "agent:readOnly" }),
+        request: async (_method: string, apiPath: string) => (apiPath === "/api/v1/health" ? { version, apiVersion: "2.3.0" } : {}),
+      };
+      const tool = createTools(connection, { remote }).find((candidate) => candidate.name === "household")!;
+      return (await tool.run({})) as { mcpServer?: string; update?: string };
+    };
+    const newer = await household("99.0.0");
+    expect(newer.mcpServer).toBe(MCP_VERSION);
+    expect(newer.update).toMatch(/older than FamilyFi 99\.0\.0/);
+    expect(newer.update).toContain("http://10.0.0.2:3000/mcp/familyfi.mcpb");
+    expect((await household(MCP_VERSION)).update).toBeUndefined();
+    const remote = await household("99.0.0", true);
+    expect(remote.mcpServer).toBe(MCP_VERSION);
+    expect(remote.update).toBeUndefined();
+    expect((await household("99.0.0", "cloudflare-access" as unknown as boolean)).update).toBeUndefined();
   });
 });
 
