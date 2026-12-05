@@ -2,8 +2,10 @@ import CryptoKit
 import ExpoModulesCore
 import Foundation
 import Network
+#if os(iOS)
 // Only the hotspot class: NetworkExtension also has an older NWPath, which would shadow Network's.
 import class NetworkExtension.NEHotspotNetwork
+#endif
 import Security
 
 /// HTTPS to one household route. A pinned route trusts only a leaf certificate whose SPKI SHA-256
@@ -36,11 +38,16 @@ public class FamilyfiTransportModule: Module {
     /// `house-detect`). iOS gives it only to an app with the Access Wi-Fi Information entitlement
     /// whose user allowed location; otherwise, and off Wi-Fi, null. The iPad app on a Mac gets null
     /// too, which the waterfall reads as no Wi-Fi.
+    /// tvOS has no NEHotspotNetwork: a TV answers null, as off Wi-Fi.
     AsyncFunction("wifiName") { (promise: Promise) in
+      #if os(iOS)
       NEHotspotNetwork.fetchCurrent { network in
         let name = network?.ssid ?? ""
         promise.resolve(name.isEmpty ? nil : name)
       }
+      #else
+      promise.resolve(nil)
+      #endif
     }
 
     AsyncFunction("request") { (options: TransportRequest, promise: Promise) in

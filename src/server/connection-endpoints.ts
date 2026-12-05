@@ -1,5 +1,5 @@
 import { type ConnectionTransport, type ConnectionTrustMode, EdgeAuth, RouteKind } from "@prisma/client";
-import { isPersonDevice } from "@/lib/client-type";
+import { isGroupDevice } from "@/lib/client-type";
 import { homeOrigin } from "@/lib/connection-routes";
 import { houseArea } from "@/lib/house-area";
 import type { SignedInSession } from "./auth";
@@ -82,12 +82,12 @@ export async function connectionOverview(session: SignedInSession) {
     // The caller's own last change; a child's phone acts as no account and makes none.
     session.accountId ? prisma().changeResult.findFirst({ where: { actorAccountId: session.accountId }, orderBy: { updatedAt: "desc" } }) : null,
   ]);
-  const manifest = await signedEndpointManifest({ deviceId: session.deviceId });
+  const manifest = await signedEndpointManifest({ deviceId: session.deviceId, homeNetwork: session.device?.clientType === "me-tv" });
   return {
     endpoints: manifest.endpoints,
     endpointManifest: manifest,
     // A child's phone needs the manifest, not the gateway's error text.
-    unifi: { status: household.connectionStatus, error: isPersonDevice(session.device) ? null : household.connectionError, lastSyncAt: lastRun?.finishedAt?.toISOString() ?? lastRun?.startedAt?.toISOString() ?? null },
+    unifi: { status: household.connectionStatus, error: isGroupDevice(session.device) ? null : household.connectionError, lastSyncAt: lastRun?.finishedAt?.toISOString() ?? lastRun?.startedAt?.toISOString() ?? null },
     // Which house this is, for a phone or Watch paired with more than one: its area, Wi-Fi names
     // and home network address. Only an administrator's devices and FamilyFi Me call this, never an agent.
     house: { timezone: household.timezone, area: houseArea(household), wifiNames: household.wifiNames, subnets: household.networkSubnets, homeUrl: household.homeUrl },

@@ -9,6 +9,7 @@ import { ApiError } from "./http";
  * What a child's phone (FamilyFi Me) reads, through the routes every client uses: `GET /groups`,
  * `GET /groups/{id}` and `GET /rules`. It reads its own group and the Things groups a parent shares
  * with children (`kidsCanAsk`), and builds each one's day with `groupDayOf` (src/lib/child-day.ts).
+ * FamilyFi Me on a TV reads only the Things group it signs in for.
  * These trim the answers to those groups, and name no one for the recovery account, which is no
  * person, so FamilyFi Me tells the pause without a name.
  */
@@ -28,8 +29,13 @@ export async function sharedThingIds(): Promise<string[]> {
   return things.map((thing) => thing.id);
 }
 
-/** Every group a child's phone reads: its own first, then the shared Things. */
+/**
+ * Every group a child's phone reads: its own first, then the shared Things. A TV (`me-tv`) signs in for
+ * a Things group, and reads that group alone.
+ */
 export async function childGroupIds(ownGroupId: string): Promise<string[]> {
+  const own = await prisma().group.findUnique({ where: { id: ownGroupId }, select: { kind: true } });
+  if (own?.kind === GroupKind.things) return [ownGroupId];
   return [ownGroupId, ...(await sharedThingIds())];
 }
 
@@ -46,7 +52,7 @@ async function ownAskOn(thingId: string, ownGroupId: string, now = new Date()): 
   const ask = await prisma().ask.findFirst({
     where: { groupId: thingId, fromGroupId: ownGroupId, createdAt: { gt: new Date(now.getTime() - ASK_SHOWN_MS) } },
     orderBy: { createdAt: "desc" },
-    include: { fromGroup: { select: { name: true } } },
+    include: { fromGroup: { select: { name: true } }, device: { select: { displayName: true, clientType: true } } },
   });
   return ask ? presentAsk(ask, now) : undefined;
 }
@@ -58,7 +64,9 @@ async function ownAskOn(thingId: string, ownGroupId: string, now = new Date()): 
 export async function groupForChild(group: Group, ownGroupId: string = group.id): Promise<Group> {
   const actor = unnamed(await recoveryAccountIds());
   const { ask, ...rest } = group;
-  const own = group.id === ownGroupId ? ask : ask?.from?.groupId === ownGroupId ? ask : await ownAskOn(group.id, ownGroupId);
+  // A child's own family group asked itself. A Things group may be read by a TV signed in for it and
+  // by children it is shared with: the TV keeps its own ask, never a child's.
+  const own = group.id === ownGroupId && group.kind === "family" ? ask : ask?.from?.groupId === ownGroupId ? ask : await ownAskOn(group.id, ownGroupId);
   return {
     ...rest,
     suspension: { ...group.suspension, by: actor(group.suspension.by) },

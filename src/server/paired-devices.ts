@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { signsInForPerson } from "@/lib/client-type";
+import { signsInForGroup } from "@/lib/client-type";
 import { CLIENT_TYPES } from "@/lib/client-type";
 import { isMeProtection, type MeProtection } from "@/lib/me-protection";
 import { z } from "zod";
@@ -49,7 +49,7 @@ function publicPairedDevice(device: Listed) {
     scope: device.scope,
     actsAs: device.account ? { username: device.account.username, displayName: device.account.displayName } : null,
     // A child's phone (FamilyFi Me) and its Watch sign in for a person, their family group, instead of an account.
-    ...(signsInForPerson(device.clientType) ? { person: device.group ? { id: device.group.id, name: device.group.name } : null } : {}),
+    ...(signsInForGroup(device.clientType) ? { person: device.group ? { id: device.group.id, name: device.group.name } : null } : {}),
     // What it last said of its Screen Time permission, once it has (an iPhone or iPad; Android never says).
     ...(device.clientType === "me" && isMeProtection(device.protection)
       ? { protection: device.protection, protectionAt: device.protectionAt?.toISOString() ?? null }

@@ -10,13 +10,13 @@ Pod::Spec.new do |s|
   s.license        = package['license']
   s.author         = package['author']
   s.homepage       = package['homepage']
-  s.platforms      = { :ios => '16.4' }
+  s.platforms      = { :ios => '16.4', :tvos => '16.4' }
   s.swift_version  = '5.9'
   s.source         = { git: 'https://github.com/nickberardi/familyfi.git' }
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'NetworkExtension'
+  s.ios.frameworks = 'NetworkExtension'
 
   s.source_files = "**/*.{h,m,swift}"
   s.pod_target_xcconfig = {

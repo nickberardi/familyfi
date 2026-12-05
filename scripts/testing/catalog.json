@@ -1599,6 +1599,18 @@
         "navigation",
         "settings"
       ]
+    },
+    "tests/unit/tv-pairing.test.ts": {
+      "categories": [
+        "trust",
+        "pairing"
+      ]
+    },
+    "tests/integration/tv-device.test.ts": {
+      "categories": [
+        "pairing",
+        "sessions"
+      ]
     }
   }
 }

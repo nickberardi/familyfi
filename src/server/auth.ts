@@ -1,6 +1,6 @@
 import { homeNetworkAddress, noteNetworkAddress } from "./paired-network";
 import { hash, verify } from "@node-rs/argon2";
-import { homeNetworkOnly, homeNetworkRefusal, isPersonDevice, signsInForPerson } from "@/lib/client-type";
+import { homeNetworkRefusal, homeNetworkRefused, isGroupDevice, signsInForGroup } from "@/lib/client-type";
 import { cookies } from "next/headers";
 import { type Account, AccountKind, SessionKind } from "@prisma/client";
 import { cookieValue } from "@/lib/cookie";
@@ -21,6 +21,7 @@ import {
   REFRESH_TOKEN_TTL_MS,
   SESSION_COOKIE,
   SESSION_TTL_MS,
+  HOME_HEADER,
   TUNNEL_HEADER,
 } from "@/lib/constants";
 import { jsonError } from "./http";
@@ -189,7 +190,7 @@ export function deviceMaySignIn(session: {
   account: Pick<Account, "kind" | "isAdmin"> | null;
   device: { clientType: string; accountId: string | null; groupId: string | null } | null;
 }): boolean {
-  if (isPersonDevice(session.device)) return !session.account && !session.device.accountId && Boolean(session.device.groupId);
+  if (isGroupDevice(session.device)) return !session.account && !session.device.accountId && Boolean(session.device.groupId);
   return mayPairAs(session.account);
 }
 
@@ -288,7 +289,7 @@ export function bearerSessionData(now = new Date(), appVersion?: string | null) 
 
 export type RefreshResult =
   | { ok: true; session: SessionView; token: string; refreshToken: string; refreshExpiresAt: Date }
-  | { ok: false; code: "invalid_refresh" | "refresh_reused" | "agent_remote" | "home_assistant_remote"; message: string };
+  | { ok: false; code: "invalid_refresh" | "refresh_reused" | "agent_remote" | "home_assistant_remote" | "tv_remote"; message: string };
 
 const INVALID_REFRESH = { ok: false as const, code: "invalid_refresh" as const, message: "This refresh token is invalid or expired. Sign in again." };
 
@@ -312,7 +313,7 @@ function awaitingUse(previousRefreshUntil: Date | null, now: Date) {
  */
 export async function refreshSession(
   refreshToken: string,
-  options: { tunnelled?: boolean; now?: Date; reread?: boolean; appVersion?: string | null; address?: string | null } = {},
+  options: { tunnelled?: boolean; home?: boolean; now?: Date; reread?: boolean; appVersion?: string | null; address?: string | null } = {},
 ): Promise<RefreshResult> {
   const now = options.now ?? new Date();
   const presented = sha256(refreshToken);
@@ -340,7 +341,7 @@ export async function refreshSession(
   if (!deviceMaySignIn(session)) return INVALID_REFRESH;
   // Remote access is for the household's phones and for rules-only and read-only agents; Home
   // Assistant and an agent with full access renew from the home network or not at all.
-  if (options.tunnelled && homeNetworkOnly(session.device)) return { ok: false, ...homeNetworkRefusal(session.device.clientType) };
+  if (homeNetworkRefused(session.device, { tunnelled: options.tunnelled ?? false, home: options.home })) return { ok: false, ...homeNetworkRefusal(session.device.clientType) };
 
   // An app that names no version is one before 2.0, and gets bare tokens. A Watch or the app's Siri
   // sign-in (or FamilyFi Me's Watch) built before 2.3.0 names none when it refreshes: it keeps the
@@ -437,7 +438,7 @@ export type SessionView = {
 
 export function toPublicSession(session: SessionView): PublicSession {
   // A child's phone has no account: it is named for the person (family group) it signs in for.
-  if (isPersonDevice(session.device) && !session.account) {
+  if (isGroupDevice(session.device) && !session.account) {
     const personId = session.device.groupId ?? session.device.group?.id;
     return {
       username: session.username,
@@ -460,7 +461,7 @@ export async function requireSession(request: Request) {
   if (!session) return { session: null, error: jsonError(401, "unauthenticated", "Sign in required.") };
   const device = session.device;
   if (device) {
-    if (homeNetworkOnly(device) && request.headers.get(TUNNEL_HEADER) === "tunnel") {
+    if (homeNetworkRefused(device, { tunnelled: request.headers.get(TUNNEL_HEADER) === "tunnel", home: request.headers.get(HOME_HEADER) === "1" })) {
       const refusal = homeNetworkRefusal(device.clientType);
       return { session: null, error: jsonError(403, refusal.code, refusal.message) };
     }
@@ -487,7 +488,7 @@ export function deviceScopeRefusal(
   if (device.clientType === "agent") {
     return jsonError(403, "agent_scope", "This agent's scope does not cover that request. Ask the person you are helping to do it in the FamilyFi web app.");
   }
-  if (signsInForPerson(device.clientType)) {
+  if (signsInForGroup(device.clientType)) {
     return jsonError(403, "me_scope", "FamilyFi Me cannot use that endpoint.");
   }
   if (device.clientType === "app-controls") {

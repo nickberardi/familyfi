@@ -96,13 +96,17 @@ export function companionStaleMessage(message: string, localNetwork: boolean): s
   return message === COMPANION_OFFLINE_GUARD.stale && !localNetwork ? LOCAL_NETWORK_OFF : message;
 }
 
-/** The clients that pair by scanning or pasting a code: the FamilyFi app, and FamilyFi Me on a child's phone. */
-export type PairingClient = Extract<ClientType, "app" | "me">;
+/**
+ * The clients that pair with a code: the FamilyFi app and FamilyFi Me on a child's phone, which scan or
+ * paste it, and FamilyFi Me on a TV, which takes it from the lookup service's mailbox (`tv-pairing.ts`).
+ */
+export type PairingClient = Extract<ClientType, "app" | "me" | "me-tv">;
 
 /** A code made for the other client, worded for the one that read it. */
 export const PAIRING_CODE_OTHER_CLIENT: Record<PairingClient, string> = {
   app: "This code isn't for this app. In FamilyFi, open Pair Device and choose Pair a device.",
   me: "This code isn't for FamilyFi Me. In FamilyFi, open Pair FamilyFi Me and pair it there.",
+  "me-tv": "This code isn't for a TV. In FamilyFi, open Pair FamilyFi Me and choose Pair a TV.",
 };
 
 /** A household that verified but is not yet trusted: it holds the unspent code, so it lives only in memory. */

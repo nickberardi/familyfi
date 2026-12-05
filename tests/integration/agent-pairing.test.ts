@@ -269,6 +269,17 @@ describe("paired agents", () => {
     const remoteInvite = await homeAssistant(tunnelled);
     expect(remoteInvite.status).toBe(403);
     expect(await errorCode(remoteInvite)).toBe("home_assistant_remote");
+    // The home port lets a TV through (`homeNetworkRefused`), never Home Assistant.
+    const homePort = { [TUNNEL_HEADER]: "tunnel", "x-familyfi-home": "1" };
+    const atHome = await listGroups(request("/api/v1/groups", { auth: bearer(claimed.token), headers: homePort }));
+    expect(atHome.status).toBe(403);
+    expect(await errorCode(atHome)).toBe("home_assistant_remote");
+    const homeRefresh = await refreshWith(claimed.refreshToken, homePort);
+    expect(homeRefresh.status).toBe(403);
+    expect(await errorCode(homeRefresh)).toBe("home_assistant_remote");
+    const homeClaim = await claimInvite(await issuedInvite(await homeAssistant()), "Home Assistant", homePort);
+    expect(homeClaim.status).toBe(403);
+    expect(await errorCode(homeClaim)).toBe("home_assistant_remote");
   });
 
   it("joins, reads, acts on rules and renews through remote access with rules only or read only", async () => {

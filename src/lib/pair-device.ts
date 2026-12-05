@@ -1,4 +1,4 @@
-import { actsLikeAgent, CLIENT_SCOPE_VALUES, signsInForPerson } from "./client-type";
+import { actsLikeAgent, CLIENT_SCOPE_VALUES, signsInForGroup } from "./client-type";
 import { ME_QUIET_AFTER_MS } from "./me-protection";
 import { ALERTS_CARD_COPY } from "./alert-copy";
 import { scopeLabel } from "./agent-prompt";
@@ -172,6 +172,13 @@ export function revokeConfirm(phone: Pick<PairedPhone, "displayName"> & Partial<
   // Nothing pairs an app's Siri and shortcuts again: the app sets them up itself when it next opens.
   if (kind && isAppControls(kind)) {
     return { title: `Revoke ${phone.displayName}?`, message: "They stop working now, until you next open FamilyFi on that device. The app itself stays paired.", confirmLabel: PAIR_COPY.revoke };
+  }
+  if (phone.clientType === "me-tv") {
+    return {
+      title: `Revoke ${phone.displayName}?`,
+      message: `FamilyFi Me on the TV signs out now and can't ask to unblock ${phone.person?.name ?? "it"} until it is paired again.`,
+      confirmLabel: PAIR_COPY.revoke,
+    };
   }
   if (phone.clientType === "me") {
     return {
@@ -456,6 +463,11 @@ export const NO_ROUTE_COPY = {
   title: "Devices can’t reach FamilyFi yet",
   device: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access below. Then you can pair a device.",
   me: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access on Pair Device. Then you can pair FamilyFi Me.",
+  /** A TV reaches FamilyFi only on the home Wi-Fi, so remote access alone never lets one pair. */
+  tvTitle: "A TV can’t reach FamilyFi yet",
+  tv: "A TV reaches FamilyFi only on your home Wi-Fi. Save FamilyFi’s address on your home network under In-home access, then you can pair one.",
+  /** The app's Pair a TV, which can't set up In-home access itself. */
+  tvOnWeb: "A TV reaches FamilyFi only on your home Wi-Fi. In FamilyFi on the web, save an In-home access address in Settings › Household, then you can pair one.",
   openHomeAccess: "Open In-home access",
 } as const;
 
@@ -479,7 +491,7 @@ export const CHILD_PHONES_COPY = {
  * which Pair Agent lists (`agentList`); the app has no Pair Agent, so it keeps them.
  */
 export function pairDeviceList(phones: readonly PairedPhone[], { agents = true }: { agents?: boolean } = {}): PairedPhone[] {
-  return phones.filter((phone) => (!signsInForPerson(phone.clientType) || phone.revokedAt) && (agents || phone.clientType !== "agent"));
+  return phones.filter((phone) => (!signsInForGroup(phone.clientType) || phone.revokedAt) && (agents || phone.clientType !== "agent"));
 }
 
 /** Pair Agent's list: the AI agents, active and revoked. Home Assistant is a device, on Pair Device. */
@@ -554,20 +566,66 @@ export function matchesDeviceFilter(phone: PairedPhone, filter: DeviceFilter): b
 /** System › Pair FamilyFi Me: getting FamilyFi Me, the phones paired with it, asking for more time, and the Things it shows. */
 export const ME_PAGE_COPY = {
   title: PAIR_COPY.pairMe,
-  sub: "FamilyFi Me shows a person their own rules and lets them ask you for more time",
+  sub: "FamilyFi Me shows a family member their own rules and lets them ask you for more time, and lets a TV ask to be unblocked",
   getApp: "Get FamilyFi Me",
   getAppSub: "Install it on their phone before you pair it.",
   phones: "Paired devices",
-  phonesSub: "FamilyFi Me on each person's phone and Watch; revoke any one of them",
-  empty: "No FamilyFi Me phones paired yet. Choose Pair FamilyFi Me to pair a person's phone.",
+  phonesSub: "FamilyFi Me on each family member's phone and Watch, and on TVs; revoke any one of them",
+  empty: "No FamilyFi Me phones or TVs paired yet. Choose Pair FamilyFi Me to pair a family member's phone, or Pair a TV to pair a TV.",
   shared: "Shared Things",
   sharedSub: "Things everyone with FamilyFi Me sees and can ask you for more time on",
   noThings: "No Things groups yet.",
 } as const;
 
+/** Pair FamilyFi Me's Pair a TV sheet, on the web and in the app (`src/lib/tv-code.ts`, `src/lib/tv-pairing.ts`). */
+export const TV_PAIR_COPY = {
+  title: "Pair a TV",
+  menu: "Pair a TV",
+  sub: "Open FamilyFi Me on the TV and enter the code it shows. The TV can ask to be unblocked, and can't change anything else.",
+  code: "Code on the TV",
+  group: "Group it asks for",
+  groupHint: "Its asks show on this group's card, and your alerts name the TV.",
+  noThings: "Make a Things group for the TV first, under Things.",
+  name: "Name",
+  defaultName: "TV",
+  pair: "Pair TV",
+  pairing: "Pairing…",
+  cancel: "Cancel",
+  done: "Done",
+  /** After a code ran out: back to the form, with the group and name kept. */
+  enterNewCode: "Enter new code",
+  waiting: "Waiting for the TV…",
+  paired: (name: string) => `${name} is paired.`,
+  expired: "The TV didn't pair in time. Check it's on your home Wi-Fi, then enter the new code it shows.",
+  // The app scans the QR code the TV shows, or takes its code typed.
+  scanTitle: "Scan the code on the TV",
+  scanBody: "Open FamilyFi Me on the TV and point your camera at the code. You can do this from across the room.",
+  typeInstead: "Type the code instead",
+  /** iOS, when the camera is off for FamilyFi: the scan step says so, with Open Settings. */
+  cameraOff: "Camera access is off for FamilyFi. Allow it in Settings, or type the code instead.",
+  scanInstead: "Scan the code instead",
+  next: "Next",
+  confirmTitle: "Pair this TV",
+  confirmBody: (code: string) => `Code ${code}. The TV can ask to be unblocked, and can't change anything else.`,
+  groupHintFor: (group: string) => `Its asks show on the card for ${group}, and your alerts name the TV.`,
+} as const;
+
+/** The groups a TV may ask for: Things groups, in the household's order. */
+export function pairingTvGroups(groups: readonly Group[]): Group[] {
+  return groups.filter((group) => group.kind === "things");
+}
+
+/** What an administrator's invite for FamilyFi Me on a TV carries: the Things group it asks for and the code the TV shows. */
+export type TvInvite = { groupId: string; displayName: string; tvCode: string };
+
+/** Invites FamilyFi Me on a TV by the code it shows; FamilyFi hands the TV its pairing code itself. */
+export async function inviteTv<T>(request: ApiRequest, invite: TvInvite): Promise<T> {
+  return request<T>("/api/v1/paired/invites", { method: "POST", body: { clientType: "me-tv", ...invite } });
+}
+
 /** Pair FamilyFi Me's list: the FamilyFi Me phones and Watches still paired, the ones Pair Device leaves out (`pairDeviceList`). */
 export function mePhones(phones: readonly PairedPhone[]): PairedPhone[] {
-  return phones.filter((phone) => signsInForPerson(phone.clientType) && !phone.revokedAt);
+  return phones.filter((phone) => signsInForGroup(phone.clientType) && !phone.revokedAt);
 }
 
 /**

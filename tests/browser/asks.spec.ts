@@ -326,6 +326,80 @@ test("Pair FamilyFi Me and its pairing sheet fit a phone", { tag: "@phone" }, as
   }
 });
 
+test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV to pair", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  // The lookup service the server asks for the TV's key is outside the test, so the invite and its
+  // status are answered here; the server's side has its own integration tests.
+  const sent: unknown[] = [];
+  await page.route("**/api/v1/paired/invites", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ status: 201, json: { invite: { id: "tv-invite", expiresAt: new Date(Date.now() + 600_000).toISOString() } } });
+  });
+  let claimed = false;
+  await page.route("**/api/v1/paired/invites/tv-invite", (route) =>
+    route.fulfill({ json: { invite: claimed ? { status: "claimed", device: { displayName: "Den TV" } } : { status: "pending" } } }),
+  );
+
+  // A TV reaches FamilyFi over In-home access alone: the household's home route is answered here.
+  let home = false;
+  await page.route("**/api/v1/connection/tunnel", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const body = (await response.json()) as { tunnel?: { homeEndpointId?: string | null } };
+    if (body.tunnel) body.tunnel.homeEndpointId = home ? "home-route" : null;
+    await route.fulfill({ response, json: body });
+  });
+  await page.route("**/api/v1/connection/endpoints", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const body = (await response.json()) as { endpoints: Record<string, unknown>[] };
+    const own = body.endpoints.filter((endpoint) => endpoint.id !== "home-route");
+    const homeRoute = { ...(own[0] ?? {}), id: "home-route", enabled: true };
+    await route.fulfill({ response, json: { ...body, endpoints: home ? [...own, homeRoute] : own } });
+  });
+
+  await page.goto("/pair-me");
+  const openSheet = async () => {
+    await page.getByRole("button", { name: "More ways to connect" }).click();
+    await page.getByTestId("pair-tv").click();
+  };
+  const sheet = page.getByRole("dialog", { name: "Pair a TV" });
+  // Without In-home access the sheet says so before anything is typed, and can't pair.
+  await openSheet();
+  await expect(sheet.getByTestId("pair-tv-no-route")).toBeVisible();
+  await expect(sheet.getByTestId("pair-tv-no-route")).toContainText("A TV can’t reach FamilyFi yet");
+  await expect(sheet.getByRole("button", { name: "Pair TV" })).toBeDisabled();
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+
+  home = true;
+  await page.reload();
+  await openSheet();
+  await expect(sheet).toContainText("The TV can ask to be unblocked");
+  await expect(sheet.getByTestId("pair-tv-no-route")).toHaveCount(0);
+
+  // A 0 or an O is never in a TV's code, so it is refused before anything is sent.
+  await sheet.getByLabel("Code on the TV").fill("K7M-20P");
+  await sheet.getByRole("button", { name: "Pair TV" }).click();
+  await expect(sheet.getByRole("alert")).toContainText("Enter the 6 letters and numbers the TV shows.");
+  expect(sent).toEqual([]);
+
+  // Changing the code clears what was wrong with the last one.
+  await sheet.getByLabel("Code on the TV").fill("k7m-2xp");
+  await expect(sheet.getByRole("alert")).toHaveCount(0);
+  await sheet.getByLabel("Name").fill("Den TV");
+  await expectAccessible(page, "the Pair a TV sheet", "[role=dialog]");
+  await shot(page, "pair-tv");
+  await sheet.getByRole("button", { name: "Pair TV" }).click();
+  await expect(sheet.getByTestId("pair-tv-status")).toContainText("Waiting");
+  expect(sent).toEqual([expect.objectContaining({ clientType: "me-tv", tvCode: "K7M2XP", displayName: "Den TV" })]);
+  claimed = true;
+  await expect(sheet.getByTestId("pair-tv-status")).toContainText("Den TV");
+  // Once paired, the sheet ends on one Done.
+  await expect(sheet.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Done" }).click();
+});
+
 test("Checkup's Choose it on Devices asks in a sheet over Devices, offers devices that are off, and links FamilyFi Me to the one chosen", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   const group = await cassie(page);

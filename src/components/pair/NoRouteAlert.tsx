@@ -12,9 +12,11 @@ import { HOME_ACCESS_ANCHOR, HOME_ACCESS_SETTINGS } from "./HomeAccessCard";
  */
 export function NoRouteAlert({
   children,
+  title = NO_ROUTE_COPY.title,
   testID,
 }: {
   children: string;
+  title?: string;
   testID: string;
 }) {
   const router = useRouter();
@@ -22,7 +24,7 @@ export function NoRouteAlert({
     <Alert
       tone="warning"
       role="status"
-      title={NO_ROUTE_COPY.title}
+      title={title}
       action={{
         label: NO_ROUTE_COPY.openHomeAccess,
         onPress: () =>

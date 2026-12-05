@@ -125,7 +125,9 @@ reads only that group's day and the Things a parent shares with children
 ([`src/server/child-day.ts`](../src/server/child-day.ts)) and asks for more time on them ([`src/server/asks.ts`](../src/server/asks.ts)), which only a parent's own write
 answers; deleting the group revokes it ([API](api.md#familyfi-me-on-a-childs-phone)). Its Watch
 (`me-watch`, the same scope) is set up by that phone, signs in for the same group, and is revoked
-with it ([API](api.md#familyfi-mes-watch)).
+with it ([API](api.md#familyfi-mes-watch)). FamilyFi Me on a TV (`me-tv`, the same scope) signs in
+for a Things group, reads and asks for that group alone, and connects from the home network only
+([API](api.md#familyfi-me-on-a-tv)).
 
 Remote routes reach the [phone-only gateway](../src/server/tunnel/phone-gateway.ts), which forwards
 only API traffic, strips cookies and stamps tunnel provenance. The ordinary web UI is not exposed
