@@ -24,9 +24,16 @@ function tlv(tag: number, ...contents: Buffer[]): Buffer {
 
 const sequence = (...contents: Buffer[]) => tlv(0x30, ...contents);
 
-/** A positive INTEGER: a leading zero keeps a high first bit from reading as negative. */
+/**
+ * A positive INTEGER in DER's one encoding: no leading zero bytes, except one that keeps a high
+ * first bit from reading as negative. A random serial starting with a zero byte would otherwise be
+ * refused as "illegal padding".
+ */
 function integer(value: Buffer): Buffer {
-  return tlv(0x02, value[0]! & 0x80 ? Buffer.concat([Buffer.from([0]), value]) : value);
+  let start = 0;
+  while (start < value.length - 1 && value[start] === 0) start += 1;
+  const minimal = value.subarray(start);
+  return tlv(0x02, minimal[0]! & 0x80 ? Buffer.concat([Buffer.from([0]), minimal]) : minimal);
 }
 
 /** ecdsa-with-SHA256 (1.2.840.10045.4.3.2). */
@@ -51,12 +58,12 @@ export type HomeCertificate = { certificate: string; privateKey: string };
 
 export const HOME_CERTIFICATE_NAME = "FamilyFi home";
 
-/** A new P-256 key and a certificate for it, both PEM. */
-export function makeHomeCertificate(now = new Date()): HomeCertificate {
+/** A new P-256 key and a certificate for it, both PEM. `serial` is for tests. */
+export function makeHomeCertificate(now = new Date(), serial = randomBytes(16)): HomeCertificate {
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const tbs = sequence(
     tlv(0xa0, integer(Buffer.from([2]))),
-    integer(randomBytes(16)),
+    integer(serial),
     ECDSA_SHA256,
     name(HOME_CERTIFICATE_NAME),
     sequence(utcTime(now), NO_EXPIRY),
