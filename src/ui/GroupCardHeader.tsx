@@ -94,10 +94,14 @@ export function GroupMark({ group, size = TILE }: { group: Pick<Group, "kind" | 
     >
       <Text
         maxFontSizeMultiplier={1.2}
+        numberOfLines={1}
+        // A four-letter monogram ("GAME") fits the compact 32 on one line, never wrapping or cut.
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
         style={
           person
             ? { fontFamily: ui.font, fontWeight: "600", color: ui.color("person-ink"), fontSize: monogram.length > 2 ? 12 : size === TILE ? 17 : 14 }
-            : { fontFamily: ui.font, fontWeight: "700", letterSpacing: 0.35, color: ui.color("ink-on-fill"), fontSize: monogram.length > 2 ? 12 : 14 }
+            : { fontFamily: ui.font, fontWeight: "700", letterSpacing: size === TILE ? 0.35 : 0, color: ui.color("ink-on-fill"), fontSize: monogram.length > 2 ? (size === TILE ? 12 : 10) : 14 }
         }
       >
         {monogram}
