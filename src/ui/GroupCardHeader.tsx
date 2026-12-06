@@ -43,33 +43,13 @@ export function GroupCardHeader({
   mark?: boolean;
 }) {
   const ui = useUI();
-  const monogram = groupMonogram(group);
   const status = groupStatusParts(group, rules, timezone, now);
   const body = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
   const wide = useWide();
 
   return (
     <View style={styles.row}>
-      {group.kind === "family" && mark ? (
-        <View style={[styles.tile, styles.person, { backgroundColor: ui.color("person-fill") }]} aria-hidden>
-          <Text
-            maxFontSizeMultiplier={1.2}
-            style={{ fontFamily: ui.font, fontWeight: "600", color: ui.color("person-ink"), fontSize: personMonogram(group).length > 2 ? 12 : 17 }}
-          >
-            {personMonogram(group)}
-          </Text>
-        </View>
-      ) : null}
-      {group.kind === "things" ? (
-        <View style={[styles.tile, { backgroundColor: ui.color("mark") }]} aria-hidden>
-          <Text
-            maxFontSizeMultiplier={1.2}
-            style={{ fontFamily: ui.font, fontWeight: "700", letterSpacing: 0.35, color: ui.color("ink-on-fill"), fontSize: monogram.length > 2 ? 12 : 14 }}
-          >
-            {monogram}
-          </Text>
-        </View>
-      ) : null}
+      {group.kind === "things" || mark ? <GroupMark group={group} /> : null}
       <View style={styles.words}>
         <View style={styles.title}>
           {/* The web's md breakpoint: 17 pt names on wide screens, 19 pt on phones. */}
@@ -95,12 +75,42 @@ export function GroupCardHeader({
   );
 }
 
+/**
+ * A group's mark: a person's monogram on the person wash in a circle, a things group's on the mark
+ * fill in a rounded square (corners at 25%). 44 is the card's size, 32 the compact step of the
+ * density ladder, used by a list of groups to choose from (the phone's Watch page).
+ */
+export function GroupMark({ group, size = TILE }: { group: Pick<Group, "kind" | "monogram" | "name">; size?: 44 | 32 }) {
+  const ui = useUI();
+  const person = group.kind === "family";
+  const monogram = person ? personMonogram(group) : groupMonogram(group);
+  return (
+    <View
+      style={[
+        styles.tile,
+        { width: size, height: size, borderRadius: person ? size / 2 : size / 4, backgroundColor: ui.color(person ? "person-fill" : "mark") },
+      ]}
+      aria-hidden
+    >
+      <Text
+        maxFontSizeMultiplier={1.2}
+        style={
+          person
+            ? { fontFamily: ui.font, fontWeight: "600", color: ui.color("person-ink"), fontSize: monogram.length > 2 ? 12 : size === TILE ? 17 : 14 }
+            : { fontFamily: ui.font, fontWeight: "700", letterSpacing: 0.35, color: ui.color("ink-on-fill"), fontSize: monogram.length > 2 ? 12 : 14 }
+        }
+      >
+        {monogram}
+      </Text>
+    </View>
+  );
+}
+
 const TILE = 44;
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "flex-start", gap: GROUP_TILE_INSET - TILE, flex: 1 },
-  tile: { width: TILE, height: TILE, borderRadius: 11, alignItems: "center", justifyContent: "center" },
-  person: { borderRadius: 22 },
+  tile: { alignItems: "center", justifyContent: "center" },
   words: { flex: 1, minWidth: 0 },
   title: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2 },
   detail: { marginTop: 2 },
