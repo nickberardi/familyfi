@@ -6,6 +6,7 @@ import {
   WATCH_MAX_GROUPS,
   enrollWatch,
   keepWatches,
+  moveWatchGroup,
   listWatches,
   orderedWatchGroups,
   reconcileWatchSelection,
@@ -13,12 +14,17 @@ import {
   removeWatch,
   renameWatch,
   watchCopy,
+  watchDeviceGroupIds,
+  watchEntryKey,
+  watchForgotten,
   watchGroupIds,
+  watchGroupsLine,
   watchIdForDevice,
   watchHouses,
   watchHousesProvisioning,
   watchProvisioning,
   withWatch,
+  withWatchGroups,
   type WatchEnrollment,
   type WatchProvisioning,
 } from "@/lib/watch";
@@ -83,6 +89,42 @@ describe("watch", () => {
   it("forgets the Watches no longer set up from this phone", () => {
     const selection = withWatch(withWatch(null, "watch-1", "d1", "UTC"), "watch-2", "d2", "UTC");
     expect(Object.keys(keepWatches(selection, ["d2"]).watches)).toEqual(["watch-2"]);
+  });
+
+  it("chooses a Watch's groups under its enrolled id, or its device id once the phone forgot it", () => {
+    const kept = withWatch(null, "WATCH-1", "d1", "UTC");
+    expect(watchEntryKey(kept, "d1")).toBe("watch-1");
+    expect(watchForgotten(kept, "d1")).toBe(false);
+    const chosen = withWatchGroups(kept, "d1", ["a", "b", "a"], "America/New_York");
+    expect(chosen).toEqual({ watches: { "watch-1": { deviceId: "d1", groupIds: ["a", "b"] } }, timeZone: "America/New_York" });
+    expect(watchDeviceGroupIds(chosen, "d1")).toEqual(["a", "b"]);
+    // Forgotten: no entry for D2, so it gets one under its device id, and the other Watch keeps its own.
+    expect(watchForgotten(chosen, "D2")).toBe(true);
+    expect(watchDeviceGroupIds(chosen, "D2")).toEqual([]);
+    const again = withWatchGroups(chosen, "D2", ["c"], "UTC");
+    expect(again.watches).toEqual({ "watch-1": { deviceId: "d1", groupIds: ["a", "b"] }, d2: { deviceId: "D2", groupIds: ["c"] } });
+    expect(watchForgotten(again, "D2")).toBe(false);
+    // Choosing again updates that entry, never a second one, and never more than eight.
+    const many = withWatchGroups(again, "D2", groups.map((group) => group.id), "UTC");
+    expect(Object.keys(many.watches)).toEqual(["watch-1", "d2"]);
+    expect(many.watches.d2!.groupIds).toHaveLength(8);
+    expect(withWatchGroups(null, "d3", [], "UTC")).toEqual({ watches: { d3: { deviceId: "d3", groupIds: [] } }, timeZone: "UTC" });
+  });
+
+  it("moves a chosen group to a place in the order, clamped to the list", () => {
+    expect(moveWatchGroup(["a", "b", "c"], "a", 2)).toEqual(["b", "c", "a"]);
+    expect(moveWatchGroup(["a", "b", "c"], "c", 0)).toEqual(["c", "a", "b"]);
+    expect(moveWatchGroup(["a", "b", "c"], "b", 9)).toEqual(["a", "c", "b"]);
+    expect(moveWatchGroup(["a", "b", "c"], "b", -3)).toEqual(["b", "a", "c"]);
+    expect(moveWatchGroup(["a", "b"], "x", 0)).toEqual(["a", "b"]);
+  });
+
+  it("names a Watch's groups on the phone's list, or says to choose them", () => {
+    expect(watchGroupsLine(["Betsy"], false)).toBe("Shows Betsy");
+    expect(watchGroupsLine(["Betsy", "Cassie", "TV"], false)).toBe("Shows Betsy, Cassie and TV");
+    expect(watchGroupsLine(["A", "B", "C", "D", "E"], false)).toBe("Shows A, B, C and 2 more");
+    expect(watchGroupsLine([], false)).toBe("No groups chosen yet");
+    expect(watchGroupsLine(["Betsy"], true)).toBe("Choose its groups again");
   });
 
   it("invites and claims the Watch in one call, with its id lowercased", async () => {
