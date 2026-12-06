@@ -15,8 +15,9 @@ import { watchNoun, watchPhoneNoun, type WatchPlatform } from "./watch-app-copy"
 export const WATCH_MAX_GROUPS = 8;
 
 /**
- * The phone's choice of groups for each of its Watches, by the Watch's lowercased id, with the paired
- * device it was enrolled as: only ids and order cross to the Watches, with the household's time zone
+ * The phone's choice of groups for each of its Watches, by the Watch's lowercased id (or, for a
+ * Watch whose entry the phone lost, its lowercased paired device id: `watchEntryKey`), with the paired
+ * device it was enrolled as; a Watch takes the entry for the device it is signed in as: only ids and order cross to the Watches, with the household's time zone
  * its labels are written in, which a Watch also reads from its session. Each Watch takes its own entry.
  */
 export type WatchSelection = { watches: Record<string, WatchEntry>; timeZone: string };
@@ -47,6 +48,53 @@ export function keepWatches(selection: WatchSelection, deviceIds: readonly strin
 /** The Watch id (as enrolled) of the entry for one of this phone's paired Watches, or null. */
 export function watchIdForDevice(selection: WatchSelection | null, deviceId: string): string | null {
   return Object.entries(selection?.watches ?? {}).find(([, entry]) => entry.deviceId === deviceId)?.[0] ?? null;
+}
+
+/**
+ * The key of a paired Watch's entry: its id as enrolled while the phone keeps it, else its paired
+ * device id. A phone that no longer has a Watch's entry (its saved setup was cleared) chooses its
+ * groups again under the device id, and the Watch takes the entry for the device it is signed in as
+ * whichever key it has, so nothing is set up again and nothing new crosses to the Watch.
+ */
+export function watchEntryKey(selection: WatchSelection | null, deviceId: string): string {
+  return watchIdForDevice(selection, deviceId) ?? deviceId.toLowerCase();
+}
+
+/** Whether the phone no longer has the entry of one of its paired Watches, and so its groups. */
+export function watchForgotten(selection: WatchSelection | null, deviceId: string): boolean {
+  return watchIdForDevice(selection, deviceId) === null;
+}
+
+/** The selection with one paired Watch's groups chosen, each once, at most `WATCH_MAX_GROUPS`. */
+export function withWatchGroups(selection: WatchSelection | null, deviceId: string, groupIds: readonly string[], timeZone: string): WatchSelection {
+  const ids = [...new Set(groupIds)].slice(0, WATCH_MAX_GROUPS);
+  return { watches: { ...selection?.watches, [watchEntryKey(selection, deviceId)]: { deviceId, groupIds: ids } }, timeZone };
+}
+
+/** A paired Watch's chosen group ids, in order, or none (none chosen, or forgotten). */
+export function watchDeviceGroupIds(selection: WatchSelection | null, deviceId: string): string[] {
+  const key = watchIdForDevice(selection, deviceId);
+  return key === null ? [] : (selection?.watches[key]?.groupIds ?? []);
+}
+
+/** The ids with `id` moved to `to` (clamped to the list), for dragging a chosen group into place. */
+export function moveWatchGroup(ids: readonly string[], id: string, to: number): string[] {
+  const from = ids.indexOf(id);
+  if (from < 0) return [...ids];
+  const next = ids.filter((item) => item !== id);
+  next.splice(Math.max(0, Math.min(to, next.length)), 0, id);
+  return next;
+}
+
+/** The line under a Watch on the phone's list: the groups it shows, the first three by name. */
+export function watchGroupsLine(names: readonly string[], forgotten: boolean): string {
+  if (forgotten) return "Choose its groups again";
+  if (names.length === 0) return "No groups chosen yet";
+  const shown = names.slice(0, 3);
+  const more = names.length - shown.length;
+  const items = more > 0 ? [...shown, `${more} more`] : shown;
+  const list = items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  return `Shows ${list}`;
 }
 
 /** The saved ids that still name a group, each once, at most `WATCH_MAX_GROUPS`. */
@@ -212,20 +260,24 @@ export function watchCopy(platform: WatchPlatform) {
       : "FamilyFi isn't on this watch yet. Install it from Google Play on the watch, then open it.",
     install: apple ? null : "Install on watch",
     installSent: apple ? null : "Continue on the watch to install FamilyFi.",
-    watches: "Watches set up from this phone",
-    none: `No ${watch} is set up from this phone yet.`,
-    onWatch: `On this ${watch}`,
-    choose: `Choose up to eight groups to show on this ${watch}.`,
+    watches: `Your ${watch}es`,
+    watchesSub: `Set up from this ${phone}. Tap one to choose the groups it shows.`,
+    none: `No ${watch} is set up from this ${phone} yet.`,
+    groups: `Groups on this ${watch}`,
+    groupsSub: "Up to eight, in this order. Drag to reorder.",
+    groupsNone: "None chosen yet. Choose up to eight.",
+    // The phone no longer has this watch's groups: choosing them again sends them, with no new setup.
+    forgotten: `This ${phone} no longer remembers which groups this ${watch} shows. Choose them again and FamilyFi sends them to the ${watch}.`,
     available: "More groups",
+    full: `Eight is the most a ${watch} shows. Untick one to add another.`,
     moveUp: "Move up",
     moveDown: "Move down",
-    add: "Add",
-    remove: "Remove",
+    gone: `This ${watch} is no longer set up from this ${phone}.`,
     rename: "Rename",
     renameTitle: `Rename this ${watch}`,
     renameBody: "The name FamilyFi lists it by, here and on the web.",
     renameConfirm: "Save",
-    removeWatch: `Remove ${watch}`,
+    removeWatch: `Remove ${watch}…`,
     removeTitle: `Remove this ${watch}?`,
     removeBody: "It stops working with this household. To use FamilyFi on it again, set it up from this phone.",
     removeConfirm: "Remove",
