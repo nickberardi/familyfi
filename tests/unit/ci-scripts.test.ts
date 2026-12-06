@@ -311,6 +311,8 @@ describe("the :next and :latest tracks", () => {
     expect(promote).toContain("  workflow_call:\n");
     expect(promote).toContain("IF_BUILT: ${{ github.event_name == 'release' && '--if-built' || '' }}");
     expect(promote).toContain('node scripts/ci/promote-plan.mjs $IF_BUILT "$TAG"');
+    // By hand it ignores what :latest runs now, so a mistaken promotion can be undone.
+    expect(promote).toContain('if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then current=""; fi');
   });
 
   it("refuses a Pre-release, a release whose notes name no image, and one older than a full release", () => {
