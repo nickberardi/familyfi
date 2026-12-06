@@ -166,6 +166,12 @@ describe("MCP connect when FamilyFi can't be reached", () => {
 });
 
 describe("MCP server version", () => {
+  it("is the release's version, so household never calls a current copy outdated", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const pkg = JSON.parse(await readFile(path.join(process.cwd(), "package.json"), "utf8")) as { version: string };
+    expect(MCP_VERSION).toBe(pkg.version);
+  });
+
   it("compares releases by number", () => {
     expect(compareVersions("2.2.5", "2.3.0")).toBe(-1);
     expect(compareVersions("2.10.0", "2.9.9")).toBe(1);
