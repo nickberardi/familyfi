@@ -5,8 +5,9 @@
 //   node scripts/ci/promote-plan.mjs [--if-built] <tag> <owner/repo> [<tag :latest runs now>] < releases.json
 //
 // Prints `digest=sha256:…`, `minor=X.Y` and `latest=true|false` for $GITHUB_OUTPUT. The release must
-// no longer be a Pre-release, its notes must name the image the Release workflow pushed to :next for
-// it (`ghcr.io/<owner/repo>@sha256:…`), and no other full release of its line may be newer: :X.Y
+// no longer be a Pre-release and must not be on an odd-minor line since 2.0 (release-line.mjs), its
+// notes must name the image the Release workflow pushed to :next for it
+// (`ghcr.io/<owner/repo>@sha256:…`), and no other full release of its line may be newer: :X.Y
 // never moves back. :latest moves too unless another full release, or what :latest runs now, is
 // newer, so a fix to an older line (v0.38.1 after v0.39.0) reaches households pinned to it alone. It
 // may be behind the newest Pre-release on :next. Anything else exits 1 and says why.
@@ -16,6 +17,7 @@
 
 import { readFileSync } from "node:fs";
 import { compareTags, parseTag } from "./newest-tag.mjs";
+import { isPreReleaseLine } from "./release-line.mjs";
 
 const args = process.argv.slice(2);
 const ifBuilt = args[0] === "--if-built";
@@ -38,6 +40,12 @@ const release = releases.find((r) => r.tag_name === tag);
 if (!release) fail(`GitHub has no release for ${tag}.`);
 if (release.draft) fail(`${tag} is a draft. Publish it first.`);
 if (release.prerelease) fail(`${tag} is still a Pre-release. Edit it and set its label to None or Latest.`);
+if (isPreReleaseLine(version)) {
+  fail(
+    `${tag} is on the ${version.core.at(0)}.${version.core.at(1)} line, an odd minor: its releases stay Pre-releases on :next ` +
+      "and are never promoted to :latest. Mark it Pre-release again; only an even minor (such as 2.2 or 2.4) is promoted.",
+  );
+}
 
 const image = `ghcr.io/${repository.toLowerCase()}`;
 const pinned = [...(release.body ?? "").matchAll(/(ghcr\.io\/[\w.\/-]+)@(sha256:[0-9a-f]{64})/g)].find(

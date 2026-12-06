@@ -336,6 +336,30 @@ describe("the :next and :latest tracks", () => {
     expect(again.status).toBe(0);
   });
 
+  it("never promotes an odd minor since 2.0, which release.yml keeps a Pre-release", () => {
+    // The operator's rule: odd minors (2.1, 2.3) are pre-release lines on :next, even minors full releases.
+    const line = (tag: string) => node("scripts/ci/release-line.mjs", [tag], "").stdout.trim();
+    expect(["v2.1.0", "v2.3.1", "v3.5.12"].map(line)).toEqual(["pre-release", "pre-release", "pre-release"]);
+    expect(["v2.0.0", "v2.2.6", "v2.4.0", "v1.1.1", "v0.39.0"].map(line)).toEqual(["full", "full", "full", "full", "full"]);
+    expect(node("scripts/ci/release-line.mjs", ["2.3.1"], "").status).toBe(2);
+
+    const odd = plan("v2.3.1", [built("v2.3.1", false), built("v2.2.6", false)]);
+    expect(odd.status).toBe(1);
+    expect(odd.stdout).toBe("");
+    expect(odd.stderr).toContain("v2.3.1 is on the 2.3 line, an odd minor");
+    // On the label too, before its image exists.
+    const building = { ...built("v2.3.1", false), body: "## What's Changed" };
+    expect(node("scripts/ci/promote-plan.mjs", ["--if-built", "v2.3.1", "nickberardi/familyfi"], JSON.stringify([building])).status).toBe(1);
+
+    const even = plan("v2.4.0", [built("v2.4.0", false), built("v2.3.1", true)]);
+    expect(even.status).toBe(0);
+    expect(even.stdout).toBe(`digest=${digest}\nminor=2.4\nlatest=true\n`);
+
+    const release = read(".github/workflows/release.yml");
+    expect(release).toContain('node scripts/ci/release-line.mjs "$GITHUB_REF_NAME"');
+    expect(release).toContain("'{body: $body, prerelease: true}'");
+  });
+
   it("is moved to :latest by promote.yml alone, and every release starts as a Pre-release", () => {
     const latest = /:latest\b/;
     const pushes = (text: string) => text.split("\n").filter((line) => /--tag\b|-t\b/.test(line) && latest.test(line));
