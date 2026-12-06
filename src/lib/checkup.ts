@@ -195,7 +195,7 @@ export type CheckupInputs = {
    */
   mePhones?: { id: string; name: string; person: CheckupRef; device: { mac: string; name: string; group: CheckupRef | null; wired: boolean } | null }[];
   /**
-   * The home port at the home route's host (`10.1.2.23:7003`), and whether it took a connection from
+   * The home port at the home route's host (`192.168.1.10:7003`), and whether it took a connection from
    * FamilyFi itself; null or absent when there is no home route or FamilyFi could not tell.
    */
   homePort?: { address: string; open: boolean } | null;
@@ -222,7 +222,7 @@ export type CheckupDetails = {
   /** The release running and the newer one on offer, for `update_available`. */
   currentVersion?: string;
   latestVersion?: string;
-  /** The home port's address that refused the connection, `10.1.2.23:7003`, for `home_port`. */
+  /** The home port's address that refused the connection, `192.168.1.10:7003`, for `home_port`. */
   homePort?: string;
 };
 
@@ -930,7 +930,12 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         title: "Devices can’t reach FamilyFi through In-home access",
         seen: `Nothing answers at ${address ?? "FamilyFi’s home port"}.`,
         why: `While your child is paused or an internet rule blocks them, FamilyFi Me can reach FamilyFi only through port ${port}, so they can’t ask you for more time. A TV with FamilyFi Me can’t reach FamilyFi at all, and devices can’t pair through In-home access. Installing an update from FamilyFi keeps your old Docker setup, which may not open this port.`,
-        fix: [`In docker-compose.yml, under the app’s ports, add the line - "${port}:${port}".`, "Then run docker compose up -d in that folder."],
+        fix: [
+          // As docker/docker-compose.yml has it, so the app and Docker read the one FAMILYFI_HOME_PORT.
+          `In docker-compose.yml, under the app’s environment, add the line FAMILYFI_HOME_PORT: \${FAMILYFI_HOME_PORT:-${port}}.`,
+          `Under its ports, add the line - "\${FAMILYFI_HOME_PORT:-${port}}:\${FAMILYFI_HOME_PORT:-${port}}".`,
+          "Then run docker compose up -d in that folder.",
+        ],
         guide: { label: "FamilyFi’s guide", href: "https://github.com/nickberardi/familyfi/wiki/Checkup#port-7003-isnt-open" },
       };
     }
