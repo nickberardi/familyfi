@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "./fixtures";
 
+import { appStoresFor, meAppStoresFor, storeReleaseFor } from "@/lib/pair-device";
+import { APP_VERSION } from "@/lib/version";
+
 import { answerConfirm, answerConfirms } from "./confirm-dialog";
 import { withoutHomeRoute } from "./home-route";
 
@@ -87,6 +90,15 @@ async function publishMyDomain(page: Page, url: string) {
   await card.getByLabel("Address").fill(url);
   return card;
 }
+
+test("both pairing pages link the App Store badge to this server's release: TestFlight for a pre-release, else the App Store", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  const release = storeReleaseFor(APP_VERSION);
+  await page.goto("/pair");
+  await expect(page.getByRole("link", { name: "Download on the App Store" })).toHaveAttribute("href", appStoresFor(release)[0].url);
+  await page.goto("/pair-me");
+  await expect(page.getByRole("link", { name: "Download FamilyFi Me on the App Store" })).toHaveAttribute("href", meAppStoresFor(release)[0].url);
+});
 
 test("going back to Off from an unsaved My domain choice switches the picker to Off", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
