@@ -216,7 +216,19 @@ jobs:
           fi
           if [ -n "$body" ]; then body="$body"$'\n\n'; fi
           if [ -n "$existing" ]; then
-            jq -n --arg body "$body$footer" '{body: $body}' |
+            # An odd minor since 2.0 (2.3.x) is always a Pre-release (scripts/ci/release-line.mjs):
+            # one published as a full release is put back, before anything can promote it.
+            prerelease=false
+            if [ "$(node scripts/ci/release-line.mjs "$GITHUB_REF_NAME")" = "pre-release" ] &&
+              [ "$(jq -r '.prerelease' <<< "$existing")" = "false" ]; then
+              prerelease=true
+              echo "::warning::$GITHUB_REF_NAME is on an odd-minor line, so it was published as a full release by mistake: it is a Pre-release again, on :next only."
+            fi
+            if [ "$prerelease" = "true" ]; then
+              jq -n --arg body "$body$footer" '{body: $body, prerelease: true}'
+            else
+              jq -n --arg body "$body$footer" '{body: $body}'
+            fi |
               api -X PATCH --data @- "$releases/$(jq -r .id <<< "$existing")" >/dev/null
           else
             jq -n --arg tag "$GITHUB_REF_NAME" --arg body "$body$footer" \

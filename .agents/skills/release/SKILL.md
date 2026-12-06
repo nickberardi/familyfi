@@ -7,6 +7,10 @@ description: Prepare or publish a FamilyFi release when the operator requests re
 
 Work from the repository root. Read [release operations](../../../docs/operations.md#releases) and the [release script reference](../../../scripts/README.md#releasesh). Follow [AGENTS.md](../../../AGENTS.md) for permissions, compatibility and resource ownership.
 
+## Pre-release or full release
+
+Since 2.0, an odd minor (2.1.x, 2.3.x) is always a GitHub **Pre-release** on `:next`, and never promoted to `:latest`. An even minor (2.2.x, 2.4.x) is also published as a Pre-release, and becomes a full release on `:latest` only when the operator asks for that promotion. "Publish", "release" or "ship" a version means a Pre-release; only words that name promoting it or making it the latest mean a full release. Create the release with `--prerelease` (`gh release create … --prerelease`, or `"prerelease": true` through the API) from the start, never publish it as a full release and fix it afterwards: publishing it full fires `promote.yml` and tells the Home Assistant app at once. `scripts/release.sh` always creates a Pre-release. [Operations](../../../docs/operations.md#releases) has the rule and the guards that back it.
+
 ## Establish the target
 
 - Determine whether the request is preparation, a local build check or publication. Preparation and build checks do not authorize publication. An existing explicit publication request is sufficient; do not ask for the same permission again.
