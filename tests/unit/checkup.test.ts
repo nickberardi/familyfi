@@ -331,13 +331,17 @@ describe("network checkup", () => {
   });
 
   it("finds a home port that refused FamilyFi itself, and skips the check without a home route or an answer", () => {
-    const [finding] = found(runChecks(inputs({ homePort: { address: "10.1.2.23:7003", open: false } })), "home_port");
-    expect(finding).toMatchObject({ key: "home_port", details: { homePort: "10.1.2.23:7003" }, subject: "10.1.2.23:7003" });
+    const [finding] = found(runChecks(inputs({ homePort: { address: "192.168.1.10:7003", open: false } })), "home_port");
+    expect(finding).toMatchObject({ key: "home_port", details: { homePort: "192.168.1.10:7003" }, subject: "192.168.1.10:7003" });
     const copy = checkupCopy({ check: "home_port", details: finding!.details });
     expect(copy.title).toBe("Devices can’t reach FamilyFi through In-home access");
-    expect(copy.fix[0]).toBe("In docker-compose.yml, under the app’s ports, add the line - \"7003:7003\".");
-    expect(checkupCopy({ check: "home_port", details: { homePort: "[fd00::5]:8443" } }).fix[0]).toContain('"8443:8443"');
-    expect(copy.seen).toBe("Nothing answers at 10.1.2.23:7003.");
+    expect(copy.fix).toEqual([
+      "In docker-compose.yml, under the app’s environment, add the line FAMILYFI_HOME_PORT: ${FAMILYFI_HOME_PORT:-7003}.",
+      'Under its ports, add the line - "${FAMILYFI_HOME_PORT:-7003}:${FAMILYFI_HOME_PORT:-7003}".',
+      "Then run docker compose up -d in that folder.",
+    ]);
+    expect(checkupCopy({ check: "home_port", details: { homePort: "[fd00::5]:8443" } }).fix[1]).toBe('Under its ports, add the line - "${FAMILYFI_HOME_PORT:-8443}:${FAMILYFI_HOME_PORT:-8443}".');
+    expect(copy.seen).toBe("Nothing answers at 192.168.1.10:7003.");
     expect(copy.fix.join(" ")).toContain("docker compose up -d");
     expect(copy.guide?.href).toBe("https://github.com/nickberardi/familyfi/wiki/Checkup#port-7003-isnt-open");
     for (const homePort of [null, undefined]) {
