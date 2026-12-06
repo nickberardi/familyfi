@@ -42,6 +42,7 @@ export type IconName =
   | "x"
   | "check"
   | "check-circle"
+  | "dots-six-vertical"
   | "warning"
   // About
   | "github-logo"
