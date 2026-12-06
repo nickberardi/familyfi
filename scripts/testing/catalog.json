@@ -364,6 +364,11 @@
         "pairing"
       ]
     },
+    "tests/unit/store-release.test.ts": {
+      "categories": [
+        "pairing"
+      ]
+    },
     "tests/unit/pairing-code.test.ts": {
       "categories": [
         "pairing"

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "./fixtures";
 
-import { appStoresFor, meAppStoresFor, storeReleaseFor } from "@/lib/pair-device";
+import { APP_STORE_URL, isPreReleaseVersion, ME_APP_STORE_URL, ME_TESTFLIGHT_URL, TESTFLIGHT_URL } from "@/lib/pair-device";
 import { APP_VERSION } from "@/lib/version";
 
 import { answerConfirm, answerConfirms } from "./confirm-dialog";
@@ -93,11 +93,12 @@ async function publishMyDomain(page: Page, url: string) {
 
 test("both pairing pages link the App Store badge to this server's release: TestFlight for a pre-release, else the App Store", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
-  const release = storeReleaseFor(APP_VERSION);
+  // The test server runs this checkout's version: an odd minor since 2.0 is a pre-release.
+  const preRelease = isPreReleaseVersion(APP_VERSION);
   await page.goto("/pair");
-  await expect(page.getByRole("link", { name: "Download on the App Store" })).toHaveAttribute("href", appStoresFor(release)[0].url);
+  await expect(page.getByRole("link", { name: "Download on the App Store" })).toHaveAttribute("href", preRelease ? TESTFLIGHT_URL : APP_STORE_URL);
   await page.goto("/pair-me");
-  await expect(page.getByRole("link", { name: "Download FamilyFi Me on the App Store" })).toHaveAttribute("href", meAppStoresFor(release)[0].url);
+  await expect(page.getByRole("link", { name: "Download FamilyFi Me on the App Store" })).toHaveAttribute("href", preRelease ? (ME_TESTFLIGHT_URL ?? ME_APP_STORE_URL) : ME_APP_STORE_URL);
 });
 
 test("going back to Off from an unsaved My domain choice switches the picker to Off", { tag: "@desktop" }, async ({ page }) => {
