@@ -27,7 +27,7 @@ const TITLE = PAIR_COPY.title;
 const SUB = PAIR_COPY.sub;
 
 /**
- * Pairing → Pair Device. `stores` comes from the server, which knows the release track it runs.
+ * Pairing → Pair Device. `stores` comes from the server, which knows whether it runs a pre-release.
  * `connect` is the flow a link opened the page for (`?connect=`, `pairConnectLink`): it opens once,
  * and closing it takes the parameter off the address, so a reload or Back does not open it again.
  * Pairing a device waits for a route to pair over (the published one, or the home route), so that link opens nothing until there is one.

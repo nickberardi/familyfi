@@ -6,7 +6,6 @@ import type { ApiRequest } from "./api-client";
 import { relativeSweep } from "./sync-copy";
 import { transportLabel } from "./connection-routes";
 import type { Account, ConnectionRoute, Group, PairedPhone, PairingState, RemoteAccess } from "./types";
-import type { UpdateTrack } from "./update-track";
 
 /**
  * Pair Device, as every client shows it: which paired devices (phones, Watches and agents) are
@@ -76,23 +75,39 @@ export const APP_STORE_URL = "https://apps.apple.com/app/id6819889209";
 export const TESTFLIGHT_URL = "https://testflight.apple.com/join/5nuDQjJq";
 
 /**
- * Where to get the FamilyFi app, shown as each store's own badge. A server on the `next` track runs
- * pre-releases, so its App Store badge opens TestFlight, where the app's pre-releases are; every other
- * track opens the App Store listing. Google Play's badge opens brief steps for joining its closed beta
- * (`PLAY_BETA`); a store with no link yet shows its badge unlinked, marked as coming soon.
+ * Which app links a page shows: a pre-release's (TestFlight) or a full release's (the App Store listing).
+ * Only the pairing pages of a server someone installed from a pre-release show `pre-release`.
  */
-export function appStoresFor(track: UpdateTrack) {
-  return [
-    { id: "apple", label: "Download on the App Store", badge: "/stores/app-store.svg", badgeWidth: 120, url: track === "next" ? TESTFLIGHT_URL : APP_STORE_URL },
-    { id: "google", label: "Get it on Google Play", badge: "/stores/google-play.svg", badgeWidth: 135, url: "https://getfamilyfi.com/android/", steps: true },
-  ] as const satisfies readonly AppStore[];
+export type StoreRelease = "pre-release" | "full";
+
+/**
+ * Whether a FamilyFi version is a pre-release. Since 2.0 an odd minor (2.1, 2.3) always is, and an even
+ * minor (2.2, 2.4) never is (`scripts/ci/release-line.mjs`, docs/operations.md#releases). Lines before
+ * 2.0 kept no such rule, and a version that can't be read counts as a full release.
+ */
+export function isPreReleaseVersion(version: string | null | undefined): boolean {
+  const match = /^v?(\d+)\.(\d+)\./.exec(version ?? "");
+  if (!match) return false;
+  return Number(match[1]) >= 2 && Number(match[2]) % 2 === 1;
+}
+
+/** The links for a version: a pre-release's, or a full release's. */
+export function storeReleaseFor(version: string | null | undefined): StoreRelease {
+  return isPreReleaseVersion(version) ? "pre-release" : "full";
 }
 
 /**
- * The pre-release links, as Pair Device showed them before it read the track: familyfi-mobile's version gate
- * opens the App Store badge's link to update the app, and chooses for itself when to open the listing instead.
+ * Where to get the FamilyFi app, shown as each store's own badge. A pre-release opens TestFlight from its
+ * App Store badge, where the app's pre-releases are; a full release opens the App Store listing. Google
+ * Play's badge opens brief steps for joining its closed beta (`PLAY_BETA`); a store with no link yet shows
+ * its badge unlinked, marked as coming soon.
  */
-export const APP_STORES = appStoresFor("next");
+export function appStoresFor(release: StoreRelease) {
+  return [
+    { id: "apple", label: "Download on the App Store", badge: "/stores/app-store.svg", badgeWidth: 120, url: release === "pre-release" ? TESTFLIGHT_URL : APP_STORE_URL },
+    { id: "google", label: "Get it on Google Play", badge: "/stores/google-play.svg", badgeWidth: 135, url: "https://getfamilyfi.com/android/", steps: true },
+  ] as const satisfies readonly AppStore[];
+}
 
 /**
  * `badgeWidth` is the badge drawn 40 points tall, the height both are shown at. A store with
@@ -116,14 +131,27 @@ export const PLAY_BETA = {
 
 export const APP_STORE_SOON = "Coming soon";
 
-/** FamilyFi Me's App Store listing. It has no public beta link, so every track opens the listing. */
+/** FamilyFi Me's App Store listing. */
 export const ME_APP_STORE_URL = "https://apps.apple.com/app/id6836159703";
 
+/**
+ * FamilyFi Me's TestFlight public link, where its pre-releases go, once it has one. Until then a
+ * pre-release's badge opens the App Store listing too.
+ */
+export const ME_TESTFLIGHT_URL: string | null = null;
+
+/** Where to get FamilyFi Me on an iPhone or iPad: TestFlight for a pre-release, when it has a link, else the App Store. */
+export function meAppStoreUrl(release: StoreRelease): string {
+  return release === "pre-release" ? (ME_TESTFLIGHT_URL ?? ME_APP_STORE_URL) : ME_APP_STORE_URL;
+}
+
 /** Where to get FamilyFi Me, as each store's badge: the App Store, and Google Play once it has a release. */
-export const ME_APP_STORES = [
-  { id: "apple", label: "Download FamilyFi Me on the App Store", badge: "/stores/app-store.svg", badgeWidth: 120, url: ME_APP_STORE_URL },
-  { id: "google", label: "Get FamilyFi Me on Google Play", badge: "/stores/google-play.svg", badgeWidth: 135, url: null },
-] as const satisfies readonly AppStore[];
+export function meAppStoresFor(release: StoreRelease) {
+  return [
+    { id: "apple", label: "Download FamilyFi Me on the App Store", badge: "/stores/app-store.svg", badgeWidth: 120, url: meAppStoreUrl(release) },
+    { id: "google", label: "Get FamilyFi Me on Google Play", badge: "/stores/google-play.svg", badgeWidth: 135, url: null },
+  ] as const satisfies readonly AppStore[];
+}
 
 export function showAllLabel(count: number): string {
   return `Show all ${count} devices`;

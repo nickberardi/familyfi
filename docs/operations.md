@@ -38,8 +38,11 @@ docker compose run --rm --no-deps -T --entrypoint /app/scripts/runtime/restore-d
 
 **Pairing → Pair Device** has four sections. **Get the FamilyFi app** shows the App Store and
 Google Play badges; each links to the store once `appStoresFor` in `src/lib/pair-device.ts` gives it a
-link, and until then reads "Coming soon". The App Store badge opens TestFlight on a server whose
-`FAMILYFI_UPDATE_TAG` is `next`, since that track runs pre-releases, and the App Store listing on every other track. Google Play's badge instead opens the closed beta's
+link, and until then reads "Coming soon". The App Store badge opens TestFlight on a server running a
+pre-release (an odd minor since 2.0, such as 2.3.x), and the App Store listing on a full release (2.2.x, 2.4.x);
+Pair FamilyFi Me's badge does the same for FamilyFi Me, once it has a TestFlight public link
+(`ME_TESTFLIGHT_URL`). The hosted demo always links the App Store listings, and so does every page of
+getfamilyfi.com: only the pairing pages of a pre-release server someone installed open TestFlight. Google Play's badge instead opens the closed beta's
 steps (`PLAY_BETA`) in a modal, linking to the full instructions at getfamilyfi.com/android/. **In-home access** is always on: it is the address
 FamilyFi has inside the home, where AI agents pair and connect. It shows the address you saved,
 else the address you opened FamilyFi at when that is a private IP or `.local` name, else a warning

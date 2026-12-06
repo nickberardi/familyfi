@@ -9,7 +9,7 @@ import { PairPhoneSheet } from "@/components/pair/PairPhoneSheet";
 import { PairTvSheet } from "@/components/pair/PairTvSheet";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
-import { ME_APP_STORES, NO_ROUTE_COPY, ME_PAGE_COPY as COPY, mePhones, PAIR_COPY, revokeConfirm, revokePhone, TV_PAIR_COPY } from "@/lib/pair-device";
+import { NO_ROUTE_COPY, ME_PAGE_COPY as COPY, mePhones, PAIR_COPY, revokeConfirm, revokePhone, TV_PAIR_COPY, type AppStore } from "@/lib/pair-device";
 import { Alert } from "@/ui/Alert";
 import { DeviceFilters, useDeviceFilter } from "@/ui/DeviceFilters";
 import { MePhonesCard, SharedThingsCard } from "@/ui/PairMeCards";
@@ -22,9 +22,10 @@ const CARD = "overflow-hidden rounded-[12px] border border-[var(--ff-hairline-ca
 /**
  * System › Pair FamilyFi Me: where to get FamilyFi Me, the FamilyFi Me phones paired, how long an ask
  * waits, and the Things FamilyFi Me shows. The header's Pair FamilyFi Me asks which person in the sheet;
- * its dropdown's Pair a TV pairs FamilyFi Me on a TV by the code the TV shows.
+ * its dropdown's Pair a TV pairs FamilyFi Me on a TV by the code the TV shows. `stores` comes from the
+ * server, which knows whether it runs a pre-release.
  */
-export function PairMePage() {
+export function PairMePage({ stores }: { stores: readonly AppStore[] }) {
   const { groups, household, store } = useAppData();
   const { phones, error, loaded, forbidden, load, run, pairingRoute, pairsAtHome, canPair, canPairTv } = usePairDevice(request);
   const [pairing, setPairing] = useState(false);
@@ -69,7 +70,7 @@ export function PairMePage() {
         ) : null}
         {loaded && !canPair ? <NoRouteAlert testID="pair-me-no-route">{NO_ROUTE_COPY.me}</NoRouteAlert> : null}
 
-        <AppStoresCard stores={ME_APP_STORES} title={COPY.getApp} sub={COPY.getAppSub} testId="me-app-stores" />
+        <AppStoresCard stores={stores} title={COPY.getApp} sub={COPY.getAppSub} testId="me-app-stores" />
 
         <DeviceFilters choices={devices.choices} filter={devices.filter} onChange={devices.setFilter} />
 

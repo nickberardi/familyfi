@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  APP_STORES,
   APP_STORE_URL,
   TESTFLIGHT_URL,
   appStoresFor,
   CHILD_PHONES_COPY,
-  ME_APP_STORES,
+  ME_TESTFLIGHT_URL,
+  isPreReleaseVersion,
+  meAppStoresFor,
+  storeReleaseFor,
   ME_APP_STORE_URL,
   ME_PAGE_COPY,
   PAIR_COPY,
@@ -73,27 +75,29 @@ describe("pair device", () => {
   });
 
   it("shows both store badges, linking only to a store that has a link", () => {
-    for (const track of ["latest", "next", { major: "2", minor: "0" }] as const) {
-      const stores = appStoresFor(track);
+    for (const release of ["pre-release", "full"] as const) {
+      const stores = appStoresFor(release);
       expect(stores.map((store) => store.label)).toEqual(["Download on the App Store", "Get it on Google Play"]);
       expect(stores.every((store) => store.url === null || store.url.startsWith("https://"))).toBe(true);
     }
   });
 
-  it("opens TestFlight on the next track, where pre-releases go, and the App Store listing on every other", () => {
-    const apple = (track: Parameters<typeof appStoresFor>[0]) => appStoresFor(track).find((store) => store.id === "apple")?.url;
-    expect(apple("next")).toBe(TESTFLIGHT_URL);
-    expect(apple("latest")).toBe(APP_STORE_URL);
-    expect(apple({ major: "2", minor: "0" })).toBe(APP_STORE_URL);
+  it("opens TestFlight for a pre-release and the App Store listing for a full release", () => {
+    const apple = (release: Parameters<typeof appStoresFor>[0]) => appStoresFor(release).find((store) => store.id === "apple")?.url;
+    expect(apple("pre-release")).toBe(TESTFLIGHT_URL);
+    expect(apple("full")).toBe(APP_STORE_URL);
+    expect(APP_STORE_URL).toBe("https://apps.apple.com/app/id6819889209");
   });
 
-  it("keeps the pre-release links for familyfi-mobile's version gate, each a plain string", () => {
-    const url: string = APP_STORES.find((store) => store.id === "apple")!.url;
-    expect(url).toBe(TESTFLIGHT_URL);
+  it("calls an odd minor since 2.0 a pre-release, and everything else a full release", () => {
+    expect(["2.1.0", "2.3.1", "v2.3.0", "3.5.12", "2.3.0-rc.1"].map(isPreReleaseVersion)).toEqual([true, true, true, true, true]);
+    expect(["2.2.7", "2.4.0", "v2.2.6", "3.0.0", "1.3.0", "0.43.1", "", "next", null, undefined].map(isPreReleaseVersion)).toEqual([false, false, false, false, false, false, false, false, false, false]);
+    expect(storeReleaseFor("2.3.1")).toBe("pre-release");
+    expect(storeReleaseFor("2.2.7")).toBe("full");
   });
 
   it("opens Google Play's closed beta steps, each linked over HTTPS", () => {
-    expect(appStoresFor("latest").filter((store) => "steps" in store && store.steps).map((store) => store.id)).toEqual(["google"]);
+    expect(appStoresFor("full").filter((store) => "steps" in store && store.steps).map((store) => store.id)).toEqual(["google"]);
     expect(PLAY_BETA.steps.map((step) => step.text)).toEqual(["Sign in to the Google account you use on your Android phone", "Join the beta group", "Become a tester", "Install FamilyFi from Google Play"]);
     expect(PLAY_BETA.steps.every((step) => step.url.startsWith("https://"))).toBe(true);
   });
@@ -383,9 +387,13 @@ describe("FamilyFi Me on a child's phone", () => {
     expect(pairedHereLabel(3, 1)).toBe(" · 3 devices paired here, 1 on FamilyFi Me");
   });
 
-  it("points FamilyFi Me's App Store badge at its listing, with Google Play coming", () => {
-    expect(ME_APP_STORES.map((store) => store.url)).toEqual([ME_APP_STORE_URL, null]);
+  it("points FamilyFi Me's App Store badge at its listing on a full release, with Google Play coming", () => {
+    expect(meAppStoresFor("full").map((store) => store.url)).toEqual([ME_APP_STORE_URL, null]);
     expect(ME_APP_STORE_URL).toBe("https://apps.apple.com/app/id6836159703");
+  });
+
+  it("points FamilyFi Me's badge at its TestFlight link on a pre-release, or its listing while it has none", () => {
+    expect(meAppStoresFor("pre-release")[0].url).toBe(ME_TESTFLIGHT_URL ?? ME_APP_STORE_URL);
   });
 
   it("never says child or children on Pair FamilyFi Me", () => {
