@@ -280,7 +280,7 @@ export function watchCopy(platform: WatchPlatform) {
     removeWatch: `Remove ${watch}…`,
     removeTitle: `Remove this ${watch}?`,
     removeBody: "It stops working with this household. To use FamilyFi on it again, set it up from this phone.",
-    removeConfirm: "Remove",
+    removeConfirm: `Remove ${watch}`,
     cancel: "Cancel",
     // With more than one house: the watch is set up at each, while this phone shows that house.
     houses: `Houses on this ${watch}`,
