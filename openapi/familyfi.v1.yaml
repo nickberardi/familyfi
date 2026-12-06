@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FamilyFi API
-  version: 2.3.1
+  version: 2.3.2
   # The oldest app API version this server still serves: raised to `version` when a change breaks
   # old apps (oasdiff `breaking`). GET /api/v1/health?clientType=app reports it as `minApiVersion` (and,
   # until 2.5.0, to anyone as `minAppApiVersion`).
