@@ -83,10 +83,11 @@ export type StoreRelease = "pre-release" | "full";
 /**
  * Whether a FamilyFi version is a pre-release. Since 2.0 an odd minor (2.1, 2.3) always is, and an even
  * minor (2.2, 2.4) never is (`scripts/ci/release-line.mjs`, docs/operations.md#releases). Lines before
- * 2.0 kept no such rule, and a version that can't be read counts as a full release.
+ * 2.0 kept no such rule, and a version that can't be read counts as a full release. An app's marketing
+ * version is the tag's X.Y (`2.3`), the server's X.Y.Z.
  */
 export function isPreReleaseVersion(version: string | null | undefined): boolean {
-  const match = /^v?(\d+)\.(\d+)\./.exec(version ?? "");
+  const match = /^v?(\d+)\.(\d+)(?:\.|$)/.exec(version ?? "");
   if (!match) return false;
   return Number(match[1]) >= 2 && Number(match[2]) % 2 === 1;
 }

@@ -90,8 +90,8 @@ describe("pair device", () => {
   });
 
   it("calls an odd minor since 2.0 a pre-release, and everything else a full release", () => {
-    expect(["2.1.0", "2.3.1", "v2.3.0", "3.5.12", "2.3.0-rc.1"].map(isPreReleaseVersion)).toEqual([true, true, true, true, true]);
-    expect(["2.2.7", "2.4.0", "v2.2.6", "3.0.0", "1.3.0", "0.43.1", "", "next", null, undefined].map(isPreReleaseVersion)).toEqual([false, false, false, false, false, false, false, false, false, false]);
+    expect(["2.1.0", "2.3.1", "v2.3.0", "3.5.12", "2.3.0-rc.1", "2.3"].map(isPreReleaseVersion)).toEqual([true, true, true, true, true, true]);
+    expect(["2.2.7", "2.4.0", "v2.2.6", "3.0.0", "1.3.0", "0.43.1", "2.2", "2.31x", "", "next", null, undefined].map(isPreReleaseVersion)).toEqual([false, false, false, false, false, false, false, false, false, false, false, false]);
     expect(storeReleaseFor("2.3.1")).toBe("pre-release");
     expect(storeReleaseFor("2.2.7")).toBe("full");
   });
