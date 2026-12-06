@@ -125,6 +125,7 @@ Each invariant names the tests that enforce it; `tests/unit/invariants.test.ts` 
 - Before a large build, check free disk space. Below 20 GiB, clean this task's disposable output first or report the shortage. At completion remove disposable output no longer needed for review; report retained large artifacts with path and size.
 - Never delete another task's worktree, shared cache, Docker volume, simulator or model data. Remove a task-created worktree only when inactive and its status confirms no work will be lost; use the environment's managed-worktree tool when applicable, otherwise `git worktree remove`. Leave the current checkout in place.
 - Never run `scripts/ci/runner-cleanup.sh` on a development machine; it removes shared Docker and cache data.
+- A FamilyFi release is always created as a GitHub Pre-release. Since 2.0 an odd minor (2.1.x, 2.3.x) stays one, on `:next`, and is never promoted; an even minor (2.2.x, 2.4.x) is promoted to `:latest` only when the operator asks for that ([releases](docs/operations.md#releases), the [release skill](.agents/skills/release/SKILL.md)). Asking to publish a release is not asking to promote it.
 - Live UniFi writes, publishing and deployment require the user's request. A test or release checklist is not authorization to change a household gateway or publish a release.
 - Do not bypass checks with `--no-verify`, `--skip-ci`, `--allow-dirty`, `--force`, `--breaking-api` or `BREAKING_API_APPROVED` unless the operator explicitly authorized that exception. Report any exception and its missing evidence.
 
