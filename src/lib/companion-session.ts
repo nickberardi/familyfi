@@ -171,7 +171,7 @@ export function createCompanionSession(deps: {
         return false;
       }
       credentials = next.edgeCredentials;
-      set({ profile: next.profile, activeRouteId: null });
+      set({ profile: next.profile, activeRouteId: null, lookedUp: null });
       return true;
     })().finally(() => {
       looking = null;

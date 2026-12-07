@@ -144,7 +144,7 @@ export function ConnectionTopCard({
         <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-2") }]}>{headline.body}</Text>
       </View>
       {gatewayDown ? (
-        <Alert tone="warning" title={gatewayDown.title}>
+        <Alert tone="danger" title={gatewayDown.title}>
           {gatewayDown.body}
         </Alert>
       ) : null}
@@ -153,7 +153,7 @@ export function ConnectionTopCard({
           {alert.body}
         </Alert>
       ) : null}
-      {footer ?? (trying ? <Button label={COPY.tryAgain} onPress={onRetry} testID="connection-retry" /> : null)}
+      {footer ?? (trying ? <Button label={COPY.tryAgain} busy={checking} onPress={onRetry} testID="connection-retry" /> : null)}
     </View>
   );
 }
@@ -215,7 +215,8 @@ export function WaysCard({ heading, rows }: { heading: { title: string; body: st
               </View>
               <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-2") }]}>{row.body}</Text>
               {row.address ? (
-                <Text style={[styles.mono, { color: ui.color("ink-3") }]} selectable>
+                // Not selectable: the break after each dot is a zero-width space, which a copy would carry.
+                <Text style={[styles.mono, { color: ui.color("ink-3") }]}>
                   {/* Breaks at the dots, never mid-word. */}
                   {row.address.replace(/\./g, ".​")}
                 </Text>
@@ -267,7 +268,7 @@ export function SecurityCard({ rows }: { rows: SecurityRow[] }) {
       </Pressable>
       {open
         ? rows.map((row) => (
-            <View key={row.label}>
+            <View key={row.id}>
               <Separator inset={18} />
               <View style={styles.kv}>
                 <View style={styles.grow}>

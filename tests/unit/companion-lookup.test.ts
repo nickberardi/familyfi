@@ -229,10 +229,11 @@ describe("a paired phone whose household moved", () => {
     storage.values.set("edgeCredentials", "[]");
     storage.values.set("bearerSession", JSON.stringify({ token: "bearer-1", refreshToken: "refresh-1", session: { username: "admin", kind: "recovery", expiresAt: "2099-01-01T00:00:00Z" } }));
     let service: "same" | "down" = "down";
+    let sequenceNext = 1_000;
     const live: string[] = [];
     const { transport } = network(() => {
       if (service === "down") throw new TransportError(new Error("unreachable"));
-      return json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [OLD], sequence: 1_000, lookup: LOOKUP }) });
+      return json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [sequenceNext > 1_000 ? NEW : OLD], sequence: sequenceNext, lookup: LOOKUP }) });
     }, live);
     let now = 0;
     const realNow = Date.now;
@@ -249,6 +250,15 @@ describe("a paired phone whose household moved", () => {
       live.push(OLD.url);
       await session.request("/api/v1/groups");
       expect(session.getState().lookedUp).toBeNull();
+      // A look that finds newer routes clears it too, even when they don't answer yet.
+      live.length = 0;
+      now += 60_000;
+      await expect(session.request("/api/v1/groups")).rejects.toBeInstanceOf(TransportError);
+      expect(session.getState().lookedUp).toBe("nothing");
+      sequenceNext = 3_000;
+      now += 60_000;
+      await expect(session.request("/api/v1/groups")).rejects.toBeInstanceOf(TransportError);
+      expect(session.getState()).toMatchObject({ lookedUp: null, profile: { sequence: 3_000 } });
     } finally {
       Date.now = realNow;
     }
