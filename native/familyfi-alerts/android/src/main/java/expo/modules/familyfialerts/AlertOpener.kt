@@ -12,6 +12,8 @@ import org.json.JSONObject
  * `src/server/alerts/payload.ts` (reading side), `alertText` in `src/lib/alert-copy.ts` and
  * `alertDestination` in `src/lib/alert-registration.ts`, the same as the iOS extension's
  * AlertOpener.swift; tests/unit/alerts-contract.test.ts checks its words against familyfi's.
+ * FamilyFi Me's one kind (`ME_KINDS`, `ask.answered`) is checked by FamilyFi Me's own
+ * tests/unit/alerts-contract.test.ts.
  */
 object AlertOpener {
   /** The envelope versions this build reads. */
