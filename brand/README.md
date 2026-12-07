@@ -8,6 +8,7 @@ The one source for every FamilyFi brand picture, in every repository. See [Brand
 | `parents.svg` | The two parents side by side with their phones, to the belt line (every FamilyFi app icon is a crop of it) |
 | `kid-phone.svg` | The middle child with a phone, head to ankles (FamilyFi Me's icon is its top 1024 × 1024) |
 | `kid-reading.svg` | The middle child with a book, the same (FamilyFi Me paused, and the ask alert) |
+| `kid-girl-phone.svg`, `kid-girl-reading.svg` | The middle child as a girl, the same age (about 13): the same body, face, phone and book, with shoulder-length hair |
 | `man.svg`, `woman.svg` | Each parent alone, to the belt line, as the shield draws them |
 | `kid-left-phone.svg`, `kid-right-phone.svg` | The shield's left and right children with their phones, to the legs |
 | `kid-left-book.svg`, `kid-right-book.svg` | The same children with an open book instead, drawn for these files |
