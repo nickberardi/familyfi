@@ -88,6 +88,11 @@ export type CompanionSessionState = {
   pending: PendingEnrollment | null;
   /** The route that last answered on the network the device is on now. */
   activeRouteId: string | null;
+  /**
+   * `nothing` once the lookup service was asked, because no route answered, and had no newer routes;
+   * cleared when a route answers. The Connection screen says so beside Finding home.
+   */
+  lookedUp: "nothing" | null;
 };
 
 export type CompanionSession = ReturnType<typeof createCompanionSession>;
@@ -104,7 +109,7 @@ export function createCompanionSession(deps: {
   const { transport, deviceName } = deps;
   const client = deps.client ?? "app";
   const vault = createSessionVault(deps.storage);
-  let state: CompanionSessionState = { status: "loading", profile: null, session: null, pending: null, activeRouteId: null };
+  let state: CompanionSessionState = { status: "loading", profile: null, session: null, pending: null, activeRouteId: null, lookedUp: null };
   let credentials: EndpointCredential[] = [];
   /** The network the device is on, and the route that last answered on each network it has been on. */
   let network: DeviceNetwork | null = null;
@@ -126,7 +131,7 @@ export function createCompanionSession(deps: {
       const now = network ? networkKey(network) : null;
       if ((askedOn ? networkKey(askedOn) : null) !== now) return;
       if (!state.profile?.endpoints.some((endpoint) => endpoint.id === route.id)) return;
-      if (state.activeRouteId !== route.id) set({ activeRouteId: route.id });
+      if (state.activeRouteId !== route.id || state.lookedUp) set({ activeRouteId: route.id, lookedUp: null });
       // Kept for the next launch on this network; a phone that can't store it just starts in manifest order.
       if (!network) return;
       const key = networkKey(network);
@@ -152,8 +157,13 @@ export function createCompanionSession(deps: {
       // Kept only while nothing changed meanwhile: a refresh that landed is newer, and a forget or
       // re-pairing means the answer is for a household the phone no longer holds.
       const unchanged = () => state.profile === asked && credentials === held;
-      const next = await lookupRoutes(transport, asked, held).catch(() => null);
-      if (!next || !unchanged()) return false;
+      // `undefined` when the lookup service itself could not be reached, `null` when it answered with nothing newer.
+      const next = await lookupRoutes(transport, asked, held).catch(() => undefined);
+      if (!next) {
+        if (next === null && unchanged()) set({ lookedUp: "nothing" });
+        return false;
+      }
+      if (!unchanged()) return false;
       await vault.saveRoutes(next.profile, next.edgeCredentials).catch(() => undefined);
       if (!unchanged()) {
         // Changed while it was saved: put back what the phone holds now.
@@ -280,7 +290,7 @@ export function createCompanionSession(deps: {
   const lose = async () => {
     credentials = [];
     answered = {};
-    set({ profile: null, session: null, pending: null, activeRouteId: null, status: "unpaired" });
+    set({ profile: null, session: null, pending: null, activeRouteId: null, lookedUp: null, status: "unpaired" });
     await vault.forget().catch(() => undefined);
   };
 
@@ -347,7 +357,7 @@ export function createCompanionSession(deps: {
       credentials = claimed.edgeCredentials;
       // A new pairing remembers no routes, even one made without unpairing first.
       answered = {};
-      set({ pending: null, profile: claimed.profile, session: claimed.session, status: "signedIn", activeRouteId: null });
+      set({ pending: null, profile: claimed.profile, session: claimed.session, status: "signedIn", activeRouteId: null, lookedUp: null });
     },
     /** "Not my household — start over": drops the unspent code. */
     reject: () => set({ pending: null }),

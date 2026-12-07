@@ -26,7 +26,7 @@ import {
 } from "./companion-trust";
 import type { ClientType } from "./client-type";
 import { createCompanionRequest, type Transport } from "./companion-request";
-import { isPrivateOrigin } from "./connection-routes";
+import { isHomeNetworkRoute } from "./connection-ways";
 import { PairingCodeError, parsePairingCode, type PairingCode } from "./pairing-code";
 import type { ConnectionRoute, Session } from "./types";
 
@@ -271,9 +271,7 @@ export async function lookupRoutes(
   if (manifest.sequence == null || manifest.sequence <= (profile.sequence ?? 0)) return null;
   // The copy leaves out home-network routes (the home route, and any on a private address), so the
   // phone keeps the ones it holds. A public route it held, such as an old domain, the copy replaces.
-  const home = profile.endpoints.filter(
-    (route) => route.transport === "lan" && (route.trustMode === "pinned" || isPrivateOrigin(route.url)) && !manifest.endpoints.some((found) => found.id === route.id),
-  );
+  const home = profile.endpoints.filter((route) => isHomeNetworkRoute(route) && !manifest.endpoints.some((found) => found.id === route.id));
   return {
     profile: { ...profile, endpoints: [...manifest.endpoints, ...home], ...lookupFields(manifest.sequence, manifest.lookup ?? profile.lookup) },
     edgeCredentials: mergeEdgeCredentials(held, manifest.edgeCredentials),
