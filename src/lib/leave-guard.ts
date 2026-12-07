@@ -4,7 +4,7 @@
  */
 export const LEAVE_UNSAVED_COPY = {
   title: "Leave without saving?",
-  message: "Your changes to this rule aren’t saved, and leaving drops them.",
+  message: "Your changes aren’t saved, and leaving drops them.",
   confirmLabel: "Leave without saving",
   cancelLabel: "Cancel",
 } as const;
