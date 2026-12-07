@@ -116,8 +116,11 @@ HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2[ \t]*(?=\n|$)", 
 def split_commands(command):
     # A heredoc's body is data (a commit message, a file), not commands.
     command = HEREDOC.sub(" ", command)
+    # A backslash before a newline continues the line; any other newline ends a command.
+    command = re.sub(r"\\\r?\n", " ", command)
     try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|()")
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|()\n")
+        lexer.whitespace = " \t\r"
         lexer.whitespace_split = True
         tokens = list(lexer)
     except ValueError:
