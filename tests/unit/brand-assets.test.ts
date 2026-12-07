@@ -18,6 +18,14 @@ describe("brand assets", () => {
     expect(difference(committed, renderPng(output, dir))).toBeNull();
   });
 
+  it("renders every brand PNG from a master", () => {
+    const listed = new Set(outputs.map((o) => path.resolve(dir, o.out)));
+    const pub = path.join(root, "public/brand");
+    for (const file of fs.readdirSync(pub).filter((f) => f.endsWith(".png"))) {
+      expect(listed.has(path.join(pub, file)), `public/brand/${file} is in brand/assets.json`).toBe(true);
+    }
+  });
+
   it("draws every shield from one master", () => {
     const shields = outputs.filter((o) => /shield-family|app-icon/.test(o.out));
     expect(shields.length).toBeGreaterThan(0);
