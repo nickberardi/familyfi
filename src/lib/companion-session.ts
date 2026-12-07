@@ -157,7 +157,8 @@ export function createCompanionSession(deps: {
       // Kept only while nothing changed meanwhile: a refresh that landed is newer, and a forget or
       // re-pairing means the answer is for a household the phone no longer holds.
       const unchanged = () => state.profile === asked && credentials === held;
-      // `undefined` when the lookup service itself could not be reached, `null` when it answered with nothing newer.
+      // `undefined` when the lookup service itself could not be reached, `null` when it answered without a
+      // newer address (nothing newer, or an answer it could not use): either way there is no new address.
       const next = await lookupRoutes(transport, asked, held).catch(() => undefined);
       if (!next) {
         if (next === null && unchanged()) set({ lookedUp: "nothing" });

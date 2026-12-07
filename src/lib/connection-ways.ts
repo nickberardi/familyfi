@@ -111,14 +111,26 @@ export const CONNECTION_SCREEN_COPY = {
 export type { ReachState };
 
 /** Who reads the screen: the FamilyFi app's parent, or FamilyFi Me, where a parent changes things. */
-export type ConnectionReader = { device: string; app: "app" | "me" };
+/**
+ * Who reads the page: the device's own name ("This iPhone"), which app it is, and how often that app
+ * tries FamilyFi again while it can't reach it (the FamilyFi app every `RETRY_SECONDS`; FamilyFi Me
+ * at its own pace).
+ */
+export type ConnectionReader = { device: string; app: "app" | "me"; retrySeconds: number };
+
+/** "every 15 seconds", "every minute", "every 2 minutes". */
+export function retryEvery(seconds: number): string {
+  if (seconds === 60) return "every minute";
+  if (seconds > 60 && seconds % 60 === 0) return `every ${seconds / 60} minutes`;
+  return `every ${seconds} seconds`;
+}
 
 /** The top card's title and line. `way` is the way in that last answered, if the device knows it. */
 export function connectionHeadline(state: ReachState, way: WayIn | null, hasHome: boolean, reader: ConnectionReader): { title: string; body: string } {
   const { device } = reader;
   if (state === "checking") return { title: CONNECTION_SCREEN_COPY.checking, body: `Trying ${lower(device)}’s addresses for FamilyFi.` };
   if (state === "trying") {
-    return { title: "Trying to reach FamilyFi", body: `None of the addresses below answered yet. ${device} tries again every ${RETRY_SECONDS} seconds.` };
+    return { title: "Trying to reach FamilyFi", body: `None of the addresses below answered yet. ${device} tries again ${retryEvery(reader.retrySeconds)}.` };
   }
   // Only from a way in that isn't on the home network does a read try Home Wi-Fi first now and then
   // (`tryLanFirst`); a My domain route is a `lan` route, so it stays in use at home.
@@ -135,7 +147,7 @@ export function connectionHeadline(state: ReachState, way: WayIn | null, hasHome
     case "myDomain":
       return { title: "Connected through My domain", body: `${device} reaches FamilyFi at the address you publish yourself.` };
     case "tailscale":
-      return { title: "Connected through Tailscale", body: `${device} reaches FamilyFi over your tailnet.${backHome}` };
+      return { title: "Connected through Tailscale", body: `${device} reaches FamilyFi through Tailscale.${backHome}` };
     default:
       return { title: "Connected", body: `${device} reaches FamilyFi.` };
   }
@@ -155,7 +167,7 @@ export function connectionRowDetail(state: ReachState, way: WayIn | null): strin
 export function offlineNotice(hasHome: boolean, reader: ConnectionReader): { title: string; body: string; expect: { icon: "shield" | "users" | "house"; text: string }[] } {
   return {
     title: "Trying to reach FamilyFi",
-    body: `${reader.device} can’t reach your FamilyFi right now. It tries again by itself every ${RETRY_SECONDS} seconds.`,
+    body: `${reader.device} can’t reach your FamilyFi right now. It tries again by itself ${retryEvery(reader.retrySeconds)}.`,
     expect: [
       { icon: "shield", text: "Rules already on your gateway keep working." },
       { icon: "users", text: "Your family’s cards come back here when it reconnects." },
@@ -245,7 +257,7 @@ export function wayRows(
       : state === "trying"
         ? away
           ? { label: CONNECTION_SCREEN_COPY.homeOnly, tone: "neutral" as const }
-          : { label: CONNECTION_SCREEN_COPY.noAnswer, tone: "red" as const }
+          : { label: CONNECTION_SCREEN_COPY.noAnswer, tone: "neutral" as const }
         : state === "connected" && route.id === activeId
           ? { label: CONNECTION_SCREEN_COPY.inUse, tone: "green" as const }
           : null;
@@ -269,7 +281,7 @@ export function wayRows(
           way: "lookup",
           name: CONNECTION_SCREEN_COPY.findingHome,
           tag: { label: CONNECTION_SCREEN_COPY.on, tone: "neutral" },
-          body: `If no address answers, ${device} asks FamilyFi’s lookup service for the new one. It takes only an address your FamilyFi signed.`,
+          body: `If no address answers, ${device} asks FamilyFi’s lookup service for the new one. It only uses an address that comes from your FamilyFi.`,
           address: null,
         };
   return [...rows, lookupRow];

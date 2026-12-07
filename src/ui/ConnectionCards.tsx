@@ -19,6 +19,7 @@ import { Alert } from "./Alert";
 import { Button } from "./Button";
 import { Tag } from "./Tag";
 import { PRESS_OPACITY, useUI } from "./UIContext";
+import { useLargeText } from "./use-large-text";
 
 /**
  * The Connection screen's cards, the same in the FamilyFi app and FamilyFi Me (words from
@@ -131,10 +132,12 @@ export function ConnectionTopCard({
   testID?: string;
 }) {
   const ui = useUI();
+  // At large text the house's name keeps its row and Check now goes under it, as card buttons stack.
+  const largeText = useLargeText();
   return (
     <View style={[styles.card, styles.pad, { backgroundColor: ui.color("card") }]} testID={testID}>
-      <View style={styles.houseRow}>
-        <Text style={[styles.house, { fontFamily: ui.font, color: ui.color("muted") }]} numberOfLines={1}>
+      <View style={[styles.houseRow, largeText && styles.houseStack]}>
+        <Text style={[styles.house, largeText && styles.houseLarge, { fontFamily: ui.font, color: ui.color("muted") }]} numberOfLines={largeText ? undefined : 1}>
           {house}
         </Text>
         {trying || footer ? null : <Button label={checking ? COPY.checking : COPY.check} kind="secondary" size="md" busy={checking} onPress={onCheck} testID="connection-check" style={TOUCH} />}
@@ -296,6 +299,8 @@ const styles = StyleSheet.create({
   pad: { padding: 18, gap: 12 },
   houseRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   house: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  houseStack: { flexDirection: "column", alignItems: "flex-start" },
+  houseLarge: { flex: 0, alignSelf: "stretch" },
   diagram: { flexDirection: "row", alignItems: "flex-start", alignSelf: "stretch" },
   node: { width: 84, alignItems: "center", gap: 6 },
   nodeIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
