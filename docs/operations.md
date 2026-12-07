@@ -353,6 +353,8 @@ When any job of a tag's run fails, the run fails and the release stays as it is:
 
 **Fixing a production release** (2.2.8 while `main` is on 2.3): the fix lands on `main` first. Cherry-pick it onto a branch of your own cut from `release/2.2` (the session's `claude/…` branch, or `fix/2.2-<topic>`), raise the patch version there, and open a pull request into `release/2.2`; CI runs on it. Until `release/2.2` has a ruleset with required checks, auto-merge can't arm there and the operator merges it; once it has one, the [merging rules](agent-rules.md#merging) apply as on `main`. Then tag v2.2.8 on `release/2.2` as a Pre-release (the Release workflow accepts a tag on `main` or on its line's `release/X.Y`), wait for its image, and promote it. `scripts/release.sh` publishes from `main` only, so a production fix uses the tag path. Each release branch carries its own workflows from the commit it was cut at.
 
+**The apps on a production line.** familyfi-mobile and FamilyFi Me pin familyfi `main`, except a release built from their own production branch: FamilyFi 2.2.x from familyfi-mobile's `release/2.2`, and FamilyFi Me 1.2.x from its `release/1.2`, each pinned to a commit on familyfi's `release/2.2`. Their CI checks a pull request into such a branch against familyfi's matching branch, and their release checks accept a tag on it (familyfi-mobile's development guide and FamilyFi Me's contributing guide, Releases).
+
 ### Tracks
 
 A household follows the tag `FAMILYFI_UPDATE_TAG` names in `.env` ([setup](setup.md#docker-compose)), for example `FAMILYFI_UPDATE_TAG=next`. Compose runs that tag, Watchtower pulls it, and the update check offers its releases:
