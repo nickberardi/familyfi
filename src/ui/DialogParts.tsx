@@ -76,7 +76,7 @@ export function DialogFooter({
       {leading ? <View style={styles.leading}>{leading}</View> : null}
       <View style={styles.pair}>
         {cancel}
-        {main}
+        {main ? <View style={styles.shrink}>{main}</View> : null}
         {actions.map((action) => (
           <Button
             key={action.label}

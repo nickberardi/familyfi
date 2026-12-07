@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -15,6 +15,17 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 
 /** Open dialogs, innermost last: Escape closes only the top one (a confirm over an Edit sheet). */
 const open: object[] = [];
+
+const noSubscribe = () => () => {};
+
+/** False on the server and while hydrating, true once the page runs on its own. */
+function useClient(): boolean {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+}
 
 function focusables(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((item) => item.getAttribute("aria-hidden") !== "true");
@@ -43,6 +54,7 @@ export function Modal({
   raised?: boolean;
   testID?: string;
 }) {
+  const client = useClient();
   const card = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   // Read while rendering: React applies a child's autoFocus before any effect runs, so by then
@@ -95,7 +107,8 @@ export function Modal({
   }
 
   // Drawn on the page's body: inside a card, react-native-web's stacking (every View is
-  // `z-index: 0`) would let a later card paint over the dialog.
+  // `z-index: 0`) would let a later card paint over the dialog. A dialog open when the page is
+  // served stays in place until hydration ends, so the server's HTML and the first render agree.
   const frame = (
     <div className={`fixed inset-0 ${raised ? "z-[90]" : "z-[81]"} flex items-center justify-center overflow-y-auto bg-[var(--ff-scrim)] p-4`} onClick={onClose}>
       <div
@@ -115,5 +128,5 @@ export function Modal({
       </div>
     </div>
   );
-  return typeof document === "undefined" ? frame : createPortal(frame, document.body);
+  return client ? createPortal(frame, document.body) : frame;
 }

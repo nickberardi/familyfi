@@ -1343,6 +1343,14 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   expect(edit!.x + edit!.width).toBeLessThan(cancel!.x);
   expect(cancel!.x + cancel!.width).toBeLessThanOrEqual(action!.x);
   expect(Math.abs(edit!.y + edit!.height / 2 - (action!.y + action!.height / 2))).toBeLessThan(4);
+  // The dialog sits on the page's body, so the cards after the one that opened it never paint over it.
+  expect(await offSheet.evaluate((dialog) => dialog.parentElement?.parentElement === document.body)).toBe(true);
+  expect(
+    await offSheet.getByTestId("filter-sheet-action").evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.x + box.width - 4, box.y + box.height / 2));
+    }),
+  ).toBe(true);
   // Off may POST create (no rule) or PATCH enable (existing disabled rule).
   const create = page.waitForResponse((response) => {
     const method = response.request().method();
