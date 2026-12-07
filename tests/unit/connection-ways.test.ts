@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CONNECTION_SCREEN_COPY,
+  RETRY_SECONDS,
+  retryEvery,
   connectionAlert,
   connectionRoutesView,
   connectionHeadline,
@@ -18,8 +20,8 @@ import {
 import { ROUTE_LOOKUP_COPY } from "@/lib/settings-copy";
 import type { ConnectionRoute, SyncStatus } from "@/lib/types";
 
-const APP: ConnectionReader = { device: "This device", app: "app" };
-const ME: ConnectionReader = { device: "This iPhone", app: "me" };
+const APP: ConnectionReader = { device: "This device", app: "app", retrySeconds: RETRY_SECONDS };
+const ME: ConnectionReader = { device: "This iPhone", app: "me", retrySeconds: 60 };
 
 const base: ConnectionRoute = {
   id: "r",
@@ -78,9 +80,13 @@ describe("ways in", () => {
     expect(connectionHeadline("connected", null, false, APP)).toEqual({ title: "Connected", body: "This device reaches FamilyFi." });
     expect(connectionHeadline("trying", null, true, ME)).toEqual({
       title: "Trying to reach FamilyFi",
-      body: "None of the addresses below answered yet. This iPhone tries again every 15 seconds.",
+      body: "None of the addresses below answered yet. This iPhone tries again every minute.",
     });
     expect(connectionHeadline("checking", null, true, APP).title).toBe("Checking…");
+  });
+
+  it("says how often each app tries again, in its own words", () => {
+    expect([10, 15, 60, 120].map(retryEvery)).toEqual(["every 10 seconds", "every 15 seconds", "every minute", "every 2 minutes"]);
   });
 
   it("gives the More and About row the way in use, or that it can't reach FamilyFi", () => {
@@ -93,6 +99,7 @@ describe("ways in", () => {
     const notice = offlineNotice(true, APP);
     expect(notice.title).toBe("Trying to reach FamilyFi");
     expect(notice.body).toBe("This device can’t reach your FamilyFi right now. It tries again by itself every 15 seconds.");
+    expect(offlineNotice(true, { ...ME, retrySeconds: 10 }).body).toContain("tries again by itself every 10 seconds");
     expect(notice.expect.map((line) => line.icon)).toEqual(["shield", "users", "house"]);
     expect(offlineNotice(false, APP).expect.map((line) => line.icon)).toEqual(["shield", "users"]);
   });
@@ -136,7 +143,7 @@ describe("the ways card", () => {
       ["Finding home", "On", null],
     ]);
     expect(rows[0]!.body).toBe("Used on your home Wi-Fi. This device talks to FamilyFi without leaving home.");
-    expect(rows[2]!.body).toBe("If no address answers, this device asks FamilyFi’s lookup service for the new one. It takes only an address your FamilyFi signed.");
+    expect(rows[2]!.body).toBe("If no address answers, this device asks FamilyFi’s lookup service for the new one. It only uses an address that comes from your FamilyFi.");
     expect(waysHeading("connected", APP).title).toBe("How this device reaches FamilyFi");
     expect(waysHeading("connected", ME).body).toBe("A parent changes these in FamilyFi on the web.");
   });
@@ -145,7 +152,7 @@ describe("the ways card", () => {
     const rows = wayRows([HOME, QUICK], { state: "trying", activeId: "home", onWifi: false, lookup: true, lookedUp: "nothing" }, ME);
     expect(rows.map((row) => [row.tag?.label, row.tag?.tone])).toEqual([
       ["Home only", "neutral"],
-      ["No answer", "red"],
+      ["No answer", "neutral"],
       ["No new address", "neutral"],
     ]);
     expect(rows[0]!.body).toBe("Used on your home Wi-Fi. It doesn’t answer away from home.");
