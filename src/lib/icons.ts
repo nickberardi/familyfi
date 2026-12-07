@@ -66,6 +66,12 @@ export type IconName =
   | "wifi-high"
   | "network"
   | "question"
+  // A device's ways in to FamilyFi (the Connection screen)
+  | "cloud"
+  | "magnifying-glass"
+  | "hard-drives"
+  | "plugs-connected"
+  | "minus"
   // The computer FamilyFi runs on
   | "lock-simple"
   // Upstream categories
