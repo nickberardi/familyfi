@@ -5,8 +5,8 @@
 Writes check-shield-dark.svg (from the check-shield-light.svg master), wordmark-{light,dark}.svg, tagline-{light,dark}.svg and
 lockup-{light,dark}.svg into brand/. Text is outlined, so the files need no font to draw. The
 geometry is the code's (`src/lib/logo.ts`, `src/ui/Logo.web.tsx`), in em of the wordmark's size:
-the check shield is 0.503em tall, its foot 0.425em above the baseline, centred on the stem of
-the dotless ı; the tagline is spaced 0.18em with 2.8em × 0.12em cyan rules 0.82em from the text.
+the check shield is 0.503em tall, its foot 0.329em above the baseline (its outline level with the
+dot of Family's i), centred on the stem of the dotless ı; the tagline is spaced 0.18em with 2.8em × 0.12em cyan rules 0.82em from the text.
 Needs fonttools and uharfbuzz (pip). Inter is @fontsource/inter 5.3.1's latin 600 and 700.
 """
 
@@ -28,8 +28,8 @@ GROUNDS = {
     "dark": {"ground": NAVY, "ink": "#ffffff", "tag": "#7e849a"},
 }
 SIZE = 100.0  # the wordmark's font size, in SVG units
-CHECK = {"height": 0.503, "foot": 0.425}
-PAD = {"top": 0.07, "side": 0.08, "bottom": 0.08}  # src/lib/logo.ts WORDMARK_PAD
+CHECK = {"height": 0.503, "foot": 0.329}
+PAD = {"top": 0.0, "side": 0.08, "bottom": 0.08}  # src/lib/logo.ts WORDMARK_PAD
 # The check shield master is traced from shield-check-light.png (292 × 343); the code's geometry
 # is measured against that whole frame, so the master is placed inside it at its traced offset.
 CHECK_FRAME = (292, 343)
@@ -87,7 +87,7 @@ def inner(svg, x, y, w, h):
 def wordmark(bold, ground):
     g = GROUNDS[ground]
     glyphs, width = bold.shape("FamilyFı", SIZE, -0.01)
-    # The box's top is the check shield's top, which stands above Inter's ascender.
+    # The box's top is the check shield's frame top, above the outline and every letter.
     ascent = (CHECK["foot"] + CHECK["height"]) * SIZE
     frame_h = CHECK["height"] * SIZE
     scale = frame_h / CHECK_FRAME[1]
