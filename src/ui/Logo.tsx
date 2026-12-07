@@ -8,7 +8,7 @@
  */
 import { Image, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 
-import { CHECK_SHIELD, LOGO_SIZES, SHIELD_RATIO, TAGLINE, type LogoSize } from "@/lib/logo";
+import { CHECK_PAD, CHECK_SHIELD, LOGO_SIZES, SHIELD_RATIO, TAGLINE, type LogoSize } from "@/lib/logo";
 
 import { useUI } from "./UIContext";
 
@@ -41,7 +41,8 @@ export function Wordmark({ size = 21, onDeep = false }: { size?: number; onDeep?
   const text = { fontFamily: ui.font, fontSize: size, lineHeight: size * 1.1, fontWeight: "700" as const, letterSpacing: -0.01 * size };
   const cyan = ui.color("brand-cyan");
   return (
-    <View aria-hidden style={styles.row}>
+    // Room for the check shield past the ı, on both sides so a centred wordmark stays centred.
+    <View aria-hidden style={[styles.row, { paddingHorizontal: CHECK_PAD.side * size }]}>
       <Text allowFontScaling={false} style={[text, { color: ui.color(onDeep ? "brand-on-deep" : "ink") }]}>Family</Text>
       <Text allowFontScaling={false} style={[text, { color: cyan }]}>F</Text>
       {/* Android clips a view's children unless told otherwise; the check shield stands above the "ı". */}

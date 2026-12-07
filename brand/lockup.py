@@ -29,6 +29,7 @@ GROUNDS = {
 }
 SIZE = 100.0  # the wordmark's font size, in SVG units
 CHECK = {"height": 0.503, "foot": 0.425}
+PAD = {"top": 0.03, "side": 0.08}  # src/lib/logo.ts CHECK_PAD.side; a little air above the shield
 # The check shield master is traced from shield-check-light.png (292 × 343); the code's geometry
 # is measured against that whole frame, so the master is placed inside it at its traced offset.
 CHECK_FRAME = (292, 343)
@@ -104,14 +105,15 @@ def wordmark(bold, ground):
             # The traced shield is symmetric in its own box, so centring the box centres the shield.
             sx = stem - mw * scale / 2
             shield = inner(master, sx, top + CHECK_OFFSET[1] * scale, mw * scale, mh * scale)
-            width = max(width, sx + mw * scale)  # the shield's halo overhangs the ı's advance
-    height = ascent + descent
-    top_pad = max(0.0, -top)
+    # Room for the check shield's backing, which overhangs the ı's advance by 0.079em: the code's
+    # CHECK_PAD, the same on both sides so the wordmark centres as the code's does, and above.
+    side, above = PAD["side"] * SIZE, PAD["top"] * SIZE
     body = (
+        f'<g transform="translate({side:.3f} {above:.3f})">'
         f'<g fill="{g["ink"]}">{"".join(paths_ink)}</g>'
-        f'<g fill="{CYAN}">{"".join(paths_cyan)}</g>{shield}'
+        f'<g fill="{CYAN}">{"".join(paths_cyan)}</g>{shield}</g>'
     )
-    return width, height, body, top_pad
+    return width + 2 * side, ascent + descent + above, body, ascent + above
 
 
 def tagline(semi, ground):
@@ -147,7 +149,7 @@ def main():
     for ground, g in GROUNDS.items():
         if ground != "light":
             (BRAND / f"check-shield-{ground}.svg").write_text(check_shield(g["ground"]))
-        ww, wh, wbody, _ = wordmark(bold, ground)
+        ww, wh, wbody, wbase = wordmark(bold, ground)
         (BRAND / f"wordmark-{ground}.svg").write_text(svg(ww, wh, wbody, "FamilyFi"))
         tw, th, tbody = tagline(semi, ground)
         (BRAND / f"tagline-{ground}.svg").write_text(svg(tw, th, tbody, "Family internet controls"))
@@ -165,7 +167,7 @@ def main():
         # As the code lays them out: the wordmark's 1em line box (leading-none) puts the
         # baseline 0.864em below its top, and the tagline's normal line box (1.21em of Inter)
         # puts its cap height 0.242em below its top.
-        parts.append(inner(svg(ww, wh, wbody, ""), cx - word_w / 2, y - (ww and (wh - 0.24 * SIZE) / SIZE - 0.864) * 52, word_w, word_h))
+        parts.append(inner(svg(ww, wh, wbody, ""), cx - word_w / 2, y + 0.864 * 52 - wbase * k, word_w, word_h))
         y += 52 + inner_gap
         parts.append(inner(svg(tw, th, tbody, ""), cx - tag_w / 2, y + 0.242 * 13, tag_w, tag_h))
         y += 1.21 * 13 + 24
