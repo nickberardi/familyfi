@@ -7,6 +7,8 @@ on:
   pull_request:
     branches:
     - main
+    # A fix for a production line, released from its branch (docs/operations.md, Production lines).
+    - release/**
   workflow_call:
 
 concurrency:
@@ -80,8 +82,22 @@ jobs:
         with:
           python-version: '3.12'
       - run: pnpm install --frozen-lockfile
-      # A release has no base branch of its own: it compares main with itself.
-      - run: scripts/test.py check api-floors --base "origin/${{ github.base_ref || 'main' }}"
+      # A release has no base branch of its own: it compares main with itself, or a tag on its
+      # line's release branch (release/X.Y) with that branch.
+      - name: API floors
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          base="${BASE_REF:-main}"
+          if [ -z "$BASE_REF" ] && [ "$GITHUB_REF_TYPE" = tag ]; then
+            line="$(sed -E 's/^v([0-9]+\.[0-9]+)\..*/\1/' <<< "$GITHUB_REF_NAME")"
+            if ! git merge-base --is-ancestor HEAD origin/main &&
+              git rev-parse --verify --quiet "origin/release/$line" >/dev/null &&
+              git merge-base --is-ancestor HEAD "origin/release/$line"; then
+              base="release/$line"
+            fi
+          fi
+          scripts/test.py check api-floors --base "origin/$base"
       # The oldest app x-min-app claims, against what this server sends, on the in-memory database.
       - run: scripts/test.py run tests/integration/min-app.test.ts --database memory
       - if: failure()
