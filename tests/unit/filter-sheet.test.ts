@@ -22,7 +22,7 @@ describe("filter sheet", () => {
       heading: "Nothing's blocking Video yet",
       action: "create",
       actionLabel: "Block Video",
-      editLabel: "Block on a schedule…",
+      editLabel: "On a schedule…",
       body: "Blocks Video for A child all day. You can add a schedule afterwards.",
     });
   });

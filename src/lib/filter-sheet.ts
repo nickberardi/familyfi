@@ -102,8 +102,8 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
     windows: state.rule?.mode === "scheduled" ? (state.rule.windows ?? []).map((window) => `${window.name ? `${window.name} · ` : ""}${windowTimes(window.start, window.end)} · ${daysLabel(window.days)}`) : [],
     action,
     actionLabel: websitesOnly ? "Block its websites" : owned ? `Turn off ${ruleName}` : state.rule ? "Turn on" : `Block ${state.name}`,
-    /** The link to the rule editor under the button; a rule that is off only offers to turn back on. */
-    editLabel: owned ? "Edit rule and schedule" : state.rule ? "" : "Block on a schedule…",
+    /** The link to the rule editor, on the footer's left; a rule that is off only offers to turn back on. */
+    editLabel: owned ? "Edit rule and schedule" : state.rule ? "" : "On a schedule…",
     cancel: "Cancel",
     /** A phone showing a cached household can't change the rule until it reconnects. */
     stale: "Cached household — connect to FamilyFi to change this rule.",
