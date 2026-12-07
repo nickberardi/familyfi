@@ -17,13 +17,9 @@
  * edge are painted white or navy so the mark never traps the wrong colour where it
  * overlaps the F. Pick by the ground it sits on, not by a theme — hence `onDeep`.
  *
- * Provenance: `shield-check-light.png`, `shield-check-deep.png` and `app-icon.png` are
- * the design system's files byte for byte. `shield-family.png` is the same artwork,
- * lifted out of `app-icon.png` by clearing the navy outside the shield — the design
- * system's own cut could not be transferred whole, and the icon carries the identical
- * shield on that ground. The shield's interior is navy too, so the cut is a flood fill
- * from the edges that the white keyline stops, not a colour key. If the original cut
- * becomes available, replace the file; do not touch the geometry above.
+ * Provenance: every brand PNG is rendered from an SVG master in `brand/` by
+ * `scripts/brand/render.mjs` (`brand/assets.json` lists them), and the apps render theirs from
+ * the same masters. To change the artwork, change the SVG and render again; never edit a PNG.
  */
 
 import Image from "next/image";
