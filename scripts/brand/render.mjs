@@ -18,8 +18,9 @@
  *       "source": "shield-family.svg",
  *       "box": [101, 62, 300, 393],       // where the source goes (fitted, centred)
  *       "crop": [0, 0, 1024, 900],        // optional part of the source, in its own pixels
- *       "bleed": true                     // optional: stretch the source's bottom edge to the canvas's,
- *     }]                                  //   for figures cut off at the waist
+ *       "bleed": true                     // optional, for figures cut off at the waist: stretch the
+ *     }]                                  //   source's bottom edge down to the canvas's, or with a
+ *                                         //   colour ("#03a0ef") fill the box's width with it instead
  *   }
  *
  * A layer can also be `{ "source": …, "height": 684 }` alone, as the whole canvas at that height.
@@ -67,7 +68,9 @@ export function composeSvg(output, dir) {
     const y = by + (bh - h) / 2;
     const view = [vx + cx * unit, vy + cy * unit, cw * unit, ch * unit].map(n).join(" ");
     parts.push(`<svg x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" viewBox="${view}" preserveAspectRatio="none">${src.body}</svg>`);
-    if (layer.bleed && y + h < canvas[1]) {
+    if (typeof layer.bleed === "string" && y + h < canvas[1]) {
+      parts.push(`<rect x="${n(x)}" y="${n(y + h - 0.5)}" width="${n(w)}" height="${n(canvas[1] - y - h + 0.5)}" fill="${layer.bleed}"/>`);
+    } else if (layer.bleed && y + h < canvas[1]) {
       // The source's last half pixel row, stretched down to the canvas's bottom edge.
       const row = [vx + cx * unit, vy + (cy + ch - 0.5) * unit, cw * unit, 0.5 * unit].map(n).join(" ");
       parts.push(`<svg x="${n(x)}" y="${n(y + h - 0.5)}" width="${n(w)}" height="${n(canvas[1] - y - h + 0.5)}" viewBox="${row}" preserveAspectRatio="none">${src.body}</svg>`);
