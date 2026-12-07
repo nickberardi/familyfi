@@ -58,7 +58,7 @@ def check_push(args, cwd):
             words.append(a)
     if any(o in ("--force", "-f") or (not o.startswith("--") and "f" in o[1:]) for o in options):
         return "a plain force-push. Use --force-with-lease on your own branch."
-    if "--mirror" in options or "--all" in options:
+    if "--mirror" in options or "--all" in options or "--branches" in options:
         return "pushing every branch."
     # The first word is the remote, unless --repo named it.
     named_repo = any(o == "--repo" or o.startswith("--repo=") for o in options)
@@ -99,14 +99,27 @@ def check_words(words, cwd):
         if i < len(words) and words[i] == "push":
             return check_push(words[i + 1 :], cwd)
         return None
+    # bash -c "...": the string is a command line of its own.
+    if os.path.basename(words[0]) in ("bash", "sh", "zsh") and "-c" in words[1:-1]:
+        inner = words[words.index("-c") + 1]
+        for inner_words in split_commands(inner):
+            reason = check_words(inner_words, cwd)
+            if reason:
+                return reason
+        return None
     if os.path.basename(words[0]) == "gh":
         rest = words[1:]
+        # gh -R owner/repo pr merge ...: the repository flag can come before the subcommand.
+        while rest and rest[0].startswith("-"):
+            rest = rest[2:] if rest[0] in ("-R", "--repo") else rest[1:]
         if rest[:2] == ["pr", "merge"] and ("--admin" in rest or ("--auto" not in rest and "--disable-auto" not in rest)):
             return "merging a pull request directly. Turn on auto-merge where the rules allow it."
         if rest[:1] == ["api"]:
             text = " ".join(rest)
             method = re.search(r"(?:-X|--method)[ =]?([A-Za-z]+)", text)
             verb = (method.group(1) if method else "").upper()
+            if rest[1:2] == ["graphql"] and re.search(r"\bmergePullRequest\b", text):
+                return "merging a pull request directly. Turn on auto-merge where the rules allow it."
             if re.search(r"/pulls/\d+/merge\b", text) and verb == "PUT":
                 return "merging a pull request directly. Turn on auto-merge where the rules allow it."
             if re.search(r"/git/refs/heads/(?:main|master|release/[0-9])", text) and verb in ("PATCH", "POST", "DELETE"):
@@ -114,12 +127,12 @@ def check_words(words, cwd):
     return None
 
 
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2[ \t]*(?=\n|$)", re.S)
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n.*?\n\s*\2[ \t]*(?=\n|$)", re.S)
 
 
 def split_commands(command):
-    # A heredoc's body is data (a commit message, a file), not commands.
-    command = HEREDOC.sub(" ", command)
+    # A heredoc's body is data (a commit message, a file), not commands; the rest of its opening line is not.
+    command = HEREDOC.sub(lambda m: " " + m.group(3), command)
     # A backslash before a newline continues the line; any other newline ends a command.
     command = re.sub(r"\\\r?\n", " ", command)
     try:
@@ -145,8 +158,9 @@ def split_commands(command):
     # Leading VAR=value assignments and the usual wrappers don't change what runs.
     cleaned = []
     for words in commands:
-        while words and (re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]) or words[0] in ("env", "command", "time", "nohup", "sudo")):
-            words = words[1:]
+        while words and (re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]) or words[0] in ("env", "command", "time", "nohup", "sudo", "timeout")):
+            # timeout's first word after it is the duration.
+            words = words[2:] if words[0] == "timeout" else words[1:]
         cleaned.append(words)
     return cleaned
 

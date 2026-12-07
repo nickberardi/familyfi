@@ -39,6 +39,13 @@ describe("agent guard", () => {
     "git push \\\n  origin main",
     "git push --repo origin HEAD:main",
     "git push --repo=origin HEAD:main",
+    "gh -R nickberardi/familyfi pr merge 12 --rebase",
+    "gh --repo=nickberardi/familyfi pr merge 12",
+    "git push origin --branches",
+    "git commit -F - <<'EOF' && git push origin main\nA commit message\nEOF",
+    'bash -c "git push origin main"',
+    "timeout 60 git push origin main",
+    "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
   ])("blocks %s", (command) => {
     const result = run("Bash", command);
     expect(result.status).toBe(2);
@@ -58,6 +65,10 @@ describe("agent guard", () => {
     "gh api -X PUT repos/nickberardi/familyfi/pulls/5/ccr/auto_merge -f merge_method=rebase",
     "echo 'git push origin main'",
     "git status\ngit push -u origin claude/x",
+    "gh -R nickberardi/familyfi pr merge 12 --auto --rebase",
+    'sh -c "git status"',
+    "timeout 60 git push -u origin claude/x",
+    "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
     "git push origin --tags",
     "git push --repo origin claude/x",
     'git commit -m "first line\ngit push origin main"',
