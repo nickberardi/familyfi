@@ -90,7 +90,7 @@ test("the sheet explains an upstream block without claiming FamilyFi did it", { 
   await marks.getByRole("button", { name: /Social blocked by DNS/i }).click();
 
   const sheet = page.getByRole("dialog");
-  await expect(sheet.getByRole("heading", { name: /Already blocked \(DNS\)/i })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: /^Block Social for .+\?$/ })).toBeVisible();
   // It must say FamilyFi is not the one blocking, since it cannot schedule or pause it.
   await expect(sheet.getByText(/FamilyFi is not doing it/i)).toBeVisible();
   await sheet.getByRole("button", { name: /Cancel|Close/i }).first().click();
