@@ -1,8 +1,8 @@
 /**
- * Every invariant in INVARIANTS.md names the tests that enforce it. A rule with no test is a
+ * Every invariant in docs/invariants.md names the tests that enforce it. A rule with no test is a
  * wish: it held until someone broke it. This fails when an invariant names no test, or names a file
- * that does not exist (renamed or deleted without updating INVARIANTS.md), and when AGENTS.md's
- * one-line list and INVARIANTS.md hold a different number of invariants.
+ * that does not exist (renamed or deleted without updating docs/invariants.md), and when AGENTS.md's
+ * one-line list and docs/invariants.md hold a different number of invariants.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -11,11 +11,11 @@ import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(__dirname, "../..");
 const bullets = (text: string) => text.split("\n").filter((line) => line.startsWith("- "));
-const invariants = bullets(readFileSync(path.join(repoRoot, "INVARIANTS.md"), "utf8"));
+const invariants = bullets(readFileSync(path.join(repoRoot, "docs/invariants.md"), "utf8"));
 const agents = readFileSync(path.join(repoRoot, "AGENTS.md"), "utf8");
 const summaries = bullets(/^## Invariants\n([\s\S]*?)\n## /m.exec(agents)?.[1] ?? "");
 
-describe("INVARIANTS.md", () => {
+describe("docs/invariants.md", () => {
   it("are found", () => {
     expect(invariants.length).toBeGreaterThan(5);
   });

@@ -103,7 +103,7 @@ Codex's GitHub review reads these; the `reviewer` subagent checks the same. Lint
 
 - A new `/api/v1` path, method or verb that doesn't say which existing routes it considered and why none fits.
 - A change under `openapi/` with no familyfi-mobile re-pin PR named, or a breaking change to a route FamilyFi Me or a Watch reads that leaves `x-min-me` or `x-min-app-watch` where it was.
-- A change in an area an [invariant](INVARIANTS.md) covers that drops or weakens the tests it names.
+- A change in an area an [invariant](docs/invariants.md) covers that drops or weakens the tests it names.
 - A test skipped, disabled or weakened, or a coverage floor or lint rule lowered, to make a change pass.
 - Auto-merge turned on for a pull request the [Operator rules](#operator-rules) leave for the operator.
 
@@ -145,7 +145,7 @@ Use `make setup` for a new development environment, `make dev` to run it, and `m
 
 ## Invariants
 
-What must always hold, one line each. [INVARIANTS.md](INVARIANTS.md) has the full text of each and the tests that enforce it; read the entry before changing anything in its area. `tests/unit/invariants.test.ts` fails when one names no test or a missing file, or when the two lists differ in length.
+What must always hold, one line each. [docs/invariants.md](docs/invariants.md) has the full text of each and the tests that enforce it; read the entry before changing anything in its area. `tests/unit/invariants.test.ts` fails when one names no test or a missing file, or when the two lists differ in length.
 
 - One deployment serves one household; desired state lives in PostgreSQL and UniFi policies are enforcement only.
 - Never touch an administrator's UniFi policy: FamilyFi owns policies by recorded IDs, never by name, and deletes a leftover only after an administrator confirms it.
