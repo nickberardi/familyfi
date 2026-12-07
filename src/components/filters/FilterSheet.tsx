@@ -53,7 +53,7 @@ export function FilterSheet({
 
   return (
     <Modal labelledBy="filter-sheet-title" size="confirm" onClose={onClose}>
-      <FilterSheetContent copy={copy} error={error} details={<NetworkCheckDetails check={upstream} />} />
+      <FilterSheetContent copy={copy} error={error} details={upstream?.networks?.length ? <NetworkCheckDetails check={upstream} /> : undefined} />
       {copy.choices.map((choice) => {
         const href = filterChoiceHref(group, state, copy.action, choice);
         return href ? (
