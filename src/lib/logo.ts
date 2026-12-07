@@ -23,4 +23,22 @@ export const CHECK_SHIELD = { height: 0.503, width: 0.411, foot: 0.425 } as cons
  */
 export const WORDMARK_PAD = { top: 0.07, side: 0.08, bottom: 0.08 } as const;
 
+/**
+ * The native wordmark's line box: 1.1em tall, with the check shield's foot measured from a baseline
+ * 0.25em above its bottom. The check shield stands 0.078em above that taller box, so the native
+ * wordmark keeps that much room above it instead of the web's 0.07em.
+ */
+export const NATIVE_LINE = { height: 1.1, baseline: 0.25 } as const;
+
+/** How far, in em, the check shield stands above a line box `height` em tall whose baseline is `baseline` em above its bottom. */
+export function checkShieldAbove(line: { height: number; baseline: number }): number {
+  return line.baseline + CHECK_SHIELD.foot + CHECK_SHIELD.height - line.height;
+}
+
+/** The native wordmark's room, in em: the web's, and above it whatever the taller line box needs. */
+export const NATIVE_WORDMARK_PAD = {
+  ...WORDMARK_PAD,
+  top: Math.max(WORDMARK_PAD.top, checkShieldAbove(NATIVE_LINE)),
+} as const;
+
 export const TAGLINE = "Family internet controls";

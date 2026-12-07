@@ -451,6 +451,11 @@
         "repository"
       ]
     },
+    "tests/unit/logo-geometry.test.ts": {
+      "categories": [
+        "repository"
+      ]
+    },
     "tests/unit/reviewer-agents.test.ts": {
       "categories": [
         "repository"
