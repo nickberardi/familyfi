@@ -1335,6 +1335,14 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   const offSheet = page.getByRole("dialog");
   await expect(offSheet.getByRole("heading", { name: /Nothing's blocking Video yet/i })).toBeVisible();
   await expect(offSheet.getByText(/DNS/i)).toHaveCount(0);
+  // One footer row: the other way to go on as text on the left, then Cancel and the main action.
+  const edit = await offSheet.getByRole("link", { name: "On a schedule…" }).boundingBox();
+  const cancel = await offSheet.getByTestId("filter-sheet-cancel").boundingBox();
+  const action = await offSheet.getByTestId("filter-sheet-action").boundingBox();
+  expect(edit && cancel && action).toBeTruthy();
+  expect(edit!.x + edit!.width).toBeLessThan(cancel!.x);
+  expect(cancel!.x + cancel!.width).toBeLessThanOrEqual(action!.x);
+  expect(Math.abs(edit!.y + edit!.height / 2 - (action!.y + action!.height / 2))).toBeLessThan(4);
   // Off may POST create (no rule) or PATCH enable (existing disabled rule).
   const create = page.waitForResponse((response) => {
     const method = response.request().method();
