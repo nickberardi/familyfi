@@ -22,10 +22,10 @@ function CardHead({ title, sub }: { title: string; sub: string }) {
   const text = useText();
   return (
     <View style={[styles.head, { borderBottomColor: ui.color("hairline-card") }]}>
-      <Text role="heading" aria-level={2} style={[text(14, 21, "ink"), styles.bold]}>
+      <Text role="heading" aria-level={2} style={[text(14, 20, "ink"), styles.bold]}>
         {title}
       </Text>
-      <Text style={text(14, 21, "ink-2")}>{sub}</Text>
+      <Text style={text(14, 20, "ink-2")}>{sub}</Text>
     </View>
   );
 }
@@ -71,12 +71,12 @@ export function MePhonesCard({
           </Alert>
         </View>
       ) : status === "loading" ? (
-        <Text style={[text(14, 21, "muted"), styles.empty]}>{CHILD_PHONES_COPY.loading}</Text>
+        <Text style={[text(14, 20, "muted"), styles.empty]}>{CHILD_PHONES_COPY.loading}</Text>
       ) : (
         <>
           {/* Why Pair FamilyFi Me is off, with phones listed or not. */}
-          {!canPair && !explained ? <Text style={[text(14, 21, "muted"), styles.empty]}>{Platform.OS === "web" ? CHILD_PHONES_COPY.remoteFirst : CHILD_PHONES_COPY.remoteFirstOnWeb}</Text> : null}
-          {paired.length === 0 ? <Text style={[text(14, 21, "muted"), styles.empty]}>{all.length ? DEVICE_FILTER_COPY.noMatch : COPY.empty}</Text> : null}
+          {!canPair && !explained ? <Text style={[text(14, 20, "muted"), styles.empty]}>{Platform.OS === "web" ? CHILD_PHONES_COPY.remoteFirst : CHILD_PHONES_COPY.remoteFirstOnWeb}</Text> : null}
+          {paired.length === 0 ? <Text style={[text(14, 20, "muted"), styles.empty]}>{all.length ? DEVICE_FILTER_COPY.noMatch : COPY.empty}</Text> : null}
           {paired.map((phone) => (
             <PairedPhoneRow
               key={phone.id}
@@ -103,10 +103,10 @@ export function SharedThingsCard({ groups, mutate, disabled }: { groups: readonl
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="me-shared-things">
       <CardHead title={COPY.shared} sub={COPY.sharedSub} />
-      {things.length === 0 ? <Text style={[text(14, 21, "muted"), styles.empty]}>{COPY.noThings}</Text> : null}
+      {things.length === 0 ? <Text style={[text(14, 20, "muted"), styles.empty]}>{COPY.noThings}</Text> : null}
       {things.map((group, index) => (
         <View key={group.id} style={[styles.thing, index > 0 && { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}>
-          <Text style={[text(14, 21, "ink"), styles.bold, styles.grow]}>{group.name}</Text>
+          <Text style={[text(14, 20, "ink"), styles.bold, styles.grow]}>{group.name}</Text>
           <ui.Toggle
             label={`Show ${group.name} in FamilyFi Me`}
             on={group.kidsCanAsk ?? false}

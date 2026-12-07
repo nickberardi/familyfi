@@ -63,5 +63,5 @@ export function DeviceAssignControl({
 
 const styles = StyleSheet.create({
   owner: { flexDirection: "row", alignItems: "center", gap: 6 },
-  ownerText: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  ownerText: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
 });

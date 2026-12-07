@@ -15,7 +15,7 @@ import { useLargeText } from "./use-large-text";
 export function AskStrip({ ask, style }: { ask: AskAction; style?: StyleProp<ViewStyle> }) {
   const ui = useUI();
   const largeText = useLargeText();
-  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 } as const;
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 } as const;
   return (
     <View style={[styles.strip, largeText && styles.stripStacked, { backgroundColor: ui.color("accent-wash"), borderColor: ui.color("line") }, style]}>
       <View style={[styles.stripLine, largeText && styles.stripLineStacked, largeText && styles.stripLineTop]}>

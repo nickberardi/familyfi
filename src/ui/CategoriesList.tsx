@@ -51,7 +51,7 @@ export function CategoriesList({
             <MonoTile monogram={category.monogram} source={category.source} icon={upstreamCategoryIcon(category.slug, category.source)} />
             <View style={[styles.label, wide && styles.labelWide]}>
               <ui.Link href={`/categories/${category.id}`} testID={`category-open-${category.id}`}>
-                <Text numberOfLines={1} style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600", color: ui.color("ink") }}>
+                <Text numberOfLines={1} style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600", color: ui.color("ink") }}>
                   {category.label}
                 </Text>
                 {wide ? (
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   stance: { margin: 0, maxWidth: 600, fontSize: 14, lineHeight: 20 },
   card: { overflow: "hidden", borderRadius: 12, borderWidth: 1 },
   head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 15, borderBottomWidth: 1 },
-  count: { flex: 1, fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  count: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "600" },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 12, borderTopWidth: 1 },
   rowWide: { gap: 12, paddingHorizontal: 18 },
   label: { flex: 1, minWidth: 60 },

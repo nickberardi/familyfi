@@ -22,7 +22,7 @@ export function GroupDevicesCard({ group, members }: { group: Group; members: De
   const ui = useUI();
   // At large text the heading and "Assign devices" stack, and a row's MAC takes its own line.
   const large = useLargeText();
-  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const accent = { fontWeight: "600" as const, color: ui.color("accent") };
   const assignHref = `/devices?assign=${group.id}`;
   return (

@@ -25,7 +25,7 @@ export function InternetPresets({
 }) {
   const ui = useUI();
   const accent = ui.color("accent");
-  const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600" as const, color: accent };
+  const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: accent };
   const chip = [styles.chip, { borderColor: ui.color("accent-line"), backgroundColor: ui.color("card") }];
   return (
     <View style={styles.presets}>

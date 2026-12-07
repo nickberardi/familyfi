@@ -2,6 +2,7 @@
 
 import { CANCEL_BUTTON, DESTRUCTIVE_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 import { BackLink, EDITOR_PAGE } from "@/components/ui/BackLink";
+import { useLeaveGuard } from "@/components/ui/use-leave-guard";
 import { NotFound } from "@/components/ui/NotFound";
 import { use, useState } from "react";
 import Link from "next/link";
@@ -86,6 +87,7 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
 
   const { href: back, label: backLabel } = ruleEditorBack(returnGroup, groups);
   const { title, summary, dirty } = ruleEditorState(draft, saved);
+  useLeaveGuard(Boolean(saved) && dirty);
   const managedNetworks = managedNetworksOf(unifi);
 
   async function save() {
@@ -173,6 +175,7 @@ function CountriesEditor({ saved, returnGroup }: { saved: Rule; returnGroup: str
   const { draft } = editor;
   const { href: back, label: backLabel } = ruleEditorBack(returnGroup, groups);
   const { summary, dirty } = countriesEditorState(draft, saved, groups);
+  useLeaveGuard(dirty);
 
   async function save() {
     if (await editor.save()) router.push(back);

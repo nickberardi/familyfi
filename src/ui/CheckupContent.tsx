@@ -501,7 +501,7 @@ const styles = StyleSheet.create({
   label: { marginTop: 12, fontSize: 14, lineHeight: 20, fontWeight: "600" },
   subhead: { marginTop: 0, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6, borderTopWidth: 1 },
   edit: { marginTop: 4 },
-  action: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  action: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   actions: { marginTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 4 },
   footer: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
   primary: { height: 40, borderRadius: 9, alignItems: "center", justifyContent: "center" },

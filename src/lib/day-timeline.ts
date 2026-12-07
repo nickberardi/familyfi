@@ -47,7 +47,7 @@ export function timelineBandLook(band: Pick<TimelineBand, "kind" | "tone" | "dim
 const DIM_OPACITY = 0.35;
 
 /** The hour labels under the bar, left to right. */
-export const TIMELINE_HOURS = ["12 AM", "6 AM", "NOON", "6 PM", "12 AM"] as const;
+export const TIMELINE_HOURS = ["12 AM", "6 AM", "Noon", "6 PM", "12 AM"] as const;
 
 /** The labels to try, fullest first, by position in `TIMELINE_HOURS`: all five, the ends and noon, the ends. */
 const HOUR_CHOICES = [[0, 1, 2, 3, 4], [0, 2, 4], [0, 4]] as const;

@@ -24,5 +24,5 @@ export function EmptyCard({ text = "Nothing here yet." }: { text?: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 12, padding: 18, fontSize: 14, lineHeight: 21, overflow: "hidden" },
+  card: { borderRadius: 12, padding: 18, fontSize: 14, lineHeight: 20, overflow: "hidden" },
 });

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { MARK_ROW_GAP, MARK_ROW_PADDING, fitCardMarks, marksRoom, ruleBlockingGroupNow, type CardMarks, type CategorySlotState } from "@/lib/category-marks";
+import { internetRuleState } from "@/lib/internet-zone";
 import type { InternetWindow } from "@/lib/rule-windows";
 import { appRulesForGroup, glyphForAppName, parentFacingRuleLabel, type Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
@@ -69,7 +70,7 @@ export function GroupCardMarks({
       <View style={styles.row} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         {open ? null : (
           <>
-            <InternetMark group={group} windows={windows} timezone={timezone} now={now} onPress={() => onOpen()} />
+            <InternetMark group={group} windows={windows} timezone={timezone} now={now} rule={internetRuleState(rules, group.id)} onPress={() => onOpen()} />
             <View aria-hidden style={[styles.divider, { backgroundColor: ui.color("hairline-strong") }]} />
           </>
         )}

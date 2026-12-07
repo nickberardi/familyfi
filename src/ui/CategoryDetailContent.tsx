@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
   addRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 18, paddingVertical: 13, borderTopWidth: 1 },
   add: { flexShrink: 0, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
   sectionHead: { paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: 1, gap: 2 },
-  sectionTitle: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  sectionTitle: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   columns: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 8 },
   chipCell: { width: 116 },
   middle: { alignItems: "center" },

@@ -32,9 +32,9 @@ function CopyRow({ label, value, copyLabel, copiedLabel }: { label: string; valu
   const [copied, setCopied] = useState(false);
   return (
     <View>
-      <Text style={[text(14, 21, "muted"), styles.bold]}>{label}</Text>
+      <Text style={[text(14, 20, "muted"), styles.bold]}>{label}</Text>
       <View style={styles.copyRow}>
-        <Text selectable style={[text(14, 21, "ink"), styles.code, { backgroundColor: ui.color("field"), fontFamily: MONO }]} testID="pairing-code">
+        <Text selectable style={[text(14, 20, "ink"), styles.code, { backgroundColor: ui.color("field"), fontFamily: MONO }]} testID="pairing-code">
           {value}
         </Text>
         <Pressable
@@ -50,7 +50,7 @@ function CopyRow({ label, value, copyLabel, copiedLabel }: { label: string; valu
           style={({ pressed }) => [styles.copy, { borderColor: ui.color("line") }, pressed && { opacity: PRESS_OPACITY }]}
         >
           <ui.Icon name="copy" size={16} color={ui.color("accent")} />
-          <Text style={[text(14, 21, "accent"), styles.bold]}>{copied ? copiedLabel : copyLabel}</Text>
+          <Text style={[text(14, 20, "accent"), styles.bold]}>{copied ? copiedLabel : copyLabel}</Text>
         </Pressable>
       </View>
     </View>
@@ -78,9 +78,9 @@ function AppLink({ code }: { code: string }) {
       {/* In this tab: the system hands the link to the app, and a new tab would stay behind, empty. */}
       {/* A real anchor on the web (react-native-web draws one for `href`), so the keyboard opens it too. */}
       <Pressable role="link" {...WEB_LINK(pairingLink(code))} testID="pairing-link" style={({ pressed }) => pressed && { opacity: PRESS_OPACITY }}>
-        <Text style={[text(14, 21, "accent"), styles.bold]}>{PAIRING_LINK_LABEL}</Text>
+        <Text style={[text(14, 20, "accent"), styles.bold]}>{PAIRING_LINK_LABEL}</Text>
       </Pressable>
-      <Text style={text(14, 21, "muted")}>{PAIRING_LINK_NOTE}</Text>
+      <Text style={text(14, 20, "muted")}>{PAIRING_LINK_NOTE}</Text>
     </View>
   );
 }
@@ -98,7 +98,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
   const copy = meNetworkCopy(pairing.personName || "your family member");
   if (network.status === "looking") {
     return (
-      <Text role="status" style={text(14, 21, "muted")} testID="pairing-network-looking">
+      <Text role="status" style={text(14, 20, "muted")} testID="pairing-network-looking">
         {copy.looking}
       </Text>
     );
@@ -110,7 +110,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
     const isPrivate = isPrivateMac(device.mac) && device.connectionType !== "wired";
     return (
       <View style={styles.stack} testID="pairing-network-found">
-        <Text style={text(14, 21, "ink")}>
+        <Text style={text(14, 20, "ink")}>
           <Text style={styles.bold}>{copy.found(deviceName(device))}</Text>
           {inOwnGroup ? ` ${copy.inGroup}` : ""}
         </Text>
@@ -123,7 +123,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
           <ui.Link href="/devices?filter=all">
             {/* Tall enough to touch in the app. */}
             <View style={Platform.OS === "web" ? undefined : styles.touch}>
-              <Text style={[text(14, 21, "accent"), styles.bold]}>{copy.openDevices}</Text>
+              <Text style={[text(14, 20, "accent"), styles.bold]}>{copy.openDevices}</Text>
             </View>
           </ui.Link>
         ) : null}
@@ -144,7 +144,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
   }
   return (
     <View style={styles.stack} testID="pairing-network-choose">
-      <Text style={text(14, 21, "ink")}>{copy.choose}</Text>
+      <Text style={text(14, 20, "ink")}>{copy.choose}</Text>
       <FormField label={copy.chooseLabel}>
         <ui.Select
           label={copy.chooseLabel}
@@ -177,7 +177,7 @@ export function PairingBody({ pairing }: { pairing: Pairing }) {
   const text = useText();
   const { copy, issued } = pairing;
   const error = pairing.error ? (
-    <Text role="alert" style={[text(14, 21, "danger"), styles.bold]}>
+    <Text role="alert" style={[text(14, 20, "danger"), styles.bold]}>
       {pairing.error}
     </Text>
   ) : null;
@@ -186,11 +186,11 @@ export function PairingBody({ pairing }: { pairing: Pairing }) {
     return (
       <View style={styles.stack}>
         <View>
-          <Text style={[text(14, 21, "muted"), styles.bold]}>{copy.route}</Text>
-          <Text style={[text(14, 21, "ink"), styles.routeLine]} testID="pairing-route">
+          <Text style={[text(14, 20, "muted"), styles.bold]}>{copy.route}</Text>
+          <Text style={[text(14, 20, "ink"), styles.routeLine]} testID="pairing-route">
             <Text style={{ fontFamily: MONO }}>{pairing.route.url}</Text> · {transportLabel(pairing.route.transport)}
           </Text>
-          <Text style={[text(14, 21, "muted"), styles.routeLine]}>{copy.routeNote}</Text>
+          <Text style={[text(14, 20, "muted"), styles.routeLine]}>{copy.routeNote}</Text>
         </View>
         <PairingNameField label={copy.phone} value={pairing.name} onChange={pairing.setName} />
         {pairing.child ? (
@@ -207,15 +207,15 @@ export function PairingBody({ pairing }: { pairing: Pairing }) {
             </FormField>
           ) : (
             <View role="status" style={[styles.note, { backgroundColor: ui.color("note-fill") }]} testID="pairing-no-groups">
-              <Text style={text(14, 21, "ink")}>{copy.noGroups}</Text>
+              <Text style={text(14, 20, "ink")}>{copy.noGroups}</Text>
             </View>
           )
         ) : pairing.noAccounts ? (
           // The link sits on its own line: a link inside running text does not lay out on every platform.
           <View role="status" style={[styles.note, { backgroundColor: ui.color("note-fill") }]} testID="pairing-no-accounts">
-            <Text style={text(14, 21, "ink")}>{copy.noAccounts}</Text>
+            <Text style={text(14, 20, "ink")}>{copy.noAccounts}</Text>
             <ui.Link href="/settings">
-              <Text style={[text(14, 21, "accent"), styles.bold]}>{copy.noAccountsLink}</Text>
+              <Text style={[text(14, 20, "accent"), styles.bold]}>{copy.noAccountsLink}</Text>
             </ui.Link>
           </View>
         ) : (
@@ -229,7 +229,7 @@ export function PairingBody({ pairing }: { pairing: Pairing }) {
   return (
     <View style={styles.stack}>
       {pairing.claimed ? (
-        <Text style={[text(14, 21, "on-ink"), styles.bold, styles.claimed, { backgroundColor: ui.color("on-tint") }]} testID="pairing-claimed">
+        <Text style={[text(14, 20, "on-ink"), styles.bold, styles.claimed, { backgroundColor: ui.color("on-tint") }]} testID="pairing-claimed">
           {copy.claimedLine}
         </Text>
       ) : null}
@@ -244,7 +244,7 @@ export function PairingBody({ pairing }: { pairing: Pairing }) {
               </View>
             ) : null}
           </View>
-          <Text style={[text(14, 21, "muted"), styles.center]} testID="pairing-countdown">
+          <Text style={[text(14, 20, "muted"), styles.center]} testID="pairing-countdown">
             {pairing.expired ? copy.expiredLine : expiresLine(countdown(new Date(issued.expiresAt).getTime() - pairing.now))}
           </Text>
           <CopyRow label={copy.codeLabel} value={issued.code} copyLabel={copy.copy} copiedLabel={copy.copied} />
@@ -274,7 +274,7 @@ function SheetButton({ label, primary, onPress, disabled, testID }: { label: str
         pressed && !disabled && { opacity: PRESS_OPACITY },
       ]}
     >
-      <Text style={[text(14, 21, primary ? "ink-on-fill" : "accent"), styles.bold]}>{label}</Text>
+      <Text style={[text(14, 20, primary ? "ink-on-fill" : "accent"), styles.bold]}>{label}</Text>
     </Pressable>
   );
 }

@@ -50,7 +50,7 @@ function CardButton({ label, fill, ink, onPress, disabled, testID }: { label: st
       testID={testID}
       style={({ pressed }) => [styles.button, { backgroundColor: ui.color(fill) }, disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: PRESS_OPACITY }]}
     >
-      <Text style={[text(14, 21, ink), styles.buttonLabel]}>{label}</Text>
+      <Text style={[text(14, 20, ink), styles.buttonLabel]}>{label}</Text>
     </Pressable>
   );
 }
@@ -79,7 +79,7 @@ export function SyncStatusCard({
     <Card testID="sync-status">
       <View style={styles.titleRow}>
         <View style={[styles.dot, { backgroundColor: ui.color(tokenOf(status.dot)) }]} />
-        <Text style={[text(14, 21, "ink"), styles.bold]}>{status.title}</Text>
+        <Text style={[text(14, 20, "ink"), styles.bold]}>{status.title}</Text>
       </View>
       <Text style={[text(14, 20, "muted"), styles.body]}>{status.message}</Text>
       {status.showReconcile ? (
@@ -88,7 +88,7 @@ export function SyncStatusCard({
       {status.settings ? (
         <ui.Link href={status.settings.href} testID="sync-open-settings">
           <View style={[styles.button, { backgroundColor: ui.color("accent-fill") }]}>
-            <Text style={[text(14, 21, "accent"), styles.buttonLabel]}>{status.settings.label}</Text>
+            <Text style={[text(14, 20, "accent"), styles.buttonLabel]}>{status.settings.label}</Text>
           </View>
         </ui.Link>
       ) : null}
@@ -104,11 +104,11 @@ export function DeviceAttentionCard({ sync }: { sync: SyncStatus | null }) {
   if (!attention) return null;
   return (
     <Card tone="paused" testID="device-attention">
-      <Text style={[text(14, 21, "paused"), styles.bold]}>{attention.title}</Text>
+      <Text style={[text(14, 20, "paused"), styles.bold]}>{attention.title}</Text>
       <Text style={[text(14, 20, "muted"), styles.body]}>{attention.message}</Text>
       <ui.Link href={attention.href} testID="device-attention-link">
         <View style={[styles.button, { backgroundColor: ui.color("paused-fill-strong") }]}>
-          <Text style={[text(14, 21, "paused"), styles.buttonLabel]}>Assign devices</Text>
+          <Text style={[text(14, 20, "paused"), styles.buttonLabel]}>Assign devices</Text>
         </View>
       </ui.Link>
     </Card>
@@ -122,15 +122,15 @@ export function AccountCard({ session, onSignOut, label = "Sign out" }: { sessio
   return (
     <View style={[styles.account, { backgroundColor: ui.color("card-veil") }]} testID="account-card">
       <View style={[styles.avatar, { backgroundColor: ui.color("person-fill") }]}>
-        <Text maxFontSizeMultiplier={1.2} style={[text(14, 21, "on"), styles.bold]}>
+        <Text maxFontSizeMultiplier={1.2} style={[text(14, 20, "on"), styles.bold]}>
           {initials(session?.displayName ?? "A")}
         </Text>
       </View>
       <View style={styles.who}>
-        <Text style={[text(14, 21, "ink"), styles.bold]} numberOfLines={1}>
+        <Text style={[text(14, 20, "ink"), styles.bold]} numberOfLines={1}>
           {session?.displayName ?? "…"}
         </Text>
-        <Text style={text(14, 21, "muted")}>{session?.username}</Text>
+        <Text style={text(14, 20, "muted")}>{session?.username}</Text>
       </View>
       <Pressable
         role="button"
@@ -138,7 +138,7 @@ export function AccountCard({ session, onSignOut, label = "Sign out" }: { sessio
         testID="account-sign-out"
         style={({ pressed }) => [styles.signOut, { borderColor: ui.color("line") }, pressed && { opacity: PRESS_OPACITY }]}
       >
-        <Text style={[text(14, 21, "accent"), styles.bold]}>{label}</Text>
+        <Text style={[text(14, 20, "accent"), styles.bold]}>{label}</Text>
       </Pressable>
     </View>
   );

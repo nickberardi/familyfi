@@ -88,11 +88,11 @@ function FootButton({ action, stacked }: { action: CardAction; stacked: boolean 
 
 const styles = StyleSheet.create({
   foot: { gap: 10, borderTopWidth: 1, paddingHorizontal: 16, paddingVertical: 12 },
-  line: { fontSize: 14, lineHeight: 21 },
+  line: { fontSize: 14, lineHeight: 20 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   column: { flexDirection: "column", alignItems: "stretch" },
   spacer: { flex: 1 },
   button: { minHeight: 36, borderRadius: 9, paddingHorizontal: 14, paddingVertical: 7, alignItems: "center", justifyContent: "center" },
   stretch: { alignSelf: "stretch" },
-  label: { fontSize: 14, lineHeight: 21, fontWeight: "600", textAlign: "center" },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center" },
 });

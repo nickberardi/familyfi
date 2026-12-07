@@ -39,7 +39,7 @@ export function ChildPhonesCard({
   disabled?: boolean;
 }) {
   const ui = useUI();
-  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const off = disabled || !canPair || status !== "ready";
   // At large text the heading and Pair FamilyFi Me stack, as the devices card's do.
   const large = useLargeText();

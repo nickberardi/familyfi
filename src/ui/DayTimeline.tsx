@@ -50,7 +50,7 @@ export function DayTimeline({
   const picked = chosen !== null ? bands[chosen] : undefined;
   const order = bands.map((band, index) => ({ band, index })).sort((a, b) => timelineRank(a.band) - timelineRank(b.band));
   const items = legend ? timelineLegend(bands) : [];
-  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21, color: ui.color("ink-2") };
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") };
   const fill = (band: Pick<TimelineBand, "kind" | "tone" | "dim">) => {
     const look = timelineBandLook(band);
     return {

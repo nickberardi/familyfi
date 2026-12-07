@@ -62,7 +62,7 @@ export function DeviceNameCard({
       setSaving(false);
     }
   };
-  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   return (
     <View
       role="region"

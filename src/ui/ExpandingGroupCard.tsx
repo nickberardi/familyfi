@@ -119,7 +119,7 @@ export type ExpandedGroupProps = {
  * An open group card's body, wide or stacked: the group's schedule, then its categories and app
  * rules, each mark opening its filter sheet. On a card the schedule lists today's windows and
  * links to the group's page (`onDetails`); on that page it lists each rule with its Pause or
- * Resume, the quick internet schedules when the group has no internet rule, and Add a schedule.
+ * Resume, the quick internet schedules when the group has no internet rule, and Add a rule.
  * Under a head that leaves out the group's note (a stacked card's), the body leads with it (`note`).
  */
 export function ExpandedGroupBody({
@@ -146,7 +146,7 @@ export function ExpandedGroupBody({
   const ui = useUI();
   const windows = internetWindowsForGroup(rules, group.id, now);
   const marks = cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone), { open: true, more });
-  const link = { fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600" as const, color: ui.color("accent") };
+  const link = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: ui.color("accent") };
 
   return (
     <>

@@ -29,7 +29,7 @@ function TextButton({ label, token, onPress, disabled, testID }: { label: string
       testID={testID}
       style={({ pressed }) => [styles.textButton, disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: PRESS_OPACITY }]}
     >
-      <Text style={[text(14, 21, token), styles.bold]}>{label}</Text>
+      <Text style={[text(14, 20, token), styles.bold]}>{label}</Text>
     </Pressable>
   );
 }
@@ -75,15 +75,15 @@ export function PairedPhoneRow({
       </View>
       <View style={styles.phoneWords}>
         <View style={styles.nameRow}>
-          <Text style={[text(14, 21, "ink"), styles.bold, styles.name]}>{phone.displayName}</Text>
+          <Text style={[text(14, 20, "ink"), styles.bold, styles.name]}>{phone.displayName}</Text>
           {lines.tags.map((tag) => (
             <Tag key={tag.name} label={tag.label === tag.name ? undefined : tag.name} tone={tag.tone}>
               {tag.label}
             </Tag>
           ))}
         </View>
-        <Text style={[text(14, 21, "muted"), styles.line]}>{lines.access}</Text>
-        <Text style={[text(14, 21, "muted"), styles.line]}>
+        <Text style={[text(14, 20, "muted"), styles.line]}>{lines.access}</Text>
+        <Text style={[text(14, 20, "muted"), styles.line]}>
           {lines.via ? (
             <>
               via <Text style={{ fontFamily: MONO }}>{lines.via.url}</Text> · {lines.via.transport}
@@ -92,9 +92,9 @@ export function PairedPhoneRow({
             lines.origin
           )}
         </Text>
-        <Text style={[text(14, 21, "muted"), styles.line]}>{lines.dates}</Text>
+        <Text style={[text(14, 20, "muted"), styles.line]}>{lines.dates}</Text>
         {lines.expired ? (
-          <Text style={[text(14, 21, "danger"), styles.bold, styles.line]}>{isApp(phone) ? COPY.expired : isAppControls(phone) ? COPY.expiredControls : COPY.expiredPairAgain}</Text>
+          <Text style={[text(14, 20, "danger"), styles.bold, styles.line]}>{isApp(phone) ? COPY.expired : isAppControls(phone) ? COPY.expiredControls : COPY.expiredPairAgain}</Text>
         ) : null}
         {large ? actions : null}
       </View>
@@ -167,11 +167,11 @@ export function PairedDevicesCard({
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID={agents ? "paired-agents" : "paired-devices"}>
       <View style={[styles.head, { borderBottomColor: ui.color("hairline-card") }]}>
-        <Text style={[text(14, 21, "ink"), styles.bold]}>{agents ? AGENT_PAGE_COPY.agents : COPY.paired}</Text>
-        <Text style={text(14, 21, "ink-2")}>{agents ? AGENT_PAGE_COPY.agentsSub : list === "devices" ? COPY.pairedSubNoAgents : COPY.pairedSub}</Text>
+        <Text style={[text(14, 20, "ink"), styles.bold]}>{agents ? AGENT_PAGE_COPY.agents : COPY.paired}</Text>
+        <Text style={text(14, 20, "ink-2")}>{agents ? AGENT_PAGE_COPY.agentsSub : list === "devices" ? COPY.pairedSubNoAgents : COPY.pairedSub}</Text>
       </View>
       {active.length === 0 ? (
-        <Text style={[text(14, 21, "muted"), styles.empty]}>{empty}</Text>
+        <Text style={[text(14, 20, "muted"), styles.empty]}>{empty}</Text>
       ) : (
         (showAll ? active : active.slice(0, PHONES_SHOWN)).map((phone) => (
           <PairedPhoneRow
@@ -186,13 +186,13 @@ export function PairedDevicesCard({
       )}
       {active.length > PHONES_SHOWN ? (
         <Pressable role="button" onPress={() => setShowAll((value) => !value)} style={[styles.listButton, rule]} testID="phones-show-all">
-          <Text style={[text(14, 21, "accent"), styles.bold]}>{showAll ? COPY.showRecent : agents ? AGENT_PAGE_COPY.showAll(active.length) : showAllLabel(active.length)}</Text>
+          <Text style={[text(14, 20, "accent"), styles.bold]}>{showAll ? COPY.showRecent : agents ? AGENT_PAGE_COPY.showAll(active.length) : showAllLabel(active.length)}</Text>
         </Pressable>
       ) : null}
       {revoked.length ? (
         <View style={rule}>
           <Pressable role="button" aria-expanded={showRevoked} onPress={() => setShowRevoked((value) => !value)} style={styles.listButton} testID="phones-show-revoked">
-            <Text style={[text(14, 21, "accent"), styles.bold]}>{revokedToggleLabel(showRevoked, revoked.length)}</Text>
+            <Text style={[text(14, 20, "accent"), styles.bold]}>{revokedToggleLabel(showRevoked, revoked.length)}</Text>
           </Pressable>
           {showRevoked ? (
             <>
@@ -233,32 +233,32 @@ export function RemoteAccessSummary({ tunnel, published }: { tunnel: RemoteAcces
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="remote-access-summary">
       <View style={[styles.head, styles.remoteHead, { borderBottomColor: ui.color("hairline-card") }]}>
         <View style={styles.grow}>
-          <Text style={[text(14, 21, "ink"), styles.bold]}>{COPY.remote}</Text>
-          <Text style={[text(14, 21, "muted"), styles.line]}>{COPY.remoteSub}</Text>
+          <Text style={[text(14, 20, "ink"), styles.bold]}>{COPY.remote}</Text>
+          <Text style={[text(14, 20, "muted"), styles.line]}>{COPY.remoteSub}</Text>
         </View>
-        <Text style={[text(14, 21, tokenOf(status.ink)), styles.bold]} testID="remote-status">
+        <Text style={[text(14, 20, tokenOf(status.ink)), styles.bold]} testID="remote-status">
           {status.label}
         </Text>
       </View>
       <View style={styles.remoteBody}>
         {published ? (
           <View>
-            <Text style={[text(14, 21, "ink"), { fontFamily: MONO }]} testID="remote-url">
+            <Text style={[text(14, 20, "ink"), { fontFamily: MONO }]} testID="remote-url">
               {published.url}
             </Text>
-            <Text style={[text(14, 21, "muted"), styles.line]}>
+            <Text style={[text(14, 20, "muted"), styles.line]}>
               {transportLabel(published.transport)} · {routeTrust(published)}
             </Text>
             {status.detail ? (
-              <Text style={[text(14, 21, "muted"), styles.line]} testID="remote-detail">
+              <Text style={[text(14, 20, "muted"), styles.line]} testID="remote-detail">
                 {status.detail}
               </Text>
             ) : null}
           </View>
         ) : (
-          <Text style={text(14, 21, "muted")}>{tunnel?.homeEndpointId ? COPY.pairAtHome : COPY.remoteOff}</Text>
+          <Text style={text(14, 20, "muted")}>{tunnel?.homeEndpointId ? COPY.pairAtHome : COPY.remoteOff}</Text>
         )}
-        <Text style={text(14, 21, "muted")}>{COPY.remoteOnWeb}</Text>
+        <Text style={text(14, 20, "muted")}>{COPY.remoteOnWeb}</Text>
       </View>
     </View>
   );

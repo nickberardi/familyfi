@@ -43,7 +43,7 @@ export function CardButton({ action }: { action: ZoneAction }) {
         style={{
           fontFamily: ui.font,
           fontSize: 14,
-          lineHeight: 21,
+          lineHeight: 20,
           fontWeight: "600",
           color: action.strong ? ui.color("ink-on-fill") : ui.color(action.disabled ? "disabled" : "accent"),
         }}
@@ -69,7 +69,7 @@ export function CardTextButton({ action }: { action: ZoneAction }) {
       testID={action.testID}
       style={({ pressed }) => [styles.textButton, pressed && { opacity: PRESS_OPACITY }]}
     >
-      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600", color: ui.color(action.disabled ? "disabled" : "accent") }}>
+      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600", color: ui.color(action.disabled ? "disabled" : "accent") }}>
         {action.label}
       </Text>
     </Pressable>
@@ -175,7 +175,7 @@ export function CardMenuButton({
   const caretDisabled = Boolean(action.disabled) && !menuAlwaysEnabled;
   const fill = ui.color(caretDisabled ? "disabled" : "accent");
   const ink = ui.color("ink-on-fill");
-  const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600" as const, color: ink };
+  const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: ink };
   // A phone's choice reads at its action size, 16; the web's at 14, as every other card action.
   const itemSize = Platform.OS === "web" ? 14 : 16;
   const items = menu.map((item, index) => (

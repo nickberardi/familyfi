@@ -150,7 +150,7 @@ export function GroupResolverCard({
 
 const styles = StyleSheet.create({
   card: { overflow: "hidden", borderRadius: 12, borderWidth: 1 },
-  title: { borderBottomWidth: 1, paddingHorizontal: 18, paddingVertical: 16, fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  title: { borderBottomWidth: 1, paddingHorizontal: 18, paddingVertical: 16, fontSize: 14, lineHeight: 20, fontWeight: "600" },
   content: { paddingHorizontal: 18, paddingVertical: 16 },
   paste: { gap: 8 },
   // Stretched, as the web's flex rows are, so a filled button takes its outlined neighbour's height.

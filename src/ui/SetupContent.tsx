@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   title: { fontSize: 15, lineHeight: 22, fontWeight: "600" },
   body: { fontSize: 14, lineHeight: 20 },
-  action: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  action: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   // A link as tall as the Button beside it: 44pt on a phone, the web's 36px `md` (21 of text and the rest padding).
   target: { paddingVertical: PHONE ? 11.5 : 7.5 },
   actions: { marginTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 4 },

@@ -3,29 +3,32 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { MARK_WIDTH } from "@/lib/category-marks";
-import { internetMarkLook } from "@/lib/internet-zone";
+import { internetMarkLook, type InternetRuleState } from "@/lib/internet-zone";
 import type { InternetWindow } from "@/lib/rule-windows";
 import type { Group } from "@/lib/types";
 
 import { MarkTextBreak } from "./CategoryMarks";
 import { PRESS_OPACITY, useUI } from "./UIContext";
 
-/** All internet as one mark in a closed card's row, shared by every client: Off, Paused, On or No rule. */
+/** All internet as one mark in a closed card's row, shared by every client: On, Blocked, Off or No rule. */
 export function InternetMark({
   group,
   windows,
   timezone,
   now,
+  rule,
   onPress,
 }: {
   group: Group;
   windows: InternetWindow[];
   timezone: string;
   now: Date;
+  /** The group's internet rules, from `internetRuleState`. */
+  rule: InternetRuleState;
   onPress: () => void;
 }) {
   const ui = useUI();
-  const look = internetMarkLook(group, windows, timezone, now);
+  const look = internetMarkLook(group, windows, timezone, now, rule);
   return (
     <Pressable role="button" aria-label={`All internet — ${look.word.toLowerCase()}`} onPress={onPress} style={({ pressed }) => [styles.mark, pressed && { opacity: PRESS_OPACITY }]}>
       <View

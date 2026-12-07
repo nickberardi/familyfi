@@ -72,7 +72,7 @@ describe("day timeline", () => {
     const at = (scale: number) => standard.map((width) => width * scale);
     expect(timelineHours(330, standard)).toEqual(TIMELINE_HOURS);
     // The first accessibility size: the five run together, the ends and noon fit.
-    expect(timelineHours(330, at(2.35))).toEqual(["12 AM", "NOON", "12 AM"]);
+    expect(timelineHours(330, at(2.35))).toEqual(["12 AM", "Noon", "12 AM"]);
     // The largest: only the ends.
     expect(timelineHours(330, at(3.1))).toEqual(["12 AM", "12 AM"]);
   });

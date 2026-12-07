@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   noRules: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 },
   unruled: { flexDirection: "row", flexWrap: "wrap", columnGap: 4 },
   grow: { flex: 1 },
-  body: { fontSize: 14, lineHeight: 21 },
+  body: { fontSize: 14, lineHeight: 20 },
   newRule: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6, fontWeight: "600", overflow: "hidden" },
   footnote: { maxWidth: 560, lineHeight: 20 },
 });

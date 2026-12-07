@@ -15,9 +15,9 @@ import { PRESS_OPACITY, useUI } from "./UIContext";
 /** The schedule's words, on every client. */
 export const GROUP_SCHEDULE_COPY = {
   title: "Today’s schedule",
-  none: "Nothing scheduled. Add a schedule to block the internet, a category or an app at set times.",
-  details: "Pause or change schedules →",
-  add: "+ Add a schedule",
+  none: "Nothing scheduled. Add a rule to block the internet, a category or an app at set times.",
+  details: "Pause or change rules →",
+  add: "+ Add a rule",
 } as const;
 
 /**
@@ -49,7 +49,7 @@ export function GroupSchedule({
 }) {
   const ui = useUI();
   const today = groupScheduleToday(group, rules, timezone, now);
-  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const state = (value: string | null, live: boolean) =>
     value ? <Text style={{ fontWeight: "600", color: ui.color(live ? "verdict-rule-ink" : "ink-3") }}>{`  ${value}`}</Text> : null;
 
@@ -120,12 +120,12 @@ function Swatch({ tone }: { tone: number | null }) {
   return <View aria-hidden style={[styles.swatch, look]} />;
 }
 
-/** A text link at the foot of a schedule: "Pause or change schedules →" on a card. */
+/** A text link at the foot of a schedule: "Pause or change rules →" on a card. */
 export function ScheduleLink({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
   const ui = useUI();
   return (
     <Pressable role="link" onPress={onPress} testID={testID} hitSlop={{ top: 10, bottom: 10 }} style={({ pressed }) => [styles.link, pressed && { opacity: PRESS_OPACITY }]}>
-      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600", color: ui.color("accent") }}>{label}</Text>
+      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600", color: ui.color("accent") }}>{label}</Text>
     </Pressable>
   );
 }

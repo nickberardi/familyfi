@@ -65,7 +65,7 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
       >
         <dl className="overflow-hidden rounded-[10px] border border-[var(--ff-hairline-card)]">
           {facts.map(([label, value, mono], index) => (
-            <div key={label} className={`flex gap-3 px-3.5 py-2 text-[14px] leading-[21px] ${index ? "border-t border-[var(--ff-hairline)]" : ""}`}>
+            <div key={label} className={`flex gap-3 px-3.5 py-2 text-[14px] leading-[20px] ${index ? "border-t border-[var(--ff-hairline)]" : ""}`}>
               <dt className="w-[110px] flex-none text-[var(--ff-muted)]">{label}</dt>
               <dd className={`min-w-0 flex-1 text-[var(--ff-ink)] ${mono ? "truncate font-mono" : "break-words"}`}>{value}</dd>
             </div>
@@ -122,14 +122,14 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
           data-testid="familyfi-computer-search"
         />
       ) : null}
-      {nothingFound ? <p className="text-[14px] leading-[21px] text-[var(--ff-muted)]">{COPY.noMatch}</p> : null}
+      {nothingFound ? <p className="text-[14px] leading-[20px] text-[var(--ff-muted)]">{COPY.noMatch}</p> : null}
       {/* A long list scrolls here, so the question above and the buttons below stay in view. */}
       <fieldset className="max-h-[min(360px,45dvh)] overflow-y-auto rounded-[10px] border border-[var(--ff-hairline-card)]">
         <legend className="sr-only">{COPY.chooseTitle}</legend>
         {[...shown, null].map((item, index) => {
           const value = item?.mac ?? NONE;
           return (
-            <label key={value || "none"} className={`flex cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[14px] leading-[21px] ${index ? "border-t border-[var(--ff-hairline)]" : ""}`}>
+            <label key={value || "none"} className={`flex cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[14px] leading-[20px] ${index ? "border-t border-[var(--ff-hairline)]" : ""}`}>
               <input type="radio" name="familyfi-computer" value={value} checked={picked === value} onChange={() => setPicked(value)} className="accent-[var(--ff-accent)]" />
               <span className="min-w-0 flex-1 truncate text-[var(--ff-ink)]">{item ? deviceName(item) : COPY.notListed}</span>
               {item ? <span className={`flex-none text-[var(--ff-muted)] ${item.runsFamilyFi ? "" : "font-mono"}`}>{item.runsFamilyFi ? COPY.chosenNow : (item.ip ?? "")}</span> : null}
@@ -137,7 +137,7 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
           );
         })}
       </fieldset>
-      {changing && consequence ? <p className="text-[14px] leading-[21px] text-[var(--ff-muted)]">{consequence}</p> : null}
+      {changing && consequence ? <p className="text-[14px] leading-[20px] text-[var(--ff-muted)]">{consequence}</p> : null}
       {failure ? (
         <Alert tone="danger" role="alert" testID="familyfi-computer-error">
           {failure}

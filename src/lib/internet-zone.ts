@@ -1,9 +1,25 @@
 import { internetState, type InternetWindow } from "./rule-windows";
+import { internetRulesForGroup, type Rule } from "./rules";
 import type { Group } from "./types";
 
 /**
- * All internet as one mark in a closed card's row: Off, Paused, On, or No rule when nothing
- * limits it. Colours are `--ff-*` token names; `border: "dashed"` marks the no-rule outline.
+ * What a group's internet rules are when none gives it a window today: none at all, all switched
+ * off, or one on but paused or lifted for now.
+ */
+export type InternetRuleState = "none" | "off" | "lifted";
+
+/** What the group's internet rules are, for its Internet mark when none gives a window today. */
+export function internetRuleState(rules: Rule[], groupId: string): InternetRuleState {
+  const internet = internetRulesForGroup(rules, groupId);
+  if (internet.length === 0) return "none";
+  return internet.every((rule) => !rule.enabled) ? "off" : "lifted";
+}
+
+/**
+ * All internet as one mark in a closed card's row: Blocked while the group is paused (the paused
+ * fill) or an internet window is on now (the accent fill), On while the internet is on, Off when
+ * the group's internet rule is switched off, and No rule only when it has none. Colours are
+ * `--ff-*` token names; `border: "dashed"` marks the no-rule outline.
  */
 export type InternetMarkLook = {
   word: string;
@@ -18,11 +34,13 @@ export function internetMarkLook(
   windows: InternetWindow[],
   timezone: string,
   now: Date,
+  rule: InternetRuleState = "none",
 ): InternetMarkLook {
   const state = internetState(group, windows, now, timezone).state;
   if (state === "paused") return { word: "Blocked", fill: "paused", ink: "ink-on-fill", wordInk: "paused", border: "none" };
-  if (state === "blocked") return { word: "Off", fill: "accent", ink: "ink-on-fill", wordInk: "accent", border: "none" };
-  if (state === "no_rule") return { word: "No rule", fill: null, ink: "ink-3", wordInk: "ink-2", border: "dashed" };
+  if (state === "blocked") return { word: "Blocked", fill: "accent", ink: "ink-on-fill", wordInk: "accent", border: "none" };
+  if (state === "no_rule" && rule === "off") return { word: "Off", fill: "field-soft", ink: "ink-3", wordInk: "ink-2", border: "none" };
+  if (state === "no_rule" && rule === "none") return { word: "No rule", fill: null, ink: "ink-3", wordInk: "ink-2", border: "dashed" };
   return { word: "On", fill: "field", ink: "ink-2", wordInk: "ink-2", border: "none" };
 }
 

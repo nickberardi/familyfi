@@ -44,7 +44,7 @@ export function GroupCardHeader({
 }) {
   const ui = useUI();
   const status = groupStatusParts(group, rules, timezone, now);
-  const body = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
+  const body = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const wide = useWide();
 
   return (

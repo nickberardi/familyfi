@@ -33,7 +33,7 @@ export function DeviceIdentity({
   below?: ReactNode;
 }) {
   const ui = useUI();
-  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   return (
     <View style={styles.identity}>
       <Text numberOfLines={1} style={[text, { color: ui.color("ink") }]}>

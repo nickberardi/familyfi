@@ -146,7 +146,7 @@ export function RuleEditorForm({
               if (window.removed) {
                 return (
                   <View key={window.key} style={[styles.removed, { backgroundColor: ui.color("field-soft") }]}>
-                    <Text style={[text(14, 21), styles.grow, { color: ui.color("ink") }]}>
+                    <Text style={[text(14, 20), styles.grow, { color: ui.color("ink") }]}>
                       <Text style={styles.struck}>{window.name || "Window"}</Text> · {COPY.when.removed}
                     </Text>
                     <TextButton label={COPY.when.undo} onPress={() => edit((current) => undoRemoveWindow(current, window.key))} disabled={disabled} />
@@ -168,7 +168,7 @@ export function RuleEditorForm({
                         testID={`rule-window-${index}-name`}
                       />
                     </View>
-                    {saved && !window.id ? <Text style={[text(14, 21), { color: ui.color("on") }]}>{COPY.when.newWindow}</Text> : null}
+                    {saved && !window.id ? <Text style={[text(14, 20), { color: ui.color("on") }]}>{COPY.when.newWindow}</Text> : null}
                     {state.windows.length > 1 ? (
                       <Pressable
                         role="button"
@@ -216,7 +216,7 @@ export function RuleEditorForm({
             ) : null}
             <View style={styles.addRow}>
               <TextButton label={COPY.when.add} onPress={() => edit(addWindow)} disabled={disabled || !canAddWindow(draft)} testID="rule-add-window" />
-              <Text style={[text(14, 21), { color: ui.color("ink-2") }]}>{state.websites ? COPY.when.addWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.addNote}</Text>
+              <Text style={[text(14, 20), { color: ui.color("ink-2") }]}>{state.websites ? COPY.when.addWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.addNote}</Text>
             </View>
           </>
         )}
@@ -257,7 +257,7 @@ function TextButton({ label, onPress, disabled = false, testID }: { label: strin
       testID={testID}
       style={({ pressed }) => [disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: PRESS_OPACITY }]}
     >
-      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600", color: ui.color("accent") }}>{label}</Text>
+      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600", color: ui.color("accent") }}>{label}</Text>
     </Pressable>
   );
 }
@@ -303,13 +303,13 @@ function PolicyNames({
   const heading =
     websiteDomains.length > 0 ? (many ? COPY.policyNames.websitesMany : COPY.policyNames.websitesOne) : many ? COPY.policyNames.many : COPY.policyNames.one;
   const note = [many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote, ...(websiteDomains.length > 0 ? [COPY.policyNames.websitesNote(websiteCategories, websiteDomains)] : []), ...(websitesUnknown ? [COPY.policyNames.websitesUnknown] : [])].join(" ");
-  const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 21 };
+  const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 20 };
   // At large text sizes the length goes under the name, which would otherwise wrap a few letters a line.
   const stacked = useLargeText();
   return (
     <View style={[styles.policyBox, { backgroundColor: ui.color("field-soft") }]} testID="rule-policy-names">
       <View style={styles.policyHead}>
-        <Text style={[styles.grow, { fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600", color: ui.color("ink") }]}>
+        <Text style={[styles.grow, { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600", color: ui.color("ink") }]}>
           {heading}
         </Text>
         <TextButton label={generated ? COPY.policyNames.useRuleName : COPY.policyNames.useGenerated} onPress={onToggle} disabled={disabled} />
@@ -338,7 +338,7 @@ function PolicyNames({
 function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; edit: Edit; onError: (message: string) => void; disabled: boolean }) {
   const ui = useUI();
   const [domain, setDomain] = useState("");
-  const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 21 };
+  const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 20 };
   function add() {
     const added = addDomain(draft, domain);
     if (added.error) {
@@ -398,13 +398,13 @@ export function RuleWritesList({ writes }: { writes: RuleWrite[] }) {
           <View style={styles.grow}>
             <Text
               style={[
-                { fontFamily: MONO, fontSize: 14, lineHeight: 21, color: ui.color("ink") },
+                { fontFamily: MONO, fontSize: 14, lineHeight: 20, color: ui.color("ink") },
                 write.verb === "DELETE" && styles.struck,
               ]}
             >
               {write.name}
             </Text>
-            <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 21, color: ui.color("ink-2") }}>{write.detail}</Text>
+            <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") }}>{write.detail}</Text>
           </View>
         </View>
       ))}

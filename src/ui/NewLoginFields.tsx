@@ -27,7 +27,7 @@ export function NewLoginFields({
   const ui = useUI();
   const [focused, setFocused] = useState<Field | null>(null);
   const state = loginFormState(username, password, confirm);
-  const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600" as const, color: ui.color("muted") };
+  const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: ui.color("muted") };
   const field = (name: Field, title: string, extra: Partial<React.ComponentProps<typeof TextInput>>) => (
     <View style={styles.field}>
       <Text style={label}>{title}</Text>
@@ -55,7 +55,7 @@ export function NewLoginFields({
       {field("username", COPY.username, { autoComplete: "off" })}
       {field("password", COPY.password, { secureTextEntry: true, placeholder: COPY.passwordPlaceholder, autoComplete: "new-password", textContentType: "newPassword" })}
       {field("confirm", COPY.confirmPassword, { secureTextEntry: true, placeholder: COPY.confirmPlaceholder, autoComplete: "new-password", textContentType: "newPassword" })}
-      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 21, color: ui.color(state.passwordsOk ? "on" : "muted") }} testID="new-login-hint">
+      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color(state.passwordsOk ? "on" : "muted") }} testID="new-login-hint">
         {state.hint}
       </Text>
     </View>
