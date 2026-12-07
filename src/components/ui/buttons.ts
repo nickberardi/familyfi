@@ -6,7 +6,7 @@
  * - `SECONDARY_BUTTON`: an alternative, accent text on a light accent wash.
  * - `DESTRUCTIVE_BUTTON`: removes or turns off something, filled red. It always asks first.
  * - `CANCEL_BUTTON`: backs out without changing anything, grey text with no border. Left-most.
- * - `QUIET_BUTTON`: a tertiary action inside a row or card (Setup's Skip), grey text with no border.
+ * - `QUIET_BUTTON`: a tertiary action inside a row or card, grey text with no border, as the shared `Button`'s `quiet`.
  *
  * The shared `src/ui/Button.tsx` draws the same roles for components shared with the phone.
  */

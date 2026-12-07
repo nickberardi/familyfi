@@ -276,12 +276,12 @@ export function CardMenuButton({
   );
 }
 
-/** How much taller than its 21pt line a text button is on a phone, to reach 44pt. */
-export const TEXT_BUTTON_EXTRA = Platform.OS === "web" ? 0 : 44 - 21;
+/** How much taller than its 20pt line a text button is on a phone, to reach 44pt. */
+export const TEXT_BUTTON_EXTRA = Platform.OS === "web" ? 0 : 44 - 20;
 
 const styles = StyleSheet.create({
   // 44 to touch on a phone; the web keeps the line's own height.
-  textButton: { minHeight: 21 + TEXT_BUTTON_EXTRA, justifyContent: "center" },
+  textButton: { minHeight: 20 + TEXT_BUTTON_EXTRA, justifyContent: "center" },
   button: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, minHeight: 32, justifyContent: "center" },
   split: { flexDirection: "row", borderRadius: 8, overflow: "hidden", minHeight: 32 },
   splitMain: { paddingHorizontal: 10, paddingVertical: 6, justifyContent: "center" },

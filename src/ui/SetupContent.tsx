@@ -117,8 +117,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, lineHeight: 22, fontWeight: "600" },
   body: { fontSize: 14, lineHeight: 20 },
   action: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
-  // A link as tall as the Button beside it: 44pt on a phone, the web's 36px `md` (21 of text and the rest padding).
-  target: { paddingVertical: PHONE ? 11.5 : 7.5 },
+  // A link as tall as the Button beside it: 44pt on a phone, the web's 36px `md` (20 of text and the rest padding).
+  target: { paddingVertical: PHONE ? 12 : 8 },
   actions: { marginTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 4 },
   doneList: { gap: 4, paddingHorizontal: 16, paddingBottom: 12 },
 });

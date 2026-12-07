@@ -40,7 +40,7 @@ export function AboutSheet({ demo, onClose }: { demo: boolean; onClose: () => vo
 
         {shown === "about" ? (
           <div className={`flex flex-col gap-3.5 ${demo ? "min-h-[236px]" : ""}`}>
-            <p className="m-0 text-[14px] leading-[1.5] text-pretty text-[var(--ff-ink)]">
+            <p className="m-0 text-[14px] leading-[20px] text-pretty text-[var(--ff-ink)]">
               UniFi gives you firewall policies and client lists, but bedtime, homework hours and &ldquo;who owns this
               new iPad?&rdquo; are still rules you have to remember. FamilyFi is the household layer: groups of people
               and things, rules and their schedules, and quarantined unknowns. Your own UniFi policies are never
@@ -48,28 +48,28 @@ export function AboutSheet({ demo, onClose }: { demo: boolean; onClose: () => vo
             </p>
             <div className="flex flex-col gap-0.5 rounded-[10px] border border-[var(--ff-hairline-card)] px-3.5 py-3">
               <span className="text-[14px] font-semibold text-[var(--ff-ink)]">Business Source License 1.1</span>
-              <span className="text-[14px] leading-[1.5] text-pretty text-[var(--ff-muted)]">
+              <span className="text-[14px] leading-[20px] text-pretty text-[var(--ff-muted)]">
                 Source-available. Free for one household&rsquo;s UniFi network. Hosting or reselling it for others
                 needs a commercial license. Each version becomes GPL v3 four years after it is published.
               </span>
             </div>
-            <p className="m-0 text-[14px] leading-[1.5] text-pretty text-[var(--ff-muted)]">
+            <p className="m-0 text-[14px] leading-[20px] text-pretty text-[var(--ff-muted)]">
               FamilyFi is independent and not affiliated with Ubiquiti, Inc. UniFi is a trademark of Ubiquiti, Inc.
             </p>
           </div>
         ) : (
           <div className="flex min-h-[236px] flex-col gap-3">
-            <p className="m-0 text-[14px] leading-[1.5] text-pretty text-[var(--ff-ink)]">
+            <p className="m-0 text-[14px] leading-[20px] text-pretty text-[var(--ff-ink)]">
               This is a demo. To run FamilyFi for your household, install it with Docker on a machine on your network,
               not on the gateway.
             </p>
             <pre
-              className="m-0 overflow-x-auto rounded-[10px] px-3.5 py-3 font-mono text-[14px] leading-[1.7] whitespace-pre-wrap text-[var(--ff-ink)]"
+              className="m-0 overflow-x-auto rounded-[10px] px-3.5 py-3 font-mono text-[14px] leading-[20px] whitespace-pre-wrap text-[var(--ff-ink)]"
               style={{ background: "var(--ff-field)" }}
             >
               {"cp .env.example .env\n# Set POSTGRES_PASSWORD.\nmake docker-up     # pulls ghcr.io/nickberardi/familyfi"}
             </pre>
-            <p className="m-0 text-[14px] leading-[1.5] text-pretty text-[var(--ff-muted)]">
+            <p className="m-0 text-[14px] leading-[20px] text-pretty text-[var(--ff-muted)]">
               Starts the published image with PostgreSQL. Open <code className="font-mono">http://localhost:7001</code>{" "}
               and sign in as admin with the recovery password from <code className="font-mono">make docker-logs</code>.
               Then paste a UniFi Network Integration API key in Settings.

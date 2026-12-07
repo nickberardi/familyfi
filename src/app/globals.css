@@ -284,10 +284,11 @@ body {
 
 /*
  * 14px text leads at 20px everywhere (docs/design.md, Type), where preflight would give it
- * 1.5. In the base layer with no specificity, so a `leading-*` class on the element still wins.
+ * 1.5, and above preflight's `font: inherit` on form controls. In the base layer, so a
+ * `leading-*` utility on the element still wins.
  */
 @layer base {
-  :where(.text-\[14px\]) {
+  .text-\[14px\] {
     line-height: 20px;
   }
 }
