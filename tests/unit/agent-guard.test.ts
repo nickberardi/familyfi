@@ -37,6 +37,8 @@ describe("agent guard", () => {
     "git status\ngit push origin main",
     "git status\ngh pr merge 3 --rebase",
     "git push \\\n  origin main",
+    "git push --repo origin HEAD:main",
+    "git push --repo=origin HEAD:main",
   ])("blocks %s", (command) => {
     const result = run("Bash", command);
     expect(result.status).toBe(2);
@@ -56,6 +58,8 @@ describe("agent guard", () => {
     "gh api -X PUT repos/nickberardi/familyfi/pulls/5/ccr/auto_merge -f merge_method=rebase",
     "echo 'git push origin main'",
     "git status\ngit push -u origin claude/x",
+    "git push origin --tags",
+    "git push --repo origin claude/x",
     'git commit -m "first line\ngit push origin main"',
     "pnpm test",
   ])("allows %s", (command) => {

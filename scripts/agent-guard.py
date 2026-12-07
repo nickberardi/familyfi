@@ -60,10 +60,14 @@ def check_push(args, cwd):
         return "a plain force-push. Use --force-with-lease on your own branch."
     if "--mirror" in options or "--all" in options:
         return "pushing every branch."
-    refspecs = words[1:]  # words[0] is the remote
+    # The first word is the remote, unless --repo named it.
+    named_repo = any(o == "--repo" or o.startswith("--repo=") for o in options)
+    refspecs = words if named_repo else words[1:]
     if "--delete" in options or "-d" in options:
         return "deleting main or a production branch." if any(protected_ref(w) for w in refspecs) else None
     if not refspecs:
+        if "--tags" in options:
+            return None  # tags only
         branch = current_branch(cwd)
         return f"pushing {branch} directly." if protected_ref(branch) else None
     for spec in refspecs:
