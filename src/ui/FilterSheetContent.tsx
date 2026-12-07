@@ -5,8 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import type { filterSheetCopy } from "@/lib/filter-sheet";
 
-import { Button } from "./Button";
-import { DialogHeader } from "./DialogParts";
+import { DialogFooter, DialogHeader, DialogTextAction } from "./DialogParts";
 import { useUI } from "./UIContext";
 
 /**
@@ -72,25 +71,21 @@ export function FilterSheetContent({
         {note ? <Text style={[text, { color: ui.color("ink-2") }]}>{note}</Text> : null}
         {error ? <Text style={[text, { color: ui.color("danger") }]}>{error}</Text> : null}
       </View>
-      {/* One row: the other way to go on as accent text on the left, as an edit dialog's Delete… sits
-          there, then Cancel and the main action at the right. Too narrow, the right pair wraps under it. */}
-      <View style={styles.footer}>
-        {copy.action !== "websites" && editHref && copy.editLabel ? (
-          <ui.Link href={editHref} onNavigate={onCancel} testID="filter-sheet-edit">
-            <View style={styles.leading}>
-              <Text style={[text, styles.strong, { color: ui.color("accent") }]}>{copy.editLabel}</Text>
-            </View>
-          </ui.Link>
-        ) : null}
-        <View style={styles.actions}>
-          <Button size="md" kind="cancel" label={copy.cancel} onPress={onCancel} testID="filter-sheet-cancel" />
-          {copy.action === "websites" ? (
-            websitesHref ? linkButton(websitesHref, copy.actionLabel, "filter-sheet-websites") : null
-          ) : (
-            <Button size="md" kind={turnOff ? "destructive" : "primary"} label={copy.actionLabel} onPress={onAction} disabled={off} testID="filter-sheet-action" />
-          )}
-        </View>
-      </View>
+      {/* One row: the other way to go on as text on the left, as an edit dialog's Delete… sits. */}
+      <DialogFooter
+        cancelLabel={copy.cancel}
+        onCancel={onCancel}
+        cancelTestID="filter-sheet-cancel"
+        leading={
+          copy.action !== "websites" && editHref && copy.editLabel ? (
+            <ui.Link href={editHref} onNavigate={onCancel} testID="filter-sheet-edit">
+              <DialogTextAction label={copy.editLabel} />
+            </ui.Link>
+          ) : undefined
+        }
+        main={copy.action === "websites" && websitesHref ? linkButton(websitesHref, copy.actionLabel, "filter-sheet-websites") : undefined}
+        actions={copy.action === "websites" ? [] : [{ label: copy.actionLabel, kind: turnOff ? "destructive" : "primary", onPress: onAction, disabled: off, testID: "filter-sheet-action" }]}
+      />
     </View>
   );
 }
@@ -99,7 +94,4 @@ const styles = StyleSheet.create({
   content: { gap: 10, paddingHorizontal: 18, paddingTop: 6, paddingBottom: 10 },
   strong: { fontWeight: "600", textAlign: "center" },
   linkButton: { borderRadius: 9, paddingVertical: 7, paddingHorizontal: 14, minHeight: 36, alignItems: "center", justifyContent: "center" },
-  footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 4, paddingHorizontal: 18, paddingTop: 4, paddingBottom: 18 },
-  leading: { minHeight: 36, justifyContent: "center" },
-  actions: { flexDirection: "row", alignItems: "center", gap: 8, marginLeft: "auto" },
 });

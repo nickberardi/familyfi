@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * The web's one dialog frame: scrim, card, focus kept inside, Escape and a click on the scrim
@@ -93,7 +94,9 @@ export function Modal({
     }
   }
 
-  return (
+  // Drawn on the page's body: inside a card, react-native-web's stacking (every View is
+  // `z-index: 0`) would let a later card paint over the dialog.
+  const frame = (
     <div className={`fixed inset-0 ${raised ? "z-[90]" : "z-[81]"} flex items-center justify-center overflow-y-auto bg-[var(--ff-scrim)] p-4`} onClick={onClose}>
       <div
         ref={card}
@@ -112,4 +115,5 @@ export function Modal({
       </div>
     </div>
   );
+  return typeof document === "undefined" ? frame : createPortal(frame, document.body);
 }
