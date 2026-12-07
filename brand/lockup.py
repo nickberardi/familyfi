@@ -29,7 +29,7 @@ GROUNDS = {
 }
 SIZE = 100.0  # the wordmark's font size, in SVG units
 CHECK = {"height": 0.503, "foot": 0.425}
-PAD = {"top": 0.03, "side": 0.08}  # src/lib/logo.ts CHECK_PAD.side; a little air above the shield
+PAD = {"top": 0.03, "side": 0.08}  # src/lib/logo.ts WORDMARK_PAD.side; a little air above the shield
 # The check shield master is traced from shield-check-light.png (292 × 343); the code's geometry
 # is measured against that whole frame, so the master is placed inside it at its traced offset.
 CHECK_FRAME = (292, 343)
@@ -106,7 +106,7 @@ def wordmark(bold, ground):
             sx = stem - mw * scale / 2
             shield = inner(master, sx, top + CHECK_OFFSET[1] * scale, mw * scale, mh * scale)
     # Room for the check shield's backing, which overhangs the ı's advance by 0.079em: the code's
-    # CHECK_PAD, the same on both sides so the wordmark centres as the code's does, and above.
+    # WORDMARK_PAD, the same on both sides so the wordmark centres as the code's does, and above.
     side, above = PAD["side"] * SIZE, PAD["top"] * SIZE
     body = (
         f'<g transform="translate({side:.3f} {above:.3f})">'
