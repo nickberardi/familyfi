@@ -5,9 +5,12 @@ The one source for every FamilyFi brand picture, in every repository. See [Brand
 | Master | What it is |
 | --- | --- |
 | `shield-family.svg` | The shield with the family inside, with its point |
-| `parents.svg` | The two parents with their phones, from the waist up (the FamilyFi app's icon) |
-| `kid-phone.svg` | The child with a phone (FamilyFi Me's icon) |
-| `kid-reading.svg` | The child with a book (FamilyFi Me paused, and the ask alert) |
+| `parents.svg` | The two parents side by side with their phones, to the belt line (every FamilyFi app icon is a crop of it) |
+| `kid-phone.svg` | The middle child with a phone, head to ankles (FamilyFi Me's icon is its top 1024 × 1024) |
+| `kid-reading.svg` | The middle child with a book, the same (FamilyFi Me paused, and the ask alert) |
+| `man.svg`, `woman.svg` | Each parent alone, to the belt line, as the shield draws them |
+| `kid-left-phone.svg`, `kid-right-phone.svg` | The shield's left and right children with their phones, to the legs |
+| `kid-left-book.svg`, `kid-right-book.svg` | The same children with an open book instead, drawn for these files |
 | `check-shield-light.svg` | The check shield that dots the ı of Fi, on a white backing |
 
 The figures are drawn for the brand navy and leave it transparent. Built from those, by `lockup.py`:
