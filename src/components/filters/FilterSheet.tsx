@@ -1,7 +1,7 @@
 "use client";
 /**
- * The popover behind a filter mark. What it says and sends is shared with the native app
- * (`src/lib/filter-sheet.ts`); the popover is the web's own.
+ * The choice sheet behind a filter mark, drawn as the Block and Pause sheets are. What it says
+ * and sends is shared with the native app (`src/lib/filter-sheet.ts`); the sheet is the web's own.
  */
 
 import { Modal } from "@/components/ui/Modal";
@@ -12,6 +12,7 @@ import { useAppData } from "@/components/AppDataProvider";
 import type { Group } from "@/lib/types";
 import { NetworkCheckDetails } from "@/components/upstream/NetworkCheckDetails";
 import { FilterSheetContent } from "@/ui/FilterSheetContent";
+import { ChoiceLinkRow, ChoiceRow, ChoiceSheetFooter } from "@/components/ui/ChoiceRows";
 
 /** What a mark opens (`src/lib/category-marks.ts`). */
 export type FilterSheetState = CategorySheetState;
@@ -52,16 +53,16 @@ export function FilterSheet({
 
   return (
     <Modal labelledBy="filter-sheet-title" size="confirm" onClose={onClose}>
-      <FilterSheetContent
-        copy={copy}
-        busy={busy}
-        error={error}
-        details={<NetworkCheckDetails check={upstream} />}
-        websitesHref={filterWebsitesHref(group, state)}
-        editHref={filterEditHref(group, state)}
-        onAction={() => void run()}
-        onCancel={onClose}
-      />
+      <FilterSheetContent copy={copy} error={error} details={<NetworkCheckDetails check={upstream} />} />
+      {copy.choices.map((choice) => {
+        const href = choice.id === "edit" ? filterEditHref(group, state) : copy.action === "websites" ? filterWebsitesHref(group, state) : "";
+        return href ? (
+          <ChoiceLinkRow key={choice.id} label={choice.label} note={choice.note} href={href} onNavigate={onClose} testID={`filter-sheet-${choice.id}`} />
+        ) : (
+          <ChoiceRow key={choice.id} label={choice.label} note={choice.note} name={choice.label} disabled={busy} onPress={() => void run()} testID={`filter-sheet-${choice.id}`} />
+        );
+      })}
+      <ChoiceSheetFooter onCancel={onClose} />
     </Modal>
   );
 }

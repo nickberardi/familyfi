@@ -21,7 +21,8 @@ import { ruleInternetWindows, type Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
 import { useEffect, useRef, useState } from "react";
 import { useAppData } from "./AppDataProvider";
-import { CANCEL_BUTTON, PRIMARY_BUTTON } from "@/components/ui/buttons";
+import { PRIMARY_BUTTON } from "@/components/ui/buttons";
+import { ChoiceRow, ChoiceSheetFooter } from "@/components/ui/ChoiceRows";
 import { Modal } from "@/components/ui/Modal";
 
 /**
@@ -229,18 +230,15 @@ function PauseSheetView<R>({
       </div>
       {choices.map((choice) => (
         <div key={choice.label}>
-          <button
-            type="button"
-            aria-expanded={isPicker(choice) ? open === choice.picker : undefined}
-            className="flex w-full items-baseline gap-2.5 border-t border-[var(--ff-line)] px-[18px] py-3 text-left"
-            onClick={() => {
+          <ChoiceRow
+            label={choice.label}
+            note={choice.note}
+            expanded={isPicker(choice) ? open === choice.picker : undefined}
+            onPress={() => {
               if (isPicker(choice)) setOpen(open === choice.picker ? null : choice.picker);
               else void onPick(resolve(choice)).then(onClose);
             }}
-          >
-            <span className="flex-1 text-[15px] font-semibold text-[var(--ff-accent)]">{choice.label}</span>
-            <span className="text-[14px] text-[var(--ff-muted)]">{choice.note}</span>
-          </button>
+          />
           {isPicker(choice) && open === choice.picker ? (
             <CustomPausePicker
               picker={choice.picker}
@@ -257,11 +255,7 @@ function PauseSheetView<R>({
           ) : null}
         </div>
       ))}
-      <div className="flex justify-end border-t border-[var(--ff-line)] px-[18px] pt-3 pb-[18px]">
-        <button type="button" className={CANCEL_BUTTON} onClick={onClose}>
-          Cancel
-        </button>
-      </div>
+      <ChoiceSheetFooter onCancel={onClose} />
     </Modal>
   );
 }

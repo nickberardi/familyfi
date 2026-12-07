@@ -1333,20 +1333,20 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   await expect(card.locator("button[aria-expanded=true]")).toBeVisible();
   await marks.getByRole("button", { name: /Video not blocked/i }).click();
   const offSheet = page.getByRole("dialog");
-  await expect(offSheet.getByRole("heading", { name: /Nothing's blocking Video yet/i })).toBeVisible();
+  await expect(offSheet.getByRole("heading", { name: /^(Block Video for .+\?|Nothing's blocking Video yet)$/ })).toBeVisible();
   await expect(offSheet.getByText(/DNS/i)).toHaveCount(0);
-  // One footer row: the other way to go on as text on the left, then Cancel and the main action.
-  const edit = await offSheet.getByRole("link", { name: "On a schedule…" }).boundingBox();
-  const cancel = await offSheet.getByTestId("filter-sheet-cancel").boundingBox();
-  const action = await offSheet.getByTestId("filter-sheet-action").boundingBox();
-  expect(edit && cancel && action).toBeTruthy();
-  expect(edit!.x + edit!.width).toBeLessThan(cancel!.x);
-  expect(cancel!.x + cancel!.width).toBeLessThanOrEqual(action!.x);
-  expect(Math.abs(edit!.y + edit!.height / 2 - (action!.y + action!.height / 2))).toBeLessThan(4);
+  // A choice sheet, as Block and Pause are: rows, then Cancel alone at the right.
+  const choice = offSheet.getByTestId("filter-sheet-action");
+  await expect(choice).toHaveAccessibleName(/^(All day, every day|Turn on)$/);
+  const cancel = await offSheet.getByTestId("choice-sheet-cancel").boundingBox();
+  const row = await choice.boundingBox();
+  expect(cancel && row).toBeTruthy();
+  expect(cancel!.y).toBeGreaterThan(row!.y + row!.height - 1);
+  expect(cancel!.x + cancel!.width).toBeGreaterThan(row!.x + row!.width - 40);
   // The dialog sits on the page's body, so the cards after the one that opened it never paint over it.
   expect(await offSheet.evaluate((dialog) => dialog.parentElement?.parentElement === document.body)).toBe(true);
   expect(
-    await offSheet.getByTestId("filter-sheet-action").evaluate((button) => {
+    await choice.evaluate((button) => {
       const box = button.getBoundingClientRect();
       return button.contains(document.elementFromPoint(box.x + box.width - 4, box.y + box.height / 2));
     }),
@@ -1371,7 +1371,7 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   const settled = page.waitForResponse(
     async (response) => /\/api\/v1\/changes\//.test(response.url()) && ((await response.json()) as { change?: { status?: string } }).change?.status !== "pending",
   );
-  await offSheet.getByRole("button", { name: /^(Block Video|Turn on)$/ }).click();
+  await choice.click();
   const created = await create;
   expect(created.ok()).toBeTruthy();
   // The sheet names the rule by its own name, never the category inside it.

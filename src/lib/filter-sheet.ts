@@ -19,6 +19,9 @@ import { checkedAgo } from "./upstream";
 /** What the sheet's main button does: turn the rule off, turn it on, create one, or link to a Websites rule. */
 export type FilterSheetAction = "turnOff" | "enable" | "create" | "websites";
 
+/** One row of the sheet: its main action, or the way to the rule editor. */
+export type FilterSheetChoice = { id: "action" | "edit"; label: string; note: string };
+
 export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: CategorySheetState, now = Date.now()) {
   /**
    * Two different questions, deliberately kept apart.
@@ -55,7 +58,9 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
           ? `Already blocked (DNS)`
           : upstreamPartial
             ? `Partially blocked (DNS)`
-            : `Nothing's blocking ${state.name} yet`;
+            : state.rule
+              ? `Nothing's blocking ${state.name} yet`
+              : `Block ${state.name} for ${group.name}?`;
 
   /** UniFi has no category for it, so FamilyFi can only block its websites. */
   const websitesOnly = state.kind === "category" && state.categoryId === null && !state.rule;
@@ -86,7 +91,7 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
           ? `${group.name}'s DNS resolver blocks ${upstream!.blockedCount} of ${upstream!.totalCount} ${state.name} domains we test.${measured} Block it here to cover the rest.`
           : state.rule
             ? `Turns “${state.rule.name}” back on with its own schedule.`
-            : `Blocks ${state.name} for ${group.name} all day. You can add a schedule afterwards.`;
+            : `${state.name} apps and sites stop working on ${group.name}'s devices. Everything else stays on.`;
   const domainCount = state.kind === "category" ? state.domains.length : 0;
   const websitesNote = `Your gateway has no ${state.name} category, so FamilyFi can't block it as one. ${
     domainCount
@@ -101,9 +106,24 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
     /** A scheduled rule's windows, one line each. */
     windows: state.rule?.mode === "scheduled" ? (state.rule.windows ?? []).map((window) => `${window.name ? `${window.name} · ` : ""}${windowTimes(window.start, window.end)} · ${daysLabel(window.days)}`) : [],
     action,
-    actionLabel: websitesOnly ? "Block its websites" : owned ? `Turn off ${ruleName}` : state.rule ? "Turn on" : `Block ${state.name}`,
-    /** The link to the rule editor, on the footer's left; a rule that is off only offers to turn back on. */
-    editLabel: owned ? "Edit rule and schedule" : state.rule ? "" : "On a schedule…",
+    /**
+     * The sheet's rows, as the Block and Pause sheets draw theirs: `action` runs `action` (or, for
+     * "websites", opens a new Websites rule), `edit` opens the rule editor. A rule that is off
+     * only offers to turn back on.
+     */
+    choices: (websitesOnly
+      ? [{ id: "action", label: "Block its websites", note: "with a Websites rule" }]
+      : owned
+        ? [
+            { id: "action", label: `Turn off ${ruleName}`, note: on ? "unblocks now" : "turns it off" },
+            { id: "edit", label: "Edit rule and schedule", note: "change the times" },
+          ]
+        : state.rule
+          ? [{ id: "action", label: "Turn on", note: "its own schedule" }]
+          : [
+              { id: "action", label: "All day, every day", note: "starts now" },
+              { id: "edit", label: "On a schedule…", note: "choose the times" },
+            ]) satisfies FilterSheetChoice[] as FilterSheetChoice[],
     cancel: "Cancel",
     /** A phone showing a cached household can't change the rule until it reconnects. */
     stale: "Cached household — connect to FamilyFi to change this rule.",
