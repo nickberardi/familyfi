@@ -19,7 +19,7 @@ Before handing off, review the complete diff against the request: is each new ab
 
 ## Maintaining instructions
 
-Keep broadly applicable instructions in `AGENTS.md`; keep detailed rules on this page and validation in `testing.md`. `CLAUDE.md` imports the same root instructions. Link task-specific references with a clear trigger so agents know when to read them. Do not duplicate the rules across tool-specific files.
+Keep broadly applicable instructions in `AGENTS.md`; keep detailed rules on this page and validation in `testing.md`. How the operator wants work done across all FamilyFi repositories (merging, releases, the website, breaking changes, mocks) is the [agent rules](agent-rules.md); the other repositories link to it, so change it here and never copy it whole. `CLAUDE.md` imports the same root instructions. Link task-specific references with a clear trigger so agents know when to read them. Do not duplicate the rules across tool-specific files.
 
 Add a rule after identifying a concrete recurring failure or a safety requirement. Make it actionable, name its rationale, and add a check when the rule can be checked reliably. Do not add arbitrary file-size limits, abstraction quotas or tests that merely search for the new instruction's wording. Remove obsolete instructions when behaviour changes.
 
