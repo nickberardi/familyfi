@@ -19,32 +19,39 @@ const rule = (over: Partial<Rule> = {}) => ({ id: "r1", name: "Video for A child
 describe("filter sheet", () => {
   it("offers a policy when nothing blocks a category", () => {
     expect(filterSheetCopy(group, category())).toMatchObject({
-      heading: "Nothing's blocking Video yet",
+      heading: "Block Video for A child?",
       action: "create",
-      actionLabel: "Block Video",
-      editLabel: "On a schedule…",
-      body: "Blocks Video for A child all day. You can add a schedule afterwards.",
+      choices: [
+        { id: "action", label: "All day, every day", note: "starts now" },
+        { id: "edit", label: "On a schedule…", note: "choose the times" },
+      ],
+      body: "Video apps and sites stop working on A child's devices. Everything else stays on.",
     });
   });
 
   it("offers only to turn a rule that is off back on", () => {
     expect(filterSheetCopy(group, category({ rule: rule({ enabled: false }) }))).toMatchObject({
       action: "enable",
-      actionLabel: "Turn on",
-      editLabel: "",
+      heading: "Nothing's blocking Video yet",
+      choices: [{ id: "action", label: "Turn on", note: "its own schedule" }],
       body: "Turns “Video for A child” back on with its own schedule.",
     });
   });
 
   it("turns off a blocking rule by its own name, and warns when it covers other groups", () => {
     const copy = filterSheetCopy(group, category({ rule: rule({ name: "Streaming TV", groupIds: ["g1", "g2"] }), activelyBlocking: true }));
-    expect(copy).toMatchObject({ heading: "Video · blocked", action: "turnOff", actionLabel: "Turn off Streaming TV", editLabel: "Edit rule and schedule" });
+    expect(copy).toMatchObject({ heading: "Video · blocked", action: "turnOff",
+      choices: [
+        { id: "action", label: "Turn off Streaming TV", note: "unblocks now" },
+        { id: "edit", label: "Edit rule and schedule", note: "change the times" },
+      ],
+    });
     expect(copy.body).toBe("The “Streaming TV” rule blocks Video. Turning it off turns it off for every group it covers.");
   });
 
   it("says everything a rule over several categories blocks, since turning it off unblocks them all", () => {
     const copy = filterSheetCopy(group, category({ name: "Social", rule: rule({ name: "Streaming TV", kind: "category", targetIds: [4, 24] } as Partial<Rule>), activelyBlocking: true }));
-    expect(copy).toMatchObject({ actionLabel: "Turn off Streaming TV", body: "The “Streaming TV” rule blocks Video and Social." });
+    expect(copy).toMatchObject({ choices: [{ label: "Turn off Streaming TV", note: "unblocks now" }, { id: "edit" }], body: "The “Streaming TV” rule blocks Video and Social." });
   });
 
   it("says a scheduled rule is idle outside its windows, and lists them", () => {
@@ -62,7 +69,7 @@ describe("filter sheet", () => {
     const until = "2026-10-15T22:00:00Z";
     const app = (over: Partial<Rule>) => ({ kind: "app", name: "TikTok", rule: rule({ name: "Block TikTok", kind: "app", ...over } as Partial<Rule>) }) as CategorySheetState;
     const paused = filterSheetCopy(group, app({ pause: { active: true, until, kind: "pause", by: null } } as Partial<Rule>), now);
-    expect(paused).toMatchObject({ heading: "TikTok · paused", body: "The “Block TikTok” rule is paused for everyone, so it isn't blocking TikTok now.", actionLabel: "Turn off Block TikTok" });
+    expect(paused).toMatchObject({ heading: "TikTok · paused", body: "The “Block TikTok” rule is paused for everyone, so it isn't blocking TikTok now.", choices: [{ label: "Turn off Block TikTok", note: "turns it off" }, { id: "edit" }] });
     const lifted = filterSheetCopy(group, app({ groupPauses: [{ groupId: "g1", pause: { active: true, until, kind: "allow", by: null } }] } as Partial<Rule>), now);
     expect(lifted).toMatchObject({ heading: "TikTok · unblocked", body: "The “Block TikTok” rule is lifted for A child, so it isn't blocking TikTok now." });
     const scheduled = filterSheetCopy(group, { ...app({ mode: "scheduled" } as Partial<Rule>), activelyBlocking: false } as CategorySheetState, now);
@@ -78,7 +85,7 @@ describe("filter sheet", () => {
 
   it("links to a Websites rule for a category UniFi cannot block", () => {
     const copy = filterSheetCopy(group, category({ categoryId: null, domains: ["a.example", "b.example"] }));
-    expect(copy).toMatchObject({ action: "websites", actionLabel: "Block its websites" });
+    expect(copy).toMatchObject({ action: "websites", choices: [{ id: "action", label: "Block its websites", note: "with a Websites rule" }] });
     expect(copy.body).toContain("the 2 websites this category checks");
   });
 
