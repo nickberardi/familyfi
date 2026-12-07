@@ -3,7 +3,6 @@
  * (Pair Device → Pair a device), and the household details a person checks before trusting it. Each client lays the steps out natively.
  */
 import type { PendingEnrollment } from "./companion-pairing";
-import { shortPin } from "./connection-routes";
 
 /** The three steps the setup header's progress shows, in order. Trusting the household signs the phone in. */
 export const SETUP_PROGRESS = ["welcome", "code", "confirm"] as const;
@@ -97,16 +96,11 @@ export function pendingHouseholdNote({ code }: PendingEnrollment): string {
 }
 
 /**
- * A paired phone's Connection screen: the household it trusts, who it is signed in as, its routes,
- * and unpairing it. Pairing is the sign-in, so unpairing replaces signing out and forgetting.
+ * Unpairing a paired phone, from its Connection screen (whose words are in `connection-ways`). Pairing
+ * is the sign-in, so unpairing replaces signing out and forgetting.
  */
 export const CONNECTION_COPY = {
   title: "Connection",
-  routes: "Routes",
-  inUse: "In use",
-  off: "Off",
-  check: "Check routes again",
-  checking: "Checking routes…",
   unpair: "Unpair this device",
   unpairTitle: "Unpair this device?",
   unpairBody:
@@ -114,13 +108,3 @@ export const CONNECTION_COPY = {
   unpairConfirm: "Unpair",
   cancel: "Cancel",
 } as const;
-
-/** The trusted household's line: its signing key. */
-export function connectionHousehold(keyFingerprint: string): string {
-  return `Signing key ${shortPin(keyFingerprint)}`;
-}
-
-/** Who the phone acts as: the adult the pairing code was made for. */
-export function connectionSignedInAs(displayName: string): string {
-  return `Signed in as ${displayName}`;
-}

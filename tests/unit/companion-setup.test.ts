@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PendingEnrollment } from "@/lib/companion-pairing";
-import { connectionHousehold, connectionSignedInAs, pendingHouseholdNote, pendingHouseholdSections, trustExplanation } from "@/lib/companion-setup";
-import { shortPin } from "@/lib/connection-routes";
+import { pendingHouseholdNote, pendingHouseholdSections, trustExplanation } from "@/lib/companion-setup";
 import type { ConnectionRoute } from "@/lib/types";
 
 const PIN = "p".repeat(43);
@@ -58,12 +57,5 @@ describe("confirming a household", () => {
     expect(pendingHouseholdSections(pending(system))[1]!.rows.map((row) => row.label)).toEqual(["Household", "Instance", "Key fingerprint"]);
     expect(pendingHouseholdNote(pending(system))).toMatch(/passed HTTPS validation/);
     expect(trustExplanation(pending(system))).toMatch(/^This route uses ordinary HTTPS validation\./);
-  });
-});
-
-describe("the Connection screen", () => {
-  it("names the signing key, and who the phone is signed in as", () => {
-    expect(connectionHousehold(FINGERPRINT)).toBe(`Signing key ${shortPin(FINGERPRINT)}`);
-    expect(connectionSignedInAs("An adult")).toBe("Signed in as An adult");
   });
 });

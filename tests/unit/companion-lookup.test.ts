@@ -222,6 +222,38 @@ describe("a paired phone whose household moved", () => {
     expect(calls.filter((call) => call.url === LOOKUP)).toHaveLength(before);
   });
 
+  it("says when the lookup service had nothing newer, until a route answers, but not when it couldn't be reached", async () => {
+    const home = household();
+    const storage = memory();
+    storage.values.set("connectionProfile", JSON.stringify(home.profile));
+    storage.values.set("edgeCredentials", "[]");
+    storage.values.set("bearerSession", JSON.stringify({ token: "bearer-1", refreshToken: "refresh-1", session: { username: "admin", kind: "recovery", expiresAt: "2099-01-01T00:00:00Z" } }));
+    let service: "same" | "down" = "down";
+    const live: string[] = [];
+    const { transport } = network(() => {
+      if (service === "down") throw new TransportError(new Error("unreachable"));
+      return json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [OLD], sequence: 1_000, lookup: LOOKUP }) });
+    }, live);
+    let now = 0;
+    const realNow = Date.now;
+    Date.now = () => now;
+    try {
+      const session = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+      await session.load();
+      await expect(session.request("/api/v1/groups")).rejects.toBeInstanceOf(TransportError);
+      expect(session.getState().lookedUp).toBeNull();
+      service = "same";
+      now += 60_000;
+      await expect(session.request("/api/v1/groups")).rejects.toBeInstanceOf(TransportError);
+      expect(session.getState().lookedUp).toBe("nothing");
+      live.push(OLD.url);
+      await session.request("/api/v1/groups");
+      expect(session.getState().lookedUp).toBeNull();
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
   /** A phone holding OLD and HOME, whose lookup waits for `release`. */
   async function waitingLookup(storage: ReturnType<typeof memory> | SecureStorage & { values: Map<string, string> }) {
     const home = household();
