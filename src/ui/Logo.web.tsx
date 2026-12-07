@@ -6,9 +6,10 @@
  * light ground and sit on the same baseline as the rest of the rail.
  *
  * Geometry is measured off the supplied lockup, in em of the wordmark's font size: the
- * check shield is 0.503em tall and 0.411em wide with its foot 0.425em above the
- * baseline — high enough to clear the x-height, low enough to tuck against the F —
- * centred on the stem of a dotless "ı". Those ems are resolved to pixels here because
+ * check shield is 0.503em tall and 0.411em wide with its foot 0.329em above the
+ * baseline, so its outline's top is level with the dot of Family's "i", never higher,
+ * centred on the stem of a dotless "ı". It is placed from the bottom of the ı's line
+ * box, which sits `WEB_LINE.baseline` below the baseline. Those ems are resolved to pixels here because
  * the wordmark's size is a number this component already has, which lets both images
  * go through `next/image` rather than shipping the full-resolution PNGs to a browser. The native
  * app's `Logo.tsx` draws the same lockup from the same geometry (`@/lib/logo`).
@@ -24,7 +25,7 @@
 
 import Image from "next/image";
 
-import { CHECK_SHIELD, LOGO_SIZES, TAGLINE, WORDMARK_PAD, type LogoSize } from "@/lib/logo";
+import { CHECK_SHIELD, LOGO_SIZES, TAGLINE, WEB_LINE, WORDMARK_PAD, type LogoSize } from "@/lib/logo";
 import shieldCheckDeep from "../../public/brand/shield-check-deep.png";
 import shieldCheckLight from "../../public/brand/shield-check-light.png";
 import shieldFamily from "../../public/brand/shield-family.png";
@@ -73,8 +74,8 @@ export function Wordmark({ size = 21, onDeep = false }: { size?: number; onDeep?
         fontFamily: "var(--ff-font-display)",
         fontSize: size,
         letterSpacing: "-0.01em",
-        // Room for the check shield above and past the ı and for the y's tail below, so a parent
-        // that clips never cuts them off. Both sides, so a centred wordmark stays centred.
+        // Room for the check shield past the ı and for the y's tail below, so a parent that clips
+        // never cuts them off. Both sides, so a centred wordmark stays centred.
         padding: `${WORDMARK_PAD.top}em ${WORDMARK_PAD.side}em ${WORDMARK_PAD.bottom}em`,
         color: onDeep ? "var(--ff-brand-on-deep)" : "var(--ff-ink)",
       }}
@@ -95,7 +96,7 @@ export function Wordmark({ size = 21, onDeep = false }: { size?: number; onDeep?
               height: Math.round(size * CHECK_SHIELD.height),
               position: "absolute",
               left: "50%",
-              bottom: CHECK_SHIELD.foot * size,
+              bottom: (CHECK_SHIELD.foot + WEB_LINE.baseline) * size,
               transform: "translateX(-50%)",
               maxWidth: "none",
             }}
