@@ -24,7 +24,7 @@
 
 import Image from "next/image";
 
-import { CHECK_SHIELD, LOGO_SIZES, TAGLINE, type LogoSize } from "@/lib/logo";
+import { CHECK_PAD, CHECK_SHIELD, LOGO_SIZES, TAGLINE, type LogoSize } from "@/lib/logo";
 import shieldCheckDeep from "../../public/brand/shield-check-deep.png";
 import shieldCheckLight from "../../public/brand/shield-check-light.png";
 import shieldFamily from "../../public/brand/shield-family.png";
@@ -73,6 +73,10 @@ export function Wordmark({ size = 21, onDeep = false }: { size?: number; onDeep?
         fontFamily: "var(--ff-font-display)",
         fontSize: size,
         letterSpacing: "-0.01em",
+        // The check shield stands 0.064em above the 1em line box and 0.079em past the ı's
+        // advance; room for it inside the box keeps a parent that clips from cutting it off.
+        // Both sides, so a centred wordmark stays centred.
+        padding: `${CHECK_PAD.top}em ${CHECK_PAD.side}em 0`,
         color: onDeep ? "var(--ff-brand-on-deep)" : "var(--ff-ink)",
       }}
     >
