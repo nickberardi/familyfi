@@ -21,8 +21,10 @@ node scripts/brand/render.mjs brand/assets.json           # this repository's PN
 node vendor/familyfi/scripts/brand/render.mjs assets/brand.json   # an app's, from its own checkout
 ```
 
-A manifest gives each PNG its size, the master it draws, where, and its ground; `render.mjs` explains
-the fields. `tests/unit/brand-assets.test.ts` fails when a committed PNG differs from its render. Change
+An app adds `@resvg/resvg-js` at familyfi's pinned version as a devDependency, since the script runs from its
+checkout. A manifest gives each PNG its size, the master it draws, where, and its ground; `render.mjs` explains
+the fields. `tests/unit/brand-assets.test.ts` fails when a committed PNG differs from its render (more than 0.2% of its pixels off by more than 24 in a
+channel, which leaves room for rasteriser differences between machines). Change
 a master, render again, and never edit a PNG by hand.
 
 ## Rebuild the lockup pieces
