@@ -16,13 +16,14 @@ import com.google.firebase.messaging.RemoteMessage
  * Shows each alert from the household's server. The push relay passes on only the ciphertext (`c`);
  * this opens it with the key kept on this device (AlertKeyStore) and posts the notification, whose
  * tap opens the app's own link. It holds no session and calls nothing. A Wear OS watch shows what
- * the phone posts.
+ * the phone posts. Both apps link it: FamilyFi (`com.getfamilyfi`) and FamilyFi Me
+ * (`com.getfamilyfi.me`), each with its own name, scheme and channel words.
  */
 class AlertMessagingService : FirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
     val ciphertext = message.data["c"] ?: return
     val key = AlertKeyStore.read(this) ?: return
-    val alert = AlertOpener.open(ciphertext, key)
+    val alert = AlertOpener.open(ciphertext, key, isMe(this))
     post(this, alert)
   }
 
@@ -36,8 +37,9 @@ class AlertMessagingService : FirebaseMessagingService() {
       val manager = NotificationManagerCompat.from(context)
       if (!manager.areNotificationsEnabled()) return
       ensureChannel(context)
-      val title = alert?.title ?: "FamilyFi"
-      val body = alert?.body ?: AlertOpener.FALLBACK
+      val me = isMe(context)
+      val title = alert?.title ?: if (me) "FamilyFi Me" else "FamilyFi"
+      val body = alert?.body ?: if (me) AlertOpener.ME_FALLBACK else AlertOpener.FALLBACK
       val builder = NotificationCompat.Builder(context, CHANNEL)
         .setSmallIcon(android.R.drawable.stat_notify_more)
         .setContentTitle(title)
@@ -59,9 +61,13 @@ class AlertMessagingService : FirebaseMessagingService() {
       }
     }
 
-    /** The app's own link for `path`, in its own scheme. */
+    /** FamilyFi Me (`com.getfamilyfi.me`, `.dev` for development builds) rather than FamilyFi. */
+    fun isMe(context: Context): Boolean = context.packageName.removeSuffix(".dev") == "com.getfamilyfi.me"
+
+    /** The app's own link for `path`, in its own scheme (`familyfi`, or `familyfi-me` in FamilyFi Me; `-dev` in development builds). */
     private fun link(context: Context, path: String, requestCode: Int): PendingIntent {
-      val scheme = if (context.packageName.endsWith(".dev")) "familyfi-dev" else "familyfi"
+      val base = if (isMe(context)) "familyfi-me" else "familyfi"
+      val scheme = if (context.packageName.endsWith(".dev")) "$base-dev" else base
       val intent = Intent(Intent.ACTION_VIEW, Uri.parse("$scheme://${path.removePrefix("/")}"))
         .setPackage(context.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -73,7 +79,7 @@ class AlertMessagingService : FirebaseMessagingService() {
       val manager = context.getSystemService(NotificationManager::class.java)
       if (manager.getNotificationChannel(CHANNEL) != null) return
       manager.createNotificationChannel(NotificationChannel(CHANNEL, "Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-        description = "New devices waiting in Unassigned, and when FamilyFi can't reach your gateway."
+        description = if (isMe(context)) "When a parent answers your ask for more time." else "New devices waiting in Unassigned, and when FamilyFi can't reach your gateway."
       })
     }
   }
