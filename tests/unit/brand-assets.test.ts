@@ -33,8 +33,11 @@ describe("brand assets", () => {
   });
 
   it("names no colour outside the brand's in a master", () => {
-    const allowed = new Set(["#000a1e", "#03a0ef", "#ffffff", "#1c1c1e", "#3a3a3c", "#7e849a"]);
-    for (const file of fs.readdirSync(brand).filter((f) => f.endsWith(".svg") && f !== "check-shield.svg")) {
+    const art = new Set(["#000a1e", "#03a0ef", "#ffffff"]);
+    // Only the lockup pieces set text, in the product's inks.
+    const text = new Set([...art, "#1c1c1e", "#3a3a3c", "#7e849a"]);
+    for (const file of fs.readdirSync(brand).filter((f) => f.endsWith(".svg"))) {
+      const allowed = /^(wordmark|tagline|lockup)-/.test(file) ? text : art;
       const colours = fs.readFileSync(path.join(brand, file), "utf8").match(/#[0-9a-f]{6}\b/gi) ?? [];
       expect(colours.map((c) => c.toLowerCase()).filter((c) => !allowed.has(c)), file).toEqual([]);
     }

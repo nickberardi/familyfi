@@ -8,7 +8,7 @@
  */
 import { Image, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 
-import { CHECK_SHIELD, LOGO_SIZES, SHIELD_RATIO, TAGLINE, WORDMARK_PAD, type LogoSize } from "@/lib/logo";
+import { CHECK_SHIELD, LOGO_SIZES, NATIVE_LINE, NATIVE_WORDMARK_PAD, SHIELD_RATIO, TAGLINE, type LogoSize } from "@/lib/logo";
 
 import { useUI } from "./UIContext";
 
@@ -38,12 +38,12 @@ export function Shield({ size = 28 }: { size?: number }) {
 /** Family in ink, Fi in brand cyan, the check shield dotting the "ı". */
 export function Wordmark({ size = 21, onDeep = false }: { size?: number; onDeep?: boolean }) {
   const ui = useUI();
-  const text = { fontFamily: ui.font, fontSize: size, lineHeight: size * 1.1, fontWeight: "700" as const, letterSpacing: -0.01 * size };
+  const text = { fontFamily: ui.font, fontSize: size, lineHeight: size * NATIVE_LINE.height, fontWeight: "700" as const, letterSpacing: -0.01 * size };
   const cyan = ui.color("brand-cyan");
   return (
     // Room for the check shield above and past the ı and for the y's tail below, so a parent that
     // clips never cuts them off; the same on both sides so a centred wordmark stays centred.
-    <View aria-hidden style={[styles.row, { paddingHorizontal: WORDMARK_PAD.side * size, paddingTop: WORDMARK_PAD.top * size, paddingBottom: WORDMARK_PAD.bottom * size }]}>
+    <View aria-hidden style={[styles.row, { paddingHorizontal: NATIVE_WORDMARK_PAD.side * size, paddingTop: NATIVE_WORDMARK_PAD.top * size, paddingBottom: NATIVE_WORDMARK_PAD.bottom * size }]}>
       <Text allowFontScaling={false} style={[text, { color: ui.color(onDeep ? "brand-on-deep" : "ink") }]}>Family</Text>
       <Text allowFontScaling={false} style={[text, { color: cyan }]}>F</Text>
       {/* Android clips a view's children unless told otherwise; the check shield stands above the "ı". */}
@@ -59,7 +59,7 @@ export function Wordmark({ size = 21, onDeep = false }: { size?: number; onDeep?
             // Centred on the dotless i's stem, its foot above the x-height.
             left: "50%",
             marginLeft: -Math.round(size * CHECK_SHIELD.width) / 2,
-            bottom: CHECK_SHIELD.foot * size + (size * 1.1 - size) / 2 + size * 0.2,
+            bottom: (CHECK_SHIELD.foot + NATIVE_LINE.baseline) * size,
           }}
         />
       </View>
