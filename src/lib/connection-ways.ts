@@ -1,4 +1,4 @@
-import { LAN_RETRY_MS } from "./companion-request";
+import { LAN_RETRY_MS, orderRoutes, type DeviceNetwork } from "./companion-request";
 import { OFFLINE_RETRY_MS, type ReachState } from "./connection-hops";
 import { CLOUDFLARE_AUTOMATIC_GUIDE, isPrivateOrigin, shortPin } from "./connection-routes";
 import type { TagTone } from "./tag-tone";
@@ -11,6 +11,24 @@ import type { ConnectionRoute, SyncStatus, UnifiSettings } from "./types";
  * gateway. The FamilyFi app and FamilyFi Me draw the same screen, so every line takes the device's own
  * name: "This device" in the app, "This iPhone" (or iPad) in FamilyFi Me.
  */
+
+/**
+ * The ways in as the Connection screen lists them, in the order a request tries them
+ * (`orderRoutes`), then the ones FamilyFi turned off; the way in use; and whether the device holds a
+ * home route and is on Wi-Fi. Both apps read this, each from its own reach state.
+ */
+export function connectionRoutesView(endpoints: readonly ConnectionRoute[], activeRouteId: string | null, network: DeviceNetwork | null) {
+  const all = [...endpoints];
+  const routes = [...orderRoutes(all, activeRouteId, network), ...all.filter((route) => !route.enabled)];
+  const active = all.find((route) => route.id === activeRouteId) ?? null;
+  return {
+    routes,
+    way: active ? wayIn(active) : null,
+    activeId: activeRouteId,
+    hasHome: routes.some((route) => route.enabled && isHomeNetworkRoute(route)),
+    onWifi: network?.kind === "wifi",
+  };
+}
 
 /** The ways in a phone can hold, named as Pair Device and Settings › Household name them. */
 export type WayIn = "home" | "quick" | "cloudflareAutomatic" | "myDomain" | "tailscale" | "cloudflareAdvanced";

@@ -42,6 +42,9 @@ const WAY_ICON: Record<WayIn | "lookup", IconName> = {
   lookup: "magnifying-glass",
 };
 
+/** A phone's 44pt touch target for the small Check now, as AskStrip's Answer has. */
+const TOUCH = { minHeight: 44 };
+
 const TONE_TOKEN = { on: "on", danger: "danger", muted: "muted" } as const;
 
 /** The device, FamilyFi and (in the FamilyFi app) the gateway, with a mark on each link. FamilyFi Me can't read the gateway, so it draws two. */
@@ -134,7 +137,7 @@ export function ConnectionTopCard({
         <Text style={[styles.house, { fontFamily: ui.font, color: ui.color("muted") }]} numberOfLines={1}>
           {house}
         </Text>
-        {trying || footer ? null : <Button label={checking ? COPY.checking : COPY.check} kind="secondary" size="md" busy={checking} onPress={onCheck} testID="connection-check" />}
+        {trying || footer ? null : <Button label={checking ? COPY.checking : COPY.check} kind="secondary" size="md" busy={checking} onPress={onCheck} testID="connection-check" style={TOUCH} />}
       </View>
       <ReachDiagram links={links} device={reader.device} gateway={reader.app === "app"} />
       <View style={styles.headline}>
@@ -180,11 +183,11 @@ function TitledCard({ title, sub, children, testID }: { title: string; sub?: str
   const ui = useUI();
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card") }]} testID={testID}>
-      <View style={[styles.head, { borderBottomColor: ui.color("hairline") }]}>
+      <View style={[styles.head, { borderBottomColor: ui.color("hairline-card") }]}>
         <Text style={[styles.cardTitle, { fontFamily: ui.font, color: ui.color("ink") }]} role="heading">
           {title}
         </Text>
-        {sub ? <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("muted") }]}>{sub}</Text> : null}
+        {sub ? <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-2") }]}>{sub}</Text> : null}
       </View>
       {children}
     </View>
@@ -291,7 +294,7 @@ export function SecurityCard({ rows }: { rows: SecurityRow[] }) {
 const styles = StyleSheet.create({
   card: { borderRadius: 12, overflow: "hidden" },
   pad: { padding: 18, gap: 12 },
-  houseRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 36 },
+  houseRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   house: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "600" },
   diagram: { flexDirection: "row", alignItems: "flex-start", alignSelf: "stretch" },
   node: { width: 84, alignItems: "center", gap: 6 },

@@ -102,6 +102,8 @@ export function pendingHouseholdNote({ code }: PendingEnrollment): string {
 export const CONNECTION_COPY = {
   title: "Connection",
   unpair: "Unpair this device",
+  /** The Connection page's button, which asks first. */
+  unpairAction: "Unpair this device…",
   unpairTitle: "Unpair this device?",
   unpairBody:
     "This device stops working with this household, and so do the Watches it set up. To use FamilyFi again, pair with a new code from FamilyFi on the web.",
