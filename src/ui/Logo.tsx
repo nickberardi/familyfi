@@ -41,8 +41,9 @@ export function Wordmark({ size = 21, onDeep = false }: { size?: number; onDeep?
   const text = { fontFamily: ui.font, fontSize: size, lineHeight: size * 1.1, fontWeight: "700" as const, letterSpacing: -0.01 * size };
   const cyan = ui.color("brand-cyan");
   return (
-    // Room for the check shield past the ı, on both sides so a centred wordmark stays centred.
-    <View aria-hidden style={[styles.row, { paddingHorizontal: WORDMARK_PAD.side * size }]}>
+    // Room for the check shield above and past the ı and for the y's tail below, so a parent that
+    // clips never cuts them off; the same on both sides so a centred wordmark stays centred.
+    <View aria-hidden style={[styles.row, { paddingHorizontal: WORDMARK_PAD.side * size, paddingTop: WORDMARK_PAD.top * size, paddingBottom: WORDMARK_PAD.bottom * size }]}>
       <Text allowFontScaling={false} style={[text, { color: ui.color(onDeep ? "brand-on-deep" : "ink") }]}>Family</Text>
       <Text allowFontScaling={false} style={[text, { color: cyan }]}>F</Text>
       {/* Android clips a view's children unless told otherwise; the check shield stands above the "ı". */}
