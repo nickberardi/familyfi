@@ -38,7 +38,7 @@ A rule that needs a rendered page (layout, wrapping, overflow, alignment, the si
 Two lists, most severe first. For each finding give `file:line` (or the screenshot), the rule in `docs/design.md` it breaks with its section name, what is wrong, and the fix. A finding needs evidence: the code you read, the screenshot, or the command you ran and its output.
 
 - **Blocking**: breaks a rule in `docs/design.md`, bypasses a shared primitive, or makes a design decision without recording it.
-- **Optional**: worth doing, not worth holding the change for. At most five.
+- **Optional**: worth doing, not worth holding the change for. Report every one you find; the author decides which to take.
 
 Then, if any, **Design project follow-ups**: decisions this change records in `docs/design.md` that the design project does not have yet, for the design-sync skill.
 

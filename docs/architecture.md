@@ -119,7 +119,7 @@ device trust and the account the device acts as; the device's scope bounds what 
 do, and the server checks it on each request. A Watch gets its own device identity and its
 narrower `app:rulesOnly` scope. Only administrators sign in or have paired devices: an adult without
 administrator access has no sign-in, session or device, and demoting one ends all three (see the
-[invariant](../AGENTS.md#invariants)). The one exception is FamilyFi Me on a child's phone (`me`,
+[invariant](../INVARIANTS.md)). The one exception is FamilyFi Me on a child's phone (`me`,
 `me:askOnly`): its invite names a family group, it signs in for that group as no account, and it
 reads only that group's day and the Things a parent shares with children
 ([`src/server/child-day.ts`](../src/server/child-day.ts)) and asks for more time on them ([`src/server/asks.ts`](../src/server/asks.ts)), which only a parent's own write
@@ -183,7 +183,7 @@ then read its callers and focused tests. Native feature details belong in its ow
 
 ## Desired internet block
 
-What each group request (pause, allow, unblock, a rule pause or allow, and their resume, extend and disallow) does on the gateway is specified in [Group states, 3.7](group-states.md#37-what-each-request-does-on-the-gateway), with what a card shows. The invariant on pauses in [AGENTS.md](../AGENTS.md#invariants) enforces it. This section covers the built-in rules and what limits enforcement.
+What each group request (pause, allow, unblock, a rule pause or allow, and their resume, extend and disallow) does on the gateway is specified in [Group states, 3.7](group-states.md#37-what-each-request-does-on-the-gateway), with what a card shows. The invariant on pauses in [INVARIANTS.md](../INVARIANTS.md) enforces it. This section covers the built-in rules and what limits enforcement.
 
 Quarantined devices (null `groupId`) are desired-blocked independently of household rules, while `Household.quarantineEnforced` is on. Quarantine is also listed as the built-in rule `quarantine`: a `Rule` row created beside the household that holds only its pause. Its switch is `quarantineEnforced`, it never has `RulePolicy` rows, and while it is paused the quarantine `AppPolicy` policies are disabled in place, keeping their devices. It cannot be edited, deleted or allowed.
 

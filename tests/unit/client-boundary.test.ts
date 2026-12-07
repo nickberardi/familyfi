@@ -1,6 +1,6 @@
 /**
  * "All UniFi calls are server-side. Do not put keys or UniFi clients in the browser"
- * (AGENTS.md). Nothing stopped a Client Component, or a `src/lib` module a Client
+ * (INVARIANTS.md). Nothing stopped a Client Component, or a `src/lib` module a Client
  * Component uses, from importing `src/server` — directly or through a chain of other
  * modules — and shipping it to the browser. This walks the import graph from every
  * `"use client"` file, every `src/lib` module (documented as client-safe) and every shared
