@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CONNECTION_SCREEN_COPY,
   connectionAlert,
   connectionHeadline,
   connectionRowDetail,
@@ -13,6 +14,7 @@ import {
   waysHeading,
   type ConnectionReader,
 } from "@/lib/connection-ways";
+import { ROUTE_LOOKUP_COPY } from "@/lib/settings-copy";
 import type { ConnectionRoute, SyncStatus } from "@/lib/types";
 
 const APP: ConnectionReader = { device: "This device", app: "app" };
@@ -50,6 +52,10 @@ const sync = (over: Partial<SyncStatus> = {}): SyncStatus => ({
 });
 
 describe("ways in", () => {
+  it("names Finding home as Settings › Household does", () => {
+    expect(CONNECTION_SCREEN_COPY.findingHome).toBe(ROUTE_LOOKUP_COPY.title);
+  });
+
   it("names every route the way Pair Device and Settings › Household do", () => {
     expect([HOME, QUICK, AUTO, MINE, TAIL, ADV].map(wayIn)).toEqual(["home", "quick", "cloudflareAutomatic", "myDomain", "tailscale", "cloudflareAdvanced"]);
     // A lan route on a private address is on the home network too; a public one pinned to its own certificate is not mistaken for My domain.

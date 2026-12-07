@@ -1,7 +1,6 @@
 import { OFFLINE_RETRY_MS, type ReachState } from "./connection-hops";
 import { CLOUDFLARE_AUTOMATIC_GUIDE, isPrivateOrigin, shortPin } from "./connection-routes";
-import type { TagTone } from "./pair-device";
-import { ROUTE_LOOKUP_COPY } from "./settings-copy";
+import type { TagTone } from "./tag-tone";
 import { changeActionLabel, changeResultLabel, formatLogWhen, lastSweepAt } from "./sync-copy";
 import type { ConnectionRoute, SyncStatus, UnifiSettings } from "./types";
 
@@ -75,7 +74,8 @@ export const CONNECTION_SCREEN_COPY = {
   security: "Security details",
   signedInAs: "Signed in as",
   key: "Your FamilyFi’s key",
-  findingHome: ROUTE_LOOKUP_COPY.title,
+  /** As Settings › Household names the switch (`ROUTE_LOOKUP_COPY`), kept here so the phones read no settings words. */
+  findingHome: "Finding home",
   /** The More or About row's detail while FamilyFi isn't answering. */
   rowOffline: "Can’t reach",
   inUse: "In use",

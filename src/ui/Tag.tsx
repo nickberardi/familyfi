@@ -2,7 +2,7 @@
 
 import { StyleSheet, Text } from "react-native";
 
-import type { TagTone } from "@/lib/pair-device";
+import type { TagTone } from "@/lib/tag-tone";
 
 import { TAG_TONES } from "./tag-tones";
 import { useUI } from "./UIContext";
