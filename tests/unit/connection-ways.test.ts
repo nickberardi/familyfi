@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CONNECTION_SCREEN_COPY,
   connectionAlert,
+  connectionRoutesView,
   connectionHeadline,
   connectionRowDetail,
   gatewayLine,
@@ -198,5 +199,16 @@ describe("security details", () => {
       { id: "home", label: "Home Wi-Fi certificate", detail: "Pinned when this device paired.", value: "pppppp…pppppp" },
       { id: "quick", label: "Quick tunnel certificate", detail: "Checked by the system.", value: null },
     ]);
+  });
+});
+
+describe("the ways in as listed", () => {
+  const OFF: ConnectionRoute = { ...QUICK, id: "old", enabled: false };
+  it("orders them as a request tries them, then the ones turned off, and names the way in use", () => {
+    expect(connectionRoutesView([OFF, QUICK, HOME], "home", { kind: "wifi" })).toMatchObject({ way: "home", hasHome: true, onWifi: true, activeId: "home" });
+    expect(connectionRoutesView([OFF, QUICK, HOME], "home", { kind: "wifi" }).routes.map((route) => route.id)).toEqual(["home", "quick", "old"]);
+    // On cellular the home route goes last.
+    expect(connectionRoutesView([OFF, QUICK, HOME], null, { kind: "cellular" }).routes.map((route) => route.id)).toEqual(["quick", "home", "old"]);
+    expect(connectionRoutesView([QUICK], null, null)).toMatchObject({ way: null, hasHome: false, onWifi: false });
   });
 });
