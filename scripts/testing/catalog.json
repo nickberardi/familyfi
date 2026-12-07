@@ -446,6 +446,11 @@
         "repository"
       ]
     },
+    "tests/unit/brand-assets.test.ts": {
+      "categories": [
+        "repository"
+      ]
+    },
     "tests/unit/reviewer-agents.test.ts": {
       "categories": [
         "repository"

@@ -1,0 +1,14 @@
+{
+  "outputs": [
+    { "out": "../public/brand/shield-family.png", "layers": [{ "source": "shield-family.svg", "height": 684 }] },
+    {
+      "out": "../public/brand/app-icon.png",
+      "size": [512, 512],
+      "background": "#000a1e",
+      "radius": 112,
+      "layers": [{ "source": "shield-family.svg", "box": [0, 62, 512, 393] }]
+    },
+    { "out": "../public/brand/shield-check-light.png", "size": [292, 343], "layers": [{ "source": "check-shield-light.svg", "box": [2, 11, 285, 321] }] },
+    { "out": "../public/brand/shield-check-deep.png", "size": [292, 343], "layers": [{ "source": "check-shield-dark.svg", "box": [2, 11, 285, 321] }] }
+  ]
+}

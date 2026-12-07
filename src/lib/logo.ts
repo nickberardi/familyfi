@@ -11,8 +11,8 @@ export const LOGO_SIZES: Record<LogoSize, { shield: number; word: number; tag: n
   lg: { shield: 104, word: 52, tag: 13, gap: 16 },
 };
 
-/** `shield-family.png` is 308 × 396, so a height alone sizes it. */
-export const SHIELD_RATIO = 308 / 396;
+/** `shield-family.png` is 523 × 684 (rendered from `brand/shield-family.svg`), so a height alone sizes it. */
+export const SHIELD_RATIO = 523 / 684;
 
 export const CHECK_SHIELD = { height: 0.503, width: 0.411, foot: 0.425 } as const;
 
