@@ -18,7 +18,7 @@ The design system is the claude.ai/design project **FamilyFi Design System** (`e
 | --- | --- |
 | Web colour, typography and spacing tokens | [globals.css](../src/app/globals.css); font loading in [layout.tsx](../src/app/layout.tsx) |
 | Reusable controls and marks | [src/ui](../src/ui) and [src/components/ui](../src/components/ui); compose these before introducing a new primitive |
-| Brand artwork and its composition | [public/brand](../public/brand) and [Logo.tsx](../src/components/ui/Logo.tsx) |
+| Brand artwork and its composition | The SVG masters in [brand](../brand), rendered by `scripts/brand/render.mjs` through `brand/assets.json` (`public/brand` is their output), and [Logo.tsx](../src/components/ui/Logo.tsx) |
 | Access labels, schedules and actions | [display.ts](../src/lib/display.ts), [group-actions.ts](../src/lib/group-actions.ts), [pause-sheet.ts](../src/lib/pause-sheet.ts), [rule-actions.ts](../src/lib/rule-actions.ts), [day-timeline.ts](../src/lib/day-timeline.ts), [group-schedule.ts](../src/lib/group-schedule.ts), [internet-zone.ts](../src/lib/internet-zone.ts), a child's day in FamilyFi Me ([child-day.ts](../src/lib/child-day.ts); at large text the time heads each block of the day instead of a side column) and [shared vectors](testing.md#display-vectors) |
 | Components shared with the native app | [src/ui](../src/ui): React Native components the web renders through react-native-web; see [shared components](#shared-components) |
 | Rule and resolver verdicts | [rules.ts](../src/lib/rules.ts), [upstream.ts](../src/lib/upstream.ts) and [DNS categories](dns-categories.md) |
