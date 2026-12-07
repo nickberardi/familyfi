@@ -64,10 +64,14 @@ export function Modal({
     close.current = onClose;
   });
 
+  // Runs again when the dialog moves onto the body after hydration, so the new frame takes focus;
+  // focus goes back to the opener only once no frame of this dialog is left.
   useEffect(() => {
     const self = {};
     open.push(self);
     const root = card.current;
+    // Read again when focus would go back: after hydration this dialog's new frame is here.
+    const current = card;
     // A field the content focused itself keeps focus; otherwise the dialog takes it, so Tab starts inside.
     if (root && !root.contains(document.activeElement)) root.focus();
     function onKey(event: globalThis.KeyboardEvent) {
@@ -82,10 +86,10 @@ export function Modal({
       // Strict Mode runs this cleanup and the effect again at once, with the dialog still on the
       // page: only a dialog that is really gone hands focus back.
       window.setTimeout(() => {
-        if (opener?.isConnected && !root?.isConnected) opener.focus();
+        if (opener?.isConnected && !root?.isConnected && !current.current?.isConnected) opener.focus();
       }, 0);
     };
-  }, [opener]);
+  }, [opener, client]);
 
   /** Tab and Shift+Tab cycle within the dialog, so the page behind the scrim can't be reached from the keyboard. */
   function keepFocusInside(event: KeyboardEvent<HTMLDivElement>) {
