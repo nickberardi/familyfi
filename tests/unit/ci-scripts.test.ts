@@ -139,6 +139,8 @@ describe("ci.yml's documentation-only skip", () => {
   it("never skips a file something reads", () => {
     const readers = [
       "AGENTS.md", // tests/unit/invariants.test.ts
+      "INVARIANTS.md", // tests/unit/invariants.test.ts
+      "scripts/agent-guard.py", // tests/unit/agent-guard.test.ts
       "openapi/agent-guide.md", // src/app/agents.md/route.ts
       ...readdirSync(path.join(repoRoot, ".claude/agents")).map((f) => `.claude/agents/${f}`), // reviewer-agents.test.ts
       "tests/fixtures/unifi/README.md", // repository-hygiene.test.ts

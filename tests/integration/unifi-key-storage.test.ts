@@ -8,7 +8,7 @@ import { resetDatabase } from "../helpers/db";
 
 const API_KEY = "unifi-key-that-must-never-be-stored-in-plaintext";
 
-/** AGENTS.md: FamilyFi encrypts the operator's Integration API key with FAMILYFI_ENCRYPTION_KEY. */
+/** INVARIANTS.md: FamilyFi encrypts the operator's Integration API key with FAMILYFI_ENCRYPTION_KEY. */
 describe("stored UniFi API key", () => {
   const previous = process.env.FAMILYFI_MODE;
 
