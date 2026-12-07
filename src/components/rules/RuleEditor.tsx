@@ -87,8 +87,11 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
 
   const { href: back, label: backLabel } = ruleEditorBack(returnGroup, groups);
   const { title, summary, dirty } = ruleEditorState(draft, saved);
-  // A new rule asks once its draft differs from what the page opened with; a saved one, once it differs from what is saved.
-  useLeaveGuard(saved ? dirty : JSON.stringify(draft) !== JSON.stringify(initial));
+  // A new rule asks once its draft differs from what the page opened with (captured once: a new
+  // rule's starting draft is rebuilt with fresh window keys every render); a saved one, once it
+  // differs from what is saved.
+  const [opened] = useState(initial);
+  useLeaveGuard(saved ? dirty : JSON.stringify(draft) !== JSON.stringify(opened));
   const managedNetworks = managedNetworksOf(unifi);
 
   async function save() {
