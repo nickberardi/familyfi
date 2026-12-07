@@ -7,7 +7,7 @@
 import { Modal } from "@/components/ui/Modal";
 import type { CategorySheetState } from "@/lib/category-marks";
 import { useState } from "react";
-import { applyFilterAction, filterEditHref, filterSheetCopy, filterWebsitesHref } from "@/lib/filter-sheet";
+import { applyFilterAction, filterChoiceHref, filterSheetCopy } from "@/lib/filter-sheet";
 import { useAppData } from "@/components/AppDataProvider";
 import type { Group } from "@/lib/types";
 import { NetworkCheckDetails } from "@/components/upstream/NetworkCheckDetails";
@@ -55,7 +55,7 @@ export function FilterSheet({
     <Modal labelledBy="filter-sheet-title" size="confirm" onClose={onClose}>
       <FilterSheetContent copy={copy} error={error} details={<NetworkCheckDetails check={upstream} />} />
       {copy.choices.map((choice) => {
-        const href = choice.id === "edit" ? filterEditHref(group, state) : copy.action === "websites" ? filterWebsitesHref(group, state) : "";
+        const href = filterChoiceHref(group, state, copy.action, choice);
         return href ? (
           <ChoiceLinkRow key={choice.id} label={choice.label} note={choice.note} href={href} onNavigate={onClose} testID={`filter-sheet-${choice.id}`} />
         ) : (

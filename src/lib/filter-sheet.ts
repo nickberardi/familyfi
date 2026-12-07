@@ -174,6 +174,12 @@ export function filterEditHref(group: Pick<Group, "id">, state: CategorySheetSta
   return `/rules/new?kind=category&target=${state.kind === "category" ? state.categoryId : ""}&group=${group.id}`;
 }
 
+/** Where a row goes: the rule editor for "edit", a new Websites rule for "Block its websites", or nowhere (it writes). */
+export function filterChoiceHref(group: Pick<Group, "id" | "name">, state: CategorySheetState, action: FilterSheetAction, choice: Pick<FilterSheetChoice, "id">): string {
+  if (choice.id === "edit") return filterEditHref(group, state);
+  return action === "websites" ? filterWebsitesHref(group, state) : "";
+}
+
 /** When a Scheduled app rule from the Block an app form blocks: overnight, every day. */
 export const APP_NIGHT_WINDOW = { name: "", days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00" } as const;
 

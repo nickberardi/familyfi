@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CategorySheetState } from "@/lib/category-marks";
-import { applyFilterAction, filterSheetCopy } from "@/lib/filter-sheet";
+import { applyFilterAction, filterChoiceHref, filterSheetCopy } from "@/lib/filter-sheet";
 import type { Rule } from "@/lib/rules";
 
 const group = { id: "g1", name: "A child" };
@@ -147,5 +147,13 @@ describe("filter sheet links and the Add app filter", () => {
     expect(addAppCopy(group)).toMatchObject({ title: "Block an app", search: "Search apps", create: "Block" });
     // The line under Scheduled says the window a Scheduled rule gets.
     expect(addAppCopy(group).scheduledNote).toBe("Blocks 9 PM–7 AM every day. Change it on the rule’s page.");
+  });
+
+  it("sends each row where it goes: the editor, a Websites rule, or nowhere when it writes", () => {
+    const state = category();
+    expect(filterChoiceHref(group, state, "create", { id: "action" })).toBe("");
+    expect(filterChoiceHref(group, state, "create", { id: "edit" })).toBe("/rules/new?kind=category&target=7&group=g1");
+    expect(filterChoiceHref(group, category({ rule: rule() }), "turnOff", { id: "edit" })).toBe("/rules/r1");
+    expect(filterChoiceHref(group, category({ categoryId: null }), "websites", { id: "action" })).toMatch(/^\/rules\/new\?kind=domain&group=g1/);
   });
 });
