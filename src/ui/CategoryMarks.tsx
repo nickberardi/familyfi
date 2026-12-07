@@ -18,7 +18,7 @@ import { tokenOf, useUI } from "./UIContext";
 export function SectionLabel({ children }: { children: string }) {
   const ui = useUI();
   return (
-    <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600", color: ui.color("ink-2") }}>
+    <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600", color: ui.color("ink-2") }}>
       {children}
     </Text>
   );

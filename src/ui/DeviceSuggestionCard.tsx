@@ -34,7 +34,7 @@ export function DeviceSuggestionCard({
   const [unticked, setUnticked] = useState<string[]>([]);
   const ticked = devices.filter((device) => !unticked.includes(device.mac));
   const toggle = (mac: string) => setUnticked((list) => (list.includes(mac) ? list.filter((item) => item !== mac) : [...list, mac]));
-  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const phone = Platform.OS !== "web";
   return (
     <View

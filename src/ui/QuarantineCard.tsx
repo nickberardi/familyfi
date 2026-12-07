@@ -72,8 +72,8 @@ export function QuarantineCard({
 const styles = StyleSheet.create({
   card: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 12 },
   words: { flex: 1, minWidth: 0 },
-  title: { fontWeight: "600", lineHeight: 21 },
+  title: { fontWeight: "600", lineHeight: 20 },
   body: { marginTop: 2, lineHeight: 20 },
   button: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
-  buttonLabel: { fontWeight: "600", lineHeight: 21 },
+  buttonLabel: { fontWeight: "600", lineHeight: 20 },
 });

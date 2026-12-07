@@ -79,12 +79,12 @@ export function PrivateAddressCard({ compact = false }: { compact?: boolean }) {
 const styles = StyleSheet.create({
   card: { borderRadius: 12, borderWidth: 1, padding: 18 },
   compactCard: { borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 },
-  compactTitle: { flex: 1, fontSize: 14, lineHeight: 21 },
+  compactTitle: { flex: 1, fontSize: 14, lineHeight: 20 },
   toggle: { flexShrink: 0 },
   title: { fontSize: 15, lineHeight: 22, fontWeight: "600" },
   body: { fontSize: 14, lineHeight: 20 },
   gap: { marginTop: 4 },
   label: { marginTop: 10, fontSize: 14, lineHeight: 20, fontWeight: "600" },
-  actionLabel: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  actionLabel: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   markLine: { flexDirection: "row", alignItems: "center", gap: 6 },
 });

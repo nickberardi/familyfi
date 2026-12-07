@@ -37,8 +37,8 @@ function Card({ title, sub, children, testID }: { title: string; sub?: string; c
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID={testID}>
       <View style={[styles.cardHead, { borderBottomColor: ui.color("hairline-card") }]}>
-        <Text style={[text(14, 21, "ink"), styles.bold]}>{title}</Text>
-        {sub ? <Text style={text(14, 21, "ink-2")}>{sub}</Text> : null}
+        <Text style={[text(14, 20, "ink"), styles.bold]}>{title}</Text>
+        {sub ? <Text style={text(14, 20, "ink-2")}>{sub}</Text> : null}
       </View>
       {children}
     </View>
@@ -57,7 +57,7 @@ function FilledButton({ label, onPress, disabled, testID }: { label: string; onP
       testID={testID}
       style={({ pressed }) => [styles.filled, { backgroundColor: ui.color("accent") }, disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: PRESS_OPACITY }]}
     >
-      <Text style={[text(14, 21, "ink-on-fill"), styles.bold]}>{label}</Text>
+      <Text style={[text(14, 20, "ink-on-fill"), styles.bold]}>{label}</Text>
     </Pressable>
   );
 }
@@ -100,8 +100,8 @@ export function GatewayCard({
     <Card title={COPY.gateway} testID="settings-gateway">
       {gatewayFacts(unifi).map((fact, index) => (
         <View key={fact.k} style={[styles.fact, index > 0 && { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}>
-          <Text style={[text(14, 21, "muted"), styles.factKey]}>{fact.k}</Text>
-          <Text style={[text(14, 21, "ink"), styles.factValue, fact.mono && { fontFamily: MONO }]}>{fact.v}</Text>
+          <Text style={[text(14, 20, "muted"), styles.factKey]}>{fact.k}</Text>
+          <Text style={[text(14, 20, "ink"), styles.factValue, fact.mono && { fontFamily: MONO }]}>{fact.v}</Text>
         </View>
       ))}
       <View style={[styles.row, styles.timezone, { borderTopColor: ui.color("hairline") }]}>
@@ -142,10 +142,10 @@ export function KeyCard({
     <Card title={COPY.key} testID="settings-key">
       <View style={styles.keyBody}>
         <View style={styles.keyRow}>
-          <Text style={[text(14, 21, "ink"), { fontFamily: MONO }]} testID="settings-key-masked">
+          <Text style={[text(14, 20, "ink"), { fontFamily: MONO }]} testID="settings-key-masked">
             {unifi?.apiKeyMasked ?? COPY.noKey}
           </Text>
-          <Text style={[text(14, 21, tokenOf(state.ink)), styles.bold, styles.chip, { backgroundColor: ui.color(tokenOf(state.bg)) }]}>{state.label}</Text>
+          <Text style={[text(14, 20, tokenOf(state.ink)), styles.bold, styles.chip, { backgroundColor: ui.color(tokenOf(state.bg)) }]}>{state.label}</Text>
         </View>
         <Text style={[text(14, 20, "muted"), styles.keyLine]}>{keyStatusLine(unifi, lastSweepAt(sync), (iso) => relativeSweep(iso))}</Text>
         <Text style={[text(14, 20, "muted"), styles.note, { backgroundColor: ui.color("note-fill") }]}>{issuer}</Text>
@@ -258,12 +258,12 @@ export function HouseAreaCard({
       </View>
       {area ? null : (
         <View style={[styles.fact, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}>
-          <Text style={text(14, 21, "muted")}>{H.notSet}</Text>
+          <Text style={text(14, 20, "muted")}>{H.notSet}</Text>
         </View>
       )}
       <View style={[styles.fact, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID="settings-house-wifi">
-        <Text style={[text(14, 21, "muted"), styles.factKey]}>{H.wifi}</Text>
-        <Text style={[text(14, 21, wifiNames.length ? "ink" : "muted"), styles.grow, wifiNames.length ? styles.wifiNames : null]}>{houseWifiLine(wifiNames)}</Text>
+        <Text style={[text(14, 20, "muted"), styles.factKey]}>{H.wifi}</Text>
+        <Text style={[text(14, 20, wifiNames.length ? "ink" : "muted"), styles.grow, wifiNames.length ? styles.wifiNames : null]}>{houseWifiLine(wifiNames)}</Text>
       </View>
     </Card>
   );
@@ -290,7 +290,7 @@ export function AlertsCard({
       <View style={styles.alertsBody}>
         <View style={styles.alertsRow}>
           <View style={styles.grow}>
-            <Text style={[text(14, 21, "ink"), styles.bold]}>{COPY.switchLabel}</Text>
+            <Text style={[text(14, 20, "ink"), styles.bold]}>{COPY.switchLabel}</Text>
             <Text style={text(14, 20, "muted")}>{COPY.description}</Text>
           </View>
           <ui.Toggle label={COPY.switchLabel} on={enabled} disabled={disabled} onToggle={() => void setAlertsRelay(mutate, !enabled)} testID="settings-alerts-toggle" />
@@ -321,7 +321,7 @@ export function RouteLookupCard({ enabled, mutate, disabled }: { enabled: boolea
       <View style={styles.alertsBody}>
         <View style={styles.alertsRow}>
           <View style={styles.grow}>
-            <Text style={[text(14, 21, "ink"), styles.bold]}>{COPY.switchLabel}</Text>
+            <Text style={[text(14, 20, "ink"), styles.bold]}>{COPY.switchLabel}</Text>
             <Text style={text(14, 20, "muted")}>{COPY.description}</Text>
           </View>
           <ui.Toggle label={COPY.switchLabel} on={enabled} disabled={disabled} onToggle={() => void setRouteLookup(mutate, !enabled)} testID="settings-route-lookup-toggle" />
@@ -439,7 +439,7 @@ export function HouseholdCard({
 
   const avatar = (letters: string) => (
     <View style={[styles.avatar, { backgroundColor: ui.color("mark") }]}>
-      <Text maxFontSizeMultiplier={1.2} style={[text(14, 21, "ink-on-fill"), styles.bold]}>
+      <Text maxFontSizeMultiplier={1.2} style={[text(14, 20, "ink-on-fill"), styles.bold]}>
         {letters}
       </Text>
     </View>
@@ -451,8 +451,8 @@ export function HouseholdCard({
         <View style={[styles.row, styles.member]}>
           {avatar(initials(recovery.displayName))}
           <View style={styles.grow}>
-            <Text style={[text(14, 21, "ink"), styles.bold]}>{recovery.displayName}</Text>
-            <Text style={[text(14, 21, "muted"), styles.memberNote]}>{recoveryNote(recovery)}</Text>
+            <Text style={[text(14, 20, "ink"), styles.bold]}>{recovery.displayName}</Text>
+            <Text style={[text(14, 20, "muted"), styles.memberNote]}>{recoveryNote(recovery)}</Text>
           </View>
         </View>
       ) : null}
@@ -462,8 +462,8 @@ export function HouseholdCard({
           <View key={group.id} style={[styles.row, styles.member, styles.wrap, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID={`settings-member-${group.id}`}>
             {avatar(group.monogram || initials(group.name))}
             <View style={[styles.grow, styles.memberWords]}>
-              <Text style={[text(14, 21, "ink"), styles.bold]}>{group.name}</Text>
-              <Text style={[text(14, 21, "muted"), styles.memberNote]}>{householdMemberNote(group, account)}</Text>
+              <Text style={[text(14, 20, "ink"), styles.bold]}>{group.name}</Text>
+              <Text style={[text(14, 20, "muted"), styles.memberNote]}>{householdMemberNote(group, account)}</Text>
             </View>
             <FamilyRolePicker group={group} locked={Boolean(account)} onChange={(role) => void setFamilyRole(mutate, group, role)} disabled={disabled} />
             {group.familyRole === "adult" ? (
@@ -491,7 +491,7 @@ export function HouseholdCard({
                 testID={`settings-remove-login-${group.id}`}
                 style={({ pressed }) => [disabled && { opacity: 0.4 }, pressed && { opacity: PRESS_OPACITY }]}
               >
-                <Text style={[text(14, 21, "danger"), styles.bold]}>{COPY.removeLogin}</Text>
+                <Text style={[text(14, 20, "danger"), styles.bold]}>{COPY.removeLogin}</Text>
               </Pressable>
             ) : null}
           </View>

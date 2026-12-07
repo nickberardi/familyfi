@@ -94,7 +94,7 @@ export function CatalogPicker({
     onChange([...targetIds, id]);
     setQuery("");
   };
-  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   return (
     <View style={styles.picker}>
       <View style={[styles.box, { borderColor: ui.color("input-line"), backgroundColor: ui.color("card") }]}>

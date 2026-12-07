@@ -68,7 +68,7 @@ export function SyncContent({
               testID="sync-problem-retry"
               style={({ pressed }) => [styles.retry, { backgroundColor: ui.color("accent-fill") }, busy && { opacity: 0.4 }, pressed && !busy && { opacity: PRESS_OPACITY }]}
             >
-              <Text style={[text(14, 21, "accent"), styles.bold]}>{busy ? "Trying again…" : "Try again now"}</Text>
+              <Text style={[text(14, 20, "accent"), styles.bold]}>{busy ? "Trying again…" : "Try again now"}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -76,40 +76,40 @@ export function SyncContent({
       <SyncTiles>
         {syncStats(sync, now).map((stat) => (
           <View key={stat.label} style={[styles.card, styles.tile, card]} testID={`sync-stat-${stat.label}`}>
-            <Text style={[text(14, 21, "muted"), styles.statLabel]}>{stat.label}</Text>
+            <Text style={[text(14, 20, "muted"), styles.statLabel]}>{stat.label}</Text>
             <Text style={[text(26, 39, tokenOf(stat.ink)), styles.statValue]}>{stat.value}</Text>
-            <Text style={[text(14, 21, "muted"), styles.statNote]}>{stat.note}</Text>
+            <Text style={[text(14, 20, "muted"), styles.statNote]}>{stat.note}</Text>
           </View>
         ))}
       </SyncTiles>
 
       <View style={[styles.card, styles.log, card]} testID="sync-log" onLayout={(event) => setLogWidth(event.nativeEvent.layout.width)}>
         <View style={[styles.row, styles.head, { backgroundColor: ui.color("field-soft") }]}>
-          <Text style={[text(14, 21, "muted"), styles.when, styles.bold]}>{COPY.when}</Text>
-          <Text style={[text(14, 21, "muted"), styles.action, styles.bold]}>{COPY.action}</Text>
-          {whoColumn ? <Text style={[text(14, 21, "muted"), styles.who, styles.bold]}>{COPY.who}</Text> : null}
-          <Text style={[text(14, 21, "muted"), styles.result, styles.bold]}>{COPY.result}</Text>
+          <Text style={[text(14, 20, "muted"), styles.when, styles.bold]}>{COPY.when}</Text>
+          <Text style={[text(14, 20, "muted"), styles.action, styles.bold]}>{COPY.action}</Text>
+          {whoColumn ? <Text style={[text(14, 20, "muted"), styles.who, styles.bold]}>{COPY.who}</Text> : null}
+          <Text style={[text(14, 20, "muted"), styles.result, styles.bold]}>{COPY.result}</Text>
         </View>
         {rows.length === 0 ? (
-          <Text style={[text(14, 21, "muted"), styles.empty]}>{COPY.empty}</Text>
+          <Text style={[text(14, 20, "muted"), styles.empty]}>{COPY.empty}</Text>
         ) : (
           rows.map((row) => (
             <View key={row.key} style={[styles.entry, { borderTopColor: ui.color("hairline") }]} testID={`sync-row-${row.key}`}>
               <View style={[styles.row, styles.entryRow]}>
-              <Text style={[text(14, 21, "muted"), styles.when]}>{row.when}</Text>
+              <Text style={[text(14, 20, "muted"), styles.when]}>{row.when}</Text>
               <View style={styles.action}>
-                <Text style={text(14, 21, "ink")}>{row.action}</Text>
+                <Text style={text(14, 20, "ink")}>{row.action}</Text>
                 {row.detail ? (
                   <Text style={[text(14, 20, tokenOf(row.detailInk)), styles.detail, row.detailMono && { fontFamily: MONO }]}>{row.detail}</Text>
                 ) : null}
               </View>
               {whoColumn ? (
                 <View style={styles.who} testID={`sync-who-${row.key}`}>
-                  {row.who ? <Text style={text(14, 21, "ink")}>{row.who}</Text> : null}
+                  {row.who ? <Text style={text(14, 20, "ink")}>{row.who}</Text> : null}
                   {row.whoDevice ? <Text style={[text(14, 20, "muted"), styles.detail]}>{row.whoDevice}</Text> : null}
                 </View>
               ) : null}
-              <Text style={[text(14, 21, tokenOf(row.resultInk)), styles.result, styles.bold]}>{row.result}</Text>
+              <Text style={[text(14, 20, tokenOf(row.resultInk)), styles.result, styles.bold]}>{row.result}</Text>
               </View>
               {!whoColumn && row.who ? (
                 <Text style={[text(14, 20, "muted"), styles.whoLine]} testID={`sync-who-${row.key}`}>

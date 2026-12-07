@@ -146,7 +146,7 @@ export function UpdateContent({ update: polled, install, children }: { update: U
           style={({ pressed }) => [styles.button, { backgroundColor: ui.color("accent"), borderColor: ui.color("accent") }, !canInstall && styles.off, pressed && canInstall && { opacity: PRESS_OPACITY }]}
           testID="update-install"
         >
-          <Text style={[text(14, 21, "ink-on-fill"), styles.bold]}>{COPY.install}</Text>
+          <Text style={[text(14, 20, "ink-on-fill"), styles.bold]}>{COPY.install}</Text>
         </Pressable>
       </View>
       <View style={styles.checkedRow}>
@@ -181,11 +181,11 @@ export function UpdateContent({ update: polled, install, children }: { update: U
   const notes = latest ? (
     <View role="region" aria-label={COPY.releaseNotes} style={[styles.rule, hairline]}>
       {sections.length === 0 ? (
-        <Text style={[text(14, 21, "muted"), styles.section]}>{COPY.noNotes}</Text>
+        <Text style={[text(14, 20, "muted"), styles.section]}>{COPY.noNotes}</Text>
       ) : (
         sections.map((section, index) => (
           <View key={section.title} style={[styles.section, index > 0 && [styles.rule, hairline]]}>
-            <Text role="heading" aria-level={3} style={[text(14, 21, "muted"), styles.bold]}>
+            <Text role="heading" aria-level={3} style={[text(14, 20, "muted"), styles.bold]}>
               {section.title}
             </Text>
             <View role="list" style={styles.items}>
@@ -214,13 +214,13 @@ export function UpdateContent({ update: polled, install, children }: { update: U
       {collapsed.hidden > 0 || update?.releaseUrl ? (
         <View style={[styles.notesFoot, styles.rule, hairline]}>
           {collapsed.hidden > 0 ? (
-            <Text role="button" aria-expanded={notesOpen} onPress={() => setNotesOpen(!notesOpen)} style={[text(14, 21, "accent"), styles.bold]} testID="update-notes-toggle">
+            <Text role="button" aria-expanded={notesOpen} onPress={() => setNotesOpen(!notesOpen)} style={[text(14, 20, "accent"), styles.bold]} testID="update-notes-toggle">
               {notesOpen ? COPY.showFewerChanges : COPY.showAllChanges}
             </Text>
           ) : null}
           <View style={styles.grow} />
           {update?.releaseUrl ? (
-            <ExternalLink href={update.releaseUrl} style={[text(14, 21, "ink"), styles.bold]} color={ui.color("ink")} testID="update-release-link">
+            <ExternalLink href={update.releaseUrl} style={[text(14, 20, "ink"), styles.bold]} color={ui.color("ink")} testID="update-release-link">
               {COPY.viewOnGitHub}
             </ExternalLink>
           ) : null}
@@ -247,7 +247,7 @@ export function UpdateContent({ update: polled, install, children }: { update: U
   return (
     <View role="region" aria-labelledby="update-title" style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }, overlay && styles.busy]} testID="update-content">
       <View style={[styles.head, { borderBottomColor: ui.color("hairline-card") }]}>
-        <Text role="heading" aria-level={2} id="update-title" style={[text(14, 21, "ink"), styles.bold, styles.grow]}>
+        <Text role="heading" aria-level={2} id="update-title" style={[text(14, 20, "ink"), styles.bold, styles.grow]}>
           {COPY.title}
         </Text>
         {chip}

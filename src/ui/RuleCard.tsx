@@ -61,7 +61,7 @@ export function RuleCard({
             </Text>
             {rule.builtIn ? <BuiltInTag /> : null}
           </View>
-          <Text style={[text(ui.font, 14, 21), styles.blocks, { color: ui.color("ink-2") }]}>{ruleBlocksLabel(rule, catalogNames)}</Text>
+          <Text style={[text(ui.font, 14, 20), styles.blocks, { color: ui.color("ink-2") }]}>{ruleBlocksLabel(rule, catalogNames)}</Text>
         </ui.Link>
         <RuleToggle rule={rule} disabled={disabled} onToggle={onToggle} />
       </View>
@@ -94,7 +94,7 @@ export function RuleCardSchedule({
   return (
     <ui.Link href={ruleHref(rule)} testID={testID}>
       <View style={styles.schedule}>
-        {blocks ? <Text style={[text(ui.font, 14, 21), styles.lead, { color: ui.color("ink-2") }]}>{blocks}</Text> : null}
+        {blocks ? <Text style={[text(ui.font, 14, 20), styles.lead, { color: ui.color("ink-2") }]}>{blocks}</Text> : null}
         <RuleBar rule={rule} />
         <RuleFacts rule={rule} groups={groups} networks={networks} />
       </View>
@@ -136,7 +136,7 @@ function RuleFacts({
   networks: { id: string; name: string }[];
 }) {
   const ui = useUI();
-  const body = text(ui.font, 14, 21);
+  const body = text(ui.font, 14, 20);
   return (
     <View style={styles.facts}>
       <View style={styles.fact}>
@@ -229,7 +229,7 @@ export function RuleCardSummary({ rule, timezone, now }: { rule: Rule; timezone:
         </View>
         <View style={styles.status}>
           <View style={[styles.dot, { backgroundColor: tone }]} />
-          <Text numberOfLines={1} style={[text(ui.font, 14, 21), styles.shrink, { color: tone }]}>
+          <Text numberOfLines={1} style={[text(ui.font, 14, 20), styles.shrink, { color: tone }]}>
             {status.line}
           </Text>
         </View>

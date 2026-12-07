@@ -128,6 +128,6 @@ const styles = StyleSheet.create({
   item: { flexDirection: "row", gap: 12 },
   icon: { paddingTop: 2 },
   grow: { flex: 1, minWidth: 0 },
-  itemTitle: { fontWeight: "600", lineHeight: 21 },
+  itemTitle: { fontWeight: "600", lineHeight: 20 },
   toggleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
 });

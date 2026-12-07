@@ -1368,6 +1368,12 @@
         "schedules"
       ]
     },
+    "tests/unit/leave-guard.test.ts": {
+      "categories": [
+        "rules",
+        "schedules"
+      ]
+    },
     "tests/unit/rule-catalog.test.ts": {
       "categories": [
         "rules"

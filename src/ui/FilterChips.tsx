@@ -70,5 +70,5 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   // The focus ring follows the pill.
   press: { borderRadius: 999 },
-  chip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, fontSize: 14, lineHeight: 21, fontWeight: "600", overflow: "hidden" },
+  chip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, fontSize: 14, lineHeight: 20, fontWeight: "600", overflow: "hidden" },
 });

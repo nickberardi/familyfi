@@ -74,8 +74,8 @@ export function PairedAppDialog({ device, onClose }: { device: Device; onClose: 
           ))}
         </select>
       </Field>
-      {target ? null : <p className="text-[14px] leading-[21px] text-[var(--ff-muted)]">{COPY.unassigned}</p>}
-      <p className="text-[14px] leading-[21px] text-[var(--ff-muted)]">{COPY.notTheirs(person)}</p>
+      {target ? null : <p className="text-[14px] leading-[20px] text-[var(--ff-muted)]">{COPY.unassigned}</p>}
+      <p className="text-[14px] leading-[20px] text-[var(--ff-muted)]">{COPY.notTheirs(person)}</p>
       {failure ? (
         <Alert tone="danger" role="alert" testID="paired-app-error">
           {failure}

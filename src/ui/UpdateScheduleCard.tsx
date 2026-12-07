@@ -60,7 +60,7 @@ export function UpdateScheduleCard({
     >
       <View style={[styles.head, { borderBottomColor: ui.color("hairline-card") }]}>
         <View style={styles.grow}>
-          <Text role="heading" aria-level={section ? 3 : 2} id="update-schedule-title" style={[text(14, 21, "ink"), styles.bold]}>
+          <Text role="heading" aria-level={section ? 3 : 2} id="update-schedule-title" style={[text(14, 20, "ink"), styles.bold]}>
             {COPY.schedule}
           </Text>
           <Text style={text(14, 20, "muted")}>{COPY.scheduleSub}</Text>

@@ -54,7 +54,7 @@ export function SignInForm({
     }
   }
 
-  const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600" as const, color: ui.color("muted") };
+  const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: ui.color("muted") };
   const input = (field: "username" | "password") => [
     styles.input,
     { fontFamily: ui.font, color: ui.color("ink"), borderColor: ui.color(focused === field ? "accent" : "line") },

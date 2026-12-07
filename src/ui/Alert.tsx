@@ -85,8 +85,8 @@ const styles = StyleSheet.create({
   alert: { flexDirection: "row", alignItems: "flex-start", gap: 10, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
   icon: { paddingTop: 2 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
-  title: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  title: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   body: { fontSize: 14, lineHeight: 20 },
   action: { alignSelf: "flex-start", marginTop: 4 },
-  actionLabel: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  actionLabel: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
 });

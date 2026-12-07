@@ -87,5 +87,5 @@ export function NewGroupForm({
 
 const styles = StyleSheet.create({
   fields: { gap: 14, paddingHorizontal: 18, paddingVertical: 14 },
-  error: { fontSize: 14, lineHeight: 21 },
+  error: { fontSize: 14, lineHeight: 20 },
 });

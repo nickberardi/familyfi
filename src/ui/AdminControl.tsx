@@ -43,7 +43,7 @@ export function AdminControl({
           {
             fontFamily: ui.font,
             fontSize: 14,
-            lineHeight: 21,
+            lineHeight: 20,
             color: ui.color(disabled ? "disabled" : "ink"),
           },
           styles.word,

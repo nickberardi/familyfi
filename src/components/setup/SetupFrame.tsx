@@ -12,7 +12,7 @@ import type { ErrorLink } from "@/lib/api-client";
 
 export const TITLE =
   "m-0 text-[17px] font-semibold tracking-tight text-[var(--ff-ink)]";
-export const BODY = "m-0 text-[14px] leading-[1.5] text-[var(--ff-muted)]";
+export const BODY = "m-0 text-[14px] leading-[20px] text-[var(--ff-muted)]";
 export const ROW_RULE = "border-t border-[var(--ff-hairline)] first:border-t-0";
 export const CHECKBOX = "h-4 w-4 flex-none accent-[var(--ff-accent)]";
 
@@ -248,7 +248,7 @@ function WhereInfo({ text }: { text: string }) {
       <span
         id={id}
         role="tooltip"
-        className={`absolute left-0 top-6 z-10 w-[260px] rounded-[9px] border border-[var(--ff-line)] bg-[var(--ff-card)] px-3 py-2.5 text-[14px] font-normal leading-[1.45] text-[var(--ff-ink)] ${
+        className={`absolute left-0 top-6 z-10 w-[260px] rounded-[9px] border border-[var(--ff-line)] bg-[var(--ff-card)] px-3 py-2.5 text-[14px] font-normal leading-[20px] text-[var(--ff-ink)] ${
           open ? "block" : "hidden"
         }`}
         style={{ boxShadow: "var(--ff-shadow-sheet)" }}

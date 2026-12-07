@@ -348,7 +348,7 @@ function DevicesBody() {
           </div>
         )}
         {devices.length > 0 && !computer ? (
-          <p className="text-[14px] leading-[21px] text-[var(--ff-muted)]" data-testid="familyfi-computer-unknown">
+          <p className="text-[14px] leading-[20px] text-[var(--ff-muted)]" data-testid="familyfi-computer-unknown">
             {FAMILYFI_COMPUTER_COPY.unknown}{" "}
             <button type="button" className="font-semibold text-[var(--ff-accent)] hover:underline" onClick={() => setAsking(true)} data-testid="familyfi-computer-choose-button">
               {FAMILYFI_COMPUTER_COPY.chooseIt}

@@ -26,7 +26,7 @@ export function RuleBar({ rule }: { rule: { kind: Rule["kind"]; mode: Rule["mode
       <View style={styles.ticks}>
         {RULE_BAR_TICKS.map((tick, index) => (
           // Five labels share one line: at the largest text sizes they stop growing rather than run together.
-          <Text key={index} maxFontSizeMultiplier={1.3} style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 21, color: ui.color("muted") }}>
+          <Text key={index} maxFontSizeMultiplier={1.3} style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("muted") }}>
             {tick}
           </Text>
         ))}

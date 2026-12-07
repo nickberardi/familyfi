@@ -129,6 +129,6 @@ export function AddAppForm({
 const styles = StyleSheet.create({
   fields: { gap: 14, paddingHorizontal: 18, paddingVertical: 14 },
   search: { marginBottom: 8 },
-  error: { margin: 0, fontSize: 14, lineHeight: 21 },
+  error: { margin: 0, fontSize: 14, lineHeight: 20 },
   note: { marginTop: 8, fontSize: 14, lineHeight: 20 },
 });

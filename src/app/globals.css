@@ -283,6 +283,17 @@ body {
 }
 
 /*
+ * 14px text leads at 20px everywhere (docs/design.md, Type), where preflight would give it
+ * 1.5, and above preflight's `font: inherit` on form controls. In the base layer, so a
+ * `leading-*` utility on the element still wins.
+ */
+@layer base {
+  .text-\[14px\] {
+    line-height: 20px;
+  }
+}
+
+/*
  * Press and hover, everywhere, once.
  *
  * Near-instant and never decorative: the gateway is the slow part, and a control that

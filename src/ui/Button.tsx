@@ -87,5 +87,5 @@ const styles = StyleSheet.create({
   md: { paddingVertical: 7, paddingHorizontal: 14, minHeight: 36 },
   grow: { alignSelf: "stretch" },
   lgLabel: { fontSize: 16, lineHeight: 24, textAlign: "center" },
-  mdLabel: { fontSize: 14, lineHeight: 21, textAlign: "center" },
+  mdLabel: { fontSize: 14, lineHeight: 20, textAlign: "center" },
 });

@@ -32,7 +32,7 @@ export function Toast({
   const ui = useUI();
   const message = error || notice;
   if (!message) return null;
-  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 21 };
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   return (
     <View
       role={error ? "alert" : "status"}

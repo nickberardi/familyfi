@@ -127,6 +127,6 @@ export function CountriesRuleForm({
 const styles = StyleSheet.create({
   form: { gap: 16 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  label: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   textButton: { alignSelf: "flex-start" },
 });

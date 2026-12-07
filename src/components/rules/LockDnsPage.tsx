@@ -1,6 +1,7 @@
 "use client";
 
 import { BackLink, EDITOR_PAGE } from "@/components/ui/BackLink";
+import { useLeaveGuard } from "@/components/ui/use-leave-guard";
 import { useRouter } from "next/navigation";
 import {
   LOCK_DNS_COPY as COPY,
@@ -22,6 +23,7 @@ export function LockDnsPage({ rule, returnGroup }: { rule: Rule; returnGroup: st
   const editor = useLockDnsEditor({ rule, mutate: store.mutate, off: busy });
   const { draft } = editor;
   const dirty = lockDnsDirty(rule, draft);
+  useLeaveGuard(dirty);
 
   async function save() {
     if (await editor.save()) router.push(back);

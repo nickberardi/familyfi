@@ -149,7 +149,7 @@ export function ruleBarBands(rule: {
 }
 
 /** The 24-hour bar's labels, evenly spaced. */
-export const RULE_BAR_TICKS = ["12 AM", "6 AM", "NOON", "6 PM", "12 AM"] as const;
+export const RULE_BAR_TICKS = ["12 AM", "6 AM", "Noon", "6 PM", "12 AM"] as const;
 
 /** What turning a rule on or off says. */
 export function ruleToggleNotice(rule: Pick<Rule, "name" | "enabled">): string {

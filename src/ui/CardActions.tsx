@@ -43,7 +43,7 @@ export function CardButton({ action }: { action: ZoneAction }) {
         style={{
           fontFamily: ui.font,
           fontSize: 14,
-          lineHeight: 21,
+          lineHeight: 20,
           fontWeight: "600",
           color: action.strong ? ui.color("ink-on-fill") : ui.color(action.disabled ? "disabled" : "accent"),
         }}
@@ -69,7 +69,7 @@ export function CardTextButton({ action }: { action: ZoneAction }) {
       testID={action.testID}
       style={({ pressed }) => [styles.textButton, pressed && { opacity: PRESS_OPACITY }]}
     >
-      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600", color: ui.color(action.disabled ? "disabled" : "accent") }}>
+      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600", color: ui.color(action.disabled ? "disabled" : "accent") }}>
         {action.label}
       </Text>
     </Pressable>
@@ -175,7 +175,7 @@ export function CardMenuButton({
   const caretDisabled = Boolean(action.disabled) && !menuAlwaysEnabled;
   const fill = ui.color(caretDisabled ? "disabled" : "accent");
   const ink = ui.color("ink-on-fill");
-  const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 21, fontWeight: "600" as const, color: ink };
+  const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: ink };
   // A phone's choice reads at its action size, 16; the web's at 14, as every other card action.
   const itemSize = Platform.OS === "web" ? 14 : 16;
   const items = menu.map((item, index) => (
@@ -276,12 +276,12 @@ export function CardMenuButton({
   );
 }
 
-/** How much taller than its 21pt line a text button is on a phone, to reach 44pt. */
-export const TEXT_BUTTON_EXTRA = Platform.OS === "web" ? 0 : 44 - 21;
+/** How much taller than its 20pt line a text button is on a phone, to reach 44pt. */
+export const TEXT_BUTTON_EXTRA = Platform.OS === "web" ? 0 : 44 - 20;
 
 const styles = StyleSheet.create({
   // 44 to touch on a phone; the web keeps the line's own height.
-  textButton: { minHeight: 21 + TEXT_BUTTON_EXTRA, justifyContent: "center" },
+  textButton: { minHeight: 20 + TEXT_BUTTON_EXTRA, justifyContent: "center" },
   button: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, minHeight: 32, justifyContent: "center" },
   split: { flexDirection: "row", borderRadius: 8, overflow: "hidden", minHeight: 32 },
   splitMain: { paddingHorizontal: 10, paddingVertical: 6, justifyContent: "center" },

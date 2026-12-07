@@ -1127,7 +1127,7 @@ test("a group card's one button and its rule dropdown, its schedule link, Show l
     await expect(card.getByTestId(`group-action-block-${group.id}`)).toHaveCount(0);
 
     await card.locator("button[aria-expanded=false]").first().click();
-    await card.getByRole("link", { name: "Pause or change schedules →" }).click();
+    await card.getByRole("link", { name: "Pause or change rules →" }).click();
     await expect(page).toHaveURL(new RegExp(`/family/${group.id}$`));
 
     // On the details page the rule resumes for this group alone, and pauses again.

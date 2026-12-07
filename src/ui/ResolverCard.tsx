@@ -172,7 +172,7 @@ export function ResolverCard({
 const styles = StyleSheet.create({
   card: { overflow: "hidden", borderRadius: 12, borderWidth: 1 },
   head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 12, minHeight: 51, borderBottomWidth: 1 },
-  title: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  title: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 20, fontWeight: "600" },
   body: { paddingHorizontal: 18, paddingVertical: 16 },
   network: { marginTop: 4 },
   note: { marginTop: 6 },

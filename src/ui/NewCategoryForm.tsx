@@ -85,5 +85,5 @@ export function NewCategoryForm({
 
 const styles = StyleSheet.create({
   fields: { gap: 14, paddingHorizontal: 18, paddingVertical: 14 },
-  error: { margin: 0, fontSize: 14, lineHeight: 21 },
+  error: { margin: 0, fontSize: 14, lineHeight: 20 },
 });

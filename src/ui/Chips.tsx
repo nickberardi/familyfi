@@ -63,5 +63,5 @@ export function Chip({
 const styles = StyleSheet.create({
   group: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
-  label: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
 });
