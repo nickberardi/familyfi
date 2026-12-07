@@ -1333,7 +1333,7 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   await expect(card.locator("button[aria-expanded=true]")).toBeVisible();
   await marks.getByRole("button", { name: /Video not blocked/i }).click();
   const offSheet = page.getByRole("dialog");
-  await expect(offSheet.getByRole("heading", { name: /^(Block Video for .+\?|Nothing's blocking Video yet)$/ })).toBeVisible();
+  await expect(offSheet.getByRole("heading", { name: /^(Block Video for .+\?|Turn on .+\?)$/ })).toBeVisible();
   await expect(offSheet.getByText(/DNS/i)).toHaveCount(0);
   // A choice sheet, as Block and Pause are: rows, then Cancel alone at the right.
   const choice = offSheet.getByTestId("filter-sheet-action");
@@ -1395,7 +1395,7 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   const detailMarks = page.getByTestId(`filter-marks-${child!.id}`);
   await detailMarks.getByRole("button", { name: /Video blocked by FamilyFi/i }).click();
   const onSheet = page.getByRole("dialog");
-  await expect(onSheet.getByRole("heading", { name: /Video · blocked/i })).toBeVisible();
+  await expect(onSheet.getByRole("heading", { name: `Turn off ${ruleName}?` })).toBeVisible();
   await expect(onSheet.getByRole("button", { name: `Turn off ${ruleName}` })).toBeVisible();
   // A change the server refuses leaves the sheet open, saying why.
   await page.route("**/api/v1/rules/*/off", (route) =>
