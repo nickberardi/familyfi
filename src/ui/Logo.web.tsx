@@ -5,7 +5,7 @@
  * re-traced by hand. Only the wordmark is live text, because it has to invert on a
  * light ground and sit on the same baseline as the rest of the rail.
  *
- * Geometry is measured off the supplied lockup, in em of the wordmark's font size: the
+ * Geometry is in em of the wordmark's font size (`@/lib/logo`): the
  * check shield is 0.503em tall and 0.411em wide with its foot 0.329em above the
  * baseline, so its outline's top is level with the dot of Family's "i", never higher,
  * centred on the stem of a dotless "ı". It is placed from the bottom of the ı's line
@@ -92,11 +92,12 @@ export function Wordmark({ size = 21, onDeep = false }: { size?: number; onDeep?
             height={Math.round(size * CHECK_SHIELD.height)}
             width={Math.round(size * CHECK_SHIELD.width)}
             style={{
-              width: Math.round(size * CHECK_SHIELD.width),
-              height: Math.round(size * CHECK_SHIELD.height),
+              // Exact, and the foot rounded down, so rounding never lifts the outline above the dot.
+              width: size * CHECK_SHIELD.width,
+              height: size * CHECK_SHIELD.height,
               position: "absolute",
               left: "50%",
-              bottom: (CHECK_SHIELD.foot + WEB_LINE.baseline) * size,
+              bottom: Math.floor((CHECK_SHIELD.foot + WEB_LINE.baseline) * size),
               transform: "translateX(-50%)",
               maxWidth: "none",
             }}

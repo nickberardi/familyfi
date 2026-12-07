@@ -35,6 +35,11 @@ export const WORDMARK_PAD = { top: 0, side: 0.08, bottom: 0.08 } as const;
  * bottom, so each platform adds its own baseline to `CHECK_SHIELD.foot`.
  */
 export const WEB_LINE = { height: 1, baseline: 0.136 } as const;
+/**
+ * Native's 0.25em baseline is carried over from the earlier placement, not measured: React Native
+ * sets the baseline per platform and font (the app draws the system font), so the native check
+ * shield's height against the dot is shown by the apps' iPhone and Android screenshots, not here.
+ */
 export const NATIVE_LINE = { height: 1.1, baseline: 0.25 } as const;
 
 /** How far, in em, the check shield stands above a line box `height` em tall whose baseline is `baseline` em above its bottom. */
