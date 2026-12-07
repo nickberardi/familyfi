@@ -17,6 +17,8 @@ export function useLeaveGuard(dirty: boolean) {
     if (!dirty) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
+      // Older Safari shows the prompt only once returnValue is set.
+      event.returnValue = "";
     };
     // Capture on the document runs before React's own handlers, so a Next link never navigates first.
     const onClick = (event: MouseEvent) => {

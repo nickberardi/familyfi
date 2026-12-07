@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   diagram: { flexDirection: "row", alignItems: "flex-start", alignSelf: "stretch" },
   node: { width: 84, alignItems: "center", gap: 6 },
   nodeIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  nodeLabel: { fontSize: 14, lineHeight: 18, fontWeight: "600", textAlign: "center" },
+  nodeLabel: { fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center" },
   // The badge sits on the line at the icons' centre; the links reach under the nodes' padding.
   link: { flex: 1, height: 48, alignItems: "center", justifyContent: "center", marginHorizontal: -14 },
   line: { position: "absolute", left: 0, right: 0, height: 2, borderRadius: 1 },

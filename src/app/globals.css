@@ -283,6 +283,16 @@ body {
 }
 
 /*
+ * 14px text leads at 20px everywhere (docs/design.md, Type), where preflight would give it
+ * 1.5. In the base layer with no specificity, so a `leading-*` class on the element still wins.
+ */
+@layer base {
+  :where(.text-\[14px\]) {
+    line-height: 20px;
+  }
+}
+
+/*
  * Press and hover, everywhere, once.
  *
  * Near-instant and never decorative: the gateway is the slow part, and a control that

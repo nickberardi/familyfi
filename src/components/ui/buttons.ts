@@ -16,7 +16,8 @@ export const PRIMARY_BUTTON = `${BASE} bg-[var(--ff-accent)] text-[var(--ff-ink-
 export const SECONDARY_BUTTON = `${BASE} border border-[var(--ff-accent-line)] bg-[var(--ff-accent-fill)] text-[var(--ff-accent-hover)] disabled:opacity-[var(--ff-disabled-opacity)]`;
 export const DESTRUCTIVE_BUTTON = `${BASE} bg-[var(--ff-danger)] text-[var(--ff-ink-on-fill)] disabled:opacity-[var(--ff-disabled-opacity-filled)]`;
 export const CANCEL_BUTTON = `${BASE} text-[var(--ff-ink-2)] disabled:opacity-[var(--ff-disabled-opacity)]`;
-export const QUIET_BUTTON = `${BASE} text-[var(--ff-ink-2)] disabled:opacity-[var(--ff-disabled-opacity)]`;
+/** The same skin as Cancel, as the shared `Button` draws `quiet`; its own name keeps the role clear. */
+export const QUIET_BUTTON = CANCEL_BUTTON;
 
 /** A dialog's or form's text field: 16px, the control radius, and a visible focus ring. */
 export const FIELD = "ff-input mt-1";
