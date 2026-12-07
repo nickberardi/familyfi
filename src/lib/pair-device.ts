@@ -269,8 +269,9 @@ function origin(device: Pick<PairedPhone, "clientType">, parentName: string | nu
   return "via a route that was removed";
 }
 
-/** A tag's colour: grey, or one of the system's state tints (`TAG_TONES` in src/ui/Tag.tsx). */
-export type TagTone = "neutral" | "green" | "yellow" | "red" | "blue";
+import type { TagTone } from "./tag-tone";
+
+export type { TagTone };
 
 /** Each access in its colour, as the operator chose: full green, rules only blue, read only red. */
 const SCOPE_TONES: Record<string, TagTone> = { "app:full": "green", "agent:full": "green", "app:rulesOnly": "blue", "agent:rulesOnly": "blue", "agent:readOnly": "red", "me:askOnly": "neutral", "home-assistant:full": "green" };

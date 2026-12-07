@@ -1,4 +1,4 @@
-import type { TagTone } from "@/lib/pair-device";
+import type { TagTone } from "@/lib/tag-tone";
 
 /**
  * Each tone's ink and fill: grey, then the system's own state tints (the success, warning, danger
