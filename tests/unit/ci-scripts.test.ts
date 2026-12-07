@@ -128,6 +128,8 @@ describe("ci.yml's documentation-only skip", () => {
   // test, lint, the build or a route reads may match it.
   const pattern = read(".github/workflows/ci.yml").match(/^\s+docs='(.+)'$/m)?.[1];
   const docs = new RegExp(pattern ?? "(?!)");
+  const readPattern = read(".github/workflows/ci.yml").match(/^\s+read='(.+)'$/m)?.[1];
+  const prose = { test: (file: string) => docs.test(file) && !new RegExp(readPattern ?? "(?!)").test(file) };
 
   it("skips prose", () => {
     expect(pattern).toBeDefined();
@@ -139,7 +141,7 @@ describe("ci.yml's documentation-only skip", () => {
   it("never skips a file something reads", () => {
     const readers = [
       "AGENTS.md", // tests/unit/invariants.test.ts
-      "INVARIANTS.md", // tests/unit/invariants.test.ts
+      "docs/invariants.md", // tests/unit/invariants.test.ts
       "scripts/agent-guard.py", // tests/unit/agent-guard.test.ts
       "openapi/agent-guide.md", // src/app/agents.md/route.ts
       ...readdirSync(path.join(repoRoot, ".claude/agents")).map((f) => `.claude/agents/${f}`), // reviewer-agents.test.ts
@@ -149,7 +151,8 @@ describe("ci.yml's documentation-only skip", () => {
       "package.json",
       ".github/workflows/ci.yml",
     ];
-    for (const file of readers) expect(file).not.toMatch(docs);
+    expect(readPattern).toBeDefined();
+    for (const file of readers) expect(prose.test(file), file).toBe(false);
   });
 
   // A job skipped by its `if` reports success to a required check. A bare `needs` would also skip

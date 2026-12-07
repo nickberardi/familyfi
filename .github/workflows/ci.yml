@@ -18,7 +18,7 @@ concurrency:
 jobs:
   # Whether a pull request changes anything but documentation. One that changes only prose needs no
   # build, tests or database (docs/testing.md, "Documentation only"), so the jobs below skip, and a job
-  # skipped by its `if` reports success to a required check. A file a test reads stays code: AGENTS.md and INVARIANTS.md
+  # skipped by its `if` reports success to a required check. A file a test reads stays code: AGENTS.md and docs/invariants.md
   # (tests/unit/invariants.test.ts), .claude/agents/ (tests/unit/reviewer-agents.test.ts) and
   # tests/ (tests/unit/repository-hygiene.test.ts), and so does openapi/agent-guide.md, which a route
   # serves. A changed file holding a private key runs everything, so that hygiene test still catches it.
@@ -46,8 +46,10 @@ jobs:
           # Both sides of a rename: moving code into docs/ is still a code change.
           files="$(git diff --no-renames --name-only HEAD^1 HEAD)"
           docs='^(docs/.*\.(md|png)|(README|CONTRIBUTING|SECURITY|CLAUDE)\.md|scripts/README\.md|\.github/PULL_REQUEST_TEMPLATE\.md|\.agents/skills/.*\.md)$'
+          # Prose a test reads, inside docs/: still code.
+          read='^docs/invariants\.md$'
           added="$(git diff --no-renames HEAD^1 HEAD)"
-          if [[ -n "$files" ]] && ! grep -vqE "$docs" <<<"$files" &&
+          if [[ -n "$files" ]] && ! grep -vqE "$docs" <<<"$files" && ! grep -qE "$read" <<<"$files" &&
             ! grep -qE '^\+.*-----BEGIN [A-Z ]*PRIVATE KEY-----' <<<"$added"; then
             echo "code=false" >>"$GITHUB_OUTPUT"
             echo "Only documentation changed, so the build and tests were skipped." >>"$GITHUB_STEP_SUMMARY"

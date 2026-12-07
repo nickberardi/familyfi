@@ -59,7 +59,7 @@ The authorization matrix runs with the integration suite. When you add a route, 
 - **The UniFi mock answers like the real API.** `tests/unit/unifi-client-contract.test.ts` runs the cases in `src/server/unifi/contract-cases.ts` against `MockUnifiClient` and `HttpUnifiClient`. Change the mock and those cases together.
 - **Display behaviour is shared with familyfi-mobile through `tests/fixtures/display-vectors.json`.** See [Display vectors](#display-vectors).
 - **Every test has a category.** A new test file needs an entry in `scripts/testing/catalog.json`, keyed by its path, so `--category` finds it; every run and `check catalog` fail on an uncategorized test or an entry that names none. Pick existing categories where they fit.
-- **Every invariant in INVARIANTS.md names its tests.** A new invariant comes with them and a one-line summary in AGENTS.md; `tests/unit/invariants.test.ts` fails when one names none or a missing file, or when the two lists differ.
+- **Every invariant in docs/invariants.md names its tests.** A new invariant comes with them and a one-line summary in AGENTS.md; `tests/unit/invariants.test.ts` fails when one names none or a missing file, or when the two lists differ.
 - **Household time never depends on the server's time zone.** CI runs the unit suite a second time at UTC+14 to catch this.
 
 ## Display vectors
