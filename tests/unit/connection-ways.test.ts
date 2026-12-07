@@ -68,10 +68,12 @@ describe("ways in", () => {
     expect(connectionHeadline("connected", "home", true, APP)).toEqual({ title: "Connected on home Wi-Fi", body: "This device reaches FamilyFi straight over your home network." });
     expect(connectionHeadline("connected", "quick", true, ME)).toEqual({
       title: "Connected through Quick tunnel",
-      body: "Away from home, this iPhone reaches FamilyFi through Cloudflare. Back on home Wi-Fi, it moves to Home Wi-Fi within 15 minutes.",
+      body: "Away from home, this iPhone reaches FamilyFi through Cloudflare. On your home Wi-Fi, it switches to Home Wi-Fi within 15 minutes.",
     });
     expect(connectionHeadline("connected", "quick", false, APP).body).toBe("Away from home, this device reaches FamilyFi through Cloudflare.");
     expect(connectionHeadline("connected", "tailscale", false, APP).title).toBe("Connected through Tailscale");
+    // A My domain route is a lan route, which a read never trades for Home Wi-Fi (tryLanFirst), so it promises no move.
+    expect(connectionHeadline("connected", "myDomain", true, APP).body).toBe("This device reaches FamilyFi at the address you publish yourself.");
     expect(connectionHeadline("connected", null, false, APP)).toEqual({ title: "Connected", body: "This device reaches FamilyFi." });
     expect(connectionHeadline("trying", null, true, ME)).toEqual({
       title: "Trying to reach FamilyFi",
@@ -173,14 +175,14 @@ describe("FamilyFi and the gateway", () => {
     expect(gatewayLine({ connectionStatus: "unconfigured", connectionError: null }, null, "connected", "UTC").label).toBe("Not set up");
     expect(gatewayLine({ connectionStatus: "connected", connectionError: null }, sync(), "trying", "UTC")).toEqual({
       label: "Unknown",
-      detail: "Last reported Sep 14, 8:14 PM: Connected",
+      detail: "Last reported at Sep 14, 8:14 PM: Connected",
       tone: "muted",
     });
     expect(gatewayLine(null, null, "trying", "UTC")).toEqual({ label: "Unknown", detail: null, tone: "muted" });
   });
 
   it("shows the last change and how it landed", () => {
-    expect(lastChangeLine(null, "UTC")).toEqual({ label: "Nothing yet", detail: null, tone: "muted" });
+    expect(lastChangeLine(null, "UTC")).toEqual({ label: "Nothing yet", detail: "Pause or resume something and it shows here.", tone: "muted" });
     const applied = sync({ changes: [{ id: "c", revision: 1, appliedRevision: 1, status: "applied", scope: "pause", deviceMac: null, error: null, updatedAt: "2026-09-14T20:14:00Z" }] });
     expect(lastChangeLine(applied, "UTC")).toEqual({ label: "Applied", detail: "Pause all internet · Sep 14, 8:14 PM", tone: "on" });
     const failed = sync({ changes: [{ id: "c", revision: 1, appliedRevision: null, status: "failed", scope: "pause", deviceMac: null, error: "UniFi timed out", updatedAt: "2026-09-14T20:14:00Z" }] });
@@ -191,10 +193,10 @@ describe("FamilyFi and the gateway", () => {
 describe("security details", () => {
   it("lists who the device acts as, the household's key and how each way in is trusted", () => {
     expect(securityRows({ signedInAs: "Sam", keyFingerprint: "f".repeat(43), routes: [HOME, QUICK, { ...TAIL, enabled: false }] }, APP)).toEqual([
-      { label: "Signed in as", detail: null, value: "Sam" },
-      { label: "Your FamilyFi’s key", detail: "This device checks that each address list comes from your FamilyFi.", value: "ffffff…ffffff" },
-      { label: "Home Wi-Fi certificate", detail: "Pinned when this device paired.", value: "pppppp…pppppp" },
-      { label: "Quick tunnel certificate", detail: "Checked by the system.", value: null },
+      { id: "signed-in", label: "Signed in as", detail: null, value: "Sam" },
+      { id: "key", label: "Your FamilyFi’s key", detail: "This device checks that each address list comes from your FamilyFi.", value: "ffffff…ffffff" },
+      { id: "home", label: "Home Wi-Fi certificate", detail: "Pinned when this device paired.", value: "pppppp…pppppp" },
+      { id: "quick", label: "Quick tunnel certificate", detail: "Checked by the system.", value: null },
     ]);
   });
 });

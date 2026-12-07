@@ -1,3 +1,4 @@
+import { LAN_RETRY_MS } from "./companion-request";
 import { OFFLINE_RETRY_MS, type ReachState } from "./connection-hops";
 import { CLOUDFLARE_AUTOMATIC_GUIDE, isPrivateOrigin, shortPin } from "./connection-routes";
 import type { TagTone } from "./tag-tone";
@@ -57,6 +58,9 @@ export function wayAddress(route: Pick<ConnectionRoute, "url">): string {
   }
 }
 
+/** How often a device away from Home Wi-Fi tries it first again while on Wi-Fi, in minutes. */
+const LAN_RETRY_MINUTES = LAN_RETRY_MS / 60_000;
+
 /** How often a device that can't reach FamilyFi tries again, in seconds: the steady retry. */
 export const RETRY_SECONDS = OFFLINE_RETRY_MS[OFFLINE_RETRY_MS.length - 1]! / 1000;
 
@@ -98,7 +102,9 @@ export function connectionHeadline(state: ReachState, way: WayIn | null, hasHome
   if (state === "trying") {
     return { title: "Trying to reach FamilyFi", body: `None of the addresses below answered yet. ${device} tries again every ${RETRY_SECONDS} seconds.` };
   }
-  const backHome = hasHome ? ` Back on home Wi-Fi, it moves to Home Wi-Fi within 15 minutes.` : "";
+  // Only from a way in that isn't on the home network does a read try Home Wi-Fi first now and then
+  // (`tryLanFirst`); a My domain route is a `lan` route, so it stays in use at home.
+  const backHome = hasHome ? ` On your home Wi-Fi, it switches to Home Wi-Fi within ${LAN_RETRY_MINUTES} minutes.` : "";
   switch (way) {
     case "home":
       return { title: "Connected on home Wi-Fi", body: `${device} reaches FamilyFi straight over your home network.` };
@@ -109,7 +115,7 @@ export function connectionHeadline(state: ReachState, way: WayIn | null, hasHome
     case "cloudflareAdvanced":
       return { title: "Connected through Cloudflare Advanced", body: `Away from home, ${lower(device)} reaches FamilyFi through your own Cloudflare Tunnel.${backHome}` };
     case "myDomain":
-      return { title: "Connected through My domain", body: `${device} reaches FamilyFi at the address you publish yourself.${backHome}` };
+      return { title: "Connected through My domain", body: `${device} reaches FamilyFi at the address you publish yourself.` };
     case "tailscale":
       return { title: "Connected through Tailscale", body: `${device} reaches FamilyFi over your tailnet.${backHome}` };
     default:
@@ -285,7 +291,7 @@ export function gatewayLine(unifi: Pick<UnifiSettings, "connectionStatus" | "con
   const label = status === "connected" ? "Connected" : status === "error" ? "Can’t reach your gateway" : status === "unconfigured" ? "Not set up" : null;
   if (state === "trying") {
     const at = lastSweepAt(sync);
-    return { label: "Unknown", detail: label ? `Last reported${at ? ` ${formatLogWhen(at, timezone)}` : ""}: ${label}` : null, tone: "muted" };
+    return { label: "Unknown", detail: label ? `Last reported${at ? ` at ${formatLogWhen(at, timezone)}` : ""}: ${label}` : null, tone: "muted" };
   }
   if (!label) return { label: "Unknown", detail: null, tone: "muted" };
   return { label, detail: status === "error" ? unifi?.connectionError || null : null, tone: status === "connected" ? "on" : status === "error" ? "danger" : "muted" };
@@ -294,7 +300,7 @@ export function gatewayLine(unifi: Pick<UnifiSettings, "connectionStatus" | "con
 /** The household's latest change and how it landed: "Applied", with "Pause all internet · Sep 14, 7:58 PM". */
 export function lastChangeLine(sync: SyncStatus | null, timezone: string): StatusLine {
   const change = sync?.changes?.[0];
-  if (!change) return { label: CONNECTION_SCREEN_COPY.nothingYet, detail: null, tone: "muted" };
+  if (!change) return { label: CONNECTION_SCREEN_COPY.nothingYet, detail: "Pause or resume something and it shows here.", tone: "muted" };
   const tone = change.status === "applied" ? "on" : change.status === "failed" ? "danger" : "muted";
   return { label: changeResultLabel(change.status), detail: change.error || `${changeActionLabel(change.scope)} · ${formatLogWhen(change.updatedAt, timezone)}`, tone };
 }
@@ -302,23 +308,23 @@ export function lastChangeLine(sync: SyncStatus | null, timezone: string): Statu
 /** The top card's note when FamilyFi answers but can't reach the gateway. */
 export const GATEWAY_DOWN = { title: "FamilyFi can’t reach your gateway", body: "Changes wait until it can. Settings › Gateway on the web shows why." } as const;
 
-export type SecurityRow = { label: string; detail: string | null; value: string | null };
+export type SecurityRow = { id: string; label: string; detail: string | null; value: string | null };
 
 /** Security details: who the device acts as, the household's signing key, and how each way in is trusted. */
 export function securityRows(
-  options: { signedInAs: string | null; keyFingerprint: string; routes: readonly (Route & Pick<ConnectionRoute, "spkiSha256" | "enabled">)[] },
+  options: { signedInAs: string | null; keyFingerprint: string; routes: readonly (Route & Pick<ConnectionRoute, "id" | "spkiSha256" | "enabled">)[] },
   reader: ConnectionReader,
 ): SecurityRow[] {
   const device = lower(reader.device);
   return [
-    ...(options.signedInAs ? [{ label: CONNECTION_SCREEN_COPY.signedInAs, detail: null, value: options.signedInAs }] : []),
-    { label: CONNECTION_SCREEN_COPY.key, detail: `${capital(device)} checks that each address list comes from your FamilyFi.`, value: shortPin(options.keyFingerprint) },
+    ...(options.signedInAs ? [{ id: "signed-in", label: CONNECTION_SCREEN_COPY.signedInAs, detail: null, value: options.signedInAs }] : []),
+    { id: "key", label: CONNECTION_SCREEN_COPY.key, detail: `${capital(device)} checks that each address list comes from your FamilyFi.`, value: shortPin(options.keyFingerprint) },
     ...options.routes
       .filter((route) => route.enabled)
       .map((route) =>
         route.trustMode === "pinned" && route.spkiSha256
-          ? { label: `${WAY_NAME[wayIn(route)]} certificate`, detail: `Pinned when ${device} paired.`, value: shortPin(route.spkiSha256) }
-          : { label: `${WAY_NAME[wayIn(route)]} certificate`, detail: "Checked by the system.", value: null },
+          ? { id: route.id, label: `${WAY_NAME[wayIn(route)]} certificate`, detail: `Pinned when ${device} paired.`, value: shortPin(route.spkiSha256) }
+          : { id: route.id, label: `${WAY_NAME[wayIn(route)]} certificate`, detail: "Checked by the system.", value: null },
       ),
   ];
 }
