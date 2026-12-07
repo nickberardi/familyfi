@@ -7,6 +7,8 @@ description: Bring docs/design.md and the FamilyFi Design System project on clau
 
 Work from the repository root. Follow [AGENTS.md](../../../AGENTS.md). [docs/design.md](../../../docs/design.md) is the repository's copy of the claude.ai/design project **FamilyFi Design System** (`e4b1fda4-6b5f-44f2-a103-d851f0d4051f`); its "Source and sync" section says which side decides what.
 
+`docs/design.md` is the source of truth, since every agent can read it ([agent rules](../../../docs/agent-rules.md#design)); the project follows it. The usual direction is repository → project, run by the Claude session whose pull request made a design decision, after it merges. Project → repository runs only for a look the operator approved in the project, in the pull request that builds it.
+
 The project is reached through Claude Code's `DesignSync` tool, under the operator's claude.ai login. Without that tool (Codex, CI, a session without the login) stop and say so: do not reconstruct the project from memory or from local `designs/` exports.
 
 ## Establish the direction

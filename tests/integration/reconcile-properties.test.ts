@@ -1,7 +1,7 @@
 /**
  * Randomised reconciler tests. Hand-written scenarios check the cases someone thought of;
  * these generate households, gateways and sequences of changes, reconcile after every
- * step, and check the rules FamilyFi promises (AGENTS.md, docs/architecture.md) against
+ * step, and check the rules FamilyFi promises (docs/invariants.md, docs/architecture.md) against
  * the resulting gateway. The expected state is worked out here from the database, not by
  * calling the planner, so a planner bug cannot hide behind its own answer.
  *

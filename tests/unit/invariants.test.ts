@@ -1,7 +1,8 @@
 /**
- * Every invariant in AGENTS.md names the tests that enforce it. A rule with no test is a
- * wish: it held until someone broke it. This fails when an invariant names no test, or
- * names a file that does not exist (renamed or deleted without updating AGENTS.md).
+ * Every invariant in docs/invariants.md names the tests that enforce it. A rule with no test is a
+ * wish: it held until someone broke it. This fails when an invariant names no test, or names a file
+ * that does not exist (renamed or deleted without updating docs/invariants.md), and when AGENTS.md's
+ * one-line list and docs/invariants.md hold a different number of invariants.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -9,13 +10,18 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(__dirname, "../..");
+const bullets = (text: string) => text.split("\n").filter((line) => line.startsWith("- "));
+const invariants = bullets(readFileSync(path.join(repoRoot, "docs/invariants.md"), "utf8"));
 const agents = readFileSync(path.join(repoRoot, "AGENTS.md"), "utf8");
-const section = /^## Invariants\n([\s\S]*?)\n## /m.exec(agents)?.[1] ?? "";
-const invariants = section.split("\n").filter((line) => line.startsWith("- "));
+const summaries = bullets(/^## Invariants\n([\s\S]*?)\n## /m.exec(agents)?.[1] ?? "");
 
-describe("AGENTS.md invariants", () => {
+describe("docs/invariants.md", () => {
   it("are found", () => {
     expect(invariants.length).toBeGreaterThan(5);
+  });
+
+  it("are each summarized in AGENTS.md", () => {
+    expect(summaries.length).toBe(invariants.length);
   });
 
   it.each(invariants.map((line) => [line.slice(2, 70), line]))("%s… names existing tests", (_title, line) => {

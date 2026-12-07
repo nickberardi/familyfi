@@ -15,7 +15,7 @@
 //   - While the base branch's version has not been released (it is above the latest release
 //     tag's), a change may keep that version: it is then held to the same rule against the
 //     latest release instead, so the changes between two releases share one increase. A tag
-//     whose GitHub release is a pre-release is not a release yet: 2.2 is worked on through
+//     whose GitHub release is a pre-release is not a release yet: a line is worked on through
 //     pre-releases until it is promoted.
 //
 // Usage: node scripts/ci/check-openapi-version.mjs [base-ref]
