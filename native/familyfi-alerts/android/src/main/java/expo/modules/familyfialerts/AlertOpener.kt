@@ -16,24 +16,29 @@ import org.json.JSONObject
 object AlertOpener {
   /** The envelope versions this build reads. */
   const val FORMAT = 1
-  /** The kinds this build shows; the server sends no other (the app registers this list). */
+  /** The kinds FamilyFi shows; the server sends no other (the app registers this list). */
   val KINDS = setOf("device.new", "sync.down", "sync.up", "ask.new", "me.protection", "me.quiet", "gateway.changed", "checkup.problem", "update.ready", "update.installed")
+  /** FamilyFi Me's one kind, a parent's answer to the child's ask (familyfi's `ME_ALERT_KINDS`). */
+  val ME_KINDS = setOf("ask.answered")
   /** The button an alert of a kind carries (familyfi's `ALERT_ACTIONS`): it opens the alert's link, as a tap does. */
   val ACTIONS = mapOf("device.new" to "Assign")
   /** What is shown when an alert cannot be opened. */
   const val FALLBACK = "Something in FamilyFi needs your attention."
+  /** The same in FamilyFi Me, as its iOS strings say (FamilyFi Me's plugins/with-alert-strings.js). */
+  const val ME_FALLBACK = "There's news in FamilyFi Me."
 
   private val AAD = "familyfi-alert-v1".toByteArray(Charsets.UTF_8)
 
   data class Opened(val id: String, val kind: String, val title: String, val body: String, val path: String)
 
-  /** The alert, or null when it is not for this key, was changed on the way, or is a version or kind this build does not know. */
-  fun open(ciphertext: String, key: ByteArray): Opened? {
+  /** The alert, or null when it is not for this key, was changed on the way, or is a version or kind this app does not show (`me`: FamilyFi Me's kinds). */
+  fun open(ciphertext: String, key: ByteArray, me: Boolean = false): Opened? {
     val envelope = decrypt(ciphertext, key) ?: return null
     val version = envelope.optInt("v", 0)
     if (version < 1 || version > FORMAT) return null
     val id = envelope.optString("i").takeIf { it.isNotEmpty() } ?: return null
     val kind = envelope.optString("k")
+    if (kind !in (if (me) ME_KINDS else KINDS)) return null
     val data = envelope.optJSONObject("d") ?: JSONObject()
     val (title, body) = text(kind, data) ?: return null
     return Opened(id, kind, title, body, destination(kind, data))
@@ -110,6 +115,13 @@ object AlertOpener {
       val version = trimmed(data.opt("v"))
       "FamilyFi updated" to (if (version != null) "FamilyFi is now on $version." else "FamilyFi installed its update.")
     }
+    "ask.answered" -> {
+      // To the child who asked, in FamilyFi Me. Names no rule and no length: a yes may lift one rule
+      // of several, for more or less than asked.
+      val by = trimmed(data.opt("b"))
+      if (data.opt("a") == "no") (if (by != null) "$by said not this time" else "Not this time") to "Open FamilyFi Me to see when you can ask again."
+      else (if (by != null) "$by said yes" else "You got a yes") to "Open FamilyFi Me to see how long."
+    }
     "sync.down" -> "Can't reach your gateway" to "Your rules may not apply until FamilyFi reaches it again."
     "sync.up" -> "Gateway reached" to "FamilyFi can reach your gateway again."
     else -> null
@@ -125,7 +137,7 @@ object AlertOpener {
     ).joinToString(" ")
   }
 
-  /** familyfi `alertDestination` as the app's route (`appHref`): new devices in Unassigned, a child's ask and news of a child's phone on their group, gateway trouble on Sync, Checkup and Update under More. */
+  /** familyfi `alertDestination` as the app's route (`appHref`); FamilyFi Me's answer, like any kind FamilyFi does not show, opens the app's first screen: new devices in Unassigned, a child's ask and news of a child's phone on their group, gateway trouble on Sync, Checkup and Update under More. */
   fun destination(kind: String, data: JSONObject = JSONObject()): String = when {
     kind !in KINDS -> "/"
     kind == "device.new" -> "/devices?filter=loose"
