@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HOUSE_AREA_COPY, houseAreaChanged, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace, consoleTimezoneHint } from "@/lib/settings-copy";
-import { createLoginLede, createLoginTitle, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, recoveryNote, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
+import { contentFilterTierLabel, createLoginLede, createLoginTitle, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, recoveryNote, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
 import type { UnifiSettings } from "@/lib/types";
 
 const unifi: UnifiSettings = {
@@ -36,6 +36,14 @@ describe("settings copy", () => {
     const named = gatewayFacts({ ...unifi, siteName: "Home" }).find((row) => row.k === "Site");
     expect(named).toEqual({ k: "Site", v: "Home" });
     expect(gatewayFacts({ ...unifi, siteName: null }).find((row) => row.k === "Site")).toEqual({ k: "Site", v: "default", mono: true });
+  });
+
+  it("says what the gateway's content filter can do once a sync has read it", () => {
+    expect(gatewayFacts(unifi).some((row) => row.k === "Content filter")).toBe(false);
+    expect(gatewayFacts({ ...unifi, contentFilterTier: null }).some((row) => row.k === "Content filter")).toBe(false);
+    expect(gatewayFacts({ ...unifi, contentFilterTier: "free" }).at(-1)).toEqual({ k: "Content filter", v: "Basic filtering and ads only" });
+    expect(contentFilterTierLabel("full")).toBe("Every category, with CyberSecure");
+    expect(contentFilterTierLabel("unavailable")).toBe("Not available on this gateway");
   });
 
   it("describes family members without claiming kids can log in", () => {

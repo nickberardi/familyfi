@@ -82,6 +82,7 @@ describe("openapi contract", () => {
       "Change.actor.device", // only through a paired device that is still on record, never for a web sign-in
       "Error.error.link", // only where there is somewhere to go next, such as demo_locked
       "Error.error.sites", // only on a UniFi connection test or save that needs a site chosen
+      "UnifiSettings.contentFilterTier", // always sent, but servers released before it leave it out: required would raise x-min-server
       "UnifiSettings.siteName", // always sent, but servers before 2.2.2 leave it out: required would raise x-min-server
       "UpstreamDomain.block", // only on a category a rule can block
       "PATCH /api/v1/upstream/categories/{id} 200.change", // only when the save changed the websites to block too

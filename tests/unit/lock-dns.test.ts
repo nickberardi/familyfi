@@ -55,16 +55,19 @@ describe("Lock DNS policies", () => {
     expect(policies.map((policy) => policy.name).sort()).toEqual(
       [...lockDnsParts(false).map((part) => lockDnsPolicyName(part)), ...lockDnsParts(false).map((part) => lockDnsPolicyName(part, "IoT"))].sort(),
     );
-    expect(policies.map((policy) => policy.key)).toContain(`rule:${LOCK_DNS_RULE_ID}:addresses-v6|zone-2`);
+    expect(policies.map((policy) => policy.key)).toContain(`rule:${LOCK_DNS_RULE_ID}:addresses-v6|zone-2|teen`);
     expect(policies.every((policy) => policy.enabled && !policy.schedule)).toBe(true);
     expect(lockDnsPolicyName("names", "IoT")).toBe("FamilyFi Lock DNS names (IoT)");
   });
 
   it("blocks TCP and UDP 53 and 853 to the internet zone, from the covered devices", () => {
-    const ports = plan(planRule()).find((policy) => policy.lockDns === "ports")!;
-    const write = rulePolicyWrite(ports);
+    const ports = plan(planRule()).filter((policy) => policy.lockDns === "ports");
+    expect(ports.map((policy) => rulePolicyWrite(policy).source.trafficFilter)).toEqual([
+      { type: "MAC_ADDRESS", macAddressFilter: { macAddresses: ["02:00:00:00:00:01"] } },
+      { type: "MAC_ADDRESS", macAddressFilter: { macAddresses: ["02:00:00:00:00:02"] } },
+    ]);
+    const write = rulePolicyWrite(ports[0]!);
     expect(write.action).toEqual({ type: "BLOCK" });
-    expect(write.source.trafficFilter).toEqual({ type: "MAC_ADDRESS", macAddressFilter: { macAddresses: ["02:00:00:00:00:01", "02:00:00:00:00:02"] } });
     expect(write.ipProtocolScope).toEqual({ ipVersion: "IPV4_AND_IPV6", protocolFilter: { type: "PRESET", preset: { name: "TCP_UDP" } } });
     expect(write.destination).toEqual({
       zoneId: "ext",
@@ -109,9 +112,9 @@ describe("Lock DNS policies", () => {
     expect(write.destination.trafficFilter).toEqual({ type: "DOMAIN", domainFilter: { type: "DOMAINS", domains: ["mask-h2.icloud.com", "mask.icloud.com"] } });
   });
 
-  it("leaves a group it is allowed for out, and keeps its policies disabled while paused or off", () => {
+  it("switches off the policies of a group it is allowed for, and keeps its policies disabled while paused or off", () => {
     const allowed = plan(planRule({ liftedGroupIds: ["kid"] }));
-    expect(allowed.every((policy) => policy.macAddresses.join() === "02:00:00:00:00:02")).toBe(true);
+    expect(allowed.every((policy) => policy.enabled === (policy.macAddresses.join() === "02:00:00:00:00:02"))).toBe(true);
     expect(plan(planRule({ paused: true })).every((policy) => !policy.enabled)).toBe(true);
     expect(plan(planRule({ enabled: false })).every((policy) => !policy.enabled)).toBe(true);
   });

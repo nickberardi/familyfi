@@ -1,0 +1,223 @@
+/**
+ * The UniFi content filter plugin against the content filter plugin standard: every plugin case
+ * (P1 to P30) and the core cases so far, on the mock UniFi gateway, plus its catalog, tier and the
+ * firewall side that carries FamilyFi's rules today (one object per rule per group).
+ */
+
+import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
+import { describe, expect, it } from "vitest";
+import { CORE_CASES } from "@/server/filters/conformance/core-cases";
+import { entry, Harness } from "@/server/filters/conformance/harness";
+import { PLUGIN_CASES, runPluginCase, SKIPS } from "@/server/filters/conformance/plugin-cases";
+import { createMockPluginFixture } from "@/server/filters/plugins/mock/plugin";
+import {
+  categoryName,
+  CONTENT_KIND,
+  FIREWALL_KIND,
+  memoryOwnership,
+  ruleEntries,
+  tierOfSignature,
+  UnifiFilterPlugin,
+  type UnifiOwnership,
+  type UnifiTopology,
+} from "@/server/filters/plugins/unifi/plugin";
+import { NETWORK_GROUP_KEY, plannedRuleKey, type PlanRule } from "@/server/unifi/plan-rules";
+import { UnifiHttpError } from "@/server/unifi/errors";
+import { createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
+
+const unifiFixture = (options: { signatureType?: string; ownership?: UnifiOwnership } = {}) =>
+  createMockPluginFixture(undefined, {
+    signatureType: options.signatureType ?? "ETPRO",
+    plugin: ({ api, siteId, timezone }) => new UnifiFilterPlugin({ client: api, siteId, timezone, ownership: options.ownership ?? memoryOwnership(), hosts: ["127.0.0.1"] }),
+  });
+
+describe("content filter plugin cases: UniFi plugin", () => {
+  for (const pluginCase of PLUGIN_CASES) {
+    it(`${pluginCase.id}: ${pluginCase.title}`, async () => {
+      const outcome = await runPluginCase(pluginCase, unifiFixture());
+      // The one skip, from the closed list: UniFi can't say which policy answered a lookup.
+      if (pluginCase.id === "P27") expect(outcome).toEqual({ id: "P27", status: "skipped", reason: SKIPS.explain.why });
+      else expect(outcome).toEqual({ id: pluginCase.id, status: "passed" });
+    });
+  }
+
+  it("passes the plan-limit case without CyberSecure too, reporting the tier", async () => {
+    expect(await runPluginCase(PLUGIN_CASES.find((item) => item.id === "P22")!, unifiFixture({ signatureType: "ET" }))).toEqual({ id: "P22", status: "passed" });
+  });
+});
+
+describe("content filter core cases: UniFi plugin and mock gateway", () => {
+  for (const coreCase of CORE_CASES) {
+    it(`${coreCase.id}: ${coreCase.title}`, () => coreCase.run(unifiFixture()));
+  }
+});
+
+describe("UniFi plugin ownership", () => {
+  it("deregisters an object whose create answer was lost and never adopted, and nothing else", async () => {
+    const fixture = unifiFixture();
+    const harness = new Harness(fixture);
+    const parent = await fixture.parentObject();
+    fixture.fail({ kind: "unreachable", method: "createContentPolicy", after: true });
+    await expect(harness.sync([entry(fixture.groups.kids, { picks: ["FAMILY"] })])).rejects.toThrow();
+    fixture.fail(null);
+    expect((await fixture.plugin.list()).length).toBe(2);
+    await fixture.plugin.deregister({ code: "deregister", serviceText: "FamilyFi: service switched off", changeId: "deregister" });
+    expect((await fixture.plugin.list()).map((object) => object.id)).toEqual([parent]);
+  });
+
+  it("records a refused create as having made nothing, and forgets an object already gone", async () => {
+    const ownership = memoryOwnership();
+    const fixture = unifiFixture({ ownership });
+    const harness = new Harness(fixture);
+    const [planned] = (await harness.plan([entry(fixture.groups.kids, { picks: [] , sites: { deny: ["blocked.example"] } })])).policies;
+    const tooLong = { ...planned!, body: { ...planned!.body, name: "x".repeat(65) } };
+    await expect(fixture.plugin.create(tooLong)).rejects.toBeInstanceOf(UnifiHttpError);
+    expect(await ownership.pending()).toEqual([]);
+    const created = await fixture.plugin.create(planned!);
+    await fixture.tamper(created.id, (body) => body);
+    await fixture.plugin.remove(created.id, { code: "sync", serviceText: "x", changeId: "1" });
+    // Removing it again finds it gone, which is what removing wanted.
+    await fixture.plugin.remove(created.id, { code: "sync", serviceText: "x", changeId: "2" });
+    expect(await ownership.owned()).toEqual([]);
+  });
+
+  it("deregisters an object it updated, and forgets one already gone from the gateway", async () => {
+    const ownership = memoryOwnership();
+    const fixture = unifiFixture({ ownership });
+    const harness = new Harness(fixture);
+    await harness.sync([entry(fixture.groups.kids, { picks: ["FAMILY"] }), entry(fixture.groups.teens, { picks: ["FAMILY"] })]);
+    const [gone] = [...harness.record.values()];
+    await ownership.claim(gone!, "content");
+    const site = "11111111-1111-4111-8111-111111111111";
+    await (fixture.plugin as UnifiFilterPlugin)["options"].client.deleteContentPolicy(site, gone!);
+    await fixture.plugin.deregister({ code: "deregister", serviceText: "off", changeId: "d" });
+    expect(await fixture.plugin.list()).toEqual([]);
+    expect(await ownership.owned()).toEqual([]);
+  });
+});
+
+describe("UniFi plugin catalog and tier", () => {
+  const SITE = "11111111-1111-4111-8111-111111111111";
+  const gateway = (signatureType: string | null) =>
+    new MockUnifiClient(
+      createMockUnifiState({
+        sites: [{ id: SITE, internalReference: "default", name: "Test" }],
+        contentCategories: ["FAMILY", "ADVERTISEMENT", "GAMBLING", "SOCIAL_NETWORKS", "MALWARE", "WORK_FROM_HOME"],
+        signatureType,
+      }),
+    );
+  const plugin = (signatureType: string | null, tier?: "unavailable" | "free" | "full", manageUrl?: string) =>
+    new UnifiFilterPlugin({ client: gateway(signatureType), siteId: SITE, timezone: "America/New_York", ownership: memoryOwnership(), hosts: ["127.0.0.1"], tier, manageUrl });
+
+  it("reads the tier from the gateway's IPS signature, unless the household overrides it", async () => {
+    expect([tierOfSignature("ETPRO"), tierOfSignature("ET"), tierOfSignature(null)]).toEqual(["full", "free", "unavailable"]);
+    expect(await plugin("ET", "full").tier()).toBe("full");
+    expect(await plugin("ETPRO").status()).toEqual({ kind: "ok" });
+    expect(await plugin("ET").status()).toMatchObject({ kind: "ok", limits: [{ kind: "tier", text: expect.stringContaining("CyberSecure") }] });
+    expect(await plugin(null).status()).toMatchObject({ kind: "ok", limits: [{ kind: "tier", text: expect.stringContaining("no content filter") }] });
+  });
+
+  it("offers the CyberSecure categories only on the full tier, in FamilyFi's names and groups", async () => {
+    const keys = async (tier: "unavailable" | "free" | "full") => (await plugin(null, tier).catalog()).filter((item) => !item.key.startsWith("slot:")).map((item) => item.key);
+    expect(await keys("free")).toEqual(["FAMILY", "ADVERTISEMENT", "sites.deny", "sites.allow"]);
+    expect(await keys("unavailable")).toEqual([]);
+    const full = await plugin(null, "full").catalog();
+    expect(full.find((item) => item.key === "FAMILY")).toEqual({ key: "FAMILY", area: "parental", name: "Adult content", sensitive: true });
+    expect(full.find((item) => item.key === "SOCIAL_NETWORKS")).toEqual({ key: "SOCIAL_NETWORKS", area: "more", name: "Social networks" });
+    expect(full.find((item) => item.key === "MALWARE")?.area).toBe("security");
+    expect(full.find((item) => item.key === "ADVERTISEMENT")?.area).toBe("privacy");
+    expect(full.find((item) => item.key === "WORK_FROM_HOME")).toEqual({ key: "WORK_FROM_HOME", area: "more", name: "Work from home" });
+    expect(full.find((item) => item.key === "sites.deny")?.requires).toMatchObject({ anyOf: ["FAMILY", "ADVERTISEMENT"], default: "FAMILY" });
+    expect(full.filter((item) => item.key.startsWith("slot:")).map((item) => item.name)).toEqual(["Video", "Social", "Gaming", "VPN", "Messaging"]);
+    expect(categoryName("GAMBLING")).toBe("Gambling");
+  });
+
+  it("lists the gateway's app categories and apps, and still answers when it can't read them", async () => {
+    const client = gateway("ETPRO");
+    client.listDpiCategories = async () => [{ id: 4, name: "Media streaming services" }];
+    client.listDpiApplications = async () => {
+      throw new Error("unreachable");
+    };
+    const items = await new UnifiFilterPlugin({ client, siteId: SITE, timezone: "UTC", ownership: memoryOwnership(), hosts: [] }).catalog();
+    expect(items.filter((item) => item.key.startsWith("dpi:") || item.key.startsWith("app:"))).toEqual([{ key: "dpi:4", area: "more", name: "Media streaming services" }]);
+  });
+
+  it("refuses apps in a content entry by name, links to the console only when it knows where, and plans nothing for an empty group", async () => {
+    const unifi = plugin("ETPRO", undefined, "https://192.0.2.1/network/default/settings/security");
+    await unifi.catalog();
+    const group = { id: "g", devices: [{ id: "d", mac: "02:00:00:00:00:01" }], networkIds: [] };
+    const { refused, policies } = unifi.plan([entry(group, { picks: ["FAMILY", "app:12"] }), entry({ id: "empty", devices: [], networkIds: [] }, { picks: ["FAMILY"] })]);
+    expect(refused).toEqual([expect.objectContaining({ pick: "app:12", code: "unsupported" })]);
+    expect(policies.map((policy) => [policy.kind, policy.key])).toEqual([[CONTENT_KIND, entry(group).key]]);
+    expect(unifi.manage("home")).toMatchObject({ url: "https://192.0.2.1/network/default/settings/security" });
+    expect(unifi.manage("object")).toBeNull();
+    expect(plugin("ETPRO").manage("home")).toBeNull();
+  });
+});
+
+describe("UniFi plugin firewall objects: FamilyFi's rules, one object per rule per group", () => {
+  const SITE = "11111111-1111-4111-8111-111111111111";
+  const device = (mac: string, groupId: string, zoneId = "zone-1") => ({ mac, assignment: AssignmentState.assigned, groupId, zoneId, inScope: true });
+  const topology: UnifiTopology = {
+    destinationZoneId: "ext",
+    zoneNames: { "zone-1": "Internal" },
+    groups: [
+      { id: "g1", kind: GroupKind.family },
+      { id: "g2", kind: GroupKind.family },
+    ],
+    devices: [device("02:00:00:00:00:01", "g1"), device("02:00:00:00:00:02", "g2")],
+    networks: [{ id: "net-1", name: "Main", zoneId: "zone-1" }],
+  };
+  const rule = (patch: Partial<PlanRule> = {}): PlanRule => ({
+    id: "r1",
+    name: "Video",
+    useGeneratedName: false,
+    kind: RuleKind.category,
+    scope: RuleScope.group,
+    groupIds: ["g1", "g2"],
+    networkIds: [],
+    targetIds: [4],
+    domains: [],
+    enabled: true,
+    paused: false,
+    system: false,
+    liftedGroupIds: [],
+    mode: RuleMode.always,
+    windows: [],
+    ...patch,
+  });
+  const reason = (ruleId: string) => ({ code: "sync" as const, serviceText: `FamilyFi rule ${ruleId}`, changeId: "c1" });
+  const make = (client = new MockUnifiClient(createMockUnifiState({ sites: [{ id: SITE, internalReference: "default", name: "Test" }] }))) =>
+    ({ client, plugin: new UnifiFilterPlugin({ client, siteId: SITE, timezone: "UTC", ownership: memoryOwnership(), hosts: [], topology }) });
+
+  it("plans one firewall policy per group with the group in its key, and a write for one group leaves the other's alone", async () => {
+    const { client, plugin } = make();
+    const plan = plugin.plan(ruleEntries([rule()], reason));
+    expect(plan.policies.map((policy) => [policy.kind, policy.key, policy.entryKeys])).toEqual([
+      [FIREWALL_KIND, plannedRuleKey("r1", "always", "zone-1", "g1"), ["rule:r1|g1"]],
+      [FIREWALL_KIND, plannedRuleKey("r1", "always", "zone-1", "g2"), ["rule:r1|g2"]],
+    ]);
+    const [one, two] = await Promise.all(plan.policies.map((policy) => plugin.create(policy)));
+    const before = await client.getPolicy(SITE, two!.id);
+    const lifted = plugin.plan(ruleEntries([rule({ liftedGroupIds: ["g1"] })], reason));
+    expect(lifted.policies.map((policy) => policy.body.enabled)).toEqual([false, true]);
+    await plugin.update(one!.id, lifted.policies[0]!);
+    expect((await client.getPolicy(SITE, one!.id)).enabled).toBe(false);
+    expect(await client.getPolicy(SITE, two!.id)).toEqual(before);
+    expect((await plugin.list()).map((object) => object.kind)).toEqual([FIREWALL_KIND, FIREWALL_KIND]);
+    await plugin.remove(one!.id, reason("r1"));
+    expect((await plugin.list()).map((object) => object.id)).toEqual([two!.id]);
+  });
+
+  it("plans a whole-network rule as one object for its networks, an off rule switched off, and needs the topology", () => {
+    const { plugin } = make();
+    const [network] = plugin.plan(ruleEntries([rule({ scope: RuleScope.network, groupIds: [], networkIds: ["net-1"] })], reason)).policies;
+    expect(network).toMatchObject({ key: plannedRuleKey("r1", "always", "zone-1", NETWORK_GROUP_KEY), record: { groupKey: NETWORK_GROUP_KEY, objectKind: "firewall" } });
+    const entries = ruleEntries([rule({ enabled: false })], reason);
+    expect(entries.map((item) => item.state)).toEqual(["off", "off"]);
+    expect(plugin.plan(entries).policies.every((policy) => policy.body.enabled === false)).toBe(true);
+    const bare = new UnifiFilterPlugin({ client: make().client, siteId: SITE, timezone: "UTC", ownership: memoryOwnership(), hosts: [] });
+    expect(() => bare.plan(entries)).toThrow(/topology/);
+    expect(bare.plan([])).toMatchObject({ policies: [], refused: [] });
+  });
+});

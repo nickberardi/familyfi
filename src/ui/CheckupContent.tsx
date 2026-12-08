@@ -21,7 +21,8 @@ import {
 import type { IconName } from "@/lib/icons";
 import { ruleHref, ruleToggleLabels } from "@/lib/rule-list";
 import type { Rule } from "@/lib/rules";
-import type { Group } from "@/lib/types";
+import type { ContentFilterTier, Group } from "@/lib/types";
+import { contentFilterTierLabel } from "@/lib/settings-copy";
 
 import { Alert } from "./Alert";
 import { ExternalLink } from "./ExternalLink";
@@ -114,8 +115,11 @@ export function NetworkCheckupCard({
   onDismiss,
   onRemovePolicies,
   onPutBack,
+  contentFilterTier = null,
 }: {
   checkup: CheckupState | null;
+  /** The gateway's content-filter tier, shown under the heading once a sync has read it. */
+  contentFilterTier?: ContentFilterTier | null;
   checking?: boolean;
   disabled?: boolean;
   now?: Date;
@@ -142,6 +146,11 @@ export function NetworkCheckupCard({
           <Button kind="secondary" size="md" label={checking ? COPY.network.checking : COPY.network.checkNow} onPress={onCheckNow} disabled={disabled || checking} testID="checkup-run" />
         }
       />
+      {contentFilterTier ? (
+        <Text style={[body, styles.tier, { color: ui.color("ink-2") }]} testID="checkup-content-filter">
+          {`${COPY.network.contentFilter} ${contentFilterTierLabel(contentFilterTier)}`}
+        </Text>
+      ) : null}
       {checkup?.error ? (
         <View style={styles.error}>
           <Alert tone="danger" role="alert" testID="checkup-error">
@@ -509,6 +518,7 @@ const styles = StyleSheet.create({
   error: { marginHorizontal: 16, marginBottom: 12 },
   fold: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1 },
   passedList: { gap: 4, paddingHorizontal: 16, paddingBottom: 12 },
+  tier: { paddingHorizontal: 16, paddingBottom: 12 },
   readOnly: { paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1 },
   policies: { marginTop: 10, borderRadius: 9, borderWidth: 1, overflow: "hidden" },
   policy: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
