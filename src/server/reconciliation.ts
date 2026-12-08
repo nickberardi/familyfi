@@ -25,12 +25,13 @@ import { readGatewayTier } from "./unifi/content-filter-tier";
 import { recordQuarantineObservation } from "./quarantine";
 import { checkupAfterSync, recordDriftFindings, recordUpdateFinding } from "./checkup";
 import { recordNewDevices, recordSyncOutcome } from "./alerts/producers";
+import { protectionLost, recordProtection } from "./protection";
 import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { planPolicies, plannedKey } from "./unifi/plan";
 import { plannedRuleKey } from "./unifi/plan-rules";
 import { queueWrites, BATCH_MS } from "./filters/queue";
 import { normalised, serviceReason } from "./filters/translate";
-import { databaseOwnership, ruleEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
+import { databaseOwnership, memoryOwnership, ruleEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
 import { lockDnsExemptionsOf, lockDnsOpenDns } from "./unifi/lock-dns";
 import type { UnifiClient } from "./unifi/client";
 import type { ContentPolicy, FirewallPolicy, FirewallPolicyWrite } from "./unifi/types";
@@ -569,6 +570,8 @@ async function tick(owner: string): Promise<boolean> {
         categoryWebsites: await categoryWebsites(),
       },
     });
+    // Whether the gateway's filter sees each group's lookups; a group it could not look at is unknown.
+    await recordProtection(plugin, groups, devices);
     const rulePlan = plugin.plan(
       ruleEntries(
         rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
@@ -748,7 +751,8 @@ async function tick(owner: string): Promise<boolean> {
       where: { id: currentHouseholdId() },
       data: { connectionStatus: "error", connectionError: message },
     });
-    await recordSyncOutcome(false, now);
+    // Read only: the service's own status says why, for the alert that names the unprotected groups.
+    await recordSyncOutcome(false, now, await protectionLost(outagePlugin(household, household.unifiSiteId)).catch(() => undefined));
     await prisma().changeResult.updateMany({
       where: { status: ChangeStatus.pending, requestedRevision: { lte: revision } },
       data: { status: ChangeStatus.failed, error: message, syncRunId: run.id },
@@ -1145,6 +1149,15 @@ async function contentOnRecord(identity: string, siteId: string): Promise<boolea
     prisma().policyOperation.count({ where: { ...scope, objectKind: "content", status: { in: ["pending", "applied"] } } }),
   ]);
   return rows + operations > 0;
+}
+
+/** A plugin that only reports the service's status after a failed pass; null when no client can be made. */
+function outagePlugin(household: Household, siteId: string): UnifiFilterPlugin | null {
+  try {
+    return new UnifiFilterPlugin({ client: syncClient(household), siteId, timezone: household.timezone, ownership: memoryOwnership(), hosts: gatewayHosts(household), tier: household.contentFilterTier });
+  } catch {
+    return null;
+  }
 }
 
 /** The host the plugin reaches: the gateway's own address, or UniFi's cloud with a console ID. */

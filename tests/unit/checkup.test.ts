@@ -41,6 +41,7 @@ const network = (over: Partial<CheckupNetwork> & Pick<CheckupNetwork, "id" | "na
   managed: true,
   mdnsForwardingEnabled: true,
   dnsServers: [],
+  dnsOnNetwork: [],
   clientCount: 0,
   ...over,
 });
@@ -299,6 +300,19 @@ describe("network checkup", () => {
   it("notes a managed network handing out its own DNS, keyed by network", () => {
     const run = runChecks(inputs({ networks: [network({ id: LAN, name: "LAN", dnsServers: ["192.0.2.53"] }), network({ id: IOT, name: "IoT", managed: false, dnsServers: ["192.0.2.54"] })] }));
     expect(found(run, "dns_override").map((finding) => [finding.key, finding.subject])).toEqual([["dns_override:lan", "192.0.2.53"]]);
+  });
+
+  it("names the DNS server on the network itself, which the gateway's filter can't see, and what to change", () => {
+    const run = runChecks(inputs({ networks: [network({ id: LAN, name: "LAN", dnsServers: ["198.51.100.53", "192.0.2.53"], dnsOnNetwork: ["192.0.2.53"] }), network({ id: IOT, name: "IoT", dnsServers: ["198.51.100.53"] })] }));
+    const [iotFinding, lanFinding] = found(run, "dns_override");
+    expect(iotFinding?.details.networks).toEqual([{ id: IOT, name: "IoT", dnsServers: ["198.51.100.53"] }]);
+    expect(lanFinding?.details.networks).toEqual([{ id: LAN, name: "LAN", dnsServers: ["198.51.100.53", "192.0.2.53"], sameNetwork: ["192.0.2.53"] }]);
+    expect(checkupCopy(lanFinding!)).toMatchObject({
+      title: "Filtering can’t see lookups on LAN",
+      fix: ["UniFi Network → Settings → Networks → LAN → DHCP DNS Server → Auto.", "Or keep 192.0.2.53 and move it to a different network, so lookups cross your gateway."],
+    });
+    expect(checkupCopy({ check: "dns_override", details: { networks: [{ id: LAN, name: "LAN", sameNetwork: ["192.0.2.53", "192.0.2.54"] }] } }).fix[1]).toMatch(/move them/);
+    expect(checkupCopy(iotFinding!).title).toBe("The IoT network uses its own DNS server");
   });
 
   it("notes Things' Wi-Fi without 2.4 GHz or on WPA3 only", () => {

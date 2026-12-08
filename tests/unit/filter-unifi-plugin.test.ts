@@ -24,6 +24,8 @@ import {
 import { NETWORK_GROUP_KEY, plannedRuleKey, type PlanRule } from "@/server/unifi/plan-rules";
 import { UnifiHttpError } from "@/server/unifi/errors";
 import { createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
+import type { GroupRef } from "@/server/filters/plugin";
+import type { UnifiClient } from "@/server/unifi/client";
 
 const unifiFixture = (options: { signatureType?: string; ownership?: UnifiOwnership } = {}) =>
   createMockPluginFixture(undefined, {
@@ -244,5 +246,84 @@ describe("UniFi plugin firewall objects: FamilyFi's rules, one object per rule p
     const bare = new UnifiFilterPlugin({ client: make().client, siteId: SITE, timezone: "UTC", ownership: memoryOwnership(), hosts: [] });
     expect(() => bare.plan(entries)).toThrow(/topology/);
     expect(bare.plan([])).toMatchObject({ policies: [], refused: [] });
+  });
+});
+
+describe("UniFi plugin: observe, against the mock gateway's DNS settings", () => {
+  const HOME = "22222222-2222-4222-8222-2222222222f0";
+  const setup = () => {
+    let gateway: MockUnifiClient | undefined;
+    let api: UnifiClient | undefined;
+    const fixture = createMockPluginFixture(undefined, {
+      signatureType: "ETPRO",
+      plugin: (deps) => {
+        gateway = deps.gateway;
+        api = deps.api;
+        return new UnifiFilterPlugin({ client: deps.api, siteId: deps.siteId, timezone: deps.timezone, ownership: memoryOwnership(), hosts: ["127.0.0.1"] });
+      },
+    });
+    const home = gateway!.state.networks.find((network) => network.id === HOME)!;
+    const dhcp = (dhcpConfiguration: { mode: string; dnsServerIpAddressesOverride?: string[] | null } | null) => (home.ipv4Configuration!.dhcpConfiguration = dhcpConfiguration);
+    // A fresh plugin over the same gateway: the plugin reads the gateway once, as one sync pass does.
+    const observe = (group: GroupRef) => new UnifiFilterPlugin({ client: gateway!, siteId: SITE_ID, timezone: fixture.timezone, ownership: memoryOwnership(), hosts: [] }).observe(group);
+    apis.set(fixture, api!);
+    return { fixture, gateway: gateway!, dhcp, observe };
+  };
+  const SITE_ID = "11111111-1111-4111-8111-111111111111";
+  /** The fixture's faulty client, which `fail` acts on. */
+  const apis = new WeakMap<object, UnifiClient>();
+  const fixtureApi = (fixture: object) => apis.get(fixture)!;
+
+  it("is observed when the network hands out the gateway, or a server lookups reach across it", async () => {
+    const { fixture, dhcp, observe } = setup();
+    expect(await observe(fixture.groups.kids)).toBe("observed");
+    dhcp({ mode: "SERVER", dnsServerIpAddressesOverride: ["192.0.2.1"] });
+    expect(await observe(fixture.groups.kids)).toBe("observed");
+    dhcp({ mode: "SERVER", dnsServerIpAddressesOverride: ["198.51.100.53", "203.0.113.53"] });
+    expect(await observe(fixture.groups.kids)).toBe("observed");
+    expect(await observe(fixture.groups.network)).toBe("observed");
+  });
+
+  it("is not observed when the network hands out a DNS server on itself, or the gateway doesn't see a device", async () => {
+    const { fixture, dhcp, observe } = setup();
+    dhcp({ mode: "SERVER", dnsServerIpAddressesOverride: ["203.0.113.53", "192.0.2.53"] });
+    expect(await observe(fixture.groups.kids)).toBe("not_observed");
+    expect(await observe(fixture.groups.teens)).toBe("not_observed");
+    expect(await observe(fixture.groups.network)).toBe("observed");
+    expect(await observe({ id: "g", devices: [fixture.unknownDevice], networkIds: [] })).toBe("not_observed");
+  });
+
+  it("is unknown, never observed, when the gateway can't be read or doesn't say", async () => {
+    const { fixture, gateway, dhcp, observe } = setup();
+    const { kids } = fixture.groups;
+    fixture.fail({ kind: "unreachable", times: 100 });
+    expect(await fixture.plugin.observe(kids)).toBe("unknown");
+    fixture.fail(null);
+    // A failed read is tried again; a good one is kept for the plugin's pass.
+    expect(await fixture.plugin.observe(kids)).toBe("observed");
+    const reads = gateway.calls.length;
+    expect(await fixture.plugin.observe(fixture.groups.teens)).toBe("observed");
+    expect(gateway.calls.length).toBe(reads);
+    // The network's own details unread.
+    fixture.fail({ kind: "unreachable", method: "getNetwork", times: 100 });
+    const unread = new UnifiFilterPlugin({ client: fixtureApi(fixture), siteId: SITE_ID, timezone: "UTC", ownership: memoryOwnership(), hosts: [] });
+    expect(await unread.observe(kids)).toBe("unknown");
+    fixture.fail(null);
+    // DHCP not served by the gateway, or not said.
+    dhcp(null);
+    expect(await observe(kids)).toBe("unknown");
+    dhcp({ mode: "RELAY" });
+    expect(await observe(kids)).toBe("unknown");
+    dhcp({ mode: "SERVER" });
+    expect(await observe(kids)).toBe("observed");
+    // A device the gateway sees on no network it knows, a network it doesn't have, and a group with nothing in it.
+    gateway.state.clients = gateway.state.clients.map((client) => ({ ...client, ipAddress: undefined }));
+    expect(await observe(kids)).toBe("unknown");
+    expect(await observe({ id: "g", devices: [], networkIds: ["missing"] })).toBe("unknown");
+    expect(await observe({ id: "g", devices: [], networkIds: [] })).toBe("unknown");
+  });
+
+  it("resists other DNS servers only", () => {
+    expect(setup().fixture.plugin.capabilities.resists).toEqual(["other_dns"]);
   });
 });

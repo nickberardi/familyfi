@@ -14,6 +14,11 @@ describe("alert copy", () => {
 
   it("says when sync is in trouble and when it is back", () => {
     expect(alertText("sync.down", {})?.body).toBe("Your rules may not apply until FamilyFi reaches it again.");
+    expect(alertText("sync.down", { r: "not_authorised" })).toEqual({ title: "Your gateway refused FamilyFi", body: "Sign in to your gateway again in FamilyFi Settings." });
+    expect(alertText("sync.down", { r: "unreachable", g: ["Sam", "Cassie"] })).toEqual({ title: "Can't reach your gateway", body: "FamilyFi can't check or change filtering for Sam and Cassie." });
+    expect(alertText("sync.down", { g: ["Sam", " ", 3], m: 1 })?.body).toBe("FamilyFi can't check or change filtering for Sam and 1 more.");
+    // Data a reader cannot use falls back to the plain alert.
+    expect(alertText("sync.down", { g: "Sam", m: -1 })?.body).toBe("Your rules may not apply until FamilyFi reaches it again.");
     expect(alertText("sync.up", {})?.body).toBe("FamilyFi can reach your gateway again.");
   });
 
