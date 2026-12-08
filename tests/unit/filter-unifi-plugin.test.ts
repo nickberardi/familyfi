@@ -88,6 +88,9 @@ describe("UniFi plugin ownership", () => {
     await harness.sync([entry(fixture.groups.kids, { picks: ["FAMILY"] }), entry(fixture.groups.teens, { picks: ["FAMILY"] })]);
     const [gone] = [...harness.record.values()];
     await ownership.claim(gone!, "content");
+    // Claiming an object it never made records it as its own.
+    await ownership.claim("adopted-elsewhere", "content");
+    expect(await ownership.owned()).toContainEqual({ id: "adopted-elsewhere", kind: "content" });
     const site = "11111111-1111-4111-8111-111111111111";
     await (fixture.plugin as UnifiFilterPlugin)["options"].client.deleteContentPolicy(site, gone!);
     await fixture.plugin.deregister({ code: "deregister", serviceText: "off", changeId: "d" });
@@ -140,6 +143,28 @@ describe("UniFi plugin catalog and tier", () => {
     };
     const items = await new UnifiFilterPlugin({ client, siteId: SITE, timezone: "UTC", ownership: memoryOwnership(), hosts: [] }).catalog();
     expect(items.filter((item) => item.key.startsWith("dpi:") || item.key.startsWith("app:"))).toEqual([{ key: "dpi:4", area: "more", name: "Media streaming services" }]);
+  });
+
+  it("lists the gateway's apps when it can't read its app categories", async () => {
+    const client = gateway("ETPRO");
+    client.listDpiCategories = async () => {
+      throw new Error("unreachable");
+    };
+    client.listDpiApplications = async () => [{ id: 12, name: "Example app" }];
+    const items = await new UnifiFilterPlugin({ client, siteId: SITE, timezone: "UTC", ownership: memoryOwnership(), hosts: [] }).catalog();
+    expect(items.filter((item) => item.key.startsWith("dpi:") || item.key.startsWith("app:"))).toEqual([{ key: "app:12", area: "more", name: "Example app" }]);
+  });
+
+  it("plans a window on some days as a weekly schedule, and refuses one in another time zone", async () => {
+    const unifi = plugin("ETPRO");
+    await unifi.catalog();
+    const group = { id: "g", devices: [{ id: "d", mac: "02:00:00:00:00:01" }], networkIds: [] };
+    const weekdays = { kind: "window" as const, days: [5, 1, 1], start: "18:00", end: "20:00", timezone: "America/New_York" };
+    const { policies } = unifi.plan([entry(group, { picks: ["FAMILY"], window: "evening", schedule: weekdays })]);
+    expect((policies[0]!.body as { schedule: unknown }).schedule).toEqual({ mode: "EVERY_WEEK", repeat_on_days: ["mon", "fri"], time_all_day: false, time_range_start: "18:00", time_range_end: "20:00" });
+    const elsewhere = unifi.plan([entry(group, { picks: ["FAMILY"], window: "evening", schedule: { ...weekdays, timezone: "Europe/London" } })]);
+    expect(elsewhere.policies).toEqual([]);
+    expect(elsewhere.refused).toEqual([expect.objectContaining({ code: "unsupported", text: expect.stringContaining("Europe/London") })]);
   });
 
   it("refuses apps in a content entry by name, links to the console only when it knows where, and plans nothing for an empty group", async () => {

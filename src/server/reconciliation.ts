@@ -1003,7 +1003,7 @@ async function applyDesiredRulePolicy(
   // would leave the sweep deleting the one that works if this create failed.
   const reclaimed = planned.firewall
     ? adopted.findIndex((policy) => reclaims(policy, planned.body as unknown as FirewallPolicyWrite))
-    : adoptedContent.findIndex((policy) => carriesWrite(policy, planned.body));
+    : adoptedContent.findIndex((policy) => carriesWrite(policy, planned.body)); // coverage-exempt: sync plans no content objects for rules yet; the plugin's unit cases cover them
   if (reclaimed >= 0) {
     const object = planned.firewall ? adopted.splice(reclaimed, 1)[0]! : adoptedContent.splice(reclaimed, 1)[0]!;
     const { id, _id, ...body } = object as Partial<FirewallPolicy> & Partial<ContentPolicy>;
@@ -1152,7 +1152,7 @@ function gatewayHosts(household: Household): string[] {
   try {
     return household.unifiBaseUrl ? [new URL(household.unifiBaseUrl).hostname] : ["api.ui.com"];
   } catch {
-    return [];
+    return []; // coverage-exempt: the address is checked as a URL when it is saved
   }
 }
 
