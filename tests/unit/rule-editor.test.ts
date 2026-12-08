@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
 import {
+  addSite,
+  editorKinds,
+  loadFilterOffer,
+  removeSite,
+  RULE_KINDS,
+  togglePick,
+  V1_RULE_KINDS,
+  withRequirements,
   RULE_EDITOR_COPY,
   categoryWithWebsitesNote,
   DEFAULT_WINDOW,
@@ -55,6 +63,10 @@ const saved = (over: Partial<Rule> = {}) =>
 
 const named = (draft: EditorDraft, over: Partial<EditorDraft> = {}): EditorDraft => ({ ...draft, name: "Bedtime", groupIds: ["g1"], ...over });
 
+
+/** A draft of a v1 rule kind, as a saved v1 rule opens: the editor never starts one. */
+const v1 = (kind: "category" | "app" | "domain") => ({ ...blankDraft({ kind: "filter" }), kind });
+
 describe("starting a rule", () => {
   it("reads a link's query, ignoring an unknown kind or a target that is not a number", () => {
     expect(ruleEditorParams({})).toEqual({ kind: "internet" });
@@ -77,9 +89,11 @@ describe("starting a rule", () => {
   });
 
   it("fills a category's target and a Websites rule's domains, normalised and without repeats", () => {
-    expect(blankDraft({ kind: "category", target: 7 }).targetIds).toEqual([7]);
-    expect(blankDraft({ kind: "app", target: 7 }).targetIds).toEqual([]);
-    expect(blankDraft({ kind: "domain", domains: "https://A.com/x,a.com,not a domain,b.org" }).domains).toEqual(["a.com", "b.org"]);
+    // A link's category or website starts a new rule, which is always a filter rule (v2).
+    expect(blankDraft({ kind: "category", target: 7 })).toMatchObject({ kind: "filter", picks: ["dpi:7"], targetIds: [] });
+    expect(blankDraft({ kind: "category", target: 4 }).picks).toEqual(["slot:video"]);
+    expect(blankDraft({ kind: "app", target: 7 }).picks).toEqual([]);
+    expect(blankDraft({ kind: "domain", domains: "https://A.com/x,a.com,not a domain,b.org" }).sitesDeny).toEqual(["a.com", "b.org"]);
     expect(blankDraft({ kind: "domain", name: "x".repeat(80) }).name).toHaveLength(60);
   });
 
@@ -158,21 +172,24 @@ describe("checking a draft before it saves", () => {
     expect(validateRuleDraft(internet)).toBe("Give the rule a name.");
     expect(validateRuleDraft({ ...internet, name: "x" })).toBe("Pick at least one person or thing it applies to.");
     expect(validateRuleDraft({ ...internet, name: "x", scope: "network" })).toBe("Pick at least one network.");
-    expect(validateRuleDraft(named(blankDraft({ kind: "domain" })))).toBe("Add at least one website.");
-    expect(validateRuleDraft(named(blankDraft({ kind: "app" })))).toBe("Pick at least one app.");
-    expect(validateRuleDraft(named(blankDraft({ kind: "category" })))).toBe("Pick at least one category.");
+    expect(validateRuleDraft(named(blankDraft({ kind: "domain" })))).toBe("Pick at least one thing to block.");
+    expect(validateRuleDraft(named(blankDraft({ kind: "filter" }), { sitesAllow: ["a.com"] }))).toBe("Pick at least one thing to block.");
+    expect(validateRuleDraft(named(blankDraft({ kind: "filter" }), { sitesDeny: ["a.com"] }))).toBeNull();
+    expect(validateRuleDraft(named(v1("domain")))).toBe("Add at least one website.");
+    expect(validateRuleDraft(named(v1("app")))).toBe("Pick at least one app.");
+    expect(validateRuleDraft(named(v1("category")))).toBe("Pick at least one category.");
     const window = internet.windows[0]!;
     expect(validateRuleDraft(named(internet, { windows: [{ ...window, removed: true }] }))).toBe("Add at least one window.");
     expect(validateRuleDraft(named(internet, { windows: [{ ...window, days: [] }] }))).toBe("Each window needs at least one day.");
     expect(validateRuleDraft(named(internet, { windows: [{ ...window, end: window.start }] }))).toBe("A window cannot start and end at the same time.");
     expect(validateRuleDraft(named(internet))).toBeNull();
-    expect(validateRuleDraft(named(blankDraft({ kind: "app" }), { targetIds: [3] }))).toBeNull();
+    expect(validateRuleDraft(named(v1("app"), { targetIds: [3] }))).toBeNull();
   });
 });
 
 describe("saving a draft", () => {
   it("creates a rule with its kind and scope, sending only what that kind uses", () => {
-    expect(ruleSaveBody(named(blankDraft({ kind: "app" }), { name: " Bedtime ", targetIds: [3] }), null)).toEqual({
+    expect(ruleSaveBody(named(v1("app"), { name: " Bedtime ", targetIds: [3] }), null)).toEqual({
       name: "Bedtime",
       useGeneratedName: false,
       groupIds: ["g1"],
@@ -239,7 +256,8 @@ describe("what the editor shows", () => {
     expect(ruleEditorState(fromRule(rule), rule)).toMatchObject({ title: "School nights", dirty: false });
     expect(ruleEditorState({ ...fromRule(rule), name: " " }, rule).title).toBe("School nights");
     expect(ruleEditorState(addWindow(fromRule(rule)), rule)).toMatchObject({ summary: "All internet · 2 windows", dirty: true });
-    expect(ruleEditorState(changeMode(blankDraft({ kind: "app" }), "always"), null).summary).toBe("Apps · always");
+    expect(ruleEditorState(changeMode(v1("app"), "always"), null).summary).toBe("Apps · always");
+    expect(ruleEditorState(blankDraft({ kind: "filter" }), null).summary).toBe("Filter · always");
   });
 
   it("reports overlapping windows only while scheduled", () => {
@@ -303,5 +321,52 @@ describe("websites entries from the domains switched on to Block on Categories",
     expect(names[1]!.endsWith("… (websites)")).toBe(true);
     expect(names[1]!.length).toBeLessThanOrEqual(100);
     expect(names[0]).not.toBe(names[1]);
+  });
+});
+
+describe("a filter rule (v2)", () => {
+  const catalog = [
+    { key: "FAMILY", area: "parental" as const, name: "Basic filtering" },
+    { key: "ADULT", area: "parental" as const, name: "Adult", requires: { anyOf: ["FAMILY"], default: "FAMILY", why: "Needs basic filtering." } },
+    { key: "sites.deny", area: "websites" as const, name: "Always block", requires: { anyOf: ["FAMILY"], default: "FAMILY", why: "Needs basic filtering." } },
+  ];
+  const draft = () => blankDraft({ kind: "filter" });
+
+  it("opens a saved v1 rule in the old editor and anything else in the new one", () => {
+    expect(editorKinds({ kind: "app" }, { id: "r1" })).toBe(V1_RULE_KINDS);
+    expect(editorKinds({ kind: "filter" }, { id: "r1" })).toBe(RULE_KINDS);
+    expect(editorKinds({ kind: "internet" }, null)).toBe(RULE_KINDS);
+  });
+
+  it("turns on what a pick needs, and drops the mark when the pick goes", () => {
+    const on = togglePick(draft(), "ADULT", catalog);
+    expect(on).toMatchObject({ picks: ["ADULT", "FAMILY"], addedFor: { FAMILY: "Adult" } });
+    expect(togglePick(on, "FAMILY", catalog)).toMatchObject({ picks: ["ADULT"], addedFor: {} });
+    expect(withRequirements(on, catalog)).toBe(on);
+  });
+
+  it("adds a website to one list only, says why it turned basic filtering on, and refuses what is no domain", () => {
+    const denied = addSite(draft(), "deny", "https://A.com/x", catalog).draft;
+    expect(denied).toMatchObject({ sitesDeny: ["a.com"], picks: ["FAMILY"], addedFor: { FAMILY: "Websites" } });
+    // A website on a rule says nothing about why a later pick needed something.
+    expect(togglePick(removeSite(togglePick(denied, "FAMILY", catalog), "deny", "a.com"), "ADULT", catalog).addedFor).toEqual({ FAMILY: "Adult" });
+    expect(addSite(denied, "deny", "a.com", catalog).draft).toBe(denied);
+    const allowed = addSite(denied, "allow", "a.com", catalog).draft;
+    expect(allowed).toMatchObject({ sitesDeny: [], sitesAllow: ["a.com"] });
+    expect(removeSite(allowed, "allow", "a.com").sitesAllow).toEqual([]);
+    expect(addSite(draft(), "deny", " not a domain ", catalog).error).toBe("“not a domain” is not a website domain.");
+  });
+
+  it("loads the filter's catalog, or nothing when it can't", async () => {
+    expect(await loadFilterOffer((async () => ({ catalog, filterSchedules: false })) as never)).toEqual({ catalog, schedules: false });
+    expect(await loadFilterOffer((async () => ({ catalog })) as never)).toEqual({ catalog, schedules: true });
+    expect(await loadFilterOffer((async () => ({ catalog: null })) as never)).toBeNull();
+    expect(await loadFilterOffer((async () => { throw new Error("offline"); }) as never)).toBeNull();
+  });
+
+  it("saves picks and websites, never a v1 rule's fields", () => {
+    const body = ruleSaveBody(named(addSite(draft(), "deny", "a.com", catalog).draft), null);
+    expect(body).toMatchObject({ kind: "filter", picks: ["FAMILY"], sitesDeny: ["a.com"], sitesAllow: [] });
+    expect(body).not.toHaveProperty("addedFor");
   });
 });

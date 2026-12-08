@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
 import { POST as login } from "@/app/api/v1/auth/login/route";
-import { POST as createRuleRoute } from "@/app/api/v1/rules/route";
+import { GET as listRulesRoute, POST as createRuleRoute } from "@/app/api/v1/rules/route";
 import { DELETE as deleteRuleRoute, GET as getRuleRoute, PATCH as patchRuleRoute } from "@/app/api/v1/rules/[id]/route";
 import { prisma } from "@/server/db";
 import { updateUpstreamCategory } from "@/server/upstream/categories";
@@ -410,6 +410,41 @@ describe("household rules", () => {
       domainFilter: { type: "DOMAINS", domains: ["tiktokcdn.com", "www.tiktok.com"] },
     });
     expect(policy?.schedule).toBeFalsy();
+  });
+
+  it("saves a filter rule (v2) from catalog picks and websites, and plans its category, content and website parts", async () => {
+    const emma = await child();
+    const refusals: [object, string][] = [
+      [{ name: "Empty", kind: "filter", groupIds: [emma.id], mode: "always" }, "invalid_picks"],
+      [{ name: "Allow only", kind: "filter", groupIds: [emma.id], mode: "always", sitesAllow: ["a.com"] }, "invalid_picks"],
+      [{ name: "Both", kind: "filter", groupIds: [emma.id], mode: "always", sitesDeny: ["a.com"], sitesAllow: ["a.com"] }, "invalid_domains"],
+    ];
+    for (const [body, code] of refusals) {
+      const response = await postRule(body);
+      expect([response.status, ((await response.json()) as { error: { code: string } }).error.code]).toEqual([400, code]);
+    }
+    const created = await postRule({ name: "Evenings", kind: "filter", groupIds: [emma.id], mode: "always", picks: ["slot:video", "FAMILY", "FAMILY"], sitesDeny: ["https://Games.example/x"], sitesAllow: ["school.example"] });
+    expect(created.status).toBe(201);
+    const rule = ((await created.json()) as { rule: PublicRule & { version: number; picks: string[]; sitesDeny: string[]; sitesAllow: string[] } }).rule;
+    expect(rule).toMatchObject({ kind: "filter", version: 2, picks: ["slot:video", "FAMILY"], sitesDeny: ["games.example"], sitesAllow: ["school.example"] });
+    expect(rule).not.toHaveProperty("targetIds");
+
+    const patched = await patch(rule.id, { targetIds: [4] });
+    expect(patched.status).toBe(400);
+
+    await runReconcileOnce();
+    const firewall = policiesNamed(client, "FamilyFi Evenings");
+    expect(firewall.map((policy) => policy.destination.trafficFilter?.type).sort()).toEqual(["APPLICATION_CATEGORY", "DOMAIN"]);
+    const content = client.state.contentPolicies.filter((policy) => policy.name.startsWith("Evenings"));
+    expect(content.map((policy) => [policy.categories, policy.allow_list])).toEqual([[["FAMILY"], ["school.example"]]]);
+
+    const listed = (await listRulesRoute(request("/api/v1/rules?catalog=true", { auth: await signedIn() }))) as Response;
+    const body = (await listed.json()) as { rules: { kind: string; version: number }[]; catalog: { key: string }[] | null; filterSchedules: boolean };
+    expect(body.rules.find((item) => item.kind === "filter")?.version).toBe(2);
+    expect(body.rules.filter((item) => item.kind !== "filter").every((item) => item.version === 1)).toBe(true);
+    expect(body.filterSchedules).toBe(true);
+    expect(body.catalog?.some((item) => item.key === "sites.deny")).toBe(true);
+    expect(body.catalog?.some((item) => item.key.startsWith("dpi:") || item.key.startsWith("app:"))).toBe(false);
   });
 
   it("rejects rules that are not complete", async () => {

@@ -3,6 +3,9 @@
  * what it sends, and its copy. A draft keeps a removed window until it is saved, so the window can
  * come back.
  */
+import type { ApiRequest } from "./api-client";
+import { categoryPick, meetRequirements,
+  unmetRequirements, ruleParts, type FilterCatalogItem } from "./filter-rules";
 import type { HouseholdStore } from "./household-store";
 import { rulePolicyNames, withWebsitesPolicyNames } from "./policy-names";
 import { overlapNotices, ruleWritePlan, type RuleDraft, type RuleWrite } from "./rule-writes";
@@ -11,18 +14,34 @@ import type { Group } from "./types";
 
 export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
+/** What a new rule can block: all internet, or a filter (a v2 rule). */
 export const RULE_KINDS: readonly { value: RuleKind; label: string }[] = [
+  { value: "internet", label: "All internet" },
+  { value: "filter", label: "Filter" },
+];
+
+/** The kinds a saved v1 rule shows, as the editor always has: it keeps its own. */
+export const V1_RULE_KINDS: readonly { value: RuleKind; label: string }[] = [
   { value: "internet", label: "All internet" },
   { value: "category", label: "Categories" },
   { value: "app", label: "Apps" },
   { value: "domain", label: "Websites" },
 ];
 
+/** The kinds the editor's What it blocks offers: a saved v1 category, app or website rule keeps the v1 editor. */
+export function editorKinds(draft: Pick<EditorDraft, "kind">, saved: Pick<Rule, "id"> | null): readonly { value: RuleKind; label: string }[] {
+  return saved && draft.kind !== "internet" && draft.kind !== "filter" ? V1_RULE_KINDS : RULE_KINDS;
+}
+
+/** A link's deprecated kinds still open the editor, on a filter rule. */
+const LINK_KINDS: readonly RuleKind[] = ["internet", "filter", "category", "app", "domain"];
+
 export const KIND_NOTE: Record<RuleKind, string> = {
   internet: "Every site and app on every device in the chosen groups.",
   category: "Only this category. Everything else stays on.",
   app: "Only these apps, matched by the gateway’s app detection. Everything else stays on.",
   domain: "Only these websites and their subdomains. Everything else stays on.",
+  filter: "Pick what to block in the sections below. Everything you don’t pick stays on.",
 };
 
 /** What it blocks, for a category rule whose categories have websites to block too. */
@@ -46,7 +65,12 @@ export const NEW_WINDOW: RuleWindow = { name: "", days: [1, 2, 3, 4, 5], start: 
 
 /** A window being edited: `key` tells rows apart before a new window has an id. */
 export type EditWindow = RuleWindow & { key: string; removed?: boolean };
-export type EditorDraft = Omit<RuleDraft, "windows"> & {
+export type EditorDraft = Omit<RuleDraft, "windows" | "picks" | "sitesDeny" | "sitesAllow"> & {
+  picks: string[];
+  sitesDeny: string[];
+  sitesAllow: string[];
+  /** Picks the editor turned on because another pick requires them, marked “Turned on for Websites”. */
+  addedFor: Record<string, string>;
   scope: "group" | "network";
   networkIds: string[];
   enabled: boolean;
@@ -67,6 +91,10 @@ export function fromRule(rule: Rule): EditorDraft {
     scope: rule.scope,
     targetIds: [...(rule.targetIds ?? [])],
     domains: [...(rule.domains ?? [])],
+    picks: [...(rule.picks ?? [])],
+    sitesDeny: [...(rule.sitesDeny ?? [])],
+    sitesAllow: [...(rule.sitesAllow ?? [])],
+    addedFor: {},
     groupIds: [...(rule.groupIds ?? [])],
     networkIds: [...(rule.networkIds ?? [])],
     enabled: rule.enabled,
@@ -83,7 +111,7 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 /** A new rule's starting point from a link's query: `kind`, `group`, `target`, `name` and comma-separated `domains`. */
 export function ruleEditorParams(search: Record<string, string | string[] | undefined>): RuleEditorParams {
   const kindParam = one(search.kind);
-  const kind = RULE_KINDS.find((item) => item.value === kindParam)?.value ?? "internet";
+  const kind = LINK_KINDS.find((item) => item === kindParam) ?? "internet";
   const target = one(search.target) ? Number(one(search.target)) : undefined;
   return {
     kind,
@@ -96,10 +124,11 @@ export function ruleEditorParams(search: Record<string, string | string[] | unde
 
 /** A new rule: all internet starts scheduled with one overnight window; anything narrower starts always on. */
 export function blankDraft(params: RuleEditorParams): EditorDraft {
-  const { kind } = params;
+  // A link's category, app or website rule opens as a filter rule holding the same picks.
+  const kind: RuleKind = params.kind === "internet" ? "internet" : "filter";
   const scheduled = kind === "internet";
   const domains =
-    kind === "domain" && params.domains
+    params.kind === "domain" && params.domains
       ? params.domains
           .split(",")
           .map(normalizeDomain)
@@ -111,8 +140,12 @@ export function blankDraft(params: RuleEditorParams): EditorDraft {
     useGeneratedName: false,
     kind,
     scope: "group",
-    targetIds: kind === "category" && params.target !== undefined ? [params.target] : [],
-    domains: [...new Set(domains)],
+    targetIds: [],
+    domains: [],
+    picks: params.kind === "category" && params.target !== undefined ? [categoryPick(params.target)] : [],
+    sitesDeny: [...new Set(domains)],
+    sitesAllow: [],
+    addedFor: {},
     groupIds: params.group ? [params.group] : [],
     networkIds: [],
     enabled: true,
@@ -123,8 +156,10 @@ export function blankDraft(params: RuleEditorParams): EditorDraft {
 
 /** The draft as it would be saved: removed windows dropped, and none at all while always on. */
 export function liveDraft(draft: EditorDraft): RuleDraft {
+  const rest: Partial<EditorDraft> = { ...draft };
+  delete rest.addedFor;
   return {
-    ...draft,
+    ...(rest as Omit<EditorDraft, "addedFor">),
     windows:
       draft.mode === "scheduled"
         ? draft.windows.filter((window) => !window.removed).map(({ id, name, days, start, end }) => ({ id, name, days, start, end }))
@@ -148,6 +183,7 @@ export function validateRuleDraft(draft: EditorDraft): string | null {
   if ((draft.kind === "app" || draft.kind === "category") && draft.targetIds.length === 0) {
     return draft.kind === "app" ? "Pick at least one app." : "Pick at least one category.";
   }
+  if (draft.kind === "filter" && draft.picks.length + draft.sitesDeny.length === 0) return "Pick at least one thing to block.";
   if (scheduled && windows.length === 0) return "Add at least one window.";
   if (scheduled && windows.some((window) => window.days.length === 0)) return "Each window needs at least one day.";
   if (scheduled && windows.some((window) => window.start === window.end)) return "A window cannot start and end at the same time.";
@@ -164,6 +200,9 @@ export function ruleSaveBody(draft: EditorDraft, saved: Pick<Rule, "id"> | null)
     networkIds: draft.scope === "network" ? draft.networkIds : undefined,
     targetIds: draft.kind === "category" || draft.kind === "app" ? current.targetIds : undefined,
     domains: draft.kind === "domain" ? current.domains : undefined,
+    picks: draft.kind === "filter" ? current.picks : undefined,
+    sitesDeny: draft.kind === "filter" ? current.sitesDeny : undefined,
+    sitesAllow: draft.kind === "filter" ? current.sitesAllow : undefined,
     mode: current.mode,
     windows: current.windows,
   };
@@ -199,6 +238,10 @@ export function changeKind(draft: EditorDraft, kind: RuleKind): EditorDraft {
     scope: kind === "internet" ? "group" : draft.scope,
     mode: kind === "internet" ? "scheduled" : draft.mode,
     targetIds: [],
+    picks: [],
+    sitesDeny: [],
+    sitesAllow: [],
+    addedFor: {},
     windows: kind === "internet" && draft.windows.every((window) => window.removed) ? [...draft.windows, keyed(DEFAULT_WINDOW)] : draft.windows,
   };
 }
@@ -255,6 +298,44 @@ export function removeDomain(draft: EditorDraft, domain: string): EditorDraft {
   return { ...draft, domains: draft.domains.filter((item) => item !== domain) };
 }
 
+/**
+ * Pick or drop a catalog item. Picking one whose `requires` none of the picks meets also turns its
+ * default on, marked as turned on for it; dropping that default leaves the requirement unmet,
+ * which the editor names.
+ */
+export function togglePick(draft: EditorDraft, key: string, catalog: readonly FilterCatalogItem[]): EditorDraft {
+  if (draft.picks.includes(key)) {
+    const addedFor = { ...draft.addedFor };
+    delete addedFor[key];
+    return { ...draft, picks: draft.picks.filter((item) => item !== key), addedFor };
+  }
+  return withRequirements({ ...draft, picks: [...draft.picks, key] }, catalog);
+}
+
+/** Turn on every unmet requirement's default: the “Turn it on” action, and what adding a website does. */
+export function withRequirements(draft: EditorDraft, catalog: readonly FilterCatalogItem[]): EditorDraft {
+  const unmet = unmetRequirements(draft, catalog);
+  if (!unmet.length) return draft;
+  const { picks } = meetRequirements(draft, catalog);
+  // Each turned-on pick is marked with what needed it ("Websites", "Safe Search").
+  return { ...draft, picks, addedFor: { ...draft.addedFor, ...Object.fromEntries(unmet.map((item) => [item.default, item.forName])) } };
+}
+
+/** Add a typed website to always deny or always allow; a website moves out of the other list. */
+export function addSite(draft: EditorDraft, list: "deny" | "allow", raw: string, catalog: readonly FilterCatalogItem[]): { draft: EditorDraft; error?: string } {
+  const domain = normalizeDomain(raw);
+  if (!domain) return { draft, error: `“${raw.trim()}” is not a website domain.` };
+  const [own, other] = list === "deny" ? (["sitesDeny", "sitesAllow"] as const) : (["sitesAllow", "sitesDeny"] as const);
+  if (draft[own].includes(domain)) return { draft };
+  const next = { ...draft, [own]: [...draft[own], domain], [other]: draft[other].filter((item) => item !== domain) };
+  return { draft: withRequirements(next, catalog) };
+}
+
+export function removeSite(draft: EditorDraft, list: "deny" | "allow", domain: string): EditorDraft {
+  const own = list === "deny" ? "sitesDeny" : "sitesAllow";
+  return { ...draft, [own]: draft[own].filter((item) => item !== domain) };
+}
+
 /** Add or drop a group or network from the rule. */
 /** What a rule applies to: people and things, or whole networks. Lock DNS and Block countries pick it the same way. */
 export type AppliesTo = Pick<EditorDraft, "scope" | "groupIds" | "networkIds">;
@@ -297,11 +378,11 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null, category
   /** The categories those websites are for, by their FamilyFi names ("Video"). */
   const websiteCategories = ruleWebsiteSlots(current, categoryWebsites).map((slot) => slot.label);
   /** How many categories the rule blocks, which "the category" or "the categories" follows. */
-  const ruleCategoryCount = new Set(current.targetIds).size;
+  const ruleCategoryCount = ruleParts(current).categoryIds.length;
   const policyNames = withWebsitesPolicyNames(rulePolicyNames({ ...current, id }), websites);
   const writes: RuleWrite[] = ruleWritePlan(saved ? liveDraft(fromRule(saved)) : null, { ...current, id }, categoryWebsites);
   const summary = [
-    RULE_KINDS.find((item) => item.value === draft.kind)!.label,
+    [...RULE_KINDS, ...V1_RULE_KINDS].find((item) => item.value === draft.kind)!.label,
     scheduled ? `${windows.length} ${windows.length === 1 ? "window" : "windows"}` : "always",
   ].join(" · ");
   return {
@@ -318,6 +399,18 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null, category
     overlaps: scheduled ? overlapNotices(windows) : [],
     dirty: !saved || JSON.stringify(current) !== JSON.stringify(liveDraft(fromRule(saved))),
   };
+}
+
+/** What the active content filter offers the editor, from `GET /rules?catalog=true`; null when it can't be read. */
+export type FilterOffer = { catalog: FilterCatalogItem[]; schedules: boolean } | null;
+
+export async function loadFilterOffer(request: ApiRequest): Promise<FilterOffer> {
+  try {
+    const answer = await request<{ catalog?: FilterCatalogItem[] | null; filterSchedules?: boolean }>("/api/v1/rules?catalog=true");
+    return answer.catalog ? { catalog: answer.catalog, schedules: answer.filterSchedules ?? true } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The networks FamilyFi manages, which a rule can cover whole. */
@@ -388,6 +481,18 @@ export const RULE_EDITOR_COPY = {
     groupsLabel: "Groups",
     networksLabel: "Networks",
     internetNote: "All internet can’t be blocked for a whole network, which would take every device offline. Choose the people and things it applies to.",
+  },
+  filter: {
+    picked: (count: number) => `${count} picked`,
+    added: (count: number) => `${count} added`,
+    turnedOnFor: (what: string) => `Turned on for ${what}`,
+    apps: "Apps",
+    moreCategories: "More categories",
+    moreNote: "These change if you switch services.",
+    deny: { title: "Always deny", note: "Websites this rule always blocks.", label: "Add a website to deny" },
+    allow: { title: "Always allow", note: "Websites that stay open in this rule, whatever else it picks. A block in another rule still wins.", label: "Add a website to allow" },
+    noCatalog: "FamilyFi couldn’t read what your filter offers, so only this rule’s picks are shown.",
+    unknown: { title: "No longer offered", note: "Your filter doesn’t offer these now. Remove them, or keep them for when it does." },
   },
   writes: { title: "What FamilyFi will write", note: "Sent to your gateway at the next sync. Rules you made on the gateway are never touched." },
 } as const;

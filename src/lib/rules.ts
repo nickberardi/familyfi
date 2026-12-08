@@ -1,11 +1,13 @@
 /** Client-safe rule helpers + curated slots (mirrors server curated-categories). */
 
 import { countriesSummary } from "./countries";
+import { ruleParts } from "./filter-rules";
 import type { IconName } from "./icons";
 import { isWindowActive, nextWindowStart, windowDayBands, windowEndsAt, type InternetWindow } from "./rule-windows";
 import type { Actor } from "./types";
 
-export type RuleKind = "internet" | "category" | "app" | "domain";
+/** `category`, `app` and `domain` are v1 rules, kept as they are; new rules block with a v2 `filter` rule. */
+export type RuleKind = "internet" | "filter" | "category" | "app" | "domain";
 
 /** A pause suspends a rule; an allowance overrides it. Either lifts it until `until`, or until ended when null. */
 export type RulePause = { active: boolean; until: string | null; kind: "pause" | "allow"; by: Actor };
@@ -44,6 +46,8 @@ export type Rule = {
   id: string;
   name: string;
   kind: RuleKind;
+  /** 2 for a filter rule, 1 for every other kind (`ruleVersion`). Absent from servers before filter rules. */
+  version?: 1 | 2;
   scope: "group" | "network";
   // Fields that apply to some rules only are left out of the others, never sent empty.
   /** The groups it covers; only when scope is group. */
@@ -54,6 +58,12 @@ export type Rule = {
   targetIds?: number[];
   /** Websites; only on website rules (Lock DNS lists the encrypted DNS services it blocks). */
   domains?: string[];
+  /** A filter rule's picks from the active content filter's catalog; only on filter rules. */
+  picks?: string[];
+  /** A filter rule's websites to always block; only on filter rules. */
+  sitesDeny?: string[];
+  /** A filter rule's websites to always allow, inside this rule only; only on filter rules. */
+  sitesAllow?: string[];
   /** The Block countries rule's ISO 3166-1 alpha-2 codes; only on that rule. */
   countries?: string[];
   /** The Lock DNS rule also turns off iCloud Private Relay (experimental); only on that rule. */
@@ -140,14 +150,13 @@ export function curatedSlotOfCategory(category: { slug: string; source: "seed" |
 export type CategoryWebsites = Partial<Record<CuratedSlot, readonly string[]>>;
 
 /** The curated slots whose lists give a category rule websites to block too, in slot order. */
-export function ruleWebsiteSlots(rule: { kind: RuleKind; targetIds?: readonly number[] }, websites: CategoryWebsites): CuratedCategorySlot[] {
-  if (rule.kind !== "category") return [];
-  const ids = new Set(rule.targetIds ?? []);
+export function ruleWebsiteSlots(rule: { kind: RuleKind; targetIds?: readonly number[]; picks?: readonly string[] }, websites: CategoryWebsites): CuratedCategorySlot[] {
+  const ids = new Set(ruleParts(rule).categoryIds);
   return CURATED_CATEGORY_SLOTS.filter((slot) => ids.has(slot.categoryId) && (websites[slot.slot]?.length ?? 0) > 0);
 }
 
 /** The websites a category rule blocks too, because its gateway categories miss them. */
-export function ruleCategoryWebsites(rule: { kind: RuleKind; targetIds?: readonly number[] }, websites: CategoryWebsites): string[] {
+export function ruleCategoryWebsites(rule: { kind: RuleKind; targetIds?: readonly number[]; picks?: readonly string[] }, websites: CategoryWebsites): string[] {
   const domains = ruleWebsiteSlots(rule, websites).flatMap((slot) => websites[slot.slot] ?? []);
   return [...new Set(domains)].sort();
 }
@@ -188,11 +197,11 @@ export function categoryRuleForSlot(rules: Rule[], groupId: string, categoryId: 
 
 /** Every one of the group's category rules that blocks `categoryId`, oldest first. */
 export function categoryRulesForSlot(rules: Rule[], groupId: string, categoryId: number): Rule[] {
-  return groupScopedRules(rules, groupId).filter((rule) => rule.kind === "category" && (rule.targetIds ?? []).includes(categoryId));
+  return groupScopedRules(rules, groupId).filter((rule) => ruleParts(rule).categoryIds.includes(categoryId));
 }
 
 export function appRulesForGroup(rules: Rule[], groupId: string): Rule[] {
-  return groupScopedRules(rules, groupId).filter((rule) => rule.kind === "app");
+  return groupScopedRules(rules, groupId).filter((rule) => ruleParts(rule).appIds.length > 0);
 }
 
 /** Parent-facing label: curated slot name, else catalog name, else generic — never raw DPI ids. */
@@ -200,19 +209,19 @@ export function parentFacingRuleLabel(
   rule: Rule,
   catalogNames: Map<string, string>,
 ): string {
-  if (rule.kind === "category") {
-    const slot = CURATED_CATEGORY_SLOTS.find((s) => (rule.targetIds ?? []).includes(s.categoryId));
-    if (slot) return slot.label;
-  }
-  const targets = rule.targetIds ?? [];
+  const parts = ruleParts(rule);
+  const slot = CURATED_CATEGORY_SLOTS.find((s) => parts.categoryIds.includes(s.categoryId));
+  if (slot) return slot.label;
+  const targets = [...parts.categoryIds.map((id) => `category:${id}`), ...parts.appIds.map((id) => `app:${id}`)];
   // One app is called by its name; a rule blocking several ("Kid apps") by its own name, as is
   // one whose app the catalog has not named yet, so a mark never reads a bare "App".
   if (targets.length === 1) {
-    const single = catalogNames.get(`${rule.kind}:${targets[0]}`);
+    const single = catalogNames.get(targets[0]!);
     if (single) return single;
   }
-  if (rule.kind === "app" && rule.name.trim()) return rule.name;
-  return rule.kind === "category" ? "Category" : rule.kind === "app" ? "App" : rule.name;
+  if (parts.appIds.length > 0 && rule.name.trim()) return rule.name;
+  if (rule.kind === "filter") return rule.name;
+  return parts.categoryIds.length ? "Category" : parts.appIds.length ? "App" : rule.name;
 }
 
 /** A mark's two letters: a name of several words by their initials ("Kid apps" → KA), one word by its first two (TikTok → TI). */
@@ -322,22 +331,24 @@ export function alwaysWindow(ruleName: string): InternetWindow {
 
 /** What a rule blocks, in the words its card uses. */
 export function ruleBlocksLabel(
-  rule: Pick<Rule, "kind" | "targetIds" | "domains"> & Partial<Pick<Rule, "builtIn" | "countries">>,
+  rule: Pick<Rule, "kind" | "targetIds" | "domains"> & Partial<Pick<Rule, "builtIn" | "countries" | "picks" | "sitesDeny" | "sitesAllow">>,
   catalogNames: Map<string, string>,
 ): string {
   if (rule.builtIn === "quarantine") return "All internet · every unassigned device";
   if (rule.builtIn === "dns") return "Other DNS servers · everything else stays on";
   if (rule.builtIn === "countries") return `${countriesSummary(rule.countries ?? [])} · everything else stays on`;
   if (rule.kind === "internet") return "All internet · every device";
-  if (rule.kind === "domain") {
-    const shown = (rule.domains ?? []).slice(0, 2).join(", ") + ((rule.domains ?? []).length > 2 ? "…" : "");
-    return `${(rule.domains ?? []).length} ${(rule.domains ?? []).length === 1 ? "website" : "websites"} · ${shown}`;
-  }
-  const names = (rule.targetIds ?? []).map((id) => {
-    const slot = rule.kind === "category" ? CURATED_CATEGORY_SLOTS.find((item) => item.categoryId === id) : undefined;
-    return slot?.label ?? catalogNames.get(`${rule.kind}:${id}`) ?? (rule.kind === "category" ? "Category" : "App");
-  });
-  return `${names.join(", ")} only · everything else stays on`;
+  const parts = ruleParts(rule);
+  const websites = (list: string[]) => `${list.length} ${list.length === 1 ? "website" : "websites"} · ${list.slice(0, 2).join(", ")}${list.length > 2 ? "…" : ""}`;
+  if (rule.kind === "domain") return websites(parts.domains);
+  const names = [
+    ...parts.categoryIds.map((id) => CURATED_CATEGORY_SLOTS.find((item) => item.categoryId === id)?.label ?? catalogNames.get(`category:${id}`) ?? "Category"),
+    ...parts.appIds.map((id) => catalogNames.get(`app:${id}`) ?? "App"),
+    ...parts.content.map((key) => catalogNames.get(key) ?? key),
+  ];
+  if (names.length === 0 && parts.domains.length) return websites(parts.domains);
+  const sites = names.length && parts.domains.length ? `, ${parts.domains.length} ${parts.domains.length === 1 ? "website" : "websites"}` : "";
+  return `${names.join(", ")}${sites} only · everything else stays on`;
 }
 
 /** A rule's bands on a day that is `weekday`, in minutes after midnight. */

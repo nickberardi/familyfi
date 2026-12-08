@@ -9,6 +9,7 @@
  * so the only action offered is still to create our own policy, which is worth doing when a
  * household wants a schedule or wants it to survive a resolver change.
  */
+import { appPick, categoryPick, ruleParts } from "./filter-rules";
 import type { ApiRequest } from "./api-client";
 import type { CategorySheetState } from "./category-marks";
 import { daysLabel, windowTimes } from "./display";
@@ -53,7 +54,7 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
   const ruleName = state.rule?.name ?? state.name;
   // Everything the rule blocks, since turning it off unblocks all of it ("Video and Social").
   const blocks = (() => {
-    const ids = state.rule?.kind === "category" ? (state.rule.targetIds ?? []) : [];
+    const ids = state.rule ? ruleParts(state.rule).categoryIds : [];
     const labels = ids.map((id) => CURATED_CATEGORY_SLOTS.find((slot) => slot.categoryId === id)?.label);
     if (labels.length < 2 || labels.some((label) => !label)) return state.name;
     const known = labels as string[];
@@ -147,7 +148,7 @@ export async function applyFilterAction(
     return mutate((send) =>
       send("/api/v1/rules", {
         method: "POST",
-        body: { name: filterRuleName(group, state), kind: "category", scope: "group", groupIds: [group.id], targetIds: [categoryId], mode: "always" },
+        body: { name: filterRuleName(group, state), kind: "filter", scope: "group", groupIds: [group.id], picks: [categoryPick(categoryId)], mode: "always" },
       }),
     );
   }
@@ -210,10 +211,10 @@ export function createAppRule(
       method: "POST",
       body: {
         name: `${app?.name ?? "App"} for ${group.name}`.slice(0, 60),
-        kind: "app",
+        kind: "filter",
         scope: "group",
         groupIds: [group.id],
-        targetIds: [appId],
+        picks: [appPick(appId)],
         mode,
         ...(mode === "scheduled" ? { windows: [{ ...APP_NIGHT_WINDOW, days: [...APP_NIGHT_WINDOW.days] }] } : {}),
       },

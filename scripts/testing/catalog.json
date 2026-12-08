@@ -252,6 +252,11 @@
         "display"
       ]
     },
+    "tests/unit/filter-rules.test.ts": {
+      "categories": [
+        "rules"
+      ]
+    },
     "tests/unit/filter-sheet.test.ts": {
       "categories": [
         "groups",
@@ -658,6 +663,12 @@
         "schedules"
       ]
     },
+    "tests/unit/v1-rule-plans.test.ts": {
+      "categories": [
+        "rules",
+        "unifi"
+      ]
+    },
     "tests/unit/version.test.ts": {
       "categories": [
         "runtime"
@@ -1036,6 +1047,11 @@
     "tests/browser/categories.spec.ts": {
       "categories": [
         "categories"
+      ]
+    },
+    "tests/browser/filter-rules.spec.ts": {
+      "categories": [
+        "rules"
       ]
     },
     "tests/browser/block-button-default.spec.ts": {
@@ -1644,6 +1660,18 @@
         "sessions"
       ]
     },
+    "tests/unit/filter-catalog.test.ts": {
+      "categories": [
+        "rules",
+        "unifi"
+      ]
+    },
+    "tests/unit/filter-edges.test.ts": {
+      "categories": [
+        "unifi",
+        "schedules"
+      ]
+    },
     "tests/unit/filter-plugin-cases.test.ts": {
       "categories": [
         "unifi",
@@ -1660,6 +1688,12 @@
       "categories": [
         "unifi",
         "sync"
+      ]
+    },
+    "tests/integration/filter-edge-syncs.test.ts": {
+      "categories": [
+        "sync",
+        "schedules"
       ]
     },
     "tests/integration/filter-unifi-seam.test.ts": {

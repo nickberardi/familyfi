@@ -142,6 +142,15 @@ describe("openapi contract", () => {
       "Rule.countries", // only on Block countries
       "Rule.blockPrivateRelay", // only on Lock DNS
       "Rule.openDns", // only on Lock DNS
+      "Rule.version", // always sent, but servers before filter rules leave it out: required would raise x-min-server
+      "Rule.picks", // only on filter rules
+      "Rule.sitesDeny", // only on filter rules
+      "Rule.sitesAllow", // only on filter rules
+      "GET /api/v1/rules 200.catalog", // only with ?catalog=true
+      "GET /api/v1/rules 200.filterSchedules", // only with ?catalog=true
+      "FilterCatalogItem.sensitive", // only on adult content
+      "FilterCatalogItem.overlaps", // only on items that share websites with others
+      "FilterCatalogItem.requires", // only on items that need another
     ];
     type Schema = Record<string, unknown> & {
       $ref?: string;
