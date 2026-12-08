@@ -52,9 +52,9 @@ test("Checkup and Settings say what the gateway's content filter can do", { tag:
     await route.fulfill({ response, json: { unifi: { ...body.unifi, contentFilterTier: "free" } } });
   });
   await page.goto("/checkup");
-  await expect(page.getByTestId("checkup-content-filter")).toHaveText("Content filter: Basic filtering and ads only");
+  await expect(page.getByTestId("checkup-content-filter")).toHaveText("Content filter: Basic categories and ad blocking");
   await page.goto("/settings?tab=gateway");
-  await expect(page.getByText("Basic filtering and ads only")).toBeVisible();
+  await expect(page.getByText("Basic categories and ad blocking")).toBeVisible();
 });
 
 test("the Block countries page edits its draft without saving until asked", { tag: "@desktop" }, async ({ page }) => {
