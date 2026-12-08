@@ -1643,6 +1643,18 @@
         "pairing",
         "sessions"
       ]
+    },
+    "tests/unit/filter-plugin-cases.test.ts": {
+      "categories": [
+        "unifi",
+        "sync"
+      ]
+    },
+    "tests/unit/filter-translate.test.ts": {
+      "categories": [
+        "unifi",
+        "schedules"
+      ]
     }
   }
 }

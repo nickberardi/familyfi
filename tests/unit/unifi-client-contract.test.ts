@@ -12,14 +12,15 @@
 
 import { describe, expect, it } from "vitest";
 import { HttpUnifiClient, type UnifiClient } from "@/server/unifi/client";
-import { UNIFI_CLIENT_CONTRACT } from "@/server/unifi/contract-cases";
+import { UNIFI_CLIENT_CONTRACT, UNIFI_CONTENT_FILTER_CONTRACT } from "@/server/unifi/contract-cases";
+import { contentPolicyRefusal } from "@/server/unifi/mock";
 import {
   createFixtureUnifiClient,
   DEV_MOCK_ADMIN_POLICY_ID,
   DEV_MOCK_INTERNAL_ZONE,
   DEV_MOCK_SITE_ID,
 } from "@/server/unifi/dev-mock";
-import type { FirewallPolicy, FirewallPolicyWrite } from "@/server/unifi/types";
+import type { ContentPolicy, ContentPolicyWrite, FirewallPolicy, FirewallPolicyWrite } from "@/server/unifi/types";
 
 const SITE = DEV_MOCK_SITE_ID;
 const EXTERNAL_ZONE = "33333333-3333-4333-8333-333333333335";
@@ -35,10 +36,40 @@ function httpClient(): UnifiClient {
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const notFound = () => json(404, { statusCode: 404, statusName: "NOT_FOUND", message: "Not Found" });
   let created = 0;
+  const contentPolicies: ContentPolicy[] = [];
+  const CONTENT = "/proxy/network/v2/api/site/default/content-filtering";
 
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = init?.method ?? "GET";
+    if (url.pathname === "/proxy/network/integration/v1/sites") return json(200, { data: fixture.sites, count: 1, offset: 0, limit: 200, totalCount: 1 });
+    if (url.pathname.startsWith(CONTENT)) {
+      // The private Network API, as recorded: bare arrays and objects, no paging envelope.
+      const write = init?.body ? (JSON.parse(String(init.body)) as ContentPolicyWrite) : undefined;
+      const rest = url.pathname.slice(CONTENT.length);
+      if (rest === "/categories" && method === "GET") return json(200, fixture.contentCategories);
+      if (rest === "" && method === "GET") return json(200, contentPolicies);
+      if (rest === "/create" && method === "POST") {
+        const refusal = contentPolicyRefusal(write!);
+        if (refusal) return json(400, { code: "api.err.Invalid", message: refusal });
+        const policy: ContentPolicy = { ...write!, _id: `aaaaaaaa-0000-4000-8000-${String(contentPolicies.length + 1).padStart(12, "0")}` };
+        contentPolicies.push(policy);
+        return json(200, policy);
+      }
+      const index = contentPolicies.findIndex((policy) => `/${policy._id}` === rest);
+      if (index === -1) return notFound();
+      if (method === "PUT") {
+        const refusal = contentPolicyRefusal(write!);
+        if (refusal) return json(400, { code: "api.err.Invalid", message: refusal });
+        contentPolicies[index] = { ...write!, _id: contentPolicies[index]!._id };
+        return json(200, contentPolicies[index]);
+      }
+      if (method === "DELETE") {
+        contentPolicies.splice(index, 1);
+        return new Response(null, { status: 204 });
+      }
+      return json(405, {});
+    }
     const path = url.pathname.replace(new URL(BASE).pathname, "");
     const body = init?.body ? (JSON.parse(String(init.body)) as FirewallPolicyWrite) : undefined;
     const policiesPath = `/v1/sites/${SITE}/firewall/policies`;
@@ -80,7 +111,7 @@ const subjects: [string, () => UnifiClient][] = [
 ];
 
 describe.each(subjects)("UniFi client contract: %s", (_name, make) => {
-  for (const contractCase of UNIFI_CLIENT_CONTRACT) {
+  for (const contractCase of [...UNIFI_CLIENT_CONTRACT, ...UNIFI_CONTENT_FILTER_CONTRACT]) {
     it(contractCase.name, () =>
       contractCase.run({ client: make(), siteId: SITE, sourceZoneId: DEV_MOCK_INTERNAL_ZONE, destinationZoneId: EXTERNAL_ZONE }),
     );
