@@ -9,7 +9,9 @@
 
 import { isDeepStrictEqual } from "node:util";
 import type { CatalogItem, DeviceRef, FilterEntry, FilterObject, GroupRef, PlannedPolicy, Reason, Refusal, RuleFilterPlugin } from "../plugin";
-import { translateEntries, type AddedPick } from "../translate";
+import { normalised, translateEntries, type AddedPick } from "../translate";
+
+export { normalised };
 
 export type ServiceProbe = { reachable(device: DeviceRef, target: string, at: Date): Promise<boolean> };
 
@@ -55,18 +57,6 @@ export type PluginFixture = {
 };
 
 export type SyncResult = { created: string[]; updated: string[]; removed: string[]; refused: Refusal[]; added: AddedPick[] };
-
-/** Owned fields compared as values: key order and list order don't matter. */
-export function normalised(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    const items = value.map(normalised);
-    return items.every((item) => typeof item !== "object") ? [...items].sort() : items;
-  }
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, normalised((value as Record<string, unknown>)[key])]));
-  }
-  return value;
-}
 
 export function ownedEqual(policy: PlannedPolicy, object: FilterObject): boolean {
   return policy.owned.every((field) => isDeepStrictEqual(normalised(policy.body[field]), normalised(object.body[field])));
