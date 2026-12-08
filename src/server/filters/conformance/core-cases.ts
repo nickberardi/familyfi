@@ -1,21 +1,27 @@
 /**
- * The core cases that exist so far (C5, C6, C8, C11, C15): FamilyFi's side of the standard, run once
+ * The core cases that exist so far (C5, C6, C7, C8, C10, C11, C13, C15): FamilyFi's side of the standard, run once
  * against the mock plugin and mock gateway. Each later step adds its own.
  */
 
 import assert from "node:assert/strict";
 import { zonedWallTimeToUtc } from "@/lib/clock";
+import { catalogSections, separatesGroups, sharedProfileWarning, SITES_ALLOW } from "@/lib/filter-rules";
 import type { Capabilities, FilterEntry, RuleFilterPlugin } from "../plugin";
 import { observeGroups, unprotectedNames } from "../protection";
 import { queueWrites } from "../queue";
-import { serviceReason, translateEntries } from "../translate";
+import { edgeSchedule, serviceReason, translateEntries } from "../translate";
 import { entry, Harness, type PluginFixture } from "./harness";
 
 export type CoreCase = { id: string; title: string; run(fixture: PluginFixture): Promise<void> };
 
 /** The same plugin, declaring it can't hold windows or an object switched off. */
 function withoutNativeState(plugin: RuleFilterPlugin): RuleFilterPlugin {
-  const capabilities: Capabilities = { ...plugin.capabilities, policy: { schedule: false, state: false } };
+  return withCapabilities(plugin, { policy: { schedule: false, state: false } });
+}
+
+/** The same plugin, declaring other capabilities. */
+function withCapabilities(plugin: RuleFilterPlugin, change: Partial<Capabilities>): RuleFilterPlugin {
+  const capabilities: Capabilities = { ...plugin.capabilities, ...change };
   return new Proxy(plugin, {
     get(target, property, receiver) {
       if (property === "capabilities") return capabilities;
@@ -88,6 +94,40 @@ export const CORE_CASES: CoreCase[] = [
     },
   },
   {
+    id: "C7",
+    title: "A missed schedule edge is reported, and on return the state the window calls for now is applied; while FamilyFi is offline the last state stays",
+    async run(fixture) {
+      const harness = new Harness({ ...fixture, plugin: withoutNativeState(fixture.plugin) });
+      const key = Object.keys(fixture.targets)[0]!;
+      const target = fixture.targets[key]!.block[0]!;
+      const device = fixture.groups.kids.devices[0]!;
+      const wanted = [entry(fixture.groups.kids, { picks: [key], window: "evening", schedule: { kind: "window", days: [0, 1, 2, 3, 4, 5, 6], start: "18:00", end: "20:00", timezone: fixture.timezone } })];
+      const at = (hour: number, minute = 0) => zonedWallTimeToUtc(fixture.timezone, 2027, 1, 12, hour, minute);
+      // A plugin that holds windows needs no passes at edges.
+      assert.deepEqual(edgeSchedule(wanted, fixture.plugin.capabilities, at(17), null), { next: null, missed: [] });
+
+      harness.at(at(17));
+      await harness.sync(wanted);
+      const plan = edgeSchedule(wanted, harness.plugin.capabilities, at(17), null);
+      assert.equal(plan.next?.getTime(), at(18).getTime(), "a pass is asked for at the next edge");
+      harness.at(at(18));
+      await harness.sync(wanted);
+      assert.equal(await harness.reachable(device, target), false, "blocked from the start edge");
+      const lastPass = at(18);
+
+      // FamilyFi is down from 18:00 to 21:00: the block it left stays in force past the end edge.
+      harness.at(at(20, 30));
+      assert.equal(await harness.reachable(device, target), false, "while FamilyFi is offline the last state stays");
+
+      harness.at(at(21));
+      const back = edgeSchedule(wanted, harness.plugin.capabilities, at(21), lastPass);
+      assert.deepEqual(back.missed.map((item) => item.at.getTime()), [at(20).getTime()], "the missed end edge is reported");
+      assert.equal((await harness.sync(wanted)).removed.length, 1, "on return the state the window calls for now is applied");
+      assert.equal(await harness.reachable(device, target), true);
+      assert.ok(back.next && back.next.getTime() > at(21).getTime(), "and the next edge is asked for");
+    },
+  },
+  {
     id: "C8",
     title: "Writes are batched per object, queued within the plugin's limit, and lifts go first",
     async run(fixture) {
@@ -143,6 +183,39 @@ export const CORE_CASES: CoreCase[] = [
       // The block stays in force and the rest stays open: FamilyFi took nothing down.
       assert.equal(await harness.reachable(kid, fixture.targets[key]!.block[0]!), false, "the rule still blocks");
       assert.equal(await harness.reachable(kid, fixture.targets[key]!.open[0]!), true, "the internet stays up");
+    },
+  },
+  {
+    id: "C10",
+    title: "A refusal shows on the rule by name, and an unsupported feature is hidden or explained in the editor",
+    async run(fixture) {
+      const key = Object.keys(fixture.targets)[0]!;
+      const plugin = withCapabilities(fixture.plugin, { unsupported: [SITES_ALLOW] });
+      const harness = new Harness({ ...fixture, plugin });
+      const wanted = [entry(fixture.groups.kids, { picks: [key, "NOT_OFFERED"], sites: { allow: [fixture.sites.open] } })];
+      const { refused, policies } = await harness.plan(wanted);
+      const named = refused.find((refusal) => refusal.pick === "NOT_OFFERED");
+      assert.ok(named && named.code === "unknown_pick" && named.text.includes("NOT_OFFERED"), "a pick the service doesn't offer is refused by name");
+      assert.ok(policies.length > 0, "the rest still applies");
+      // The editor draws only what the catalog offers: a feature the service lacks has no place to pick it.
+      const sections = catalogSections((await harness.catalog()).filter((item) => !(plugin.capabilities.unsupported as readonly string[]).includes(item.key)));
+      assert.ok(!sections.some((section) => section.items.some((item) => item.key === SITES_ALLOW)), "always allow is hidden");
+    },
+  },
+  {
+    id: "C13",
+    title: "A group whose devices share a profile with others is flagged before saving, and per-child lifts aren't offered there",
+    async run(fixture) {
+      const groups = [
+        { id: fixture.groups.kids.id, name: "Kids" },
+        { id: fixture.groups.teens.id, name: "Teens" },
+      ];
+      assert.equal(sharedProfileWarning(fixture.plugin.capabilities, [groups[0]!], groups), null, "a plugin that tells groups apart flags nothing");
+      assert.ok(separatesGroups(fixture.plugin.capabilities), "and offers per-child lifts");
+      const shared = withCapabilities(fixture.plugin, { identity: "household", scope: { group: false, network: false } });
+      const warning = sharedProfileWarning(shared.capabilities, [groups[0]!], groups);
+      assert.ok(warning?.includes("Kids") && warning.includes("Teens"), "who shares the profile is named before saving");
+      assert.equal(separatesGroups(shared.capabilities), false, "no per-child lifts where the profile is shared");
     },
   },
   {

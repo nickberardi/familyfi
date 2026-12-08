@@ -156,7 +156,7 @@ What must always hold, one line each. [docs/invariants.md](docs/invariants.md) h
 - No UniFi Object Manager groups; the Integration API key is stored encrypted.
 - `FAMILYFI_MODE` is the one switch for the kind of work a process does.
 - Demo mode is the in-memory mock household and refuses configuration writes.
-- Pauses, allowances, unblock, rule pauses and quarantine each work one fixed way on the gateway; windows are policy schedules.
+- Pauses, allowances, unblock, rule pauses and quarantine each work one fixed way on the gateway; windows are policy schedules, except a filter rule on a plugin that can't hold them, which FamilyFi switches at each edge.
 - FamilyFi never blocks the computer it runs on.
 - A paired app is tied to its network device only from what FamilyFi saw or an administrator chose.
 - Unassigned devices are quarantined, on managed VLANs only.

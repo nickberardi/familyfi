@@ -1,5 +1,6 @@
 import { AssignmentState, type GroupKind, type RuleKind, type RuleMode, type RuleScope } from "@prisma/client";
 import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, websitesPolicyName, type LockDnsPart } from "@/lib/policy-names";
+import { ruleParts } from "@/lib/filter-rules";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, ruleCategoryWebsites, type CategoryWebsites } from "@/lib/rules";
 import { lockDnsTargets, type LockDnsExemptions, type LockDnsTargets } from "./lock-dns";
 import { networkInScope, type NetworkScope } from "./scope";
@@ -28,6 +29,10 @@ export type PlanRule = {
   networkIds: string[];
   targetIds: number[];
   domains: string[];
+  /** A filter rule's catalog picks and websites (`src/lib/filter-rules.ts`); empty on other kinds. */
+  picks?: string[];
+  sitesDeny?: string[];
+  sitesAllow?: string[];
   /** Block countries' region codes: when set, the rule's policies block by region, not by its kind. */
   countries?: string[];
   /** Lock DNS also turns off iCloud Private Relay, as one more policy (experimental). */
@@ -73,7 +78,7 @@ export type PlannedRulePolicy = {
   /** The group the policy is for, or `NETWORK_GROUP_KEY` for a whole-network rule. */
   groupKey: string;
   destinationZoneId: string;
-  kind: RuleKind;
+  kind: Exclude<RuleKind, "filter">;
   targetIds: number[];
   domains: string[];
   countries: string[];
@@ -88,6 +93,27 @@ export type PlannedRulePolicy = {
   /** And what it blocks, leaving out the household's own DNS. */
   lockDnsTargets?: LockDnsTargets;
 };
+
+/**
+ * A filter rule blocks app categories, apps and websites with firewall policies of each kind. Its
+ * first kind in that order keys its policies as a category, app or website rule does, so converting a
+ * v1 rule (in 2.5) can keep its objects; the others' window keys carry these suffixes.
+ */
+export const FILTER_PART_SUFFIX = { category: "", app: "+apps", domain: "+sites" } as const;
+
+type FirewallRule = PlanRule & { kind: Exclude<RuleKind, "filter"> };
+
+/** The rule as the firewall planner reads it: itself, or a filter rule's parts, each with its key suffix. */
+export function firewallParts(rule: PlanRule): { rule: FirewallRule; part: string }[] {
+  if (rule.kind !== "filter") return [{ rule: rule as FirewallRule, part: "" }];
+  const parts = ruleParts(rule);
+  const kinds = [
+    { kind: "category" as const, targetIds: parts.categoryIds, domains: [] as string[] },
+    { kind: "app" as const, targetIds: parts.appIds, domains: [] as string[] },
+    { kind: "domain" as const, targetIds: [] as number[], domains: parts.domains },
+  ].filter((item) => item.targetIds.length > 0 || item.domains.length > 0);
+  return kinds.map((item, index) => ({ rule: { ...rule, ...item }, part: index === 0 ? "" : FILTER_PART_SUFFIX[item.kind] }));
+}
 
 /** A category rule's websites policy sits beside its category policy, keyed by the window with this. */
 export const WEBSITES_WINDOW_SUFFIX = "+websites";
@@ -132,7 +158,7 @@ export function planRulePolicies(input: {
   const zoneName = (zoneId: string) => input.zoneNames?.[zoneId] ?? zoneId;
   const lockDnsBlocks = lockDnsTargets(input.lockDnsExemptions);
 
-  for (const rule of input.rules) {
+  for (const { rule, part } of input.rules.flatMap(firewallParts)) {
     if (rule.system && !rule.enabled) continue;
     const windows = ruleWindows(rule, lockDnsBlocks);
     if (windows.length === 0) continue;
@@ -200,7 +226,7 @@ export function planRulePolicies(input: {
       const isNetwork = rule.scope === "network";
       if (isNetwork ? found.networkIds.length === 0 : found.macs.length === 0) continue;
       windows.forEach((window, index) => {
-        const windowKey = window.id;
+        const windowKey = window.id + part;
         policies.push({
           key: plannedRuleKey(rule.id, windowKey, zoneId, groupKey),
           ruleId: rule.id,

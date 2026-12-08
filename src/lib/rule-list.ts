@@ -3,6 +3,7 @@
  * Every rule takes the same grey mark; its glyph says what the rule blocks, and its switch says
  * whether it is on.
  */
+import { ruleParts } from "./filter-rules";
 import { DEVICES_COPY } from "./device-list";
 import { daysLabel, windowTimes } from "./display";
 import type { IconName } from "./icons";
@@ -129,14 +130,19 @@ export function ruleToggleLabels(rule: Partial<Pick<Rule, "builtIn">>): { onLabe
 }
 
 /** The rule's glyph on its mark, which is one shape for every rule: what it blocks, or its built-in's own glyph. */
-export function ruleMarkSpec(rule: Pick<Rule, "kind" | "targetIds"> & Partial<Pick<Rule, "builtIn">>): { icon: IconName } {
+export function ruleMarkSpec(rule: Pick<Rule, "kind" | "targetIds"> & Partial<Pick<Rule, "builtIn" | "picks" | "domains" | "sitesDeny" | "sitesAllow">>): { icon: IconName } {
   if (rule.builtIn === "quarantine") return { icon: "shield-warning" };
   if (rule.builtIn === "dns") return { icon: "shield-check" };
   if (rule.builtIn === "countries") return { icon: "globe-hemisphere-west" };
   if (rule.kind === "internet") return { icon: "globe-simple" };
   if (rule.kind === "app") return { icon: "app-window" };
   if (rule.kind === "domain") return { icon: "link-simple" };
-  const slot = CURATED_CATEGORY_SLOTS.find((item) => (rule.targetIds ?? []).includes(item.categoryId));
+  // A filter rule (v2) by what it holds: one kind of thing gets that kind's glyph.
+  const parts = ruleParts(rule);
+  const slot = CURATED_CATEGORY_SLOTS.find((item) => parts.categoryIds.includes(item.categoryId));
+  const only = (count: number) => !slot && parts.categoryIds.length + parts.content.length + parts.appIds.length + parts.domains.length + parts.allow.length === count;
+  if (rule.kind === "filter" && parts.appIds.length && only(parts.appIds.length)) return { icon: "app-window" };
+  if (rule.kind === "filter" && parts.domains.length + parts.allow.length && only(parts.domains.length + parts.allow.length)) return { icon: "link-simple" };
   return { icon: slot ? CURATED_SLOT_ICONS[slot.slot] : "prohibit" };
 }
 

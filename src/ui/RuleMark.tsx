@@ -3,7 +3,6 @@
 import { StyleSheet, View } from "react-native";
 
 import { ruleMarkSpec } from "@/lib/rule-list";
-import type { Rule } from "@/lib/rules";
 
 import { useUI } from "./UIContext";
 
@@ -12,7 +11,7 @@ import { useUI } from "./UIContext";
  * what it blocks and the card's switch says whether it is on. 34 pt in a list; a stacked card's head
  * is 44 (`size`).
  */
-export function RuleMark({ rule, size = 34 }: { rule: Pick<Rule, "kind" | "targetIds"> & Partial<Pick<Rule, "builtIn">>; size?: number }) {
+export function RuleMark({ rule, size = 34 }: { rule: Parameters<typeof ruleMarkSpec>[0]; size?: number }) {
   const ui = useUI();
   const mark = ruleMarkSpec(rule);
   const scale = size / 34;

@@ -714,10 +714,15 @@ model ReconciliationLock {
 }
 
 enum RuleKind {
+  /// v1 rule: convert to v2 (filter) and remove in 2.5. Saved and planned as before filter rules.
   category
+  /// v1 rule: convert to v2 (filter) and remove in 2.5. Saved and planned as before filter rules.
   app
   internet
+  /// v1 rule: convert to v2 (filter) and remove in 2.5. Lock DNS and Block countries keep it.
   domain
+  /// Picks from the active content filter plugin's catalog, and websites to always deny or allow.
+  filter
 }
 
 enum RuleMode {
@@ -747,6 +752,12 @@ model Rule {
   networkIds       String[]     @default([])
   targetIds        Int[]        @default([])
   domains          String[]     @default([])
+  /// A filter rule's catalog keys (the active plugin's `CatalogItem.key`); empty on every other rule.
+  picks            String[]     @default([])
+  /// A filter rule's websites to always block; empty on every other rule.
+  sitesDeny        String[]     @default([])
+  /// A filter rule's websites to always allow, inside this rule only; empty on every other rule.
+  sitesAllow       String[]     @default([])
   /// The built-in `countries` rule's ISO 3166-1 alpha-2 codes; empty on every other rule.
   countries        String[]     @default([])
   /// The built-in `dns` rule also turns off iCloud Private Relay (experimental); false on every other rule.

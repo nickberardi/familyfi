@@ -1429,6 +1429,10 @@ paths:
         Every rule, household-wide, led by the built-in rules: quarantine (`builtIn: quarantine`),
         then Lock DNS (`builtIn: dns`), then Block countries (`builtIn: countries`).
         `groupId` narrows to the rules covering that group, which leaves quarantine out.
+        `catalog=true` adds what the active content filter offers a filter rule: `catalog`, its
+        catalog without apps and app categories (searched through `/dpi`), null while it can't be
+        read; and `filterSchedules`, whether it holds a window itself (when false, FamilyFi turns
+        the rule on and off at each edge, which needs FamilyFi online then). Not for a child's phone.
         A child's phone (`me:askOnly`) gets only the household's own rules that cover its group or a
         Things group shared with children, each showing only those groups in `groupIds` and
         `groupPauses`, with a `by` that names the recovery account null; a `groupId` it does not read
@@ -1440,6 +1444,10 @@ paths:
           in: query
           required: false
           schema: { type: string }
+        - name: catalog
+          in: query
+          required: false
+          schema: { type: string, enum: ["true"] }
       responses:
         "200":
           description: Rules
@@ -1453,6 +1461,10 @@ paths:
                   rules:
                     type: array
                     items: { $ref: "#/components/schemas/Rule" }
+                  catalog:
+                    type: [array, "null"]
+                    items: { $ref: "#/components/schemas/FilterCatalogItem" }
+                  filterSchedules: { type: boolean }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -1462,9 +1474,10 @@ paths:
       tags: [Rules]
       summary: Create a rule
       description: |
-        A rule blocks all internet, DPI categories, apps or websites for one or more
-        groups (or managed networks), always or in named recurring windows. Each window
-        is its own UniFi policy. Category and app rules store UniFi DPI integer ids.
+        A rule blocks all internet, or filters (`kind: filter`: picks from the active content
+        filter's catalog and websites to always deny or allow), for one or more groups (or
+        managed networks), always or in named recurring windows. The deprecated category, app
+        and domain kinds still make v1 rules, as before.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }
@@ -1481,10 +1494,8 @@ paths:
                   groupIds: [grp_example]
                   mode: scheduled
                   windows: [{ name: "", days: [0, 1, 2, 3, 4], start: "21:00", end: "07:00" }]
-              category:
-                value: { name: TV video evenings, kind: category, groupIds: [grp_tv], targetIds: [4], mode: scheduled, windows: [{ name: After school, days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }] }
-              website:
-                value: { name: No TikTok, kind: domain, groupIds: [grp_example], domains: [tiktok.com], mode: always }
+              filter:
+                value: { name: TV video evenings, kind: filter, groupIds: [grp_tv], picks: [slot:video, ADVERTISEMENT], sitesDeny: [tiktok.com], mode: scheduled, windows: [{ name: After school, days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }] }
       responses:
         "201":
           description: Created
@@ -4893,11 +4904,29 @@ components:
         end: { type: string }
     RuleKind:
       type: string
-      enum: [internet, category, app, domain]
+      enum: [internet, filter, category, app, domain]
+      # The v1 values (category, app, domain): v1 rule: convert to v2 (filter) and remove in 2.5.
+      x-removed-in: 2.5.0
       description: |
-        internet = all internet on every covered device; category / app = UniFi DPI ids in
-        `targetIds`; domain = the websites in `domains` and their subdomains, matched by
-        the gateway from DNS lookups (encrypted DNS can get around it).
+        What a rule blocks. `category`, `app` and `domain` are deprecated: v1 rule: convert to v2 (filter) and remove in 2.5.
+        The set grows: a client treats a kind it does not know as a rule that
+        blocks something other than all internet, and leaves what it blocks alone.
+
+        internet = all internet on every covered device. category / app = UniFi DPI ids in
+        `targetIds`; domain = the websites in `domains` and their subdomains, matched by the
+        gateway from DNS lookups (encrypted DNS can get around it). These three are v1 rules
+        (`version: 1`), and they plan, save and edit as they always have.
+
+        filter = a v2 rule (`version: 2`): picks from the active content filter's catalog in
+        `picks`, and websites to always deny (`sitesDeny`) or allow (`sitesAllow`, inside this rule
+        only: a block in another rule still wins). New rules made in the web app are filter rules;
+        a household's existing rules are never converted.
+    RuleKindRead:
+      type: string
+      x-extensible-enum: [internet, filter, category, app, domain]
+      # The v1 values (category, app, domain): v1 rule: convert to v2 (filter) and remove in 2.5.
+      x-removed-in: 2.5.0
+      description: A rule's `RuleKind` as responses send it. The set grows; see `RuleKind`.
     Rule:
       type: object
       additionalProperties: false
@@ -4905,7 +4934,12 @@ components:
       properties:
         id: { type: string }
         name: { type: string, minLength: 1, maxLength: 60 }
-        kind: { $ref: "#/components/schemas/RuleKind" }
+        kind: { $ref: "#/components/schemas/RuleKindRead" }
+        version:
+          type: integer
+          enum: [1, 2]
+          readOnly: true
+          description: 2 for a filter rule, 1 for every other kind. A server before filter rules omits it
         scope:
           type: string
           enum: [group, network]
@@ -4922,12 +4956,36 @@ components:
           type: array
           items: { type: integer }
           maxItems: 100
-          description: DPI ids. Only on category and app rules
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: >-
+            v1 rule: convert to v2 (filter) and remove in 2.5. DPI ids. Only on category and app rules
         domains:
           type: array
           items: { type: string }
           maxItems: 100
-          description: Website domains. Only on domain rules (Lock DNS lists the encrypted DNS services it blocks); not on Block countries
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: >-
+            v1 rule: convert to v2 (filter) and remove in 2.5. Website domains. Only on domain rules (Lock DNS lists the encrypted DNS services it blocks); not on Block countries
+        picks:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 64 }
+          maxItems: 200
+          description: |
+            A filter rule's catalog keys, from the active content filter (`GET /rules?catalog=true`).
+            On UniFi, `slot:<video|social|gaming|vpn|messaging>`, `dpi:<id>` and `app:<id>` are app
+            categories and apps; any other key is a content-filter category. Only on filter rules
+        sitesDeny:
+          type: array
+          items: { type: string }
+          maxItems: 100
+          description: Websites a filter rule always blocks, with their subdomains. Only on filter rules
+        sitesAllow:
+          type: array
+          items: { type: string }
+          maxItems: 100
+          description: Websites a filter rule leaves open whatever else it picks; a block in another rule still wins. Only on filter rules
         countries:
           type: array
           items: { type: string, pattern: "^[A-Z]{2}$" }
@@ -5002,6 +5060,26 @@ components:
             has more than one window. Another zone's policy adds " (<zone>)". A category
             rule whose categories have domains switched on to block too lists,
             after those, one more per window, the same name with " (websites)" on the end.
+    FilterCatalogItem:
+      type: object
+      additionalProperties: false
+      required: [key, area, name]
+      description: One choice the active content filter offers a filter rule.
+      properties:
+        key: { type: string, description: "What `Rule.picks` holds; `sites.deny` and `sites.allow` are the website lists" }
+        area: { type: string, enum: [parental, privacy, security, more, websites], description: The editor section it is shown in }
+        name: { type: string }
+        sensitive: { type: boolean, description: Adult content, shown under a neutral name }
+        overlaps: { type: array, items: { type: string }, description: Items that share websites with this one }
+        requires:
+          type: object
+          additionalProperties: false
+          required: [anyOf, default, why]
+          description: Picks one of which must be on for this one to work; the editor turns `default` on
+          properties:
+            anyOf: { type: array, items: { type: string } }
+            default: { type: string }
+            why: { type: string }
     LockDnsOpen:
       type: object
       additionalProperties: false
@@ -5045,13 +5123,34 @@ components:
           items: { type: integer, minimum: 0 }
           minItems: 1
           maxItems: 100
-          description: Required for category and app rules
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: >-
+            v1 rule: convert to v2 (filter) and remove in 2.5. Required for category and app rules (v1). A new filter rule sends `picks`
         domains:
           type: array
           items: { type: string }
           minItems: 1
           maxItems: 100
-          description: Required for domain rules. A pasted URL is reduced to its host.
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: >-
+            v1 rule: convert to v2 (filter) and remove in 2.5. Required for domain rules (v1). A pasted URL is reduced to its host. A new filter rule sends `sitesDeny`
+        picks:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 64 }
+          maxItems: 200
+          description: A filter rule's catalog keys (`Rule.picks`). A filter rule needs at least one pick or website.
+        sitesDeny:
+          type: array
+          items: { type: string }
+          maxItems: 100
+          description: A filter rule's websites to always block. A pasted URL is reduced to its host.
+        sitesAllow:
+          type: array
+          items: { type: string }
+          maxItems: 100
+          description: A filter rule's websites to always allow, inside this rule only; none may also be in `sitesDeny`.
         enabled: { type: boolean, default: true }
         mode: { type: string, enum: [always, scheduled] }
         windows:
@@ -5084,11 +5183,34 @@ components:
           items: { type: integer, minimum: 0 }
           minItems: 1
           maxItems: 100
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: >-
+            v1 rule: convert to v2 (filter) and remove in 2.5. Only on category and app rules; refused (400) on a filter rule, which takes `picks`
         domains:
           type: array
           items: { type: string }
           minItems: 1
           maxItems: 100
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: >-
+            v1 rule: convert to v2 (filter) and remove in 2.5. Only on domain rules; refused (400) on a filter rule, which takes `sitesDeny`
+        picks:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 64 }
+          maxItems: 200
+          description: A filter rule's catalog keys (`Rule.picks`). Only on filter rules.
+        sitesDeny:
+          type: array
+          items: { type: string }
+          maxItems: 100
+          description: A filter rule's websites to always block. A pasted URL is reduced to its host.
+        sitesAllow:
+          type: array
+          items: { type: string }
+          maxItems: 100
+          description: A filter rule's websites to always allow, inside this rule only; none may also be in `sitesDeny`.
         countries:
           type: array
           items: { type: string }

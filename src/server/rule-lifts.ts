@@ -1,4 +1,4 @@
-import { GroupKind, RuleLiftKind } from "@prisma/client";
+import { GroupKind, RuleKind, RuleLiftKind } from "@prisma/client";
 import { z } from "zod";
 import { mapLimited } from "@/lib/concurrency";
 import { QUARANTINE_RULE_ID, type BuiltInRule } from "@/lib/rules";
@@ -254,6 +254,9 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
   if (patch.scope !== undefined && patch.scope !== existing.scope) {
     throw new ApiError(400, "invalid_request", "A rule's scope can't change. Make a new rule to cover something else.");
   }
+  if (existing.kind === RuleKind.filter && (patch.targetIds !== undefined || patch.domains !== undefined)) {
+    throw new ApiError(400, "invalid_request", "This is a filter rule: send its picks, sitesDeny and sitesAllow.");
+  }
   const current = await presentRule(existing);
   return refusingRuleInput(async () => {
     const input = await validateRule(
@@ -265,6 +268,9 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
         networkIds: patch.networkIds ?? current.networkIds ?? [],
         targetIds: patch.targetIds ?? current.targetIds ?? [],
         domains: patch.domains ?? current.domains ?? [],
+        picks: patch.picks ?? current.picks ?? [],
+        sitesDeny: patch.sitesDeny ?? current.sitesDeny ?? [],
+        sitesAllow: patch.sitesAllow ?? current.sitesAllow ?? [],
         enabled: patch.enabled ?? current.enabled,
         mode: patch.mode ?? current.mode,
         windows: (patch.windows ?? current.windows ?? []).map((window) => ({ ...window, name: window.name ?? "" })),

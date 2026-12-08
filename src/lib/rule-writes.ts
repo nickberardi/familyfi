@@ -11,6 +11,10 @@ export type RuleDraft = {
   kind: RuleKind;
   targetIds: number[];
   domains: string[];
+  /** A filter rule's picks and websites; absent on other kinds. */
+  picks?: string[];
+  sitesDeny?: string[];
+  sitesAllow?: string[];
   groupIds: string[];
   mode: "always" | "scheduled";
   windows: RuleWindow[];
@@ -45,7 +49,10 @@ export function ruleWritePlan(saved: RuleDraft | null, draft: RuleDraft, categor
 function windowWrites(saved: RuleDraft | null, draft: RuleDraft, names: string[], savedNames: string[]): RuleWrite[] {
   const blocksChanged =
     saved !== null &&
-    (saved.kind !== draft.kind || !sameList(saved.targetIds, draft.targetIds) || !sameList(saved.domains, draft.domains));
+    (saved.kind !== draft.kind || !sameList(saved.targetIds, draft.targetIds) || !sameList(saved.domains, draft.domains) ||
+      !sameList(saved.picks ?? [], draft.picks ?? []) ||
+      !sameList(saved.sitesDeny ?? [], draft.sitesDeny ?? []) ||
+      !sameList(saved.sitesAllow ?? [], draft.sitesAllow ?? []));
   const groupsChanged = saved !== null && !sameList(saved.groupIds, draft.groupIds);
   const shared = [...(blocksChanged ? ["Blocks changed"] : []), ...(groupsChanged ? ["Groups changed"] : [])];
   const change = (name: string, before: string, reasons: string[]): RuleWrite => {

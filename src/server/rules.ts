@@ -1,5 +1,6 @@
 import { GroupKind, Prisma, RuleKind, RuleLiftKind, RuleMode, RuleScope } from "@prisma/client";
 import { z } from "zod";
+import { ruleVersion } from "@/lib/filter-rules";
 import { encryptedDnsHosts } from "@/lib/encrypted-dns";
 import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, withWebsitesPolicyNames } from "@/lib/policy-names";
 import { categoryWebsites } from "./upstream/blocked-websites";
@@ -74,9 +75,11 @@ export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, w
     id: rule.id,
     name: rule.name,
     kind: rule.kind,
+    version: ruleVersion(rule.kind),
     scope: rule.scope,
     ...(byGroup ? { groupIds: rule.groups.map((link) => link.groupId).sort() } : { networkIds: [...rule.networkIds] }),
     ...(rule.kind === RuleKind.category || rule.kind === RuleKind.app ? { targetIds: [...rule.targetIds] } : {}),
+    ...(rule.kind === RuleKind.filter ? { picks: [...rule.picks], sitesDeny: [...rule.sitesDeny], sitesAllow: [...rule.sitesAllow] } : {}),
     ...(builtIn === "dns" ? { domains: encryptedDnsHosts() } : rule.kind === RuleKind.domain && builtIn !== "countries" ? { domains: [...rule.domains] } : {}),
     ...(builtIn === "countries" ? { countries: [...rule.countries] } : {}),
     ...(builtIn === "dns" ? { blockPrivateRelay: rule.blockPrivateRelay, openDns: rule.openDns as LockDnsOpen[] } : {}),
@@ -118,7 +121,7 @@ export async function presentRules(rules: RuleWithWindows[]) {
   const enforced = rules.some(isQuarantineRule)
     ? (await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } })).quarantineEnforced
     : false;
-  const websites = rules.some((rule) => rule.kind === RuleKind.category) ? await categoryWebsites() : {};
+  const websites = rules.some((rule) => rule.kind === RuleKind.category || rule.kind === RuleKind.filter) ? await categoryWebsites() : {};
   return rules.map((rule) => publicRule(rule, enforced, websites));
 }
 
@@ -326,15 +329,23 @@ const WindowBody = z.object({
   end: z.string(),
 });
 
+/** The most picks a filter rule holds, and the longest catalog key. */
+export const MAX_RULE_PICKS = 200;
+const MAX_PICK_LENGTH = 64;
+
 const Fields = {
   name: z.string(),
-  kind: z.enum(["internet", "category", "app", "domain"]),
+  // `category`, `app` and `domain` are v1 rules, deprecated for new rules; `filter` is v2.
+  kind: z.enum(["internet", "filter", "category", "app", "domain"]),
   scope: z.enum(["group", "network"]),
   groupIds: z.array(z.string().min(1)),
   networkIds: z.array(z.string().min(1)),
   // `nonnegative`, not `positive`: DPI category 0 is Messaging. See normalizeTargetIds.
   targetIds: z.array(z.number().int().nonnegative()).max(100),
   domains: z.array(z.string()).max(MAX_RULE_DOMAINS),
+  picks: z.array(z.string().min(1).max(MAX_PICK_LENGTH)).max(MAX_RULE_PICKS),
+  sitesDeny: z.array(z.string()).max(MAX_RULE_DOMAINS),
+  sitesAllow: z.array(z.string()).max(MAX_RULE_DOMAINS),
   enabled: z.boolean(),
   mode: z.enum(["always", "scheduled"]),
   windows: z.array(WindowBody).max(MAX_RULE_WINDOWS),
@@ -362,6 +373,9 @@ export type RuleInput = {
   networkIds: string[];
   targetIds: number[];
   domains: string[];
+  picks: string[];
+  sitesDeny: string[];
+  sitesAllow: string[];
   enabled: boolean;
   mode: RuleMode;
   windows: { id?: string; name: string; days: number[]; start: string; end: string }[];
@@ -408,17 +422,30 @@ export function validateRuleShape(input: RuleInput): RuleInput {
     throw new RuleInputError(400, "invalid_name", `A rule needs a name of 1 to ${MAX_RULE_NAME} characters.`);
   }
 
+  const kind = input.kind;
   let targetIds: number[] = [];
   let domains: string[] = [];
-  if (input.kind === RuleKind.category || input.kind === RuleKind.app) {
-    targetIds = normalizeTargetIds(input.kind, input.targetIds);
-  } else if (input.kind === RuleKind.domain) {
+  let picks: string[] = [];
+  let sitesDeny: string[] = [];
+  let sitesAllow: string[] = [];
+  // v1 rules (category, app, website) save as they always have; a filter rule is v2.
+  if (kind === RuleKind.category || kind === RuleKind.app) {
+    targetIds = normalizeTargetIds(kind, input.targetIds);
+  } else if (kind === RuleKind.domain) {
     domains = normalizeDomains(input.domains);
+  } else if (kind === RuleKind.filter) {
+    picks = [...new Set(input.picks.map((pick) => pick.trim()).filter(Boolean))];
+    sitesDeny = input.sitesDeny.length ? normalizeDomains(input.sitesDeny) : [];
+    sitesAllow = input.sitesAllow.length ? normalizeDomains(input.sitesAllow) : [];
+    const both = sitesDeny.filter((site) => sitesAllow.includes(site));
+    if (both.length) throw new RuleInputError(400, "invalid_domains", `${both[0]} can't be both always denied and always allowed.`);
+    // Allowed websites open only inside their own rule, so a rule must block something to allow them in.
+    if (picks.length + sitesDeny.length === 0) throw new RuleInputError(400, "invalid_picks", "Pick at least one thing to block.");
   }
 
   // All internet can be blocked for chosen people and things, always or on a schedule,
   // but never for a whole network: that would take every device offline.
-  if (input.kind === RuleKind.internet && input.scope !== RuleScope.group) {
+  if (kind === RuleKind.internet && input.scope !== RuleScope.group) {
     throw new RuleInputError(400, "invalid_scope", "All internet can't be blocked for a whole network. Choose the people and things it applies to.");
   }
 
@@ -441,7 +468,7 @@ export function validateRuleShape(input: RuleInput): RuleInput {
     networkIds = normalizeNetworkIds(input.networkIds);
   }
 
-  return { ...input, name, targetIds, domains, groupIds, networkIds, windows };
+  return { ...input, name, kind, targetIds, domains, picks, sitesDeny, sitesAllow, groupIds, networkIds, windows };
 }
 
 function normalizeWindow(window: RuleInput["windows"][number]): RuleInput["windows"][number] {
@@ -530,6 +557,9 @@ export async function saveRule(input: RuleInput, existingId?: string): Promise<R
       networkIds: input.networkIds,
       targetIds: input.targetIds,
       domains: input.domains,
+      picks: input.picks,
+      sitesDeny: input.sitesDeny,
+      sitesAllow: input.sitesAllow,
       enabled: input.enabled,
       mode: input.mode,
       // Off and paused never overlap: turning a rule off ends its pause.
@@ -619,6 +649,9 @@ export async function createRule(body: z.infer<typeof RuleCreateBody>) {
         networkIds: body.networkIds ?? [],
         targetIds: body.targetIds ?? [],
         domains: body.domains ?? [],
+        picks: body.picks ?? [],
+        sitesDeny: body.sitesDeny ?? [],
+        sitesAllow: body.sitesAllow ?? [],
         enabled: body.enabled ?? true,
         mode: body.mode as RuleMode,
         windows: (body.windows ?? []).map((window) => ({ ...window, id: undefined, name: window.name ?? "" })),

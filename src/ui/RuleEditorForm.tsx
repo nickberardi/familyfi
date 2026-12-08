@@ -9,22 +9,44 @@ import {
   KIND_NOTE,
   categoryWithWebsitesNote,
   RULE_EDITOR_COPY as COPY,
-  RULE_KINDS,
+  editorKinds,
   addDomain,
+  addSite,
   addWindow,
   canAddWindow,
   changeKind,
   changeMode,
+  loadFilterOffer,
   removeDomain,
+  removeSite,
   removeWindow,
   ruleEditorState,
+  togglePick,
   toggleWindowDay,
   undoRemoveWindow,
   updateWindow,
   windowTimeLabels,
   windowTitle,
+  withRequirements,
   type EditorDraft,
+  type FilterOffer,
 } from "@/lib/rule-editor";
+import {
+  SCHEDULE_ONLINE_NOTE,
+  SITES_ALLOW,
+  SITES_DENY,
+  appPick,
+  catalogSections,
+  categoryPick,
+  focusedRuleNudge,
+  overlapWarnings,
+  pickAppId,
+  pickCategoryId,
+  requirementProblem,
+  unmetRequirements,
+  type FilterCatalogItem,
+} from "@/lib/filter-rules";
+import { CURATED_CATEGORY_SLOTS, CURATED_SLOT_ICONS } from "@/lib/rules";
 import type { RuleWrite } from "@/lib/rule-writes";
 import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type Rule } from "@/lib/rules";
 import { loadCategoryWebsites } from "@/lib/upstream-writes";
@@ -32,6 +54,7 @@ import type { Group } from "@/lib/types";
 
 import { Alert } from "./Alert";
 import { CatalogPicker } from "./CatalogPicker";
+import { Chip, ChipGroup } from "./Chips";
 import { EditorSection } from "./EditorSection";
 import { RuleAppliesTo } from "./RuleAppliesTo";
 import { RuleBar } from "./RuleBar";
@@ -77,6 +100,7 @@ export function RuleEditorForm({
 }) {
   const ui = useUI();
   const categoryWebsites = useCategoryWebsites(request);
+  const offer = useFilterOffer(request);
   const state = ruleEditorState(draft, saved, categoryWebsites ?? {});
   // A category rule's websites entries come from Categories; when those can't be read, say so rather than show none.
   const websitesUnknown = categoryWebsites === null && draft.kind === "category";
@@ -111,7 +135,7 @@ export function RuleEditorForm({
         <ui.Segmented
           name={COPY.blocks.title}
           value={draft.kind}
-          segments={RULE_KINDS.map((item) => ({ ...item, disabled: Boolean(saved) && item.value !== draft.kind }))}
+          segments={editorKinds(draft, saved).map((item) => ({ ...item, disabled: Boolean(saved) && item.value !== draft.kind }))}
           onChange={(kind) => edit((current) => changeKind(current, kind as EditorDraft["kind"]))}
           disabled={disabled}
           testID="rule-kind"
@@ -120,8 +144,22 @@ export function RuleEditorForm({
         {draft.kind === "category" || draft.kind === "app" ? (
           <CatalogPicker key={draft.kind} kind={draft.kind} targetIds={draft.targetIds} onChange={(targetIds) => set({ targetIds })} request={request} disabled={disabled} />
         ) : null}
-        {draft.kind === "domain" ? <DomainPicker draft={draft} edit={edit} onError={onError} disabled={disabled} /> : null}
+        {draft.kind === "domain" ? (
+          <DomainPicker
+            domains={draft.domains}
+            onAdd={(raw) => {
+              const added = addDomain(draft, raw);
+              if (!added.error) edit((current) => ({ ...current, domains: added.draft.domains }));
+              return added.error;
+            }}
+            onRemove={(item) => edit((current) => removeDomain(current, item))}
+            onError={onError}
+            disabled={disabled}
+          />
+        ) : null}
       </EditorSection>
+
+      {draft.kind === "filter" ? <FilterSections draft={draft} offer={offer} edit={edit} request={request} onError={onError} disabled={disabled} /> : null}
 
       <EditorSection title={COPY.when.title} note={state.websites ? COPY.when.websitesNote(state.ruleCategoryCount === 1) : COPY.when.note}>
         <ui.Segmented
@@ -136,6 +174,11 @@ export function RuleEditorForm({
           fit
           testID="rule-mode"
         />
+        {state.scheduled && draft.kind === "filter" && offer && !offer.schedules ? (
+          <Alert tone="warning" role="status" testID="rule-schedule-online">
+            {SCHEDULE_ONLINE_NOTE}
+          </Alert>
+        ) : null}
         {!state.scheduled ? (
           <Text style={note}>{state.websites ? COPY.when.alwaysWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.alwaysNote}</Text>
         ) : (
@@ -334,44 +377,244 @@ function PolicyNames({
   );
 }
 
-/** A Websites rule's domains: each one picked, and a field to add another. */
-function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; edit: Edit; onError: (message: string) => void; disabled: boolean }) {
+/** A list of websites: each one picked, and a field to add another. */
+function DomainPicker({
+  domains,
+  onAdd,
+  onRemove,
+  onError,
+  disabled,
+  label = COPY.domains.label,
+  note,
+  testID = "rule-domain",
+}: {
+  domains: string[];
+  /** Adds a typed website; returns why it isn't one. */
+  onAdd: (raw: string) => string | undefined;
+  onRemove: (domain: string) => void;
+  onError: (message: string) => void;
+  disabled: boolean;
+  label?: string;
+  /** The line under the field: the DNS note by default, null for none (a second list shares the first's). */
+  note?: string | null;
+  testID?: string;
+}) {
   const ui = useUI();
   const [domain, setDomain] = useState("");
   const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 20 };
   function add() {
-    const added = addDomain(draft, domain);
-    if (added.error) {
-      onError(added.error);
+    const error = onAdd(domain);
+    if (error) {
+      onError(error);
       return;
     }
-    edit((current) => ({ ...current, domains: added.draft.domains }));
     setDomain("");
   }
   return (
     <View style={styles.domainPicker}>
       <View style={[styles.domainBox, { borderColor: ui.color("input-line"), backgroundColor: ui.color("card") }]}>
-        {draft.domains.map((item) => (
-          <View key={item} style={[styles.domain, { backgroundColor: ui.color("field") }]} testID={`rule-domain-${item}`}>
+        {domains.map((item) => (
+          <View key={item} style={[styles.domain, { backgroundColor: ui.color("field") }]} testID={`${testID}-${item}`}>
             <Text style={[mono, { color: ui.color("ink") }]}>{item}</Text>
-            <Pressable
-              role="button"
-              aria-label={`Remove ${item}`}
-              aria-disabled={disabled}
-              disabled={disabled}
-              onPress={() => edit((current) => removeDomain(current, item))}
-            >
+            <Pressable role="button" aria-label={`Remove ${item}`} aria-disabled={disabled} disabled={disabled} onPress={() => onRemove(item)}>
               <Text style={[mono, { color: ui.color("danger") }]}>×</Text>
             </Pressable>
           </View>
         ))}
         <View style={styles.domainField}>
-          <ui.TextField label={COPY.domains.label} value={domain} onChange={setDomain} onSubmit={add} placeholder={COPY.domains.placeholder} mono disabled={disabled} testID="rule-domain-add" />
+          <ui.TextField label={label} value={domain} onChange={setDomain} onSubmit={add} placeholder={COPY.domains.placeholder} mono disabled={disabled} testID={`${testID}-add`} />
         </View>
       </View>
-      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") }}>{COPY.domains.note}</Text>
+      {note === null ? null : <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") }}>{note ?? COPY.domains.note}</Text>}
     </View>
   );
+}
+
+/** What the active filter offers, read once when the editor opens: undefined while reading, null when it can't be read. */
+function useFilterOffer(request: ApiRequest): FilterOffer | undefined {
+  const [offer, setOffer] = useState<FilterOffer | undefined>(undefined);
+  const first = useRef(request);
+  useEffect(() => {
+    let live = true;
+    void loadFilterOffer(first.current).then((next) => {
+      if (live) setOffer(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return offer;
+}
+
+/**
+ * A filter rule's sections, from the active filter's catalog: Parental controls, Privacy, Security,
+ * Apps and more categories, and Websites. Only what the catalog offers is shown. A pick the editor
+ * turned on because another needs it is marked so; a requirement left unmet is a named problem with
+ * the action that meets it.
+ */
+function FilterSections({
+  draft,
+  offer,
+  edit,
+  request,
+  onError,
+  disabled,
+}: {
+  draft: EditorDraft;
+  offer: FilterOffer | undefined;
+  edit: Edit;
+  request: ApiRequest;
+  onError: (message: string) => void;
+  disabled: boolean;
+}) {
+  const ui = useUI();
+  const catalog: FilterCatalogItem[] = offer?.catalog ?? [];
+  const note = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") };
+  const unmet = unmetRequirements(draft, catalog);
+  const overlaps = overlapWarnings(draft.picks, catalog);
+  const nudge = focusedRuleNudge(draft);
+  const toggle = (key: string) => edit((current) => togglePick(current, key, catalog));
+  const offered = new Set(catalog.map((item) => item.key));
+  const categoryIds = draft.picks.map(pickCategoryId).filter((id): id is number => id !== null);
+  const appIds = draft.picks.map(pickAppId).filter((id): id is number => id !== null);
+  const setTargets = (kind: "category" | "app", ids: number[]) =>
+    edit((current) => {
+      const keep = current.picks.filter((pick) => (kind === "category" ? pickCategoryId(pick) === null : pickAppId(pick) === null));
+      return { ...current, picks: [...keep, ...ids.map(kind === "category" ? categoryPick : appPick)] };
+    });
+  const chip = (item: FilterCatalogItem) => {
+    const on = draft.picks.includes(item.key);
+    const slot = CURATED_CATEGORY_SLOTS.find((entry) => `slot:${entry.slot}` === item.key);
+    const reason = draft.addedFor[item.key];
+    return (
+      <View key={item.key} style={styles.pick}>
+        <Chip on={on} tone="rule" onPress={() => toggle(item.key)} disabled={disabled} testID={`rule-pick-${item.key}`}>
+          {slot ? <ui.Icon name={CURATED_SLOT_ICONS[slot.slot]} size={14} color={ui.color(on ? "ink" : "ink-2")} /> : null}
+          <Text style={[note, styles.chipLabel, { color: ui.color(on ? "ink" : "ink-2") }]}>{item.name}</Text>
+        </Chip>
+        {on && reason ? <Text style={[note, { color: ui.color("on") }]} testID={`rule-pick-${item.key}-added`}>{COPY.filter.turnedOnFor(reason)}</Text> : null}
+      </View>
+    );
+  };
+  // Picks the catalog no longer offers stay visible, so they can be removed.
+  const unknown = draft.picks.filter((pick) => !offered.has(pick) && pickCategoryId(pick) === null && pickAppId(pick) === null);
+  return (
+    <>
+      {offer === null ? (
+        <Alert tone="warning" role="status" testID="rule-no-catalog">
+          {COPY.filter.noCatalog}
+        </Alert>
+      ) : null}
+      {unmet.map((item) => {
+        const problem = requirementProblem(item);
+        return (
+          <Alert
+            key={item.default}
+            tone="warning"
+            role="status"
+            title={problem.title}
+            action={{ label: problem.action, onPress: () => edit((current) => withRequirements(current, catalog)), testID: `rule-requires-${item.default}` }}
+            testID="rule-requires"
+          >
+            {problem.text}
+          </Alert>
+        );
+      })}
+      {nudge ? (
+        <Text role="note" style={note} testID="rule-nudge">
+          {nudge}
+        </Text>
+      ) : null}
+      {catalogSections(catalog).map((section) => {
+        if (section.area === "websites") {
+          const allow = offered.has(SITES_ALLOW);
+          const count = draft.sitesDeny.length + draft.sitesAllow.length;
+          return (
+            <EditorSection key={section.area} title={section.title} note={section.detail} badge={count ? COPY.filter.added(count) : undefined}>
+              {offered.has(SITES_DENY) ? (
+                <>
+                  <Text role="heading" aria-level={3} style={[note, styles.chipLabel, { color: ui.color("ink") }]}>{COPY.filter.deny.title}</Text>
+                  <Text style={note}>{COPY.filter.deny.note}</Text>
+                  <DomainPicker
+                    domains={draft.sitesDeny}
+                    onAdd={(raw) => applySite(edit, draft, "deny", raw, catalog)}
+                    onRemove={(item) => edit((current) => removeSite(current, "deny", item))}
+                    onError={onError}
+                    disabled={disabled}
+                    label={COPY.filter.deny.label}
+                    note={allow ? null : undefined}
+                    testID="rule-deny"
+                  />
+                </>
+              ) : null}
+              {allow ? (
+                <>
+                  <Text role="heading" aria-level={3} style={[note, styles.chipLabel, { color: ui.color("ink") }]}>{COPY.filter.allow.title}</Text>
+                  <Text style={note}>{COPY.filter.allow.note}</Text>
+                  <DomainPicker
+                    domains={draft.sitesAllow}
+                    onAdd={(raw) => applySite(edit, draft, "allow", raw, catalog)}
+                    onRemove={(item) => edit((current) => removeSite(current, "allow", item))}
+                    onError={onError}
+                    disabled={disabled}
+                    label={COPY.filter.allow.label}
+                    testID="rule-allow"
+                  />
+                </>
+              ) : null}
+            </EditorSection>
+          );
+        }
+        const picked = section.items.filter((item) => draft.picks.includes(item.key)).length;
+        const more = section.area === "more";
+        const count = more ? picked + categoryIds.filter((id) => !CURATED_CATEGORY_SLOTS.some((slot) => slot.categoryId === id)).length + appIds.length : picked;
+        return (
+          <EditorSection key={section.area} title={section.title} note={section.detail} badge={count ? COPY.filter.picked(count) : undefined}>
+            <ChipGroup label={section.title}>{section.items.map(chip)}</ChipGroup>
+            {overlaps
+              .filter((item) => section.items.some((entry) => entry.key === item.a))
+              .map((item) => (
+                <Text key={`${item.a}:${item.b}`} role="note" style={note} testID="rule-overlap">
+                  {item.text}
+                </Text>
+              ))}
+            {more ? (
+              <>
+                <Text role="heading" aria-level={3} style={[note, styles.chipLabel, { color: ui.color("ink") }]}>{COPY.filter.apps}</Text>
+                <CatalogPicker kind="app" targetIds={appIds} onChange={(ids) => setTargets("app", ids)} request={request} disabled={disabled} />
+                <Text role="heading" aria-level={3} style={[note, styles.chipLabel, { color: ui.color("ink") }]}>{COPY.filter.moreCategories}</Text>
+                <CatalogPicker
+                  kind="category"
+                  targetIds={categoryIds.filter((id) => !CURATED_CATEGORY_SLOTS.some((slot) => slot.categoryId === id))}
+                  onChange={(ids) => setTargets("category", [...categoryIds.filter((id) => CURATED_CATEGORY_SLOTS.some((slot) => slot.categoryId === id)), ...ids])}
+                  request={request}
+                  disabled={disabled}
+                />
+                <Text style={note}>{COPY.filter.moreNote}</Text>
+              </>
+            ) : null}
+          </EditorSection>
+        );
+      })}
+      {unknown.length ? (
+        <EditorSection title={COPY.filter.unknown.title} note={COPY.filter.unknown.note}>
+        <ChipGroup label={COPY.filter.unknown.title}>
+          {unknown.map((key) => (
+            <Chip key={key} on tone="rule" onPress={() => toggle(key)} disabled={disabled} testID={`rule-pick-${key}`}>
+              <Text style={[note, styles.chipLabel, { fontFamily: MONO, color: ui.color("ink") }]}>{key}</Text>
+            </Chip>
+          ))}
+        </ChipGroup>
+        </EditorSection>
+      ) : null}
+    </>
+  );
+}
+
+function applySite(edit: Edit, draft: EditorDraft, list: "deny" | "allow", raw: string, catalog: FilterCatalogItem[]): string | undefined {
+  const added = addSite(draft, list, raw, catalog);
+  if (!added.error) edit(() => added.draft);
+  return added.error;
 }
 
 const VERB_STYLE: Record<RuleWrite["verb"], { fill: string; ink: string }> = {
@@ -431,6 +674,8 @@ const styles = StyleSheet.create({
   domainBox: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, borderRadius: 9, borderWidth: 1, padding: 8 },
   domain: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
   domainField: { minWidth: 180, flex: 1 },
+  pick: { gap: 2 },
+  chipLabel: { fontWeight: "600" },
   write: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 8 },
   verb: { borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, fontSize: 14, lineHeight: 20, fontWeight: "700", letterSpacing: 0.3, overflow: "hidden" },
 });

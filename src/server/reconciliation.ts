@@ -30,8 +30,10 @@ import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { planPolicies, plannedKey } from "./unifi/plan";
 import { plannedRuleKey } from "./unifi/plan-rules";
 import { queueWrites, BATCH_MS } from "./filters/queue";
-import { normalised, serviceReason } from "./filters/translate";
-import { databaseOwnership, memoryOwnership, ruleEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
+import type { Capabilities } from "./filters/plugin";
+import { edgeSchedule, normalised, serviceReason, translateEntries } from "./filters/translate";
+import { ruleParts } from "@/lib/filter-rules";
+import { databaseOwnership, memoryOwnership, ruleContentEntries, ruleEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
 import { lockDnsExemptionsOf, lockDnsOpenDns } from "./unifi/lock-dns";
 import type { UnifiClient } from "./unifi/client";
 import type { ContentPolicy, FirewallPolicy, FirewallPolicyWrite } from "./unifi/types";
@@ -82,6 +84,18 @@ export function setReconcileClientForTests(client?: UnifiClient) {
 /** The client a sync pass uses for this household: the test fixture when one is set, behind the same ownership guard. */
 export function syncClient(household: Household): UnifiClient {
   return testClient ? withPolicyOwnership(testClient, ownershipScope(household)) : clientForHousehold(household);
+}
+
+let capabilitiesForTests: Partial<Capabilities> | undefined;
+
+/** Tests stand in a plugin that can't hold windows, to drive the edge passes core then runs. */
+export function setPluginCapabilitiesForTests(change?: Partial<Capabilities>) {
+  capabilitiesForTests = change;
+}
+
+/** When the pass asked for at the next schedule edge runs, or null when none is asked for. */
+export function edgePassAt(): Date | null {
+  return edgeTimer ? new Date(edgeAt) : null;
 }
 
 export function setAutoReconcileForTests(enabled: boolean) {
@@ -261,6 +275,7 @@ async function tick(owner: string): Promise<boolean> {
   const revision = household.revision;
   // Through UniFi's cloud rather than the gateway's address: a failure to reach it is worded for that.
   const cloud = Boolean(household.unifiConsoleId);
+  let missedNote: string | undefined;
   const run = await prisma().syncRun.create({
     data: { requestedRevision: revision, status: ChangeStatus.pending },
   });
@@ -297,7 +312,8 @@ async function tick(owner: string): Promise<boolean> {
     // Before planning, so a policy a lost create made is claimed and the orphan sweep removes it.
     // Policies lost creates made: one this pass would create again is taken back instead.
     // Content-filter policies are read only while FamilyFi has one on record or a create in flight.
-    const contentPolicies = (await contentOnRecord(identity, siteId)) ? await client.listContentPolicies(siteId) : undefined;
+    // Or while a filter rule asks for content picks or allowed websites, which only a content policy holds.
+    const contentPolicies = (await contentOnRecord(identity, siteId)) || (await contentWanted()) ? await client.listContentPolicies(siteId) : undefined;
     for (const policy of contentPolicies ?? []) onGateway.add(policy._id);
     const adoptedContent: ContentPolicy[] = [];
     const adopted = await settleLostCreates({ connectionIdentity: identity, siteId }, gatewayPolicies, {
@@ -572,20 +588,31 @@ async function tick(owner: string): Promise<boolean> {
     });
     // Whether the gateway's filter sees each group's lookups; a group it could not look at is unknown.
     await recordProtection(plugin, groups, devices);
-    const rulePlan = plugin.plan(
-      ruleEntries(
-        rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
-          ...rule,
-          groupIds: rule.groups.map((link) => link.groupId),
-          paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
-          system: rule.systemGroupId !== null,
-          liftedGroupIds: rule.groups
-            .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
-            .map((link) => link.groupId),
-        })),
-        (ruleId) => serviceReason({ code: "sync", ruleId, changeId: `revision-${revision}` }),
-      ),
-    );
+    const planRules = rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
+      ...rule,
+      groupIds: rule.groups.map((link) => link.groupId),
+      paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
+      system: rule.systemGroupId !== null,
+      liftedGroupIds: rule.groups
+        .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
+        .map((link) => link.groupId),
+    }));
+    const reasonOf = (ruleId: string) => serviceReason({ code: "sync", ruleId, changeId: `revision-${revision}` });
+    // Filter rules' content picks and allowed websites go through FamilyFi's translation table and
+    // `requires`, against the catalog the gateway offers now.
+    const contentEntries = ruleContentEntries(planRules, plugin.options.topology!, household.timezone, reasonOf);
+    // A plugin that can't hold a window has FamilyFi switch the rule at each edge: a pass at the
+    // next one, and a note for any that went by with no pass (FamilyFi was down or held up). This
+    // pass applies what each window calls for now.
+    const capabilities = { ...plugin.capabilities, ...capabilitiesForTests };
+    const edges = edgeSchedule(contentEntries, capabilities, now, await lastPassAt(run.id));
+    if (edges.next) requestReconcileAt(edges.next, now);
+    // A note, not a failure: it is the run's error only when nothing failed.
+    missedNote = edges.missed.length ? missedEdgesText(edges.missed.length) : undefined;
+    // Without the catalog a filter rule's content can't be planned, and planning none would remove
+    // it from the gateway, so a failed read fails the pass as any other gateway read does.
+    const content = contentEntries.length ? translateEntries(contentEntries, capabilities, await plugin.catalog(), now).entries : [];
+    const rulePlan = plugin.plan([...ruleEntries(planRules, reasonOf), ...content]);
     const { policies: desiredRules, retainRuleIds, orphanRuleIds } = rulePlan;
     if (lockDnsExempt === null) {
       retainRuleIds.add(LOCK_DNS_RULE_ID);
@@ -710,6 +737,8 @@ async function tick(owner: string): Promise<boolean> {
     // pass sends them, and this run says it is partial.
     const status = failed === 0 && deferred === 0 ? ChangeStatus.applied : ChangeStatus.partial;
     const runError = errors.length === 0 ? (deferred ? `${deferred} gateway writes wait for the next pass, within the gateway's limit a minute.` : undefined) : firstFailure !== undefined ? syncErrorText(firstFailure, cloud) : errors[0];
+    // A missed schedule edge is a note on the run beside any failure, never one itself.
+    const runNote = [runError, missedNote].filter(Boolean).join(" ") || undefined;
     // The pass that took over settles the pending changes against what it wrote.
     stillHeld();
     await prisma().syncRun.update({
@@ -718,7 +747,7 @@ async function tick(owner: string): Promise<boolean> {
         status,
         appliedRevision: revision,
         finishedAt: new Date(),
-        error: runError,
+        error: runNote,
       },
     });
     // The pass reached the gateway, so an error left by an earlier failed pass no longer holds.
@@ -1141,6 +1170,15 @@ async function removeOrphanedPolicies(
   return errors;
 }
 
+/** Whether a filter rule asks for what only a content-filter policy holds. */
+async function contentWanted(): Promise<boolean> {
+  const rules = await prisma().rule.findMany({ where: { kind: "filter" }, select: { kind: true, picks: true, sitesAllow: true } });
+  return rules.some((rule) => {
+    const parts = ruleParts(rule);
+    return parts.content.length > 0 || parts.allow.length > 0;
+  });
+}
+
 /** Whether FamilyFi has a content-filter policy on record here, or a create of one in flight. */
 async function contentOnRecord(identity: string, siteId: string): Promise<boolean> {
   const scope = { connectionIdentity: identity, siteId };
@@ -1161,12 +1199,38 @@ function outagePlugin(household: Household, siteId: string): UnifiFilterPlugin |
 }
 
 /** The host the plugin reaches: the gateway's own address, or UniFi's cloud with a console ID. */
-function gatewayHosts(household: Household): string[] {
+export function gatewayHosts(household: Household): string[] {
   try {
     return household.unifiBaseUrl ? [new URL(household.unifiBaseUrl).hostname] : ["api.ui.com"];
   } catch {
     return []; // coverage-exempt: the address is checked as a URL when it is saved
   }
+}
+
+/** When the last pass before this one finished, or null when there was none. */
+async function lastPassAt(runId: string): Promise<Date | null> {
+  const last = await prisma().syncRun.findFirst({ where: { id: { not: runId }, finishedAt: { not: null } }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } });
+  return last?.finishedAt ?? null;
+}
+
+/** The sync log's line for schedule edges no pass applied on time. */
+export function missedEdgesText(count: number): string {
+  return `${count === 1 ? "A schedule start or end" : `${count} schedule starts and ends`} went by while FamilyFi wasn't running; each rule now has the state its schedule calls for.`;
+}
+
+let edgeTimer: ReturnType<typeof setTimeout> | null = null;
+let edgeAt = 0;
+
+/** A pass at a window's edge, for a plugin that can't hold windows: one timer, for the soonest edge asked for. */
+export function requestReconcileAt(at: Date, now: Date = new Date()) {
+  if (edgeTimer && edgeAt <= at.getTime() && edgeAt > now.getTime()) return;
+  if (edgeTimer) clearTimeout(edgeTimer);
+  edgeAt = at.getTime();
+  edgeTimer = setTimeout(() => {
+    edgeTimer = null;
+    requestReconcile();
+  }, Math.max(0, at.getTime() - now.getTime()));
+  unrefTimer(edgeTimer);
 }
 
 let soon: ReturnType<typeof setTimeout> | null = null;
