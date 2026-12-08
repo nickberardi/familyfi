@@ -18,10 +18,12 @@ import { CURATED_CATEGORY_SLOTS } from "@/lib/rules";
 import { prisma } from "../../../db";
 import type { UnifiClient } from "../../../unifi/client";
 import { UnifiHttpError } from "../../../unifi/errors";
+import { mapClientsToZones } from "../../../unifi/mapping";
+import { loadNetworkDetails, networkDnsReach } from "../../../unifi/networks";
 import { carriesWrite } from "../../../unifi/lost-creates";
 import { toPolicyUpdate } from "../../../unifi/payloads";
 import { NETWORK_GROUP_KEY, planRulePolicies, rulePolicyWrite, type PlannedRulePolicy, type PlanRule } from "../../../unifi/plan-rules";
-import type { ContentFilterDay, ContentFilterSchedule, ContentPolicy, ContentPolicyWrite, FirewallPolicy, FirewallPolicyWrite } from "../../../unifi/types";
+import type { ContentFilterDay, ContentFilterSchedule, ContentPolicy, ContentPolicyWrite, FirewallPolicy, FirewallPolicyWrite, NetworkDetails } from "../../../unifi/types";
 import type {
   Capabilities,
   CatalogItem,
@@ -308,6 +310,7 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
   readonly settings = { fields: [] };
   /** Content categories the gateway offers on its tier, as `catalog()` last read them; null until read. */
   private offered: Set<string> | null = null;
+  private view: ReturnType<UnifiFilterPlugin["dnsView"]> | null = null;
 
   constructor(private readonly options: UnifiPluginOptions) {
     this.capabilities = { ...CAPABILITIES, hosts: [...options.hosts] };
@@ -425,16 +428,43 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
     return { kind: "ok", limits: [{ kind: "tier", text }] };
   }
 
+  /**
+   * Whether the group's lookups reach the gateway's filter: each device's network, and each network
+   * the group covers, by the DNS server its DHCP hands out (`networkDnsReach`). A device the gateway
+   * doesn't see is not observed (P8); a network that hands out a server on itself is not observed;
+   * anything FamilyFi can't read is unknown, never observed.
+   */
   async observe(group: GroupRef): Promise<"observed" | "not_observed" | "unknown"> {
-    let clients;
+    let view;
     try {
-      clients = await this.options.client.listClients(this.options.siteId);
+      view = await this.dnsView();
     } catch {
       return "unknown";
     }
-    if (!group.devices.length) return group.networkIds.length ? "observed" : "unknown";
-    const known = new Set(clients.map((client) => client.macAddress?.toLowerCase()).filter(Boolean));
-    return group.devices.every((device) => known.has(device.mac.toLowerCase())) ? "observed" : "not_observed";
+    const verdicts: ("observed" | "not_observed" | "unknown")[] = [];
+    const ofNetwork = (id: string | null) => {
+      const network = id ? view.networks.find((item) => item.id === id) : undefined;
+      const reach = network ? networkDnsReach(network).reach : "unknown";
+      return reach === "gateway" ? "observed" : reach === "same_network" ? "not_observed" : "unknown";
+    };
+    for (const device of group.devices) {
+      const mac = device.mac.toLowerCase();
+      verdicts.push(view.onNetwork.has(mac) ? ofNetwork(view.onNetwork.get(mac)!) : "not_observed");
+    }
+    for (const id of group.networkIds) verdicts.push(ofNetwork(id));
+    if (!verdicts.length) return "unknown";
+    return verdicts.includes("not_observed") ? "not_observed" : verdicts.includes("unknown") ? "unknown" : "observed";
+  }
+
+  /** The networks and which one each client is on, read once for this plugin (one per sync pass); a failed read is tried again. */
+  private dnsView(): Promise<{ networks: NetworkDetails[]; onNetwork: Map<string, string | null> }> {
+    const { client, siteId } = this.options;
+    this.view ??= Promise.all([loadNetworkDetails(client, siteId), client.listClients(siteId)]).then(([networks, clients]) => ({
+      networks,
+      onNetwork: new Map(mapClientsToZones({ clients, networks, zones: [] }).flatMap((mapping) => (mapping.macAddress ? [[mapping.macAddress, mapping.networkId] as const] : []))),
+    }));
+    this.view.catch(() => (this.view = null));
+    return this.view;
   }
 
   /**

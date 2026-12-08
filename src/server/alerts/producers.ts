@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
-import type { AlertKind, AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "@/lib/alert-kinds";
+import type { SyncTrouble } from "../protection";
+import type { AlertKind, AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, SyncDownData, UpdateData } from "@/lib/alert-kinds";
 import { ME_QUIET_AFTER_MS } from "@/lib/me-protection";
 import { privateId, randomToken } from "../crypto";
 import { prisma } from "../db";
@@ -94,9 +95,10 @@ export async function recordNewDevices(found: { hostname: string | null }[], opt
 /**
  * The outcome of a sync pass: `ok` when it reached the gateway (a partial pass did). After
  * `SYNC_TROUBLE_AFTER_MS` with no pass reaching it, phones are told once; the next pass that does
- * tells the phones that got that alert once that sync is back.
+ * tells the phones that got that alert once that sync is back. `trouble`, from a failed pass, is why
+ * and which groups are unprotected, as the trouble alert says them.
  */
-export async function recordSyncOutcome(ok: boolean, now = new Date()): Promise<void> {
+export async function recordSyncOutcome(ok: boolean, now = new Date(), trouble?: SyncTrouble): Promise<void> {
   try {
     const household = await prisma().household.findUnique({
       where: { id: currentHouseholdId() },
@@ -143,12 +145,22 @@ export async function recordSyncOutcome(ok: boolean, now = new Date()): Promise<
       });
       // Read again inside: a switch turned off since has already dropped what was waiting.
       if (!claimed.count || !(await relayEnabled(tx))) return 0;
-      return writeEvents("sync.down", await recipients("sync.down", now, tx), {}, now, tx);
+      return writeEvents("sync.down", await recipients("sync.down", now, tx), syncDownData(trouble), now, tx);
     });
     if (written) wakeAlertSender();
   } catch (error) {
     warn(error);
   }
+}
+
+/** Names shown in the trouble alert; the rest are counted, so it stays well inside an alert's size. */
+export const SYNC_DOWN_NAMES = 5;
+
+function syncDownData(trouble: SyncTrouble | undefined): SyncDownData {
+  if (!trouble) return {};
+  const shown = trouble.groups.slice(0, SYNC_DOWN_NAMES).map((name) => name.slice(0, 40));
+  const more = trouble.groups.length - shown.length;
+  return { ...(trouble.status ? { r: trouble.status } : {}), ...(shown.length ? { g: shown } : {}), ...(more ? { m: more } : {}) };
 }
 
 /**

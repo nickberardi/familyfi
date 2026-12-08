@@ -1,11 +1,12 @@
 /**
- * The core cases that exist so far (C5, C6, C8, C15): FamilyFi's side of the standard, run once
+ * The core cases that exist so far (C5, C6, C8, C11, C15): FamilyFi's side of the standard, run once
  * against the mock plugin and mock gateway. Each later step adds its own.
  */
 
 import assert from "node:assert/strict";
 import { zonedWallTimeToUtc } from "@/lib/clock";
 import type { Capabilities, FilterEntry, RuleFilterPlugin } from "../plugin";
+import { observeGroups, unprotectedNames } from "../protection";
 import { queueWrites } from "../queue";
 import { serviceReason, translateEntries } from "../translate";
 import { entry, Harness, type PluginFixture } from "./harness";
@@ -112,6 +113,36 @@ export const CORE_CASES: CoreCase[] = [
         assert.ok(times[index]! - times[index - perMinute]! >= 60_000, "no more than perMinute writes in any minute");
       }
       assert.deepEqual([...times].sort((a, b) => a - b), times, "sent in queue order");
+    },
+  },
+  {
+    id: "C11",
+    title: "A service outage or a plan limit names the unprotected groups, and FamilyFi never takes the household's internet down",
+    async run(fixture) {
+      const harness = new Harness(fixture);
+      const key = Object.keys(fixture.targets)[0]!;
+      const kid = fixture.groups.kids.devices[0]!;
+      const { teens, kids } = fixture.groups;
+      const named = (found: Map<string, string>) =>
+        unprotectedNames([kids, teens].map((group) => ({ name: group.id, protection: found.get(group.id) as "observed" | "not_observed" | "unknown" })));
+      await harness.sync([entry(kids, { picks: [key] })]);
+      const status = await fixture.plugin.status();
+      assert.equal(status.kind, "ok", "the service is up");
+      // A plan limit is reported with words to show, and doesn't make a group unprotected by itself.
+      assert.equal(Boolean(status.kind === "ok" && status.limits?.length), fixture.planLimited, "a plan limit is reported");
+      assert.deepEqual(named(await observeGroups(fixture.plugin, [kids, teens], status)), [], "both groups observed while the service is up");
+
+      fixture.fail({ kind: "unreachable", times: 1000 });
+      const down = await fixture.plugin.status();
+      assert.notEqual(down.kind, "ok", "the outage is reported");
+      assert.deepEqual(named(await observeGroups(fixture.plugin, [kids, teens])), [kids.id, teens.id], "every group is named: none can be called protected");
+      const writes = fixture.writes();
+      await assert.rejects(harness.sync([]), "a pass during the outage fails");
+      fixture.fail(null);
+      assert.equal(fixture.writes(), writes, "nothing was written during the outage");
+      // The block stays in force and the rest stays open: FamilyFi took nothing down.
+      assert.equal(await harness.reachable(kid, fixture.targets[key]!.block[0]!), false, "the rule still blocks");
+      assert.equal(await harness.reachable(kid, fixture.targets[key]!.open[0]!), true, "the internet stays up");
     },
   },
   {

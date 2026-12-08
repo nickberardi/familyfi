@@ -247,6 +247,7 @@ function statusOf(error: unknown): ServiceStatus {
 
 const SITE_ID = "11111111-1111-4111-8111-111111111111";
 const NETWORK_ID = "22222222-2222-4222-8222-2222222222f1";
+const HOME_NETWORK_ID = "22222222-2222-4222-8222-2222222222f0";
 const TIMEZONE = "America/New_York";
 
 const device = (n: number): DeviceRef => ({ id: `device-${n}`, mac: `02:00:00:00:10:0${n}` });
@@ -265,12 +266,29 @@ export function createMockPluginFixture(
 ): PluginFixture {
   let now = start;
   const [kidsA, kidsB, teen, onNetwork, unknown] = [device(1), device(2), device(3), device(4), device(5)];
-  const clients = [kidsA, kidsB, teen, onNetwork].map((item) => ({ id: `client-${item.id}`, name: "Test device", type: "WIRED", macAddress: item.mac }));
+  // Kids and teens on the home network by address, the network-wide group's device by reference.
+  const clients = [kidsA, kidsB, teen, onNetwork].map((item, index) => ({
+    id: `client-${item.id}`,
+    name: "Test device",
+    type: "WIRED",
+    macAddress: item.mac,
+    ...(item === onNetwork ? {} : { ipAddress: `192.0.2.${10 + index}` }),
+  }));
+  const network = (id: string, name: string, hostIpAddress: string) => ({
+    id,
+    name,
+    default: id === HOME_NETWORK_ID,
+    enabled: true,
+    management: "GATEWAY",
+    vlanId: id === HOME_NETWORK_ID ? 1 : 20,
+    ipv4Configuration: { hostIpAddress, prefixLength: 24, dhcpConfiguration: { mode: "SERVER", dnsServerIpAddressesOverride: null } },
+  });
   const gateway = new MockUnifiClient(
     createMockUnifiState({
       sites: [{ id: SITE_ID, internalReference: "testsite", name: "Test" }],
       siteTimezone: TIMEZONE,
       clients,
+      networks: [network(HOME_NETWORK_ID, "Home", "192.0.2.1"), network(NETWORK_ID, "Things", "198.51.100.1")],
       networkClientIds: new Map([[NETWORK_ID, new Set([`client-${onNetwork.id}`])]]),
       contentCategories: createFixtureUnifiState().contentCategories,
       signatureType: options.signatureType ?? "ET",

@@ -29,7 +29,7 @@ import { normalizeMac } from "./mac";
 import type { UnifiClient } from "./unifi/client";
 import { checkupPolicy, recordedPurposes, unrecordedPolicies } from "./leftover-policies";
 import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
-import { loadNetworkClientIds, loadNetworkDetails } from "./unifi/networks";
+import { loadNetworkClientIds, loadNetworkDetails, networkDnsReach } from "./unifi/networks";
 import { networkInScope, type NetworkScope } from "./unifi/scope";
 import { familyfiMac } from "./familyfi-computer";
 import { mapClientsToZones } from "./unifi/mapping";
@@ -193,6 +193,7 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
       managed: networkInScope(scope, network.id),
       mdnsForwardingEnabled: network.mdnsForwardingEnabled ?? null,
       dnsServers: network.ipv4Configuration?.dhcpConfiguration?.dnsServerIpAddressesOverride ?? [],
+      dnsOnNetwork: networkDnsReach(network).sameNetwork,
       clientCount: onNetwork.get(network.id) ?? 0,
     })),
     wifis: await readWifis(client, siteId, fallbackNetwork),

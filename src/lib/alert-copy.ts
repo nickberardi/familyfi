@@ -1,4 +1,4 @@
-import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "./alert-kinds";
+import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, SyncDownData, UpdateData } from "./alert-kinds";
 
 /**
  * The words of phone alerts and of the Alerts card. A push carries only codes (src/lib/alert-kinds.ts);
@@ -26,6 +26,11 @@ export function minutesText(minutes: number): string {
   const h = hours ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "";
   const m = rest ? `${rest} ${rest === 1 ? "minute" : "minutes"}` : "";
   return [h, m].filter(Boolean).join(" ");
+}
+
+/** "Sam", "Sam and Cassie", "Sam, Cassie and 2 more". */
+function listText(items: string[]): string {
+  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 function count(value: unknown): number {
@@ -99,8 +104,17 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
       if (a === "no") return { title: by ? `${by} said not this time` : "Not this time", body: "Open FamilyFi Me to see when you can ask again." };
       return { title: by ? `${by} said yes` : "You got a yes", body: "Open FamilyFi Me to see how long." };
     }
-    case "sync.down":
-      return { title: "Can't reach your gateway", body: "Your rules may not apply until FamilyFi reaches it again." };
+    case "sync.down": {
+      // `r` and `g` from a server that names why and the unprotected groups; older ones send neither.
+      const { r, g, m } = data as Partial<SyncDownData>;
+      const names = Array.isArray(g) ? g.map(text).filter((name): name is string => name !== null) : [];
+      const more = typeof m === "number" && Number.isInteger(m) && m > 0 ? m : 0;
+      const who = names.length ? listText(more ? [...names, `${more} more`] : names) : null;
+      const refused = r === "not_authorised";
+      const title = refused ? "Your gateway refused FamilyFi" : "Can't reach your gateway";
+      if (!who) return { title, body: refused ? "Sign in to your gateway again in FamilyFi Settings." : "Your rules may not apply until FamilyFi reaches it again." };
+      return { title, body: `FamilyFi can't check or change filtering for ${who}.${refused ? " Sign in again in Settings." : ""}` };
+    }
     case "sync.up":
       return { title: "Gateway reached", body: "FamilyFi can reach your gateway again." };
     default:
