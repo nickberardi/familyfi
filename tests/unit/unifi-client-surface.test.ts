@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { HttpUnifiClient } from "@/server/unifi/client";
+import { HttpUnifiClient, signatureTypeOf } from "@/server/unifi/client";
 
 const BASE = "https://10.0.0.1/proxy/network/integration";
 const SITE = "11111111-1111-4111-8111-111111111111";
@@ -51,5 +51,24 @@ describe("UniFi client write surface", () => {
     for (const request of requests) {
       expect(request.path, `${request.method} ${request.path}`).not.toMatch(/object|firewall-group|\/groups/i);
     }
+  });
+});
+
+describe("gateway signature type", () => {
+  it("is the first IPS signature in the older API's device list, else null", () => {
+    expect(signatureTypeOf({ data: [{ name: "switch" }, { ids_ips_signature: { signature_type: "ETPRO" } }] })).toBe("ETPRO");
+    expect(signatureTypeOf({ data: [{ ids_ips_signature: { signature_type: "" } }] })).toBeNull();
+    expect(signatureTypeOf({ data: "nope" })).toBeNull();
+  });
+
+  it("reads it from the site's device list, and is null when that can't be read", async () => {
+    const answer = (path: string) =>
+      path.endsWith("/v1/sites")
+        ? { data: [{ id: SITE, internalReference: "default", name: "Site" }], count: 1, offset: 0, limit: 200, totalCount: 1 }
+        : { data: [{ ids_ips_signature: { signature_type: "ET" } }] };
+    const ok = (async (input: string | URL | Request) => new Response(JSON.stringify(answer(new URL(String(input)).pathname)), { status: 200 })) as typeof fetch;
+    expect(await new HttpUnifiClient({ apiKey: "k", baseUrl: BASE, fetchImpl: ok }).getGatewaySignatureType(SITE)).toBe("ET");
+    const down = (async () => new Response("", { status: 500 })) as typeof fetch;
+    expect(await new HttpUnifiClient({ apiKey: "k", baseUrl: BASE, fetchImpl: down }).getGatewaySignatureType(SITE)).toBeNull();
   });
 });
