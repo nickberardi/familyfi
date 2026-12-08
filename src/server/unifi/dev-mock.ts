@@ -25,6 +25,18 @@ export const DEV_MOCK_IOT_NETWORK = "22222222-2222-4222-8222-222222222223";
 export const DEV_MOCK_ADMIN_POLICY_ID = "55555555-5555-4555-8555-555555555555";
 export const DEV_MOCK_ROGUE_POLICY_ID = "66666666-6666-4666-8666-666666666666";
 
+/**
+ * Made-up domains the mock gateway's content filter puts in a category, for the mock plugin's test
+ * targets and the conformance suite. Nothing here is a real site.
+ */
+export const DEV_MOCK_CONTENT_DOMAINS: Record<string, string[]> = {
+  "adult.example": ["FAMILY"],
+  "explicit.example": ["FAMILY"],
+  "ads.example": ["ADVERTISEMENT"],
+  "casino.example": ["GAMBLING"],
+  "malware.example": ["MALWARE"],
+};
+
 const FRIENDLY_SITE = "Home";
 const FRIENDLY_NETWORKS: Record<string, string> = {
   [DEV_MOCK_INTERNAL_NETWORK]: "LAN",
@@ -141,6 +153,10 @@ export function createFixtureUnifiState(options?: { friendlyNames?: boolean }): 
     ordering: { beforeSystemDefined: [], afterSystemDefined: [DEV_MOCK_ADMIN_POLICY_ID, rogue.id] },
     dpiCategories: readJson<UnifiPage<DpiCatalogItem>>("dpi-categories.page.json").data,
     dpiApplications: readJson<UnifiPage<DpiCatalogItem>>("dpi-applications.page.json").data,
+    // The 116 keys a console without CyberSecure returned (signature ET), 2026-12-08.
+    contentCategories: readJson<string[]>("content-categories.json"),
+    signatureType: "ET",
+    contentDomainCategories: DEV_MOCK_CONTENT_DOMAINS,
   });
   return options?.friendlyNames ? applyFriendlyNames(state) : state;
 }

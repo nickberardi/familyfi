@@ -47,8 +47,12 @@ export async function expireDeleteConfirmations(): Promise<void> {
   await prisma().policyOperation.updateMany({ where: { intent: PolicyOperationIntent.delete, status: "confirmed" }, data: { status: "failed" } });
 }
 
+const GUARDED_WRITES = ["updatePolicy", "deletePolicy", "updateContentPolicy", "deleteContentPolicy"] as const;
+type GuardedWrite = (typeof GUARDED_WRITES)[number];
+
 /**
- * The client every FamilyFi write goes through. Updating or deleting a policy that is not
+ * The client every FamilyFi write goes through. Updating or deleting a policy (a firewall policy or
+ * a content-filter policy) that is not
  * on record throws `PolicyOwnershipError` before any request is sent, whichever code path
  * supplied the id, except deleting one an administrator confirmed (`deleteConfirmed`);
  * everything else passes straight through to `client`.
@@ -63,7 +67,7 @@ export function withPolicyOwnership(
     if (action === "delete" && (await deleteConfirmed(scope, siteId, policyId))) return;
     throw new PolicyOwnershipError(action, policyId);
   };
-  const guarded: Pick<UnifiClient, "updatePolicy" | "deletePolicy"> = {
+  const guarded: Pick<UnifiClient, GuardedWrite> = {
     async updatePolicy(siteId, policyId, body) {
       await assertOnRecord("update", siteId, policyId);
       return client.updatePolicy(siteId, policyId, body);
@@ -72,11 +76,19 @@ export function withPolicyOwnership(
       await assertOnRecord("delete", siteId, policyId);
       return client.deletePolicy(siteId, policyId);
     },
+    async updateContentPolicy(siteId, policyId, body) {
+      await assertOnRecord("update", siteId, policyId);
+      return client.updateContentPolicy(siteId, policyId, body);
+    },
+    async deleteContentPolicy(siteId, policyId) {
+      await assertOnRecord("delete", siteId, policyId);
+      return client.deleteContentPolicy(siteId, policyId);
+    },
   };
   // A proxy rather than a copy, so a test fixture's own state stays on the one object.
   return new Proxy(client, {
     get(target, property, receiver) {
-      if (property === "updatePolicy" || property === "deletePolicy") return guarded[property];
+      if (typeof property === "string" && (GUARDED_WRITES as readonly string[]).includes(property)) return guarded[property as GuardedWrite];
       const value = Reflect.get(target, property, receiver);
       return typeof value === "function" ? value.bind(target) : value;
     },

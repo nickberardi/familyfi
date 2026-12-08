@@ -5,6 +5,9 @@ import { recordUnifiRequest } from "./request-meter";
 import { UNIFI_PAGE_LIMIT } from "./types";
 import type {
   ApplicationInfo,
+  ContentPolicy,
+  ContentPolicyWrite,
+  NatRule,
   ClientOverview,
   DeviceLatestStatistics,
   DpiCatalogItem,
@@ -57,6 +60,16 @@ export type UnifiClient = {
   /** The whole catalog: the gateway's `filter` takes an expression, never a search word. */
   listDpiCategories(): Promise<DpiCatalogItem[]>;
   listDpiApplications(): Promise<DpiCatalogItem[]>;
+  /** Content filtering, on the console's private Network API for the site. */
+  listContentCategories(siteId: string): Promise<string[]>;
+  listContentPolicies(siteId: string): Promise<ContentPolicy[]>;
+  createContentPolicy(siteId: string, body: ContentPolicyWrite): Promise<ContentPolicy>;
+  /** Replaces the whole policy: PUT is not a merge, and pausing is `enabled: false` sent back whole. */
+  updateContentPolicy(siteId: string, policyId: string, body: ContentPolicyWrite): Promise<ContentPolicy>;
+  deleteContentPolicy(siteId: string, policyId: string): Promise<void>;
+  /** The gateway's IPS signature (`ET`, `ETPRO`), read only and best effort: null when it can't be read. Never throws. */
+  getGatewaySignatureType(siteId: string): Promise<string | null>;
+  listNatRules(siteId: string): Promise<NatRule[]>;
 };
 
 export type HttpUnifiClientOptions = {
@@ -221,6 +234,53 @@ export class HttpUnifiClient implements UnifiClient {
     return this.paginate("/v1/dpi/applications");
   }
 
+  async listContentCategories(siteId: string): Promise<string[]> {
+    return this.request("GET", "/content-filtering/categories", undefined, await this.privateBase(siteId));
+  }
+
+  async listContentPolicies(siteId: string): Promise<ContentPolicy[]> {
+    return this.request("GET", "/content-filtering", undefined, await this.privateBase(siteId));
+  }
+
+  async createContentPolicy(siteId: string, body: ContentPolicyWrite): Promise<ContentPolicy> {
+    return this.request("POST", "/content-filtering/create", body, await this.privateBase(siteId));
+  }
+
+  async updateContentPolicy(siteId: string, policyId: string, body: ContentPolicyWrite): Promise<ContentPolicy> {
+    return this.request("PUT", `/content-filtering/${encodeURIComponent(policyId)}`, body, await this.privateBase(siteId));
+  }
+
+  async deleteContentPolicy(siteId: string, policyId: string): Promise<void> {
+    await this.request("DELETE", `/content-filtering/${encodeURIComponent(policyId)}`, undefined, await this.privateBase(siteId));
+  }
+
+  async getGatewaySignatureType(siteId: string): Promise<string | null> {
+    try {
+      const site = await this.siteOf(siteId);
+      const legacy = this.baseUrl.replace(/\/integration$/, "/api");
+      const devices = await this.request<{ data?: unknown }>("GET", `/s/${encodeURIComponent(site.internalReference)}/stat/device`, undefined, legacy);
+      return signatureTypeOf(devices);
+    } catch {
+      return null;
+    }
+  }
+
+  async listNatRules(siteId: string): Promise<NatRule[]> {
+    return this.request("GET", "/nat", undefined, await this.privateBase(siteId));
+  }
+
+  private async siteOf(siteId: string): Promise<SiteOverview> {
+    const site = (await this.listSites()).find((candidate) => candidate.id === siteId);
+    if (!site) throw new UnifiHttpError(404, "GET", `/v1/sites/${siteId}`, "Not Found");
+    return site;
+  }
+
+  /** The private Network API for a site: it takes the site's short name, never the official API's UUID. */
+  private async privateBase(siteId: string): Promise<string> {
+    const site = await this.siteOf(siteId);
+    return `${this.baseUrl.replace(/\/integration$/, "/v2/api/site")}/${encodeURIComponent(site.internalReference)}`;
+  }
+
   private async paginate<T>(path: string, filter?: string): Promise<T[]> {
     return collectPages((offset, limit) =>
       this.request<UnifiPage<T>>("GET", withQuery(path, { offset, limit, filter })),
@@ -285,6 +345,17 @@ export function siteLocationOf(listed: unknown, siteName: string): SiteLocation 
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || (latitude === 0 && longitude === 0)) return null;
   const accuracy = Number(site.location_accuracy);
   return { latitude, longitude, accuracyMeters: Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 0 };
+}
+
+/** The IPS signature of the first device that reports one (the gateway), from the older API's device list. */
+export function signatureTypeOf(devices: unknown): string | null {
+  const rows = (devices as { data?: unknown } | null)?.data;
+  if (!Array.isArray(rows)) return null;
+  for (const row of rows) {
+    const type = (row as { ids_ips_signature?: { signature_type?: unknown } } | null)?.ids_ips_signature?.signature_type;
+    if (typeof type === "string" && type) return type;
+  }
+  return null;
 }
 
 /** Ubiquiti's Site Manager API, which a cloud key reaches; the connector to a console sits under it. */

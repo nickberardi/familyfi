@@ -292,3 +292,43 @@ export type ClientZoneMapping = {
   sourceZoneId: string | null;
   method: "network-reference" | "ipv4-subnet" | "unresolved";
 };
+
+/**
+ * Content filtering lives on the console's private Network API
+ * (`/proxy/network/v2/api/site/{internalReference}/content-filtering`), not the Integration API.
+ * Field names, routes and refusals are as recorded on a console (Network 11.1.61, 2026-12-08).
+ */
+export type ContentFilterDay = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+/** Times are "HH:MM" in the console's time zone; an end at or before the start runs overnight. */
+export type ContentFilterSchedule =
+  | { mode: "ALWAYS" }
+  | { mode: "EVERY_DAY"; time_range_start: string; time_range_end: string }
+  | { mode: "EVERY_WEEK"; repeat_on_days: ContentFilterDay[]; time_all_day: boolean; time_range_start?: string; time_range_end?: string };
+
+export type ContentPolicyWrite = {
+  name: string;
+  enabled: boolean;
+  client_macs: string[];
+  network_ids: string[];
+  categories: string[];
+  allow_list: string[];
+  block_list: string[];
+  safe_search: ("GOOGLE" | "BING" | "YOUTUBE")[];
+  schedule: ContentFilterSchedule;
+};
+
+/** A saved policy: the write plus its UUID `_id`; the server adds nothing else. */
+export type ContentPolicy = ContentPolicyWrite & { _id: string };
+
+/** `GET /proxy/network/v2/api/site/{site}/nat`: the fields FamilyFi reads from a NAT rule. */
+export type NatRule = {
+  _id: string;
+  enabled: boolean;
+  type: "DNAT" | "SNAT" | string;
+  description?: string;
+  in_interface?: string;
+  destination_filter?: { port?: string };
+  ip_address?: string;
+  port?: string;
+};

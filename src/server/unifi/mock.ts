@@ -1,8 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { UnifiClient } from "./client";
+import { windowActive } from "../filters/translate";
 import { UnifiHttpError } from "./errors";
 import type {
   ApplicationInfo,
+  ContentFilterSchedule,
+  ContentPolicy,
+  ContentPolicyWrite,
+  NatRule,
   ClientOverview,
   DeviceLatestStatistics,
   DpiCatalogItem,
@@ -40,7 +45,52 @@ export type MockUnifiState = {
   networkClientIds: Map<string, Set<string>>;
   dpiCategories: DpiCatalogItem[];
   dpiApplications: DpiCatalogItem[];
+  /** Content filtering (the private Network API). Listed in creation order, as the console does. */
+  contentPolicies: ContentPolicy[];
+  contentCategories: string[];
+  /** The gateway's IPS signature: `ET` without CyberSecure, `ETPRO` with it; null when it can't be read. */
+  signatureType: string | null;
+  natRules: NatRule[];
+  /** Which content categories a domain (and its subdomains) falls in, for `resolve`. */
+  contentDomainCategories: Record<string, string[]>;
+  /** The gateway's clock, for schedules and the gap a write opens. */
+  clock: () => Date;
+  /** When a content-filter write last touched each device (`mac`) or network (`net:<id>`). */
+  contentWrites: Map<string, Date>;
 };
+
+/** A domain answer from the gateway's content filter, as `resolve` simulates it. */
+export type ContentAnswer = { blocked: true; address: "0.0.0.0"; ttl: 3600; policyId: string } | { blocked: false };
+
+/** After a write to a device's content policies, its blocks lapse for about 5 to 7 seconds (recorded 2026-12-08). */
+export const CONTENT_FILTER_GAP_MS = 7_000;
+
+const CONTENT_DAYS: string[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/** The console's refusal for a content-policy write, or null. As recorded on the console, plus its form's rules. */
+export function contentPolicyRefusal(body: ContentPolicyWrite): string | null {
+  if (!body.categories?.length) return "categories must not be empty";
+  if (!body.name || body.name.length > 64) return "name must be 1 to 64 characters";
+  if (!body.client_macs?.length && !body.network_ids?.length) return "client_macs or network_ids must not be empty";
+  const lists = [...(body.allow_list ?? []), ...(body.block_list ?? [])];
+  if (lists.some((domain) => domain.startsWith("*."))) return "domains must not start with *.";
+  const allowed = new Set(body.allow_list ?? []);
+  if ((body.block_list ?? []).some((domain) => allowed.has(domain))) return "a domain cannot be in both allow_list and block_list";
+  return null;
+}
+
+function domainCovers(entry: string, domain: string): boolean {
+  return domain === entry || domain.endsWith(`.${entry}`);
+}
+
+function scheduleActive(schedule: ContentFilterSchedule, at: Date, timezone: string): boolean {
+  if (schedule.mode === "ALWAYS") return true;
+  if (schedule.mode === "EVERY_WEEK" && schedule.time_all_day) {
+    return windowActive({ kind: "window", days: schedule.repeat_on_days.map((day) => CONTENT_DAYS.indexOf(day)), start: "00:00", end: "00:00", timezone }, at);
+  }
+  const days = schedule.mode === "EVERY_DAY" ? [0, 1, 2, 3, 4, 5, 6] : schedule.repeat_on_days.map((day) => CONTENT_DAYS.indexOf(day));
+  return windowActive({ kind: "window", days, start: schedule.time_range_start ?? "00:00", end: schedule.time_range_end ?? "00:00", timezone }, at);
+}
 
 function page<T>(items: T[], offset: number, limit: number): UnifiPage<T> {
   const data = items.slice(offset, offset + limit);
@@ -64,6 +114,13 @@ export function createMockUnifiState(partial: Partial<MockUnifiState> = {}): Moc
     networkClientIds: partial.networkClientIds ?? new Map(),
     dpiCategories: partial.dpiCategories ?? [],
     dpiApplications: partial.dpiApplications ?? [],
+    contentPolicies: partial.contentPolicies ?? [],
+    contentCategories: partial.contentCategories ?? [],
+    signatureType: partial.signatureType ?? null,
+    natRules: partial.natRules ?? [],
+    contentDomainCategories: partial.contentDomainCategories ?? {},
+    clock: partial.clock ?? (() => new Date()),
+    contentWrites: partial.contentWrites ?? new Map(),
   };
 }
 
@@ -237,6 +294,119 @@ export class MockUnifiClient implements UnifiClient {
   async listDpiApplications(): Promise<DpiCatalogItem[]> {
     this.record("GET", "/v1/dpi/applications");
     return [...this.state.dpiApplications];
+  }
+
+  async listContentCategories(siteId: string): Promise<string[]> {
+    this.record("GET", `${this.contentBase(siteId)}/categories`);
+    return [...this.state.contentCategories];
+  }
+
+  async listContentPolicies(siteId: string): Promise<ContentPolicy[]> {
+    this.record("GET", this.contentBase(siteId));
+    return this.state.contentPolicies.map((policy) => structuredClone(policy));
+  }
+
+  async createContentPolicy(siteId: string, body: ContentPolicyWrite): Promise<ContentPolicy> {
+    const path = `${this.contentBase(siteId)}/create`;
+    this.record("POST", path, body);
+    const refusal = contentPolicyRefusal(body);
+    if (refusal) throw new UnifiHttpError(400, "POST", path, refusal);
+    const policy: ContentPolicy = { ...structuredClone(body), _id: randomUUID() };
+    this.state.contentPolicies.push(policy);
+    this.touchContent(policy);
+    return structuredClone(policy);
+  }
+
+  async updateContentPolicy(siteId: string, policyId: string, body: ContentPolicyWrite): Promise<ContentPolicy> {
+    const path = `${this.contentBase(siteId)}/${policyId}`;
+    this.record("PUT", path, body);
+    const index = this.state.contentPolicies.findIndex((item) => item._id === policyId);
+    if (index === -1) throw notFound("PUT", path);
+    const refusal = contentPolicyRefusal(body);
+    if (refusal) throw new UnifiHttpError(400, "PUT", path, refusal);
+    this.touchContent(this.state.contentPolicies[index]!);
+    // Whole-object PUT: only `_id` carries over.
+    const next: ContentPolicy = { ...structuredClone(body), _id: policyId };
+    this.state.contentPolicies[index] = next;
+    this.touchContent(next);
+    return structuredClone(next);
+  }
+
+  async deleteContentPolicy(siteId: string, policyId: string): Promise<void> {
+    const path = `${this.contentBase(siteId)}/${policyId}`;
+    this.record("DELETE", path);
+    const current = this.state.contentPolicies.find((item) => item._id === policyId);
+    if (!current) throw notFound("DELETE", path);
+    this.state.contentPolicies = this.state.contentPolicies.filter((item) => item._id !== policyId);
+    this.touchContent(current);
+  }
+
+  async getGatewaySignatureType(siteId: string): Promise<string | null> {
+    this.record("GET", "/stat/device");
+    return this.state.sites.some((site) => site.id === siteId) ? this.state.signatureType : null;
+  }
+
+  async listNatRules(siteId: string): Promise<NatRule[]> {
+    this.record("GET", `${this.privateBase(siteId)}/nat`);
+    return this.state.natRules.map((rule) => ({ ...rule }));
+  }
+
+  /**
+   * What the gateway's content filter answers a device (by MAC) looking up `domain` at `at`, as
+   * tested on a console on 2026-12-08. A policy applies when it is enabled, names the device or its
+   * network, and its schedule is in force (overnight windows included, in the console's time zone).
+   * Inside one policy its allow list beats its own categories and block list; a block from any
+   * policy beats an allow from another. For `CONTENT_FILTER_GAP_MS` after a write that touches the
+   * device's policies, its blocks lapse. A block answers `0.0.0.0` with TTL 3600.
+   */
+  resolve(mac: string, domain: string, at: Date = this.state.clock()): ContentAnswer {
+    const name = domain.toLowerCase();
+    const networks = this.networksOf(mac);
+    const touched = [mac, ...networks.map((id) => `net:${id}`)].some((key) => {
+      const written = this.state.contentWrites.get(key);
+      return written !== undefined && at.getTime() >= written.getTime() && at.getTime() < written.getTime() + CONTENT_FILTER_GAP_MS;
+    });
+    if (touched) return { blocked: false };
+    const timezone = this.state.siteTimezone ?? "UTC";
+    const categories = this.categoriesOf(name);
+    for (const policy of this.state.contentPolicies) {
+      if (!policy.enabled) continue;
+      if (!policy.client_macs.includes(mac) && !policy.network_ids.some((id) => networks.includes(id))) continue;
+      if (!scheduleActive(policy.schedule, at, timezone)) continue;
+      if (policy.allow_list.some((entry) => domainCovers(entry, name))) continue;
+      if (policy.block_list.some((entry) => domainCovers(entry, name)) || policy.categories.some((key) => categories.includes(key))) {
+        return { blocked: true, address: "0.0.0.0", ttl: 3600, policyId: policy._id };
+      }
+    }
+    return { blocked: false };
+  }
+
+  private categoriesOf(domain: string): string[] {
+    return Object.entries(this.state.contentDomainCategories)
+      .filter(([entry]) => domainCovers(entry, domain))
+      .flatMap(([, keys]) => keys);
+  }
+
+  private networksOf(mac: string): string[] {
+    const client = this.state.clients.find((item) => item.macAddress?.toLowerCase() === mac.toLowerCase());
+    if (!client) return [];
+    return [...this.state.networkClientIds].filter(([, ids]) => ids.has(client.id)).map(([id]) => id);
+  }
+
+  private touchContent(policy: ContentPolicyWrite) {
+    const at = this.state.clock();
+    for (const mac of policy.client_macs) this.state.contentWrites.set(mac, at);
+    for (const id of policy.network_ids) this.state.contentWrites.set(`net:${id}`, at);
+  }
+
+  private privateBase(siteId: string): string {
+    const site = this.state.sites.find((item) => item.id === siteId);
+    if (!site) throw notFound("GET", `/v1/sites/${siteId}`);
+    return `/v2/api/site/${site.internalReference}`;
+  }
+
+  private contentBase(siteId: string): string {
+    return `${this.privateBase(siteId)}/content-filtering`;
   }
 
   pageForTests<T>(items: T[], offset: number, limit = UNIFI_PAGE_LIMIT): UnifiPage<T> {

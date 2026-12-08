@@ -1,0 +1,135 @@
+/**
+ * The core cases that exist so far (C5, C6, C8, C15): FamilyFi's side of the standard, run once
+ * against the mock plugin and mock gateway. Each later step adds its own.
+ */
+
+import assert from "node:assert/strict";
+import { zonedWallTimeToUtc } from "@/lib/clock";
+import type { Capabilities, FilterEntry, RuleFilterPlugin } from "../plugin";
+import { queueWrites } from "../queue";
+import { serviceReason, translateEntries } from "../translate";
+import { entry, Harness, type PluginFixture } from "./harness";
+
+export type CoreCase = { id: string; title: string; run(fixture: PluginFixture): Promise<void> };
+
+/** The same plugin, declaring it can't hold windows or an object switched off. */
+function withoutNativeState(plugin: RuleFilterPlugin): RuleFilterPlugin {
+  const capabilities: Capabilities = { ...plugin.capabilities, policy: { schedule: false, state: false } };
+  return new Proxy(plugin, {
+    get(target, property, receiver) {
+      if (property === "capabilities") return capabilities;
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+export const CORE_CASES: CoreCase[] = [
+  {
+    id: "C5",
+    title: "An object not on record is never changed, whatever a plugin plans; a lost create is adopted; an object the parent deleted is recreated",
+    async run(fixture) {
+      const harness = new Harness(fixture);
+      const key = Object.keys(fixture.targets)[0]!;
+      const wanted = [entry(fixture.groups.kids, { picks: [key] })];
+      // An object with exactly the planned payload that FamilyFi never started creating is not ours.
+      const [planned] = (await harness.plan(wanted)).policies;
+      const lookalike = await fixture.plugin.create(planned!);
+      const parent = await fixture.parentObject();
+      const untouched = (await fixture.plugin.list()).filter((object) => [lookalike.id, parent].includes(object.id));
+      await harness.sync(wanted);
+      assert.notEqual(harness.record.get(wanted[0]!.key), lookalike.id, "a lookalike is not adopted without creation evidence");
+      await harness.sync([]);
+      assert.deepEqual((await fixture.plugin.list()).filter((object) => [lookalike.id, parent].includes(object.id)), untouched, "objects not on record are untouched");
+      await fixture.plugin.remove(lookalike.id, serviceReason({ code: "sync", ruleId: "rule-1", changeId: "outside" }));
+
+      // A lost create: the service made it, the answer never came. The next sync adopts it.
+      fixture.fail({ kind: "unreachable", method: "createContentPolicy", after: true });
+      await assert.rejects(harness.sync(wanted));
+      fixture.fail(null);
+      const before = (await fixture.plugin.list()).length;
+      await harness.sync(wanted);
+      assert.equal((await fixture.plugin.list()).length, before, "the lost create is adopted, not made again");
+
+      // The parent deletes FamilyFi's object in the service: the next sync recreates it.
+      const id = harness.record.get(wanted[0]!.key)!;
+      await fixture.plugin.remove(id, serviceReason({ code: "sync", ruleId: "rule-1", changeId: "outside" }));
+      const recreated = await harness.sync(wanted);
+      assert.equal(recreated.created.length, 1, "recreated");
+      assert.notEqual(harness.record.get(wanted[0]!.key), id);
+    },
+  },
+  {
+    id: "C6",
+    title: "The translation table holds: a window becomes edge flips, and off becomes removal and recreation, when the plugin can't hold them",
+    async run(fixture) {
+      const harness = new Harness({ ...fixture, plugin: withoutNativeState(fixture.plugin) });
+      const key = Object.keys(fixture.targets)[0]!;
+      const target = fixture.targets[key]!.block[0]!;
+      const device = fixture.groups.kids.devices[0]!;
+      const windowed = (state: "on" | "off" = "on") => [
+        entry(fixture.groups.kids, { picks: [key], state, window: "evening", schedule: { kind: "window", days: [0, 1, 2, 3, 4, 5, 6], start: "18:00", end: "20:00", timezone: fixture.timezone } }),
+      ];
+      const at = (hour: number) => zonedWallTimeToUtc(fixture.timezone, 2027, 1, 12, hour, 0);
+      const translated = translateEntries(windowed(), harness.plugin.capabilities, await harness.catalog(), at(19));
+      assert.deepEqual(translated.entries.map((item) => item.schedule), [{ kind: "always" }], "the window is not passed through");
+
+      harness.at(at(17));
+      assert.equal((await harness.sync(windowed())).created.length, 0, "outside the window: nothing exists");
+      harness.at(at(18));
+      assert.equal((await harness.sync(windowed())).created.length, 1, "at the start edge: created");
+      assert.equal(await harness.reachable(device, target), false, "blocked inside the window");
+      harness.at(at(20));
+      assert.equal((await harness.sync(windowed())).removed.length, 1, "at the end edge: removed");
+      assert.equal(await harness.reachable(device, target), true, "open after the window");
+      harness.at(new Date(at(18).getTime() + 86_400_000));
+      assert.equal((await harness.sync(windowed("off"))).created.length, 0, "an entry switched off is left out, not created switched off");
+    },
+  },
+  {
+    id: "C8",
+    title: "Writes are batched per object, queued within the plugin's limit, and lifts go first",
+    async run(fixture) {
+      const perMinute = fixture.plugin.capabilities.writes.perMinute;
+      const now = new Date("2027-01-12T17:00:00Z");
+      const at = (seconds: number) => new Date(now.getTime() + seconds * 1000);
+      const batched = queueWrites(
+        [
+          { objectKey: "a", lift: false, requestedAt: at(0), payload: 1 },
+          { objectKey: "a", lift: false, requestedAt: at(3), payload: 2 },
+          { objectKey: "a", lift: false, requestedAt: at(9), payload: 3 },
+        ],
+        perMinute,
+        now,
+      );
+      assert.deepEqual(batched.map((write) => [write.payload, write.merged]), [[2, 2], [3, 1]], "writes within five seconds are one write, with the last payload");
+
+      const many = Array.from({ length: perMinute + 5 }, (_, index) => ({ objectKey: `o${index}`, lift: index === perMinute + 4, requestedAt: at(index / 100), payload: index }));
+      const queued = queueWrites(many, perMinute, now);
+      assert.equal(queued[0]!.payload, perMinute + 4, "the lift goes first");
+      const times = queued.map((write) => write.sendAt.getTime());
+      for (let index = perMinute; index < times.length; index += 1) {
+        assert.ok(times[index]! - times[index - perMinute]! >= 60_000, "no more than perMinute writes in any minute");
+      }
+      assert.deepEqual([...times].sort((a, b) => a - b), times, "sent in queue order");
+    },
+  },
+  {
+    id: "C15",
+    title: "The reason with names goes to the sync log only, and the plugin receives `serviceText`",
+    async run(fixture) {
+      const harness = new Harness(fixture);
+      const person = "Zelda Testperson";
+      const syncLog: string[] = [];
+      const change = { code: "rule_saved" as const, ruleId: "rule-1", itemKey: Object.keys(fixture.targets)[0]!, changeId: "change-c15" };
+      syncLog.push(`${person}'s rule Bedtime: ${change.itemKey} turned on`);
+      const wanted: FilterEntry[] = [{ ...entry(fixture.groups.kids, { picks: [change.itemKey] }), reason: serviceReason(change) }];
+      await harness.sync(wanted);
+      await harness.sync([]);
+      assert.ok(syncLog.some((line) => line.includes(person)), "the full line, with names, is in the sync log");
+      assert.ok(harness.reasons.length > 0, "the plugin was handed reasons");
+      for (const reason of harness.reasons) assert.ok(!JSON.stringify(reason).includes(person), "no name reaches the plugin");
+      assert.ok(harness.reasons.some((reason) => reason.serviceText === "FamilyFi rule rule-1, item " + change.itemKey && reason.changeId === "change-c15"));
+    },
+  },
+];
