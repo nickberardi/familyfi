@@ -308,10 +308,10 @@ describe("network checkup", () => {
     expect(iotFinding?.details.networks).toEqual([{ id: IOT, name: "IoT", dnsServers: ["198.51.100.53"] }]);
     expect(lanFinding?.details.networks).toEqual([{ id: LAN, name: "LAN", dnsServers: ["198.51.100.53", "192.0.2.53"], sameNetwork: ["192.0.2.53"] }]);
     expect(checkupCopy(lanFinding!)).toMatchObject({
-      title: "Filtering can’t see lookups on LAN",
-      fix: ["UniFi Network → Settings → Networks → LAN → DHCP DNS Server → Auto.", "Or keep 192.0.2.53 and move it to a different network, so lookups cross your gateway."],
+      title: "Rules can’t reach lookups on LAN",
+      fix: ["UniFi Network → Settings → Networks → LAN → DHCP DNS Server → Auto.", "Or move 192.0.2.53 to a different network, so lookups cross your gateway."],
     });
-    expect(checkupCopy({ check: "dns_override", details: { networks: [{ id: LAN, name: "LAN", sameNetwork: ["192.0.2.53", "192.0.2.54"] }] } }).fix[1]).toMatch(/move them/);
+    expect(checkupCopy({ check: "dns_override", details: { networks: [{ id: LAN, name: "LAN", sameNetwork: ["192.0.2.53", "192.0.2.54"] }] } }).fix[1]).toBe("Or move 192.0.2.53 and 192.0.2.54 to a different network, so lookups cross your gateway.");
     expect(checkupCopy(iotFinding!).title).toBe("The IoT network uses its own DNS server");
   });
 
