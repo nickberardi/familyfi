@@ -5179,6 +5179,18 @@ components:
           description: |
             This group's own DoH endpoint, or null to read the household default. A card
             uses it to resolve its own upstream verdict rather than the household's.
+        protection:
+          type: string
+          enum: [observed, not_observed, unknown]
+          description: |
+            Whether the filtering service sees this group's lookups, as the last sync pass found
+            it. observed = every device's lookups cross the gateway, where its content filter
+            answers them; not_observed = a device the gateway doesn't see, or a network that hands
+            out a DNS server on the same network; unknown = FamilyFi couldn't look (the gateway
+            couldn't be read, or no pass has looked yet). Only observed is protected: never show
+            unknown as protected. Encrypted DNS, iPhone connectivity assist and devices away from
+            home get around the filter whatever this says. Always present for an administrator;
+            absent for FamilyFi Me.
         blockButtonRuleId:
           type: string
           description: |
@@ -5594,6 +5606,13 @@ components:
                   id: { type: string }
                   name: { type: string }
                   dnsServers: { type: array, items: { type: string } }
+                  sameNetwork:
+                    type: array
+                    items: { type: string }
+                    description: |
+                      dns_override only: those of dnsServers on the network itself. Lookups to them
+                      never cross the gateway, so its content filter never sees them, and the groups
+                      there are not_observed. Absent when there are none.
                   clientCount: { type: integer, minimum: 0 }
             phone:
               type: object

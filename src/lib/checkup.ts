@@ -80,6 +80,8 @@ export type CheckupNetwork = {
   mdnsForwardingEnabled: boolean | null;
   /** DNS servers the network's DHCP hands out instead of the gateway; empty when it hands out the gateway. */
   dnsServers: string[];
+  /** Those of `dnsServers` on the network itself: lookups to them never cross the gateway, so its filter never sees them. */
+  dnsOnNetwork: string[];
   clientCount: number;
 };
 
@@ -209,7 +211,7 @@ export type CheckupRef = { id: string; name: string };
 /** What a finding is about. Devices are named by `mac`; networks and Wi-Fi by id. */
 export type CheckupDetails = {
   devices?: { mac: string; name: string; wired?: boolean }[];
-  networks?: (CheckupRef & { dnsServers?: string[]; clientCount?: number })[];
+  networks?: (CheckupRef & { dnsServers?: string[]; sameNetwork?: string[]; clientCount?: number })[];
   /** The rules a finding is about, for `familyfi_computer`. */
   rules?: CheckupRef[];
   /** FamilyFi Me's phone, the family member it is for, and why their rules don't reach it, for `me_phone_network`. */
@@ -445,13 +447,15 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
       : [],
   );
 
-  // A managed network hands out its own DNS server.
+  // A managed network hands out its own DNS server; `sameNetwork` names those the gateway's filter can't see.
   add(
     "dns_override",
     byName(inputs.networks.filter((network) => network.managed && network.dnsServers.length)).map((network) => ({
       key: `dns_override:${network.id}`,
       check: "dns_override",
-      details: { networks: [{ id: network.id, name: network.name, dnsServers: [...network.dnsServers] }] },
+      details: {
+        networks: [{ id: network.id, name: network.name, dnsServers: [...network.dnsServers], ...(network.dnsOnNetwork.length ? { sameNetwork: [...network.dnsOnNetwork] } : {}) }],
+      },
       subject: [...network.dnsServers].sort().join(","),
     })),
   );
@@ -829,6 +833,20 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
     case "dns_override": {
       const network = networks[0];
       const servers = namesList(network?.dnsServers ?? []);
+      const name = network?.name ?? "the network";
+      const local = network?.sameNetwork ?? [];
+      // A server on the network itself: its lookups never reach the gateway, so filtering can't see them.
+      if (local.length)
+        return {
+          icon: "network",
+          title: `Filtering can’t see lookups on ${name}`,
+          seen: `Devices on ${name} look up websites through ${namesList(local)}, which is on ${name} itself, so those lookups never reach your gateway.`,
+          why: "Content filtering and website rules don’t apply to those lookups, so FamilyFi can’t call the groups there protected. FamilyFi never changes your DNS settings.",
+          fix: [
+            `UniFi Network → Settings → Networks → ${name} → DHCP DNS Server → Auto.`,
+            `Or keep ${namesList(local)} and move ${local.length === 1 ? "it" : "them"} to a different network, so lookups cross your gateway.`,
+          ],
+        };
       return {
         icon: "network",
         title: `The ${network?.name ?? ""} network uses its own DNS server`,

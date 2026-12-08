@@ -98,6 +98,7 @@ describe("openapi contract", () => {
       "CheckupFinding.details.phone.group", // only for other_group
       "CheckupFinding.details.networks.clientCount", // only for networks FamilyFi doesn't manage
       "CheckupFinding.details.networks.dnsServers", // only for a network's own DNS
+      "CheckupFinding.details.networks.sameNetwork", // only for a network's own DNS on the network itself
       "CheckupFinding.details.wifis", // only for a check about Wi-Fi
       "CheckupFinding.details.policies", // only for leftover policies
       "CheckupFinding.details.policies.copyOf", // only for an old copy of one of FamilyFi's own
@@ -113,6 +114,7 @@ describe("openapi contract", () => {
       "Group.kidsCanAsk", // only on a Things group
       "Group.ask", // only when a child's phone asked in the last day
       "Group.status", // only with ?include=status
+      "Group.protection", // never to FamilyFi Me; older servers leave it out
       "GroupCardStatus.line", // only when the badge does not say it all
       "GroupCardStatus.unblock", // only while the card's button is Unblock
       "GroupCardStatus.unblock.ruleId", // only when Unblock pauses the group's Block button rule

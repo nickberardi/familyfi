@@ -97,8 +97,8 @@ describe("Checkup: a rule covers the computer FamilyFi runs on", () => {
   const inputs = (patch: Partial<CheckupInputs>): CheckupInputs => ({
     devices: [],
     networks: [
-      { id: "net-1", name: "Home", managed: true, mdnsForwardingEnabled: true, dnsServers: [], clientCount: 3 },
-      { id: "net-2", name: "Guest", managed: true, mdnsForwardingEnabled: true, dnsServers: [], clientCount: 1 },
+      { id: "net-1", name: "Home", managed: true, mdnsForwardingEnabled: true, dnsServers: [], dnsOnNetwork: [], clientCount: 3 },
+      { id: "net-2", name: "Guest", managed: true, mdnsForwardingEnabled: true, dnsServers: [], dnsOnNetwork: [], clientCount: 1 },
     ],
     wifis: [],
     unrecordedPolicies: [],

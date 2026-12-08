@@ -83,6 +83,13 @@ export type GatewayChangedData = { r?: string };
 /** `checkup.problem`: Checkup found `n` new problems to fix (never a note, a newer release or a changed rule). */
 export type CheckupProblemData = { n: number };
 
+/**
+ * `sync.down`: no sync pass has reached the gateway for a while. `r` why, when the gateway said
+ * (`unreachable`, `not_authorised` for a refused key, `rate_limited`); `g` the groups FamilyFi can't
+ * call protected now, by name, and `m` how many more. Older servers send none of them.
+ */
+export type SyncDownData = { r?: "unreachable" | "not_authorised" | "rate_limited"; g?: string[]; m?: number };
+
 /** `update.ready`: a newer FamilyFi, `v`, is ready to install. `update.installed`: FamilyFi installed `v`. */
 export type UpdateData = { v?: string };
 

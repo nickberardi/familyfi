@@ -11,6 +11,13 @@ enum GroupKind {
   things
 }
 
+/// Whether the filtering service sees a group's lookups, as the last sync pass found it.
+enum GroupProtection {
+  observed
+  not_observed
+  unknown
+}
+
 enum FamilyRole {
   child
   teen
@@ -508,6 +515,9 @@ model Group {
   /// A Things group only: children with FamilyFi Me see it and ask for more time on it. One switch,
   /// the same for every child.
   kidsCanAsk       Boolean         @default(false)
+  /// Whether the filtering service sees this group's lookups (the plugin's `observe`), as the last
+  /// sync pass found it. Unknown until a pass looks, and again whenever a pass can't.
+  protection       GroupProtection @default(unknown)
   upstreamChecks   UpstreamCheck[]
   /// FamilyFi Me on the child's phones (`me` paired devices), and their invites.
   pairedDevices    PairedDevice[]  @relation("pairedDeviceGroup")

@@ -1667,6 +1667,19 @@
         "unifi",
         "sync"
       ]
+    },
+    "tests/integration/group-protection.test.ts": {
+      "categories": [
+        "groups",
+        "sync",
+        "unifi"
+      ]
+    },
+    "tests/unit/filter-protection.test.ts": {
+      "categories": [
+        "unifi",
+        "sync"
+      ]
     }
   }
 }

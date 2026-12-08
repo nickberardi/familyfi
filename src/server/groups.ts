@@ -199,6 +199,8 @@ export function publicGroup(group: GroupWithRules, timezone: string, now = new D
     /** The group's internet rules. Empty means nothing limits its internet. */
     internetRuleIds: internetRules(group).map((rule) => rule.id),
     access: groupAccess(group, now, timezone),
+    /** Whether the filtering service sees the group's lookups, as the last sync pass found it; only `observed` is protected. */
+    protection: group.protection,
     /** The rule the group's Block button blocks and unblocks; absent for all internet. */
     ...(blockButton ? { blockButtonRuleId: blockButton.id } : {}),
     /** A Things group only: whether children with FamilyFi Me see it and ask for more time on it. */

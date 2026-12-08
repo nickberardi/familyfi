@@ -26,6 +26,11 @@ export type Group = {
    */
   dohOverrideUrl: string | null;
   /**
+   * Whether the filtering service sees the group's lookups, as the last sync pass found it. Only
+   * `observed` is protected. Absent for FamilyFi Me, which is never told how filtering is got around.
+   */
+  protection?: "observed" | "not_observed" | "unknown";
+  /**
    * The rule the card's Unblock lifts and Block puts back (its Block button default): one of its own
    * category, app or website rules (its Block button default). Absent: all internet.
    */
