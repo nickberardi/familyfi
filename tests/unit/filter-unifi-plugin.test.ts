@@ -139,12 +139,14 @@ describe("UniFi plugin catalog and tier", () => {
 
   it("lists the gateway's app categories and apps, and still answers when it can't read them", async () => {
     const client = gateway("ETPRO");
-    client.listDpiCategories = async () => [{ id: 4, name: "Media streaming services" }];
+    client.listDpiCategories = async () => [{ id: 4, name: "Media streaming services" }, { id: 13, name: "Shopping" }];
     client.listDpiApplications = async () => {
       throw new Error("unreachable");
     };
     const items = await new UnifiFilterPlugin({ client, siteId: SITE, timezone: "UTC", ownership: memoryOwnership(), hosts: [] }).catalog();
-    expect(items.filter((item) => item.key.startsWith("dpi:") || item.key.startsWith("app:"))).toEqual([{ key: "dpi:4", area: "more", name: "Media streaming services" }]);
+    // A curated slot's category is offered once, as the slot (`slot:video`), never again as `dpi:4`.
+    expect(items.filter((item) => item.key.startsWith("dpi:") || item.key.startsWith("app:"))).toEqual([{ key: "dpi:13", area: "more", name: "Shopping" }]);
+    expect(items.some((item) => item.key === "slot:video")).toBe(true);
   });
 
   it("lists the gateway's apps when it can't read its app categories", async () => {

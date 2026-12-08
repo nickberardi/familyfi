@@ -14,6 +14,8 @@
  */
 
 import { Prisma, PolicyObjectKind, PolicyOperationIntent, type ContentFilterTier } from "@prisma/client";
+import { AssignmentState } from "@prisma/client";
+import { ruleParts } from "@/lib/filter-rules";
 import { CURATED_CATEGORY_SLOTS } from "@/lib/rules";
 import { prisma } from "../../../db";
 import type { UnifiClient } from "../../../unifi/client";
@@ -22,7 +24,8 @@ import { mapClientsToZones } from "../../../unifi/mapping";
 import { loadNetworkDetails, networkDnsReach } from "../../../unifi/networks";
 import { carriesWrite } from "../../../unifi/lost-creates";
 import { toPolicyUpdate } from "../../../unifi/payloads";
-import { NETWORK_GROUP_KEY, planRulePolicies, rulePolicyWrite, type PlannedRulePolicy, type PlanRule } from "../../../unifi/plan-rules";
+import { networkInScope } from "../../../unifi/scope";
+import { NETWORK_GROUP_KEY, plannedRuleKey, planRulePolicies, rulePolicyWrite, type PlannedRulePolicy, type PlanRule } from "../../../unifi/plan-rules";
 import type { ContentFilterDay, ContentFilterSchedule, ContentPolicy, ContentPolicyWrite, FirewallPolicy, FirewallPolicyWrite, NetworkDetails } from "../../../unifi/types";
 import type {
   Capabilities,
@@ -160,6 +163,58 @@ export function ruleEntries(rules: readonly PlanRule[], reason: (ruleId: string)
       reason: reason(rule.id),
       firewall: { rule },
     }));
+  });
+}
+
+/** A filter rule's content-filter entry: its record's window key, beside the firewall policies' own. */
+export type UnifiContentEntry = FilterEntry & { content: { windowKey: string } };
+
+/** The window key suffix of a filter rule's content-filter policy, one per window per group. */
+export const CONTENT_WINDOW_SUFFIX = "+content";
+
+/**
+ * The content-filter entries for filter rules' content picks and allowed websites: one per window
+ * (or one for an always-on rule) per group, or for a whole-network rule's managed networks. A rule
+ * off, paused, or lifted for a group is the entry switched off, which the gateway holds disabled.
+ * Its denied websites, app categories and apps stay firewall policies (`planRulePolicies`).
+ */
+export function ruleContentEntries(rules: readonly PlanRule[], topology: UnifiTopology, timezone: string, reason: (ruleId: string) => Reason): UnifiContentEntry[] {
+  const scope = topology.networkScope ?? { manageAllNetworks: true, managedNetworkIds: [] };
+  return rules.flatMap((rule) => {
+    if (rule.kind !== "filter" || rule.system) return [];
+    const parts = ruleParts(rule);
+    if (!parts.content.length && !parts.allow.length) return [];
+    const groups: GroupRef[] =
+      rule.scope === "network"
+        ? [{ id: NETWORK_GROUP_KEY, devices: [], networkIds: [...new Set(rule.networkIds)].filter((id) => networkInScope(scope, id)).sort() }]
+        : [...new Set(rule.groupIds)].sort().map((id) => ({
+            id,
+            networkIds: [],
+            devices: topology.devices
+              .filter((device) => device.groupId === id && device.assignment === AssignmentState.assigned && device.mac && device.mac !== topology.familyfiMac && device.inScope !== false)
+              .map((device) => ({ id: device.mac, mac: device.mac })),
+          }));
+    const windows: { key: string; schedule: FilterEntry["schedule"] }[] =
+      rule.mode === "always"
+        ? [{ key: "always", schedule: { kind: "always" } }]
+        : [...rule.windows].sort((a, b) => a.position - b.position).map((window) => ({ key: window.id, schedule: { kind: "window", days: [...window.days], start: window.start, end: window.end, timezone } }));
+    return groups.flatMap((group) =>
+      windows.map((window) => {
+        const windowKey = `${window.key}${CONTENT_WINDOW_SUFFIX}`;
+        const on = rule.enabled && !rule.paused && !rule.liftedGroupIds.includes(group.id);
+        return {
+          key: plannedRuleKey(rule.id, windowKey, "", group.id),
+          ruleId: rule.id,
+          group,
+          name: rule.name,
+          what: { picks: parts.content, sites: { deny: [], allow: parts.allow } },
+          state: on ? ("on" as const) : ("off" as const),
+          schedule: window.schedule,
+          reason: reason(rule.id),
+          content: { windowKey },
+        };
+      }),
+    );
   });
 }
 
@@ -312,7 +367,7 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
   private offered: Set<string> | null = null;
   private view: ReturnType<UnifiFilterPlugin["dnsView"]> | null = null;
 
-  constructor(private readonly options: UnifiPluginOptions) {
+  constructor(readonly options: UnifiPluginOptions) {
     this.capabilities = { ...CAPABILITIES, hosts: [...options.hosts] };
   }
 
@@ -407,7 +462,7 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
       body,
       owned: Object.keys(body),
       reason: entry.reason,
-      record: { ruleId: entry.ruleId, windowKey: entry.key, zoneId: "", groupKey: entry.group.id, objectKind: PolicyObjectKind.content },
+      record: { ruleId: entry.ruleId, windowKey: (entry as Partial<UnifiContentEntry>).content?.windowKey ?? entry.key, zoneId: "", groupKey: entry.group.id, objectKind: PolicyObjectKind.content },
     };
   }
 
@@ -487,7 +542,8 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
     }
     items.push(
       ...CURATED_CATEGORY_SLOTS.map((slot) => ({ key: `slot:${slot.slot}`, area: "more" as const, name: slot.label })),
-      ...categories.map((item) => ({ key: `dpi:${item.id}`, area: "more" as const, name: item.name })),
+      // A curated slot's category is offered once, as the slot.
+      ...categories.filter((item) => !CURATED_CATEGORY_SLOTS.some((slot) => slot.categoryId === item.id)).map((item) => ({ key: `dpi:${item.id}`, area: "more" as const, name: item.name })),
       ...applications.map((item) => ({ key: `app:${item.id}`, area: "more" as const, name: item.name })),
     );
     return items;

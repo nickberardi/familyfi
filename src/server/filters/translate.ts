@@ -8,7 +8,7 @@
  * | Off            | Passed through      | Entry left out; the object is removed, recreated   |
  */
 
-import { zonedParts } from "@/lib/clock";
+import { zonedParts, zonedWallTimeToUtc } from "@/lib/clock";
 import { parseHm } from "@/lib/schedule";
 import type { Capabilities, CatalogItem, FilterEntry, FilterSchedule, Reason } from "./plugin";
 
@@ -101,4 +101,50 @@ export function normalised(value: unknown): unknown {
     return Object.fromEntries(Object.keys(value).sort().map((key) => [key, normalised((value as Record<string, unknown>)[key])]));
   }
   return value;
+}
+
+/** Every start and end of a window in `(from, to]`, oldest first. */
+export function windowEdges(schedule: Extract<FilterSchedule, { kind: "window" }>, from: Date, to: Date): Date[] {
+  const edges: Date[] = [];
+  const start = minutes(schedule.start);
+  const length = (minutes(schedule.end) - start + 1440) % 1440 || 1440;
+  // From the day before `from` (an overnight window that began then ends inside the range) to the day of `to`.
+  for (let at = from.getTime() - 86_400_000; at <= to.getTime() + 86_400_000; at += 86_400_000) {
+    const day = zonedParts(new Date(at), schedule.timezone);
+    if (!schedule.days.includes(day.weekday)) continue;
+    const opens = zonedWallTimeToUtc(schedule.timezone, day.year, day.month, day.day, Math.floor(start / 60), start % 60);
+    for (const edge of [opens, new Date(opens.getTime() + length * 60_000)]) {
+      if (edge.getTime() > from.getTime() && edge.getTime() <= to.getTime() && !edges.some((known) => known.getTime() === edge.getTime())) edges.push(edge);
+    }
+  }
+  return edges.sort((a, b) => a.getTime() - b.getTime());
+}
+
+/** How late an edge may be applied before it counts as missed: a sync pass and its writes. */
+export const EDGE_GRACE_MS = 2 * 60_000;
+
+/**
+ * For a plugin that can't hold a window, FamilyFi switches the entry at each edge itself (the
+ * translation table), so it needs a pass at each one: when the next edge after `now` is, and which
+ * edges since the last pass (`lastPass`) went by more than `EDGE_GRACE_MS` ago with no pass, which
+ * FamilyFi reports. The state a window calls for now is what `translateEntries` applies, so a pass
+ * after FamilyFi was down puts it right. Nothing for a plugin that holds windows itself.
+ */
+export function edgeSchedule(
+  entries: readonly FilterEntry[],
+  capabilities: Pick<Capabilities, "policy">,
+  now: Date,
+  lastPass: Date | null,
+): { next: Date | null; missed: { entryKey: string; at: Date }[] } {
+  if (capabilities.policy.schedule) return { next: null, missed: [] };
+  let next: Date | null = null;
+  const missed: { entryKey: string; at: Date }[] = [];
+  for (const entry of entries) {
+    if (entry.schedule.kind !== "window") continue;
+    const upcoming = windowEdges(entry.schedule, now, new Date(now.getTime() + 8 * 86_400_000))[0];
+    if (upcoming && (!next || upcoming.getTime() < next.getTime())) next = upcoming;
+    if (!lastPass) continue;
+    for (const at of windowEdges(entry.schedule, lastPass, new Date(now.getTime() - EDGE_GRACE_MS))) if (!missed.some((item) => item.at.getTime() === at.getTime())) missed.push({ entryKey: entry.key, at });
+  }
+  return { next, missed };
 }

@@ -673,11 +673,12 @@ export function outsideDnsNetworks(state: Pick<CheckupState, "findings"> | null 
  * FamilyFi never refuses the rule; it only says so.
  */
 export function outsideDnsNote(
-  rule: { kind: string; scope: string; groupIds: string[]; networkIds: string[] },
+  rule: { kind: string; scope: string; groupIds: string[]; networkIds: string[]; sitesDeny?: string[]; sitesAllow?: string[] },
   devices: { groupId: string | null; networkId: string | null }[],
   state: Pick<CheckupState, "findings"> | null | undefined,
 ): string | null {
-  if (rule.kind !== "domain") return null;
+  // A filter rule's websites are matched by their lookups too.
+  if (rule.kind !== "domain" && !(rule.kind === "filter" && (rule.sitesDeny?.length || rule.sitesAllow?.length))) return null;
   const outside = outsideDnsNetworks(state);
   if (!outside.size) return null;
   const covered =

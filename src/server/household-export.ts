@@ -176,6 +176,10 @@ const Config = z
         networkIds: z.array(z.string()),
         targetIds: z.array(z.number().int()),
         domains: z.array(z.string()),
+        // Filter rules' picks and websites; exports before filter rules have none.
+        picks: z.array(z.string()).default([]),
+        sitesDeny: z.array(z.string()).default([]),
+        sitesAllow: z.array(z.string()).default([]),
         // Only the built-in Block countries rule has countries; exports before it have none.
         countries: z.array(z.string()).default([]),
         enabled: z.boolean(),
@@ -362,6 +366,9 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       networkIds: rule.networkIds,
       targetIds: rule.targetIds,
       domains: rule.domains,
+      picks: rule.picks,
+      sitesDeny: rule.sitesDeny,
+      sitesAllow: rule.sitesAllow,
       countries: rule.countries,
       enabled: rule.enabled,
       mode: rule.mode,
@@ -492,6 +499,9 @@ function checkWrites(config: HouseholdConfig): HouseholdConfig {
           networkIds: network ? normalizeNetworkIds(rule.networkIds) : [],
           targetIds: [],
           domains: [],
+          picks: [],
+          sitesDeny: [],
+          sitesAllow: [],
           windows: [],
           countries: normalizeCountries(rule.countries),
         };
@@ -503,6 +513,9 @@ function checkWrites(config: HouseholdConfig): HouseholdConfig {
         name: shaped.name,
         targetIds: shaped.targetIds,
         domains: shaped.domains,
+        picks: shaped.picks,
+        sitesDeny: shaped.sitesDeny,
+        sitesAllow: shaped.sitesAllow,
         groupIds: shaped.groupIds,
         networkIds: shaped.networkIds,
         windows: shaped.windows.map((window, index) => ({

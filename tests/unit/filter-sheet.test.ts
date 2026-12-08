@@ -95,7 +95,7 @@ describe("filter sheet", () => {
     await applyFilterAction(mutate as never, group, category(), "create");
     expect(send).toHaveBeenLastCalledWith("/api/v1/rules", {
       method: "POST",
-      body: { name: "Video for A child", kind: "category", scope: "group", groupIds: ["g1"], targetIds: [7], mode: "always" },
+      body: { name: "Video for A child", kind: "filter", scope: "group", groupIds: ["g1"], picks: ["dpi:7"], mode: "always" },
     });
     await applyFilterAction(mutate as never, group, category({ rule: rule() }), "turnOff");
     expect(send).toHaveBeenLastCalledWith("/api/v1/rules/r1/off", { method: "POST", body: {} });
@@ -128,16 +128,16 @@ describe("filter sheet links and the Add app filter", () => {
     await createAppRule(mutate, group, { id: 3, name: "Chat" }, 3, "always");
     await createAppRule(mutate, group, undefined, 4, "scheduled");
     expect(bodies).toEqual([
-      { path: "/api/v1/rules", method: "POST", body: { name: "Chat for A child", kind: "app", scope: "group", groupIds: ["g1"], targetIds: [3], mode: "always" } },
+      { path: "/api/v1/rules", method: "POST", body: { name: "Chat for A child", kind: "filter", scope: "group", groupIds: ["g1"], picks: ["app:3"], mode: "always" } },
       {
         path: "/api/v1/rules",
         method: "POST",
         body: {
           name: "App for A child",
-          kind: "app",
+          kind: "filter",
           scope: "group",
           groupIds: ["g1"],
-          targetIds: [4],
+          picks: ["app:4"],
           mode: "scheduled",
           windows: [{ name: "", days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00" }],
         },
