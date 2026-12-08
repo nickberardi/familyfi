@@ -27,6 +27,7 @@ import type {
   Refusal,
   RuleFilterPlugin,
   ServiceStatus,
+  Unsupported,
 } from "../../plugin";
 import type { FaultKind, PluginFixture } from "../../conformance/harness";
 
@@ -90,12 +91,14 @@ export type MockPluginOptions = {
   siteId: string;
   /** The console's time zone: a window in any other zone is refused, never shifted. */
   timezone: string;
+  /** Features to declare unsupported, so a test can see the suite skip them and `plan()` refuse them by name. */
+  unsupported?: readonly Unsupported[];
 };
 
 export class MockContentFilterPlugin implements RuleFilterPlugin {
   readonly id = MOCK_PLUGIN_ID;
   readonly interfaceVersion = 1 as const;
-  readonly capabilities = CAPABILITIES;
+  readonly capabilities: Capabilities;
   readonly settings = { fields: [] };
   private readonly api: UnifiClient;
   /** Catalog keys the gateway offers, as `catalog()` last read them. */
@@ -105,6 +108,7 @@ export class MockContentFilterPlugin implements RuleFilterPlugin {
 
   constructor(private readonly options: MockPluginOptions) {
     this.api = options.api ?? options.gateway;
+    this.capabilities = { ...CAPABILITIES, unsupported: options.unsupported ?? [] };
   }
 
   plan(entries: FilterEntry[]): { policies: PlannedPolicy[]; refused: Refusal[] } {
@@ -116,8 +120,13 @@ export class MockContentFilterPlugin implements RuleFilterPlugin {
         refuse("unsupported", `The gateway runs schedules in ${this.options.timezone}, not ${entry.schedule.timezone}.`);
         continue;
       }
-      const deny = entry.what.sites?.deny ?? [];
-      const allow = entry.what.sites?.allow ?? [];
+      const unsupported = this.capabilities.unsupported;
+      const deny = unsupported.includes("sites.deny") ? [] : (entry.what.sites?.deny ?? []);
+      const allow = unsupported.includes("sites.allow") ? [] : (entry.what.sites?.allow ?? []);
+      for (const pick of ["sites.deny", "sites.allow"] as const) {
+        const list = pick === "sites.deny" ? entry.what.sites?.deny : entry.what.sites?.allow;
+        if (list?.length && unsupported.includes(pick)) refuse("unsupported", `This service can't hold ${pick === "sites.deny" ? "blocked" : "allowed"} websites.`, pick);
+      }
       if (deny.length > MOCK_PLUGIN_MAX_SITES || allow.length > MOCK_PLUGIN_MAX_SITES) {
         refuse("too_large", `A rule can hold up to ${MOCK_PLUGIN_MAX_SITES} websites in each list on this gateway.`);
         continue;
@@ -178,7 +187,8 @@ export class MockContentFilterPlugin implements RuleFilterPlugin {
 
   async catalog(): Promise<CatalogItem[]> {
     const keys = new Set(await this.api.listContentCategories(this.options.siteId));
-    const items = CATALOG.filter((item) => item.area === "websites" || keys.has(item.key));
+    const unsupported: readonly string[] = this.capabilities.unsupported;
+    const items = CATALOG.filter((item) => (item.area === "websites" || keys.has(item.key)) && !unsupported.includes(item.key));
     this.offered = new Set(items.map((item) => item.key));
     return items.map((item) => ({ ...item }));
   }
@@ -242,7 +252,7 @@ const TIMEZONE = "America/New_York";
 const device = (n: number): DeviceRef => ({ id: `device-${n}`, mac: `02:00:00:00:10:0${n}` });
 
 /** The mock plugin on a fresh mock gateway, with its targets and the levers the suite pulls. */
-export function createMockPluginFixture(start = new Date("2027-01-12T17:00:00Z")): PluginFixture {
+export function createMockPluginFixture(start = new Date("2027-01-12T17:00:00Z"), options: { unsupported?: readonly Unsupported[] } = {}): PluginFixture {
   let now = start;
   const [kidsA, kidsB, teen, onNetwork, unknown] = [device(1), device(2), device(3), device(4), device(5)];
   const clients = [kidsA, kidsB, teen, onNetwork].map((item) => ({ id: `client-${item.id}`, name: "Test device", type: "WIRED", macAddress: item.mac }));
@@ -279,7 +289,7 @@ export function createMockPluginFixture(start = new Date("2027-01-12T17:00:00Z")
       };
     },
   });
-  const plugin = new MockContentFilterPlugin({ gateway, api, siteId: SITE_ID, timezone: TIMEZONE });
+  const plugin = new MockContentFilterPlugin({ gateway, api, siteId: SITE_ID, timezone: TIMEZONE, unsupported: options.unsupported });
   return {
     plugin,
     timezone: TIMEZONE,

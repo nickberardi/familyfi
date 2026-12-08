@@ -7,7 +7,8 @@
 import { describe, expect, it } from "vitest";
 import { CORE_CASES } from "@/server/filters/conformance/core-cases";
 import { createMockPluginFixture } from "@/server/filters/plugins/mock/plugin";
-import { PLUGIN_CASES, runPluginCase } from "@/server/filters/conformance/plugin-cases";
+import { entry, Harness } from "@/server/filters/conformance/harness";
+import { PLUGIN_CASES, runPluginCase, SKIPS } from "@/server/filters/conformance/plugin-cases";
 import { CONTENT_FILTER_GAP_MS, createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
 import type { ContentPolicyWrite } from "@/server/unifi/types";
 
@@ -77,6 +78,17 @@ describe("mock gateway content filter enforcement", () => {
     expect(client.resolve(MAC, "ads.example", later(10_000)).blocked).toBe(true);
   });
 
+  it("enforces an all-day weekly policy on its days only, and lists NAT rules", async () => {
+    now = new Date("2027-01-12T17:00:00Z");
+    const client = gateway();
+    client.state.natRules = [{ _id: "nat-1", enabled: true, type: "DNAT", destination_filter: { port: "53" } }];
+    await client.createContentPolicy(SITE, policy({ schedule: { mode: "EVERY_WEEK", repeat_on_days: ["tue"], time_all_day: true } }));
+    expect(client.resolve(MAC, "blocked.example", later(60_000)).blocked).toBe(true);
+    expect(client.resolve(MAC, "blocked.example", new Date("2027-01-13T17:00:00Z")).blocked).toBe(false);
+    expect(await client.listNatRules(SITE)).toEqual(client.state.natRules);
+    expect(await client.getGatewaySignatureType(SITE)).toBeNull();
+  });
+
   it("enforces a switched-off policy never, and an overnight window only inside it", async () => {
     now = new Date("2027-01-12T17:00:00Z");
     const client = gateway();
@@ -86,5 +98,42 @@ describe("mock gateway content filter enforcement", () => {
     expect(client.resolve(MAC, "blocked.example", new Date("2027-01-13T03:00:00Z")).blocked).toBe(true); // Tue 22:00 local
     expect(client.resolve(MAC, "blocked.example", new Date("2027-01-13T11:30:00Z")).blocked).toBe(true); // Wed 06:30 local
     expect(client.resolve(MAC, "blocked.example", new Date("2027-01-13T12:30:00Z")).blocked).toBe(false); // Wed 07:30 local
+  });
+});
+
+describe("plugin case skips", () => {
+  const skipped = PLUGIN_CASES.filter((item) => item.skip === "deny_sites" || item.skip === "allow_sites");
+
+  it("skips website cases for a plugin that declares them unsupported, once plan() refuses them by name", async () => {
+    for (const pluginCase of skipped) {
+      const outcome = await runPluginCase(pluginCase, createMockPluginFixture(undefined, { unsupported: ["sites.deny", "sites.allow"] }));
+      expect(outcome).toEqual({ id: pluginCase.id, status: "skipped", reason: SKIPS[pluginCase.skip!].why });
+    }
+  });
+
+  it("fails a skipped case whose feature plan() drops silently", async () => {
+    const fixture = createMockPluginFixture(undefined, { unsupported: ["sites.deny"] });
+    const silent = new Proxy(fixture.plugin, {
+      get(target, property, receiver) {
+        if (property === "plan") return (entries: Parameters<typeof target.plan>[0]) => ({ ...target.plan(entries), refused: [] });
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    await expect(runPluginCase(PLUGIN_CASES.find((item) => item.id === "P3")!, { ...fixture, plugin: silent })).rejects.toThrow(/refused by name/);
+  });
+});
+
+describe("conformance harness", () => {
+  it("adopts a lost create and then updates it when the entry changed in between", async () => {
+    const fixture = createMockPluginFixture();
+    const harness = new Harness(fixture);
+    fixture.fail({ kind: "unreachable", method: "createContentPolicy", after: true });
+    await expect(harness.sync([entry(fixture.groups.kids, { picks: ["FAMILY"] })])).rejects.toThrow();
+    fixture.fail(null);
+    const lost = (await fixture.plugin.list())[0]!;
+    const result = await harness.sync([entry(fixture.groups.kids, { picks: ["FAMILY", "GAMBLING"] })]);
+    expect(result).toMatchObject({ created: [], updated: [lost.id] });
+    expect((await fixture.plugin.list()).map((object) => object.id)).toEqual([lost.id]);
   });
 });
