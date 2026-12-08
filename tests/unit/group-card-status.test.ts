@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { limitedGroupIds } from "@/lib/group-actions";
 import { groupCardStatus } from "@/lib/group-card-status";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
@@ -76,6 +77,12 @@ describe("groupCardStatus", () => {
   it("lifts the Block button default for the group while it alone blocks", () => {
     const tv = group({ internetRuleIds: [], blockButtonRuleId: "r-video" });
     expect(groupCardStatus(tv, [video], TZ, NOW).unblock).toEqual({ run: "pauseRule", ruleId: "r-video", name: "Video" });
+  });
+
+  it("reads Limited, with the Blocked switch off, while a rule other than the default blocks", () => {
+    expect(groupCardStatus(group(), [video], TZ, NOW)).toMatchObject({ badge: "limited", blocked: false });
+    expect(groupCardStatus(group(), [video], TZ, EVENING)).toMatchObject({ badge: "online", blocked: false });
+    expect(limitedGroupIds([group(), group({ id: "g2", name: "Den" })], [video], TZ, NOW)).toEqual(new Set(["g1"]));
   });
 
   it("turns the Blocked switch on while the Block button default blocks, as the badge reads", () => {
