@@ -12,6 +12,7 @@ The one source for every FamilyFi brand picture, in every repository. See [Brand
 | `man.svg`, `woman.svg` | Each parent alone, to the belt line, as the shield draws them |
 | `kid-left-phone.svg`, `kid-right-phone.svg` | The shield's left and right children with their phones, to the legs |
 | `kid-left-book.svg`, `kid-right-book.svg` | The same children with an open book instead, drawn for these files |
+| `family-dinner.svg` | The family at the dinner table, phones away, under a lamp: drawn, not traced, by `family-dinner.py` (FamilyFi Me's TV pictures) |
 | `check-shield-light.svg` | The check shield that dots the ı of Fi, on a white backing |
 
 The figures are drawn for the brand navy and leave it transparent. Built from those, by `lockup.py`:
@@ -30,6 +31,12 @@ checkout. A manifest gives each PNG its size, the master it draws, where, and it
 the fields. `tests/unit/brand-assets.test.ts` fails when a committed PNG differs from its render (more than 0.2% of its pixels off by more than 24 in a
 channel, which leaves room for rasteriser differences between machines). Change
 a master, render again, and never edit a PNG by hand.
+
+## Redraw the dinner table
+
+```sh
+python3 brand/family-dinner.py
+```
 
 ## Rebuild the lockup pieces
 

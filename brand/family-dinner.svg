@@ -1,0 +1,125 @@
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="1600" height="720" viewBox="0 -80 1600 720">
+<title>A family at dinner, phones away</title>
+<line x1="800" y1="-80" x2="800" y2="70" stroke="#03a0ef" stroke-width="5"/>
+<path d="M730,128 C734,84 770,70 800,70 C830,70 866,84 870,128 Z" fill="#03a0ef"/>
+<ellipse cx="800" cy="130" rx="26" ry="10" fill="#ffffff"/>
+<polyline points="122.0,405.0 126.0,436.0" fill="none" stroke="#000a1e" stroke-width="60.0" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="122.0,405.0 126.0,436.0" fill="none" stroke="#ffffff" stroke-width="46.0" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="378.0,405.0 374.0,436.0" fill="none" stroke="#000a1e" stroke-width="60.0" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="378.0,405.0 374.0,436.0" fill="none" stroke="#ffffff" stroke-width="46.0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M140.0,480 L132.0,445.0 L98.0,427.0 C102.0,355.0 122.0,303.0 216.0,291.0 C230.0,313.0 270.0,313.0 284.0,291.0 C378.0,303.0 398.0,355.0 402.0,427.0 L368.0,445.0 L360.0,480 Z" fill="#03a0ef" stroke="#000a1e" stroke-width="7" stroke-linejoin="round"/>
+<polyline points="126.0,436.0 196,462" fill="none" stroke="#000a1e" stroke-width="56.0" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="126.0,436.0 196,462" fill="none" stroke="#ffffff" stroke-width="42.0" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="196" cy="462" r="27.0" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<polyline points="374.0,436.0 440,400" fill="none" stroke="#000a1e" stroke-width="56.0" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="374.0,436.0 440,400" fill="none" stroke="#ffffff" stroke-width="42.0" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="440" cy="400" r="27.0" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<g transform="rotate(6 250 260.0)">
+<rect x="230.0" y="240.0" width="40.0" height="60.0" rx="8.0" fill="#ffffff"/>
+<path d="M192.0,202.0 C186.0,110.0 320.0,100.0 308.0,194.0 C294.0,170.0 260.0,160.0 240.0,170.0 C224.0,176.0 202.0,182.0 192.0,202.0 Z" fill="#000a1e" stroke="#03a0ef" stroke-width="9.0" stroke-linejoin="round"/>
+<path d="M200.0,195.0 C200.0,130.0 300.0,130.0 300.0,195.0 C300.0,235.0 272.0,260.0 250,260.0 C228.0,260.0 200.0,235.0 200.0,195.0 Z" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<ellipse cx="202.0" cy="202.0" rx="12.0" ry="17.0" fill="#ffffff" stroke="#000a1e" stroke-width="5.6"/>
+<path d="M192.0,202.0 C186.0,110.0 320.0,100.0 308.0,194.0 C294.0,170.0 260.0,160.0 240.0,170.0 C224.0,176.0 202.0,182.0 192.0,202.0 Z" fill="#000a1e"/>
+</g>
+<polyline points="455.04,436.1 458.32,442.12" fill="none" stroke="#000a1e" stroke-width="51.72" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="455.04,436.1 458.32,442.12" fill="none" stroke="#ffffff" stroke-width="37.72" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="664.96,436.1 661.68,442.12" fill="none" stroke="#000a1e" stroke-width="51.72" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="664.96,436.1 661.68,442.12" fill="none" stroke="#ffffff" stroke-width="37.72" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M469.8,480 L463.24,468.9 L435.36,454.14 C438.64,395.1 455.04,352.46 532.12,342.62 C543.6,360.66 576.4,360.66 587.88,342.62 C664.96,352.46 681.36,395.1 684.64,454.14 L656.76,468.9 L650.2,480 Z" fill="#ffffff" stroke="#000a1e" stroke-width="7" stroke-linejoin="round"/>
+<polyline points="458.32,442.12 520,462" fill="none" stroke="#000a1e" stroke-width="48.44" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="458.32,442.12 520,462" fill="none" stroke="#ffffff" stroke-width="34.44" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="520" cy="462" r="22.14" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<polyline points="661.68,442.12 606,462" fill="none" stroke="#000a1e" stroke-width="48.44" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="661.68,442.12 606,462" fill="none" stroke="#ffffff" stroke-width="34.44" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="606" cy="462" r="22.14" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<g transform="rotate(-4 560 317.2)">
+<rect x="543.6" y="300.8" width="32.8" height="49.2" rx="6.56" fill="#ffffff"/>
+<path d="M512.44,271.28 C507.52,190.92 612.48,190.92 607.56,271.28 C597.72,248.32 568.2,238.48 551.8,243.4 C538.68,246.68 520.64,254.88 512.44,271.28 Z M517.36,243.4 c-24.6,-4.92 -36.08,24.6 -24.6,57.4 c4.92,-19.68 14.76,-32.8 27.88,-41.0 Z" fill="#000a1e" stroke="#03a0ef" stroke-width="7.38" stroke-linejoin="round"/>
+<path d="M519.0,263.9 C519.0,210.6 601.0,210.6 601.0,263.9 C601.0,296.7 578.04,317.2 560,317.2 C541.96,317.2 519.0,296.7 519.0,263.9 Z" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<ellipse cx="599.36" cy="269.64" rx="9.84" ry="13.94" fill="#ffffff" stroke="#000a1e" stroke-width="5.6"/>
+<path d="M512.44,271.28 C507.52,190.92 612.48,190.92 607.56,271.28 C597.72,248.32 568.2,238.48 551.8,243.4 C538.68,246.68 520.64,254.88 512.44,271.28 Z M517.36,243.4 c-24.6,-4.92 -36.08,24.6 -24.6,57.4 c4.92,-19.68 14.76,-32.8 27.88,-41.0 Z" fill="#000a1e"/>
+</g>
+<polyline points="707.84,447.6 710.72,445.52" fill="none" stroke="#000a1e" stroke-width="47.12" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="707.84,447.6 710.72,445.52" fill="none" stroke="#ffffff" stroke-width="33.12" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="892.16,447.6 889.28,445.52" fill="none" stroke="#000a1e" stroke-width="47.12" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="892.16,447.6 889.28,445.52" fill="none" stroke="#ffffff" stroke-width="33.12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M720.8,480 L715.04,476.4 L690.56,463.44 C693.44,411.6 707.84,374.16 775.52,365.52 C785.6,381.36 814.4,381.36 824.48,365.52 C892.16,374.16 906.56,411.6 909.44,463.44 L884.96,476.4 L879.2,480 Z" fill="#03a0ef" stroke="#000a1e" stroke-width="7" stroke-linejoin="round"/>
+<polyline points="710.72,445.52 764,462" fill="none" stroke="#000a1e" stroke-width="44.24" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="710.72,445.52 764,462" fill="none" stroke="#ffffff" stroke-width="30.24" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="764" cy="462" r="19.44" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<polyline points="889.28,445.52 840,462" fill="none" stroke="#000a1e" stroke-width="44.24" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="889.28,445.52 840,462" fill="none" stroke="#ffffff" stroke-width="30.24" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="840" cy="462" r="19.44" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<g transform="rotate(0 800 343.2)">
+<rect x="785.6" y="328.8" width="28.8" height="43.2" rx="5.76" fill="#ffffff"/>
+<path d="M755.36,307.2 C745.28,228.0 854.72,228.0 844.64,307.2 C834.56,288.48 817.28,284.16 810.08,275.52 C800,285.6 785.6,284.16 778.4,275.52 C774.08,285.6 764.0,288.48 755.36,307.2 Z" fill="#000a1e" stroke="#03a0ef" stroke-width="6.48" stroke-linejoin="round"/>
+<path d="M764.0,296.4 C764.0,249.6 836.0,249.6 836.0,296.4 C836.0,325.2 815.84,343.2 800,343.2 C784.16,343.2 764.0,325.2 764.0,296.4 Z" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<ellipse cx="765.44" cy="301.44" rx="8.64" ry="12.24" fill="#ffffff" stroke="#000a1e" stroke-width="5.6"/>
+<path d="M755.36,307.2 C745.28,228.0 854.72,228.0 844.64,307.2 C834.56,288.48 817.28,284.16 810.08,275.52 C800,285.6 785.6,284.16 778.4,275.52 C774.08,285.6 764.0,288.48 755.36,307.2 Z" fill="#000a1e"/>
+</g>
+<polyline points="937.12,402.8 940.96,437.36" fill="none" stroke="#000a1e" stroke-width="58.16" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="937.12,402.8 940.96,437.36" fill="none" stroke="#ffffff" stroke-width="44.16" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1182.88,402.8 1179.04,437.36" fill="none" stroke="#000a1e" stroke-width="58.16" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1182.88,402.8 1179.04,437.36" fill="none" stroke="#ffffff" stroke-width="44.16" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M954.4,480 L946.72,441.2 L914.08,423.92 C917.92,354.8 937.12,304.88 1027.36,293.36 C1040.8,314.48 1079.2,314.48 1092.64,293.36 C1182.88,304.88 1202.08,354.8 1205.92,423.92 L1173.28,441.2 L1165.6,480 Z" fill="#ffffff" stroke="#000a1e" stroke-width="7" stroke-linejoin="round"/>
+<polyline points="940.96,437.36 1010,462" fill="none" stroke="#000a1e" stroke-width="54.32" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="940.96,437.36 1010,462" fill="none" stroke="#ffffff" stroke-width="40.32" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1010" cy="462" r="25.92" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<polyline points="1179.04,437.36 1114,462" fill="none" stroke="#000a1e" stroke-width="54.32" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1179.04,437.36 1114,462" fill="none" stroke="#ffffff" stroke-width="40.32" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1114" cy="462" r="25.92" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<g transform="rotate(-6 1060 263.6)">
+<rect x="1040.8" y="244.4" width="38.4" height="57.6" rx="7.68" fill="#ffffff"/>
+<path d="M998.56,273.2 C983.2,110.0 1136.8,110.0 1121.44,273.2 C1111.84,244.4 1104.16,196.4 1094.56,181.04 C1069.6,167.6 1040.8,171.44 1025.44,181.04 C1015.84,196.4 1008.16,244.4 998.56,273.2 Z" fill="#000a1e" stroke="#03a0ef" stroke-width="8.64" stroke-linejoin="round"/>
+<path d="M1012.0,201.2 C1012.0,138.8 1108.0,138.8 1108.0,201.2 C1108.0,239.6 1081.12,263.6 1060,263.6 C1038.88,263.6 1012.0,239.6 1012.0,201.2 Z" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<ellipse cx="1106.08" cy="207.92" rx="11.52" ry="16.32" fill="#ffffff" stroke="#000a1e" stroke-width="5.6"/>
+<path d="M998.56,273.2 C983.2,110.0 1136.8,110.0 1121.44,273.2 C1111.84,244.4 1104.16,196.4 1094.56,181.04 C1069.6,167.6 1040.8,171.44 1025.44,181.04 C1015.84,196.4 1008.16,244.4 998.56,273.2 Z" fill="#000a1e"/>
+</g>
+<polyline points="1232.48,434.2 1235.84,441.44" fill="none" stroke="#000a1e" stroke-width="52.64" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1232.48,434.2 1235.84,441.44" fill="none" stroke="#ffffff" stroke-width="38.64" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1447.52,434.2 1444.16,441.44" fill="none" stroke="#000a1e" stroke-width="52.64" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1447.52,434.2 1444.16,441.44" fill="none" stroke="#ffffff" stroke-width="38.64" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1247.6,480 L1240.88,467.8 L1212.32,452.68 C1215.68,392.2 1232.48,348.52 1311.44,338.44 C1323.2,356.92 1356.8,356.92 1368.56,338.44 C1447.52,348.52 1464.32,392.2 1467.68,452.68 L1439.12,467.8 L1432.4,480 Z" fill="#03a0ef" stroke="#000a1e" stroke-width="7" stroke-linejoin="round"/>
+<polyline points="1235.84,441.44 1296,462" fill="none" stroke="#000a1e" stroke-width="49.28" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1235.84,441.44 1296,462" fill="none" stroke="#ffffff" stroke-width="35.28" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1296" cy="462" r="22.68" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<polyline points="1444.16,441.44 1388,462" fill="none" stroke="#000a1e" stroke-width="49.28" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1444.16,441.44 1388,462" fill="none" stroke="#ffffff" stroke-width="35.28" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1388" cy="462" r="22.68" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<g transform="rotate(-5 1340 312.4)">
+<rect x="1323.2" y="295.6" width="33.6" height="50.4" rx="6.72" fill="#ffffff"/>
+<path d="M1291.28,263.68 C1286.24,186.4 1398.8,178.0 1388.72,256.96 C1376.96,236.8 1348.4,228.4 1331.6,236.8 C1318.16,241.84 1299.68,246.88 1291.28,263.68 Z" fill="#000a1e" stroke="#03a0ef" stroke-width="7.56" stroke-linejoin="round"/>
+<path d="M1298.0,257.8 C1298.0,203.2 1382.0,203.2 1382.0,257.8 C1382.0,291.4 1358.48,312.4 1340,312.4 C1321.52,312.4 1298.0,291.4 1298.0,257.8 Z" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<ellipse cx="1380.32" cy="263.68" rx="10.08" ry="14.28" fill="#ffffff" stroke="#000a1e" stroke-width="5.6"/>
+<path d="M1291.28,263.68 C1286.24,186.4 1398.8,178.0 1388.72,256.96 C1376.96,236.8 1348.4,228.4 1331.6,236.8 C1318.16,241.84 1299.68,246.88 1291.28,263.68 Z" fill="#000a1e"/>
+</g>
+<rect x="40" y="470" width="1520" height="26" rx="13" fill="#ffffff"/>
+<rect x="70" y="504" width="1460" height="56" rx="6" fill="#03a0ef"/>
+<rect x="110" y="566" width="30" height="74" fill="#03a0ef"/>
+<rect x="1460" y="566" width="30" height="74" fill="#03a0ef"/>
+<path d="M216,462 C220,430 280,430 284,462 Z" fill="#03a0ef"/>
+<ellipse cx="250" cy="466" rx="70" ry="12" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<path d="M526,462 C530,430 590,430 594,462 Z" fill="#03a0ef"/>
+<ellipse cx="560" cy="466" rx="70" ry="12" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<path d="M766,462 C770,430 830,430 834,462 Z" fill="#03a0ef"/>
+<ellipse cx="800" cy="466" rx="70" ry="12" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<path d="M1026,462 C1030,430 1090,430 1094,462 Z" fill="#03a0ef"/>
+<ellipse cx="1060" cy="466" rx="70" ry="12" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<path d="M1306,462 C1310,430 1370,430 1374,462 Z" fill="#03a0ef"/>
+<ellipse cx="1340" cy="466" rx="70" ry="12" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<path d="M354,408 L386,408 L382,468 L358,468 Z" fill="#000a1e" stroke="#ffffff" stroke-width="5"/>
+<rect x="359" y="434" width="22" height="30" fill="#03a0ef"/>
+<path d="M664,408 L696,408 L692,468 L668,468 Z" fill="#000a1e" stroke="#ffffff" stroke-width="5"/>
+<rect x="669" y="434" width="22" height="30" fill="#03a0ef"/>
+<path d="M904,408 L936,408 L932,468 L908,468 Z" fill="#000a1e" stroke="#ffffff" stroke-width="5"/>
+<rect x="909" y="434" width="22" height="30" fill="#03a0ef"/>
+<path d="M1164,408 L1196,408 L1192,468 L1168,468 Z" fill="#000a1e" stroke="#ffffff" stroke-width="5"/>
+<rect x="1169" y="434" width="22" height="30" fill="#03a0ef"/>
+<path d="M1444,408 L1476,408 L1472,468 L1448,468 Z" fill="#000a1e" stroke="#ffffff" stroke-width="5"/>
+<rect x="1449" y="434" width="22" height="30" fill="#03a0ef"/>
+<path d="M406,376 L530,376 C526,422 498,432 468,432 C438,432 410,422 406,376 Z" fill="#ffffff" stroke="#000a1e" stroke-width="7"/>
+<rect x="406" y="388" width="124" height="10" fill="#03a0ef"/>
+<path d="M444,362 c-10,-14 10,-22 0,-36 c-10,-14 10,-22 0,-36" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+<path d="M468,362 c-10,-14 10,-22 0,-36 c-10,-14 10,-22 0,-36" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+<path d="M492,362 c-10,-14 10,-22 0,-36 c-10,-14 10,-22 0,-36" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+</svg>
