@@ -1122,6 +1122,7 @@ export const CHECKUP_COPY = {
     title: "Things to look at",
     checkNow: "Check now",
     checking: "Checking…",
+    contentFilter: "Content filter:",
     never: "Not checked yet",
     unknown: "Update the FamilyFi app to see more and act on this.",
     problems: (count: number) => plural(count, "problem", "problems"),

@@ -251,8 +251,18 @@ const TIMEZONE = "America/New_York";
 
 const device = (n: number): DeviceRef => ({ id: `device-${n}`, mac: `02:00:00:00:10:0${n}` });
 
-/** The mock plugin on a fresh mock gateway, with its targets and the levers the suite pulls. */
-export function createMockPluginFixture(start = new Date("2027-01-12T17:00:00Z"), options: { unsupported?: readonly Unsupported[] } = {}): PluginFixture {
+/** What another plugin over the mock gateway (the UniFi plugin) is built from, in place of the mock plugin. */
+export type MockGatewayPluginDeps = { gateway: MockUnifiClient; api: UnifiClient; siteId: string; timezone: string };
+
+/**
+ * The mock plugin on a fresh mock gateway, with its targets and the levers the suite pulls. With
+ * `plugin`, another plugin runs over the same gateway and levers; `signatureType` sets the
+ * gateway's tier (without CyberSecure, `ET`, by default).
+ */
+export function createMockPluginFixture(
+  start = new Date("2027-01-12T17:00:00Z"),
+  options: { unsupported?: readonly Unsupported[]; plugin?: (deps: MockGatewayPluginDeps) => RuleFilterPlugin; signatureType?: string } = {},
+): PluginFixture {
   let now = start;
   const [kidsA, kidsB, teen, onNetwork, unknown] = [device(1), device(2), device(3), device(4), device(5)];
   const clients = [kidsA, kidsB, teen, onNetwork].map((item) => ({ id: `client-${item.id}`, name: "Test device", type: "WIRED", macAddress: item.mac }));
@@ -263,7 +273,7 @@ export function createMockPluginFixture(start = new Date("2027-01-12T17:00:00Z")
       clients,
       networkClientIds: new Map([[NETWORK_ID, new Set([`client-${onNetwork.id}`])]]),
       contentCategories: createFixtureUnifiState().contentCategories,
-      signatureType: "ET",
+      signatureType: options.signatureType ?? "ET",
       contentDomainCategories: { ...DEV_MOCK_CONTENT_DOMAINS },
       clock: () => now,
     }),
@@ -289,7 +299,9 @@ export function createMockPluginFixture(start = new Date("2027-01-12T17:00:00Z")
       };
     },
   });
-  const plugin = new MockContentFilterPlugin({ gateway, api, siteId: SITE_ID, timezone: TIMEZONE, unsupported: options.unsupported });
+  const plugin = options.plugin
+    ? options.plugin({ gateway, api, siteId: SITE_ID, timezone: TIMEZONE })
+    : new MockContentFilterPlugin({ gateway, api, siteId: SITE_ID, timezone: TIMEZONE, unsupported: options.unsupported });
   return {
     plugin,
     timezone: TIMEZONE,
@@ -308,7 +320,7 @@ export function createMockPluginFixture(start = new Date("2027-01-12T17:00:00Z")
     },
     sites: { deny: "blocked.example", open: "notblocked.example" },
     limits: { sitesPerList: MOCK_PLUGIN_MAX_SITES },
-    planLimited: true,
+    planLimited: (options.signatureType ?? "ET") !== "ETPRO",
     probe: { reachable: async (who, target, at) => !gateway.resolve(who.mac, target, at).blocked },
     clock: { now: () => now, set: (at) => void (now = at) },
     writes: () => gateway.calls.filter((call) => call.method !== "GET").length,

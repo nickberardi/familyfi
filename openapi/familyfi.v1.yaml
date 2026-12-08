@@ -4743,6 +4743,13 @@ components:
           items: { $ref: "#/components/schemas/UnifiNetwork" }
         connectionStatus: { type: string }
         connectionError: { type: [string, "null"] }
+        contentFilterTier:
+          type: [string, "null"]
+          enum: [unavailable, free, full, null]
+          description: >-
+            What the gateway's content filter can do: `unavailable` (none), `free` (basic filtering and ads only)
+            or `full` (every category, with CyberSecure). Read from the gateway by sync at most hourly, unless the
+            household overrides it; null until a sync has read it. Servers before it leave it out.
     GatewayHealth:
       type: object
       additionalProperties: false
