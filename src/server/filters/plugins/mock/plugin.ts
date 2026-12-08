@@ -8,12 +8,12 @@
  * Every MAC, network and domain here is made up: locally administered MACs and `.example` names.
  */
 
-import { UNIFI_CONTENT_FILTER_CONTRACT } from "../../unifi/contract-cases";
-import { createFixtureUnifiState, DEV_MOCK_CONTENT_DOMAINS } from "../../unifi/dev-mock";
-import { UnifiHttpError, UnifiNetworkError } from "../../unifi/errors";
-import { createMockUnifiState, MockUnifiClient } from "../../unifi/mock";
-import type { UnifiClient } from "../../unifi/client";
-import type { ContentFilterDay, ContentFilterSchedule, ContentPolicy, ContentPolicyWrite } from "../../unifi/types";
+import { UNIFI_CONTENT_FILTER_CONTRACT } from "../../../unifi/contract-cases";
+import { createFixtureUnifiState, DEV_MOCK_CONTENT_DOMAINS } from "../../../unifi/dev-mock";
+import { UnifiHttpError, UnifiNetworkError } from "../../../unifi/errors";
+import { createMockUnifiState, MockUnifiClient } from "../../../unifi/mock";
+import type { UnifiClient } from "../../../unifi/client";
+import type { ContentFilterDay, ContentFilterSchedule, ContentPolicy, ContentPolicyWrite } from "../../../unifi/types";
 import type {
   Capabilities,
   CatalogItem,
@@ -27,8 +27,8 @@ import type {
   Refusal,
   RuleFilterPlugin,
   ServiceStatus,
-} from "../plugin";
-import type { FaultKind, PluginFixture } from "./harness";
+} from "../../plugin";
+import type { FaultKind, PluginFixture } from "../../conformance/harness";
 
 export const MOCK_PLUGIN_ID = "familyfi.mock";
 const KIND = "unifi.content_policy";
