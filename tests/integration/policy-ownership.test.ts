@@ -87,6 +87,34 @@ describe("policy ownership guard", () => {
     expect(writes(client)).toEqual([]);
   });
 
+  it("guards content-filter updates and deletes the same way: recorded id or creation evidence only", async () => {
+    const scope = ownershipScope(await household());
+    const guarded = withPolicyOwnership(client, scope);
+    const body = {
+      name: "Parent's own filter",
+      enabled: true,
+      client_macs: ["02:00:00:00:00:01"],
+      network_ids: [],
+      categories: ["FAMILY"],
+      allow_list: [],
+      block_list: [],
+      safe_search: [],
+      schedule: { mode: "ALWAYS" as const },
+    };
+    const parents = await client.createContentPolicy(SITE_ID, body);
+    await expect(guarded.updateContentPolicy(SITE_ID, parents._id, { ...body, enabled: false })).rejects.toThrow(PolicyOwnershipError);
+    await expect(guarded.deleteContentPolicy(SITE_ID, parents._id)).rejects.toThrow(PolicyOwnershipError);
+    expect(writes(client)).toEqual([]);
+
+    const ours = await guarded.createContentPolicy(SITE_ID, { ...body, name: "FamilyFi filter" });
+    await prisma().policyOperation.create({
+      data: { intent: PolicyOperationIntent.create, connectionIdentity: scope.connectionIdentity, siteId: SITE_ID, unifiPolicyId: ours._id, status: "applied" },
+    });
+    await guarded.updateContentPolicy(SITE_ID, ours._id, { ...body, name: "FamilyFi filter", enabled: false });
+    await guarded.deleteContentPolicy(SITE_ID, ours._id);
+    expect(client.state.contentPolicies.map((policy) => policy._id)).toEqual([parents._id]);
+  });
+
   it("does not take a policy for ours because of its name", async () => {
     const guarded = withPolicyOwnership(client, ownershipScope(await household()));
     const rogue = await client.getPolicy(SITE_ID, DEV_MOCK_ROGUE_POLICY_ID);

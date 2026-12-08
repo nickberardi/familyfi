@@ -14,7 +14,7 @@ import type { UnifiClient } from "./client";
 import { UnifiHttpError } from "./errors";
 import { orderedPolicyIds } from "./ordering";
 import { internetBlockPolicy, toPolicyUpdate } from "./payloads";
-import type { FirewallPolicy, FirewallPolicyWrite } from "./types";
+import type { ContentPolicyWrite, FirewallPolicy, FirewallPolicyWrite } from "./types";
 
 /** Locally administered: the bit no vendor-assigned MAC sets, so no real device matches it. */
 export const CONTRACT_SCRATCH_MAC = "02:00:00:00:00:09";
@@ -134,6 +134,96 @@ export const UNIFI_CLIENT_CONTRACT: ContractCase[] = [
           assert.equal(policy.source.zoneId, context.sourceZoneId, "every policy in a zone's ordering has that source zone");
         }
       });
+    },
+  },
+];
+
+/** A switched-off content policy for the scratch MAC: it never enforces. */
+function scratchContentPolicy(name: string): ContentPolicyWrite {
+  return {
+    name,
+    enabled: false,
+    client_macs: [CONTRACT_SCRATCH_MAC],
+    network_ids: [],
+    categories: ["FAMILY"],
+    allow_list: ["allowed.example"],
+    block_list: ["blocked.example"],
+    safe_search: ["GOOGLE"],
+    schedule: { mode: "EVERY_DAY", time_range_start: "21:00", time_range_end: "07:00" },
+  };
+}
+
+/**
+ * The content filter on the console's private Network API, as recorded on 2026-12-08: the routes,
+ * the saved shape (the write plus a UUID `_id`, nothing else), whole-object PUT, creation order,
+ * and the refusals FamilyFi must never trip.
+ */
+export const UNIFI_CONTENT_FILTER_CONTRACT: ContractCase[] = [
+  {
+    name: "content filter: lists category keys, with FAMILY and ADVERTISEMENT among them",
+    async run(context) {
+      const keys = await context.client.listContentCategories(context.siteId);
+      assert.ok(keys.includes("FAMILY") && keys.includes("ADVERTISEMENT"), "the basic and ad-block keys are listed");
+      assert.ok(keys.every((key) => /^[A-Z_]+$/.test(key)), "keys are upper-case identifiers, with no display names");
+    },
+  },
+  {
+    name: "content filter: creates with a UUID _id and nothing else added, lists in creation order, deletes for good",
+    async run(context) {
+      const first = await context.client.createContentPolicy(context.siteId, scratchContentPolicy("FamilyFi Contract Content A"));
+      const second = await context.client.createContentPolicy(context.siteId, scratchContentPolicy("FamilyFi Contract Content B"));
+      try {
+        assert.match(first._id, /^[0-9a-f-]{36}$/, "a created policy has a UUID _id");
+        assert.deepEqual(first, { ...scratchContentPolicy("FamilyFi Contract Content A"), _id: first._id }, "the server adds nothing but _id");
+        const ids = (await context.client.listContentPolicies(context.siteId)).map((policy) => policy._id);
+        assert.ok(ids.indexOf(first._id) < ids.indexOf(second._id), "policies list in creation order");
+      } finally {
+        context.claim?.(first._id);
+        context.claim?.(second._id);
+        await context.client.deleteContentPolicy(context.siteId, first._id);
+        await context.client.deleteContentPolicy(context.siteId, second._id);
+      }
+      const ids = (await context.client.listContentPolicies(context.siteId)).map((policy) => policy._id);
+      assert.ok(!ids.includes(first._id) && !ids.includes(second._id), "deleted policies are gone");
+    },
+  },
+  {
+    name: "content filter: PUT replaces the whole policy; 404 for an id it does not have",
+    async run(context) {
+      const created = await context.client.createContentPolicy(context.siteId, scratchContentPolicy("FamilyFi Contract Content Put"));
+      context.claim?.(created._id);
+      try {
+        const write: ContentPolicyWrite = { ...scratchContentPolicy("FamilyFi Contract Content Put"), allow_list: [], safe_search: [], schedule: { mode: "ALWAYS" } };
+        const updated = await context.client.updateContentPolicy(context.siteId, created._id, write);
+        assert.deepEqual(updated, { ...write, _id: created._id }, "PUT answers with exactly the write body plus _id");
+        const listed = (await context.client.listContentPolicies(context.siteId)).find((policy) => policy._id === created._id);
+        assert.deepEqual(listed, updated, "a read after PUT matches its answer");
+      } finally {
+        await context.client.deleteContentPolicy(context.siteId, created._id);
+      }
+      const missing = randomUUID();
+      context.claim?.(missing);
+      await rejectsWithStatus(context.client.updateContentPolicy(context.siteId, missing, scratchContentPolicy("x")), 404, "update of a missing content policy");
+      await rejectsWithStatus(context.client.deleteContentPolicy(context.siteId, missing), 404, "delete of a missing content policy");
+    },
+  },
+  {
+    name: "content filter: refuses no category, a bad name, no source, *. entries and a domain in both lists, creating nothing",
+    async run(context) {
+      const base = scratchContentPolicy("FamilyFi Contract Content Refused");
+      const before = (await context.client.listContentPolicies(context.siteId)).length;
+      const refused: [string, ContentPolicyWrite][] = [
+        ["no category", { ...base, categories: [] }],
+        ["an empty name", { ...base, name: "" }],
+        ["a name over 64 characters", { ...base, name: "x".repeat(65) }],
+        ["no device or network", { ...base, client_macs: [], network_ids: [] }],
+        ["a *. entry", { ...base, block_list: ["*.blocked.example"] }],
+        ["the same domain in both lists", { ...base, allow_list: ["both.example"], block_list: ["both.example"] }],
+      ];
+      for (const [what, body] of refused) {
+        await rejectsWithStatus(context.client.createContentPolicy(context.siteId, body), 400, `a create with ${what}`);
+      }
+      assert.equal((await context.client.listContentPolicies(context.siteId)).length, before, "nothing was created");
     },
   },
 ];
