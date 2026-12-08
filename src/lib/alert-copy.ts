@@ -1,3 +1,4 @@
+import { namesList } from "./checkup";
 import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, SyncDownData, UpdateData } from "./alert-kinds";
 
 /**
@@ -26,11 +27,6 @@ export function minutesText(minutes: number): string {
   const h = hours ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "";
   const m = rest ? `${rest} ${rest === 1 ? "minute" : "minutes"}` : "";
   return [h, m].filter(Boolean).join(" ");
-}
-
-/** "Sam", "Sam and Cassie", "Sam, Cassie and 2 more". */
-function listText(items: string[]): string {
-  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 function count(value: unknown): number {
@@ -109,11 +105,15 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
       const { r, g, m } = data as Partial<SyncDownData>;
       const names = Array.isArray(g) ? g.map(text).filter((name): name is string => name !== null) : [];
       const more = typeof m === "number" && Number.isInteger(m) && m > 0 ? m : 0;
-      const who = names.length ? listText(more ? [...names, `${more} more`] : names) : null;
-      const refused = r === "not_authorised";
-      const title = refused ? "Your gateway refused FamilyFi" : "Can't reach your gateway";
-      if (!who) return { title, body: refused ? "Sign in to your gateway again in FamilyFi Settings." : "Your rules may not apply until FamilyFi reaches it again." };
-      return { title, body: `FamilyFi can't check or change filtering for ${who}.${refused ? " Sign in again in Settings." : ""}` };
+      const who = names.length ? namesList(more ? [...names, `${more} more`] : names, Infinity) : null;
+      if (r === "not_authorised")
+        return {
+          title: "Gateway key refused",
+          body: who ? `FamilyFi can't change filtering for ${who} until you paste a new API key in Settings › Gateway.` : "Create a new API key in UniFi and paste it in Settings › Gateway.",
+        };
+      const title = "Can't reach your gateway";
+      if (!who) return { title, body: "Your rules may not apply until FamilyFi reaches it again." };
+      return { title, body: `FamilyFi can't check or change filtering for ${who}.` };
     }
     case "sync.up":
       return { title: "Gateway reached", body: "FamilyFi can reach your gateway again." };

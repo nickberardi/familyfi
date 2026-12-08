@@ -839,12 +839,12 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
       if (local.length)
         return {
           icon: "network",
-          title: `Filtering can’t see lookups on ${name}`,
+          title: `Rules can’t reach lookups on ${name}`,
           seen: `Devices on ${name} look up websites through ${namesList(local)}, which is on ${name} itself, so those lookups never reach your gateway.`,
-          why: "Content filtering and website rules don’t apply to those lookups, so FamilyFi can’t call the groups there protected. FamilyFi never changes your DNS settings.",
+          why: `Your category and website rules don’t apply to those lookups, so groups on ${name} aren’t protected. FamilyFi only reads your DNS settings; it never changes them.`,
           fix: [
             `UniFi Network → Settings → Networks → ${name} → DHCP DNS Server → Auto.`,
-            `Or keep ${namesList(local)} and move ${local.length === 1 ? "it" : "them"} to a different network, so lookups cross your gateway.`,
+            `Or move ${namesList(local)} to a different network, so lookups cross your gateway.`,
           ],
         };
       return {

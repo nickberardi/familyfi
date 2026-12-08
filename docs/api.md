@@ -308,7 +308,7 @@ never leave it: they go only into `detectHouse`.
 ### Phone alerts
 
 FamilyFi can tell administrators' phones when devices join a managed network and wait in
-Unassigned (`device.new`), when no sync pass has reached the gateway for 10 minutes (`sync.down`),
+Unassigned (`device.new`), when no sync pass has reached the gateway for 10 minutes (`sync.down`; since #594 it carries why, `r`, and the groups FamilyFi can no longer call protected, `g` and `m`),
 when one does again (`sync.up`, only to phones told `sync.down`), and when a child asks for more
 time in FamilyFi Me (`ask.new`, made by the child's request rather than a sync pass), when a
 child's phone says its Screen Time permission is no longer on (`me.protection`, made by that phone's
@@ -497,6 +497,15 @@ permission. Only a signed-in `me` device whose group is still there may set one 
 client type gets 400. Setting it up again with the same `clientId` replaces the earlier record, for
 the same person only (409 `client_id_in_use` for another person's Watch). Administrators see it beside its phone under
 Pair FamilyFi Me.
+
+#### Protection status
+
+An administrator's `GET /groups` and `GET /groups/{id}` carry each group's `protection`: `observed`
+when the filtering service sees every lookup its devices make, `not_observed` when one doesn't reach
+it (a device the gateway doesn't see, or a network whose DHCP hands out a DNS server on the network
+itself), and `unknown` until a sync pass looks and after any pass that fails. Only `observed` is
+protected; a client never shows `unknown` as protected. FamilyFi Me never receives it. Checkup's
+`dns_override` names such a server in `sameNetwork`. Both fields are additive: no `x-min-*` moves.
 
 #### Shared Things
 
