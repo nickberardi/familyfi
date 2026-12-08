@@ -67,7 +67,11 @@ export const CONTENT_FILTER_GAP_MS = 7_000;
 
 const CONTENT_DAYS: string[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
-/** The console's refusal for a content-policy write, or null. As recorded on the console, plus its form's rules. */
+/**
+ * The mock's refusal for a content-policy write, or null. Only an empty `categories` was seen refused by
+ * the server; the name, source and `*.` rules are the console form's, and the same domain in both lists
+ * was accepted by the server but is refused here, which is stricter and never what FamilyFi sends.
+ */
 export function contentPolicyRefusal(body: ContentPolicyWrite): string | null {
   if (!body.categories?.length) return "categories must not be empty";
   if (!body.name || body.name.length > 64) return "name must be 1 to 64 characters";
@@ -354,7 +358,8 @@ export class MockUnifiClient implements UnifiClient {
   /**
    * What the gateway's content filter answers a device (by MAC) looking up `domain` at `at`, as
    * tested on a console on 2026-12-08. A policy applies when it is enabled, names the device or its
-   * network, and its schedule is in force (overnight windows included, in the console's time zone).
+   * network, and its schedule is in force in the console's time zone (overnight enforcement across
+   * midnight is assumed: the console accepts such windows, but it was not observed).
    * Inside one policy its allow list beats its own categories and block list; a block from any
    * policy beats an allow from another. For `CONTENT_FILTER_GAP_MS` after a write that touches the
    * device's policies, its blocks lapse. A block answers `0.0.0.0` with TTL 3600.
