@@ -160,6 +160,64 @@ describe("sync through the UniFi plugin", () => {
     expect((await ruleRows(rule.id)).map((row) => row.groupKey).every(Boolean)).toBe(true);
   });
 
+  it("keeps a rule's combined policy when one of its replacements fails to create", async () => {
+    const client = fixtureUnifiClient();
+    setReconcileClientForTests(client);
+    const { rule, identity } = await household();
+    await runReconcileOnce();
+    for (const row of await ruleRows(rule.id)) client.state.policies = client.state.policies.filter((policy) => policy.id !== row.unifiPolicyId);
+    await prisma().rulePolicy.deleteMany({ where: { ruleId: rule.id } });
+    const combined = await client.createPolicy(SITE_ID, internetBlockPolicy({ name: "FamilyFi No games", sourceZoneId: INTERNAL_ZONE, destinationZoneId: "ext", macAddresses: [KID, TEEN], enabled: true }));
+    await prisma().rulePolicy.create({
+      data: { ruleId: rule.id, windowKey: "always", connectionIdentity: identity, siteId: SITE_ID, zoneId: INTERNAL_ZONE, unifiPolicyId: combined.id, ipVersion: IpVersion.dual, desiredFingerprint: "old", desiredRevision: 1 },
+    });
+    const create = client.createPolicy.bind(client);
+    let refused = false;
+    vi.spyOn(client, "createPolicy").mockImplementation(async (...args: Parameters<typeof create>) => {
+      if (!refused) {
+        refused = true;
+        throw new Error("The gateway refused the policy.");
+      }
+      return create(...args);
+    });
+    await runReconcileOnce();
+    expect(refused).toBe(true);
+    expect(client.state.policies.some((policy) => policy.id === combined.id)).toBe(true);
+    vi.mocked(client.createPolicy).mockRestore();
+    await runReconcileOnce();
+    expect(client.state.policies.some((policy) => policy.id === combined.id)).toBe(false);
+  });
+
+  it("sends only the writes due now and never more than the limit in a minute", async () => {
+    perMinute.value = 1;
+    const client = fixtureUnifiClient();
+    setReconcileClientForTests(client);
+    const { kid, teen, rule } = await household();
+    await runReconcileOnce();
+    perMinute.value = null;
+    await runReconcileOnce();
+    // Pause both groups: two lifts, and a limit of one a minute.
+    await prisma().ruleGroup.updateMany({ where: { ruleId: rule.id, groupId: { in: [kid.id, teen.id] } }, data: { pauseActive: true } });
+    perMinute.value = 1;
+    client.calls.length = 0;
+    await runReconcileOnce();
+    expect(client.calls.filter((call) => call.method !== "GET")).toHaveLength(1);
+  });
+
+  it("leaves changes pending while some of their writes wait for the next pass", async () => {
+    perMinute.value = 1;
+    const client = fixtureUnifiClient();
+    setReconcileClientForTests(client);
+    await household();
+    const change = await prisma().changeResult.create({ data: { status: "pending", requestedRevision: 0, scope: "rules" } });
+    await runReconcileOnce();
+    expect((await prisma().changeResult.findUniqueOrThrow({ where: { id: change.id } })).status).toBe("pending");
+    expect((await prisma().syncRun.findFirstOrThrow({ orderBy: { startedAt: "desc" } })).status).not.toBe("applied");
+    perMinute.value = null;
+    await runReconcileOnce();
+    expect((await prisma().changeResult.findUniqueOrThrow({ where: { id: change.id } })).status).toBe("applied");
+  });
+
   it("settles a lost content-filter create and sweeps it once nothing records it", async () => {
     const client = fixtureUnifiClient();
     setReconcileClientForTests(client);

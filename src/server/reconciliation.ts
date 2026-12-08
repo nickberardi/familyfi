@@ -607,12 +607,15 @@ async function tick(owner: string): Promise<boolean> {
       plugin.capabilities.writes.perMinute,
       now,
     );
-    const sendBy = now.getTime() + BATCH_MS + 60_000;
-    const held = queued.filter((item) => item.sendAt.getTime() >= sendBy);
+    // Only the writes due in this batch go now; any the queue put in a later minute wait for the
+    // next pass, a minute on, so the writes never pass the plugin's limit a minute.
+    const dueBy = now.getTime() + BATCH_MS;
+    const held = queued.filter((item) => item.sendAt.getTime() > dueBy);
     const deferred = held.length;
-    // A rule with a write held for the next pass keeps its old objects until then: create first, then delete.
+    // A rule with a write held for the next pass, or one that failed, keeps its old objects until
+    // its replacements are on the gateway: create first, then delete.
     const heldRules = new Set(held.map((item) => item.payload.planned.record.ruleId));
-    const order = [...ruleWrites.filter((item) => !item.write), ...queued.filter((item) => item.sendAt.getTime() < sendBy).map((item) => item.payload)];
+    const order = [...ruleWrites.filter((item) => !item.write), ...queued.filter((item) => item.sendAt.getTime() <= dueBy).map((item) => item.payload)];
 
     for (const { planned, fingerprint, existing } of order) {
       stillHeld();
@@ -621,6 +624,7 @@ async function tick(owner: string): Promise<boolean> {
       } catch (error) {
         failed += 1;
         noteFailure(error);
+        heldRules.add(planned.record.ruleId);
         if (existing) {
           await prisma().rulePolicy.update({
             where: { id: existing.id },
@@ -699,8 +703,10 @@ async function tick(owner: string): Promise<boolean> {
     // `update.ready`, without waiting for someone to open Checkup.
     await recordUpdateFinding().catch((error) => console.warn("The newer-release note could not be recorded:", error));
 
-    const status = failed === 0 ? ChangeStatus.applied : ChangeStatus.partial;
-    const runError = errors.length === 0 ? undefined : firstFailure !== undefined ? syncErrorText(firstFailure, cloud) : errors[0];
+    // Writes held for the next pass are not on the gateway yet: the changes stay pending until a
+    // pass sends them, and this run says it is partial.
+    const status = failed === 0 && deferred === 0 ? ChangeStatus.applied : ChangeStatus.partial;
+    const runError = errors.length === 0 ? (deferred ? `${deferred} gateway writes wait for the next pass, within the gateway's limit a minute.` : undefined) : firstFailure !== undefined ? syncErrorText(firstFailure, cloud) : errors[0];
     // The pass that took over settles the pending changes against what it wrote.
     stillHeld();
     await prisma().syncRun.update({
@@ -717,7 +723,7 @@ async function tick(owner: string): Promise<boolean> {
       where: { id: currentHouseholdId(), connectionStatus: "error" },
       data: { connectionStatus: "connected", connectionError: null },
     });
-    await prisma().changeResult.updateMany({
+    if (!deferred) await prisma().changeResult.updateMany({
       where: { status: ChangeStatus.pending, requestedRevision: { lte: revision } },
       data: {
         status,
