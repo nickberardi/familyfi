@@ -120,6 +120,7 @@ export const CORE_CASES: CoreCase[] = [
     async run(fixture) {
       const harness = new Harness(fixture);
       const person = "Zelda Testperson";
+      // No sync log exists yet for plugin writes: this stands in for it, and the real check is that no name reaches the plugin.
       const syncLog: string[] = [];
       const change = { code: "rule_saved" as const, ruleId: "rule-1", itemKey: Object.keys(fixture.targets)[0]!, changeId: "change-c15" };
       syncLog.push(`${person}'s rule Bedtime: ${change.itemKey} turned on`);

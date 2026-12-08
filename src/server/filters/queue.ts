@@ -1,7 +1,7 @@
 /**
  * How FamilyFi orders writes to a plugin's service (the standard: every write to a device's
  * policies opens a gap of about 5 to 7 seconds, so writes to one object within about five seconds
- * are batched; writes are queued within the plugin's declared `writes.perMinute`; lifts go first).
+ * are batched (a lift is not held for its batch window); writes are queued within the plugin's declared `writes.perMinute`; lifts go first).
  * Pure: it says when each write is sent, and the caller sends it.
  */
 
@@ -26,7 +26,7 @@ export function queueWrites<T>(pending: readonly PendingWrite<T>[], perMinute: n
       current.batch.merged += 1;
       continue;
     }
-    const batch: QueuedWrite<T> = { objectKey: write.objectKey, lift: write.lift, sendAt: new Date(Math.max(at + BATCH_MS, now.getTime())), payload: write.payload, merged: 1 };
+    const batch: QueuedWrite<T> = { objectKey: write.objectKey, lift: write.lift, sendAt: new Date(Math.max(write.lift ? at : at + BATCH_MS, now.getTime())), payload: write.payload, merged: 1 };
     open.set(write.objectKey, { batch, firstAt: at });
     batches.push(batch);
   }
