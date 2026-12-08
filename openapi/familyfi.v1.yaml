@@ -5201,7 +5201,7 @@ components:
       properties:
         badge:
           type: string
-          x-extensible-enum: [online, blocked, unblocked]
+          x-extensible-enum: [online, blocked, unblocked, limited]
           description: The badge beside the name.
         line:
           type: string

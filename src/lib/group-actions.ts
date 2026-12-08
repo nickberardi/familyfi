@@ -179,11 +179,12 @@ export type GroupStatus = {
 /**
  * A card's status as its badge and the line under it. The badge says whether the group has the
  * internet, or, with a Block button default, what the button's rule is doing: Blocked while it
- * blocks, Unblocked while it is lifted for the group, Online otherwise. The line says why, in grey while its rules do what they always do, in red when someone
+ * blocks, Unblocked while it is lifted for the group, Limited while another rule blocks part of
+ * it, Online otherwise. The line says why, in grey while its rules do what they always do, in red when someone
  * blocked it, and in green when someone lifted a block (an unblock, or its internet rule paused).
  */
 export type GroupStatusParts = {
-  badge: "online" | "blocked" | "unblocked";
+  badge: "online" | "blocked" | "unblocked" | "limited";
   /** The line under the name, or empty when the badge says it all. */
   detail: string;
   /** Who changed what the rules normally do: nobody, a block, or a lift. */
@@ -258,7 +259,9 @@ function fullStatus(group: Group, rules: Rule[], timezone: string, now: Date): F
     const last = blocking[0]!.until;
     // The Block button default goes by its own name, as its sheets and the dropdown say it.
     const detail = `${names(blocking.map((rule) => (rule.ruleId === button?.id ? button.name : rule.name)))} blocked${last ? ` ${until(last, "")}` : ""}`;
-    return online("rule", `Online · ${detail}`, detail, "none", badge);
+    // A rule other than the default blocking part of the group reads Limited: it still has the
+    // internet, and is not Blocked (only the Block button's state is).
+    return online("rule", `Online · ${detail}`, detail, "none", badge === "online" ? "limited" : badge);
   }
   // An unblock comes first, as on the button: its Resume is the one way to end it from the card.
   const unblock = groupUnblock(group, rules, now);
@@ -329,9 +332,15 @@ export function groupStatusColor(tone: GroupStatus["tone"]): string {
   return "var(--ff-on)";
 }
 
+/** The ids of the groups whose card reads Limited now, for the Family page's heading. */
+export function limitedGroupIds(groups: Group[], rules: Rule[], timezone: string, now: Date): Set<string> {
+  return new Set(groups.filter((group) => groupStatusParts(group, rules, timezone, now).badge === "limited").map((group) => group.id));
+}
+
 /** The badge beside a card's name: its word, and the `--ff-*` ink and fill it is drawn in. */
 export function groupBadge(badge: GroupStatusParts["badge"]): { label: string; ink: string; fill: string } {
   if (badge === "blocked") return { label: "Blocked", ink: "var(--ff-status-blocked-ink)", fill: "var(--ff-status-blocked-fill)" };
+  if (badge === "limited") return { label: "Limited", ink: "var(--ff-status-limited-ink)", fill: "var(--ff-status-limited-fill)" };
   if (badge === "unblocked") return { label: "Unblocked", ink: "var(--ff-status-online-ink)", fill: "var(--ff-status-online-fill)" };
   return { label: "Online", ink: "var(--ff-status-online-ink)", fill: "var(--ff-status-online-fill)" };
 }

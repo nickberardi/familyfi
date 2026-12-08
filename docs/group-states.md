@@ -47,7 +47,7 @@ examples, the TV group has **Video** and **Social** blocked all day, and **Gamin
 
 | # | As a parent, I want to… | So that… | Acceptance (TV example) |
 | --- | --- | --- | --- |
-| 1 | see at a glance whether a group has the internet, or, with a default, whether its default rule is on | I know if my kid is online, or if the TV can play video | With no default the badge reads **Blocked** only when the internet is off: TV with Video blocked all day reads **Online**. With Video as the default the badge follows Video: **Blocked** while it blocks, **Unblocked** while it is lifted for TV, **Online** otherwise. |
+| 1 | see at a glance whether a group has the internet, or, with a default, whether its default rule is on | I know if my kid is online, or if the TV can play video | With no default the badge reads **Blocked** only when the internet is off: TV with Video blocked all day reads **Online**, and at 11 AM, while Gaming blocks, **Limited**. With Video as the default the badge follows Video: **Blocked** while it blocks, **Unblocked** while it is lifted for TV, **Limited** while another rule blocks, **Online** otherwise. |
 | 2 | block all internet now, for a while or until I say | I can cut it off quickly | With nothing blocking, the button reads **Block**. It opens a sheet, then pauses all internet. The badge becomes Blocked. |
 | 3 | unblock with one tap whatever is blocking now, for this group only | I don't have to work out which rule is responsible | At 11 AM the button reads **Unblock**. Its sheet's first choice lifts Gaming for TV until Gaming's window ends. A chosen time (For… or Until…) lifts all of TV's rules until then, except Video and Social. Gaming still applies to every other group. |
 | 4 | go back to normal, or give more time | an unblock or block ends when I choose | After an unblock that lifted rules, the button reads **Resume**, which puts them back at once. (Unblocking a pause with nothing else blocking just ends the pause, so the button reads Block.) **More time** extends whatever is timed. |
@@ -81,7 +81,7 @@ case 6).
 
 | Output | The question it answers |
 | --- | --- |
-| **Badge** | Is the group Blocked, in the state its Block button puts it in? Without a default: is its internet off? (Blocked or Online.) With a default: is that rule, or all internet, blocking it? (Blocked, Unblocked or Online.) Every Block switch outside the card follows it (3.2a). |
+| **Badge** | Is the group Blocked, in the state its Block button puts it in? Without a default: is its internet off? (Blocked or Online.) With a default: is that rule, or all internet, blocking it? (Blocked, Unblocked or Online.) Either way, **Limited** while another rule blocks part of it now, so a parent sees it before opening the card. Every Block switch outside the card follows it (3.2a), and only Blocked turns one on. |
 | **Status line** | Why it is in that state, and until when. Red means someone blocked the group, green means someone unblocked it, and grey means the rules are running as set up. |
 | **Button** | The one thing a parent most likely wants to do next: Block, Unblock or Resume. |
 | **More time** | Extends whatever is timed. The first choice in the dropdown, never on the card itself. |
@@ -138,8 +138,11 @@ group.
 
 **Blocked** when the group is paused or an internet rule is blocking. With a default, also
 **Blocked** while the default is blocking (it is in 3.1's list), and **Unblocked** (green) while the
-default is lifted for the group, by its own rule lift or the group's unblock. **Online** in every
-other case, including while a category rule other than the default blocks. (The code has one more path: the status
+default is lifted for the group, by its own rule lift or the group's unblock. **Limited** (grey)
+while a rule other than the default is blocking (3.5 case 3 with the default not among them): the
+group still has the internet, and is not in the state its Block button puts it in (2026-12-08,
+Nick). **Online** in every other case, including while only all-day rules other than the default
+apply, since they are setup (3.1). (The code has one more path: the status
 line's fallback, 3.5 case 7, reads Blocked for an internet window that 3.1 skipped. Only a built-in
 internet rule covering the group could reach it, and none does today.) The Block switch outside the app is on
 exactly when the badge reads Blocked, so a default blocking turns it on (`blockSwitch`).
@@ -148,7 +151,7 @@ exactly when the badge reads Blocked, so a default blocking turns it on (`blockS
 
 Every one-tap Block switch outside the card (the iPhone's Control Center control, Android's Quick
 Settings tile, Siri's Block and Unblock, Home Assistant's Blocked switch) is the badge as a switch:
-**on** exactly when the badge reads Blocked, **off** otherwise (Unblocked and Online). Its writes
+**on** exactly when the badge reads Blocked, **off** otherwise (Unblocked, Limited and Online). Its writes
 are `blockSwitchWrite`:
 
 | Turning it | When | Request |
@@ -264,7 +267,7 @@ The TV group from section 1.
 | --- | --- | --- | --- | --- | --- |
 | none | 9 AM | Online | No internet rule | Block (E) | Unblock Video, Unblock Social |
 | none | 9 AM, paused until 6 PM | Blocked | Until 6:00 PM by Sam | Unblock (A) | More time, Unblock Video, Unblock Social |
-| none | 11 AM | Online | Gaming blocked until 12:00 PM | Unblock (C) | Block internet, Unblock Video, Unblock Social |
+| none | 11 AM | Limited | Gaming blocked until 12:00 PM | Unblock (C) | Block internet, Unblock Video, Unblock Social |
 | none | 11 AM, unblocked | Online | Unblocked until 12:00 PM by Sam | Resume (D) | More time, Block internet, Unblock Video, Unblock Social |
 | Video | 9 AM | Blocked | Video blocked | Unblock (B1) | Block internet, Unblock Social |
 | Video | 9 AM, Video lifted for an hour | Unblocked | Video unblocked until 10:00 AM by Sam | Block (B2) | More time, Block internet, Unblock Social |
