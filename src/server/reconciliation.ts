@@ -29,8 +29,7 @@ import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { planPolicies, plannedKey } from "./unifi/plan";
 import { plannedRuleKey } from "./unifi/plan-rules";
 import { queueWrites, BATCH_MS } from "./filters/queue";
-import { serviceReason } from "./filters/translate";
-import { normalised } from "./filters/conformance/harness";
+import { normalised, serviceReason } from "./filters/translate";
 import { databaseOwnership, ruleEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
 import { lockDnsExemptionsOf, lockDnsOpenDns } from "./unifi/lock-dns";
 import type { UnifiClient } from "./unifi/client";
@@ -609,7 +608,10 @@ async function tick(owner: string): Promise<boolean> {
       now,
     );
     const sendBy = now.getTime() + BATCH_MS + 60_000;
-    const deferred = queued.filter((item) => item.sendAt.getTime() >= sendBy).length;
+    const held = queued.filter((item) => item.sendAt.getTime() >= sendBy);
+    const deferred = held.length;
+    // A rule with a write held for the next pass keeps its old objects until then: create first, then delete.
+    const heldRules = new Set(held.map((item) => item.payload.planned.record.ruleId));
     const order = [...ruleWrites.filter((item) => !item.write), ...queued.filter((item) => item.sendAt.getTime() < sendBy).map((item) => item.payload)];
 
     for (const { planned, fingerprint, existing } of order) {
@@ -645,6 +647,7 @@ async function tick(owner: string): Promise<boolean> {
       stillHeld();
       const key = ruleRowKey(row);
       if (desiredRuleKeys.has(key)) continue;
+      if (heldRules.has(row.ruleId) && !goneFromGateway(row.unifiPolicyId, onGateway)) continue;
       if (retainRuleIds.has(row.ruleId) && !goneFromGateway(row.unifiPolicyId, onGateway) && !policyNamesMac(gatewayCopies.get(row.unifiPolicyId ?? ""), familyfiComputer)) continue;
       // A content object while its list could not be read this pass waits for one that can.
       if (row.objectKind === "content" && !contentPolicies) continue;
@@ -1147,7 +1150,14 @@ function gatewayHosts(household: Household): string[] {
   }
 }
 
-/** A pass that left writes for the next minute asks for that pass. */
+let soon: ReturnType<typeof setTimeout> | null = null;
+
+/** A pass that left writes for the next minute asks for that pass, once however many passes leave some. */
 function requestReconcileSoon() {
-  unrefTimer(setTimeout(() => requestReconcile(), 60_000));
+  if (soon) return;
+  soon = setTimeout(() => {
+    soon = null;
+    requestReconcile();
+  }, 60_000);
+  unrefTimer(soon);
 }

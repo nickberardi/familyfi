@@ -132,236 +132,236 @@ enum AssistantMode {
 }
 
 model Household {
-  id                            String               @id @default("default")
-  timezone                      String               @default("America/New_York")
-  unifiMode                     String?
-  unifiBaseUrl                  String?
-  unifiConsoleId                String?
-  unifiSiteId                   String?
-  unifiSiteName                 String?
-  unifiKeyCiphertext            Bytes?
-  unifiKeyIv                    Bytes?
-  unifiKeyAuthTag               Bytes?
-  unifiKeyLastFour              String?
-  unifiTlsInsecure              Boolean              @default(false)
-  unifiManageAllNetworks        Boolean              @default(false)
-  unifiManagedNetworkIds        String[]             @default([])
+  id                     String    @id @default("default")
+  timezone               String    @default("America/New_York")
+  unifiMode              String?
+  unifiBaseUrl           String?
+  unifiConsoleId         String?
+  unifiSiteId            String?
+  unifiSiteName          String?
+  unifiKeyCiphertext     Bytes?
+  unifiKeyIv             Bytes?
+  unifiKeyAuthTag        Bytes?
+  unifiKeyLastFour       String?
+  unifiTlsInsecure       Boolean   @default(false)
+  unifiManageAllNetworks Boolean   @default(false)
+  unifiManagedNetworkIds String[]  @default([])
   /// Overrides the content-filter tier read from the gateway, when set.
-  contentFilterTier             ContentFilterTier?
-  quarantineEnforced            Boolean              @default(false)
-  dohUrl                        String?
-  dohProbeEnabled               Boolean              @default(true)
-  dohProbeTime                  String               @default("00:00")
-  dohProbeDays                  Int[]                @default([0])
-  dohProbeLastRunAt             DateTime?            @db.Timestamptz(3)
-  dohProbeTimeoutMs             Int                  @default(5000)
-  dohProbeDisabledAt            DateTime?            @db.Timestamptz(3)
+  contentFilterTier      ContentFilterTier?
+  quarantineEnforced     Boolean   @default(false)
+  dohUrl                 String?
+  dohProbeEnabled        Boolean   @default(true)
+  dohProbeTime           String    @default("00:00")
+  dohProbeDays           Int[]     @default([0])
+  dohProbeLastRunAt      DateTime? @db.Timestamptz(3)
+  dohProbeTimeoutMs      Int       @default(5000)
+  dohProbeDisabledAt     DateTime? @db.Timestamptz(3)
   /// Installing a newer release through the Watchtower sidecar (src/server/updater.ts). The schedule
   /// is household-local cron, `minute hour * * days` (src/server/weekly-schedule.ts); the last claimed
   /// instant keeps two processes from both installing.
-  updateScheduleEnabled         Boolean              @default(true)
-  updateSchedule                String               @default("0 0 * * 0")
-  updateScheduleLastRunAt       DateTime?            @db.Timestamptz(3)
+  updateScheduleEnabled   Boolean       @default(true)
+  updateSchedule          String        @default("0 0 * * 0")
+  updateScheduleLastRunAt DateTime?     @db.Timestamptz(3)
   /// The latest install: written before Watchtower is asked, because the process that asks is the
   /// one being replaced, and settled by the next process to read it. Null until the first install.
-  updateRequestedAt             DateTime?            @db.Timestamptz(3)
-  updateTargetVersion           String?
-  updateStatus                  UpdateStatus?
-  updateError                   String?
-  upstreamResolverSnapshot      Json?
+  updateRequestedAt       DateTime?     @db.Timestamptz(3)
+  updateTargetVersion     String?
+  updateStatus            UpdateStatus?
+  updateError             String?
+  upstreamResolverSnapshot Json?
   /// The last network checkup (src/server/checkup.ts): when it finished, and why it could not read
   /// the gateway, when it could not. Its findings are `CheckupFinding` rows.
-  checkupRanAt                  DateTime?            @db.Timestamptz(3)
-  checkupError                  String?
+  checkupRanAt           DateTime? @db.Timestamptz(3)
+  checkupError           String?
   /// Checks the last run could not make (a read failed), so they are neither passed nor found.
-  checkupSkipped                String[]             @default([])
+  checkupSkipped         String[]  @default([])
   /// When the last sync pass checked every device's presence. A device offline since an earlier
   /// pass is not written again, so this, not its own `presenceCheckedAt`, says it is still current.
-  presenceCheckedAt             DateTime?            @db.Timestamptz(3)
-  connectionStatus              String               @default("unconfigured")
-  connectionError               String?
-  displayName                   String               @default("FamilyFi household")
-  instanceId                    String?              @unique
-  instancePublicKey             String?
-  instancePrivateKeyCiphertext  Bytes?
-  instancePrivateKeyIv          Bytes?
-  instancePrivateKeyAuthTag     Bytes?
+  presenceCheckedAt      DateTime? @db.Timestamptz(3)
+  connectionStatus       String    @default("unconfigured")
+  connectionError        String?
+  displayName            String    @default("FamilyFi household")
+  instanceId             String?   @unique
+  instancePublicKey      String?
+  instancePrivateKeyCiphertext Bytes?
+  instancePrivateKeyIv   Bytes?
+  instancePrivateKeyAuthTag Bytes?
   /// The one route Remote access publishes to phones; null is Off.
-  remoteEndpointId              String?
+  remoteEndpointId       String?
   /// Where FamilyFi is on the home network (an http or https origin), apart from the route Remote
   /// access publishes. Agents pair here; null pairs them at the address the code was made at.
-  homeUrl                       String?
+  homeUrl                String?
   /// FamilyFi's own route on the home network (src/server/tunnel/home-route.ts): HTTPS on the home port
   /// at `homeUrl`'s host, served with a self-signed certificate phones trust by its pin. It is an `own`
   /// `lan` pinned route, the shape every phone already reads, which this id tells apart from the
   /// household's; Remote access leaves it on whatever it publishes, so phones can pair and learn the
   /// current routes at home. The certificate never expires; its key is encrypted with FAMILYFI_ENCRYPTION_KEY.
-  homeEndpointId                String?
-  homeCertificate               String?
-  homeKeyCiphertext             Bytes?
-  homeKeyIv                     Bytes?
-  homeKeyAuthTag                Bytes?
+  homeEndpointId         String?
+  homeCertificate        String?
+  homeKeyCiphertext      Bytes?
+  homeKeyIv              Bytes?
+  homeKeyAuthTag         Bytes?
   /// Where phones find this home when every route they hold fails (src/server/lookup.ts): FamilyFi
   /// publishes its signed routes at the lookup service under this random id, which only paired phones
   /// learn (in the signed manifest). Never the instance id or key fingerprint, which anyone who reached
   /// the house can read. Null while `routeLookupEnabled` is off; turning it on again makes a new one.
-  lookupId                      String?              @unique
-  routeLookupEnabled            Boolean              @default(true)
+  lookupId               String?   @unique
+  routeLookupEnabled     Boolean   @default(true)
   /// Remote access for AI assistants (Pair Agent), apart from the route Remote access publishes to
   /// devices: off, the devices' route, an address the household publishes (`myDomain`), or a hostname
   /// behind its own Cloudflare Access application with Managed OAuth (`cloudflare`), whose team domain
   /// (`<team>.cloudflareaccess.com`) and AUD tag check the JWT Cloudflare forwards. The address and
   /// Access settings are kept when another choice is picked, and none is a secret. `assistantReachedAt`
   /// is the last MCP call an assistant made from outside.
-  assistantMode                 AssistantMode        @default(devices)
-  assistantUrl                  String?
-  assistantTeamDomain           String?
-  assistantAud                  String?
-  assistantReachedAt            DateTime?            @db.Timestamptz(3)
+  assistantMode          AssistantMode @default(devices)
+  assistantUrl           String?
+  assistantTeamDomain    String?
+  assistantAud           String?
+  assistantReachedAt     DateTime? @db.Timestamptz(3)
   /// Phone alerts through the project relay (src/server/alerts): off until an administrator turns
   /// them on. The install id and secret are this server's credential at the relay, issued on the
   /// first send; the secret is encrypted with FAMILYFI_ENCRYPTION_KEY and never served or exported.
-  alertsRelayEnabled            Boolean              @default(false)
-  alertsInstallId               String?
+  alertsRelayEnabled     Boolean   @default(false)
+  alertsInstallId        String?
   alertsInstallSecretCiphertext Bytes?
-  alertsInstallSecretIv         Bytes?
-  alertsInstallSecretAuthTag    Bytes?
+  alertsInstallSecretIv  Bytes?
+  alertsInstallSecretAuthTag Bytes?
   /// The first sync pass that failed since the last one that reached the gateway, and when phones
   /// were told sync is in trouble; both clear on the next pass that reaches it.
-  syncFailingSince              DateTime?            @db.Timestamptz(3)
-  syncTroubleAlertedAt          DateTime?            @db.Timestamptz(3)
+  syncFailingSince       DateTime? @db.Timestamptz(3)
+  syncTroubleAlertedAt   DateTime? @db.Timestamptz(3)
   /// Asking for more time (FamilyFi Me): how long an ask waits for an answer before it times out,
   /// and how long after a parent's Not now the child can ask again. Minutes.
-  askTimeoutMinutes             Int                  @default(60)
-  askWaitMinutes                Int                  @default(30)
+  askTimeoutMinutes      Int       @default(60)
+  askWaitMinutes         Int       @default(30)
   /// How long before a block starts or ends FamilyFi Me gives its heads-up, which is also how early
   /// a person can ask for more time on a window about to start. 0 turns both off. Minutes.
-  askAheadMinutes               Int                  @default(5)
+  askAheadMinutes        Int       @default(5)
   /// The house's area, a circle a parent sets, which phones use to tell which of a family's houses
   /// they are at (each house runs its own FamilyFi). All three are set together, or none.
-  houseLatitude                 Float?
-  houseLongitude                Float?
-  houseRadiusMeters             Int?
+  houseLatitude          Float?
+  houseLongitude         Float?
+  houseRadiusMeters      Int?
   /// Where the UniFi console's map puts the site, as the last network checkup read it (best effort,
   /// from the console's older API), offered to fill the house's area in. All three set, or none.
-  consoleLatitude               Float?
-  consoleLongitude              Float?
-  consoleRadiusMeters           Int?
+  consoleLatitude        Float?
+  consoleLongitude       Float?
+  consoleRadiusMeters    Int?
   /// The UniFi console's time zone (IANA) as the last network checkup read it (best effort, from the
   /// console's older API or, with a cloud key, its host record), offered in Settings beside `timezone`.
-  consoleTimezone               String?
+  consoleTimezone        String?
   /// Setup's steps this household has finished: each step's id, "done" or "skipped" (src/lib/setup-steps.ts).
   /// A step stays as recorded; one a later release adds is missing here, so Setup shows it.
-  setupSteps                    Json                 @default("{}")
+  setupSteps             Json      @default("{}")
   /// The house's Wi-Fi names as the last network checkup read them from UniFi, for the same purpose.
-  wifiNames                     String[]             @default([])
+  wifiNames              String[]  @default([])
   /// The IPv4 ranges of the house's networks as the last checkup read them, for the same purpose.
-  networkSubnets                String[]             @default([])
+  networkSubnets         String[]  @default([])
   /// The computer FamilyFi runs on (src/server/familyfi-computer.ts), which no quarantine or rule
   /// policy names and no group holds, and how FamilyFi knows it: recorded at install
   /// (FAMILYFI_HOST_MAC), found from the address FamilyFi is opened at, or chosen by an
   /// administrator. Chosen with no MAC means it isn't a device FamilyFi sees, and nothing is found
   /// again. The group it was in when found, and whether the Devices notice is still to be read.
-  familyfiMac                   String?
-  familyfiMacSource             FamilyfiMacSource?
-  familyfiMovedFrom             String?
-  familyfiNotice                Boolean              @default(false)
-  revision                      Int                  @default(0)
-  createdAt                     DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt                     DateTime             @updatedAt @db.Timestamptz(3)
-  connectionEndpoints           ConnectionEndpoint[]
-  pairings                      Pairing[]
+  familyfiMac            String?
+  familyfiMacSource      FamilyfiMacSource?
+  familyfiMovedFrom      String?
+  familyfiNotice         Boolean   @default(false)
+  revision               Int       @default(0)
+  createdAt              DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime  @updatedAt @db.Timestamptz(3)
+  connectionEndpoints    ConnectionEndpoint[]
+  pairings               Pairing[]
 }
 
 model ConnectionEndpoint {
-  id                         String              @id @default(cuid())
-  householdId                String              @default("default")
-  household                  Household           @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  url                        String              @unique
-  kind                       RouteKind           @default(own)
-  transport                  ConnectionTransport
-  trustMode                  ConnectionTrustMode @default(system)
-  spkiSha256                 String?
-  priority                   Int                 @default(0)
-  enabled                    Boolean             @default(true)
+  id           String              @id @default(cuid())
+  householdId  String              @default("default")
+  household    Household           @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  url          String              @unique
+  kind         RouteKind           @default(own)
+  transport    ConnectionTransport
+  trustMode    ConnectionTrustMode @default(system)
+  spkiSha256   String?
+  priority     Int                 @default(0)
+  enabled      Boolean             @default(true)
   /// A `domain` route's tunnel credential, encrypted with FAMILYFI_ENCRYPTION_KEY. Never served.
   tunnelCredentialCiphertext Bytes?
   tunnelCredentialIv         Bytes?
   tunnelCredentialAuthTag    Bytes?
-  edgeAuth                   EdgeAuth            @default(none)
+  edgeAuth                   EdgeAuth @default(none)
   /// An `own` Cloudflare route's Access service token (`{clientId, clientSecret}`), encrypted with
   /// FAMILYFI_ENCRYPTION_KEY. Served only to phones: in the pairing QR and a paired device's manifest.
   edgeTokenCiphertext        Bytes?
   edgeTokenIv                Bytes?
   edgeTokenAuthTag           Bytes?
   /// Starts at 1 and rises each time the token is replaced, so phones and the Pair Device page can tell tokens apart.
-  edgeTokenVersion           Int                 @default(0)
-  edgeTokenRotatedAt         DateTime?           @db.Timestamptz(3)
+  edgeTokenVersion           Int      @default(0)
+  edgeTokenRotatedAt         DateTime? @db.Timestamptz(3)
   /// Evidence the route works, since it was last published or changed: the last request that
   /// came in through it, and FamilyFi's own last check of it from home.
-  reachedAt                  DateTime?           @db.Timestamptz(3)
-  checkedAt                  DateTime?           @db.Timestamptz(3)
+  reachedAt                  DateTime? @db.Timestamptz(3)
+  checkedAt                  DateTime? @db.Timestamptz(3)
   checkResult                RouteCheckResult?
   checkMessage               String?
-  createdAt                  DateTime            @default(now()) @db.Timestamptz(3)
-  updatedAt                  DateTime            @updatedAt @db.Timestamptz(3)
-  pairings                   Pairing[]
-  edgeTokens                 DeviceEdgeToken[]
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime            @updatedAt @db.Timestamptz(3)
+  pairings     Pairing[]
+  edgeTokens   DeviceEdgeToken[]
 
   @@index([householdId, priority])
 }
 
 model PairedDevice {
-  id                       String                    @id @default(cuid())
-  displayName              String
+  id              String         @id @default(cuid())
+  displayName     String
   /// Which client this is: app, app-watch, app-controls, me or agent (src/lib/client-type.ts).
-  clientType               String                    @default("app")
-  clientId                 String?                   @unique
+  clientType      String         @default("app")
+  clientId        String?        @unique
   /// What it may call, as one value: app:full, app:rulesOnly, agent:full, agent:readOnly or me:askOnly.
   /// Each is one allowlist in src/server/device-scope.ts; CLIENT_SCOPES says which client type holds which.
-  scope                    String                    @default("app:full")
+  scope           String         @default("app:full")
   /// The account this device acts as, fixed by the invite it was paired with.
-  accountId                String?
-  account                  Account?                  @relation("pairedDeviceAccount", fields: [accountId], references: [id], onDelete: Cascade)
+  accountId       String?
+  account         Account?       @relation("pairedDeviceAccount", fields: [accountId], references: [id], onDelete: Cascade)
   /// A child's phone (FamilyFi Me, `me`) signs in for its family group, never as an account: it has a
   /// group and no account. Deleting the group revokes the device in code first (src/server/groups.ts),
   /// so the record and its history stay; the link then clears.
-  groupId                  String?
-  group                    Group?                    @relation("pairedDeviceGroup", fields: [groupId], references: [id], onDelete: SetNull)
+  groupId         String?
+  group           Group?         @relation("pairedDeviceGroup", fields: [groupId], references: [id], onDelete: SetNull)
   /// The paired device that vouched for this one: a Watch's phone. Revoking the parent revokes the child.
-  parentDeviceId           String?
-  parentDevice             PairedDevice?             @relation("pairedDeviceParent", fields: [parentDeviceId], references: [id], onDelete: SetNull)
-  children                 PairedDevice[]            @relation("pairedDeviceParent")
-  revokedAt                DateTime?                 @db.Timestamptz(3)
-  lastSeenAt               DateTime?                 @db.Timestamptz(3)
+  parentDeviceId  String?
+  parentDevice    PairedDevice?  @relation("pairedDeviceParent", fields: [parentDeviceId], references: [id], onDelete: SetNull)
+  children        PairedDevice[] @relation("pairedDeviceParent")
+  revokedAt       DateTime? @db.Timestamptz(3)
+  lastSeenAt      DateTime? @db.Timestamptz(3)
   /// A child's phone (FamilyFi Me) only: what it last said of its Screen Time permission, `on`,
   /// `notAllowed` or `removed` (src/lib/me-protection.ts), and when. Null until it says.
-  protection               String?
-  protectionAt             DateTime?                 @db.Timestamptz(3)
+  protection      String?
+  protectionAt    DateTime? @db.Timestamptz(3)
   /// When parents were told this child's phone had gone quiet; cleared when it is heard from again.
-  quietAlertedAt           DateTime?                 @db.Timestamptz(3)
+  quietAlertedAt  DateTime? @db.Timestamptz(3)
   /// The app version it last said it runs, at pairing or at its last token refresh
   /// (src/server/device-token.ts). Null for apps before 2.0, which never say, and for agents.
-  appVersion               String?
+  appVersion      String?
   /// The device on the network this app runs on, by MAC address (src/server/paired-network.ts): seen
   /// when it called FamilyFi from home Wi-Fi, or chosen by an administrator. By MAC, not a Device
   /// row, since a device unseen for a month is forgotten and comes back as a new row. While it is in
   /// its person's group it stays there unless an administrator overrides it. `notThisMac` is a
   /// device an administrator said isn't this one, which FamilyFi never matches it to again.
-  networkMac               String?
-  networkMacSource         NetworkMacSource?
-  notThisMac               String?
-  createdAt                DateTime                  @default(now()) @db.Timestamptz(3)
-  updatedAt                DateTime                  @updatedAt @db.Timestamptz(3)
-  sessions                 Session[]
-  pairings                 Pairing[]                 @relation("pairingClaimedDevice")
-  parentedPairings         Pairing[]                 @relation("pairingParentDevice")
-  authoredChanges          ChangeResult[]            @relation("changeActorDevice")
-  edgeTokens               DeviceEdgeToken[]
-  pushRegistration         PushRegistration?
-  alertEvents              AlertEvent[]
-  asks                     Ask[]
-  cloudflareAccessIdentity CloudflareAccessIdentity?
+  networkMac       String?
+  networkMacSource NetworkMacSource?
+  notThisMac       String?
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
+  sessions        Session[]
+  pairings        Pairing[]      @relation("pairingClaimedDevice")
+  parentedPairings Pairing[]     @relation("pairingParentDevice")
+  authoredChanges ChangeResult[] @relation("changeActorDevice")
+  edgeTokens      DeviceEdgeToken[]
+  pushRegistration PushRegistration?
+  alertEvents     AlertEvent[]
+  asks            Ask[]
+  cloudflareAccessIdentity  CloudflareAccessIdentity?
 
   @@index([networkMac])
 }
@@ -412,22 +412,22 @@ enum PushChannel {
 /// The token and the 32-byte key are encrypted with FAMILYFI_ENCRYPTION_KEY and never served. Kinds
 /// are strings checked against src/lib/alert-kinds.ts, so a new kind needs no migration.
 model PushRegistration {
-  deviceId        String       @id
-  device          PairedDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  platform        PushPlatform
-  channel         PushChannel
-  tokenCiphertext Bytes
-  tokenIv         Bytes
-  tokenAuthTag    Bytes
-  keyCiphertext   Bytes
-  keyIv           Bytes
-  keyAuthTag      Bytes
+  deviceId          String       @id
+  device            PairedDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  platform          PushPlatform
+  channel           PushChannel
+  tokenCiphertext   Bytes
+  tokenIv           Bytes
+  tokenAuthTag      Bytes
+  keyCiphertext     Bytes
+  keyIv             Bytes
+  keyAuthTag        Bytes
   /// The highest alert envelope version the app reads.
-  format          Int
-  supportedKinds  String[]
-  mutedKinds      String[]     @default([])
-  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
+  format            Int
+  supportedKinds    String[]
+  mutedKinds        String[]     @default([])
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(3)
 }
 
 /// The alert outbox: one row per event and phone, written by the code that saw the change and
@@ -457,8 +457,8 @@ model Pairing {
   tokenHash          String              @unique
   displayName        String
   createdByAccountId String
-  expiresAt          DateTime            @db.Timestamptz(3)
-  claimedAt          DateTime?           @db.Timestamptz(3)
+  expiresAt          DateTime @db.Timestamptz(3)
+  claimedAt          DateTime? @db.Timestamptz(3)
   claimedDeviceId    String?             @unique
   claimedDevice      PairedDevice?       @relation("pairingClaimedDevice", fields: [claimedDeviceId], references: [id], onDelete: SetNull)
   /// The account the paired device will act as: an adult chosen by whoever made the invite. Every invite
@@ -486,75 +486,75 @@ model Pairing {
 }
 
 model Group {
-  id                       String          @id @default(cuid())
-  kind                     GroupKind
-  name                     String
-  monogram                 String?
-  familyRole               FamilyRole?
-  dohOverrideUrl           String?
+  id               String          @id @default(cuid())
+  kind             GroupKind
+  name             String
+  monogram         String?
+  familyRole       FamilyRole?
+  dohOverrideUrl   String?
   upstreamResolverSnapshot Json?
-  createdAt                DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt                DateTime        @updatedAt @db.Timestamptz(3)
-  devices                  Device[]
-  accounts                 Account[]
-  appPolicies              AppPolicy[]
-  rules                    RuleGroup[]
-  systemRule               Rule?           @relation("SystemRule")
+  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
+  devices          Device[]
+  accounts         Account[]
+  appPolicies      AppPolicy[]
+  rules            RuleGroup[]
+  systemRule       Rule?           @relation("SystemRule")
   /// The group's Block button default, which the card's Unblock lifts and Block puts back: one of its
   /// own category, app or website rules. Null: all internet. No foreign key, since a group's own
   /// block rule already points the other way; deleting the rule clears it, and a rule that no
   /// longer covers the group reads as all internet.
-  blockButtonRuleId        String?
+  blockButtonRuleId String?
   /// A Things group only: children with FamilyFi Me see it and ask for more time on it. One switch,
   /// the same for every child.
-  kidsCanAsk               Boolean         @default(false)
-  upstreamChecks           UpstreamCheck[]
+  kidsCanAsk       Boolean         @default(false)
+  upstreamChecks   UpstreamCheck[]
   /// FamilyFi Me on the child's phones (`me` paired devices), and their invites.
-  pairedDevices            PairedDevice[]  @relation("pairedDeviceGroup")
-  pairings                 Pairing[]       @relation("pairingGroup")
-  asks                     Ask[]
+  pairedDevices    PairedDevice[]  @relation("pairedDeviceGroup")
+  pairings         Pairing[]       @relation("pairingGroup")
+  asks             Ask[]
   /// The asks this family group's child filed, on itself or on a shared Thing.
-  asksMade                 Ask[]           @relation("askFrom")
+  asksMade         Ask[]           @relation("askFrom")
 }
 
 model Account {
-  id              String         @id @default(cuid())
-  username        String         @unique
-  displayName     String
-  kind            AccountKind
-  passwordHash    String?
-  isAdmin         Boolean        @default(true)
-  groupId         String?
-  group           Group?         @relation(fields: [groupId], references: [id], onDelete: SetNull)
-  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
-  sessions        Session[]
-  loginAttempts   LoginAttempt[]
+  id            String         @id @default(cuid())
+  username      String         @unique
+  displayName   String
+  kind          AccountKind
+  passwordHash  String?
+  isAdmin       Boolean        @default(true)
+  groupId       String?
+  group         Group?         @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  sessions      Session[]
+  loginAttempts LoginAttempt[]
   authoredChanges ChangeResult[] @relation("changeActorAccount")
-  pairedDevices   PairedDevice[] @relation("pairedDeviceAccount")
-  pairings        Pairing[]      @relation("pairingAccount")
+  pairedDevices PairedDevice[] @relation("pairedDeviceAccount")
+  pairings      Pairing[]      @relation("pairingAccount")
 }
 
 model Session {
-  id                   String        @id @default(cuid())
-  tokenHash            String        @unique
-  kind                 SessionKind
-  accountId            String?
-  account              Account?      @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  username             String
-  expiresAt            DateTime      @db.Timestamptz(3)
-  revokedAt            DateTime?     @db.Timestamptz(3)
-  userAgent            String?
-  deviceId             String?
-  device               PairedDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  id        String      @id @default(cuid())
+  tokenHash String      @unique
+  kind      SessionKind
+  accountId String?
+  account   Account?    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  username  String
+  expiresAt DateTime @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  userAgent String?
+  deviceId  String?
+  device    PairedDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
   /// A paired device's bearer is short-lived; this rotating token renews it. Null for cookie sessions.
-  refreshTokenHash     String?       @unique
-  refreshExpiresAt     DateTime?     @db.Timestamptz(3)
+  refreshTokenHash     String?   @unique
+  refreshExpiresAt     DateTime? @db.Timestamptz(3)
   /// The refresh token last replaced, honoured until `previousRefreshUntil` so a lost response does not sign the device out:
   /// the end of the refresh window until the device uses the new pair, then a few seconds.
-  previousRefreshHash  String?       @unique
-  previousRefreshUntil DateTime?     @db.Timestamptz(3)
-  createdAt            DateTime      @default(now()) @db.Timestamptz(3)
+  previousRefreshHash  String?   @unique
+  previousRefreshUntil DateTime? @db.Timestamptz(3)
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
 
   @@index([username])
   @@index([expiresAt])
@@ -575,26 +575,26 @@ model LoginAttempt {
 }
 
 model Device {
-  id                String          @id @default(cuid())
-  mac               String          @unique
-  hostname          String?
+  id         String          @id @default(cuid())
+  mac        String          @unique
+  hostname   String?
   /// The name an administrator gave the device in FamilyFi. Sync never writes it, and FamilyFi never sends it to UniFi.
-  name              String?
-  ip                String?
-  networkId         String?
-  zoneId            String?
-  groupId           String?
-  group             Group?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
-  assignment        AssignmentState @default(quarantined)
-  lastSeenAt        DateTime?       @db.Timestamptz(3)
-  presenceOnline    Boolean?
-  presenceCheckedAt DateTime?       @db.Timestamptz(3)
-  connectedAt       DateTime?       @db.Timestamptz(3)
-  connectionType    String?
-  accessPointName   String?
-  manufacturer      String?
-  createdAt         DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime        @updatedAt @db.Timestamptz(3)
+  name       String?
+  ip         String?
+  networkId  String?
+  zoneId     String?
+  groupId    String?
+  group      Group?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  assignment AssignmentState @default(quarantined)
+  lastSeenAt DateTime? @db.Timestamptz(3)
+  presenceOnline Boolean?
+  presenceCheckedAt DateTime? @db.Timestamptz(3)
+  connectedAt DateTime? @db.Timestamptz(3)
+  connectionType String?
+  accessPointName String?
+  manufacturer String?
+  createdAt  DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime        @updatedAt @db.Timestamptz(3)
 }
 
 /// Something the network checkup saw that the household may want to change. FamilyFi only reads and
@@ -602,12 +602,12 @@ model Device {
 /// so a run updates the same row; `subject` fingerprints what was seen, and a dismissal holds only
 /// while the subject is the one dismissed.
 model CheckupFinding {
-  key              String    @id
+  key              String   @id
   check            String
   details          Json
   subject          String
-  firstSeenAt      DateTime  @default(now()) @db.Timestamptz(3)
-  lastSeenAt       DateTime  @default(now()) @db.Timestamptz(3)
+  firstSeenAt      DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt       DateTime @default(now()) @db.Timestamptz(3)
   dismissedAt      DateTime? @db.Timestamptz(3)
   dismissedSubject String?
   /// When a checkup stopped finding it. Only a dismissed finding is kept once gone, so its dismissal
@@ -666,7 +666,7 @@ model SyncRun {
   appliedRevision   Int?
   status            ChangeStatus   @default(pending)
   startedAt         DateTime       @default(now()) @db.Timestamptz(3)
-  finishedAt        DateTime?      @db.Timestamptz(3)
+  finishedAt        DateTime? @db.Timestamptz(3)
   error             String?
   changes           ChangeResult[]
 
@@ -674,19 +674,19 @@ model SyncRun {
 }
 
 model ChangeResult {
-  id                String        @id @default(cuid())
+  id                String       @id @default(cuid())
   syncRunId         String?
-  syncRun           SyncRun?      @relation(fields: [syncRunId], references: [id], onDelete: SetNull)
+  syncRun           SyncRun?     @relation(fields: [syncRunId], references: [id], onDelete: SetNull)
   requestedRevision Int
   appliedRevision   Int?
-  status            ChangeStatus  @default(pending)
+  status            ChangeStatus @default(pending)
   scope             String
   deviceMac         String?
   error             String?
-  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime      @updatedAt @db.Timestamptz(3)
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(3)
   actorAccountId    String?
-  actorAccount      Account?      @relation("changeActorAccount", fields: [actorAccountId], references: [id], onDelete: SetNull)
+  actorAccount      Account?     @relation("changeActorAccount", fields: [actorAccountId], references: [id], onDelete: SetNull)
   actorDeviceId     String?
   actorDevice       PairedDevice? @relation("changeActorDevice", fields: [actorDeviceId], references: [id], onDelete: SetNull)
 
@@ -727,57 +727,57 @@ enum RuleScope {
 }
 
 model Rule {
-  id                 String       @id @default(cuid())
+  id               String       @id @default(cuid())
   /// What the household calls it; UniFi policy names follow it.
-  name               String
+  name             String
   /// Name the UniFi policies "FamilyFi Rule <id>" instead of after the rule.
-  useGeneratedName   Boolean      @default(false)
-  kind               RuleKind
-  scope              RuleScope    @default(group)
-  networkIds         String[]     @default([])
-  targetIds          Int[]        @default([])
-  domains            String[]     @default([])
+  useGeneratedName Boolean      @default(false)
+  kind             RuleKind
+  scope            RuleScope    @default(group)
+  networkIds       String[]     @default([])
+  targetIds        Int[]        @default([])
+  domains          String[]     @default([])
   /// The built-in `countries` rule's ISO 3166-1 alpha-2 codes; empty on every other rule.
-  countries          String[]     @default([])
+  countries        String[]     @default([])
   /// The built-in `dns` rule also turns off iCloud Private Relay (experimental); false on every other rule.
-  blockPrivateRelay  Boolean      @default(false)
+  blockPrivateRelay Boolean     @default(false)
   /// The DNS the built-in `dns` rule left open at its last sync (`LockDnsOpen[]`); empty on every other rule.
-  openDns            Json         @default("[]")
-  enabled            Boolean      @default(true)
-  mode               RuleMode     @default(always)
+  openDns          Json         @default("[]")
+  enabled          Boolean      @default(true)
+  mode             RuleMode     @default(always)
   /// A pause or allowance lifts the rule for every group it covers until `pauseUntil`, or until ended.
-  pauseActive        Boolean      @default(false)
-  pauseUntil         DateTime?    @db.Timestamptz(3)
-  pauseKind          RuleLiftKind @default(pause)
+  pauseActive      Boolean      @default(false)
+  pauseUntil       DateTime? @db.Timestamptz(3)
+  pauseKind        RuleLiftKind @default(pause)
   /// Who paused it, as they were named then.
-  pausedByAccountId  String?
-  pausedByName       String?
+  pausedByAccountId String?
+  pausedByName     String?
   /// Set on the one built-in rule a group's own pause uses: an always-on block that is
   /// enabled while the group is paused, until `expiresAt` or until resumed. Hidden from
   /// the rule list; its policies exist only while it is enabled.
-  systemGroupId      String?      @unique
-  systemGroup        Group?       @relation("SystemRule", fields: [systemGroupId], references: [id], onDelete: Cascade)
-  expiresAt          DateTime?    @db.Timestamptz(3)
+  systemGroupId    String?      @unique
+  systemGroup      Group?       @relation("SystemRule", fields: [systemGroupId], references: [id], onDelete: Cascade)
+  expiresAt        DateTime? @db.Timestamptz(3)
   /// Who started the block, as they were named then.
   blockedByAccountId String?
-  blockedByName      String?
-  createdAt          DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime     @updatedAt @db.Timestamptz(3)
-  groups             RuleGroup[]
-  windows            RuleWindow[]
-  policies           RulePolicy[]
+  blockedByName    String?
+  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(3)
+  groups           RuleGroup[]
+  windows          RuleWindow[]
+  policies         RulePolicy[]
 
   @@index([scope])
 }
 
 model RuleGroup {
-  ruleId            String
-  rule              Rule         @relation(fields: [ruleId], references: [id], onDelete: Cascade)
-  groupId           String
-  group             Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  ruleId  String
+  rule    Rule   @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  groupId String
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
   /// The same lift for this group alone: its devices leave the rule's policies until `pauseUntil`.
   pauseActive       Boolean      @default(false)
-  pauseUntil        DateTime?    @db.Timestamptz(3)
+  pauseUntil        DateTime? @db.Timestamptz(3)
   pauseKind         RuleLiftKind @default(pause)
   pausedByAccountId String?
   pausedByName      String?
@@ -801,20 +801,20 @@ model RuleWindow {
 }
 
 model RulePolicy {
-  id                  String           @id @default(cuid())
+  id                  String    @id @default(cuid())
   ruleId              String
-  rule                Rule             @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  rule                Rule      @relation(fields: [ruleId], references: [id], onDelete: Cascade)
   /// The RuleWindow id this policy enforces, or "always" for an always-on rule.
-  windowKey           String           @default("always")
+  windowKey           String    @default("always")
   /// The group this policy is for, or "network" for a whole-network rule; "" for a policy from
   /// before one object per rule per group, which the next sync replaces.
-  groupKey            String           @default("")
+  groupKey            String    @default("")
   objectKind          PolicyObjectKind @default(firewall)
   connectionIdentity  String
   siteId              String
-  unifiPolicyId       String?          @unique
+  unifiPolicyId       String?   @unique
   zoneId              String
-  ipVersion           IpVersion        @default(dual)
+  ipVersion           IpVersion @default(dual)
   desiredFingerprint  String
   desiredRevision     Int
   observedEnabled     Boolean?
@@ -823,9 +823,9 @@ model RulePolicy {
   /// What someone last changed on this policy in the UniFi console, which sync put back
   /// (`GatewayDriftChange[]`); cleared when FamilyFi's own version changes.
   gatewayDrift        Json?
-  driftSeenAt         DateTime?        @db.Timestamptz(3)
-  createdAt           DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime         @updatedAt @db.Timestamptz(3)
+  driftSeenAt         DateTime? @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
 
   @@unique([ruleId, windowKey, connectionIdentity, siteId, zoneId, groupKey])
   @@index([connectionIdentity, siteId])
@@ -844,17 +844,17 @@ enum UpstreamVerdict {
 }
 
 model UpstreamCategory {
-  id         String           @id @default(cuid())
-  slug       String           @unique
-  label      String
-  monogram   String
-  source     UpstreamSource   @default(user)
-  enabled    Boolean          @default(true)
-  disabledAt DateTime?        @db.Timestamptz(3)
-  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime         @updatedAt @db.Timestamptz(3)
-  domains    UpstreamDomain[]
-  checks     UpstreamCheck[]
+  id        String           @id @default(cuid())
+  slug      String           @unique
+  label     String
+  monogram  String
+  source    UpstreamSource   @default(user)
+  enabled   Boolean          @default(true)
+  disabledAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @db.Timestamptz(3)
+  domains   UpstreamDomain[]
+  checks    UpstreamCheck[]
 
   @@index([source])
 }
@@ -865,7 +865,7 @@ model UpstreamDomain {
   category   UpstreamCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   domain     String
   source     UpstreamSource
-  removedAt  DateTime?        @db.Timestamptz(3)
+  removedAt  DateTime? @db.Timestamptz(3)
   /// Every rule blocking the category blocks this website too, because the gateway's category misses it.
   /// Only on a category a rule can block, and never on a seeded domain the gateway's category already has.
   blocked    Boolean          @default(false)
@@ -877,22 +877,22 @@ model UpstreamDomain {
 }
 
 model UpstreamCheck {
-  id              String           @id @default(cuid())
-  categoryId      String
-  category        UpstreamCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  id           String           @id @default(cuid())
+  categoryId   String
+  category     UpstreamCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   /// The group this verdict was measured for. Null is the household default, which is
   /// what every group without its own endpoint reads.
-  groupId         String?
-  group           Group?           @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  verdict         UpstreamVerdict
-  blockedCount    Int
-  totalCount      Int
-  results         Json
-  checkedAt       DateTime         @default(now()) @db.Timestamptz(3)
-  durationMs      Int
-  error           String?
+  groupId      String?
+  group        Group?           @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  verdict      UpstreamVerdict
+  blockedCount Int
+  totalCount   Int
+  results      Json
+  checkedAt    DateTime         @default(now()) @db.Timestamptz(3)
+  durationMs   Int
+  error        String?
   resolverContext Json?
-  networkResults  Json?
+  networkResults Json?
 
   @@unique([categoryId, groupId])
   @@index([checkedAt])

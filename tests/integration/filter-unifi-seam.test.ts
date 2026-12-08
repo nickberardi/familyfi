@@ -140,6 +140,26 @@ describe("sync through the UniFi plugin", () => {
     expect(writes.lastIndexOf("POST")).toBeLessThan(writes.indexOf("DELETE"));
   });
 
+  it("keeps a rule's combined policy while its replacements wait for the next minute", async () => {
+    const client = fixtureUnifiClient();
+    setReconcileClientForTests(client);
+    const { rule, identity } = await household();
+    await runReconcileOnce();
+    for (const row of await ruleRows(rule.id)) client.state.policies = client.state.policies.filter((policy) => policy.id !== row.unifiPolicyId);
+    await prisma().rulePolicy.deleteMany({ where: { ruleId: rule.id } });
+    const combined = await client.createPolicy(SITE_ID, internetBlockPolicy({ name: "FamilyFi No games", sourceZoneId: INTERNAL_ZONE, destinationZoneId: "ext", macAddresses: [KID, TEEN], enabled: true }));
+    await prisma().rulePolicy.create({
+      data: { ruleId: rule.id, windowKey: "always", connectionIdentity: identity, siteId: SITE_ID, zoneId: INTERNAL_ZONE, unifiPolicyId: combined.id, ipVersion: IpVersion.dual, desiredFingerprint: "old", desiredRevision: 1 },
+    });
+    perMinute.value = 1;
+    await runReconcileOnce();
+    expect(client.state.policies.some((policy) => policy.id === combined.id)).toBe(true);
+    perMinute.value = null;
+    await runReconcileOnce();
+    expect(client.state.policies.some((policy) => policy.id === combined.id)).toBe(false);
+    expect((await ruleRows(rule.id)).map((row) => row.groupKey).every(Boolean)).toBe(true);
+  });
+
   it("settles a lost content-filter create and sweeps it once nothing records it", async () => {
     const client = fixtureUnifiClient();
     setReconcileClientForTests(client);
