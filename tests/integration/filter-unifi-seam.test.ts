@@ -104,6 +104,7 @@ describe("sync through the UniFi plugin", () => {
 
   it("holds writes past the plugin's limit a minute for the next pass", async () => {
     perMinute.value = 1;
+    const timers = vi.spyOn(globalThis, "setTimeout");
     const client = fixtureUnifiClient();
     setReconcileClientForTests(client);
     await household();
@@ -111,9 +112,29 @@ describe("sync through the UniFi plugin", () => {
     await runReconcileOnce();
     // Bedtime and the two groups' No games: one this minute, the rest on the next pass.
     expect(await written()).toBe(1);
+    // It asks for that pass a minute on, once.
+    const next = timers.mock.calls.filter(([, delay]) => delay === 60_000);
+    expect(next).toHaveLength(1);
+    (next[0]![0] as () => void)();
     perMinute.value = null;
     await runReconcileOnce();
     expect(await written()).toBe(3);
+  });
+
+  it("records a lost create's policy when the plan asks for it again, rather than make a second", async () => {
+    const client = fixtureUnifiClient();
+    setReconcileClientForTests(client);
+    const { kid, rule } = await household();
+    await runReconcileOnce();
+    const row = (await ruleRows(rule.id)).find((item) => item.groupKey === kid.id)!;
+    // As if the create's answer was lost: the policy is on the gateway, and nothing records it.
+    await prisma().rulePolicy.delete({ where: { id: row.id } });
+    const sent = { ...client.state.policies.find((policy) => policy.id === row.unifiPolicyId)!, id: undefined };
+    await prisma().policyOperation.updateMany({ where: { unifiPolicyId: row.unifiPolicyId }, data: { status: "pending", unifiPolicyId: null, payload: sent as object } });
+    client.calls.length = 0;
+    await runReconcileOnce();
+    expect(client.calls.filter((call) => call.method === "POST")).toEqual([]);
+    expect((await ruleRows(rule.id)).find((item) => item.groupKey === kid.id)?.unifiPolicyId).toBe(row.unifiPolicyId);
   });
 
   it("replaces a rule's combined policy from before with one per group, creating first and deleting after", async () => {
