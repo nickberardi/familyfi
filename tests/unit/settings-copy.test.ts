@@ -41,8 +41,8 @@ describe("settings copy", () => {
   it("says what the gateway's content filter can do once a sync has read it", () => {
     expect(gatewayFacts(unifi).some((row) => row.k === "Content filter")).toBe(false);
     expect(gatewayFacts({ ...unifi, contentFilterTier: null }).some((row) => row.k === "Content filter")).toBe(false);
-    expect(gatewayFacts({ ...unifi, contentFilterTier: "free" }).at(-1)).toEqual({ k: "Content filter", v: "Basic filtering and ads only" });
-    expect(contentFilterTierLabel("full")).toBe("Every category, with CyberSecure");
+    expect(gatewayFacts({ ...unifi, contentFilterTier: "free" }).at(-1)).toEqual({ k: "Content filter", v: "Basic categories and ad blocking" });
+    expect(contentFilterTierLabel("full")).toBe("Every category (UniFi CyberSecure)");
     expect(contentFilterTierLabel("unavailable")).toBe("Not available on this gateway");
   });
 

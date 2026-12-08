@@ -40,8 +40,8 @@ export function gatewayFacts(unifi: UnifiSettings | null): { k: string; v: strin
 
 /** What the gateway's content filter can do, in a household's words. */
 export function contentFilterTierLabel(tier: ContentFilterTier): string {
-  if (tier === "full") return "Every category, with CyberSecure";
-  if (tier === "free") return "Basic filtering and ads only";
+  if (tier === "full") return "Every category (UniFi CyberSecure)";
+  if (tier === "free") return "Basic categories and ad blocking";
   return "Not available on this gateway";
 }
 
