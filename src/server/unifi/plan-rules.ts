@@ -70,6 +70,8 @@ export type PlannedRulePolicy = {
   ruleId: string;
   windowKey: string;
   zoneId: string;
+  /** The group the policy is for, or `NETWORK_GROUP_KEY` for a whole-network rule. */
+  groupKey: string;
   destinationZoneId: string;
   kind: RuleKind;
   targetIds: number[];
@@ -90,17 +92,21 @@ export type PlannedRulePolicy = {
 /** A category rule's websites policy sits beside its category policy, keyed by the window with this. */
 export const WEBSITES_WINDOW_SUFFIX = "+websites";
 
-export function plannedRuleKey(ruleId: string, windowKey: string, zoneId: string): string {
-  return `rule:${ruleId}:${windowKey}|${zoneId}`;
+/** A whole-network rule's policies are one object for all its networks, keyed by this in place of a group. */
+export const NETWORK_GROUP_KEY = "network";
+
+/** One object per rule per group: the key names the rule, window, zone and group. */
+export function plannedRuleKey(ruleId: string, windowKey: string, zoneId: string, groupKey: string): string {
+  return `rule:${ruleId}:${windowKey}|${zoneId}|${groupKey}`;
 }
 
 /**
  * Desired UniFi policies for every rule: one per window (or one for an always-on rule)
- * in each source zone its devices or networks are in. A rule covering several groups
- * puts all their devices in the same policy. A group the rule is lifted for alone is
- * left out of it; when that leaves no one, the policy stays with its devices but
- * disabled, so ending the lift does not create it again. A paused rule keeps every
- * policy the same way, disabled.
+ * in each source zone its devices or networks are in, for each group it covers (one object
+ * per rule per group), so a write for one group never touches another group's policy. A
+ * whole-network rule's networks share one policy per zone. A group the rule is lifted for
+ * keeps its policy with its devices but disabled, so ending the lift does not create it
+ * again. A paused rule keeps every policy the same way, disabled.
  */
 export function planRulePolicies(input: {
   destinationZoneId: string;
@@ -130,10 +136,12 @@ export function planRulePolicies(input: {
     if (rule.system && !rule.enabled) continue;
     const windows = ruleWindows(rule, lockDnsBlocks);
     if (windows.length === 0) continue;
-    const buckets = new Map<string, { macs: string[]; live: string[]; networkIds: string[]; networkNames: string[] }>();
-    const bucket = (zoneId: string) => {
-      const found = buckets.get(zoneId) ?? { macs: [], live: [], networkIds: [], networkNames: [] };
-      buckets.set(zoneId, found);
+    type Bucket = { zoneId: string; groupKey: string; macs: string[]; live: string[]; networkIds: string[]; networkNames: string[] };
+    const buckets = new Map<string, Bucket>();
+    const bucket = (zoneId: string, groupKey: string) => {
+      const key = `${zoneId}|${groupKey}`;
+      const found = buckets.get(key) ?? { zoneId, groupKey, macs: [], live: [], networkIds: [], networkNames: [] };
+      buckets.set(key, found);
       return found;
     };
 
@@ -155,7 +163,7 @@ export function planRulePolicies(input: {
           retainRuleIds.add(rule.id);
           continue;
         }
-        const found = bucket(network.zoneId);
+        const found = bucket(network.zoneId, NETWORK_GROUP_KEY);
         found.networkIds.push(networkId);
         found.networkNames.push(network.name);
       }
@@ -175,13 +183,14 @@ export function planRulePolicies(input: {
           retainRuleIds.add(rule.id);
           continue;
         }
-        const found = bucket(device.zoneId);
+        const found = bucket(device.zoneId, device.groupId!);
         found.macs.push(device.mac);
         if (!rule.liftedGroupIds.includes(device.groupId!)) found.live.push(device.mac);
       }
     }
 
-    for (const [zoneId, found] of buckets) {
+    for (const found of buckets.values()) {
+      const { zoneId, groupKey } = found;
       const names = lockDns
         ? windows.map((window) => lockDnsPolicyName(window.id as LockDnsPart, zoneName(zoneId)))
         : rulePolicyNames(
@@ -193,10 +202,11 @@ export function planRulePolicies(input: {
       windows.forEach((window, index) => {
         const windowKey = window.id;
         policies.push({
-          key: plannedRuleKey(rule.id, windowKey, zoneId),
+          key: plannedRuleKey(rule.id, windowKey, zoneId, groupKey),
           ruleId: rule.id,
           windowKey,
           zoneId,
+          groupKey,
           destinationZoneId: input.destinationZoneId,
           kind: rule.kind,
           targetIds: [...rule.targetIds],
@@ -214,11 +224,11 @@ export function planRulePolicies(input: {
       // The websites the gateway's categories miss go with the rule: same devices, windows, pause and lifts.
       const websites = lockDns || rule.countries?.length ? [] : ruleCategoryWebsites(rule, input.categoryWebsites ?? {});
       if (websites.length === 0) continue;
-      for (const planned of policies.filter((item) => item.ruleId === rule.id && item.zoneId === zoneId && item.kind === "category")) {
+      for (const planned of policies.filter((item) => item.ruleId === rule.id && item.zoneId === zoneId && item.groupKey === groupKey && item.kind === "category")) {
         const windowKey = `${planned.windowKey}${WEBSITES_WINDOW_SUFFIX}`;
         policies.push({
           ...planned,
-          key: plannedRuleKey(rule.id, windowKey, zoneId),
+          key: plannedRuleKey(rule.id, windowKey, zoneId, groupKey),
           windowKey,
           kind: "domain",
           targetIds: [],

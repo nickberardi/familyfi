@@ -5,7 +5,7 @@ import { LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
 import { recordQuietMePhones } from "./alerts/producers";
 import { closeLapsedAsks } from "./asks";
-import { randomToken } from "./crypto";
+import { randomToken, sha256 } from "./crypto";
 import { prisma } from "./db";
 import { env } from "./env";
 import { normalizeMac } from "./mac";
@@ -13,7 +13,7 @@ import { macRegistrants } from "./mac-vendor";
 import { loadNetworkClientIds, loadNetworkDetails } from "./unifi/networks";
 import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
 import { expireDeleteConfirmations, withPolicyOwnership } from "./unifi/policy-ownership";
-import { reclaims, settleLostCreates } from "./unifi/lost-creates";
+import { carriesWrite, reclaims, settleLostCreates } from "./unifi/lost-creates";
 import { gatewayDrift } from "./unifi/drift";
 import { UnifiHttpError } from "./unifi/errors";
 import { policyFingerprint } from "./unifi/fingerprint";
@@ -21,15 +21,20 @@ import { mapClientsToZones, selectExternalZone } from "./unifi/mapping";
 import { internetBlockPolicy, toPolicyUpdate } from "./unifi/payloads";
 import { networkInScope, publicUnifiNetwork } from "./unifi/scope";
 import { rememberSiteNetworks } from "./unifi/network-cache";
+import { readGatewayTier } from "./unifi/content-filter-tier";
 import { recordQuarantineObservation } from "./quarantine";
 import { checkupAfterSync, recordDriftFindings, recordUpdateFinding } from "./checkup";
 import { recordNewDevices, recordSyncOutcome } from "./alerts/producers";
 import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { planPolicies, plannedKey } from "./unifi/plan";
-import { planRulePolicies, plannedRuleKey, rulePolicyWrite, type PlannedRulePolicy } from "./unifi/plan-rules";
+import { plannedRuleKey } from "./unifi/plan-rules";
+import { queueWrites, BATCH_MS } from "./filters/queue";
+import { serviceReason } from "./filters/translate";
+import { normalised } from "./filters/conformance/harness";
+import { databaseOwnership, ruleEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
 import { lockDnsExemptionsOf, lockDnsOpenDns } from "./unifi/lock-dns";
 import type { UnifiClient } from "./unifi/client";
-import type { FirewallPolicy, FirewallPolicyWrite } from "./unifi/types";
+import type { ContentPolicy, FirewallPolicy, FirewallPolicyWrite } from "./unifi/types";
 import { unrefTimer } from "./unref-timer";
 import { currentHouseholdId } from "./household-context";
 import { familyfiMac, findFamilyfiComputer, policyNamesMac } from "./familyfi-computer";
@@ -278,6 +283,8 @@ async function tick(owner: string): Promise<boolean> {
     ]);
     // Settings reads both from here rather than asking the console on every page refresh.
     rememberSiteNetworks(identity, networks.map(publicUnifiNetwork));
+    // Best effort, at most hourly: Settings and Checkup show the gateway's content-filter tier.
+    await readGatewayTier(identity, client, siteId);
     await recordQuarantineObservation(gatewayPolicies);
     // What the gateway holds right now, kept current as this pass creates and deletes, so a
     // policy someone removed on the console is noticed even when nothing else changed.
@@ -289,8 +296,14 @@ async function tick(owner: string): Promise<boolean> {
     await expireDeleteConfirmations();
     // Before planning, so a policy a lost create made is claimed and the orphan sweep removes it.
     // Policies lost creates made: one this pass would create again is taken back instead.
+    // Content-filter policies are read only while FamilyFi has one on record or a create in flight.
+    const contentPolicies = (await contentOnRecord(identity, siteId)) ? await client.listContentPolicies(siteId) : undefined;
+    for (const policy of contentPolicies ?? []) onGateway.add(policy._id);
+    const adoptedContent: ContentPolicy[] = [];
     const adopted = await settleLostCreates({ connectionIdentity: identity, siteId }, gatewayPolicies, {
       abandonBefore: new Date(now.getTime() - LOST_CREATE_GRACE_MS),
+      contentPolicies,
+      adoptedContent,
     });
     const [siteDevices, networkClientIds] = await Promise.all([siteDevicesRead, loadNetworkClientIds(client, siteId, networks)]);
     let accessPoints: Map<string, string> | null = null;
@@ -536,36 +549,41 @@ async function tick(owner: string): Promise<boolean> {
     // Compared as values: JSONB keeps an object's keys in its own order.
     if (lockDnsRule && lockDnsOpen && !isDeepStrictEqual(lockDnsRule.openDns, lockDnsOpen))
       await prisma().rule.update({ where: { id: LOCK_DNS_RULE_ID }, data: { openDns: lockDnsOpen } });
-    const rulePlan = planRulePolicies({
-      destinationZoneId: external.id,
-      zoneNames: Object.fromEntries(zones.map((zone) => [zone.id, zone.name])),
-      groups: groups.map((group) => ({
-        id: group.id,
-        kind: group.kind,
-      })),
-      devices: devices.map((device) => ({
-        ...device,
-        inScope: networkInScope(scope, device.networkId),
-      })),
-      networks: networks.map((network) => ({
-        id: network.id,
-        name: network.name,
-        zoneId: network.zoneId ?? null,
-      })),
-      networkScope: scope,
-      lockDnsExemptions: lockDnsExempt ?? undefined,
-      familyfiMac: familyfiComputer,
-      categoryWebsites: await categoryWebsites(),
-      rules: rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
-        ...rule,
-        groupIds: rule.groups.map((link) => link.groupId),
-        paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
-        system: rule.systemGroupId !== null,
-        liftedGroupIds: rule.groups
-          .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
-          .map((link) => link.groupId),
-      })),
+    // Rules are enforced through the UniFi plugin: it plans one object per rule per group, and
+    // creates, updates and removes them. `RulePolicy` is its record of what it owns.
+    const plugin = new UnifiFilterPlugin({
+      client,
+      siteId,
+      timezone: household.timezone,
+      ownership: databaseOwnership({ connectionIdentity: identity, siteId }),
+      hosts: gatewayHosts(household),
+      tier: household.contentFilterTier,
+      topology: {
+        destinationZoneId: external.id,
+        zoneNames: Object.fromEntries(zones.map((zone) => [zone.id, zone.name])),
+        groups: groups.map((group) => ({ id: group.id, kind: group.kind })),
+        devices: devices.map((device) => ({ ...device, inScope: networkInScope(scope, device.networkId) })),
+        networks: networks.map((network) => ({ id: network.id, name: network.name, zoneId: network.zoneId ?? null })),
+        networkScope: scope,
+        lockDnsExemptions: lockDnsExempt ?? undefined,
+        familyfiMac: familyfiComputer,
+        categoryWebsites: await categoryWebsites(),
+      },
     });
+    const rulePlan = plugin.plan(
+      ruleEntries(
+        rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
+          ...rule,
+          groupIds: rule.groups.map((link) => link.groupId),
+          paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
+          system: rule.systemGroupId !== null,
+          liftedGroupIds: rule.groups
+            .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
+            .map((link) => link.groupId),
+        })),
+        (ruleId) => serviceReason({ code: "sync", ruleId, changeId: `revision-${revision}` }),
+      ),
+    );
     const { policies: desiredRules, retainRuleIds, orphanRuleIds } = rulePlan;
     if (lockDnsExempt === null) {
       retainRuleIds.add(LOCK_DNS_RULE_ID);
@@ -574,16 +592,30 @@ async function tick(owner: string): Promise<boolean> {
       errors.push("Lock DNS kept as it was: a network's DNS settings could not be read.");
     }
     const desiredRuleKeys = new Set(desiredRules.map((item) => item.key));
+    const ruleRowKey = (row: (typeof rulePolicies)[number]) => plannedRuleKey(row.ruleId, row.windowKey, row.zoneId, row.groupKey);
 
-    for (const planned of desiredRules) {
+    // Each planned object with what it should be, and whether the gateway needs a write for it.
+    const ruleWrites = desiredRules.map((planned) => {
+      // A content policy is compared whole, as normalised values: the gateway hands lists back in its own order.
+      const fingerprint = planned.firewall ? policyFingerprint(planned.body as unknown as FirewallPolicyWrite) : sha256(JSON.stringify(normalised(planned.body)));
+      const existing = rulePolicies.find((row) => ruleRowKey(row) === planned.key && row.connectionIdentity === identity);
+      return { planned, fingerprint, existing, write: needsWrite(planned, fingerprint, existing, onGateway, gatewayCopies) };
+    });
+    // Writes go in the queue's order: lifts first, within the plugin's writes a minute. Any past
+    // the minute wait for the next pass, which this one asks for.
+    const queued = queueWrites(
+      ruleWrites.filter((item) => item.write).map((item) => ({ objectKey: item.planned.key, lift: !(item.planned.body as { enabled?: boolean }).enabled, requestedAt: now, payload: item })),
+      plugin.capabilities.writes.perMinute,
+      now,
+    );
+    const sendBy = now.getTime() + BATCH_MS + 60_000;
+    const deferred = queued.filter((item) => item.sendAt.getTime() >= sendBy).length;
+    const order = [...ruleWrites.filter((item) => !item.write), ...queued.filter((item) => item.sendAt.getTime() < sendBy).map((item) => item.payload)];
+
+    for (const { planned, fingerprint, existing } of order) {
       stillHeld();
-      const write = rulePolicyWrite(planned);
-      const fingerprint = policyFingerprint(write);
-      const existing = rulePolicies.find(
-        (row) => plannedRuleKey(row.ruleId, row.windowKey, row.zoneId) === planned.key && row.connectionIdentity === identity,
-      );
       try {
-        await applyDesiredRulePolicy(client, siteId, identity, revision, planned, write, fingerprint, existing, onGateway, gatewayCopies, adopted);
+        await applyDesiredRulePolicy(plugin, identity, siteId, revision, planned, fingerprint, existing, onGateway, gatewayCopies, adopted, adoptedContent);
       } catch (error) {
         failed += 1;
         noteFailure(error);
@@ -595,11 +627,9 @@ async function tick(owner: string): Promise<boolean> {
         } else {
           await prisma().rulePolicy.create({
             data: {
-              ruleId: planned.ruleId,
-              windowKey: planned.windowKey,
+              ...planned.record,
               connectionIdentity: identity,
               siteId,
-              zoneId: planned.zoneId,
               ipVersion: IpVersion.dual,
               desiredFingerprint: fingerprint,
               desiredRevision: revision,
@@ -609,20 +639,24 @@ async function tick(owner: string): Promise<boolean> {
         }
       }
     }
+    if (deferred) requestReconcileSoon();
 
     for (const row of rulePolicies) {
       stillHeld();
-      const key = plannedRuleKey(row.ruleId, row.windowKey, row.zoneId);
+      const key = ruleRowKey(row);
       if (desiredRuleKeys.has(key)) continue;
       if (retainRuleIds.has(row.ruleId) && !goneFromGateway(row.unifiPolicyId, onGateway) && !policyNamesMac(gatewayCopies.get(row.unifiPolicyId ?? ""), familyfiComputer)) continue;
+      // A content object while its list could not be read this pass waits for one that can.
+      if (row.objectKind === "content" && !contentPolicies) continue;
       if (!row.unifiPolicyId) {
         await prisma().rulePolicy.delete({ where: { id: row.id } });
         continue;
       }
       try {
         // D3: only delete the recorded unifiPolicyId — never adopt by name prefix.
-        await deleteFromGateway(client, siteId, row.unifiPolicyId, onGateway);
-        await prisma().rulePolicy.delete({ where: { id: row.id } });
+        if (onGateway.has(row.unifiPolicyId)) await plugin.remove(row.unifiPolicyId, serviceReason({ code: "sync", ruleId: row.ruleId, changeId: `revision-${revision}` }), row.objectKind);
+        onGateway.delete(row.unifiPolicyId);
+        await prisma().rulePolicy.deleteMany({ where: { id: row.id } });
       } catch (error) {
         failed += 1;
         noteFailure(error);
@@ -641,7 +675,7 @@ async function tick(owner: string): Promise<boolean> {
       }
     }
 
-    const orphanErrors = await removeOrphanedPolicies(client, siteId, identity, onGateway, stillHeld);
+    const orphanErrors = await removeOrphanedPolicies(client, plugin, siteId, identity, onGateway, Boolean(contentPolicies), stillHeld);
     failed += orphanErrors.length;
     for (const error of orphanErrors) noteFailure(error);
 
@@ -876,28 +910,39 @@ async function applyDesiredPolicy(
 }
 
 
+type RulePolicyRow = {
+  id: string;
+  unifiPolicyId: string | null;
+  desiredFingerprint: string;
+  observedFingerprint: string | null;
+  lastError: string | null;
+  gatewayDrift: Prisma.JsonValue;
+  driftSeenAt: Date | null;
+};
+
+/**
+ * Whether a rule's object needs a write this pass: it is new, gone from the gateway, changed in
+ * FamilyFi, failed last time, or changed on the console.
+ */
+function needsWrite(planned: UnifiPlannedPolicy, fingerprint: string, existing: RulePolicyRow | undefined, onGateway: Set<string>, gatewayCopies: Map<string, FirewallPolicy>): boolean {
+  const id = existing?.unifiPolicyId;
+  if (!existing || !id || !onGateway.has(id) || existing.desiredFingerprint !== fingerprint || existing.lastError) return true;
+  return planned.firewall ? consoleDrift(existing, gatewayCopies.get(id), planned.body as unknown as FirewallPolicyWrite, fingerprint) !== null : false;
+}
+
+/** Brings one of a rule's objects to what the plugin planned, through the plugin, and records it. */
 async function applyDesiredRulePolicy(
-  client: UnifiClient,
-  siteId: string,
+  plugin: UnifiFilterPlugin,
   identity: string,
+  siteId: string,
   revision: number,
-  planned: PlannedRulePolicy,
-  write: FirewallPolicyWrite,
+  planned: UnifiPlannedPolicy,
   fingerprint: string,
-  existing:
-    | {
-        id: string;
-        unifiPolicyId: string | null;
-        desiredFingerprint: string;
-        observedFingerprint: string | null;
-        lastError: string | null;
-        gatewayDrift: Prisma.JsonValue;
-        driftSeenAt: Date | null;
-      }
-    | undefined,
+  existing: RulePolicyRow | undefined,
   onGateway: Set<string>,
   gatewayCopies: Map<string, FirewallPolicy>,
   adopted: FirewallPolicy[],
+  adoptedContent: ContentPolicy[],
 ) {
   const unifiPolicyId = existing?.unifiPolicyId;
   // Unchanged and still on the gateway: nothing to write. A policy removed on the console
@@ -909,7 +954,7 @@ async function applyDesiredRulePolicy(
     existing.desiredFingerprint === fingerprint &&
     !existing.lastError
   ) {
-    const drift = consoleDrift(existing, gatewayCopies.get(unifiPolicyId), write, fingerprint);
+    const drift = planned.firewall ? consoleDrift(existing, gatewayCopies.get(unifiPolicyId), planned.body as unknown as FirewallPolicyWrite, fingerprint) : null;
     if (!drift) {
       // Recorded once when it was last confirmed, not rewritten every pass.
       if (existing.observedFingerprint !== fingerprint) {
@@ -923,76 +968,42 @@ async function applyDesiredRulePolicy(
     // Changed on the console: say what changed, then put FamilyFi's version back below.
     await prisma().rulePolicy.update({ where: { id: existing.id }, data: drift });
   }
+  const confirmed = (object: { id: string; body: Record<string, unknown> }) => ({
+    unifiPolicyId: object.id,
+    desiredFingerprint: fingerprint,
+    desiredRevision: revision,
+    observedEnabled: typeof object.body.enabled === "boolean" ? object.body.enabled : null,
+    observedFingerprint: fingerprint,
+    lastError: null as string | null,
+    ...driftCleared(existing, fingerprint),
+  });
+  const record = async (data: ReturnType<typeof confirmed>) => {
+    if (existing) await prisma().rulePolicy.update({ where: { id: existing.id }, data });
+    else await prisma().rulePolicy.create({ data: { ...planned.record, connectionIdentity: identity, siteId, ipVersion: IpVersion.dual, ...data } });
+  };
   if (unifiPolicyId && onGateway.has(unifiPolicyId)) {
     try {
       // D3: update only the recorded id — never search/adopt by FamilyFi name prefix.
-      const current = await client.getPolicy(siteId, unifiPolicyId);
-      const updated = await client.updatePolicy(
-        siteId,
-        unifiPolicyId,
-        toPolicyUpdate(current, { ...write, schedule: write.schedule ?? null }),
-      );
-      const observed = {
-        unifiPolicyId: updated.id,
-        desiredFingerprint: fingerprint,
-        desiredRevision: revision,
-        observedEnabled: updated.enabled,
-        observedFingerprint: fingerprint,
-        lastError: null as string | null,
-        ...driftCleared(existing, fingerprint),
-      };
-      if (existing) {
-        await prisma().rulePolicy.update({ where: { id: existing.id }, data: observed });
-      } else {
-        await prisma().rulePolicy.create({
-          data: {
-            ruleId: planned.ruleId,
-            windowKey: planned.windowKey,
-            connectionIdentity: identity,
-            siteId,
-            zoneId: planned.zoneId,
-            ipVersion: IpVersion.dual,
-            ...observed,
-          },
-        });
-      }
+      await record(confirmed(await plugin.update(unifiPolicyId, planned)));
       return;
     } catch (error) {
       if (!(error instanceof UnifiHttpError) || error.status !== 404) throw error;
     }
   }
-
-  const created = await createOwnedPolicy(client, siteId, identity, write, fingerprint, onGateway, adopted);
-  if (existing) {
-    await prisma().rulePolicy.update({
-      where: { id: existing.id },
-      data: {
-        unifiPolicyId: created.id,
-        desiredFingerprint: fingerprint,
-        desiredRevision: revision,
-        observedEnabled: created.enabled,
-        observedFingerprint: fingerprint,
-        lastError: null,
-        ...driftCleared(existing, fingerprint),
-      },
-    });
+  // A lost create already made this very object: record it rather than make a second, which
+  // would leave the sweep deleting the one that works if this create failed.
+  const reclaimed = planned.firewall
+    ? adopted.findIndex((policy) => reclaims(policy, planned.body as unknown as FirewallPolicyWrite))
+    : adoptedContent.findIndex((policy) => carriesWrite(policy, planned.body));
+  if (reclaimed >= 0) {
+    const object = planned.firewall ? adopted.splice(reclaimed, 1)[0]! : adoptedContent.splice(reclaimed, 1)[0]!;
+    const { id, _id, ...body } = object as Partial<FirewallPolicy> & Partial<ContentPolicy>;
+    await record(confirmed({ id: (id ?? _id)!, body }));
     return;
   }
-  await prisma().rulePolicy.create({
-    data: {
-      ruleId: planned.ruleId,
-      windowKey: planned.windowKey,
-      connectionIdentity: identity,
-      siteId,
-      unifiPolicyId: created.id,
-      zoneId: planned.zoneId,
-      ipVersion: IpVersion.dual,
-      desiredFingerprint: fingerprint,
-      desiredRevision: revision,
-      observedEnabled: created.enabled,
-      observedFingerprint: fingerprint,
-    },
-  });
+  const created = await plugin.create(planned);
+  onGateway.add(created.id);
+  await record(confirmed(created));
 }
 
 /**
@@ -1078,9 +1089,11 @@ async function deleteFromGateway(client: UnifiClient, siteId: string, policyId: 
  */
 async function removeOrphanedPolicies(
   client: UnifiClient,
+  plugin: UnifiFilterPlugin,
   siteId: string,
   identity: string,
   onGateway: Set<string>,
+  contentListed: boolean,
   stillHeld: () => void,
 ): Promise<unknown[]> {
   const scope = { connectionIdentity: identity, siteId };
@@ -1096,9 +1109,16 @@ async function removeOrphanedPolicies(
   for (const creation of creations) {
     const policyId = creation.unifiPolicyId!;
     if (recorded.has(policyId)) continue;
+    // A content object's list was not read this pass: it waits for one that reads it.
+    if (creation.objectKind === "content" && !contentListed) continue;
     stillHeld();
     try {
-      await deleteFromGateway(client, siteId, policyId, onGateway);
+      if (creation.objectKind === "content") {
+        if (onGateway.has(policyId)) await plugin.remove(policyId, undefined, "content");
+        onGateway.delete(policyId);
+      } else {
+        await deleteFromGateway(client, siteId, policyId, onGateway);
+      }
       // Gone from the gateway and from the records: no longer evidence of anything.
       await prisma().policyOperation.update({ where: { id: creation.id }, data: { status: "removed" } });
     } catch (error) {
@@ -1106,4 +1126,28 @@ async function removeOrphanedPolicies(
     }
   }
   return errors;
+}
+
+/** Whether FamilyFi has a content-filter policy on record here, or a create of one in flight. */
+async function contentOnRecord(identity: string, siteId: string): Promise<boolean> {
+  const scope = { connectionIdentity: identity, siteId };
+  const [rows, operations] = await Promise.all([
+    prisma().rulePolicy.count({ where: { ...scope, objectKind: "content" } }),
+    prisma().policyOperation.count({ where: { ...scope, objectKind: "content", status: { in: ["pending", "applied"] } } }),
+  ]);
+  return rows + operations > 0;
+}
+
+/** The host the plugin reaches: the gateway's own address, or UniFi's cloud with a console ID. */
+function gatewayHosts(household: Household): string[] {
+  try {
+    return household.unifiBaseUrl ? [new URL(household.unifiBaseUrl).hostname] : ["api.ui.com"];
+  } catch {
+    return [];
+  }
+}
+
+/** A pass that left writes for the next minute asks for that pass. */
+function requestReconcileSoon() {
+  unrefTimer(setTimeout(() => requestReconcile(), 60_000));
 }

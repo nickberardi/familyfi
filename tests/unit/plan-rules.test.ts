@@ -61,14 +61,17 @@ describe("planRulePolicies", () => {
     expect(plan([tvDowntime]).policies.every((policy) => policy.enabled)).toBe(true);
   });
 
-  it("takes a lifted group's devices out of a rule for that group alone, on any kind", () => {
+  it("switches off a lifted group's own policy of a rule, leaving the other group's, on any kind", () => {
     const video = rule({ id: "video", groupIds: ["g1", "g2"], liftedGroupIds: ["g1"] });
     const { policies } = plan(
       [video],
       [group("g1"), group("g2")],
       [device("02:00:00:00:00:01", "g1"), device("02:00:00:00:00:02", "g2")],
     );
-    expect(policies.map((policy) => [policy.enabled, policy.macAddresses])).toEqual([[true, ["02:00:00:00:00:02"]]]);
+    expect(policies.map((policy) => [policy.groupKey, policy.enabled, policy.macAddresses])).toEqual([
+      ["g1", false, ["02:00:00:00:00:01"]],
+      ["g2", true, ["02:00:00:00:00:02"]],
+    ]);
   });
 
   it("keeps a policy disabled with its devices when every group in it is lifted", () => {
@@ -97,8 +100,8 @@ describe("planRulePolicies", () => {
   it("plans one policy per window, named after the rule and window", () => {
     const { policies } = plan([tvDowntime]);
     expect(policies.map((policy) => [policy.key, policy.name, policy.schedule?.timeFilter])).toEqual([
-      [plannedRuleKey("tv", "w-dinner", "zone-1"), "FamilyFi TV downtime – Dinner", { startTime: "18:00", stopTime: "20:00" }],
-      [plannedRuleKey("tv", "w-night", "zone-1"), "FamilyFi TV downtime – Overnight", { startTime: "23:00", stopTime: "07:00" }],
+      [plannedRuleKey("tv", "w-dinner", "zone-1", "g1"), "FamilyFi TV downtime – Dinner", { startTime: "18:00", stopTime: "20:00" }],
+      [plannedRuleKey("tv", "w-night", "zone-1", "g1"), "FamilyFi TV downtime – Overnight", { startTime: "23:00", stopTime: "07:00" }],
     ]);
   });
 
@@ -110,7 +113,7 @@ describe("planRulePolicies", () => {
     expect(policies.map((policy) => [policy.windowKey, policy.name, policy.schedule])).toEqual([["always", "FamilyFi No social", undefined]]);
   });
 
-  it("puts every covered group's devices in the same policy, per zone", () => {
+  it("plans one policy per covered group, per zone", () => {
     const { policies } = plan(
       [rule({ groupIds: ["g1", "g2"] })],
       [group("g1"), group("g2"), group("g3")],
@@ -121,13 +124,14 @@ describe("planRulePolicies", () => {
         device("02:00:00:00:00:04", "g3"),
       ],
     );
-    expect(policies.map((policy) => [policy.zoneId, policy.macAddresses, policy.name])).toEqual([
-      ["zone-1", ["02:00:00:00:00:01", "02:00:00:00:00:02"], "FamilyFi Rule"],
-      ["zone-2", ["02:00:00:00:00:03"], "FamilyFi Rule (IoT)"],
+    expect(policies.map((policy) => [policy.key, policy.macAddresses, policy.name])).toEqual([
+      [plannedRuleKey("r1", "always", "zone-1", "g1"), ["02:00:00:00:00:01"], "FamilyFi Rule"],
+      [plannedRuleKey("r1", "always", "zone-1", "g2"), ["02:00:00:00:00:02"], "FamilyFi Rule"],
+      [plannedRuleKey("r1", "always", "zone-2", "g2"), ["02:00:00:00:00:03"], "FamilyFi Rule (IoT)"],
     ]);
   });
 
-  it("leaves a group out of the rule it is lifted for, and only that rule", () => {
+  it("switches off a group's policies of the rule it is lifted for, and only that rule", () => {
     const groups = [group("g1"), group("g2")];
     const devices = [device("02:00:00:00:00:01", "g1"), device("02:00:00:00:00:02", "g2")];
     const internet = { ...tvDowntime, groupIds: ["g1", "g2"], liftedGroupIds: ["g1"] };
@@ -135,10 +139,15 @@ describe("planRulePolicies", () => {
     const { policies } = plan([internet, video], groups, devices);
     const macs = (id: string) => policies.filter((policy) => policy.ruleId === id).map((policy) => [policy.macAddresses, policy.enabled]);
     expect(macs("tv")).toEqual([
+      [["02:00:00:00:00:01"], false],
+      [["02:00:00:00:00:01"], false],
       [["02:00:00:00:00:02"], true],
       [["02:00:00:00:00:02"], true],
     ]);
-    expect(macs("video")).toEqual([[["02:00:00:00:00:01", "02:00:00:00:00:02"], true]]);
+    expect(macs("video")).toEqual([
+      [["02:00:00:00:00:01"], true],
+      [["02:00:00:00:00:02"], true],
+    ]);
   });
 
   it("keeps a policy with no one left disabled rather than dropping it", () => {
@@ -260,8 +269,8 @@ describe("rulePolicyWrite", () => {
       planRulePolicies({ destinationZoneId: "ext", zoneNames: { "zone-1": "Internal" }, groups: [group("g1")], devices: [device("02:00:00:00:00:01", "g1")], rules, categoryWebsites });
     const { policies } = withWebsites([streaming]);
     expect(policies.map((policy) => [policy.key, policy.kind, policy.name])).toEqual([
-      [plannedRuleKey("streaming", "w-evening", "zone-1"), RuleKind.category, "FamilyFi Streaming TV"],
-      [plannedRuleKey("streaming", "w-evening+websites", "zone-1"), RuleKind.domain, "FamilyFi Streaming TV (websites)"],
+      [plannedRuleKey("streaming", "w-evening", "zone-1", "g1"), RuleKind.category, "FamilyFi Streaming TV"],
+      [plannedRuleKey("streaming", "w-evening+websites", "zone-1", "g1"), RuleKind.domain, "FamilyFi Streaming TV (websites)"],
     ]);
     const [category, websites] = policies.map((policy) => rulePolicyWrite(policy));
     expect(websites!.destination.trafficFilter).toEqual({ type: "DOMAIN", domainFilter: { type: "DOMAINS", domains: ["peacocktv.com"] } });
@@ -285,13 +294,14 @@ describe("rulePolicyWrite", () => {
     expect(write.schedule).toBeUndefined();
   });
 
-  it("keeps Block countries' policy disabled while paused, and leaves out a group it is allowed for", () => {
+  it("keeps Block countries' policies disabled while paused, and switches off the policy of a group it is allowed for", () => {
     const countries = rule({ id: "countries", name: "Block countries", kind: RuleKind.domain, targetIds: [], groupIds: ["g1", "g2"], countries: ["KP"] });
     const devices = [device("02:00:00:00:00:01", "g1"), device("02:00:00:00:00:02", "g2")];
-    const [paused] = plan([{ ...countries, paused: true }], [group("g1"), group("g2")], devices).policies;
-    expect([paused!.enabled, paused!.macAddresses]).toEqual([false, ["02:00:00:00:00:01", "02:00:00:00:00:02"]]);
-    const [allowed] = plan([{ ...countries, liftedGroupIds: ["g2"] }], [group("g1"), group("g2")], devices).policies;
+    const paused = plan([{ ...countries, paused: true }], [group("g1"), group("g2")], devices).policies;
+    expect(paused.map((policy) => [policy.enabled, policy.macAddresses])).toEqual([[false, ["02:00:00:00:00:01"]], [false, ["02:00:00:00:00:02"]]]);
+    const [allowed, lifted] = plan([{ ...countries, liftedGroupIds: ["g2"] }], [group("g1"), group("g2")], devices).policies;
     expect([allowed!.enabled, allowed!.macAddresses]).toEqual([true, ["02:00:00:00:00:01"]]);
+    expect([lifted!.enabled, lifted!.macAddresses]).toEqual([false, ["02:00:00:00:00:02"]]);
     expect(rulePolicyWrite(allowed!).destination.trafficFilter).toEqual({ type: "REGION", regionFilter: { regions: ["KP"] } });
   });
 });

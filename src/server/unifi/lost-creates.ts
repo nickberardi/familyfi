@@ -1,7 +1,7 @@
 import { PolicyOperationIntent, Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import type { OwnershipScope } from "./policy-ownership";
-import type { FirewallPolicy, FirewallPolicyWrite } from "./types";
+import type { ContentPolicy, FirewallPolicy, FirewallPolicyWrite } from "./types";
 
 /**
  * Whether `actual` holds everything `expected` sent. The gateway answers with its own key order,
@@ -45,11 +45,15 @@ export function reclaims(policy: FirewallPolicy, write: FirewallPolicyWrite): bo
  * one. Never by name alone: the evidence is our own creation record plus the whole payload. A
  * create still unmatched and older than `abandonBefore` made nothing, and is marked failed. Returns
  * the policies matched, which a pass about to create the same write records instead.
+ *
+ * A content-filter create (the UniFi plugin's, `objectKind: content`) is matched the same way
+ * against `options.contentPolicies`; without that list it is left as it is, never abandoned unseen.
+ * Content policies matched are added to `options.adoptedContent`.
  */
 export async function settleLostCreates(
   scope: OwnershipScope & { siteId: string },
   gatewayPolicies: FirewallPolicy[],
-  options: { abandonBefore: Date },
+  options: { abandonBefore: Date; contentPolicies?: ContentPolicy[]; adoptedContent?: ContentPolicy[] },
 ): Promise<FirewallPolicy[]> {
   const where = { connectionIdentity: scope.connectionIdentity, siteId: scope.siteId };
   const pending = await prisma().policyOperation.findMany({
@@ -69,19 +73,35 @@ export async function settleLostCreates(
   const unclaimed = gatewayPolicies.filter((policy) => !claimed.has(policy.id));
   const matched: FirewallPolicy[] = [];
   for (const operation of pending) {
+    if (operation.objectKind === "content") {
+      if (!options.contentPolicies) continue;
+      const found = operation.payload
+        ? options.contentPolicies.find((policy) => !claimed.has(policy._id) && carriesWrite(policy, operation.payload))
+        : undefined;
+      if (found) {
+        claimed.add(found._id);
+        options.adoptedContent?.push(found);
+      }
+      await settle(operation, found?._id, options.abandonBefore);
+      continue;
+    }
     const match = operation.payload
       ? unclaimed.find((policy) => !claimed.has(policy.id) && carriesWrite(policy, operation.payload))
       : undefined;
     if (match) {
       claimed.add(match.id);
       matched.push(match);
-      await prisma().policyOperation.update({
-        where: { id: operation.id },
-        data: { status: "applied", unifiPolicyId: match.id, payload: Prisma.DbNull },
-      });
-    } else if (operation.createdAt < options.abandonBefore) {
-      await prisma().policyOperation.update({ where: { id: operation.id }, data: { status: "failed", payload: Prisma.DbNull } });
     }
+    await settle(operation, match?.id, options.abandonBefore);
   }
   return matched;
+}
+
+/** Records what a pending create made, or, once it is older than `abandonBefore` with nothing found, that it made nothing. */
+async function settle(operation: { id: string; createdAt: Date }, objectId: string | undefined, abandonBefore: Date) {
+  if (objectId) {
+    await prisma().policyOperation.update({ where: { id: operation.id }, data: { status: "applied", unifiPolicyId: objectId, payload: Prisma.DbNull } });
+  } else if (operation.createdAt < abandonBefore) {
+    await prisma().policyOperation.update({ where: { id: operation.id }, data: { status: "failed", payload: Prisma.DbNull } });
+  }
 }

@@ -1655,6 +1655,18 @@
         "unifi",
         "schedules"
       ]
+    },
+    "tests/unit/filter-unifi-plugin.test.ts": {
+      "categories": [
+        "unifi",
+        "sync"
+      ]
+    },
+    "tests/integration/filter-unifi-seam.test.ts": {
+      "categories": [
+        "unifi",
+        "sync"
+      ]
     }
   }
 }

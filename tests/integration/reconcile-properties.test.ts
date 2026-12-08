@@ -362,8 +362,8 @@ async function checkGateway(client: Client, admin: Map<string, string>) {
   for (const id of [...recorded.keys(), ...ruleRecorded.keys()]) expect(byId.has(id), `record ${id} points at no policy`).toBe(true);
   const owners = [...recorded.values()].map((row) => `${row.ownerScope}:${row.groupId}|${row.zoneId}`);
   expect(new Set(owners).size, "one policy per owner and zone").toBe(owners.length);
-  const ruleOwners = [...ruleRecorded.values()].map((row) => `${row.ruleId}:${row.windowKey}|${row.zoneId}`);
-  expect(new Set(ruleOwners).size, "one policy per rule window and zone").toBe(ruleOwners.length);
+  const ruleOwners = [...ruleRecorded.values()].map((row) => `${row.ruleId}:${row.windowKey}|${row.zoneId}|${row.groupKey}`);
+  expect(new Set(ruleOwners).size, "one policy per rule window, zone and group").toBe(ruleOwners.length);
 
   const ours = [...recorded.entries()].map(([id, row]) => ({ row, policy: byId.get(id)! }));
   const ourRules = [...ruleRecorded.entries()].map(([id, row]) => ({ row, policy: byId.get(id)! }));
@@ -387,14 +387,14 @@ async function checkGateway(client: Client, admin: Map<string, string>) {
     }
     // A group has no policy of its own: its pause is a rule, so no group policy holds it.
     expect(holding, `${device.mac} held by a group policy`).toEqual([]);
-    // One policy per window of every rule covering its group, in its zone; a group's
-    // built-in pause rule only while it is enabled. A lift on its link takes it out of that
-    // rule, unless no one is left and the policy is disabled.
+    // One policy per window of every rule covering its group, in its zone, for its group alone; a
+    // group's built-in pause rule only while it is enabled. A lift on its link switches its
+    // group's policy off.
     for (const rule of rules.filter((rule) => rule.groups.some((link) => link.groupId === group.id))) {
       // Lock DNS has one policy for each of its parts instead.
       const keys = rule.id === LOCK_DNS_RULE_ID ? lockDnsParts(rule.blockPrivateRelay) : rule.mode === RuleMode.always ? ["always"] : rule.windows.map((window) => window.id);
       for (const key of keys) {
-        const found = ourRules.filter(({ row }) => row.ruleId === rule.id && row.windowKey === key && row.zoneId === device.zoneId);
+        const found = ourRules.filter(({ row }) => row.ruleId === rule.id && row.windowKey === key && row.zoneId === device.zoneId && row.groupKey === group.id);
         if (rule.systemGroupId && !rule.enabled) {
           expect(found, `${rule.name} is off, so it has no policy`).toEqual([]);
           continue;
