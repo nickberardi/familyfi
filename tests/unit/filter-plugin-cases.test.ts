@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CORE_CASES } from "@/server/filters/conformance/core-cases";
-import { createMockPluginFixture } from "@/server/filters/conformance/mock-plugin";
+import { createMockPluginFixture } from "@/server/filters/plugins/mock/plugin";
 import { PLUGIN_CASES, runPluginCase } from "@/server/filters/conformance/plugin-cases";
 import { CONTENT_FILTER_GAP_MS, createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
 import type { ContentPolicyWrite } from "@/server/unifi/types";
