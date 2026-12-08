@@ -189,11 +189,3 @@ Cloud agents boot with Node 26.12.0 and pnpm 10.15.1 on `/usr/local/bin`. The im
 `make lint`, `make typecheck`, and `make test-unit` do not need the dev server. Integration and browser tests start their own PostgreSQL containers and need the Docker daemon from the start script. `make test-api-breaking` and `make test-api-floors` download the pinned oasdiff release once (`scripts/ci/oasdiff.sh`).
 
 The native app in familyfi-mobile needs macOS. Do not run this repository's `make` targets from that checkout.
-
-<!-- BEGIN:nextjs-agent-upgrade -->
-
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->

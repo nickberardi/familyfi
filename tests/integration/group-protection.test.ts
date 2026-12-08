@@ -80,8 +80,8 @@ describe("group protection", () => {
     const [event] = await prisma().alertEvent.findMany({ where: { kind: "sync.down" } });
     expect(event?.detail).toEqual({ r: "not_authorised", g: ["Sam"] });
     expect(alertText("sync.down", event!.detail as Record<string, unknown>)).toEqual({
-      title: "Your gateway refused FamilyFi",
-      body: "FamilyFi can't check or change filtering for Sam. Sign in again in Settings.",
+      title: "Gateway key refused",
+      body: "FamilyFi can't change filtering for Sam until you paste a new API key in Settings › Gateway.",
     });
   });
 
