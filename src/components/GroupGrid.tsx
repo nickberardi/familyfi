@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { request } from "@/lib/api";
 import { readCatalogNames, loadUpstreamCategories, type CatalogNames } from "@/lib/category-marks";
 import { newGroupCopy } from "@/lib/group-form";
+import { limitedGroupIds } from "@/lib/group-actions";
 import { groupPageSummary, groupPageTitle } from "@/lib/group-page";
 import { householdTimezone } from "@/lib/household-state";
 import type { GroupSheetTarget } from "@/lib/group-pause-sheet";
@@ -76,7 +77,7 @@ export function GroupGrid({ kind, demo = false }: { kind: "family" | "things"; d
   const rows = groups.filter((group) => group.kind === kind);
   const timezone = householdTimezone(household);
   const title = groupPageTitle(kind);
-  const sub = groupPageSummary(kind, groups);
+  const sub = groupPageSummary(kind, groups, limitedGroupIds(groups, rules, timezone, new Date()));
 
   return (
     <>

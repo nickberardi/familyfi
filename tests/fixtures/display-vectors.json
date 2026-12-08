@@ -14164,7 +14164,7 @@
         "now": "2026-10-15T20:30:00.000Z"
       },
       "expected": {
-        "badge": "online",
+        "badge": "limited",
         "detail": "TV video evenings blocked until 6:00 PM",
         "change": "none"
       }
@@ -15695,7 +15695,7 @@
         "now": "2026-10-15T20:30:00.000Z"
       },
       "expected": {
-        "badge": "online",
+        "badge": "limited",
         "detail": "No social and TV video evenings blocked until 7:00 PM",
         "change": "none"
       }
@@ -16473,6 +16473,18 @@
         "label": "Unblocked",
         "ink": "var(--ff-status-online-ink)",
         "fill": "var(--ff-status-online-fill)"
+      }
+    },
+    {
+      "fn": "groupBadge",
+      "name": "limited",
+      "input": {
+        "badge": "limited"
+      },
+      "expected": {
+        "label": "Limited",
+        "ink": "var(--ff-status-limited-ink)",
+        "fill": "var(--ff-status-limited-fill)"
       }
     },
     {
@@ -25055,7 +25067,7 @@
         "now": "2026-10-15T20:30:00.000Z"
       },
       "expected": {
-        "badge": "online",
+        "badge": "limited",
         "detail": "TV video evenings blocked until 6:00 PM",
         "change": "none"
       }
