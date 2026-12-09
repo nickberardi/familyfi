@@ -61,6 +61,9 @@ describe("a child's day", () => {
     expect(tellDay({ windows: [BEDTIME], askAhead: 10 }, 21 * 60 - 8, PHONE_VOICE).items[0]!.ask).toBeDefined();
     expect(tellDay({ windows: [BEDTIME], askAhead: 0 }, 21 * 60 - 1, PHONE_VOICE).items[0]!.ask).toBeUndefined();
     expect(waiting.items[0]!.status?.text).toBe("You asked for 30 more minutes at 8:56 PM. Waiting for an answer.");
+    // An ask for one item of a filter rule names it (familyfi #598).
+    const item = tellDay({ windows: [BEDTIME], ask: { state: "waiting", at: 21 * 60 - 4, minutes: 30, item: "Roblox" } }, 21 * 60 - 3, PHONE_VOICE);
+    expect(item.items[0]!.status?.text).toBe("You asked for 30 more minutes of Roblox at 8:56 PM. Waiting for an answer.");
   });
 
   it("asks to unpause during a pause, for a length", () => {
