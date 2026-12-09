@@ -110,6 +110,12 @@ export type HealthFinding = {
   severity: "info" | "warning" | "critical";
   text: string;
   fix?: string;
+  /** What a finding is about, so the same finding updates in place; `code` when omitted. */
+  key?: string;
+  /** A fingerprint of what was seen, so a dismissal holds only while it is about the same thing. */
+  subject?: string;
+  /** The structured facts behind `text`, for clients that word findings themselves. */
+  details?: Record<string, unknown>;
 };
 
 export interface HealthProvider {

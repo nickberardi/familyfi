@@ -5,27 +5,22 @@ import {
   checkupMessage,
   dismissalHolds,
   dismissedSubjects,
-  gatewayDriftFindings,
   knownCheck,
   openProblemCount,
   runChecks,
   updateFindings,
   type CheckupCheck,
   type CheckupDetails,
-  type CheckupDrift,
-  type CheckupDriftChange,
   type CheckupResult,
   type CheckupInputs,
   type CheckupState,
   type CheckupWifi,
 } from "@/lib/checkup";
-import { QUARANTINE_RULE_ID } from "@/lib/rules";
 import { consoleHouseArea } from "@/lib/house-area";
 import { prisma } from "./db";
-import { appPolicyRecords, quarantineFilter, rulePolicyRecords } from "./plugins/unifi/records";
+import { checkupResult, readDrift, unifiHealth, updateHealthFindings } from "./plugins/unifi/health";
 import { recordCheckupFindings, type AppearedFinding } from "./alerts/producers";
 import { ApiError } from "./http";
-import type { GatewayDriftChange } from "./unifi/drift";
 import { normalizeMac } from "./mac";
 import type { UnifiClient } from "./unifi/client";
 import { checkupPolicy, recordedPurposes, unrecordedPolicies } from "./leftover-policies";
@@ -290,51 +285,13 @@ async function readFamilyfiCoverage(
   };
 }
 
-/** How long a changed-in-UniFi note stays after sync last found the change. */
-export const DRIFT_NOTE_MS = 7 * 24 * 60 * 60_000;
-
-/** FamilyFi's policies someone changed in the UniFi console lately, as sync recorded them. */
-async function readDrift(now = new Date()): Promise<CheckupDrift[]> {
-  const where = { driftSeenAt: { gte: new Date(now.getTime() - DRIFT_NOTE_MS) } };
-  const [appPolicies, rulePolicies] = await Promise.all([
-    // Quarantine's policies are the only ones FamilyFi plans as app policies.
-    appPolicyRecords(undefined, { ...where, ...quarantineFilter() }),
-    rulePolicyRecords(undefined, where).then(async (rows) => {
-      const rules = await prisma().rule.findMany({
-        where: { id: { in: rows.map((row) => row.ruleId) } },
-        select: { id: true, name: true, systemGroup: { select: { id: true, name: true, kind: true } } },
-      });
-      const byId = new Map(rules.map((rule) => [rule.id, rule]));
-      return rows.flatMap((row) => (byId.has(row.ruleId) ? [{ ...row, rule: byId.get(row.ruleId)! }] : []));
-    }),
-  ]);
-  if (!appPolicies.length && !rulePolicies.length) return [];
-  const names = new Map((await prisma().device.findMany({ select: { mac: true, hostname: true, name: true } })).map((device) => [normalizeMac(device.mac), device.name?.trim() || device.hostname?.trim() || device.mac]));
-  const named = (macs: string[]) => macs.map((mac) => names.get(normalizeMac(mac)) ?? mac).sort((a, b) => a.localeCompare(b));
-  const drift = (row: { gatewayDrift: Prisma.JsonValue; driftSeenAt: Date | null; lastError: string | null }) => ({
-    changes: (row.gatewayDrift as GatewayDriftChange[]).map((change): CheckupDriftChange =>
-      change.field === "devices" ? { field: "devices", familyfi: named(change.familyfi), gateway: named(change.gateway) } : change,
-    ),
-    seenAt: row.driftSeenAt!.toISOString(),
-    putBack: row.lastError === null,
-  });
-  return [
-    ...appPolicies.map((row) => ({ rule: { id: QUARANTINE_RULE_ID, name: "Quarantine" }, ...drift(row) })),
-    ...rulePolicies.map((row) => ({
-      rule: { id: row.rule.id, name: row.rule.name },
-      ...(row.rule.systemGroup ? { group: row.rule.systemGroup } : {}),
-      ...drift(row),
-    })),
-  ];
-}
-
 /**
  * After a sync pass, between full checkups: the changed-in-UniFi notes as the pass left them, so one
  * shows, or says FamilyFi put it back, without waiting for the next checkup. Never fails the pass.
  */
 export async function recordDriftFindings(now = new Date()): Promise<void> {
   try {
-    const findings = gatewayDriftFindings(await readDrift(now));
+    const findings = (await unifiHealth.driftFindings(now)).map(checkupResult);
     const appeared = await prisma().$transaction(async (tx) => {
       const stored = await storedFindings(tx, { check: "gateway_drift" });
       const appeared = await upsertFindings(tx, findings, stored, now);
@@ -358,7 +315,8 @@ export async function recordDriftFindings(now = new Date()): Promise<void> {
 export async function recordUpdateFinding(update: UpdateCheck = getUpdateCheckSnapshot(), now = new Date()): Promise<void> {
   // Inside the Home Assistant app, Home Assistant offers each release once the app's own version
   // moves, which is after GitHub has it: a problem here would name an update nobody can install yet.
-  const findings = process.env.FAMILYFI_HOME_ASSISTANT_APP === "1" ? [] : updateFindings(update);
+  const health = process.env.FAMILYFI_HOME_ASSISTANT_APP === "1" ? [] : updateHealthFindings(update);
+  const findings = health && health.map(checkupResult);
   const stored = await prisma().checkupFinding.findUnique({ where: { key: "update_available" }, select: { ...STORED_SELECT, details: true } });
   if (!findings) {
     if (stored && (stored.details as CheckupDetails).currentVersion !== update.currentVersion) {

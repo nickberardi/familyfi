@@ -1567,6 +1567,12 @@
         "unifi"
       ]
     },
+    "tests/unit/health-unifi.test.ts": {
+      "categories": [
+        "sync",
+        "unifi"
+      ]
+    },
     "tests/unit/countries.test.ts": {
       "categories": [
         "rules"
