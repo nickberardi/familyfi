@@ -21,6 +21,10 @@ import type { FirewallPolicy } from "@/server/unifi/types";
 import { INTERNAL_ZONE, SITE_ID, configureConnectedHousehold, resetDatabase } from "../helpers/db";
 import { authFromLogin, request } from "../helpers/http";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
+import { expectStoresInStep } from "../helpers/ownership";
+
+// Dual write (issue 620, PR3): every write to the old ownership tables reaches the neutral store too.
+afterEach(expectStoresInStep);
 
 const EXTERNAL_ZONE = "33333333-3333-4333-8333-333333333399";
 

@@ -4,72 +4,13 @@ import { prisma } from "@/server/db";
 import { databaseStore } from "@/server/filters/apply";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { connectionIdentity } from "@/server/unifi/connection";
-import { plannedKey } from "@/server/unifi/plan";
-import { plannedRuleKey } from "@/server/unifi/plan-rules";
-import { providerStore, unifiScope } from "@/server/plugins/ownership";
+import { providerStore } from "@/server/plugins/ownership";
 import { INTERNAL_ZONE, SITE_ID, configureConnectedHousehold, createFamilyGroup, resetDatabase } from "../helpers/db";
+import { expectStoresInStep } from "../helpers/ownership";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
-
-const UNIFI = "familyfi.unifi";
 
 async function identity(): Promise<string> {
   return connectionIdentity(await prisma().household.findUniqueOrThrow({ where: { id: "default" } }));
-}
-
-/** What the old tables say FamilyFi owns, in the new tables' terms. */
-async function expectedObjects() {
-  const [rules, apps, plugin] = await Promise.all([prisma().rulePolicy.findMany(), prisma().appPolicy.findMany(), prisma().filterPluginObject.findMany()]);
-  return [
-    ...rules.map((row) => ({
-      providerId: UNIFI,
-      scope: unifiScope(row.connectionIdentity, row.siteId),
-      key: plannedRuleKey(row.ruleId, row.windowKey, row.zoneId, row.groupKey),
-      objectId: row.unifiPolicyId,
-      objectType: row.objectKind as string,
-      desiredFingerprint: row.desiredFingerprint,
-      desiredRevision: row.desiredRevision,
-      observedEnabled: row.observedEnabled,
-      lastError: row.lastError,
-    })),
-    ...apps.map((row) => ({
-      providerId: UNIFI,
-      scope: unifiScope(row.connectionIdentity, row.siteId),
-      key: row.ownerScope === PolicyOwnerScope.group && !row.groupId ? `orphan:${row.id}` : plannedKey(row.ownerScope, row.groupId, row.zoneId),
-      objectId: row.unifiPolicyId,
-      objectType: "firewall",
-      desiredFingerprint: row.desiredFingerprint,
-      desiredRevision: row.desiredRevision,
-      observedEnabled: row.observedEnabled,
-      lastError: row.lastError,
-    })),
-    ...plugin.map((row) => ({
-      providerId: row.pluginId,
-      scope: "",
-      key: row.key,
-      objectId: row.objectId,
-      objectType: "object",
-      desiredFingerprint: row.fingerprint,
-      desiredRevision: 0,
-      observedEnabled: null,
-      lastError: null,
-    })),
-  ].sort((a, b) => `${a.providerId}${a.scope}${a.key}`.localeCompare(`${b.providerId}${b.scope}${b.key}`));
-}
-
-async function actualObjects() {
-  const rows = await prisma().providerObject.findMany({
-    select: { providerId: true, scope: true, key: true, objectId: true, objectType: true, desiredFingerprint: true, desiredRevision: true, observedEnabled: true, lastError: true },
-  });
-  return rows.sort((a, b) => `${a.providerId}${a.scope}${a.key}`.localeCompare(`${b.providerId}${b.scope}${b.key}`));
-}
-
-async function expectStoresInStep() {
-  expect(await actualObjects()).toEqual(await expectedObjects());
-  const operations = await prisma().policyOperation.findMany({ orderBy: { id: "asc" } });
-  const mirrored = await prisma().providerOperation.findMany({ orderBy: { id: "asc" } });
-  expect(mirrored.map((row) => [row.id, row.providerId, row.scope, row.intent, row.objectType, row.objectId, row.status])).toEqual(
-    operations.map((row) => [row.id, UNIFI, unifiScope(row.connectionIdentity, row.siteId), row.intent, row.objectKind, row.unifiPolicyId, row.status]),
-  );
 }
 
 async function seedEveryKind() {
@@ -143,6 +84,20 @@ describe("neutral ownership store (issue 618, issue 606 part A)", () => {
     await prisma().policyOperation.deleteMany({ where: { id: lost.id } });
     await expectStoresInStep();
     expect(await prisma().providerObject.count({ where: { objectId: { startsWith: "rule-" } } })).toBe(0);
+  });
+
+  it("records a second AppPolicy row with a taken key as a duplicate instead of failing the write", async () => {
+    const scope = await identity();
+    const group = await prisma().group.create({ data: { kind: GroupKind.things, name: "Toys" } });
+    const row = { connectionIdentity: scope, siteId: SITE_ID, zoneId: INTERNAL_ZONE, desiredRevision: 1, ownerScope: PolicyOwnerScope.group, groupId: group.id, ipVersion: "dual" as const, desiredFingerprint: "g" };
+    await prisma().appPolicy.create({ data: { ...row, unifiPolicyId: "app-1" } });
+    const second = await prisma().appPolicy.create({ data: { ...row, unifiPolicyId: "app-2", createdAt: new Date(Date.now() + 1000) } });
+    expect(await prisma().providerObject.findUniqueOrThrow({ where: { id: second.id } })).toMatchObject({ key: `duplicate:${second.id}` });
+    await expectStoresInStep();
+    // And so does the fill on a database that already held both.
+    await prisma().providerObject.deleteMany();
+    await prisma().$executeRawUnsafe(`SELECT "familyfi_fill_provider_ownership"()`);
+    expect(await prisma().providerObject.count()).toBe(2);
   });
 
   it("leaves old and new stores identical after sync passes", async () => {
