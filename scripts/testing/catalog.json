@@ -1816,6 +1816,12 @@
         "unifi"
       ]
     },
+    "tests/unit/reconcile-import-fence.test.ts": {
+      "categories": [
+        "repository",
+        "sync"
+      ]
+    },
     "tests/unit/provider-settings-fence.test.ts": {
       "categories": [
         "repository",

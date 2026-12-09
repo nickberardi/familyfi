@@ -6,33 +6,47 @@ import { recordQuietMePhones } from "./alerts/producers";
 import { closeLapsedAsks } from "./asks";
 import { randomToken, sha256 } from "./crypto";
 import { prisma } from "./db";
-import { env, familyfiMode, unifiMockEnabled } from "./env";
-import { normalizeMac } from "./mac";
-import { macRegistrants } from "./mac-vendor";
-import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
-import { contentFilteringSettings } from "./plugins/settings";
-import { carriesWrite, reclaims, settleLostCreates } from "./plugins/lost-creates";
-import { gatewayDrift } from "./unifi/drift";
-import { UnifiHttpError } from "./unifi/errors";
-import { UnifiDiscovery } from "./plugins/unifi/discovery";
+import { env, familyfiMode } from "./env";
 import {
+  appPolicyRecords,
+  connectionIdentity,
+  countOperations,
+  countRecords,
   expireDeleteConfirmations,
+  gatewayDrift,
+  goneOnGateway,
   internetWrite,
   lockDnsExemptionsOf,
   lockDnsOpenDns,
   mapClientsToZones,
+  mockGateway,
+  operationRecords,
   planPolicies,
   plannedKey,
   plannedRuleKey,
   policyFingerprint,
+  policyNamesMac,
+  readGatewayTier,
+  recordedObjectIds,
+  refusedByGateway,
+  rulePolicyRecords,
   selectExternalZone,
+  shadowDifference,
+  syncClient,
+  syncErrorText,
   toPolicyUpdate,
+  UnifiDiscovery,
   UnifiNetworkBlocking,
-  withPolicyOwnership,
-} from "./plugins/unifi/network-blocking";
-import { shadowDifference, type EntryTopology } from "./plugins/unifi/plan-entries";
-import { appPolicyRecords, countOperations, countRecords, operationRecords, recordedObjectIds, rulePolicyRecords } from "./plugins/unifi/records";
-import { readGatewayTier } from "./unifi/content-filter-tier";
+  type ContentPolicy,
+  type EntryTopology,
+  type FirewallPolicy,
+  type FirewallPolicyWrite,
+  type UnifiClient,
+} from "./plugins/registry";
+import { normalizeMac } from "./mac";
+import { macRegistrants } from "./mac-vendor";
+import { contentFilteringSettings } from "./plugins/settings";
+import { carriesWrite, reclaims, settleLostCreates } from "./plugins/lost-creates";
 import { recordQuarantineObservation } from "./quarantine";
 import { checkupAfterSync, recordDriftFindings, recordUpdateFinding } from "./checkup";
 import { recordNewDevices, recordSyncOutcome } from "./alerts/producers";
@@ -40,8 +54,6 @@ import { protectionLost, recordProtection } from "./protection";
 import type { HostedPlugin } from "./filters/adapters";
 import { applyPluginEntries, databaseStore } from "./filters/apply";
 import { openPlugin, usesUnifi } from "./filters/registry";
-import { getSharedDevMockClient } from "./unifi/dev-mock";
-import { MockUnifiClient } from "./unifi/mock";
 import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { quarantineOn, ruleStateInput } from "./entries/state";
 import { queueWrites, BATCH_MS } from "./filters/queue";
@@ -51,12 +63,9 @@ import { edgeSchedule, normalised, serviceReason, translateEntries } from "./fil
 import { ruleParts, WORKAROUNDS_PICK } from "@/lib/filter-rules";
 import { databaseOwnership, memoryOwnership, ruleContentEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
 import { lockDnsHandedOver, withProtectionsGroups, workaroundsCoverage } from "./protections";
-import type { UnifiClient } from "./unifi/client";
-import type { ContentPolicy, FirewallPolicy, FirewallPolicyWrite } from "./unifi/types";
 import { unrefTimer } from "./unref-timer";
 import { currentHouseholdId } from "./household-context";
-import { familyfiMac, findFamilyfiComputer, policyNamesMac } from "./familyfi-computer";
-import { syncErrorText } from "./unifi/explain";
+import { familyfiMac, findFamilyfiComputer } from "./familyfi-computer";
 import type { CompileInput } from "./entries/compile";
 
 const INTERVAL_MS = 30_000;
@@ -80,7 +89,6 @@ const LOST_CREATE_GRACE_MS = 10 * 60 * 1000;
 const queue: { queued: boolean; pumping: boolean } = ((globalThis as { familyfiReconcileQueue?: { queued: boolean; pumping: boolean } })
   .familyfiReconcileQueue ??= { queued: false, pumping: false });
 let autoReconcile = true;
-let testClient: UnifiClient | undefined;
 let registrantWarning = false;
 
 /** The IEEE registrant for this pass, or the last recorded one when the registry cannot be read. */
@@ -94,20 +102,7 @@ function recordedManufacturer(mac: string, previous: string | null): string | nu
   }
 }
 
-export function setReconcileClientForTests(client?: UnifiClient) {
-  testClient = client;
-}
-
-/** The client a sync pass uses for this household: the test fixture when one is set, behind the same ownership guard. */
-/** The mock gateway this process runs against, unguarded, for the mock content filter; null with a real gateway. */
-export function mockGateway(): MockUnifiClient | null {
-  const raw = testClient ?? (unifiMockEnabled() ? getSharedDevMockClient() : undefined);
-  return raw instanceof MockUnifiClient ? raw : null;
-}
-
-export async function syncClient(household: Household): Promise<UnifiClient> {
-  return testClient ? withPolicyOwnership(testClient, ownershipScope(household)) : clientForHousehold(household);
-}
+export { mockGateway, setReconcileClientForTests, syncClient } from "./plugins/registry";
 
 let capabilitiesForTests: Partial<Capabilities> | undefined;
 
@@ -1034,7 +1029,7 @@ async function applyDesiredPolicy(
       }
       return;
     } catch (error) {
-      if (!(error instanceof UnifiHttpError) || error.status !== 404) throw error;
+      if (!goneOnGateway(error)) throw error;
     }
   }
 
@@ -1149,7 +1144,7 @@ async function applyDesiredRulePolicy(
       await record(confirmed(await plugin.update(unifiPolicyId, planned)));
       return;
     } catch (error) {
-      if (!(error instanceof UnifiHttpError) || error.status !== 404) throw error;
+      if (!goneOnGateway(error)) throw error;
     }
   }
   // A lost create already made this very object: record it rather than make a second, which
@@ -1202,7 +1197,7 @@ async function createOwnedPolicy(
   } catch (error) {
     // Only a refusal is known to have created nothing. A lost answer, or a 5xx a proxy may have
     // sent after the gateway committed the create, stays pending.
-    if (error instanceof UnifiHttpError && error.status >= 400 && error.status < 500) {
+    if (refusedByGateway(error)) {
       await prisma().policyOperation.update({ where: { id: operation.id }, data: { status: "failed", payload: Prisma.DbNull } });
     }
     throw error;
@@ -1223,7 +1218,7 @@ export function startReconciliation() {
 }
 
 function isNotFound(error: unknown): boolean {
-  return error instanceof UnifiHttpError && error.status === 404;
+  return goneOnGateway(error);
 }
 
 /** A record whose policy is no longer on the gateway: there is nothing left to keep. */
