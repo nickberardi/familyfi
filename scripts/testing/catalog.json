@@ -437,6 +437,12 @@
         "sync"
       ]
     },
+    "tests/unit/compile-entries.test.ts": {
+      "categories": [
+        "rules",
+        "sync"
+      ]
+    },
     "tests/unit/policy-coverage.test.ts": {
       "categories": [
         "sync"
