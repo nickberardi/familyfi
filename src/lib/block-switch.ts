@@ -14,7 +14,7 @@ import type { Group } from "./types";
  * A group's one-tap Block switch outside the app: a Quick Settings tile on Android, a Control Center
  * control on iPhone, Siri's Block and Home Assistant's Blocked switch. It is on exactly while the
  * card's badge reads Blocked: the group is paused, an internet rule blocks it, or its Block button
- * default blocks it (docs/group-states.md 3.2). Blocked means the group is as its Block button sets
+ * default blocks it (docs/group-states.md, "Badge"). Blocked means the group is as its Block button sets
  * it, never only "all internet is off". It has no timed choices: those stay in the app. Native code
  * cannot run this TypeScript, so each platform keeps a copy and replays
  * `tests/fixtures/display-vectors.json`.
