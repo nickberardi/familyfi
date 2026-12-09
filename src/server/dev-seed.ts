@@ -30,6 +30,7 @@ import {
   DEV_MOCK_SITE_ID,
 } from "./unifi/dev-mock";
 import { currentHouseholdId } from "./household-context";
+import { writeUnifiConnection } from "./plugins/settings";
 
 export const DEV_SEED_ADULT_USERNAME = DEV_ADMIN.username;
 
@@ -37,20 +38,18 @@ async function ensureMockUnifiConnection() {
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
   if (household.unifiKeyLastFour) return;
   const secret = encryptSecret(DEV_MOCK_API_KEY);
-  await prisma().household.update({
-    where: { id: currentHouseholdId() },
-    data: {
-      unifiMode: "local",
-      unifiBaseUrl: DEV_MOCK_BASE_URL,
-      unifiConsoleId: null,
-      unifiSiteId: DEV_MOCK_SITE_ID,
-      unifiTlsInsecure: true,
-      unifiManageAllNetworks: true,
-      unifiManagedNetworkIds: [],
-      unifiKeyCiphertext: Uint8Array.from(secret.ciphertext),
-      unifiKeyIv: Uint8Array.from(secret.iv),
-      unifiKeyAuthTag: Uint8Array.from(secret.authTag),
-      unifiKeyLastFour: DEV_MOCK_API_KEY.slice(-4),
+  const connection = {
+    mode: "local",
+    baseUrl: DEV_MOCK_BASE_URL,
+    consoleId: null,
+    siteId: DEV_MOCK_SITE_ID,
+    tlsInsecure: true,
+    manageAllNetworks: true,
+    managedNetworkIds: [],
+    key: { ciphertext: Uint8Array.from(secret.ciphertext), iv: Uint8Array.from(secret.iv), authTag: Uint8Array.from(secret.authTag), lastFour: DEV_MOCK_API_KEY.slice(-4) },
+  };
+  await prisma().$transaction((tx) =>
+    writeUnifiConnection(tx, connection, {
       connectionStatus: "connected",
       connectionError: null,
       // A new household starts with quarantine off; the mock household's is set up, so its
@@ -60,8 +59,8 @@ async function ensureMockUnifiConnection() {
       // verdicts are seeded, and a sweep would replace them with real ones.
       dohUrl: DEV_DOH_URL,
       dohProbeEnabled: false,
-    },
-  });
+    }),
+  );
 }
 
 const NETWORKS: Record<DevNetwork, { networkId: string; zoneId: string }> = {

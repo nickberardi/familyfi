@@ -1784,6 +1784,12 @@
         "sync"
       ]
     },
+    "tests/integration/providers-api.test.ts": {
+      "categories": [
+        "settings",
+        "contracts"
+      ]
+    },
     "tests/integration/content-filtering.test.ts": {
       "categories": [
         "unifi",
