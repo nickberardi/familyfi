@@ -5,7 +5,18 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { api } from "@/lib/api";
 import { errorNotice, type ErrorNotice } from "@/lib/api-client";
-import { CONTENT_FILTERING_COPY as COPY, formValues, hostsLine, type ContentFiltering, type FilterSettingsField, type InspectedPlugin } from "@/lib/content-filtering";
+import {
+  CONTENT_FILTERING_COPY as COPY,
+  formValues,
+  hostsLine,
+  MOCK_PROVIDER_ID,
+  switchMessage,
+  type CapabilityProvider,
+  type ContentFiltering,
+  type FilterSettingsField,
+  type InspectedPlugin,
+  type Providers,
+} from "@/lib/content-filtering";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { Card, Field, TextField, TogglePill } from "@/components/ui/Controls";
@@ -13,6 +24,7 @@ import { Alert } from "@/ui/Alert";
 import { ChoiceList } from "@/ui/ChoiceList";
 import { Disclosure } from "@/ui/Disclosure";
 import { ErrorNote } from "@/ui/ErrorNote";
+import { CannotDo, confirmProviderSwitch, MockProfilePicker, RulesDropped } from "./ProviderCard";
 
 const ROUTE = "/api/v1/settings/content-filtering";
 const UNIFI = "familyfi.unifi";
@@ -48,11 +60,16 @@ function Trust({ reviewed, hosts }: { reviewed: boolean; hosts: readonly string[
   );
 }
 
-/** Settings › Content filtering: the active plugin, its settings form, and switching to another. */
-export function ContentFilteringCard() {
+/**
+ * Settings › Gateway, Content filtering: the active plugin, its settings form, what the setup can't
+ * do, and switching to another, naming the rules a switch removes. Its provider entry comes from
+ * Settings › Providers (`ProviderCards`); in development the mock offers a profile picker.
+ */
+export function ContentFilteringCard({ entry, providers, onChanged }: { entry: CapabilityProvider; providers: Providers; onChanged: () => Promise<void> }) {
   const [data, setData] = useState<ContentFiltering | null>(null);
   const [typed, setTyped] = useState<Record<string, string | boolean>>({});
   const [choice, setChoice] = useState("");
+  const [profile, setProfile] = useState(entry.profile ?? providers.mockProfiles?.[0]?.name ?? "");
   const [source, setSource] = useState("");
   const [inspected, setInspected] = useState<InspectedPlugin | null>(null);
   const [busy, setBusy] = useState<"save" | "switch" | "check" | null>(null);
@@ -78,6 +95,7 @@ export function ContentFilteringCard() {
     try {
       const saved = await api<Saved>(ROUTE, { method: "PUT", body: JSON.stringify(body) });
       show(saved.contentFiltering);
+      if (kind === "switch") await onChanged();
       setInspected(null);
       setSource("");
       if (kind === "save") setNote(COPY.saved);
@@ -95,9 +113,29 @@ export function ContentFilteringCard() {
 
   async function switchTo(body: Record<string, unknown>) {
     if (!data) return;
-    if (!(await askConfirm({ title: COPY.switchTitle, message: data.switchWarning, confirmLabel: COPY.switchLabel, destructive: true }))) return;
+    if (!(await askConfirm({ title: COPY.switchTitle, message: switchMessage(data.switchWarning, entry.rulesDropped), confirmLabel: COPY.switchLabel, destructive: true }))) return;
     await send({ ...body, confirmSwitch: true }, "switch");
   }
+
+  /** A reviewed provider, and the mock's profile with it, through Settings › Providers. */
+  async function switchProvider() {
+    setBusy("switch");
+    setError(null);
+    setNote("");
+    try {
+      const body = { providerId: choice, ...(choice === MOCK_PROVIDER_ID ? { profile } : {}) };
+      if (await confirmProviderSwitch("content_filtering", body, providers.switchWarning, entry)) {
+        show((await api<Saved>(ROUTE)).contentFiltering);
+        await onChanged();
+      }
+    } catch (caught) {
+      setError(errorNotice(caught, COPY.error));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const changed = data ? choice !== data.active.id || (choice === MOCK_PROVIDER_ID && profile !== entry.profile) : false;
 
   async function check() {
     setBusy("check");
@@ -130,6 +168,8 @@ export function ContentFilteringCard() {
             <Trust reviewed={data.active.reviewed} hosts={data.active.hosts} />
           </div>
 
+          <CannotDo entry={entry} />
+
           {fields.length ? (
             <form className="flex flex-col gap-3" onSubmit={(event) => void save(event)}>
               {fields.map((field) => (
@@ -159,8 +199,10 @@ export function ContentFilteringCard() {
               <legend className="text-[14px] font-semibold text-[var(--ff-ink)]">{COPY.changeTitle}</legend>
               <ChoiceList name={COPY.changeTitle} value={choice} segments={data.plugins.map((plugin) => ({ value: plugin.id, label: plugin.name }))} onChange={setChoice} />
               {choice !== data.active.id ? <p className="text-[14px] text-[var(--ff-muted)]">{data.plugins.find((plugin) => plugin.id === choice)?.description}</p> : null}
+              {choice === MOCK_PROVIDER_ID && providers.mockProfiles ? <MockProfilePicker profiles={providers.mockProfiles} value={profile} onChange={setProfile} /> : null}
+              {changed ? <RulesDropped entry={entry} /> : null}
               <div>
-                <button type="button" className={SECONDARY_BUTTON} disabled={busy !== null || choice === data.active.id} onClick={() => void switchTo({ pluginId: choice })}>
+                <button type="button" className={SECONDARY_BUTTON} disabled={busy !== null || !changed} onClick={() => void switchProvider()}>
                   {busy === "switch" && !source ? COPY.switching : COPY.switchLabel}
                 </button>
               </div>
