@@ -22,6 +22,7 @@ import type {
   ServiceStatus,
   SettingsForm,
 } from "./plugin";
+import type { ContentFilteringProvider, NameEntry } from "../plugins/interface";
 
 /** What a plugin says about itself before FamilyFi runs it. */
 export type PluginManifest = {
@@ -102,4 +103,52 @@ export function checkInterfaceVersion(version: unknown): void {
 export function adapt(plugin: RuleFilterPlugin, close?: () => void): HostedPlugin {
   checkInterfaceVersion(plugin.interfaceVersion);
   return ADAPTERS[plugin.interfaceVersion]!(plugin, close);
+}
+
+/**
+ * A version 1 content filter plugin as a version 2 `ContentFilteringProvider` (issue 618). Each name
+ * entry becomes one version 1 entry: a catalog block is a pick, a domain block or allow a site.
+ * What version 1 can't hold (a catalog allow, a household target, a device without a MAC) is
+ * refused by name. Nothing calls this yet; hosted plugins still go through `adapt()`.
+ */
+export function contentFilteringProvider(plugin: RuleFilterPlugin): ContentFilteringProvider {
+  return {
+    plan(entries) {
+      const v1: FilterEntry[] = [];
+      const refused: Refusal[] = [];
+      for (const entry of entries) {
+        const converted = v1Entry(entry);
+        if (typeof converted === "string") refused.push({ entryKey: entry.key, code: "unsupported", text: converted });
+        else v1.push(converted);
+      }
+      const planned = plugin.plan(v1);
+      return { policies: planned.policies, refused: [...refused, ...planned.refused] };
+    },
+    status: () => plugin.status(),
+    observe: (group) => plugin.observe(group),
+    catalog: () => plugin.catalog(),
+    manage: (place) => plugin.manage(place),
+    list: () => plugin.list(),
+    create: (policy) => plugin.create(policy),
+    update: (id, policy) => plugin.update(id, policy),
+    remove: (id, reason) => plugin.remove(id, reason),
+    deregister: (reason) => plugin.deregister(reason),
+    ...(plugin.explain ? { explain: (device: DeviceRef, target: string) => plugin.explain!(device, target) } : {}),
+  };
+}
+
+/** The version 1 entry for `entry`, or why version 1 can't hold it. */
+function v1Entry(entry: NameEntry): FilterEntry | string {
+  const target = entry.target;
+  let group: GroupRef;
+  if (target.kind === "group") group = target.group;
+  else if (target.kind === "network") group = { id: `network:${target.networkId}`, devices: [], networkIds: [target.networkId] };
+  else if (target.kind === "device" && target.device.mac) group = { id: `device:${target.device.id}`, devices: [{ id: target.device.id, mac: target.device.mac }], networkIds: [] };
+  else if (target.kind === "device") return "This filter identifies devices by MAC address only.";
+  else return "This filter can't apply a rule to the whole household.";
+  let what: FilterEntry["what"];
+  if (entry.kind === "catalog" && entry.effect === "block") what = { picks: [entry.value] };
+  else if (entry.kind === "domain") what = { picks: [], sites: entry.effect === "block" ? { deny: [entry.value], allow: [] } : { deny: [], allow: [entry.value] } };
+  else return "This filter can't allow a catalog item.";
+  return { key: entry.key, ruleId: entry.ruleId, group, name: entry.name, what, state: entry.state, schedule: entry.schedule, reason: entry.reason };
 }
