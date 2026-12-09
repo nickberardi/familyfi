@@ -162,9 +162,9 @@ export async function updateContentFiltering(input: ContentFilteringWrite) {
       ...(kept ? [prisma().rule.update({ where: { id: PROTECTIONS_RULE_ID }, data: { picks: kept.picks, sitesDeny: kept.sitesDeny, sitesAllow: kept.sitesAllow, askable: kept.askable } })] : []),
       // No rules carry over (`ruleAfterSwitch`). Leaving UniFi, the next pass removes the policies these rules had.
       prisma().rule.deleteMany({ where: { kind: "filter", id: { not: PROTECTIONS_RULE_ID } } }),
-      prisma().providerObject.deleteMany({ where: { providerId: active.id, scope: "" } }),
       // Records from before the neutral store (issue 618): nothing writes them now, so they go with the plugin.
       prisma().filterPluginObject.deleteMany({ where: { pluginId: active.id } }),
+      prisma().providerObject.deleteMany({ where: { providerId: active.id, scope: "" } }),
       prisma().household.update({
         where: { id: current.id },
         data: {
