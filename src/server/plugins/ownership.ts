@@ -4,7 +4,8 @@
  * triggers (migration `20261212120000_provider_ownership`) copy every write to `RulePolicy`,
  * `AppPolicy`, `FilterPluginObject` and `PolicyOperation` into these tables in the same
  * transaction, and sync still reads the old tables. Nothing in sync calls this module yet: a write
- * here reaches only the new tables, so callers wait for the reads to switch.
+ * here reaches only the new tables, so callers wait for the reads to switch. The PR that moves
+ * writers here must also drop or reverse those triggers, or both would write the same rows.
  */
 
 import { Prisma, type PolicyOperationIntent } from "@prisma/client";
