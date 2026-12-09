@@ -681,7 +681,7 @@ test("asks the recovery admin to sign in as themselves to connect an agent", { t
   await connectAgent(page);
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
   await expect(sheet.getByTestId("agent-recovery-note")).toContainText("Sign in as yourself to connect an agent.");
-  await expect(sheet.getByRole("button", { name: "Show prompt" })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Continue" })).toBeDisabled();
   await shot(page, "agent-recovery");
 });
 
@@ -817,9 +817,12 @@ test("In-home access suggests this address, saves a home network address, and ag
     await expect(page.getByTestId("home-access").getByTestId("home-url")).toHaveText(home);
     await connectAgent(page);
     const sheet = page.getByRole("dialog", { name: "Connect an agent" });
-    await expect(sheet.getByRole("button", { name: "Show prompt" })).toBeEnabled();
+    await sheet.getByRole("button", { name: "Home computer", exact: true }).click();
+    await expect(sheet.getByRole("button", { name: "Continue" })).toBeEnabled();
     await expect(page.getByTestId("agent-home-warning")).toHaveCount(0);
-    await sheet.getByRole("button", { name: "Show prompt" }).click();
+    await sheet.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("dialog", { name: "Connect your home computer" })).toBeVisible();
+    await shot(page, "agent-home-steps");
     await expect(page.getByTestId("agent-prompt")).toContainText(`Read ${home}/agents.md`);
     await expect(page.getByTestId("agent-address")).toContainText(home);
     const code = /pairing code is (\S+)/.exec((await page.getByTestId("agent-prompt").textContent()) ?? "")?.[1] ?? "";
@@ -922,21 +925,26 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.goto("/pair-agent");
   await connectAgent(page);
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
-  // Full access never reaches an assistant's cloud, and the sheet says which choice does.
-  await sheet.getByRole("button", { name: "Show prompt" }).click();
-  await expect(page.getByTestId("agent-mcp")).toContainText("Not for AI assistants");
-  await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
-  await shot(page, "agent-full-access-remote");
-  await page.goto("/pair-agent");
-  await connectAgent(page);
-  await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
-  await expect(sheet.getByText("Works away from home too.")).toBeVisible();
+  const next = page.getByRole("dialog", { name: "Connect your AI assistant" });
+  // An AI assistant opens the sheet, and Full access, which never reaches an assistant's cloud, is offered only at home.
+  await expect(sheet.getByRole("button", { name: "AI assistant", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByRole("button", { name: "Full access", exact: true })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Rules only", exact: true })).toHaveAttribute("aria-pressed", "true");
   await shot(page, "agent-rules-only");
-  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await sheet.getByRole("button", { name: "Home computer", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: "Full access", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await shot(page, "agent-home-computer");
+  await sheet.getByRole("button", { name: "AI assistant", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: "Rules only", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "Continue" }).click();
+  await expect(next).toBeVisible();
   await expect(page.getByTestId("agent-mcp-address")).toContainText(`${published}/api/v1/mcp`);
   await expect(page.getByTestId("agent-assistant-guide")).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/wiki/AI-assistants");
+  // The assistant gets the code alone: the prompt's guide is on the home network, out of its reach.
+  await expect(page.getByTestId("agent-prompt")).toHaveCount(0);
+  await expect(next.getByText("When FamilyFi’s sign-in page opens, paste this code.")).toBeVisible();
   await shot(page, "agent-mcp-address");
-  const code = /pairing code is (\S+)/.exec((await page.getByTestId("agent-prompt").textContent()) ?? "")?.[1] ?? "";
+  const code = (await page.getByTestId("agent-message").textContent()) ?? "";
 
   // The page an assistant opens to sign in, here on the home network: the person pastes the prompt.
   const verifier = randomUUID() + randomUUID();
@@ -951,7 +959,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.getByRole("button", { name: "Connect assistant" }).click();
   await expect(page.getByRole("alert")).toContainText("not a FamilyFi agent pairing code");
   await shot(page, "oauth-refused");
-  await page.getByLabel("Pairing code").fill(`Read ${published}/agents.md and follow it to connect to my FamilyFi. My pairing code is ${code}`);
+  await page.getByLabel("Pairing code").fill(code);
   // The page sends the person back to the assistant, which this test has nowhere to serve.
   const [answer] = await Promise.all([
     page.waitForResponse((response) => response.url().includes("/api/v1/oauth/authorize") && response.request().method() === "POST"),
@@ -970,7 +978,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.goto("/pair-agent");
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
-  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await sheet.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Cloudflare Access");
   await expect(page.getByTestId("agent-mcp")).toContainText("Remote access for AI assistants");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
@@ -980,8 +988,9 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.goto("/pair-agent");
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Read only", exact: true }).click();
-  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await sheet.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("sign in with Cloudflare");
+  await expect(page.getByTestId("agent-message")).toContainText("Connect to FamilyFi with pairing code ");
   await expect(page.getByTestId("agent-mcp-address")).toContainText("https://mcp.example.net/api/v1/mcp");
   await expect(page.getByTestId("agent-assistant-guide")).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access");
   await shot(page, "agent-mcp-access");
@@ -991,8 +1000,8 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.goto("/pair-agent");
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
-  await sheet.getByRole("button", { name: "Show prompt" }).click();
-  await expect(page.getByTestId("agent-mcp")).toContainText("when FamilyFi asks for a pairing code");
+  await sheet.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByTestId("agent-mcp")).toContainText("Add FamilyFi as a custom connector with this address.");
   await expect(page.getByTestId("agent-mcp-address")).toContainText("https://agents.example.net/api/v1/mcp");
   // Off offers no address at all.
   assistant = { ...assistant, mode: "off" };
@@ -1000,7 +1009,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.goto("/pair-agent");
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
-  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await sheet.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("Remote access for AI assistants is off");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
   assistant = { mode: "devices", url: null, teamDomain: null, aud: null, reachedAt: null };
@@ -1011,7 +1020,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.goto("/pair-agent");
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
-  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await sheet.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Tailscale");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
   await shot(page, "agent-mcp-tailscale");
@@ -1021,7 +1030,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.goto("/pair-agent");
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Read only", exact: true }).click();
-  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await sheet.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByTestId("agent-mcp")).toContainText("turn on Remote access in Pair Device");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
 });
@@ -1042,8 +1051,11 @@ test("In-home access warns, and agent codes are still issued, when FamilyFi was 
 
   await connectAgent(page);
   const sheet = page.getByRole("dialog", { name: "Connect an agent" });
+  // The home address matters only to an agent at home.
+  await expect(page.getByTestId("agent-home-warning")).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Home computer", exact: true }).click();
   await expect(page.getByTestId("agent-home-warning")).toBeVisible();
-  await sheet.getByRole("button", { name: "Show prompt" }).click();
+  await sheet.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByTestId("agent-prompt")).toContainText("pairing code is");
   await expect(page.getByTestId("agent-home-warning")).toBeVisible();
 });

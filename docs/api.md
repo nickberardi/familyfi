@@ -552,8 +552,11 @@ for the pair, never the client alone (`isFullApp` in `src/server/device-scope.ts
 
 ### Agents
 
-An administrator connects an AI agent with **Connect an agent** on **Pairing → Pair Agent** (`/pair-agent`): name it, choose a
-scope (**Full access** or **Read only**), and copy the prompt shown. The prompt points the agent at `/agents.md`, a guide served
+An administrator connects an AI agent with **Connect an agent** on **Pairing → Pair Agent** (`/pair-agent`): choose where it runs
+(**AI assistant**, from the internet through the MCP address, or **Home computer**), name it, choose a
+scope (**Full access**, at home only, **Rules only** or **Read only**), and follow the steps shown. An
+AI assistant gets the MCP address and the bare code (behind Cloudflare Access, as a message to send in
+a chat), since `/agents.md` is on the home network. A home computer gets the prompt. The prompt points the agent at `/agents.md`, a guide served
 without a session from [`openapi/agent-guide.md`](../openapi/agent-guide.md) with this server's
 address filled in, and carries an agent pairing code. That code is single-use, expires in fifteen
 minutes, and carries the household's home network address (`/connection/home`), or the address it
