@@ -7,7 +7,7 @@ import { recordQuietMePhones } from "./alerts/producers";
 import { closeLapsedAsks } from "./asks";
 import { randomToken, sha256 } from "./crypto";
 import { prisma } from "./db";
-import { env, unifiMockEnabled } from "./env";
+import { env, familyfiMode, unifiMockEnabled } from "./env";
 import { normalizeMac } from "./mac";
 import { macRegistrants } from "./mac-vendor";
 import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
@@ -46,6 +46,8 @@ import { unrefTimer } from "./unref-timer";
 import { currentHouseholdId } from "./household-context";
 import { familyfiMac, findFamilyfiComputer, policyNamesMac } from "./familyfi-computer";
 import { syncErrorText } from "./unifi/explain";
+import { compileEntries, type CompileInput } from "./entries/compile";
+import { planFirewallFromEntries, planQuarantineFromEntries, type EntryTopology } from "./entries/unifi-plan";
 
 const INTERVAL_MS = 30_000;
 // The lock outlives a stalled process by this much, and a running pass renews it well before then:
@@ -671,6 +673,28 @@ async function tick(owner: string): Promise<boolean> {
     const content = usesUnifi(household) && contentEntries.length ? translateEntries(contentEntries, capabilities, await plugin.catalog(), now).entries : [];
     const rulePlan = plugin.plan([...ruleEntries(unifiRules, reasonOf), ...content]);
     const { retainRuleIds, orphanRuleIds } = rulePlan;
+    // Shadow mode (issue 618): the core compiler's entries, planned as UniFi objects, against this
+    // pass's plan. Logged in dev and test only; nothing is enforced from them yet.
+    if (usesUnifi(household) && ["dev", "test"].includes(familyfiMode())) {
+      shadowCompiledEntries(
+        {
+          rules: savedRules,
+          itemLifts,
+          now,
+          timezone: household.timezone,
+          groups: plugin.options.topology!.groups,
+          devices: plugin.options.topology!.devices,
+          lockDnsExemptions: lockDnsExempt ?? undefined,
+          familyfiMac: familyfiComputer,
+          categoryWebsites: plugin.options.topology!.categoryWebsites,
+          quarantineEnforced: household.quarantineEnforced && !quarantinePaused,
+          reason: reasonOf,
+        },
+        plugin.options.topology!,
+        rulePlan.policies.filter((planned) => planned.firewall).map((planned) => planned.key),
+        desired.map((planned) => planned.key),
+      );
+    }
     // Lock DNS's policies go only once protections' Block workarounds are all on the gateway
     // (create, then delete): until then both rules keep theirs.
     const recorded = new Map(rulePolicies.map((row) => [plannedRuleKey(row.ruleId, row.windowKey, row.zoneId, row.groupKey), row]));
@@ -882,6 +906,24 @@ async function tick(owner: string): Promise<boolean> {
  * or null when the gateway's copy still carries FamilyFi's write. A policy FamilyFi has not yet
  * confirmed, or whose last write failed, differs because of FamilyFi, not the console.
  */
+/**
+ * Shadow mode for the core entry compiler (issue 618, PR2): the keys its entries plan to, against
+ * the keys this pass planned. Any difference is logged, never acted on; a compiler that throws is
+ * logged too, and the pass goes on.
+ */
+function shadowCompiledEntries(input: CompileInput, topology: EntryTopology, firewallKeys: string[], quarantineKeys: string[]) {
+  try {
+    const entries = compileEntries(input);
+    const compiled = [...planFirewallFromEntries(entries, topology).policies.map((policy) => policy.key), ...planQuarantineFromEntries(entries, topology).policies.map((policy) => policy.key)];
+    const today = [...firewallKeys, ...quarantineKeys];
+    const missing = today.filter((key) => !compiled.includes(key));
+    const extra = compiled.filter((key) => !today.includes(key));
+    if (missing.length || extra.length) console.warn("Compiled entries plan differently from this pass (shadow mode):", { missing, extra });
+  } catch (error) {
+    console.warn("The entry compiler failed (shadow mode):", error);
+  }
+}
+
 function consoleDrift(
   existing: { desiredFingerprint: string; observedFingerprint: string | null; lastError: string | null; gatewayDrift: Prisma.JsonValue; driftSeenAt: Date | null },
   copy: FirewallPolicy | undefined,
