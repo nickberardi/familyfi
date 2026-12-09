@@ -45,6 +45,8 @@ export type ChildFilterRow = ChildItemChoices & {
   detail: string;
   /** When the window ends, for "Off for School nights until 9 PM"; absent for an always-on rule. */
   until?: string;
+  /** "You asked for 30 minutes of Gaming at 8:40 PM. Waiting for an answer." while its ask waits. */
+  waiting?: string;
 };
 
 /**
@@ -54,7 +56,7 @@ export type ChildFilterRow = ChildItemChoices & {
  */
 export function childFilterRows(
   rules: Pick<Rule, "id" | "windows">[],
-  me: Pick<GroupDay, "filters">,
+  me: Pick<GroupDay, "filters" | "ask">,
   timezone: string,
   now: Date,
 ): ChildFilterRow[] {
@@ -62,11 +64,16 @@ export function childFilterRows(
     const choices = childItemChoices(me, filter.ruleId);
     if (!choices) return [];
     const off = offSentence(choices.items.map((item) => item.name));
-    if (filter.mode === "always") return [{ ...choices, time: ALL_DAY, title: filter.name, detail: `Always. ${off}` }];
+    const ask = me.ask;
+    const waiting =
+      ask?.state === "waiting" && ask.about === "rule" && ask.ruleId === filter.ruleId
+        ? { waiting: `You asked for ${lengthText((ask.minutes ?? 30) as AskLength)}${ask.item ? ` of ${ask.item}` : ""} at ${formatClock(new Date(ask.at), timezone)}. Waiting for an answer.` }
+        : {};
+    if (filter.mode === "always") return [{ ...choices, time: ALL_DAY, title: filter.name, detail: `Always. ${off}`, ...waiting }];
     const window = rules.find((rule) => rule.id === filter.ruleId)?.windows?.find((candidate) => isWindowActive(candidate, now, timezone));
     if (!window) return [];
     const until = formatHhmm(window.end);
-    return [{ ...choices, time: "Now", title: window.name || filter.name, detail: `${formatHhmm(window.start)} until ${until}. ${off}`, until }];
+    return [{ ...choices, time: "Now", title: window.name || filter.name, detail: `${formatHhmm(window.start)} until ${until}. ${off}`, until, ...waiting }];
   });
 }
 
