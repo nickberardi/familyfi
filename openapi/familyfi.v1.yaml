@@ -5630,6 +5630,16 @@ components:
             unknown as protected. Encrypted DNS, iPhone connectivity assist and devices away from
             home get around the filter whatever this says. Always present for an administrator;
             absent for FamilyFi Me.
+        dnsSteering:
+          type: string
+          x-extensible-enum: [steered, manual, unknown]
+          description: |
+            Only when the household's content filter answers DNS, so it sees a group only when the
+            group's DNS goes to it: steered = FamilyFi's network blocker sends it there; manual = the
+            group's own DoH endpoint (dohOverrideUrl), set by an administrator; unknown = nothing
+            steers it, and protection is then unknown too. Absent for a filter that sees lookups
+            another way (the UniFi gateway's own), and on answers that don't read the setup (group
+            list and group read do). UniFi steers DNS per network only, never per group.
         blockButtonRuleId:
           type: string
           description: |

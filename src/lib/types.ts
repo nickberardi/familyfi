@@ -31,6 +31,11 @@ export type Group = {
    */
   protection?: "observed" | "not_observed" | "unknown";
   /**
+   * How the group's DNS reaches a content filter that answers DNS: FamilyFi steers it, the group's
+   * own DoH (`manual`), or `unknown`. Absent for any other filter.
+   */
+  dnsSteering?: "steered" | "manual" | "unknown";
+  /**
    * The rule the card's Unblock lifts and Block puts back (its Block button default): one of its own
    * category, app or website rules (its Block button default). Absent: all internet.
    */

@@ -69,6 +69,7 @@ export async function groupForChild(group: Group, ownGroupId: string = group.id)
   const { ask, ...shared } = group;
   const rest: Omit<Group, "ask"> = { ...shared };
   delete rest.protection;
+  delete rest.dnsSteering;
   // A child's own family group asked itself. A Things group may be read by a TV signed in for it and
   // by children it is shared with: the TV keeps its own ask, never a child's.
   const own = group.id === ownGroupId && group.kind === "family" ? ask : ask?.from?.groupId === ownGroupId ? ask : await ownAskOn(group.id, ownGroupId);
