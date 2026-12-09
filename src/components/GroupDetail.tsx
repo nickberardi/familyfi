@@ -4,7 +4,11 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GROUP_DETAIL_COPY, GROUP_EDIT_COPY, groupDetailSub } from "@/lib/group-form";
-import { runGroupCardAction, type GroupCardRun } from "@/lib/group-writes";
+import { endGroupItemLift, runGroupCardAction, type GroupCardRun } from "@/lib/group-writes";
+import { request } from "@/lib/api";
+import { groupFilterItems, groupItemLifts, itemName } from "@/lib/item-lifts";
+import { GroupFilterItems, GroupItemLiftRows } from "@/ui/GroupItemLifts";
+import { useItemCatalog } from "@/ui/use-item-names";
 import { groupBadge, groupDetailColor, groupStatusParts } from "@/lib/group-actions";
 import { StatusBadge } from "@/ui/StatusBadge";
 import type { GroupSheetTarget } from "@/lib/group-pause-sheet";
@@ -35,6 +39,7 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
   // The Edit button that opened the sheet, kept from its click: Safari never focuses a clicked button.
   const [editing, setEditing] = useState<HTMLElement | null>(null);
   const { catalogNames, upstreamCategories } = useFilterCatalog();
+  const { names } = useItemCatalog(request, catalogNames);
 
   if (!group) {
     if (loading) return null;
@@ -47,7 +52,8 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
   const windows = internetWindowsForGroup(rules, group.id, now);
   const status = groupStatusParts(group, rules, timezone, now);
   const run = (tap: GroupCardRun) => runGroupCardAction(store.mutate, group, tap, setSheet);
-  const header = groupCardControls(group, rules, timezone, now, run, !busy);
+  const header = groupCardControls(group, rules, timezone, now, run, !busy, names);
+  const lifts = groupItemLifts(group, rules, names, timezone, now, "UniFi Network");
 
   return (
     <>
@@ -93,6 +99,16 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
               variant="details"
               onRun={run}
               enabled={!busy}
+              lifts={
+                lifts.length ? (
+                  <GroupItemLiftRows
+                    groupId={group.id}
+                    lifts={lifts}
+                    enabled={!busy}
+                    onEnd={(lift) => void endGroupItemLift(store.mutate, group, { id: lift.ruleId }, lift.item, itemName(lift.item, names))}
+                  />
+                ) : null
+              }
               footer={
                 <div className="flex flex-col gap-2.5">
                   {internetRulesForGroup(rules, group.id).length === 0 ? <InternetPresets group={group} mutate={store.mutate} disabled={busy} /> : null}
@@ -101,6 +117,12 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
                   </Link>
                 </div>
               }
+            />
+            <GroupFilterItems
+              groupId={group.id}
+              rules={groupFilterItems(group, rules, names, now)}
+              enabled={!busy}
+              onUnblock={(item) => setSheet({ kind: "item", ruleId: item.ruleId, item: item.item })}
             />
           </div>
           <GroupFilterMarks

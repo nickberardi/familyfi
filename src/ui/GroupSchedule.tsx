@@ -36,6 +36,7 @@ export function GroupSchedule({
   onRun,
   enabled = true,
   footer = null,
+  lifts = null,
 }: {
   group: Group;
   rules: Rule[];
@@ -46,6 +47,8 @@ export function GroupSchedule({
   /** False while the view is stale or a write is in flight. */
   enabled?: boolean;
   footer?: ReactNode;
+  /** Items of a filter rule lifted for the group (`GroupItemLiftRows`), after the rows. */
+  lifts?: ReactNode;
 }) {
   const ui = useUI();
   const today = groupScheduleToday(group, rules, timezone, now);
@@ -101,9 +104,15 @@ export function GroupSchedule({
       </Text>
       <DayTimeline bands={today.bands} timezone={timezone} now={now} label={`${group.name}’s schedule today`} legend={false} />
       {rows.length ? (
-        <View role="list">{rows}</View>
+        <View role="list">
+          {rows}
+          {lifts}
+        </View>
       ) : (
-        <Text style={[text, { color: ui.color("ink-2") }]}>{GROUP_SCHEDULE_COPY.none}</Text>
+        <>
+          <Text style={[text, { color: ui.color("ink-2") }]}>{GROUP_SCHEDULE_COPY.none}</Text>
+          {lifts ? <View role="list">{lifts}</View> : null}
+        </>
       )}
       {footer}
     </View>

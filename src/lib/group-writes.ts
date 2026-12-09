@@ -146,6 +146,11 @@ export function answerAsk(
   openSheet: (target: GroupSheetTarget) => void = () => undefined,
   /** The household's, for the notice a yes for the child's length shows. */
   timezone = "UTC",
+  /**
+   * An ask for one item of a filter rule (`askedItem`): its name for the notice, and, when it shares
+   * sites with others the rule blocks, whether to lift them too (`itemOverlapPrompt`).
+   */
+  item?: { name: string; overlaps?: "lift" | "keep" },
 ) {
   const answered = (state: GroupAsk["state"]) => (lists: { groups: Group[]; devices: Device[] }) => ({
     ...lists,
@@ -192,11 +197,15 @@ export function answerAsk(
   const until =
     request.kind === "for" ? new Date(now.getTime() + request.minutes * 60_000).toISOString() : request.kind === "until" ? request.until : undefined;
   return mutate(
-    (send) => send(`/api/v1/groups/${group.id}/rules/${ask.ruleId}/allow`, { method: "POST", body: until === undefined ? { askId: ask.id } : { askId: ask.id, until } }),
+    (send) =>
+      send(`/api/v1/groups/${group.id}/rules/${ask.ruleId}/allow`, {
+        method: "POST",
+        body: { askId: ask.id, ...(until === undefined ? {} : { until }), ...(item?.overlaps ? { overlaps: item.overlaps } : {}) },
+      }),
     {
       groupId: group.id,
       optimistic: answered("yes"),
-      feedback: { notice: `${ruleName ?? "The rule"} is off for ${group.name} ${option.note}.` },
+      feedback: { notice: item ? `${item.name} allowed for ${group.name} ${option.note}.` : `${ruleName ?? "The rule"} is off for ${group.name} ${option.note}.` },
     },
   );
 }
