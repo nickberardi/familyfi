@@ -257,9 +257,10 @@ devices' route does not need to be a Cloudflare one.
 3. On **Pair Agent**, under **Remote access for AI assistants**, choose **Cloudflare Access** and
    enter the assistant address (`https://mcp.example.com`), the team domain and the AUD tag. The
    card shows the MCP address.
-4. In **Connect an agent**, choose **Rules only** or **Read only**. Add the MCP address as a custom
-   connector in the AI assistant, sign in with Cloudflare, then paste the prompt into a chat: the
-   assistant connects with the code once and stays connected.
+4. In **Connect an agent**, choose **AI assistant**, then **Rules only** or **Read only**. Add the MCP
+   address as a custom connector in the AI assistant, sign in with Cloudflare, then send the message
+   the sheet shows ("Connect to FamilyFi with pairing code …") in a chat: the assistant connects with
+   the code once and stays connected.
 
 The remote access port answers that hostname whatever Remote access publishes to devices, and there
 FamilyFi answers the MCP address (`/api/v1/mcp`) only; every other path, its own OAuth pages
