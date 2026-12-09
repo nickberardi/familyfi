@@ -1578,6 +1578,14 @@ paths:
                     type: [array, "null"]
                     items: { $ref: "#/components/schemas/FilterCatalogItem" }
                   filterSchedules: { type: boolean }
+                  limits:
+                    type: array
+                    description: |
+                      Only with `catalog=true`: what the household's setup can and can't enforce
+                      (declared limits), each subject of each capability with a refusal or null. The
+                      rule editor refuses a rule by these before saving, as the server does (422
+                      `rule_unenforceable`). A subject a client does not know is ignored.
+                    items: { $ref: "#/components/schemas/SetupLimit" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -1621,6 +1629,9 @@ paths:
                 properties:
                   rule: { $ref: "#/components/schemas/Rule" }
                   change: { $ref: "#/components/schemas/ChangeSummary" }
+        "422":
+          description: "`rule_unenforceable`: the household's setup can't enforce the rule; `reasons` says why."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -1704,6 +1715,9 @@ paths:
                 properties:
                   rule: { $ref: "#/components/schemas/Rule" }
                   change: { $ref: "#/components/schemas/ChangeSummary" }
+        "422":
+          description: "`rule_unenforceable`: the household's setup can't enforce the rule as changed; `reasons` says why."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -2000,6 +2014,9 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+        "422":
+          description: "`rule_unenforceable`: a built-in rule turned on that the household's setup can't enforce; `reasons` says why."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
   /api/v1/rules/{id}/off:
     post:
       operationId: turnOffRule
@@ -5286,6 +5303,16 @@ components:
           items: { $ref: "#/components/schemas/RuleWindow" }
           description: Only when mode=scheduled
         useGeneratedName: { type: boolean, description: "Name its UniFi policies \"FamilyFi Rule <id>\" instead of after the rule." }
+        enforceable:
+          type: boolean
+          description: |
+            False when the household's setup can't enforce the rule, for example after a provider
+            switch; the rule is kept, never dropped, and Checkup says so (`rule_unenforceable`).
+            Servers before declared limits leave it out.
+        unenforceableReasons:
+          type: array
+          description: Only when `enforceable` is false, why.
+          items: { $ref: "#/components/schemas/LimitRefusal" }
         builtIn:
           type: [string, "null"]
           # The set grows (`protections` from 2.4.0); a client reads an unknown value as a built-in rule it can't edit.
@@ -5941,7 +5968,7 @@ components:
         text: { type: string, description: "The message in short English, for a client without copy for `key`." }
     CheckupCheck:
       type: string
-      x-extensible-enum: [leftover_policies, gateway_drift, sonos_mixed, private_addresses, wifi_multicast, sonos_mdns, casting_mdns, dns_override, smart_home_wifi, unmanaged_networks, update_tag, update_available, familyfi_computer, me_phone_network, home_port]
+      x-extensible-enum: [leftover_policies, gateway_drift, rule_unenforceable, sonos_mixed, private_addresses, wifi_multicast, sonos_mdns, casting_mdns, dns_override, smart_home_wifi, unmanaged_networks, update_tag, update_available, familyfi_computer, me_phone_network, home_port]
       description: |
         One check. New checks are added over time without a breaking change: a client that does not
         know a value shows the finding's `message` and asks to update the app, and ignores the value
@@ -5952,6 +5979,9 @@ components:
         console; sync changes it back on its own, and `details.drift` says what was changed. While
         changing it back fails, `POST /api/v1/sync/retry` tries again. One finding per rule; it goes
         a week after the change was last seen, or when FamilyFi changes the rule itself.
+        rule_unenforceable: a rule the household's setup can no longer enforce, after a provider
+        switch for example. The rule is kept, never dropped; `details.rules` names it and
+        `details.reasons` says why. One finding per rule.
         sonos_mixed: Sonos players both wired and on Wi-Fi. private_addresses: devices using a
         private (randomised) Wi-Fi address. wifi_multicast: the Wi-Fi carrying Sonos has Multicast
         to Unicast or Client Device Isolation on. sonos_mdns, casting_mdns: speakers, or TVs and
@@ -6093,6 +6123,10 @@ components:
                   devices: { type: [integer, "null"], minimum: 0, description: "The devices it names; null when it names a whole network or zone" }
                   scheduled: { type: boolean, description: Whether it applies only on a schedule }
                   copyOf: { type: string, description: "What FamilyFi's own policy of the same name is for (a rule's name, Quarantine or a group's name): this one is an old copy FamilyFi lost track of. Present only then." }
+            reasons:
+              type: array
+              description: For `rule_unenforceable`, why the household's setup can't enforce the rule.
+              items: { $ref: "#/components/schemas/LimitRefusal" }
             drift:
               type: object
               additionalProperties: false
@@ -6213,6 +6247,10 @@ components:
                   properties:
                     name: { type: string }
                 at: { type: [string, "null"], format: date-time }
+            reasons:
+              type: array
+              description: Only on `rule_unenforceable`, every reason the household's setup can't enforce the rule.
+              items: { $ref: "#/components/schemas/LimitRefusal" }
             sites:
               type: array
               description: |
@@ -6226,6 +6264,37 @@ components:
                 properties:
                   id: { type: string }
                   name: { type: string }
+    LimitRefusal:
+      type: object
+      additionalProperties: false
+      required: [code, text]
+      properties:
+        code:
+          type: string
+          x-extensible-enum: [not_in_setup, group_not_supported, network_not_supported, per_group_dns]
+          description: |
+            not_in_setup: no provider in the setup handles what the rule blocks or allows.
+            group_not_supported: the provider can't tell one group's devices from another's; a rule
+            for groups is never widened to the network. network_not_supported: the provider can't
+            hold a rule for a whole network. per_group_dns: DNS can be set per network only.
+        text: { type: string, description: "The reason in a sentence, as the rule editor shows it." }
+    SetupLimit:
+      type: object
+      additionalProperties: false
+      required: [capability, subject, refusal]
+      properties:
+        capability:
+          type: string
+          x-extensible-enum: [network_blocking, content_filtering]
+        subject:
+          type: string
+          x-extensible-enum: ["entry:everything", "entry:address", "entry:country", "entry:port", "entry:catalog:block", "entry:domain:block", "entry:domain:allow", "target:group", "target:network", "dns:group"]
+          description: An entry kind (with its effect for names), a target, or DNS per group.
+        refusal:
+          oneOf:
+            - { type: "null" }
+            - { $ref: "#/components/schemas/LimitRefusal" }
+          description: Null when the setup can do it.
     UpstreamDomain:
       type: object
       additionalProperties: false

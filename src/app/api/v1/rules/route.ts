@@ -4,14 +4,15 @@ import { readBody, withMutation, withSession } from "@/server/guard";
 import { ApiError } from "@/server/http";
 import { createRule, listRules, RuleCreateBody } from "@/server/rules";
 import { filterCatalog } from "@/server/filters/catalog";
+import { currentLimits } from "@/server/plugins/limits";
 
 export async function GET(request: Request) {
   return withSession(request, async (session) => {
     const url = new URL(request.url);
     const groupId = url.searchParams.get("groupId") ?? undefined;
     if (!isGroupDevice(session.device)) {
-      // The rule editor asks for the active filter's catalog beside the rules.
-      if (url.searchParams.get("catalog") === "true") return Response.json({ rules: await listRules(groupId), ...(await filterCatalog()) });
+      // The rule editor asks for the active filter's catalog beside the rules, and what the setup can enforce.
+      if (url.searchParams.get("catalog") === "true") return Response.json({ rules: await listRules(groupId), ...(await filterCatalog()), limits: await currentLimits() });
       return Response.json({ rules: await listRules(groupId) });
     }
     // A child's phone (FamilyFi Me) reads only the rules that cover its own group or a shared Thing.

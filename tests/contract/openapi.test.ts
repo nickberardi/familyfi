@@ -83,6 +83,7 @@ describe("openapi contract", () => {
       "Error.error.link", // only where there is somewhere to go next, such as demo_locked
       "Error.error.overlaps", // only on item_overlaps
       "Error.error.answer", // only on ask_closed
+      "Error.error.reasons", // only on rule_unenforceable
       "FilterPluginSettingsForm.fields.help", // only where the plugin gives a field help text
       "Error.error.sites", // only on a UniFi connection test or save that needs a site chosen
       "UnifiSettings.contentFilterTier", // always sent, but servers released before it leave it out: required would raise x-min-server
@@ -97,6 +98,7 @@ describe("openapi contract", () => {
       "CheckupFinding.details.devices.wired", // only for Sonos wired and on Wi-Fi
       "CheckupFinding.details.networks", // only for a check about networks
       "CheckupFinding.details.rules", // only for a rule covering the computer FamilyFi runs on
+      "CheckupFinding.details.reasons", // only for a rule the setup can't enforce
       "CheckupFinding.details.phone", // only for me_phone_network
       "CheckupFinding.details.phone.group", // only for other_group
       "CheckupFinding.details.networks.clientCount", // only for networks FamilyFi doesn't manage
@@ -156,6 +158,9 @@ describe("openapi contract", () => {
       "Rule.sitesAllow", // only on filter rules
       "GET /api/v1/rules 200.catalog", // only with ?catalog=true
       "GET /api/v1/rules 200.filterSchedules", // only with ?catalog=true
+      "GET /api/v1/rules 200.limits", // only with ?catalog=true
+      "Rule.enforceable", // always sent, but servers before declared limits leave it out: required would raise x-min-server
+      "Rule.unenforceableReasons", // only when enforceable is false
       "FilterCatalogItem.sensitive", // only on adult content
       "FilterCatalogItem.overlaps", // only on items that share websites with others
       "FilterCatalogItem.requires", // only on items that need another

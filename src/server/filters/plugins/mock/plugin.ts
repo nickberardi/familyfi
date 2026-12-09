@@ -56,7 +56,8 @@ const CATALOG: readonly CatalogItem[] = [
 const CATEGORY_KEYS = new Set(CATALOG.filter((item) => item.area !== "websites").map((item) => item.key));
 const DAYS: ContentFilterDay[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
-const CAPABILITIES: Capabilities = {
+/** What the mock filter declares; the declared limits read it without starting the filter. */
+export const MOCK_CAPABILITIES: Capabilities = {
   identity: "device",
   scope: { group: true, network: true },
   policy: { schedule: true, state: true },
@@ -110,7 +111,7 @@ export class MockContentFilterPlugin implements RuleFilterPlugin {
 
   constructor(private readonly options: MockPluginOptions) {
     this.api = options.api ?? options.gateway;
-    this.capabilities = { ...CAPABILITIES, unsupported: options.unsupported ?? [] };
+    this.capabilities = { ...MOCK_CAPABILITIES, unsupported: options.unsupported ?? [] };
   }
 
   /**

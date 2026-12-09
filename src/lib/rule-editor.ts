@@ -4,6 +4,7 @@
  * come back.
  */
 import type { ApiRequest } from "./api-client";
+import { ruleRefusals, type LimitRefusal, type SetupLimit } from "./rule-limits";
 import { categoryPick, meetRequirements,
   unmetRequirements, ruleParts, type FilterCatalogItem } from "./filter-rules";
 import type { HouseholdStore } from "./household-store";
@@ -402,16 +403,37 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null, category
   };
 }
 
-/** What the active content filter offers the editor, from `GET /rules?catalog=true`; null when it can't be read. */
-export type FilterOffer = { catalog: FilterCatalogItem[]; schedules: boolean } | null;
+/**
+ * What the active content filter offers the editor, from `GET /rules?catalog=true`, with what the
+ * household's setup can enforce (`limits`, empty from a server before declared limits); null when it
+ * can't be read.
+ */
+export type FilterOffer = { catalog: FilterCatalogItem[]; schedules: boolean; limits: SetupLimit[] } | null;
 
-export async function loadFilterOffer(request: ApiRequest): Promise<FilterOffer> {
-  try {
-    const answer = await request<{ catalog?: FilterCatalogItem[] | null; filterSchedules?: boolean }>("/api/v1/rules?catalog=true");
-    return answer.catalog ? { catalog: answer.catalog, schedules: answer.filterSchedules ?? true } : null;
-  } catch {
-    return null;
-  }
+/** One read at a time per session, so the editor page and its form share it. */
+const offerReads = new WeakMap<ApiRequest, Promise<FilterOffer>>();
+
+export function loadFilterOffer(request: ApiRequest): Promise<FilterOffer> {
+  const reading = offerReads.get(request);
+  if (reading) return reading;
+  const read = (async (): Promise<FilterOffer> => {
+    try {
+      const answer = await request<{ catalog?: FilterCatalogItem[] | null; filterSchedules?: boolean; limits?: SetupLimit[] }>("/api/v1/rules?catalog=true");
+      return answer.catalog ? { catalog: answer.catalog, schedules: answer.filterSchedules ?? true, limits: answer.limits ?? [] } : null;
+    } catch {
+      return null;
+    } finally {
+      offerReads.delete(request);
+    }
+  })();
+  offerReads.set(request, read);
+  return read;
+}
+
+/** Why the household's setup can't enforce the draft as it stands; the editor shows them and won't save. */
+export function draftRefusals(draft: EditorDraft, saved: Pick<Rule, "builtIn"> | null, offer: FilterOffer | undefined): LimitRefusal[] {
+  if (!offer) return [];
+  return ruleRefusals({ kind: draft.kind, scope: draft.scope, picks: draft.picks, sitesDeny: draft.sitesDeny, sitesAllow: draft.sitesAllow, builtIn: saved?.builtIn ?? null }, offer.limits);
 }
 
 /** The networks FamilyFi manages, which a rule can cover whole. */
@@ -427,6 +449,7 @@ export function ruleEditorBack(returnGroup: string | null, groups: Pick<Group, "
 
 export const RULE_EDITOR_COPY = {
   create: "Create rule",
+  unenforceable: "Your setup can’t enforce this rule",
   save: "Save",
   deleteRule: "Delete rule…",
   unsaved: "Unsaved changes",

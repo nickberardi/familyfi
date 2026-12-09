@@ -11,6 +11,8 @@ export type ApiErrorExtras = {
   overlaps?: { item: string; text: string }[];
   /** The answer another parent gave first (`ask_closed`). */
   answer?: { state: string; by: { name: string } | null; at: string | null };
+  /** Why the household's setup can't enforce the rule (`rule_unenforceable`), each a code and a sentence. */
+  reasons?: { code: string; text: string }[];
 };
 
 export type ApiErrorBody = {
