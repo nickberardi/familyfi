@@ -9,7 +9,7 @@
  * as `{ seed, path }` to replay exactly that case.
  */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { AssignmentState, FamilyRole, GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { lockDnsParts } from "@/lib/policy-names";
@@ -21,6 +21,10 @@ import { toUnifiSchedule } from "@/server/unifi/schedule-map";
 import type { FirewallPolicy } from "@/server/unifi/types";
 import { INTERNAL_NETWORK, IOT_NETWORK, configureConnectedHousehold, resetDatabase } from "../helpers/db";
 import { policyMacs } from "../helpers/unifi-world";
+import { expectStoresInStep } from "../helpers/ownership";
+
+// Dual write (issue 620, PR3): every write to the old ownership tables reaches the neutral store too.
+afterEach(expectStoresInStep);
 
 const MACS = [1, 2, 3, 4, 5].map((n) => `02:00:00:00:01:0${n}`);
 const GROUP_COUNT = 3;
