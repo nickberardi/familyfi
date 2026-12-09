@@ -7,7 +7,7 @@ import { recordQuietMePhones } from "./alerts/producers";
 import { closeLapsedAsks } from "./asks";
 import { randomToken, sha256 } from "./crypto";
 import { prisma } from "./db";
-import { env } from "./env";
+import { env, unifiMockEnabled } from "./env";
 import { normalizeMac } from "./mac";
 import { macRegistrants } from "./mac-vendor";
 import { loadNetworkClientIds, loadNetworkDetails } from "./unifi/networks";
@@ -29,6 +29,8 @@ import { protectionLost, recordProtection } from "./protection";
 import type { HostedPlugin } from "./filters/adapters";
 import { applyPluginEntries, databaseStore } from "./filters/apply";
 import { openPlugin, usesUnifi } from "./filters/registry";
+import { getSharedDevMockClient } from "./unifi/dev-mock";
+import { MockUnifiClient } from "./unifi/mock";
 import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { planPolicies, plannedKey } from "./unifi/plan";
 import { plannedRuleKey } from "./unifi/plan-rules";
@@ -87,6 +89,12 @@ export function setReconcileClientForTests(client?: UnifiClient) {
 }
 
 /** The client a sync pass uses for this household: the test fixture when one is set, behind the same ownership guard. */
+/** The mock gateway this process runs against, unguarded, for the mock content filter; null with a real gateway. */
+export function mockGateway(): MockUnifiClient | null {
+  const raw = testClient ?? (unifiMockEnabled() ? getSharedDevMockClient() : undefined);
+  return raw instanceof MockUnifiClient ? raw : null;
+}
+
 export function syncClient(household: Household): UnifiClient {
   return testClient ? withPolicyOwnership(testClient, ownershipScope(household)) : clientForHousehold(household);
 }
@@ -602,7 +610,7 @@ async function tick(owner: string): Promise<boolean> {
     let filterPluginFailed = false;
     if (!usesUnifi(household)) {
       try {
-        filterPlugin = await openPlugin(household, { client, siteId, timezone: household.timezone });
+        filterPlugin = await openPlugin(household, { client, siteId, timezone: household.timezone, mockGateway: mockGateway() });
       } catch (error) {
         filterPluginFailed = true;
         failed += 1;

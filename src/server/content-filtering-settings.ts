@@ -29,7 +29,7 @@ import {
 import { inspectPlugin } from "./filters/sandbox";
 import { currentHouseholdId } from "./household-context";
 import { ApiError } from "./http";
-import { gatewayHosts, syncClient, withReconcileLock } from "./reconciliation";
+import { gatewayHosts, mockGateway, syncClient, withReconcileLock } from "./reconciliation";
 
 
 export const ContentFilteringBody = z
@@ -143,7 +143,7 @@ export async function updateContentFiltering(input: ContentFilteringWrite) {
     // The old plugin removes what it made before anything else changes; if it can't, nothing does.
     if (!usesUnifi(current)) {
       try {
-        const plugin = await openPlugin(current, { client: syncClient(current), siteId: current.unifiSiteId ?? "", timezone: current.timezone });
+        const plugin = await openPlugin(current, { client: syncClient(current), siteId: current.unifiSiteId ?? "", timezone: current.timezone, mockGateway: mockGateway() });
         try {
           await deregisterPlugin(plugin!, databaseStore(active.id), { code: "deregister", serviceText: "FamilyFi: switched to another content filter", changeId: `switch-${Date.now()}` });
         } finally {

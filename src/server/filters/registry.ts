@@ -14,7 +14,6 @@ import { decryptSecret, encryptSecret } from "../crypto";
 import { unifiMockEnabled } from "../env";
 import type { UnifiClient } from "../unifi/client";
 import { MockUnifiClient } from "../unifi/mock";
-import { unguardedClient } from "../unifi/policy-ownership";
 import { adapt, type HostedPlugin } from "./adapters";
 import index from "./plugins/index.json";
 import { MOCK_PLUGIN_ID, MockContentFilterPlugin } from "./plugins/mock/plugin";
@@ -109,8 +108,12 @@ export function splitValues(form: SettingsForm | undefined, values: PluginValues
   return { settings, secrets };
 }
 
-/** What a plugin other than UniFi runs against: the gateway connection the pass already has. */
-export type OpenDeps = { client: UnifiClient; siteId: string; timezone: string };
+/**
+ * What a plugin other than UniFi runs against. `mockGateway` is the mock gateway itself, from where
+ * the pass set it up (the dev mock or a test), never unwrapped from the guarded client: the mock
+ * filter's objects are on its own record, and the ownership guard has no way around it.
+ */
+export type OpenDeps = { client: UnifiClient; siteId: string; timezone: string; mockGateway?: MockUnifiClient | null };
 
 /**
  * Starts the household's plugin when it isn't UniFi, through the adapter for its interface version.
@@ -123,7 +126,7 @@ export async function openPlugin(household: PluginColumns, deps: OpenDeps): Prom
     return startSandboxedPlugin({ source: household.filterPluginSource, settings: pluginSettings(household), secrets: pluginSecrets(household) });
   }
   if (active.id === MOCK_PLUGIN_ID) {
-    const gateway = unguardedClient(deps.client);
+    const gateway = deps.mockGateway;
     if (!(gateway instanceof MockUnifiClient)) throw new Error("The mock filter runs only against the mock gateway.");
     return adapt(new MockContentFilterPlugin({ gateway, siteId: deps.siteId, timezone: deps.timezone }));
   }
