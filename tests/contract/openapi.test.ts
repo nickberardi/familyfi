@@ -120,6 +120,7 @@ describe("openapi contract", () => {
       "Group.ask", // only when a child's phone asked in the last day
       "Group.status", // only with ?include=status
       "Group.protection", // never to FamilyFi Me; older servers leave it out
+      "Group.dnsSteering", // only for a content filter that answers DNS, and never to FamilyFi Me
       "GroupCardStatus.line", // only when the badge does not say it all
       "GroupCardStatus.unblock", // only while the card's button is Unblock
       "GroupCardStatus.unblock.ruleId", // only when Unblock pauses the group's Block button rule

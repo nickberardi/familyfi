@@ -14,6 +14,7 @@ import { MOCK_CAPABILITIES, MOCK_PLUGIN_ID } from "../filters/plugins/mock/plugi
 import { UNIFI_CAPABILITIES, UNIFI_PLUGIN_ID } from "../filters/plugins/unifi/plugin";
 import { activePlugin } from "../filters/registry";
 import type { ContentFilteringDeclaration, NetworkBlockingDeclaration } from "./interface";
+import { needsSteering } from "./steering";
 import { UNIFI_NETWORK_BLOCKING } from "./unifi/network-blocking";
 
 /**
@@ -105,6 +106,17 @@ function targetRefusal(capability: LimitCapability, declaration: NetworkBlocking
   };
 }
 
+const PER_GROUP_DNS: LimitRefusal = { code: "per_group_dns", text: "Nothing in your setup can send one group’s DNS somewhere else, so DNS settings must cover a whole network." };
+
+/**
+ * A content filter that answers DNS sees a group only when the group's DNS goes to it, so a group
+ * rule for it needs per-group DNS steering (issue 618, section 5), which the network blocker declares.
+ */
+function steeringRefusal(setup: SetupDeclarations, capability: LimitCapability, subject: "target:group" | "target:network"): LimitRefusal | null {
+  if (capability !== "content_filtering" || subject !== "target:group" || setup.network_blocking === undefined) return null;
+  return needsSteering(setup) && !setup.network_blocking?.perGroupDns ? PER_GROUP_DNS : null;
+}
+
 /**
  * What the setup can and can't do, for every subject a declared capability is asked about. A
  * capability FamilyFi can't read (undefined) is left out, so nothing is refused for it; one the setup
@@ -123,7 +135,7 @@ export function setupLimits(setup: SetupDeclarations): SetupLimit[] {
     for (const subject of entries) add(capability, subject, declaration && entryHeld(declaration, subject) ? null : nothing(subject));
     for (const subject of ["target:group", "target:network"] as const) {
       // Without the capability, its entries already say why; a target has nothing to add.
-      add(capability, subject, declaration ? targetRefusal(capability, declaration, subject) : null);
+      add(capability, subject, declaration ? targetRefusal(capability, declaration, subject) ?? steeringRefusal(setup, capability, subject) : null);
     }
   }
   // DNS per group is a declared capability of network blocking (issue 618, section 5); without it DNS is per network.
@@ -131,7 +143,7 @@ export function setupLimits(setup: SetupDeclarations): SetupLimit[] {
     add(
       "network_blocking",
       "dns:group",
-      setup.network_blocking?.perGroupDns ? null : { code: "per_group_dns", text: "Nothing in your setup can send one group’s DNS somewhere else, so DNS settings must cover a whole network." },
+      setup.network_blocking?.perGroupDns ? null : PER_GROUP_DNS,
     );
   }
   return limits;

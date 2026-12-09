@@ -12,6 +12,8 @@ import { builtInRule, joinCountriesRule, lockHousehold, ruleInternetWindows } fr
 import { clientForHousehold, connectionIdentity } from "./unifi/connection";
 import { GATEWAY_CONCURRENCY } from "./unifi/networks";
 import { currentHouseholdId } from "./household-context";
+import { householdDeclarations, type SetupDeclarations } from "./plugins/limits";
+import { groupDnsSteering, steeredProtection } from "./plugins/steering";
 
 export type GroupAccess = "available" | "blocked" | "paused" | "allowed";
 
@@ -178,7 +180,8 @@ export function presentAsk(ask: Ask & { fromGroup?: { name: string } | null; dev
   };
 }
 
-export function publicGroup(group: GroupWithRules, timezone: string, now = new Date()) {
+export function publicGroup(group: GroupWithRules, timezone: string, now = new Date(), setup?: SetupDeclarations) {
+  const dnsSteering = setup && groupDnsSteering(setup, group);
   const internet = internetGroup(group, now, timezone);
   const blockButton = blockButtonRuleOf(group);
   const latestAsk = group.asks.find((ask) => now.getTime() - ask.createdAt.getTime() < ASK_SHOWN_MS);
@@ -200,7 +203,9 @@ export function publicGroup(group: GroupWithRules, timezone: string, now = new D
     internetRuleIds: internetRules(group).map((rule) => rule.id),
     access: groupAccess(group, now, timezone),
     /** Whether the filtering service sees the group's lookups, as the last sync pass found it; only `observed` is protected. */
-    protection: group.protection,
+    protection: steeredProtection(group.protection, dnsSteering),
+    /** How the group's DNS reaches a content filter that answers DNS; absent for any other filter, or where the setup wasn't read. */
+    ...(dnsSteering ? { dnsSteering } : {}),
     /** The rule the group's Block button blocks and unblocks; absent for all internet. */
     ...(blockButton ? { blockButtonRuleId: blockButton.id } : {}),
     /** A Things group only: whether children with FamilyFi Me see it and ask for more time on it. */
@@ -216,14 +221,15 @@ function groupNotFound() {
 export async function listGroups() {
   const household = await loadHousehold();
   const groups = await prisma().group.findMany({ include: groupInclude, orderBy: { createdAt: "asc" } });
-  return groups.map((group) => publicGroup(group, household.timezone));
+  const setup = householdDeclarations(household);
+  return groups.map((group) => publicGroup(group, household.timezone, new Date(), setup));
 }
 
 export async function getGroup(id: string) {
   const household = await loadHousehold();
   const group = await prisma().group.findUnique({ where: { id }, include: groupInclude });
   if (!group) throw groupNotFound();
-  return publicGroup(group, household.timezone);
+  return publicGroup(group, household.timezone, new Date(), householdDeclarations(household));
 }
 
 export async function createGroup(input: { kind: GroupKind; name: string; monogram?: string; familyRole?: FamilyRole }) {

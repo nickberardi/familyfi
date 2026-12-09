@@ -31,7 +31,7 @@ import { subtractItemLifts, type ItemLift } from "../filters/item-lifts";
 import type { FilterSchedule, GroupRef, Reason } from "../filters/plugin";
 import type { ConnectionEntry, Entry, NameEntry, Target } from "../plugins/interface";
 import { quarantineOn, ruleHasEntries, ruleOn, ruleOnForGroup } from "./state";
-import { lockDnsTargets, type LockDnsExemptions, type LockDnsTargets } from "../unifi/lock-dns";
+import { lockDnsTargets, type LockDnsExemptions, type LockDnsTargets } from "./dns-exemptions";
 import { DNS_PORTS } from "../unifi/payloads";
 import {
   ALWAYS_WINDOW,
