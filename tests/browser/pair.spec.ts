@@ -933,6 +933,8 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await shot(page, "agent-rules-only");
   await sheet.getByRole("button", { name: "Home computer", exact: true }).click();
   await expect(sheet.getByRole("button", { name: "Full access", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // Let the segments' colour transition end before the picture.
+  await page.waitForTimeout(300);
   await shot(page, "agent-home-computer");
   await sheet.getByRole("button", { name: "AI assistant", exact: true }).click();
   await expect(sheet.getByRole("button", { name: "Rules only", exact: true })).toHaveAttribute("aria-pressed", "true");
