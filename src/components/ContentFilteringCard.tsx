@@ -40,7 +40,7 @@ function SettingsField({ field, value, secretSet, onChange }: { field: FilterSet
 
 /** Whether FamilyFi reviewed the plugin, and the hosts it reaches. */
 function Trust({ reviewed, hosts }: { reviewed: boolean; hosts: readonly string[] }) {
-  if (reviewed) return <p className="text-[14px] text-[var(--ff-muted)]">{COPY.reviewed} · {hostsLine(hosts)}</p>;
+  if (reviewed) return <p className="text-[14px] text-[var(--ff-muted)]">{COPY.reviewed} · <span className="font-mono">{hostsLine(hosts)}</span></p>;
   return (
     <Alert tone="warning" title={COPY.notReviewed} role="status" testID="plugin-not-reviewed">
       {COPY.notReviewedNote} <span className="font-mono">{hostsLine(hosts)}</span>
@@ -158,7 +158,7 @@ export function ContentFilteringCard() {
             <fieldset className="flex flex-col gap-2 border-t border-[var(--ff-hairline)] pt-4">
               <legend className="text-[14px] font-semibold text-[var(--ff-ink)]">{COPY.changeTitle}</legend>
               <ChoiceList name={COPY.changeTitle} value={choice} segments={data.plugins.map((plugin) => ({ value: plugin.id, label: plugin.name }))} onChange={setChoice} />
-              <p className="text-[14px] text-[var(--ff-muted)]">{data.plugins.find((plugin) => plugin.id === choice)?.description}</p>
+              {choice !== data.active.id ? <p className="text-[14px] text-[var(--ff-muted)]">{data.plugins.find((plugin) => plugin.id === choice)?.description}</p> : null}
               <div>
                 <button type="button" className={SECONDARY_BUTTON} disabled={busy !== null || choice === data.active.id} onClick={() => void switchTo({ pluginId: choice })}>
                   {busy === "switch" && !source ? COPY.switching : COPY.switchLabel}
@@ -173,7 +173,7 @@ export function ContentFilteringCard() {
               <p className="text-[14px] text-[var(--ff-muted)]">{COPY.advancedNote}</p>
               <Field label={COPY.codeLabel}>
                 <textarea
-                  className="ff-input min-h-[120px] w-full font-mono text-[13px]"
+                  className="ff-input min-h-[120px] w-full font-mono text-[14px]"
                   spellCheck={false}
                   value={source}
                   onChange={(event) => {
@@ -184,7 +184,7 @@ export function ContentFilteringCard() {
               </Field>
               {inspected ? (
                 <div className="flex flex-col gap-2">
-                  <p className="font-mono text-[14px] text-[var(--ff-ink)]">{inspected.id}</p>
+                  <p className="text-[14px] text-[var(--ff-ink)]">{COPY.pluginLabel} <span className="font-mono">{inspected.id}</span></p>
                   <Trust reviewed={false} hosts={inspected.hosts} />
                 </div>
               ) : null}
