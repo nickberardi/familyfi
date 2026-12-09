@@ -63,12 +63,13 @@ export class UnifiDiscovery implements DiscoveryProvider {
         skipped += 1;
         continue;
       }
+      const networkId = networkByClient.get(client.id);
       devices.push({
         id: client.id,
         mac,
         ...(client.ipAddress ? { ip: client.ipAddress } : {}),
         ...(client.name ? { name: client.name } : {}),
-        ...(networkByClient.get(client.id) ? { networkId: networkByClient.get(client.id) as string } : {}),
+        ...(networkId ? { networkId } : {}),
       });
     }
     if (skipped) console.warn(`UniFi discovery skipped ${skipped} client(s) without a MAC address.`);
