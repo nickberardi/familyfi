@@ -344,7 +344,7 @@ export async function saveBuiltInRule(
         groupIds = defaults.map((group) => group.id);
       }
     }
-    await assertEnforceable({ kind: rule.kind, scope, picks: picks ?? rule.picks, sitesDeny: rule.sitesDeny, sitesAllow: rule.sitesAllow, builtIn: builtInRule(rule) }, tx);
+    if (enabled) await assertEnforceable({ kind: rule.kind, scope, picks: picks ?? rule.picks, sitesDeny: rule.sitesDeny, sitesAllow: rule.sitesAllow, builtIn: builtInRule(rule) }, tx);
     await tx.rule.update({
       where: { id },
       data: {
@@ -501,7 +501,8 @@ export async function validateRule(
     const { scope, known } = await networkScope();
     assertManagedNetworkIds(shaped.networkIds, scope, known);
   }
-  await assertEnforceable(shaped);
+  // Only a rule left on is refused: turning one off, or editing one that is off, always goes through.
+  if (shaped.enabled) await assertEnforceable(shaped);
   return shaped;
 }
 

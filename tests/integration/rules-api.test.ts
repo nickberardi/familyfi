@@ -1564,6 +1564,19 @@ describe("household rules", () => {
       // Saved before the setup changed: still there, flagged with why, never dropped.
       const rule = (await (await getRule("countries")).json()) as { rule: Rule };
       expect(rule.rule).toMatchObject({ id: "countries", enabled: true, enforceable: false, unenforceableReasons: [{ code: "not_in_setup", text: "Nothing in your setup can block countries." }] });
+      // Turning it off always goes through; turning it back on is refused again.
+      expect((await patch("countries", { enabled: false })).status).toBe(200);
+      expect((await ruleAction(turnOnRule, "countries")).status).toBe(422);
+    });
+
+    it("refuses 422 turning on a rule the setup can't enforce, and lets it be edited while it is off", async () => {
+      const emma = await child();
+      const created = await postRule({ name: "Grounded", kind: "internet", groupIds: [emma.id], mode: "always", enabled: false });
+      const id = ((await created.json()) as { rule: Rule }).rule.id;
+      setSetupDeclarationsForTests({ network_blocking: null, content_filtering: content });
+      expect((await patch(id, { name: "Grounded later" })).status).toBe(200);
+      const refused = await ruleAction(turnOnRule, id);
+      expect([refused.status, ((await refused.json()) as Refused).error.reasons]).toEqual([422, [{ code: "not_in_setup", text: "Nothing in your setup can block all internet." }]]);
     });
   });
 });

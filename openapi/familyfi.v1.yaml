@@ -2015,7 +2015,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "422":
-          description: "`rule_unenforceable`: a built-in rule turned on that the household's setup can't enforce; `reasons` says why."
+          description: "`rule_unenforceable`: a rule turned on that the household's setup can't enforce; `reasons` says why."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
   /api/v1/rules/{id}/off:
     post:
