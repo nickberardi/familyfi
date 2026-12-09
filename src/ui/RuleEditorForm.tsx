@@ -17,6 +17,7 @@ import {
   changeKind,
   changeMode,
   loadFilterOffer,
+  draftRefusals,
   removeDomain,
   removeSite,
   removeWindow,
@@ -107,6 +108,7 @@ export function RuleEditorForm({
   const ui = useUI();
   const categoryWebsites = useCategoryWebsites(request);
   const offer = useFilterOffer(request);
+  const refusals = draftRefusals(draft, saved, offer);
   const state = ruleEditorState(draft, saved, categoryWebsites ?? {});
   // A category rule's websites entries come from Categories; when those can't be read, say so rather than show none.
   const websitesUnknown = categoryWebsites === null && draft.kind === "category";
@@ -119,6 +121,11 @@ export function RuleEditorForm({
       {error ? (
         <Alert tone="danger" role="alert" testID="rule-error">
           {error}
+        </Alert>
+      ) : null}
+      {refusals.length ? (
+        <Alert tone="danger" role="status" title={COPY.unenforceable} testID="rule-unenforceable">
+          {refusals.map((refusal) => refusal.text).join(" ")}
         </Alert>
       ) : null}
 

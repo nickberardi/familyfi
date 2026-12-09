@@ -86,7 +86,7 @@ describe("network checkup", () => {
     const run = runChecks(inputs());
     expect(run.findings).toEqual([]);
     expect(run.skipped).toEqual([]);
-    expect(run.passed).toHaveLength(14);
+    expect(run.passed).toHaveLength(15);
   });
 
   it("finds each FamilyFi Me phone the child's rules don't reach at home, and why", () => {
@@ -193,6 +193,18 @@ describe("network checkup", () => {
       { label: "What it blocks", familyfi: "As you set it", gateway: "Changed" },
     ]);
     expect(runChecks(inputs()).passed).toContain("gateway_drift");
+  });
+
+  it("names each rule the household's setup can no longer enforce, with why, and opens it", () => {
+    const reason = { code: "not_in_setup", text: "Nothing in your setup can block countries." };
+    const run = runChecks(inputs({ unenforceableRules: [{ id: "countries", name: "Block countries", reasons: [reason] }] }));
+    const [finding] = found(run, "rule_unenforceable");
+    expect(finding).toEqual({ key: "rule_unenforceable:countries", check: "rule_unenforceable", details: { rules: [{ id: "countries", name: "Block countries" }], reasons: [reason] }, subject: "not_in_setup" });
+    const copy = checkupCopy({ check: "rule_unenforceable", details: finding!.details });
+    expect(copy.title).toBe("Block countries can’t be enforced");
+    expect(copy.seen).toBe("Nothing in your setup can block countries.");
+    expect(copy.show?.label).toBe("Edit Block countries");
+    expect(runChecks(inputs()).passed).toContain("rule_unenforceable");
   });
 
   it("says what a leftover removal did, leaving out what didn't happen", () => {

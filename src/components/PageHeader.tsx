@@ -9,6 +9,7 @@ export function PageHeader({
   actionHref,
   actionLabel,
   onAction,
+  actionDisabled = false,
   secondary,
 }: {
   title: string;
@@ -17,6 +18,8 @@ export function PageHeader({
   actionLabel?: string;
   /** Gets the click, so a sheet the action opens can hand focus back to the button. */
   onAction?: (event: MouseEvent<HTMLButtonElement>) => void;
+  /** The action can't be taken now, and the page says why. */
+  actionDisabled?: boolean;
   /** A second, lesser header action, before the primary one. */
   secondary?: ReactNode;
 }) {
@@ -33,6 +36,7 @@ export function PageHeader({
       <button
         type="button"
         onClick={onAction}
+        disabled={actionDisabled}
         className={PRIMARY_BUTTON}
       >
         {actionLabel}

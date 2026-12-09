@@ -3,6 +3,8 @@
  * Wi-Fi networks, never writes to the gateway, keeps a dismissal while the finding is about the same
  * thing, and Block countries is a built-in rule enforced through UniFi's region filter.
  */
+import { setSetupDeclarationsForTests } from "@/server/plugins/limits";
+import { UNIFI_NETWORK_BLOCKING } from "@/server/plugins/unifi/network-blocking";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createServer, type AddressInfo } from "node:net";
 import { FamilyRole, GroupKind } from "@prisma/client";
@@ -96,7 +98,27 @@ describe("network checkup", () => {
 
   afterEach(() => {
     setReconcileClientForTests(undefined);
+    setSetupDeclarationsForTests(undefined);
     vi.restoreAllMocks();
+  });
+
+  it("names a rule the setup can no longer enforce, and keeps the rule (issue 618)", async () => {
+    const kids = ((await (await createGroup("Kids")).json()) as { group: { id: string } }).group;
+    expect((await patchCountries({ enabled: true, groupIds: [kids.id] })).status).toBe(200);
+    setSetupDeclarationsForTests({ network_blocking: { ...UNIFI_NETWORK_BLOCKING, entryKinds: ["everything", "address", "port"] }, content_filtering: undefined });
+    await checkNow();
+    const finding = (await checkup()).findings.find((item) => item.check === "rule_unenforceable")!;
+    expect(finding).toMatchObject({
+      id: "rule_unenforceable:countries",
+      kind: "problem",
+      details: { rules: [{ id: "countries", name: "Block countries" }], reasons: [{ code: "not_in_setup", text: "Nothing in your setup can block countries." }] },
+      message: { key: "checkup.rule_unenforceable", text: "Block countries can’t be enforced" },
+    });
+    expect((await rules()).find((rule) => rule.id === "countries")).toMatchObject({ enabled: true, enforceable: false });
+    // Back on a setup that can, the finding goes.
+    setSetupDeclarationsForTests(undefined);
+    await checkNow();
+    expect((await checkup()).findings.some((item) => item.check === "rule_unenforceable")).toBe(false);
   });
 
   it("runs after a sync, from what it read and the Wi-Fi networks, and writes nothing to the gateway", async () => {
@@ -107,7 +129,7 @@ describe("network checkup", () => {
     expect(state.error).toBeNull();
     expect(checks(state)).toEqual(["leftover_policies", "private_addresses", "wifi_multicast", "sonos_mdns", "sonos_mixed", "casting_mdns", "dns_override"]);
     // Nothing is in a Things group yet, so no Wi-Fi carries smart-home devices.
-    expect(state.passed).toEqual(["gateway_drift", "smart_home_wifi", "unmanaged_networks", "update_tag", "familyfi_computer", "me_phone_network"]);
+    expect(state.passed).toEqual(["gateway_drift", "rule_unenforceable", "smart_home_wifi", "unmanaged_networks", "update_tag", "familyfi_computer", "me_phone_network"]);
     const privates = state.findings.find((finding) => finding.check === "private_addresses")!;
     expect(privates.details.devices?.map((device) => device.name)).toEqual(["Galaxy S24", "Melinda's iPhone"]);
     // Every finding carries its words, for an app too old to know its check.

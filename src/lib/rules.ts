@@ -114,6 +114,10 @@ export type Rule = {
   policyNames: string[];
   /** Set on a rule FamilyFi provides, which cannot be deleted or renamed; null on the household's own. A built-in a newer server adds reads as itself: built-in, read-only, with no editor of its own. */
   builtIn: BuiltInRule | (string & {}) | null;
+  /** False when the household's setup can't enforce the rule (issue 618); absent from servers before declared limits. */
+  enforceable?: boolean;
+  /** Only when `enforceable` is false: why, each a code and a sentence. */
+  unenforceableReasons?: { code: string; text: string }[];
 };
 
 /**

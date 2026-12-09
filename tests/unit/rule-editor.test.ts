@@ -4,6 +4,7 @@ import {
   addSite,
   editorKinds,
   loadFilterOffer,
+  draftRefusals,
   removeSite,
   RULE_KINDS,
   togglePick,
@@ -358,10 +359,27 @@ describe("a filter rule (v2)", () => {
   });
 
   it("loads the filter's catalog, or nothing when it can't", async () => {
-    expect(await loadFilterOffer((async () => ({ catalog, filterSchedules: false })) as never)).toEqual({ catalog, schedules: false });
-    expect(await loadFilterOffer((async () => ({ catalog })) as never)).toEqual({ catalog, schedules: true });
+    const limits = [{ capability: "network_blocking", subject: "dns:group", refusal: { code: "per_group_dns", text: "Per network." } }];
+    expect(await loadFilterOffer((async () => ({ catalog, filterSchedules: false, limits })) as never)).toEqual({ catalog, schedules: false, limits });
+    // A server before declared limits sends none: nothing is refused.
+    expect(await loadFilterOffer((async () => ({ catalog })) as never)).toEqual({ catalog, schedules: true, limits: [] });
     expect(await loadFilterOffer((async () => ({ catalog: null })) as never)).toBeNull();
     expect(await loadFilterOffer((async () => { throw new Error("offline"); }) as never)).toBeNull();
+  });
+
+  it("reads the draft against the setup's limits, and shares one read between the page and its form", async () => {
+    const refusal = { code: "network_not_supported", text: "Your content filter can’t tell devices apart, so this rule must cover a whole group." };
+    const offer = { catalog, schedules: true, limits: [{ capability: "content_filtering" as const, subject: "target:network" as const, refusal }] };
+    expect(draftRefusals({ ...draft(), picks: ["FAMILY"], scope: "network", networkIds: ["n1"] }, null, offer)).toEqual([refusal]);
+    expect(draftRefusals({ ...draft(), picks: ["FAMILY"] }, null, offer)).toEqual([]);
+    expect(draftRefusals({ ...draft(), scope: "network" }, null, undefined)).toEqual([]);
+    let reads = 0;
+    const request = (async () => {
+      reads += 1;
+      return { catalog };
+    }) as never;
+    await Promise.all([loadFilterOffer(request), loadFilterOffer(request)]);
+    expect(reads).toBe(1);
   });
 
   it("saves picks and websites, never a v1 rule's fields", () => {

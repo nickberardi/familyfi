@@ -1796,6 +1796,12 @@
         "sync"
       ]
     },
+    "tests/unit/setup-limits.test.ts": {
+      "categories": [
+        "unifi",
+        "sync"
+      ]
+    },
     "tests/unit/plugin-interface.test.ts": {
       "categories": [
         "unifi",
