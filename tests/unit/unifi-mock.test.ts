@@ -3,6 +3,7 @@ import type { Household } from "@prisma/client";
 import { loadEnv, unifiMockEnabled } from "@/server/env";
 import { MockUnifiClient } from "@/server/unifi/mock";
 import { clientForHousehold, probeClient } from "@/server/unifi/connection";
+import type { UnifiConnectionSettings } from "@/server/plugins/settings";
 import { HttpUnifiClient } from "@/server/unifi/client";
 import { resetDevMockClientForTests, getSharedDevMockClient } from "@/server/unifi/dev-mock";
 import { unifiMockBanner } from "@/server/startup-banner";
@@ -22,6 +23,20 @@ function stubHousehold(): Household {
     unifiBaseUrl: "https://127.0.0.1/proxy/network/integration",
     unifiTlsInsecure: true,
   } as unknown as Household;
+}
+
+function stubSettings(): UnifiConnectionSettings {
+  return {
+    mode: "local",
+    baseUrl: "https://127.0.0.1/proxy/network/integration",
+    consoleId: null,
+    siteId: null,
+    siteName: null,
+    tlsInsecure: true,
+    manageAllNetworks: false,
+    managedNetworkIds: [],
+    key: { ciphertext: Buffer.from("cipher"), iv: Buffer.from("iv"), authTag: Buffer.from("tag") },
+  };
 }
 
 function setMode(value: string | undefined) {
@@ -55,7 +70,7 @@ describe("UniFi mock", () => {
       apiKey: "mock-unifi-key",
       baseUrl: "https://127.0.0.1/proxy/network/integration",
     });
-    const household = clientForHousehold(stubHousehold());
+    const household = await clientForHousehold(stubHousehold(), stubSettings());
     expect(probed).toBeInstanceOf(MockUnifiClient);
     expect(household).toBeInstanceOf(MockUnifiClient);
     // The household client is that same shared mock behind the policy ownership guard.
@@ -70,7 +85,7 @@ describe("UniFi mock", () => {
       source: { zoneId: "33333333-3333-4333-8333-333333333333" },
       destination: { zoneId: "33333333-3333-4333-8333-333333333335" },
     });
-    const again = clientForHousehold(stubHousehold());
+    const again = await clientForHousehold(stubHousehold(), stubSettings());
     const policies = await again.listPolicies("11111111-1111-4111-8111-111111111111");
     expect(policies.some((policy) => policy.id === created.id)).toBe(true);
     expect(getSharedDevMockClient().state.clients.some((client) => client.name === "Cassie's iPad")).toBe(true);
@@ -84,8 +99,8 @@ describe("UniFi mock", () => {
     // Saved under another FAMILYFI_ENCRYPTION_KEY than this process has.
     const cipher = createCipheriv("aes-256-gcm", randomBytes(32), iv);
     const ciphertext = Buffer.concat([cipher.update("unifi-key-example", "utf8"), cipher.final()]);
-    const household = { ...stubHousehold(), unifiKeyCiphertext: ciphertext, unifiKeyIv: iv, unifiKeyAuthTag: cipher.getAuthTag() } as Household;
-    expect(() => clientForHousehold(household)).toThrow(/FAMILYFI_ENCRYPTION_KEY no longer matches/);
+    const settings = { ...stubSettings(), key: { ciphertext, iv, authTag: cipher.getAuthTag() } };
+    await expect(clientForHousehold(stubHousehold(), settings)).rejects.toThrow(/FAMILYFI_ENCRYPTION_KEY no longer matches/);
   });
 
   it("uses HttpUnifiClient in prod", () => {

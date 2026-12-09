@@ -84,7 +84,7 @@ export async function testStoredUnifiConnection() {
   if (!household.unifiKeyLastFour) {
     throw new UnifiConfigError("Save a UniFi API key first.");
   }
-  const probed = await probeWithClient(clientForHousehold(household), probeTarget({ baseUrl: household.unifiBaseUrl, consoleId: household.unifiConsoleId }), household.unifiSiteId ?? undefined);
+  const probed = await probeWithClient(await clientForHousehold(household), probeTarget({ baseUrl: household.unifiBaseUrl, consoleId: household.unifiConsoleId }), household.unifiSiteId ?? undefined);
   // A household saved before FamilyFi kept the site's name, or one renamed in UniFi since, learns it here.
   if (household.unifiSiteName !== probed.site.name) {
     await prisma().household.update({ where: { id: currentHouseholdId() }, data: { unifiSiteName: probed.site.name } });
@@ -101,7 +101,7 @@ export async function listSiteNetworks(household: Household, options: { fresh?: 
   const identity = connectionIdentity(household);
   const recent = options.fresh ? null : recentSiteNetworks(identity);
   if (recent) return recent;
-  const client = clientForHousehold(household);
+  const client = await clientForHousehold(household);
   const networks = (await loadNetworkDetails(client, household.unifiSiteId)).map(publicUnifiNetwork);
   rememberSiteNetworks(identity, networks);
   return networks;
@@ -118,7 +118,7 @@ async function removePreviousTargetPolicies(household: Household, identity: stri
   const siteId = household.unifiSiteId!;
   const scope = { connectionIdentity: identity, siteId };
   const applied = { ...scope, intent: PolicyOperationIntent.create, status: "applied" as const };
-  const client = clientForHousehold(household);
+  const client = await clientForHousehold(household);
   // A create there whose answer was lost may have made a policy too; nothing looks there later.
   const pending = await prisma().policyOperation.count({ where: { ...scope, intent: PolicyOperationIntent.create, status: "pending" } });
   if (pending > 0) await settleLostCreates(scope, await client.listPolicies(siteId), { abandonBefore: new Date(8.64e15) });
@@ -363,7 +363,7 @@ async function settingsWithNetworks(always: boolean) {
       networks = [];
     }
   }
-  const tier = household.unifiKeyLastFour ? contentFilterTier(connectionIdentity(household), household.contentFilterTier) : null;
+  const tier = household.unifiKeyLastFour ? await contentFilterTier(connectionIdentity(household)) : null;
   return publicUnifiSettings(household, networks, tier);
 }
 

@@ -80,7 +80,7 @@ export async function refreshResolverContexts(retries = 0): Promise<ResolverCont
   if (requiresDiscovery) {
     try {
       if (!household.unifiSiteId) throw new Error("UniFi is not configured.");
-      const details = await loadNetworkDetails(clientForHousehold(household), household.unifiSiteId);
+      const details = await loadNetworkDetails(await clientForHousehold(household), household.unifiSiteId);
       networks = details
         .filter((network) => networkInScope({
           manageAllNetworks: household.unifiManageAllNetworks,

@@ -48,7 +48,7 @@ export async function listDpi(kind: "applications" | "categories", filter: strin
     throw new ApiError(409, "unifi_unconfigured", `Configure UniFi in Settings before listing DPI ${kind}.`);
   }
   try {
-    const client = clientForHousehold(household);
+    const client = await clientForHousehold(household);
     const items = await dpiCatalog(connectionIdentity(household), kind, client);
     const search = filter?.trim().toLowerCase();
     return search ? items.filter((item) => item.name.toLowerCase().includes(search) || String(item.id).includes(search)) : items;

@@ -95,7 +95,7 @@ export function mockGateway(): MockUnifiClient | null {
   return raw instanceof MockUnifiClient ? raw : null;
 }
 
-export function syncClient(household: Household): UnifiClient {
+export async function syncClient(household: Household): Promise<UnifiClient> {
   return testClient ? withPolicyOwnership(testClient, ownershipScope(household)) : clientForHousehold(household);
 }
 
@@ -297,7 +297,7 @@ async function tick(owner: string): Promise<boolean> {
 
   try {
     // Tests inject a fixture client; it gets the same ownership guard as the real one.
-    const client = syncClient(household);
+    const client = await syncClient(household);
     const identity = connectionIdentity(household);
     const siteId = household.unifiSiteId;
     const scope = {
@@ -878,7 +878,7 @@ async function tick(owner: string): Promise<boolean> {
       data: { connectionStatus: "error", connectionError: message },
     });
     // Read only: the service's own status says why, for the alert that names the unprotected groups.
-    await recordSyncOutcome(false, now, await protectionLost(outagePlugin(household, household.unifiSiteId)).catch(() => undefined));
+    await recordSyncOutcome(false, now, await protectionLost(await outagePlugin(household, household.unifiSiteId)).catch(() => undefined));
     await prisma().changeResult.updateMany({
       where: { status: ChangeStatus.pending, requestedRevision: { lte: revision } },
       data: { status: ChangeStatus.failed, error: message, syncRunId: run.id },
@@ -1293,9 +1293,9 @@ async function contentOnRecord(identity: string, siteId: string): Promise<boolea
 }
 
 /** A plugin that only reports the service's status after a failed pass; null when no client can be made. */
-function outagePlugin(household: Household, siteId: string): UnifiFilterPlugin | null {
+async function outagePlugin(household: Household, siteId: string): Promise<UnifiFilterPlugin | null> {
   try {
-    return new UnifiFilterPlugin({ client: syncClient(household), siteId, timezone: household.timezone, ownership: memoryOwnership(), hosts: gatewayHosts(household), tier: household.contentFilterTier });
+    return new UnifiFilterPlugin({ client: await await syncClient(household), siteId, timezone: household.timezone, ownership: memoryOwnership(), hosts: gatewayHosts(household), tier: household.contentFilterTier });
   } catch {
     return null;
   }

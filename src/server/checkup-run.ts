@@ -22,7 +22,7 @@ async function connectedHousehold(): Promise<Household & { unifiSiteId: string }
 /** Check now: run the network checkup against the gateway and return what it found. It only reads. */
 export async function runCheckupNow() {
   const household = await connectedHousehold();
-  await runCheckup(household, syncClient(household));
+  await runCheckup(household, await syncClient(household));
   return checkupState();
 }
 
@@ -34,7 +34,7 @@ export async function runCheckupNow() {
  */
 export async function removeConfirmedLeftovers(policyIds: string[]) {
   const household = await connectedHousehold();
-  const client = syncClient(household);
+  const client = await syncClient(household);
   let result;
   try {
     // No sync pass may record, create or delete a policy while the leftovers are checked and removed.

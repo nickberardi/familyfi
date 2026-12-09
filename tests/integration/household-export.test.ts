@@ -180,6 +180,9 @@ describe("household export", () => {
     const text = files.get("config.json")!.toString();
     for (const secret of ["Ciphertext", "AuthTag", "abcd", "tokenHash", "edgeToken", "instancePrivateKey", "alerts", "relay-install-1"]) expect(text).not.toContain(secret);
     const before = await householdConfig();
+    // Provider settings (issue 606 part B) come back with the columns they mirror, key and all.
+    const providerSettingsBefore = await prisma().providerSetting.findMany({ orderBy: { capability: "asc" }, omit: { createdAt: true, updatedAt: true } });
+    expect(providerSettingsBefore.map((row) => row.capability)).toEqual(["content_filtering", "discovery", "health", "network_blocking"]);
     expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(before)));
     // Lock DNS is Household protections' Block workarounds, exported with the rules.
     expect(before.household.lockDns).toEqual({ enabled: false, scope: "group", groupIds: [], networkIds: [], blockPrivateRelay: false });
@@ -222,6 +225,7 @@ describe("household export", () => {
     // Secrets this install holds stay where they were.
     const household = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
     expect(household.unifiKeyLastFour).toBe("abcd");
+    expect(await prisma().providerSetting.findMany({ orderBy: { capability: "asc" }, omit: { createdAt: true, updatedAt: true } })).toEqual(providerSettingsBefore);
     expect(household).toMatchObject({ alertsRelayEnabled: false, alertsInstallId: "relay-install-1" });
     const protectedRoute = await prisma().connectionEndpoint.findUniqueOrThrow({ where: { url: "https://familyfi.example.com" } });
     expect(protectedRoute).toMatchObject({ enabled: true, edgeTokenVersion: 1 });
