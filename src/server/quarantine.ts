@@ -1,5 +1,10 @@
-import { PolicyOwnerScope } from "@prisma/client";
 import { prisma } from "./db";
+import { appPolicyRecords, quarantineFilter } from "./plugins/unifi/records";
+
+/** Quarantine's policies on the gateway, from the neutral store (issue 618). */
+function quarantinePolicies() {
+  return appPolicyRecords(undefined, { ...quarantineFilter(), objectId: { not: null } });
+}
 
 export function quarantineBlockingFromLive(policies: { enabled: boolean }[]): boolean {
   return policies.some((policy) => policy.enabled);
@@ -11,10 +16,7 @@ export function quarantineBlockingFromLive(policies: { enabled: boolean }[]): bo
  * policy missing from the gateway is unknown (null) until the pass puts it back.
  */
 export async function recordQuarantineObservation(livePolicies: { id: string; enabled: boolean }[]): Promise<void> {
-  const rows = await prisma().appPolicy.findMany({
-    where: { ownerScope: PolicyOwnerScope.quarantine, unifiPolicyId: { not: null } },
-    select: { id: true, unifiPolicyId: true, observedEnabled: true },
-  });
+  const rows = await quarantinePolicies();
   const byId = new Map(livePolicies.map((policy) => [policy.id, policy.enabled]));
   for (const row of rows) {
     const observed = byId.get(row.unifiPolicyId!) ?? null;
@@ -28,10 +30,7 @@ export async function storedQuarantineBlocking(): Promise<{
   observedEnabled: boolean | null;
   policyCount: number;
 }> {
-  const rows = await prisma().appPolicy.findMany({
-    where: { ownerScope: PolicyOwnerScope.quarantine, unifiPolicyId: { not: null } },
-    select: { observedEnabled: true },
-  });
+  const rows = await quarantinePolicies();
   if (rows.length === 0) return { observedEnabled: false, policyCount: 0 };
   const known = rows.flatMap((row) => (row.observedEnabled === null ? [] : [{ enabled: row.observedEnabled }]));
   if (known.length === 0) return { observedEnabled: null, policyCount: rows.length };

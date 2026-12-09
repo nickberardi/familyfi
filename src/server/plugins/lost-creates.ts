@@ -1,7 +1,14 @@
 import { PolicyOperationIntent, Prisma } from "@prisma/client";
 import { prisma } from "../db";
-import type { OwnershipScope } from "./policy-ownership";
-import type { ContentPolicy, FirewallPolicy, FirewallPolicyWrite } from "./types";
+import type { OwnershipScope } from "../unifi/policy-ownership";
+import type { ContentPolicy, FirewallPolicy, FirewallPolicyWrite } from "../unifi/types";
+import { operationRecords, recordedObjectIds } from "./unifi/records";
+
+/**
+ * Lost creates, over the neutral operation log (issue 618, PR6 of issue 620): a create whose answer
+ * was lost is matched to an object the provider's own list returns, by its whole payload, never by
+ * name. The list is the provider's evidence; UniFi's is its firewall and content-filter policies.
+ */
 
 /**
  * Whether `actual` holds everything `expected` sent. The gateway answers with its own key order,
@@ -56,20 +63,10 @@ export async function settleLostCreates(
   options: { abandonBefore: Date; contentPolicies?: ContentPolicy[]; adoptedContent?: ContentPolicy[] },
 ): Promise<FirewallPolicy[]> {
   const where = { connectionIdentity: scope.connectionIdentity, siteId: scope.siteId };
-  const pending = await prisma().policyOperation.findMany({
-    where: { ...where, intent: PolicyOperationIntent.create, status: "pending" },
-    orderBy: { createdAt: "asc" },
-  });
+  const pending = await operationRecords(where, { intent: PolicyOperationIntent.create, status: "pending" });
   if (pending.length === 0) return [];
-  const [appPolicies, rulePolicies, creations] = await Promise.all([
-    prisma().appPolicy.findMany({ where, select: { unifiPolicyId: true } }),
-    prisma().rulePolicy.findMany({ where, select: { unifiPolicyId: true } }),
-    prisma().policyOperation.findMany({
-      where: { ...where, intent: PolicyOperationIntent.create, status: "applied" },
-      select: { unifiPolicyId: true },
-    }),
-  ]);
-  const claimed = new Set([...appPolicies, ...rulePolicies, ...creations].map((row) => row.unifiPolicyId));
+  const [records, creations] = await Promise.all([recordedObjectIds(where), operationRecords(where, { intent: PolicyOperationIntent.create, status: "applied" })]);
+  const claimed = new Set<string | null>([...records, ...creations.map((row) => row.unifiPolicyId)]);
   const unclaimed = gatewayPolicies.filter((policy) => !claimed.has(policy.id));
   const matched: FirewallPolicy[] = [];
   for (const operation of pending) {

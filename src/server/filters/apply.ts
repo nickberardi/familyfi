@@ -23,7 +23,11 @@ export type ObjectStore = {
 
 export function databaseStore(pluginId: string): ObjectStore {
   return {
-    all: () => prisma().filterPluginObject.findMany({ where: { pluginId }, select: { key: true, objectId: true, fingerprint: true } }),
+    // Read from the neutral store, which a trigger keeps in step with `FilterPluginObject` (issue 618).
+    all: async () => {
+      const rows = await prisma().providerObject.findMany({ where: { providerId: pluginId, scope: "", objectId: { not: null } }, select: { key: true, objectId: true, desiredFingerprint: true } });
+      return rows.map((row) => ({ key: row.key, objectId: row.objectId!, fingerprint: row.desiredFingerprint }));
+    },
     put: async ({ key, objectId, fingerprint }) => {
       await prisma().filterPluginObject.upsert({ where: { pluginId_key: { pluginId, key } }, create: { pluginId, key, objectId, fingerprint }, update: { objectId, fingerprint } });
     },

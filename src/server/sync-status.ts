@@ -4,6 +4,7 @@ import { checkupProblemCount } from "./checkup";
 import { prisma } from "./db";
 import { deviceScope } from "./devices";
 import { loadHousehold } from "./household";
+import { countRecords } from "./plugins/unifi/records";
 import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { networkInScope } from "./unifi/scope";
 
@@ -16,12 +17,12 @@ export async function syncStatus({ withActors = false }: { withActors?: boolean 
   const scope = deviceScope(household);
   // Every policy FamilyFi owns: pause and quarantine policies, and one per rule window. Counted, not
   // loaded: every open page and phone polls this.
-  const live = { unifiPolicyId: { not: null } };
+  const live = { objectId: { not: null } };
   const failing = { lastError: { not: null } };
   const [run, liveCounts, errorCounts, changeRows, coverage, checkupProblems] = await Promise.all([
     prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" } }),
-    Promise.all([prisma().appPolicy.count({ where: live }), prisma().rulePolicy.count({ where: live })]),
-    Promise.all([prisma().appPolicy.count({ where: failing }), prisma().rulePolicy.count({ where: failing })]),
+    countRecords(live).then(({ app, rule }) => [app, rule]),
+    countRecords(failing).then(({ app, rule }) => [app, rule]),
     prisma().changeResult.findMany({ orderBy: { updatedAt: "desc" }, take: 30, include: CHANGE_ACTOR_INCLUDE }),
     storedCoverage({ now: new Date(), deviceInScope: (networkId) => networkInScope(scope, networkId) }),
     checkupProblemCount(),
