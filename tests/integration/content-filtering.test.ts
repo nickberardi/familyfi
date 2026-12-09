@@ -122,4 +122,27 @@ describe("content filter plugin registry", () => {
     await expect(inspectContentFilterPlugin(escapePlugin().replace('"example.escape"', `"${UNIFI_PLUGIN_ID}"`))).rejects.toMatchObject({ code: "plugin_refused" });
     await expect(updateContentFiltering({ pluginId: "example.nowhere", confirmSwitch: true })).rejects.toMatchObject({ status: 400, code: "plugin_unknown" });
   });
+  // C17 in a real pass: a plugin that can't start, or that crashes mid-pass, leaves FamilyFi running and every group unknown.
+  const CRASHES_ON_LIST = `export default () => ({
+    id: "example.crashes", interfaceVersion: 1,
+    capabilities: { identity: "device", scope: { group: true, network: false }, policy: { schedule: true, state: true }, unsupported: [],
+      failure: "open", resists: [], typicalApplySeconds: 10, writes: { perMinute: 30 }, hosts: [] },
+    plan: () => ({ policies: [], refused: [] }), status: async () => ({ kind: "ok" }), observe: async () => "observed",
+    catalog: async () => [], manage: () => null, list: async () => { process.exit(70); },
+    create: async () => { throw new Error("unused"); }, update: async () => { throw new Error("unused"); }, remove: async () => {}, deregister: async () => {},
+  });`;
+
+  it.each([
+    ["can't start", "export default 1;"],
+    ["crashes mid-pass", CRASHES_ON_LIST],
+  ])("leaves every group unknown when the plugin %s, and finishes the pass", async (_, source) => {
+    const group = await filterRule();
+    await prisma().group.update({ where: { id: group.id }, data: { protection: "observed" } });
+    await prisma().household.update({ where: { id: "default" }, data: { filterPluginId: "example.crashes", filterPluginSource: source } });
+    await runReconcileOnce();
+    expect((await prisma().group.findUniqueOrThrow({ where: { id: group.id } })).protection).toBe("unknown");
+    const run = await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" } });
+    expect(run?.finishedAt).not.toBeNull();
+    expect(run?.error).toBeTruthy();
+  });
 });
