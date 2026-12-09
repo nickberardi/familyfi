@@ -11,14 +11,26 @@ import { normalizeMac } from "./mac";
 import { macRegistrants } from "./mac-vendor";
 import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
 import { contentFilteringSettings } from "./plugins/settings";
-import { expireDeleteConfirmations, withPolicyOwnership } from "./unifi/policy-ownership";
 import { carriesWrite, reclaims, settleLostCreates } from "./plugins/lost-creates";
 import { gatewayDrift } from "./unifi/drift";
 import { UnifiHttpError } from "./unifi/errors";
-import { policyFingerprint } from "./unifi/fingerprint";
-import { mapClientsToZones, selectExternalZone } from "./unifi/mapping";
-import { internetBlockPolicy, toPolicyUpdate } from "./unifi/payloads";
 import { UnifiDiscovery } from "./plugins/unifi/discovery";
+import {
+  expireDeleteConfirmations,
+  internetWrite,
+  lockDnsExemptionsOf,
+  lockDnsOpenDns,
+  mapClientsToZones,
+  planPolicies,
+  plannedKey,
+  plannedRuleKey,
+  policyFingerprint,
+  selectExternalZone,
+  toPolicyUpdate,
+  UnifiNetworkBlocking,
+  withPolicyOwnership,
+} from "./plugins/unifi/network-blocking";
+import { shadowDifference, type EntryTopology } from "./plugins/unifi/plan-entries";
 import { appPolicyRecords, countOperations, countRecords, operationRecords, recordedObjectIds, rulePolicyRecords } from "./plugins/unifi/records";
 import { readGatewayTier } from "./unifi/content-filter-tier";
 import { recordQuarantineObservation } from "./quarantine";
@@ -31,16 +43,13 @@ import { openPlugin, usesUnifi } from "./filters/registry";
 import { getSharedDevMockClient } from "./unifi/dev-mock";
 import { MockUnifiClient } from "./unifi/mock";
 import { isWriteFailure, storedCoverage } from "./policy-coverage";
-import { planPolicies, plannedKey } from "./unifi/plan";
 import { quarantineOn, ruleStateInput } from "./entries/state";
-import { plannedRuleKey } from "./unifi/plan-rules";
 import { queueWrites, BATCH_MS } from "./filters/queue";
 import type { Capabilities } from "./filters/plugin";
 import { subtractItemLifts } from "./filters/item-lifts";
 import { edgeSchedule, normalised, serviceReason, translateEntries } from "./filters/translate";
 import { ruleParts, WORKAROUNDS_PICK } from "@/lib/filter-rules";
-import { databaseOwnership, memoryOwnership, ruleContentEntries, ruleEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
-import { lockDnsExemptionsOf, lockDnsOpenDns } from "./unifi/lock-dns";
+import { databaseOwnership, memoryOwnership, ruleContentEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
 import { lockDnsHandedOver, withProtectionsGroups, workaroundsCoverage } from "./protections";
 import type { UnifiClient } from "./unifi/client";
 import type { ContentPolicy, FirewallPolicy, FirewallPolicyWrite } from "./unifi/types";
@@ -49,7 +58,6 @@ import { currentHouseholdId } from "./household-context";
 import { familyfiMac, findFamilyfiComputer, policyNamesMac } from "./familyfi-computer";
 import { syncErrorText } from "./unifi/explain";
 import type { CompileInput } from "./entries/compile";
-import { shadowDifference, type EntryTopology } from "./entries/unifi-plan";
 
 const INTERVAL_MS = 30_000;
 // The lock outlives a stalled process by this much, and a running pass renews it well before then:
@@ -490,14 +498,7 @@ async function tick(owner: string): Promise<boolean> {
 
     for (const planned of desired) {
       stillHeld();
-      const write = internetBlockPolicy({
-        name: planned.name,
-        sourceZoneId: planned.zoneId,
-        destinationZoneId: planned.destinationZoneId,
-        macAddresses: planned.macAddresses,
-        enabled: planned.enabled,
-      });
-      const fingerprint = policyFingerprint(write);
+      const { write, fingerprint } = internetWrite(planned);
       const existing = appPolicies.find(
         (row) =>
           plannedKey(row.ownerScope, row.groupId, row.zoneId) === planned.key && row.connectionIdentity === identity,
@@ -649,8 +650,8 @@ async function tick(owner: string): Promise<boolean> {
     // With another plugin, filter rules' content goes to it, and UniFi plans only the rest: every
     // other rule, and Household protections' Block workarounds, which is the gateway's firewall.
     const unifiRules = usesUnifi(household)
-      ? planRules
-      : planRules
+      ? savedRules
+      : savedRules
           .filter((rule) => rule.kind !== "filter" || rule.id === PROTECTIONS_RULE_ID)
           .map((rule) => (rule.id === PROTECTIONS_RULE_ID ? { ...rule, picks: rule.picks.filter((pick) => pick === WORKAROUNDS_PICK), sitesDeny: [], sitesAllow: [] } : rule));
     if (filterPlugin) {
@@ -667,7 +668,25 @@ async function tick(owner: string): Promise<boolean> {
       }
     }
     const content = usesUnifi(household) && contentEntries.length ? translateEntries(contentEntries, capabilities, await plugin.catalog(), now).entries : [];
-    const rulePlan = plugin.plan([...ruleEntries(unifiRules, reasonOf), ...content]);
+    // Rules' firewall policies come from the core compiler's entries, planned by the UniFi network
+    // blocking provider to today's keys; filter rules' content stays with the plugin.
+    const networkBlocking = new UnifiNetworkBlocking(plugin, plugin.options.topology!);
+    const firewallPlan = networkBlocking.compileRules({
+      rules: unifiRules,
+      itemLifts,
+      now,
+      timezone: household.timezone,
+      groups: plugin.options.topology!.groups,
+      devices: plugin.options.topology!.devices,
+      lockDnsExemptions: lockDnsExempt ?? undefined,
+      familyfiMac: familyfiComputer,
+      categoryWebsites: plugin.options.topology!.categoryWebsites,
+      quarantineEnforced: household.quarantineEnforced,
+      quarantinePaused,
+      reason: reasonOf,
+    });
+    const contentPlan = plugin.plan(content);
+    const rulePlan = { ...firewallPlan, policies: [...firewallPlan.policies, ...contentPlan.policies], refused: contentPlan.refused };
     const { retainRuleIds, orphanRuleIds } = rulePlan;
     // Shadow mode (issue 618): the core compiler's entries, planned as UniFi objects, against this
     // pass's plan. Logged in dev and test only; nothing is enforced from them yet.
