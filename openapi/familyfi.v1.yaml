@@ -2177,7 +2177,7 @@ paths:
                     until `until` or until disallowed; the rest of the rule stays on. 400 on any other
                     kind of rule. Items that share sites with a blocked one answer 409 `item_overlaps`
                     naming them (`overlaps`) before anything is lifted. With `askId`, a different item
-                    of the same rule than the child asked for. The change carries `appliesAt`.
+                    of the same rule than the child asked for. The lift's `appliesAt` (in `itemLifts`) drives the countdown.
                 overlaps:
                   type: string
                   enum: [lift, keep]
@@ -5022,17 +5022,34 @@ components:
           type: array
           items: { type: string }
           description: A filter rule's items a child may ask for (picks, and `site:<domain>` for a website in `sitesDeny`). Only on filter rules
+        itemAsks:
+          type: array
+          description: |
+            Children's asks in the last day for one item of a filter rule, by the ask's id (`Group.ask`):
+            the item a parent's yes with `askId` lifts. Only on filter rules
+          items:
+            type: object
+            additionalProperties: false
+            required: [askId, groupId, item]
+            properties:
+              askId: { type: string }
+              groupId: { type: string }
+              item: { type: string }
         itemLifts:
           type: array
           description: A filter rule's items lifted for one group alone, still in force (`/groups/{id}/rules/{ruleId}/allow` with `item`). Only on filter rules
           items:
             type: object
             additionalProperties: false
-            required: [groupId, item, until, by]
+            required: [groupId, item, until, by, appliesAt]
             properties:
               groupId: { type: string }
               item: { type: string }
               until: { type: [string, "null"], format: date-time }
+              appliesAt:
+                type: string
+                format: date-time
+                description: When the filter is expected to have the lift, from the plugin's typical apply time. A countdown runs to it, then says "If it still doesn't open, close it and open it again."
               by:
                 $ref: "#/components/schemas/Actor"
         items:
@@ -5528,7 +5545,6 @@ components:
             groupId: { type: string }
             name: { type: string }
         ruleId: { type: string, description: "The rule asked about, for `rule`." }
-        item: { type: string, description: "For `rule` on a filter rule: the one item asked for (a pick, or `site:<domain>`). Absent: the whole rule. A yes is `/groups/{id}/rules/{ruleId}/allow` with `askId`, lifting that item." }
         minutes: { type: integer, minimum: 1, description: "The minutes asked for: for `rule` always, for `pause` when the child chose a length." }
         state:
           type: string
@@ -5647,10 +5663,6 @@ components:
       properties:
         changeId: { type: string }
         revision: { type: integer }
-        appliesAt:
-          type: string
-          format: date-time
-          description: When the filter is expected to have the change, from its typical apply time; on an item lift. A countdown runs to it, then says "If it still doesn't open, close it and open it again."
     Change:
       type: object
       additionalProperties: false
