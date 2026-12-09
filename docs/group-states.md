@@ -51,7 +51,7 @@ Social and Gaming.
   blocking.
 - With a default, Blocked also means the default is blocking: TV with Video as its default is Blocked
   while Video blocks it, though the TV still has the internet.
-- Blocked never means only "all internet is off".
+- With a default, Blocked never means only "all internet is off".
 - Every surface uses this one meaning: the card's badge on the web, the phone and the Watch, the
   Control Center control, the Quick Settings tile, Siri's Block, and Home Assistant's Blocked switch
   and Status.
@@ -93,7 +93,8 @@ a time.
 - Resume (`/unblock/end`) ends every allowance the group has, except on Lock DNS, Block countries and
   Household protections, and ends a break.
 - Resume (`/unblock/end`) does not end a rule lift.
-- `allow` on `internet` ends the pause and any break: pause and allow replace each other.
+- `allow` on `internet` ends the pause and any break: pause and allow replace each other. With no
+  time and no internet rule blocking, it answers 409 `not_in_window` and ends nothing.
 - A pause ends every allowance on the group's internet rules (`liftGroupInternet` in
   `src/server/group-internet.ts`).
 - A pause leaves allowances on category, app and website rules in place.
@@ -156,8 +157,8 @@ A rule covering the group is a candidate for Unblock (`unblockTargets` in
 - **With a time**, Unblock gives every candidate an allowance until then, including scheduled rules
   whose window has not started.
 - Unblock always ends the pause.
-- Unblock answers 409 `not_blocked` only when it has no candidate to lift and the pause is not
-  blocking. So on a break with no candidate to lift, Unblock is refused.
+- Unblock answers 409 `not_blocked` only when it has no candidate to lift (with no time: none whose
+  window is active now) and the pause is not blocking. So on a break with no candidate to lift, Unblock is refused.
 
 ## Part 2: What the card shows
 
@@ -335,7 +336,7 @@ Code: `groupStatusParts` in `src/lib/group-actions.ts`. The first matching row w
 | 5 | Unblocked | "Unblocked until 12:00 PM by Sam" / "Unblocked by Sam until you resume" | green |
 | 6 | The default has a rule lift | "Video unblocked until 10:00 AM by Sam" / "Video unblocked by Sam until you block it again" | green |
 | 7 | Every internet rule that applies has a rule lift for the group | "Internet rule paused until …" / "Internet rule paused until you resume" | green |
-| 8 | An internet rule has a rule pause, and no internet window is in effect | "Internet rule paused for everyone until …" / "Internet rule allowed for everyone until …" | green |
+| 8 | An internet rule has a rule pause, and no other internet rule applies to the group (`internetWindowsForGroup` is empty) | "Internet rule paused for everyone until …" / "Internet rule allowed for everyone until …" | green |
 | 9 | The internet schedule reads allowed (`Group.allowance`) | "Allowed until 1:30 PM by Sam" / "Allowed until you resume the schedule by Sam" | green |
 | 10 | The internet schedule reads blocked (badge row 7) | "Dinner until 8:00 PM" | grey |
 | 11 | An internet window is next | "Dinner at 6:00 PM", or empty when none | grey |
@@ -386,7 +387,7 @@ Code: `groupAskLine`, `askSheetChoices` and `askSheetOptions` in `src/lib/group-
 
 Each row is the TV group from the user stories, and names its case in
 `tests/fixtures/display-vectors.json`. Each case is pinned for `groupStatusParts` (badge and line) and
-`groupHeaderActions` (button and dropdown), under the name "TV example: <case>". A new example needs a
+`groupHeaderActions` (button, `more` for More time, and `menu` for the rest of the dropdown), under the name "TV example: <case>". A new example needs a
 new vector case first.
 
 | Vector case | Badge | Line | Button (row) | Dropdown |
