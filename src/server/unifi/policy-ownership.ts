@@ -57,16 +57,6 @@ type GuardedWrite = (typeof GUARDED_WRITES)[number];
  * supplied the id, except deleting one an administrator confirmed (`deleteConfirmed`);
  * everything else passes straight through to `client`.
  */
-/**
- * The client under the ownership guard. Only the mock content filter plugin reaches for it: its
- * objects are on its own record (`FilterPluginObject`), not on the gateway's.
- */
-export const UNGUARDED_CLIENT = Symbol("unguardedClient");
-
-export function unguardedClient(client: UnifiClient): UnifiClient {
-  return (client as UnifiClient & { [UNGUARDED_CLIENT]?: UnifiClient })[UNGUARDED_CLIENT] ?? client;
-}
-
 export function withPolicyOwnership(
   client: UnifiClient,
   scope: OwnershipScope,
@@ -98,7 +88,6 @@ export function withPolicyOwnership(
   // A proxy rather than a copy, so a test fixture's own state stays on the one object.
   return new Proxy(client, {
     get(target, property, receiver) {
-      if (property === UNGUARDED_CLIENT) return target;
       if (typeof property === "string" && (GUARDED_WRITES as readonly string[]).includes(property)) return guarded[property as GuardedWrite];
       const value = Reflect.get(target, property, receiver);
       return typeof value === "function" ? value.bind(target) : value;

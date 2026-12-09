@@ -62,11 +62,13 @@ describe("content filter plugin registry", () => {
 
   it("opens no plugin for UniFi, the mock filter on the mock gateway only, and refuses one not installed", async () => {
     const gateway = new MockUnifiClient(createMockUnifiState({}));
-    const deps = { client: withPolicyOwnership(gateway, { connectionIdentity: "test", siteId: "site" } as never), siteId: "site", timezone: "UTC" };
+    const deps = { client: withPolicyOwnership(gateway, { connectionIdentity: "test", siteId: "site" } as never), siteId: "site", timezone: "UTC", mockGateway: gateway };
     expect(await openPlugin(none, deps)).toBeNull();
     const mock = await openPlugin({ ...none, filterPluginId: MOCK_PLUGIN_ID }, deps);
     expect(mock?.id).toBe(MOCK_PLUGIN_ID);
-    await expect(openPlugin({ ...none, filterPluginId: MOCK_PLUGIN_ID }, { ...deps, client: {} as UnifiClient })).rejects.toThrow("runs only against the mock gateway");
+    // With a real gateway there is no mock gateway to hand it, and the guarded client is never unwrapped.
+    await expect(openPlugin({ ...none, filterPluginId: MOCK_PLUGIN_ID }, { ...deps, mockGateway: null })).rejects.toThrow("runs only against the mock gateway");
+    await expect(openPlugin({ ...none, filterPluginId: MOCK_PLUGIN_ID }, { ...deps, client: {} as UnifiClient, mockGateway: undefined })).rejects.toThrow("runs only against the mock gateway");
     await expect(openPlugin({ ...none, filterPluginId: "example.gone" }, deps)).rejects.toThrow("isn't installed");
   });
 });
@@ -101,5 +103,18 @@ describe("Settings › Content filtering's form", () => {
     const fields = [{ key: "name", label: "Name", kind: "text" }, { key: "token", label: "Token", kind: "secret" }, { key: "strict", label: "Strict", kind: "boolean" }];
     expect(formValues(fields, { name: "x", strict: true })).toEqual({ name: "x", token: "", strict: true });
     expect(formValues(fields, { strict: "yes" })).toEqual({ name: "", token: "", strict: false });
+  });
+});
+
+describe("the policy ownership guard", () => {
+  it("exposes no route to the raw client", async () => {
+    const gateway = new MockUnifiClient(createMockUnifiState({}));
+    const guarded = withPolicyOwnership(gateway, { connectionIdentity: "test", siteId: "site" } as never);
+    const raw = gateway as unknown;
+    // Every property the guarded client answers, by name or symbol, is never the raw client itself.
+    const keys = [...Reflect.ownKeys(gateway), ...Reflect.ownKeys(Object.getPrototypeOf(gateway)), ...Object.getOwnPropertySymbols(globalThis), Symbol.for("unguardedClient"), "target", "raw", "client", "inner"];
+    for (const key of keys) expect(Reflect.get(guarded, key)).not.toBe(raw);
+    const policyOwnership = await import("@/server/unifi/policy-ownership");
+    expect(Object.keys(policyOwnership).filter((name) => /unguard|raw|unwrap/i.test(name))).toEqual([]);
   });
 });
