@@ -116,7 +116,7 @@ export function ProtectionsForm({
           {extras.map((item) => (
             <View key={item.key} role="listitem" style={styles.grow} testID={`protections-extra-${item.key}`}>
               <Text style={strong}>{item.name}</Text>
-              {draft.addedFor[item.key] ? <Text style={[body, { color: ui.color("on") }]}>{COPY.picks.turnedOnFor(draft.addedFor[item.key]!)}</Text> : null}
+              {draft.addedFor[item.key] ? <Text style={body}>{COPY.picks.turnedOnFor(draft.addedFor[item.key]!)}</Text> : null}
               {item.why ? <Text style={body}>{item.why}</Text> : null}
             </View>
           ))}

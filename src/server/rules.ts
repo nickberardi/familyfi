@@ -226,7 +226,7 @@ export async function ensureCountriesRule(db: Pick<Prisma.TransactionClient, "ru
  * covering everyone (no group). A household that had Lock DNS on gets Block workarounds in its place,
  * for the same groups or networks and with its Private Relay switch, so the policies change hands
  * without a gap: the Lock DNS rule stays until the sync has created protections' own
- * (`retireLockDns`). Made once: a protections rule already there is left as it is.
+ * (`lockDnsHandedOver` in reconciliation). Made once: a protections rule already there is left as it is.
  */
 export async function ensureProtectionsRule(db: Prisma.TransactionClient | ReturnType<typeof prisma> = prisma()): Promise<void> {
   if (await db.rule.findUnique({ where: { id: PROTECTIONS_RULE_ID }, select: { id: true } })) return;
