@@ -428,5 +428,6 @@ describe("equivalence with today's planners (the PR6 merge gate)", () => {
     expect(planned).toBeGreaterThan(1500);
     expect(content).toBeGreaterThan(300);
     expect(quarantined).toBeGreaterThan(300);
-  });
+    // 1500 households take several seconds on CI, longer under coverage.
+  }, 60_000);
 });
