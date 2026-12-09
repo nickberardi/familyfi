@@ -23,6 +23,10 @@ import { createRule, getRule as getRuleFn, listRules as listRulesFn, RuleCreateB
 import { declarationOf } from "@/server/filters/adapters";
 import { UNIFI_CAPABILITIES } from "@/server/filters/plugins/unifi/plugin";
 import { setSetupDeclarationsForTests } from "@/server/plugins/limits";
+import { useMockProfile } from "@/server/filters/plugins/mock/profiles";
+import { switchMockProfile } from "@/server/plugins/mock-profile";
+import { PROTECTIONS_RULE_ID } from "@/lib/rules";
+import { WORKAROUNDS_PICK } from "@/lib/filter-rules";
 import { UNIFI_NETWORK_BLOCKING } from "@/server/plugins/unifi/network-blocking";
 import type { Rule } from "@/lib/rules";
 import { getSharedDevMockClient, resetDevMockClientForTests } from "@/server/unifi/dev-mock";
@@ -191,6 +195,7 @@ describe("household rules", () => {
   afterEach(() => {
     setReconcileClientForTests(undefined);
     setSetupDeclarationsForTests(undefined);
+    useMockProfile(null);
     delete process.env.FAMILYFI_MODE;
     resetDevMockClientForTests();
   });
@@ -1530,7 +1535,9 @@ describe("household rules", () => {
     });
 
     it("refuses 422 a rule for a network when the content filter tells only groups apart", async () => {
-      setSetupDeclarationsForTests({ network_blocking: UNIFI_NETWORK_BLOCKING, content_filtering: { ...content, targets: ["group"] } });
+      // The mock's dns-filter-only profile: a content filter by group, UniFi-like for the rest.
+      process.env.FAMILYFI_MODE = "test";
+      useMockProfile("dns-filter-only");
       await prisma().household.update({ where: { id: "default" }, data: { unifiManageAllNetworks: false, unifiManagedNetworkIds: ["x"] } });
       const refused = await postRule({ name: "Everyone", kind: "filter", scope: "network", networkIds: ["x"], picks: ["FAMILY"], mode: "always" });
       expect(refused.status).toBe(422);
@@ -1541,6 +1548,22 @@ describe("household rules", () => {
       // The same rule for a group is what that filter holds.
       const emma = await child();
       expect((await postRule({ name: "Evenings", kind: "filter", groupIds: [emma.id], picks: ["FAMILY"], mode: "always" })).status).toBe(201);
+    });
+
+    it("drops rules on a change of the mock's profile, exactly like a provider switch", async () => {
+      process.env.FAMILYFI_MODE = "test";
+      const emma = await child();
+      expect((await postRule({ name: "Evenings", kind: "filter", groupIds: [emma.id], picks: ["FAMILY"], mode: "always" })).status).toBe(201);
+      expect((await postRule({ name: "Grounded", kind: "internet", groupIds: [emma.id], mode: "always" })).status).toBe(201);
+      await switchMockProfile("network-only");
+      expect(await prisma().rule.count({ where: { name: "Evenings" } })).toBe(0);
+      expect(await prisma().rule.count({ where: { name: "Grounded" } })).toBe(1);
+      const protections = await prisma().rule.findUnique({ where: { id: PROTECTIONS_RULE_ID } });
+      if (protections) expect(protections.picks.every((pick) => pick === WORKAROUNDS_PICK)).toBe(true);
+      // Under it nothing can filter content, so a filter rule is refused before saving.
+      expect((await postRule({ name: "Evenings", kind: "filter", groupIds: [emma.id], picks: ["FAMILY"], mode: "always" })).status).toBe(422);
+      process.env.FAMILYFI_MODE = "prod";
+      await expect(switchMockProfile("unifi-like")).rejects.toMatchObject({ code: "provider_not_choosable" });
     });
 
     it("refuses 422 a group rule a network-only filter would have to widen, and allows it can't hold", async () => {

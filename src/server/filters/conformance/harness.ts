@@ -15,7 +15,13 @@ import type { ContentFilteringProvider, PluginV2 } from "../../plugins/interface
 
 export { normalised };
 
-export type ServiceProbe = { reachable(device: DeviceRef, target: string, at: Date): Promise<boolean> };
+/**
+ * "Can this device reach this target right now?" `target` is a domain for name entries, or for
+ * connection entries (issue 618, step 2) what `connectionTarget` names: `address:198.51.100.7`,
+ * `country:XX`, `port:53`, or `*` for anything. A connection probe may also be told the device's
+ * address and network.
+ */
+export type ServiceProbe = { reachable(device: DeviceRef & { ip?: string; networkId?: string }, target: string, at: Date): Promise<boolean> };
 
 export type FaultKind = "unreachable" | "not_authorised" | "rate_limited";
 

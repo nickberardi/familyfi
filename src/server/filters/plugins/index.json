@@ -11,11 +11,11 @@
     },
     {
       "id": "familyfi.mock",
-      "name": "Mock filter",
+      "name": "Mock (development)",
       "version": "1.0.0",
       "interfaceVersion": 2,
-      "capabilities": ["content_filtering"],
-      "description": "A content filter over the mock gateway, for development and tests.",
+      "capabilities": ["discovery", "network_blocking", "content_filtering", "health"],
+      "description": "Every capability, as a setup profile declares it, for development and tests.",
       "process": "in_process",
       "development": true
     }

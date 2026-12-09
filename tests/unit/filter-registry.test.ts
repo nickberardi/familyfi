@@ -53,7 +53,7 @@ describe("content filter plugin registry", () => {
   it("lists each reviewed plugin's capabilities and an interface version FamilyFi runs", () => {
     const known: readonly Capability[] = ["discovery", "network_blocking", "content_filtering", "health"];
     for (const plugin of REVIEWED_PLUGINS) {
-      expect(plugin.capabilities).toEqual(["content_filtering"]);
+      expect(plugin.capabilities).toEqual(plugin.id === MOCK_PLUGIN_ID ? known : ["content_filtering"]);
       expect(plugin.capabilities.every((capability) => known.includes(capability))).toBe(true);
       expect(SUPPORTED_INTERFACE_VERSIONS).toContain(plugin.interfaceVersion);
     }

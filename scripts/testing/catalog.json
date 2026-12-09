@@ -1808,6 +1808,12 @@
         "sync"
       ]
     },
+    "tests/unit/mock-profiles.test.ts": {
+      "categories": [
+        "unifi",
+        "sync"
+      ]
+    },
     "tests/unit/setup-limits.test.ts": {
       "categories": [
         "unifi",
