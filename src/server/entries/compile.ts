@@ -3,9 +3,11 @@
  * included, as connection and name entries, with item lifts subtracted and each entry aimed at one
  * target. Pure: the same rules, groups, devices and moment always give the same entries.
  *
- * Shadow mode: nothing enforces these entries yet. `entries/unifi-plan.ts` plans them the way
- * today's planners do, and the equivalence test (`tests/unit/compile-entries.test.ts`) holds the
- * two to the same keys and payloads, so moving UniFi behind the interface recreates nothing.
+ * Rules' firewall policies are enforced from these entries: the UniFi network blocking provider
+ * (`plugins/unifi/network-blocking.ts`, over `plugins/unifi/plan-entries.ts`) plans them, and the
+ * equivalence test (`tests/unit/compile-entries.test.ts`) holds them to the keys and payloads of
+ * today's planners, so moving UniFi behind the interface recreates nothing. Quarantine and content
+ * are still planned the old way, with the compiled plan compared in shadow mode.
  *
  * What each rule compiles to:
  * - internet (a group's pause block rule too): `everything`;

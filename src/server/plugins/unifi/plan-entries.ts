@@ -1,21 +1,22 @@
 /**
- * Compiled entries planned as UniFi objects, the way today's planners plan rules (issue 618, PR2,
- * shadow mode). Nothing enforces this plan yet: `tick()` compares its keys with today's in `dev` and
- * `test`, and the equivalence test holds it to the same keys and payloads as `planRulePolicies`,
- * `planPolicies` and `ruleContentEntries`. PR6 moves it behind the UniFi network blocking provider.
+ * Compiled entries planned as UniFi objects, the way today's planners plan rules (issue 618). The
+ * network blocking provider (`network-blocking.ts`) enforces rules' firewall policies from it; its
+ * quarantine and content plans are compared with this pass's in shadow mode in `dev` and `test`.
+ * The equivalence test holds it to the same keys and payloads as `planRulePolicies`,
+ * `planPolicies` and `ruleContentEntries`.
  */
 
 import { AssignmentState } from "@prisma/client";
 import { rulePolicyNames, lockDnsPolicyName, websitesPolicyName } from "@/lib/policy-names";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID } from "@/lib/rules";
-import type { FilterEntry, GroupRef, Reason } from "../filters/plugin";
-import type { LockDnsTargets } from "../unifi/lock-dns";
-import { quarantinePolicyName } from "../unifi/names";
-import type { PlannedPolicy } from "../unifi/plan";
-import { NETWORK_GROUP_KEY, plannedRuleKey, type PlannedRulePolicy, type PlanRuleDevice, type PlanRuleNetwork } from "../unifi/plan-rules";
-import { toUnifiSchedule } from "../unifi/schedule-map";
-import { networkInScope, type NetworkScope } from "../unifi/scope";
-import { compileEntries, targetKey, UNIFI_APP_PREFIX, UNIFI_CATEGORY_PREFIX, type CompiledEntry, type CompileInput } from "./compile";
+import type { FilterEntry, GroupRef, Reason } from "../../filters/plugin";
+import type { LockDnsTargets } from "../../unifi/lock-dns";
+import { quarantinePolicyName } from "../../unifi/names";
+import type { PlannedPolicy } from "../../unifi/plan";
+import { NETWORK_GROUP_KEY, plannedRuleKey, type PlannedRulePolicy, type PlanRuleDevice, type PlanRuleNetwork } from "../../unifi/plan-rules";
+import { toUnifiSchedule } from "../../unifi/schedule-map";
+import { networkInScope, type NetworkScope } from "../../unifi/scope";
+import { compileEntries, targetKey, UNIFI_APP_PREFIX, UNIFI_CATEGORY_PREFIX, type CompiledEntry, type CompileInput } from "../../entries/compile";
 
 export type EntryTopology = {
   destinationZoneId: string;
