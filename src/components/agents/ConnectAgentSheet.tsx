@@ -44,13 +44,17 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   const [blocker, setBlocker] = useState<"tailscale" | "access" | null>(null);
   // Remote access for AI assistants, on Pair Agent: Off, the devices' route, or an address of their own.
   const [access, setAccess] = useState<AssistantAccess | null>(null);
+  // Both reads settled, so the sheet can say whether an assistant can get in at all.
+  const [assistantRead, setAssistantRead] = useState(false);
+  const [routeRead, setRouteRead] = useState(false);
   useEffect(() => {
     api<{ home: HomeAccess }>("/api/v1/connection/home")
       .then((result) => setHome(result.home))
       .catch(() => setHome(null));
     api<{ assistant: AssistantAccess }>("/api/v1/connection/assistant")
       .then((result) => setAccess(result.assistant))
-      .catch(() => setAccess(null));
+      .catch(() => setAccess(null))
+      .finally(() => setAssistantRead(true));
     // Remote access's address, where an assistant in its own cloud finds the MCP address when it uses
     // the devices' route, and whether that route lets an assistant through at all.
     Promise.all([
@@ -62,7 +66,8 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
         const published = publishedRoute(tunnel, endpoints);
         setBlocker(assistantBlocker(published));
       })
-      .catch(() => setRemote(null));
+      .catch(() => setRemote(null))
+      .finally(() => setRouteRead(true));
   }, []);
   const mode = access?.mode ?? "devices";
   const mcp = assistantMcpUrl({ mode, url: access?.url ?? null }, remote);
@@ -85,6 +90,30 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
     </p>
   ) : null;
 
+  // Why an AI assistant can't connect from the internet yet, if it can't: shown before a code is made,
+  // which it could never use.
+  const assistantNotice = !assistantRead || !routeRead || (mcp && !(mode === "devices" && remote && blocker)) ? null : mode === "off" ? (
+    <Alert tone="warning" title="AI assistants can’t connect yet" testID="agent-mcp">
+      {ASSISTANT_COPY.sheetOff} For an agent at home, choose Home computer.
+    </Alert>
+  ) : mode === "devices" && remote && blocker ? (
+    <Alert tone="warning" title={assistantBlockerNotice(blocker).title} testID="agent-mcp">
+      {assistantBlockerNotice(blocker).body}
+      {blocker === "access" ? (
+        <>
+          {" "}
+          <AssistantGuide>How to let assistants in</AssistantGuide>
+        </>
+      ) : null}
+    </Alert>
+  ) : (
+    <Alert tone="warning" title="AI assistants can’t connect yet" testID="agent-mcp">
+      {ASSISTANT_COPY.sheetNoRemote} For an agent at home, choose Home computer.
+    </Alert>
+  );
+  // Until both reads settle, an assistant's code waits too, so none is made that it can't use.
+  const blocked = place === "assistant" && (!assistantRead || !routeRead || assistantNotice !== null);
+
   const errorLine = error ? (
     <p role="alert" className="text-[14px] font-semibold text-[var(--ff-danger)]">
       {error}
@@ -102,7 +131,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
             <button type="button" className={CANCEL_BUTTON} onClick={onClose}>
               Cancel
             </button>
-            <button type="button" className={PRIMARY_BUTTON} disabled={busy || recovery || !name.trim()} onClick={() => void generate()}>
+            <button type="button" className={PRIMARY_BUTTON} disabled={busy || recovery || blocked || !name.trim()} onClick={() => void generate()}>
               Continue
             </button>
           </>
@@ -125,7 +154,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           </div>
           <p className="mt-1.5 font-normal">{scopes.find((option) => option.value === scope)?.detail}</p>
         </div>
-        {recoveryNote ?? warning}
+        {recoveryNote ?? (place === "assistant" ? assistantNotice : warning)}
         {errorLine}
       </SheetFrame>
     );
@@ -136,22 +165,8 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   const muted = "text-[14px] text-[var(--ff-muted)]";
 
   // Where an AI assistant connects from the internet, or why it can't yet.
-  const assistantSteps =
-    mode === "off" ? (
-      <p data-testid="agent-mcp" className={muted}>
-        {ASSISTANT_COPY.sheetOff}
-      </p>
-    ) : mode === "devices" && remote && blocker ? (
-      <Alert tone="warning" title={assistantBlockerNotice(blocker).title} testID="agent-mcp">
-        {assistantBlockerNotice(blocker).body}
-        {blocker === "access" ? (
-          <>
-            {" "}
-            <AssistantGuide>How to let assistants in</AssistantGuide>
-          </>
-        ) : null}
-      </Alert>
-    ) : mcp ? (
+  const assistantSteps = assistantNotice ?? (
+    mcp ? (
       <>
         <Step n={1}>
           <p data-testid="agent-mcp" className={muted}>
@@ -183,7 +198,8 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
       <p data-testid="agent-mcp" className={muted}>
         {ASSISTANT_COPY.sheetNoRemote}
       </p>
-    );
+    )
+  );
 
   return (
     <SheetFrame
