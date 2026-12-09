@@ -946,7 +946,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await shot(page, "agent-mcp-address");
   const code = (await page.getByTestId("agent-message").textContent()) ?? "";
 
-  // The page an assistant opens to sign in, here on the home network: the person pastes the prompt.
+  // The page an assistant opens to sign in, here on the home network: the person pastes the code.
   const verifier = randomUUID() + randomUUID();
   const challenge = createHash("sha256").update(verifier).digest("base64url");
   const redirect = "https://assistant.example/oauth/callback";
@@ -978,7 +978,8 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.goto("/pair-agent");
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
-  await sheet.getByRole("button", { name: "Continue" }).click();
+  // An assistant that can't get in gets no code: the sheet says why before one is made.
+  await expect(sheet.getByRole("button", { name: "Continue" })).toBeDisabled();
   await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Cloudflare Access");
   await expect(page.getByTestId("agent-mcp")).toContainText("Remote access for AI assistants");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
@@ -1009,7 +1010,8 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.goto("/pair-agent");
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
-  await sheet.getByRole("button", { name: "Continue" }).click();
+  // An assistant that can't get in gets no code: the sheet says why before one is made.
+  await expect(sheet.getByRole("button", { name: "Continue" })).toBeDisabled();
   await expect(page.getByTestId("agent-mcp")).toContainText("Remote access for AI assistants is off");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
   assistant = { mode: "devices", url: null, teamDomain: null, aud: null, reachedAt: null };
@@ -1020,7 +1022,8 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.goto("/pair-agent");
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Rules only", exact: true }).click();
-  await sheet.getByRole("button", { name: "Continue" }).click();
+  // An assistant that can't get in gets no code: the sheet says why before one is made.
+  await expect(sheet.getByRole("button", { name: "Continue" })).toBeDisabled();
   await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Tailscale");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
   await shot(page, "agent-mcp-tailscale");
@@ -1030,7 +1033,8 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await page.goto("/pair-agent");
   await connectAgent(page);
   await sheet.getByRole("button", { name: "Read only", exact: true }).click();
-  await sheet.getByRole("button", { name: "Continue" }).click();
+  // An assistant that can't get in gets no code: the sheet says why before one is made.
+  await expect(sheet.getByRole("button", { name: "Continue" })).toBeDisabled();
   await expect(page.getByTestId("agent-mcp")).toContainText("turn on Remote access in Pair Device");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
 });
