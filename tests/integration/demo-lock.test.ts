@@ -28,6 +28,7 @@ import { PUT as setAlerts } from "@/app/api/v1/paired/devices/[id]/alerts/route"
 import { GET as exportHousehold } from "@/app/api/v1/settings/export/route";
 import { POST as importHousehold } from "@/app/api/v1/settings/import/route";
 import { PUT as setUnifi } from "@/app/api/v1/settings/unifi/route";
+import { PUT as setProvider } from "@/app/api/v1/settings/providers/[capability]/route";
 import { POST as installUpdate } from "@/app/api/v1/settings/update/install/route";
 import { PUT as setUpdateSchedule } from "@/app/api/v1/settings/update/schedule/route";
 import { DELETE as clearResolver, PUT as setResolver } from "@/app/api/v1/upstream/resolver/route";
@@ -91,6 +92,7 @@ describe("demo mode", () => {
       await removePush(write(auth, "/api/v1/paired/devices/phone/push", "DELETE"), params({ id: "phone" })),
       await setAlerts(write(auth, "/api/v1/paired/devices/phone/alerts", "PUT", { kinds: {} }), params({ id: "phone" })),
       await setUnifi(write(auth, "/api/v1/settings/unifi", "PUT", { baseUrl: "https://192.0.2.1/proxy/network/integration", apiKey: "a-real-looking-key" })),
+      await setProvider(write(auth, "/api/v1/settings/providers/content_filtering", "PUT", { providerId: "familyfi.unifi", values: {} }), params({ capability: "content_filtering" })),
       await createAccount(write(auth, "/api/v1/accounts", "POST", { username: "visitor", displayName: "Visitor", password: "visitor-password", isAdmin: true })),
       await updateAccount(write(auth, `/api/v1/accounts/${admin.id}`, "PUT", { displayName: "Mine now" }), params({ id: admin.id })),
       await deleteAccount(write(auth, `/api/v1/accounts/${admin.id}`, "DELETE"), params({ id: admin.id })),

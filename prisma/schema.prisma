@@ -1078,8 +1078,9 @@ model Ask {
 }
 
 /// One provider's settings for one capability (issue 618, issue 606 part B): discovery,
-/// network_blocking, content_filtering or health. A database trigger keeps it equal to the old
-/// `Household` columns until they go; read through `src/server/plugins/settings.ts`.
+/// network_blocking, content_filtering or health. Written and read through `src/server/plugins/settings.ts`,
+/// whose writers keep the old `Household` columns in step until they go; a database trigger copies a
+/// column write made any other way.
 model ProviderSetting {
   householdId      String
   household        Household @relation(fields: [householdId], references: [id], onDelete: Cascade)

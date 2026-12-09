@@ -43,6 +43,7 @@ import { NO_EVIDENCE } from "./tunnel/route-check";
 import { compareSemver, parseSemver } from "./update-check";
 import { parseWeeklyCron, weeklyCron } from "./weekly-schedule";
 import { currentHouseholdId } from "./household-context";
+import { writeUnifiConnection } from "./plugins/settings";
 import { HouseAreaSchema, houseArea } from "@/lib/house-area";
 
 /**
@@ -755,17 +756,6 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
                 houseRadiusMeters: config.household.area?.radiusMeters ?? null,
               }
             : {}),
-          ...(summary.gateway === "imported"
-            ? {
-                unifiMode: unifi.mode,
-                unifiBaseUrl: unifi.baseUrl,
-                unifiConsoleId: unifi.consoleId,
-                unifiSiteId: unifi.siteId,
-                unifiTlsInsecure: unifi.tlsInsecure,
-                unifiManageAllNetworks: unifi.manageAllNetworks,
-                unifiManagedNetworkIds: unifi.managedNetworkIds,
-              }
-            : {}),
           dohUrl: resolver.dohUrl,
           dohProbeEnabled: resolver.probeEnabled,
           dohProbeTime: resolver.probeTime,
@@ -776,6 +766,18 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
           updateSchedule: weeklyCron({ time: autoUpdate.time, days: autoUpdate.days.length > 0 ? autoUpdate.days : [0] }),
         },
       });
+      // The gateway goes to provider settings, which keep the old columns in step (issue 620, PR13).
+      if (summary.gateway === "imported") {
+        await writeUnifiConnection(tx, {
+          mode: unifi.mode,
+          baseUrl: unifi.baseUrl,
+          consoleId: unifi.consoleId,
+          siteId: unifi.siteId,
+          tlsInsecure: unifi.tlsInsecure,
+          manageAllNetworks: unifi.manageAllNetworks,
+          managedNetworkIds: unifi.managedNetworkIds,
+        });
+      }
       // Pauses are moments, not configuration: the quarantine rule starts the import unpaused.
       await tx.rule.update({
         where: { id: QUARANTINE_RULE_ID },
