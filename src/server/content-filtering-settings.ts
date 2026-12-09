@@ -4,8 +4,9 @@
  * service, and carries no rules over: the parent sets filter rules up again (core case C12).
  */
 
+import { createHash } from "node:crypto";
 import { z } from "zod";
-import { SWITCH_WARNING } from "@/lib/content-filtering";
+import { ruleAfterSwitch, SWITCH_WARNING } from "@/lib/content-filtering";
 import { PROTECTIONS_RULE_ID } from "@/lib/rules";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
@@ -152,16 +153,19 @@ export async function updateContentFiltering(input: ContentFilteringWrite) {
         throw new ApiError(409, "previous_plugin_unreachable", `FamilyFi couldn't remove what it set up in the current service, so nothing was switched. ${error instanceof Error ? error.message : ""}`.trim());
       }
     }
+    const protections = await prisma().rule.findUnique({ where: { id: PROTECTIONS_RULE_ID } });
+    const kept = protections && ruleAfterSwitch(protections);
     await prisma().$transaction([
+      ...(kept ? [prisma().rule.update({ where: { id: PROTECTIONS_RULE_ID }, data: { picks: kept.picks, sitesDeny: kept.sitesDeny, sitesAllow: kept.sitesAllow, askable: kept.askable } })] : []),
       // No rules carry over (`ruleAfterSwitch`). Leaving UniFi, the next pass removes the policies these rules had.
       prisma().rule.deleteMany({ where: { kind: "filter", id: { not: PROTECTIONS_RULE_ID } } }),
-      prisma().rule.updateMany({ where: { id: PROTECTIONS_RULE_ID }, data: { picks: [], sitesDeny: [], sitesAllow: [], askable: [] } }),
       prisma().filterPluginObject.deleteMany({ where: { pluginId: active.id } }),
       prisma().household.update({
         where: { id: current.id },
         data: {
           filterPluginId: target.id === UNIFI_PLUGIN_ID ? null : target.id,
-          filterPluginVersion: input.source ? null : (reviewedPlugin(target.id)?.version ?? null),
+          // An unreviewed plugin has no published version: its code's hash names the one installed.
+          filterPluginVersion: input.source ? `sha256:${createHash("sha256").update(input.source).digest("hex").slice(0, 12)}` : (reviewedPlugin(target.id)?.version ?? null),
           filterPluginSource: input.source ?? null,
           filterPluginSettings: settings,
           ...secretColumns(secrets),
