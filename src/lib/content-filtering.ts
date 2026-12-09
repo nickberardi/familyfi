@@ -99,6 +99,7 @@ export const PROVIDER_COPY = {
   cannotDoTitle: "What this setup can't do",
   dropsTitle: "Switching removes these rules",
   profileTitle: "Mock profile",
+  profileNote: "One profile covers every card.",
   changeTitle: "Change provider",
   switchTitle: "Switch provider?",
   switchLabel: "Switch provider",
