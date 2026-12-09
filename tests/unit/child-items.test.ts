@@ -48,6 +48,11 @@ describe("a child's ask for one item", () => {
       ["Now", "Evenings", "4 PM until 9 PM. Roblox is off.", "9 PM"],
     ]);
     expect(rows("2026-11-16T22:00:00Z")).toEqual([["All day", "Group chats", "Always. Roblox is off.", undefined]]);
+    const asked = { ...me(filters), ask: { id: "a1", about: "rule", ruleId: "r1", minutes: 30, state: "waiting", at: "2026-11-16T17:05:00Z", item: "Roblox", by: null } } as unknown as Parameters<typeof childFilterRows>[1];
+    expect(childFilterRows(rules, asked, "UTC", new Date("2026-11-16T17:10:00Z")).map((row) => row.waiting)).toEqual([
+      undefined,
+      "You asked for 30 more minutes of Roblox at 5:05 PM. Waiting for an answer.",
+    ]);
   });
 
   it("words the sheet", () => {
