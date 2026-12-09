@@ -13,8 +13,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { capabilitiesOf, checkInterfaceVersion, nameEntriesOf, type HostedPlugin, type PluginManifest, type PluginManifestV2 } from "./adapters";
-import type { Capabilities } from "./plugin";
-import type { ServiceStatus } from "./plugin";
+import type { Capabilities, ServiceStatus } from "./plugin";
 
 // Read from disk at runtime (the image copies scripts/runtime), never bundled.
 export const SANDBOX_RUNNER = path.join(/* turbopackIgnore: true */ process.cwd(), "scripts/runtime/filter-plugin-sandbox.mjs");
