@@ -25,11 +25,13 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   // An agent acts as whoever connects it, and nothing acts as the built-in admin.
   const recovery = useAppData().session?.kind === "recovery";
   const [place, setPlace] = useState<AgentPlace>("assistant");
-  const [name, setName] = useState("AI agent");
+  const [name, setName] = useState("AI assistant");
   const [scope, setScope] = useState<AgentScope>("agent:rulesOnly");
   const scopes = agentScopesFor(place);
   const choosePlace = (next: AgentPlace) => {
     setPlace(next);
+    // A name nobody typed follows the place.
+    if (name === "AI assistant" || name === "AI agent") setName(next === "home" ? "AI agent" : "AI assistant");
     // Full access works on the home network only; each place starts on its widest scope.
     setScope(next === "home" ? "agent:full" : "agent:rulesOnly");
   };
@@ -92,23 +94,18 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
 
   // Why an AI assistant can't connect from the internet yet, if it can't: shown before a code is made,
   // which it could never use.
-  const assistantNotice = !assistantRead || !routeRead || (mcp && !(mode === "devices" && remote && blocker)) ? null : mode === "off" ? (
-    <Alert tone="warning" title="AI assistants can’t connect yet" testID="agent-mcp">
-      {ASSISTANT_COPY.sheetOff} For an agent at home, choose Home computer.
-    </Alert>
-  ) : mode === "devices" && remote && blocker ? (
-    <Alert tone="warning" title={assistantBlockerNotice(blocker).title} testID="agent-mcp">
+  const assistantNotice = !assistantRead || !routeRead || (mcp && !(mode === "devices" && remote && blocker)) ? null : mode === "devices" && remote && blocker ? (
+    <Alert
+      tone="warning"
+      title={assistantBlockerNotice(blocker).title}
+      testID="agent-mcp"
+      action={blocker === "access" ? { label: "How to let assistants in", href: CLOUDFLARE_ASSISTANT_GUIDE, testID: "agent-assistant-guide" } : undefined}
+    >
       {assistantBlockerNotice(blocker).body}
-      {blocker === "access" ? (
-        <>
-          {" "}
-          <AssistantGuide>How to let assistants in</AssistantGuide>
-        </>
-      ) : null}
     </Alert>
   ) : (
     <Alert tone="warning" title="AI assistants can’t connect yet" testID="agent-mcp">
-      {ASSISTANT_COPY.sheetNoRemote} For an agent at home, choose Home computer.
+      {`${mode === "off" ? ASSISTANT_COPY.sheetOff : ASSISTANT_COPY.sheetNoRemote} For an agent at home, choose Home computer.`}
     </Alert>
   );
   // Until both reads settle, an assistant's code waits too, so none is made that it can't use.
