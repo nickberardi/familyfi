@@ -86,7 +86,7 @@ describe("network checkup", () => {
     const run = runChecks(inputs());
     expect(run.findings).toEqual([]);
     expect(run.skipped).toEqual([]);
-    expect(run.passed).toHaveLength(15);
+    expect(run.passed).toHaveLength(16);
   });
 
   it("finds each FamilyFi Me phone the child's rules don't reach at home, and why", () => {
@@ -205,6 +205,15 @@ describe("network checkup", () => {
     expect(copy.seen).toBe("Nothing in your setup can block countries.");
     expect(copy.show?.label).toBe("Edit Block countries");
     expect(runChecks(inputs()).passed).toContain("rule_unenforceable");
+  });
+
+  it("names the groups whose DNS nothing sends to a content filter that answers DNS, and passes for any other filter", () => {
+    const run = runChecks(inputs({ unsteeredGroups: [{ id: "g2", name: "Teens" }, { id: "g1", name: "Kids" }] }));
+    const [finding] = found(run, "dns_not_steered");
+    expect(finding).toEqual({ key: "dns_not_steered", check: "dns_not_steered", details: { groups: [{ id: "g1", name: "Kids" }, { id: "g2", name: "Teens" }] }, subject: "g1,g2" });
+    expect(checkupCopy({ check: "dns_not_steered", details: finding!.details }).seen).toBe("FamilyFi hasn’t sent DNS for Kids and Teens to your content filter.");
+    expect(runChecks(inputs({ unsteeredGroups: [] })).passed).toContain("dns_not_steered");
+    expect(runChecks(inputs()).passed).toContain("dns_not_steered");
   });
 
   it("says what a leftover removal did, leaving out what didn't happen", () => {

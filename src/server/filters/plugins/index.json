@@ -10,6 +10,15 @@
       "process": "in_process"
     },
     {
+      "id": "familyfi.nextdns",
+      "name": "NextDNS",
+      "version": "1.0.0",
+      "interfaceVersion": 2,
+      "capabilities": ["content_filtering"],
+      "description": "NextDNS filters each network through a profile of its own, with your NextDNS API key.",
+      "process": "in_process"
+    },
+    {
       "id": "familyfi.mock",
       "name": "Mock (development)",
       "version": "1.0.0",

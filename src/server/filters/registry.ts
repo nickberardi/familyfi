@@ -18,6 +18,9 @@ import { adapt, type HostedPlugin } from "./adapters";
 import index from "./plugins/index.json";
 import { MOCK_PLUGIN_ID, MockContentFilterPlugin } from "./plugins/mock/plugin";
 import { UNIFI_PLUGIN_ID } from "./plugins/unifi/plugin";
+import { NEXTDNS_PLUGIN_ID, NextDnsContentFilterPlugin } from "./plugins/nextdns/plugin";
+import { fetchNextDnsApi, type NextDnsApi } from "./plugins/nextdns/api";
+import { NextDnsSimulator } from "./plugins/nextdns/simulator";
 import { startSandboxedPlugin } from "./sandbox";
 import type { SettingsForm } from "./plugin";
 import type { Capability } from "../plugins/interface";
@@ -140,5 +143,20 @@ export async function openPlugin(household: PluginColumns, deps: OpenDeps): Prom
     if (!(gateway instanceof MockUnifiClient)) throw new Error("The mock filter runs only against the mock gateway.");
     return adapt(new MockContentFilterPlugin({ gateway, siteId: deps.siteId, timezone: deps.timezone }).v2());
   }
+  if (active.id === NEXTDNS_PLUGIN_ID) {
+    // Its DNS endpoint for a network whose profile this pass didn't write comes from FamilyFi's record.
+    const recorded = async () => (await import("./apply")).databaseStore(NEXTDNS_PLUGIN_ID).all();
+    return adapt(new NextDnsContentFilterPlugin({ api: nextDnsApi(household), recorded }).v2());
+  }
   throw new Error(`The content filter plugin ${active.id} isn't installed.`);
+}
+
+let simulatedNextDns: NextDnsSimulator | null = null;
+
+/** The household's NextDNS account; in `dev` and `test` a simulated one, so nothing reaches the real service. */
+function nextDnsApi(household: PluginColumns): NextDnsApi {
+  if (mockProvidersEnabled()) return (simulatedNextDns ??= new NextDnsSimulator());
+  const apiKey = pluginSecrets(household).apiKey;
+  if (!apiKey) throw new Error("NextDNS needs its API key in Settings › Gateway.");
+  return fetchNextDnsApi(apiKey);
 }

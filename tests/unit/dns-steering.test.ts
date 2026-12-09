@@ -9,7 +9,7 @@ import { declarationOf } from "@/server/filters/adapters";
 import { UNIFI_CAPABILITIES } from "@/server/filters/plugins/unifi/plugin";
 import type { ContentFilteringDeclaration, Target } from "@/server/plugins/interface";
 import { setupLimits, type SetupDeclarations } from "@/server/plugins/limits";
-import { groupDnsSteering, steerDns, steeredProtection, steeringFinding, steeringGranularity } from "@/server/plugins/steering";
+import { appliedSteering, groupDnsSteering, recordSteering, steerDns, steeredProtection, steeringFinding, steeringGranularity } from "@/server/plugins/steering";
 import { UNIFI_NETWORK_BLOCKING } from "@/server/plugins/unifi/network-blocking";
 
 const UNIFI_CONTENT = declarationOf({ ...UNIFI_CAPABILITIES, hosts: [] });
@@ -40,19 +40,42 @@ describe("DNS steering", () => {
     expect(codes(filter("group"), { network_blocking: undefined, content_filtering: DNS_FILTER })).toEqual([]);
   });
 
+  const NONE = { groups: new Set<string>(), allNetworks: false };
+  const NETWORKS = { groups: new Set<string>(), allNetworks: true };
+
   it("reads a group's steering, a group's own DoH as manual, and leaves an unsteered group unknown", () => {
-    expect(groupDnsSteering(UNIFI, { dohOverrideUrl: null })).toBeUndefined();
-    expect(groupDnsSteering(UNIFI_DNS, { dohOverrideUrl: null })).toBe("steered");
-    expect(groupDnsSteering(NO_STEER, { dohOverrideUrl: "https://dns.example/dns-query" })).toBe("manual");
-    expect(groupDnsSteering(NO_STEER, { dohOverrideUrl: null })).toBe("unknown");
+    expect(groupDnsSteering(UNIFI, { id: "g1", dohOverrideUrl: null })).toBeUndefined();
+    // Steered only once a pass applied it (issue 620, PR16), never because the setup could.
+    expect(groupDnsSteering(UNIFI_DNS, { id: "g1", dohOverrideUrl: null }, NONE)).toBe("unknown");
+    expect(groupDnsSteering(UNIFI_DNS, { id: "g1", dohOverrideUrl: null }, NETWORKS)).toBe("steered");
+    expect(groupDnsSteering(PER_GROUP, { id: "g1", dohOverrideUrl: null }, NETWORKS)).toBe("unknown");
+    expect(groupDnsSteering(PER_GROUP, { id: "g1", dohOverrideUrl: null }, { groups: new Set(["g1"]), allNetworks: false })).toBe("steered");
+    expect(groupDnsSteering(NO_STEER, { id: "g1", dohOverrideUrl: "https://dns.example/dns-query" })).toBe("manual");
+    expect(groupDnsSteering(NO_STEER, { id: "g1", dohOverrideUrl: null }, NETWORKS)).toBe("unknown");
     expect(steeredProtection("observed", "unknown")).toBe("unknown");
     expect(steeredProtection("observed", undefined)).toBe("observed");
   });
 
   it("tells the admin what to set only when nothing steers a group", () => {
-    expect(steeringFinding(UNIFI, [{ name: "Kids", dohOverrideUrl: null }])).toBeNull();
-    expect(steeringFinding(NO_STEER, [{ name: "Kids", dohOverrideUrl: "https://dns.example/dns-query" }])).toBeNull();
-    expect(steeringFinding(NO_STEER, [{ name: "Kids", dohOverrideUrl: null }])).toMatchObject({ code: "dns_not_steered", details: { groups: ["Kids"] } });
+    const kids = { id: "g1", name: "Kids", dohOverrideUrl: null };
+    expect(steeringFinding(UNIFI, [kids])).toBeNull();
+    expect(steeringFinding(NO_STEER, [{ ...kids, dohOverrideUrl: "https://dns.example/dns-query" }])).toBeNull();
+    expect(steeringFinding(NO_STEER, [kids])).toMatchObject({ code: "dns_not_steered", details: { groups: ["Kids"] } });
+    // UniFi could steer per network, but until a pass has, Checkup still says so.
+    expect(steeringFinding(UNIFI_DNS, [kids], NONE)).toMatchObject({ code: "dns_not_steered" });
+    expect(steeringFinding(UNIFI_DNS, [kids], NETWORKS)).toBeNull();
+  });
+
+  it("records what a pass steered: every network, or each group", () => {
+    const n1: Target = { kind: "network", networkId: "n1" };
+    const n2: Target = { kind: "network", networkId: "n2" };
+    const g1: Target = { kind: "group", group: { id: "g1", devices: [], networkIds: [] } };
+    recordSteering([n1, n2], [n1]);
+    expect(appliedSteering().allNetworks).toBe(false);
+    recordSteering([n1, n2, g1], [n1, n2, g1]);
+    expect(appliedSteering()).toEqual({ groups: new Set(["g1"]), allNetworks: true });
+    recordSteering([], []);
+    expect(appliedSteering()).toEqual({ groups: new Set(), allNetworks: false });
   });
 
   it("steers per network or per group as declared, and nothing without both sides", async () => {
@@ -67,5 +90,7 @@ describe("DNS steering", () => {
     expect(await steerDns(PER_GROUP, { network: { steer }, content: { dnsEndpoint } }, [group, network], reason)).toEqual([group]);
     expect(await steerDns(UNIFI, { network: { steer }, content: { dnsEndpoint } }, [group, network], reason)).toEqual([]);
     expect(await steerDns(UNIFI_DNS, { network: {}, content: { dnsEndpoint } }, [network], reason)).toEqual([]);
+    // No endpoint yet: the network is left as it is, and not counted as steered.
+    expect(await steerDns(UNIFI_DNS, { network: { steer }, content: { dnsEndpoint: async () => null } }, [network], reason)).toEqual([]);
   });
 });

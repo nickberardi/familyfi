@@ -33,6 +33,11 @@ export type Capabilities = {
   typicalApplySeconds: number;
   writes: { perMinute: number };
   hosts: readonly string[];
+  /**
+   * How the service holds entries: one object per entry (the default), or one object per target
+   * that merges every entry for it (`per_target`, as NextDNS holds one profile per network).
+   */
+  objects?: "per_entry" | "per_target";
 };
 
 /** A settings form FamilyFi draws for the plugin; plugins ship no UI code. */

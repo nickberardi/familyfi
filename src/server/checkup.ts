@@ -36,7 +36,8 @@ import { getUpdateCheckSnapshot } from "./update-check";
 import { currentHouseholdId } from "./household-context";
 import { connect } from "node:net";
 import { demoModeEnabled } from "./env";
-import { householdLimits } from "./plugins/limits";
+import { householdDeclarations, householdLimits } from "./plugins/limits";
+import { needsSteering, steeringFinding } from "./plugins/steering";
 import { ruleEnforceability } from "@/lib/rule-limits";
 
 /**
@@ -205,6 +206,7 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
     mePhones: await readMePhones(),
     homePort: await readHomePort(),
     unenforceableRules: await readUnenforceableRules(household),
+    ...(await readUnsteeredGroups(household)),
   };
 }
 
@@ -266,6 +268,19 @@ async function readMePhones(): Promise<NonNullable<CheckupInputs["mePhones"]>> {
       },
     ];
   });
+}
+
+/**
+ * The groups whose DNS nothing sends to a content filter that answers DNS (issue 618, section 5), by
+ * what the last sync pass steered; nothing when the household's filter doesn't answer DNS.
+ */
+async function readUnsteeredGroups(household: Household): Promise<Pick<CheckupInputs, "unsteeredGroups">> {
+  const setup = householdDeclarations(household);
+  if (!needsSteering(setup)) return {};
+  const groups = await prisma().group.findMany({ select: { id: true, name: true, dohOverrideUrl: true } });
+  const finding = steeringFinding(setup, groups);
+  const unsteered = new Set((finding?.details?.groupIds as string[] | undefined) ?? []);
+  return { unsteeredGroups: groups.filter((group) => unsteered.has(group.id)).map(({ id, name }) => ({ id, name })) };
 }
 
 /** The household's rules its setup can't enforce (issue 618, declared limits), with why. */

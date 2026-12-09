@@ -45,9 +45,9 @@ describe("content filter plugin registry", () => {
   });
 
   it("offers the mock filter only alongside the mock gateway", () => {
-    expect(REVIEWED_PLUGINS.map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID, MOCK_PLUGIN_ID]);
-    expect(reviewedPlugins({ FAMILYFI_MODE: "prod" }).map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID]);
-    expect(reviewedPlugins({ FAMILYFI_MODE: "dev" }).map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID, MOCK_PLUGIN_ID]);
+    expect(REVIEWED_PLUGINS.map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID, "familyfi.nextdns", MOCK_PLUGIN_ID]);
+    expect(reviewedPlugins({ FAMILYFI_MODE: "prod" }).map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID, "familyfi.nextdns"]);
+    expect(reviewedPlugins({ FAMILYFI_MODE: "dev" }).map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID, "familyfi.nextdns", MOCK_PLUGIN_ID]);
   });
 
   it("lists each reviewed plugin's capabilities and an interface version FamilyFi runs", () => {

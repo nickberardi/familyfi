@@ -1,6 +1,6 @@
 /**
  * The mock plugin for every capability and its setup profiles (issue 618, step 2): each profile's
- * editor refusal cases, the content filter cases P1 to P30 under each profile that has content
+ * editor refusal cases, the content filter cases P1 to P31 under each profile that has content
  * filtering, and the mock's discovery and health.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -53,7 +53,7 @@ describe("mock setup profiles", () => {
   });
 
   it("is never offered in prod or demo", () => {
-    for (const mode of ["prod", "demo"]) expect(reviewedPlugins({ FAMILYFI_MODE: mode }).map((plugin) => plugin.id)).toEqual(["familyfi.unifi"]);
+    for (const mode of ["prod", "demo"]) expect(reviewedPlugins({ FAMILYFI_MODE: mode }).map((plugin) => plugin.id)).toEqual(["familyfi.unifi", "familyfi.nextdns"]);
     for (const mode of ["dev", "test"]) expect(reviewedPlugins({ FAMILYFI_MODE: mode }).map((plugin) => plugin.id)).toContain("familyfi.mock");
   });
 });

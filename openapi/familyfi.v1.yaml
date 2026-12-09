@@ -5796,7 +5796,7 @@ components:
           x-extensible-enum: [steered, manual, unknown]
           description: |
             Only when the household's content filter answers DNS, so it sees a group only when the
-            group's DNS goes to it: steered = FamilyFi's network blocker sends it there; manual = the
+            group's DNS goes to it: steered = FamilyFi's network blocker has sent it there (as of the last sync pass, never before it is applied); manual = the
             group's own DoH endpoint (dohOverrideUrl), set by an administrator; unknown = nothing
             steers it, and protection is then unknown too. Absent for a filter that sees lookups
             another way (the UniFi gateway's own). Sent by GET /groups and GET /groups/{id} only.
@@ -6139,7 +6139,7 @@ components:
         text: { type: string, description: "The message in short English, for a client without copy for `key`." }
     CheckupCheck:
       type: string
-      x-extensible-enum: [leftover_policies, gateway_drift, rule_unenforceable, sonos_mixed, private_addresses, wifi_multicast, sonos_mdns, casting_mdns, dns_override, smart_home_wifi, unmanaged_networks, update_tag, update_available, familyfi_computer, me_phone_network, home_port]
+      x-extensible-enum: [leftover_policies, gateway_drift, rule_unenforceable, dns_not_steered, sonos_mixed, private_addresses, wifi_multicast, sonos_mdns, casting_mdns, dns_override, smart_home_wifi, unmanaged_networks, update_tag, update_available, familyfi_computer, me_phone_network, home_port]
       description: |
         One check. New checks are added over time without a breaking change: a client that does not
         know a value shows the finding's `message` and asks to update the app, and ignores the value
@@ -6176,6 +6176,10 @@ components:
         chosen it), `other_group` (its device is in another group, `details.phone.group`) or
         `private` (its device uses a private Wi-Fi address). One finding per phone; `details.devices`
         names its device once it is matched.
+        dns_not_steered: the household's content filter answers DNS (NextDNS, say), and FamilyFi
+        hasn't sent these groups' DNS to it, nor has a group its own DNS-over-HTTPS address, so
+        FamilyFi can't tell whether the filter sees them; their `protection` is `unknown`.
+        `details.groups` names them. Skipped when the content filter doesn't answer DNS.
         home_port: the home port (`FAMILYFI_HOME_PORT`) refused a connection FamilyFi made to it at
         the home route's host, so phones can't reach FamilyFi there: a blocked child's FamilyFi Me
         has no other way in, and phones can't pair at home. An install that took updates from
@@ -6253,6 +6257,16 @@ components:
                   properties:
                     id: { type: string }
                     name: { type: string }
+            groups:
+              type: array
+              description: The groups a finding is about, for `dns_not_steered`.
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
             rules:
               type: array
               description: The rules a finding is about, for `familyfi_computer`.

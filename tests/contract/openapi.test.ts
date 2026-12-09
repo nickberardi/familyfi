@@ -100,6 +100,7 @@ describe("openapi contract", () => {
       "CheckupFinding.details.devices.wired", // only for Sonos wired and on Wi-Fi
       "CheckupFinding.details.networks", // only for a check about networks
       "CheckupFinding.details.rules", // only for a rule covering the computer FamilyFi runs on
+      "CheckupFinding.details.groups", // only for dns_not_steered
       "CheckupFinding.details.reasons", // only for a rule the setup can't enforce
       "CheckupFinding.details.phone", // only for me_phone_network
       "CheckupFinding.details.phone.group", // only for other_group

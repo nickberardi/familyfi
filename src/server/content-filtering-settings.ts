@@ -14,6 +14,8 @@ import { UnsupportedInterfaceVersion } from "./filters/adapters";
 import { databaseStore, deregisterPlugin } from "./filters/apply";
 import type { SettingsForm } from "./filters/plugin";
 import { UNIFI_PLUGIN_ID } from "./filters/plugins/unifi/plugin";
+import { NEXTDNS_PLUGIN_ID, NEXTDNS_SETTINGS } from "./filters/plugins/nextdns/plugin";
+import { NEXTDNS_HOST } from "./filters/plugins/nextdns/api";
 import {
   activePlugin,
   openPlugin,
@@ -53,6 +55,11 @@ type PluginSummary = { id: string; name: string; version: string; description: s
 
 /** The form a reviewed plugin draws: UniFi and the mock filter need nothing beyond the gateway's key. */
 const REVIEWED_FORM: SettingsForm = { fields: [] };
+
+/** A reviewed plugin's form: NextDNS asks for its API key; the others need nothing. */
+function reviewedForm(id: string): SettingsForm {
+  return id === NEXTDNS_PLUGIN_ID ? NEXTDNS_SETTINGS : REVIEWED_FORM;
+}
 
 /** The household, with its content filter read from provider settings (issue 606 part B), not its old columns. */
 async function household() {
@@ -95,8 +102,8 @@ export async function getContentFiltering() {
       description: reviewed?.description ?? "",
       interfaceVersion: reviewed?.interfaceVersion ?? 1,
       reviewed: true,
-      hosts: active.id === UNIFI_PLUGIN_ID ? gatewayHosts(current) : [],
-      settings: REVIEWED_FORM,
+      hosts: active.id === UNIFI_PLUGIN_ID ? gatewayHosts(current) : active.id === NEXTDNS_PLUGIN_ID ? [NEXTDNS_HOST] : [],
+      settings: reviewedForm(active.id),
     };
   }
   const settings = pluginSettings(current);
@@ -146,11 +153,11 @@ export async function updateContentFiltering(input: ContentFilteringWrite) {
   const active = activePlugin(current);
   const target = input.source
     ? await inspectContentFilterPlugin(input.source)
-    : { id: input.pluginId ?? active.id, settings: REVIEWED_FORM, version: "" };
+    : { id: input.pluginId ?? active.id, settings: reviewedForm(input.pluginId ?? active.id), version: "" };
   if (!input.source && !reviewedPlugins().some((plugin) => plugin.id === target.id) && target.id !== active.id) {
     throw new ApiError(400, "plugin_unknown", "FamilyFi has no plugin with that id. Choose one from the list.");
   }
-  const form = input.source || target.id !== active.id ? target.settings : current.filterPluginSource ? ((await inspect(current.filterPluginSource)).settings ?? REVIEWED_FORM) : REVIEWED_FORM;
+  const form = input.source || target.id !== active.id ? target.settings : current.filterPluginSource ? ((await inspect(current.filterPluginSource)).settings ?? REVIEWED_FORM) : reviewedForm(active.id);
   const { settings, secrets } = splitValues(form, input.values ?? {});
 
   if (target.id === active.id && !input.source) {
