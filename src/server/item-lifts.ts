@@ -3,7 +3,6 @@ import { liftableItems, overlapWarnings } from "@/lib/filter-rules";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { filterCatalog } from "./filters/catalog";
-import { UNIFI_CAPABILITIES } from "./filters/plugins/unifi/plugin";
 import { sessionActor } from "./groups";
 import { ApiError } from "./http";
 import { presentRule, ruleInclude } from "./rules";
@@ -22,11 +21,6 @@ export type ItemLiftBody = {
   /** Items that share sites with this one: `lift` lifts them too, `keep` lifts this one alone. Unset, FamilyFi asks first. */
   overlaps?: "lift" | "keep";
 };
-
-/** When a change is expected to be in force: now plus the plugin's typical apply time. */
-export function appliesAt(now: Date): string {
-  return new Date(now.getTime() + UNIFI_CAPABILITIES.typicalApplySeconds * 1000).toISOString();
-}
 
 /** The filter rule an item lift or ask is about, on this group, with the item one of its own. */
 export async function itemRule(target: { groupId: string; ruleId: string }, item: string) {
@@ -60,14 +54,15 @@ export async function liftItem(
     if (until && until.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", "until must be in the future.");
     const items = [body.item, ...(await overlapping(rule.picks, body.item, body.overlaps))];
     const by = sessionActor(session);
-    const data = { until, kind: RuleLiftKind.allow, byAccountId: by.accountId, byName: by.name };
+    // Given again, a lift starts afresh, so its countdown counts from now.
+    const data = { until, createdAt: now, kind: RuleLiftKind.allow, byAccountId: by.accountId, byName: by.name };
     await prisma().$transaction(
       items.map((itemKey) => prisma().ruleItemLift.upsert({ where: { ruleId_groupId_itemKey: { ...key, itemKey } }, create: { ...key, itemKey, ...data }, update: data })),
     );
   }
   const fresh = await prisma().rule.findUniqueOrThrow({ where: { id: rule.id }, include: ruleInclude });
   const change = await enqueueChange("allow");
-  return { rule: await presentRule(fresh), change: { ...change, appliesAt: appliesAt(now) } };
+  return { rule: await presentRule(fresh), change };
 }
 
 /** The other blocked items sharing sites with `item` to lift beside it; refuses until the parent has chosen. */
