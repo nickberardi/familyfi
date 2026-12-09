@@ -654,6 +654,8 @@ async function tick(owner: string): Promise<boolean> {
       } catch (error) {
         failed += 1;
         noteFailure(error);
+        // A plugin that crashed or hung mid-pass can't vouch for any group (C17).
+        await prisma().group.updateMany({ where: { protection: { not: "unknown" } }, data: { protection: "unknown" } });
       } finally {
         filterPlugin.close();
       }
