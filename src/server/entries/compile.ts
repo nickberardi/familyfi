@@ -86,7 +86,7 @@ export type CompileInput = {
   /** Quarantine's switch. */
   quarantineEnforced: boolean;
   /** The built-in quarantine rule is paused: its entries are off. */
-  quarantinePaused?: boolean;
+  quarantinePaused: boolean;
   reason: (ruleId: string) => Reason;
 };
 
@@ -252,7 +252,7 @@ export function compileEntries(input: CompileInput): CompiledEntry[] {
           ruleId: QUARANTINE_RULE_ID,
           name: "Quarantine",
           target,
-          state: quarantineOn(input.quarantineEnforced, input.quarantinePaused ?? false) ? "on" : "off",
+          state: quarantineOn(input.quarantineEnforced, input.quarantinePaused) ? "on" : "off",
           schedule: { kind: "always" },
           reason: input.reason(QUARANTINE_RULE_ID),
           key: `${QUARANTINE_RULE_ID}:${ALWAYS_WINDOW}|${targetKey(target)}`,

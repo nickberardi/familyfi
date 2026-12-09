@@ -681,6 +681,14 @@
         "schedules"
       ]
     },
+    "tests/unit/pause-core-golden.test.ts": {
+      "categories": [
+        "groups",
+        "rules",
+        "sync",
+        "unifi"
+      ]
+    },
     "tests/unit/v1-rule-plans.test.ts": {
       "categories": [
         "rules",
