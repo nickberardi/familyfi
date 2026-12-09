@@ -15,7 +15,7 @@ import { contentEntriesFromEntries, planFirewallFromEntries, planQuarantineFromE
 import { subtractItemLifts, type ItemLift } from "@/server/filters/item-lifts";
 import { ruleContentEntries } from "@/server/filters/plugins/unifi/plugin";
 import { serviceReason } from "@/server/filters/translate";
-import type { LockDnsExemptions } from "@/server/unifi/lock-dns";
+import type { LockDnsExemptions } from "@/server/entries/dns-exemptions";
 import { planPolicies } from "@/server/unifi/plan";
 import { planRulePolicies, rulePolicyWrite, type PlannedRulePolicy, type PlanRule, type PlanRuleDevice, type PlanRuleNetwork } from "@/server/unifi/plan-rules";
 import type { NetworkScope } from "@/server/unifi/scope";

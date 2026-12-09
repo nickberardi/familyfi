@@ -10,7 +10,7 @@ import { AssignmentState } from "@prisma/client";
 import { rulePolicyNames, lockDnsPolicyName, websitesPolicyName } from "@/lib/policy-names";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID } from "@/lib/rules";
 import type { FilterEntry, GroupRef, Reason } from "../../filters/plugin";
-import type { LockDnsTargets } from "../../unifi/lock-dns";
+import type { LockDnsTargets } from "@/server/entries/dns-exemptions";
 import { quarantinePolicyName } from "../../unifi/names";
 import type { PlannedPolicy } from "../../unifi/plan";
 import { NETWORK_GROUP_KEY, plannedRuleKey, type PlannedRulePolicy, type PlanRuleDevice, type PlanRuleNetwork } from "../../unifi/plan-rules";

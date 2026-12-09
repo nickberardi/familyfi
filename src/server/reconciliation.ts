@@ -52,6 +52,7 @@ import { recordQuarantineObservation } from "./quarantine";
 import { checkupAfterSync, recordDriftFindings, recordUpdateFinding } from "./checkup";
 import { recordNewDevices, recordSyncOutcome } from "./alerts/producers";
 import { protectionLost, recordProtection } from "./protection";
+import { householdDeclarations } from "./plugins/limits";
 import type { HostedPlugin } from "./filters/adapters";
 import { applyPluginEntries, databaseStore } from "./filters/apply";
 import { openPlugin, usesUnifi } from "./filters/registry";
@@ -617,7 +618,7 @@ async function tick(owner: string): Promise<boolean> {
     }
     // Whether the filter sees each group's lookups; a group it could not look at is unknown.
     if (filterPluginFailed) await prisma().group.updateMany({ where: { protection: { not: "unknown" } }, data: { protection: "unknown" } });
-    else await recordProtection(filterPlugin ?? plugin, groups, devices);
+    else await recordProtection(filterPlugin ?? plugin, groups, devices, householdDeclarations(household));
     // A filter rule's items lifted for one group are taken out of that group's part before planning.
     const itemLifts = await prisma().ruleItemLift.findMany({ where: { OR: [{ until: null }, { until: { gt: now } }] } });
     // While the household's own DNS can't be worked out, Lock DNS is left out and protections plans
