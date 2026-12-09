@@ -272,7 +272,8 @@ async function readMePhones(): Promise<NonNullable<CheckupInputs["mePhones"]>> {
 async function readUnenforceableRules(household: Household): Promise<NonNullable<CheckupInputs["unenforceableRules"]>> {
   const limits = householdLimits(household);
   const rules = await prisma().rule.findMany({
-    where: { systemGroupId: null },
+    // A rule that is off asks nothing of the setup until it is turned on, which is refused then.
+    where: { systemGroupId: null, enabled: true },
     select: { id: true, name: true, kind: true, scope: true, picks: true, sitesDeny: true, sitesAllow: true },
   });
   return rules.flatMap((rule) => {

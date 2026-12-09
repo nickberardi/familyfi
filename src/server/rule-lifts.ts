@@ -28,7 +28,8 @@ import {
   saveRule,
   setQuarantineEnforced,
   validateRule,
- assertEnforceable } from "./rules";
+  assertEnforceable,
+} from "./rules";
 import { clientForHousehold, connectionIdentity } from "./unifi/connection";
 import { GATEWAY_CONCURRENCY } from "./unifi/networks";
 import { currentHouseholdId } from "./household-context";
