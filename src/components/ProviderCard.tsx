@@ -45,7 +45,9 @@ export function MockProfilePicker({ profiles, value, onChange }: { profiles: Non
     <div className="flex flex-col gap-1.5">
       <h3 className="text-[14px] font-semibold text-[var(--ff-ink)]">{COPY.profileTitle}</h3>
       <ChoiceList name={COPY.profileTitle} value={value} segments={profiles.map((profile) => ({ value: profile.name, label: profile.name }))} onChange={onChange} />
-      <p className="text-[14px] text-[var(--ff-muted)]">{profiles.find((profile) => profile.name === value)?.description}</p>
+      <p className="text-[14px] text-[var(--ff-muted)]">
+        {profiles.find((profile) => profile.name === value)?.description} {COPY.profileNote}
+      </p>
     </div>
   );
 }
