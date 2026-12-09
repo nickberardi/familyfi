@@ -10,7 +10,6 @@ import { prisma } from "./db";
 import { env, unifiMockEnabled } from "./env";
 import { normalizeMac } from "./mac";
 import { macRegistrants } from "./mac-vendor";
-import { loadNetworkClientIds, loadNetworkDetails } from "./unifi/networks";
 import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
 import { expireDeleteConfirmations, withPolicyOwnership } from "./unifi/policy-ownership";
 import { carriesWrite, reclaims, settleLostCreates } from "./unifi/lost-creates";
@@ -19,8 +18,7 @@ import { UnifiHttpError } from "./unifi/errors";
 import { policyFingerprint } from "./unifi/fingerprint";
 import { mapClientsToZones, selectExternalZone } from "./unifi/mapping";
 import { internetBlockPolicy, toPolicyUpdate } from "./unifi/payloads";
-import { networkInScope, publicUnifiNetwork } from "./unifi/scope";
-import { rememberSiteNetworks } from "./unifi/network-cache";
+import { UnifiDiscovery } from "./plugins/unifi/discovery";
 import { readGatewayTier } from "./unifi/content-filter-tier";
 import { recordQuarantineObservation } from "./quarantine";
 import { checkupAfterSync, recordDriftFindings, recordUpdateFinding } from "./checkup";
@@ -300,6 +298,12 @@ async function tick(owner: string): Promise<boolean> {
     const client = syncClient(household);
     const identity = connectionIdentity(household);
     const siteId = household.unifiSiteId;
+    const scope = {
+      manageAllNetworks: household.unifiManageAllNetworks,
+      managedNetworkIds: household.unifiManagedNetworkIds,
+    };
+    // Devices and networks come through the discovery provider (issue 618).
+    const discovery = new UnifiDiscovery(client, siteId, identity, scope);
     // Read alongside the rest; its failure only costs the access points' names.
     const siteDevicesRead = client.listSiteDevices(siteId).then(
       (devices) => ({ devices }),
@@ -307,12 +311,12 @@ async function tick(owner: string): Promise<boolean> {
     );
     const [zones, networks, clients, gatewayPolicies] = await Promise.all([
       client.listZones(siteId),
-      loadNetworkDetails(client, siteId),
+      discovery.networkDetails(),
       client.listClients(siteId),
       client.listPolicies(siteId),
     ]);
     // Settings reads both from here rather than asking the console on every page refresh.
-    rememberSiteNetworks(identity, networks.map(publicUnifiNetwork));
+    discovery.remember(networks);
     // Best effort, at most hourly: Settings and Checkup show the gateway's content-filter tier.
     await readGatewayTier(identity, client, siteId);
     await recordQuarantineObservation(gatewayPolicies);
@@ -336,7 +340,7 @@ async function tick(owner: string): Promise<boolean> {
       contentPolicies,
       adoptedContent,
     });
-    const [siteDevices, networkClientIds] = await Promise.all([siteDevicesRead, loadNetworkClientIds(client, siteId, networks)]);
+    const [siteDevices, networkClientIds] = await Promise.all([siteDevicesRead, discovery.networkClientIds(networks)]);
     let accessPoints: Map<string, string> | null = null;
     if ("devices" in siteDevices) accessPoints = new Map(siteDevices.devices.map((device) => [device.id, device.name]));
     // Presence remains useful if UniFi cannot name the access points on this pass.
@@ -347,10 +351,6 @@ async function tick(owner: string): Promise<boolean> {
     );
     const external = selectExternalZone(zones);
     if (!external) throw new Error("No External/WAN firewall zone was found.");
-    const scope = {
-      manageAllNetworks: household.unifiManageAllNetworks,
-      managedNetworkIds: household.unifiManagedNetworkIds,
-    };
 
     // One read for every listed client, and writes only for what changed: a pass over hundreds of
     // clients used to be two round trips and a full row rewrite for each.
@@ -370,7 +370,7 @@ async function tick(owner: string): Promise<boolean> {
     for (const [mac, clientRow] of listed) {
       const mapped = mappingByMac.get(mac);
       const existing = known.get(mac);
-      const seenOnManagedNetwork = networkInScope(scope, mapped?.networkId ?? null);
+      const seenOnManagedNetwork = discovery.inScope(mapped?.networkId ?? null);
       if (!existing && !seenOnManagedNetwork) continue;
       const connectionType = ["WIRED", "WIRELESS", "VPN", "TELEPORT"].includes(clientRow.type)
         ? clientRow.type.toLowerCase()
@@ -468,7 +468,7 @@ async function tick(owner: string): Promise<boolean> {
       groups,
       devices: devices.map((device) => ({
         ...device,
-        inScope: networkInScope(scope, device.networkId),
+        inScope: discovery.inScope(device.networkId),
       })),
       quarantineEnforced: household.quarantineEnforced && !quarantinePaused,
       familyfiMac: familyfiComputer,
@@ -569,7 +569,7 @@ async function tick(owner: string): Promise<boolean> {
     const { groupIds: lockDnsGroups, covers: lockDnsCovers } = workaroundsCoverage(coveredRules, devices);
     const lockDnsOpen = lockDnsCovers
       ? await lockDnsOpenDns({
-          networks: networks.filter((network) => networkInScope(scope, network.id)),
+          networks: networks.filter((network) => discovery.inScope(network.id)),
           resolvers: [
             { source: "household", name: null, url: household.dohUrl },
             ...groups.filter((group) => lockDnsGroups.has(group.id)).map((group) => ({ source: "group" as const, name: group.name, url: group.dohOverrideUrl })),
@@ -595,7 +595,7 @@ async function tick(owner: string): Promise<boolean> {
         destinationZoneId: external.id,
         zoneNames: Object.fromEntries(zones.map((zone) => [zone.id, zone.name])),
         groups: groups.map((group) => ({ id: group.id, kind: group.kind })),
-        devices: devices.map((device) => ({ ...device, inScope: networkInScope(scope, device.networkId) })),
+        devices: devices.map((device) => ({ ...device, inScope: discovery.inScope(device.networkId) })),
         networks: networks.map((network) => ({ id: network.id, name: network.name, zoneId: network.zoneId ?? null })),
         networkScope: scope,
         lockDnsExemptions: lockDnsExempt ?? undefined,
@@ -791,7 +791,7 @@ async function tick(owner: string): Promise<boolean> {
 
     const { issues } = await storedCoverage({
       now,
-      deviceInScope: (networkId) => networkInScope(scope, networkId),
+      deviceInScope: (networkId) => discovery.inScope(networkId),
       policyScope: { connectionIdentity: identity, siteId },
     });
     for (const issue of issues.filter(isWriteFailure)) {

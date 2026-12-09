@@ -1775,6 +1775,12 @@
         "unifi",
         "sync"
       ]
+    },
+    "tests/unit/discovery-unifi.test.ts": {
+      "categories": [
+        "unifi",
+        "sync"
+      ]
     }
   }
 }
