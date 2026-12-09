@@ -62,9 +62,12 @@ describe("content filter plugin registry", () => {
     // The mock filter is offered only alongside the mock gateway.
     process.env.FAMILYFI_MODE = "test";
     await filterRule();
-    await prisma().rule.upsert({ where: { id: PROTECTIONS_RULE_ID }, create: { id: PROTECTIONS_RULE_ID, name: "Household protections", kind: "filter", mode: "always", picks: ["ADVERTISEMENT"] }, update: { picks: ["ADVERTISEMENT"] } });
+    await prisma().rule.upsert({ where: { id: PROTECTIONS_RULE_ID }, create: { id: PROTECTIONS_RULE_ID, name: "Household protections", kind: "filter", mode: "always", picks: ["ADVERTISEMENT", "workarounds"] }, update: { picks: ["ADVERTISEMENT", "workarounds"] } });
     await runReconcileOnce();
     expect(unifiContent()).toHaveLength(1);
+    const workarounds = () => client.state.policies.filter((policy) => policy.name.includes("Block workarounds")).map((policy) => policy.id).sort();
+    const workaroundPolicies = workarounds();
+    expect(workaroundPolicies.length).toBeGreaterThan(0);
 
     await expect(updateContentFiltering({ pluginId: MOCK_PLUGIN_ID })).rejects.toMatchObject({ status: 409, code: "plugin_switch_unconfirmed", message: SWITCH_WARNING });
     expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).filterPluginId).toBeNull();
@@ -72,10 +75,11 @@ describe("content filter plugin registry", () => {
     const switched = await updateContentFiltering({ pluginId: MOCK_PLUGIN_ID, confirmSwitch: true });
     expect(switched.contentFiltering.active).toMatchObject({ id: MOCK_PLUGIN_ID, reviewed: true });
     expect(await prisma().rule.count({ where: { kind: "filter", id: { not: PROTECTIONS_RULE_ID } } })).toBe(0);
-    expect((await prisma().rule.findUniqueOrThrow({ where: { id: PROTECTIONS_RULE_ID } })).picks).toEqual([]);
-    // The next pass removes what UniFi's filter rules had.
+    expect((await prisma().rule.findUniqueOrThrow({ where: { id: PROTECTIONS_RULE_ID } })).picks).toEqual(["workarounds"]);
+    // The next pass removes what UniFi's filter rules had, and keeps Block workarounds on the gateway.
     await runReconcileOnce();
     expect(unifiContent()).toEqual([]);
+    expect(workarounds()).toEqual(workaroundPolicies);
 
     // A new rule goes through the mock plugin, on FamilyFi's record of what it made.
     const group = await prisma().group.findFirstOrThrow({ where: { name: "Child" } });
@@ -102,7 +106,7 @@ describe("content filter plugin registry", () => {
     expect(Buffer.from(household.filterPluginSecretCiphertext!).toString("utf8")).not.toContain("plugin-token");
     expect(pluginSecrets(household)).toEqual({ token: "plugin-token" });
     const shown = await getContentFiltering();
-    expect(shown.active).toMatchObject({ id: "example.escape", reviewed: false, hosts: ["filter.example"], values: {}, secretsSet: ["token"] });
+    expect(shown.active).toMatchObject({ id: "example.escape", version: expect.stringMatching(/^sha256:[0-9a-f]{12}$/), reviewed: false, hosts: ["filter.example"], values: {}, secretsSet: ["token"] });
     expect(JSON.stringify(shown)).not.toContain("plugin-token");
     // Saving its settings again with the secret left empty keeps the stored one.
     await updateContentFiltering({ values: { token: "" } });

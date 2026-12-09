@@ -11,7 +11,7 @@ import { PROTECTIONS_RULE_ID } from "@/lib/rules";
 import { adapt, SUPPORTED_INTERFACE_VERSIONS, UnsupportedInterfaceVersion } from "../adapters";
 import { deregisterPlugin, type ObjectRecord, type ObjectStore } from "../apply";
 import { startSandboxedPlugin } from "../sandbox";
-import { askableByDefault, catalogSections, separatesGroups, sharedProfileWarning, SITES_ALLOW } from "@/lib/filter-rules";
+import { askableByDefault, catalogSections, separatesGroups, sharedProfileWarning, SITES_ALLOW, WORKAROUNDS_PICK } from "@/lib/filter-rules";
 import { subtractItemLifts, subtractEntryLifts, type ItemLift } from "../item-lifts";
 import type { PlanRule } from "../../unifi/plan-rules";
 import type { Capabilities, FilterEntry, RuleFilterPlugin } from "../plugin";
@@ -335,9 +335,9 @@ export const CORE_CASES: CoreCase[] = [
       assert.equal(harness.record.size, 0, "FamilyFi's record of the old plugin is empty");
       assert.ok(await harness.reachable(kid, fixture.targets[first]!.block[0]!), "nothing the old plugin made still blocks");
 
-      const rule = (id: string, kind: string) => ({ id, kind, picks: [first], sitesDeny: ["deny.example"], sitesAllow: [], askable: [first] });
+      const rule = (id: string, kind: string) => ({ id, kind, picks: [first, WORKAROUNDS_PICK], sitesDeny: ["deny.example"], sitesAllow: [], askable: [first] });
       assert.equal(ruleAfterSwitch(rule("rule-1", "filter")), null, "a filter rule is not carried over");
-      assert.deepEqual(ruleAfterSwitch(rule(PROTECTIONS_RULE_ID, "filter")), { ...rule(PROTECTIONS_RULE_ID, "filter"), picks: [], sitesDeny: [], askable: [] }, "Household protections stays, with nothing picked");
+      assert.deepEqual(ruleAfterSwitch(rule(PROTECTIONS_RULE_ID, "filter")), { ...rule(PROTECTIONS_RULE_ID, "filter"), picks: [WORKAROUNDS_PICK], sitesDeny: [], askable: [] }, "Household protections keeps only Block workarounds, the gateway's firewall");
       assert.deepEqual(ruleAfterSwitch(rule("bedtime", "internet")), rule("bedtime", "internet"), "an internet rule is the gateway's and stays");
     },
   },
@@ -356,7 +356,7 @@ export const CORE_CASES: CoreCase[] = [
       await assert.rejects(
         startSandboxedPlugin({ source: `export default () => ({ id: "example.future", interfaceVersion: 2, capabilities: { hosts: [] } });` }),
         (error: unknown) => error instanceof UnsupportedInterfaceVersion,
-        "a third-party plugin is refused the same way, before it runs anything",
+        "a third-party plugin is refused the same way, in its own process, before FamilyFi calls it",
       );
     },
   },

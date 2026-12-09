@@ -640,8 +640,13 @@ async function tick(owner: string): Promise<boolean> {
     missedNote = edges.missed.length ? missedEdgesText(edges.missed.length) : undefined;
     // Without the catalog a filter rule's content can't be planned, and planning none would remove
     // it from the gateway, so a failed read fails the pass as any other gateway read does.
-    // With another plugin, filter rules go to it, and UniFi plans only the rest.
-    const unifiRules = usesUnifi(household) ? planRules : planRules.filter((rule) => rule.kind !== "filter");
+    // With another plugin, filter rules' content goes to it, and UniFi plans only the rest: every
+    // other rule, and Household protections' Block workarounds, which is the gateway's firewall.
+    const unifiRules = usesUnifi(household)
+      ? planRules
+      : planRules
+          .filter((rule) => rule.kind !== "filter" || rule.id === PROTECTIONS_RULE_ID)
+          .map((rule) => (rule.id === PROTECTIONS_RULE_ID ? { ...rule, picks: rule.picks.filter((pick) => pick === WORKAROUNDS_PICK), sitesDeny: [], sitesAllow: [] } : rule));
     if (filterPlugin) {
       try {
         const applied = await applyPluginEntries(filterPlugin, contentEntries, databaseStore(filterPlugin.id), now, reasonOf("sync"));
