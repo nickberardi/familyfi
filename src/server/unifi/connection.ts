@@ -6,6 +6,7 @@ import { HttpUnifiClient, type UnifiClient } from "./client";
 import { resolveIntegrationBase } from "./base-url";
 import { getSharedDevMockClient } from "./dev-mock";
 import { withPolicyOwnership, type OwnershipScope } from "./policy-ownership";
+import { unifiConnectionSettings, type UnifiConnectionSettings } from "../plugins/settings";
 
 export function connectionIdentity(household: Household): string {
   const site = household.unifiSiteId ?? "site";
@@ -20,22 +21,26 @@ export function ownershipScope(household: Household): OwnershipScope {
   return { connectionIdentity: connectionIdentity(household), siteId: household.unifiSiteId };
 }
 
-/** The household's UniFi client. It refuses to update or delete a policy FamilyFi has no record of. */
-export function clientForHousehold(household: Household): UnifiClient {
-  return withPolicyOwnership(unguardedClientForHousehold(household), ownershipScope(household));
+/**
+ * The household's UniFi client, from its provider settings (issue 606 part B). It refuses to update
+ * or delete a policy FamilyFi has no record of.
+ */
+export async function clientForHousehold(household: Household, settings?: UnifiConnectionSettings | null): Promise<UnifiClient> {
+  const connection = settings === undefined ? await unifiConnectionSettings(household.id) : settings;
+  return withPolicyOwnership(unguardedClient(connection), ownershipScope(household));
 }
 
-function unguardedClientForHousehold(household: Household): UnifiClient {
-  if (!household.unifiKeyCiphertext || !household.unifiKeyIv || !household.unifiKeyAuthTag) {
+function unguardedClient(settings: UnifiConnectionSettings | null): UnifiClient {
+  if (!settings?.key) {
     throw new UnifiConfigError("UniFi is not configured.");
   }
   if (unifiMockEnabled()) return getSharedDevMockClient();
   let apiKey: string;
   try {
     apiKey = decryptSecret({
-      ciphertext: Buffer.from(household.unifiKeyCiphertext),
-      iv: Buffer.from(household.unifiKeyIv),
-      authTag: Buffer.from(household.unifiKeyAuthTag),
+      ciphertext: Buffer.from(settings.key.ciphertext),
+      iv: Buffer.from(settings.key.iv),
+      authTag: Buffer.from(settings.key.authTag),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -48,9 +53,9 @@ function unguardedClientForHousehold(household: Household): UnifiClient {
   }
   return new HttpUnifiClient({
     apiKey,
-    baseUrl: household.unifiBaseUrl ?? undefined,
-    consoleId: household.unifiConsoleId ?? undefined,
-    tlsInsecure: household.unifiTlsInsecure,
+    baseUrl: settings.baseUrl ?? undefined,
+    consoleId: settings.consoleId ?? undefined,
+    tlsInsecure: settings.tlsInsecure,
   });
 }
 

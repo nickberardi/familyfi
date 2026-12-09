@@ -1,6 +1,7 @@
 import type { ContentFilterTier } from "@prisma/client";
 import { tierOfSignature } from "../filters/plugins/unifi/plugin";
 import type { UnifiClient } from "./client";
+import { contentFilteringSettings } from "../plugins/settings";
 
 /**
  * The gateway's content-filter tier, as a sync pass last read it, for Settings and Checkup. The
@@ -22,8 +23,12 @@ export async function readGatewayTier(identity: string, client: UnifiClient, sit
   cache.entry = { identity, tier: tierOfSignature(await client.getGatewaySignatureType(siteId)), at: now };
 }
 
-/** The tier to show: the household's override, else what the gateway said for this console; null before a pass has read it. */
-export function contentFilterTier(identity: string, override: ContentFilterTier | null): ContentFilterTier | null {
+/**
+ * The tier to show: the household's override, from its content filtering provider settings (issue 606
+ * part B), else what the gateway said for this console; null before a pass has read it.
+ */
+export async function contentFilterTier(identity: string): Promise<ContentFilterTier | null> {
+  const { contentFilterTier: override } = await contentFilteringSettings();
   if (override) return override;
   return cache.entry?.identity === identity ? cache.entry.tier : null;
 }

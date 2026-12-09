@@ -227,7 +227,7 @@ describe("clientForHousehold", () => {
   it("hands every caller the guarded client", async () => {
     const current = await household();
     expect(connectionIdentity(current)).toBeTruthy();
-    const client = clientForHousehold(current);
+    const client = await clientForHousehold(current);
     await expect(client.deletePolicy(current.unifiSiteId!, DEV_MOCK_ADMIN_POLICY_ID)).rejects.toThrow(PolicyOwnershipError);
   });
 });

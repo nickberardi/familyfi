@@ -58,7 +58,7 @@ async function deleteNetworkRule(id: string) {
   const household = await prisma().household.findUnique({ where: { id: currentHouseholdId() } });
   if (household && household.connectionStatus !== "unconfigured" && household.unifiSiteId) {
     try {
-      const client = clientForHousehold(household);
+      const client = await clientForHousehold(household);
       const identity = connectionIdentity(household);
       for (const policy of existing.policies) {
         if (policy.connectionIdentity !== identity || policy.siteId !== household.unifiSiteId) continue;

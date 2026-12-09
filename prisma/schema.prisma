@@ -166,6 +166,8 @@ model Household {
   filterPluginSecretCiphertext Bytes?
   filterPluginSecretIv   Bytes?
   filterPluginSecretAuthTag Bytes?
+  /// Read these, not the columns above (issue 606 part B); a trigger keeps them equal.
+  providerSettings       ProviderSetting[]
   quarantineEnforced     Boolean   @default(false)
   dohUrl                 String?
   dohProbeEnabled        Boolean   @default(true)
@@ -1073,4 +1075,26 @@ model Ask {
   @@index([groupId, createdAt])
   @@index([fromGroupId, createdAt])
   @@index([state, expiresAt])
+}
+
+/// One provider's settings for one capability (issue 618, issue 606 part B): discovery,
+/// network_blocking, content_filtering or health. A database trigger keeps it equal to the old
+/// `Household` columns until they go; read through `src/server/plugins/settings.ts`.
+model ProviderSetting {
+  householdId      String
+  household        Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  capability       String
+  providerId       String
+  providerVersion  String?
+  /// An unreviewed plugin's code.
+  source           String?
+  settings         Json
+  /// The provider's secret, encrypted with FAMILYFI_ENCRYPTION_KEY (for UniFi, the API key).
+  secretCiphertext Bytes?
+  secretIv         Bytes?
+  secretAuthTag    Bytes?
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@id([householdId, capability])
 }
