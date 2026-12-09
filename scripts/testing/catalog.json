@@ -1781,6 +1781,13 @@
         "unifi",
         "sync"
       ]
+    },
+    "tests/integration/ownership-migration.test.ts": {
+      "categories": [
+        "database",
+        "sync",
+        "unifi"
+      ]
     }
   }
 }

@@ -1,0 +1,170 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { GroupKind, PolicyObjectKind, PolicyOperationIntent, PolicyOwnerScope, RuleKind } from "@prisma/client";
+import { prisma } from "@/server/db";
+import { databaseStore } from "@/server/filters/apply";
+import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
+import { connectionIdentity } from "@/server/unifi/connection";
+import { plannedKey } from "@/server/unifi/plan";
+import { plannedRuleKey } from "@/server/unifi/plan-rules";
+import { providerStore, unifiScope } from "@/server/plugins/ownership";
+import { INTERNAL_ZONE, SITE_ID, configureConnectedHousehold, createFamilyGroup, resetDatabase } from "../helpers/db";
+import { fixtureUnifiClient } from "../helpers/unifi-world";
+
+const UNIFI = "familyfi.unifi";
+
+async function identity(): Promise<string> {
+  return connectionIdentity(await prisma().household.findUniqueOrThrow({ where: { id: "default" } }));
+}
+
+/** What the old tables say FamilyFi owns, in the new tables' terms. */
+async function expectedObjects() {
+  const [rules, apps, plugin] = await Promise.all([prisma().rulePolicy.findMany(), prisma().appPolicy.findMany(), prisma().filterPluginObject.findMany()]);
+  return [
+    ...rules.map((row) => ({
+      providerId: UNIFI,
+      scope: unifiScope(row.connectionIdentity, row.siteId),
+      key: plannedRuleKey(row.ruleId, row.windowKey, row.zoneId, row.groupKey),
+      objectId: row.unifiPolicyId,
+      objectType: row.objectKind as string,
+      desiredFingerprint: row.desiredFingerprint,
+      desiredRevision: row.desiredRevision,
+      observedEnabled: row.observedEnabled,
+      lastError: row.lastError,
+    })),
+    ...apps.map((row) => ({
+      providerId: UNIFI,
+      scope: unifiScope(row.connectionIdentity, row.siteId),
+      key: row.ownerScope === PolicyOwnerScope.group && !row.groupId ? `orphan:${row.id}` : plannedKey(row.ownerScope, row.groupId, row.zoneId),
+      objectId: row.unifiPolicyId,
+      objectType: "firewall",
+      desiredFingerprint: row.desiredFingerprint,
+      desiredRevision: row.desiredRevision,
+      observedEnabled: row.observedEnabled,
+      lastError: row.lastError,
+    })),
+    ...plugin.map((row) => ({
+      providerId: row.pluginId,
+      scope: "",
+      key: row.key,
+      objectId: row.objectId,
+      objectType: "object",
+      desiredFingerprint: row.fingerprint,
+      desiredRevision: 0,
+      observedEnabled: null,
+      lastError: null,
+    })),
+  ].sort((a, b) => `${a.providerId}${a.scope}${a.key}`.localeCompare(`${b.providerId}${b.scope}${b.key}`));
+}
+
+async function actualObjects() {
+  const rows = await prisma().providerObject.findMany({
+    select: { providerId: true, scope: true, key: true, objectId: true, objectType: true, desiredFingerprint: true, desiredRevision: true, observedEnabled: true, lastError: true },
+  });
+  return rows.sort((a, b) => `${a.providerId}${a.scope}${a.key}`.localeCompare(`${b.providerId}${b.scope}${b.key}`));
+}
+
+async function expectStoresInStep() {
+  expect(await actualObjects()).toEqual(await expectedObjects());
+  const operations = await prisma().policyOperation.findMany({ orderBy: { id: "asc" } });
+  const mirrored = await prisma().providerOperation.findMany({ orderBy: { id: "asc" } });
+  expect(mirrored.map((row) => [row.id, row.providerId, row.scope, row.intent, row.objectType, row.objectId, row.status])).toEqual(
+    operations.map((row) => [row.id, UNIFI, unifiScope(row.connectionIdentity, row.siteId), row.intent, row.objectKind, row.unifiPolicyId, row.status]),
+  );
+}
+
+async function seedEveryKind() {
+  const scope = await identity();
+  const base = { connectionIdentity: scope, siteId: SITE_ID, zoneId: INTERNAL_ZONE, desiredRevision: 1 };
+  const group = await prisma().group.create({ data: { kind: GroupKind.things, name: "Toys" } });
+  const gone = await prisma().group.create({ data: { kind: GroupKind.things, name: "Gone" } });
+  const rule = await prisma().rule.create({ data: { name: "Games", kind: RuleKind.category, targetIds: [1] } });
+  await prisma().appPolicy.create({ data: { ...base, unifiPolicyId: "app-1", ownerScope: PolicyOwnerScope.quarantine, ipVersion: "dual", desiredFingerprint: "q" } });
+  await prisma().appPolicy.create({ data: { ...base, unifiPolicyId: "app-2", ownerScope: PolicyOwnerScope.group, groupId: group.id, ipVersion: "dual", desiredFingerprint: "g" } });
+  await prisma().appPolicy.create({ data: { ...base, unifiPolicyId: "app-3", ownerScope: PolicyOwnerScope.group, groupId: gone.id, ipVersion: "dual", desiredFingerprint: "o" } });
+  await prisma().rulePolicy.create({ data: { ...base, ruleId: rule.id, unifiPolicyId: "rule-1", groupKey: group.id, desiredFingerprint: "r1" } });
+  await prisma().rulePolicy.create({ data: { ...base, ruleId: rule.id, unifiPolicyId: "rule-2", groupKey: "network", objectKind: PolicyObjectKind.content, desiredFingerprint: "r2" } });
+  await prisma().filterPluginObject.create({ data: { pluginId: "familyfi.mock", key: "entry:a", objectId: "mock-1", fingerprint: "m" } });
+  await prisma().policyOperation.create({ data: { connectionIdentity: scope, siteId: SITE_ID, intent: PolicyOperationIntent.create, objectKind: PolicyObjectKind.firewall, payload: { name: "x" }, status: "pending" } });
+  await prisma().policyOperation.create({ data: { connectionIdentity: scope, siteId: SITE_ID, intent: PolicyOperationIntent.create, unifiPolicyId: "app-1", status: "applied" } });
+  // The group delete sets the policy's group to null: an orphan the next sync removes.
+  await prisma().group.delete({ where: { id: gone.id } });
+  return { group, rule };
+}
+
+describe("neutral ownership store (issue 618, issue 606 part A)", () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    await configureConnectedHousehold();
+  });
+
+  afterEach(() => setReconcileClientForTests(undefined));
+
+  it("fills the new tables one to one from every old row kind, keeping ids, keys and fingerprints", async () => {
+    await seedEveryKind();
+    // As on a database at the previous release: only the old tables hold anything.
+    await prisma().providerObject.deleteMany();
+    await prisma().providerOperation.deleteMany();
+    await prisma().$executeRawUnsafe(`SELECT "familyfi_fill_provider_ownership"()`);
+
+    expect(await prisma().providerObject.count()).toBe(
+      (await prisma().rulePolicy.count()) + (await prisma().appPolicy.count()) + (await prisma().filterPluginObject.count()),
+    );
+    expect(await prisma().providerOperation.count()).toBe(await prisma().policyOperation.count());
+    await expectStoresInStep();
+    const rule = await prisma().rulePolicy.findFirstOrThrow({ where: { unifiPolicyId: "rule-1" } });
+    const copied = await prisma().providerObject.findUniqueOrThrow({ where: { id: rule.id } });
+    expect(copied).toMatchObject({ capability: "network_blocking", ruleId: rule.ruleId, groupId: rule.groupKey });
+    expect(copied.payload).toEqual({ table: "RulePolicy", zoneId: INTERNAL_ZONE, ipVersion: "dual", windowKey: "always", groupKey: rule.groupKey });
+    expect(await prisma().providerObject.findFirstOrThrow({ where: { objectId: "rule-2" } })).toMatchObject({ capability: "content_filtering", groupId: null });
+    const pending = await prisma().providerOperation.findFirstOrThrow({ where: { status: "pending" } });
+    expect(pending.payload).toEqual({ name: "x" });
+  });
+
+  it("keeps both stores in step across create, update, delete and a lost create", async () => {
+    const { group, rule } = await seedEveryKind();
+    await expectStoresInStep();
+
+    await prisma().rulePolicy.updateMany({ where: { unifiPolicyId: "rule-1" }, data: { desiredFingerprint: "r1b", desiredRevision: 2, observedEnabled: false, lastError: "x" } });
+    await prisma().appPolicy.updateMany({ where: { unifiPolicyId: "app-2" }, data: { gatewayDrift: [{ field: "enabled" }] } });
+    const store = databaseStore("familyfi.mock");
+    await store.put({ key: "entry:a", objectId: "mock-2", fingerprint: "m2" });
+    await store.put({ key: "entry:b", objectId: "mock-3", fingerprint: "m3" });
+    await expectStoresInStep();
+
+    // A lost create: recorded pending, then found on the gateway and settled applied.
+    const lost = await prisma().policyOperation.findFirstOrThrow({ where: { status: "pending" } });
+    await prisma().policyOperation.update({ where: { id: lost.id }, data: { status: "applied", unifiPolicyId: "found-1", payload: undefined } });
+    await expectStoresInStep();
+
+    await store.drop("entry:a");
+    await prisma().appPolicy.deleteMany({ where: { unifiPolicyId: "app-2" } });
+    await prisma().group.delete({ where: { id: group.id } });
+    await prisma().rule.delete({ where: { id: rule.id } });
+    await prisma().policyOperation.deleteMany({ where: { id: lost.id } });
+    await expectStoresInStep();
+    expect(await prisma().providerObject.count({ where: { objectId: { startsWith: "rule-" } } })).toBe(0);
+  });
+
+  it("leaves old and new stores identical after sync passes", async () => {
+    const client = fixtureUnifiClient();
+    setReconcileClientForTests(client);
+    await createFamilyGroup();
+    expect(await runReconcileOnce()).toBe(true);
+    expect(await prisma().providerObject.count()).toBeGreaterThan(0);
+    await expectStoresInStep();
+    await prisma().group.deleteMany();
+    expect(await runReconcileOnce()).toBe(true);
+    await expectStoresInStep();
+  });
+
+  it("serves a provider's records through the neutral store", async () => {
+    const store = providerStore("familyfi.mock", "");
+    await store.put({ key: "entry:a", objectId: "mock-1", fingerprint: "m" });
+    expect(await store.all()).toEqual([{ key: "entry:a", objectId: "mock-1", fingerprint: "m" }]);
+    const id = await store.begin({ capability: "content_filtering", intent: PolicyOperationIntent.create, payload: { a: 1 } });
+    await store.settle(id, "applied", "mock-1");
+    expect(await prisma().providerOperation.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "applied", objectId: "mock-1", payload: null });
+    await store.drop("entry:a");
+    expect(await store.all()).toEqual([]);
+  });
+});
