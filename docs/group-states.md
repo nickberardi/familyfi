@@ -14,8 +14,8 @@ request changes on the UniFi gateway is [architecture.md](architecture.md#what-e
   one of them is a bug: fix it, or change both in the same commit.
 - The tables are authoritative. The diagram is only a picture of the button table.
 - Code is named by function and file, never by line.
-- Every example names its case in `tests/fixtures/display-vectors.json`. A new example needs a new
-  vector case first.
+- Every row of the [Examples](#examples) table names its case in `tests/fixtures/display-vectors.json`.
+  A new example there needs a new vector case first.
 
 ## Glossary
 
@@ -26,7 +26,7 @@ Social and Gaming.
 | --- | --- | --- |
 | **Group** | A person (`family`) or a collection of equipment (`things`) whose devices share network controls. | `Group` |
 | **Rule** | Blocks all internet, a category, apps or websites for the groups it covers, always or in windows. | `Rule` |
-| **Window** | One stretch of time a scheduled rule blocks in. | `RuleWindow`, `isWindowActive` in `src/lib/rule-windows.ts` |
+| **Window** | One stretch of time a scheduled rule blocks in. | `RuleWindow` (`src/lib/rules.ts`), `isWindowActive` in `src/lib/rule-windows.ts` |
 | **Internet rule** | A rule that blocks all internet, in windows or always. A group may have none. | `Rule.kind: "internet"` |
 | **Scheduled rule** | A category, app or website rule that blocks only in its windows. | `kind` ≠ `internet`, `mode: "scheduled"` |
 | **All-day rule** | A category, app or website rule that is always on. It is how the group is set up, not a block on it. | `standingRule` in `src/lib/group-actions.ts` |
@@ -83,9 +83,9 @@ a time.
 | **Break** | Turns the block rule off until a time; then the pause blocks again until its own end. | One group | At its time; Resume (`/unblock/end`), which puts the pause back at once; a new pause; `resume` on `internet`, which ends the pause; `allow` on `internet` or Unblock with something to lift, which end the pause | `POST /groups/{id}/rules/internet/resume` with `askId` and `until`, only as a yes to an ask | Block rule's `pauseActive`, `pauseUntil`; `Group.suspension.resumesAt` |
 | **Unblock** | Ends the pause, and gives an allowance on each rule [Unblock lifts](#what-unblock-lifts). | One group | Each allowance at its time; Resume (`/unblock/end`) ends all of them; More time (`/unblock/extend`) gives every timed one the same new end | `POST /groups/{id}/unblock`, `/unblock/end`, `/unblock/extend` | `RuleGroup.pauseKind: allow` on each lifted rule |
 | **Rule lift** | Turns one rule off for the group. | One group | At its time; Block <rule> again or the card's Block (B2), which is `resume`; More time is `extend` | `POST /groups/{id}/rules/{ruleId}/pause`, `/resume`, `/extend` | `RuleGroup.pauseKind: pause` |
-| **Allowance** | Turns one rule off for the group. On `internet`, one allowance on each of the group's internet rules blocking now, or on every one of them when a time is given. | One group | At its time, by default when the rule's active windows end; `disallow`; Resume (`/unblock/end`); a pause, for allowances on internet rules | `POST /groups/{id}/rules/{ruleId}/allow`, `/disallow` (`ruleId` `internet` for the internet rules) | `RuleGroup.pauseKind: allow` |
+| **Allowance** | Turns one rule off for the group. On `internet`, one allowance on each of the group's internet rules blocking now; with a time, also those not blocking now. Rules switched off, under a rule pause or under a rule lift are left out. | One group | At its time, by default when the rule's active windows end; `disallow`; Resume (`/unblock/end`); a pause, for allowances on internet rules | `POST /groups/{id}/rules/{ruleId}/allow`, `/disallow` (`ruleId` `internet` for the internet rules) | `RuleGroup.pauseKind: allow` |
 | **Rule pause** | Turns one rule off for everyone it covers. | Every group the rule covers | At its time; `resume` (kind `pause`) or `disallow` (kind `allow`) | `POST /rules/{id}/pause`, `/resume`, `/extend`, `/allow`, `/disallow` | `Rule.pauseActive`, `Rule.pauseKind` |
-| **Ask** | A child asks to be unpaused, or for time off a rule. A parent's yes is one of the controls above. The break and a rule's allowance carry the ask's `askId`; an Unblock yes is the card's own Unblock, and the server answers the ask once nothing it is about blocks the group. | One group, or a Thing shared with children | Answered yes or no; `ended` when what it asked about ended first; at `expiresAt` | Filed by FamilyFi Me; `POST /groups/{id}/asks/{askId}/decline` | `Ask` (`state`, `expiresAt`); `Group.ask` |
+| **Ask** | A child asks to be unpaused, or for time off a rule. A parent's yes is one of the controls above. The break and a rule's allowance carry the ask's `askId`; an Unblock yes is the card's own Unblock, and the server answers the ask once nothing it is about blocks the group. | One group, or a Thing shared with children | Answered yes or no; `ended` when what it asked about ended first; `timedOut` at `expiresAt` | Filed by FamilyFi Me; `POST /groups/{id}/asks/{askId}/decline` | `Ask` (`state`, `expiresAt`); `Group.ask` |
 
 - An unblock is stored as allowances. The card cannot tell the group's unblock from other
   allowances it has (from an ask, or `allow` on `internet`): `groupUnblock` reads every allowance
@@ -116,9 +116,9 @@ lifted, then the group unblocked): the card reads them in the order of the [butt
 | State | What it is | What enters it | What leaves it | What expires it |
 | --- | --- | --- | --- | --- |
 | **Normal** | No pause, break, unblock or rule lift on the default. Rules apply as set up; a rule lift on another rule (the dropdown's Unblock <rule>) leaves the group Normal. | Every other state ending | A pause, an unblock, a rule lift on the default | Nothing |
-| **Paused** | The pause is on and blocking. `Group.suspension.active` is true. | Block (row E), Block internet in the dropdown, a Block switch turned on while the default has no lift and there is no break, a break's end | Unblock (row A) → Normal or Unblocked; `resume` on `internet` → Normal; `allow` on `internet` → Normal or Unblocked; a yes to an ask for a length → On a break | The pause's time (`Group.suspension.until`) → Normal |
+| **Paused** | The pause is on and blocking. `Group.suspension.active` is true. | Block (row E), Block internet in the dropdown, a Block switch turned on while the default has no lift and there is no break, a break's end | Unblock (row A) → Normal or Unblocked; `resume` on `internet` → Normal; `allow` on `internet` → Normal or Unblocked; a yes to an ask for a length → On a break | The pause's time (`Group.suspension.until`) → Normal, or Unblocked if allowances on category, app or website rules outlived the pause |
 | **On a break** | The pause is set but not blocking. `Group.suspension.active` is false and `resumesAt` is ahead. | A yes to a child's ask for a length; the card offers it only while only the pause blocks, and the server refuses it (409 `still_blocked`) when a Thing's default blocks too | Resume (`/unblock/end`) → Paused; a new pause → Paused; `resume` on `internet` → Normal; `allow` on `internet` → Normal or Unblocked; Unblock with something to lift → Unblocked | `resumesAt` → Paused |
-| **Unblocked** | The group has allowances (`groupUnblock` is not null). | Unblock (rows A and C), a Block switch turned off, a yes to an ask for time off a rule, `allow` on `internet` | Resume (row D) → Normal; a Block switch turned on → Normal when the default has an allowance; the default blocks again and the group stays Unblocked when the default has a rule lift; otherwise Paused. Block internet ends only the allowances on internet rules: the group is Paused, and still Unblocked once the pause ends | The last allowance's time → Normal |
+| **Unblocked** | The group has allowances (`groupUnblock` is not null). | Unblock (rows A and C), a Block switch turned off, a yes to an ask for time off a rule, `allow` on `internet` | Resume (row D) → Normal; a Block switch turned on → Normal when the default has an allowance; the default blocks again and the group stays Unblocked when the default has a rule lift; otherwise Paused. Block internet ends only the allowances on internet rules: the group is Paused, and once the pause ends it is still Unblocked if it has allowances on other rules | The last allowance's time → Normal |
 | **Default lifted** | The default has a rule lift for the group. | Unblock on the default (row B1); the dropdown's Unblock <default> while the button is not B1; a yes to an ask on a Thing whose button is row B1 | Block (row B2), the dropdown's Block <default> again, a Block switch turned on → Normal | The rule lift's time → Normal |
 
 ### Blocking
