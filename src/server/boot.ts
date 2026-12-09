@@ -34,6 +34,9 @@ export async function boot() {
     if (settings.FAMILYFI_MODE !== "prod") {
       const { ensureDevDummyData } = await import("./dev-seed");
       await ensureDevDummyData();
+      // The mock's profile chosen in Settings › Providers survives a restart (issue 620, PR14).
+      const { loadMockProfile } = await import("./plugins/mock-profile");
+      await loadMockProfile();
     }
   } catch (error) {
     // Database may not be up yet during `next build` or a local start. The demo's database is

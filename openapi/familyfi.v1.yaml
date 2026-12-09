@@ -884,6 +884,8 @@ paths:
         serving it (null before a gateway is set up), the candidates, whether it can be chosen, what the
         setup can't do (`cannotDo`, from the declared limits) and the rules a switch drops
         (`rulesDropped`). Content filtering is the only choice for now; the others stay UniFi's.
+        In `dev` and `test` only, the mock (`familyfi.mock`) is a candidate for every capability, each
+        entry carries the mock's `profile`, and `mockProfiles` lists the profiles; never in `prod` or `demo`.
         Replaces `/api/v1/settings/content-filtering` and `/api/v1/settings/unifi`, which stay until 2.5.0.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       responses:
@@ -900,6 +902,16 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/CapabilityProvider" }
                   switchWarning: { type: string }
+                  mockProfiles:
+                    type: array
+                    description: The mock's setup profiles, in `dev` and `test` only.
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [name, description]
+                      properties:
+                        name: { type: string }
+                        description: { type: string }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/settings/providers/{capability}:
@@ -911,6 +923,11 @@ paths:
         Content filtering: as `PUT /api/v1/settings/content-filtering`, with `providerId` for `pluginId`
         (409 `plugin_switch_unconfirmed` first, then `confirmSwitch: true`; no rules carry over). Discovery,
         network blocking and health stay UniFi's for now: any write answers 409 `provider_not_choosable`.
+        In `dev` and `test` only, any capability may switch to the mock (`providerId: familyfi.mock`, with
+        an optional `profile`) and back to `familyfi.unifi`. One profile stands for the whole setup, so the
+        mock for discovery, network blocking or health is the mock for all three. A profile switch drops
+        rules like any switch (409 `plugin_switch_unconfirmed` first). The mock can't filter content
+        under a profile without a content filter (409 `provider_not_choosable`).
         An unknown capability answers 404.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
@@ -5171,6 +5188,9 @@ components:
               subject: { type: string, description: "As SetupLimit.subject." }
               code: { type: string, description: "As LimitRefusal.code." }
               text: { type: string }
+        profile:
+          type: ["string", "null"]
+          description: The mock's setup profile, null when the mock runs none; present in `dev` and `test` only.
         rulesDropped:
           type: array
           description: The rules switching this capability's provider deletes.
@@ -5187,6 +5207,7 @@ components:
       properties:
         providerId: { type: string, minLength: 1, maxLength: 200 }
         source: { type: string, minLength: 1, maxLength: 500000, description: "An unreviewed content filter plugin, one ES module. Not with providerId." }
+        profile: { type: string, minLength: 1, maxLength: 100, description: "The mock's setup profile, with providerId familyfi.mock; dev and test only." }
         values:
           type: object
           additionalProperties:

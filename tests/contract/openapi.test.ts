@@ -89,6 +89,8 @@ describe("openapi contract", () => {
       "UnifiSettings.contentFilterTier", // always sent, but servers released before it leave it out: required would raise x-min-server
       "UnifiSettings.siteName", // always sent, but servers before 2.2.2 leave it out: required would raise x-min-server
       "UpstreamDomain.block", // only on a category a rule can block
+      "CapabilityProvider.profile", // the mock's profile, in dev and test only
+      "GET /api/v1/settings/providers 200.mockProfiles", // the mock's profiles, in dev and test only
       "PATCH /api/v1/upstream/categories/{id} 200.change", // only when the save changed the websites to block too
       "POST /api/v1/settings/unifi/test 200.sites", // only when the console has more than one site
       "PairedClaim.connection", // never for agents

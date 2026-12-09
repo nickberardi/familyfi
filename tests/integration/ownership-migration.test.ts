@@ -118,8 +118,10 @@ describe("neutral ownership store (issue 618, issue 606 part A)", () => {
     const scope = await identity();
     const group = await prisma().group.create({ data: { kind: GroupKind.things, name: "Toys" } });
     const row = { connectionIdentity: scope, siteId: SITE_ID, zoneId: INTERNAL_ZONE, desiredRevision: 1, ownerScope: PolicyOwnerScope.group, groupId: group.id, ipVersion: "dual" as const, desiredFingerprint: "g" };
-    const first = await prisma().appPolicy.create({ data: { ...row, unifiPolicyId: "app-1" } });
-    const second = await prisma().appPolicy.create({ data: { ...row, unifiPolicyId: "app-2", createdAt: new Date(Date.now() + 1000) } });
+    // One base time: offsets from the clock read at each step would reorder the rows on a slow run.
+    const base = Date.now();
+    const first = await prisma().appPolicy.create({ data: { ...row, unifiPolicyId: "app-1", createdAt: new Date(base) } });
+    const second = await prisma().appPolicy.create({ data: { ...row, unifiPolicyId: "app-2", createdAt: new Date(base + 1000) } });
     const key = `group:${group.id}|${INTERNAL_ZONE}`;
     expect(await prisma().providerObject.findUniqueOrThrow({ where: { id: second.id } })).toMatchObject({ key: `duplicate:${second.id}`, payload: expect.objectContaining({ plannedKey: key }) });
 
@@ -135,7 +137,7 @@ describe("neutral ownership store (issue 618, issue 606 part A)", () => {
     await expectStoresInStep();
 
     // The migration's re-key, on keys an earlier trigger wrote: the oldest row takes the real key.
-    await prisma().appPolicy.create({ data: { ...row, groupId: null, unifiPolicyId: "app-3", createdAt: new Date(Date.now() - 1000) } });
+    await prisma().appPolicy.create({ data: { ...row, groupId: null, unifiPolicyId: "app-3", createdAt: new Date(base - 1000) } });
     await prisma().providerObject.updateMany({ where: { objectId: "app-2" }, data: { key: "orphan:old" } });
     await prisma().$executeRawUnsafe(`SELECT "familyfi_rekey_app_policies"()`);
     expect(await prisma().providerObject.findFirstOrThrow({ where: { objectId: "app-3" } })).toMatchObject({ key: orphanKey });
