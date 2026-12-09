@@ -9,6 +9,13 @@ import type { Actor } from "./types";
 /** `category`, `app` and `domain` are v1 rules, kept as they are; new rules block with a v2 `filter` rule. */
 export type RuleKind = "internet" | "filter" | "category" | "app" | "domain";
 
+const RULE_KINDS: readonly string[] = ["internet", "filter", "category", "app", "domain"];
+
+/** Whether a rule's kind is one this build knows (`Rule.kind` reads any kind a newer server sends). */
+export function isRuleKind(kind: string): kind is RuleKind {
+  return RULE_KINDS.includes(kind);
+}
+
 /** A pause suspends a rule; an allowance overrides it. Either lifts it until `until`, or until ended when null. */
 export type RulePause = { active: boolean; until: string | null; kind: "pause" | "allow"; by: Actor };
 
@@ -48,7 +55,8 @@ export type RuleItemLift = { groupId: string; item: string; until: string | null
 export type Rule = {
   id: string;
   name: string;
-  kind: RuleKind;
+  /** A kind a newer server adds reads as itself (`RuleKindRead`); code that acts on the kind treats it as no kind it knows. */
+  kind: RuleKind | (string & {});
   /** 2 for a filter rule, 1 for every other kind (`ruleVersion`). Absent from servers before filter rules. */
   version?: 1 | 2;
   scope: "group" | "network";
