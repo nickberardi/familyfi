@@ -1,6 +1,7 @@
 import { GroupKind, Prisma, RuleKind, RuleLiftKind, RuleMode, RuleScope } from "@prisma/client";
 import { z } from "zod";
-import { ruleVersion } from "@/lib/filter-rules";
+import { askableByDefault, liftableItems, ruleVersion } from "@/lib/filter-rules";
+import { filterCatalog } from "./filters/catalog";
 import { encryptedDnsHosts } from "@/lib/encrypted-dns";
 import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, withWebsitesPolicyNames } from "@/lib/policy-names";
 import { categoryWebsites } from "./upstream/blocked-websites";
@@ -34,7 +35,7 @@ import { currentHouseholdId } from "./household-context";
 export { activeWindowsEnd, askableWindows } from "@/lib/rules";
 
 export const ruleInclude = {
-  groups: true,
+  groups: { include: { itemLifts: true } },
   windows: { orderBy: { position: "asc" } },
 } satisfies Prisma.RuleInclude;
 
@@ -64,7 +65,7 @@ function publicPause(state: LiftColumns) {
  * quarantine (`quarantineEnforced`), which callers pass; `presentRules` reads it for them. Lock DNS
  * shows the encrypted DNS services' host names it blocks as its `domains`.
  */
-export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, websites: CategoryWebsites = {}): Rule {
+export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, websites: CategoryWebsites = {}, now: Date = new Date()): Rule {
   const windows = [...rule.windows].sort((a, b) => a.position - b.position);
   const builtIn = builtInRule(rule);
   const quarantine = builtIn === "quarantine";
@@ -79,7 +80,25 @@ export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, w
     scope: rule.scope,
     ...(byGroup ? { groupIds: rule.groups.map((link) => link.groupId).sort() } : { networkIds: [...rule.networkIds] }),
     ...(rule.kind === RuleKind.category || rule.kind === RuleKind.app ? { targetIds: [...rule.targetIds] } : {}),
-    ...(rule.kind === RuleKind.filter ? { picks: [...rule.picks], sitesDeny: [...rule.sitesDeny], sitesAllow: [...rule.sitesAllow] } : {}),
+    ...(rule.kind === RuleKind.filter
+      ? {
+          picks: [...rule.picks],
+          sitesDeny: [...rule.sitesDeny],
+          sitesAllow: [...rule.sitesAllow],
+          askable: [...rule.askable],
+          // The items lifted for one group, still in force.
+          itemLifts: rule.groups
+            .flatMap((link) => link.itemLifts)
+            .filter((lift) => lift.until === null || lift.until.getTime() > now.getTime())
+            .map((lift) => ({
+              groupId: lift.groupId,
+              item: lift.itemKey,
+              until: lift.until?.toISOString() ?? null,
+              by: lift.byName ? { accountId: lift.byAccountId, name: lift.byName } : null,
+            }))
+            .sort((a, b) => a.groupId.localeCompare(b.groupId) || a.item.localeCompare(b.item)),
+        }
+      : {}),
     ...(builtIn === "dns" ? { domains: encryptedDnsHosts() } : rule.kind === RuleKind.domain && builtIn !== "countries" ? { domains: [...rule.domains] } : {}),
     ...(builtIn === "countries" ? { countries: [...rule.countries] } : {}),
     ...(builtIn === "dns" ? { blockPrivateRelay: rule.blockPrivateRelay, openDns: rule.openDns as LockDnsOpen[] } : {}),
@@ -350,6 +369,8 @@ const Fields = {
   mode: z.enum(["always", "scheduled"]),
   windows: z.array(WindowBody).max(MAX_RULE_WINDOWS),
   useGeneratedName: z.boolean(),
+  // A filter rule's items a child may ask for; left out, adult content and Security items start off.
+  askable: z.array(z.string().min(1).max(MAX_PICK_LENGTH + 5)).max(MAX_RULE_PICKS + MAX_RULE_DOMAINS),
 };
 
 export const RuleCreateBody = z
@@ -380,6 +401,8 @@ export type RuleInput = {
   mode: RuleMode;
   windows: { id?: string; name: string; days: number[]; start: string; end: string }[];
   useGeneratedName: boolean;
+  /** A filter rule's items a child may ask for; undefined keeps each kept item's and starts new ones at their default. */
+  askable?: string[];
 };
 
 export class RuleInputError extends Error {
@@ -468,7 +491,9 @@ export function validateRuleShape(input: RuleInput): RuleInput {
     networkIds = normalizeNetworkIds(input.networkIds);
   }
 
-  return { ...input, name, kind, targetIds, domains, picks, sitesDeny, sitesAllow, groupIds, networkIds, windows };
+  const items = kind === RuleKind.filter ? liftableItems({ picks, sitesDeny }) : [];
+  const askable = input.askable === undefined ? undefined : [...new Set(input.askable)].filter((item) => items.includes(item));
+  return { ...input, name, kind, targetIds, domains, picks, sitesDeny, sitesAllow, groupIds, networkIds, windows, askable };
 }
 
 function normalizeWindow(window: RuleInput["windows"][number]): RuleInput["windows"][number] {
@@ -548,6 +573,8 @@ export function assertManagedNetworkIds(
  * deleted on the next reconcile, and a new one is created.
  */
 export async function saveRule(input: RuleInput, existingId?: string): Promise<RuleWithWindows> {
+  const items = input.kind === RuleKind.filter ? liftableItems(input) : [];
+  const askable = input.kind === RuleKind.filter ? (input.askable ?? (await defaultAskable(items, existingId))) : [];
   return prisma().$transaction(async (tx) => {
     const data = {
       name: input.name,
@@ -560,6 +587,7 @@ export async function saveRule(input: RuleInput, existingId?: string): Promise<R
       picks: input.picks,
       sitesDeny: input.sitesDeny,
       sitesAllow: input.sitesAllow,
+      askable,
       enabled: input.enabled,
       mode: input.mode,
       // Off and paused never overlap: turning a rule off ends its pause.
@@ -569,6 +597,8 @@ export async function saveRule(input: RuleInput, existingId?: string): Promise<R
       ? await tx.rule.update({ where: { id: existingId }, data })
       : await tx.rule.create({ data });
     await tx.ruleGroup.deleteMany({ where: { ruleId: rule.id, groupId: { notIn: input.groupIds } } });
+    // An item taken out of the rule takes its lifts with it.
+    await tx.ruleItemLift.deleteMany({ where: { ruleId: rule.id, itemKey: { notIn: items } } });
     // A group the rule no longer covers goes back to all internet if its Block button stood for the
     // rule, in the same transaction, so the default doesn't come back if the group is added again.
     if (existingId) await tx.group.updateMany({ where: { blockButtonRuleId: rule.id, id: { notIn: input.groupIds } }, data: { blockButtonRuleId: null } });
@@ -656,6 +686,7 @@ export async function createRule(body: z.infer<typeof RuleCreateBody>) {
         mode: body.mode as RuleMode,
         windows: (body.windows ?? []).map((window) => ({ ...window, id: undefined, name: window.name ?? "" })),
         useGeneratedName: body.useGeneratedName ?? false,
+        askable: body.askable,
       },
       householdNetworkScope,
     );
@@ -663,4 +694,16 @@ export async function createRule(body: z.infer<typeof RuleCreateBody>) {
     const change = await enqueueChange("rule");
     return { rule: await presentRule(rule), change };
   });
+}
+
+/**
+ * A filter rule's askable items when the parent didn't say: an item the rule already had keeps its
+ * setting, and a new one starts at its default (`askableByDefault`: never adult content or Security).
+ */
+async function defaultAskable(items: string[], existingId?: string): Promise<string[]> {
+  const existing = existingId ? await prisma().rule.findUnique({ where: { id: existingId }, select: { picks: true, sitesDeny: true, askable: true } }) : null;
+  const had = new Set(existing ? liftableItems(existing) : []);
+  const fresh = items.filter((item) => !had.has(item));
+  const { catalog } = fresh.length ? await filterCatalog() : { catalog: null };
+  return items.filter((item) => (had.has(item) ? existing!.askable.includes(item) : askableByDefault(item, catalog)));
 }

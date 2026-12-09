@@ -1,11 +1,14 @@
 /**
- * The core cases that exist so far (C5, C6, C7, C8, C10, C11, C13, C15): FamilyFi's side of the standard, run once
+ * The core cases that exist so far (C3, C4, C5, C6, C7, C8, C10, C11, C13, C15; C14 needs the database and runs in
+ * tests/integration/item-lifts.test.ts): FamilyFi's side of the standard, run once
  * against the mock plugin and mock gateway. Each later step adds its own.
  */
 
 import assert from "node:assert/strict";
 import { zonedWallTimeToUtc } from "@/lib/clock";
-import { catalogSections, separatesGroups, sharedProfileWarning, SITES_ALLOW } from "@/lib/filter-rules";
+import { askableByDefault, catalogSections, separatesGroups, sharedProfileWarning, SITES_ALLOW } from "@/lib/filter-rules";
+import { subtractItemLifts, subtractEntryLifts, type ItemLift } from "../item-lifts";
+import type { PlanRule } from "../../unifi/plan-rules";
 import type { Capabilities, FilterEntry, RuleFilterPlugin } from "../plugin";
 import { observeGroups, unprotectedNames } from "../protection";
 import { queueWrites } from "../queue";
@@ -32,6 +35,76 @@ function withCapabilities(plugin: RuleFilterPlugin, change: Partial<Capabilities
 }
 
 export const CORE_CASES: CoreCase[] = [
+  {
+    id: "C3",
+    title: "Per-item lifts start and end on time, and overlapping lifts resolve; items with Asking allowed off can't be requested",
+    async run(fixture) {
+      const harness = new Harness(fixture);
+      const [first, second] = Object.keys(fixture.targets) as [string, string];
+      const kid = fixture.groups.kids.devices[0]!;
+      const teen = fixture.groups.teens.devices[0]!;
+      const wanted = [entry(fixture.groups.kids, { picks: [first, second] }), entry(fixture.groups.teens, { picks: [first, second] })];
+      const blocked = (device: typeof kid, key: string) => harness.reachable(device, fixture.targets[key]!.block[0]!).then((open) => !open);
+      const start = fixture.clock.now();
+      const at = (minutes: number) => new Date(start.getTime() + minutes * 60_000);
+      // One item lifted for the kids for 30 minutes, and the same item lifted again, overlapping, for 60.
+      const lifts: ItemLift[] = [
+        { ruleId: "rule-1", groupId: fixture.groups.kids.id, itemKey: first, until: at(30) },
+        { ruleId: "rule-1", groupId: fixture.groups.kids.id, itemKey: first, until: at(60) },
+      ];
+      await harness.sync(wanted);
+      const teensObject = harness.record.get(wanted[1]!.key);
+      const teensBody = JSON.stringify((await fixture.plugin.list()).find((object) => object.id === teensObject)?.body);
+      assert.ok(await blocked(kid, first), "blocked before the lift starts");
+
+      await harness.sync(subtractEntryLifts(wanted, lifts, fixture.clock.now()));
+      assert.equal(await blocked(kid, first), false, "the lifted item opens for the kids");
+      assert.ok(await blocked(kid, second), "the rest of the rule still blocks the kids");
+      assert.ok(await blocked(teen, first), "another group keeps the item blocked");
+      assert.equal(JSON.stringify((await fixture.plugin.list()).find((object) => object.id === teensObject)?.body), teensBody, "another group's object is unchanged");
+
+      harness.at(at(45));
+      await harness.sync(subtractEntryLifts(wanted, lifts, fixture.clock.now()));
+      assert.equal(await blocked(kid, first), false, "overlapping lifts resolve to the later end");
+      harness.at(at(61));
+      await harness.sync(subtractEntryLifts(wanted, lifts, fixture.clock.now()));
+      assert.ok(await blocked(kid, first), "the item blocks again once every lift's time is up");
+
+      // Asking allowed starts off for adult content and Security, on for the rest.
+      const catalog = await harness.catalog();
+      for (const item of catalog) {
+        const off = Boolean(item.sensitive) || item.area === "security";
+        assert.equal(askableByDefault(item.key, catalog), !off, `${item.key} asking starts ${off ? "off" : "on"}`);
+      }
+      assert.equal(askableByDefault(first, null), false, "with no catalog to tell, asking starts off");
+    },
+  },
+  {
+    id: "C4",
+    title: "All internet, group pause and the Block button beat any lift",
+    async run(fixture) {
+      const harness = new Harness(fixture);
+      const key = Object.keys(fixture.targets)[0]!;
+      const kid = fixture.groups.kids.devices[0]!;
+      // The group's pause (or an all-internet rule, or the Block button) is a rule of its own for the group.
+      const filter = entry(fixture.groups.kids, { rule: "rule-1", picks: [key] });
+      const pause = entry(fixture.groups.kids, { rule: "pause-kids", picks: [key] });
+      const lifts: ItemLift[] = [{ ruleId: "rule-1", groupId: fixture.groups.kids.id, itemKey: key, until: null }];
+      await harness.sync(subtractEntryLifts([filter, pause], lifts, fixture.clock.now()));
+      assert.equal(await harness.reachable(kid, fixture.targets[key]!.block[0]!), false, "a lift takes the item out of its own rule only: the pause still blocks");
+
+      // FamilyFi's own planning: an item lift touches the filter rule alone, never all internet, a pause or a Block button rule.
+      const base = { useGeneratedName: false, scope: "group" as const, networkIds: [], targetIds: [], domains: [], enabled: true, paused: false, liftedGroupIds: [], mode: "always" as const, windows: [] };
+      const rules: PlanRule[] = [
+        { ...base, id: "rule-1", name: "Games", kind: "filter", groupIds: [fixture.groups.kids.id], picks: ["category:4"], sitesDeny: [], sitesAllow: [], system: false },
+        { ...base, id: "internet", name: "All internet", kind: "internet", groupIds: [fixture.groups.kids.id], system: false },
+        { ...base, id: "pause", name: "Pause", kind: "internet", groupIds: [fixture.groups.kids.id], system: true },
+      ];
+      const everything = rules.flatMap((rule) => [rule.id, ...(rule.picks ?? [])]).map((itemKey) => ({ ruleId: "internet", groupId: fixture.groups.kids.id, itemKey, until: null }));
+      const planned = subtractItemLifts(rules, [...everything, { ruleId: "pause", groupId: fixture.groups.kids.id, itemKey: "category:4", until: null }], fixture.clock.now());
+      assert.deepEqual(planned.filter((rule) => rule.kind === "internet"), rules.filter((rule) => rule.kind === "internet"), "all internet and the pause plan as they are");
+    },
+  },
   {
     id: "C5",
     title: "An object not on record is never changed, whatever a plugin plans; a lost create is adopted; an object the parent deleted is recreated",

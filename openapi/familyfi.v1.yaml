@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FamilyFi API
-  version: 2.3.4
+  version: 2.4.0
   # The oldest app API version this server still serves: raised to `version` when a change breaks
   # old apps (oasdiff `breaking`). GET /api/v1/health?clientType=app reports it as `minApiVersion` (and,
   # until 2.5.0, to anyone as `minAppApiVersion`).
@@ -1197,6 +1197,13 @@ paths:
                     about: { type: string, enum: [rule] }
                     ruleId: { type: string }
                     minutes: { type: integer, minimum: 5, maximum: 240 }
+                    item:
+                      type: string
+                      description: |
+                        One item of a filter rule (a pick, or `site:<domain>`), from the rule's `items`.
+                        Asked about an always-on rule too. 403 `not_askable` when the parent has
+                        asking off for it; 409 `not_blocked` when it is lifted already. Left out, the
+                        whole rule, as FamilyFi Me before 2.4 asks.
       responses:
         "200":
           description: Asked. The group as the child's phone reads it, with its `ask`.
@@ -2163,6 +2170,18 @@ paths:
                 askId:
                   type: string
                   description: The child's ask this answers yes; not with the reserved `internet`.
+                item:
+                  type: string
+                  description: |
+                    Lifts one item of a filter rule (a pick, or `site:<domain>`) for this group alone,
+                    until `until` or until disallowed; the rest of the rule stays on. 400 on any other
+                    kind of rule. Items that share sites with a blocked one answer 409 `item_overlaps`
+                    naming them (`overlaps`) before anything is lifted. With `askId`, a different item
+                    of the same rule than the child asked for. The change carries `appliesAt`.
+                overlaps:
+                  type: string
+                  enum: [lift, keep]
+                  description: After `item_overlaps`, whether to lift the overlapping items too (`lift`) or this one alone (`keep`).
       responses:
         "200":
           description: Done
@@ -2220,6 +2239,17 @@ paths:
             replace each other. The response carries `group` instead of `rule`.
           schema: { type: string }
         - { $ref: "#/components/parameters/CsrfToken" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                item:
+                  type: string
+                  description: Ends one item's lift for this group (a filter rule's pick, or `site:<domain>`) and nothing else.
       responses:
         "200":
           description: Done
@@ -2241,6 +2271,8 @@ paths:
                     properties:
                       group: { $ref: "#/components/schemas/Group" }
                       change: { $ref: "#/components/schemas/ChangeSummary" }
+        "400":
+          $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Error"
         "403":
@@ -4986,6 +5018,38 @@ components:
           items: { type: string }
           maxItems: 100
           description: Websites a filter rule leaves open whatever else it picks; a block in another rule still wins. Only on filter rules
+        askable:
+          type: array
+          items: { type: string }
+          description: A filter rule's items a child may ask for (picks, and `site:<domain>` for a website in `sitesDeny`). Only on filter rules
+        itemLifts:
+          type: array
+          description: A filter rule's items lifted for one group alone, still in force (`/groups/{id}/rules/{ruleId}/allow` with `item`). Only on filter rules
+          items:
+            type: object
+            additionalProperties: false
+            required: [groupId, item, until, by]
+            properties:
+              groupId: { type: string }
+              item: { type: string }
+              until: { type: [string, "null"], format: date-time }
+              by:
+                $ref: "#/components/schemas/Actor"
+        items:
+          type: array
+          description: |
+            Only to FamilyFi Me, only on filter rules: the rule's items as a child reads them. One the
+            child may ask for carries its `item` key and name; the others come under a neutral name
+            ("Adult content", "Safety", "Always on") with no key. `picks` and `sitesDeny` then hold
+            the askable ones alone.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, askable]
+            properties:
+              item: { type: string }
+              name: { type: string }
+              askable: { type: boolean }
         countries:
           type: array
           items: { type: string, pattern: "^[A-Z]{2}$" }
@@ -5151,6 +5215,14 @@ components:
           items: { type: string }
           maxItems: 100
           description: A filter rule's websites to always allow, inside this rule only; none may also be in `sitesDeny`.
+        askable:
+          type: array
+          items: { type: string }
+          maxItems: 200
+          description: |
+            A filter rule's items a child may ask for: picks, and `site:<domain>` for a website in
+            `sitesDeny`. Left out, an item the rule already had keeps its setting and a new one starts
+            at its default: adult content and Security items off, everything else on.
         enabled: { type: boolean, default: true }
         mode: { type: string, enum: [always, scheduled] }
         windows:
@@ -5211,6 +5283,14 @@ components:
           items: { type: string }
           maxItems: 100
           description: A filter rule's websites to always allow, inside this rule only; none may also be in `sitesDeny`.
+        askable:
+          type: array
+          items: { type: string }
+          maxItems: 200
+          description: |
+            A filter rule's items a child may ask for: picks, and `site:<domain>` for a website in
+            `sitesDeny`. Left out, an item the rule already had keeps its setting and a new one starts
+            at its default: adult content and Security items off, everything else on.
         countries:
           type: array
           items: { type: string }
@@ -5448,6 +5528,7 @@ components:
             groupId: { type: string }
             name: { type: string }
         ruleId: { type: string, description: "The rule asked about, for `rule`." }
+        item: { type: string, description: "For `rule` on a filter rule: the one item asked for (a pick, or `site:<domain>`). Absent: the whole rule. A yes is `/groups/{id}/rules/{ruleId}/allow` with `askId`, lifting that item." }
         minutes: { type: integer, minimum: 1, description: "The minutes asked for: for `rule` always, for `pause` when the child chose a length." }
         state:
           type: string
@@ -5566,6 +5647,10 @@ components:
       properties:
         changeId: { type: string }
         revision: { type: integer }
+        appliesAt:
+          type: string
+          format: date-time
+          description: When the filter is expected to have the change, from its typical apply time; on an item lift. A countdown runs to it, then says "If it still doesn't open, close it and open it again."
     Change:
       type: object
       additionalProperties: false
@@ -5899,6 +5984,30 @@ components:
               properties:
                 label: { type: string, description: "The link's words, such as \"Set up your own\"." }
                 url: { type: string, format: uri, description: "An https address; clients ignore a link to anything else." }
+            overlaps:
+              type: array
+              description: Only on `item_overlaps`, the blocked items that share sites with the one being lifted.
+              items:
+                type: object
+                additionalProperties: false
+                required: [item, text]
+                properties:
+                  item: { type: string }
+                  text: { type: string }
+            answer:
+              type: object
+              additionalProperties: false
+              description: Only on `ask_closed`, the first answer, which stands, and who gave it (null for no one named).
+              required: [state, by, at]
+              properties:
+                state: { type: string }
+                by:
+                  type: [object, "null"]
+                  additionalProperties: false
+                  required: [name]
+                  properties:
+                    name: { type: string }
+                at: { type: [string, "null"], format: date-time }
             sites:
               type: array
               description: |

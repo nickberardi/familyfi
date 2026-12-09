@@ -1672,6 +1672,12 @@
         "schedules"
       ]
     },
+    "tests/unit/item-lifts.test.ts": {
+      "categories": [
+        "rules",
+        "sync"
+      ]
+    },
     "tests/unit/filter-plugin-cases.test.ts": {
       "categories": [
         "unifi",
@@ -1694,6 +1700,13 @@
       "categories": [
         "sync",
         "schedules"
+      ]
+    },
+    "tests/integration/item-lifts.test.ts": {
+      "categories": [
+        "rules",
+        "sync",
+        "groups"
       ]
     },
     "tests/integration/filter-unifi-seam.test.ts": {

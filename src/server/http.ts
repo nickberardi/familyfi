@@ -7,6 +7,10 @@ import { ConfigurationError } from "./env";
 export type ApiErrorExtras = {
   link?: ErrorLink;
   sites?: { id: string; name: string }[];
+  /** Blocked items that share sites with the one being lifted (`item_overlaps`). */
+  overlaps?: { item: string; text: string }[];
+  /** The answer another parent gave first (`ask_closed`). */
+  answer?: { state: string; by: { name: string } | null; at: string | null };
 };
 
 export type ApiErrorBody = {

@@ -6,6 +6,7 @@ import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { BREAK_CLEARED, blockRuleOf, groupInclude, internetLinks, lifted, pauseOf, publicGroup, sessionActor } from "./groups";
 import { ApiError } from "./http";
+import { liftItem } from "./item-lifts";
 import { CLEARED, liftRule, type LiftAction, type LiftBody } from "./rule-lifts";
 import { activeWindowsEnd, askableWindows, ruleInternetWindows } from "./rules";
 import { pauseRuleName } from "./unifi/names";
@@ -153,6 +154,12 @@ export async function liftGroupRule(
   body: LiftBody,
 ) {
   if (body.askId) return liftForAsk(session, action, target, body);
+  if (body.item !== undefined) {
+    if (action !== "allow" && action !== "disallow") throw new ApiError(400, "invalid_request", "item goes with allow or disallow.");
+    if (action === "disallow" && body.until !== undefined) throw new ApiError(400, "invalid_request", "Ending a lift takes no time.");
+    return liftItem(session, action, target, { item: body.item, until: body.until, overlaps: body.overlaps });
+  }
+  if (body.overlaps !== undefined) throw new ApiError(400, "invalid_request", "overlaps goes with item.");
   if (target.ruleId === INTERNET_RULE_ID) return liftGroupInternet(session, action, target.groupId, body);
   return liftRule(session, action, target, body);
 }
@@ -190,6 +197,7 @@ async function liftForAsk(session: AnsweringSession, action: LiftAction, target:
   try {
     const rest: LiftBody = { ...body, askId: undefined };
     if (about === "pause") answer = await liftGroupInternet(session, action, target.groupId, rest, ask.id);
+    else if (ask.itemKey) answer = await liftItemForAsk(ask.itemKey, ask.minutes);
     else answer = await liftRuleForAsk();
   } catch (error) {
     await releaseAsk(ask.id);
@@ -198,7 +206,17 @@ async function liftForAsk(session: AnsweringSession, action: LiftAction, target:
   await tellAnsweredAsks(ask.id);
   return answer;
 
+  /**
+   * A yes to an ask for one item lifts it for the minutes asked, or the parent's own `until`; the
+   * parent may give a different item of the same rule instead.
+   */
+  async function liftItemForAsk(asked: string, minutes: number | null) {
+    const until = body.until !== undefined ? body.until : new Date(Date.now() + (minutes ?? 0) * 60_000).toISOString();
+    return await liftItem(session, "allow", target, { item: body.item ?? asked, until, overlaps: body.overlaps });
+  }
+
   async function liftRuleForAsk() {
+    if (body.item !== undefined) throw new ApiError(400, "invalid_request", "This ask is for the whole rule.");
     const rest: LiftBody = { ...body, askId: undefined };
     const rule = await prisma().rule.findUnique({ where: { id: target.ruleId }, include: { windows: true } });
     if (!rule) throw new ApiError(404, "not_found", "Rule not found.");

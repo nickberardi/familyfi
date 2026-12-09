@@ -31,6 +31,7 @@ import { planPolicies, plannedKey } from "./unifi/plan";
 import { plannedRuleKey } from "./unifi/plan-rules";
 import { queueWrites, BATCH_MS } from "./filters/queue";
 import type { Capabilities } from "./filters/plugin";
+import { subtractItemLifts } from "./filters/item-lifts";
 import { edgeSchedule, normalised, serviceReason, translateEntries } from "./filters/translate";
 import { ruleParts } from "@/lib/filter-rules";
 import { databaseOwnership, memoryOwnership, ruleContentEntries, ruleEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
@@ -265,6 +266,8 @@ async function tick(owner: string): Promise<boolean> {
     where: { pauseActive: true, pauseUntil: { not: null, lte: now } },
     data: { pauseActive: false, pauseUntil: null, pausedByAccountId: null, pausedByName: null },
   });
+  // An item lifted for a group goes back when its time is up.
+  await prisma().ruleItemLift.deleteMany({ where: { until: { not: null, lte: now } } });
   // A child's ask nobody answered in time closes, and a child's phone gone quiet is told once.
   await closeLapsedAsks(now);
   await recordQuietMePhones(now);
@@ -588,7 +591,9 @@ async function tick(owner: string): Promise<boolean> {
     });
     // Whether the gateway's filter sees each group's lookups; a group it could not look at is unknown.
     await recordProtection(plugin, groups, devices);
-    const planRules = rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
+    // A filter rule's items lifted for one group are taken out of that group's part before planning.
+    const itemLifts = await prisma().ruleItemLift.findMany({ where: { OR: [{ until: null }, { until: { gt: now } }] } });
+    const savedRules = rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
       ...rule,
       groupIds: rule.groups.map((link) => link.groupId),
       paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
@@ -597,6 +602,7 @@ async function tick(owner: string): Promise<boolean> {
         .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
         .map((link) => link.groupId),
     }));
+    const planRules = subtractItemLifts(savedRules, itemLifts, now);
     const reasonOf = (ruleId: string) => serviceReason({ code: "sync", ruleId, changeId: `revision-${revision}` });
     // Filter rules' content picks and allowed websites go through FamilyFi's translation table and
     // `requires`, against the catalog the gateway offers now.

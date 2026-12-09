@@ -169,6 +169,7 @@ export function presentAsk(ask: Ask & { fromGroup?: { name: string } | null; dev
         ? { from: { groupId: ask.fromGroupId, name: ask.fromGroup.name } }
         : {}),
     ...(ask.ruleId ? { ruleId: ask.ruleId } : {}),
+    ...(ask.itemKey ? { item: ask.itemKey } : {}),
     ...(ask.minutes !== null ? { minutes: ask.minutes } : {}),
     state,
     at: ask.createdAt.toISOString(),

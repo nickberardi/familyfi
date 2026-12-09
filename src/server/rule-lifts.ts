@@ -38,9 +38,12 @@ export type LiftAction = "pause" | "resume" | "extend" | "allow" | "disallow";
  * What a verb's request may carry: `minutes` for extend, an optional `until` for pause and allow,
  * and `askId` for a group's resume or allow that answers a child's ask yes (`liftGroupRule`).
  */
-export type LiftBody = { until?: string | null; minutes?: number; askId?: string };
+export type LiftBody = { until?: string | null; minutes?: number; askId?: string; item?: string; overlaps?: "lift" | "keep" };
 
-const UntilBody = z.object({ until: z.string().datetime().nullable().optional(), askId: z.string().min(1).optional() });
+// `item` lifts one item of a filter rule for a group alone (`liftItem`); `overlaps` answers `item_overlaps`.
+const ItemFields = { item: z.string().min(1).max(300).optional(), overlaps: z.enum(["lift", "keep"]).optional() };
+const UntilBody = z.object({ until: z.string().datetime().nullable().optional(), askId: z.string().min(1).optional(), ...ItemFields });
+const DisallowBody = z.object({ item: ItemFields.item });
 // `until` gives a group's pause a break, answering a child's ask (`liftGroupInternet`).
 const ResumeBody = z.object({ askId: z.string().min(1).optional(), until: z.string().datetime().optional() });
 const ExtendBody = z.object({ minutes: z.number().int().positive() });
@@ -59,6 +62,8 @@ export async function liftRule(
   target: { ruleId: string; groupId?: string },
   body: LiftBody,
 ) {
+  // One item is lifted on a group's own allow and disallow (liftGroupRule), which take it off first.
+  if (body.item !== undefined || body.overlaps !== undefined) throw new ApiError(400, "invalid_request", "item lifts one item for one group, on the group's allow or disallow.");
   // An ask is answered on its group's own verbs (liftGroupRule), which take askId off first.
   if (body.askId) throw new ApiError(400, "invalid_request", "askId answers an ask on its group's resume or allow.");
   // A time on resume is a pause's break, given only to a group's own pause (liftGroupInternet).
@@ -198,6 +203,18 @@ export async function readLiftBody(
     if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", "Invalid resume request.") };
     return { ok: true, body: parsed.data };
   }
+  if (action === "disallow") {
+    // No body, or the `item` whose lift ends.
+    let value: unknown = {};
+    try {
+      value = await request.json();
+    } catch {
+      value = {};
+    }
+    const parsed = DisallowBody.safeParse(value ?? {});
+    if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", "Invalid disallow request.") };
+    return { ok: true, body: parsed.data };
+  }
   return { ok: true, body: {} };
 }
 
@@ -275,6 +292,7 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
         mode: patch.mode ?? current.mode,
         windows: (patch.windows ?? current.windows ?? []).map((window) => ({ ...window, name: window.name ?? "" })),
         useGeneratedName: patch.useGeneratedName ?? current.useGeneratedName,
+        askable: patch.askable,
       },
       // Unchanged networks were valid when saved; only a new list is checked against the site.
       patch.networkIds ? householdNetworkScope : async () => ({ scope: { manageAllNetworks: true, managedNetworkIds: [] } }),

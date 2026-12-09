@@ -81,6 +81,9 @@ describe("openapi contract", () => {
       "Change.actor", // never to an agent, nor once the adult's account is removed; servers before 1.5.0 leave it out
       "Change.actor.device", // only through a paired device that is still on record, never for a web sign-in
       "Error.error.link", // only where there is somewhere to go next, such as demo_locked
+      "Error.error.overlaps", // only on item_overlaps
+      "Error.error.answer", // only on ask_closed
+      "ChangeSummary.appliesAt", // only on an item lift
       "Error.error.sites", // only on a UniFi connection test or save that needs a site chosen
       "UnifiSettings.contentFilterTier", // always sent, but servers released before it leave it out: required would raise x-min-server
       "UnifiSettings.siteName", // always sent, but servers before 2.2.2 leave it out: required would raise x-min-server
@@ -131,6 +134,7 @@ describe("openapi contract", () => {
       "Suspension.resumesAt", // only during a pause's break
       "GroupAsk.expiresAt", // only while waiting
       "GroupAsk.answeredAt", // only for yes and no
+      "GroupAsk.item", // only for an ask about one item of a filter rule
       "GroupAsk.by", // only for yes and no
       "GroupAsk.askAgainAt", // only for no
       "Rule.groupIds", // only when scope is group, never on quarantine
@@ -140,6 +144,10 @@ describe("openapi contract", () => {
       "Rule.domains", // only on website rules other than Block countries
       "Rule.windows", // only when mode is scheduled
       "Rule.countries", // only on Block countries
+      "Rule.askable", // only on filter rules
+      "Rule.itemLifts", // only on filter rules
+      "Rule.items", // only on filter rules, only to FamilyFi Me
+      "Rule.items.item", // only on an item the child may ask for
       "Rule.blockPrivateRelay", // only on Lock DNS
       "Rule.openDns", // only on Lock DNS
       "Rule.version", // always sent, but servers before filter rules leave it out: required would raise x-min-server
