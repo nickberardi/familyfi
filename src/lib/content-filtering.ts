@@ -68,6 +68,50 @@ export const CONTENT_FILTERING_COPY = {
   error: "Couldn't save content filtering. Try again.",
 } as const;
 
+/** Settings › Providers (issue 620, PR14): one entry per capability, as `GET /settings/providers` answers. */
+export type ProviderCapability = "discovery" | "network_blocking" | "content_filtering" | "health";
+
+export type CapabilityProvider = {
+  capability: ProviderCapability;
+  provider: { id: string; name: string; version: string; reviewed: boolean } | null;
+  candidates: { id: string; name: string; version: string; reviewed: boolean }[];
+  choosable: boolean;
+  cannotDo: { subject: string; code: string; text: string }[];
+  rulesDropped: { id: string; name: string }[];
+  /** The mock's profile, in development and tests only. */
+  profile?: string | null;
+};
+
+export type Providers = { providers: CapabilityProvider[]; switchWarning: string; mockProfiles?: { name: string; description: string }[] };
+
+export const MOCK_PROVIDER_ID = "familyfi.mock";
+
+export const PROVIDER_COPY = {
+  titles: { discovery: "Discovery", network_blocking: "Network blocking", content_filtering: "Content filtering", health: "Health" },
+  subs: {
+    discovery: "Finds the devices and networks in your home.",
+    network_blocking: "Takes devices offline and blocks addresses, countries and other DNS servers.",
+    content_filtering: CONTENT_FILTERING_COPY.sub,
+    health: "Reports problems with your setup to Checkup.",
+  },
+  later: "Other providers are coming later.",
+  none: "Set up your gateway first.",
+  cannotDoTitle: "What this setup can't do",
+  dropsTitle: "Switching removes these rules",
+  profileTitle: "Mock profile",
+  changeTitle: "Change provider",
+  switchTitle: "Switch provider?",
+  switchLabel: "Switch provider",
+  switching: "Switching…",
+  error: "Couldn't load providers. Try again.",
+  switchError: "Couldn't switch the provider. Try again.",
+} as const;
+
+/** The switch warning with the rules a switch removes, by name. */
+export function switchMessage(warning: string, dropped: readonly { name: string }[]): string {
+  return dropped.length ? `${warning} Rules removed: ${dropped.map((rule) => rule.name).join(", ")}.` : warning;
+}
+
 /** The line naming the hosts a plugin reaches. */
 export function hostsLine(hosts: readonly string[]): string {
   return hosts.length ? `Reaches ${hosts.join(", ")}` : "Reaches no hosts";

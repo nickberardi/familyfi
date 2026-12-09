@@ -9,7 +9,9 @@ import { getContentFiltering } from "@/server/content-filtering-settings";
 import { prisma } from "@/server/db";
 import { MOCK_PLUGIN_ID } from "@/server/filters/plugins/mock/plugin";
 import { UNIFI_PLUGIN_ID } from "@/server/filters/plugins/unifi/plugin";
+import { setActiveMockProfile, useMockProfile } from "@/server/filters/plugins/mock/profiles";
 import { ApiError } from "@/server/http";
+import { loadMockProfile, MOCK_PROFILE_SETTING } from "@/server/plugins/mock-profile";
 import { settingsFor, writeUnifiConnection } from "@/server/plugins/settings";
 import { getProviders, updateProvider } from "@/server/provider-settings";
 import { getUnifiSettings, saveManagedNetworks, saveUnifiConnection } from "@/server/unifi-settings";
@@ -42,12 +44,16 @@ describe("provider settings API (issue 620, PR13)", () => {
   afterEach(() => {
     if (previous === undefined) delete process.env.FAMILYFI_MODE;
     else process.env.FAMILYFI_MODE = previous;
+    useMockProfile(null);
     resetDevMockClientForTests();
   });
 
   it("lists every capability, consistent with the old routes", async () => {
     await saveUnifiConnection({ apiKey: API_KEY, baseUrl: DEV_MOCK_BASE_URL, tlsInsecure: true });
-    const { providers, switchWarning } = await getProviders();
+    // Read as a real household does: no mock offered.
+    process.env.FAMILYFI_MODE = "prod";
+    const listed = await getProviders();
+    const { providers, switchWarning } = listed;
     expect(providers.map((entry) => [entry.capability, entry.provider?.id, entry.choosable])).toEqual([
       ["discovery", UNIFI_PLUGIN_ID, false],
       ["network_blocking", UNIFI_PLUGIN_ID, false],
@@ -60,8 +66,11 @@ describe("provider settings API (issue 620, PR13)", () => {
     expect(content.candidates.map((candidate) => candidate.id)).toEqual(old.plugins.map((plugin) => plugin.id));
     expect(switchWarning).toBe(old.switchWarning);
     expect((await getUnifiSettings()).configured).toBe(true);
-    // Nothing secret is in the answer.
+    // Nothing secret is in the answer, and outside dev and test nothing of the mock.
     expect(JSON.stringify(providers)).not.toContain(API_KEY.slice(-4));
+    expect(JSON.stringify(listed)).not.toContain(MOCK_PLUGIN_ID);
+    expect("mockProfiles" in listed).toBe(false);
+    expect(providers.some((entry) => "profile" in entry)).toBe(false);
   });
 
   it("has no provider before a gateway is set up", async () => {
@@ -69,12 +78,61 @@ describe("provider settings API (issue 620, PR13)", () => {
     expect(providers.filter((entry) => entry.capability !== "content_filtering").map((entry) => entry.provider)).toEqual([null, null, null]);
   });
 
-  it("refuses a change to discovery, network blocking or health, and an unknown capability", async () => {
+  it("refuses a change to discovery, network blocking or health outside dev and test, and an unknown capability", async () => {
+    process.env.FAMILYFI_MODE = "prod";
     for (const capability of ["discovery", "network_blocking", "health"]) {
       const error = await refused(updateProvider(capability, { providerId: MOCK_PLUGIN_ID }));
       expect([error.status, error.code]).toEqual([409, "provider_not_choosable"]);
     }
     expect((await refused(updateProvider("dns", {}))).status).toBe(404);
+  });
+
+  it("in dev, switches discovery, network blocking and health to the mock with a saved profile, and back (PR14)", async () => {
+    await saveUnifiConnection({ apiKey: API_KEY, baseUrl: DEV_MOCK_BASE_URL, tlsInsecure: true });
+    const before = await getProviders();
+    expect(before.mockProfiles?.map((profile) => profile.name)).toContain("per-group-dns");
+    const discovery = before.providers.find((entry) => entry.capability === "discovery")!;
+    expect([discovery.choosable, discovery.profile, discovery.candidates.map((candidate) => candidate.id)]).toEqual([true, null, [UNIFI_PLUGIN_ID, MOCK_PLUGIN_ID]]);
+    await prisma().rule.create({ data: { name: "Gaming sites", kind: "filter", picks: [] } });
+    expect((await getProviders()).providers.find((entry) => entry.capability === "health")!.rulesDropped.map((rule) => rule.name)).toEqual(["Gaming sites"]);
+
+    expect((await refused(updateProvider("network_blocking", { providerId: MOCK_PLUGIN_ID, profile: "per-group-dns" }))).code).toBe("plugin_switch_unconfirmed");
+    expect((await refused(updateProvider("network_blocking", { providerId: MOCK_PLUGIN_ID, profile: "nope", confirmSwitch: true }))).code).toBe("mock_profile_unknown");
+    expect((await refused(updateProvider("health", { providerId: "example.other", confirmSwitch: true }))).code).toBe("plugin_unknown");
+    const { provider, change } = await updateProvider("network_blocking", { providerId: MOCK_PLUGIN_ID, profile: "per-group-dns", confirmSwitch: true });
+    expect([provider.provider?.id, provider.profile, change]).toEqual([MOCK_PLUGIN_ID, "per-group-dns", expect.anything()]);
+    // One profile stands for the whole setup, and the switch dropped the rule.
+    expect((await getProviders()).providers.filter((entry) => entry.capability !== "content_filtering").map((entry) => entry.provider?.id)).toEqual([MOCK_PLUGIN_ID, MOCK_PLUGIN_ID, MOCK_PLUGIN_ID]);
+    expect(await prisma().rule.count({ where: { name: "Gaming sites" } })).toBe(0);
+    expect((await settingsFor(MOCK_PROFILE_SETTING as never))?.settings).toEqual({ profile: "per-group-dns" });
+
+    // A restart reads the saved profile back.
+    setActiveMockProfile(null);
+    await loadMockProfile();
+    expect((await getProviders()).providers[0]!.profile).toBe("per-group-dns");
+
+    // Choosing it again changes nothing; choosing UniFi turns the mock off and forgets the profile.
+    expect((await updateProvider("discovery", { providerId: MOCK_PLUGIN_ID })).change).toBeNull();
+    await updateProvider("discovery", { providerId: UNIFI_PLUGIN_ID, confirmSwitch: true });
+    expect((await getProviders()).providers[0]!.provider?.id).toBe(UNIFI_PLUGIN_ID);
+    expect(await settingsFor(MOCK_PROFILE_SETTING as never)).toBeNull();
+    // The UniFi connection was never touched.
+    expect((await getUnifiSettings()).configured).toBe(true);
+  });
+
+  it("in dev, refuses the mock content filter under a profile without one, in either order (PR14)", async () => {
+    await saveUnifiConnection({ apiKey: API_KEY, baseUrl: DEV_MOCK_BASE_URL, tlsInsecure: true });
+    const noFilter = await refused(updateProvider("content_filtering", { providerId: MOCK_PLUGIN_ID, profile: "network-only", confirmSwitch: true }));
+    expect([noFilter.status, noFilter.code]).toEqual([409, "provider_not_choosable"]);
+    expect((await getContentFiltering()).active.id).toBe(UNIFI_PLUGIN_ID);
+
+    const { provider } = await updateProvider("content_filtering", { providerId: MOCK_PLUGIN_ID, profile: "dns-filter-only", confirmSwitch: true });
+    expect([provider.provider?.id, provider.profile]).toEqual([MOCK_PLUGIN_ID, "dns-filter-only"]);
+    const later = await refused(updateProvider("health", { providerId: MOCK_PLUGIN_ID, profile: "network-only", confirmSwitch: true }));
+    expect([later.status, later.code]).toEqual([409, "provider_not_choosable"]);
+    expect((await getProviders()).providers[0]!.profile).toBe("dns-filter-only");
+    // A profile goes only with the mock.
+    expect((await refused(updateProvider("content_filtering", { providerId: UNIFI_PLUGIN_ID, profile: "unifi-like", confirmSwitch: true }))).status).toBe(400);
   });
 
   it("switches content filtering after the warning, and the old route agrees", async () => {

@@ -9,7 +9,7 @@ import { consoleHostFromBaseUrl, localIntegrationBaseFromHost } from "@/lib/unif
 import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
 import { BackupCard } from "@/components/BackupCard";
-import { ContentFilteringCard } from "@/components/ContentFilteringCard";
+import { ProviderCards } from "@/components/ProviderCard";
 import { HomeAccessCard } from "@/components/pair/HomeAccessCard";
 import { SETTINGS_COPY, createLoginLede, createLoginTitle, loginFormState, settingsTab, usernameFromName, type SettingsTab } from "@/lib/settings-copy";
 import { createLogin } from "@/lib/settings-writes";
@@ -421,7 +421,7 @@ function Settings() {
               {probe ? <p className="mt-2.5 text-[14px]">{probe}</p> : null}
               {probeError ? <div className="mt-2.5"><ErrorNote notice={probeError} /></div> : null}
             </KeyCard>
-            <ContentFilteringCard />
+            <ProviderCards />
           </div>
         ) : null}
 

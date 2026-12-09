@@ -1081,6 +1081,11 @@
         "categories"
       ]
     },
+    "tests/browser/providers.spec.ts": {
+      "categories": [
+        "settings"
+      ]
+    },
     "tests/browser/filter-rules.spec.ts": {
       "categories": [
         "rules"
