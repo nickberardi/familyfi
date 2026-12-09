@@ -164,7 +164,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   // Where an AI assistant connects from the internet, or why it can't yet.
   const assistantSteps = assistantNotice ?? (
     mcp ? (
-      <>
+      <Steps>
         <Step n={1}>
           <p data-testid="agent-mcp" className={muted}>
             {mode === "cloudflare" ? (
@@ -190,7 +190,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
             <CopyRow label="Pairing code" value={issued.code} testId="agent-message" hideLabel />
           </Step>
         )}
-      </>
+      </Steps>
     ) : (
       <p data-testid="agent-mcp" className={muted}>
         {ASSISTANT_COPY.sheetNoRemote}
@@ -234,6 +234,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
         </>
       ) : (
         <>
+          <Steps>
           <Step n={1}>
             <p data-testid="agent-claude-desktop" className={muted}>
               Using Claude Desktop?{" "}
@@ -247,6 +248,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
             <p className={muted}>Paste this into a new chat.</p>
             <CopyRow label="Prompt" value={agentPrompt(homeUrl, issued.code)} testId="agent-prompt" hideLabel />
           </Step>
+          </Steps>
           <p className={muted}>
             <span data-testid="agent-address">
               It connects at <span className="font-mono break-all">{homeUrl}</span>. Change it in {homeLink}.
@@ -261,15 +263,19 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   );
 }
 
-/** One numbered step on the second screen. */
+/** One numbered step on the second screen, inside `Steps`: the list gives a screen reader the order. */
+function Steps({ children }: { children: ReactNode }) {
+  return <ol className="m-0 flex list-none flex-col gap-3.5 p-0">{children}</ol>;
+}
+
 function Step({ n, children }: { n: number; children: ReactNode }) {
   return (
-    <div className="flex gap-2.5">
+    <li className="flex gap-2.5">
       <span aria-hidden className="mt-px h-[22px] w-[22px] flex-none rounded-full bg-[var(--ff-field)] text-center text-[14px] leading-[22px] font-semibold">
         {n}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
-    </div>
+    </li>
   );
 }
 
