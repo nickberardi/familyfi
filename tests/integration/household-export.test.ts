@@ -206,6 +206,8 @@ describe("household export", () => {
     await prisma().account.create({ data: { username: "stranger", displayName: "Stranger", kind: AccountKind.personal, isAdmin: true } });
 
     await prisma().checkupFinding.create({ data: { key: "private_addresses", check: "private_addresses", details: {}, subject: "x", firstSeenAt: new Date(), lastSeenAt: new Date() } });
+    // Lost with the rest: the import's writes to the columns bring them back.
+    await prisma().providerSetting.deleteMany();
     // Through the real upload route, as the browser sends it.
     const applied = await uploadedImport(auth, "apply", writeArchive([...files].map(([name, data]) => ({ name, data }))));
     expect(applied.status).toBe(200);
