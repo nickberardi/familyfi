@@ -9,14 +9,14 @@
  */
 
 import { fork, type ChildProcess } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { checkInterfaceVersion, type HostedPlugin, type PluginManifest } from "./adapters";
 import type { ServiceStatus } from "./plugin";
 
-export const SANDBOX_RUNNER = path.join(process.cwd(), "scripts/runtime/filter-plugin-sandbox.mjs");
+// Read from disk at runtime (the image copies scripts/runtime), never bundled.
+export const SANDBOX_RUNNER = path.join(/* turbopackIgnore: true */ process.cwd(), "scripts/runtime/filter-plugin-sandbox.mjs");
 const LOAD_TIMEOUT_MS = 10_000;
 const CALL_TIMEOUT_MS = 30_000;
 
@@ -45,21 +45,20 @@ export function declaredHost(url: string, hosts: readonly string[]): boolean {
   return parsed.protocol === "https:" && hosts.some((host) => host.toLowerCase() === parsed.hostname.toLowerCase());
 }
 
-/** The plugin written where its process may read it, and nowhere else. */
-function pluginFile(source: string): string {
-  const dir = path.join(tmpdir(), `familyfi-plugin-${createHash("sha256").update(source).digest("hex").slice(0, 16)}`);
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
+/** The plugin written to a new private folder its process may read, and nowhere else. */
+function pluginFile(source: string): { file: string; dir: string } {
+  const dir = mkdtempSync(path.join(tmpdir(), "familyfi-plugin-"));
   const file = path.join(dir, "plugin.mjs");
   writeFileSync(file, source, { mode: 0o600 });
   // The permission model checks real paths: the temporary directory is often behind a link.
-  return realpathSync(file);
+  return { file: realpathSync(file), dir };
 }
 
 type Waiting = { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
 
 /** Starts a plugin in its own process; rejects with a plain message when it can't be run. */
 export async function startSandboxedPlugin(options: SandboxOptions): Promise<HostedPlugin> {
-  const file = pluginFile(options.source);
+  const { file, dir } = pluginFile(options.source);
   const child: ChildProcess = fork(SANDBOX_RUNNER, [], {
     execArgv: ["--permission", `--allow-fs-read=${SANDBOX_RUNNER}`, `--allow-fs-read=${file}`],
     env: {} as NodeJS.ProcessEnv,
@@ -73,6 +72,7 @@ export async function startSandboxedPlugin(options: SandboxOptions): Promise<Hos
     if (ended) return;
     ended = why;
     child.kill("SIGKILL");
+    rmSync(dir, { recursive: true, force: true });
     for (const waiting of calls.values()) {
       clearTimeout(waiting.timer);
       waiting.reject(new Error(why));
