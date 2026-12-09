@@ -5,6 +5,8 @@
  */
 import { setSetupDeclarationsForTests } from "@/server/plugins/limits";
 import { UNIFI_NETWORK_BLOCKING } from "@/server/plugins/unifi/network-blocking";
+import { NEXTDNS_DECLARATION } from "@/server/filters/plugins/nextdns/plugin";
+import { appliedSteering } from "@/server/plugins/steering";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createServer, type AddressInfo } from "node:net";
 import { FamilyRole, GroupKind } from "@prisma/client";
@@ -121,6 +123,26 @@ describe("network checkup", () => {
     expect((await checkup()).findings.some((item) => item.check === "rule_unenforceable")).toBe(false);
   });
 
+  it("calls a group steered only once a sync steered it, and otherwise names it in Checkup (issue 620, PR16)", async () => {
+    const kids = ((await (await createGroup("Kids")).json()) as { group: { id: string } }).group;
+    // NextDNS answers DNS; UniFi's provider can't steer yet, so a sync steers nothing.
+    setSetupDeclarationsForTests({ network_blocking: UNIFI_NETWORK_BLOCKING, content_filtering: NEXTDNS_DECLARATION });
+    await runReconcileOnce();
+    expect(appliedSteering()).toEqual({ groups: new Set(), allNetworks: false });
+    expect((await prisma().group.findUniqueOrThrow({ where: { id: kids.id } })).protection).toBe("unknown");
+    await checkNow();
+    const finding = (await checkup()).findings.find((item) => item.check === "dns_not_steered")!;
+    expect(finding).toMatchObject({ kind: "problem", details: { groups: expect.arrayContaining([{ id: kids.id, name: "Kids" }]) } });
+    // A group's own DNS-over-HTTPS address is set by hand, so Checkup leaves it out.
+    await prisma().group.update({ where: { id: kids.id }, data: { dohOverrideUrl: "https://dns.example/dns-query" } });
+    await checkNow();
+    expect((await checkup()).findings.find((item) => item.check === "dns_not_steered")?.details.groups ?? []).not.toContainEqual({ id: kids.id, name: "Kids" });
+    // UniFi's own filter sees every lookup that crosses the gateway, so the finding goes.
+    setSetupDeclarationsForTests(undefined);
+    await checkNow();
+    expect((await checkup()).passed).toContain("dns_not_steered");
+  });
+
   it("runs after a sync, from what it read and the Wi-Fi networks, and writes nothing to the gateway", async () => {
     expect((await checkup()).ranAt).toBeNull();
     await runReconcileOnce();
@@ -129,7 +151,7 @@ describe("network checkup", () => {
     expect(state.error).toBeNull();
     expect(checks(state)).toEqual(["leftover_policies", "private_addresses", "wifi_multicast", "sonos_mdns", "sonos_mixed", "casting_mdns", "dns_override"]);
     // Nothing is in a Things group yet, so no Wi-Fi carries smart-home devices.
-    expect(state.passed).toEqual(["gateway_drift", "rule_unenforceable", "smart_home_wifi", "unmanaged_networks", "update_tag", "familyfi_computer", "me_phone_network"]);
+    expect(state.passed).toEqual(["gateway_drift", "rule_unenforceable", "dns_not_steered", "smart_home_wifi", "unmanaged_networks", "update_tag", "familyfi_computer", "me_phone_network"]);
     const privates = state.findings.find((finding) => finding.check === "private_addresses")!;
     expect(privates.details.devices?.map((device) => device.name)).toEqual(["Galaxy S24", "Melinda's iPhone"]);
     // Every finding carries its words, for an app too old to know its check.

@@ -53,6 +53,8 @@ import { checkupAfterSync, recordDriftFindings, recordUpdateFinding } from "./ch
 import { recordNewDevices, recordSyncOutcome } from "./alerts/producers";
 import { protectionLost, recordProtection } from "./protection";
 import { householdDeclarations } from "./plugins/limits";
+import { recordSteering, steerDns } from "./plugins/steering";
+import type { NetworkBlockingProvider, Target } from "./plugins/interface";
 import type { HostedPlugin } from "./filters/adapters";
 import { applyPluginEntries, databaseStore } from "./filters/apply";
 import { openPlugin, usesUnifi } from "./filters/registry";
@@ -618,7 +620,27 @@ async function tick(owner: string): Promise<boolean> {
     }
     // Whether the filter sees each group's lookups; a group it could not look at is unknown.
     if (filterPluginFailed) await prisma().group.updateMany({ where: { protection: { not: "unknown" } }, data: { protection: "unknown" } });
-    else await recordProtection(filterPlugin ?? plugin, groups, devices, householdDeclarations(household));
+    else {
+      // A content filter that answers DNS sees only what is sent to it: point each network (or group,
+      // where the network blocker can) at it, and call a group steered only once that's applied.
+      const setup = householdDeclarations(household);
+      const steeringTargets: Target[] = [
+        ...networks.filter((network) => discovery.inScope(network.id)).map((network): Target => ({ kind: "network", networkId: network.id })),
+        ...groups.map((group): Target => ({ kind: "group", group: { id: group.id, devices: [], networkIds: [] } })),
+      ];
+      let steered: Target[] = [];
+      if (filterPlugin) {
+        try {
+          // UniFi declares it can steer, but its provider has no `steer` yet: nothing is steered, and groups stay unknown.
+          const blocker: NetworkBlockingProvider = new UnifiNetworkBlocking(plugin, plugin.options.topology!);
+          steered = await steerDns(setup, { network: blocker, content: filterPlugin }, steeringTargets, serviceReason({ code: "sync", ruleId: "dns", changeId: `revision-${revision}` }));
+        } catch (error) {
+          noteFailure(error);
+        }
+      }
+      recordSteering(steeringTargets, steered);
+      await recordProtection(filterPlugin ?? plugin, groups, devices, setup);
+    }
     // A filter rule's items lifted for one group are taken out of that group's part before planning.
     const itemLifts = await prisma().ruleItemLift.findMany({ where: { OR: [{ until: null }, { until: { gt: now } }] } });
     // While the household's own DNS can't be worked out, Lock DNS is left out and protections plans

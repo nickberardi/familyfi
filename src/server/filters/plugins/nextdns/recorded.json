@@ -1,0 +1,28 @@
+{
+  "about": "Responses of the NextDNS API (api.nextdns.io) as its documentation describes them, with every id, fingerprint, name and address made up (RFC 5737 and RFC 3849 addresses, .example names). The simulator answers the same shapes (P29).",
+  "categories": ["porn", "gambling", "dating", "piracy", "social-networks", "online-gaming", "video-streaming"],
+  "listProfiles": {
+    "status": 200,
+    "body": { "data": [{ "id": "0a0a0a", "fingerprint": "fp0a0a0a0a0a0a0a", "name": "Test profile" }] }
+  },
+  "getProfile": {
+    "status": 200,
+    "body": {
+      "data": {
+        "name": "Test profile",
+        "security": { "threatIntelligenceFeeds": true },
+        "privacy": { "blocklists": [{ "id": "nextdns-recommended" }] },
+        "parentalControl": { "categories": [{ "id": "gambling", "active": true }], "safeSearch": false, "youtubeRestrictedMode": false },
+        "denylist": [{ "id": "blocked.example", "active": true }],
+        "allowlist": [],
+        "setup": { "ipv4": ["192.0.2.53"], "ipv6": ["2001:db8::53"] }
+      }
+    }
+  },
+  "createProfile": { "status": 200, "body": { "data": { "id": "0b0b0b" } } },
+  "updateProfile": { "status": 204, "body": null },
+  "deleteProfile": { "status": 204, "body": null },
+  "notFound": { "status": 404, "body": { "errors": [{ "code": "notFound" }] } },
+  "unauthorized": { "status": 401, "body": { "errors": [{ "code": "unauthorized" }] } },
+  "rateLimited": { "status": 429, "body": { "errors": [{ "code": "tooManyRequests" }] } }
+}

@@ -22,7 +22,7 @@ import type {
   ServiceStatus,
   SettingsForm,
 } from "./plugin";
-import type { ContentFilteringDeclaration, ContentFilteringProvider, NameEntry, PluginV2 } from "../plugins/interface";
+import type { ContentFilteringDeclaration, ContentFilteringProvider, DnsEndpoint, NameEntry, PluginV2, Target } from "../plugins/interface";
 
 /** What a plugin says about itself before FamilyFi runs it. */
 export type PluginManifest = {
@@ -52,6 +52,8 @@ export type HostedPlugin = {
   remove(id: string, reason: Reason): Promise<void>;
   deregister(reason: Reason): Promise<void>;
   explain(device: DeviceRef, target: string): Promise<{ entryKey: string } | null>;
+  /** The DNS server a target must use for a filter that answers DNS to see it (issue 618, section 5). */
+  dnsEndpoint?(target: Target): Promise<DnsEndpoint | null>;
   /** Ends the plugin's process, if it has one. */
   close(): void;
 };
@@ -120,6 +122,7 @@ function adaptV2(plugin: PluginV2, close: () => void = () => {}): HostedPlugin {
     remove: (id, reason) => provider.remove(id, reason),
     deregister: (reason) => provider.deregister(reason),
     explain: async (device, target) => (provider.explain ? provider.explain(device, target) : null),
+    ...(provider.dnsEndpoint ? { dnsEndpoint: (target: Target) => provider.dnsEndpoint!(target) } : {}),
     close,
   };
 }
@@ -147,6 +150,7 @@ export function capabilitiesOf(declaration: ContentFilteringDeclaration): Capabi
     typicalApplySeconds: declaration.typicalApplySeconds,
     writes: declaration.writes,
     hosts: declaration.hosts,
+    ...(declaration.objects ? { objects: declaration.objects } : {}),
   };
 }
 
@@ -170,6 +174,7 @@ export function declarationOf(capabilities: Capabilities): ContentFilteringDecla
     failure: capabilities.failure,
     resists: capabilities.resists,
     hosts: capabilities.hosts,
+    ...(capabilities.objects ? { objects: capabilities.objects } : {}),
   };
 }
 

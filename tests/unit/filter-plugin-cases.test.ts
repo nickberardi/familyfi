@@ -1,6 +1,6 @@
 /**
  * The content filter plugin standard's conformance suite against FamilyFi's mock plugin on the
- * mock UniFi gateway: every plugin case (P1 to P30) and the core cases that exist so far. The mock
+ * mock UniFi gateway: every plugin case (P1 to P31) and the core cases that exist so far. The mock
  * plugin declares no unsupported feature, so it must pass every case with no skip.
  */
 
@@ -13,8 +13,8 @@ import { CONTENT_FILTER_GAP_MS, createMockUnifiState, MockUnifiClient } from "@/
 import type { ContentPolicyWrite } from "@/server/unifi/types";
 
 describe("content filter plugin cases: mock plugin", () => {
-  it("has every case of the standard, P1 to P30", () => {
-    expect(PLUGIN_CASES.map((item) => item.id)).toEqual(Array.from({ length: 30 }, (_, index) => `P${index + 1}`));
+  it("has every case of the standard, P1 to P31", () => {
+    expect(PLUGIN_CASES.map((item) => item.id)).toEqual(Array.from({ length: 31 }, (_, index) => `P${index + 1}`));
   });
 
   // Directly, as its own version 2 provider, and as version 1 through the adapter (issue 618).

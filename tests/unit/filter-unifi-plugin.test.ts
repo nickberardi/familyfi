@@ -1,6 +1,6 @@
 /**
  * The UniFi content filter plugin against the content filter plugin standard: every plugin case
- * (P1 to P30) and the core cases so far, on the mock UniFi gateway, plus its catalog, tier and the
+ * (P1 to P31) and the core cases so far, on the mock UniFi gateway, plus its catalog, tier and the
  * firewall side that carries FamilyFi's rules today (one object per rule per group).
  */
 

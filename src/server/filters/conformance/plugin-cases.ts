@@ -1,5 +1,5 @@
 /**
- * The plugin cases, P1 to P30 of the content filter plugin standard, as data: each runs against any
+ * The plugin cases, P1 to P31 of the content filter plugin standard, as data: each runs against any
  * plugin through its `PluginFixture`. A case may be skipped only for a reason on the closed list
  * below, decided from the plugin's own declarations; a skipped feature must still produce a named
  * refusal from `plan()`, which `runPluginCase` checks in place of the case.
@@ -19,6 +19,10 @@ export const SKIPS = {
   native_schedule: { why: "The service can't hold a window; FamilyFi flips state at each edge (C6).", applies: (plugin: RuleFilterPlugin) => !plugin.capabilities.policy.schedule },
   off_state: { why: "The service can't hold an object switched off; FamilyFi removes and recreates it (C6).", applies: (plugin: RuleFilterPlugin) => !plugin.capabilities.policy.state },
   explain: { why: "The plugin has no `explain`.", applies: (plugin: RuleFilterPlugin) => !plugin.explain },
+  per_target_objects: {
+    why: "The service holds one object per target, so a rule for a target rewrites that target's object; P31 checks the merge instead.",
+    applies: (plugin: RuleFilterPlugin) => plugin.capabilities.objects === "per_target",
+  },
 } as const;
 
 export type SkipKey = keyof typeof SKIPS;
@@ -269,6 +273,7 @@ export const PLUGIN_CASES: PluginCase[] = [
   {
     id: "P14",
     title: "Planning is repeatable; an unrelated rule change doesn't change existing objects",
+    skip: "per_target_objects",
     async run(fixture) {
       const harness = new Harness(fixture);
       const entries = [entry(fixture.groups.kids, { picks: [first(fixture)] }), entry(fixture.groups.teens, { rule: "rule-2", picks: [first(fixture)] })];
@@ -375,7 +380,10 @@ export const PLUGIN_CASES: PluginCase[] = [
       const key = first(fixture);
       const target = blockOf(fixture, key);
       const ruleOn = (rule: string) => [entry(fixture.groups.kids, { rule, picks: [key] })];
-      for (const step of ["create", "update", "remove"] as const) {
+      // A service with one object per target holds a new rule for the same target in the object it
+      // has, so only the update step applies to it (the per_target_objects skip); P31 covers the merge.
+      const steps = SKIPS.per_target_objects.applies(fixture.plugin) ? (["update"] as const) : (["create", "update", "remove"] as const);
+      for (const step of steps) {
         for (const after of [false, true]) {
           const what = `${step} failing ${after ? "after" : "before"} the service acted`;
           await harness.sync(ruleOn("rule-a"));
@@ -529,6 +537,29 @@ export const PLUGIN_CASES: PluginCase[] = [
         assert.ok(fixture.picksOf(policy).every((pick) => wanted.what.picks.includes(pick) || pick.startsWith("sites.")), "plan() adds no pick");
       }
       assert.deepEqual(normalised(raw), normalised(fixture.plugin.plan(entries)), "and plans the same way again");
+    },
+  },
+  {
+    id: "P31",
+    title: "Two rules for one group are held as exactly the union of their entries; removing one rule removes only its entries",
+    async run(fixture) {
+      const harness = new Harness(fixture);
+      const [a, b] = items(fixture) as [string, string];
+      const ruleA = () => entry(fixture.groups.kids, { rule: "rule-a", picks: [a] });
+      const ruleB = () => entry(fixture.groups.kids, { rule: "rule-b", picks: [b] });
+      const { policies } = await harness.plan([ruleA(), ruleB()]);
+      assert.deepEqual([...new Set(policies.flatMap((policy) => fixture.picksOf(policy)))].sort(), [a, b].sort(), "the objects hold the union of both rules' picks, nothing more");
+      for (const policy of policies) {
+        for (const [wanted, pick] of [[ruleA(), a], [ruleB(), b]] as const) {
+          if (fixture.picksOf(policy).includes(pick)) assert.ok(policy.entryKeys.includes(wanted.key), `${policy.key} names the entry ${pick} came from`);
+        }
+      }
+      await harness.sync([ruleA(), ruleB()]);
+      await expectBlocked(harness, kid(fixture), blockOf(fixture, a), true, "the first rule");
+      await expectBlocked(harness, kid(fixture), blockOf(fixture, b), true, "the second rule");
+      await harness.sync([ruleA()]);
+      await expectBlocked(harness, kid(fixture), blockOf(fixture, a), true, "the rule kept");
+      for (const target of fixture.targets[b]!.block.filter((name) => !fixture.targets[a]!.block.includes(name))) await expectBlocked(harness, kid(fixture), target, false, "the rule removed");
     },
   },
 ];

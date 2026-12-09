@@ -159,6 +159,8 @@ export type ContentFilteringDeclaration = DeclarationCommon & {
   resists: Capabilities["resists"];
   /** The only hosts the provider reaches. */
   hosts: readonly string[];
+  /** One object per entry (the default), or one per target holding all its entries, as version 1 says it. */
+  objects?: Capabilities["objects"];
 };
 export type HealthDeclaration = DeclarationCommon;
 

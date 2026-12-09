@@ -25,6 +25,7 @@ export const CHECKUP_CHECKS = [
   "leftover_policies",
   "gateway_drift",
   "rule_unenforceable",
+  "dns_not_steered",
   "sonos_mixed",
   "private_addresses",
   "wifi_multicast",
@@ -46,6 +47,7 @@ export const CHECK_KIND: Record<CheckupCheck, CheckupKind> = {
   leftover_policies: "problem",
   gateway_drift: "note",
   rule_unenforceable: "problem",
+  dns_not_steered: "problem",
   sonos_mixed: "note",
   private_addresses: "problem",
   wifi_multicast: "problem",
@@ -206,6 +208,11 @@ export type CheckupInputs = {
   homePort?: { address: string; open: boolean } | null;
   /** The rules the household's setup can't enforce (issue 618, declared limits), each with why. */
   unenforceableRules?: (CheckupRef & { reasons: { code: string; text: string }[] })[];
+  /**
+   * The groups whose DNS FamilyFi hasn't sent to a content filter that answers DNS, and no one set
+   * (issue 618, section 5); absent when the household's content filter doesn't answer DNS.
+   */
+  unsteeredGroups?: CheckupRef[];
 };
 
 /** Why FamilyFi Me's phone isn't blocked on home Wi-Fi, for `me_phone_network`. */
@@ -219,6 +226,8 @@ export type CheckupDetails = {
   networks?: (CheckupRef & { dnsServers?: string[]; sameNetwork?: string[]; clientCount?: number })[];
   /** The rules a finding is about, for `familyfi_computer`. */
   rules?: CheckupRef[];
+  /** The groups a finding is about, for `dns_not_steered`. */
+  groups?: CheckupRef[];
   /** FamilyFi Me's phone, the family member it is for, and why their rules don't reach it, for `me_phone_network`. */
   phone?: CheckupRef & { person: CheckupRef; reason: MePhoneReason; group?: CheckupRef };
   wifis?: (CheckupRef & { settings: string[] })[];
@@ -355,6 +364,14 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
       details: { rules: [{ id: rule.id, name: rule.name }], reasons: rule.reasons },
       subject: rule.reasons.map((reason) => reason.code).join(","),
     })),
+  );
+
+  // A content filter that answers DNS sees only what is sent to it; groups nothing sends there can't
+  // be called protected. Any other filter (UniFi's own) sees every lookup that crosses the gateway, so it passes.
+  const unsteered = byName(inputs.unsteeredGroups ?? []);
+  add(
+    "dns_not_steered",
+    unsteered.length ? [{ key: "dns_not_steered", check: "dns_not_steered", details: { groups: unsteered }, subject: ids(unsteered.map((group) => group.id)) }] : [],
   );
 
   // Sonos wired and on Wi-Fi.
@@ -810,6 +827,16 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         ...(rule ? { show: { label: `Edit ${name}`, href: ruleHref(rule) } } : {}),
       };
     }
+    case "dns_not_steered": {
+      const groupNames = namesList((finding.details.groups ?? []).map((group) => group.name));
+      return {
+        icon: "network",
+        title: "Your content filter may not see every group",
+        seen: `FamilyFi hasn’t sent DNS for ${groupNames || "your groups"} to your content filter.`,
+        why: "Your content filter answers DNS, so it filters only the lookups sent to it. Until those groups’ devices use it, FamilyFi can’t tell whether they’re protected.",
+        fix: ["In UniFi, set each network’s DNS server to your content filter’s address.", "Or give each group its own DNS-over-HTTPS address in FamilyFi."],
+      };
+    }
     case "sonos_mixed": {
       const wiredOnes = devices.filter((device) => device.wired);
       const wifiOnes = devices.filter((device) => !device.wired);
@@ -1237,6 +1264,7 @@ export const CHECKUP_COPY = {
     leftover_policies: "Old FamilyFi policies on the gateway",
     gateway_drift: "FamilyFi’s rules not changed in UniFi",
     rule_unenforceable: "Your setup can enforce every rule",
+    dns_not_steered: "Your content filter sees every group",
     sonos_mixed: "Sonos wired and on Wi-Fi",
     private_addresses: "Private Wi-Fi addresses",
     wifi_multicast: "Wi-Fi settings for Sonos",

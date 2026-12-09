@@ -511,11 +511,11 @@ protected; a client never shows `unknown` as protected. FamilyFi Me never receiv
 `dns_override` names such a server in `sameNetwork`. Both fields are additive: no `x-min-*` moves.
 
 When the household's content filter answers DNS, so it sees a group only when the group's DNS goes
-to it, `GET /groups` and `GET /groups/{id}` also carry `dnsSteering` (issue 618): `steered` when the
-network blocker sends it there, `manual` when the group has its own DoH endpoint (`dohOverrideUrl`),
+to it (NextDNS, say), `GET /groups` and `GET /groups/{id}` also carry `dnsSteering` (issue 618): `steered` once a
+sync pass has sent it there, never before, `manual` when the group has its own DoH endpoint (`dohOverrideUrl`),
 `unknown` when nothing does, and then `protection` is `unknown` too. It is absent for any other filter
 (the UniFi gateway's own) and never sent to FamilyFi Me. UniFi steers DNS per network only, never per
-group, so with it a group rule for such a filter is refused (`per_group_dns`).
+group, so with it a group rule for such a filter is refused (`per_group_dns`). UniFi does not steer yet, so its groups read `unknown`, and Checkup's `dns_not_steered` names them with what to set.
 
 #### Shared Things
 

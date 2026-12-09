@@ -12,6 +12,7 @@ import type { LimitCapability, LimitRefusal, LimitSubject, SetupLimit } from "@/
 import { declarationOf } from "../filters/adapters";
 import { MOCK_CAPABILITIES, MOCK_PLUGIN_ID } from "../filters/plugins/mock/plugin";
 import { UNIFI_CAPABILITIES, UNIFI_PLUGIN_ID } from "../filters/plugins/unifi/plugin";
+import { NEXTDNS_DECLARATION, NEXTDNS_PLUGIN_ID } from "../filters/plugins/nextdns/plugin";
 import { activeMockProfile, profileSetup } from "../filters/plugins/mock/profiles";
 import { activePlugin, mockProvidersEnabled } from "../filters/registry";
 import type { ContentFilteringDeclaration, NetworkBlockingDeclaration } from "./interface";
@@ -50,7 +51,9 @@ export function householdDeclarations(household: Parameters<typeof activePlugin>
         ? declarationOf({ ...UNIFI_CAPABILITIES, hosts: [] })
         : active.id === MOCK_PLUGIN_ID
           ? declarationOf(MOCK_CAPABILITIES)
-          : undefined;
+          : active.id === NEXTDNS_PLUGIN_ID
+            ? NEXTDNS_DECLARATION
+            : undefined;
   return { network_blocking: UNIFI_NETWORK_BLOCKING, content_filtering: content };
 }
 
