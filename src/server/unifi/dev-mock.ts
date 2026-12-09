@@ -176,6 +176,31 @@ export function getSharedDevMockClient(): MockUnifiClient {
   return (processState.familyfiDevMockClient ??= createFixtureUnifiClient({ friendlyNames: true }));
 }
 
+/**
+ * The mock gateway's devices and networks without UniFi's shapes, for the mock plugin's discovery
+ * (issue 618, step 2), so dev keeps one set of fake devices. A client without a MAC address is left
+ * out: `Device.mac` is required.
+ */
+export function devMockHousehold(state: MockUnifiState = getSharedDevMockClient().state): {
+  devices: { id: string; mac: string; ip?: string; name?: string; networkId?: string }[];
+  networks: { id: string; name: string }[];
+} {
+  const networkOf = new Map<string, string>();
+  for (const [networkId, clientIds] of state.networkClientIds) for (const clientId of clientIds) networkOf.set(clientId, networkId);
+  return {
+    devices: state.clients
+      .filter((client) => client.macAddress)
+      .map((client) => ({
+        id: client.id,
+        mac: client.macAddress!.toLowerCase(),
+        ...(client.ipAddress ? { ip: client.ipAddress } : {}),
+        ...(client.name ? { name: client.name } : {}),
+        ...(networkOf.has(client.id) ? { networkId: networkOf.get(client.id)! } : {}),
+      })),
+    networks: state.networks.map((network) => ({ id: network.id, name: network.name })),
+  };
+}
+
 export function resetDevMockClientForTests() {
   processState.familyfiDevMockClient = undefined;
 }

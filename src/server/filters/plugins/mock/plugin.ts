@@ -14,7 +14,12 @@ import { UnifiHttpError, UnifiNetworkError } from "../../../unifi/errors";
 import { createMockUnifiState, MockUnifiClient } from "../../../unifi/mock";
 import type { UnifiClient } from "../../../unifi/client";
 import { contentFilteringProvider, declarationOf } from "../../adapters";
-import type { PluginV2 } from "../../../plugins/interface";
+import type { Declaration, PluginV2 } from "../../../plugins/interface";
+import { activeMockProfile, DEFAULT_MOCK_PROFILE, mockContentCapabilities, mockDeclarations, mockProfile, type MockProfile } from "./profiles";
+import { MockDiscovery } from "./discovery";
+import { MockHealth } from "./health";
+import { MockNetworkBlocking, type MockClock } from "./network-blocking";
+import type { devMockHousehold } from "../../../unifi/dev-mock";
 import type { ContentFilterDay, ContentFilterSchedule, ContentPolicy, ContentPolicyWrite } from "../../../unifi/types";
 import type {
   Capabilities,
@@ -56,18 +61,8 @@ const CATALOG: readonly CatalogItem[] = [
 const CATEGORY_KEYS = new Set(CATALOG.filter((item) => item.area !== "websites").map((item) => item.key));
 const DAYS: ContentFilterDay[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
-/** What the mock filter declares; the declared limits read it without starting the filter. */
-export const MOCK_CAPABILITIES: Capabilities = {
-  identity: "device",
-  scope: { group: true, network: true },
-  policy: { schedule: true, state: true },
-  unsupported: [],
-  failure: "open",
-  resists: ["other_dns"],
-  typicalApplySeconds: 20,
-  writes: { perMinute: 30 },
-  hosts: ["127.0.0.1"],
-};
+/** What the mock filter declares under the default profile; the declared limits read a profile without starting the filter. */
+export const MOCK_CAPABILITIES: Capabilities = mockContentCapabilities(mockProfile(DEFAULT_MOCK_PROFILE))!;
 
 function sortedUnique(values: readonly string[]): string[] {
   return [...new Set(values.map((value) => value.trim().toLowerCase()))].sort();
@@ -96,6 +91,8 @@ export type MockPluginOptions = {
   timezone: string;
   /** Features to declare unsupported, so a test can see the suite skip them and `plan()` refuse them by name. */
   unsupported?: readonly Unsupported[];
+  /** The setup profile whose content filtering limits it declares: the process's active one, or `unifi-like`. */
+  profile?: MockProfile;
 };
 
 export class MockContentFilterPlugin implements RuleFilterPlugin {
@@ -109,17 +106,25 @@ export class MockContentFilterPlugin implements RuleFilterPlugin {
   /** The objects this plugin created or was handed to update, and the entries each holds. */
   private readonly own = new Map<string, string[]>();
 
+  private readonly profile: MockProfile;
+
   constructor(private readonly options: MockPluginOptions) {
     this.api = options.api ?? options.gateway;
-    this.capabilities = { ...MOCK_CAPABILITIES, unsupported: options.unsupported ?? [] };
+    this.profile = options.profile ?? activeMockProfile() ?? mockProfile(DEFAULT_MOCK_PROFILE);
+    const capabilities = mockContentCapabilities(this.profile) ?? MOCK_CAPABILITIES;
+    this.capabilities = { ...capabilities, unsupported: options.unsupported ?? capabilities.unsupported };
   }
 
   /**
    * The plugin as interface version 2 (issue 618): a content filtering provider over name entries,
-   * which plans each set of them as the entry it was, so every object keeps its key.
+   * which plans each set of them as the entry it was, so every object keeps its key. It declares the
+   * profile's targets and DNS endpoint.
    */
   v2(): PluginV2 {
-    return { id: this.id, interfaceVersion: 2, settings: this.settings, declarations: { content_filtering: declarationOf(this.capabilities) }, providers: { content_filtering: contentFilteringProvider(this) } };
+    const content = this.profile.contentFiltering;
+    const declaration = declarationOf(this.capabilities);
+    const declared = content ? { ...declaration, targets: content.targets, dnsSteering: content.dnsEndpoint ? ("can_be_steered" as const) : ("none" as const) } : declaration;
+    return { id: this.id, interfaceVersion: 2, settings: this.settings, declarations: { content_filtering: declared }, providers: { content_filtering: contentFilteringProvider(this) } };
   }
 
   plan(entries: FilterEntry[]): { policies: PlannedPolicy[]; refused: Refusal[] } {
@@ -273,7 +278,7 @@ export type MockGatewayPluginDeps = { gateway: MockUnifiClient; api: UnifiClient
  */
 export function createMockPluginFixture(
   start = new Date("2027-01-12T17:00:00Z"),
-  options: { unsupported?: readonly Unsupported[]; plugin?: (deps: MockGatewayPluginDeps) => RuleFilterPlugin; signatureType?: string } = {},
+  options: { unsupported?: readonly Unsupported[]; plugin?: (deps: MockGatewayPluginDeps) => RuleFilterPlugin; signatureType?: string; profile?: MockProfile } = {},
 ): PluginFixture {
   let now = start;
   const [kidsA, kidsB, teen, onNetwork, unknown] = [device(1), device(2), device(3), device(4), device(5)];
@@ -330,7 +335,7 @@ export function createMockPluginFixture(
   });
   const plugin = options.plugin
     ? options.plugin({ gateway, api, siteId: SITE_ID, timezone: TIMEZONE })
-    : new MockContentFilterPlugin({ gateway, api, siteId: SITE_ID, timezone: TIMEZONE, unsupported: options.unsupported });
+    : new MockContentFilterPlugin({ gateway, api, siteId: SITE_ID, timezone: TIMEZONE, unsupported: options.unsupported, profile: options.profile ?? mockProfile(DEFAULT_MOCK_PROFILE) });
   return {
     plugin,
     timezone: TIMEZONE,
@@ -399,4 +404,31 @@ function faultError(kind: FaultKind): Error {
   if (kind === "not_authorised") return new UnifiHttpError(401, "GET", "/content-filtering", "Unauthorized");
   if (kind === "rate_limited") return new UnifiHttpError(429, "GET", "/content-filtering", "Too Many Requests");
   return new UnifiNetworkError("UniFi request failed: connection refused", { cause: new Error("ECONNREFUSED") });
+}
+
+/**
+ * `familyfi.mock` with every capability its profile turns on (issue 618, step 2), each declared as
+ * the profile says: content filtering is `content` (the plugin above), network blocking keeps its own
+ * store on `clock`, discovery reads the dev mock's devices, health the profile.
+ */
+export function createMockPlugin(profile: MockProfile, deps: { content?: MockContentFilterPlugin; clock?: MockClock; household?: () => ReturnType<typeof devMockHousehold> } = {}): PluginV2 & { providers: { network_blocking?: MockNetworkBlocking; health?: MockHealth } } {
+  const declarations = mockDeclarations(profile);
+  const content = profile.contentFiltering && deps.content ? deps.content.v2() : null;
+  return {
+    id: MOCK_PLUGIN_ID,
+    interfaceVersion: 2,
+    settings: { fields: [] },
+    declarations: content ? declarations : withoutContent(declarations),
+    providers: {
+      ...(declarations.discovery ? { discovery: new MockDiscovery(deps.household) } : {}),
+      ...(declarations.network_blocking ? { network_blocking: new MockNetworkBlocking(declarations.network_blocking, deps.clock) } : {}),
+      ...(content ? { content_filtering: content.providers.content_filtering } : {}),
+      ...(profile.health ? { health: new MockHealth(profile.health) } : {}),
+    },
+  };
+}
+
+function withoutContent(declarations: Partial<Declaration>): Partial<Declaration> {
+  const { content_filtering: _content, ...rest } = declarations;
+  return rest;
 }

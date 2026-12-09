@@ -1,0 +1,53 @@
+{
+  "name": "network-only",
+  "description": "No content filtering.",
+  "discovery": {
+    "granularity": "mac+ip"
+  },
+  "networkBlocking": {
+    "entryKinds": [
+      "everything",
+      "address",
+      "country",
+      "port"
+    ],
+    "targets": [
+      "device",
+      "network"
+    ],
+    "dnsSteering": true,
+    "schedules": "held"
+  },
+  "contentFiltering": null,
+  "perGroupDns": false,
+  "health": {
+    "findings": [],
+    "outage": false
+  },
+  "writes": {
+    "perMinute": 120,
+    "applySeconds": 15
+  },
+  "expectedRefusals": [
+    {
+      "capability": "content_filtering",
+      "subject": "entry:catalog:block",
+      "code": "not_in_setup"
+    },
+    {
+      "capability": "content_filtering",
+      "subject": "entry:domain:block",
+      "code": "not_in_setup"
+    },
+    {
+      "capability": "content_filtering",
+      "subject": "entry:domain:allow",
+      "code": "not_in_setup"
+    },
+    {
+      "capability": "network_blocking",
+      "subject": "dns:group",
+      "code": "per_group_dns"
+    }
+  ]
+}

@@ -12,7 +12,8 @@ import type { LimitCapability, LimitRefusal, LimitSubject, SetupLimit } from "@/
 import { declarationOf } from "../filters/adapters";
 import { MOCK_CAPABILITIES, MOCK_PLUGIN_ID } from "../filters/plugins/mock/plugin";
 import { UNIFI_CAPABILITIES, UNIFI_PLUGIN_ID } from "../filters/plugins/unifi/plugin";
-import { activePlugin } from "../filters/registry";
+import { activeMockProfile, profileSetup } from "../filters/plugins/mock/profiles";
+import { activePlugin, mockProvidersEnabled } from "../filters/registry";
 import type { ContentFilteringDeclaration, NetworkBlockingDeclaration } from "./interface";
 import { needsSteering } from "./steering";
 import { UNIFI_NETWORK_BLOCKING } from "./unifi/network-blocking";
@@ -37,6 +38,9 @@ export function setSetupDeclarationsForTests(setup?: SetupDeclarations) {
 /** The household's setup: UniFi blocks connections, and its content filter is the active plugin. */
 export function householdDeclarations(household: Parameters<typeof activePlugin>[0]): SetupDeclarations {
   if (testSetup) return testSetup;
+  // In dev and test the mock may fill every capability, as its profile declares (issue 618, step 2).
+  const profile = mockProvidersEnabled() ? activeMockProfile() : null;
+  if (profile) return profileSetup(profile);
   const active = activePlugin(household);
   // An installed plugin says what it can do only once started, so nothing is refused for it here.
   const content =
