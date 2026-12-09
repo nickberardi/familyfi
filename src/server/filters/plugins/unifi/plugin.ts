@@ -192,7 +192,9 @@ export const CONTENT_WINDOW_SUFFIX = "+content";
  * The content-filter entries for filter rules' content picks and allowed websites: one per window
  * (or one for an always-on rule) per group, or for a whole-network rule's managed networks. A rule
  * off, paused, or lifted for a group is the entry switched off, which the gateway holds disabled.
- * Its denied websites, app categories and apps stay firewall policies (`planRulePolicies`).
+ * Its denied websites, app categories and apps stay firewall policies (`planRulePolicies`). Sync
+ * takes these from the core compiler (`contentEntriesFromEntries`); this stays as the equivalence
+ * test's reference until it retires with the other old planners.
  */
 export function ruleContentEntries(rules: readonly PlanRule[], topology: UnifiTopology, timezone: string, reason: (ruleId: string) => Reason): UnifiContentEntry[] {
   const scope = topology.networkScope ?? { manageAllNetworks: true, managedNetworkIds: [] };

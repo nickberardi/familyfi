@@ -219,7 +219,7 @@ export function entriesOfSets(entries: readonly NameEntry[], refused: Refusal[])
   for (const entry of entries) {
     const converted = v1Entry(entry);
     if (typeof converted === "string") {
-      refused.push({ entryKey: entry.key, code: "unsupported", text: converted });
+      refused.push({ entryKey: entry.set ?? entry.key, code: "unsupported", text: converted });
       continue;
     }
     const key = entry.set ?? entry.key;
