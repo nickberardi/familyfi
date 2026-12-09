@@ -1,3 +1,4 @@
+import { pickCategoryId } from "@/lib/filter-rules";
 import { expect, test, type Page } from "./fixtures";
 import { seedGroupUpstreamChecks } from "@/server/dev-seed";
 
@@ -19,11 +20,13 @@ async function signIn(page: Page) {
  */
 async function clearSlotRules(page: Page, groupId: string, categoryId: number) {
   const body = (await (await page.request.get("/api/v1/rules")).json()) as {
-    rules: { id: string; groupIds?: string[]; kind: string; targetIds?: number[] }[];
+    rules: { id: string; groupIds?: string[]; kind: string; targetIds?: number[]; picks?: string[] }[];
   };
   const csrf = (await page.context().cookies()).find((c) => c.name === "familyfi_csrf")?.value ?? "";
   for (const rule of body.rules) {
-    if (rule.groupIds?.includes(groupId) && rule.kind === "category" && rule.targetIds?.includes(categoryId)) {
+    // A v1 category rule, or a filter rule (v2) the card's sheet made, picking the category.
+    const picks = (rule.picks ?? []).map(pickCategoryId);
+    if (rule.groupIds?.includes(groupId) && ((rule.kind === "category" && rule.targetIds?.includes(categoryId)) || (rule.kind === "filter" && picks.includes(categoryId)))) {
       await page.request.delete(`/api/v1/rules/${rule.id}`, { headers: { "X-CSRF-Token": csrf } });
     }
   }
