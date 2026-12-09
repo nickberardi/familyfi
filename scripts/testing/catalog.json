@@ -1216,7 +1216,7 @@
         "schedules"
       ]
     },
-    "tests/browser/smoke.spec.ts > Rules: Lock DNS is a built-in rule whose page changes only what it applies to": {
+    "tests/browser/smoke.spec.ts > Rules: Household protections is a built-in rule, always on, whose page changes its picks and what it applies to": {
       "categories": [
         "rules"
       ]

@@ -21,8 +21,12 @@ test("Checkup shows recommended protection, and the mock household's problems ap
   await expect(page.getByRole("heading", { name: "Checkup", exact: true })).toBeVisible();
   const protection = page.getByTestId("checkup-protection");
   await expect(protection.getByTestId("checkup-protection-quarantine")).toBeVisible();
-  await expect(protection.getByTestId("checkup-protection-dns")).toContainText("Lock DNS");
-  await expect(protection.getByTestId("checkup-protection-dns").getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/rules/dns");
+  // Household protections took over Lock DNS: the mock household's picks, for the teens and the child.
+  await expect(protection.getByTestId("checkup-protection-dns")).toHaveCount(0);
+  const protections = protection.getByTestId("checkup-protection-protections");
+  await expect(protections).toContainText("Household protections");
+  await expect(protections).toContainText("Block workarounds for Betsy, Abby and Cassie");
+  await expect(protections.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/rules/protections");
   const countries = protection.getByTestId("checkup-protection-countries");
   await expect(countries).toContainText("North Korea, Iran, China and 3 more");
   await expect(countries.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/rules/countries");
