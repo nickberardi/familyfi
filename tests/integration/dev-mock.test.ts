@@ -59,10 +59,15 @@ describe("dev UniFi mock household", () => {
     const idOf = (name: string) => groups.find((group) => group.name === name)!.id;
     const byName = new Map(groups.map((group) => [group.id, group.name]));
 
-    // Lock DNS is built in: on for the teens and the child.
-    const lockDns = await prisma().rule.findUniqueOrThrow({ where: { id: "dns" }, include: { groups: true } });
-    expect([lockDns.enabled, lockDns.groups.map((link) => byName.get(link.groupId)).sort()]).toEqual([true, ["Abby", "Betsy", "Cassie"]]);
-    const rules = await prisma().rule.findMany({ where: { systemGroupId: null, id: { notIn: ["quarantine", "dns"] } }, include: { groups: true, windows: true }, orderBy: { name: "asc" } });
+    // Household protections is built in: Safe Search, ads, security and Block workarounds for the teens and the child.
+    const protections = await prisma().rule.findUniqueOrThrow({ where: { id: "protections" }, include: { groups: true } });
+    expect([protections.enabled, protections.picks, protections.groups.map((link) => byName.get(link.groupId)).sort()]).toEqual([
+      true,
+      ["safe_search.search", "ADVERTISEMENT", "MALWARE", "PHISHING", "workarounds"],
+      ["Abby", "Betsy", "Cassie"],
+    ]);
+    expect(await prisma().rule.count({ where: { id: "dns" } })).toBe(0);
+    const rules = await prisma().rule.findMany({ where: { systemGroupId: null, id: { notIn: ["quarantine", "protections"] } }, include: { groups: true, windows: true }, orderBy: { name: "asc" } });
     expect(rules.map((rule) => [rule.name, rule.kind, rule.groups.map((link) => byName.get(link.groupId)).sort(), rule.windows.length])).toEqual([
       ["Adult content", "category", ["Computers"], 0],
       ["Bedtime", "internet", ["Cassie"], 1],

@@ -18,7 +18,8 @@ import {
 import { z } from "zod";
 import { RECOVERY_USERNAME } from "@/lib/constants";
 import { isCountryCode } from "@/lib/countries";
-import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
+import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
+import { protectionOnlyPick } from "@/lib/filter-rules";
 import type { ImportSummary } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { ArchiveError, readArchive, writeArchive } from "./archive";
@@ -27,7 +28,7 @@ import { AUD_TAG, assistantOrigin, cloudflareAccessTeamDomain } from "./edge-aut
 import { assertEndpoint, endAssistantLinks, ensureConnectionIdentity, removeAccountDevices, revokeDevice } from "./connection";
 import { dumpDatabase } from "./database-dump";
 import { blockButtonCandidate } from "./groups";
-import { assertManagedNetworkIds, ensureCountriesRule, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
+import { assertManagedNetworkIds, ensureCountriesRule, ensureProtectionsRule, normalizeCountries, normalizeNetworkIds, normalizeProtectionPicks, RuleInputError, validateRuleShape } from "./rules";
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
 import { customSlugFor } from "./upstream-seed";
 import { categoryBlocksWebsites, domainBlock } from "./upstream-categories";
@@ -182,6 +183,8 @@ const Config = z
         sitesAllow: z.array(z.string()).default([]),
         // Only the built-in Block countries rule has countries; exports before it have none.
         countries: z.array(z.string()).default([]),
+        // Only Household protections turns off iCloud Private Relay; exports before it have none.
+        blockPrivateRelay: z.boolean().default(false),
         enabled: z.boolean(),
         mode: z.enum(RuleMode),
         groupIds: z.array(Id),
@@ -245,6 +248,7 @@ const Config = z
     if (config.rules.some((rule) => rule.id === LOCK_DNS_RULE_ID)) issue("Lock DNS is built in and exported with the household.");
     if (!config.household.lockDns.groupIds.every((id) => groups.has(id))) issue("Lock DNS names a group the export does not have.");
     if (config.rules.some((rule) => rule.countries.length > 0 && rule.id !== COUNTRIES_RULE_ID)) issue("Only the Block countries rule blocks countries.");
+    if (config.rules.some((rule) => rule.id !== PROTECTIONS_RULE_ID && (rule.picks.some(protectionOnlyPick) || rule.blockPrivateRelay))) issue("Only Household protections blocks workarounds.");
     if (config.rules.some((rule) => !rule.countries.every(isCountryCode))) issue("A rule names a country code FamilyFi does not know.");
     if (config.accounts.some((account) => account.username === RECOVERY_USERNAME)) issue("The recovery account is never exported.");
     if (config.endpoints.some((endpoint) => endpoint.edgeAuth === EdgeAuth.serviceToken && (endpoint.kind !== RouteKind.own || endpoint.transport !== ConnectionTransport.cloudflare))) {
@@ -370,6 +374,7 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       sitesDeny: rule.sitesDeny,
       sitesAllow: rule.sitesAllow,
       countries: rule.countries,
+      blockPrivateRelay: rule.blockPrivateRelay,
       enabled: rule.enabled,
       mode: rule.mode,
       groupIds: rule.groups.map((link) => link.groupId),
@@ -504,6 +509,27 @@ function checkWrites(config: HouseholdConfig): HouseholdConfig {
           sitesAllow: [],
           windows: [],
           countries: normalizeCountries(rule.countries),
+        };
+      }
+      // Household protections brings its picks, what it applies to (no group is everyone) and its Private Relay switch.
+      if (rule.id === PROTECTIONS_RULE_ID) {
+        const network = rule.scope === RuleScope.network;
+        return {
+          ...rule,
+          name: "Household protections",
+          useGeneratedName: false,
+          kind: RuleKind.filter,
+          mode: RuleMode.always,
+          enabled: true,
+          groupIds: network ? [] : rule.groupIds,
+          networkIds: network ? normalizeNetworkIds(rule.networkIds) : [],
+          targetIds: [],
+          domains: [],
+          picks: normalizeProtectionPicks(rule.picks),
+          sitesDeny: [],
+          sitesAllow: [],
+          countries: [],
+          windows: [],
         };
       }
       const shaped = validateRuleShape({ ...rule, windows: rule.windows.map(({ id, name, days, start, end }) => ({ id, name, days, start, end })) });
@@ -757,7 +783,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       });
 
       // Rules (system rules go with their groups), then groups; devices and accounts let go of them.
-      // The built-in rules stay: Lock DNS loses its groups with them and takes the export's below.
+      // Quarantine stays; Lock DNS goes below, and Block countries and Household protections come back from the export.
       await tx.rule.deleteMany({ where: { systemGroupId: null, id: { notIn: [QUARANTINE_RULE_ID, LOCK_DNS_RULE_ID] } } });
       // A child's phone signs in for its group, and a TV for its Things group: read which before the
       // groups go, and after they are made again keep it where its group came back with the same id and
@@ -850,38 +876,33 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
           await tx.group.update({ where: { id: group.id }, data: { blockButtonRuleId: rule.id } });
         }
       }
+      // Lock DNS is Household protections' Block workarounds now. An export from before protections
+      // brings Lock DNS's switch and what it applied to, which become protections' (`ensureProtectionsRule`).
+      await tx.rule.deleteMany({ where: { id: LOCK_DNS_RULE_ID } });
       const lockDns = config.household.lockDns;
-      await tx.rule.upsert({
-        where: { id: LOCK_DNS_RULE_ID },
-        update: {
-          enabled: lockDns.enabled,
-          scope: lockDns.scope,
-          networkIds: lockDns.networkIds,
-          blockPrivateRelay: lockDns.blockPrivateRelay,
-          // What it leaves open is the imported household's, worked out at the next sync.
-          openDns: [],
-          pauseActive: false,
-          pauseUntil: null,
-          pauseKind: RuleLiftKind.pause,
-          pausedByAccountId: null,
-          pausedByName: null,
-        },
-        create: {
-          id: LOCK_DNS_RULE_ID,
-          name: "Lock DNS",
-          kind: RuleKind.domain,
-          mode: RuleMode.always,
-          enabled: lockDns.enabled,
-          scope: lockDns.scope,
-          networkIds: lockDns.networkIds,
-          blockPrivateRelay: lockDns.blockPrivateRelay,
-        },
-      });
-      const lockDnsGroups = lockDns.scope === RuleScope.group ? lockDns.groupIds : [];
-      await tx.ruleGroup.createMany({ data: lockDnsGroups.map((groupId) => ({ ruleId: LOCK_DNS_RULE_ID, groupId })) });
+      if (!config.rules.some((rule) => rule.id === PROTECTIONS_RULE_ID) && lockDns.enabled) {
+        await tx.rule.create({
+          data: {
+            id: LOCK_DNS_RULE_ID,
+            name: "Lock DNS",
+            kind: RuleKind.domain,
+            mode: RuleMode.always,
+            enabled: true,
+            scope: lockDns.scope,
+            networkIds: lockDns.networkIds,
+            blockPrivateRelay: lockDns.blockPrivateRelay,
+            groups: { create: (lockDns.scope === RuleScope.group ? lockDns.groupIds : []).map((groupId) => ({ groupId })) },
+          },
+        });
+        await ensureProtectionsRule(tx);
+        // Nothing of the old rule is on this gateway to hand over.
+        await tx.rule.delete({ where: { id: LOCK_DNS_RULE_ID } });
+      }
 
       // An export from before Block countries brings none: the household gets it back, off.
       await ensureCountriesRule(tx);
+      // One from before Household protections gets it, with Lock DNS carried into Block workarounds.
+      await ensureProtectionsRule(tx);
       // The checkup was about the household this replaces; the next sync checks the imported one, and
       // Setup reads its steps again (docs/api.md, Setup). A household that brings devices in groups has
       // put them there, so the guests' left Unassigned don't hold Setup's devices step, which can't be skipped.

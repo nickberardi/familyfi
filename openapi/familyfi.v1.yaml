@@ -1434,7 +1434,8 @@ paths:
       summary: List rules
       description: |
         Every rule, household-wide, led by the built-in rules: quarantine (`builtIn: quarantine`),
-        then Lock DNS (`builtIn: dns`), then Block countries (`builtIn: countries`).
+        then Household protections (`builtIn: protections`), then Block countries (`builtIn: countries`).
+        A server before Household protections sends Lock DNS (`builtIn: dns`) in its place.
         `groupId` narrows to the rules covering that group, which leaves quarantine out.
         `catalog=true` adds what the active content filter offers a filter rule: `catalog`, its
         catalog without apps and app categories (searched through `/dpi`), null while it can't be
@@ -1572,6 +1573,12 @@ paths:
         (ISO 3166-1 alpha-2 codes UniFi's region filter accepts, at least one; 400
         `invalid_countries` otherwise), and Lock DNS `blockPrivateRelay` (experimental). Any other
         field answers 409 `rule_built_in`. `countries` or `blockPrivateRelay` on a rule that isn't built in answers 400.
+
+        Household protections (`builtIn: protections`) takes `picks`, what it applies to (as above;
+        `groupIds: []` covers everyone, the groups added later too) and `blockPrivateRelay`. It is
+        always on, so `enabled` and any other field answer 409 `rule_built_in`. Its picks are
+        catalog keys; a website list's key answers 400 `invalid_picks`. Any other rule holding
+        `workarounds` (Block workarounds, Household protections' alone) answers 400 `invalid_picks`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }
@@ -1608,8 +1615,8 @@ paths:
       summary: Delete a rule
       description: |
         Deletes the rule and the UniFi policies recorded for it, by id only. A group's
-        pause policy is never touched. A built-in rule (quarantine, Lock DNS, Block countries)
-        answers 409 `rule_built_in`.
+        pause policy is never touched. A built-in rule (quarantine, Household protections, Block
+        countries) answers 409 `rule_built_in`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }
@@ -1896,6 +1903,7 @@ paths:
       description: |
         Sets desired enabled false; the rule's policies stay on the gateway, disabled, and any pause on the rule ends. A group's pause is unchanged.
         For the built-in quarantine rule this turns quarantine off (`quarantineEnforced` false).
+        Household protections is always on: it answers 409 `rule_built_in`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -4116,7 +4124,7 @@ components:
                 description: >-
                   `timezone`: FamilyFi's time zone is the UniFi console's. `devices`: a device is in a group
                   and none is Unassigned. `privateAddresses`: no device in a family member's group uses a
-                  private Wi-Fi address. `protection`: quarantine, Lock DNS and Block countries are on.
+                  private Wi-Fi address. `protection`: quarantine and Block countries are on, and Household protections holds a pick.
                   `logins`: a personal administrator login exists. `phone`: a FamilyFi app is paired.
                   A client leaves out an id it doesn't know.
               state:
@@ -5074,17 +5082,19 @@ components:
         blockPrivateRelay:
           type: boolean
           description: |
-            The built-in Lock DNS rule also turns off iCloud Private Relay for what it applies to
-            (experimental): one more policy, "FamilyFi Lock DNS Private Relay", blocks Apple's relay
-            names `mask.icloud.com` and `mask-h2.icloud.com`, so an iPhone says Private Relay is off
-            for the network. Only on that rule.
+            Household protections' Block workarounds (and Lock DNS, from a server before it) also
+            turns off iCloud Private Relay for what it applies to (experimental): one more policy,
+            "FamilyFi Block workarounds Private Relay", blocks Apple's relay names `mask.icloud.com`
+            and `mask-h2.icloud.com`, so an iPhone says Private Relay is off for the network. Only on
+            those rules.
         openDns:
           type: array
           items: { $ref: "#/components/schemas/LockDnsOpen" }
           description: |
-            The DNS the built-in Lock DNS rule left open at its last sync, read-only: the resolvers
-            set in FamilyFi with the addresses their names looked up to, and the DNS servers its
-            networks hand out. Empty until it syncs while applying to something. Only on that rule.
+            The DNS Block workarounds (Household protections; Lock DNS on a server before it) left
+            open at its last sync, read-only: the resolvers set in FamilyFi with the addresses their
+            names looked up to, and the DNS servers its networks hand out. Empty until it syncs while
+            applying to something. Only on those rules.
         enabled: { type: boolean }
         pause: { $ref: "#/components/schemas/RulePause" }
         groupPauses:
@@ -5108,7 +5118,7 @@ components:
         useGeneratedName: { type: boolean, description: "Name its UniFi policies \"FamilyFi Rule <id>\" instead of after the rule." }
         builtIn:
           type: [string, "null"]
-          enum: [quarantine, dns, countries, null]
+          enum: [quarantine, dns, countries, protections, null]
           description: |
             Set on a rule FamilyFi provides; null on the household's own. `quarantine` (id
             `quarantine`) blocks all internet for unassigned devices on managed networks. It covers
@@ -5116,7 +5126,19 @@ components:
             paused, extended and resumed like any rule, never allowed. Its `enabled` is the
             household's `quarantineEnforced`; its policies are the quarantine policies.
 
-            `dns` (id `dns`) blocks the ways around the gateway's DNS for the groups it
+            `protections` (id `protections`, "Household protections") is a filter rule (`kind:
+            filter`, `mode: always`) of protection picks set once for the household: Safe Search
+            (`safe_search.search`), YouTube Restricted Mode (`safe_search.youtube`), the filter's ad
+            and security categories, and Block workarounds (`workarounds`), which is what `dns` was.
+            It covers everyone while it names no group (`groupIds: []`), the groups added later
+            too, or the groups or whole networks it names. A pick's `requires` is met as in any
+            filter rule (on UniFi, Safe Search turns on basic filtering, `FAMILY`). It is always on
+            (`/off` answers 409 `rule_built_in`); `/on` with no picks turns on Block workarounds for
+            every family group. It is never deleted, and never part of a child's asks: a child's
+            phone neither sees nor asks about it. It is paused and allowed like any rule. Every
+            household has it; one that had Lock DNS on gets Block workarounds for the same groups.
+
+            `dns` (id `dns`) is sent only by a server before Household protections. It blocks the ways around the gateway's DNS for the groups it
             covers: DNS (TCP and UDP 53) and DNS over TLS (853) to the internet, and every port to
             the addresses and host names of known encrypted DNS services, which `domains` lists.
             The DNS servers the household's networks hand out and the resolvers set in FamilyFi
@@ -5257,11 +5279,11 @@ components:
         scope:
           type: string
           enum: [group, network]
-          description: Changes only on the built-in Lock DNS and Block countries rules; any other rule keeps its own
+          description: Changes only on the built-in Household protections and Block countries rules; any other rule keeps its own
         groupIds:
           type: array
           items: { type: string }
-          minItems: 1
+          description: At least one, but for Household protections, which covers everyone with none
         networkIds:
           type: array
           items: { type: string, format: uuid }
@@ -5316,7 +5338,7 @@ components:
           description: The built-in Block countries rule only
         blockPrivateRelay:
           type: boolean
-          description: The built-in Lock DNS rule only; see `Rule.blockPrivateRelay`
+          description: The built-in Household protections rule only; see `Rule.blockPrivateRelay`
         enabled: { type: boolean }
         mode: { type: string, enum: [always, scheduled] }
         windows:

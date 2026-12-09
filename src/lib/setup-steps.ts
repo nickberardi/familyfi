@@ -1,4 +1,4 @@
-import { privateAddressDevices, protectionTitle, recommendedRules } from "./checkup";
+import { privateAddressDevices, protectionOn, protectionTitle, recommendedRules } from "./checkup";
 import { pairConnectLink } from "./pair-device";
 import { unassignedBadgeCount } from "./device-list";
 import type { Rule } from "./rules";
@@ -58,7 +58,7 @@ export function liveSetupDone(input: SetupInputs): Record<SetupStepId, boolean |
     // Only once a family member has a device in their group: before then there is none to check. A
     // guest's phone waiting in Unassigned doesn't hold it back.
     privateAddresses: inFamily(inScope, input.groups) && familyPrivateDevices(input.devices, input.groups).length === 0,
-    protection: protection.length > 0 && protection.every((rule) => rule.enabled),
+    protection: protection.length > 0 && protection.every(protectionOn),
     logins: input.accounts.some((account) => account.kind === "personal" && account.isAdmin),
     phone: input.appPaired ?? null,
   };
@@ -148,7 +148,7 @@ export function setupStepView(
   if (id === "protection") {
     // Built-in rules' ids are their kinds (src/lib/rules.ts), so each is named as Checkup names it.
     const off = recommendedRules(input.rules as Rule[])
-      .filter((rule) => !rule.enabled)
+      .filter((rule) => !protectionOn(rule))
       .map((rule) => protectionTitle({ builtIn: rule.id as Rule["builtIn"] }));
     const list = off.length > 1 ? `${off.slice(0, -1).join(", ")} and ${off[off.length - 1]}` : (off[0] ?? "");
     return {

@@ -63,7 +63,8 @@ export function RuleCard({
           </View>
           <Text style={[text(ui.font, 14, 20), styles.blocks, { color: ui.color("ink-2") }]}>{ruleBlocksLabel(rule, catalogNames)}</Text>
         </ui.Link>
-        <RuleToggle rule={rule} disabled={disabled} onToggle={onToggle} />
+        {/* Household protections is always on: it has no switch. */}
+        {rule.builtIn === "protections" ? null : <RuleToggle rule={rule} disabled={disabled} onToggle={onToggle} />}
       </View>
       <RuleCardSchedule rule={rule} groups={groups} networks={networks} />
       <RuleCardActions rule={rule} groups={groups} timezone={timezone} now={now} disabled={disabled} onAction={onAction} />

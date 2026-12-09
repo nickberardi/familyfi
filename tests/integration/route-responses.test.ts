@@ -197,10 +197,10 @@ describe("route responses match the contract", () => {
     const countries = await patchRuleRoute(send("/api/v1/rules/countries", "PATCH", { enabled: true, groupIds: [group.id], countries: ["KP", "RU"] }), id("countries"));
     expect(countries.status).toBe(200);
     expect(((await countries.json()) as { rule: { countries: string[]; groupIds: string[] } }).rule).toMatchObject({ countries: ["KP", "RU"], groupIds: [group.id] });
-    const dns = await patchRuleRoute(send("/api/v1/rules/dns", "PATCH", { enabled: true, groupIds: [group.id], blockPrivateRelay: true }), id("dns"));
-    expect(dns.status).toBe(200);
-    expect(((await dns.json()) as { rule: { blockPrivateRelay: boolean } }).rule.blockPrivateRelay).toBe(true);
-    expect((await getRuleRoute(send("/api/v1/rules/dns"), id("dns"))).status).toBe(200);
+    const protections = await patchRuleRoute(send("/api/v1/rules/protections", "PATCH", { picks: ["workarounds"], groupIds: [group.id], blockPrivateRelay: true }), id("protections"));
+    expect(protections.status).toBe(200);
+    expect(((await protections.json()) as { rule: { blockPrivateRelay: boolean; picks: string[] } }).rule).toMatchObject({ blockPrivateRelay: true, picks: ["workarounds"] });
+    expect((await getRuleRoute(send("/api/v1/rules/protections"), id("protections"))).status).toBe(200);
   });
 
   it("DNS categories, their checks and the household resolver", async () => {

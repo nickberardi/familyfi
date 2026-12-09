@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { categoryWebsites } from "./upstream/blocked-websites";
 import { AssignmentState, ChangeStatus, IpVersion, PolicyOperationIntent, PolicyOwnerScope, Prisma, RuleScope, type Household } from "@prisma/client";
-import { LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
+import { LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
 import { recordQuietMePhones } from "./alerts/producers";
 import { closeLapsedAsks } from "./asks";
@@ -33,9 +33,10 @@ import { queueWrites, BATCH_MS } from "./filters/queue";
 import type { Capabilities } from "./filters/plugin";
 import { subtractItemLifts } from "./filters/item-lifts";
 import { edgeSchedule, normalised, serviceReason, translateEntries } from "./filters/translate";
-import { ruleParts } from "@/lib/filter-rules";
+import { ruleParts, WORKAROUNDS_PICK } from "@/lib/filter-rules";
 import { databaseOwnership, memoryOwnership, ruleContentEntries, ruleEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
 import { lockDnsExemptionsOf, lockDnsOpenDns } from "./unifi/lock-dns";
+import { lockDnsHandedOver, withProtectionsGroups, workaroundsCoverage } from "./protections";
 import type { UnifiClient } from "./unifi/client";
 import type { ContentPolicy, FirewallPolicy, FirewallPolicyWrite } from "./unifi/types";
 import { unrefTimer } from "./unref-timer";
@@ -544,17 +545,18 @@ async function tick(owner: string): Promise<boolean> {
     const rulePolicies = await prisma().rulePolicy.findMany({
       where: { connectionIdentity: identity, siteId },
     });
-    // Lock DNS leaves the household's own DNS alone: the resolvers of the household and of the
-    // groups it covers (on whole networks, the groups with a device on them), looked up only while
-    // it covers something. When that cannot be worked out this pass, its policies stay as they are.
-    const lockDnsRule = rules.find((rule) => rule.id === LOCK_DNS_RULE_ID);
-    const lockDnsNetworks = lockDnsRule?.scope === RuleScope.network ? new Set(lockDnsRule.networkIds) : null;
-    const lockDnsGroups = new Set(
-      lockDnsNetworks
-        ? devices.flatMap((device) => (device.groupId && device.networkId && lockDnsNetworks.has(device.networkId) ? [device.groupId] : []))
-        : lockDnsRule?.groups.map((link) => link.groupId),
+    // Household protections naming no group covers every group.
+    const coveredRules = withProtectionsGroups(
+      rules.map((rule) => ({ ...rule, groupIds: rule.groups.map((link) => link.groupId) })),
+      groups.map((group) => group.id),
     );
-    const lockDnsOpen = (lockDnsNetworks ? lockDnsNetworks.size : lockDnsGroups.size)
+    // Block workarounds (and Lock DNS, until protections takes it over) leaves the household's own
+    // DNS alone: the resolvers of the household and of the groups it covers (on whole networks, the
+    // groups with a device on them), looked up only while it covers something. When that cannot be
+    // worked out this pass, its policies stay as they are.
+    const workaroundRules = rules.filter((rule) => rule.id === LOCK_DNS_RULE_ID || rule.id === PROTECTIONS_RULE_ID);
+    const { groupIds: lockDnsGroups, covers: lockDnsCovers } = workaroundsCoverage(coveredRules, devices);
+    const lockDnsOpen = lockDnsCovers
       ? await lockDnsOpenDns({
           networks: networks.filter((network) => networkInScope(scope, network.id)),
           resolvers: [
@@ -566,8 +568,9 @@ async function tick(owner: string): Promise<boolean> {
     const lockDnsExempt = lockDnsOpen && (lockDnsOpen.length ? lockDnsExemptionsOf(lockDnsOpen) : undefined);
     // Its page shows what it left open; a pass that could not tell keeps the last answer.
     // Compared as values: JSONB keeps an object's keys in its own order.
-    if (lockDnsRule && lockDnsOpen && !isDeepStrictEqual(lockDnsRule.openDns, lockDnsOpen))
-      await prisma().rule.update({ where: { id: LOCK_DNS_RULE_ID }, data: { openDns: lockDnsOpen } });
+    for (const rule of workaroundRules) {
+      if (lockDnsOpen && !isDeepStrictEqual(rule.openDns, lockDnsOpen)) await prisma().rule.update({ where: { id: rule.id }, data: { openDns: lockDnsOpen } });
+    }
     // Rules are enforced through the UniFi plugin: it plans one object per rule per group, and
     // creates, updates and removes them. `RulePolicy` is its record of what it owns.
     const plugin = new UnifiFilterPlugin({
@@ -593,9 +596,11 @@ async function tick(owner: string): Promise<boolean> {
     await recordProtection(plugin, groups, devices);
     // A filter rule's items lifted for one group are taken out of that group's part before planning.
     const itemLifts = await prisma().ruleItemLift.findMany({ where: { OR: [{ until: null }, { until: { gt: now } }] } });
-    const savedRules = rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
+    // While the household's own DNS can't be worked out, Lock DNS is left out and protections plans
+    // without Block workarounds; both keep the policies they have (below).
+    const savedRules = coveredRules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
       ...rule,
-      groupIds: rule.groups.map((link) => link.groupId),
+      ...(rule.id === PROTECTIONS_RULE_ID && lockDnsExempt === null ? { picks: rule.picks.filter((pick) => pick !== WORKAROUNDS_PICK) } : {}),
       paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
       system: rule.systemGroupId !== null,
       liftedGroupIds: rule.groups
@@ -619,12 +624,26 @@ async function tick(owner: string): Promise<boolean> {
     // it from the gateway, so a failed read fails the pass as any other gateway read does.
     const content = contentEntries.length ? translateEntries(contentEntries, capabilities, await plugin.catalog(), now).entries : [];
     const rulePlan = plugin.plan([...ruleEntries(planRules, reasonOf), ...content]);
-    const { policies: desiredRules, retainRuleIds, orphanRuleIds } = rulePlan;
+    const { retainRuleIds, orphanRuleIds } = rulePlan;
+    // Lock DNS's policies go only once protections' Block workarounds are all on the gateway
+    // (create, then delete): until then both rules keep theirs.
+    const recorded = new Map(rulePolicies.map((row) => [plannedRuleKey(row.ruleId, row.windowKey, row.zoneId, row.groupKey), row]));
+    // A pass that left Block workarounds out (the household's DNS unknown) can't tell, so it waits.
+    const handedOver = lockDnsExempt !== null && lockDnsHandedOver({
+      lockDns: rules.find((rule) => rule.id === LOCK_DNS_RULE_ID),
+      protections: rules.find((rule) => rule.id === PROTECTIONS_RULE_ID),
+      planned: rulePlan.policies.filter((planned) => planned.record.ruleId === PROTECTIONS_RULE_ID && planned.firewall?.lockDns).map((planned) => planned.key),
+      recorded,
+      onGateway,
+    });
+    const desiredRules = handedOver ? rulePlan.policies.filter((planned) => planned.record.ruleId !== LOCK_DNS_RULE_ID) : rulePlan.policies;
+    if (handedOver) retainRuleIds.delete(LOCK_DNS_RULE_ID);
     if (lockDnsExempt === null) {
-      retainRuleIds.add(LOCK_DNS_RULE_ID);
+      if (!handedOver) retainRuleIds.add(LOCK_DNS_RULE_ID);
+      retainRuleIds.add(PROTECTIONS_RULE_ID);
       // Not applied: the pass is partial, and the next one tries again.
       failed += 1;
-      errors.push("Lock DNS kept as it was: a network's DNS settings could not be read.");
+      errors.push("Block workarounds kept as it was: a network's DNS settings could not be read.");
     }
     const desiredRuleKeys = new Set(desiredRules.map((item) => item.key));
     const ruleRowKey = (row: (typeof rulePolicies)[number]) => plannedRuleKey(row.ruleId, row.windowKey, row.zoneId, row.groupKey);
@@ -710,7 +729,9 @@ async function tick(owner: string): Promise<boolean> {
       }
     }
 
-    // Sync cleanup: network rules with no remaining managed network ids leave no silent orphans.
+    // Sync cleanup: network rules with no remaining managed network ids leave no silent orphans, and
+    // the Lock DNS rule goes once protections has taken over and its last policy is gone.
+    if (handedOver) orphanRuleIds.add(LOCK_DNS_RULE_ID);
     for (const orphanId of orphanRuleIds) {
       const remaining = await prisma().rulePolicy.count({ where: { ruleId: orphanId } });
       if (remaining === 0) {

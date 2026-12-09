@@ -124,8 +124,9 @@ describe("UniFi plugin catalog and tier", () => {
 
   it("offers the CyberSecure categories only on the full tier, in FamilyFi's names and groups", async () => {
     const keys = async (tier: "unavailable" | "free" | "full") => (await plugin(null, tier).catalog()).filter((item) => !item.key.startsWith("slot:")).map((item) => item.key);
-    expect(await keys("free")).toEqual(["FAMILY", "ADVERTISEMENT", "sites.deny", "sites.allow"]);
-    expect(await keys("unavailable")).toEqual([]);
+    expect(await keys("free")).toEqual(["FAMILY", "ADVERTISEMENT", "safe_search.search", "safe_search.youtube", "sites.deny", "sites.allow", "workarounds"]);
+    // Block workarounds is FamilyFi's own firewall policies, so a gateway with no content filter offers it too.
+    expect(await keys("unavailable")).toEqual(["workarounds"]);
     const full = await plugin(null, "full").catalog();
     expect(full.find((item) => item.key === "FAMILY")).toEqual({ key: "FAMILY", area: "parental", name: "Adult content", sensitive: true });
     expect(full.find((item) => item.key === "SOCIAL_NETWORKS")).toEqual({ key: "SOCIAL_NETWORKS", area: "more", name: "Social networks" });

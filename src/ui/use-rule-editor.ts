@@ -7,6 +7,7 @@ import { loadCheckup, type CheckupState } from "@/lib/checkup";
 import { fromCountriesRule, saveCountriesRule, validateCountriesDraft, type CountriesDraft } from "@/lib/countries-editor";
 import type { HouseholdStore } from "@/lib/household-store";
 import { fromLockDnsRule, saveLockDns, validateLockDnsDraft, type LockDnsDraft } from "@/lib/lock-dns";
+import { fromProtectionsRule, saveProtections, validateProtectionsDraft, type ProtectionsDraft } from "@/lib/protections";
 import { deleteRule, saveRule, validateRuleDraft, type EditorDraft } from "@/lib/rule-editor";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
@@ -59,6 +60,11 @@ export function useRuleEditor({ saved, initial, mutate, off }: { saved: Rule | n
 /** The built-in Lock DNS rule's editor without its frame. */
 export function useLockDnsEditor({ rule, mutate, off }: { rule: Rule; mutate: Mutate; off: boolean }) {
   return useDraft<LockDnsDraft>(() => fromLockDnsRule(rule), off, validateLockDnsDraft, (draft) => saveLockDns(mutate, rule, draft) as Promise<{ rule?: Rule } | undefined>);
+}
+
+/** The built-in Household protections rule's editor without its frame. */
+export function useProtectionsEditor({ rule, mutate, off }: { rule: Rule; mutate: Mutate; off: boolean }) {
+  return useDraft<ProtectionsDraft>(() => fromProtectionsRule(rule), off, validateProtectionsDraft, (draft) => saveProtections(mutate, rule, draft) as Promise<{ rule?: Rule } | undefined>);
 }
 
 /** The built-in Block countries rule's editor without its frame. */

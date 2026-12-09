@@ -9,7 +9,7 @@ import { prisma } from "./db";
 import { deviceTokenAppVersion, newDeviceToken } from "./device-token";
 import { demoModeEnabled, recoveryPassword } from "./env";
 import { originAllowed } from "./origin";
-import { ensureCountriesRule, ensureLockDnsRule, ensureQuarantineRule } from "./rules";
+import { ensureCountriesRule, ensureProtectionsRule, ensureQuarantineRule } from "./rules";
 import {
   CSRF_COOKIE,
   CSRF_HEADER,
@@ -94,8 +94,9 @@ export async function ensureHousehold() {
     create: { id: currentHouseholdId() },
   });
   await ensureQuarantineRule();
-  await ensureLockDnsRule();
   await ensureCountriesRule();
+  // After Lock DNS was made, so a household upgrading carries it over into Block workarounds.
+  await ensureProtectionsRule();
 }
 
 export function requestIsHttps(request: Request): boolean {

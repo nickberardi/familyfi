@@ -1,5 +1,5 @@
 import { RuleLiftKind } from "@prisma/client";
-import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
+import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID } from "@/lib/rules";
 import { extendSuspensionUntil } from "@/lib/schedule";
 import { answerAsks, endEarlierUnblockYes } from "./asks";
 import { enqueueChange } from "./changes";
@@ -66,7 +66,7 @@ export async function unblockGroup(
   } else if (action === "end") {
     if (body.until !== undefined) throw new ApiError(400, "invalid_request", "Ending an unblock takes no time.");
     const ended = await prisma().ruleGroup.updateMany({
-      where: { groupId, rule: { systemGroupId: null }, ruleId: { notIn: [LOCK_DNS_RULE_ID, COUNTRIES_RULE_ID] }, pauseActive: true, pauseKind: RuleLiftKind.allow },
+      where: { groupId, rule: { systemGroupId: null }, ruleId: { notIn: [LOCK_DNS_RULE_ID, COUNTRIES_RULE_ID, PROTECTIONS_RULE_ID] }, pauseActive: true, pauseKind: RuleLiftKind.allow },
       data: CLEARED,
     });
     // A pause's break (a yes to a child's ask) ends too: the pause blocks again at once.
