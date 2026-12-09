@@ -5069,7 +5069,7 @@ components:
         key: { type: string, description: "What `Rule.picks` holds; `sites.deny` and `sites.allow` are the website lists" }
         area: { type: string, enum: [parental, privacy, security, more, websites], description: The editor section it is shown in }
         name: { type: string }
-        sensitive: { type: boolean, description: Adult content, shown under a neutral name }
+        sensitive: { type: boolean, description: "Adult content, shown under a neutral name" }
         overlaps: { type: array, items: { type: string }, description: Items that share websites with this one }
         requires:
           type: object
