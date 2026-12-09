@@ -516,6 +516,7 @@ model Group {
   devices          Device[]
   accounts         Account[]
   appPolicies      AppPolicy[]
+  providerObjects  ProviderObject[]
   rules            RuleGroup[]
   systemRule       Rule?           @relation("SystemRule")
   /// The group's Block button default, which the card's Unblock lifts and Block puts back: one of its
@@ -801,6 +802,7 @@ model Rule {
   groups           RuleGroup[]
   windows          RuleWindow[]
   policies         RulePolicy[]
+  providerObjects  ProviderObject[]
 
   @@index([scope])
 }
@@ -895,6 +897,66 @@ model RulePolicy {
 
   @@unique([ruleId, windowKey, connectionIdentity, siteId, zoneId, groupKey])
   @@index([connectionIdentity, siteId])
+}
+
+/// What a provider created in its service, for any provider and capability (issue 618, issue 606 part A).
+/// Filled from `RulePolicy`, `AppPolicy` and `FilterPluginObject` by the migration, then kept equal
+/// to them by database triggers on every write; the old tables are still the ones read.
+model ProviderObject {
+  id                  String    @id @default(cuid())
+  providerId          String
+  /// discovery, network_blocking, content_filtering or health.
+  capability          String
+  /// Where the object lives, as the provider sees it; for UniFi the connection identity and site.
+  scope               String
+  /// The entry group's key for one target (`plannedKey`, `plannedRuleKey` or the plugin's own).
+  key                 String
+  objectId            String?
+  /// Chosen by the provider (UniFi: firewall or content).
+  objectType          String
+  payload             Json
+  desiredFingerprint  String
+  desiredRevision     Int
+  observedEnabled     Boolean?
+  observedFingerprint String?
+  lastError           String?
+  drift               Json?
+  driftSeenAt         DateTime? @db.Timestamptz(3)
+  ruleId              String?
+  rule                Rule?     @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  groupId             String?
+  group               Group?    @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([providerId, scope, key])
+  @@unique([providerId, objectId])
+  @@index([ruleId])
+  @@index([groupId])
+}
+
+/// A provider write in flight or settled, for any provider (issue 618, issue 606 part A). Kept equal to
+/// `PolicyOperation` by database triggers until the reads switch.
+model ProviderOperation {
+  id                 String                @id @default(cuid())
+  providerId         String
+  capability         String
+  scope              String
+  intent             PolicyOperationIntent
+  /// The `ProviderObject` the write is for, when there is one.
+  providerObjectId   String?
+  /// Chosen by the provider; null for UniFi group and quarantine policies, as `PolicyOperation.objectKind`.
+  objectType         String?
+  objectId           String?
+  payloadFingerprint String?
+  payload            Json?
+  status             String                @default("pending")
+  createdAt          DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime              @updatedAt @db.Timestamptz(3)
+
+  @@index([objectId])
+  @@index([providerId, scope, intent, status])
+  @@index([status, updatedAt])
 }
 
 enum UpstreamSource {
