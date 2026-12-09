@@ -13,6 +13,8 @@ import { createFixtureUnifiState, DEV_MOCK_CONTENT_DOMAINS } from "../../../unif
 import { UnifiHttpError, UnifiNetworkError } from "../../../unifi/errors";
 import { createMockUnifiState, MockUnifiClient } from "../../../unifi/mock";
 import type { UnifiClient } from "../../../unifi/client";
+import { contentFilteringProvider, declarationOf } from "../../adapters";
+import type { PluginV2 } from "../../../plugins/interface";
 import type { ContentFilterDay, ContentFilterSchedule, ContentPolicy, ContentPolicyWrite } from "../../../unifi/types";
 import type {
   Capabilities,
@@ -109,6 +111,14 @@ export class MockContentFilterPlugin implements RuleFilterPlugin {
   constructor(private readonly options: MockPluginOptions) {
     this.api = options.api ?? options.gateway;
     this.capabilities = { ...CAPABILITIES, unsupported: options.unsupported ?? [] };
+  }
+
+  /**
+   * The plugin as interface version 2 (issue 618): a content filtering provider over name entries,
+   * which plans each set of them as the entry it was, so every object keeps its key.
+   */
+  v2(): PluginV2 {
+    return { id: this.id, interfaceVersion: 2, settings: this.settings, declarations: { content_filtering: declarationOf(this.capabilities) }, providers: { content_filtering: contentFilteringProvider(this) } };
   }
 
   plan(entries: FilterEntry[]): { policies: PlannedPolicy[]; refused: Refusal[] } {

@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { CORE_CASES } from "@/server/filters/conformance/core-cases";
 import { createMockPluginFixture } from "@/server/filters/plugins/mock/plugin";
-import { entry, Harness } from "@/server/filters/conformance/harness";
+import { entry, Harness, PLUGIN_ROUTES, throughRoute } from "@/server/filters/conformance/harness";
 import { PLUGIN_CASES, runPluginCase, SKIPS } from "@/server/filters/conformance/plugin-cases";
 import { CONTENT_FILTER_GAP_MS, createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
 import type { ContentPolicyWrite } from "@/server/unifi/types";
@@ -17,16 +17,21 @@ describe("content filter plugin cases: mock plugin", () => {
     expect(PLUGIN_CASES.map((item) => item.id)).toEqual(Array.from({ length: 30 }, (_, index) => `P${index + 1}`));
   });
 
-  for (const pluginCase of PLUGIN_CASES) {
-    it(`${pluginCase.id}: ${pluginCase.title}`, async () => {
-      expect(await runPluginCase(pluginCase, createMockPluginFixture())).toEqual({ id: pluginCase.id, status: "passed" });
-    });
+  // Directly, as its own version 2 provider, and as version 1 through the adapter (issue 618).
+  for (const route of PLUGIN_ROUTES) {
+    for (const pluginCase of PLUGIN_CASES) {
+      it(`${route} ${pluginCase.id}: ${pluginCase.title}`, async () => {
+        expect(await runPluginCase(pluginCase, throughRoute(createMockPluginFixture(), route))).toEqual({ id: pluginCase.id, status: "passed" });
+      });
+    }
   }
 });
 
 describe("content filter core cases: mock plugin and mock gateway", () => {
-  for (const coreCase of CORE_CASES) {
-    it(`${coreCase.id}: ${coreCase.title}`, () => coreCase.run(createMockPluginFixture()));
+  for (const route of PLUGIN_ROUTES) {
+    for (const coreCase of CORE_CASES) {
+      it(`${route} ${coreCase.id}: ${coreCase.title}`, () => coreCase.run(throughRoute(createMockPluginFixture(), route)));
+    }
   }
 });
 

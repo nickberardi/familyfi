@@ -20,12 +20,15 @@ import { MOCK_PLUGIN_ID, MockContentFilterPlugin } from "./plugins/mock/plugin";
 import { UNIFI_PLUGIN_ID } from "./plugins/unifi/plugin";
 import { startSandboxedPlugin } from "./sandbox";
 import type { SettingsForm } from "./plugin";
+import type { Capability } from "../plugins/interface";
 
 export type ReviewedPlugin = {
   id: string;
   name: string;
   version: string;
   interfaceVersion: number;
+  /** The capabilities it offers (issue 618); every reviewed plugin today offers content filtering only. */
+  capabilities: Capability[];
   description: string;
   process: "in_process";
   /** Offered only with the mock gateway: development and tests. */
@@ -116,7 +119,8 @@ export function splitValues(form: SettingsForm | undefined, values: PluginValues
 export type OpenDeps = { client: UnifiClient; siteId: string; timezone: string; mockGateway?: MockUnifiClient | null };
 
 /**
- * Starts the household's plugin when it isn't UniFi, through the adapter for its interface version.
+ * Starts the household's plugin when it isn't UniFi, through the adapter for its interface version:
+ * the mock filter as version 2, a third-party plugin as whichever version it was built for.
  * UniFi (null here) runs as it always has, inside the sync pass.
  */
 export async function openPlugin(household: PluginColumns, deps: OpenDeps): Promise<HostedPlugin | null> {
@@ -128,7 +132,7 @@ export async function openPlugin(household: PluginColumns, deps: OpenDeps): Prom
   if (active.id === MOCK_PLUGIN_ID) {
     const gateway = deps.mockGateway;
     if (!(gateway instanceof MockUnifiClient)) throw new Error("The mock filter runs only against the mock gateway.");
-    return adapt(new MockContentFilterPlugin({ gateway, siteId: deps.siteId, timezone: deps.timezone }));
+    return adapt(new MockContentFilterPlugin({ gateway, siteId: deps.siteId, timezone: deps.timezone }).v2());
   }
   throw new Error(`The content filter plugin ${active.id} isn't installed.`);
 }

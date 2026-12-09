@@ -4,8 +4,10 @@
  * `20261212120000_provider_ownership` and `20261214120000_provider_object_keys`) copy every write to
  * `RulePolicy`, `AppPolicy`, `FilterPluginObject` and `PolicyOperation` into these tables in the same
  * transaction. Every read is from these tables (`plugins/unifi/records.ts`, `databaseStore`); the old
- * tables are written only as the rollback path. Nothing in sync writes through this module yet: the
- * PR that moves writers here must also drop or reverse those triggers, or both would write the same rows.
+ * tables are written only as the rollback path. Content filter plugins other than UniFi write here
+ * directly (`databaseStore`) and no longer write `FilterPluginObject`, so its trigger has nothing to
+ * copy; the PR that moves the UniFi writers here must also drop or reverse the other triggers, or both
+ * would write the same rows.
  */
 
 import { Prisma, type PolicyOperationIntent } from "@prisma/client";

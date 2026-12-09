@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { zonedWallTimeToUtc } from "@/lib/clock";
 import { ruleAfterSwitch, SWITCH_WARNING } from "@/lib/content-filtering";
 import { PROTECTIONS_RULE_ID } from "@/lib/rules";
-import { adapt, SUPPORTED_INTERFACE_VERSIONS, UnsupportedInterfaceVersion } from "../adapters";
+import { adapt, contentFilteringProvider, declarationOf, SUPPORTED_INTERFACE_VERSIONS, UnsupportedInterfaceVersion } from "../adapters";
+import type { PluginV2 } from "../../plugins/interface";
 import { deregisterPlugin, type ObjectRecord, type ObjectStore } from "../apply";
 import { startSandboxedPlugin } from "../sandbox";
 import { askableByDefault, catalogSections, separatesGroups, sharedProfileWarning, SITES_ALLOW, WORKAROUNDS_PICK } from "@/lib/filter-rules";
@@ -346,15 +347,20 @@ export const CORE_CASES: CoreCase[] = [
     title: "A plugin built for a supported older interface version still runs; one for an unsupported version is refused with a plain message",
     async run(fixture) {
       for (const version of SUPPORTED_INTERFACE_VERSIONS) {
-        const plugin = adapt(withVersion(fixture.plugin, version));
+        // Version 2 is the plugin's content filtering over name entries, with its declaration (issue 618).
+        const built: RuleFilterPlugin | PluginV2 =
+          version === 2
+            ? { id: fixture.plugin.id, interfaceVersion: 2, declarations: { content_filtering: declarationOf(fixture.plugin.capabilities) }, providers: { content_filtering: contentFilteringProvider(fixture.plugin) } }
+            : withVersion(fixture.plugin, version);
+        const plugin = adapt(built);
         assert.equal((await plugin.status()).kind, "ok", `a plugin built for version ${version} runs`);
         const planned = await plugin.plan([]);
         assert.deepEqual([planned.policies, planned.refused], [[], []], `and plans through its adapter`);
       }
       const future = withVersion(fixture.plugin, Math.max(...SUPPORTED_INTERFACE_VERSIONS) + 1);
-      assert.throws(() => adapt(future), (error: unknown) => error instanceof UnsupportedInterfaceVersion && /built for interface version 2\. This version of FamilyFi runs plugins built for version 1, so it can't use this one\./.test(error.message));
+      assert.throws(() => adapt(future), (error: unknown) => error instanceof UnsupportedInterfaceVersion && /built for interface version 3\. This version of FamilyFi runs plugins built for version 1 or 2, so it can't use this one\./.test(error.message));
       await assert.rejects(
-        startSandboxedPlugin({ source: `export default () => ({ id: "example.future", interfaceVersion: 2, capabilities: { hosts: [] } });` }),
+        startSandboxedPlugin({ source: `export default () => ({ id: "example.future", interfaceVersion: 3, capabilities: { hosts: [] } });` }),
         (error: unknown) => error instanceof UnsupportedInterfaceVersion,
         "a third-party plugin is refused the same way, in its own process, before FamilyFi calls it",
       );
