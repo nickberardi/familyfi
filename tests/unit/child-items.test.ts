@@ -55,7 +55,7 @@ describe("a child's ask for one item", () => {
   it("counts down until the item opens, then says to close it and open it again", () => {
     const until = "2026-11-16T17:10:00Z";
     const applies = "2026-11-16T16:30:48Z";
-    expect(childItemOpenText("Roblox", until, applies, "UTC", new Date("2026-11-16T16:30:00Z"))).toBe("Roblox is allowed until 5:10 PM. Ready in 0:48.");
+    expect(childItemOpenText("Roblox", until, applies, "UTC", new Date("2026-11-16T16:30:00Z"))).toBe("Roblox is allowed until 5:10 PM. Ready in 0:48. If it still doesn’t open, close it and open it again.");
     expect(childItemOpenText("Roblox", until, applies, "UTC", new Date("2026-11-16T16:31:00Z"))).toBe("Roblox is allowed until 5:10 PM. If it still doesn’t open, close it and open it again.");
     const rules = [{ id: "r1", itemLifts: [{ groupId: "g1", item: "app:roblox", until, appliesAt: applies, by: null }] }];
     const now = new Date("2026-11-16T16:30:00Z");

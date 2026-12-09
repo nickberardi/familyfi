@@ -98,8 +98,8 @@ export type ChildItemOpen = { ruleId: string; item: string; name: string; text: 
 
 /**
  * Items lifted for the group now (`Rule.itemLifts`), each with its line: until the filter is expected
- * to have it (`appliesAt`) a countdown, "Roblox is allowed until 5:10 PM. Ready in 0:48."; after it,
- * "… If it still doesn’t open, close it and open it again."
+ * to have it (`appliesAt`) a countdown, "Roblox is allowed until 5:10 PM. Ready in 0:48. If it still
+ * doesn’t open, close it and open it again."; after it, the same without the countdown.
  */
 export function childItemOpens(
   rules: Pick<Rule, "id" | "itemLifts">[],
@@ -121,11 +121,14 @@ export function childItemOpens(
 export function childItemOpenText(name: string, until: string | null, appliesAt: string, timezone: string, now: Date): string {
   const allowed = until ? `${name} is allowed until ${formatClock(new Date(until), timezone)}.` : `${name} is allowed.`;
   const left = Math.ceil((Date.parse(appliesAt) - now.getTime()) / 1000);
-  if (left > 0) return `${allowed} Ready in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}.`;
-  return `${allowed} If it still doesn’t open, close it and open it again.`;
+  const reopen = "If it still doesn’t open, close it and open it again.";
+  if (left > 0) return `${allowed} Ready in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}. ${reopen}`;
+  return `${allowed} ${reopen}`;
 }
 
 /** Whether a lifted item still counts down for the group, so the day redraws each second until none does. */
 export function childItemCountingDown(rules: Pick<Rule, "itemLifts">[], groupId: string, now: Date): boolean {
-  return rules.some((rule) => (rule.itemLifts ?? []).some((lift) => lift.groupId === groupId && Date.parse(lift.appliesAt) > now.getTime()));
+  return rules.some((rule) => (rule.itemLifts ?? []).some(
+      (lift) => lift.groupId === groupId && Date.parse(lift.appliesAt) > now.getTime() && (lift.until === null || Date.parse(lift.until) > now.getTime()),
+    ));
 }
