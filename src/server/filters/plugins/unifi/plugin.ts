@@ -15,7 +15,7 @@
 
 import { Prisma, PolicyObjectKind, PolicyOperationIntent, type ContentFilterTier } from "@prisma/client";
 import { AssignmentState } from "@prisma/client";
-import { ruleParts } from "@/lib/filter-rules";
+import { ruleParts, SAFE_SEARCH_PICK, WORKAROUNDS_PICK, YOUTUBE_RESTRICTED_PICK } from "@/lib/filter-rules";
 import { CURATED_CATEGORY_SLOTS } from "@/lib/rules";
 import { prisma } from "../../../db";
 import type { UnifiClient } from "../../../unifi/client";
@@ -55,6 +55,18 @@ const SITES_REQUIRE = {
   why: "On this gateway, websites and Safe Search need basic filtering or ad blocking turned on in the same rule.",
 } as const;
 
+const SAFE_SEARCH_REQUIRE = {
+  anyOf: ["FAMILY", "ADVERTISEMENT"],
+  default: "FAMILY",
+  why: "On this gateway, Safe Search needs basic filtering or ad blocking turned on in the same rule.",
+} as const;
+
+/** What each Safe Search pick turns on in a content policy's `safe_search`. */
+const SAFE_SEARCH_ENGINES: Record<string, ContentPolicyWrite["safe_search"]> = {
+  [SAFE_SEARCH_PICK]: ["GOOGLE", "BING"],
+  [YOUTUBE_RESTRICTED_PICK]: ["YOUTUBE"],
+};
+
 /** The content categories a gateway without CyberSecure offers: basic filtering and ads. */
 const FREE_CATEGORIES = new Set(["FAMILY", "ADVERTISEMENT"]);
 
@@ -83,7 +95,7 @@ export const UNIFI_CATEGORY_GROUPS: readonly { name: string; area: CatalogItem["
 ];
 
 /** FamilyFi's names for the keys a parent sees by a neutral name or one clearer than the gateway's key. */
-const NAMES: Record<string, string> = { FAMILY: "Adult content", ADVERTISEMENT: "Ads", MALWARE: "Malware", GAMBLING: "Gambling" };
+const NAMES: Record<string, string> = { FAMILY: "Adult content", ADVERTISEMENT: "Ads", MALWARE: "Malware", GAMBLING: "Gambling", PHISHING: "Phishing", BOTNETS: "Hijacked devices" };
 const SENSITIVE = new Set(["FAMILY", "ADULT", "PORNOGRAPHY", "NUDITY", "SEXUALITY", "CHILD_ABUSE", "LINGERIE_AND_BIKINI", "SWIMSUITS"]);
 
 /** "SOCIAL_NETWORKS" as "Social networks". */
@@ -183,6 +195,8 @@ export function ruleContentEntries(rules: readonly PlanRule[], topology: UnifiTo
   return rules.flatMap((rule) => {
     if (rule.kind !== "filter" || rule.system) return [];
     const parts = ruleParts(rule);
+    // Block workarounds is firewall policies (`firewallParts`), never the content filter.
+    parts.content = parts.content.filter((pick) => pick !== WORKAROUNDS_PICK);
     if (!parts.content.length && !parts.allow.length) return [];
     const groups: GroupRef[] =
       rule.scope === "network"
@@ -430,8 +444,10 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
       return null;
     }
     const categories: string[] = [];
+    const engines: ContentPolicyWrite["safe_search"] = [];
     for (const pick of entry.what.picks) {
-      if (this.offered?.has(pick) ?? FREE_CATEGORIES.has(pick)) categories.push(pick);
+      if (SAFE_SEARCH_ENGINES[pick]) engines.push(...SAFE_SEARCH_ENGINES[pick]);
+      else if (this.offered?.has(pick) ?? FREE_CATEGORIES.has(pick)) categories.push(pick);
       else if (/^(app|dpi|slot):/.test(pick)) refuse("unsupported", "Apps and app categories are blocked by the rule's firewall policies, not its content filter.", pick);
       else refuse("unknown_pick", `The gateway doesn't offer ${pick}.`, pick);
     }
@@ -439,6 +455,7 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
     if (!satisfied) {
       if (deny.length) refuse("requires", SITES_REQUIRE.why, "sites.deny");
       if (allow.length) refuse("requires", SITES_REQUIRE.why, "sites.allow");
+      for (const pick of entry.what.picks.filter((item) => SAFE_SEARCH_ENGINES[item])) refuse("requires", SAFE_SEARCH_REQUIRE.why, pick);
     }
     if (!categories.length) return null;
     const devices = entry.group.devices.map((device) => device.mac);
@@ -451,7 +468,7 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
       categories: [...new Set(categories)].sort(),
       allow_list: satisfied ? sortedUnique(allow) : [],
       block_list: satisfied ? sortedUnique(deny) : [],
-      safe_search: [],
+      safe_search: satisfied ? [...new Set(engines)].sort() : [],
       schedule: toSchedule(entry),
     };
     // UniFi content policies have no description, so `serviceText` has nowhere to go.
@@ -539,8 +556,15 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
     this.offered = new Set(allowed);
     const items: CatalogItem[] = allowed.map((key) => ({ key, area: categoryArea(key), name: categoryName(key), ...(SENSITIVE.has(key) ? { sensitive: true } : {}) }));
     if (allowed.some((key) => FREE_CATEGORIES.has(key))) {
-      items.push({ key: "sites.deny", area: "websites", name: "Always block", requires: SITES_REQUIRE }, { key: "sites.allow", area: "websites", name: "Always allow", requires: SITES_REQUIRE });
+      items.push(
+        { key: SAFE_SEARCH_PICK, area: "parental", name: "Safe Search", requires: SAFE_SEARCH_REQUIRE },
+        { key: YOUTUBE_RESTRICTED_PICK, area: "parental", name: "YouTube Restricted Mode", requires: SAFE_SEARCH_REQUIRE },
+        { key: "sites.deny", area: "websites", name: "Always block", requires: SITES_REQUIRE },
+        { key: "sites.allow", area: "websites", name: "Always allow", requires: SITES_REQUIRE },
+      );
     }
+    // FamilyFi's own firewall policies block the ways around the gateway's DNS, on every tier.
+    items.push({ key: WORKAROUNDS_PICK, area: "parental", name: "Block workarounds" });
     items.push(
       ...CURATED_CATEGORY_SLOTS.map((slot) => ({ key: `slot:${slot.slot}`, area: "more" as const, name: slot.label })),
       // A curated slot's category is offered once, as the slot.

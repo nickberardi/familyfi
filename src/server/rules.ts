@@ -1,6 +1,6 @@
 import { GroupKind, Prisma, RuleKind, RuleLiftKind, RuleMode, RuleScope } from "@prisma/client";
 import { z } from "zod";
-import { askableByDefault, liftableItems, ruleVersion } from "@/lib/filter-rules";
+import { askableByDefault, liftableItems, protectionOnlyPick, ruleVersion, WORKAROUNDS_PICK } from "@/lib/filter-rules";
 import { filterCatalog } from "./filters/catalog";
 import { UNIFI_CAPABILITIES } from "./filters/plugins/unifi/plugin";
 import { encryptedDnsHosts } from "@/lib/encrypted-dns";
@@ -18,6 +18,7 @@ import {
   MAX_RULE_WINDOWS,
   MAX_WINDOW_NAME,
   normalizeDomain,
+  PROTECTIONS_RULE_ID,
   QUARANTINE_RULE_ID,
   type BuiltInRule,
   type LockDnsOpen,
@@ -104,7 +105,7 @@ export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, w
       : {}),
     ...(builtIn === "dns" ? { domains: encryptedDnsHosts() } : rule.kind === RuleKind.domain && builtIn !== "countries" ? { domains: [...rule.domains] } : {}),
     ...(builtIn === "countries" ? { countries: [...rule.countries] } : {}),
-    ...(builtIn === "dns" ? { blockPrivateRelay: rule.blockPrivateRelay, openDns: rule.openDns as LockDnsOpen[] } : {}),
+    ...(builtIn === "dns" || builtIn === "protections" ? { blockPrivateRelay: rule.blockPrivateRelay, openDns: rule.openDns as LockDnsOpen[] } : {}),
     enabled: quarantine ? quarantineEnforced : rule.enabled,
     pause: publicPause(rule),
     ...(byGroup
@@ -133,9 +134,18 @@ export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, w
       ? [quarantinePolicyName("Internal")]
       : builtIn === "dns"
         ? lockDnsParts(rule.blockPrivateRelay).map((part) => lockDnsPolicyName(part))
-        : withWebsitesPolicyNames(rulePolicyNames({ ...rule, windows }), ruleCategoryWebsites(rule, websites).length > 0),
+        : builtIn === "protections"
+          ? protectionsPolicyNames(rule)
+          : withWebsitesPolicyNames(rulePolicyNames({ ...rule, windows }), ruleCategoryWebsites(rule, websites).length > 0),
     builtIn,
   };
+}
+
+/** Household protections' policy names: one content policy for its filter picks, then Block workarounds' parts. */
+function protectionsPolicyNames(rule: RuleWithWindows): string[] {
+  const workarounds = rule.picks.includes(WORKAROUNDS_PICK);
+  const content = rule.picks.some((pick) => pick !== WORKAROUNDS_PICK) ? rulePolicyNames({ ...rule, windows: [] }) : [];
+  return [...content, ...(workarounds ? lockDnsParts(rule.blockPrivateRelay).map((part) => lockDnsPolicyName(part, "Internal", true)) : [])];
 }
 
 /** The rules as the API shows them, reading the household's quarantine switch when one is built in. */
@@ -173,6 +183,7 @@ export function builtInRule(rule: Pick<RuleWithWindows, "id">): BuiltInRule | nu
   if (rule.id === QUARANTINE_RULE_ID) return "quarantine";
   if (rule.id === LOCK_DNS_RULE_ID) return "dns";
   if (rule.id === COUNTRIES_RULE_ID) return "countries";
+  if (rule.id === PROTECTIONS_RULE_ID) return "protections";
   return null;
 }
 
@@ -186,20 +197,6 @@ export async function ensureQuarantineRule(): Promise<void> {
     where: { id: QUARANTINE_RULE_ID },
     update: {},
     create: { id: QUARANTINE_RULE_ID, name: "Quarantine", kind: RuleKind.internet, mode: RuleMode.always },
-  });
-}
-
-/**
- * The household's built-in Lock DNS rule, created beside the household, off and covering no group.
- * Its policies are ordinary `RulePolicy` rows, one per part (`LOCK_DNS_PARTS`) in each zone, so
- * reconciliation, pauses and allowances treat it as any always-on rule. Its stored `kind` and
- * `domains` are never read: what it blocks is the encrypted DNS seed.
- */
-export async function ensureLockDnsRule(): Promise<void> {
-  await prisma().rule.upsert({
-    where: { id: LOCK_DNS_RULE_ID },
-    update: {},
-    create: { id: LOCK_DNS_RULE_ID, name: "Lock DNS", kind: RuleKind.domain, mode: RuleMode.always, enabled: false },
   });
 }
 
@@ -224,6 +221,41 @@ export async function ensureCountriesRule(db: Pick<Prisma.TransactionClient, "ru
   });
 }
 
+/**
+ * The household's built-in Household protections rule, created always on beside the household,
+ * covering everyone (no group). A household that had Lock DNS on gets Block workarounds in its place,
+ * for the same groups or networks and with its Private Relay switch, so the policies change hands
+ * without a gap: the Lock DNS rule stays until the sync has created protections' own
+ * (`retireLockDns`). Made once: a protections rule already there is left as it is.
+ */
+export async function ensureProtectionsRule(db: Prisma.TransactionClient | ReturnType<typeof prisma> = prisma()): Promise<void> {
+  if (await db.rule.findUnique({ where: { id: PROTECTIONS_RULE_ID }, select: { id: true } })) return;
+  const lockDns = await db.rule.findUnique({ where: { id: LOCK_DNS_RULE_ID }, include: { groups: true } });
+  // Lock DNS on but covering nothing blocked nothing; protections with no group would cover everyone.
+  const carried = Boolean(lockDns?.enabled && (lockDns.scope === RuleScope.network ? lockDns.networkIds.length : lockDns.groups.length));
+  await db.rule.upsert({
+    where: { id: PROTECTIONS_RULE_ID },
+    update: {},
+    create: {
+      id: PROTECTIONS_RULE_ID,
+      name: "Household protections",
+      kind: RuleKind.filter,
+      mode: RuleMode.always,
+      enabled: true,
+      picks: carried ? [WORKAROUNDS_PICK] : [],
+      ...(carried
+        ? {
+            scope: lockDns!.scope,
+            networkIds: [...lockDns!.networkIds],
+            blockPrivateRelay: lockDns!.blockPrivateRelay,
+            openDns: lockDns!.openDns ?? [],
+            groups: lockDns!.scope === RuleScope.group ? { create: lockDns!.groups.map((link) => ({ groupId: link.groupId })) } : undefined,
+          }
+        : {}),
+    },
+  });
+}
+
 /** A Block countries list as the rule stores it: known codes, upper case, sorted, at least one. */
 export function normalizeCountries(raw: string[]): string[] {
   const codes = [...new Set(raw.map((code) => code.trim().toUpperCase()))].sort();
@@ -240,9 +272,20 @@ export type BuiltInRulePatch = {
   groupIds?: string[];
   networkIds?: string[];
   countries?: string[];
-  /** Lock DNS only: also turn off iCloud Private Relay (experimental). */
+  /** Lock DNS and Household protections: also turn off iCloud Private Relay (experimental). */
   blockPrivateRelay?: boolean;
+  /** Household protections only: its picks (`PROTECTION_PICKS`, as the active filter offers them). */
+  picks?: string[];
 };
+
+/** Household protections' picks as the rule stores them: catalog keys, once each, sorted; never a website list. */
+export function normalizeProtectionPicks(raw: string[]): string[] {
+  const picks = [...new Set(raw.map((pick) => pick.trim()))].sort();
+  if (picks.some((pick) => !pick || pick.length > 100 || pick.startsWith("sites."))) {
+    throw new RuleInputError(400, "invalid_picks", "Household protections holds protection picks only, never websites.");
+  }
+  return picks;
+}
 
 /**
  * Saves Lock DNS's or Block countries' switch and what it applies to, checked as any rule's are:
@@ -254,11 +297,12 @@ export type BuiltInRulePatch = {
  * enqueues the change.
  */
 export async function saveBuiltInRule(
-  id: typeof LOCK_DNS_RULE_ID | typeof COUNTRIES_RULE_ID,
+  id: typeof LOCK_DNS_RULE_ID | typeof COUNTRIES_RULE_ID | typeof PROTECTIONS_RULE_ID,
   patch: BuiltInRulePatch,
   networkScope: () => Promise<{ scope: NetworkScope; known?: Set<string> }> = householdNetworkScope,
 ): Promise<RuleWithWindows> {
   const countries = id === COUNTRIES_RULE_ID && patch.countries ? normalizeCountries(patch.countries) : undefined;
+  const picks = id === PROTECTIONS_RULE_ID && patch.picks ? normalizeProtectionPicks(patch.picks) : undefined;
   const named = patch.scope ?? (patch.networkIds && !patch.groupIds ? RuleScope.network : patch.groupIds && !patch.networkIds ? RuleScope.group : undefined);
   // A new list of networks is checked against the site before the lock, which the site can't be read under.
   // Unless the patch names groups, it may land on a rule already on networks, so check it then too.
@@ -274,7 +318,8 @@ export async function saveBuiltInRule(
     // Unchanged networks were valid when saved; switching to networks without naming any is refused.
     const networkIds =
       scope === RuleScope.network ? normalizeNetworkIds(patch.networkIds ?? (rule.scope === RuleScope.network ? rule.networkIds : [])) : [];
-    const enabled = patch.enabled ?? rule.enabled;
+    // Household protections is always on: what it holds is its picks.
+    const enabled = id === PROTECTIONS_RULE_ID ? true : (patch.enabled ?? rule.enabled);
     let groupIds: string[] = [];
     if (scope === RuleScope.group) {
       groupIds = patch.groupIds ? [...new Set(patch.groupIds)].sort() : rule.scope === RuleScope.group ? rule.groups.map((link) => link.groupId) : [];
@@ -283,7 +328,8 @@ export async function saveBuiltInRule(
       }
       const found = await tx.group.count({ where: { id: { in: groupIds } } });
       if (found !== groupIds.length) throw new RuleInputError(404, "not_found", "Group not found.");
-      if (enabled && groupIds.length === 0 && !patch.groupIds) {
+      // Household protections with no group covers everyone, the groups added later too.
+      if (enabled && groupIds.length === 0 && !patch.groupIds && id !== PROTECTIONS_RULE_ID) {
         const defaults = await tx.group.findMany({ where: id === LOCK_DNS_RULE_ID ? { kind: GroupKind.family } : {}, select: { id: true } });
         groupIds = defaults.map((group) => group.id);
       }
@@ -295,7 +341,8 @@ export async function saveBuiltInRule(
         scope,
         networkIds,
         ...(countries ? { countries } : {}),
-        ...(id === LOCK_DNS_RULE_ID && patch.blockPrivateRelay !== undefined ? { blockPrivateRelay: patch.blockPrivateRelay } : {}),
+        ...(picks ? { picks } : {}),
+        ...(id !== COUNTRIES_RULE_ID && patch.blockPrivateRelay !== undefined ? { blockPrivateRelay: patch.blockPrivateRelay } : {}),
         ...(enabled ? {} : { pauseActive: false, pauseUntil: null, pauseKind: RuleLiftKind.pause, pausedByAccountId: null, pausedByName: null }),
       },
     });
@@ -470,6 +517,8 @@ export function validateRuleShape(input: RuleInput): RuleInput {
     domains = normalizeDomains(input.domains);
   } else if (kind === RuleKind.filter) {
     picks = [...new Set(input.picks.map((pick) => pick.trim()).filter(Boolean))];
+    // Block workarounds is Household protections' alone: once for the household, never per rule.
+    if (picks.some(protectionOnlyPick)) throw new RuleInputError(400, "invalid_picks", "Block workarounds is part of Household protections. Turn it on there.");
     sitesDeny = input.sitesDeny.length ? normalizeDomains(input.sitesDeny) : [];
     sitesAllow = input.sitesAllow.length ? normalizeDomains(input.sitesAllow) : [];
     const both = sitesDeny.filter((site) => sitesAllow.includes(site));
@@ -663,20 +712,21 @@ export async function refusingRuleInput<T>(work: () => Promise<T>): Promise<T> {
 /** Every rule, or one group's, built-in rules first. A group's hidden pause rule is never listed. */
 export async function listRules(groupId?: string) {
   const rules = await prisma().rule.findMany({
-    where: { systemGroupId: null, ...(groupId ? { scope: RuleScope.group, groups: { some: { groupId } } } : {}) },
+    // Lock DNS is Household protections' Block workarounds now; its rule only waits for the handover.
+    where: { systemGroupId: null, id: { not: LOCK_DNS_RULE_ID }, ...(groupId ? { scope: RuleScope.group, groups: { some: { groupId } } } : {}) },
     include: ruleInclude,
     orderBy: [{ scope: "asc" }, { createdAt: "asc" }],
   });
   // The built-in rules lead: quarantine, which covers no group so a group's list leaves it out, then
-  // Lock DNS, then Block countries.
-  const lead = (id: string) => (id === QUARANTINE_RULE_ID ? 3 : id === LOCK_DNS_RULE_ID ? 2 : id === COUNTRIES_RULE_ID ? 1 : 0);
+  // Household protections, then Block countries.
+  const lead = (id: string) => (id === QUARANTINE_RULE_ID ? 3 : id === PROTECTIONS_RULE_ID ? 2 : id === COUNTRIES_RULE_ID ? 1 : 0);
   rules.sort((a, b) => lead(b.id) - lead(a.id));
   return presentRules(rules);
 }
 
 export async function getRule(id: string) {
   const rule = await prisma().rule.findUnique({ where: { id }, include: ruleInclude });
-  if (!rule || rule.systemGroupId) throw ruleNotFound();
+  if (!rule || rule.systemGroupId || rule.id === LOCK_DNS_RULE_ID) throw ruleNotFound();
   return presentRule(rule);
 }
 

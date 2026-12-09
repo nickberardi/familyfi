@@ -36,9 +36,9 @@ export type RulesListView = {
 export function rulesListView(rules: Rule[], groups: Group[], scope: string | null | undefined): RulesListView {
   const scoped = scope ? groups.find((group) => group.id === scope) : undefined;
   const covered = new Set(rules.flatMap((rule) => rule.groupIds ?? []));
-  // Lock DNS and Block countries block nothing of a group's own: a group only they cover is still
-  // online and unfiltered.
-  const filtered = new Set(rules.filter((rule) => rule.builtIn !== "dns" && rule.builtIn !== "countries").flatMap((rule) => rule.groupIds ?? []));
+  // Lock DNS, Block countries and Household protections block nothing of a group's own: a group only
+  // they cover is still online and unfiltered.
+  const filtered = new Set(rules.filter((rule) => rule.builtIn !== "dns" && rule.builtIn !== "countries" && rule.builtIn !== "protections").flatMap((rule) => rule.groupIds ?? []));
   return {
     scoped,
     list: scoped ? rules.filter((rule) => (rule.groupIds ?? []).includes(scoped.id)) : rules,
@@ -72,6 +72,8 @@ export function ruleAppliesTo(
   if (rule.builtIn === "quarantine") return [RULES_COPY.unassigned];
   // Block countries switched on with no groups covers every group.
   if (rule.builtIn === "countries" && rule.scope === "group" && (rule.groupIds ?? []).length === 0) return [RULES_COPY.everyGroup];
+  // Household protections naming no group covers everyone, the groups added later too.
+  if (rule.builtIn === "protections" && rule.scope === "group" && (rule.groupIds ?? []).length === 0) return [RULES_COPY.everyone];
   return rule.scope === "network"
     ? (rule.networkIds ?? []).map((id) => networks.find((network) => network.id === id)?.name ?? "Network")
     : (rule.groupIds ?? []).map((id) => groups.find((group) => group.id === id)?.name ?? "Deleted group");
@@ -132,7 +134,7 @@ export function ruleToggleLabels(rule: Partial<Pick<Rule, "builtIn">>): { onLabe
 /** The rule's glyph on its mark, which is one shape for every rule: what it blocks, or its built-in's own glyph. */
 export function ruleMarkSpec(rule: Pick<Rule, "kind" | "targetIds"> & Partial<Pick<Rule, "builtIn" | "picks" | "domains" | "sitesDeny" | "sitesAllow">>): { icon: IconName } {
   if (rule.builtIn === "quarantine") return { icon: "shield-warning" };
-  if (rule.builtIn === "dns") return { icon: "shield-check" };
+  if (rule.builtIn === "dns" || rule.builtIn === "protections") return { icon: "shield-check" };
   if (rule.builtIn === "countries") return { icon: "globe-hemisphere-west" };
   if (rule.kind === "internet") return { icon: "globe-simple" };
   if (rule.kind === "app") return { icon: "app-window" };
@@ -174,6 +176,7 @@ export const RULES_COPY = {
   appliesTo: "Applies to",
   unassigned: "Unassigned devices",
   everyGroup: "Every group",
+  everyone: "Everyone",
   edit: "Edit",
   footnote:
     "Each window is a separate entry on your gateway. Sync shows whether your gateway has your changes.",

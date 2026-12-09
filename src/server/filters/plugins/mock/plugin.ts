@@ -372,7 +372,14 @@ export function createMockPluginFixture(
     },
     picksOf(policy) {
       const body = policy.body as ContentPolicyWrite;
-      return [...body.categories, ...(body.block_list.length ? ["sites.deny"] : []), ...(body.allow_list.length ? ["sites.allow"] : [])];
+      const engines = body.safe_search ?? [];
+      return [
+        ...body.categories,
+        ...(body.block_list.length ? ["sites.deny"] : []),
+        ...(body.allow_list.length ? ["sites.allow"] : []),
+        ...(engines.includes("GOOGLE") ? ["safe_search.search"] : []),
+        ...(engines.includes("YOUTUBE") ? ["safe_search.youtube"] : []),
+      ];
     },
   };
 }

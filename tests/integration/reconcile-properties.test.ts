@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { AssignmentState, FamilyRole, GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { lockDnsParts } from "@/lib/policy-names";
-import { LOCK_DNS_RULE_ID } from "@/lib/rules";
+import { PROTECTIONS_RULE_ID } from "@/lib/rules";
 import { prisma } from "@/server/db";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { createFixtureUnifiClient } from "@/server/unifi/dev-mock";
@@ -218,9 +218,12 @@ async function build(spec: World): Promise<{ client: Client; groupIds: string[];
       },
     });
   }
+  // Lock DNS is Household protections' Block workarounds: on for the groups picked. (Protections
+  // naming no group covers everyone, so on with none picked it holds nothing.)
+  const workarounds = spec.lockDns.enabled && spec.lockDns.groups.length > 0;
   await prisma().rule.update({
-    where: { id: LOCK_DNS_RULE_ID },
-    data: { enabled: spec.lockDns.enabled, groups: { create: spec.lockDns.groups.map((index) => ({ groupId: groupIds[index]! })) } },
+    where: { id: PROTECTIONS_RULE_ID },
+    data: { picks: workarounds ? ["workarounds"] : [], groups: { create: workarounds ? [...new Set(spec.lockDns.groups)].map((index) => ({ groupId: groupIds[index]! })) : [] } },
   });
   for (const [n, group] of spec.groups.entries()) if (group.allowed) await setAllowance(groupIds[n]!, true);
   setReconcileClientForTests(client);
@@ -283,7 +286,7 @@ async function apply(change: Step, client: Client, groupIds: string[]) {
     case "toggleRule":
     case "renameRule": {
       // Lock DNS keeps its name: nothing renames it.
-      const rules = await db.rule.findMany({ where: change.kind === "renameRule" ? { id: { not: LOCK_DNS_RULE_ID } } : {}, orderBy: { id: "asc" } });
+      const rules = await db.rule.findMany({ where: change.kind === "renameRule" ? { id: { not: PROTECTIONS_RULE_ID } } : {}, orderBy: { id: "asc" } });
       if (!rules.length) return;
       const rule = rules[change.pick % rules.length]!;
       await db.rule.update({
@@ -391,8 +394,8 @@ async function checkGateway(client: Client, admin: Map<string, string>) {
     // group's built-in pause rule only while it is enabled. A lift on its link switches its
     // group's policy off.
     for (const rule of rules.filter((rule) => rule.groups.some((link) => link.groupId === group.id))) {
-      // Lock DNS has one policy for each of its parts instead.
-      const keys = rule.id === LOCK_DNS_RULE_ID ? lockDnsParts(rule.blockPrivateRelay) : rule.mode === RuleMode.always ? ["always"] : rule.windows.map((window) => window.id);
+      // Block workarounds has one policy for each of its parts instead.
+      const keys = rule.id === PROTECTIONS_RULE_ID ? lockDnsParts(rule.blockPrivateRelay) : rule.mode === RuleMode.always ? ["always"] : rule.windows.map((window) => window.id);
       for (const key of keys) {
         const found = ourRules.filter(({ row }) => row.ruleId === rule.id && row.windowKey === key && row.zoneId === device.zoneId && row.groupKey === group.id);
         if (rule.systemGroupId && !rule.enabled) {
@@ -439,7 +442,8 @@ async function checkGateway(client: Client, admin: Map<string, string>) {
         device.zoneId,
     );
     if (inView && (!rule.enabled || rulePaused(rule))) expect(policy.enabled, `${policy.name} off or paused`).toBe(false);
-    expect(policy.name.startsWith(`FamilyFi ${rule.name}`), policy.name).toBe(true);
+    // Household protections' firewall policies carry Block workarounds' name, not the rule's.
+    expect(policy.name.startsWith(`FamilyFi ${rule.id === PROTECTIONS_RULE_ID ? "Block workarounds" : rule.name}`), policy.name).toBe(true);
     const window = rule.windows.find((item) => item.id === row.windowKey);
     const schedule = window ? toUnifiSchedule({ enabled: true, days: window.days, start: window.start, end: window.end }) : undefined;
     expect((policy as FirewallPolicy).schedule ?? undefined, `${policy.name} schedule`).toEqual(schedule);

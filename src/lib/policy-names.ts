@@ -85,9 +85,13 @@ export function lockDnsParts(blockPrivateRelay: boolean): LockDnsPart[] {
   return LOCK_DNS_PARTS.filter((part) => blockPrivateRelay || part !== "private-relay");
 }
 
-/** A Lock DNS policy's name, e.g. "FamilyFi Lock DNS services". */
-export function lockDnsPolicyName(part: LockDnsPart, zoneName = "Internal"): string {
-  return withZone(`${FAMILYFI_POLICY_PREFIX}${LOCK_DNS_TAILS[part]}`, zoneName);
+/**
+ * A Lock DNS policy's name, e.g. "FamilyFi Lock DNS services", or, for Household protections'
+ * Block workarounds (`workarounds`), the same policy under that name: "FamilyFi Block workarounds services".
+ */
+export function lockDnsPolicyName(part: LockDnsPart, zoneName = "Internal", workarounds = false): string {
+  const tail = workarounds ? LOCK_DNS_TAILS[part].replace("Lock DNS", "Block workarounds") : LOCK_DNS_TAILS[part];
+  return withZone(`${FAMILYFI_POLICY_PREFIX}${tail}`, zoneName);
 }
 
 /**

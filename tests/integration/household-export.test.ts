@@ -112,7 +112,7 @@ async function buildHousehold() {
   await seedDevice({ mac: "02:00:00:00:00:01", groupId: child.id });
   await seedDevice({ mac: "02:00:00:00:00:02", groupId: things.id });
   await seedDevice({ mac: "02:00:00:00:00:03" });
-  await prisma().rule.update({ where: { id: "dns" }, data: { enabled: true, blockPrivateRelay: true, groups: { create: { groupId: child.id } } } });
+  await prisma().rule.update({ where: { id: "protections" }, data: { picks: ["ADVERTISEMENT", "workarounds"], blockPrivateRelay: true, groups: { create: { groupId: child.id } } } });
   await ensureUpstreamCategories();
   const seeded = await prisma().upstreamCategory.findFirstOrThrow({ where: { source: "seed" }, include: { domains: true }, orderBy: { slug: "asc" } });
   await prisma().upstreamCategory.update({ where: { id: seeded.id }, data: { enabled: false, disabledAt: new Date() } });
@@ -142,7 +142,7 @@ async function buildHousehold() {
 
 const DUMP = Buffer.from("PGDMP stand-in");
 /** The household's own rule; the export also carries the built-in Block countries rule. */
-const bedtime = <T extends HouseholdConfig>(config: T): T["rules"][number] => config.rules.find((rule) => rule.id !== "countries")!;
+const bedtime = <T extends HouseholdConfig>(config: T): T["rules"][number] => config.rules.find((rule) => rule.id !== "countries" && rule.id !== "protections")!;
 
 beforeEach(async () => {
   await resetDatabase();
@@ -181,8 +181,10 @@ describe("household export", () => {
     for (const secret of ["Ciphertext", "AuthTag", "abcd", "tokenHash", "edgeToken", "instancePrivateKey", "alerts", "relay-install-1"]) expect(text).not.toContain(secret);
     const before = await householdConfig();
     expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(before)));
-    expect(before.household.lockDns).toEqual({ enabled: true, scope: "group", groupIds: [built.child.id], networkIds: [], blockPrivateRelay: true });
+    // Lock DNS is Household protections' Block workarounds, exported with the rules.
+    expect(before.household.lockDns).toEqual({ enabled: false, scope: "group", groupIds: [], networkIds: [], blockPrivateRelay: false });
     expect(before.rules.map((rule) => rule.id)).not.toContain("dns");
+    expect(before.rules.find((rule) => rule.id === "protections")).toMatchObject({ picks: ["ADVERTISEMENT", "workarounds"], blockPrivateRelay: true, groupIds: [built.child.id] });
     expect(before.groups.find((group) => group.id === built.things.id)?.blockButtonRuleId).toBe(video.id);
     const exported = (slug: string) => before.categories.find((category) => category.slug === slug)!.domains;
     expect(exported("video").filter((row) => "blocked" in row)).toEqual([
@@ -209,7 +211,7 @@ describe("household export", () => {
     // The old household's checkup goes with it.
     expect(await prisma().checkupFinding.count()).toBe(0);
     expect(summary).toMatchObject({
-      counts: { groups: 3, accounts: 1, devices: 3, rules: 3, endpoints: 2 },
+      counts: { groups: 3, accounts: 1, devices: 3, rules: 4, endpoints: 2 },
       gateway: "imported",
       unifiKey: "kept",
       endpointsNeedingToken: [],
@@ -394,16 +396,44 @@ describe("household export", () => {
     expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ updateScheduleEnabled: false, updateSchedule: "30 4 * * 0" });
   });
 
-  it("imports an export from before Lock DNS with Lock DNS off, covering no group", async () => {
+  it("imports an export from before Lock DNS with Household protections holding nothing", async () => {
     const built = await buildHousehold();
     const auth = await recoveryAuth();
     const files = readArchive(await exportArchive(), FILES);
     const config = JSON.parse(files.get("config.json")!.toString());
     delete config.household.lockDns;
+    config.rules = config.rules.filter((rule: { id: string }) => rule.id !== "protections");
     await imported(auth, writeArchive([{ name: "manifest.json", data: files.get("manifest.json")! }, { name: "config.json", data: Buffer.from(JSON.stringify(config)) }]));
-    const lockDns = await prisma().rule.findUniqueOrThrow({ where: { id: "dns" }, include: { groups: true } });
-    expect([lockDns.enabled, lockDns.groups]).toEqual([false, []]);
+    const protections = await prisma().rule.findUniqueOrThrow({ where: { id: "protections" }, include: { groups: true } });
+    expect([protections.enabled, protections.picks, protections.groups]).toEqual([true, [], []]);
+    expect(await prisma().rule.count({ where: { id: "dns" } })).toBe(0);
     expect(await prisma().group.findUnique({ where: { id: built.child.id } })).not.toBeNull();
+  });
+
+  it("imports an export from before Household protections with Lock DNS carried into Block workarounds", async () => {
+    const built = await buildHousehold();
+    const auth = await recoveryAuth();
+    const files = readArchive(await exportArchive(), FILES);
+    const config = JSON.parse(files.get("config.json")!.toString());
+    config.household.lockDns = { enabled: true, scope: "group", groupIds: [built.child.id], networkIds: [], blockPrivateRelay: true };
+    config.rules = config.rules.filter((rule: { id: string }) => rule.id !== "protections");
+    for (const rule of config.rules) delete rule.blockPrivateRelay;
+    await imported(auth, writeArchive([{ name: "manifest.json", data: files.get("manifest.json")! }, { name: "config.json", data: Buffer.from(JSON.stringify(config)) }]));
+    const protections = await prisma().rule.findUniqueOrThrow({ where: { id: "protections" }, include: { groups: true } });
+    expect([protections.picks, protections.blockPrivateRelay, protections.groups.map((link) => link.groupId)]).toEqual([["workarounds"], true, [built.child.id]]);
+    expect(await prisma().rule.count({ where: { id: "dns" } })).toBe(0);
+  });
+
+  it("refuses Block workarounds or Private Relay on any rule but Household protections", async () => {
+    await buildHousehold();
+    const auth = await recoveryAuth();
+    const files = readArchive(await exportArchive(), FILES);
+    const config = JSON.parse(files.get("config.json")!.toString());
+    const own = config.rules.find((rule: { id: string; kind: string }) => rule.id !== "protections" && rule.id !== "countries");
+    own.blockPrivateRelay = true;
+    const refused = await importRequest(auth, "preview", writeArchive([{ name: "manifest.json", data: files.get("manifest.json")! }, { name: "config.json", data: Buffer.from(JSON.stringify(config)) }]));
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { error: { message: string } }).error.message).toMatch(/Only Household protections blocks workarounds/);
   });
 
   it("reads Setup's steps again after an import, so a step skipped for the old household comes back", async () => {

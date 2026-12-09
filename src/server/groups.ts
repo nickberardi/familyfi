@@ -1,7 +1,7 @@
 import { AskState, AssignmentState, FamilyRole, GroupKind, Prisma, RuleLiftKind, type Ask } from "@prisma/client";
 import { mapLimited } from "@/lib/concurrency";
 import { internetState, isWindowActive, type InternetWindow } from "@/lib/rule-windows";
-import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
+import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
@@ -280,11 +280,13 @@ export async function deleteGroup(id: string) {
   });
   // A rule that covered only this group goes with it. Delete its recorded UniFi
   // policies before the Rule rows cascade (D3). Rules shared with other groups stay, and
-  // so do Lock DNS and Block countries: they are built in, and only lose the group.
+  // so do Lock DNS, Block countries and Household protections: they are built in, and only lose the group.
   const rules = await prisma().rule.findMany({
-    where: { scope: "group", id: { notIn: [LOCK_DNS_RULE_ID, COUNTRIES_RULE_ID] }, groups: { some: { groupId: id }, every: { groupId: id } } },
+    where: { scope: "group", id: { notIn: [LOCK_DNS_RULE_ID, COUNTRIES_RULE_ID, PROTECTIONS_RULE_ID] }, groups: { some: { groupId: id }, every: { groupId: id } } },
     include: { policies: true },
   });
+  // Household protections naming no group covers everyone, so losing the one group it named leaves it nothing picked, not everyone.
+  const protectionsLast = await prisma().rule.count({ where: { id: PROTECTIONS_RULE_ID, scope: "group", groups: { some: { groupId: id }, every: { groupId: id } } } });
   const household = await prisma().household.findUnique({ where: { id: currentHouseholdId() } });
   if (household && household.connectionStatus !== "unconfigured" && household.unifiSiteId) {
     try {
@@ -317,6 +319,7 @@ export async function deleteGroup(id: string) {
     await revokeGroupDevices(id, db as never);
     await db.group.delete({ where: { id } });
   });
+  if (protectionsLast) await prisma().rule.update({ where: { id: PROTECTIONS_RULE_ID }, data: { picks: [] } });
   // Block countries on with no group means every group, so it keeps going when the last group goes. While other
   // groups are left it can't cover none of them, so it turns off, as it does when it loses its last network.
   if (await prisma().group.count()) {

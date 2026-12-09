@@ -1,5 +1,5 @@
 import { AccountKind, AssignmentState, FamilyRole, GroupKind, RuleKind, RuleLiftKind, RuleMode, UpstreamVerdict } from "@prisma/client";
-import { LOCK_DNS_RULE_ID } from "@/lib/rules";
+import { PROTECTIONS_RULE_ID } from "@/lib/rules";
 import { hashPassword } from "./auth";
 import { encryptSecret } from "./crypto";
 import {
@@ -8,7 +8,8 @@ import {
   DEV_DOH_URL,
   DEV_GROUPS,
   DEV_LIVE_STATES,
-  DEV_LOCK_DNS_GROUPS,
+  DEV_PROTECTIONS_GROUPS,
+  DEV_PROTECTIONS_PICKS,
   DEV_RULES,
   DEV_UPSTREAM_VERDICTS,
   devDeviceIp,
@@ -116,8 +117,8 @@ async function ensureDummyHouseholdMembers() {
   }
 
   await prisma().rule.update({
-    where: { id: LOCK_DNS_RULE_ID },
-    data: { enabled: true, groups: { create: DEV_LOCK_DNS_GROUPS.map((name) => ({ groupId: idOf(name) })) } },
+    where: { id: PROTECTIONS_RULE_ID },
+    data: { picks: [...DEV_PROTECTIONS_PICKS], groups: { create: DEV_PROTECTIONS_GROUPS.map((name) => ({ groupId: idOf(name) })) } },
   });
 
   const now = Date.now();

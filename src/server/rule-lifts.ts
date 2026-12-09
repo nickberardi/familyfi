@@ -1,7 +1,8 @@
 import { GroupKind, RuleKind, RuleLiftKind } from "@prisma/client";
 import { z } from "zod";
 import { mapLimited } from "@/lib/concurrency";
-import { QUARANTINE_RULE_ID, type BuiltInRule } from "@/lib/rules";
+import { PROTECTIONS_RULE_ID, QUARANTINE_RULE_ID, type BuiltInRule } from "@/lib/rules";
+import { WORKAROUNDS_PICK } from "@/lib/filter-rules";
 import { extendSuspensionUntil } from "@/lib/schedule";
 import { answerAsks, endEarlierUnblockYes } from "./asks";
 import { enqueueChange } from "./changes";
@@ -130,12 +131,25 @@ export async function liftRule(
   return { rule: await presentRule(fresh), change };
 }
 
+/**
+ * Checkup's "Turn on" for Household protections: with nothing picked, Block workarounds, which Lock
+ * DNS recommended, for every family group as Lock DNS did (smart TVs often insist on their own DNS).
+ * Protections already holding picks is left as it is.
+ */
+async function turnOnProtections(existing: { id: string; picks: string[] }) {
+  if (existing.picks.length) return prisma().rule.findUniqueOrThrow({ where: { id: existing.id }, include: ruleInclude });
+  const family = await prisma().group.findMany({ where: { kind: GroupKind.family }, select: { id: true } });
+  return saveBuiltInRule(PROTECTIONS_RULE_ID, { picks: [WORKAROUNDS_PICK], scope: "group", groupIds: family.map((group) => group.id) });
+}
+
 /** What editing or deleting a built-in rule answers, beyond what that rule lets change. */
 function builtInError(which: BuiltInRule = "quarantine"): ApiError {
   return new ApiError(
     409,
     "rule_built_in",
-    which === "dns"
+    which === "protections"
+      ? "Household protections is built in and always on: its picks and what it applies to can change, and it can be paused, but it can't be switched off, renamed, rescheduled or deleted."
+      : which === "dns"
       ? "Lock DNS is built in: it can be switched, paused and allowed, and what it applies to changed, but nothing else edited, and it cannot be deleted."
       : which === "countries"
         ? "Block countries is built in: its countries and what it applies to can change, and it can be switched, paused and allowed, but it can't be renamed, rescheduled or deleted."
@@ -230,10 +244,13 @@ export async function switchRule(session: SwitchSession, id: string, enabled: bo
     // Lock DNS switched on with nothing picked covers every person, Block countries every group.
     const builtIn = builtInRule(existing);
     rule =
-      builtIn === "dns" || builtIn === "countries"
+      builtIn === "protections"
+        ? await turnOnProtections(existing)
+        : builtIn === "dns" || builtIn === "countries"
         ? await saveBuiltInRule(builtIn, { enabled: true })
         : await prisma().rule.update({ where: { id }, data: { enabled: true }, include: ruleInclude });
   } else {
+    if (builtInRule(existing) === "protections") throw builtInError("protections");
     rule = await prisma().rule.update({ where: { id }, data: { enabled: false, ...CLEARED }, include: ruleInclude });
   }
   const change = await enqueueChange("rule");
@@ -255,6 +272,21 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
     return switchQuarantineRule(session, patch.enabled, "PATCH");
   }
   const builtIn = builtInRule(existing);
+  if (builtIn === "protections") {
+    // Always on: switching it on alone is Checkup's turn on, as `/on`; off is refused.
+    if (patch.enabled !== undefined) {
+      if (keys.length !== 1 || !patch.enabled) throw builtInError(builtIn);
+      return switchRule(session, id, true);
+    }
+    // Its picks, what it applies to and Block workarounds' Private Relay switch.
+    const allowed = ["picks", "scope", "groupIds", "networkIds", "blockPrivateRelay"];
+    if (keys.length === 0 || keys.some((key) => !allowed.includes(key))) throw builtInError(builtIn);
+    return refusingRuleInput(async () => {
+      const rule = await saveBuiltInRule(builtIn, patch);
+      const change = await enqueueChange("rule");
+      return { rule: await presentRule(rule), change };
+    });
+  }
   if (builtIn === "dns" || builtIn === "countries") {
     // Its switch and what it applies to change, Block countries' countries and Lock DNS's Private Relay switch;
     // its name, kind and schedule are FamilyFi's.

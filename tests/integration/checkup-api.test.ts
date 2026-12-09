@@ -490,9 +490,9 @@ describe("Block countries", () => {
     setReconcileClientForTests(undefined);
   });
 
-  it("is a built-in rule, off, with the recommended countries, after quarantine and Lock DNS", async () => {
+  it("is a built-in rule, off, with the recommended countries, after quarantine and Household protections", async () => {
     const list = await rules();
-    expect(list.map((rule) => rule.id)).toEqual(["quarantine", "dns", "countries"]);
+    expect(list.map((rule) => rule.id)).toEqual(["quarantine", "protections", "countries"]);
     const countries = list[2]!;
     expect(countries).toMatchObject({ builtIn: "countries", enabled: false, groupIds: [], countries: ["CN", "CU", "IR", "KP", "RU", "SY"] });
     expect(list[0]).not.toHaveProperty("countries");

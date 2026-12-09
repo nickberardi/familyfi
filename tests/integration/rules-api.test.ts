@@ -10,6 +10,7 @@ import { POST as login } from "@/app/api/v1/auth/login/route";
 import { GET as listRulesRoute, POST as createRuleRoute } from "@/app/api/v1/rules/route";
 import { DELETE as deleteRuleRoute, GET as getRuleRoute, PATCH as patchRuleRoute } from "@/app/api/v1/rules/[id]/route";
 import { prisma } from "@/server/db";
+import { ensureHousehold } from "@/server/auth";
 import { updateUpstreamCategory } from "@/server/upstream/categories";
 import { ensureUpstreamCategories } from "@/server/upstream-seed";
 import { liftGroupRule } from "@/server/group-internet";
@@ -39,6 +40,7 @@ type PublicRule = {
   kind: string;
   groupIds: string[];
   domains: string[];
+  picks: string[];
   blockPrivateRelay: boolean;
   openDns: { source: string; name: string | null; host: string | null; addresses: string[] }[];
   mode: string;
@@ -977,7 +979,7 @@ describe("household rules", () => {
       // The rule that carries it is not a household rule: hidden, and not editable or deletable.
       const block = await prisma().rule.findFirstOrThrow({ where: { systemGroupId: emma.id } });
       const listed = (await (await listRules()).json()) as { rules: { id: string }[] };
-      expect(listed.rules.map((rule) => rule.id)).toEqual(["quarantine", "dns", "countries"]);
+      expect(listed.rules.map((rule) => rule.id)).toEqual(["quarantine", "protections", "countries"]);
       for (const handler of [getRuleRoute, patchRuleRoute, deleteRuleRoute]) {
         const method = handler === getRuleRoute ? "GET" : handler === patchRuleRoute ? "PATCH" : "DELETE";
         const response = await handler(request(`/api/v1/rules/${block.id}`, { method, auth, headers: { "content-type": "application/json" }, body: method === "PATCH" ? "{}" : undefined }), {
@@ -1075,119 +1077,129 @@ describe("household rules", () => {
     });
   });
 
-  describe("the built-in Lock DNS rule", () => {
-    const lockDnsPolicies = () => policiesNamed(client, "FamilyFi Lock DNS");
+  describe("Household protections' Block workarounds", () => {
+    const lockDnsPolicies = () => policiesNamed(client, "FamilyFi Block workarounds");
     const names = () => lockDnsPolicies().map((policy) => policy.name).sort();
+    const workarounds = (groupIds: string[], more: string[] = []) => patch("protections", { picks: ["workarounds", ...more], groupIds });
 
-    it("starts off with no group, and covers every person when switched on", async () => {
+    it("starts with nothing picked for everyone, and Checkup's turn on blocks workarounds for every person", async () => {
       const emma = await child();
       const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", monogram: "TV" } });
       const listed = (await (await listRules()).json()) as { rules: PublicRule[] };
-      const lockDns = listed.rules.find((rule) => rule.id === "dns")!;
-      expect(lockDns).toMatchObject({ builtIn: "dns", kind: "domain", mode: "always", enabled: false, groupIds: [] });
-      expect(lockDns.domains).toContain("cloudflare-dns.com");
-      expect(lockDns.policyNames).toEqual(["FamilyFi Lock DNS", "FamilyFi Lock DNS services", "FamilyFi Lock DNS services IPv6", "FamilyFi Lock DNS names"]);
+      const protections = listed.rules.find((rule) => rule.id === "protections")!;
+      expect(protections).toMatchObject({ builtIn: "protections", kind: "filter", version: 2, mode: "always", enabled: true, groupIds: [], picks: [] });
+      expect(protections.policyNames).toEqual([]);
+      // Lock DNS is Block workarounds now: no household is given the old rule.
+      expect(listed.rules.some((rule) => rule.id === "dns")).toBe(false);
       await runReconcileOnce();
       expect(lockDnsPolicies()).toEqual([]);
 
-      const on = await ruleOf(await ruleAction(turnOnRule, "dns", null));
-      expect([on.enabled, on.groupIds]).toEqual([true, [emma.id]]);
+      const on = await ruleOf(await ruleAction(turnOnRule, "protections", null));
+      expect([on.enabled, on.picks, on.groupIds]).toEqual([true, ["workarounds"], [emma.id]]);
       expect(on.groupIds).not.toContain(tv.id);
+      expect(on.policyNames).toEqual(["FamilyFi Block workarounds", "FamilyFi Block workarounds services", "FamilyFi Block workarounds services IPv6", "FamilyFi Block workarounds names"]);
       await runReconcileOnce();
-      expect(names()).toEqual(["FamilyFi Lock DNS", "FamilyFi Lock DNS names", "FamilyFi Lock DNS services", "FamilyFi Lock DNS services IPv6"]);
+      expect(names()).toEqual(["FamilyFi Block workarounds", "FamilyFi Block workarounds names", "FamilyFi Block workarounds services", "FamilyFi Block workarounds services IPv6"]);
       expect(lockDnsPolicies().every((policy) => policy.enabled && policyMacs(policy).join() === MAC)).toBe(true);
-      const ports = lockDnsPolicies().find((policy) => policy.name === "FamilyFi Lock DNS")!;
+      const ports = lockDnsPolicies().find((policy) => policy.name === "FamilyFi Block workarounds")!;
       expect(ports.destination.trafficFilter).toMatchObject({ type: "PORT", portFilter: { items: [{ value: 53 }, { value: 853 }] } });
+      // Turning on again, or switching it on by PATCH, keeps what it holds.
+      expect((await ruleOf(await patch("protections", { enabled: true }))).groupIds).toEqual([emma.id]);
 
-      // Off keeps the policies, disabled; on again keeps the groups it had.
-      await ruleAction(turnOffRule, "dns", null);
-      await runReconcileOnce();
-      expect(lockDnsPolicies().every((policy) => !policy.enabled)).toBe(true);
-      const again = await ruleOf(await patch("dns", { enabled: true }));
-      expect(again.groupIds).toEqual([emma.id]);
+      // It is always on: off is refused, and its policies stay.
+      expect(await errorCode(await ruleAction(turnOffRule, "protections", null))).toEqual([409, "rule_built_in"]);
+      expect(await errorCode(await patch("protections", { enabled: false }))).toEqual([409, "rule_built_in"]);
 
-      // Covering no group, its policies go, each by the id FamilyFi recorded for it.
-      await runReconcileOnce();
-      const recorded = (await prisma().rulePolicy.findMany({ where: { ruleId: "dns" } })).map((row) => row.unifiPolicyId).sort();
+      // Without the pick, its policies go, each by the id FamilyFi recorded for it.
+      const recorded = (await prisma().rulePolicy.findMany({ where: { ruleId: "protections" } })).map((row) => row.unifiPolicyId).sort();
       expect(recorded).toEqual(lockDnsPolicies().map((policy) => policy.id).sort());
-      await patch("dns", { groupIds: [] });
+      await patch("protections", { picks: [] });
       await runReconcileOnce();
       expect(lockDnsPolicies()).toEqual([]);
-      expect(await prisma().rulePolicy.count({ where: { ruleId: "dns" } })).toBe(0);
+      expect(await prisma().rulePolicy.count({ where: { ruleId: "protections" } })).toBe(0);
     });
 
-    it("takes only its groups and switch, and cannot be deleted", async () => {
+    it("covers everyone, the groups added later too, while it names no group", async () => {
+      await child();
+      await workarounds([]);
+      await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", monogram: "TV" } });
+      await runReconcileOnce();
+      const groups = new Set((await prisma().rulePolicy.findMany({ where: { ruleId: "protections" } })).map((row) => row.groupKey));
+      // Only groups with devices have policies; the child's are covered without being named.
+      expect(groups.size).toBeGreaterThan(0);
+      expect(lockDnsPolicies().every((policy) => policyMacs(policy).includes(MAC))).toBe(true);
+      // Checkup's turn on leaves picks it already holds alone.
+      expect((await ruleOf(await ruleAction(turnOnRule, "protections", null))).groupIds).toEqual([]);
+    });
+
+    it("takes only its picks, what it applies to and Private Relay, and cannot be deleted", async () => {
       const emma = await child();
       const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", monogram: "TV" } });
-      const picked = await ruleOf(await patch("dns", { groupIds: [tv.id, emma.id] }));
-      expect(picked.groupIds).toEqual([emma.id, tv.id].sort());
-      expect(picked.enabled).toBe(false);
-      // Switched on with groups already picked, it keeps them.
-      expect((await ruleOf(await ruleAction(turnOnRule, "dns", null))).groupIds).toEqual([emma.id, tv.id].sort());
-      expect((await ruleOf(await patch("dns", { groupIds: [emma.id], enabled: true }))).groupIds).toEqual([emma.id]);
-      // Groups named with the switch are the ones it covers, even none.
-      expect((await ruleOf(await patch("dns", { groupIds: [], enabled: true }))).groupIds).toEqual([]);
-      await patch("dns", { groupIds: [emma.id] });
+      const picked = await ruleOf(await workarounds([tv.id, emma.id], ["ADVERTISEMENT"]));
+      expect([picked.groupIds, picked.picks]).toEqual([[emma.id, tv.id].sort(), ["ADVERTISEMENT", "workarounds"]]);
 
-      expect(await errorCode(await patch("dns", { name: "Loose" }))).toEqual([409, "rule_built_in"]);
-      expect(await errorCode(await patch("dns", { groupIds: [emma.id], domains: ["example.com"] }))).toEqual([409, "rule_built_in"]);
-      expect(await errorCode(await patch("dns", {}))).toEqual([409, "rule_built_in"]);
-      expect(await errorCode(await patch("dns", { groupIds: ["missing"] }))).toEqual([404, "not_found"]);
-      const deleted = await deleteRule("dns");
-      expect(await errorCode(deleted)).toEqual([409, "rule_built_in"]);
-      const stored = await prisma().rule.findUniqueOrThrow({ where: { id: "dns" }, include: { groups: true } });
-      expect([stored.name, stored.groups.map((link) => link.groupId)]).toEqual(["Lock DNS", [emma.id]]);
+      expect(await errorCode(await patch("protections", { name: "Loose" }))).toEqual([409, "rule_built_in"]);
+      expect(await errorCode(await patch("protections", { picks: ["workarounds"], sitesDeny: ["example.com"] }))).toEqual([409, "rule_built_in"]);
+      expect(await errorCode(await patch("protections", {}))).toEqual([409, "rule_built_in"]);
+      expect(await errorCode(await patch("protections", { enabled: true, picks: [] }))).toEqual([409, "rule_built_in"]);
+      expect(await errorCode(await patch("protections", { picks: ["sites.deny"] }))).toEqual([400, "invalid_picks"]);
+      expect(await errorCode(await patch("protections", { groupIds: ["missing"] }))).toEqual([404, "not_found"]);
+      expect(await errorCode(await deleteRule("protections"))).toEqual([409, "rule_built_in"]);
+      const stored = await prisma().rule.findUniqueOrThrow({ where: { id: "protections" }, include: { groups: true } });
+      expect([stored.name, stored.enabled, stored.groups.map((link) => link.groupId).sort()]).toEqual(["Household protections", true, [emma.id, tv.id].sort()]);
+      // Block workarounds is protections' alone.
+      expect(await errorCode(await postRule({ name: "Sneaky", kind: "filter", groupIds: [emma.id], mode: "always", picks: ["workarounds"] }))).toEqual([400, "invalid_picks"]);
     });
 
     it("pauses for everyone and allows one group like any rule, but a group's unblock leaves it on", async () => {
       const emma = await child();
-      await ruleAction(turnOnRule, "dns", null);
+      await ruleAction(turnOnRule, "protections", null);
       await runReconcileOnce();
 
-      await ruleAction(pauseRule, "dns", { until: new Date(Date.now() + 30 * 60_000).toISOString() });
+      await ruleAction(pauseRule, "protections", { until: new Date(Date.now() + 30 * 60_000).toISOString() });
       await runReconcileOnce();
       expect(lockDnsPolicies().every((policy) => !policy.enabled)).toBe(true);
-      await ruleAction(resumeRule, "dns", null);
+      await ruleAction(resumeRule, "protections", null);
       await runReconcileOnce();
       expect(lockDnsPolicies().every((policy) => policy.enabled)).toBe(true);
 
-      // A group's unblock lifts what blocks it, which Lock DNS never does.
+      // A group's unblock lifts what blocks it, which protections never does.
       await postRule({ name: "Grounded", kind: "internet", groupIds: [emma.id], mode: "always" });
       const unblocked = await unblockAction(unblockGroup, emma.id, { until: new Date(Date.now() + 30 * 60_000).toISOString() });
       expect(unblocked.status).toBe(200);
-      const link = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: "dns", groupId: emma.id } } });
+      const link = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: "protections", groupId: emma.id } } });
       expect(link.pauseActive).toBe(false);
       await runReconcileOnce();
       expect(lockDnsPolicies().every((policy) => policy.enabled && policyMacs(policy).join() === MAC)).toBe(true);
 
       // An allowance for the group takes its devices out; ending the group's unblock keeps it.
-      const allowed = await ruleOf(await groupRuleAction(allowGroupRule, emma.id, "dns", { until: null }));
+      const allowed = await ruleOf(await groupRuleAction(allowGroupRule, emma.id, "protections", { until: null }));
       expect(allowed.groupPauses).toMatchObject([{ groupId: emma.id, pause: { active: true, kind: "allow" } }]);
       await unblockAction(endGroupUnblock, emma.id);
-      expect((await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: "dns", groupId: emma.id } } })).pauseActive).toBe(true);
+      expect((await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: "protections", groupId: emma.id } } })).pauseActive).toBe(true);
       await runReconcileOnce();
       expect(lockDnsPolicies().every((policy) => !policy.enabled && policyMacs(policy).join() === MAC)).toBe(true);
     });
 
-    it("turns off iCloud Private Relay with one more policy while its switch is on", async () => {
+    it("turns off iCloud Private Relay with one more policy", async () => {
       await child();
-      await ruleAction(turnOnRule, "dns", null);
-      const on = await ruleOf(await patch("dns", { blockPrivateRelay: true }));
+      await ruleAction(turnOnRule, "protections", null);
+      const on = await ruleOf(await patch("protections", { blockPrivateRelay: true }));
       expect(on.blockPrivateRelay).toBe(true);
-      expect(on.policyNames.at(-1)).toBe("FamilyFi Lock DNS Private Relay");
+      expect(on.policyNames.at(-1)).toBe("FamilyFi Block workarounds Private Relay");
       await runReconcileOnce();
-      const relay = lockDnsPolicies().find((policy) => policy.name === "FamilyFi Lock DNS Private Relay")!;
+      const relay = lockDnsPolicies().find((policy) => policy.name === "FamilyFi Block workarounds Private Relay")!;
       expect(relay.destination.trafficFilter).toEqual({ type: "DOMAIN", domainFilter: { type: "DOMAINS", domains: ["mask-h2.icloud.com", "mask.icloud.com"] } });
       expect(policyMacs(relay).join()).toBe(MAC);
       expect(lockDnsPolicies()).toHaveLength(5);
 
       // Off again, only its own policy goes.
       const others = lockDnsPolicies().filter((policy) => policy.id !== relay.id).map((policy) => policy.id).sort();
-      await patch("dns", { blockPrivateRelay: false });
+      await patch("protections", { blockPrivateRelay: false });
       await runReconcileOnce();
       expect(lockDnsPolicies().map((policy) => policy.id).sort()).toEqual(others);
 
-      // Only Lock DNS has the switch.
+      // Only protections has the switch.
       const rule = await ruleOf(await postRule({ name: "Videos", kind: "domain", groupIds: [(await prisma().group.findFirstOrThrow()).id], mode: "always", domains: ["example.com"] }));
       expect(await errorCode(await patch(rule.id, { blockPrivateRelay: true }))).toEqual([400, "invalid_request"]);
       expect(await errorCode(await patch("countries", { blockPrivateRelay: true }))).toEqual([409, "rule_built_in"]);
@@ -1201,46 +1213,46 @@ describe("household rules", () => {
       await prisma().household.update({ where: { id: "default" }, data: { dohUrl: "https://dns11.quad9.net/dns-query" } });
       setLockDnsResolverForTests(async () => ["9.9.9.11", "149.112.112.11"]);
       try {
-        await ruleAction(turnOnRule, "dns", null);
+        await ruleAction(turnOnRule, "protections", null);
         await runReconcileOnce();
         const policy = (name: string) => lockDnsPolicies().find((item) => item.name === name)!;
-        expect(policy("FamilyFi Lock DNS").destination.trafficFilter).toMatchObject({
+        expect(policy("FamilyFi Block workarounds").destination.trafficFilter).toMatchObject({
           type: "IP_ADDRESS",
           ipAddressFilter: { matchOpposite: true, items: ["1.0.0.3", "1.1.1.3", "149.112.112.11", "9.9.9.11"].map((value) => ({ type: "IP_ADDRESS", value })) },
           portFilter: { items: [{ value: 53 }, { value: 853 }] },
         });
-        const v4 = JSON.stringify(policy("FamilyFi Lock DNS services").destination.trafficFilter);
+        const v4 = JSON.stringify(policy("FamilyFi Block workarounds services").destination.trafficFilter);
         expect([v4.includes('"1.1.1.1"'), v4.includes('"1.1.1.3"'), v4.includes('"9.9.9.11"')]).toEqual([true, false, false]);
-        const names = JSON.stringify(policy("FamilyFi Lock DNS names").destination.trafficFilter);
+        const names = JSON.stringify(policy("FamilyFi Block workarounds names").destination.trafficFilter);
         expect([names.includes('"dns.quad9.net"'), names.includes('"dns11.quad9.net"')]).toEqual([true, false]);
 
         // Its page lists what it left open, by where each comes from.
         const listed = (await (await listRules()).json()) as { rules: PublicRule[] };
-        expect(listed.rules.find((rule) => rule.id === "dns")!.openDns).toEqual([
+        expect(listed.rules.find((rule) => rule.id === "protections")!.openDns).toEqual([
           ...client.state.networks
             .filter((network) => network.enabled !== false && network.ipv4Configuration?.dhcpConfiguration?.mode === "SERVER")
             .map((network) => ({ source: "network", name: network.name, host: null, addresses: ["1.0.0.3", "1.1.1.3"] })),
           { source: "household", name: null, host: "dns11.quad9.net", addresses: ["149.112.112.11", "9.9.9.11"] },
         ]);
-        expect(listed.rules.find((rule) => rule.id !== "dns")?.openDns ?? []).toEqual([]);
+        expect(listed.rules.find((rule) => rule.id !== "protections")?.openDns ?? []).toEqual([]);
 
         // Nothing changed, so the next pass writes nothing, to the gateway or to the rule.
-        const stored = (await prisma().rule.findUniqueOrThrow({ where: { id: "dns" } })).updatedAt;
+        const stored = (await prisma().rule.findUniqueOrThrow({ where: { id: "protections" } })).updatedAt;
         client.calls.length = 0;
         await runReconcileOnce();
         expect(client.calls.filter((call) => call.method !== "GET")).toEqual([]);
-        expect((await prisma().rule.findUniqueOrThrow({ where: { id: "dns" } })).updatedAt).toEqual(stored);
+        expect((await prisma().rule.findUniqueOrThrow({ where: { id: "protections" } })).updatedAt).toEqual(stored);
       } finally {
         setLockDnsResolverForTests(undefined);
       }
     });
 
     it("keeps its policies as they are while a network's DNS servers cannot be read", async () => {
-      await child();
+      const emma = await child();
       for (const network of client.state.networks) {
         network.ipv4Configuration!.dhcpConfiguration = { mode: "SERVER", dnsServerIpAddressesOverride: ["1.1.1.3"] };
       }
-      await ruleAction(turnOnRule, "dns", null);
+      await ruleAction(turnOnRule, "protections", null);
       await runReconcileOnce();
       const before = JSON.stringify(lockDnsPolicies());
       expect(before).toContain('"matchOpposite":true');
@@ -1251,31 +1263,122 @@ describe("household rules", () => {
         throw new Error("gateway busy");
       };
       try {
-        await ruleAction(turnOffRule, "dns", null);
+        await ruleAction(pauseRule, "protections", { until: null });
         await runReconcileOnce();
         expect(JSON.stringify(lockDnsPolicies())).toBe(before);
         // Not applied: the pass says so, and the next one tries again.
         const run = await prisma().syncRun.findFirstOrThrow({ orderBy: { startedAt: "desc" } });
-        expect([run.status, run.error]).toEqual(["partial", "Lock DNS kept as it was: a network's DNS settings could not be read."]);
+        expect([run.status, run.error]).toEqual(["partial", "Block workarounds kept as it was: a network's DNS settings could not be read."]);
       } finally {
         client.getNetwork = getNetwork;
       }
       await runReconcileOnce();
       expect(lockDnsPolicies().every((policy) => !policy.enabled)).toBe(true);
+      expect(emma.id).toBeTruthy();
     });
 
-    it("stays when the only group it covers is deleted, and its policies go", async () => {
+    it("stays when the only group it names is deleted, with nothing picked rather than everyone, and its policies go", async () => {
       const emma = await child();
-      await ruleAction(turnOnRule, "dns", null);
+      await ruleAction(turnOnRule, "protections", null);
       await runReconcileOnce();
       expect(lockDnsPolicies()).toHaveLength(4);
 
       const deleted = await deleteGroup(emma.id);
       expect(deleted.status).toBe(200);
-      const stored = await prisma().rule.findUniqueOrThrow({ where: { id: "dns" }, include: { groups: true } });
-      expect([stored.enabled, stored.groups]).toEqual([true, []]);
+      const stored = await prisma().rule.findUniqueOrThrow({ where: { id: "protections" }, include: { groups: true } });
+      expect([stored.enabled, stored.picks, stored.groups]).toEqual([true, [], []]);
       await runReconcileOnce();
       expect(lockDnsPolicies()).toEqual([]);
+    });
+  });
+
+  describe("Lock DNS handed over to Household protections", () => {
+    const oldPolicies = () => policiesNamed(client, "FamilyFi Lock DNS");
+    const newPolicies = () => policiesNamed(client, "FamilyFi Block workarounds");
+    /** Port 53 is blocked for the device while either rule's enabled ports policy names it. */
+    const port53Blocked = () =>
+      [...oldPolicies(), ...newPolicies()].some(
+        (policy) => policy.enabled && policyMacs(policy).includes(MAC) && JSON.stringify(policy.destination.trafficFilter ?? {}).includes('"value":53'),
+      );
+
+    /** A household from before protections: Lock DNS on for the child, its policies on the gateway, and no protections rule yet. */
+    async function upgrading(enabled = true) {
+      const emma = await child();
+      await prisma().rule.delete({ where: { id: "protections" } });
+      await prisma().rule.create({
+        data: { id: "dns", name: "Lock DNS", kind: "domain", mode: "always", enabled, groups: { create: [{ groupId: emma.id }] } },
+      });
+      await runReconcileOnce();
+      return emma;
+    }
+
+    it("blocks port 53 at every pass while protections takes the policies over, then removes Lock DNS", async () => {
+      const emma = await upgrading();
+      expect(oldPolicies()).toHaveLength(4);
+      expect(port53Blocked()).toBe(true);
+      const oldIds = oldPolicies().map((policy) => policy.id).sort();
+
+      // The upgrade: protections is made with Block workarounds for the same groups, and Lock DNS stays.
+      await ensureHousehold();
+      const protections = await prisma().rule.findUniqueOrThrow({ where: { id: "protections" }, include: { groups: true } });
+      expect([protections.picks, protections.groups.map((link) => link.groupId)]).toEqual([["workarounds"], [emma.id]]);
+      expect(await prisma().rule.count({ where: { id: "dns" } })).toBe(1);
+      expect(port53Blocked()).toBe(true);
+
+      // Pass 1 creates protections' policies first, and keeps Lock DNS's.
+      await runReconcileOnce();
+      expect(newPolicies()).toHaveLength(4);
+      expect(oldPolicies().map((policy) => policy.id).sort()).toEqual(oldIds);
+      expect(port53Blocked()).toBe(true);
+
+      // Pass 2 finds them on the gateway, so Lock DNS's go, and with its last policy, the rule.
+      await runReconcileOnce();
+      expect(oldPolicies()).toEqual([]);
+      expect(newPolicies()).toHaveLength(4);
+      expect(port53Blocked()).toBe(true);
+      expect(await prisma().rule.count({ where: { id: "dns" } })).toBe(0);
+      expect(await prisma().rulePolicy.count({ where: { ruleId: "dns" } })).toBe(0);
+
+      // Settled: nothing more to write.
+      client.calls.length = 0;
+      await runReconcileOnce();
+      expect(client.calls.filter((call) => call.method !== "GET")).toEqual([]);
+      expect(port53Blocked()).toBe(true);
+    });
+
+    it("keeps Lock DNS's policies while protections' could not be created", async () => {
+      await upgrading();
+      await ensureHousehold();
+      const createPolicy = client.createPolicy;
+      client.createPolicy = async () => {
+        throw new Error("gateway busy");
+      };
+      try {
+        for (let pass = 0; pass < 2; pass++) {
+          await runReconcileOnce();
+          expect(oldPolicies()).toHaveLength(4);
+          expect(port53Blocked()).toBe(true);
+        }
+      } finally {
+        client.createPolicy = createPolicy;
+      }
+      await runReconcileOnce();
+      expect(port53Blocked()).toBe(true);
+      await runReconcileOnce();
+      expect(oldPolicies()).toEqual([]);
+      expect(port53Blocked()).toBe(true);
+    });
+
+    it("removes Lock DNS that was off without giving protections anything", async () => {
+      await upgrading(false);
+      await ensureHousehold();
+      const protections = await prisma().rule.findUniqueOrThrow({ where: { id: "protections" }, include: { groups: true } });
+      expect([protections.picks, protections.groups]).toEqual([[], []]);
+      await runReconcileOnce();
+      expect(oldPolicies()).toEqual([]);
+      expect(await prisma().rule.count({ where: { id: "dns" } })).toBe(0);
+      // Lock DNS is never listed or read, even before it goes.
+      expect(await errorCode(await getRule("dns"))).toEqual([404, "not_found"]);
     });
   });
 
@@ -1298,7 +1401,7 @@ describe("household rules", () => {
       const listed = (await (await listRules()).json()) as { rules: PublicRule[] };
       expect(listed.rules.map((rule) => [rule.name, rule.builtIn])).toEqual([
         ["Quarantine", "quarantine"],
-        ["Lock DNS", "dns"],
+        ["Household protections", "protections"],
         ["Block countries", "countries"],
         ["Grounded", null],
       ]);

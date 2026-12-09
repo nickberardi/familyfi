@@ -135,8 +135,11 @@ export type DevRule = {
  * child, one shared by both teens, two in one rule for the TV), category schedules, an
  * always-on category, an app rule, a shared website rule, and groups with no rule at all.
  */
-/** The groups the seed household's Lock DNS covers, switched on: the teens and the child. */
-export const DEV_LOCK_DNS_GROUPS: readonly string[] = ["Betsy", "Abby", "Cassie"];
+/** The groups the seed household's protections cover: the teens and the child. */
+export const DEV_PROTECTIONS_GROUPS: readonly string[] = ["Betsy", "Abby", "Cassie"];
+
+/** What the seed household's protections hold: Safe Search, ads, two security picks and Block workarounds. */
+export const DEV_PROTECTIONS_PICKS: readonly string[] = ["safe_search.search", "ADVERTISEMENT", "MALWARE", "PHISHING", "workarounds"];
 
 export const DEV_RULES: readonly DevRule[] = [
   { name: "Bedtime", kind: "internet", groups: ["Cassie"], windows: [{ name: "Bedtime", days: EVERY_DAY, start: "20:00", end: "07:00" }] },

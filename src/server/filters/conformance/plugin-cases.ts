@@ -87,8 +87,9 @@ export const PLUGIN_CASES: PluginCase[] = [
     async run(fixture) {
       const harness = new Harness(fixture);
       for (const item of (await harness.catalog()).filter((candidate) => candidate.requires)) {
+        // A website list is asked for by its websites; any other item (Safe Search) by its key.
         const sites = item.key === "sites.allow" ? { allow: [fixture.sites.open] } : { deny: [fixture.sites.deny] };
-        const alone = entry(fixture.groups.kids, { sites });
+        const alone = item.key.startsWith("sites.") ? entry(fixture.groups.kids, { sites }) : entry(fixture.groups.kids, { picks: [item.key] });
         const raw = fixture.plugin.plan([alone]);
         assert.ok(raw.refused.some((refusal) => refusal.pick === item.key), `${item.key} alone is refused by name`);
         assert.ok(raw.policies.every((policy) => !fixture.picksOf(policy).includes(item.key)), `${item.key} alone is never planned`);

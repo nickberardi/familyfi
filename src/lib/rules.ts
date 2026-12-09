@@ -1,7 +1,7 @@
 /** Client-safe rule helpers + curated slots (mirrors server curated-categories). */
 
 import { countriesSummary } from "./countries";
-import { ruleParts } from "./filter-rules";
+import { protectionsList, ruleParts } from "./filter-rules";
 import type { IconName } from "./icons";
 import { isWindowActive, nextWindowStart, windowDayBands, windowEndsAt, type InternetWindow } from "./rule-windows";
 import type { Actor } from "./types";
@@ -32,6 +32,16 @@ export const QUARANTINE_RULE_ID = "quarantine";
 export const LOCK_DNS_RULE_ID = "dns";
 
 /**
+ * The id of the household's built-in Household protections rule (`builtIn: protections`): a filter
+ * rule of protection picks (Safe Search, ads, security, and Block workarounds, which took over Lock
+ * DNS) set once for everyone, or for chosen groups. It covers everyone while it names no group, the
+ * groups added later too. It is always on, can't be deleted, and a child can never ask for it to be
+ * lifted. The Lock DNS rule (`LOCK_DNS_RULE_ID`) is kept only until protections has taken its
+ * policies over (`src/server/protections.ts`).
+ */
+export const PROTECTIONS_RULE_ID = "protections";
+
+/**
  * The id of the household's built-in Block countries rule: one of the recommended protections. It
  * blocks its groups' or networks' traffic to a list of countries, always. What it applies to and its
  * countries can be edited;
@@ -40,7 +50,7 @@ export const LOCK_DNS_RULE_ID = "dns";
 export const COUNTRIES_RULE_ID = "countries";
 
 /** A rule FamilyFi provides: which one, or null on the household's own. */
-export type BuiltInRule = "quarantine" | "dns" | "countries";
+export type BuiltInRule = "quarantine" | "dns" | "countries" | "protections";
 
 /** One item of a filter rule lifted for one group (`item` is a pick, or `site:<domain>`). */
 export type RuleItemLift = { groupId: string; item: string; until: string | null; appliesAt: string; by: { accountId: string | null; name: string } | null };
@@ -80,9 +90,9 @@ export type Rule = {
   itemLifts?: RuleItemLift[];
   /** The Block countries rule's ISO 3166-1 alpha-2 codes; only on that rule. */
   countries?: string[];
-  /** The Lock DNS rule also turns off iCloud Private Relay (experimental); only on that rule. */
+  /** Lock DNS, or Household protections' Block workarounds, also turns off iCloud Private Relay (experimental); only on those rules. */
   blockPrivateRelay?: boolean;
-  /** The DNS Lock DNS left open at its last sync; only on that rule. */
+  /** The DNS Lock DNS (or Block workarounds) left open at its last sync; only on those rules. */
   openDns?: LockDnsOpen[];
   enabled: boolean;
   /** A pause or allowance lifts the rule for every group it covers until `until`, or until ended. */
@@ -193,9 +203,9 @@ export function catalogLabel(kind: "category" | "app", id: number, names: Readon
   return slot?.label ?? names.get(id) ?? `${kind === "category" ? "Category" : "App"} ${id}`;
 }
 
-/** The rules that block something for the group. Lock DNS, which blocks only the ways around its DNS, is not one. */
+/** The rules that block something for the group. Lock DNS and Household protections, which protect rather than block, are not. */
 export function groupScopedRules(rules: Rule[], groupId: string): Rule[] {
-  return rules.filter((rule) => rule.scope === "group" && rule.builtIn !== "dns" && (rule.groupIds ?? []).includes(groupId));
+  return rules.filter((rule) => rule.scope === "group" && rule.builtIn !== "dns" && rule.builtIn !== "protections" && (rule.groupIds ?? []).includes(groupId));
 }
 
 /** The group's internet rules, oldest first. */
@@ -351,6 +361,7 @@ export function ruleBlocksLabel(
   if (rule.builtIn === "quarantine") return "All internet · every unassigned device";
   if (rule.builtIn === "dns") return "Other DNS servers · everything else stays on";
   if (rule.builtIn === "countries") return `${countriesSummary(rule.countries ?? [])} · everything else stays on`;
+  if (rule.builtIn === "protections") return (rule.picks ?? []).length ? protectionsList(rule.picks ?? []) : "Nothing picked yet";
   if (rule.kind === "internet") return "All internet · every device";
   const parts = ruleParts(rule);
   const websites = (list: string[]) => `${list.length} ${list.length === 1 ? "website" : "websites"} · ${list.slice(0, 2).join(", ")}${list.length > 2 ? "…" : ""}`;
