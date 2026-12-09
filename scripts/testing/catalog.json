@@ -1788,6 +1788,19 @@
         "sync",
         "unifi"
       ]
+    },
+    "tests/integration/provider-settings-migration.test.ts": {
+      "categories": [
+        "database",
+        "settings",
+        "unifi"
+      ]
+    },
+    "tests/unit/provider-settings-fence.test.ts": {
+      "categories": [
+        "repository",
+        "settings"
+      ]
     }
   }
 }

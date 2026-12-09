@@ -17,7 +17,7 @@ export async function filterCatalog(): Promise<{ catalog: FilterCatalogItem[] | 
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
   if (household.connectionStatus === "unconfigured" || !household.unifiSiteId) return { catalog: null, filterSchedules: true };
   const plugin = new UnifiFilterPlugin({
-    client: syncClient(household),
+    client: await syncClient(household),
     siteId: household.unifiSiteId,
     timezone: household.timezone,
     ownership: databaseOwnership({ connectionIdentity: connectionIdentity(household), siteId: household.unifiSiteId }),

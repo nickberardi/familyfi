@@ -60,8 +60,8 @@ export type CheckupPreload = {
 let running: Promise<void> | null = null;
 
 /** Run the checkup now; a run already going is joined rather than started again. */
-export function runCheckup(household: Household, client: UnifiClient = clientForHousehold(household), preload?: CheckupPreload): Promise<void> {
-  running ??= checkup(household, client, preload).finally(() => {
+export function runCheckup(household: Household, client?: UnifiClient, preload?: CheckupPreload): Promise<void> {
+  running ??= (async () => checkup(household, client ?? (await clientForHousehold(household)), preload))().finally(() => {
     running = null;
   });
   return running;

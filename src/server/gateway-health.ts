@@ -38,7 +38,7 @@ export async function gatewayHealth(now = new Date()): Promise<GatewayHealth> {
   } else {
     const siteId = household.unifiSiteId;
     try {
-      const client = clientForHousehold(household);
+      const client = await clientForHousehold(household);
       const listed = await client.listSiteDevices(siteId);
       const statistics = await Promise.all(
         // A device that will not report still appears, marked unreported, rather than failing the rest.

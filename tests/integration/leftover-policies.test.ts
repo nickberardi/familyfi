@@ -50,7 +50,7 @@ async function remove(body: unknown): Promise<Response> {
 
 async function runCheckupNow() {
   const household = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
-  await runCheckup(household, syncClient(household));
+  await runCheckup(household, await syncClient(household));
 }
 
 const leftoverIds = (state: CheckupState) => state.findings.find((finding) => finding.check === "leftover_policies")?.details.policies?.map((policy) => policy.id) ?? [];

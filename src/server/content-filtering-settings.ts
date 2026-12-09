@@ -28,6 +28,7 @@ import {
 } from "./filters/registry";
 import { inspectPlugin } from "./filters/sandbox";
 import { currentHouseholdId } from "./household-context";
+import { contentFilteringSettings, unifiConnectionSettings } from "./plugins/settings";
 import { ApiError } from "./http";
 import { gatewayHosts, mockGateway, syncClient, withReconcileLock } from "./reconciliation";
 
@@ -53,8 +54,10 @@ type PluginSummary = { id: string; name: string; version: string; description: s
 /** The form a reviewed plugin draws: UniFi and the mock filter need nothing beyond the gateway's key. */
 const REVIEWED_FORM: SettingsForm = { fields: [] };
 
+/** The household, with its content filter read from provider settings (issue 606 part B), not its old columns. */
 async function household() {
-  return prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
+  const [row, contentFiltering] = await Promise.all([prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } }), contentFilteringSettings()]);
+  return { ...row, ...contentFiltering };
 }
 
 /** Turns a plugin that can't be run into the plain message the administrator reads. */
@@ -143,7 +146,7 @@ export async function updateContentFiltering(input: ContentFilteringWrite) {
     // The old plugin removes what it made before anything else changes; if it can't, nothing does.
     if (!usesUnifi(current)) {
       try {
-        const plugin = await openPlugin(current, { client: syncClient(current), siteId: current.unifiSiteId ?? "", timezone: current.timezone, mockGateway: mockGateway() });
+        const plugin = await openPlugin(current, { client: await syncClient(current), siteId: (await unifiConnectionSettings())?.siteId ?? "", timezone: current.timezone, mockGateway: mockGateway() });
         try {
           await deregisterPlugin(plugin!, databaseStore(active.id), { code: "deregister", serviceText: "FamilyFi: switched to another content filter", changeId: `switch-${Date.now()}` });
         } finally {
