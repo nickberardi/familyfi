@@ -25,6 +25,11 @@
   "expectedRefusals": [
     {
       "capability": "content_filtering",
+      "subject": "target:group",
+      "code": "per_group_dns"
+    },
+    {
+      "capability": "content_filtering",
       "subject": "target:network",
       "code": "network_not_supported"
     },
