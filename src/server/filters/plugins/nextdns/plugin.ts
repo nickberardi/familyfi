@@ -228,7 +228,7 @@ export class NextDnsContentFilterPlugin implements RuleFilterPlugin {
       return "unknown";
     }
     if (!group.networkIds.length) return "not_observed";
-    const networks = new Set([...this.own].filter(([id]) => present.has(id)).map(([, networkId]) => networkId));
+    const networks = new Set([...(await this.owned())].filter(([id]) => present.has(id)).map(([, networkId]) => networkId));
     return group.networkIds.every((id) => networks.has(id)) ? "observed" : "not_observed";
   }
 
@@ -277,10 +277,19 @@ export class NextDnsContentFilterPlugin implements RuleFilterPlugin {
 
   async deregister(): Promise<void> {
     const present = new Set((await this.list()).map((object) => object.id));
-    for (const id of [...this.own.keys()]) {
+    for (const id of [...(await this.owned()).keys()]) {
       if (present.has(id)) await this.remove(id);
       else this.own.delete(id);
     }
+  }
+
+  /** Every profile FamilyFi holds, id to network: this run's writes, then FamilyFi's record of earlier ones. */
+  private async owned(): Promise<Map<string, string>> {
+    const owned = new Map(this.own);
+    for (const record of (await this.options.recorded?.()) ?? []) {
+      if (record.key.startsWith(keyOf("")) && !owned.has(record.objectId)) owned.set(record.objectId, networkOf(record.key));
+    }
+    return owned;
   }
 
   /** The profile this plugin holds for a network, if any. */
@@ -291,7 +300,7 @@ export class NextDnsContentFilterPlugin implements RuleFilterPlugin {
   /** Where a network's DNS goes for NextDNS to see it: its profile's addresses and DNS-over-HTTPS address. */
   async dnsEndpoint(target: Target): Promise<DnsEndpoint | null> {
     if (target.kind !== "network") return null;
-    const id = this.profileFor(target.networkId) ?? (await this.options.recorded?.())?.find((record) => record.key === keyOf(target.networkId))?.objectId ?? null;
+    const id = [...(await this.owned())].find(([, network]) => network === target.networkId)?.[0] ?? null;
     if (!id) return null;
     const profile = ((await this.options.api.request("GET", `/profiles/${id}`)) as { data: { setup?: { ipv4?: string[]; ipv6?: string[] } } }).data;
     return { addresses: [...(profile.setup?.ipv4 ?? []), ...(profile.setup?.ipv6 ?? [])], dohUrl: `https://dns.nextdns.io/${id}` };

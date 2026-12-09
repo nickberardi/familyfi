@@ -635,6 +635,7 @@ async function tick(owner: string): Promise<boolean> {
           const blocker: NetworkBlockingProvider = new UnifiNetworkBlocking(plugin, plugin.options.topology!);
           steered = await steerDns(setup, { network: blocker, content: filterPlugin }, steeringTargets, serviceReason({ code: "sync", ruleId: "dns", changeId: `revision-${revision}` }));
         } catch (error) {
+          failed += 1;
           noteFailure(error);
         }
       }

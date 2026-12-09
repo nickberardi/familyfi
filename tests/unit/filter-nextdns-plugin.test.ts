@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { PLUGIN_ROUTES, throughRoute, entry, Harness } from "@/server/filters/conformance/harness";
 import { PLUGIN_CASES, runPluginCase, SKIPS } from "@/server/filters/conformance/plugin-cases";
-import { createNextDnsPluginFixture, NEXTDNS_DECLARATION } from "@/server/filters/plugins/nextdns/plugin";
+import { createNextDnsPluginFixture, NEXTDNS_DECLARATION, NextDnsContentFilterPlugin } from "@/server/filters/plugins/nextdns/plugin";
 import { fetchNextDnsApi, NextDnsHttpError } from "@/server/filters/plugins/nextdns/api";
 import { setupLimits } from "@/server/plugins/limits";
 import { UNIFI_NETWORK_BLOCKING } from "@/server/plugins/unifi/network-blocking";
@@ -44,6 +44,19 @@ describe("NextDNS plugin", () => {
     const objects = await fixture.plugin.list();
     expect(objects).toHaveLength(1);
     expect(objects[0]!.body).toMatchObject({ categories: ["porn"], denylist: ["blocked.example"] });
+  });
+
+  it("finds, sees and removes on leaving the profiles FamilyFi recorded, from a fresh start", async () => {
+    const fixture = createNextDnsPluginFixture();
+    await new Harness(fixture).sync([entry(fixture.groups.kids, { picks: ["porn"] })]);
+    const networkId = fixture.groups.kids.networkIds[0]!;
+    const id = fixture.plugin.profileFor(networkId)!;
+    const parent = await fixture.parentObject();
+    const fresh = new NextDnsContentFilterPlugin({ api: fixture.service, recorded: async () => [{ key: `nextdns:network:${networkId}`, objectId: id }] });
+    expect(await fresh.observe(fixture.groups.kids)).toBe("observed");
+    expect((await fresh.dnsEndpoint({ kind: "network", networkId }))?.dohUrl).toBe(`https://dns.nextdns.io/${id}`);
+    await fresh.deregister();
+    expect([...fixture.service.profiles.keys()]).toEqual([parent]);
   });
 
   it("refuses a group with no network of its own, and an allowed website, by name", () => {
