@@ -4,7 +4,8 @@ import { prisma } from "./db";
 import type { UnifiClient } from "./unifi/client";
 import { ownershipScope } from "./unifi/connection";
 import { UnifiHttpError } from "./unifi/errors";
-import { carriesWrite } from "./unifi/lost-creates";
+import { carriesWrite } from "./plugins/lost-creates";
+import { appPolicyRecords, operationRecords, recordedObjectIds, rulePolicyRecords } from "./plugins/unifi/records";
 import { selectExternalZone } from "./unifi/mapping";
 import { expireDeleteConfirmations, type OwnershipScope } from "./unifi/policy-ownership";
 import type { FirewallPolicy, FirewallZone } from "./unifi/types";
@@ -22,15 +23,11 @@ import type { FirewallPolicy, FirewallZone } from "./unifi/types";
  */
 export async function unrecordedPolicies(scope: OwnershipScope & { siteId: string }, gatewayPolicies: FirewallPolicy[]): Promise<FirewallPolicy[]> {
   const where = { connectionIdentity: scope.connectionIdentity, siteId: scope.siteId };
-  const [appPolicies, rulePolicies, operations] = await Promise.all([
-    prisma().appPolicy.findMany({ where, select: { unifiPolicyId: true } }),
-    prisma().rulePolicy.findMany({ where, select: { unifiPolicyId: true } }),
-    prisma().policyOperation.findMany({
-      where: { ...where, intent: PolicyOperationIntent.create, status: { in: ["applied", "pending"] } },
-      select: { status: true, unifiPolicyId: true, payload: true },
-    }),
+  const [records, operations] = await Promise.all([
+    recordedObjectIds(where),
+    operationRecords(where, { intent: PolicyOperationIntent.create, status: ["applied", "pending"] }),
   ]);
-  const claimed = new Set([...appPolicies, ...rulePolicies, ...operations.filter((row) => row.status === "applied")].map((row) => row.unifiPolicyId));
+  const claimed = new Set<string | null>([...records, ...operations.filter((row) => row.status === "applied").map((row) => row.unifiPolicyId)]);
   const pending = operations.filter((row) => row.status === "pending" && row.payload).map((row) => row.payload);
   return gatewayPolicies.filter(
     (policy) => policy.metadata?.origin !== "SYSTEM_DEFINED" && !claimed.has(policy.id) && !pending.some((payload) => carriesWrite(policy, payload)),
@@ -50,13 +47,16 @@ const BLOCKS: Record<string, CheckupPolicyBlocks> = {
  */
 export async function recordedPurposes(scope: OwnershipScope & { siteId: string }, gatewayPolicies: FirewallPolicy[]): Promise<Map<string, string>> {
   const where = { connectionIdentity: scope.connectionIdentity, siteId: scope.siteId };
-  const [appPolicies, rulePolicies] = await Promise.all([
-    prisma().appPolicy.findMany({ where, select: { unifiPolicyId: true, ownerScope: true, group: { select: { name: true } } } }),
-    prisma().rulePolicy.findMany({ where, select: { unifiPolicyId: true, rule: { select: { name: true } } } }),
+  const [appPolicies, rulePolicies] = await Promise.all([appPolicyRecords(where), rulePolicyRecords(where)]);
+  const [groups, rules] = await Promise.all([
+    prisma().group.findMany({ where: { id: { in: appPolicies.flatMap((row) => row.groupId ?? []) } }, select: { id: true, name: true } }),
+    prisma().rule.findMany({ where: { id: { in: rulePolicies.map((row) => row.ruleId) } }, select: { id: true, name: true } }),
   ]);
+  const groupNames = new Map(groups.map((group) => [group.id, group.name]));
+  const ruleNames = new Map(rules.map((rule) => [rule.id, rule.name]));
   const purpose = new Map<string | null, string>([
-    ...appPolicies.map((row) => [row.unifiPolicyId, row.ownerScope === "quarantine" ? "Quarantine" : (row.group?.name ?? "a group")] as const),
-    ...rulePolicies.map((row) => [row.unifiPolicyId, row.rule.name] as const),
+    ...appPolicies.map((row) => [row.unifiPolicyId, row.ownerScope === "quarantine" ? "Quarantine" : ((row.groupId && groupNames.get(row.groupId)) || "a group")] as const),
+    ...rulePolicies.flatMap((row) => (ruleNames.has(row.ruleId) ? [[row.unifiPolicyId, ruleNames.get(row.ruleId)!] as const] : [])),
   ]);
   const byName = new Map<string, string>();
   for (const policy of gatewayPolicies) {

@@ -75,6 +75,7 @@ export async function storedCoverage(input: {
   policyScope?: { connectionIdentity: string; siteId: string };
 }): Promise<{ issues: CoverageIssue[] }> {
   const { prisma } = await import("./db");
+  const { rulePolicyRecords } = await import("./plugins/unifi/records");
   // Only the columns coverage reads, and only assigned devices: every status poll runs this.
   const [groups, devices, rules, rulePolicies] = await Promise.all([
     prisma().group.findMany({ select: { id: true, name: true } }),
@@ -83,7 +84,7 @@ export async function storedCoverage(input: {
       select: { groupId: true, assignment: true, zoneId: true, networkId: true },
     }),
     prisma().rule.findMany({ select: { id: true, enabled: true, groups: { select: { groupId: true } } } }),
-    prisma().rulePolicy.findMany({ where: input.policyScope, select: { ruleId: true, unifiPolicyId: true, lastError: true } }),
+    rulePolicyRecords(input.policyScope),
   ]);
   const ruleGroups = new Map(rules.map((rule) => [rule.id, rule.groups.map((link) => link.groupId)]));
   const ruled = new Set(rules.filter((rule) => rule.enabled).flatMap((rule) => ruleGroups.get(rule.id) ?? []));

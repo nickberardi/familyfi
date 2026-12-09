@@ -1,4 +1,4 @@
-import { carriesWrite } from "./lost-creates";
+import { carriesWrite } from "../plugins/lost-creates";
 import { normalizeMac } from "../mac";
 import type { FirewallPolicy, FirewallPolicyWrite } from "./types";
 

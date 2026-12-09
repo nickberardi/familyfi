@@ -22,7 +22,9 @@ import type { UnifiClient } from "../../../unifi/client";
 import { UnifiHttpError } from "../../../unifi/errors";
 import { mapClientsToZones } from "../../../unifi/mapping";
 import { loadNetworkDetails, networkDnsReach } from "../../../unifi/networks";
-import { carriesWrite } from "../../../unifi/lost-creates";
+import { carriesWrite } from "../../../plugins/lost-creates";
+import { operationRecords, rulePolicyRecords } from "../../../plugins/unifi/records";
+import { ruleOnForGroup } from "../../../entries/state";
 import { toPolicyUpdate } from "../../../unifi/payloads";
 import { networkInScope } from "../../../unifi/scope";
 import { NETWORK_GROUP_KEY, plannedRuleKey, planRulePolicies, rulePolicyWrite, type PlannedRulePolicy, type PlanRule } from "../../../unifi/plan-rules";
@@ -215,7 +217,7 @@ export function ruleContentEntries(rules: readonly PlanRule[], topology: UnifiTo
     return groups.flatMap((group) =>
       windows.map((window) => {
         const windowKey = `${window.key}${CONTENT_WINDOW_SUFFIX}`;
-        const on = rule.enabled && !rule.paused && !rule.liftedGroupIds.includes(group.id);
+        const on = ruleOnForGroup(rule, group.id);
         return {
           key: plannedRuleKey(rule.id, windowKey, "", group.id),
           ruleId: rule.id,
@@ -297,9 +299,9 @@ export function memoryOwnership(): UnifiOwnership {
 }
 
 /**
- * Ownership in FamilyFi's database for one console and site: `RulePolicy` rows and the plugin's own
- * create operations (`PolicyOperation` with an `objectKind`), which `settleLostCreates` and the
- * orphan sweep read too.
+ * Ownership in FamilyFi's database for one console and site: rule policy records and the plugin's own
+ * create operations (with an `objectKind`), which `settleLostCreates` and the orphan sweep read too.
+ * Both are read from the neutral store; writes still go to `RulePolicy` and `PolicyOperation`.
  */
 export function databaseOwnership(scope: { connectionIdentity: string; siteId: string }): UnifiOwnership {
   const where = { connectionIdentity: scope.connectionIdentity, siteId: scope.siteId };
@@ -320,19 +322,13 @@ export function databaseOwnership(scope: { connectionIdentity: string; siteId: s
     async claim() {},
     async owned() {
       const [rows, creations] = await Promise.all([
-        prisma().rulePolicy.findMany({ where: { ...where, unifiPolicyId: { not: null } }, select: { unifiPolicyId: true, objectKind: true } }),
-        prisma().policyOperation.findMany({
-          where: { ...where, intent: PolicyOperationIntent.create, status: "applied", objectKind: { not: null }, unifiPolicyId: { not: null } },
-          select: { unifiPolicyId: true, objectKind: true },
-        }),
+        rulePolicyRecords(where, { objectId: { not: null } }),
+        operationRecords(where, { intent: PolicyOperationIntent.create, status: "applied", objectKind: "any", objectId: "any" }),
       ]);
       return [...rows, ...creations].map((row) => ({ id: row.unifiPolicyId!, kind: row.objectKind! }));
     },
     async pending() {
-      const rows = await prisma().policyOperation.findMany({
-        where: { ...where, intent: PolicyOperationIntent.create, status: "pending", objectKind: { not: null } },
-        orderBy: { createdAt: "asc" },
-      });
+      const rows = await operationRecords(where, { intent: PolicyOperationIntent.create, status: "pending", objectKind: "any" });
       return rows.filter((row) => row.payload).map((row) => ({ kind: row.objectKind!, payload: row.payload as Record<string, unknown> }));
     },
     async removed(objectId) {

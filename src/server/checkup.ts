@@ -22,6 +22,7 @@ import {
 import { QUARANTINE_RULE_ID } from "@/lib/rules";
 import { consoleHouseArea } from "@/lib/house-area";
 import { prisma } from "./db";
+import { appPolicyRecords, quarantineFilter, rulePolicyRecords } from "./plugins/unifi/records";
 import { recordCheckupFindings, type AppearedFinding } from "./alerts/producers";
 import { ApiError } from "./http";
 import type { GatewayDriftChange } from "./unifi/drift";
@@ -297,10 +298,14 @@ async function readDrift(now = new Date()): Promise<CheckupDrift[]> {
   const where = { driftSeenAt: { gte: new Date(now.getTime() - DRIFT_NOTE_MS) } };
   const [appPolicies, rulePolicies] = await Promise.all([
     // Quarantine's policies are the only ones FamilyFi plans as app policies.
-    prisma().appPolicy.findMany({ where: { ...where, ownerScope: "quarantine" }, select: { gatewayDrift: true, driftSeenAt: true, lastError: true } }),
-    prisma().rulePolicy.findMany({
-      where,
-      select: { gatewayDrift: true, driftSeenAt: true, lastError: true, rule: { select: { id: true, name: true, systemGroup: { select: { id: true, name: true, kind: true } } } } },
+    appPolicyRecords(undefined, { ...where, ...quarantineFilter() }),
+    rulePolicyRecords(undefined, where).then(async (rows) => {
+      const rules = await prisma().rule.findMany({
+        where: { id: { in: rows.map((row) => row.ruleId) } },
+        select: { id: true, name: true, systemGroup: { select: { id: true, name: true, kind: true } } },
+      });
+      const byId = new Map(rules.map((rule) => [rule.id, rule]));
+      return rows.flatMap((row) => (byId.has(row.ruleId) ? [{ ...row, rule: byId.get(row.ruleId)! }] : []));
     }),
   ]);
   if (!appPolicies.length && !rulePolicies.length) return [];

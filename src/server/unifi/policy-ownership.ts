@@ -1,5 +1,6 @@
 import { PolicyOperationIntent } from "@prisma/client";
 import { prisma } from "../db";
+import { countOperations, objectOnRecord } from "../plugins/unifi/records";
 import type { UnifiClient } from "./client";
 import { PolicyOwnershipError } from "./errors";
 
@@ -7,19 +8,12 @@ import { PolicyOwnershipError } from "./errors";
 export type OwnershipScope = { connectionIdentity: string; siteId: string | null };
 
 /**
- * Whether FamilyFi has this UniFi policy on record for this console and site: an
- * `AppPolicy` or `RulePolicy` row holds its id, or an applied create operation returned
- * it. Never by name: an administrator's policy can carry any name, and so may ours.
+ * Whether FamilyFi has this UniFi policy on record for this console and site: a `ProviderObject`
+ * holds its id, or an applied create operation returned it. Never by name: an administrator's policy can carry any name, and so may ours.
  */
 export async function policyOnRecord(scope: OwnershipScope, siteId: string, policyId: string): Promise<boolean> {
   if (!scope.siteId || siteId !== scope.siteId) return false;
-  const where = { unifiPolicyId: policyId, connectionIdentity: scope.connectionIdentity, siteId };
-  const [appPolicies, rulePolicies, creations] = await Promise.all([
-    prisma().appPolicy.count({ where }),
-    prisma().rulePolicy.count({ where }),
-    prisma().policyOperation.count({ where: { ...where, intent: PolicyOperationIntent.create, status: "applied" } }),
-  ]);
-  return appPolicies + rulePolicies + creations > 0;
+  return objectOnRecord({ connectionIdentity: scope.connectionIdentity, siteId }, policyId);
 }
 
 /** How long an administrator's confirmation to remove a leftover stands: the removal that recorded it. */
@@ -27,16 +21,15 @@ export const DELETE_CONFIRMATION_MS = 2 * 60_000;
 
 /**
  * Whether an administrator just confirmed removing this policy from Checkup's leftover list: a
- * `PolicyOperation` with intent `delete` and status `confirmed`, recorded in the last two minutes,
+ * recorded operation with intent `delete` and status `confirmed`, recorded in the last two minutes,
  * names it. It allows that one delete and nothing else; the policy is still not FamilyFi's, so it
  * is never updated. The removal holds the reconcile lock and settles the row before releasing it,
  * and every sync pass fails any row left behind before it writes (`expireDeleteConfirmations`).
  */
 export async function deleteConfirmed(scope: OwnershipScope, siteId: string, policyId: string, now = new Date()): Promise<boolean> {
   if (!scope.siteId || siteId !== scope.siteId) return false;
-  const where = { unifiPolicyId: policyId, connectionIdentity: scope.connectionIdentity, siteId };
   const since = new Date(now.getTime() - DELETE_CONFIRMATION_MS);
-  return (await prisma().policyOperation.count({ where: { ...where, intent: PolicyOperationIntent.delete, status: "confirmed", createdAt: { gte: since } } })) > 0;
+  return (await countOperations({ connectionIdentity: scope.connectionIdentity, siteId }, { objectId: policyId, intent: PolicyOperationIntent.delete, status: "confirmed", since })) > 0;
 }
 
 /**

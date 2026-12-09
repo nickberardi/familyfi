@@ -12,7 +12,8 @@ import { pruneNetworkScopedRulesForScope } from "./network-rules";
 import { publicUnifiNetwork, resolveNetworkScope, type NetworkScope, type PublicUnifiNetwork } from "./unifi/scope";
 import { loadNetworkDetails } from "./unifi/networks";
 import { forgetDpiCatalogs } from "./unifi/dpi-catalog";
-import { settleLostCreates } from "./unifi/lost-creates";
+import { settleLostCreates } from "./plugins/lost-creates";
+import { countOperations, operationRecords, recordedObjectIds } from "./plugins/unifi/records";
 import { recentSiteNetworks, rememberSiteNetworks } from "./unifi/network-cache";
 import { PolicyOperationIntent, Prisma, type ContentFilterTier, type Household } from "@prisma/client";
 import { contentFilterTier } from "./unifi/content-filter-tier";
@@ -117,17 +118,12 @@ export async function listSiteNetworks(household: Household, options: { fresh?: 
 async function removePreviousTargetPolicies(household: Household, identity: string, stillHeld: () => void) {
   const siteId = household.unifiSiteId!;
   const scope = { connectionIdentity: identity, siteId };
-  const applied = { ...scope, intent: PolicyOperationIntent.create, status: "applied" as const };
   const client = await clientForHousehold(household);
   // A create there whose answer was lost may have made a policy too; nothing looks there later.
-  const pending = await prisma().policyOperation.count({ where: { ...scope, intent: PolicyOperationIntent.create, status: "pending" } });
+  const pending = await countOperations(scope, { intent: PolicyOperationIntent.create, status: "pending" });
   if (pending > 0) await settleLostCreates(scope, await client.listPolicies(siteId), { abandonBefore: new Date(8.64e15) });
-  const [appPolicies, rulePolicies, creations] = await Promise.all([
-    prisma().appPolicy.findMany({ where: scope, select: { unifiPolicyId: true } }),
-    prisma().rulePolicy.findMany({ where: scope, select: { unifiPolicyId: true } }),
-    prisma().policyOperation.findMany({ where: applied, select: { unifiPolicyId: true } }),
-  ]);
-  const owned = new Set([...appPolicies, ...rulePolicies, ...creations].flatMap((row) => row.unifiPolicyId ?? []));
+  const [records, creations] = await Promise.all([recordedObjectIds(scope), operationRecords(scope, { intent: PolicyOperationIntent.create, status: "applied" })]);
+  const owned = new Set([...records, ...creations.flatMap((row) => row.unifiPolicyId ?? [])]);
   for (const policyId of owned) {
     stillHeld();
     try {

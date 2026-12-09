@@ -1,5 +1,4 @@
 import { expect } from "vitest";
-import { PolicyOwnerScope } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { plannedKey } from "@/server/unifi/plan";
 import { plannedRuleKey } from "@/server/unifi/plan-rules";
@@ -11,7 +10,7 @@ const order = (a: { providerId: string; scope: string; key: string }, b: typeof 
 
 /** What the old tables say FamilyFi owns, in the neutral store's terms (issue 618, PR3 of issue 620). */
 async function expectedObjects() {
-  const [rules, apps, plugin] = await Promise.all([prisma().rulePolicy.findMany(), prisma().appPolicy.findMany({ orderBy: { createdAt: "asc" } }), prisma().filterPluginObject.findMany()]);
+  const [rules, apps, plugin] = await Promise.all([prisma().rulePolicy.findMany(), prisma().appPolicy.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] }), prisma().filterPluginObject.findMany()]);
   const taken = new Set<string>();
   return [
     ...rules.map((row) => ({
@@ -27,7 +26,7 @@ async function expectedObjects() {
     })),
     ...apps.map((row) => {
       const scope = unifiScope(row.connectionIdentity, row.siteId);
-      let key = row.ownerScope === PolicyOwnerScope.group && !row.groupId ? `orphan:${row.id}` : plannedKey(row.ownerScope, row.groupId, row.zoneId);
+      let key = plannedKey(row.ownerScope, row.groupId, row.zoneId);
       if (taken.has(`${scope}|${key}`)) key = `duplicate:${row.id}`;
       taken.add(`${scope}|${key}`);
       return {
