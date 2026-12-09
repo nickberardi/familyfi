@@ -183,7 +183,7 @@ then read its callers and focused tests. Native feature details belong in its ow
 
 ## Desired internet block
 
-What each group request (pause, allow, unblock, a rule pause or allow, and their resume, extend and disallow) does on the gateway is specified in [Group states, 3.7](group-states.md#37-what-each-request-does-on-the-gateway), with what a card shows. The invariant on pauses in [invariants](invariants.md) enforces it. This section covers the built-in rules and what limits enforcement.
+What each group control (pause, break, unblock, rule lift, allowance and rule pause; [Group states](group-states.md#glossary) defines each) does on the gateway is [below](#what-each-group-request-does-on-the-gateway). The invariant on pauses in [invariants](invariants.md) enforces it. This section also covers the built-in rules and what limits enforcement.
 
 Quarantined devices (null `groupId`) are desired-blocked independently of household rules, while `Household.quarantineEnforced` is on. Quarantine is also listed as the built-in rule `quarantine`: a `Rule` row created beside the household that holds only its pause. Its switch is `quarantineEnforced`, it never has `RulePolicy` rows, and while it is paused the quarantine `AppPolicy` policies are disabled in place, keeping their devices. It cannot be edited, deleted or allowed.
 
@@ -196,6 +196,19 @@ Discovery and quarantine only include clients whose UniFi **network (VLAN)** is 
 An unassigned device the gateway has not listed for 30 days is forgotten on the next pass, so phones that rotate their private address do not grow the device list (and every poll of it) forever; if it comes back it is discovered again, quarantined. A device in a group is never forgotten.
 
 Days identify the local weekday a window starts. Windows are half-open. Evaluation uses the household IANA timezone and local wall time, including both occurrences of a repeated DST time. UniFi uses the console clock for native schedules; household timezone vs console timezone must be aligned or documented.
+
+### What each group request does on the gateway
+
+What the requests in [Group states](group-states.md#group-controls) change in UniFi. Reconciliation writes it; the tests named by the pause invariant in [invariants](invariants.md) hold it.
+
+- **A pause** (`POST /groups/{id}/rules/internet/pause`) blocks all internet for every device in the group now, until a time or until resumed. `internet` is the group's built-in rule, "this group has internet": pausing it enables a hidden always-on internet rule (`Rule.systemGroupId`) whose one unscheduled BLOCK policy exists only while it is enabled. Resume, or the pause's time, switches it off and the policy is deleted. It records who paused.
+- **A break** (`resume` on `internet` with `askId` and `until`) pauses the hidden block rule until then: its policy is disabled in place, and enabled again when the break ends.
+- **Internet rules** are optional, and apply to chosen people and things, never a whole network. Each window of an enabled internet rule is its own UniFi policy carrying that window's recurring `schedule`; UniFi starts and ends it, never a clock-driven `enabled` write. An always-on internet rule is one unscheduled policy that keeps the group offline until it is changed or an allowance lifts it. A group with no internet rule is not limited.
+- **An allowance on `internet`** (`allow` on `internet`) is an allowance on each of the group's internet rules that is blocking now, until a time (by default when each rule's active windows end). A second allow gives them a new time. The group's devices leave those rules' policies. A policy left with nobody keeps its devices and is disabled, so ending the allowance does not create it again. A pause ends these allowances.
+- **A rule lift or an allowance** on one rule lifts it for one group until a time: that group's own policies of the rule are disabled, with its devices.
+- **A rule pause** lifts one rule for every group it covers until a time: the rule's policies are disabled and keep their devices.
+- **An unblock** (`POST /groups/{id}/unblock`) is an allowance for this group alone on each rule [Unblock lifts](group-states.md#what-unblock-lifts), until a time: the group's own policies of those rules are disabled. Resume (`/unblock/end`) puts them all back; `/unblock/extend` gives them a new time.
+- **Category, app and website rules** are separate policies, and neither a pause nor an allowance on `internet` changes them. While an internet window is active they are covered anyway.
 
 ## Reconciliation
 

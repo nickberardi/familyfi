@@ -18,7 +18,7 @@ Set `FAMILYFI_MODE=dev` to use a mock gateway and a seeded household instead of 
 | [Operations](docs/operations.md) | Backup and restore, remote access, upgrades, releases |
 | [Home Assistant](docs/home-assistant.md) | FamilyFi's side of Home Assistant support; the integration and app live in familyfi-home-assistant |
 | [Architecture](docs/architecture.md) | How enforcement, schedules and sync work |
-| [Group states](docs/group-states.md) | What a group card says and does |
+| [Group states](docs/group-states.md) | How groups behave (pause, unblock, lifts, asks) and what a group card shows |
 | [DNS categories](docs/dns-categories.md) | How DNS filtering reports work |
 | [API](docs/api.md) | The HTTP contract and authentication ([OpenAPI](openapi/familyfi.v1.yaml)) |
 | [Development](docs/development.md) and [testing](docs/testing.md) | Conventions, commands and checks |
