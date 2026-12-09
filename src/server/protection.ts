@@ -7,6 +7,8 @@ import { AssignmentState, type GroupProtection } from "@prisma/client";
 import { prisma } from "./db";
 import type { RuleFilterPlugin, ServiceStatus } from "./filters/plugin";
 import { observeGroups, unprotectedNames } from "./filters/protection";
+import type { SetupDeclarations } from "./plugins/limits";
+import { groupDnsSteering, steeredProtection } from "./plugins/steering";
 
 /** What the sync alert says about an outage: the service's status and the groups now unprotected. */
 export type SyncTrouble = { status?: Exclude<ServiceStatus["kind"], "ok">; groups: string[] };
@@ -14,8 +16,9 @@ export type SyncTrouble = { status?: Exclude<ServiceStatus["kind"], "ok">; group
 /** A pass that reached the service records what it observed for each group. */
 export async function recordProtection(
   plugin: Pick<RuleFilterPlugin, "status" | "observe">,
-  groups: readonly { id: string; protection: GroupProtection }[],
+  groups: readonly { id: string; protection: GroupProtection; dohOverrideUrl: string | null }[],
   devices: readonly { id: string; mac: string; groupId: string | null; assignment: AssignmentState }[],
+  setup?: SetupDeclarations,
 ): Promise<void> {
   const refs = groups.map((group) => ({
     id: group.id,
@@ -24,7 +27,8 @@ export async function recordProtection(
   }));
   const found = await observeGroups(plugin, refs);
   for (const group of groups) {
-    const protection = found.get(group.id)!;
+    // A group whose DNS nothing steers to a filter that answers DNS can't be called protected.
+    const protection = steeredProtection(found.get(group.id)!, setup && groupDnsSteering(setup, group));
     if (protection !== group.protection) await prisma().group.update({ where: { id: group.id }, data: { protection } });
   }
 }

@@ -2,7 +2,7 @@ import { AssignmentState, type GroupKind, type RuleKind, type RuleMode, type Rul
 import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, websitesPolicyName, type LockDnsPart } from "@/lib/policy-names";
 import { ruleParts, WORKAROUNDS_PICK } from "@/lib/filter-rules";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID, ruleCategoryWebsites, type CategoryWebsites } from "@/lib/rules";
-import { lockDnsTargets, type LockDnsExemptions, type LockDnsTargets } from "./lock-dns";
+import { lockDnsTargets, type LockDnsExemptions, type LockDnsTargets } from "../entries/dns-exemptions";
 import { networkInScope, type NetworkScope } from "./scope";
 import { toUnifiSchedule } from "./schedule-map";
 import {

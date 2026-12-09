@@ -1,7 +1,7 @@
 import { PRIVATE_RELAY_HOSTS } from "@/lib/encrypted-dns";
 import type { LockDnsPart } from "@/lib/policy-names";
 import { normalizeMac } from "../mac";
-import { lockDnsTargets, type LockDnsTargets } from "./lock-dns";
+import { lockDnsTargets, type LockDnsTargets } from "../entries/dns-exemptions";
 import type { FirewallPolicy, FirewallPolicyWrite, IpAddressFilter, UnifiFirewallSchedule } from "./types";
 
 export const INTERNET_BLOCK_ACTION = "BLOCK" as const;
