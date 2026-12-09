@@ -26,6 +26,10 @@ test("each capability has a card; the mock and its profiles show what the setup 
   const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}-desktop-light.png`), fullPage: true });
   // A switch keeps only Block workarounds in Household protections: put its picks back after.
   const { rule: protections } = (await (await page.request.get("/api/v1/rules/protections")).json()) as { rule: { picks: string[] } };
+  // Start from UniFi everywhere, whatever an earlier test or attempt left (the refusals are integration-tested).
+  for (const capability of ["content_filtering", "health"]) {
+    await page.request.put(`/api/v1/settings/providers/${capability}`, { headers: await csrf(page), data: { providerId: "familyfi.unifi", confirmSwitch: true } });
+  }
   try {
     await page.goto("/settings?tab=gateway");
     for (const card of ["provider-discovery", "provider-network_blocking", "settings-content-filtering", "provider-health"]) await expect(page.getByTestId(card)).toBeVisible();
@@ -42,13 +46,6 @@ test("each capability has a card; the mock and its profiles show what the setup 
     await expect(page.getByTestId("provider-discovery").getByText("Mock (development)", { exact: true }).first()).toBeVisible();
     await expect(page.getByTestId("cannot-do-content_filtering")).toContainText("Nothing in your setup can block categories.");
     await shot("settings-providers-network-only");
-
-    // The mock content filter can't be chosen under it.
-    const content = page.getByTestId("settings-content-filtering");
-    await content.getByRole("radio", { name: "Mock (development)" }).click();
-    await content.getByRole("button", { name: "Switch service" }).click();
-    await answerConfirm(page);
-    await expect(content.getByText("This profile has no content filter.")).toBeVisible();
   } finally {
     await page.request.put("/api/v1/settings/providers/health", { headers: await csrf(page), data: { providerId: "familyfi.unifi", confirmSwitch: true } });
     await page.request.patch("/api/v1/rules/protections", { headers: await csrf(page), data: { picks: protections.picks } });
