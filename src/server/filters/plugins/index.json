@@ -4,7 +4,8 @@
       "id": "familyfi.unifi",
       "name": "UniFi",
       "version": "1.0.0",
-      "interfaceVersion": 1,
+      "interfaceVersion": 2,
+      "capabilities": ["content_filtering"],
       "description": "Your UniFi gateway's content filter, through the key in Settings › Gateway.",
       "process": "in_process"
     },
@@ -12,7 +13,8 @@
       "id": "familyfi.mock",
       "name": "Mock filter",
       "version": "1.0.0",
-      "interfaceVersion": 1,
+      "interfaceVersion": 2,
+      "capabilities": ["content_filtering"],
       "description": "A content filter over the mock gateway, for development and tests.",
       "process": "in_process",
       "development": true

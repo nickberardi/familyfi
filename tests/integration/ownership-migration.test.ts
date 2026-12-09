@@ -63,15 +63,27 @@ describe("neutral ownership store (issue 618, issue 606 part A)", () => {
     expect(pending.payload).toEqual({ name: "x" });
   });
 
+  it("records a content filter plugin's objects in the neutral store only, never FilterPluginObject (issue 618)", async () => {
+    const store = databaseStore("familyfi.mock");
+    await store.put({ key: "entry:a", objectId: "mock-1", fingerprint: "m1" });
+    await store.put({ key: "entry:a", objectId: "mock-2", fingerprint: "m2" });
+    await store.put({ key: "entry:b", objectId: "mock-3", fingerprint: "m3" });
+    expect(await store.all()).toEqual(expect.arrayContaining([{ key: "entry:a", objectId: "mock-2", fingerprint: "m2" }, { key: "entry:b", objectId: "mock-3", fingerprint: "m3" }]));
+    expect(await prisma().providerObject.count({ where: { providerId: "familyfi.mock", scope: "", capability: "content_filtering" } })).toBe(2);
+    await store.drop("entry:a");
+    expect((await store.all()).map((record) => record.key)).toEqual(["entry:b"]);
+    expect(await prisma().filterPluginObject.count()).toBe(0);
+  });
+
   it("keeps both stores in step across create, update, delete and a lost create", async () => {
     const { group, rule } = await seedEveryKind();
     await expectStoresInStep();
 
     await prisma().rulePolicy.updateMany({ where: { unifiPolicyId: "rule-1" }, data: { desiredFingerprint: "r1b", desiredRevision: 2, observedEnabled: false, lastError: "x" } });
     await prisma().appPolicy.updateMany({ where: { unifiPolicyId: "app-2" }, data: { gatewayDrift: [{ field: "enabled" }] } });
-    const store = databaseStore("familyfi.mock");
-    await store.put({ key: "entry:a", objectId: "mock-2", fingerprint: "m2" });
-    await store.put({ key: "entry:b", objectId: "mock-3", fingerprint: "m3" });
+    // The old plugin table still mirrors while it holds rows from before (no writer uses it now).
+    await prisma().filterPluginObject.update({ where: { pluginId_key: { pluginId: "familyfi.mock", key: "entry:a" } }, data: { objectId: "mock-2", fingerprint: "m2" } });
+    await prisma().filterPluginObject.create({ data: { pluginId: "familyfi.mock", key: "entry:b", objectId: "mock-3", fingerprint: "m3" } });
     await expectStoresInStep();
 
     // A lost create: recorded pending, then found on the gateway and settled applied.
@@ -79,7 +91,7 @@ describe("neutral ownership store (issue 618, issue 606 part A)", () => {
     await prisma().policyOperation.update({ where: { id: lost.id }, data: { status: "applied", unifiPolicyId: "found-1", payload: undefined } });
     await expectStoresInStep();
 
-    await store.drop("entry:a");
+    await prisma().filterPluginObject.deleteMany({ where: { pluginId: "familyfi.mock", key: "entry:a" } });
     await prisma().appPolicy.deleteMany({ where: { unifiPolicyId: "app-2" } });
     await prisma().group.delete({ where: { id: group.id } });
     await prisma().rule.delete({ where: { id: rule.id } });

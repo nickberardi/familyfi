@@ -10,6 +10,8 @@
 import { isDeepStrictEqual } from "node:util";
 import type { CatalogItem, DeviceRef, FilterEntry, FilterObject, GroupRef, PlannedPolicy, Reason, Refusal, RuleFilterPlugin } from "../plugin";
 import { normalised, translateEntries, type AddedPick } from "../translate";
+import { capabilitiesOf, contentFilteringProvider, nameEntriesOf } from "../adapters";
+import type { ContentFilteringProvider, PluginV2 } from "../../plugins/interface";
 
 export { normalised };
 
@@ -55,6 +57,37 @@ export type PluginFixture = {
   /** The simulator's own contract cases against recorded behaviour of the real service (P29). */
   contract?(): Promise<void>;
 };
+
+/**
+ * How the suite reaches a plugin (issue 618): `v1` calls it directly; `v2` through its own version 2
+ * content filtering provider, which FamilyFi hands name entries; `adapted` through the adapter that
+ * wraps a version 1 plugin as one. Every case runs the same on each.
+ */
+export type PluginRoute = "v1" | "v2" | "adapted";
+export const PLUGIN_ROUTES: readonly PluginRoute[] = ["v1", "v2", "adapted"];
+
+/** The fixture with its plugin reached by `route`: `plan` goes through the provider, over each entry's names. */
+export function throughRoute(fixture: PluginFixture, route: PluginRoute): PluginFixture {
+  if (route === "v1") return fixture;
+  const plugin = fixture.plugin;
+  let provider: ContentFilteringProvider;
+  let capabilities = plugin.capabilities;
+  if (route === "v2") {
+    const v2 = (plugin as RuleFilterPlugin & { v2?: () => PluginV2 }).v2?.();
+    if (!v2?.providers.content_filtering || !v2.declarations.content_filtering) throw new Error(`${plugin.id} has no version 2 content filtering provider.`);
+    provider = v2.providers.content_filtering;
+    capabilities = capabilitiesOf(v2.declarations.content_filtering);
+  } else provider = contentFilteringProvider(plugin);
+  const through = new Proxy(plugin, {
+    get(target, property, receiver) {
+      if (property === "capabilities") return capabilities;
+      if (property === "plan") return (entries: FilterEntry[]) => provider.plan(entries.flatMap(nameEntriesOf));
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  return { ...fixture, plugin: through };
+}
 
 export type SyncResult = { created: string[]; updated: string[]; removed: string[]; refused: Refusal[]; added: AddedPick[] };
 

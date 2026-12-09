@@ -19,6 +19,8 @@ import { ruleParts, SAFE_SEARCH_PICK, WORKAROUNDS_PICK, YOUTUBE_RESTRICTED_PICK 
 import { CURATED_CATEGORY_SLOTS } from "@/lib/rules";
 import { prisma } from "../../../db";
 import type { UnifiClient } from "../../../unifi/client";
+import { contentFilteringProvider, declarationOf } from "../../adapters";
+import type { PluginV2 } from "../../../plugins/interface";
 import { UnifiHttpError } from "../../../unifi/errors";
 import { mapClientsToZones } from "../../../unifi/mapping";
 import { loadNetworkDetails, networkDnsReach } from "../../../unifi/networks";
@@ -379,6 +381,14 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
 
   constructor(readonly options: UnifiPluginOptions) {
     this.capabilities = { ...UNIFI_CAPABILITIES, hosts: [...options.hosts] };
+  }
+
+  /**
+   * The plugin as interface version 2 (issue 618): a content filtering provider over name entries,
+   * which plans each set of them as the entry it was, so every object keeps its key.
+   */
+  v2(): PluginV2 {
+    return { id: this.id, interfaceVersion: 2, settings: this.settings, declarations: { content_filtering: declarationOf(this.capabilities) }, providers: { content_filtering: contentFilteringProvider(this) } };
   }
 
   plan(entries: FilterEntry[]): UnifiPlan {
