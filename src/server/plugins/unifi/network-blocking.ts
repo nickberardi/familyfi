@@ -19,7 +19,7 @@ import { internetBlockPolicy, toPolicyUpdate } from "@/server/unifi/payloads";
 import type { PlannedPolicy as InternetPlannedPolicy } from "@/server/unifi/plan";
 import { rulePolicyWrite } from "@/server/unifi/plan-rules";
 import type { FirewallPolicy, FirewallPolicyWrite } from "@/server/unifi/types";
-import type { ConnectionEntry, NetworkBlockingProvider } from "../interface";
+import type { ConnectionEntry, NetworkBlockingDeclaration, NetworkBlockingProvider } from "../interface";
 import { planFirewallFromEntries, planQuarantineFromEntries, type EntryTopology } from "./plan-entries";
 
 export { policyFingerprint, toPolicyUpdate };
@@ -43,6 +43,22 @@ export function internetWrite(planned: InternetPlannedPolicy): { write: Firewall
 }
 
 const hasSlot = (entry: ConnectionEntry): entry is ConnectionEntry & CompiledEntry => "slot" in entry;
+
+/**
+ * What UniFi's firewall declares as a network blocking provider (issue 618): every connection kind,
+ * for devices by MAC or whole networks. Its DNS settings are per network, so no per-group DNS.
+ */
+export const UNIFI_NETWORK_BLOCKING: NetworkBlockingDeclaration = {
+  targets: ["device", "network"],
+  deviceIdentity: ["mac"],
+  schedules: true,
+  state: true,
+  writes: { perMinute: 120 },
+  typicalApplySeconds: 20,
+  entryKinds: ["everything", "address", "country", "port"],
+  dnsSteering: "can_steer",
+  perGroupDns: false,
+};
 
 export class UnifiNetworkBlocking implements NetworkBlockingProvider {
   constructor(

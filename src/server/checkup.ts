@@ -36,6 +36,8 @@ import { getUpdateCheckSnapshot } from "./update-check";
 import { currentHouseholdId } from "./household-context";
 import { connect } from "node:net";
 import { demoModeEnabled } from "./env";
+import { householdLimits } from "./plugins/limits";
+import { ruleEnforceability } from "@/lib/rule-limits";
 
 /**
  * The network checkup (`src/lib/checkup.ts` holds the checks): it reads what sync already read, plus
@@ -202,6 +204,7 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
     ...(await readFamilyfiCoverage(devices, scope)),
     mePhones: await readMePhones(),
     homePort: await readHomePort(),
+    unenforceableRules: await readUnenforceableRules(household),
   };
 }
 
@@ -262,6 +265,19 @@ async function readMePhones(): Promise<NonNullable<CheckupInputs["mePhones"]>> {
           : null,
       },
     ];
+  });
+}
+
+/** The household's rules its setup can't enforce (issue 618, declared limits), with why. */
+async function readUnenforceableRules(household: Household): Promise<NonNullable<CheckupInputs["unenforceableRules"]>> {
+  const limits = householdLimits(household);
+  const rules = await prisma().rule.findMany({
+    where: { systemGroupId: null },
+    select: { id: true, name: true, kind: true, scope: true, picks: true, sitesDeny: true, sitesAllow: true },
+  });
+  return rules.flatMap((rule) => {
+    const flag = ruleEnforceability(rule, limits);
+    return flag.enforceable ? [] : [{ id: rule.id, name: rule.name, reasons: flag.unenforceableReasons! }];
   });
 }
 

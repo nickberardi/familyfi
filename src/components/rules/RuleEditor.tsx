@@ -12,6 +12,7 @@ import {
   RULE_EDITOR_COPY as COPY,
   blankDraft,
   deleteRuleCopy,
+  draftRefusals,
   fromRule,
   managedNetworks as managedNetworksOf,
   ruleEditorBack,
@@ -29,7 +30,7 @@ import type { Rule } from "@/lib/rules";
 import { useAppData } from "@/components/AppDataProvider";
 import { PageHeader } from "@/components/PageHeader";
 import { CountriesRuleForm } from "@/ui/CountriesRuleForm";
-import { RuleEditorForm } from "@/ui/RuleEditorForm";
+import { RuleEditorForm, useFilterOffer } from "@/ui/RuleEditorForm";
 import { useCheckup, useCountriesEditor, useRuleEditor } from "@/ui/use-rule-editor";
 import { LockDnsPage } from "./LockDnsPage";
 import { ProtectionsPage } from "./ProtectionsPage";
@@ -95,8 +96,11 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
   const [opened] = useState(initial);
   useLeaveGuard(saved ? dirty : JSON.stringify(draft) !== JSON.stringify(opened));
   const managedNetworks = managedNetworksOf(unifi);
+  // What the setup can't enforce: the form says why, and the rule isn't saved (issue 618).
+  const unenforceable = draftRefusals(draft, saved, useFilterOffer(request)).length > 0;
 
   async function save() {
+    if (unenforceable) return;
     if (await editor.save()) router.push(back);
   }
 
@@ -111,6 +115,7 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
         sub={summary}
         onAction={() => void save()}
         actionLabel={saved ? COPY.save : COPY.create}
+        actionDisabled={unenforceable}
         secondary={
           saved ? (
             <button type="button" className={DESTRUCTIVE_BUTTON} onClick={() => setConfirmDelete(true)}>

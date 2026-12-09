@@ -24,6 +24,7 @@ import { protectionsList } from "./filter-rules";
 export const CHECKUP_CHECKS = [
   "leftover_policies",
   "gateway_drift",
+  "rule_unenforceable",
   "sonos_mixed",
   "private_addresses",
   "wifi_multicast",
@@ -44,6 +45,7 @@ export type CheckupKind = "problem" | "note";
 export const CHECK_KIND: Record<CheckupCheck, CheckupKind> = {
   leftover_policies: "problem",
   gateway_drift: "note",
+  rule_unenforceable: "problem",
   sonos_mixed: "note",
   private_addresses: "problem",
   wifi_multicast: "problem",
@@ -202,6 +204,8 @@ export type CheckupInputs = {
    * FamilyFi itself; null or absent when there is no home route or FamilyFi could not tell.
    */
   homePort?: { address: string; open: boolean } | null;
+  /** The rules the household's setup can't enforce (issue 618, declared limits), each with why. */
+  unenforceableRules?: (CheckupRef & { reasons: { code: string; text: string }[] })[];
 };
 
 /** Why FamilyFi Me's phone isn't blocked on home Wi-Fi, for `me_phone_network`. */
@@ -227,6 +231,8 @@ export type CheckupDetails = {
   latestVersion?: string;
   /** The home port's address that refused the connection, `192.168.1.10:7003`, for `home_port`. */
   homePort?: string;
+  /** Why the household's setup can't enforce the rule, for `rule_unenforceable`. */
+  reasons?: { code: string; text: string }[];
 };
 
 export type CheckupResult = {
@@ -339,6 +345,17 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
   }
 
   add("gateway_drift", gatewayDriftFindings(inputs.drift));
+
+  // A rule the setup can no longer enforce, after a provider switch say: kept, never dropped, and named here.
+  add(
+    "rule_unenforceable",
+    byName(inputs.unenforceableRules ?? []).map((rule) => ({
+      key: `rule_unenforceable:${rule.id}`,
+      check: "rule_unenforceable" as const,
+      details: { rules: [{ id: rule.id, name: rule.name }], reasons: rule.reasons },
+      subject: rule.reasons.map((reason) => reason.code).join(","),
+    })),
+  );
 
   // Sonos wired and on Wi-Fi.
   const sonos = inputs.devices.filter(isSonos);
@@ -781,6 +798,18 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         show: { label: drift?.group ? `Open ${drift.group.name}` : drift?.rule.id === QUARANTINE_RULE_ID ? "Open Devices" : `Edit ${name}`, href },
       };
     }
+    case "rule_unenforceable": {
+      const rule = finding.details.rules?.[0];
+      const name = rule?.name ?? "A rule";
+      return {
+        icon: "warning",
+        title: `${name} can’t be enforced`,
+        seen: (finding.details.reasons ?? []).map((reason) => reason.text).join(" ") || `Your setup can’t enforce ${name}.`,
+        why: "What your setup can do changed after the rule was saved. FamilyFi keeps the rule, but it doesn’t block anything until it’s fixed.",
+        fix: [`Edit ${name} so your setup can enforce it, or delete it.`],
+        ...(rule ? { show: { label: `Edit ${name}`, href: ruleHref(rule) } } : {}),
+      };
+    }
     case "sonos_mixed": {
       const wiredOnes = devices.filter((device) => device.wired);
       const wifiOnes = devices.filter((device) => !device.wired);
@@ -1207,6 +1236,7 @@ export const CHECKUP_COPY = {
   checkNames: {
     leftover_policies: "Old FamilyFi policies on the gateway",
     gateway_drift: "FamilyFi’s rules not changed in UniFi",
+    rule_unenforceable: "Your setup can enforce every rule",
     sonos_mixed: "Sonos wired and on Wi-Fi",
     private_addresses: "Private Wi-Fi addresses",
     wifi_multicast: "Wi-Fi settings for Sonos",

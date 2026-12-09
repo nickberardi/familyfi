@@ -32,6 +32,8 @@ import { ApiError } from "./http";
 import { quarantinePolicyName } from "./unifi/names";
 import { networkInScope, type NetworkScope } from "./unifi/scope";
 import { currentHouseholdId } from "./household-context";
+import { ruleEnforceability, ruleRefusals, type LimitedRule, type LimitRefusal } from "@/lib/rule-limits";
+import { householdLimits } from "./plugins/limits";
 
 // A group's and a rule's allow share it with the clients.
 export { activeWindowsEnd, askableWindows } from "@/lib/rules";
@@ -150,9 +152,10 @@ function protectionsPolicyNames(rule: RuleWithWindows): string[] {
 
 /** The rules as the API shows them, reading the household's quarantine switch when one is built in. */
 export async function presentRules(rules: RuleWithWindows[]) {
-  const enforced = rules.some(isQuarantineRule)
-    ? (await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } })).quarantineEnforced
-    : false;
+  const household = rules.length ? await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } }) : null;
+  const enforced = household && rules.some(isQuarantineRule) ? household.quarantineEnforced : false;
+  // What the setup can enforce (issue 618): a rule it can't is flagged with why, never dropped.
+  const limits = household ? householdLimits(household) : [];
   const websites = rules.some((rule) => rule.kind === RuleKind.category || rule.kind === RuleKind.filter) ? await categoryWebsites() : {};
   // The items children asked for in the last day, by ask, which a parent's answer sheet names.
   const filterIds = rules.filter((rule) => rule.kind === RuleKind.filter).map((rule) => rule.id);
@@ -160,10 +163,17 @@ export async function presentRules(rules: RuleWithWindows[]) {
     ? await prisma().ask.findMany({ where: { ruleId: { in: filterIds }, itemKey: { not: null }, createdAt: { gt: new Date(Date.now() - 24 * 60 * 60_000) } }, select: { id: true, ruleId: true, groupId: true, itemKey: true }, orderBy: { createdAt: "asc" } })
     : [];
   return rules.map((rule) => {
-    const presented = publicRule(rule, enforced, websites);
+    const presented = { ...publicRule(rule, enforced, websites), ...ruleEnforceability(rule, limits) };
     if (rule.kind !== RuleKind.filter) return presented;
     return { ...presented, itemAsks: asks.filter((ask) => ask.ruleId === rule.id).map((ask) => ({ askId: ask.id, groupId: ask.groupId, item: ask.itemKey! })) };
   });
+}
+
+/** Refuses a rule the household's setup can't enforce, 422 `rule_unenforceable` with every reason, before it is saved. */
+export async function assertEnforceable(rule: LimitedRule, db: Pick<Prisma.TransactionClient, "household"> = prisma()): Promise<void> {
+  const household = await db.household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
+  const reasons: LimitRefusal[] = ruleRefusals(rule, householdLimits(household));
+  if (reasons.length) throw new ApiError(422, "rule_unenforceable", reasons.map((reason) => reason.text).join(" "), { reasons });
 }
 
 export async function presentRule(rule: RuleWithWindows) {
@@ -334,6 +344,7 @@ export async function saveBuiltInRule(
         groupIds = defaults.map((group) => group.id);
       }
     }
+    await assertEnforceable({ kind: rule.kind, scope, picks: picks ?? rule.picks, sitesDeny: rule.sitesDeny, sitesAllow: rule.sitesAllow, builtIn: builtInRule(rule) }, tx);
     await tx.rule.update({
       where: { id },
       data: {
@@ -490,6 +501,7 @@ export async function validateRule(
     const { scope, known } = await networkScope();
     assertManagedNetworkIds(shaped.networkIds, scope, known);
   }
+  await assertEnforceable(shaped);
   return shaped;
 }
 

@@ -20,6 +20,10 @@ import { getHouseholdSettings, updateHouseholdSettings } from "@/server/househol
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { deleteRule as deleteRuleFn, liftRule, readLiftBody, switchRule, updateRule, type LiftAction } from "@/server/rule-lifts";
 import { createRule, getRule as getRuleFn, listRules as listRulesFn, RuleCreateBody, RuleUpdateBody } from "@/server/rules";
+import { declarationOf } from "@/server/filters/adapters";
+import { UNIFI_CAPABILITIES } from "@/server/filters/plugins/unifi/plugin";
+import { setSetupDeclarationsForTests } from "@/server/plugins/limits";
+import { UNIFI_NETWORK_BLOCKING } from "@/server/plugins/unifi/network-blocking";
 import type { Rule } from "@/lib/rules";
 import { getSharedDevMockClient, resetDevMockClientForTests } from "@/server/unifi/dev-mock";
 import { setLockDnsResolverForTests } from "@/server/unifi/lock-dns";
@@ -186,6 +190,7 @@ describe("household rules", () => {
 
   afterEach(() => {
     setReconcileClientForTests(undefined);
+    setSetupDeclarationsForTests(undefined);
     delete process.env.FAMILYFI_MODE;
     resetDevMockClientForTests();
   });
@@ -1506,6 +1511,59 @@ describe("household rules", () => {
       expect(put.status).toBe(200);
       const rule = await ruleOf(await getRule("quarantine"));
       expect([rule.enabled, rule.pause.active]).toEqual([false, false]);
+    });
+  });
+  describe("declared limits (issue 618)", () => {
+    const content = declarationOf({ ...UNIFI_CAPABILITIES, hosts: [] });
+    type Refused = { error: { code: string; message: string; reasons: { code: string; text: string }[] } };
+
+    it("with UniFi everywhere flags every rule enforceable and sends the limits with the catalog", async () => {
+      const emma = await child();
+      expect((await postRule({ name: "Evenings", kind: "filter", groupIds: [emma.id], picks: ["FAMILY"], sitesAllow: ["school.example"], mode: "always" })).status).toBe(201);
+      expect((await postRule({ name: "Grounded", kind: "internet", groupIds: [emma.id], mode: "always" })).status).toBe(201);
+      const listed = (await (await listRules()).json()) as { rules: (Rule & { enforceable: boolean })[] };
+      expect(listed.rules.map((rule) => [rule.name, rule.enforceable, "unenforceableReasons" in rule])).toEqual(listed.rules.map((rule) => [rule.name, true, false]));
+      const read = (await listRulesRoute(request("/api/v1/rules?catalog=true", { auth: await signedIn() }))) as Response;
+      const body = (await read.json()) as { limits: { capability: string; subject: string; refusal: { code: string } | null }[] };
+      expect(body.limits.filter((limit) => limit.refusal).map((limit) => limit.subject)).toEqual(["dns:group"]);
+      expect(body.limits).toContainEqual({ capability: "network_blocking", subject: "entry:country", refusal: null });
+    });
+
+    it("refuses 422 a rule for a network when the content filter tells only groups apart", async () => {
+      setSetupDeclarationsForTests({ network_blocking: UNIFI_NETWORK_BLOCKING, content_filtering: { ...content, targets: ["group"] } });
+      await prisma().household.update({ where: { id: "default" }, data: { unifiManageAllNetworks: false, unifiManagedNetworkIds: ["x"] } });
+      const refused = await postRule({ name: "Everyone", kind: "filter", scope: "network", networkIds: ["x"], picks: ["FAMILY"], mode: "always" });
+      expect(refused.status).toBe(422);
+      const { error } = (await refused.json()) as Refused;
+      expect(error.code).toBe("rule_unenforceable");
+      expect(error.reasons).toEqual([{ code: "network_not_supported", text: "Your content filter can’t tell devices apart, so this rule must cover a whole group." }]);
+      expect(await prisma().rule.count({ where: { name: "Everyone" } })).toBe(0);
+      // The same rule for a group is what that filter holds.
+      const emma = await child();
+      expect((await postRule({ name: "Evenings", kind: "filter", groupIds: [emma.id], picks: ["FAMILY"], mode: "always" })).status).toBe(201);
+    });
+
+    it("refuses 422 a group rule a network-only filter would have to widen, and allows it can't hold", async () => {
+      setSetupDeclarationsForTests({ network_blocking: UNIFI_NETWORK_BLOCKING, content_filtering: { ...content, targets: ["network"], effects: ["block"] } });
+      const emma = await child();
+      const refused = await postRule({ name: "Evenings", kind: "filter", groupIds: [emma.id], picks: ["FAMILY"], sitesAllow: ["school.example"], mode: "always" });
+      expect(refused.status).toBe(422);
+      expect(((await refused.json()) as Refused).error.reasons.map((reason) => reason.text)).toEqual([
+        "Your content filter can’t tell one group’s devices from another’s, so this rule must cover a whole network.",
+        "Nothing in your setup can always allow websites.",
+      ]);
+    });
+
+    it("refuses 422 Block countries where nothing can block countries, and flags it, kept, when the setup changes under it", async () => {
+      const emma = await child();
+      expect((await patch("countries", { enabled: true, groupIds: [emma.id] })).status).toBe(200);
+      setSetupDeclarationsForTests({ network_blocking: { ...UNIFI_NETWORK_BLOCKING, entryKinds: ["everything", "address", "port"] }, content_filtering: content });
+      const refused = await patch("countries", { countries: ["CN"] });
+      expect(refused.status).toBe(422);
+      expect(((await refused.json()) as Refused).error).toMatchObject({ code: "rule_unenforceable", message: "Nothing in your setup can block countries.", reasons: [{ code: "not_in_setup", text: "Nothing in your setup can block countries." }] });
+      // Saved before the setup changed: still there, flagged with why, never dropped.
+      const rule = (await (await getRule("countries")).json()) as { rule: Rule };
+      expect(rule.rule).toMatchObject({ id: "countries", enabled: true, enforceable: false, unenforceableReasons: [{ code: "not_in_setup", text: "Nothing in your setup can block countries." }] });
     });
   });
 });
