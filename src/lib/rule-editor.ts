@@ -9,7 +9,7 @@ import { categoryPick, meetRequirements,
 import type { HouseholdStore } from "./household-store";
 import { rulePolicyNames, withWebsitesPolicyNames } from "./policy-names";
 import { overlapNotices, ruleWritePlan, type RuleDraft, type RuleWrite } from "./rule-writes";
-import { MAX_RULE_NAME, ruleCategoryWebsites, ruleWebsiteSlots, type CategoryWebsites, MAX_RULE_WINDOWS, normalizeDomain, type Rule, type RuleKind, type RuleWindow } from "./rules";
+import { MAX_RULE_NAME, ruleCategoryWebsites, ruleWebsiteSlots, type CategoryWebsites, MAX_RULE_WINDOWS, normalizeDomain, isRuleKind, type Rule, type RuleKind, type RuleWindow } from "./rules";
 import type { Group } from "./types";
 
 export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -87,7 +87,8 @@ export function fromRule(rule: Rule): EditorDraft {
     id: rule.id,
     name: rule.name,
     useGeneratedName: rule.useGeneratedName,
-    kind: rule.kind,
+    // A kind this build doesn't know is edited as the filter rule every newer kind of blocking is.
+    kind: isRuleKind(rule.kind) ? rule.kind : "filter",
     scope: rule.scope,
     targetIds: [...(rule.targetIds ?? [])],
     domains: [...(rule.domains ?? [])],
