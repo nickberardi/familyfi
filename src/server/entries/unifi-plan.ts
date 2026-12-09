@@ -15,7 +15,7 @@ import type { PlannedPolicy } from "../unifi/plan";
 import { NETWORK_GROUP_KEY, plannedRuleKey, type PlannedRulePolicy, type PlanRuleDevice, type PlanRuleNetwork } from "../unifi/plan-rules";
 import { toUnifiSchedule } from "../unifi/schedule-map";
 import { networkInScope, type NetworkScope } from "../unifi/scope";
-import { UNIFI_APP_PREFIX, UNIFI_CATEGORY_PREFIX, type CompiledEntry } from "./compile";
+import { targetKey, UNIFI_APP_PREFIX, UNIFI_CATEGORY_PREFIX, type CompiledEntry } from "./compile";
 
 export type EntryTopology = {
   destinationZoneId: string;
@@ -38,7 +38,7 @@ function slots(entries: readonly CompiledEntry[], holder: CompiledEntry["slot"][
 }
 
 /** What an object names: its first target's entries, since every target of one object names the same. */
-const named = (slot: readonly CompiledEntry[]) => slot.filter((entry) => JSON.stringify(entry.target) === JSON.stringify(slot[0]!.target));
+const named = (slot: readonly CompiledEntry[]) => slot.filter((entry) => targetKey(entry.target) === targetKey(slot[0]!.target));
 
 const valuesOf = (entries: readonly CompiledEntry[], kind: CompiledEntry["kind"]) =>
   named(entries).filter((entry) => entry.kind === kind && entry.value).map((entry) => entry.value!);
