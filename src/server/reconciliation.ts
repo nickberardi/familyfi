@@ -635,8 +635,8 @@ async function tick(owner: string): Promise<boolean> {
           const blocker: NetworkBlockingProvider = new UnifiNetworkBlocking(plugin, plugin.options.topology!);
           steered = await steerDns(setup, { network: blocker, content: filterPlugin }, steeringTargets, serviceReason({ code: "sync", ruleId: "dns", changeId: `revision-${revision}` }));
         } catch (error) {
-          failed += 1;
-          noteFailure(error);
+          failed += 1; // coverage-exempt: UniFi has no steer yet, so steerDns can only fail once it does
+          noteFailure(error); // coverage-exempt: as above
         }
       }
       recordSteering(steeringTargets, steered);
