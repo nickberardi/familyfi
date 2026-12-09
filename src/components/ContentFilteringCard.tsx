@@ -8,40 +8,33 @@ import { errorNotice, type ErrorNotice } from "@/lib/api-client";
 import { CONTENT_FILTERING_COPY as COPY, formValues, hostsLine, type ContentFiltering, type FilterSettingsField, type InspectedPlugin } from "@/lib/content-filtering";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { askConfirm } from "@/components/ui/ConfirmHost";
+import { Card, Field, TextField, TogglePill } from "@/components/ui/Controls";
+import { Alert } from "@/ui/Alert";
+import { ChoiceList } from "@/ui/ChoiceList";
+import { Disclosure } from "@/ui/Disclosure";
 import { ErrorNote } from "@/ui/ErrorNote";
 
 const ROUTE = "/api/v1/settings/content-filtering";
 const UNIFI = "familyfi.unifi";
-const FIELD = "ff-input mt-1 font-normal";
 
 type Saved = { contentFiltering: ContentFiltering };
 
-/** One field of a plugin's settings form, drawn from its kind. */
+/** One field of a plugin's settings form, drawn from its kind with the shared controls. */
 function SettingsField({ field, value, secretSet, onChange }: { field: FilterSettingsField; value: string | boolean | undefined; secretSet: boolean; onChange: (next: string | boolean) => void }) {
-  if (field.kind === "boolean") {
-    return (
-      <label className="flex items-start gap-2 text-[14px] text-[var(--ff-ink)]">
-        <input type="checkbox" className="mt-1" checked={value === true} onChange={(event) => onChange(event.target.checked)} />
-        <span>
-          {field.label}
-          {field.help ? <span className="block text-[var(--ff-muted)]">{field.help}</span> : null}
-        </span>
-      </label>
-    );
-  }
+  const help = field.kind === "secret" && secretSet ? [field.help, COPY.secretKept].filter(Boolean).join(" ") : field.help;
   return (
-    <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
-      {field.label}
-      <input
-        className={FIELD}
-        type={field.kind === "secret" ? "password" : "text"}
-        autoComplete="off"
-        value={typeof value === "string" ? value : ""}
-        placeholder={field.kind === "secret" && secretSet ? COPY.secretKept : undefined}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {field.help ? <span className="mt-1 block font-normal">{field.help}</span> : null}
-    </label>
+    <div className="flex flex-col gap-1">
+      <Field label={field.label}>
+        {field.kind === "boolean" ? (
+          <TogglePill on={value === true} onToggle={() => onChange(value !== true)} label={field.label} />
+        ) : field.kind === "secret" ? (
+          <input className="ff-input min-w-0" type="password" autoComplete="off" aria-label={field.label} value={typeof value === "string" ? value : ""} onChange={(event) => onChange(event.target.value)} />
+        ) : (
+          <TextField label={field.label} value={typeof value === "string" ? value : ""} onChange={onChange} />
+        )}
+      </Field>
+      {help ? <p className="text-[14px] text-[var(--ff-muted)]">{help}</p> : null}
+    </div>
   );
 }
 
@@ -49,11 +42,9 @@ function SettingsField({ field, value, secretSet, onChange }: { field: FilterSet
 function Trust({ reviewed, hosts }: { reviewed: boolean; hosts: readonly string[] }) {
   if (reviewed) return <p className="text-[14px] text-[var(--ff-muted)]">{COPY.reviewed} · {hostsLine(hosts)}</p>;
   return (
-    <div role="note" className="rounded-lg bg-[var(--ff-danger-tint)] px-3 py-2.5 text-[14px] text-[var(--ff-ink)]" data-testid="plugin-not-reviewed">
-      <p className="font-semibold text-[var(--ff-danger)]">{COPY.notReviewed}</p>
-      <p>{COPY.notReviewedNote}</p>
-      <p className="mt-1 font-mono">{hostsLine(hosts)}</p>
-    </div>
+    <Alert tone="warning" title={COPY.notReviewed} role="status" testID="plugin-not-reviewed">
+      {COPY.notReviewedNote} <span className="font-mono">{hostsLine(hosts)}</span>
+    </Alert>
   );
 }
 
@@ -123,7 +114,8 @@ export function ContentFilteringCard() {
 
   const fields = data?.active.settings.fields ?? [];
   return (
-    <section aria-labelledby="content-filtering-title" className="overflow-hidden rounded-xl border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]" data-testid="settings-content-filtering">
+    <Card>
+    <section aria-labelledby="content-filtering-title" data-testid="settings-content-filtering">
       <div className="border-b border-[var(--ff-hairline-card)] px-[18px] py-[15px]">
         <h2 id="content-filtering-title" className="text-[14px] font-semibold text-[var(--ff-ink)]">
           {COPY.title}
@@ -144,9 +136,10 @@ export function ContentFilteringCard() {
                 <SettingsField key={field.key} field={field} value={typed[field.key]} secretSet={data.active.secretsSet.includes(field.key)} onChange={(next) => setTyped({ ...typed, [field.key]: next })} />
               ))}
               <div>
-                <button type="submit" className={PRIMARY_BUTTON} disabled={busy !== null}>
+                <button type="submit" className={SECONDARY_BUTTON} disabled={busy !== null}>
                   {busy === "save" ? COPY.saving : COPY.save}
                 </button>
+                {note ? <span role="status" className="ml-3 text-[14px] text-[var(--ff-muted)]">{note}</span> : null}
               </div>
             </form>
           ) : null}
@@ -164,15 +157,8 @@ export function ContentFilteringCard() {
           {data.plugins.length > 1 || !data.active.reviewed ? (
             <fieldset className="flex flex-col gap-2 border-t border-[var(--ff-hairline)] pt-4">
               <legend className="text-[14px] font-semibold text-[var(--ff-ink)]">{COPY.changeTitle}</legend>
-              {data.plugins.map((plugin) => (
-                <label key={plugin.id} className="flex items-start gap-2 text-[14px] text-[var(--ff-ink)]">
-                  <input type="radio" className="mt-1" name="content-filter-plugin" checked={choice === plugin.id} onChange={() => setChoice(plugin.id)} />
-                  <span>
-                    {plugin.name}
-                    <span className="block text-[var(--ff-muted)]">{plugin.description}</span>
-                  </span>
-                </label>
-              ))}
+              <ChoiceList name={COPY.changeTitle} value={choice} segments={data.plugins.map((plugin) => ({ value: plugin.id, label: plugin.name }))} onChange={setChoice} />
+              <p className="text-[14px] text-[var(--ff-muted)]">{data.plugins.find((plugin) => plugin.id === choice)?.description}</p>
               <div>
                 <button type="button" className={SECONDARY_BUTTON} disabled={busy !== null || choice === data.active.id} onClick={() => void switchTo({ pluginId: choice })}>
                   {busy === "switch" && !source ? COPY.switching : COPY.switchLabel}
@@ -181,14 +167,13 @@ export function ContentFilteringCard() {
             </fieldset>
           ) : null}
 
-          <details className="border-t border-[var(--ff-hairline)] pt-4" data-testid="content-filtering-advanced">
-            <summary className="cursor-pointer text-[14px] font-semibold text-[var(--ff-ink)]">{COPY.advancedTitle}</summary>
-            <div className="mt-3 flex flex-col gap-3">
+          <div data-testid="content-filtering-advanced">
+          <Disclosure title={COPY.advancedTitle}>
+            <div className="flex flex-col gap-3">
               <p className="text-[14px] text-[var(--ff-muted)]">{COPY.advancedNote}</p>
-              <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
-                {COPY.codeLabel}
+              <Field label={COPY.codeLabel}>
                 <textarea
-                  className={`${FIELD} min-h-[120px] font-mono text-[13px]`}
+                  className="ff-input min-h-[120px] w-full font-mono text-[13px]"
                   spellCheck={false}
                   value={source}
                   onChange={(event) => {
@@ -196,10 +181,10 @@ export function ContentFilteringCard() {
                     setInspected(null);
                   }}
                 />
-              </label>
+              </Field>
               {inspected ? (
                 <div className="flex flex-col gap-2">
-                  <p className="text-[14px] font-semibold text-[var(--ff-ink)]">{inspected.id}</p>
+                  <p className="font-mono text-[14px] text-[var(--ff-ink)]">{inspected.id}</p>
                   <Trust reviewed={false} hosts={inspected.hosts} />
                 </div>
               ) : null}
@@ -215,9 +200,9 @@ export function ContentFilteringCard() {
                 )}
               </div>
             </div>
-          </details>
+          </Disclosure>
+          </div>
 
-          {note ? <p className="text-[14px] text-[var(--ff-muted)]">{note}</p> : null}
         </div>
       ) : null}
       {error ? (
@@ -226,5 +211,6 @@ export function ContentFilteringCard() {
         </div>
       ) : null}
     </section>
+    </Card>
   );
 }
