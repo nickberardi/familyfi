@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID, QUARANTINE_RULE_ID, type CategoryWebsites } from "@/lib/rules";
 import { compileEntries, toEntry, type CompileInput, type CompiledEntry } from "@/server/entries/compile";
 import { resolveTarget } from "@/server/entries/targets";
-import { contentEntriesFromEntries, planFirewallFromEntries, planQuarantineFromEntries, type EntryTopology } from "@/server/entries/unifi-plan";
+import { contentEntriesFromEntries, planFirewallFromEntries, planQuarantineFromEntries, shadowDifference, type EntryTopology } from "@/server/entries/unifi-plan";
 import { subtractItemLifts, type ItemLift } from "@/server/filters/item-lifts";
 import { ruleContentEntries } from "@/server/filters/plugins/unifi/plugin";
 import { serviceReason } from "@/server/filters/translate";
@@ -430,4 +430,26 @@ describe("equivalence with today's planners (the PR6 merge gate)", () => {
     expect(quarantined).toBeGreaterThan(300);
     // 1500 households take several seconds on CI, longer under coverage.
   }, 60_000);
+});
+
+describe("shadowDifference", () => {
+  const generated = world({ rules: [rule({ id: "net", kind: RuleKind.internet, targetIds: [] })] });
+  const keys = () => {
+    const both = bothWays(generated);
+    return [...both.today.policies, ...both.quarantineToday.policies].map((policy) => policy.key);
+  };
+
+  it("is null when the compiled plan has the pass's keys", () => {
+    expect(shadowDifference(input(generated), topology(generated), keys())).toBeNull();
+  });
+
+  it("names the keys each side lacks", () => {
+    const [first, ...rest] = keys();
+    expect(shadowDifference(input(generated), topology(generated), [...rest, "rule:other:always|z1|g0"])).toEqual({ missing: ["rule:other:always|z1|g0"], extra: [first] });
+  });
+
+  it("reports a compiler that throws, without throwing", () => {
+    const broken = { ...input(generated), reason: () => { throw new Error("no reason"); } };
+    expect(shadowDifference(broken, topology(generated), keys())).toEqual({ error: "no reason" });
+  });
 });

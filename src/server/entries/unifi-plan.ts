@@ -15,7 +15,7 @@ import type { PlannedPolicy } from "../unifi/plan";
 import { NETWORK_GROUP_KEY, plannedRuleKey, type PlannedRulePolicy, type PlanRuleDevice, type PlanRuleNetwork } from "../unifi/plan-rules";
 import { toUnifiSchedule } from "../unifi/schedule-map";
 import { networkInScope, type NetworkScope } from "../unifi/scope";
-import { targetKey, UNIFI_APP_PREFIX, UNIFI_CATEGORY_PREFIX, type CompiledEntry } from "./compile";
+import { compileEntries, targetKey, UNIFI_APP_PREFIX, UNIFI_CATEGORY_PREFIX, type CompiledEntry, type CompileInput } from "./compile";
 
 export type EntryTopology = {
   destinationZoneId: string;
@@ -202,4 +202,22 @@ export function contentEntriesFromEntries(entries: readonly CompiledEntry[], top
       content: { windowKey },
     };
   });
+}
+
+/**
+ * Shadow mode (issue 618, PR2): the keys compiled entries plan to, against the keys a sync pass
+ * planned (firewall and quarantine). Null when they agree; otherwise what each side lacks, or the
+ * error a compiler that threw gave, which never fails the pass.
+ */
+export function shadowDifference(input: CompileInput, topology: EntryTopology, planned: readonly string[]): { missing: string[]; extra: string[] } | { error: string } | null {
+  try {
+    const entries = compileEntries(input);
+    const compiled = new Set([...planFirewallFromEntries(entries, topology).policies, ...planQuarantineFromEntries(entries, topology).policies].map((policy) => policy.key));
+    const today = new Set(planned);
+    const missing = [...today].filter((key) => !compiled.has(key));
+    const extra = [...compiled].filter((key) => !today.has(key));
+    return missing.length || extra.length ? { missing, extra } : null;
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
 }

@@ -46,8 +46,8 @@ import { unrefTimer } from "./unref-timer";
 import { currentHouseholdId } from "./household-context";
 import { familyfiMac, findFamilyfiComputer, policyNamesMac } from "./familyfi-computer";
 import { syncErrorText } from "./unifi/explain";
-import { compileEntries, type CompileInput } from "./entries/compile";
-import { planFirewallFromEntries, planQuarantineFromEntries, type EntryTopology } from "./entries/unifi-plan";
+import type { CompileInput } from "./entries/compile";
+import { shadowDifference, type EntryTopology } from "./entries/unifi-plan";
 
 const INTERVAL_MS = 30_000;
 // The lock outlives a stalled process by this much, and a running pass renews it well before then:
@@ -901,22 +901,10 @@ async function tick(owner: string): Promise<boolean> {
   }
 }
 
-/**
- * Shadow mode for the core entry compiler (issue 618, PR2): the keys its entries plan to, against
- * the keys this pass planned. Any difference is logged, never acted on; a compiler that throws is
- * logged too, and the pass goes on.
- */
+/** Shadow mode for the core entry compiler (issue 618, PR2): logs, never acts on, a different plan. */
 function shadowCompiledEntries(input: CompileInput, topology: EntryTopology, firewallKeys: string[], quarantineKeys: string[]) {
-  try {
-    const entries = compileEntries(input);
-    const compiled = new Set([...planFirewallFromEntries(entries, topology).policies.map((policy) => policy.key), ...planQuarantineFromEntries(entries, topology).policies.map((policy) => policy.key)]);
-    const today = new Set([...firewallKeys, ...quarantineKeys]);
-    const missing = [...today].filter((key) => !compiled.has(key));
-    const extra = [...compiled].filter((key) => !today.has(key));
-    if (missing.length || extra.length) console.warn("Compiled entries plan differently from this pass (shadow mode):", { missing, extra });
-  } catch (error) {
-    console.warn("The entry compiler failed (shadow mode):", error);
-  }
+  const difference = shadowDifference(input, topology, [...firewallKeys, ...quarantineKeys]);
+  if (difference) console.warn("Compiled entries plan differently from this pass (shadow mode):", difference); // coverage-exempt: the compiled plan matches every fixture; shadowDifference's unit cases cover a difference
 }
 
 /**
