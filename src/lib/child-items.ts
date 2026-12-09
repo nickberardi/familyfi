@@ -1,6 +1,7 @@
 import { minutesText } from "./alert-copy";
 import { lengthText, type AskLength, type GroupDay } from "./child-day";
-import { formatClock } from "./display";
+import { formatClock, formatHhmm } from "./display";
+import { isWindowActive } from "./rule-windows";
 import type { Rule } from "./rules";
 
 /*
@@ -34,20 +35,42 @@ export function childItemChoices(me: Pick<GroupDay, "filters">, ruleId: string |
   return { ruleId: filter.ruleId, ruleName: filter.name, items, closed };
 }
 
+/** A filter rule on the child's day, with its own ask: always on, or a window over now. */
+export type ChildFilterRow = ChildItemChoices & {
+  /** "All day", or "Now" while one of its windows is on. */
+  time: string;
+  /** The window's name, else the rule's. */
+  title: string;
+  /** "Always. Snapchat and Discord are off.", "4 PM until 9 PM. Roblox and TikTok are off." */
+  detail: string;
+  /** When the window ends, for "Off for School nights until 9 PM"; absent for an always-on rule. */
+  until?: string;
+};
+
 /**
- * Always-on filter rules the child can ask about one item of: the day has no Now block for them, so
- * each gets its own row ("All day") with its ask, "Always. Snapchat and Discord are off."
+ * The child's filter rules with something to ask for now, each a row on the day with its ask: an
+ * always-on rule all day, a scheduled one while a window is on. A filter rule blocks some apps and
+ * websites, never the phone's whole internet, so it is told apart from the day's internet windows.
  */
-export function childAlwaysItems(me: Pick<GroupDay, "filters">): (ChildItemChoices & { detail: string })[] {
-  return (me.filters ?? [])
-    .filter((filter) => filter.mode === "always")
-    .flatMap((filter) => {
-      const choices = childItemChoices(me, filter.ruleId);
-      return choices ? [{ ...choices, detail: `Always. ${offSentence(choices.items.map((item) => item.name))}` }] : [];
-    });
+export function childFilterRows(
+  rules: Pick<Rule, "id" | "windows">[],
+  me: Pick<GroupDay, "filters">,
+  timezone: string,
+  now: Date,
+): ChildFilterRow[] {
+  return (me.filters ?? []).flatMap((filter): ChildFilterRow[] => {
+    const choices = childItemChoices(me, filter.ruleId);
+    if (!choices) return [];
+    const off = offSentence(choices.items.map((item) => item.name));
+    if (filter.mode === "always") return [{ ...choices, time: ALL_DAY, title: filter.name, detail: `Always. ${off}` }];
+    const window = rules.find((rule) => rule.id === filter.ruleId)?.windows?.find((candidate) => isWindowActive(candidate, now, timezone));
+    if (!window) return [];
+    const until = formatHhmm(window.end);
+    return [{ ...choices, time: "Now", title: window.name || filter.name, detail: `${formatHhmm(window.start)} until ${until}. ${off}`, until }];
+  });
 }
 
-/** The always-on row's time and its ask button. */
+/** The always-on row's time and every row's ask button. */
 export const ALL_DAY = "All day";
 export const ASK_FOR_TIME = "Ask for time";
 
