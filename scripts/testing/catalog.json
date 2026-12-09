@@ -443,6 +443,12 @@
         "sync"
       ]
     },
+    "tests/unit/network-blocking-unifi.test.ts": {
+      "categories": [
+        "rules",
+        "sync"
+      ]
+    },
     "tests/unit/policy-coverage.test.ts": {
       "categories": [
         "sync"

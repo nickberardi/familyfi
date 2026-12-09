@@ -11,7 +11,7 @@ import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID, QUARANTINE_RU
 import { compileEntries, toEntry, type CompileInput, type CompiledEntry } from "@/server/entries/compile";
 import { ruleStateInput } from "@/server/entries/state";
 import { resolveTarget } from "@/server/entries/targets";
-import { contentEntriesFromEntries, planFirewallFromEntries, planQuarantineFromEntries, shadowDifference, type EntryTopology } from "@/server/entries/unifi-plan";
+import { contentEntriesFromEntries, planFirewallFromEntries, planQuarantineFromEntries, shadowDifference, type EntryTopology } from "@/server/plugins/unifi/plan-entries";
 import { subtractItemLifts, type ItemLift } from "@/server/filters/item-lifts";
 import { ruleContentEntries } from "@/server/filters/plugins/unifi/plugin";
 import { serviceReason } from "@/server/filters/translate";

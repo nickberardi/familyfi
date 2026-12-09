@@ -5,21 +5,13 @@
  * creates and updates first, removals last, so no block goes before its replacement exists.
  */
 
-import { createHash } from "node:crypto";
 import { prisma } from "../db";
+import { applyEntries, type ApplyResult, type ObjectStore } from "../plugins/apply";
 import type { HostedPlugin } from "./adapters";
-import { ownedEqual } from "./conformance/harness";
-import type { FilterEntry, Reason, Refusal } from "./plugin";
-import { normalised, translateEntries } from "./translate";
+import type { FilterEntry, Reason } from "./plugin";
+import { translateEntries } from "./translate";
 
-export type ObjectRecord = { key: string; objectId: string; fingerprint: string };
-
-/** Where FamilyFi keeps what it made in a plugin's service. */
-export type ObjectStore = {
-  all(): Promise<ObjectRecord[]>;
-  put(record: ObjectRecord): Promise<void>;
-  drop(key: string): Promise<void>;
-};
+export type { ApplyResult, ObjectRecord, ObjectStore } from "../plugins/apply";
 
 export function databaseStore(pluginId: string): ObjectStore {
   return {
@@ -37,39 +29,10 @@ export function databaseStore(pluginId: string): ObjectStore {
   };
 }
 
-export type ApplyResult = { created: number; updated: number; removed: number; refused: Refusal[] };
-
+/** A content filter plugin's pass: its entries translated against its catalog, then core apply. */
 export async function applyPluginEntries(plugin: HostedPlugin, entries: FilterEntry[], store: ObjectStore, now: Date, reason: Reason): Promise<ApplyResult> {
   const catalog = entries.length ? await plugin.catalog() : [];
-  const { policies, refused } = await plugin.plan(translateEntries(entries, plugin.capabilities, catalog, now).entries);
-  const listed = new Map((await plugin.list()).map((object) => [object.id, object]));
-  const records = new Map((await store.all()).map((record) => [record.key, record]));
-  const result: ApplyResult = { created: 0, updated: 0, removed: 0, refused };
-  for (const policy of policies) {
-    const fingerprint = createHash("sha256").update(JSON.stringify(normalised(policy.body))).digest("hex");
-    const record = records.get(policy.key);
-    const current = record && listed.get(record.objectId);
-    if (record && current) {
-      if (!ownedEqual(policy, current)) {
-        await plugin.update(record.objectId, policy);
-        result.updated += 1;
-      }
-      if (record.fingerprint !== fingerprint) await store.put({ key: policy.key, objectId: record.objectId, fingerprint });
-      continue;
-    }
-    // Not on record, or deleted in the service: made (again).
-    const created = await plugin.create(policy);
-    await store.put({ key: policy.key, objectId: created.id, fingerprint });
-    result.created += 1;
-  }
-  const planned = new Set(policies.map((policy) => policy.key));
-  for (const record of records.values()) {
-    if (planned.has(record.key)) continue;
-    if (listed.has(record.objectId)) await plugin.remove(record.objectId, reason);
-    await store.drop(record.key);
-    result.removed += 1;
-  }
-  return result;
+  return applyEntries(plugin, translateEntries(entries, plugin.capabilities, catalog, now).entries, store, reason);
 }
 
 /**
