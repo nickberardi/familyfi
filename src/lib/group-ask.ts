@@ -1,6 +1,7 @@
 import { minutesText } from "./alert-copy";
 import { formatClock } from "./display";
 import { groupHeaderActions, rulesToUnblock, type GroupRun } from "./group-actions";
+import { askedItem } from "./item-lifts";
 import { askSheetCustomOption, type CustomPause, type PauseSheetPicker } from "./pause-sheet";
 import { ASK_AHEAD_MINUTES, activeWindowsEnd, askableWindows, ruleInternetWindows, type Rule } from "./rules";
 import type { Group, GroupAsk } from "./types";
@@ -49,8 +50,11 @@ function ruleOf<R extends Pick<Rule, "id">>(ask: GroupAsk, rules: R[]): R | unde
  * What the child asked for: "to be unpaused", "for 30 minutes off Bedtime". On a shared Thing (`thing`
  * its name, or "it" on its own card): "to unblock TV".
  */
-function askedFor(ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], thing?: string): string {
+function askedFor(ask: GroupAsk, rules: Pick<Rule, "id" | "name" | "itemAsks">[], thing?: string, names: ReadonlyMap<string, string> = new Map()): string {
   const length = ask.minutes ? minutesText(ask.minutes) : null;
+  // One item of a filter rule: "for 30 minutes of Roblox".
+  const item = askedItem(ask.id, rules, names);
+  if (item) return length ? `for ${length} of ${item.name}` : `for ${item.name}`;
   if (ask.about === "pause") {
     const what = thing ? `to unblock ${thing}` : "to be unpaused";
     return length ? `${what} for ${length}` : what;
@@ -67,15 +71,15 @@ function askedFor(ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], thing?: str
  * to be unpaused", "Asked for 30 minutes off Bedtime". On a shared Thing it names the child who
  * asked: "Cassie asked to unblock it". Null with nothing waiting.
  */
-export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" | "name">[], now: Date): string | null {
+export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" | "name" | "itemAsks">[], now: Date, names?: ReadonlyMap<string, string>): string | null {
   const ask = waitingAsk(group, now);
   if (!ask) return null;
-  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, "it")}` : `Asked ${askedFor(ask, rules)}`;
+  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, "it", names)}` : `Asked ${askedFor(ask, rules, undefined, names)}`;
 }
 
 /** The answer sheet's title: "Sam asked to be unpaused"; on a shared Thing "Cassie asked to unblock TV". */
-export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: Pick<Rule, "id" | "name">[]): string {
-  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, group.name)}` : `${group.name} asked ${askedFor(ask, rules)}`;
+export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: Pick<Rule, "id" | "name" | "itemAsks">[], names?: ReadonlyMap<string, string>): string {
+  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, group.name, names)}` : `${group.name} asked ${askedFor(ask, rules, undefined, names)}`;
 }
 
 /**
@@ -141,6 +145,11 @@ export function askSheetOptions(
     return [{ label: `Allow ${minutesText(ask.minutes)}`, note: `${lifts} until ${until}`, request: asked }, choose];
   }
   const rule = ruleOf(ask, rules);
+  // One item of an always-on filter rule: what the child asked for, from now, with no window to end it.
+  if (rule && rule.mode === "always" && askedItem(ask.id, [rule], new Map())) {
+    if (!ask.minutes) return [];
+    return [{ label: `Allow ${minutesText(ask.minutes)}`, note: `until ${formatClock(new Date(now.getTime() + ask.minutes * 60_000), timezone)}`, request: { kind: "asked" } }];
+  }
   // The window on now, or the one starting within five minutes, whose time counts from its start.
   const window = rule ? askableWindows(ruleInternetWindows(rule), now, timezone, ahead) : undefined;
   const end = window?.end;
@@ -172,6 +181,13 @@ export function askSheetCustom(
   ahead: number = ASK_AHEAD_MINUTES,
 ): AskSheetOption | null {
   const rule = ruleOf(ask, rules);
+  // One item of an always-on filter rule: the parent's own time, from now.
+  if (rule && rule.mode === "always" && askedItem(ask.id, [rule], new Map())) {
+    const own = askSheetCustomOption(custom, timezone, now);
+    if (!own || (own.request.kind !== "pauseFor" && own.request.kind !== "pauseUntil")) return null;
+    const until = own.request.kind === "pauseFor" ? new Date(now.getTime() + own.request.minutes * 60_000) : new Date(own.request.until!);
+    return { label: own.label, note: `until ${formatClock(until, timezone)}`, request: { kind: "until", until: until.toISOString() } };
+  }
   const window = rule ? askableWindows(ruleInternetWindows(rule), now, timezone, ahead) : undefined;
   const end = window?.end;
   const option = !window || !end ? null : askSheetCustomOption(custom, timezone, now);

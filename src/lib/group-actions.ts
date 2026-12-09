@@ -8,7 +8,6 @@ import {
   ruleInternetWindows,
   rulePaused,
   type Rule,
-  type RuleKind,
 } from "./rules";
 import type { Actor, Group } from "./types";
 
@@ -80,7 +79,7 @@ export type GroupRuleRun = "pause" | "resume" | "extend";
 export type GroupRuleActionSpec = { label: string; run: GroupRuleRun };
 
 /** One of the group's rules blocking it now: what it is called, and when its active windows end (null: never). */
-export type BlockingRule = { ruleId: string; kind: RuleKind; name: string; until: string | null };
+export type BlockingRule = { ruleId: string; kind: Rule["kind"]; name: string; until: string | null };
 
 /** A lift the group has on its rules: until when (null: until ended), and who made it. */
 export type GroupLiftState = { until: string | null; by: Actor };

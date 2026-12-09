@@ -369,3 +369,33 @@ export function runGroupCardAction(mutate: Mutate, group: Group, tap: GroupCardR
       return undefined;
   }
 }
+
+/**
+ * Lifts one item of a filter rule for the group (`item` on its `allow`), until `until` or until
+ * blocked again; the rest of the rule stays on. `overlaps` answers a refusal that named items sharing
+ * sites with it. Resolves to the store's payload, or undefined when the write failed.
+ */
+export function liftGroupItem(
+  mutate: Mutate,
+  group: Pick<Group, "id" | "name">,
+  rule: Pick<Rule, "id">,
+  item: string,
+  name: string,
+  until: string | null,
+  timezone: string,
+  overlaps?: "lift" | "keep",
+) {
+  const when = until ? `until ${formatClock(new Date(until), timezone)}` : "until you block it again";
+  return mutate((send) => send(`/api/v1/groups/${group.id}/rules/${rule.id}/allow`, { method: "POST", body: { item, until, ...(overlaps ? { overlaps } : {}) } }), {
+    groupId: group.id,
+    feedback: { notice: `${name} allowed for ${group.name} ${when}.` },
+  });
+}
+
+/** Ends one item's lift for the group (`item` on its `disallow`): it blocks again. */
+export function endGroupItemLift(mutate: Mutate, group: Pick<Group, "id" | "name">, rule: Pick<Rule, "id">, item: string, name: string) {
+  return mutate((send) => send(`/api/v1/groups/${group.id}/rules/${rule.id}/disallow`, { method: "POST", body: { item } }), {
+    groupId: group.id,
+    feedback: { notice: `${name} is blocked again for ${group.name}.` },
+  });
+}
