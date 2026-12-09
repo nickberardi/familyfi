@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { groupDayOf, type GroupDay } from "@/lib/child-day";
 import {
-  childAlwaysItems,
+  childFilterRows,
   childItemChoices,
   childItemCountingDown,
   childItemOpenText,
@@ -39,8 +39,15 @@ describe("a child's ask for one item", () => {
     expect(childItemChoices(me([filter({ items: [{ name: "Safety", askable: false, allowed: null }] })]), "r1")).toBeUndefined();
   });
 
-  it("gives always-on filter rules their own row", () => {
-    expect(childAlwaysItems(me([filter({ ruleId: "r2", name: "Group chats", mode: "always" }), filter()])).map((row) => [row.ruleName, row.detail])).toEqual([["Group chats", "Always. Roblox is off."]]);
+  it("gives filter rules their own row: always on all day, a window while it is on", () => {
+    const rules = [{ id: "r1", windows: [{ id: "w1", name: "Evenings", days: [0, 1, 2, 3, 4, 5, 6], start: "16:00", end: "21:00" }] }];
+    const filters = [filter({ ruleId: "r2", name: "Group chats", mode: "always" }), filter()];
+    const rows = (at: string) => childFilterRows(rules, me(filters), "UTC", new Date(at)).map((row) => [row.time, row.title, row.detail, row.until]);
+    expect(rows("2026-11-16T17:00:00Z")).toEqual([
+      ["All day", "Group chats", "Always. Roblox is off.", undefined],
+      ["Now", "Evenings", "4 PM until 9 PM. Roblox is off.", "9 PM"],
+    ]);
+    expect(rows("2026-11-16T22:00:00Z")).toEqual([["All day", "Group chats", "Always. Roblox is off.", undefined]]);
   });
 
   it("words the sheet", () => {
