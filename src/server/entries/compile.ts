@@ -141,7 +141,8 @@ export function toEntry(common: Omit<CompiledEntry, "kind" | "value" | "effect">
   return { ...common, key, kind: value.kind, ...(value.value ? { value: value.value } : {}), effect: "block" } satisfies ConnectionEntry & { slot: EntrySlot };
 }
 
-function targetKey(target: Target): string {
+/** A target as one string: its kind and id. */
+export function targetKey(target: Target): string {
   if (target.kind === "group") return target.group.id;
   if (target.kind === "network") return `network:${target.networkId}`;
   if (target.kind === "device") return `device:${target.device.id}`;
@@ -153,9 +154,10 @@ export function compileEntries(input: CompileInput): CompiledEntry[] {
   const groups = new Set(input.groups.map((group) => group.id));
   const blocks = lockDnsTargets(input.lockDnsExemptions);
   const rules = subtractItemLifts([...input.rules], input.itemLifts ?? [], input.now);
+  // A group target names its devices on managed networks only; the provider still works out which are out of view.
   const groupDevices = (groupId: string) =>
     input.devices
-      .filter((device) => device.groupId === groupId && device.assignment === AssignmentState.assigned && device.mac && device.mac !== input.familyfiMac)
+      .filter((device) => device.groupId === groupId && device.assignment === AssignmentState.assigned && device.mac && device.mac !== input.familyfiMac && device.inScope !== false)
       .map((device) => ({ id: device.mac, mac: device.mac }));
   const groupTarget = (id: string): Target => ({ kind: "group", group: { id, devices: groupDevices(id), networkIds: [] } satisfies GroupRef });
   const out: CompiledEntry[] = [];
