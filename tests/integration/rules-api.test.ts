@@ -1559,7 +1559,8 @@ describe("household rules", () => {
       expect(await prisma().rule.count({ where: { name: "Evenings" } })).toBe(0);
       expect(await prisma().rule.count({ where: { name: "Grounded" } })).toBe(1);
       const protections = await prisma().rule.findUnique({ where: { id: PROTECTIONS_RULE_ID } });
-      if (protections) expect(protections.picks.every((pick) => pick === WORKAROUNDS_PICK)).toBe(true);
+      expect(protections).not.toBeNull();
+      expect(protections!.picks.every((pick) => pick === WORKAROUNDS_PICK)).toBe(true);
       // Under it nothing can filter content, so a filter rule is refused before saving.
       expect((await postRule({ name: "Evenings", kind: "filter", groupIds: [emma.id], picks: ["FAMILY"], mode: "always" })).status).toBe(422);
       process.env.FAMILYFI_MODE = "prod";
