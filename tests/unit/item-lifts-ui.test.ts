@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { askSheetChoices, askSheetCustom, askSheetTitle, groupAskLine } from "@/lib/group-ask";
-import { endGroupItemLift, liftGroupItem } from "@/lib/group-writes";
+import { answerAsk, endGroupItemLift, liftGroupItem } from "@/lib/group-writes";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
-import { applyingNote, askedItem, groupItemLifts, itemLifted, itemName, itemOverlapPrompt, itemUnblockSheet } from "@/lib/item-lifts";
+import { applyingNote, askedItem, groupFilterItems, groupItemLifts, itemLifted, itemName, itemNames, itemOverlapPrompt, itemUnblockCustom, itemUnblockSheet } from "@/lib/item-lifts";
 import type { Rule } from "@/lib/rules";
 import type { Group, GroupAsk } from "@/lib/types";
 
@@ -126,5 +126,63 @@ describe("a rule kind this build doesn't know", () => {
     expect(isRuleKind("protections")).toBe(false);
     expect(fromRule({ ...schoolNights, kind: "protections" } as Rule).kind).toBe("filter");
     expect(fromRule(schoolNights).kind).toBe("filter");
+  });
+});
+
+describe("the parent's item screens (issue 616)", () => {
+  const sent: { path: string; body?: unknown; notice?: string }[] = [];
+  const mutate = (async (run: (send: (path: string, init?: { body?: unknown }) => Promise<unknown>) => Promise<unknown>, options: MutateOptions = {}) => {
+    await run(async (path, init) => {
+      sent.push({ path, body: init?.body, notice: options.feedback?.notice });
+      return {};
+    });
+    return {};
+  }) as unknown as HouseholdStore["mutate"];
+
+  it("names an item from the slots, the filter's catalog and the gateway's names", () => {
+    const all = itemNames(new Map([["app:5", "Roblox"], ["category:9", "Shopping"]]), [{ key: "GAMBLING", area: "parental", name: "Gambling" }]);
+    expect([itemName("slot:video", all), itemName("GAMBLING", all), itemName("app:5", all), itemName("dpi:9", all)]).toEqual(["Video", "Gambling", "Roblox", "Shopping"]);
+    expect(itemName("GAMBLING", itemNames(new Map(), null))).toBe("GAMBLING");
+  });
+
+  it("lists what each filter rule blocks for the group, leaving out lifted items", () => {
+    expect(groupFilterItems(sam, [schoolNights], names, NOW)).toEqual([
+      { ruleId: "r1", ruleName: "School nights", items: [
+        { ruleId: "r1", item: "GAMBLING", name: "Gambling" },
+        { ruleId: "r1", item: "ADVERTISEMENT", name: "ADVERTISEMENT" },
+      ] },
+    ]);
+    expect(groupFilterItems(sam, [{ ...schoolNights, enabled: false } as Rule], names, NOW)).toEqual([]);
+    expect(groupFilterItems({ id: "g9" }, [schoolNights], names, NOW)).toEqual([]);
+  });
+
+  it("keeps v1 rules as they were: no item rows, lifted whole", () => {
+    const v1 = [
+      { ...schoolNights, id: "c1", kind: "category", picks: undefined, sitesDeny: undefined, targetIds: [4] },
+      { ...schoolNights, id: "a1", kind: "app", picks: undefined, sitesDeny: undefined, targetIds: [5] },
+      { ...schoolNights, id: "d1", kind: "domain", picks: undefined, sitesDeny: undefined, domains: ["example.com"] },
+    ] as unknown as Rule[];
+    expect(groupFilterItems(sam, v1, names, NOW)).toEqual([]);
+  });
+
+  it("turns For… and Until… into an end from the tap", () => {
+    expect(itemUnblockCustom({ kind: "for", minutes: 45 }, TZ, NOW)).toMatchObject({ note: "blocks again at 5:15 PM", until: "2026-11-16T22:15:00.000Z" });
+    expect(itemUnblockCustom({ kind: "until", clock: "18:00" }, TZ, NOW)).toMatchObject({ note: "blocks again at 6:00 PM" });
+    expect(itemUnblockCustom({ kind: "until", clock: "99:99" }, TZ, NOW)).toBeNull();
+  });
+
+  it("answers an ask for one item yes with the overlap choice, naming the item", async () => {
+    sent.length = 0;
+    const ask: GroupAsk = { id: "a1", about: "rule", ruleId: "r1", minutes: 30, state: "waiting", at: "2026-11-16T21:24:00Z", expiresAt: "2026-11-16T22:24:00Z" };
+    const group = { ...sam, ask } as Group;
+    const option = { label: "Allow 30 minutes", note: "until 5:00 PM", request: { kind: "asked" as const } };
+    await answerAsk(mutate, group, ask, option, "School nights", NOW, undefined, TZ, { name: "Roblox", overlaps: "keep" });
+    await answerAsk(mutate, group, ask, option, "School nights", NOW, undefined, TZ, { name: "Roblox" });
+    await answerAsk(mutate, group, ask, option, "School nights", NOW, undefined, TZ);
+    expect(sent).toEqual([
+      { path: "/api/v1/groups/g1/rules/r1/allow", body: { askId: "a1", overlaps: "keep" }, notice: "Roblox allowed for Sam until 5:00 PM." },
+      { path: "/api/v1/groups/g1/rules/r1/allow", body: { askId: "a1" }, notice: "Roblox allowed for Sam until 5:00 PM." },
+      { path: "/api/v1/groups/g1/rules/r1/allow", body: { askId: "a1" }, notice: "School nights is off for Sam until 5:00 PM." },
+    ]);
   });
 });

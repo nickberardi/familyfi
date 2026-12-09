@@ -3,7 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { GroupSheetTarget } from "@/lib/group-pause-sheet";
-import { runGroupCardAction } from "@/lib/group-writes";
+import { endGroupItemLift, runGroupCardAction } from "@/lib/group-writes";
+import { request } from "@/lib/api";
+import { groupFilterItems, groupItemLifts, itemName } from "@/lib/item-lifts";
+import { GroupFilterItems, GroupItemLiftRows } from "@/ui/GroupItemLifts";
+import { useItemCatalog } from "@/ui/use-item-names";
 import { appSheet, cardMarks, categorySheet, categorySlotStates } from "@/lib/category-marks";
 import { internetWindowsForGroup, type Rule } from "@/lib/rules";
 import type { UpstreamCategoryRow } from "@/lib/upstream";
@@ -52,8 +56,10 @@ export function GroupCard({
   const now = new Date();
   const windows = internetWindowsForGroup(rules, group.id, now);
 
+  const { names } = useItemCatalog(request, catalogNames);
+  const lifts = groupItemLifts(group, rules, names, timezone, now, "UniFi Network");
   const marks = cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone), { open, more });
-  const header = groupCardControls(group, rules, timezone, now, (tap) => runGroupCardAction(store.mutate, group, tap, onSheet), !busy);
+  const header = groupCardControls(group, rules, timezone, now, (tap) => runGroupCardAction(store.mutate, group, tap, onSheet), !busy, names);
 
   return (
     <GroupCardFrame
@@ -67,6 +73,7 @@ export function GroupCard({
       action={header.action}
       ask={header.ask}
       menu={header.menu}
+      testID={group.id}
     >
 
       {open ? (
@@ -77,11 +84,27 @@ export function GroupCard({
             timezone={timezone}
             now={now}
             variant="card"
+            lifts={
+              lifts.length ? (
+                <GroupItemLiftRows
+                  groupId={group.id}
+                  lifts={lifts}
+                  enabled={!busy}
+                  onEnd={(lift) => void endGroupItemLift(store.mutate, group, { id: lift.ruleId }, lift.item, itemName(lift.item, names))}
+                />
+              ) : null
+            }
             footer={
               <Link href={href} className="self-end text-[14px] font-semibold text-[var(--ff-accent)]" data-testid={`schedule-details-${group.id}`}>
                 {GROUP_SCHEDULE_COPY.details}
               </Link>
             }
+          />
+          <GroupFilterItems
+            groupId={group.id}
+            rules={groupFilterItems(group, rules, names, now)}
+            enabled={!busy}
+            onUnblock={(item) => onSheet({ kind: "item", ruleId: item.ruleId, item: item.item })}
           />
         </div>
       ) : null}

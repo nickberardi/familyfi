@@ -1072,6 +1072,12 @@
         "rules"
       ]
     },
+    "tests/browser/item-sheets.spec.ts": {
+      "categories": [
+        "groups",
+        "rules"
+      ]
+    },
     "tests/browser/asks.spec.ts": {
       "categories": [
         "groups",
