@@ -70,7 +70,7 @@ pass. Keep these distinctions when naming features and choosing data owners.
 | Code or naming | [Implementation and review](docs/development.md#implementation-and-review), [naming](docs/development.md#naming) when adding or renaming symbols, relevant tests |
 | Enforcement, schedules or server boundaries | [Architecture](docs/architecture.md) |
 | DNS categories, resolvers or category marks | [DNS categories](docs/dns-categories.md) |
-| A group's badge, status line, Block/Unblock button, dropdown, or any Block switch (Control Center, Quick Settings, Siri, Home Assistant) | [Group states](docs/group-states.md), the key rule set for what a group card says and does |
+| How a group behaves (pause, break, unblock, rule lifts, allowances, rule pauses, asks), or a group's badge, status line, Block/Unblock button, dropdown, ask strip or any Block switch (Control Center, Quick Settings, Siri, Home Assistant) | [Group states](docs/group-states.md): how groups behave (pause, unblock, lifts, asks) and what the card shows |
 | Words a household reads: UI copy, the wiki, README, release notes | [Voice and tone](docs/voice.md), and [design.md](docs/design.md#copy) for screens |
 | UI | [Design system](docs/design.md), existing `src/ui` and `src/components/ui` primitives, local `designs/` references when present |
 | HTTP contract or authentication | [API](docs/api.md), `openapi/familyfi.v1.yaml`, authorization matrix in `tests/integration/authorization-matrix.test.ts` |
