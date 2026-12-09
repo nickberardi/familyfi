@@ -144,7 +144,7 @@ export async function openPlugin(household: PluginColumns, deps: OpenDeps): Prom
     return adapt(new MockContentFilterPlugin({ gateway, siteId: deps.siteId, timezone: deps.timezone }).v2());
   }
   if (active.id === NEXTDNS_PLUGIN_ID) {
-    // Its DNS endpoint for a network whose profile this pass didn't write comes from FamilyFi's record.
+    // Profiles this run didn't write (for its DNS endpoints, what it sees, and leaving) come from FamilyFi's record.
     const recorded = async () => (await import("./apply")).databaseStore(NEXTDNS_PLUGIN_ID).all();
     return adapt(new NextDnsContentFilterPlugin({ api: nextDnsApi(household), recorded }).v2());
   }
@@ -153,9 +153,9 @@ export async function openPlugin(household: PluginColumns, deps: OpenDeps): Prom
 
 let simulatedNextDns: NextDnsSimulator | null = null;
 
-/** The household's NextDNS account; in `dev` and `test` a simulated one, so nothing reaches the real service. */
+/** The household's NextDNS account; outside `prod` (dev, test and the public demo) a simulated one, so nothing reaches the real service. */
 function nextDnsApi(household: PluginColumns): NextDnsApi {
-  if (mockProvidersEnabled()) return (simulatedNextDns ??= new NextDnsSimulator());
+  if (familyfiMode() !== "prod") return (simulatedNextDns ??= new NextDnsSimulator());
   const apiKey = pluginSecrets(household).apiKey;
   if (!apiKey) throw new Error("NextDNS needs its API key in Settings › Gateway.");
   return fetchNextDnsApi(apiKey);
