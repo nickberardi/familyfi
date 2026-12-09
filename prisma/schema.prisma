@@ -758,6 +758,9 @@ model Rule {
   sitesDeny        String[]     @default([])
   /// A filter rule's websites to always allow, inside this rule only; empty on every other rule.
   sitesAllow       String[]     @default([])
+  /// A filter rule's items a child may ask for (its picks, or `site:<domain>` for a website it
+  /// blocks). Adult content and Security items start off. Empty on every other rule.
+  askable          String[]     @default([])
   /// The built-in `countries` rule's ISO 3166-1 alpha-2 codes; empty on every other rule.
   countries        String[]     @default([])
   /// The built-in `dns` rule also turns off iCloud Private Relay (experimental); false on every other rule.
@@ -802,9 +805,28 @@ model RuleGroup {
   pauseKind         RuleLiftKind @default(pause)
   pausedByAccountId String?
   pausedByName      String?
+  itemLifts         RuleItemLift[]
 
   @@id([ruleId, groupId])
   @@index([groupId])
+}
+
+/// One item of a filter rule lifted for one group until `until`, or until ended: FamilyFi takes it out
+/// of that group's entry before planning, and the rest of the rule stays on. Filter rules only.
+model RuleItemLift {
+  ruleId      String
+  groupId     String
+  link        RuleGroup    @relation(fields: [ruleId, groupId], references: [ruleId, groupId], onDelete: Cascade)
+  /// A pick, or `site:<domain>` for a website the rule blocks.
+  itemKey     String
+  until       DateTime?    @db.Timestamptz(3)
+  kind        RuleLiftKind @default(allow)
+  byAccountId String?
+  byName      String?
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@id([ruleId, groupId, itemKey])
+  @@index([until])
 }
 
 /// One recurring window of a scheduled rule. Each window is its own UniFi policy.
@@ -946,6 +968,8 @@ model Ask {
   about               String
   /// The rule asked about, for `about` rule. No foreign key: a deleted rule leaves the ask as it was.
   ruleId              String?
+  /// One item of a filter rule asked for (`RuleItemLift.itemKey`); null for a whole-rule ask.
+  itemKey             String?
   minutes             Int?
   state               AskState      @default(waiting)
   createdAt           DateTime      @default(now()) @db.Timestamptz(3)

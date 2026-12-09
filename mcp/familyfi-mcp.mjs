@@ -141,7 +141,7 @@ function delay(ms) {
  * renews, so Pair Agent names the version each agent runs (`tests/unit/version.test.ts` keeps it equal
  * to the release's).
  */
-export const MCP_VERSION = "2.3.4";
+export const MCP_VERSION = "2.4.0";
 
 /**
  * The signed-in connection to one household, kept in a state file. Several copies of this server

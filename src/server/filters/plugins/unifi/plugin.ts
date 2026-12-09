@@ -328,7 +328,7 @@ export function databaseOwnership(scope: { connectionIdentity: string; siteId: s
   };
 }
 
-const CAPABILITIES: Omit<Capabilities, "hosts"> = {
+export const UNIFI_CAPABILITIES: Omit<Capabilities, "hosts"> = {
   identity: "device",
   scope: { group: true, network: true },
   policy: { schedule: true, state: true },
@@ -368,7 +368,7 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
   private view: ReturnType<UnifiFilterPlugin["dnsView"]> | null = null;
 
   constructor(readonly options: UnifiPluginOptions) {
-    this.capabilities = { ...CAPABILITIES, hosts: [...options.hosts] };
+    this.capabilities = { ...UNIFI_CAPABILITIES, hosts: [...options.hosts] };
   }
 
   plan(entries: FilterEntry[]): UnifiPlan {
@@ -390,15 +390,16 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
   private planFirewall(entries: UnifiRuleEntry[]) {
     if (!entries.length) return { policies: [], retainRuleIds: new Set<string>(), orphanRuleIds: new Set<string>() };
     if (!this.options.topology) throw new Error("The UniFi plugin needs the household's topology to plan its rules.");
-    const byRule = new Map<string, UnifiRuleEntry[]>();
-    for (const entry of entries) byRule.set(entry.ruleId, [...(byRule.get(entry.ruleId) ?? []), entry]);
+    // By the rule each entry carries: one rule may come as several, a group's own with fewer items.
+    const byRule = new Map<PlanRule, UnifiRuleEntry[]>();
+    for (const entry of entries) byRule.set(entry.firewall.rule, [...(byRule.get(entry.firewall.rule) ?? []), entry]);
     const rules = [...byRule.values()].map((list) => ({
       ...list[0]!.firewall.rule,
       groupIds: list.flatMap((entry) => (entry.group.id === NETWORK_GROUP_KEY ? [] : [entry.group.id])),
     }));
     const planned = planRulePolicies({ ...this.options.topology, rules });
     const policies = planned.policies.map((policy): UnifiPlannedPolicy => {
-      const holders = byRule.get(policy.ruleId)!.filter((entry) => entry.group.id === policy.groupKey);
+      const holders = entries.filter((entry) => entry.ruleId === policy.ruleId && entry.group.id === policy.groupKey);
       const body = rulePolicyWrite(policy) as unknown as Record<string, unknown>;
       return {
         key: policy.key,
@@ -407,7 +408,7 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
         name: policy.name,
         body,
         owned: Object.keys(body),
-        reason: holders[0]?.reason ?? byRule.get(policy.ruleId)![0]!.reason,
+        reason: holders[0]?.reason ?? entries.find((entry) => entry.ruleId === policy.ruleId)!.reason,
         record: { ruleId: policy.ruleId, windowKey: policy.windowKey, zoneId: policy.zoneId, groupKey: policy.groupKey, objectKind: PolicyObjectKind.firewall },
         firewall: policy,
       };
