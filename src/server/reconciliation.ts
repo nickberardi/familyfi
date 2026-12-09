@@ -11,6 +11,7 @@ import { env, unifiMockEnabled } from "./env";
 import { normalizeMac } from "./mac";
 import { macRegistrants } from "./mac-vendor";
 import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
+import { contentFilteringSettings } from "./plugins/settings";
 import { expireDeleteConfirmations, withPolicyOwnership } from "./unifi/policy-ownership";
 import { carriesWrite, reclaims, settleLostCreates } from "./unifi/lost-creates";
 import { gatewayDrift } from "./unifi/drift";
@@ -590,7 +591,7 @@ async function tick(owner: string): Promise<boolean> {
       timezone: household.timezone,
       ownership: databaseOwnership({ connectionIdentity: identity, siteId }),
       hosts: gatewayHosts(household),
-      tier: household.contentFilterTier,
+      tier: (await contentFilteringSettings(household.id)).contentFilterTier,
       topology: {
         destinationZoneId: external.id,
         zoneNames: Object.fromEntries(zones.map((zone) => [zone.id, zone.name])),
@@ -1265,7 +1266,7 @@ async function contentOnRecord(identity: string, siteId: string): Promise<boolea
 /** A plugin that only reports the service's status after a failed pass; null when no client can be made. */
 async function outagePlugin(household: Household, siteId: string): Promise<UnifiFilterPlugin | null> {
   try {
-    return new UnifiFilterPlugin({ client: await await syncClient(household), siteId, timezone: household.timezone, ownership: memoryOwnership(), hosts: gatewayHosts(household), tier: household.contentFilterTier });
+    return new UnifiFilterPlugin({ client: await syncClient(household), siteId, timezone: household.timezone, ownership: memoryOwnership(), hosts: gatewayHosts(household), tier: (await contentFilteringSettings(household.id)).contentFilterTier });
   } catch {
     return null;
   }
