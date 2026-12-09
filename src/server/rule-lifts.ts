@@ -28,7 +28,7 @@ import {
   saveRule,
   setQuarantineEnforced,
   validateRule,
-} from "./rules";
+ assertEnforceable } from "./rules";
 import { clientForHousehold, connectionIdentity } from "./unifi/connection";
 import { GATEWAY_CONCURRENCY } from "./unifi/networks";
 import { currentHouseholdId } from "./household-context";
@@ -248,7 +248,7 @@ export async function switchRule(session: SwitchSession, id: string, enabled: bo
         ? await turnOnProtections(existing)
         : builtIn === "dns" || builtIn === "countries"
         ? await saveBuiltInRule(builtIn, { enabled: true })
-        : await prisma().rule.update({ where: { id }, data: { enabled: true }, include: ruleInclude });
+        : await assertEnforceable(existing).then(() => prisma().rule.update({ where: { id }, data: { enabled: true }, include: ruleInclude }));
   } else {
     if (builtInRule(existing) === "protections") throw builtInError("protections");
     rule = await prisma().rule.update({ where: { id }, data: { enabled: false, ...CLEARED }, include: ruleInclude });

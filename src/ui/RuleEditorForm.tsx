@@ -124,7 +124,7 @@ export function RuleEditorForm({
         </Alert>
       ) : null}
       {refusals.length ? (
-        <Alert tone="danger" role="status" title={COPY.unenforceable} testID="rule-unenforceable">
+        <Alert tone="warning" role="status" title={COPY.unenforceable} testID="rule-unenforceable">
           {refusals.map((refusal) => refusal.text).join(" ")}
         </Alert>
       ) : null}
