@@ -915,48 +915,51 @@ test("Rules: quarantine is a built-in rule that pauses from its card and resumes
   }
 });
 
-test("Rules: Lock DNS is a built-in rule whose page changes only what it applies to", { tag: "@desktop" }, async ({ page }) => {
+test("Rules: Household protections is a built-in rule, always on, whose page changes its picks and what it applies to", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   const { groups } = (await (await page.request.get("/api/v1/groups")).json()) as { groups: { id: string; name: string }[] };
   const nick = groups.find((group) => group.name === "Nick");
   expect(nick, "The mock seed must include Nick").toBeTruthy();
-  const { rule: seeded } = (await (await page.request.get("/api/v1/rules/dns")).json()) as { rule: { groupIds: string[] } };
+  const { rule: seeded } = (await (await page.request.get("/api/v1/rules/protections")).json()) as { rule: { groupIds: string[]; picks: string[] } };
   const { unifi } = (await (await page.request.get("/api/v1/settings/unifi")).json()) as { unifi: { networks: { id: string; name: string }[] } };
   const network = unifi.networks[0];
   expect(network, "The mock gateway must have a network").toBeTruthy();
   try {
     await page.goto("/rules");
-    const card = page.getByTestId("rule-card-dns");
-    await expect(card.getByText("Other DNS servers · everything else stays on")).toBeVisible();
-    // The mock household has it on for the teens and the child.
-    await expect(card.getByRole("switch", { name: "Lock DNS" })).toBeChecked();
-    await card.getByRole("link", { name: /^Lock DNS/ }).click();
-    await expect(page).toHaveURL(/\/rules\/dns$/);
+    // Lock DNS is gone from the list: Block workarounds is one of Household protections' picks.
+    await expect(page.getByTestId("rule-card-dns")).toHaveCount(0);
+    const card = page.getByTestId("rule-card-protections");
+    await expect(card.getByText("Safe Search, Block ads, Malware, Phishing and Block workarounds")).toBeVisible();
+    // Always on: it has no switch.
+    await expect(card.getByRole("switch")).toHaveCount(0);
+    await card.getByRole("link", { name: /^Household protections/ }).click();
+    await expect(page).toHaveURL(/\/rules\/protections$/);
 
-    await expect(page.getByRole("heading", { name: "What it blocks" })).toBeVisible();
-    await expect(page.getByTestId("lock-dns-caution")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Protections", exact: true })).toBeVisible();
+    await expect(page.getByTestId("protections-caution")).toBeVisible();
     await expect(page.getByText("Unsaved changes")).toHaveCount(0);
-    await page.getByTestId(`lock-dns-group-${nick!.id}`).click();
+    await page.getByTestId(`protections-group-${nick!.id}`).click();
     await expect(page.getByText("Unsaved changes")).toBeVisible();
     await expect(page.getByText("Applies to changed").first()).toBeVisible();
     await page.getByRole("button", { name: "Save" }).first().click();
     await expect(page).toHaveURL(/\/rules$/);
-    const { rule } = (await (await page.request.get("/api/v1/rules/dns")).json()) as { rule: { groupIds: string[] } };
+    const { rule } = (await (await page.request.get("/api/v1/rules/protections")).json()) as { rule: { groupIds: string[]; picks: string[] } };
     expect(rule.groupIds).toContain(nick!.id);
+    expect([...rule.picks].sort()).toEqual([...seeded.picks].sort());
 
     // Whole networks, as for any rule.
-    await page.goto("/rules/dns");
+    await page.goto("/rules/protections");
     await page.getByText("Whole networks", { exact: true }).click();
     await page.getByRole("button", { name: "Save" }).first().click();
-    await expect(page.getByTestId("lock-dns-error")).toHaveText("Pick at least one network.");
-    await page.getByTestId(`lock-dns-network-${network!.id}`).click();
+    await expect(page.getByTestId("protections-error")).toHaveText("Pick at least one network.");
+    await page.getByTestId(`protections-network-${network!.id}`).click();
     await page.getByRole("button", { name: "Save" }).first().click();
     await expect(page).toHaveURL(/\/rules$/);
-    await expect(page.getByTestId("rule-card-dns").getByText(network!.name, { exact: true })).toBeVisible();
-    const { rule: onNetworks } = (await (await page.request.get("/api/v1/rules/dns")).json()) as { rule: { scope: string; networkIds: string[] } };
+    await expect(page.getByTestId("rule-card-protections").getByText(network!.name, { exact: true })).toBeVisible();
+    const { rule: onNetworks } = (await (await page.request.get("/api/v1/rules/protections")).json()) as { rule: { scope: string; networkIds: string[] } };
     expect(onNetworks).toMatchObject({ scope: "network", networkIds: [network!.id] });
   } finally {
-    await page.request.patch("/api/v1/rules/dns", { headers: await csrfHeaders(page), data: { scope: "group", groupIds: seeded.groupIds } });
+    await page.request.patch("/api/v1/rules/protections", { headers: await csrfHeaders(page), data: { scope: "group", groupIds: seeded.groupIds } });
   }
 });
 
@@ -965,7 +968,7 @@ test("Rules: the built-in rule pages go back where they were opened from and pre
   const { groups } = (await (await page.request.get("/api/v1/groups")).json()) as { groups: { id: string; name: string }[] };
   const nick = groups.find((group) => group.name === "Nick");
   expect(nick, "The mock seed must include Nick").toBeTruthy();
-  for (const id of ["dns", "countries"]) {
+  for (const id of ["protections", "countries"]) {
     await page.goto(`/rules/${id}?group=${nick!.id}`);
     const back = page.getByRole("link", { name: "Rules for Nick" });
     await expect(back).toHaveAttribute("href", `/rules?group=${nick!.id}`);
