@@ -42,6 +42,9 @@ export const COUNTRIES_RULE_ID = "countries";
 /** A rule FamilyFi provides: which one, or null on the household's own. */
 export type BuiltInRule = "quarantine" | "dns" | "countries";
 
+/** One item of a filter rule lifted for one group (`item` is a pick, or `site:<domain>`). */
+export type RuleItemLift = { groupId: string; item: string; until: string | null; by: { accountId: string | null; name: string } | null };
+
 export type Rule = {
   id: string;
   name: string;
@@ -64,6 +67,15 @@ export type Rule = {
   sitesDeny?: string[];
   /** A filter rule's websites to always allow, inside this rule only; only on filter rules. */
   sitesAllow?: string[];
+  /** A filter rule's items a child may ask for; only on filter rules. */
+  askable?: string[];
+  /**
+   * A filter rule's items as a child's phone reads them (FamilyFi Me): the askable ones by key and
+   * name, the others under a neutral name with no key. Only on filter rules, only to FamilyFi Me.
+   */
+  items?: { item?: string; name: string; askable: boolean }[];
+  /** A filter rule's items lifted for one group, still in force; only on filter rules. */
+  itemLifts?: RuleItemLift[];
   /** The Block countries rule's ISO 3166-1 alpha-2 codes; only on that rule. */
   countries?: string[];
   /** The Lock DNS rule also turns off iCloud Private Relay (experimental); only on that rule. */

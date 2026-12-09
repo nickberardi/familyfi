@@ -46,6 +46,11 @@ export type PlanRule = {
   liftedGroupIds: string[];
   mode: RuleMode;
   windows: PlanRuleWindow[];
+  /**
+   * A filter rule's items as saved, when some were taken out for one group (`subtractItemLifts`):
+   * its parts keep the keys they have with every item, so the group's other objects stay as they are.
+   */
+  savedItems?: { picks: string[]; sitesDeny: string[] };
 };
 
 export type PlanRuleGroup = {
@@ -107,12 +112,18 @@ type FirewallRule = PlanRule & { kind: Exclude<RuleKind, "filter"> };
 export function firewallParts(rule: PlanRule): { rule: FirewallRule; part: string }[] {
   if (rule.kind !== "filter") return [{ rule: rule as FirewallRule, part: "" }];
   const parts = ruleParts(rule);
+  const saved = rule.savedItems ? ruleParts({ kind: "filter", picks: rule.savedItems.picks, sitesDeny: rule.savedItems.sitesDeny }) : parts;
+  const first = [
+    { kind: "category" as const, present: saved.categoryIds.length > 0 },
+    { kind: "app" as const, present: saved.appIds.length > 0 },
+    { kind: "domain" as const, present: saved.domains.length > 0 },
+  ].find((item) => item.present)?.kind;
   const kinds = [
     { kind: "category" as const, targetIds: parts.categoryIds, domains: [] as string[] },
     { kind: "app" as const, targetIds: parts.appIds, domains: [] as string[] },
     { kind: "domain" as const, targetIds: [] as number[], domains: parts.domains },
   ].filter((item) => item.targetIds.length > 0 || item.domains.length > 0);
-  return kinds.map((item, index) => ({ rule: { ...rule, ...item }, part: index === 0 ? "" : FILTER_PART_SUFFIX[item.kind] }));
+  return kinds.map((item) => ({ rule: { ...rule, ...item }, part: item.kind === first ? "" : FILTER_PART_SUFFIX[item.kind] }));
 }
 
 /** A category rule's websites policy sits beside its category policy, keyed by the window with this. */

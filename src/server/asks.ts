@@ -1,4 +1,5 @@
-import { AskState, GroupKind, RuleMode, type Ask } from "@prisma/client";
+import { AskState, GroupKind, RuleKind, RuleMode, type Ask } from "@prisma/client";
+import { liftableItems } from "@/lib/filter-rules";
 import { isGroupDevice } from "@/lib/client-type";
 import { z } from "zod";
 import { ASK_MINUTES } from "@/lib/child-day";
@@ -31,7 +32,13 @@ export const AskBody = z.discriminatedUnion("about", [
   // How long the child asks to be unblocked for, optional: a parent's yes may still end the block outright.
   z.object({ about: z.literal("pause"), minutes: z.number().int().min(ASK_MINUTES.min).max(ASK_MINUTES.max).optional() }).strict(),
   z
-    .object({ about: z.literal("rule"), ruleId: z.string().min(1), minutes: z.number().int().min(ASK_MINUTES.min).max(ASK_MINUTES.max) })
+    .object({
+      about: z.literal("rule"),
+      ruleId: z.string().min(1),
+      minutes: z.number().int().min(ASK_MINUTES.min).max(ASK_MINUTES.max),
+      // One item of a filter rule (FamilyFi Me 2.4 on): a pick, or `site:<domain>`. Left out, the whole rule.
+      item: z.string().min(1).max(300).optional(),
+    })
     .strict(),
 ]);
 
@@ -91,6 +98,7 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
   const thing = groupId !== fromGroupId || tv ? group.name : null;
   const household = await loadHousehold();
   const now = new Date();
+  const notBlocked = () => new ApiError(409, "not_blocked", thing ? `That rule isn't blocking ${thing} right now.` : "That rule isn't blocking you right now.");
 
   // What blocks the child now, and when it ends on its own; null: it has no end.
   let blockEnd: Date | null;
@@ -106,17 +114,26 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
     const link = group.rules.find((item) => item.ruleId === input.ruleId && item.rule.systemGroupId === null && !builtInRule(item.rule));
     if (!link) throw new ApiError(404, "not_found", thing ? `That rule doesn't cover ${thing}.` : "That rule isn't one of yours.");
     const { rule } = link;
-    if (rule.mode === RuleMode.always) throw new ApiError(409, "always_on", "You can't ask for more time on this one.");
     // A window on now, or one starting within the heads-up's five minutes (familyfi issue 457).
-    const window = askableWindows(ruleInternetWindows(rule), now, household.timezone, household.askAheadMinutes);
-    if (!rule.enabled || lifted(rule, now) || lifted(link, now) || !window?.end) {
-      throw new ApiError(409, "not_blocked", thing ? `That rule isn't blocking ${thing} right now.` : "That rule isn't blocking you right now.");
+    const window = rule.mode === RuleMode.always ? null : askableWindows(ruleInternetWindows(rule), now, household.timezone, household.askAheadMinutes);
+    if (input.item !== undefined) {
+      // One item: of a filter rule, one the parent lets the child ask for, and not lifted already.
+      // An always-on rule may be asked about too; its block has no end of its own.
+      if (rule.kind !== RuleKind.filter || !liftableItems(rule).includes(input.item)) throw new ApiError(404, "not_found", "That isn't something this rule blocks.");
+      if (!rule.askable.includes(input.item)) throw new ApiError(403, "not_askable", "You can't ask for this one. It's always on.");
+      const itemLifted = await prisma().ruleItemLift.findFirst({ where: { ruleId: rule.id, groupId, itemKey: input.item, OR: [{ until: null }, { until: { gt: now } }] } });
+      if (itemLifted || (rule.mode !== RuleMode.always && !window?.end)) throw notBlocked();
+    } else if (rule.mode === RuleMode.always) {
+      throw new ApiError(409, "always_on", "You can't ask for more time on this one.");
+    } else if (!window?.end) {
+      throw notBlocked();
     }
-    blockEnd = window.end;
-    ruleName = rule.name;
+    if (!rule.enabled || lifted(rule, now) || lifted(link, now)) throw notBlocked();
+    blockEnd = window?.end ?? null;
     // Only a window still to start: once one is on, a yes counts from the answer (`askableWindows`
     // says `now`), so the alert has no start to give.
-    if (window.from > now) windowFrom = window.from;
+    if (window && window.from > now) windowFrom = window.from;
+    ruleName = rule.name;
   }
   const timeout = new Date(now.getTime() + household.askTimeoutMinutes * 60_000);
   const endsWithBlock = blockEnd !== null && blockEnd <= timeout;
@@ -141,6 +158,7 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
         deviceId: session.deviceId,
         about: input.about,
         ruleId: input.about === "rule" ? input.ruleId : null,
+        itemKey: input.about === "rule" ? (input.item ?? null) : null,
         minutes: input.minutes ?? null,
         createdAt: now,
         expiresAt: endsWithBlock ? blockEnd! : timeout,
@@ -175,14 +193,23 @@ export async function declineAsk(session: SignedInSession, groupId: string, askI
       askAgainAt: new Date(now.getTime() + household.askWaitMinutes * 60_000),
     },
   });
-  if (!closed.count) throw askClosed();
+  if (!closed.count) throw await askClosed(askId);
   await tellAnsweredAsks();
   const fresh = await prisma().group.findUniqueOrThrow({ where: { id: groupId }, include: groupInclude });
   return { group: publicGroup(fresh, household.timezone, now) };
 }
 
-function askClosed() {
-  return new ApiError(409, "ask_closed", "This ask has already been answered or has closed.");
+/**
+ * A second answer to an ask: 409 `ask_closed`, carrying the first answer and who gave it, so the
+ * second parent sees it. The first answer stands, taken with a conditional update.
+ */
+async function askClosed(askId: string) {
+  const ask = await prisma().ask.findUnique({ where: { id: askId } });
+  const recovery = ask?.answeredByAccountId ? await recoveryAccountIds() : new Set<string>();
+  const by = ask?.answeredByName && !(ask.answeredByAccountId && recovery.has(ask.answeredByAccountId)) ? { name: ask.answeredByName } : null;
+  const answered = ask && (ask.state === AskState.yes || ask.state === AskState.no);
+  const message = answered ? `${by?.name ?? "Someone"} already answered ${ask.state === AskState.yes ? "yes" : "no"}.` : "This ask has already been answered or has closed.";
+  return new ApiError(409, "ask_closed", message, ask ? { answer: { state: ask.state, by, at: ask.answeredAt?.toISOString() ?? null } } : undefined);
 }
 
 /**
@@ -203,7 +230,7 @@ export async function claimAsk(session: Parameters<typeof sessionActor>[0], askI
     // Told only once the write that gives the yes succeeds (`tellAnsweredAsks` with its id).
     data: { state: AskState.yes, answeredAt: now, answeredByAccountId: by.accountId, answeredByName: by.name, answerToldAt: now },
   });
-  if (!claimed.count) throw askClosed();
+  if (!claimed.count) throw await askClosed(askId);
   return ask;
 }
 

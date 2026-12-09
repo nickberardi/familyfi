@@ -201,3 +201,30 @@ export function sharedProfileWarning(plugin: GroupSeparation, covered: readonly 
     ? `Your filter can’t treat ${who} separately. ${others.join(", ")} share the same settings, so this rule applies to them too.`
     : `Your filter can’t treat ${who} separately, so time off can’t be given to one child alone.`;
 }
+
+/** A website a filter rule blocks, as one item a parent lifts or a child asks for. */
+export function siteItem(domain: string): string {
+  return `site:${domain}`;
+}
+
+/** The items of a filter rule a parent may lift one at a time: each pick, and each website it blocks. */
+export function liftableItems(rule: { picks: readonly string[]; sitesDeny: readonly string[] }): string[] {
+  return [...rule.picks, ...rule.sitesDeny.map(siteItem)];
+}
+
+/**
+ * Whether a child may ask for an item until a parent says otherwise: never adult content or a
+ * Security item. An item the catalog doesn't name (an app, a website) may be asked for.
+ */
+export function askableByDefault(itemKey: string, catalog: readonly FilterCatalogItem[] | null): boolean {
+  if (catalog === null) return false;
+  const item = catalog.find((entry) => entry.key === itemKey);
+  return !item || (!item.sensitive && item.area !== "security");
+}
+
+/** The neutral name a child sees for an item they can't ask for. */
+export function neutralItemName(item: Pick<FilterCatalogItem, "sensitive" | "area"> | undefined): string {
+  if (item?.sensitive) return "Adult content";
+  if (item?.area === "security") return "Safety";
+  return "Always on";
+}

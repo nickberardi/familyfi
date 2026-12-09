@@ -360,6 +360,11 @@ export type GroupDay = {
   windows: { ruleId: string; ruleName: string; name: string; days: number[]; start: string; end: string; allowed: { by: string | null; until: string } | null }[];
   /** `button`: a Thing's Block button rule (Video on TV), which the child asks to unblock. */
   alwaysOn: { ruleId: string; name: string; kind: RuleKind; allowed: { by: string | null; until: string } | null; button?: true }[];
+  /**
+   * Every filter rule that covers the group, always-on included, with its items as the child reads
+   * them (`Rule.items`): `allowed` while a parent lifted that item for the group until a time.
+   */
+  filters?: { ruleId: string; name: string; mode: "always" | "scheduled"; items: { item?: string; name: string; askable: boolean; allowed: { by: string | null; until: string | null } | null }[] }[];
   /** The group's latest ask for more time (`Group.ask`), with who answered by name. */
   ask?: (Omit<GroupAsk, "by"> & { by: string | null }) | null;
   /** The household's heads-up lead, also how early the child can ask (`askAheadMinutes`); absent from servers before API 2.1.0. */
@@ -418,9 +423,23 @@ export function groupDayOf(
         allowed: allowedOf(liftOf(rule) ?? undefined),
         ...(group.kind === "things" && rule.id === group.blockButtonRuleId ? { button: true as const } : {}),
       })),
+    ...(own.some((rule) => rule.kind === "filter") ? { filters: own.filter((rule) => rule.kind === "filter").map(filterDay) } : {}),
     ask: group.ask ? { ...group.ask, by: name(group.ask.by ?? null) } : null,
     ...(askAheadMinutes !== undefined ? { askAheadMinutes } : {}),
   };
+
+  function filterDay(rule: Rule): NonNullable<GroupDay["filters"]>[number] {
+    const lifts = (rule.itemLifts ?? []).filter((lift) => lift.groupId === group.id && (lift.until === null || Date.parse(lift.until) > now.getTime()));
+    return {
+      ruleId: rule.id,
+      name: rule.name,
+      mode: rule.mode,
+      items: (rule.items ?? []).map((item) => {
+        const lift = item.item ? lifts.find((entry) => entry.item === item.item) : undefined;
+        return { ...item, allowed: lift ? { by: name(lift.by as Actor), until: lift.until } : null };
+      }),
+    };
+  }
 
   // A Thing whose Block button rule (Video on TV) blocks it now reads Blocked, as its card does, and
   // the child can ask to unblock it, which a parent answers with the Thing's Unblock. It is told as

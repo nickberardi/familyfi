@@ -1,5 +1,7 @@
 import { AccountKind, GroupKind } from "@prisma/client";
+import { liftableItems, neutralItemName, siteItem, type FilterCatalogItem } from "@/lib/filter-rules";
 import type { Rule } from "@/lib/rules";
+import { filterCatalog } from "./filters/catalog";
 import type { Actor, Group } from "@/lib/types";
 import { prisma } from "./db";
 import { ASK_SHOWN_MS, presentAsk } from "./groups";
@@ -82,15 +84,40 @@ export async function groupForChild(group: Group, ownGroupId: string = group.id)
  * The rules a child's phone reads: the household's own rules that cover one of the groups it reads
  * (never a built-in protection), each showing only those groups among those it covers and lifts.
  */
-export async function rulesForChild(rules: Rule[], groupIds: string[]): Promise<Rule[]> {
+export async function rulesForChild(rules: Rule[], groupIds: string[], catalog?: () => Promise<FilterCatalogItem[] | null>): Promise<Rule[]> {
   const actor = unnamed(await recoveryAccountIds());
   const reads = new Set(groupIds);
-  return rules
-    .filter((rule) => rule.builtIn === null && (rule.groupIds ?? []).some((id) => reads.has(id)))
-    .map((rule) => ({
-      ...rule,
-      groupIds: (rule.groupIds ?? []).filter((id) => reads.has(id)),
-      pause: { ...rule.pause, by: actor(rule.pause.by) },
-      groupPauses: (rule.groupPauses ?? []).filter((item) => reads.has(item.groupId)).map((item) => ({ ...item, pause: { ...item.pause, by: actor(item.pause.by) } })),
-    }));
+  const shown = rules.filter((rule) => rule.builtIn === null && (rule.groupIds ?? []).some((id) => reads.has(id)));
+  // Item names come from the catalog, read once and only when a filter rule is shown.
+  const items = shown.some((rule) => rule.kind === "filter") ? await (catalog ?? readCatalog)() : null;
+  return shown.map((rule) => ({
+    ...rule,
+    groupIds: (rule.groupIds ?? []).filter((id) => reads.has(id)),
+    pause: { ...rule.pause, by: actor(rule.pause.by) },
+    groupPauses: (rule.groupPauses ?? []).filter((item) => reads.has(item.groupId)).map((item) => ({ ...item, pause: { ...item.pause, by: actor(item.pause.by) } })),
+    ...(rule.kind === "filter" ? childItems(rule, items, reads, actor) : {}),
+  }));
+}
+
+async function readCatalog(): Promise<FilterCatalogItem[] | null> {
+  return (await filterCatalog()).catalog;
+}
+
+/**
+ * A filter rule's items as a child reads them: each one they may ask for by its key and name, and
+ * each one they can't under a neutral name ("Adult content", "Safety") with no key, so the
+ * service's category names never reach them. The picks and websites sent are the askable ones alone.
+ */
+function childItems(rule: Rule, catalog: FilterCatalogItem[] | null, reads: Set<string>, actor: (by: Actor) => Actor): Partial<Rule> {
+  const askable = new Set(rule.askable ?? []);
+  const all = liftableItems({ picks: rule.picks ?? [], sitesDeny: rule.sitesDeny ?? [] });
+  const named = (key: string) => (key.startsWith("site:") ? key.slice(5) : (catalog?.find((item) => item.key === key)?.name ?? key));
+  const neutral = [...new Set(all.filter((key) => !askable.has(key)).map((key) => neutralItemName(catalog?.find((item) => item.key === key))))];
+  return {
+    picks: (rule.picks ?? []).filter((pick) => askable.has(pick)),
+    sitesDeny: (rule.sitesDeny ?? []).filter((domain) => askable.has(siteItem(domain))),
+    askable: [...askable],
+    items: [...all.filter((key) => askable.has(key)).map((key) => ({ item: key, name: named(key), askable: true })), ...neutral.map((name) => ({ name, askable: false }))],
+    itemLifts: (rule.itemLifts ?? []).filter((lift) => reads.has(lift.groupId) && askable.has(lift.item)).map((lift) => ({ ...lift, by: actor(lift.by) })),
+  };
 }
