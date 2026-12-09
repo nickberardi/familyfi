@@ -12,13 +12,14 @@ import { macRegistrants } from "./mac-vendor";
 import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
 import { contentFilteringSettings } from "./plugins/settings";
 import { expireDeleteConfirmations, withPolicyOwnership } from "./unifi/policy-ownership";
-import { carriesWrite, reclaims, settleLostCreates } from "./unifi/lost-creates";
+import { carriesWrite, reclaims, settleLostCreates } from "./plugins/lost-creates";
 import { gatewayDrift } from "./unifi/drift";
 import { UnifiHttpError } from "./unifi/errors";
 import { policyFingerprint } from "./unifi/fingerprint";
 import { mapClientsToZones, selectExternalZone } from "./unifi/mapping";
 import { internetBlockPolicy, toPolicyUpdate } from "./unifi/payloads";
 import { UnifiDiscovery } from "./plugins/unifi/discovery";
+import { appPolicyRecords, countOperations, countRecords, operationRecords, recordedObjectIds, rulePolicyRecords } from "./plugins/unifi/records";
 import { readGatewayTier } from "./unifi/content-filter-tier";
 import { recordQuarantineObservation } from "./quarantine";
 import { checkupAfterSync, recordDriftFindings, recordUpdateFinding } from "./checkup";
@@ -457,7 +458,7 @@ async function tick(owner: string): Promise<boolean> {
     const [groups, devices, appPolicies, quarantinePauses] = await Promise.all([
       prisma().group.findMany(),
       prisma().device.findMany(),
-      prisma().appPolicy.findMany({ where: { connectionIdentity: identity, siteId } }),
+      appPolicyRecords({ connectionIdentity: identity, siteId }),
       // A pause on the built-in quarantine rule disables its policies, which keep their devices.
       prisma().rule.count({
         where: { id: QUARANTINE_RULE_ID, pauseActive: true, OR: [{ pauseUntil: null }, { pauseUntil: { gt: now } }] },
@@ -556,9 +557,7 @@ async function tick(owner: string): Promise<boolean> {
 
     // The built-in quarantine rule is enforced by the quarantine policies above, never its own.
     const rules = await prisma().rule.findMany({ where: { id: { not: QUARANTINE_RULE_ID } }, include: { groups: true, windows: true } });
-    const rulePolicies = await prisma().rulePolicy.findMany({
-      where: { connectionIdentity: identity, siteId },
-    });
+    const rulePolicies = await rulePolicyRecords({ connectionIdentity: identity, siteId });
     // Household protections naming no group covers every group.
     const coveredRules = withProtectionsGroups(
       rules.map((rule) => ({ ...rule, groupIds: rule.groups.map((link) => link.groupId) })),
@@ -801,7 +800,7 @@ async function tick(owner: string): Promise<boolean> {
     // the Lock DNS rule goes once protections has taken over and its last policy is gone.
     if (handedOver) orphanRuleIds.add(LOCK_DNS_RULE_ID);
     for (const orphanId of orphanRuleIds) {
-      const remaining = await prisma().rulePolicy.count({ where: { ruleId: orphanId } });
+      const remaining = (await countRecords({ ruleId: orphanId })).rule;
       if (remaining === 0) {
         await prisma().rule.delete({ where: { id: orphanId } }).catch(() => undefined);
       }
@@ -1240,14 +1239,10 @@ async function removeOrphanedPolicies(
   stillHeld: () => void,
 ): Promise<unknown[]> {
   const scope = { connectionIdentity: identity, siteId };
-  const [appPolicies, rulePolicies, creations] = await Promise.all([
-    prisma().appPolicy.findMany({ where: scope, select: { unifiPolicyId: true } }),
-    prisma().rulePolicy.findMany({ where: scope, select: { unifiPolicyId: true } }),
-    prisma().policyOperation.findMany({
-      where: { ...scope, intent: PolicyOperationIntent.create, status: "applied", unifiPolicyId: { not: null } },
-    }),
+  const [recorded, creations] = await Promise.all([
+    recordedObjectIds(scope),
+    operationRecords(scope, { intent: PolicyOperationIntent.create, status: "applied", objectId: "any" }),
   ]);
-  const recorded = new Set([...appPolicies, ...rulePolicies].map((row) => row.unifiPolicyId));
   const errors: unknown[] = [];
   for (const creation of creations) {
     const policyId = creation.unifiPolicyId!;
@@ -1284,10 +1279,10 @@ async function contentWanted(): Promise<boolean> {
 async function contentOnRecord(identity: string, siteId: string): Promise<boolean> {
   const scope = { connectionIdentity: identity, siteId };
   const [rows, operations] = await Promise.all([
-    prisma().rulePolicy.count({ where: { ...scope, objectKind: "content" } }),
-    prisma().policyOperation.count({ where: { ...scope, objectKind: "content", status: { in: ["pending", "applied"] } } }),
+    rulePolicyRecords(scope, { objectType: "content" }),
+    countOperations(scope, { objectKind: "content", status: ["pending", "applied"] }),
   ]);
-  return rows + operations > 0;
+  return rows.length + operations > 0;
 }
 
 /** A plugin that only reports the service's status after a failed pass; null when no client can be made. */
