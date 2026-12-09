@@ -123,9 +123,9 @@ describe("per-item lifts on the mock gateway", () => {
 
     const lifted = await allow(admin, kid.id, rule.id, { item: "dpi:8", until: new Date(Date.now() + 30 * MINUTE).toISOString() });
     expect(lifted.status).toBe(200);
-    const body = (await lifted.json()) as { rule: Rule; change: { appliesAt: string } };
-    expect(body.rule.itemLifts).toEqual([{ groupId: kid.id, item: "dpi:8", until: expect.any(String), by: { accountId: expect.any(String), name: expect.any(String) } }]);
-    expect(Date.parse(body.change.appliesAt)).toBeGreaterThan(Date.now());
+    const body = (await lifted.json()) as { rule: Rule };
+    expect(body.rule.itemLifts).toEqual([{ groupId: kid.id, item: "dpi:8", until: expect.any(String), appliesAt: expect.any(String), by: { accountId: expect.any(String), name: expect.any(String) } }]);
+    expect(Date.parse(body.rule.itemLifts![0]!.appliesAt)).toBeGreaterThan(Date.now());
     await runReconcileOnce();
 
     const after = await objects();
@@ -232,7 +232,9 @@ describe("per-item lifts and asks", () => {
     const filed = await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30, item: "GAMBLING" });
     expect(filed.status).toBe(200);
     const waiting = ((await filed.json()) as { group: Group }).group.ask!;
-    expect(waiting).toMatchObject({ about: "rule", ruleId: rule.id, item: "GAMBLING", state: "waiting" });
+    expect(waiting).toMatchObject({ about: "rule", ruleId: rule.id, state: "waiting" });
+    const listed = ((await (await listRulesRoute(request("/api/v1/rules", { auth: admin }))).json()) as { rules: Rule[] }).rules;
+    expect(listed.find((item) => item.id === rule.id)!.itemAsks).toEqual([{ askId: waiting.id, groupId: emma.id, item: "GAMBLING" }]);
 
     const yes = await allow(admin, emma.id, rule.id, { askId: waiting.id, overlaps: "keep" });
     expect(yes.status).toBe(200);
@@ -268,7 +270,6 @@ describe("per-item lifts and asks", () => {
     });
     await prisma().ask.updateMany({ data: { state: "ended" } });
     const whole = ((await (await ask(child, emma.id, { about: "rule", ruleId: day.id, minutes: 30 })).json()) as { group: Group }).group.ask!;
-    expect(whole.item).toBeUndefined();
     expect(await error(await allow(admin, emma.id, day.id, { askId: whole.id, item: "x" }))).toMatchObject({ code: "invalid_request" });
   });
 

@@ -43,7 +43,7 @@ export const COUNTRIES_RULE_ID = "countries";
 export type BuiltInRule = "quarantine" | "dns" | "countries";
 
 /** One item of a filter rule lifted for one group (`item` is a pick, or `site:<domain>`). */
-export type RuleItemLift = { groupId: string; item: string; until: string | null; by: { accountId: string | null; name: string } | null };
+export type RuleItemLift = { groupId: string; item: string; until: string | null; appliesAt: string; by: { accountId: string | null; name: string } | null };
 
 export type Rule = {
   id: string;
@@ -74,6 +74,8 @@ export type Rule = {
    * name, the others under a neutral name with no key. Only on filter rules, only to FamilyFi Me.
    */
   items?: { item?: string; name: string; askable: boolean }[];
+  /** Children's asks for one item of a filter rule in the last day (`GroupAsk` by `askId`); only on filter rules. */
+  itemAsks?: { askId: string; groupId: string; item: string }[];
   /** A filter rule's items lifted for one group, still in force; only on filter rules. */
   itemLifts?: RuleItemLift[];
   /** The Block countries rule's ISO 3166-1 alpha-2 codes; only on that rule. */

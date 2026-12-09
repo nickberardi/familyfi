@@ -2,6 +2,7 @@ import { GroupKind, Prisma, RuleKind, RuleLiftKind, RuleMode, RuleScope } from "
 import { z } from "zod";
 import { askableByDefault, liftableItems, ruleVersion } from "@/lib/filter-rules";
 import { filterCatalog } from "./filters/catalog";
+import { UNIFI_CAPABILITIES } from "./filters/plugins/unifi/plugin";
 import { encryptedDnsHosts } from "@/lib/encrypted-dns";
 import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, withWebsitesPolicyNames } from "@/lib/policy-names";
 import { categoryWebsites } from "./upstream/blocked-websites";
@@ -94,6 +95,8 @@ export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, w
               groupId: lift.groupId,
               item: lift.itemKey,
               until: lift.until?.toISOString() ?? null,
+              // When the filter is expected to have it: the plugin's typical apply time after it was given.
+              appliesAt: new Date(lift.createdAt.getTime() + UNIFI_CAPABILITIES.typicalApplySeconds * 1000).toISOString(),
               by: lift.byName ? { accountId: lift.byAccountId, name: lift.byName } : null,
             }))
             .sort((a, b) => a.groupId.localeCompare(b.groupId) || a.item.localeCompare(b.item)),
@@ -141,7 +144,16 @@ export async function presentRules(rules: RuleWithWindows[]) {
     ? (await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } })).quarantineEnforced
     : false;
   const websites = rules.some((rule) => rule.kind === RuleKind.category || rule.kind === RuleKind.filter) ? await categoryWebsites() : {};
-  return rules.map((rule) => publicRule(rule, enforced, websites));
+  // The items children asked for in the last day, by ask, which a parent's answer sheet names.
+  const filterIds = rules.filter((rule) => rule.kind === RuleKind.filter).map((rule) => rule.id);
+  const asks = filterIds.length
+    ? await prisma().ask.findMany({ where: { ruleId: { in: filterIds }, itemKey: { not: null }, createdAt: { gt: new Date(Date.now() - 24 * 60 * 60_000) } }, select: { id: true, ruleId: true, groupId: true, itemKey: true }, orderBy: { createdAt: "asc" } })
+    : [];
+  return rules.map((rule) => {
+    const presented = publicRule(rule, enforced, websites);
+    if (rule.kind !== RuleKind.filter) return presented;
+    return { ...presented, itemAsks: asks.filter((ask) => ask.ruleId === rule.id).map((ask) => ({ askId: ask.id, groupId: ask.groupId, item: ask.itemKey! })) };
+  });
 }
 
 export async function presentRule(rule: RuleWithWindows) {

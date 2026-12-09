@@ -57,8 +57,6 @@ export type GroupAsk = {
   /** On a shared Thing: the child who asked, by their family group. Absent on a child's own group. */
   from?: { groupId: string; name: string };
   ruleId?: string;
-  /** One item of a filter rule asked for (a pick, or `site:<domain>`); absent for the whole rule. */
-  item?: string;
   minutes?: number;
   state: "waiting" | "yes" | "no" | "timedOut" | "ended" | (string & {});
   at: string;
