@@ -1535,9 +1535,7 @@ describe("household rules", () => {
     });
 
     it("refuses 422 a rule for a network when the content filter tells only groups apart", async () => {
-      // The mock's dns-filter-only profile: a content filter by group, UniFi-like for the rest.
-      process.env.FAMILYFI_MODE = "test";
-      useMockProfile("dns-filter-only");
+      setSetupDeclarationsForTests({ network_blocking: UNIFI_NETWORK_BLOCKING, content_filtering: { ...content, targets: ["group"] } });
       await prisma().household.update({ where: { id: "default" }, data: { unifiManageAllNetworks: false, unifiManagedNetworkIds: ["x"] } });
       const refused = await postRule({ name: "Everyone", kind: "filter", scope: "network", networkIds: ["x"], picks: ["FAMILY"], mode: "always" });
       expect(refused.status).toBe(422);
