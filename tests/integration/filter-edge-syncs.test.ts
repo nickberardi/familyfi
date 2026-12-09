@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
 import { prisma } from "@/server/db";
-import { edgePassAt, missedEdgesText, runReconcileOnce, setPluginCapabilitiesForTests, setReconcileClientForTests } from "@/server/reconciliation";
+import { edgePassAt, missedEdgesText, requestReconcileAt, runReconcileOnce, setPluginCapabilitiesForTests, setReconcileClientForTests } from "@/server/reconciliation";
 import { createRule, RuleCreateBody } from "@/server/rules";
 import { INTERNAL_ZONE, configureConnectedHousehold, resetDatabase, seedDevice } from "../helpers/db";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
@@ -60,5 +60,16 @@ describe("edge syncs for a filter that can't hold windows", () => {
     expect(await prisma().changeResult.count({ where: { syncRunId: run!.id, error: { contains: "schedule start" } } })).toBe(0);
     expect(missedEdgesText(2)).toContain("2 schedule starts and ends");
     expect(edgePassAt()).toEqual(new Date(Date.UTC(2027, 0, 13, 18)));
+  });
+
+  it("runs the pass it asked for once the edge comes, and keeps only the soonest edge", async () => {
+    vi.useRealTimers();
+    const now = new Date();
+    requestReconcileAt(new Date(now.getTime() + 60_000), now);
+    requestReconcileAt(new Date(now.getTime() + 120_000), now);
+    expect(edgePassAt()).toEqual(new Date(now.getTime() + 60_000));
+    requestReconcileAt(new Date(now.getTime() + 5), now);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(edgePassAt()).toBeNull();
   });
 });
