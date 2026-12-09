@@ -432,7 +432,8 @@ export function loadFilterOffer(request: ApiRequest): Promise<FilterOffer> {
 
 /** Why the household's setup can't enforce the draft as it stands; the editor shows them and won't save. */
 export function draftRefusals(draft: EditorDraft, saved: Pick<Rule, "builtIn"> | null, offer: FilterOffer | undefined): LimitRefusal[] {
-  if (!offer) return [];
+  // A rule saved off is never refused, so it can always be switched off and fixed later.
+  if (!offer || !draft.enabled) return [];
   return ruleRefusals({ kind: draft.kind, scope: draft.scope, picks: draft.picks, sitesDeny: draft.sitesDeny, sitesAllow: draft.sitesAllow, builtIn: saved?.builtIn ?? null }, offer.limits);
 }
 
