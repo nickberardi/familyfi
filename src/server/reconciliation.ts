@@ -689,7 +689,8 @@ async function tick(owner: string): Promise<boolean> {
     const rulePlan = { ...firewallPlan, policies: [...firewallPlan.policies, ...contentPlan.policies], refused: contentPlan.refused };
     const { retainRuleIds, orphanRuleIds } = rulePlan;
     // Shadow mode (issue 618): the core compiler's entries, planned as UniFi objects, against this
-    // pass's plan. Logged in dev and test only; nothing is enforced from them yet.
+    // pass's plan. Logged in dev and test only. Rules' firewall policies are already planned from
+    // them, so only quarantine can differ until it moves to the provider too.
     if (usesUnifi(household) && ["dev", "test"].includes(familyfiMode())) {
       shadowCompiledEntries(
         {
