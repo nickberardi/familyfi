@@ -112,8 +112,8 @@ export type Rule = {
   windows?: (RuleWindow & { id: string })[];
   useGeneratedName: boolean;
   policyNames: string[];
-  /** Set on a rule FamilyFi provides, which cannot be deleted or renamed; null on the household's own. */
-  builtIn: BuiltInRule | null;
+  /** Set on a rule FamilyFi provides, which cannot be deleted or renamed; null on the household's own. A built-in a newer server adds reads as itself: built-in, read-only, with no editor of its own. */
+  builtIn: BuiltInRule | (string & {}) | null;
 };
 
 /**
