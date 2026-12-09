@@ -4,7 +4,6 @@ import { unifiMockEnabled } from "../env";
 import type { LockDnsOpen } from "@/lib/rules";
 import type { NetworkDetails } from "./types";
 
-export { lockDnsTargets, NO_EXEMPTIONS, type LockDnsExemptions, type LockDnsTargets } from "../entries/dns-exemptions";
 import type { LockDnsExemptions } from "../entries/dns-exemptions";
 
 type Resolve = (host: string) => Promise<string[]>;

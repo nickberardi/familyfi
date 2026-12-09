@@ -13,7 +13,7 @@ import { clientForHousehold, connectionIdentity } from "./unifi/connection";
 import { GATEWAY_CONCURRENCY } from "./unifi/networks";
 import { currentHouseholdId } from "./household-context";
 import { householdDeclarations, type SetupDeclarations } from "./plugins/limits";
-import { groupDnsSteering, steeredProtection } from "./plugins/steering";
+import { groupDnsSteering } from "./plugins/steering";
 
 export type GroupAccess = "available" | "blocked" | "paused" | "allowed";
 
@@ -203,7 +203,7 @@ export function publicGroup(group: GroupWithRules, timezone: string, now = new D
     internetRuleIds: internetRules(group).map((rule) => rule.id),
     access: groupAccess(group, now, timezone),
     /** Whether the filtering service sees the group's lookups, as the last sync pass found it; only `observed` is protected. */
-    protection: steeredProtection(group.protection, dnsSteering),
+    protection: group.protection,
     /** How the group's DNS reaches a content filter that answers DNS; absent for any other filter, or where the setup wasn't read. */
     ...(dnsSteering ? { dnsSteering } : {}),
     /** The rule the group's Block button blocks and unblocks; absent for all internet. */
