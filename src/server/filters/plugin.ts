@@ -140,3 +140,6 @@ export interface RuleFilterPlugin {
 }
 
 export const INTERFACE_VERSION = 1 as const;
+
+/** Interface version 2 (issue 618), defined beside version 1. Version 1 above is unchanged. */
+export type * as V2 from "../plugins/interface";
