@@ -5118,7 +5118,8 @@ components:
         useGeneratedName: { type: boolean, description: "Name its UniFi policies \"FamilyFi Rule <id>\" instead of after the rule." }
         builtIn:
           type: [string, "null"]
-          enum: [quarantine, dns, countries, protections, null]
+          # The set grows (`protections` from 2.4.0); a client reads an unknown value as a built-in rule it can't edit.
+          x-extensible-enum: [quarantine, dns, countries, protections]
           description: |
             Set on a rule FamilyFi provides; null on the household's own. `quarantine` (id
             `quarantine`) blocks all internet for unassigned devices on managed networks. It covers
