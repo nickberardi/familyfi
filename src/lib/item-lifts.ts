@@ -1,8 +1,8 @@
 import { minutesText } from "./alert-copy";
 import { formatClock } from "./display";
-import { overlapWarnings, type FilterCatalogItem } from "./filter-rules";
-import type { PauseSheetPicker } from "./pause-sheet";
-import { activeWindowsEnd, ruleInternetWindows, type Rule } from "./rules";
+import { liftableItems, overlapWarnings, type FilterCatalogItem } from "./filter-rules";
+import { askSheetCustomOption, type CustomPause, type PauseSheetPicker } from "./pause-sheet";
+import { activeWindowsEnd, CURATED_CATEGORY_SLOTS, groupScopedRules, ruleInternetWindows, type Rule } from "./rules";
 import type { Group } from "./types";
 
 /*
@@ -125,4 +125,55 @@ export function itemOverlapPrompt(
   const shared = overlapWarnings(rule.picks ?? [], catalog).filter((warning) => warning.a === item || warning.b === item);
   if (!shared.length) return null;
   return { title: "These share some websites", text: shared.map((warning) => warning.text).join(" "), both: "Lift both", one: "Just this one" };
+}
+
+/**
+ * Every name an item can have, for `itemName`: a curated category's own ("Video"), the filter's
+ * catalog's ("Gambling"), then the gateway's app and category names ("Roblox"), which win.
+ */
+export function itemNames(catalogNames: ReadonlyMap<string, string>, catalog: readonly FilterCatalogItem[] | null | undefined): Map<string, string> {
+  const names = new Map<string, string>(CURATED_CATEGORY_SLOTS.map((slot) => [`slot:${slot.slot}`, slot.label]));
+  for (const item of catalog ?? []) names.set(item.key, item.name);
+  for (const [key, name] of catalogNames) names.set(key, name);
+  for (const [key, name] of catalogNames) {
+    const category = /^category:(\d+)$/.exec(key)?.[1];
+    if (category && !names.has(`dpi:${category}`)) names.set(`dpi:${category}`, name);
+  }
+  return names;
+}
+
+/** One item of a filter rule on the group's card: Unblock opens its sheet; one lifted now shows as its lift line instead. */
+export type GroupFilterItem = { ruleId: string; item: string; name: string };
+
+/**
+ * The items each of the group's filter rules blocks for it now, by rule, in the rule's order, for
+ * the card's "Unblock one" rows: never one already lifted for the group, nor a rule that is off.
+ */
+export function groupFilterItems(
+  group: Pick<Group, "id">,
+  rules: Rule[],
+  names: ReadonlyMap<string, string>,
+  now: Date,
+): { ruleId: string; ruleName: string; items: GroupFilterItem[] }[] {
+  return groupScopedRules(rules, group.id)
+    .filter((rule) => rule.kind === "filter" && rule.enabled)
+    .map((rule) => ({
+      ruleId: rule.id,
+      ruleName: rule.name,
+      items: liftableItems({ picks: rule.picks ?? [], sitesDeny: rule.sitesDeny ?? [] })
+        .filter((item) => !itemLifted(rule, group.id, item, now))
+        .map((item) => ({ ruleId: rule.id, item, name: itemName(item, names) })),
+    }))
+    .filter((rule) => rule.items.length > 0);
+}
+
+/**
+ * For… or Until… on the unblock sheet as a choice: lifted until then, from the tap (`at`). Null
+ * when the time can't be read.
+ */
+export function itemUnblockCustom(custom: CustomPause, timezone: string, at: Date): ItemUnblockOption | null {
+  const own = askSheetCustomOption(custom, timezone, at);
+  if (!own || (own.request.kind !== "pauseFor" && own.request.kind !== "pauseUntil")) return null;
+  const until = own.request.kind === "pauseFor" ? new Date(at.getTime() + own.request.minutes * 60_000) : new Date(own.request.until!);
+  return { label: own.label, note: `blocks again at ${formatClock(until, timezone)}`, until: until.toISOString() };
 }

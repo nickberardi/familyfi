@@ -6,7 +6,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { cardMarks, categorySlotStates, type CatalogNames } from "@/lib/category-marks";
 import { cardNoteLine } from "@/lib/display";
 import { GROUP_CARD_COPY } from "@/lib/group-page";
-import type { GroupCardRun } from "@/lib/group-writes";
+import { endGroupItemLift, type GroupCardRun } from "@/lib/group-writes";
+import { groupFilterItems, groupItemLifts, itemName, type GroupFilterItem } from "@/lib/item-lifts";
 import type { HouseholdStore } from "@/lib/household-store";
 import { internetRulesForGroup, internetWindowsForGroup, type Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
@@ -16,6 +17,7 @@ import { CardFoot } from "./CardFoot";
 import { groupCardControls } from "./group-card-controls";
 import { GroupCardFrame } from "./GroupCardFrame";
 import { GroupCardMarks } from "./GroupCardMarks";
+import { GroupFilterItems, GroupItemLiftRows } from "./GroupItemLifts";
 import { GROUP_SCHEDULE_COPY, GroupSchedule, ScheduleLink } from "./GroupSchedule";
 import { InternetPresets } from "./InternetPresets";
 import { useUI } from "./UIContext";
@@ -43,6 +45,8 @@ export function ExpandingGroupCard({
   onFilter,
   onDetails,
   onAddApp,
+  itemNames,
+  onItemUnblock,
   defaultOpen = false,
   mutate,
 }: ExpandedGroupProps & {
@@ -51,8 +55,8 @@ export function ExpandingGroupCard({
   const [open, setOpen] = useState(defaultOpen);
   const [more, setMore] = useState(false);
   const windows = internetWindowsForGroup(rules, group.id, now);
-  const shared = { group, rules, timezone, now, catalogNames, upstreamCategories, controlsEnabled, onRun, onFilter, onDetails, onAddApp, mutate };
-  const header = groupCardControls(group, rules, timezone, now, onRun, controlsEnabled);
+  const shared = { group, rules, timezone, now, catalogNames, upstreamCategories, controlsEnabled, onRun, onFilter, onDetails, onAddApp, itemNames, onItemUnblock, mutate };
+  const header = groupCardControls(group, rules, timezone, now, onRun, controlsEnabled, itemNames);
 
   return (
     <GroupCardFrame
@@ -113,6 +117,10 @@ export type ExpandedGroupProps = {
   /** Blocks another app for the group; the detail offers it, as the web's member page does. */
   onAddApp?: () => void;
   mutate: HouseholdStore["mutate"];
+  /** Every item's name (`useItemCatalog`): with it, the schedule shows the group's item lifts with End now. */
+  itemNames?: ReadonlyMap<string, string>;
+  /** Opens one filter item's unblock sheet for the group; with it, the body lists what each filter rule blocks. */
+  onItemUnblock?: (item: GroupFilterItem) => void;
 };
 
 /**
@@ -134,6 +142,8 @@ export function ExpandedGroupBody({
   onFilter,
   onDetails,
   onAddApp,
+  itemNames,
+  onItemUnblock,
   mutate,
   more,
   onToggleMore,
@@ -146,6 +156,7 @@ export function ExpandedGroupBody({
   const ui = useUI();
   const windows = internetWindowsForGroup(rules, group.id, now);
   const marks = cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone), { open: true, more });
+  const lifts = itemNames ? groupItemLifts(group, rules, itemNames, timezone, now, "UniFi Network") : [];
   const link = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: ui.color("accent") };
 
   return (
@@ -160,6 +171,16 @@ export function ExpandedGroupBody({
           variant={onDetails ? "card" : "details"}
           onRun={onRun}
           enabled={controlsEnabled}
+          lifts={
+            lifts.length && itemNames ? (
+              <GroupItemLiftRows
+                groupId={group.id}
+                lifts={lifts}
+                enabled={controlsEnabled}
+                onEnd={(lift) => void endGroupItemLift(mutate, group, { id: lift.ruleId }, lift.item, itemName(lift.item, itemNames))}
+              />
+            ) : null
+          }
           footer={
             onDetails ? (
               <ScheduleLink label={GROUP_SCHEDULE_COPY.details} onPress={onDetails} testID={`schedule-details-${group.id}`} />
@@ -174,6 +195,9 @@ export function ExpandedGroupBody({
           }
         />
       </View>
+      {onItemUnblock && itemNames ? (
+        <GroupFilterItems groupId={group.id} rules={groupFilterItems(group, rules, itemNames, now)} enabled={controlsEnabled} onUnblock={onItemUnblock} />
+      ) : null}
       <GroupCardMarks
         group={group}
         windows={windows}

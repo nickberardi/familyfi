@@ -24,6 +24,8 @@ export function groupCardControls(
   now: Date,
   onRun: (tap: GroupCardRun) => void,
   enabled = true,
+  /** Every item's name (`useItemCatalog`), for an ask for one item: "Asked for 30 minutes of Roblox". */
+  names?: ReadonlyMap<string, string>,
 ): { action: ZoneAction; menu: ZoneAction[]; pageMenu: ZoneAction[]; ask: AskAction | null } {
   const header = groupHeaderActions(group, rules, timezone, now);
   const liftedUntil = (ruleIds: string[]) => {
@@ -56,7 +58,7 @@ export function groupCardControls(
   const pageMenu = menu.filter((_, index) => header.menu[index]!.run === "blockInternet");
   // More time leads the dropdown, so the header keeps one control.
   const more = header.more ? asHeader(header.more, false) : null;
-  const askLine = groupAskLine(group, rules, now);
+  const askLine = groupAskLine(group, rules, now, names);
   const asked = waitingAsk(group, now);
   const ask: AskAction | null =
     askLine && asked

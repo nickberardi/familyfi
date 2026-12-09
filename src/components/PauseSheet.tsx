@@ -2,7 +2,12 @@
 
 import { groupSheet, type GroupPauseSheetTarget, type GroupSheetTarget } from "@/lib/group-pause-sheet";
 import { askSheetBody, askSheetChoices, askSheetCustom, askSheetTitle, waitingAsk } from "@/lib/group-ask";
-import { answerAsk, applyGroupSheet, applyRulePause } from "@/lib/group-writes";
+import { answerAsk, applyGroupSheet, applyRulePause, liftGroupItem } from "@/lib/group-writes";
+import { request as apiRequest } from "@/lib/api";
+import { askedItem, itemName, itemOverlapPrompt, itemUnblockCustom, itemUnblockSheet } from "@/lib/item-lifts";
+import { useItemCatalog } from "@/ui/use-item-names";
+import { DialogHeader } from "@/ui/DialogParts";
+import { useFilterCatalog } from "./GroupGrid";
 import {
   CUSTOM_PAUSE_MAX_MINUTES,
   RECENT_CUSTOM_PAUSE_KEY,
@@ -43,6 +48,7 @@ export function PauseSheet({
   onClose: () => void;
 }) {
   if (target.kind === "ask") return <AskSheet group={group} timezone={timezone} onOpen={onOpen} onClose={onClose} />;
+  if (target.kind === "item") return <ItemUnblockSheet group={group} ruleId={target.ruleId} item={target.item} timezone={timezone} onClose={onClose} />;
   return <GroupPauseSheet group={group} target={target} timezone={timezone} onClose={onClose} />;
 }
 
@@ -81,45 +87,115 @@ function GroupPauseSheet({
   );
 }
 
+type Overlap = { title: string; text: string; both: string; one: string };
+type OverlapStep = { prompt: Overlap; send: (overlaps: "lift" | "keep") => Promise<unknown> };
+
+/**
+ * Before a lift of an item that shares websites with others the rule blocks: the parent chooses to
+ * lift both or just this one (`itemOverlapPrompt`), as the server asks with `item_overlaps`.
+ */
+function OverlapSheet({ step, onClose }: { step: OverlapStep; onClose: () => void }) {
+  return (
+    <Modal labelledBy="overlap-sheet-title" size="confirm" onClose={onClose}>
+      <DialogHeader title={step.prompt.title} body={step.prompt.text} titleId="overlap-sheet-title" />
+      <ChoiceRow label={step.prompt.both} note="" onPress={() => void step.send("lift").then(onClose)} />
+      <ChoiceRow label={step.prompt.one} note="" onPress={() => void step.send("keep").then(onClose)} />
+      <ChoiceSheetFooter onCancel={onClose} />
+    </Modal>
+  );
+}
+
+/**
+ * The unblock sheet for one item of a filter rule, for this group alone (`itemUnblockSheet`): how
+ * long, then, when it shares websites with others the rule blocks, whether to lift them too.
+ */
+function ItemUnblockSheet({ group, ruleId, item, timezone, onClose }: { group: Group; ruleId: string; item: string; timezone: string; onClose: () => void }) {
+  const { store, rules } = useAppData();
+  const { catalog, names } = useItemCatalog(apiRequest, useFilterCatalog({ upstream: false }).catalogNames);
+  const [overlap, setOverlap] = useState<OverlapStep | null>(null);
+  const rule = rules.find((candidate) => candidate.id === ruleId);
+  if (!rule) return null;
+  if (overlap) return <OverlapSheet step={overlap} onClose={onClose} />;
+  const name = itemName(item, names);
+  const sheet = itemUnblockSheet(group, rule, name, timezone, new Date());
+  const prompt = itemOverlapPrompt(rule, item, catalog ?? null);
+  const lift = (until: string | null, overlaps?: "lift" | "keep") => liftGroupItem(store.mutate, group, rule, item, name, until, timezone, overlaps);
+  return (
+    <PauseSheetView
+      title={sheet.title}
+      body={sheet.body}
+      confirm="Unblock"
+      choices={sheet.choices.map((choice) => ("picker" in choice ? choice : { label: choice.label, note: choice.note, request: choice.until }))}
+      recent={null}
+      custom={(choice) => {
+        const option = itemUnblockCustom(choice, timezone, new Date());
+        return option && { label: option.label, note: option.note, request: option.until };
+      }}
+      onPick={async (option) => {
+        // A lift that shares websites asks first; the sheet then stays open as that question.
+        if (!prompt) return void (await lift(option.request));
+        setOverlap({ prompt, send: (overlaps) => lift(option.request, overlaps) });
+        return "stay";
+      }}
+      onCustom={() => undefined}
+      onClose={onClose}
+    />
+  );
+}
+
 /**
  * The answer to a child's waiting ask: yes as asked, yes for a time of the parent's own, or Not now
  * (`askSheetChoices`). An ask answered or closed while the sheet is open closes it.
  */
 function AskSheet({ group, timezone, onOpen, onClose }: { group: Group; timezone: string; onOpen: (target: GroupSheetTarget) => void; onClose: () => void }) {
   const { store, rules, household } = useAppData();
+  const { catalog, names } = useItemCatalog(apiRequest, useFilterCatalog({ upstream: false }).catalogNames);
+  const [overlap, setOverlap] = useState<OverlapStep | null>(null);
   const now = new Date();
   const ask = waitingAsk(group, now);
-  const closed = ask === null;
+  const closed = ask === null && overlap === null;
   // Unblock opens the card's own sheet once this one has closed.
   const next = useRef<GroupSheetTarget | null>(null);
   useEffect(() => {
     if (closed) onClose();
   }, [closed, onClose]);
+  if (overlap) return <OverlapSheet step={overlap} onClose={onClose} />;
   if (!ask) return null;
-  const ruleName = ask.about === "rule" ? rules.find((rule) => rule.id === ask.ruleId)?.name : undefined;
+  const rule = ask.about === "rule" ? rules.find((candidate) => candidate.id === ask.ruleId) : undefined;
+  const ruleName = rule?.name;
+  // An ask for one item that shares websites with others the rule blocks: the yes asks whether to lift them too.
+  const asked = askedItem(ask.id, rules, names);
+  const prompt = rule && asked ? itemOverlapPrompt(rule, asked.item, catalog ?? null) : null;
   return (
     <PauseSheetView
-      title={askSheetTitle(group, ask, rules)}
+      title={askSheetTitle(group, ask, rules, names)}
       body={askSheetBody(ask, rules, timezone, now, household?.askAheadMinutes)}
       confirm="Allow"
       choices={askSheetChoices(ask, rules, timezone, now, household?.askWaitMinutes, group, household?.askAheadMinutes)}
       recent={null}
       // Resolved when it is tapped, so a sheet left open never sends an end already passed.
       custom={(choice) => askSheetCustom(choice, ask, rules, timezone, new Date(), household?.askAheadMinutes)}
-      onPick={(option) =>
-        answerAsk(
-          store.mutate,
-          group,
-          ask,
-          option,
-          ruleName,
-          new Date(),
-          (target) => {
-            next.current = target;
-          },
-          timezone,
-        ).then(() => undefined)
-      }
+      onPick={async (option) => {
+        const answer = (overlaps?: "lift" | "keep") =>
+          answerAsk(
+            store.mutate,
+            group,
+            ask,
+            option,
+            ruleName,
+            new Date(),
+            (target) => {
+              next.current = target;
+            },
+            timezone,
+            asked ? { name: asked.name, ...(overlaps ? { overlaps } : {}) } : undefined,
+          );
+        if (prompt && option.request.kind !== "decline") {
+          setOverlap({ prompt, send: answer });
+          return "stay";
+        }
+        await answer();
+      }}
       onCustom={() => undefined}
       onClose={() => (next.current ? onOpen(next.current) : onClose())}
     />
@@ -212,7 +288,8 @@ function PauseSheetView<R>({
   choices: (SheetOption<R> | PauseSheetPicker)[];
   recent: CustomPause | null;
   custom: (choice: CustomPause) => SheetOption<R> | null;
-  onPick: (option: SheetOption<R>) => Promise<void>;
+  /** Resolves "stay" when the pick asks something more in this sheet's place, which then closes itself. */
+  onPick: (option: SheetOption<R>) => Promise<void | "stay">;
   onCustom: (choice: CustomPause) => void;
   onClose: () => void;
 }) {
@@ -236,7 +313,7 @@ function PauseSheetView<R>({
             expanded={isPicker(choice) ? open === choice.picker : undefined}
             onPress={() => {
               if (isPicker(choice)) setOpen(open === choice.picker ? null : choice.picker);
-              else void onPick(resolve(choice)).then(onClose);
+              else void onPick(resolve(choice)).then((next) => (next === "stay" ? undefined : onClose()));
             }}
           />
           {isPicker(choice) && open === choice.picker ? (
@@ -246,9 +323,9 @@ function PauseSheetView<R>({
               confirm={confirm}
               custom={custom}
               onDone={(picked, option) => {
-                void onPick(option).then(() => {
+                void onPick(option).then((next) => {
                   onCustom(picked);
-                  onClose();
+                  if (next !== "stay") onClose();
                 });
               }}
             />
