@@ -2,7 +2,6 @@ import { isDeepStrictEqual } from "node:util";
 import { categoryWebsites } from "./upstream/blocked-websites";
 import { AssignmentState, ChangeStatus, IpVersion, PolicyOperationIntent, PolicyOwnerScope, Prisma, RuleScope, type Household } from "@prisma/client";
 import { LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
-import { isSuspended } from "@/lib/schedule";
 import { recordQuietMePhones } from "./alerts/producers";
 import { closeLapsedAsks } from "./asks";
 import { randomToken, sha256 } from "./crypto";
@@ -32,6 +31,7 @@ import { getSharedDevMockClient } from "./unifi/dev-mock";
 import { MockUnifiClient } from "./unifi/mock";
 import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { planPolicies, plannedKey } from "./unifi/plan";
+import { quarantineOn, ruleStateInput } from "./entries/state";
 import { plannedRuleKey } from "./unifi/plan-rules";
 import { queueWrites, BATCH_MS } from "./filters/queue";
 import type { Capabilities } from "./filters/plugin";
@@ -473,7 +473,7 @@ async function tick(owner: string): Promise<boolean> {
         ...device,
         inScope: discovery.inScope(device.networkId),
       })),
-      quarantineEnforced: household.quarantineEnforced && !quarantinePaused,
+      quarantineEnforced: quarantineOn(household.quarantineEnforced, quarantinePaused),
       familyfiMac: familyfiComputer,
     });
     const desiredKeys = new Set(desired.map((item) => item.key));
@@ -630,11 +630,7 @@ async function tick(owner: string): Promise<boolean> {
     const savedRules = coveredRules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
       ...rule,
       ...(rule.id === PROTECTIONS_RULE_ID && lockDnsExempt === null ? { picks: rule.picks.filter((pick) => pick !== WORKAROUNDS_PICK) } : {}),
-      paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
-      system: rule.systemGroupId !== null,
-      liftedGroupIds: rule.groups
-        .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
-        .map((link) => link.groupId),
+      ...ruleStateInput(rule, now),
     }));
     const planRules = subtractItemLifts(savedRules, itemLifts, now);
     const reasonOf = (ruleId: string) => serviceReason({ code: "sync", ruleId, changeId: `revision-${revision}` });
@@ -688,7 +684,8 @@ async function tick(owner: string): Promise<boolean> {
           lockDnsExemptions: lockDnsExempt ?? undefined,
           familyfiMac: familyfiComputer,
           categoryWebsites: plugin.options.topology!.categoryWebsites,
-          quarantineEnforced: household.quarantineEnforced && !quarantinePaused,
+          quarantineEnforced: household.quarantineEnforced,
+          quarantinePaused,
           reason: reasonOf,
         },
         plugin.options.topology!,

@@ -9,6 +9,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID, QUARANTINE_RULE_ID, type CategoryWebsites } from "@/lib/rules";
 import { compileEntries, toEntry, type CompileInput, type CompiledEntry } from "@/server/entries/compile";
+import { ruleStateInput } from "@/server/entries/state";
 import { resolveTarget } from "@/server/entries/targets";
 import { contentEntriesFromEntries, planFirewallFromEntries, planQuarantineFromEntries, shadowDifference, type EntryTopology } from "@/server/entries/unifi-plan";
 import { subtractItemLifts, type ItemLift } from "@/server/filters/item-lifts";
@@ -409,6 +410,49 @@ const worldArb: fc.Arbitrary<World> = fc
       categoryWebsites: WEBSITES,
     };
   });
+
+describe("pause in core: each verb as an entry state (issue 618, PR4)", () => {
+  const states = (entries: CompiledEntry[], ruleId: string) => [...new Set(entries.filter((entry) => entry.ruleId === ruleId).map((entry) => `${entry.slot.groupKey}:${entry.state}`))];
+  const saved = (patch: Partial<Parameters<typeof ruleStateInput>[0]> = {}) => ({ enabled: true, pauseActive: false, pauseUntil: null, systemGroupId: null, groups: [], ...patch });
+  const later = new Date(NOW.getTime() + 3_600_000);
+  const earlier = new Date(NOW.getTime() - 3_600_000);
+
+  it("a group pause is its block rule's one always-on everything entry, present only while paused", () => {
+    const paused = rule({ id: "pause-g0", kind: RuleKind.internet, targetIds: [], ...ruleStateInput(saved({ systemGroupId: "g0" }), NOW) });
+    const { entries } = expectEquivalent(world({ rules: [paused] }));
+    expect(entries.filter((entry) => entry.ruleId === "pause-g0").map((entry) => [entry.kind, entry.schedule.kind, entry.state])).toEqual([["everything", "always", "on"]]);
+    const unpaused = { ...paused, ...ruleStateInput(saved({ enabled: false, systemGroupId: "g0" }), NOW) };
+    expect(states(expectEquivalent(world({ rules: [unpaused] })).entries, "pause-g0")).toEqual([]);
+  });
+
+  it("a break switches the pause entry off until it ends, then on again", () => {
+    const onBreak = rule({ id: "pause-g0", kind: RuleKind.internet, targetIds: [], ...ruleStateInput(saved({ systemGroupId: "g0", pauseActive: true, pauseUntil: later }), NOW) });
+    expect(states(expectEquivalent(world({ rules: [onBreak] })).entries, "pause-g0")).toEqual(["g0:off"]);
+    const ended = { ...onBreak, ...ruleStateInput(saved({ systemGroupId: "g0", pauseActive: true, pauseUntil: earlier }), NOW) };
+    expect(states(expectEquivalent(world({ rules: [ended] })).entries, "pause-g0")).toEqual(["g0:on"]);
+  });
+
+  it("a rule pause or rule allow switches every group's entries of the rule off", () => {
+    const paused = rule({ id: "r", groupIds: ["g0", "g1"], ...ruleStateInput(saved({ pauseActive: true, pauseUntil: later }), NOW) });
+    expect(states(expectEquivalent(world({ rules: [paused] })).entries, "r")).toEqual(["g0:off", "g1:off"]);
+  });
+
+  it("a rule lift or allowance switches only that group's entries off, until it ends", () => {
+    const links = [
+      { groupId: "g0", pauseActive: true, pauseUntil: later },
+      { groupId: "g1", pauseActive: true, pauseUntil: earlier },
+    ];
+    const lifted = rule({ id: "r", groupIds: ["g0", "g1"], ...ruleStateInput(saved({ groups: links }), NOW) });
+    expect(states(expectEquivalent(world({ rules: [lifted] })).entries, "r")).toEqual(["g0:off", "g1:on"]);
+  });
+
+  it("a quarantine pause switches quarantine's entries off", () => {
+    const devices = [device(MACS[0]!, null)];
+    const compiled = input(world({ devices }));
+    expect(compileEntries({ ...compiled, quarantinePaused: true }).filter((entry) => entry.ruleId === QUARANTINE_RULE_ID).map((entry) => entry.state)).toEqual(["off"]);
+    expect(compileEntries({ ...compiled, quarantinePaused: false }).filter((entry) => entry.ruleId === QUARANTINE_RULE_ID).map((entry) => entry.state)).toEqual(["on"]);
+  });
+});
 
 describe("equivalence with today's planners (the PR6 merge gate)", () => {
   it("plans every generated household to the same keys and payloads", () => {

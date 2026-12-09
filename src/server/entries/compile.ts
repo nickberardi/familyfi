@@ -28,6 +28,7 @@ import { PROTECTIONS_RULE_ID, QUARANTINE_RULE_ID, ruleCategoryWebsites, type Cat
 import { subtractItemLifts, type ItemLift } from "../filters/item-lifts";
 import type { FilterSchedule, GroupRef, Reason } from "../filters/plugin";
 import type { ConnectionEntry, Entry, NameEntry, Target } from "../plugins/interface";
+import { quarantineOn, ruleHasEntries, ruleOn, ruleOnForGroup } from "./state";
 import { lockDnsTargets, type LockDnsExemptions, type LockDnsTargets } from "../unifi/lock-dns";
 import { DNS_PORTS } from "../unifi/payloads";
 import {
@@ -82,8 +83,10 @@ export type CompileInput = {
   lockDnsExemptions?: LockDnsExemptions;
   familyfiMac?: string | null;
   categoryWebsites?: CategoryWebsites;
-  /** Quarantine's switch, already off while the built-in quarantine rule is paused. */
+  /** Quarantine's switch. */
   quarantineEnforced: boolean;
+  /** The built-in quarantine rule is paused: its entries are off. */
+  quarantinePaused?: boolean;
   reason: (ruleId: string) => Reason;
 };
 
@@ -165,16 +168,17 @@ export function compileEntries(input: CompileInput): CompiledEntry[] {
   for (const source of rules) {
     // Firewall policies: one per window per part, for each group the rule covers or each of its networks.
     for (const { rule, part } of firewallParts(source)) {
-      if (rule.system && !rule.enabled) continue;
+      // A group's pause block rule compiles only while the group is paused (core state, issue 618).
+      if (!ruleHasEntries(rule)) continue;
       if (rule.scope === "network" && rule.kind === "internet") continue;
       const windows = ruleWindows(rule, blocks, input.timezone);
       const lockDns = blocksWorkarounds(rule);
       const targets: { target: Target; groupKey: string; on: boolean }[] =
         rule.scope === "network"
-          ? [...new Set(rule.networkIds)].map((networkId) => ({ target: { kind: "network", networkId }, groupKey: NETWORK_GROUP_KEY, on: rule.enabled && !rule.paused }))
+          ? [...new Set(rule.networkIds)].map((networkId) => ({ target: { kind: "network", networkId }, groupKey: NETWORK_GROUP_KEY, on: ruleOn(rule) }))
           : [...new Set(rule.groupIds)]
               .filter((id) => groups.has(id))
-              .map((id) => ({ target: groupTarget(id), groupKey: id, on: rule.enabled && !rule.paused && !rule.liftedGroupIds.includes(id) }));
+              .map((id) => ({ target: groupTarget(id), groupKey: id, on: ruleOnForGroup(rule, id) }));
       const naming = { id: rule.id, name: rule.name, useGeneratedName: rule.useGeneratedName, mode: rule.mode, windows: rule.mode === "always" ? [] : windows.map((window) => ({ name: window.name })) };
       const websites = lockDns || rule.countries?.length || rule.kind !== "category" ? [] : ruleCategoryWebsites(rule, input.categoryWebsites ?? {});
       for (const { target, groupKey, on } of targets) {
@@ -217,7 +221,7 @@ export function compileEntries(input: CompileInput): CompiledEntry[] {
         ? [...new Set(source.networkIds)].map((networkId) => ({ target: { kind: "network", networkId }, groupKey: NETWORK_GROUP_KEY }))
         : [...new Set(source.groupIds)].sort().map((id) => ({ target: groupTarget(id), groupKey: id }));
     for (const { target, groupKey } of targets) {
-      const on = source.enabled && !source.paused && !source.liftedGroupIds.includes(groupKey);
+      const on = groupKey === NETWORK_GROUP_KEY ? ruleOn(source) : ruleOnForGroup(source, groupKey);
       for (const window of windows) {
         const windowKey = `${window.id}${CONTENT_SUFFIX}`;
         const common = {
@@ -248,7 +252,7 @@ export function compileEntries(input: CompileInput): CompiledEntry[] {
           ruleId: QUARANTINE_RULE_ID,
           name: "Quarantine",
           target,
-          state: input.quarantineEnforced ? "on" : "off",
+          state: quarantineOn(input.quarantineEnforced, input.quarantinePaused ?? false) ? "on" : "off",
           schedule: { kind: "always" },
           reason: input.reason(QUARANTINE_RULE_ID),
           key: `${QUARANTINE_RULE_ID}:${ALWAYS_WINDOW}|${targetKey(target)}`,
