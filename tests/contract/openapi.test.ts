@@ -83,6 +83,7 @@ describe("openapi contract", () => {
       "Error.error.link", // only where there is somewhere to go next, such as demo_locked
       "Error.error.overlaps", // only on item_overlaps
       "Error.error.answer", // only on ask_closed
+      "FilterPluginSettingsForm.fields.help", // only where the plugin gives a field help text
       "Error.error.sites", // only on a UniFi connection test or save that needs a site chosen
       "UnifiSettings.contentFilterTier", // always sent, but servers released before it leave it out: required would raise x-min-server
       "UnifiSettings.siteName", // always sent, but servers before 2.2.2 leave it out: required would raise x-min-server

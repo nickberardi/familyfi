@@ -26,6 +26,9 @@ import { recordQuarantineObservation } from "./quarantine";
 import { checkupAfterSync, recordDriftFindings, recordUpdateFinding } from "./checkup";
 import { recordNewDevices, recordSyncOutcome } from "./alerts/producers";
 import { protectionLost, recordProtection } from "./protection";
+import type { HostedPlugin } from "./filters/adapters";
+import { applyPluginEntries, databaseStore } from "./filters/apply";
+import { openPlugin, usesUnifi } from "./filters/registry";
 import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { planPolicies, plannedKey } from "./unifi/plan";
 import { plannedRuleKey } from "./unifi/plan-rules";
@@ -592,8 +595,23 @@ async function tick(owner: string): Promise<boolean> {
         categoryWebsites: await categoryWebsites(),
       },
     });
-    // Whether the gateway's filter sees each group's lookups; a group it could not look at is unknown.
-    await recordProtection(plugin, groups, devices);
+    // The household's content filter plugin when it isn't UniFi (the registry; UniFi is the default):
+    // it then holds filter rules, and UniFi keeps every other rule. A plugin that can't be started
+    // leaves its groups unknown and the rest of the pass runs.
+    let filterPlugin: HostedPlugin | null = null;
+    let filterPluginFailed = false;
+    if (!usesUnifi(household)) {
+      try {
+        filterPlugin = await openPlugin(household, { client, siteId, timezone: household.timezone });
+      } catch (error) {
+        filterPluginFailed = true;
+        failed += 1;
+        noteFailure(error);
+      }
+    }
+    // Whether the filter sees each group's lookups; a group it could not look at is unknown.
+    if (filterPluginFailed) await prisma().group.updateMany({ where: { protection: { not: "unknown" } }, data: { protection: "unknown" } });
+    else await recordProtection(filterPlugin ?? plugin, groups, devices);
     // A filter rule's items lifted for one group are taken out of that group's part before planning.
     const itemLifts = await prisma().ruleItemLift.findMany({ where: { OR: [{ until: null }, { until: { gt: now } }] } });
     // While the household's own DNS can't be worked out, Lock DNS is left out and protections plans
@@ -615,15 +633,28 @@ async function tick(owner: string): Promise<boolean> {
     // A plugin that can't hold a window has FamilyFi switch the rule at each edge: a pass at the
     // next one, and a note for any that went by with no pass (FamilyFi was down or held up). This
     // pass applies what each window calls for now.
-    const capabilities = { ...plugin.capabilities, ...capabilitiesForTests };
+    const capabilities = { ...(filterPlugin ?? plugin).capabilities, ...capabilitiesForTests };
     const edges = edgeSchedule(contentEntries, capabilities, now, await lastPassAt(run.id));
     if (edges.next) requestReconcileAt(edges.next, now);
     // A note, not a failure: it is the run's error only when nothing failed.
     missedNote = edges.missed.length ? missedEdgesText(edges.missed.length) : undefined;
     // Without the catalog a filter rule's content can't be planned, and planning none would remove
     // it from the gateway, so a failed read fails the pass as any other gateway read does.
-    const content = contentEntries.length ? translateEntries(contentEntries, capabilities, await plugin.catalog(), now).entries : [];
-    const rulePlan = plugin.plan([...ruleEntries(planRules, reasonOf), ...content]);
+    // With another plugin, filter rules go to it, and UniFi plans only the rest.
+    const unifiRules = usesUnifi(household) ? planRules : planRules.filter((rule) => rule.kind !== "filter");
+    if (filterPlugin) {
+      try {
+        const applied = await applyPluginEntries(filterPlugin, contentEntries, databaseStore(filterPlugin.id), now, reasonOf("sync"));
+        if (applied.refused.length) errors.push(...applied.refused.map((refusal) => refusal.text));
+      } catch (error) {
+        failed += 1;
+        noteFailure(error);
+      } finally {
+        filterPlugin.close();
+      }
+    }
+    const content = usesUnifi(household) && contentEntries.length ? translateEntries(contentEntries, capabilities, await plugin.catalog(), now).entries : [];
+    const rulePlan = plugin.plan([...ruleEntries(unifiRules, reasonOf), ...content]);
     const { retainRuleIds, orphanRuleIds } = rulePlan;
     // Lock DNS's policies go only once protections' Block workarounds are all on the gateway
     // (create, then delete): until then both rules keep theirs.

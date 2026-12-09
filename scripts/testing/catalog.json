@@ -1745,6 +1745,24 @@
         "groups",
         "rules"
       ]
+    },
+    "tests/unit/filter-plugin-sandbox.test.ts": {
+      "categories": [
+        "unifi",
+        "sync"
+      ]
+    },
+    "tests/integration/content-filtering.test.ts": {
+      "categories": [
+        "unifi",
+        "sync"
+      ]
+    },
+    "tests/unit/filter-registry.test.ts": {
+      "categories": [
+        "unifi",
+        "sync"
+      ]
     }
   }
 }

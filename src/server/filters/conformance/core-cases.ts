@@ -1,11 +1,16 @@
 /**
- * The core cases that exist so far (C3, C4, C5, C6, C7, C8, C10, C11, C13, C15; C14 needs the database and runs in
+ * The core cases that exist so far (C3, C4, C5, C6, C7, C8, C10, C11, C12, C13, C15, C16, C17; C14 needs the database and runs in
  * tests/integration/item-lifts.test.ts): FamilyFi's side of the standard, run once
  * against the mock plugin and mock gateway. Each later step adds its own.
  */
 
 import assert from "node:assert/strict";
 import { zonedWallTimeToUtc } from "@/lib/clock";
+import { ruleAfterSwitch, SWITCH_WARNING } from "@/lib/content-filtering";
+import { PROTECTIONS_RULE_ID } from "@/lib/rules";
+import { adapt, SUPPORTED_INTERFACE_VERSIONS, UnsupportedInterfaceVersion } from "../adapters";
+import { deregisterPlugin, type ObjectRecord, type ObjectStore } from "../apply";
+import { startSandboxedPlugin } from "../sandbox";
 import { askableByDefault, catalogSections, separatesGroups, sharedProfileWarning, SITES_ALLOW } from "@/lib/filter-rules";
 import { subtractItemLifts, subtractEntryLifts, type ItemLift } from "../item-lifts";
 import type { PlanRule } from "../../unifi/plan-rules";
@@ -15,11 +20,47 @@ import { queueWrites } from "../queue";
 import { edgeSchedule, serviceReason, translateEntries } from "../translate";
 import { entry, Harness, type PluginFixture } from "./harness";
 
+/** FamilyFi's record of what it made, kept in memory for a case. */
+function memoryStore(records: Map<string, string>): ObjectStore {
+  return {
+    all: async (): Promise<ObjectRecord[]> => [...records].map(([key, objectId]) => ({ key, objectId, fingerprint: "" })),
+    put: async (record) => void records.set(record.key, record.objectId),
+    drop: async (key) => void records.delete(key),
+  };
+}
+
+/** A third-party plugin whose `observe` hangs and whose `list` crashes its process (C17). */
+const UNRELIABLE_PLUGIN = `export default function create() {
+  return {
+    id: "example.unreliable", interfaceVersion: 1,
+    capabilities: { identity: "device", scope: { group: true, network: false }, policy: { schedule: true, state: true }, unsupported: [],
+      failure: "open", resists: [], typicalApplySeconds: 10, writes: { perMinute: 30 }, hosts: [] },
+    plan: () => ({ policies: [], refused: [] }),
+    status: async () => ({ kind: "ok" }),
+    observe: () => new Promise(() => {}),
+    catalog: async () => [], manage: () => null,
+    list: async () => { process.exit(70); },
+    create: async () => { throw new Error("unused"); }, update: async () => { throw new Error("unused"); },
+    remove: async () => {}, deregister: async () => {},
+  };
+}`;
+
 export type CoreCase = { id: string; title: string; run(fixture: PluginFixture): Promise<void> };
 
 /** The same plugin, declaring it can't hold windows or an object switched off. */
 function withoutNativeState(plugin: RuleFilterPlugin): RuleFilterPlugin {
   return withCapabilities(plugin, { policy: { schedule: false, state: false } });
+}
+
+/** The same plugin, declaring another interface version. */
+function withVersion(plugin: RuleFilterPlugin, version: number): RuleFilterPlugin {
+  return new Proxy(plugin, {
+    get(target, property, receiver) {
+      if (property === "interfaceVersion") return version;
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
 }
 
 /** The same plugin, declaring other capabilities. */
@@ -273,6 +314,69 @@ export const CORE_CASES: CoreCase[] = [
       // The editor draws only what the catalog offers: a feature the service lacks has no place to pick it.
       const sections = catalogSections((await harness.catalog()).filter((item) => !(plugin.capabilities.unsupported as readonly string[]).includes(item.key)));
       assert.ok(!sections.some((section) => section.items.some((item) => item.key === SITES_ALLOW)), "always allow is hidden");
+    },
+  },
+  {
+    id: "C12",
+    title: "Switching plugins warns first, deregisters the old plugin, and carries no rules over",
+    async run(fixture) {
+      const harness = new Harness(fixture);
+      const [first] = Object.keys(fixture.targets) as [string];
+      const kid = fixture.groups.kids.devices[0]!;
+      assert.match(SWITCH_WARNING, /removes everything FamilyFi set up/, "the administrator is warned that the old service is cleaned up");
+      assert.match(SWITCH_WARNING, /set up your filter rules again/, "and that rules must be set up again");
+      const parents = await fixture.parentObject();
+      await harness.sync([entry(fixture.groups.kids, { picks: [first] }), entry(fixture.groups.teens, { picks: [first] })]);
+      assert.equal(await harness.reachable(kid, fixture.targets[first]!.block[0]!), false, "blocked before the switch");
+
+      await deregisterPlugin(adapt(fixture.plugin), memoryStore(harness.record), { code: "deregister", serviceText: "FamilyFi: switched", changeId: "switch-c12" });
+      harness.settle();
+      assert.deepEqual((await fixture.plugin.list()).map((object) => object.id), [parents], "only the parent's own object is left");
+      assert.equal(harness.record.size, 0, "FamilyFi's record of the old plugin is empty");
+      assert.ok(await harness.reachable(kid, fixture.targets[first]!.block[0]!), "nothing the old plugin made still blocks");
+
+      const rule = (id: string, kind: string) => ({ id, kind, picks: [first], sitesDeny: ["deny.example"], sitesAllow: [], askable: [first] });
+      assert.equal(ruleAfterSwitch(rule("rule-1", "filter")), null, "a filter rule is not carried over");
+      assert.deepEqual(ruleAfterSwitch(rule(PROTECTIONS_RULE_ID, "filter")), { ...rule(PROTECTIONS_RULE_ID, "filter"), picks: [], sitesDeny: [], askable: [] }, "Household protections stays, with nothing picked");
+      assert.deepEqual(ruleAfterSwitch(rule("bedtime", "internet")), rule("bedtime", "internet"), "an internet rule is the gateway's and stays");
+    },
+  },
+  {
+    id: "C16",
+    title: "A plugin built for a supported older interface version still runs; one for an unsupported version is refused with a plain message",
+    async run(fixture) {
+      for (const version of SUPPORTED_INTERFACE_VERSIONS) {
+        const plugin = adapt(withVersion(fixture.plugin, version));
+        assert.equal((await plugin.status()).kind, "ok", `a plugin built for version ${version} runs`);
+        const planned = await plugin.plan([]);
+        assert.deepEqual([planned.policies, planned.refused], [[], []], `and plans through its adapter`);
+      }
+      const future = withVersion(fixture.plugin, Math.max(...SUPPORTED_INTERFACE_VERSIONS) + 1);
+      assert.throws(() => adapt(future), (error: unknown) => error instanceof UnsupportedInterfaceVersion && /built for interface version 2\. This version of FamilyFi runs plugins built for version 1, so it can't use this one\./.test(error.message));
+      await assert.rejects(
+        startSandboxedPlugin({ source: `export default () => ({ id: "example.future", interfaceVersion: 2, capabilities: { hosts: [] } });` }),
+        (error: unknown) => error instanceof UnsupportedInterfaceVersion,
+        "a third-party plugin is refused the same way, before it runs anything",
+      );
+    },
+  },
+  {
+    id: "C17",
+    title: "A plugin process that crashes or hangs leaves FamilyFi running, and its groups show as unknown",
+    async run(fixture) {
+      const groups = [fixture.groups.kids, fixture.groups.teens];
+      const hung = await startSandboxedPlugin({ source: UNRELIABLE_PLUGIN, callTimeoutMs: 200 });
+      try {
+        const found = await observeGroups(hung, groups);
+        assert.deepEqual([...found.values()], ["unknown", "unknown"], "a plugin that hangs leaves its groups unknown");
+        assert.equal((await hung.status()).kind, "unreachable", "and is ended: its status reads unreachable");
+      } finally {
+        hung.close();
+      }
+      const crashing = await startSandboxedPlugin({ source: UNRELIABLE_PLUGIN });
+      await assert.rejects(crashing.list(), /stopped/, "a crash fails the call, not FamilyFi");
+      assert.equal((await crashing.status()).kind, "unreachable");
+      assert.deepEqual([...(await observeGroups(crashing, groups)).values()], ["unknown", "unknown"], "a crashed plugin's groups are unknown");
     },
   },
   {
