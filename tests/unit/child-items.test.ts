@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { groupDayOf, type GroupDay } from "@/lib/child-day";
 import {
   childFilterRows,
+  filterDayItems,
+  filterTopAnswer,
   childItemChoices,
   childItemCountingDown,
   childItemOpenText,
@@ -95,5 +97,17 @@ describe("a child's ask for one item", () => {
     } as unknown as Rule;
     const group = { id: "g1", name: "Child", suspension: { active: false }, allowance: { active: false }, ask: { id: "a1", about: "rule", ruleId: "r1", minutes: 30, state: "waiting", at: "2026-11-16T16:24:00Z" } } as never;
     expect(groupDayOf(group, [rule], "UTC", new Date("2026-11-16T16:30:00Z")).ask?.item).toBe("Roblox");
+  });
+
+  it("says what a filter row turns off instead of \"Nothing is blocked\"", () => {
+    const open = { sign: "allowed", tone: "on", title: "Nothing is blocked", sentence: "Nothing is planned for today." } as const;
+    const row = { ruleId: "r1", ruleName: "School nights", items: [], closed: [], time: "Now", title: "School nights", detail: "", until: "9 PM" };
+    const day = { day: { kind: "open" } } as unknown as Parameters<typeof filterTopAnswer>[1];
+    expect(filterTopAnswer(open, day, [row])).toEqual({ sign: "window", tone: "window", title: "School nights until 9 PM", sentence: "Some apps and websites are off." });
+    expect(filterTopAnswer(open, day, [])).toBe(open);
+    const paused = { day: { kind: "paused" } } as unknown as Parameters<typeof filterTopAnswer>[1];
+    expect(filterTopAnswer(open, paused, [row])).toBe(open);
+    const items = [{ time: "Now", now: true, tone: "on", sign: "allowed", title: "Not blocked", detail: "For the rest of today" }, { time: "9 PM", now: false, tone: "window", sign: "window", title: "Bedtime", detail: "" }] as Parameters<typeof filterDayItems>[0];
+    expect(filterDayItems(items, day, [row]).map((item) => item.title)).toEqual(["Bedtime"]);
   });
 });

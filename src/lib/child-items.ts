@@ -1,5 +1,5 @@
 import { minutesText } from "./alert-copy";
-import { lengthText, type AskLength, type GroupDay } from "./child-day";
+import { lengthText, type AskLength, type DayItem, type DayStory, type GroupDay, type TopAnswer } from "./child-day";
 import { formatClock, formatHhmm } from "./display";
 import { isWindowActive } from "./rule-windows";
 import type { Rule } from "./rules";
@@ -161,4 +161,24 @@ export function childItemCountingDown(rules: Pick<Rule, "itemLifts">[], groupId:
   return rules.some((rule) => (rule.itemLifts ?? []).some(
       (lift) => lift.groupId === groupId && Date.parse(lift.appliesAt) > now.getTime() && (lift.until === null || Date.parse(lift.until) > now.getTime()),
     ));
+}
+
+/** The top answer while a filter rule's row is on: "School nights until 9 PM", "Some apps and websites are off." */
+export const SOME_OFF = "Some apps and websites are off.";
+
+/**
+ * The day's top answer with its filter rows: a day the internet rules leave open is not "Nothing is
+ * blocked" while a filter rule turns things off, so it names that rule instead. Anything the day
+ * itself says (a pause, a window, an allowance) stands.
+ */
+export function filterTopAnswer(answer: TopAnswer, story: Pick<DayStory, "day">, rows: ChildFilterRow[]): TopAnswer {
+  if (story.day.kind !== "open" || !rows.length) return answer;
+  const row = rows.find((candidate) => candidate.until) ?? rows[0]!;
+  return { sign: "window", tone: "window", title: row.until ? `${row.title} until ${row.until}` : row.title, sentence: SOME_OFF };
+}
+
+/** The day's items with its filter rows: the open day's "Not blocked" Now block gives way to the rows that say what is off. */
+export function filterDayItems(items: DayItem[], story: Pick<DayStory, "day">, rows: ChildFilterRow[]): DayItem[] {
+  if (story.day.kind !== "open" || !rows.length) return items;
+  return items.filter((item) => !(item.now && item.tone === "on"));
 }
