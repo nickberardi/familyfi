@@ -902,11 +902,6 @@ async function tick(owner: string): Promise<boolean> {
 }
 
 /**
- * What someone changed on a policy FamilyFi last confirmed as `fingerprint`, as the data to record,
- * or null when the gateway's copy still carries FamilyFi's write. A policy FamilyFi has not yet
- * confirmed, or whose last write failed, differs because of FamilyFi, not the console.
- */
-/**
  * Shadow mode for the core entry compiler (issue 618, PR2): the keys its entries plan to, against
  * the keys this pass planned. Any difference is logged, never acted on; a compiler that throws is
  * logged too, and the pass goes on.
@@ -914,16 +909,21 @@ async function tick(owner: string): Promise<boolean> {
 function shadowCompiledEntries(input: CompileInput, topology: EntryTopology, firewallKeys: string[], quarantineKeys: string[]) {
   try {
     const entries = compileEntries(input);
-    const compiled = [...planFirewallFromEntries(entries, topology).policies.map((policy) => policy.key), ...planQuarantineFromEntries(entries, topology).policies.map((policy) => policy.key)];
-    const today = [...firewallKeys, ...quarantineKeys];
-    const missing = today.filter((key) => !compiled.includes(key));
-    const extra = compiled.filter((key) => !today.includes(key));
+    const compiled = new Set([...planFirewallFromEntries(entries, topology).policies.map((policy) => policy.key), ...planQuarantineFromEntries(entries, topology).policies.map((policy) => policy.key)]);
+    const today = new Set([...firewallKeys, ...quarantineKeys]);
+    const missing = [...today].filter((key) => !compiled.has(key));
+    const extra = [...compiled].filter((key) => !today.has(key));
     if (missing.length || extra.length) console.warn("Compiled entries plan differently from this pass (shadow mode):", { missing, extra });
   } catch (error) {
     console.warn("The entry compiler failed (shadow mode):", error);
   }
 }
 
+/**
+ * What someone changed on a policy FamilyFi last confirmed as `fingerprint`, as the data to record,
+ * or null when the gateway's copy still carries FamilyFi's write. A policy FamilyFi has not yet
+ * confirmed, or whose last write failed, differs because of FamilyFi, not the console.
+ */
 function consoleDrift(
   existing: { desiredFingerprint: string; observedFingerprint: string | null; lastError: string | null; gatewayDrift: Prisma.JsonValue; driftSeenAt: Date | null },
   copy: FirewallPolicy | undefined,
