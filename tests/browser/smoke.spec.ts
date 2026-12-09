@@ -1201,12 +1201,13 @@ test("Websites rule blocks named domains, with the encrypted DNS caveat", { tag:
   const ruleName = `QA sites ${test.info().project.name} ${Date.now() % 100000}`;
 
   await page.goto(`/rules/new?group=${child!.id}`);
-  await page.getByRole("button", { name: "Websites" }).click();
+  // A new rule is a filter rule (v2): its websites are the Websites section's Always deny list.
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
   await expect(page.getByText(/a device using its own DNS can get around this unless Lock DNS covers its group/)).toBeVisible();
   await page.getByRole("button", { name: "Always", exact: true }).click();
   await page.getByLabel("Rule name").fill(ruleName);
-  await page.getByLabel("Add a website").fill("https://www.Example.com/watch");
-  await page.getByLabel("Add a website").press("Enter");
+  await page.getByLabel("Add a website to deny").fill("https://www.Example.com/watch");
+  await page.getByLabel("Add a website to deny").press("Enter");
   await expect(page.getByRole("button", { name: "Remove www.example.com" })).toBeVisible();
   const created = page.waitForResponse(
     (response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/rules"),
@@ -1214,8 +1215,8 @@ test("Websites rule blocks named domains, with the encrypted DNS caveat", { tag:
   await page.getByRole("button", { name: "Create rule" }).last().click();
   const res = await created;
   expect(res.ok()).toBeTruthy();
-  const { rule } = (await res.json()) as { rule: { id: string; domains: string[]; mode: string } };
-  expect([rule.domains, rule.mode]).toEqual([["www.example.com"], "always"]);
+  const { rule } = (await res.json()) as { rule: { id: string; kind: string; sitesDeny: string[]; mode: string } };
+  expect([rule.kind, rule.sitesDeny, rule.mode]).toEqual(["filter", ["www.example.com"], "always"]);
   await page.request.delete(`/api/v1/rules/${rule.id}`, { headers: await csrfHeaders(page) });
 });
 
@@ -1250,9 +1251,10 @@ test("cards show every household category; one UniFi cannot block offers a Websi
 
   // Categories and apps are picked like websites: nothing is listed until you search the
   // gateway's catalog, and a rule can block several at once.
-  for (const { kind, noun, first, second, ids } of [
-    { kind: "category", noun: "categories", first: ["media", /Video/], second: ["alpha", "Fixture Category Alpha"], ids: [4, 9001] },
-    { kind: "app", noun: "apps", first: ["one", "Fixture App One"], second: ["suite", "Fixture Productivity Suite"], ids: [] as number[] },
+  // A link's kind starts a filter rule (v2); its search pickers sit in Apps and more categories.
+  for (const { kind, noun, first, second, prefix } of [
+    { kind: "category", noun: "categories", first: ["adult", /^Adult$/], second: ["alpha", "Fixture Category Alpha"], prefix: "dpi:" },
+    { kind: "app", noun: "apps", first: ["one", "Fixture App One"], second: ["suite", "Fixture Productivity Suite"], prefix: "app:" },
   ] as const) {
     await page.goto(`/rules/new?kind=${kind}&group=${kid!.id}`);
     const matches = page.getByRole("group", { name: `Matching ${noun}` });
@@ -1271,10 +1273,10 @@ test("cards show every household category; one UniFi cannot block offers a Websi
     await page.getByRole("button", { name: "Create rule" }).last().click();
     const res = await created;
     expect(res.ok()).toBeTruthy();
-    const { rule } = (await res.json()) as { rule: { id: string; targetIds: number[] } };
+    const { rule } = (await res.json()) as { rule: { id: string; kind: string; picks: string[] } };
     try {
-      expect(rule.targetIds).toHaveLength(2);
-      if (ids.length) expect(rule.targetIds).toEqual(ids);
+      expect(rule.kind).toBe("filter");
+      expect(rule.picks.filter((pick) => pick.startsWith(prefix))).toHaveLength(2);
     } finally {
       await page.request.delete(`/api/v1/rules/${rule.id}`, { headers: await csrfHeaders(page) });
     }
