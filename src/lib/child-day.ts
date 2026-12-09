@@ -71,7 +71,7 @@ export type AskLength = number;
  * one answered in time is `timedOut`; one whose block ended first is `ended`.
  */
 export type DayAsk =
-  | { state: "waiting"; at: Clock; minutes?: AskLength; unblockFor?: AskLength }
+  | { state: "waiting"; at: Clock; minutes?: AskLength; unblockFor?: AskLength; item?: string }
   | {
       state: "yes" | "no";
       at: Clock;
@@ -365,8 +365,8 @@ export type GroupDay = {
    * them (`Rule.items`): `allowed` while a parent lifted that item for the group until a time.
    */
   filters?: { ruleId: string; name: string; mode: "always" | "scheduled"; items: { item?: string; name: string; askable: boolean; allowed: { by: string | null; until: string | null } | null }[] }[];
-  /** The group's latest ask for more time (`Group.ask`), with who answered by name. */
-  ask?: (Omit<GroupAsk, "by"> & { by: string | null }) | null;
+  /** The group's latest ask for more time (`Group.ask`), with who answered by name, and `item`: the one item of a filter rule it asked for, by name. */
+  ask?: (Omit<GroupAsk, "by"> & { by: string | null; item?: string }) | null;
   /** The household's heads-up lead, also how early the child can ask (`askAheadMinutes`); absent from servers before API 2.1.0. */
   askAheadMinutes?: number;
 };
@@ -424,9 +424,17 @@ export function groupDayOf(
         ...(group.kind === "things" && rule.id === group.blockButtonRuleId ? { button: true as const } : {}),
       })),
     ...(own.some((rule) => rule.kind === "filter") ? { filters: own.filter((rule) => rule.kind === "filter").map(filterDay) } : {}),
-    ask: group.ask ? { ...group.ask, by: name(group.ask.by ?? null) } : null,
+    ask: group.ask ? { ...group.ask, by: name(group.ask.by ?? null), ...askedItemOf(group.ask) } : null,
     ...(askAheadMinutes !== undefined ? { askAheadMinutes } : {}),
   };
+
+  // An ask for one item of a filter rule (`Rule.itemAsks`), by the name the child's phone reads it under.
+  function askedItemOf(ask: GroupAsk): { item?: string } {
+    const rule = own.find((candidate) => candidate.id === ask.ruleId);
+    const key = rule?.itemAsks?.find((entry) => entry.askId === ask.id && entry.groupId === group.id)?.item;
+    const named = key ? rule?.items?.find((entry) => entry.item === key)?.name : undefined;
+    return named ? { item: named } : {};
+  }
 
   function filterDay(rule: Rule): NonNullable<GroupDay["filters"]>[number] {
     const lifts = (rule.itemLifts ?? []).filter((lift) => lift.groupId === group.id && (lift.until === null || Date.parse(lift.until) > now.getTime()));
@@ -566,7 +574,7 @@ function dayAsk(ask: KnownAsk, minutesOf: (iso: string) => Clock): DayAsk {
   const at = minutesOf(ask.at);
   // `minutes` tells a window's request from a pause's: a pause's length is told apart.
   const minutes = ask.minutes === undefined ? {} : ask.about === "pause" ? { unblockFor: ask.minutes } : { minutes: ask.minutes };
-  if (ask.state === "waiting") return { state: ask.state, at, ...minutes };
+  if (ask.state === "waiting") return { state: ask.state, at, ...minutes, ...(ask.item ? { item: ask.item } : {}) };
   if (ask.state === "timedOut" || ask.state === "ended") return { state: ask.state, at, ...(ask.about === "rule" ? minutes : {}) };
   return {
     state: ask.state,
@@ -743,7 +751,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
           sign: "waiting",
           text:
             withLength && ask.minutes
-              ? `You asked for ${lengthText(ask.minutes)} at ${clock(ask.at)}. Waiting for an answer.`
+              ? `You asked for ${lengthText(ask.minutes)}${ask.item ? ` of ${ask.item}` : ""} at ${clock(ask.at)}. Waiting for an answer.`
               : // Unblocked for a time, not more of it: "2 hours".
                 withLength && ask.unblockFor
                 ? `You asked for ${minutesText(ask.unblockFor)} at ${clock(ask.at)}. Waiting for an answer.`

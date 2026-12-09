@@ -1733,6 +1733,12 @@
         "unifi",
         "sync"
       ]
+    },
+    "tests/unit/child-items.test.ts": {
+      "categories": [
+        "groups",
+        "rules"
+      ]
     }
   }
 }
