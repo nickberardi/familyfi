@@ -6,6 +6,7 @@
  */
 
 import type { FilterCatalogItem } from "@/lib/filter-rules";
+import { contentFilteringSettings } from "../plugins/settings";
 import { prisma } from "../db";
 import { currentHouseholdId } from "../household-context";
 import { gatewayHosts, syncClient } from "../reconciliation";
@@ -22,7 +23,7 @@ export async function filterCatalog(): Promise<{ catalog: FilterCatalogItem[] | 
     timezone: household.timezone,
     ownership: databaseOwnership({ connectionIdentity: connectionIdentity(household), siteId: household.unifiSiteId }),
     hosts: gatewayHosts(household),
-    tier: household.contentFilterTier,
+    tier: (await contentFilteringSettings(household.id)).contentFilterTier,
   });
   return offerOf(plugin);
 }

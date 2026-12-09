@@ -30,7 +30,8 @@ CREATE FUNCTION "familyfi_write_provider_settings"(h "Household") RETURNS VOID L
 DECLARE
   cap TEXT;
 BEGIN
-  IF h."unifiKeyCiphertext" IS NOT NULL THEN
+  -- UniFi is configured once it has a key or a site.
+  IF h."unifiKeyCiphertext" IS NOT NULL OR h."unifiSiteId" IS NOT NULL THEN
     FOREACH cap IN ARRAY ARRAY['discovery', 'network_blocking', 'health'] LOOP
       INSERT INTO "ProviderSetting" ("householdId", "capability", "providerId", "settings", "secretCiphertext", "secretIv", "secretAuthTag", "updatedAt")
       VALUES (h."id", cap, 'familyfi.unifi',
@@ -44,6 +45,13 @@ BEGIN
     END LOOP;
   ELSE
     DELETE FROM "ProviderSetting" WHERE "householdId" = h."id" AND "capability" IN ('discovery', 'network_blocking', 'health');
+  END IF;
+  -- Content filtering once UniFi is configured or anything about the filter is stored; with no row,
+  -- readers use UniFi with nothing stored, as before plugins.
+  IF h."unifiKeyCiphertext" IS NULL AND h."unifiSiteId" IS NULL AND h."filterPluginId" IS NULL AND h."filterPluginSource" IS NULL
+    AND h."filterPluginSettings" IS NULL AND h."filterPluginSecretCiphertext" IS NULL AND h."contentFilterTier" IS NULL THEN
+    DELETE FROM "ProviderSetting" WHERE "householdId" = h."id" AND "capability" = 'content_filtering';
+    RETURN;
   END IF;
   INSERT INTO "ProviderSetting" ("householdId", "capability", "providerId", "providerVersion", "source", "settings", "secretCiphertext", "secretIv", "secretAuthTag", "updatedAt")
   VALUES (h."id", 'content_filtering', COALESCE(h."filterPluginId", 'familyfi.unifi'), h."filterPluginVersion", h."filterPluginSource",
@@ -71,7 +79,12 @@ BEGIN
   RETURN NEW;
 END $$;
 
-CREATE TRIGGER "familyfi_mirror_provider_settings" AFTER INSERT OR UPDATE ON "Household"
+-- Only writes to the mirrored columns: sync's own status writes leave the rows alone.
+CREATE TRIGGER "familyfi_mirror_provider_settings" AFTER INSERT OR UPDATE OF
+  "unifiMode", "unifiBaseUrl", "unifiConsoleId", "unifiSiteId", "unifiSiteName", "unifiKeyCiphertext", "unifiKeyIv",
+  "unifiKeyAuthTag", "unifiTlsInsecure", "unifiManageAllNetworks", "unifiManagedNetworkIds", "contentFilterTier",
+  "filterPluginId", "filterPluginVersion", "filterPluginSource", "filterPluginSettings", "filterPluginSecretCiphertext",
+  "filterPluginSecretIv", "filterPluginSecretAuthTag" ON "Household"
 FOR EACH ROW EXECUTE FUNCTION "familyfi_mirror_provider_settings"();
 
 SELECT "familyfi_fill_provider_settings"();

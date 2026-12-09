@@ -67,10 +67,10 @@ describe("provider settings (issue 618, issue 606 part B)", () => {
     expect((await client.listSites()).some((site) => site.id === DEV_MOCK_SITE_ID)).toBe(true);
   });
 
-  it("gives an unconfigured household content filtering only", async () => {
+  it("gives an unconfigured household no rows, which reads as UniFi with nothing stored", async () => {
     await backfillFromColumns();
-    for (const capability of CAPABILITIES) expect(await settingsFor(capability)).toBeNull();
-    expect(await providerFor("content_filtering")).toBe("familyfi.unifi");
+    for (const capability of [...CAPABILITIES, "content_filtering"] as const) expect(await settingsFor(capability)).toBeNull();
+    expect(await contentFilteringSettings()).toMatchObject({ filterPluginId: null, contentFilterTier: null });
     expect(await unifiConnectionSettings()).toBeNull();
   });
 
@@ -105,7 +105,7 @@ describe("provider settings (issue 618, issue 606 part B)", () => {
     await prisma().providerSetting.deleteMany({ where: { capability: "network_blocking" } });
     await expect(clientForHousehold(await household())).rejects.toThrow(/not configured/);
 
-    await prisma().household.update({ where: { id: "default" }, data: { unifiKeyCiphertext: null, unifiKeyIv: null, unifiKeyAuthTag: null, unifiKeyLastFour: null } });
+    await prisma().household.update({ where: { id: "default" }, data: { unifiSiteId: null, unifiKeyCiphertext: null, unifiKeyIv: null, unifiKeyAuthTag: null, unifiKeyLastFour: null } });
     for (const capability of CAPABILITIES) expect(await settingsFor(capability)).toBeNull();
   });
 
