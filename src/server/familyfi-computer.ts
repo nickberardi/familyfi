@@ -4,7 +4,6 @@ import { prisma } from "./db";
 import { currentHouseholdId } from "./household-context";
 import { ApiError } from "./http";
 import { normalizeMac } from "./mac";
-import type { FirewallPolicy } from "./unifi/types";
 
 /**
  * The computer FamilyFi runs on. Its own sync, remote access, alerts and updates go through it, so
@@ -138,16 +137,6 @@ export async function chooseFamilyfiComputer(mac: string | null): Promise<void> 
 /** Devices' notice was read. */
 export async function dismissFamilyfiNotice(): Promise<void> {
   await prisma().household.update({ where: { id: currentHouseholdId() }, data: { familyfiNotice: false } });
-}
-
-/**
- * Whether a FamilyFi policy on the gateway names the computer FamilyFi runs on. Sync keeps a policy
- * it can't replan as it is; one that names this computer goes instead, so it never blocks it.
- */
-export function policyNamesMac(policy: Pick<FirewallPolicy, "source"> | undefined, mac: string | null): boolean {
-  if (!policy || !mac) return false;
-  const macs = policy.source?.trafficFilter?.type === "MAC_ADDRESS" ? (policy.source.trafficFilter.macAddressFilter?.macAddresses ?? []) : [];
-  return macs.some((item) => item.toLowerCase() === mac.toLowerCase());
 }
 
 /** The FamilyFi computer's MAC address, or null. */

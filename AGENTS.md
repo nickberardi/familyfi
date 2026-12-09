@@ -170,6 +170,7 @@ What must always hold, one line each. [docs/invariants.md](docs/invariants.md) h
 - Phone alerts are observation only and encrypted for one phone.
 - Inside the Home Assistant app only, FamilyFi pairs Home Assistant on its own.
 - Upstream DNS categories are reporting only, except a domain whose Block switch is on.
+- Sync reaches providers only through the plugin interface.
 - Never commit `designs/`, `.env`, UniFi keys or household dumps.
 
 ## Resource and change safety

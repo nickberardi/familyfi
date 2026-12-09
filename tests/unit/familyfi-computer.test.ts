@@ -2,7 +2,8 @@ import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@pris
 import { describe, expect, it } from "vitest";
 import { checkupCopy, runChecks, type CheckupInputs } from "@/lib/checkup";
 import { familyfiCandidates, filterDevices, matchesDeviceSearch, quarantineTurnOnCopy } from "@/lib/device-list";
-import { installedHostMac, policyNamesMac } from "@/server/familyfi-computer";
+import { installedHostMac } from "@/server/familyfi-computer";
+import { policyNamesMac } from "@/server/plugins/unifi/network-blocking";
 import { planPolicies } from "@/server/unifi/plan";
 import { planRulePolicies, type PlanRule } from "@/server/unifi/plan-rules";
 

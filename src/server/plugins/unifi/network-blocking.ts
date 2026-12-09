@@ -18,7 +18,7 @@ import { policyFingerprint } from "@/server/unifi/fingerprint";
 import { internetBlockPolicy, toPolicyUpdate } from "@/server/unifi/payloads";
 import type { PlannedPolicy as InternetPlannedPolicy } from "@/server/unifi/plan";
 import { rulePolicyWrite } from "@/server/unifi/plan-rules";
-import type { FirewallPolicyWrite } from "@/server/unifi/types";
+import type { FirewallPolicy, FirewallPolicyWrite } from "@/server/unifi/types";
 import type { ConnectionEntry, NetworkBlockingProvider } from "../interface";
 import { planFirewallFromEntries, planQuarantineFromEntries, type EntryTopology } from "./plan-entries";
 
@@ -121,4 +121,14 @@ export class UnifiNetworkBlocking implements NetworkBlockingProvider {
       await this.plugin.remove(owned.id, reason, PolicyObjectKind.firewall);
     }
   }
+}
+
+/**
+ * Whether a FamilyFi policy on the gateway names the computer FamilyFi runs on. Sync keeps a policy
+ * it can't replan as it is; one that names this computer goes instead, so it never blocks it.
+ */
+export function policyNamesMac(policy: Pick<FirewallPolicy, "source"> | undefined, mac: string | null): boolean {
+  if (!policy || !mac) return false;
+  const macs = policy.source?.trafficFilter?.type === "MAC_ADDRESS" ? (policy.source.trafficFilter.macAddressFilter?.macAddresses ?? []) : [];
+  return macs.some((item) => item.toLowerCase() === mac.toLowerCase());
 }
