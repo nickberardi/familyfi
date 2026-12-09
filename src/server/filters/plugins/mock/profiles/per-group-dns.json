@@ -1,0 +1,45 @@
+{
+  "name": "per-group-dns",
+  "description": "Network blocking steers DNS per group.",
+  "discovery": {
+    "granularity": "mac+ip"
+  },
+  "networkBlocking": {
+    "entryKinds": [
+      "everything",
+      "address",
+      "country",
+      "port"
+    ],
+    "targets": [
+      "device",
+      "network"
+    ],
+    "dnsSteering": true,
+    "schedules": "held"
+  },
+  "contentFiltering": {
+    "entryKinds": [
+      "domain",
+      "catalog",
+      "allow"
+    ],
+    "targets": [
+      "device",
+      "group",
+      "network"
+    ],
+    "dnsEndpoint": false,
+    "schedules": "held"
+  },
+  "perGroupDns": true,
+  "health": {
+    "findings": [],
+    "outage": false
+  },
+  "writes": {
+    "perMinute": 120,
+    "applySeconds": 15
+  },
+  "expectedRefusals": []
+}

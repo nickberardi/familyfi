@@ -1,0 +1,51 @@
+{
+  "name": "no-schedules",
+  "description": "Every capability flips at window edges: no provider holds a window.",
+  "discovery": {
+    "granularity": "mac+ip"
+  },
+  "networkBlocking": {
+    "entryKinds": [
+      "everything",
+      "address",
+      "country",
+      "port"
+    ],
+    "targets": [
+      "device",
+      "network"
+    ],
+    "dnsSteering": true,
+    "schedules": "edges"
+  },
+  "contentFiltering": {
+    "entryKinds": [
+      "domain",
+      "catalog",
+      "allow"
+    ],
+    "targets": [
+      "device",
+      "group",
+      "network"
+    ],
+    "dnsEndpoint": false,
+    "schedules": "edges"
+  },
+  "perGroupDns": false,
+  "health": {
+    "findings": [],
+    "outage": false
+  },
+  "writes": {
+    "perMinute": 120,
+    "applySeconds": 15
+  },
+  "expectedRefusals": [
+    {
+      "capability": "network_blocking",
+      "subject": "dns:group",
+      "code": "per_group_dns"
+    }
+  ]
+}

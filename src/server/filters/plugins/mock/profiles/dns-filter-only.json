@@ -1,0 +1,37 @@
+{
+  "name": "dns-filter-only",
+  "description": "A DNS content filter by group that offers a DNS endpoint, and nothing else of its own; the rest is unifi-like.",
+  "discovery": null,
+  "networkBlocking": null,
+  "contentFiltering": {
+    "entryKinds": [
+      "domain",
+      "catalog",
+      "allow"
+    ],
+    "targets": [
+      "group"
+    ],
+    "dnsEndpoint": true,
+    "schedules": "held"
+  },
+  "perGroupDns": false,
+  "health": null,
+  "writes": {
+    "perMinute": 120,
+    "applySeconds": 15
+  },
+  "rest": "unifi-like",
+  "expectedRefusals": [
+    {
+      "capability": "content_filtering",
+      "subject": "target:network",
+      "code": "network_not_supported"
+    },
+    {
+      "capability": "network_blocking",
+      "subject": "dns:group",
+      "code": "per_group_dns"
+    }
+  ]
+}

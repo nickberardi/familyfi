@@ -127,6 +127,20 @@ function encryptedSecret(secrets: Record<string, string>) {
   return columns.filterPluginSecretCiphertext ? { ciphertext: columns.filterPluginSecretCiphertext, iv: columns.filterPluginSecretIv!, authTag: columns.filterPluginSecretAuthTag! } : null;
 }
 
+type Tx = Parameters<Parameters<ReturnType<typeof prisma>["$transaction"]>[0]>[0];
+
+/**
+ * The rule writes of a provider switch, inside the switch's transaction: no rule carries over
+ * (`ruleAfterSwitch`) but Household protections, which keeps only Block workarounds. A switch of the
+ * mock's profile (issue 618, step 2) is a provider switch too and drops the same.
+ */
+export async function writeSwitchRules(tx: Tx) {
+  const protections = await tx.rule.findUnique({ where: { id: PROTECTIONS_RULE_ID } });
+  const kept = protections && ruleAfterSwitch(protections);
+  if (kept) await tx.rule.update({ where: { id: PROTECTIONS_RULE_ID }, data: { picks: kept.picks, sitesDeny: kept.sitesDeny, sitesAllow: kept.sitesAllow, askable: kept.askable } });
+  await tx.rule.deleteMany({ where: { kind: "filter", id: { not: PROTECTIONS_RULE_ID } } });
+}
+
 export async function updateContentFiltering(input: ContentFilteringWrite) {
   const current = await household();
   const active = activePlugin(current);
@@ -164,12 +178,9 @@ export async function updateContentFiltering(input: ContentFilteringWrite) {
         throw new ApiError(409, "previous_plugin_unreachable", `FamilyFi couldn't remove what it set up in the current service, so nothing was switched. ${error instanceof Error ? error.message : ""}`.trim());
       }
     }
-    const protections = await prisma().rule.findUnique({ where: { id: PROTECTIONS_RULE_ID } });
-    const kept = protections && ruleAfterSwitch(protections);
     await prisma().$transaction(async (tx) => {
-      if (kept) await tx.rule.update({ where: { id: PROTECTIONS_RULE_ID }, data: { picks: kept.picks, sitesDeny: kept.sitesDeny, sitesAllow: kept.sitesAllow, askable: kept.askable } });
-      // No rules carry over (`ruleAfterSwitch`). Leaving UniFi, the next pass removes the policies these rules had.
-      await tx.rule.deleteMany({ where: { kind: "filter", id: { not: PROTECTIONS_RULE_ID } } });
+      // Leaving UniFi, the next pass removes the policies these rules had.
+      await writeSwitchRules(tx);
       // Records from before the neutral store (issue 618): nothing writes them now, so they go with the plugin.
       await tx.filterPluginObject.deleteMany({ where: { pluginId: active.id } });
       await tx.providerObject.deleteMany({ where: { providerId: active.id, scope: "" } });

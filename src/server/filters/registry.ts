@@ -11,7 +11,7 @@
 
 import type { Household } from "@prisma/client";
 import { decryptSecret, encryptSecret } from "../crypto";
-import { unifiMockEnabled } from "../env";
+import { familyfiMode } from "../env";
 import type { UnifiClient } from "../unifi/client";
 import { MockUnifiClient } from "../unifi/mock";
 import { adapt, type HostedPlugin } from "./adapters";
@@ -27,20 +27,26 @@ export type ReviewedPlugin = {
   name: string;
   version: string;
   interfaceVersion: number;
-  /** The capabilities it offers (issue 618); every reviewed plugin today offers content filtering only. */
+  /** The capabilities it offers (issue 618): the mock offers all four, UniFi's listed plugin content filtering. */
   capabilities: Capability[];
   description: string;
   process: "in_process";
-  /** Offered only with the mock gateway: development and tests. */
+  /** Offered only in `dev` and `test`, never in `prod` or `demo`. */
   development?: boolean;
 };
 
 export const REVIEWED_PLUGINS: readonly ReviewedPlugin[] = index.plugins as ReviewedPlugin[];
 export const DEFAULT_PLUGIN_ID = UNIFI_PLUGIN_ID;
 
-/** The reviewed plugins this deployment offers: the mock plugin only alongside the mock gateway. */
+/** Whether development plugins (the mock, issue 618 step 2) are offered: in `dev` and `test` only, never in `prod` or `demo`. */
+export function mockProvidersEnabled(source: Record<string, string | undefined> = process.env): boolean {
+  const mode = familyfiMode(source);
+  return mode === "dev" || mode === "test";
+}
+
+/** The reviewed plugins this deployment offers: development plugins only in `dev` and `test`. */
 export function reviewedPlugins(source: Record<string, string | undefined> = process.env): ReviewedPlugin[] {
-  return REVIEWED_PLUGINS.filter((plugin) => !plugin.development || unifiMockEnabled(source));
+  return REVIEWED_PLUGINS.filter((plugin) => !plugin.development || mockProvidersEnabled(source));
 }
 
 export function reviewedPlugin(id: string): ReviewedPlugin | null {

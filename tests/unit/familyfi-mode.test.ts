@@ -17,6 +17,7 @@ import { DEMO_SET_UP_LINK } from "@/lib/demo";
 import { DEV_ADMIN } from "@/server/dev-household";
 import { DEMO_LOCKED, demoLocked, nextDemoResetAt } from "@/server/demo";
 import { findCloudflared } from "@/server/tunnel/cloudflared";
+import { mockProvidersEnabled } from "@/server/filters/registry";
 import { envIssues as runtimeEnvIssues } from "../../scripts/runtime/env-issues.mjs";
 import * as runtime from "../../scripts/runtime/mode.mjs";
 import { buildDatabaseUrl as runtimeDatabaseUrl } from "../../scripts/runtime/print-database-url.mjs";
@@ -52,6 +53,11 @@ describe("FAMILYFI_MODE", () => {
     expect(familyfiMode({ FAMILYFI_MODE: " Demo " })).toBe("demo");
     expect(demoModeEnabled({ FAMILYFI_MODE: "demo" })).toBe(true);
     expect(demoModeEnabled({ FAMILYFI_MODE: "dev" })).toBe(false);
+  });
+
+  it("offers the mock plugin's providers in dev and test only, never in prod or demo", () => {
+    for (const mode of ["dev", "test"]) expect(mockProvidersEnabled({ FAMILYFI_MODE: mode })).toBe(true);
+    for (const mode of [undefined, "prod", "demo"]) expect(mockProvidersEnabled({ FAMILYFI_MODE: mode })).toBe(false);
   });
 
   it("loads the demo's analytics token in demo mode only", () => {
