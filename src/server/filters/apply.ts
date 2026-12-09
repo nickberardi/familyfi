@@ -1,12 +1,12 @@
 /**
  * A sync pass's content filtering through a plugin other than UniFi: plan the entries, then create,
  * update and remove the plugin's objects so they match, keeping a record of each object FamilyFi
- * made, by id, in `FilterPluginObject`. FamilyFi changes only objects on that record (core case C5):
+ * made, by id, in `ProviderObject`. FamilyFi changes only objects on that record (core case C5):
  * creates and updates first, removals last, so no block goes before its replacement exists.
  */
 
-import { prisma } from "../db";
 import { applyEntries, type ApplyResult, type ObjectStore } from "../plugins/apply";
+import { providerStore } from "../plugins/ownership";
 import type { HostedPlugin } from "./adapters";
 import type { FilterEntry, Reason } from "./plugin";
 import { translateEntries } from "./translate";
@@ -14,19 +14,9 @@ import { translateEntries } from "./translate";
 export type { ApplyResult, ObjectRecord, ObjectStore } from "../plugins/apply";
 
 export function databaseStore(pluginId: string): ObjectStore {
-  return {
-    // Read from the neutral store, which a trigger keeps in step with `FilterPluginObject` (issue 618).
-    all: async () => {
-      const rows = await prisma().providerObject.findMany({ where: { providerId: pluginId, scope: "", objectId: { not: null } }, select: { key: true, objectId: true, desiredFingerprint: true } });
-      return rows.map((row) => ({ key: row.key, objectId: row.objectId!, fingerprint: row.desiredFingerprint }));
-    },
-    put: async ({ key, objectId, fingerprint }) => {
-      await prisma().filterPluginObject.upsert({ where: { pluginId_key: { pluginId, key } }, create: { pluginId, key, objectId, fingerprint }, update: { objectId, fingerprint } });
-    },
-    drop: async (key) => {
-      await prisma().filterPluginObject.deleteMany({ where: { pluginId, key } });
-    },
-  };
+  // The neutral store is the record (issue 618): `FilterPluginObject` is no longer written.
+  const { all, put, drop } = providerStore(pluginId, "");
+  return { all, put, drop };
 }
 
 /** A content filter plugin's pass: its entries translated against its catalog, then core apply. */

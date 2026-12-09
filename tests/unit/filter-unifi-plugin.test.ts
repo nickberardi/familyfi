@@ -7,7 +7,7 @@
 import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { CORE_CASES } from "@/server/filters/conformance/core-cases";
-import { entry, Harness } from "@/server/filters/conformance/harness";
+import { entry, Harness, PLUGIN_ROUTES, throughRoute } from "@/server/filters/conformance/harness";
 import { PLUGIN_CASES, runPluginCase, SKIPS } from "@/server/filters/conformance/plugin-cases";
 import { createMockPluginFixture } from "@/server/filters/plugins/mock/plugin";
 import {
@@ -34,13 +34,16 @@ const unifiFixture = (options: { signatureType?: string; ownership?: UnifiOwners
   });
 
 describe("content filter plugin cases: UniFi plugin", () => {
-  for (const pluginCase of PLUGIN_CASES) {
-    it(`${pluginCase.id}: ${pluginCase.title}`, async () => {
-      const outcome = await runPluginCase(pluginCase, unifiFixture());
-      // The one skip, from the closed list: UniFi can't say which policy answered a lookup.
-      if (pluginCase.id === "P27") expect(outcome).toEqual({ id: "P27", status: "skipped", reason: SKIPS.explain.why });
-      else expect(outcome).toEqual({ id: pluginCase.id, status: "passed" });
-    });
+  // Directly, as its own version 2 provider, and as version 1 through the adapter (issue 618).
+  for (const route of PLUGIN_ROUTES) {
+    for (const pluginCase of PLUGIN_CASES) {
+      it(`${route} ${pluginCase.id}: ${pluginCase.title}`, async () => {
+        const outcome = await runPluginCase(pluginCase, throughRoute(unifiFixture(), route));
+        // The one skip, from the closed list: UniFi can't say which policy answered a lookup.
+        if (pluginCase.id === "P27") expect(outcome).toEqual({ id: "P27", status: "skipped", reason: SKIPS.explain.why });
+        else expect(outcome).toEqual({ id: pluginCase.id, status: "passed" });
+      });
+    }
   }
 
   it("passes the plan-limit case without CyberSecure too, reporting the tier", async () => {
@@ -49,8 +52,10 @@ describe("content filter plugin cases: UniFi plugin", () => {
 });
 
 describe("content filter core cases: UniFi plugin and mock gateway", () => {
-  for (const coreCase of CORE_CASES) {
-    it(`${coreCase.id}: ${coreCase.title}`, () => coreCase.run(unifiFixture()));
+  for (const route of PLUGIN_ROUTES) {
+    for (const coreCase of CORE_CASES) {
+      it(`${route} ${coreCase.id}: ${coreCase.title}`, () => coreCase.run(throughRoute(unifiFixture(), route)));
+    }
   }
 });
 

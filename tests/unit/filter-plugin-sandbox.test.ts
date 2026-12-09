@@ -57,6 +57,37 @@ describe("third-party plugin sandbox", () => {
     expect(manifest).toMatchObject({ id: "example.escape", interfaceVersion: 1, capabilities: { hosts: ["filter.example"] }, settings: { fields: [{ key: "token", kind: "secret" }] } });
   });
 
+  it("runs a version 2 plugin's content filtering provider, reading its capabilities from its declaration (issue 618)", async () => {
+    const source = `export default () => ({
+      id: "example.v2",
+      interfaceVersion: 2,
+      declarations: { content_filtering: { targets: ["device", "group"], deviceIdentity: ["mac"], schedules: false, state: true, writes: { perMinute: 10 }, typicalApplySeconds: 5,
+        entryKinds: ["catalog", "domain"], effects: ["block"], dnsSteering: "none", identity: "device", unsupported: ["sites.allow"], failure: "open", resists: [], hosts: ["filter.example"] } },
+      providers: { content_filtering: {
+        plan: (entries) => ({ policies: [], refused: entries.map((entry) => ({ entryKey: entry.key, code: "unsupported", text: entry.set + " " + entry.kind + " " + entry.value })) }),
+        status: async () => ({ kind: "ok" }),
+      } },
+    });`;
+    running = await startSandboxedPlugin({ source });
+    expect(running.interfaceVersion).toBe(2);
+    expect(running.capabilities).toEqual({
+      identity: "device",
+      scope: { group: true, network: false },
+      policy: { schedule: false, state: true },
+      unsupported: ["sites.allow"],
+      failure: "open",
+      resists: [],
+      typicalApplySeconds: 5,
+      writes: { perMinute: 10 },
+      hosts: ["filter.example"],
+    });
+    expect(await running.status()).toEqual({ kind: "ok" });
+    const group = { id: "kids", devices: [], networkIds: [] };
+    const reason = { code: "sync" as const, serviceText: "", changeId: "c" };
+    const planned = await running.plan([{ key: "e1", ruleId: "r", group, name: "R", what: { picks: ["FAMILY"], sites: { deny: ["deny.example"], allow: [] } }, state: "on", schedule: { kind: "always" }, reason }]);
+    expect(planned.refused.map((refusal) => refusal.text)).toEqual(["e1 catalog FAMILY", "e1 domain deny.example"]);
+  });
+
   it("refuses a plugin that can't start, by saying why", async () => {
     await expect(startSandboxedPlugin({ source: "export const nothing = 1;" })).rejects.toThrow(/failed to start: The plugin has no default export/);
     await expect(startSandboxedPlugin({ source: "process.exit(1);" })).rejects.toThrow(/stopped while starting/);

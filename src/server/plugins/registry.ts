@@ -33,7 +33,7 @@ export {
   UnifiNetworkBlocking,
   withPolicyOwnership,
 } from "./unifi/network-blocking";
-export { shadowDifference, type EntryTopology } from "./unifi/plan-entries";
+export { contentEntriesFromEntries, shadowDifference, type EntryTopology } from "./unifi/plan-entries";
 export { appPolicyRecords, countOperations, countRecords, operationRecords, recordedObjectIds, rulePolicyRecords } from "./unifi/records";
 export { gatewayDrift, goneOnGateway, readGatewayTier, refusedByGateway, syncErrorText } from "./unifi/health";
 

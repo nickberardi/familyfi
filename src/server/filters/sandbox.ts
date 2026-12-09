@@ -12,7 +12,8 @@ import { fork, type ChildProcess } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { checkInterfaceVersion, type HostedPlugin, type PluginManifest } from "./adapters";
+import { capabilitiesOf, checkInterfaceVersion, nameEntriesOf, type HostedPlugin, type PluginManifest, type PluginManifestV2 } from "./adapters";
+import type { Capabilities } from "./plugin";
 import type { ServiceStatus } from "./plugin";
 
 // Read from disk at runtime (the image copies scripts/runtime), never bundled.
@@ -82,7 +83,7 @@ export async function startSandboxedPlugin(options: SandboxOptions): Promise<Hos
   child.on("exit", () => end("The plugin stopped."));
   child.on("error", () => end("The plugin stopped."));
 
-  const manifest = await new Promise<PluginManifest>((resolve, reject) => {
+  const manifest = await new Promise<PluginManifest | PluginManifestV2>((resolve, reject) => {
     const timer = setTimeout(() => {
       end("The plugin didn't start in time.");
       reject(new Error("The plugin didn't start in time."));
@@ -91,7 +92,7 @@ export async function startSandboxedPlugin(options: SandboxOptions): Promise<Hos
       clearTimeout(timer);
       reject(new Error("The plugin stopped while starting."));
     });
-    child.on("message", function loaded(message: { type?: string; manifest?: PluginManifest; error?: string }) {
+    child.on("message", function loaded(message: { type?: string; manifest?: PluginManifest | PluginManifestV2; error?: string }) {
       if (message.type !== "loaded" && message.type !== "failed") return;
       clearTimeout(timer);
       child.off("message", loaded);
@@ -102,13 +103,21 @@ export async function startSandboxedPlugin(options: SandboxOptions): Promise<Hos
     });
     child.send({ type: "load", path: file, settings: options.settings ?? {}, secrets: options.secrets ?? {} });
   });
+  let capabilities: Capabilities;
   try {
     checkInterfaceVersion(manifest.interfaceVersion);
+    // Version 2 says what it can do in its content filtering declaration (issue 618).
+    if (manifest.interfaceVersion === 2) {
+      const declaration = (manifest as PluginManifestV2).declarations?.content_filtering;
+      if (!declaration) throw new Error("This plugin offers no content filtering.");
+      capabilities = capabilitiesOf(declaration);
+    } else capabilities = (manifest as PluginManifest).capabilities;
   } catch (error) {
     end("The plugin was refused.");
     throw error;
   }
-  const hosts = manifest.capabilities?.hosts ?? [];
+  const v2 = manifest.interfaceVersion === 2;
+  const hosts = capabilities?.hosts ?? [];
 
   child.on("message", async (message: { type?: string; id?: number; ok?: boolean; value?: unknown; error?: string; url?: string; init?: RequestInit }) => {
     if (message.type === "result") {
@@ -151,9 +160,10 @@ export async function startSandboxedPlugin(options: SandboxOptions): Promise<Hos
   return {
     id: manifest.id,
     interfaceVersion: manifest.interfaceVersion,
-    capabilities: manifest.capabilities,
+    capabilities,
     ...(manifest.settings ? { settings: manifest.settings } : {}),
-    plan: (entries) => call("plan", entries),
+    // A version 2 provider plans name entries: each translated entry as one set.
+    plan: (entries) => call("plan", v2 ? entries.flatMap(nameEntriesOf) : entries),
     // A plugin that crashed or hung can't say anything about the service: FamilyFi reads it as unreachable.
     status: () => call<ServiceStatus>("status").catch((error: Error): ServiceStatus => ({ kind: "unreachable", text: error.message })),
     observe: (group) => call<"observed" | "not_observed" | "unknown">("observe", group).catch(() => "unknown" as const),

@@ -17,6 +17,7 @@ import {
   goneOnGateway,
   internetWrite,
   lockDnsExemptionsOf,
+  contentEntriesFromEntries,
   lockDnsOpenDns,
   mapClientsToZones,
   mockGateway,
@@ -58,15 +59,14 @@ import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { quarantineOn, ruleStateInput } from "./entries/state";
 import { queueWrites, BATCH_MS } from "./filters/queue";
 import type { Capabilities } from "./filters/plugin";
-import { subtractItemLifts } from "./filters/item-lifts";
 import { edgeSchedule, normalised, serviceReason, translateEntries } from "./filters/translate";
 import { ruleParts, WORKAROUNDS_PICK } from "@/lib/filter-rules";
-import { databaseOwnership, memoryOwnership, ruleContentEntries, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
+import { databaseOwnership, memoryOwnership, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
 import { lockDnsHandedOver, withProtectionsGroups, workaroundsCoverage } from "./protections";
 import { unrefTimer } from "./unref-timer";
 import { currentHouseholdId } from "./household-context";
 import { familyfiMac, findFamilyfiComputer } from "./familyfi-computer";
-import type { CompileInput } from "./entries/compile";
+import { compileEntries, type CompileInput } from "./entries/compile";
 
 const INTERVAL_MS = 30_000;
 // The lock outlives a stalled process by this much, and a running pass renews it well before then:
@@ -627,11 +627,26 @@ async function tick(owner: string): Promise<boolean> {
       ...(rule.id === PROTECTIONS_RULE_ID && lockDnsExempt === null ? { picks: rule.picks.filter((pick) => pick !== WORKAROUNDS_PICK) } : {}),
       ...ruleStateInput(rule, now),
     }));
-    const planRules = subtractItemLifts(savedRules, itemLifts, now);
     const reasonOf = (ruleId: string) => serviceReason({ code: "sync", ruleId, changeId: `revision-${revision}` });
-    // Filter rules' content picks and allowed websites go through FamilyFi's translation table and
-    // `requires`, against the catalog the gateway offers now.
-    const contentEntries = ruleContentEntries(planRules, plugin.options.topology!, household.timezone, reasonOf);
+    // Every saved rule, as the core compiler takes it (issue 618): it subtracts lifts itself.
+    const compileInput: CompileInput = {
+      rules: savedRules,
+      itemLifts,
+      now,
+      timezone: household.timezone,
+      groups: plugin.options.topology!.groups,
+      devices: plugin.options.topology!.devices,
+      lockDnsExemptions: lockDnsExempt ?? undefined,
+      familyfiMac: familyfiComputer,
+      categoryWebsites: plugin.options.topology!.categoryWebsites,
+      quarantineEnforced: household.quarantineEnforced,
+      quarantinePaused,
+      reason: reasonOf,
+    };
+    // Filter rules' content picks and allowed websites are the compiler's name entries, one set per
+    // rule, window and group; they go through FamilyFi's translation table and `requires`, against
+    // the catalog the gateway offers now.
+    const contentEntries = contentEntriesFromEntries(compileEntries(compileInput), plugin.options.topology!);
     // A plugin that can't hold a window has FamilyFi switch the rule at each edge: a pass at the
     // next one, and a note for any that went by with no pass (FamilyFi was down or held up). This
     // pass applies what each window calls for now.
@@ -666,20 +681,7 @@ async function tick(owner: string): Promise<boolean> {
     // Rules' firewall policies come from the core compiler's entries, planned by the UniFi network
     // blocking provider to today's keys; filter rules' content stays with the plugin.
     const networkBlocking = new UnifiNetworkBlocking(plugin, plugin.options.topology!);
-    const firewallPlan = networkBlocking.compileRules({
-      rules: unifiRules,
-      itemLifts,
-      now,
-      timezone: household.timezone,
-      groups: plugin.options.topology!.groups,
-      devices: plugin.options.topology!.devices,
-      lockDnsExemptions: lockDnsExempt ?? undefined,
-      familyfiMac: familyfiComputer,
-      categoryWebsites: plugin.options.topology!.categoryWebsites,
-      quarantineEnforced: household.quarantineEnforced,
-      quarantinePaused,
-      reason: reasonOf,
-    });
+    const firewallPlan = networkBlocking.compileRules({ ...compileInput, rules: unifiRules });
     const contentPlan = plugin.plan(content);
     const rulePlan = { ...firewallPlan, policies: [...firewallPlan.policies, ...contentPlan.policies], refused: contentPlan.refused };
     const { retainRuleIds, orphanRuleIds } = rulePlan;
@@ -688,20 +690,7 @@ async function tick(owner: string): Promise<boolean> {
     // them, so only quarantine can differ until it moves to the provider too.
     if (usesUnifi(household) && ["dev", "test"].includes(familyfiMode())) {
       shadowCompiledEntries(
-        {
-          rules: savedRules,
-          itemLifts,
-          now,
-          timezone: household.timezone,
-          groups: plugin.options.topology!.groups,
-          devices: plugin.options.topology!.devices,
-          lockDnsExemptions: lockDnsExempt ?? undefined,
-          familyfiMac: familyfiComputer,
-          categoryWebsites: plugin.options.topology!.categoryWebsites,
-          quarantineEnforced: household.quarantineEnforced,
-          quarantinePaused,
-          reason: reasonOf,
-        },
+        compileInput,
         plugin.options.topology!,
         rulePlan.policies.filter((planned) => planned.firewall).map((planned) => planned.key),
         desired.map((planned) => planned.key),

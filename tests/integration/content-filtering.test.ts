@@ -54,7 +54,7 @@ describe("content filter plugin registry", () => {
     await filterRule();
     await runReconcileOnce();
     expect(unifiContent().map((policy) => [policy.enabled, policy.categories, policy.client_macs])).toEqual([[true, ["FAMILY"], [MAC]]]);
-    expect(await prisma().filterPluginObject.count()).toBe(0);
+    expect(await prisma().providerObject.count({ where: { scope: "" } })).toBe(0);
     expect((await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" } }))?.error).toBeNull();
   });
 
@@ -85,15 +85,17 @@ describe("content filter plugin registry", () => {
     const group = await prisma().group.findFirstOrThrow({ where: { name: "Child" } });
     await createRule(RuleCreateBody.parse({ name: "Mock rule", kind: "filter", groupIds: [group.id], picks: ["FAMILY"], mode: "always" }));
     await runReconcileOnce();
-    const records = await prisma().filterPluginObject.findMany();
-    expect(records.map((record) => record.pluginId)).toEqual([MOCK_PLUGIN_ID]);
+    // On the neutral store only (issue 618): FilterPluginObject is no longer written.
+    const records = await prisma().providerObject.findMany({ where: { scope: "" } });
+    expect(records.map((record) => record.providerId)).toEqual([MOCK_PLUGIN_ID]);
+    expect(await prisma().filterPluginObject.count()).toBe(0);
     expect(client.state.contentPolicies.map((policy) => policy._id)).toContain(records[0]!.objectId);
     expect(await prisma().rulePolicy.count({ where: { objectKind: "content" } })).toBe(0);
 
     // Switching back deregisters the mock plugin: its object goes, with its record.
     await updateContentFiltering({ pluginId: UNIFI_PLUGIN_ID, confirmSwitch: true });
     expect(client.state.contentPolicies.map((policy) => policy._id)).not.toContain(records[0]!.objectId);
-    expect(await prisma().filterPluginObject.count()).toBe(0);
+    expect(await prisma().providerObject.count({ where: { scope: "" } })).toBe(0);
     expect((await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).filterPluginId).toBeNull();
   });
 
@@ -117,7 +119,7 @@ describe("content filter plugin registry", () => {
   });
 
   it("refuses a plugin it can't run, or one claiming a reviewed plugin's id, in plain words", async () => {
-    await expect(inspectContentFilterPlugin(`export default () => ({ id: "example.future", interfaceVersion: 2, capabilities: { hosts: [] } });`)).rejects.toMatchObject({ status: 400, code: "plugin_version_unsupported", message: expect.stringContaining("built for interface version 2") });
+    await expect(inspectContentFilterPlugin(`export default () => ({ id: "example.future", interfaceVersion: 3, capabilities: { hosts: [] } });`)).rejects.toMatchObject({ status: 400, code: "plugin_version_unsupported", message: expect.stringContaining("built for interface version 3") });
     await expect(inspectContentFilterPlugin("export default 1;")).rejects.toMatchObject({ status: 400, code: "plugin_refused" });
     await expect(inspectContentFilterPlugin(escapePlugin().replace('"example.escape"', `"${UNIFI_PLUGIN_ID}"`))).rejects.toMatchObject({ code: "plugin_refused" });
     await expect(updateContentFiltering({ pluginId: "example.nowhere", confirmSwitch: true })).rejects.toMatchObject({ status: 400, code: "plugin_unknown" });

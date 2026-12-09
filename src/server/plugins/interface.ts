@@ -1,8 +1,8 @@
 /**
  * The plugin interface, version 2 (issue 618): four capabilities a provider can offer, each with a
- * declaration of what it can hold. Types only; nothing in FamilyFi runs a version 2 provider yet.
- * Version 1 (`filters/plugin.ts`) stays as it is, and `filters/adapters.ts` wraps a version 1
- * content filter plugin as a version 2 `ContentFilteringProvider`.
+ * declaration of what it can hold. FamilyFi hosts a version 2 content filtering provider
+ * (`filters/adapters.ts`), and wraps a version 1 content filter plugin (`filters/plugin.ts`, unchanged)
+ * as one.
  */
 
 import type {
@@ -17,6 +17,8 @@ import type {
   Reason,
   Refusal,
   ServiceStatus,
+  Capabilities,
+  SettingsForm,
 } from "../filters/plugin";
 
 export type { FilterSchedule, Reason };
@@ -57,6 +59,12 @@ export type NameEntry = EntryCommon & {
   kind: "domain" | "catalog";
   value: string;
   effect: "block" | "allow";
+  /**
+   * The set the entry belongs to: one rule's names for one target and window. FamilyFi gives every
+   * entry of a set the same `name`, `ruleId`, `target`, `state`, `schedule` and `reason`, and a provider
+   * that keeps names together holds a set in one object, keyed by it, so its objects keep their keys.
+   */
+  set?: string;
 };
 
 export type Entry = ConnectionEntry | NameEntry;
@@ -144,6 +152,13 @@ export type ContentFilteringDeclaration = DeclarationCommon & {
   entryKinds: readonly NameEntry["kind"][];
   effects: readonly NameEntry["effect"][];
   dnsSteering: "can_be_steered" | "none";
+  /** How the service tells devices apart, and what it lacks, as version 1 says it. */
+  identity: Capabilities["identity"];
+  unsupported: Capabilities["unsupported"];
+  failure: Capabilities["failure"];
+  resists: Capabilities["resists"];
+  /** The only hosts the provider reaches. */
+  hosts: readonly string[];
 };
 export type HealthDeclaration = DeclarationCommon;
 
@@ -167,4 +182,6 @@ export type PluginV2 = {
   readonly interfaceVersion: 2;
   readonly declarations: Partial<Declaration>;
   readonly providers: Partial<Provider>;
+  /** A settings form FamilyFi draws for the plugin, as in version 1. */
+  readonly settings?: SettingsForm;
 };
