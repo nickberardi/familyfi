@@ -1,0 +1,131 @@
+/**
+ * The content filter plugin registry: which plugin a household uses, one at a time, and how
+ * FamilyFi runs it. The household stores the plugin's id and version, its settings, and its secret
+ * settings encrypted the same way as the UniFi key. A household with none stored uses UniFi, so
+ * every household from before plugins keeps working with nothing to do.
+ *
+ * Reviewed plugins ship with FamilyFi and are listed in `plugins/index.json`; they run in FamilyFi's
+ * own process. A plugin an administrator installs that isn't on that list runs in a process of its
+ * own (`sandbox.ts`), reaching only the hosts it declares and seeing only its own credentials.
+ */
+
+import type { Household } from "@prisma/client";
+import { decryptSecret, encryptSecret } from "../crypto";
+import { unifiMockEnabled } from "../env";
+import type { UnifiClient } from "../unifi/client";
+import { MockUnifiClient } from "../unifi/mock";
+import { unguardedClient } from "../unifi/policy-ownership";
+import { adapt, type HostedPlugin } from "./adapters";
+import index from "./plugins/index.json";
+import { MOCK_PLUGIN_ID, MockContentFilterPlugin } from "./plugins/mock/plugin";
+import { UNIFI_PLUGIN_ID } from "./plugins/unifi/plugin";
+import { startSandboxedPlugin } from "./sandbox";
+import type { SettingsForm } from "./plugin";
+
+export type ReviewedPlugin = {
+  id: string;
+  name: string;
+  version: string;
+  interfaceVersion: number;
+  description: string;
+  process: "in_process";
+  /** Offered only with the mock gateway: development and tests. */
+  development?: boolean;
+};
+
+export const REVIEWED_PLUGINS: readonly ReviewedPlugin[] = index.plugins as ReviewedPlugin[];
+export const DEFAULT_PLUGIN_ID = UNIFI_PLUGIN_ID;
+
+/** The reviewed plugins this deployment offers: the mock plugin only alongside the mock gateway. */
+export function reviewedPlugins(source: Record<string, string | undefined> = process.env): ReviewedPlugin[] {
+  return REVIEWED_PLUGINS.filter((plugin) => !plugin.development || unifiMockEnabled(source));
+}
+
+export function reviewedPlugin(id: string): ReviewedPlugin | null {
+  return REVIEWED_PLUGINS.find((plugin) => plugin.id === id) ?? null;
+}
+
+type PluginColumns = Pick<
+  Household,
+  "filterPluginId" | "filterPluginVersion" | "filterPluginSource" | "filterPluginSettings" | "filterPluginSecretCiphertext" | "filterPluginSecretIv" | "filterPluginSecretAuthTag"
+>;
+
+/** The household's plugin: UniFi when none is stored. */
+export type ActivePlugin = { id: string; version: string; reviewed: boolean };
+
+export function activePlugin(household: PluginColumns): ActivePlugin {
+  const id = household.filterPluginId ?? DEFAULT_PLUGIN_ID;
+  const reviewed = reviewedPlugin(id);
+  return { id, version: household.filterPluginVersion ?? reviewed?.version ?? "", reviewed: Boolean(reviewed) && !household.filterPluginSource };
+}
+
+/** Whether the household filters through UniFi, as every household did before plugins. */
+export function usesUnifi(household: PluginColumns): boolean {
+  return activePlugin(household).id === UNIFI_PLUGIN_ID;
+}
+
+export type PluginValues = Record<string, string | boolean>;
+
+/** The plugin's settings, without its secrets. */
+export function pluginSettings(household: PluginColumns): PluginValues {
+  const stored = household.filterPluginSettings;
+  return stored && typeof stored === "object" && !Array.isArray(stored) ? (stored as PluginValues) : {};
+}
+
+/** The plugin's secret settings, decrypted; empty when there are none. */
+export function pluginSecrets(household: PluginColumns): Record<string, string> {
+  if (!household.filterPluginSecretCiphertext || !household.filterPluginSecretIv || !household.filterPluginSecretAuthTag) return {};
+  return JSON.parse(
+    decryptSecret({
+      ciphertext: Buffer.from(household.filterPluginSecretCiphertext),
+      iv: Buffer.from(household.filterPluginSecretIv),
+      authTag: Buffer.from(household.filterPluginSecretAuthTag),
+    }),
+  ) as Record<string, string>;
+}
+
+/** The columns that store `secrets`, encrypted like the UniFi key; all null for none. */
+export function secretColumns(secrets: Record<string, string>) {
+  if (Object.keys(secrets).length === 0) return { filterPluginSecretCiphertext: null, filterPluginSecretIv: null, filterPluginSecretAuthTag: null };
+  const secret = encryptSecret(JSON.stringify(secrets));
+  return {
+    filterPluginSecretCiphertext: Uint8Array.from(secret.ciphertext),
+    filterPluginSecretIv: Uint8Array.from(secret.iv),
+    filterPluginSecretAuthTag: Uint8Array.from(secret.authTag),
+  };
+}
+
+/** Splits a settings form's values into plain settings and secrets, by the form's field kinds. */
+export function splitValues(form: SettingsForm | undefined, values: PluginValues): { settings: PluginValues; secrets: Record<string, string> } {
+  const settings: PluginValues = {};
+  const secrets: Record<string, string> = {};
+  for (const field of form?.fields ?? []) {
+    const value = values[field.key];
+    if (value === undefined) continue;
+    if (field.kind === "secret") secrets[field.key] = String(value);
+    else if (field.kind === "boolean") settings[field.key] = value === true || value === "true";
+    else settings[field.key] = String(value);
+  }
+  return { settings, secrets };
+}
+
+/** What a plugin other than UniFi runs against: the gateway connection the pass already has. */
+export type OpenDeps = { client: UnifiClient; siteId: string; timezone: string };
+
+/**
+ * Starts the household's plugin when it isn't UniFi, through the adapter for its interface version.
+ * UniFi (null here) runs as it always has, inside the sync pass.
+ */
+export async function openPlugin(household: PluginColumns, deps: OpenDeps): Promise<HostedPlugin | null> {
+  const active = activePlugin(household);
+  if (active.id === UNIFI_PLUGIN_ID) return null;
+  if (household.filterPluginSource) {
+    return startSandboxedPlugin({ source: household.filterPluginSource, settings: pluginSettings(household), secrets: pluginSecrets(household) });
+  }
+  if (active.id === MOCK_PLUGIN_ID) {
+    const gateway = unguardedClient(deps.client);
+    if (!(gateway instanceof MockUnifiClient)) throw new Error("The mock filter runs only against the mock gateway.");
+    return adapt(new MockContentFilterPlugin({ gateway, siteId: deps.siteId, timezone: deps.timezone }));
+  }
+  throw new Error(`The content filter plugin ${active.id} isn't installed.`);
+}

@@ -9,7 +9,7 @@ import type { GroupRef, RuleFilterPlugin, ServiceStatus } from "./plugin";
 export type Protection = "observed" | "not_observed" | "unknown";
 
 /** Each group's protection, by id. A service that isn't ok, or an `observe` that throws, leaves a group unknown. */
-export async function observeGroups(plugin: RuleFilterPlugin, groups: readonly GroupRef[], status?: ServiceStatus): Promise<Map<string, Protection>> {
+export async function observeGroups(plugin: Pick<RuleFilterPlugin, "status" | "observe">, groups: readonly GroupRef[], status?: ServiceStatus): Promise<Map<string, Protection>> {
   const ok = (status ?? (await plugin.status())).kind === "ok";
   const verdicts = await Promise.all(groups.map(async (group) => (ok ? await plugin.observe(group).catch((): Protection => "unknown") : "unknown")));
   return new Map(groups.map((group, index) => [group.id, verdicts[index]!]));

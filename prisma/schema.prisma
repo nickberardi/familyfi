@@ -155,6 +155,17 @@ model Household {
   unifiManagedNetworkIds String[]  @default([])
   /// Overrides the content-filter tier read from the gateway, when set.
   contentFilterTier      ContentFilterTier?
+  /// The active content filter plugin (src/server/filters/registry.ts); null is UniFi, the default.
+  filterPluginId         String?
+  filterPluginVersion    String?
+  /// An unreviewed plugin's code, installed by an administrator; reviewed plugins ship with FamilyFi.
+  filterPluginSource     String?
+  /// The plugin's settings form values, except secrets.
+  filterPluginSettings   Json?
+  /// The plugin's secret settings as one JSON object, encrypted like the UniFi key.
+  filterPluginSecretCiphertext Bytes?
+  filterPluginSecretIv   Bytes?
+  filterPluginSecretAuthTag Bytes?
   quarantineEnforced     Boolean   @default(false)
   dohUrl                 String?
   dohProbeEnabled        Boolean   @default(true)
@@ -841,6 +852,18 @@ model RuleWindow {
   end      String
 
   @@index([ruleId])
+}
+
+/// What a content filter plugin other than UniFi created, by id: FamilyFi's record of what it owns there.
+model FilterPluginObject {
+  pluginId    String
+  /// The planned policy's key.
+  key         String
+  objectId    String
+  fingerprint String
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@id([pluginId, key])
 }
 
 model RulePolicy {
