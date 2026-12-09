@@ -757,6 +757,111 @@ paths:
           $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
+  /api/v1/settings/content-filtering:
+    get:
+      operationId: getContentFiltering
+      tags: [Settings]
+      summary: The household's content filter plugin and its settings form
+      description: |
+        Settings › Content filtering. One plugin is active per household; UniFi when none was chosen.
+        `active.settings` is the form FamilyFi draws for the plugin. Secret values are never returned:
+        `secretsSet` names the secret fields that have one. `plugins` is the list FamilyFi has reviewed.
+        Considered instead: `/api/v1/settings/unifi`, which holds the gateway's connection and stays
+        UniFi's alone, so a plugin's settings and switching get their own resource.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      responses:
+        "200":
+          description: The active plugin and the reviewed list
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [contentFiltering]
+                properties:
+                  contentFiltering: { $ref: "#/components/schemas/ContentFilteringSettings" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateContentFiltering
+      tags: [Settings]
+      summary: Save the plugin's settings, or switch to another plugin
+      description: |
+        With the active plugin's id (or none) and `values`, saves its settings; a secret sent empty keeps
+        the stored one. With another reviewed plugin's `pluginId`, or an unreviewed plugin's `source`,
+        switches plugins. Switching first answers 409 `plugin_switch_unconfirmed` with the warning as its
+        message; sending the same request with `confirmSwitch: true` removes everything FamilyFi set up
+        in the old service, deletes the filter rules, turns Household protections' picks off, and saves
+        the new plugin. No rules carry over. When the old service can't be cleaned up, nothing switches
+        and the answer is 409 `previous_plugin_unreachable`. A plugin built for an interface version this
+        server doesn't run is refused with 400 `plugin_version_unsupported`.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentFilteringWrite" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [contentFiltering, change]
+                properties:
+                  contentFiltering: { $ref: "#/components/schemas/ContentFilteringSettings" }
+                  change: { $ref: "#/components/schemas/ChangeSummary" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/settings/content-filtering/inspect:
+    post:
+      operationId: inspectContentFilterPlugin
+      tags: [Settings]
+      summary: Read an unreviewed plugin before installing it
+      description: |
+        Starts the plugin in its own process with no credentials and answers what it declares: the
+        hosts it reaches and its settings form, for the "Not reviewed by FamilyFi" warning. Nothing is
+        saved. A plugin built for an unsupported interface version answers 400 `plugin_version_unsupported`.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [source]
+              properties:
+                source: { type: string, minLength: 1, maxLength: 500000, description: "The plugin, one ES module." }
+      responses:
+        "200":
+          description: What the plugin declares
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [plugin]
+                properties:
+                  plugin:
+                    type: object
+                    additionalProperties: false
+                    required: [id, interfaceVersion, reviewed, hosts, settings]
+                    properties:
+                      id: { type: string }
+                      interfaceVersion: { type: integer }
+                      reviewed: { type: boolean }
+                      hosts: { type: array, items: { type: string } }
+                      settings: { $ref: "#/components/schemas/FilterPluginSettingsForm" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /api/v1/settings/update:
     get:
       operationId: getUpdateSettings
@@ -4867,6 +4972,71 @@ components:
         consoleId: { type: string }
         siteId: { type: string }
         tlsInsecure: { type: boolean }
+    ContentFilteringSettings:
+      type: object
+      additionalProperties: false
+      required: [active, plugins, switchWarning]
+      properties:
+        active:
+          type: object
+          additionalProperties: false
+          required: [id, name, version, description, interfaceVersion, reviewed, hosts, settings, values, secretsSet]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            version: { type: string }
+            description: { type: string }
+            interfaceVersion: { type: integer }
+            reviewed: { type: boolean, description: "False for a plugin an administrator installed that FamilyFi has not reviewed." }
+            hosts: { type: array, items: { type: string }, description: "The only hosts the plugin reaches." }
+            settings: { $ref: "#/components/schemas/FilterPluginSettingsForm" }
+            values:
+              type: object
+              description: The form's values, except secrets.
+              additionalProperties: { type: [string, boolean] }
+            secretsSet: { type: array, items: { type: string } }
+        plugins:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, version, description, interfaceVersion]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              version: { type: string }
+              description: { type: string }
+              interfaceVersion: { type: integer }
+        switchWarning: { type: string }
+    FilterPluginSettingsForm:
+      type: object
+      additionalProperties: false
+      required: [fields]
+      properties:
+        fields:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, label, kind]
+            properties:
+              key: { type: string }
+              label: { type: string }
+              kind: { type: string, x-extensible-enum: [text, secret, boolean] }
+              help: { type: string }
+    ContentFilteringWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        pluginId: { type: string, minLength: 1, maxLength: 200 }
+        source: { type: string, minLength: 1, maxLength: 500000, description: "An unreviewed plugin, one ES module. Not with pluginId." }
+        values:
+          type: object
+          additionalProperties:
+            oneOf:
+              - { type: string, maxLength: 4000 }
+              - { type: boolean }
+        confirmSwitch: { type: boolean }
     UnifiSettingsWrite:
       type: object
       additionalProperties: false

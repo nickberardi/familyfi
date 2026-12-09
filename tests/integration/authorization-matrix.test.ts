@@ -255,6 +255,9 @@ const ACCESS: Record<string, Entry> = {
   "GET /api/v1/settings/unifi": { access: "session" },
   "PUT /api/v1/settings/unifi": { access: "session" },
   "POST /api/v1/settings/unifi/test": { access: "session" },
+  "GET /api/v1/settings/content-filtering": { access: "session" },
+  "PUT /api/v1/settings/content-filtering": { access: "session" },
+  "POST /api/v1/settings/content-filtering/inspect": { access: "session" },
   // Home Assistant reads whether the installer is set up and installs (its Install); no agent does,
   // and the schedule and Check now stay the administrator's.
   "GET /api/v1/settings/update": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },

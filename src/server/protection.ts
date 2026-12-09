@@ -13,7 +13,7 @@ export type SyncTrouble = { status?: Exclude<ServiceStatus["kind"], "ok">; group
 
 /** A pass that reached the service records what it observed for each group. */
 export async function recordProtection(
-  plugin: RuleFilterPlugin,
+  plugin: Pick<RuleFilterPlugin, "status" | "observe">,
   groups: readonly { id: string; protection: GroupProtection }[],
   devices: readonly { id: string; mac: string; groupId: string | null; assignment: AssignmentState }[],
 ): Promise<void> {
