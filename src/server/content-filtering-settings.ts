@@ -28,7 +28,7 @@ import {
 } from "./filters/registry";
 import { inspectPlugin } from "./filters/sandbox";
 import { currentHouseholdId } from "./household-context";
-import { contentFilteringSettings, unifiConnectionSettings } from "./plugins/settings";
+import { contentFilteringSettings, unifiConnectionSettings, writeContentFiltering } from "./plugins/settings";
 import { ApiError } from "./http";
 import { gatewayHosts, mockGateway, syncClient, withReconcileLock } from "./reconciliation";
 
@@ -121,6 +121,12 @@ export async function inspectContentFilterPlugin(source: string) {
   return { id: manifest.id, interfaceVersion: manifest.interfaceVersion, reviewed: false, hosts: [...manifest.capabilities.hosts], settings: manifest.settings ?? REVIEWED_FORM };
 }
 
+/** The plugin's secrets, newly encrypted for provider settings; none when there are none. */
+function encryptedSecret(secrets: Record<string, string>) {
+  const columns = secretColumns(secrets);
+  return columns.filterPluginSecretCiphertext ? { ciphertext: columns.filterPluginSecretCiphertext, iv: columns.filterPluginSecretIv!, authTag: columns.filterPluginSecretAuthTag! } : null;
+}
+
 export async function updateContentFiltering(input: ContentFilteringWrite) {
   const current = await household();
   const active = activePlugin(current);
@@ -137,7 +143,9 @@ export async function updateContentFiltering(input: ContentFilteringWrite) {
     // The same plugin: its settings change; a secret sent empty keeps the stored one.
     const kept = { ...pluginSecrets(current) };
     for (const [key, value] of Object.entries(secrets)) if (value) kept[key] = value;
-    await prisma().household.update({ where: { id: current.id }, data: { filterPluginSettings: settings, ...secretColumns(kept) } });
+    await prisma().$transaction((tx) =>
+      writeContentFiltering(tx, { providerId: active.id, providerVersion: current.filterPluginVersion, source: current.filterPluginSource, values: settings, secret: encryptedSecret(kept) }),
+    );
     return { contentFiltering: await getContentFiltering(), change: await enqueueChange("content_filtering") };
   }
 
@@ -158,25 +166,22 @@ export async function updateContentFiltering(input: ContentFilteringWrite) {
     }
     const protections = await prisma().rule.findUnique({ where: { id: PROTECTIONS_RULE_ID } });
     const kept = protections && ruleAfterSwitch(protections);
-    await prisma().$transaction([
-      ...(kept ? [prisma().rule.update({ where: { id: PROTECTIONS_RULE_ID }, data: { picks: kept.picks, sitesDeny: kept.sitesDeny, sitesAllow: kept.sitesAllow, askable: kept.askable } })] : []),
+    await prisma().$transaction(async (tx) => {
+      if (kept) await tx.rule.update({ where: { id: PROTECTIONS_RULE_ID }, data: { picks: kept.picks, sitesDeny: kept.sitesDeny, sitesAllow: kept.sitesAllow, askable: kept.askable } });
       // No rules carry over (`ruleAfterSwitch`). Leaving UniFi, the next pass removes the policies these rules had.
-      prisma().rule.deleteMany({ where: { kind: "filter", id: { not: PROTECTIONS_RULE_ID } } }),
+      await tx.rule.deleteMany({ where: { kind: "filter", id: { not: PROTECTIONS_RULE_ID } } });
       // Records from before the neutral store (issue 618): nothing writes them now, so they go with the plugin.
-      prisma().filterPluginObject.deleteMany({ where: { pluginId: active.id } }),
-      prisma().providerObject.deleteMany({ where: { providerId: active.id, scope: "" } }),
-      prisma().household.update({
-        where: { id: current.id },
-        data: {
-          filterPluginId: target.id === UNIFI_PLUGIN_ID ? null : target.id,
-          // An unreviewed plugin has no published version: its code's hash names the one installed.
-          filterPluginVersion: input.source ? `sha256:${createHash("sha256").update(input.source).digest("hex").slice(0, 12)}` : (reviewedPlugin(target.id)?.version ?? null),
-          filterPluginSource: input.source ?? null,
-          filterPluginSettings: settings,
-          ...secretColumns(secrets),
-        },
-      }),
-    ]);
+      await tx.filterPluginObject.deleteMany({ where: { pluginId: active.id } });
+      await tx.providerObject.deleteMany({ where: { providerId: active.id, scope: "" } });
+      await writeContentFiltering(tx, {
+        providerId: target.id,
+        // An unreviewed plugin has no published version: its code's hash names the one installed.
+        providerVersion: input.source ? `sha256:${createHash("sha256").update(input.source).digest("hex").slice(0, 12)}` : (reviewedPlugin(target.id)?.version ?? null),
+        source: input.source ?? null,
+        values: settings,
+        secret: encryptedSecret(secrets),
+      });
+    });
   }, { busy: () => new ApiError(409, "sync_running", "A sync is still running. Try again in a minute.") });
   return { contentFiltering: await getContentFiltering(), change: await enqueueChange("content_filtering") };
 }

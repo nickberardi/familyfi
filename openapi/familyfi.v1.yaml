@@ -642,6 +642,8 @@ paths:
   /api/v1/settings/unifi:
     get:
       operationId: getUnifiSettings
+      deprecated: true
+      x-removed-in: 2.5.0
       tags: [Settings]
       summary: Masked UniFi connection
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
@@ -661,6 +663,8 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
     put:
       operationId: updateUnifiSettings
+      deprecated: true
+      x-removed-in: 2.5.0
       tags: [Settings]
       summary: Validate and save UniFi credentials or managed networks
       description: |
@@ -704,6 +708,8 @@ paths:
   /api/v1/settings/unifi/test:
     post:
       operationId: testUnifiSettings
+      deprecated: true
+      x-removed-in: 2.5.0
       tags: [Settings]
       summary: Probe UniFi without saving; omit apiKey to test the stored key
       description: |
@@ -760,6 +766,8 @@ paths:
   /api/v1/settings/content-filtering:
     get:
       operationId: getContentFiltering
+      deprecated: true
+      x-removed-in: 2.5.0
       tags: [Settings]
       summary: The household's content filter plugin and its settings form
       description: |
@@ -784,6 +792,8 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
     put:
       operationId: updateContentFiltering
+      deprecated: true
+      x-removed-in: 2.5.0
       tags: [Settings]
       summary: Save the plugin's settings, or switch to another plugin
       description: |
@@ -821,6 +831,8 @@ paths:
   /api/v1/settings/content-filtering/inspect:
     post:
       operationId: inspectContentFilterPlugin
+      deprecated: true
+      x-removed-in: 2.5.0
       tags: [Settings]
       summary: Read an unreviewed plugin before installing it
       description: |
@@ -862,6 +874,73 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /api/v1/settings/providers:
+    get:
+      operationId: getProviders
+      tags: [Settings]
+      summary: Which provider serves each capability
+      description: |
+        One entry per capability (discovery, network blocking, content filtering, health): the provider
+        serving it (null before a gateway is set up), the candidates, whether it can be chosen, what the
+        setup can't do (`cannotDo`, from the declared limits) and the rules a switch drops
+        (`rulesDropped`). Content filtering is the only choice for now; the others stay UniFi's.
+        Replaces `/api/v1/settings/content-filtering` and `/api/v1/settings/unifi`, which stay until 2.5.0.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      responses:
+        "200":
+          description: Every capability's provider
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [providers, switchWarning]
+                properties:
+                  providers:
+                    type: array
+                    items: { $ref: "#/components/schemas/CapabilityProvider" }
+                  switchWarning: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/settings/providers/{capability}:
+    put:
+      operationId: updateProvider
+      tags: [Settings]
+      summary: Choose a capability's provider, or save its settings
+      description: |
+        Content filtering: as `PUT /api/v1/settings/content-filtering`, with `providerId` for `pluginId`
+        (409 `plugin_switch_unconfirmed` first, then `confirmSwitch: true`; no rules carry over). Discovery,
+        network blocking and health stay UniFi's for now: any write answers 409 `provider_not_choosable`.
+        An unknown capability answers 404.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/CsrfToken" }
+        - name: capability
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/ProviderCapability" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProviderWrite" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [provider, change]
+                properties:
+                  provider: { $ref: "#/components/schemas/CapabilityProvider" }
+                  change: { $ref: "#/components/schemas/ChangeSummary" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /api/v1/settings/update:
     get:
       operationId: getUpdateSettings
@@ -5047,6 +5126,67 @@ components:
       properties:
         pluginId: { type: string, minLength: 1, maxLength: 200 }
         source: { type: string, minLength: 1, maxLength: 500000, description: "An unreviewed plugin, one ES module. Not with pluginId." }
+        values:
+          type: object
+          additionalProperties:
+            oneOf:
+              - { type: string, maxLength: 4000 }
+              - { type: boolean }
+        confirmSwitch: { type: boolean }
+    ProviderCapability:
+      type: string
+      x-extensible-enum: [discovery, network_blocking, content_filtering, health]
+    ProviderSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, version, reviewed]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+        reviewed: { type: boolean, description: "False for a plugin FamilyFi hasn't reviewed, installed from its code." }
+    CapabilityProvider:
+      type: object
+      additionalProperties: false
+      required: [capability, provider, candidates, choosable, cannotDo, rulesDropped]
+      properties:
+        capability: { $ref: "#/components/schemas/ProviderCapability" }
+        provider:
+          oneOf:
+            - { type: "null" }
+            - { $ref: "#/components/schemas/ProviderSummary" }
+          description: Null while nothing serves the capability (no gateway set up yet).
+        candidates:
+          type: array
+          items: { $ref: "#/components/schemas/ProviderSummary" }
+        choosable: { type: boolean, description: "Whether PUT may change the provider." }
+        cannotDo:
+          type: array
+          description: What the setup can't do through this capability, with the reason.
+          items:
+            type: object
+            additionalProperties: false
+            required: [subject, code, text]
+            properties:
+              subject: { type: string, description: "As SetupLimit.subject." }
+              code: { type: string, description: "As LimitRefusal.code." }
+              text: { type: string }
+        rulesDropped:
+          type: array
+          description: The rules switching this capability's provider deletes.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id: { type: string }
+              name: { type: string }
+    ProviderWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        providerId: { type: string, minLength: 1, maxLength: 200 }
+        source: { type: string, minLength: 1, maxLength: 500000, description: "An unreviewed content filter plugin, one ES module. Not with providerId." }
         values:
           type: object
           additionalProperties:

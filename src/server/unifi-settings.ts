@@ -19,6 +19,7 @@ import { PolicyOperationIntent, Prisma, type ContentFilterTier, type Household }
 import { contentFilterTier } from "./unifi/content-filter-tier";
 import { withReconcileLock } from "./reconciliation";
 import { currentHouseholdId } from "./household-context";
+import { writeUnifiConnection } from "./plugins/settings";
 
 /**
  * Reads what saving needs: the console's version, its sites, the chosen site's zones and networks, and
@@ -88,7 +89,7 @@ export async function testStoredUnifiConnection() {
   const probed = await probeWithClient(await clientForHousehold(household), probeTarget({ baseUrl: household.unifiBaseUrl, consoleId: household.unifiConsoleId }), household.unifiSiteId ?? undefined);
   // A household saved before FamilyFi kept the site's name, or one renamed in UniFi since, learns it here.
   if (household.unifiSiteName !== probed.site.name) {
-    await prisma().household.update({ where: { id: currentHouseholdId() }, data: { unifiSiteName: probed.site.name } });
+    await prisma().$transaction((tx) => writeUnifiConnection(tx, { siteName: probed.site.name }));
   }
   return probed;
 }
@@ -207,30 +208,31 @@ async function switchUnifiTarget(
   // A cleanup slow enough to lose the lock stops here, before the household moves.
   stillHeld();
   const secret = encryptSecret(input.apiKey);
-  await prisma().household.update({
-    where: { id: currentHouseholdId() },
-    data: {
-      unifiMode: input.consoleId ? "cloud" : "local",
-      unifiBaseUrl: input.baseUrl ?? null,
-      unifiConsoleId: input.consoleId ?? null,
-      unifiSiteId: probed.site.id,
-      unifiSiteName: probed.site.name,
-      unifiTlsInsecure: input.tlsInsecure ?? false,
-      unifiManageAllNetworks: scope.manageAllNetworks,
-      unifiManagedNetworkIds: scope.managedNetworkIds,
-      unifiKeyCiphertext: Uint8Array.from(secret.ciphertext),
-      unifiKeyIv: Uint8Array.from(secret.iv),
-      unifiKeyAuthTag: Uint8Array.from(secret.authTag),
-      unifiKeyLastFour: input.apiKey.slice(-4),
-      connectionStatus: "connected",
-      connectionError: null,
-      // Another console or site: the old console's map location is another place, until the next checkup reads this one.
-      ...(previous && previous !== nextIdentity ? { consoleLatitude: null, consoleLongitude: null, consoleRadiusMeters: null, consoleTimezone: null } : {}),
-      // The gateway answered just now: trouble counted before it was changed starts over. Once phones
-      // were told, the next pass that reaches it says sync is back.
-      ...(household.syncTroubleAlertedAt ? {} : { syncFailingSince: null }),
-    },
-  });
+  await prisma().$transaction((tx) =>
+    writeUnifiConnection(
+      tx,
+      {
+        mode: input.consoleId ? "cloud" : "local",
+        baseUrl: input.baseUrl ?? null,
+        consoleId: input.consoleId ?? null,
+        siteId: probed.site.id,
+        siteName: probed.site.name,
+        tlsInsecure: input.tlsInsecure ?? false,
+        manageAllNetworks: scope.manageAllNetworks,
+        managedNetworkIds: scope.managedNetworkIds,
+        key: { ciphertext: Uint8Array.from(secret.ciphertext), iv: Uint8Array.from(secret.iv), authTag: Uint8Array.from(secret.authTag), lastFour: input.apiKey.slice(-4) },
+      },
+      {
+        connectionStatus: "connected",
+        connectionError: null,
+        // Another console or site: the old console's map location is another place, until the next checkup reads this one.
+        ...(previous && previous !== nextIdentity ? { consoleLatitude: null, consoleLongitude: null, consoleRadiusMeters: null, consoleTimezone: null } : {}),
+        // The gateway answered just now: trouble counted before it was changed starts over. Once phones
+        // were told, the next pass that reaches it says sync is back.
+        ...(household.syncTroubleAlertedAt ? {} : { syncFailingSince: null }),
+      },
+    ),
+  );
   return scope;
 }
 
@@ -241,13 +243,7 @@ export async function saveManagedNetworks(input: { manageAllNetworks?: boolean; 
   }
   const networks = await listSiteNetworks(household, { fresh: true });
   const scope = resolveAndValidateScope(input, household, new Set(networks.map((network) => network.id)));
-  await prisma().household.update({
-    where: { id: currentHouseholdId() },
-    data: {
-      unifiManageAllNetworks: scope.manageAllNetworks,
-      unifiManagedNetworkIds: scope.managedNetworkIds,
-    },
-  });
+  await prisma().$transaction((tx) => writeUnifiConnection(tx, { manageAllNetworks: scope.manageAllNetworks, managedNetworkIds: scope.managedNetworkIds }));
   // D9/Phase 3: removing a managed network must not leave silent desired-state orphans.
   await pruneNetworkScopedRulesForScope(scope);
   return enqueueChange("unifi");
