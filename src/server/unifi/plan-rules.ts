@@ -16,6 +16,7 @@ import {
   regionBlockPolicy,
 } from "./payloads";
 import type { FirewallPolicyWrite, UnifiFirewallSchedule } from "./types";
+import { ruleHasEntries, ruleOn, ruleOnForGroup, type RuleStateInput } from "../entries/state";
 
 export type PlanRuleWindow = { id: string; position: number; name: string; days: number[]; start: string; end: string };
 
@@ -37,13 +38,6 @@ export type PlanRule = {
   countries?: string[];
   /** Lock DNS also turns off iCloud Private Relay, as one more policy (experimental). */
   blockPrivateRelay?: boolean;
-  enabled: boolean;
-  /** A pause is active: the rule's policies stay, disabled, until it ends. */
-  paused: boolean;
-  /** A group's built-in pause rule: it has policies only while it is enabled. */
-  system: boolean;
-  /** Groups the rule is lifted for alone: their devices leave its policies. */
-  liftedGroupIds: string[];
   mode: RuleMode;
   windows: PlanRuleWindow[];
   /**
@@ -51,7 +45,7 @@ export type PlanRule = {
    * its parts keep the keys they have with every item, so the group's other objects stay as they are.
    */
   savedItems?: { picks: string[]; sitesDeny: string[] };
-};
+} & RuleStateInput;
 
 export type PlanRuleGroup = {
   id: string;
@@ -151,9 +145,10 @@ export function plannedRuleKey(ruleId: string, windowKey: string, zoneId: string
  * Desired UniFi policies for every rule: one per window (or one for an always-on rule)
  * in each source zone its devices or networks are in, for each group it covers (one object
  * per rule per group), so a write for one group never touches another group's policy. A
- * whole-network rule's networks share one policy per zone. A group the rule is lifted for
- * keeps its policy with its devices but disabled, so ending the lift does not create it
- * again. A paused rule keeps every policy the same way, disabled.
+ * whole-network rule's networks share one policy per zone. Whether a rule has policies and
+ * whether each is on comes from core (`entries/state.ts`, issue 618): a group whose entries
+ * of the rule are off keeps its policy with its devices but disabled, so turning it back on
+ * creates nothing.
  */
 export function planRulePolicies(input: {
   destinationZoneId: string;
@@ -180,7 +175,7 @@ export function planRulePolicies(input: {
   const lockDnsBlocks = lockDnsTargets(input.lockDnsExemptions);
 
   for (const { rule, part } of input.rules.flatMap(firewallParts)) {
-    if (rule.system && !rule.enabled) continue;
+    if (!ruleHasEntries(rule)) continue;
     const windows = ruleWindows(rule, lockDnsBlocks);
     if (windows.length === 0) continue;
     type Bucket = { zoneId: string; groupKey: string; macs: string[]; live: string[]; networkIds: string[]; networkNames: string[] };
@@ -232,7 +227,7 @@ export function planRulePolicies(input: {
         }
         const found = bucket(device.zoneId, device.groupId!);
         found.macs.push(device.mac);
-        if (!rule.liftedGroupIds.includes(device.groupId!)) found.live.push(device.mac);
+        if (ruleOnForGroup(rule, device.groupId!)) found.live.push(device.mac);
       }
     }
 
@@ -262,13 +257,13 @@ export function planRulePolicies(input: {
           macAddresses: isNetwork ? [] : found.live.length ? found.live : found.macs,
           networkIds: isNetwork ? [...found.networkIds].sort() : [],
           sourceType: isNetwork ? "NETWORK" : "MAC_ADDRESS",
-          enabled: rule.enabled && !rule.paused && (isNetwork || found.live.length > 0),
+          enabled: ruleOn(rule) && (isNetwork || found.live.length > 0),
           schedule: window.schedule,
           name: names[index]!,
           ...(lockDns ? { lockDns: window.id as LockDnsPart, lockDnsTargets: lockDnsBlocks } : {}),
         });
       });
-      // The websites the gateway's categories miss go with the rule: same devices, windows, pause and lifts.
+      // The websites the gateway's categories miss go with the rule: same devices, windows and state.
       const websites = lockDns || rule.countries?.length ? [] : ruleCategoryWebsites(rule, input.categoryWebsites ?? {});
       if (websites.length === 0) continue;
       for (const planned of policies.filter((item) => item.ruleId === rule.id && item.zoneId === zoneId && item.groupKey === groupKey && item.kind === "category")) {
@@ -307,7 +302,7 @@ function ruleWindows(rule: PlanRule, lockDnsBlocks: LockDnsTargets): { id: strin
     }).map((part) => ({ id: part, name: "" }));
   }
   if (rule.mode === "always") {
-    // One unscheduled policy; for an internet rule, an allowance still takes a group out.
+    // One unscheduled policy; a group whose entries are off still keeps it, disabled.
     return [{ id: ALWAYS_WINDOW, name: "" }];
   }
   return [...rule.windows]
