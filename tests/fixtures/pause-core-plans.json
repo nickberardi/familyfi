@@ -1,0 +1,1050 @@
+{
+  "rules": [
+    {
+      "key": "rule:cat:always|zone-1|g1",
+      "write": {
+        "name": "FamilyFi Video and games",
+        "description": "FamilyFi managed category block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "APPLICATION_CATEGORY",
+            "applicationCategoryFilter": {
+              "applicationCategoryIds": [
+                4,
+                8,
+                31
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:cat:always+websites|zone-1|g1",
+      "write": {
+        "name": "FamilyFi Video and games (websites)",
+        "description": "FamilyFi managed website block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "DOMAIN",
+            "domainFilter": {
+              "type": "DOMAINS",
+              "domains": [
+                "video.example"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:cat:always|zone-2|g2",
+      "write": {
+        "name": "FamilyFi Video and games (IoT)",
+        "description": "FamilyFi managed category block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "APPLICATION_CATEGORY",
+            "applicationCategoryFilter": {
+              "applicationCategoryIds": [
+                4,
+                8,
+                31
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:cat:always+websites|zone-2|g2",
+      "write": {
+        "name": "FamilyFi Video and games (IoT) (websites)",
+        "description": "FamilyFi managed website block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "DOMAIN",
+            "domainFilter": {
+              "type": "DOMAINS",
+              "domains": [
+                "video.example"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:cat-sched:w1|zone-1|g1",
+      "write": {
+        "name": "FamilyFi School nights – Evening",
+        "description": "FamilyFi managed category block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "APPLICATION_CATEGORY",
+            "applicationCategoryFilter": {
+              "applicationCategoryIds": [
+                24
+              ]
+            }
+          }
+        },
+        "schedule": {
+          "mode": "EVERY_WEEK",
+          "repeatOnDays": [
+            "MONDAY",
+            "TUESDAY",
+            "WEDNESDAY",
+            "THURSDAY",
+            "FRIDAY"
+          ],
+          "timeFilter": {
+            "startTime": "18:00",
+            "stopTime": "21:00"
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:cat-sched:w2|zone-1|g1",
+      "write": {
+        "name": "FamilyFi School nights – Night",
+        "description": "FamilyFi managed category block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "APPLICATION_CATEGORY",
+            "applicationCategoryFilter": {
+              "applicationCategoryIds": [
+                24
+              ]
+            }
+          }
+        },
+        "schedule": {
+          "mode": "EVERY_WEEK",
+          "repeatOnDays": [
+            "SUNDAY",
+            "SATURDAY"
+          ],
+          "timeFilter": {
+            "startTime": "22:00",
+            "stopTime": "07:00"
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:cat-sched:w1|zone-2|g2",
+      "write": {
+        "name": "FamilyFi School nights – Evening (IoT)",
+        "description": "FamilyFi managed category block.",
+        "enabled": false,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "APPLICATION_CATEGORY",
+            "applicationCategoryFilter": {
+              "applicationCategoryIds": [
+                24
+              ]
+            }
+          }
+        },
+        "schedule": {
+          "mode": "EVERY_WEEK",
+          "repeatOnDays": [
+            "MONDAY",
+            "TUESDAY",
+            "WEDNESDAY",
+            "THURSDAY",
+            "FRIDAY"
+          ],
+          "timeFilter": {
+            "startTime": "18:00",
+            "stopTime": "21:00"
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:cat-sched:w2|zone-2|g2",
+      "write": {
+        "name": "FamilyFi School nights – Night (IoT)",
+        "description": "FamilyFi managed category block.",
+        "enabled": false,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "APPLICATION_CATEGORY",
+            "applicationCategoryFilter": {
+              "applicationCategoryIds": [
+                24
+              ]
+            }
+          }
+        },
+        "schedule": {
+          "mode": "EVERY_WEEK",
+          "repeatOnDays": [
+            "SUNDAY",
+            "SATURDAY"
+          ],
+          "timeFilter": {
+            "startTime": "22:00",
+            "stopTime": "07:00"
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:app:always|zone-1|g1",
+      "write": {
+        "name": "FamilyFi Kid apps",
+        "description": "FamilyFi managed app block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "APPLICATION",
+            "applicationFilter": {
+              "applicationIds": [
+                20001,
+                20002
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:app:always|zone-2|g2",
+      "write": {
+        "name": "FamilyFi Kid apps (IoT)",
+        "description": "FamilyFi managed app block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "APPLICATION",
+            "applicationFilter": {
+              "applicationIds": [
+                20001,
+                20002
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:app-net:always|zone-2|network",
+      "write": {
+        "name": "FamilyFi Apps on IoT (IoT)",
+        "description": "FamilyFi managed network app block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "NETWORK",
+            "networkFilter": {
+              "matchOpposite": false,
+              "networkIds": [
+                "n1"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "APPLICATION",
+            "applicationFilter": {
+              "applicationIds": [
+                20003
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:web:always|zone-1|g1",
+      "write": {
+        "name": "FamilyFi No chat sites",
+        "description": "FamilyFi managed website block.",
+        "enabled": false,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "DOMAIN",
+            "domainFilter": {
+              "type": "DOMAINS",
+              "domains": [
+                "chat.example",
+                "omegle.example"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:web:always|zone-2|g2",
+      "write": {
+        "name": "FamilyFi No chat sites (IoT)",
+        "description": "FamilyFi managed website block.",
+        "enabled": false,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "DOMAIN",
+            "domainFilter": {
+              "type": "DOMAINS",
+              "domains": [
+                "chat.example",
+                "omegle.example"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:web-sched:w1|zone-1|g1",
+      "write": {
+        "name": "FamilyFi Homework – Evening",
+        "description": "FamilyFi managed website block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "DOMAIN",
+            "domainFilter": {
+              "type": "DOMAINS",
+              "domains": [
+                "games.example"
+              ]
+            }
+          }
+        },
+        "schedule": {
+          "mode": "EVERY_WEEK",
+          "repeatOnDays": [
+            "MONDAY",
+            "TUESDAY",
+            "WEDNESDAY",
+            "THURSDAY",
+            "FRIDAY"
+          ],
+          "timeFilter": {
+            "startTime": "18:00",
+            "stopTime": "21:00"
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:web-sched:w2|zone-1|g1",
+      "write": {
+        "name": "FamilyFi Homework – Night",
+        "description": "FamilyFi managed website block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "DOMAIN",
+            "domainFilter": {
+              "type": "DOMAINS",
+              "domains": [
+                "games.example"
+              ]
+            }
+          }
+        },
+        "schedule": {
+          "mode": "EVERY_WEEK",
+          "repeatOnDays": [
+            "SUNDAY",
+            "SATURDAY"
+          ],
+          "timeFilter": {
+            "startTime": "22:00",
+            "stopTime": "07:00"
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:web-sched:w1|zone-2|g2",
+      "write": {
+        "name": "FamilyFi Homework – Evening (IoT)",
+        "description": "FamilyFi managed website block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "DOMAIN",
+            "domainFilter": {
+              "type": "DOMAINS",
+              "domains": [
+                "games.example"
+              ]
+            }
+          }
+        },
+        "schedule": {
+          "mode": "EVERY_WEEK",
+          "repeatOnDays": [
+            "MONDAY",
+            "TUESDAY",
+            "WEDNESDAY",
+            "THURSDAY",
+            "FRIDAY"
+          ],
+          "timeFilter": {
+            "startTime": "18:00",
+            "stopTime": "21:00"
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:web-sched:w2|zone-2|g2",
+      "write": {
+        "name": "FamilyFi Homework – Night (IoT)",
+        "description": "FamilyFi managed website block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "DOMAIN",
+            "domainFilter": {
+              "type": "DOMAINS",
+              "domains": [
+                "games.example"
+              ]
+            }
+          }
+        },
+        "schedule": {
+          "mode": "EVERY_WEEK",
+          "repeatOnDays": [
+            "SUNDAY",
+            "SATURDAY"
+          ],
+          "timeFilter": {
+            "startTime": "22:00",
+            "stopTime": "07:00"
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:pause-g1:always|zone-1|g1",
+      "write": {
+        "name": "FamilyFi Paused",
+        "description": "FamilyFi managed internet block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext"
+        }
+      }
+    },
+    {
+      "key": "rule:pause-g2:always|zone-2|g2",
+      "write": {
+        "name": "FamilyFi On a break (IoT)",
+        "description": "FamilyFi managed internet block.",
+        "enabled": false,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext"
+        }
+      }
+    },
+    {
+      "key": "rule:lift-all:always|zone-1|g1",
+      "write": {
+        "name": "FamilyFi Lifted for all",
+        "description": "FamilyFi managed category block.",
+        "enabled": false,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "APPLICATION_CATEGORY",
+            "applicationCategoryFilter": {
+              "applicationCategoryIds": [
+                4,
+                8,
+                31
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:lift-all:always+websites|zone-1|g1",
+      "write": {
+        "name": "FamilyFi Lifted for all (websites)",
+        "description": "FamilyFi managed website block.",
+        "enabled": false,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "DOMAIN",
+            "domainFilter": {
+              "type": "DOMAINS",
+              "domains": [
+                "video.example"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:lift-all:always|zone-2|g2",
+      "write": {
+        "name": "FamilyFi Lifted for all (IoT)",
+        "description": "FamilyFi managed category block.",
+        "enabled": false,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "APPLICATION_CATEGORY",
+            "applicationCategoryFilter": {
+              "applicationCategoryIds": [
+                4,
+                8,
+                31
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:lift-all:always+websites|zone-2|g2",
+      "write": {
+        "name": "FamilyFi Lifted for all (IoT) (websites)",
+        "description": "FamilyFi managed website block.",
+        "enabled": false,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext",
+          "trafficFilter": {
+            "type": "DOMAIN",
+            "domainFilter": {
+              "type": "DOMAINS",
+              "domains": [
+                "video.example"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rule:internet:always|zone-1|g1",
+      "write": {
+        "name": "FamilyFi Bedtime",
+        "description": "FamilyFi managed internet block.",
+        "enabled": false,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-1",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:01"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext"
+        }
+      }
+    },
+    {
+      "key": "rule:internet:always|zone-2|g2",
+      "write": {
+        "name": "FamilyFi Bedtime (IoT)",
+        "description": "FamilyFi managed internet block.",
+        "enabled": true,
+        "loggingEnabled": false,
+        "action": {
+          "type": "BLOCK"
+        },
+        "ipProtocolScope": {
+          "ipVersion": "IPV4_AND_IPV6"
+        },
+        "source": {
+          "zoneId": "zone-2",
+          "trafficFilter": {
+            "type": "MAC_ADDRESS",
+            "macAddressFilter": {
+              "macAddresses": [
+                "02:00:00:00:00:02"
+              ]
+            }
+          }
+        },
+        "destination": {
+          "zoneId": "ext"
+        }
+      }
+    }
+  ],
+  "retain": [],
+  "orphan": [],
+  "quarantineOn": [
+    {
+      "key": "quarantine|zone-1",
+      "ownerScope": "quarantine",
+      "groupId": null,
+      "zoneId": "zone-1",
+      "destinationZoneId": "ext",
+      "macAddresses": [
+        "02:00:00:00:00:03"
+      ],
+      "enabled": true,
+      "name": "FamilyFi Quarantine Internal Devices"
+    }
+  ],
+  "quarantinePaused": [
+    {
+      "key": "quarantine|zone-1",
+      "ownerScope": "quarantine",
+      "groupId": null,
+      "zoneId": "zone-1",
+      "destinationZoneId": "ext",
+      "macAddresses": [
+        "02:00:00:00:00:03"
+      ],
+      "enabled": false,
+      "name": "FamilyFi Quarantine Internal Devices"
+    }
+  ]
+}

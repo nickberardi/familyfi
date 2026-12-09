@@ -75,6 +75,7 @@ function input(world: World): CompileInput {
     familyfiMac: world.familyfiMac,
     categoryWebsites: world.categoryWebsites,
     quarantineEnforced: world.quarantineEnforced,
+    quarantinePaused: false,
     reason,
   };
 }
