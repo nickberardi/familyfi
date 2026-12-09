@@ -57,7 +57,7 @@ CREATE INDEX "ProviderObject_groupId_idx" ON "ProviderObject"("groupId");
 CREATE UNIQUE INDEX "ProviderObject_providerId_scope_key_key" ON "ProviderObject"("providerId", "scope", "key");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "ProviderObject_providerId_objectId_key" ON "ProviderObject"("providerId", "objectId");
+CREATE INDEX "ProviderObject_providerId_objectId_idx" ON "ProviderObject"("providerId", "objectId");
 
 -- CreateIndex
 CREATE INDEX "ProviderOperation_objectId_idx" ON "ProviderOperation"("objectId");
@@ -108,23 +108,32 @@ END $$;
 
 -- AppPolicy: the key is plannedKey(ownerScope, groupId, zoneId). A group policy whose group was
 -- deleted (groupId set null) is never planned again; its key names the row so two cannot collide.
+-- AppPolicy has no unique key of its own, so a second row with a planned key already taken by
+-- another row is recorded as a duplicate under its own id: a mirror never fails an old-table write.
 CREATE FUNCTION "familyfi_mirror_app_policy"() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+DECLARE
+  object_scope TEXT;
+  object_key TEXT;
 BEGIN
   IF TG_OP = 'DELETE' THEN
     DELETE FROM "ProviderObject" WHERE "id" = OLD."id";
     RETURN OLD;
   END IF;
+  object_scope := "familyfi_unifi_scope"(NEW."connectionIdentity", NEW."siteId");
+  object_key := CASE
+    WHEN NEW."ownerScope" = 'quarantine' THEN 'quarantine|' || NEW."zoneId"
+    WHEN NEW."groupId" IS NULL THEN 'orphan:' || NEW."id"
+    ELSE 'group:' || NEW."groupId" || '|' || NEW."zoneId"
+  END;
+  IF EXISTS (SELECT 1 FROM "ProviderObject" o WHERE o."providerId" = 'familyfi.unifi' AND o."scope" = object_scope
+             AND o."key" = object_key AND o."id" <> NEW."id") THEN
+    object_key := 'duplicate:' || NEW."id";
+  END IF;
   INSERT INTO "ProviderObject" ("id", "providerId", "capability", "scope", "key", "objectId", "objectType", "payload",
     "desiredFingerprint", "desiredRevision", "observedEnabled", "observedFingerprint", "lastError", "drift", "driftSeenAt",
     "ruleId", "groupId", "createdAt", "updatedAt")
   VALUES (NEW."id", 'familyfi.unifi', 'network_blocking',
-    "familyfi_unifi_scope"(NEW."connectionIdentity", NEW."siteId"),
-    CASE
-      WHEN NEW."ownerScope" = 'quarantine' THEN 'quarantine|' || NEW."zoneId"
-      WHEN NEW."groupId" IS NULL THEN 'orphan:' || NEW."id"
-      ELSE 'group:' || NEW."groupId" || '|' || NEW."zoneId"
-    END,
-    NEW."unifiPolicyId", 'firewall',
+    object_scope, object_key, NEW."unifiPolicyId", 'firewall',
     jsonb_build_object('table', 'AppPolicy', 'ownerScope', NEW."ownerScope", 'zoneId', NEW."zoneId", 'ipVersion', NEW."ipVersion"),
     NEW."desiredFingerprint", NEW."desiredRevision", NEW."observedEnabled", NEW."observedFingerprint", NEW."lastError",
     NEW."gatewayDrift", NEW."driftSeenAt", NULL, NEW."groupId", NEW."createdAt", NEW."updatedAt")
@@ -144,16 +153,19 @@ LANGUAGE sql IMMUTABLE AS $$ SELECT 'plugin:' || md5(plugin || chr(31) || object
 
 CREATE FUNCTION "familyfi_mirror_filter_plugin_object"() RETURNS TRIGGER LANGUAGE plpgsql AS $$
 BEGIN
-  IF TG_OP <> 'INSERT' THEN
+  IF TG_OP = 'DELETE' OR (OLD."pluginId", OLD."key") IS DISTINCT FROM (NEW."pluginId", NEW."key") THEN
     DELETE FROM "ProviderObject" WHERE "id" = "familyfi_filter_plugin_object_id"(OLD."pluginId", OLD."key");
   END IF;
   IF TG_OP = 'DELETE' THEN
     RETURN OLD;
   END IF;
+  -- FilterPluginObject keeps no creation time: the first write's time stands for it.
   INSERT INTO "ProviderObject" ("id", "providerId", "capability", "scope", "key", "objectId", "objectType", "payload",
     "desiredFingerprint", "desiredRevision", "createdAt", "updatedAt")
   VALUES ("familyfi_filter_plugin_object_id"(NEW."pluginId", NEW."key"), NEW."pluginId", 'content_filtering', '', NEW."key",
-    NEW."objectId", 'object', jsonb_build_object('table', 'FilterPluginObject'), NEW."fingerprint", 0, NEW."updatedAt", NEW."updatedAt");
+    NEW."objectId", 'object', jsonb_build_object('table', 'FilterPluginObject'), NEW."fingerprint", 0, NEW."updatedAt", NEW."updatedAt")
+  ON CONFLICT ("id") DO UPDATE SET "objectId" = EXCLUDED."objectId", "desiredFingerprint" = EXCLUDED."desiredFingerprint",
+    "updatedAt" = EXCLUDED."updatedAt";
   RETURN NEW;
 END $$;
 

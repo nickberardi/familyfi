@@ -930,7 +930,7 @@ model ProviderObject {
   updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
 
   @@unique([providerId, scope, key])
-  @@unique([providerId, objectId])
+  @@index([providerId, objectId])
   @@index([ruleId])
   @@index([groupId])
 }
