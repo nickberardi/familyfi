@@ -1,7 +1,7 @@
 /**
  * What FamilyFi owns on a UniFi console, read from the neutral store (issue 618, PR6 of issue 620).
  * Writes still go to `AppPolicy`, `RulePolicy` and `PolicyOperation`, and the database triggers of
- * migration `20261212120000_provider_ownership` copy each one into `ProviderObject` and
+ * migrations `20261212120000_provider_ownership` and `20261214120000_provider_object_keys` copy each one into `ProviderObject` and
  * `ProviderOperation` in the same transaction, under the same id. Every read goes through here, in
  * the old rows' shape, so the old tables are kept only as the rollback path until they are dropped.
  */
