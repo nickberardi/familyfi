@@ -805,7 +805,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         icon: "warning",
         title: `${name} can’t be enforced`,
         seen: (finding.details.reasons ?? []).map((reason) => reason.text).join(" ") || `Your setup can’t enforce ${name}.`,
-        why: "What your setup can do changed after the rule was saved. FamilyFi keeps the rule, but the rule blocks nothing until you change it.",
+        why: "What your setup can do changed after the rule was saved. FamilyFi keeps the rule, but your setup can’t enforce all of it.",
         fix: [`Edit ${name} so your setup can enforce it, or delete it.`],
         ...(rule ? { show: { label: `Edit ${name}`, href: ruleHref(rule) } } : {}),
       };
