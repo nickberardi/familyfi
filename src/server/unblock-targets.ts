@@ -1,6 +1,6 @@
 import { RuleLiftKind } from "@prisma/client";
 import { standingRule } from "@/lib/group-actions";
-import { COUNTRIES_RULE_ID } from "@/lib/rules";
+import { COUNTRIES_RULE_ID, PROTECTIONS_RULE_ID } from "@/lib/rules";
 import { blockButtonRuleOf, blockRuleOf, type GroupWithRules, lifted, pauseOf } from "./groups";
 import { activeWindowsEnd, isLockDnsRule, ruleInternetWindows } from "./rules";
 
@@ -16,7 +16,7 @@ export function unblockTargets(group: GroupWithRules, now: Date, timezone: strin
   const block = blockRuleOf(group);
   // A pause on a break blocks nothing until the break ends.
   const blockedByPause = pauseOf(block, now).blocking;
-  const links = group.rules.filter(({ rule }) => rule.systemGroupId === null && !isLockDnsRule(rule) && rule.id !== COUNTRIES_RULE_ID);
+  const links = group.rules.filter(({ rule }) => rule.systemGroupId === null && !isLockDnsRule(rule) && rule.id !== COUNTRIES_RULE_ID && rule.id !== PROTECTIONS_RULE_ID);
   const buttonRuleId = blockButtonRuleOf(group)?.id;
   // A rule paused for everyone, or paused for this group, is not blocking it. One this group is
   // already allowed is included, so an unblock can be given a new time.

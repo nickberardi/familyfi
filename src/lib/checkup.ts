@@ -18,7 +18,8 @@ import { ruleHref } from "./rule-list";
 import type { UpdateCheck } from "./types";
 import { versionLabel } from "./update-copy";
 import { knownUpdateTag } from "./update-track";
-import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID, type Rule } from "./rules";
+import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID, QUARANTINE_RULE_ID, type Rule } from "./rules";
+import { protectionsList } from "./filter-rules";
 
 export const CHECKUP_CHECKS = [
   "leftover_policies",
@@ -1084,28 +1085,38 @@ function checkedAgo(iso: string, now: Date): string {
   return `${plural(Math.floor(hours / 24), "day", "days")} ago`;
 }
 
-/** The recommended protections, each a built-in rule, in the order Checkup lists them. */
+/** The recommended protections, each a built-in rule, in the order Checkup lists them (Lock DNS from a server before Household protections). */
 export function recommendedRules(rules: Rule[]): Rule[] {
-  return [QUARANTINE_RULE_ID, LOCK_DNS_RULE_ID, COUNTRIES_RULE_ID].map((id) => rules.find((rule) => rule.id === id)).filter((rule): rule is Rule => rule !== undefined);
+  return [QUARANTINE_RULE_ID, PROTECTIONS_RULE_ID, LOCK_DNS_RULE_ID, COUNTRIES_RULE_ID].map((id) => rules.find((rule) => rule.id === id)).filter((rule): rule is Rule => rule !== undefined);
+}
+
+/** Whether a recommended protection is on: Household protections, always on, is once it holds a pick. */
+export function protectionOn(rule: Pick<Rule, "builtIn" | "enabled"> & Partial<Pick<Rule, "picks">>): boolean {
+  return rule.builtIn === "protections" ? rule.enabled && (rule.picks ?? []).length > 0 : rule.enabled;
 }
 
 /** A protection row's name. */
 export function protectionTitle(rule: Pick<Rule, "builtIn">): string {
+  if (rule.builtIn === "protections") return CHECKUP_COPY.protection.protections.title;
   return rule.builtIn === "quarantine" ? CHECKUP_COPY.protection.quarantine.title : rule.builtIn === "dns" ? CHECKUP_COPY.protection.dns.title : CHECKUP_COPY.protection.countries.title;
 }
 
 /** What a protection row says under its name. */
 export function protectionLine(
-  rule: Pick<Rule, "builtIn" | "countries" | "scope" | "groupIds" | "networkIds">,
+  rule: Pick<Rule, "builtIn" | "countries" | "scope" | "groupIds" | "networkIds"> & Partial<Pick<Rule, "picks">>,
   groups: { id: string; name: string }[],
   networks: { id: string; name: string }[] = [],
 ): string {
   if (rule.builtIn === "quarantine") return CHECKUP_COPY.protection.quarantine.sub;
+  if (rule.builtIn === "protections" && !(rule.picks ?? []).length) return CHECKUP_COPY.protection.protections.none;
   if (rule.scope === "network") {
     const where = `everything on ${namesList((rule.networkIds ?? []).map((id) => networks.find((network) => network.id === id)?.name ?? "a network"))}`;
+    if (rule.builtIn === "protections") return `${protectionsList(rule.picks ?? [])} for ${where}`;
     return rule.builtIn === "dns" ? `Keeps ${where} off other DNS servers` : `Blocks ${countriesSummary(rule.countries ?? [])} for ${where}`;
   }
   const names = namesList((rule.groupIds ?? []).map((id) => groups.find((group) => group.id === id)?.name ?? "Deleted group"));
+  // Household protections naming no group covers everyone.
+  if (rule.builtIn === "protections") return `${protectionsList(rule.picks ?? [])} for ${(rule.groupIds ?? []).length === 0 ? "everyone" : names}`;
   // Switched on with no group, Lock DNS covers every person and Block countries every group.
   if (rule.builtIn === "dns") return `Keeps ${(rule.groupIds ?? []).length === 0 ? "every person" : names} off other DNS servers`;
   const who = (rule.groupIds ?? []).length === 0 || (rule.groupIds ?? []).length === groups.length ? "every group" : names;
@@ -1114,7 +1125,7 @@ export function protectionLine(
 
 /** Turn on every recommended protection that is off, with its default groups. Nothing it turns on is new. */
 export function turnOnRecommended(mutate: HouseholdStore["mutate"], rules: Rule[]) {
-  const off = recommendedRules(rules).filter((rule) => !rule.enabled);
+  const off = recommendedRules(rules).filter((rule) => !protectionOn(rule));
   return mutate(
     async (send) => {
       const saved: Rule[] = [];
@@ -1135,6 +1146,7 @@ export const CHECKUP_COPY = {
     edit: "Edit",
     quarantine: { title: "Quarantine", sub: "New devices stay offline until you assign them" },
     dns: { title: "Lock DNS" },
+    protections: { title: "Household protections", none: "Nothing picked yet. Turning it on blocks workarounds for your family" },
     countries: { title: "Block countries" },
   },
   network: {

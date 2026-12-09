@@ -197,7 +197,7 @@ describe("Phase 3 network-scoped DPI", () => {
       { params: Promise.resolve({ id: createdBody.rule.id }) },
     );
     expect(deleted.status).toBe(200);
-    expect(await prisma().rule.count({ where: { id: { notIn: ["quarantine", "dns", "countries"] } } })).toBe(0);
+    expect(await prisma().rule.count({ where: { id: { notIn: ["quarantine", "protections", "countries"] } } })).toBe(0);
   });
 
   it("Settings descope prunes network ids and deletes orphan rules (no silent desired-state orphan)", async () => {
@@ -315,7 +315,7 @@ describe("Phase 3 network-scoped DPI", () => {
       const auth = await signedIn();
       const emma = await prisma().group.create({ data: { kind: GroupKind.family, name: "Emma", monogram: "E" } });
 
-      const dns = await patch(auth, "dns", { scope: "network", networkIds: [INTERNAL_NETWORK], enabled: true });
+      const dns = await patch(auth, "protections", { scope: "network", networkIds: [INTERNAL_NETWORK], picks: ["workarounds"] });
       expect(dns.status).toBe(200);
       const onNetworks = ((await dns.json()) as Body).rule;
       expect(onNetworks).toMatchObject({ scope: "network", networkIds: [INTERNAL_NETWORK], enabled: true });
@@ -327,23 +327,23 @@ describe("Phase 3 network-scoped DPI", () => {
       expect(countriesOnNetworks).not.toHaveProperty("groupIds");
 
       expect(await runReconcileOnce()).toBe(true);
-      const lockDns = sources(client, "FamilyFi Lock DNS");
+      const lockDns = sources(client, "FamilyFi Block workarounds");
       expect(lockDns).toHaveLength(4);
       expect(lockDns.every((filter) => filter.type === "NETWORK" && filter.networkFilter?.networkIds.join() === INTERNAL_NETWORK)).toBe(true);
       expect(sources(client, "FamilyFi Block countries")).toEqual([{ type: "NETWORK", networkFilter: { matchOpposite: false, networkIds: [INTERNAL_NETWORK] } }]);
 
       // Only managed networks, as for any rule.
-      expect(((await (await patch(auth, "dns", { networkIds: [IOT_NETWORK] })).json()) as Body).error?.code).toBe("unmanaged_network");
+      expect(((await (await patch(auth, "protections", { networkIds: [IOT_NETWORK] })).json()) as Body).error?.code).toBe("unmanaged_network");
       // Sending groups too leaves the rule on networks, so the networks are still checked.
-      const both = await patch(auth, "dns", { groupIds: [emma.id], networkIds: [IOT_NETWORK] });
+      const both = await patch(auth, "protections", { groupIds: [emma.id], networkIds: [IOT_NETWORK] });
       expect(((await both.json()) as Body).error?.code).toBe("unmanaged_network");
       expect(((await (await patch(auth, "countries", { scope: "network", networkIds: [] })).json()) as Body).error?.code).toBe("invalid_networks");
 
-      // Back to people and things: switched on with none picked, Lock DNS covers every person.
-      const back = (await (await patch(auth, "dns", { scope: "group" })).json()) as Body;
-      expect(back.rule).toMatchObject({ scope: "group", groupIds: [emma.id] });
+      // Back to people and things with none picked, Household protections covers everyone.
+      const back = (await (await patch(auth, "protections", { scope: "group" })).json()) as Body;
+      expect(back.rule).toMatchObject({ scope: "group", groupIds: [] });
       expect(back.rule).not.toHaveProperty("networkIds");
-      const countriesBack = ((await (await patch(auth, "countries", { groupIds: back.rule.groupIds })).json()) as Body).rule;
+      const countriesBack = ((await (await patch(auth, "countries", { groupIds: [emma.id] })).json()) as Body).rule;
       expect(countriesBack).toMatchObject({ scope: "group" });
       expect(countriesBack).not.toHaveProperty("networkIds");
     });
@@ -355,13 +355,14 @@ describe("Phase 3 network-scoped DPI", () => {
         network.ipv4Configuration!.dhcpConfiguration = { mode: "SERVER", dnsServerIpAddressesOverride: ["1.1.1.3"] };
       }
       const auth = await signedIn();
-      await patch(auth, "dns", { scope: "network", networkIds: [INTERNAL_NETWORK] });
-      const on = await turnOnRule(request("/api/v1/rules/dns/on", { method: "POST", auth }), { params: Promise.resolve({ id: "dns" }) });
+      await patch(auth, "protections", { scope: "network", networkIds: [INTERNAL_NETWORK], picks: ["workarounds"] });
+      // Turned on while it holds a pick, it keeps its networks.
+      const on = await turnOnRule(request("/api/v1/rules/protections/on", { method: "POST", auth }), { params: Promise.resolve({ id: "protections" }) });
       const switchedOn = ((await on.json()) as Body).rule;
       expect(switchedOn).toMatchObject({ enabled: true, scope: "network", networkIds: [INTERNAL_NETWORK] });
       expect(switchedOn).not.toHaveProperty("groupIds");
       expect(await runReconcileOnce()).toBe(true);
-      const ports = client.state.policies.find((policy) => policy.name === "FamilyFi Lock DNS")!;
+      const ports = client.state.policies.find((policy) => policy.name === "FamilyFi Block workarounds")!;
       expect(ports.destination.trafficFilter).toMatchObject({
         type: "IP_ADDRESS",
         ipAddressFilter: { matchOpposite: true, items: [{ type: "IP_ADDRESS", value: "1.1.1.3" }] },
@@ -371,10 +372,14 @@ describe("Phase 3 network-scoped DPI", () => {
     it("go back to people and things, off, when Settings stops managing their networks", async () => {
       const auth = await signedIn();
       await patch(auth, "countries", { scope: "network", networkIds: [INTERNAL_NETWORK], enabled: true });
+      await patch(auth, "protections", { scope: "network", networkIds: [INTERNAL_NETWORK], picks: ["workarounds"] });
       const result = await pruneNetworkScopedRulesForScope({ manageAllNetworks: false, managedNetworkIds: [IOT_NETWORK] });
-      expect(result).toEqual({ pruned: 1, deleted: 0 });
+      expect(result).toEqual({ pruned: 2, deleted: 0 });
       const kept = await prisma().rule.findUniqueOrThrow({ where: { id: "countries" } });
       expect([kept.scope, kept.networkIds, kept.enabled]).toEqual([RuleScope.group, [], false]);
+      // Household protections stays on networks, covering none: back on groups it would cover everyone.
+      const protections = await prisma().rule.findUniqueOrThrow({ where: { id: "protections" } });
+      expect([protections.scope, protections.networkIds, protections.picks]).toEqual([RuleScope.network, [], ["workarounds"]]);
     });
 
     it("leave every other rule with the scope it was made with", async () => {

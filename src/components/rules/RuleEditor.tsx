@@ -32,6 +32,7 @@ import { CountriesRuleForm } from "@/ui/CountriesRuleForm";
 import { RuleEditorForm } from "@/ui/RuleEditorForm";
 import { useCheckup, useCountriesEditor, useRuleEditor } from "@/ui/use-rule-editor";
 import { LockDnsPage } from "./LockDnsPage";
+import { ProtectionsPage } from "./ProtectionsPage";
 
 type Params = Promise<{ id: string }>;
 type Search = Promise<{
@@ -56,6 +57,7 @@ export function RuleEditorPage({ params, searchParams }: { params?: Params; sear
     return <NotFound title={COPY.notFoundTitle} line={COPY.notFoundLine} back={{ href: "/rules", label: "All rules" }} />;
   }
   if (rule?.builtIn === "dns") return <LockDnsPage key={rule.id} rule={rule} returnGroup={one(search.group) ?? null} />;
+  if (rule?.builtIn === "protections") return <ProtectionsPage key={rule.id} rule={rule} returnGroup={one(search.group) ?? null} />;
   if (rule?.builtIn === "countries") return <CountriesEditor key={rule.id} saved={rule} returnGroup={one(search.group) ?? null} />;
   if (rule?.builtIn) {
     return (
@@ -79,7 +81,7 @@ export function RuleEditorPage({ params, searchParams }: { params?: Params; sear
 
 function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initial: Draft; returnGroup: string | null }) {
   const router = useRouter();
-  const { groups, devices, unifi, store, busy } = useAppData();
+  const { groups, devices, rules, unifi, store, busy } = useAppData();
   const checkup = useCheckup(request);
   const editor = useRuleEditor({ saved, initial, mutate: store.mutate, off: busy });
   const { draft } = editor;
@@ -136,6 +138,7 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
           request={request}
           error={editor.error}
           outsideDns={outsideDnsNote(draft, devices, checkup)}
+          protections={rules.find((item) => item.builtIn === "protections")}
           edit={editor.edit}
           onError={editor.setError}
         />

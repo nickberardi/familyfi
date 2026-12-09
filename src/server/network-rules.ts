@@ -1,5 +1,5 @@
 import { RuleLiftKind, RuleScope } from "@prisma/client";
-import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
+import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID } from "@/lib/rules";
 import { prisma } from "./db";
 import { clientForHousehold, connectionIdentity } from "./unifi/connection";
 import { networkInScope, type NetworkScope } from "./unifi/scope";
@@ -22,6 +22,12 @@ export async function pruneNetworkScopedRulesForScope(scope: NetworkScope): Prom
     const previous = [...new Set(rule.networkIds)].sort();
     const kept = previous.filter((id) => networkInScope(scope, id));
     if (kept.length === previous.length) {
+      continue;
+    }
+    // Household protections stays on its networks with none left: back on groups with none, it would cover everyone.
+    if (kept.length === 0 && rule.id === PROTECTIONS_RULE_ID) {
+      await prisma().rule.update({ where: { id: rule.id }, data: { networkIds: [] } });
+      pruned += 1;
       continue;
     }
     if (kept.length === 0 && (rule.id === LOCK_DNS_RULE_ID || rule.id === COUNTRIES_RULE_ID)) {

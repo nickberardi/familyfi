@@ -413,6 +413,12 @@
         "sync"
       ]
     },
+    "tests/unit/protections.test.ts": {
+      "categories": [
+        "rules",
+        "sync"
+      ]
+    },
     "tests/unit/familyfi-computer.test.ts": {
       "categories": [
         "devices",

@@ -45,8 +45,11 @@ import {
   requirementProblem,
   unmetRequirements,
   type FilterCatalogItem,
+  protectionOnlyPick,
+  protectionsCoverNote,
 } from "@/lib/filter-rules";
-import { CURATED_CATEGORY_SLOTS, CURATED_SLOT_ICONS } from "@/lib/rules";
+import { PROTECTIONS_COPY } from "@/lib/protections";
+import { CURATED_CATEGORY_SLOTS, CURATED_SLOT_ICONS, PROTECTIONS_RULE_ID } from "@/lib/rules";
 import type { RuleWrite } from "@/lib/rule-writes";
 import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type Rule } from "@/lib/rules";
 import { loadCategoryWebsites } from "@/lib/upstream-writes";
@@ -81,6 +84,7 @@ export function RuleEditorForm({
   error,
   disabled = false,
   outsideDns = null,
+  protections,
   edit,
   onError,
 }: {
@@ -95,6 +99,8 @@ export function RuleEditorForm({
   disabled?: boolean;
   /** `outsideDnsNote(...)`: the covered devices' network hands out its own DNS. */
   outsideDns?: string | null;
+  /** The household's built-in Household protections rule, whose picks the editor says it already covers. */
+  protections?: Rule;
   edit: Edit;
   onError: (message: string) => void;
 }) {
@@ -159,7 +165,7 @@ export function RuleEditorForm({
         ) : null}
       </EditorSection>
 
-      {draft.kind === "filter" ? <FilterSections draft={draft} offer={offer} edit={edit} request={request} onError={onError} disabled={disabled} /> : null}
+      {draft.kind === "filter" ? <FilterSections draft={draft} offer={offer} protections={protections} edit={edit} request={request} onError={onError} disabled={disabled} /> : null}
 
       <EditorSection title={COPY.when.title} note={state.websites ? COPY.when.websitesNote(state.ruleCategoryCount === 1) : COPY.when.note}>
         <ui.Segmented
@@ -431,7 +437,7 @@ function DomainPicker({
 }
 
 /** What the active filter offers, read once when the editor opens: undefined while reading, null when it can't be read. */
-function useFilterOffer(request: ApiRequest): FilterOffer | undefined {
+export function useFilterOffer(request: ApiRequest): FilterOffer | undefined {
   const [offer, setOffer] = useState<FilterOffer | undefined>(undefined);
   const first = useRef(request);
   useEffect(() => {
@@ -455,6 +461,7 @@ function useFilterOffer(request: ApiRequest): FilterOffer | undefined {
 function FilterSections({
   draft,
   offer,
+  protections,
   edit,
   request,
   onError,
@@ -462,13 +469,16 @@ function FilterSections({
 }: {
   draft: EditorDraft;
   offer: FilterOffer | undefined;
+  protections: Rule | undefined;
   edit: Edit;
   request: ApiRequest;
   onError: (message: string) => void;
   disabled: boolean;
 }) {
   const ui = useUI();
-  const catalog: FilterCatalogItem[] = offer?.catalog ?? [];
+  // Block workarounds is Household protections' alone, so an ordinary rule never offers it.
+  const catalog: FilterCatalogItem[] = (offer?.catalog ?? []).filter((item) => !protectionOnlyPick(item.key));
+  const covered = protectionsCoverNote(protections, draft.scope === "group" ? draft.groupIds : [], catalog);
   const note = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") };
   const unmet = unmetRequirements(draft, catalog);
   const overlaps = overlapWarnings(draft.picks, catalog);
@@ -523,6 +533,15 @@ function FilterSections({
       {nudge ? (
         <Text role="note" style={note} testID="rule-nudge">
           {nudge}
+        </Text>
+      ) : null}
+      {covered ? (
+        <Text role="note" style={note} testID="rule-protections-cover">
+          {`${covered} `}
+          <ui.Link href={`/rules/${PROTECTIONS_RULE_ID}`} testID="rule-protections-link">
+            <Text style={[note, { color: ui.color("accent") }]}>{PROTECTIONS_COPY.title}</Text>
+          </ui.Link>
+          .
         </Text>
       ) : null}
       {catalogSections(catalog).map((section) => {

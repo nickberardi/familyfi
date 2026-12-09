@@ -14,6 +14,7 @@ import {
   leftoverCopyNote,
   leftoverPolicyLine,
   protectionLine,
+  protectionOn,
   protectionTitle,
   type CheckupFinding,
   type CheckupState,
@@ -53,7 +54,7 @@ export function ProtectionCard({
   onTurnOnAll: () => void;
 }) {
   const ui = useUI();
-  const on = rules.filter((rule) => rule.enabled).length;
+  const on = rules.filter(protectionOn).length;
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="checkup-protection">
       <CardHead title={COPY.protection.title} trailing={<Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{COPY.protection.on(on, rules.length)}</Text>} />
@@ -61,7 +62,7 @@ export function ProtectionCard({
         <Row
           key={rule.id}
           mark={
-            <View style={rule.enabled ? null : styles.faded}>
+            <View style={protectionOn(rule) ? null : styles.faded}>
               <RuleMark rule={rule} />
             </View>
           }
@@ -78,7 +79,15 @@ export function ProtectionCard({
               </ui.Link>
             ) : null}
           </View>
-          <ui.Toggle label={protectionTitle(rule)} on={rule.enabled} onToggle={() => onToggle(rule)} disabled={disabled} {...ruleToggleLabels(rule)} testID={`checkup-toggle-${rule.id}`} />
+          {/* Household protections is always on: once it holds a pick it is changed on its page, never switched off. */}
+          <ui.Toggle
+            label={protectionTitle(rule)}
+            on={protectionOn(rule)}
+            onToggle={() => onToggle(rule)}
+            disabled={disabled || (rule.builtIn === "protections" && protectionOn(rule))}
+            {...ruleToggleLabels(rule)}
+            testID={`checkup-toggle-${rule.id}`}
+          />
         </Row>
       ))}
       {on < rules.length ? (

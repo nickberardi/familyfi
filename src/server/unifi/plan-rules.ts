@@ -1,7 +1,7 @@
 import { AssignmentState, type GroupKind, type RuleKind, type RuleMode, type RuleScope } from "@prisma/client";
 import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, websitesPolicyName, type LockDnsPart } from "@/lib/policy-names";
-import { ruleParts } from "@/lib/filter-rules";
-import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, ruleCategoryWebsites, type CategoryWebsites } from "@/lib/rules";
+import { ruleParts, WORKAROUNDS_PICK } from "@/lib/filter-rules";
+import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, PROTECTIONS_RULE_ID, ruleCategoryWebsites, type CategoryWebsites } from "@/lib/rules";
 import { lockDnsTargets, type LockDnsExemptions, type LockDnsTargets } from "./lock-dns";
 import { networkInScope, type NetworkScope } from "./scope";
 import { toUnifiSchedule } from "./schedule-map";
@@ -111,6 +111,8 @@ type FirewallRule = PlanRule & { kind: Exclude<RuleKind, "filter"> };
 /** The rule as the firewall planner reads it: itself, or a filter rule's parts, each with its key suffix. */
 export function firewallParts(rule: PlanRule): { rule: FirewallRule; part: string }[] {
   if (rule.kind !== "filter") return [{ rule: rule as FirewallRule, part: "" }];
+  // Household protections' firewall policies are Block workarounds' alone: its other picks are content.
+  if (rule.id === PROTECTIONS_RULE_ID) return blocksWorkarounds(rule) ? [{ rule: { ...rule, kind: "domain", targetIds: [], domains: [] }, part: "" }] : [];
   const parts = ruleParts(rule);
   const saved = rule.savedItems ? ruleParts({ kind: "filter", picks: rule.savedItems.picks, sitesDeny: rule.savedItems.sitesDeny }) : parts;
   const first = [
@@ -124,6 +126,14 @@ export function firewallParts(rule: PlanRule): { rule: FirewallRule; part: strin
     { kind: "domain" as const, targetIds: [] as number[], domains: parts.domains },
   ].filter((item) => item.targetIds.length > 0 || item.domains.length > 0);
   return kinds.map((item) => ({ rule: { ...rule, ...item }, part: item.kind === first ? "" : FILTER_PART_SUFFIX[item.kind] }));
+}
+
+/**
+ * Whether the rule's policies are Lock DNS's: the Lock DNS rule's own, or Household protections'
+ * Block workarounds, which took it over. Both plan the same parts, each under its own rule.
+ */
+export function blocksWorkarounds(rule: Pick<PlanRule, "id"> & { picks?: readonly string[] }): boolean {
+  return rule.id === LOCK_DNS_RULE_ID || (rule.id === PROTECTIONS_RULE_ID && (rule.picks ?? []).includes(WORKAROUNDS_PICK));
 }
 
 /** A category rule's websites policy sits beside its category policy, keyed by the window with this. */
@@ -182,14 +192,14 @@ export function planRulePolicies(input: {
       return found;
     };
 
-    const lockDns = rule.id === LOCK_DNS_RULE_ID;
+    const lockDns = blocksWorkarounds(rule);
     if (rule.scope === "network") {
       if (rule.kind === "internet") continue;
       const inScopeIds = [...new Set(rule.networkIds)].filter((id) => networkInScope(networkScope, id)).sort();
       if (inScopeIds.length === 0) {
         // Desired state still lists unmanaged-only networks → treat as orphan for Sync cleanup.
         // A built-in rule is never deleted: it just has no policies.
-        if (rule.id !== LOCK_DNS_RULE_ID && rule.id !== COUNTRIES_RULE_ID) orphanRuleIds.add(rule.id);
+        if (rule.id !== LOCK_DNS_RULE_ID && rule.id !== COUNTRIES_RULE_ID && rule.id !== PROTECTIONS_RULE_ID) orphanRuleIds.add(rule.id);
         continue;
       }
       // Partial descope: still plan remaining managed nets; caller should prune DB.
@@ -229,7 +239,7 @@ export function planRulePolicies(input: {
     for (const found of buckets.values()) {
       const { zoneId, groupKey } = found;
       const names = lockDns
-        ? windows.map((window) => lockDnsPolicyName(window.id as LockDnsPart, zoneName(zoneId)))
+        ? windows.map((window) => lockDnsPolicyName(window.id as LockDnsPart, zoneName(zoneId), rule.id === PROTECTIONS_RULE_ID))
         : rulePolicyNames(
             { ...rule, windows: rule.mode === "always" ? [] : windows.map((window) => ({ name: window.name })) },
             zoneName(zoneId),
@@ -290,7 +300,7 @@ const LOCK_DNS_PART_LIST: Record<LockDnsPart, keyof LockDnsTargets | null> = {
 function ruleWindows(rule: PlanRule, lockDnsBlocks: LockDnsTargets): { id: string; name: string; schedule?: UnifiFirewallSchedule }[] {
   // Lock DNS is always on, one policy per part, each keyed by the part where a window's id would be.
   // A part left with nothing to block, once the household's own DNS is out, has no policy.
-  if (rule.id === LOCK_DNS_RULE_ID) {
+  if (blocksWorkarounds(rule)) {
     return lockDnsParts(Boolean(rule.blockPrivateRelay)).filter((part) => {
       const list = LOCK_DNS_PART_LIST[part];
       return list === null || lockDnsBlocks[list].length > 0;

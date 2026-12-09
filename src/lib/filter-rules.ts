@@ -228,3 +228,62 @@ export function neutralItemName(item: Pick<FilterCatalogItem, "sensitive" | "are
   if (item?.area === "security") return "Safety";
   return "Always on";
 }
+
+/** The catalog key of Block workarounds: other DNS servers and encrypted DNS, which Lock DNS blocked. Household protections only. */
+export const WORKAROUNDS_PICK = "workarounds";
+/** Safe Search on Google and Bing, and YouTube's Restricted Mode, as catalog keys (`safe_search.*`). */
+export const SAFE_SEARCH_PICK = "safe_search.search";
+export const YOUTUBE_RESTRICTED_PICK = "safe_search.youtube";
+
+/**
+ * What Household protections offers, in the order its page lists them, with FamilyFi's words for
+ * each; only those the active filter's catalog holds are shown. Block workarounds is enforced by
+ * FamilyFi's own firewall policies, so every gateway offers it.
+ */
+export const PROTECTION_PICKS: readonly { key: string; name: string; detail: string }[] = [
+  { key: SAFE_SEARCH_PICK, name: "Safe Search", detail: "Hides explicit results on Google and Bing." },
+  { key: YOUTUBE_RESTRICTED_PICK, name: "YouTube Restricted Mode", detail: "Hides videos marked for adults." },
+  { key: "ADVERTISEMENT", name: "Block ads", detail: "Ads on websites and in apps." },
+  { key: "MALWARE", name: "Malware", detail: "Websites that install harmful software." },
+  { key: "PHISHING", name: "Phishing", detail: "Fake websites that ask for passwords or card numbers." },
+  { key: "BOTNETS", name: "Hijacked devices", detail: "Servers that control infected devices." },
+  { key: WORKAROUNDS_PICK, name: "Block workarounds", detail: "Other DNS servers and encrypted DNS, so rules can’t be got around." },
+];
+
+/** A protection pick's name, or the catalog's, or its key. */
+export function protectionName(key: string, catalog: readonly Pick<FilterCatalogItem, "key" | "name">[] = []): string {
+  return PROTECTION_PICKS.find((item) => item.key === key)?.name ?? catalog.find((item) => item.key === key)?.name ?? key;
+}
+
+/** Whether a pick belongs only to Household protections: an ordinary filter rule can't hold it. */
+export function protectionOnlyPick(key: string): boolean {
+  return key === WORKAROUNDS_PICK;
+}
+
+/** "Safe Search, Block ads and Malware": the picks by name, in the page's order. */
+export function protectionsList(picks: readonly string[], catalog: readonly Pick<FilterCatalogItem, "key" | "name">[] = []): string {
+  const order = (key: string) => {
+    const index = PROTECTION_PICKS.findIndex((item) => item.key === key);
+    return index < 0 ? PROTECTION_PICKS.length : index;
+  };
+  const names = [...picks].sort((a, b) => order(a) - order(b)).map((key) => protectionName(key, catalog));
+  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * What the rule editor says Household protections already covers, before a link to it, or null when
+ * it covers none of the groups the rule does or holds nothing: "Safe Search and Block ads are already
+ * on for everyone in". Picking them here too adds nothing for those groups.
+ */
+export function protectionsCoverNote(
+  protections: { picks?: readonly string[]; scope: "group" | "network"; groupIds?: readonly string[] } | undefined,
+  ruleGroupIds: readonly string[],
+  catalog: readonly Pick<FilterCatalogItem, "key" | "name">[] = [],
+): string | null {
+  const picks = protections?.picks ?? [];
+  if (!protections || picks.length === 0 || protections.scope !== "group") return null;
+  const covered = protections.groupIds ?? [];
+  const everyone = covered.length === 0;
+  if (!everyone && !ruleGroupIds.some((id) => covered.includes(id))) return null;
+  return `${protectionsList(picks, catalog)} ${picks.length === 1 ? "is" : "are"} already on for ${everyone ? "everyone" : "some of them"} in`;
+}
