@@ -67,7 +67,7 @@ export function childFilterRows(
     const ask = me.ask;
     const waiting =
       ask?.state === "waiting" && ask.about === "rule" && ask.ruleId === filter.ruleId
-        ? { waiting: `You asked for ${lengthText((ask.minutes ?? 30) as AskLength)}${ask.item ? ` of ${ask.item}` : ""} at ${formatClock(new Date(ask.at), timezone)}. Waiting for an answer.` }
+        ? { waiting: `You asked for ${ask.minutes ? lengthText(ask.minutes as AskLength) : "more time"}${ask.item ? ` of ${ask.item}` : ""} at ${formatClock(new Date(ask.at), timezone)}. Waiting for an answer.` }
         : {};
     if (filter.mode === "always") return [{ ...choices, time: ALL_DAY, title: filter.name, detail: `Always. ${off}`, ...waiting }];
     const window = rules.find((rule) => rule.id === filter.ruleId)?.windows?.find((candidate) => isWindowActive(candidate, now, timezone));
@@ -95,7 +95,7 @@ export function whatTitle(minutes: AskLength | null): string {
 
 /** The note under the choices. */
 export function whatNote(minutes: AskLength | null): string {
-  return minutes === null ? "Next, you’ll pick how long." : "Tap ✓ to ask. For a different length, pick 1h or Other… on your day.";
+  return minutes === null ? "Next, you’ll pick how long." : "To ask for a different length, go back and choose it on your day.";
 }
 
 /** The whole rule's choice, as an ask before API 2.4: "Everything in School nights". */
