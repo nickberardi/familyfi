@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { ApiError } from "@/lib/api-client";
 import { withDeviceTimes } from "@/lib/device-detail";
 import { REFRESH_MS, type HouseholdStore } from "@/lib/household-store";
 import type { Device } from "@/lib/types";
@@ -22,10 +23,13 @@ export function useDeviceReading(store: Pick<HouseholdStore, "readDevice">, list
         (device) => {
           if (live) setRead({ mac: device.mac, lastSeenAt: device.lastSeenAt, presenceCheckedAt: device.presenceCheckedAt });
         },
-        () => undefined,
+        (error: unknown) => {
+          // The device is gone: stop asking. Any other failure leaves the listed device as it is.
+          if (error instanceof ApiError && error.status === 404) clearInterval(timer);
+        },
       );
-    void load();
     const timer = setInterval(load, every);
+    void load();
     return () => {
       live = false;
       clearInterval(timer);

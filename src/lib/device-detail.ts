@@ -31,7 +31,8 @@ export type DeviceDetail = {
   presence: Presence;
   status: string;
   /** One line under the name: how it is connected, or when it was last seen or checked. */
-  summary: string;
+  /** A line under the status; null when it would only repeat it (a server that leaves out the times). */
+  summary: string | null;
   sections: { title: string; rows: DeviceDetailRow[] }[];
 };
 
@@ -49,12 +50,12 @@ export function deviceDetail(device: Device, group: Group | null | undefined, ne
           .join(" · ") || "Connected now"
       : presence === "offline"
         ? device.lastSeenAt === undefined
-          ? "Offline"
+          ? null
           : `Last seen ${lastSeen}`
         : presence === "unknown"
           ? "No successful presence check yet"
           : device.presenceCheckedAt === undefined
-            ? presenceLabel(presence)
+            ? null
             : `Presence checked ${checked}`;
   const connectedNow = device.connectedAt && (presence === "online" || presence === "stale_online");
 
@@ -83,7 +84,8 @@ export function deviceDetail(device: Device, group: Group | null | undefined, ne
           device.presenceCheckedAt === undefined ? null : { label: "Checked", value: checked },
           connectedNow
             ? { label: "Connected since", value: formatLogWhen(device.connectedAt!, timezone) }
-            : device.lastSeenAt === undefined
+            : // A device online now has no last seen: its stored one is from before it came back.
+              device.lastSeenAt === undefined || presence === "online" || presence === "stale_online"
               ? null
               : { label: "Last seen", value: lastSeen },
           { label: "Connection type", value: connection ?? "Unknown" },

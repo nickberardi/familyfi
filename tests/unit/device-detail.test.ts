@@ -36,7 +36,10 @@ describe("a device's detail", () => {
     delete listed.lastSeenAt;
     const detail = deviceDetail(listed, group, networks, tz, now);
     expect(detail.presence).toBe("offline");
-    expect(detail.summary).toBe("Offline");
+    // The status already says Offline: no line under it repeats that.
+    expect(detail.summary).toBeNull();
+    const stale = deviceDetail({ ...listed, presence: "stale_offline" }, group, networks, tz, now);
+    expect(stale.summary).toBeNull();
     expect(rows(detail, "Connection")).not.toHaveProperty("Checked");
     expect(rows(detail, "Connection")).not.toHaveProperty("Last seen");
     const online = deviceDetail({ ...listed, presence: "online" }, group, networks, tz, now);
@@ -127,5 +130,12 @@ describe("withDeviceTimes", () => {
     expect(withDeviceTimes(undefined, read)).toBeUndefined();
     // The page shows its rows again.
     expect(rows(deviceDetail(withDeviceTimes(listed, read)!, group, networks, tz, now), "Connection")).toHaveProperty("Last seen");
+  });
+});
+
+describe("a device online now", () => {
+  it("shows no last seen, which is from before it came back", () => {
+    const online = device({ presence: "online", connectedAt: null, lastSeenAt: "2026-03-01T09:00:00Z", presenceCheckedAt: fresh });
+    expect(rows(deviceDetail(online, group, networks, tz, now), "Connection")).not.toHaveProperty("Last seen");
   });
 });

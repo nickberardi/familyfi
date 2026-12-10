@@ -380,18 +380,17 @@ async function tick(owner: string): Promise<boolean> {
       where: { mac: { in: seenMacs }, OR: [{ presenceOnline: false }, { presenceOnline: null }] },
       data: { presenceOnline: true, presenceCheckedAt: now },
     });
-    // Only devices going offline now: one already offline stays as it was. It was last seen by the
-    // previous pass, the last one that found it online.
+    // Only devices going offline now: one already offline stays as it was. One that was online was
+    // last seen by the previous pass, the last one that found it online; one never seen online keeps
+    // the last seen it has (none for a device never seen), so the forget below still counts from it.
+    const offline = { presenceOnline: false, presenceCheckedAt: now, connectedAt: null, connectionType: null, accessPointName: null };
     await prisma().device.updateMany({
-      where: { mac: { notIn: [...observedMacs] }, OR: [{ presenceOnline: true }, { presenceOnline: null }] },
-      data: {
-        lastSeenAt: household.presenceCheckedAt ?? now,
-        presenceOnline: false,
-        presenceCheckedAt: now,
-        connectedAt: null,
-        connectionType: null,
-        accessPointName: null,
-      },
+      where: { mac: { notIn: [...observedMacs] }, presenceOnline: true },
+      data: { ...offline, lastSeenAt: household.presenceCheckedAt ?? now },
+    });
+    await prisma().device.updateMany({
+      where: { mac: { notIn: [...observedMacs] }, presenceOnline: null },
+      data: offline,
     });
     await prisma().household.update({ where: { id: currentHouseholdId() }, data: { presenceCheckedAt: now } });
     // Phones hear about new devices, except on the household's first pass, when every device is new.
