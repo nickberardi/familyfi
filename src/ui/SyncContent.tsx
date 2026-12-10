@@ -17,7 +17,7 @@ const WHO_COLUMN_AT = 560;
 
 /**
  * The Sync page below its header: why sync stopped and what to do when it could not reach the
- * gateway, the four tiles (policies FamilyFi owns, admin policies touched, failing, last sweep),
+ * gateway, the four tiles (policies FamilyFi owns, admin policies touched, failing, last change),
  * the log of current issues and changes, and what FamilyFi never touches. `onReconcile`, when
  * given, offers Try again now on that problem.
  */

@@ -135,6 +135,7 @@ export function KeyCard({
   const ui = useUI();
   const text = useText();
   const state = keyState(unifi);
+  const keyLine = keyStatusLine(unifi);
   return (
     <Card title={COPY.key} testID="settings-key">
       <View style={styles.keyBody}>
@@ -144,7 +145,7 @@ export function KeyCard({
           </Text>
           <Text style={[text(14, 20, tokenOf(state.ink)), styles.bold, styles.chip, { backgroundColor: ui.color(tokenOf(state.bg)) }]}>{state.label}</Text>
         </View>
-        <Text style={[text(14, 20, "muted"), styles.keyLine]}>{keyStatusLine(unifi)}</Text>
+        {keyLine ? <Text style={[text(14, 20, "muted"), styles.keyLine]}>{keyLine}</Text> : null}
         <Text style={[text(14, 20, "muted"), styles.note, { backgroundColor: ui.color("note-fill") }]}>{issuer}</Text>
         {children}
         <Text style={[text(14, 20, "muted"), styles.stored]}>{stored}</Text>

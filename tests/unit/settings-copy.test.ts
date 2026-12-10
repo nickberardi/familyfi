@@ -75,9 +75,11 @@ describe("settings copy", () => {
   });
 
   it("explains the key's state, worst news first", () => {
-    expect(keyStatusLine({ connectionStatus: "error", connectionError: "401 from the console" })).toBe("401 from the console");
-    expect(keyStatusLine({ connectionStatus: "connected", connectionError: null })).toBe("FamilyFi is reaching your gateway.");
-    expect(keyStatusLine({ connectionStatus: "unconfigured", connectionError: null })).toBe("Save a key to start discovery and quarantine.");
+    expect(keyStatusLine({ connectionStatus: "error", connectionError: "401 from the console", apiKeyMasked: "••••abcd" })).toBe("401 from the console");
+    expect(keyStatusLine({ connectionStatus: "connected", connectionError: null, apiKeyMasked: "••••abcd" })).toBe("FamilyFi is reaching your gateway.");
+    // A saved key not yet in use: nothing that asks for a key already saved.
+    expect(keyStatusLine({ connectionStatus: "unconfigured", connectionError: null, apiKeyMasked: "••••abcd" })).toBeNull();
+    expect(keyStatusLine({ connectionStatus: "unconfigured", connectionError: null, apiKeyMasked: null })).toBe("Save a key to start discovery and quarantine.");
     expect(keyStatusLine(null)).toBe("Save a key to start discovery and quarantine.");
   });
 
