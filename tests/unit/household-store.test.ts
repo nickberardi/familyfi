@@ -938,6 +938,7 @@ describe("household store compatibility check", () => {
     await store.reload();
     expect(store.getState().groups).toHaveLength(1);
     answer = { version: "0.34.0" };
+    store.checkServer();
     await store.reload();
     expect(store.getState()).toMatchObject({ status: "incompatible", session: null, groups: [], rules: [], household: null, accounts: [] });
     const sent = server.calls.length;
@@ -945,20 +946,44 @@ describe("household store compatibility check", () => {
     expect(server.calls).toHaveLength(sent);
   });
 
-  it("checks again on a live refresh, so a server updated in between is never read unchecked", async () => {
+  it("asks /health only beside the first read, not on every refresh", async () => {
+    const { store, server } = checking({ ...reads(() => childGroup()), "GET /api/v1/health?clientType=app": health(current) });
+    vi.useFakeTimers();
+    const stop = store.startRefreshing(1000, 3000);
+    await vi.advanceTimersByTimeAsync(5000);
+    stop();
+    // Live refreshes and the full reload at 3 s all read without asking again.
+    expect(server.calls.filter((call) => call.path === "/api/v1/auth/session").length).toBeGreaterThan(1);
+    expect(server.calls.filter((call) => call.path === "/api/v1/health?clientType=app")).toHaveLength(1);
+  });
+
+  it("checks again after checkServer, so a server updated in the background is never read unchecked", async () => {
     let answer: Record<string, unknown> = current;
     const { store, server } = checking({ ...reads(() => childGroup()), "GET /api/v1/health?clientType=app": () => ({ json: answer }) });
-    vi.useFakeTimers();
-    const stop = store.startRefreshing(1000, 60_000);
-    await vi.advanceTimersByTimeAsync(0);
+    await store.reload();
     expect(store.getState().status).toBe("ready");
-    // The server updates past this app between two refreshes, well inside the full-reload interval.
+    // The server updates past this app while it is in the background; it comes back and checks.
     answer = { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" };
-    await vi.advanceTimersByTimeAsync(1000);
-    stop();
-    // The tick was a live refresh, not a full reload, and it still checked.
+    await store.refresh();
+    expect(store.getState().status).toBe("ready");
+    store.checkServer();
+    await store.refresh();
+    // A live refresh, not a full reload, and it checked.
     expect(server.calls.filter((call) => call.path === "/api/v1/auth/session")).toHaveLength(1);
     expect(store.getState()).toMatchObject({ status: "incompatible", compatibility: { status: "update_app" }, groups: [] });
+  });
+
+  it("asks again beside the next read when a check could not be made", async () => {
+    let healthy = false;
+    const { store, server } = checking({
+      ...reads(() => childGroup()),
+      "GET /api/v1/health?clientType=app": () => (healthy ? { json: current } : { status: 503, json: { error: { message: "Degraded." } } }),
+    });
+    await store.reload();
+    healthy = true;
+    await store.refresh();
+    await store.refresh();
+    expect(server.calls.filter((call) => call.path === "/api/v1/health?clientType=app")).toHaveLength(2);
   });
 
   it("keeps a known mismatch when a later check can't be made", async () => {
