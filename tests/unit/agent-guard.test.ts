@@ -56,7 +56,7 @@ describe("agent guard", () => {
     "git push -u origin claude/project-thread-x",
     "git push --force-with-lease origin claude/x",
     "git tag -a v2.3.4 -m v2.3.4 && git push origin v2.3.4",
-    "git push origin release/version-2.3.4",
+    "git push origin version-bump/2.3.4",
     "gh pr merge 12 --auto --rebase",
     "gh pr merge 12 --disable-auto",
     "git push origin fix/2.2-search release/2.2-fix",
