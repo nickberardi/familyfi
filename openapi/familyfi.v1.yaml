@@ -6182,7 +6182,8 @@ components:
         cybersecure_inactive: UniFi CyberSecure (`familyfi.unifi-cybersecure`) is the content
         filtering provider, but the gateway reports no CyberSecure subscription, so its categories
         beyond adult content and ads aren't filtered. Nothing falls back to UniFi on its own. Run
-        only while UniFi CyberSecure is chosen; skipped when FamilyFi couldn't tell.
+        only while UniFi CyberSecure is chosen (skipped otherwise, and a finding left from before goes);
+        skipped too when FamilyFi couldn't tell.
     CheckupFinding:
       type: object
       additionalProperties: false

@@ -574,8 +574,8 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
     );
 
   // UniFi CyberSecure is chosen, but the gateway has no subscription: its categories aren't filtered.
-  // Nothing falls back to basic on its own. With another filter chosen there is nothing to check, so
-  // it is neither passed nor found (the server drops a finding left from before the switch).
+  // Nothing falls back to basic on its own. With another filter chosen there is nothing to check: it is
+  // skipped so it never shows as passed, and the server drops a finding left from before the switch.
   if (inputs.cyberSecureActive === null || inputs.cyberSecureActive === undefined) skipped.push("cybersecure_inactive");
   else
     add("cybersecure_inactive", inputs.cyberSecureActive ? [] : [{ key: "cybersecure_inactive", check: "cybersecure_inactive", details: {}, subject: "" }]);

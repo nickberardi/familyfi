@@ -48,6 +48,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM "ProviderSetting" WHERE "householdId" = household AND "capability" = 'content_filtering' AND "providerId" = 'familyfi.unifi') THEN
     RETURN;
   END IF;
+  -- "Rule" has no household: one deployment serves one household.
   IF tier = 'full' OR EXISTS (
     SELECT 1 FROM "Rule", unnest("Rule"."picks") AS pick
     WHERE "Rule"."kind" = 'filter' AND pick ~ '^[A-Z][A-Z0-9_]*$' AND pick NOT IN ('FAMILY', 'ADVERTISEMENT')
@@ -59,7 +60,9 @@ BEGIN
   WHERE "householdId" = household AND "capability" = 'content_filtering' AND "settings" ? 'contentFilterTier';
 END $$;
 
-SELECT "familyfi_choose_unifi_content_filter"("id", "contentFilterTier"::TEXT) FROM "Household";
+-- The tier as content filtering's settings held it (what reads used), else as the column held it.
+SELECT "familyfi_choose_unifi_content_filter"(h."id", COALESCE(ps."settings"->>'contentFilterTier', h."contentFilterTier"::TEXT))
+FROM "Household" h LEFT JOIN "ProviderSetting" ps ON ps."householdId" = h."id" AND ps."capability" = 'content_filtering';
 
 -- Any other provider's row loses the tier too.
 UPDATE "ProviderSetting" SET "settings" = "settings" - 'contentFilterTier' WHERE "capability" = 'content_filtering' AND "settings" ? 'contentFilterTier';
