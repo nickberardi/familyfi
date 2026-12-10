@@ -118,3 +118,13 @@ export function deviceModalSearch(search: string, mac: string | null): string {
   const query = params.toString();
   return query ? `?${query}` : "";
 }
+
+/**
+ * A device page's device: the listed device, which `GET /api/v1/devices` serves without its check and
+ * last-seen times, with those times from the device's own read (`GET /api/v1/devices/{mac}`) when
+ * that read is of the same device. The rest stays the list's, which is refreshed more often.
+ */
+export function withDeviceTimes(listed: Device | undefined, read: Pick<Device, "mac" | "lastSeenAt" | "presenceCheckedAt"> | null): Device | undefined {
+  if (!listed || !read || read.mac.toLowerCase() !== listed.mac.toLowerCase()) return listed;
+  return { ...listed, lastSeenAt: read.lastSeenAt, presenceCheckedAt: read.presenceCheckedAt };
+}

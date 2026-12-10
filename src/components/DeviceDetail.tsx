@@ -13,6 +13,7 @@ import { deviceDetail, groupHref } from "@/lib/device-detail";
 import { DEVICES_COPY } from "@/lib/device-list";
 import { renameDevice } from "@/lib/device-writes";
 import { DeviceDetailContent } from "@/ui/DeviceDetailContent";
+import { useDeviceReading } from "@/ui/use-device-reading";
 import { PrivateAddressCard } from "@/ui/PrivateAddress";
 
 export function DeviceDetailPage({
@@ -41,7 +42,7 @@ export function DeviceDetailPage({
     };
   }, []);
 
-  const device = devices.find((item) => item.mac.toLowerCase() === requestedMac.toLowerCase());
+  const device = useDeviceReading(store, devices.find((item) => item.mac.toLowerCase() === requestedMac.toLowerCase()));
   const group = device?.groupId ? groups.find((item) => item.id === device.groupId) : null;
   const timezone = household?.timezone ?? "UTC";
   // A group's device list links here with `?from=<group id>` so the way back returns to that group.
