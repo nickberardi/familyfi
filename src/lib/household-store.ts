@@ -124,7 +124,19 @@ export function createHouseholdStore(deps: {
    */
   checkCompatibility?: boolean;
 }) {
-  const { request, offlineGuard, visibility, checkCompatibility = false } = deps;
+  const { offlineGuard, visibility, checkCompatibility = false } = deps;
+  /**
+   * Every request the store makes, its reads, writes and one-off reads alike: one that can't reach the
+   * server marks a `/health` check due, since a server that restarted may be on a new release.
+   */
+  const request = (<T,>(path: string, init?: Parameters<ApiRequest>[1]) =>
+    deps.request<T>(path, init).catch((error: unknown) => {
+      if (error instanceof TransportError) {
+        checkDue = true;
+        checkAsked += 1;
+      }
+      throw error;
+    })) as ApiRequest;
   const follow = deps.waitForChange ?? ((send: ApiRequest, id: string) => pollChange(send, id));
   const connectionMessages = new Set(offlineGuard ? [offlineGuard.stale, offlineGuard.notSent, offlineGuard.maybeNotSent] : []);
   let state: HouseholdState = {
@@ -197,8 +209,6 @@ export function createHouseholdStore(deps: {
   const shared = <K extends keyof HouseholdState>(key: K, next: HouseholdState[K]) => shareUnchanged(state[key], next);
 
   function failed(error: unknown) {
-    // A server that couldn't be reached may have restarted on a new release: check it beside the next read.
-    if (error instanceof TransportError) checkDue = true;
     if (error instanceof ApiError && error.status === 401) {
       set({ status: "signedOut", loaded: true, stale: true, unreachable: false });
       return;
@@ -222,8 +232,8 @@ export function createHouseholdStore(deps: {
   };
 
   /**
-   * Whether the next read asks `/health`: at first, after `checkServer()`, after a read that couldn't
-   * reach the server, and until a check is answered.
+   * Whether the next read asks `/health`: at first, after `checkServer()`, after any request that
+   * couldn't reach the server, and until a check is answered.
    */
   let checkDue = true;
   /** Bumped by each `checkServer()`, so a check already under way doesn't answer for a newer one. */
@@ -423,7 +433,7 @@ export function createHouseholdStore(deps: {
         noticeAction: feedback?.action ?? null,
       });
       if (result.change?.changeId) {
-        void follow(request, result.change.changeId)
+        void follow(deps.request, result.change.changeId)
           .then(async (change) => {
             // A change the gateway refused is reported even after a newer write, so it is never lost.
             if (change.status === "failed") set({ error: change.error ?? "That change did not apply." });

@@ -992,6 +992,20 @@ describe("household store compatibility check", () => {
     expect(store.getState()).toMatchObject({ status: "incompatible", compatibility: { status: "update_app" } });
   });
 
+  it("checks again after a write that couldn't reach the server", async () => {
+    let answer: Record<string, unknown> = current;
+    const { store } = checking({
+      ...reads(() => childGroup()),
+      "PATCH /api/v1/groups/group-child": offline,
+      "GET /api/v1/health?clientType=app": () => ({ json: answer }),
+    });
+    await store.reload();
+    await store.mutate((request) => request("/api/v1/groups/group-child", { method: "PATCH", body: {} }));
+    answer = { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" };
+    await store.refresh();
+    expect(store.getState()).toMatchObject({ status: "incompatible", compatibility: { status: "update_app" } });
+  });
+
   it("lets an older check not answer for a newer checkServer", async () => {
     let release!: () => void;
     let first = true;
