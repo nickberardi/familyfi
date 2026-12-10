@@ -169,6 +169,37 @@ describe("reconciler paths", () => {
       expect(kept.syncRunId).toBeNull();
     });
 
+    it("records no run for a pass that leaves UniFi as it was", async () => {
+      setReconcileClientForTests(fixtureUnifiClient());
+      await runReconcileOnce();
+      const runs = await prisma().syncRun.count();
+      await runReconcileOnce();
+      expect(await prisma().syncRun.count()).toBe(runs);
+      expect((await lastRun()).status).toBe(ChangeStatus.applied);
+    });
+
+    it("records a failed pass, and the good pass after it even when it writes nothing", async () => {
+      const client = fixtureUnifiClient();
+      setReconcileClientForTests(client);
+      await runReconcileOnce();
+      vi.spyOn(client, "listZones").mockRejectedValueOnce(new Error("gateway restarting"));
+      await runReconcileOnce();
+      expect((await lastRun()).status).toBe(ChangeStatus.failed);
+      const runs = await prisma().syncRun.count();
+      await runReconcileOnce();
+      expect(await prisma().syncRun.count()).toBe(runs + 1);
+      expect((await lastRun()).status).toBe(ChangeStatus.applied);
+    });
+
+    it("keeps the newest run however old it is", async () => {
+      setReconcileClientForTests(fixtureUnifiClient());
+      await runReconcileOnce();
+      await prisma().syncRun.updateMany({ data: { startedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } });
+      const newest = await lastRun();
+      await runReconcileOnce();
+      expect((await prisma().syncRun.findMany()).map((run) => run.id)).toContain(newest.id);
+    });
+
     it("rewrites only the devices whose details changed, and leaves the ones still online alone", async () => {
       const client = fixtureUnifiClient();
       setReconcileClientForTests(client);

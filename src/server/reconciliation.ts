@@ -79,6 +79,23 @@ export function syncClient(household: Household): UnifiClient {
   return testClient ? withPolicyOwnership(testClient, ownershipScope(household)) : clientForHousehold(household);
 }
 
+/** The client, counting each policy write it is asked to make (create, update, delete), sent or not. */
+function countingWrites(client: UnifiClient, counted: () => void): UnifiClient {
+  const writes = new Set<PropertyKey>(["createPolicy", "updatePolicy", "deletePolicy"]);
+  // A proxy rather than a copy, as withPolicyOwnership: a class client keeps its methods.
+  return new Proxy(client, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver);
+      if (typeof value !== "function") return value;
+      if (!writes.has(property)) return value.bind(target);
+      return (...args: unknown[]) => {
+        counted();
+        return value.apply(target, args);
+      };
+    },
+  });
+}
+
 export function setAutoReconcileForTests(enabled: boolean) {
   autoReconcile = enabled;
 }
@@ -256,13 +273,16 @@ async function tick(owner: string): Promise<boolean> {
   const revision = household.revision;
   // Through UniFi's cloud rather than the gateway's address: a failure to reach it is worded for that.
   const cloud = Boolean(household.unifiConsoleId);
-  const run = await prisma().syncRun.create({
-    data: { requestedRevision: revision, status: ChangeStatus.pending },
-  });
+  // A run is recorded only for a pass that wrote to UniFi or did not apply cleanly (finishRun), so a
+  // quiet household's passes leave /sync as it was.
+  const startedAt = new Date();
+  let gatewayWrites = 0;
 
   try {
     // Tests inject a fixture client; it gets the same ownership guard as the real one.
-    const client = syncClient(household);
+    const client = countingWrites(syncClient(household), () => {
+      gatewayWrites += 1;
+    });
     const identity = connectionIdentity(household);
     const siteId = household.unifiSiteId;
     // Read alongside the rest; its failure only costs the access points' names.
@@ -670,15 +690,17 @@ async function tick(owner: string): Promise<boolean> {
     const runError = errors.length === 0 ? undefined : firstFailure !== undefined ? syncErrorText(firstFailure, cloud) : errors[0];
     // The pass that took over settles the pending changes against what it wrote.
     stillHeld();
-    await prisma().syncRun.update({
-      where: { id: run.id },
-      data: {
-        status,
-        appliedRevision: revision,
-        finishedAt: new Date(),
-        error: runError,
-      },
-    });
+    const settling = await prisma().changeResult.count({ where: { status: ChangeStatus.pending, requestedRevision: { lte: revision } } });
+    const previous = await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" }, select: { status: true } });
+    // Recorded when UniFi was written to, a change waits on this pass, it did not apply cleanly, or it
+    // is the first good pass after one that did not (so Sync stops showing that one).
+    const record =
+      gatewayWrites > 0 || settling > 0 || status !== ChangeStatus.applied || previous?.status !== ChangeStatus.applied || household.connectionStatus === "error";
+    const run = record
+      ? await prisma().syncRun.create({
+          data: { requestedRevision: revision, status, appliedRevision: revision, startedAt, finishedAt: new Date(), error: runError },
+        })
+      : null;
     // The pass reached the gateway, so an error left by an earlier failed pass no longer holds.
     await prisma().household.updateMany({
       where: { id: currentHouseholdId(), connectionStatus: "error" },
@@ -690,7 +712,7 @@ async function tick(owner: string): Promise<boolean> {
         status,
         appliedRevision: revision,
         error: runError,
-        syncRunId: run.id,
+        syncRunId: run?.id,
       },
     });
     // The checkup reads what this pass read, at most once an interval; it never fails the pass.
@@ -699,9 +721,8 @@ async function tick(owner: string): Promise<boolean> {
     await recordSyncOutcome(true, now);
   } catch (error) {
     const message = syncErrorText(error, cloud);
-    await prisma().syncRun.update({
-      where: { id: run.id },
-      data: { status: ChangeStatus.failed, finishedAt: new Date(), error: message },
+    const run = await prisma().syncRun.create({
+      data: { requestedRevision: revision, status: ChangeStatus.failed, startedAt, finishedAt: new Date(), error: message },
     });
     // Not the gateway's fault, and the pass that took over settles the pending changes.
     if (error instanceof LockLostError || lock.lost()) return true;
@@ -717,9 +738,11 @@ async function tick(owner: string): Promise<boolean> {
   }
   // The pass that took over prunes; this one may no longer hold the lock.
   if (lock.lost()) return true;
-  // A run every interval adds up to a million rows a year; the change results they settled keep their outcome.
+  // A week of runs is kept for diagnosis, and always the newest, which Sync shows however old it is;
+  // the change results they settled keep their outcome.
+  const newest = await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" }, select: { id: true } });
   await prisma().syncRun.deleteMany({
-    where: { id: { not: run.id }, startedAt: { lt: new Date(now.getTime() - SYNC_HISTORY_MS) } },
+    where: { ...(newest ? { id: { not: newest.id } } : {}), startedAt: { lt: new Date(now.getTime() - SYNC_HISTORY_MS) } },
   });
   // Creates that failed or whose policy is gone prove nothing. Applied ones are the evidence the
   // ownership guard reads, and pending ones may still find their policy, so both stay.
