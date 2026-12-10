@@ -197,6 +197,8 @@ export function createHouseholdStore(deps: {
   const shared = <K extends keyof HouseholdState>(key: K, next: HouseholdState[K]) => shareUnchanged(state[key], next);
 
   function failed(error: unknown) {
+    // A server that couldn't be reached may have restarted on a new release: check it beside the next read.
+    if (error instanceof TransportError) checkDue = true;
     if (error instanceof ApiError && error.status === 401) {
       set({ status: "signedOut", loaded: true, stale: true, unreachable: false });
       return;
@@ -219,17 +221,23 @@ export function createHouseholdStore(deps: {
     return { stale: false, unreachable: false, ...(answered ? { error: "" } : {}) };
   };
 
-  /** Whether the next read asks `/health`: at first, after `checkServer()`, and until a check is answered. */
+  /**
+   * Whether the next read asks `/health`: at first, after `checkServer()`, after a read that couldn't
+   * reach the server, and until a check is answered.
+   */
   let checkDue = true;
+  /** Bumped by each `checkServer()`, so a check already under way doesn't answer for a newer one. */
+  let checkAsked = 0;
   /**
    * Asked beside a read when a check is due, or while the server can't be read, not before it:
    * nothing reads a body until the check says it can. A check that can't be made stays due.
    */
   const askCompatibility = (): Promise<ApiCompatibility | null> => {
     if (!checkCompatibility || (!checkDue && state.status !== "incompatible")) return Promise.resolve(null);
+    const asked = checkAsked;
     return request<HealthVersions | null>("/api/v1/health?clientType=app").then(
       (health) => {
-        checkDue = false;
+        if (asked === checkAsked) checkDue = false;
         return apiCompatibility(health ?? {});
       },
       () => null,
@@ -480,6 +488,7 @@ export function createHouseholdStore(deps: {
      */
     checkServer: () => {
       checkDue = true;
+      checkAsked += 1;
     },
     /**
      * One device as `GET /api/v1/devices/{mac}` serves it, with the check and last-seen times the
