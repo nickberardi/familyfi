@@ -35,8 +35,11 @@ export async function syncStatus({ withActors = false }: { withActors?: boolean 
     run?.status === ChangeStatus.partial &&
     issues.some((issue) => issue.kind === "no_members") &&
     Boolean(run.error);
-  // Runs are recorded finished, so the newest one carries its own error.
-  const runError = staleNoMembers ? null : (run?.error ?? writeIssues[0]?.message ?? null);
+  // Runs are recorded finished and carry their own error. A run an older version left pending (it
+  // recorded one as a sweep began) shows the error that lost the connection until the next is recorded.
+  const connectionError =
+    run?.status === ChangeStatus.pending && household.connectionStatus === "error" ? household.connectionError : null;
+  const runError = staleNoMembers ? null : (run?.error ?? connectionError ?? writeIssues[0]?.message ?? null);
   const runStatus = run
     ? staleNoMembers
       ? "applied"
