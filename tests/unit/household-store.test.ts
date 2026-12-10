@@ -875,6 +875,16 @@ describe("household store device read", () => {
   });
 });
 
+describe("household store gateway reach", () => {
+  it("reads when FamilyFi last reached the gateway, and null from a server before it", async () => {
+    let unifi: Record<string, unknown> = { status: "connected", error: null, lastSyncAt: null, lastReachedAt: "2026-09-14T20:14:00.000Z" };
+    const { store } = setup({ ...reads(() => childGroup()), "GET /api/v1/connection": () => ({ json: { unifi } }) });
+    await expect(store.readGatewayReachedAt()).resolves.toBe("2026-09-14T20:14:00.000Z");
+    unifi = { status: "connected", error: null, lastSyncAt: null };
+    await expect(store.readGatewayReachedAt()).resolves.toBeNull();
+  });
+});
+
 describe("household store compatibility check", () => {
   const health = (json: Record<string, unknown>): Handler => () => ({ json });
   const current = { version: API_VERSION, apiVersion: API_VERSION, minAppApiVersion: MIN_APP_API_VERSION };

@@ -110,12 +110,15 @@ export const SYNC_COPY = {
 
 export type SyncStat = { label: string; value: string; ink: string; note: string };
 
-/** When the last sweep finished, or started if it is still running. */
+/**
+ * When the last recorded run finished: the last time FamilyFi changed UniFi, settled a change, or a
+ * pass failed. A pass that changes nothing records no run.
+ */
 export function lastSweepAt(sync: Pick<SyncStatus, "lastRun"> | null | undefined): string | null {
   return sync?.lastRun?.finishedAt ?? sync?.lastRun?.startedAt ?? null;
 }
 
-/** The four tiles above the log: policies FamilyFi owns, admin policies touched, failing, last sweep. */
+/** The four tiles above the log: policies FamilyFi owns, admin policies touched, failing, last change. */
 export function syncStats(sync: SyncStatus | null | undefined, now = new Date()): SyncStat[] {
   const run = sync?.lastRun;
   const failing = sync?.failingCount ?? 0;
@@ -131,10 +134,10 @@ export function syncStats(sync: SyncStatus | null | undefined, now = new Date())
       note: failing ? failingNote : "nothing queued",
     },
     {
-      label: "Last sweep",
+      label: "Last change",
       value: relativeSweep(lastSweepAt(sync), now),
       ink: run?.status === "failed" ? "var(--ff-danger)" : "var(--ff-ink)",
-      note: run ? `${run.status} · revision ${run.appliedRevision ?? run.requestedRevision}` : "no sweep yet",
+      note: run ? `${run.status} · revision ${run.appliedRevision ?? run.requestedRevision}` : "nothing yet",
     },
   ];
 }

@@ -38,7 +38,7 @@ export default function SettingsPage() {
 }
 
 function Settings() {
-  const { unifi, household, accounts, groups, sync, mutate, store } = useAppData();
+  const { unifi, household, accounts, groups, mutate, store } = useAppData();
   const router = useRouter();
   const tab = settingsTab(useSearchParams().get("tab"));
   const showTab = (next: SettingsTab) => router.replace(next === "household" ? "/settings" : `/settings?tab=${next}`, { scroll: false });
@@ -340,7 +340,7 @@ function Settings() {
               )}
             </GatewayCard>
 
-            <KeyCard unifi={unifi} sync={sync}>
+            <KeyCard unifi={unifi}>
               {pasting ? (
                 <div className="mt-3 flex flex-col gap-2">
                   <input
