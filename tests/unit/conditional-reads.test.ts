@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { etagMatches, jsonWithETag } from "@/server/http";
 
@@ -51,5 +54,21 @@ describe("etagMatches", () => {
     expect(etagMatches('W/"abd"', tag)).toBe(false);
     expect(etagMatches(null, tag)).toBe(false);
     expect(etagMatches("", tag)).toBe(false);
+  });
+});
+
+describe("conditional reads in the contract", () => {
+  it("serves every GET the spec says can answer 304 through jsonWithETag", () => {
+    const spec = parse(readFileSync(path.join(process.cwd(), "openapi/familyfi.v1.yaml"), "utf8")) as {
+      paths: Record<string, { get?: { responses?: Record<string, unknown> } }>;
+    };
+    const conditional = Object.entries(spec.paths)
+      .filter(([, item]) => item.get?.responses?.["304"])
+      .map(([route]) => route);
+    expect(conditional.length).toBeGreaterThan(10);
+    for (const route of conditional) {
+      const file = path.join(process.cwd(), "src/app", route.replace(/\{(\w+)\}/g, "[$1]"), "route.ts");
+      expect(readFileSync(file, "utf8"), route).toContain("jsonWithETag(");
+    }
   });
 });
