@@ -180,7 +180,17 @@ export function createCompanionSession(deps: {
     return looking;
   };
   /** One request over the trusted routes with the bearer held at the moment it is sent. */
-  const send: ApiRequest = createCompanionRequest(transport, { ...connection, lookUp, token: () => state.session?.token ?? null });
+  const send: ApiRequest = createCompanionRequest(transport, {
+    ...connection,
+    lookUp,
+    token: () => state.session?.token ?? null,
+    // Kept answers are for this household, this paired device and whoever it is signed in as.
+    cacheScope: () => {
+      const { profile, session } = state;
+      if (!profile || !session) return null;
+      return [profile.instanceId, profile.deviceId, session.session.kind, session.session.username, session.session.personId ?? ""].join("|");
+    },
+  });
   /** The refresh call carries no bearer: its refresh token is the credential. */
   const sendUnsigned: ApiRequest = createCompanionRequest(transport, { ...connection, lookUp, token: () => null });
 
