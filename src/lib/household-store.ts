@@ -468,6 +468,11 @@ export function createHouseholdStore(deps: {
      */
     readDevice: (mac: string) => request<{ device: Device }>(`/api/v1/devices/${encodeURIComponent(mac)}`).then((body) => body.device),
     /**
+     * When FamilyFi last reached the gateway (`GET /api/v1/connection`), for the Connection page, which
+     * reads it when it opens and when asked to check. Null from a server before it. Not kept in the store.
+     */
+    readGatewayReachedAt: () => request<{ unifi: { lastReachedAt?: string | null } }>("/api/v1/connection").then((body) => body.unifi.lastReachedAt ?? null),
+    /**
      * One scheduled refresh, for a client that runs its own schedule: a full reload when nothing has
      * loaded, the view is stale, or the last full reload is `fullInterval` old; otherwise only what
      * changes on its own. Resolves to whether it was a full reload.

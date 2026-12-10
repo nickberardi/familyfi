@@ -87,7 +87,13 @@ export async function connectionOverview(session: SignedInSession) {
     endpoints: manifest.endpoints,
     endpointManifest: manifest,
     // A child's phone needs the manifest, not the gateway's error text.
-    unifi: { status: household.connectionStatus, error: isGroupDevice(session.device) ? null : household.connectionError, lastSyncAt: lastRun?.finishedAt?.toISOString() ?? lastRun?.startedAt?.toISOString() ?? null },
+    unifi: {
+      status: household.connectionStatus,
+      error: isGroupDevice(session.device) ? null : household.connectionError,
+      lastSyncAt: lastRun?.finishedAt?.toISOString() ?? lastRun?.startedAt?.toISOString() ?? null,
+      // The last pass that read the gateway's clients: when FamilyFi last reached it.
+      lastReachedAt: household.presenceCheckedAt?.toISOString() ?? null,
+    },
     // Which house this is, for a phone or Watch paired with more than one: its area, Wi-Fi names
     // and home network address. Only an administrator's devices and FamilyFi Me call this, never an agent.
     house: { timezone: household.timezone, area: houseArea(household), wifiNames: household.wifiNames, subnets: household.networkSubnets, homeUrl: household.homeUrl },

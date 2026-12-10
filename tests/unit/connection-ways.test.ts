@@ -173,20 +173,24 @@ describe("the ways card", () => {
 });
 
 describe("FamilyFi and the gateway", () => {
+  /** When FamilyFi last reached the gateway, as GET /api/v1/connection says. */
+  const REACHED = "2026-09-14T20:14:00Z";
+
   it("names the gateway's state plainly, and only what was last reported while this device can't ask", () => {
-    expect(gatewayLine({ connectionStatus: "connected", connectionError: null }, sync(), "connected", "UTC")).toEqual({ label: "Connected", detail: null, tone: "on" });
-    expect(gatewayLine({ connectionStatus: "error", connectionError: "The API key was refused." }, sync(), "connected", "UTC")).toEqual({
+    expect(gatewayLine({ connectionStatus: "connected", connectionError: null }, REACHED, "connected", "UTC")).toEqual({ label: "Connected", detail: null, tone: "on" });
+    expect(gatewayLine({ connectionStatus: "error", connectionError: "The API key was refused." }, REACHED, "connected", "UTC")).toEqual({
       label: "Can’t reach your gateway",
       detail: "The API key was refused.",
       tone: "danger",
     });
     expect(gatewayLine({ connectionStatus: "unconfigured", connectionError: null }, null, "connected", "UTC").label).toBe("Not set up");
-    expect(gatewayLine({ connectionStatus: "connected", connectionError: null }, sync(), "trying", "UTC")).toEqual({
+    expect(gatewayLine({ connectionStatus: "connected", connectionError: null }, REACHED, "trying", "UTC")).toEqual({
       label: "Unknown",
       detail: "Last reported at Sep 14, 8:14 PM: Connected",
       tone: "muted",
     });
     expect(gatewayLine(null, null, "trying", "UTC")).toEqual({ label: "Unknown", detail: null, tone: "muted" });
+    expect(gatewayLine({ connectionStatus: "connected", connectionError: null }, null, "trying", "UTC").detail).toBe("Last reported: Connected");
   });
 
   it("shows the last change and how it landed", () => {

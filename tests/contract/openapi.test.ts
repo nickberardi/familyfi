@@ -66,6 +66,7 @@ describe("openapi contract", () => {
       "Device.name", // only once a name is given in FamilyFi; older servers leave it out
       "Device.firstSeenAt", // always sent, but 2.2.2 pre-release servers built before it leave it out: required would raise x-min-server
       "Device.pairedApp", // only on a device a paired app runs on
+      "ConnectionUnifiStatus.lastReachedAt", // servers before 2.3.6 leave it out
       "Device.lastSeenAt", // only from GET /devices/{mac}; the list leaves it out
       "Device.presenceCheckedAt", // only from GET /devices/{mac}; the list leaves it out
       "Device.pairedApp.groupId", // only when the app is paired for a family member

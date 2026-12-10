@@ -75,10 +75,10 @@ describe("settings copy", () => {
   });
 
   it("explains the key's state, worst news first", () => {
-    const age = () => "2m";
-    expect(keyStatusLine({ connectionError: "401 from the console" }, "2026-09-14T19:58:00Z", age)).toBe("401 from the console");
-    expect(keyStatusLine({ connectionError: null }, "2026-09-14T19:58:00Z", age)).toBe("Last sweep 2m");
-    expect(keyStatusLine(null, null, age)).toBe("Save a key to start discovery and quarantine.");
+    expect(keyStatusLine({ connectionStatus: "error", connectionError: "401 from the console" })).toBe("401 from the console");
+    expect(keyStatusLine({ connectionStatus: "connected", connectionError: null })).toBe("FamilyFi is reaching your gateway.");
+    expect(keyStatusLine({ connectionStatus: "unconfigured", connectionError: null })).toBe("Save a key to start discovery and quarantine.");
+    expect(keyStatusLine(null)).toBe("Save a key to start discovery and quarantine.");
   });
 
   it("checks a new login's passwords before it can be created", () => {

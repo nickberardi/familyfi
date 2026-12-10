@@ -149,10 +149,10 @@ export function settingsTab(value: string | string[] | null | undefined): Settin
   return SETTINGS_TABS.find((tab) => tab.value === asked)?.value ?? "household";
 }
 
-/** The line under the key: why it is failing, or when it was last used. */
-export function keyStatusLine(unifi: Pick<UnifiSettings, "connectionError"> | null, lastSweep: string | null, sweepAge: (iso: string) => string): string {
+/** The line under the key: why it is failing, or that it works. */
+export function keyStatusLine(unifi: Pick<UnifiSettings, "connectionStatus" | "connectionError"> | null): string {
   if (unifi?.connectionError) return unifi.connectionError;
-  if (lastSweep) return `Last sweep ${sweepAge(lastSweep)}`;
+  if (unifi?.connectionStatus === "connected") return "FamilyFi is reaching your gateway.";
   return "Save a key to start discovery and quarantine.";
 }
 

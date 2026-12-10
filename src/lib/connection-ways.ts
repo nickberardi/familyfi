@@ -2,7 +2,7 @@ import { LAN_RETRY_MS, orderRoutes, type DeviceNetwork } from "./companion-reque
 import { OFFLINE_RETRY_MS, type ReachState } from "./connection-hops";
 import { CLOUDFLARE_AUTOMATIC_GUIDE, isPrivateOrigin, shortPin } from "./connection-routes";
 import type { TagTone } from "./tag-tone";
-import { changeActionLabel, changeResultLabel, formatLogWhen, lastSweepAt } from "./sync-copy";
+import { changeActionLabel, changeResultLabel, formatLogWhen } from "./sync-copy";
 import type { ConnectionRoute, SyncStatus, UnifiSettings } from "./types";
 
 /**
@@ -316,12 +316,17 @@ export type StatusLine = { label: string; detail: string | null; tone: "on" | "d
  * FamilyFi's link to the gateway, as the server last reported it. While the device can't reach
  * FamilyFi it can't ask, so it says what was last reported, and when.
  */
-export function gatewayLine(unifi: Pick<UnifiSettings, "connectionStatus" | "connectionError"> | null, sync: SyncStatus | null, state: ReachState, timezone: string): StatusLine {
+export function gatewayLine(
+  unifi: Pick<UnifiSettings, "connectionStatus" | "connectionError"> | null,
+  /** When FamilyFi last reached the gateway, from `GET /api/v1/connection` (`unifi.lastReachedAt`). */
+  reachedAt: string | null,
+  state: ReachState,
+  timezone: string,
+): StatusLine {
   const status = unifi?.connectionStatus ?? null;
   const label = status === "connected" ? "Connected" : status === "error" ? "Can’t reach your gateway" : status === "unconfigured" ? "Not set up" : null;
   if (state === "trying") {
-    const at = lastSweepAt(sync);
-    return { label: "Unknown", detail: label ? `Last reported${at ? ` at ${formatLogWhen(at, timezone)}` : ""}: ${label}` : null, tone: "muted" };
+    return { label: "Unknown", detail: label ? `Last reported${reachedAt ? ` at ${formatLogWhen(reachedAt, timezone)}` : ""}: ${label}` : null, tone: "muted" };
   }
   if (!label) return { label: "Unknown", detail: null, tone: "muted" };
   return { label, detail: status === "error" ? unifi?.connectionError || null : null, tone: status === "connected" ? "on" : status === "error" ? "danger" : "muted" };
