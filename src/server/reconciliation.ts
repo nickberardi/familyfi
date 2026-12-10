@@ -691,11 +691,17 @@ async function tick(owner: string): Promise<boolean> {
     // The pass that took over settles the pending changes against what it wrote.
     stillHeld();
     const settling = await prisma().changeResult.count({ where: { status: ChangeStatus.pending, requestedRevision: { lte: revision } } });
-    const previous = await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" }, select: { status: true } });
-    // Recorded when UniFi was written to, a change waits on this pass, it did not apply cleanly, or it
-    // is the first good pass after one that did not (so Sync stops showing that one).
+    const previous = await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" }, select: { status: true, appliedRevision: true } });
+    // Recorded when UniFi was written to, a change waits on this pass, the household changed since the
+    // last run (Sync's "in sync" compares the two revisions), it did not apply cleanly, or it is the
+    // first good pass after one that did not (so Sync stops showing that one).
     const record =
-      gatewayWrites > 0 || settling > 0 || status !== ChangeStatus.applied || previous?.status !== ChangeStatus.applied || household.connectionStatus === "error";
+      gatewayWrites > 0 ||
+      settling > 0 ||
+      previous?.appliedRevision !== revision ||
+      status !== ChangeStatus.applied ||
+      previous?.status !== ChangeStatus.applied ||
+      household.connectionStatus === "error";
     const run = record
       ? await prisma().syncRun.create({
           data: { requestedRevision: revision, status, appliedRevision: revision, startedAt, finishedAt: new Date(), error: runError },
