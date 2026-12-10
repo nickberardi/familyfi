@@ -79,7 +79,7 @@ export function deviceDetail(device: Device, group: Group | null | undefined, ne
         title: "Connection",
         rows: rows([
           { label: "Status", value: presenceLabel(presence) },
-          // A later server's device list leaves both times out; its device page has them.
+          // A later server's device list leaves both times out, and this page reads the list: no rows.
           device.presenceCheckedAt === undefined ? null : { label: "Checked", value: checked },
           connectedNow
             ? { label: "Connected since", value: formatLogWhen(device.connectedAt!, timezone) }

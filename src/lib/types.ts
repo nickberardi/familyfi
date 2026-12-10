@@ -78,10 +78,10 @@ export type Device = {
   zoneId: string | null;
   groupId: string | null;
   assignment: "assigned" | "quarantined";
-  /** Left out of `GET /devices` by later servers, which keep it for `GET /devices/{mac}`. */
+  /** Left out of `GET /devices` by later servers; this release's pages then show no Last seen row. */
   lastSeenAt?: string | null;
   presence: "online" | "offline" | "stale_online" | "stale_offline" | "unknown";
-  /** Left out of `GET /devices` by later servers, which keep it for `GET /devices/{mac}`; `presence` is then the server's own. */
+  /** Left out of `GET /devices` by later servers; `presence` is then the server's own, and no Checked row shows. */
   presenceCheckedAt?: string | null;
   connectedAt: string | null;
   connectionType: "wired" | "wireless" | "vpn" | "teleport" | null;
