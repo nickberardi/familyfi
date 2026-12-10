@@ -78,9 +78,11 @@ export type Device = {
   zoneId: string | null;
   groupId: string | null;
   assignment: "assigned" | "quarantined";
-  lastSeenAt: string | null;
+  /** Left out of `GET /devices` by later servers, which keep it for `GET /devices/{mac}`. */
+  lastSeenAt?: string | null;
   presence: "online" | "offline" | "stale_online" | "stale_offline" | "unknown";
-  presenceCheckedAt: string | null;
+  /** Left out of `GET /devices` by later servers, which keep it for `GET /devices/{mac}`; `presence` is then the server's own. */
+  presenceCheckedAt?: string | null;
   connectedAt: string | null;
   connectionType: "wired" | "wireless" | "vpn" | "teleport" | null;
   accessPointName: string | null;

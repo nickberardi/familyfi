@@ -48,10 +48,14 @@ export function deviceDetail(device: Device, group: Group | null | undefined, ne
           .filter(Boolean)
           .join(" · ") || "Connected now"
       : presence === "offline"
-        ? `Last seen ${lastSeen}`
+        ? device.lastSeenAt === undefined
+          ? "Offline"
+          : `Last seen ${lastSeen}`
         : presence === "unknown"
           ? "No successful presence check yet"
-          : `Presence checked ${checked}`;
+          : device.presenceCheckedAt === undefined
+            ? presenceLabel(presence)
+            : `Presence checked ${checked}`;
   const connectedNow = device.connectedAt && (presence === "online" || presence === "stale_online");
 
   const rows = (list: (DeviceDetailRow | null)[]) => list.filter((row): row is DeviceDetailRow => row !== null);
@@ -75,10 +79,13 @@ export function deviceDetail(device: Device, group: Group | null | undefined, ne
         title: "Connection",
         rows: rows([
           { label: "Status", value: presenceLabel(presence) },
-          { label: "Checked", value: checked },
+          // A later server's device list leaves both times out; its device page has them.
+          device.presenceCheckedAt === undefined ? null : { label: "Checked", value: checked },
           connectedNow
             ? { label: "Connected since", value: formatLogWhen(device.connectedAt!, timezone) }
-            : { label: "Last seen", value: lastSeen },
+            : device.lastSeenAt === undefined
+              ? null
+              : { label: "Last seen", value: lastSeen },
           { label: "Connection type", value: connection ?? "Unknown" },
           device.connectionType === "wireless" ? { label: "Access point", value: device.accessPointName ?? "Unknown access point" } : null,
           { label: "Network", value: network },

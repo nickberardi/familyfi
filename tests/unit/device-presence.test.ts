@@ -27,6 +27,19 @@ function device(overrides: Partial<Device> = {}): Device {
 }
 
 describe("device presence display", () => {
+  it("takes a later server's presence as it is when its device list leaves the times out", () => {
+    const listed = device();
+    delete listed.presenceCheckedAt;
+    delete listed.lastSeenAt;
+    expect(effectivePresence(listed, NOW)).toBe("online");
+    expect(presenceSummary(listed, "America/New_York", NOW)).toContain("Online · Upstairs AP · since");
+    const offline = { ...listed, presence: "offline" as const };
+    expect(effectivePresence(offline, NOW)).toBe("offline");
+    expect(presenceSummary(offline, "UTC", NOW)).toBe("Offline");
+    expect(presenceSummary({ ...listed, presence: "stale_online" }, "UTC", NOW)).toBe("Last known online · Upstairs AP");
+    expect(presenceSummary({ ...listed, presence: "stale_offline" }, "UTC", NOW)).toBe("Last known offline");
+  });
+
   it("keeps a fresh observation and names its access point and connection start", () => {
     const current = device();
     expect(effectivePresence(current, NOW)).toBe("online");

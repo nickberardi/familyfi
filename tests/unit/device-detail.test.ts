@@ -30,6 +30,20 @@ const rows = (detail: ReturnType<typeof deviceDetail>, title: string) =>
   Object.fromEntries(detail.sections.find((section) => section.title === title)!.rows.map((row) => [row.label, row.value]));
 
 describe("a device's detail", () => {
+  it("leaves out the times a later server's device list doesn't carry", () => {
+    const listed = device({ presence: "offline", connectionType: "wired", connectedAt: null });
+    delete listed.presenceCheckedAt;
+    delete listed.lastSeenAt;
+    const detail = deviceDetail(listed, group, networks, tz, now);
+    expect(detail.presence).toBe("offline");
+    expect(detail.summary).toBe("Offline");
+    expect(rows(detail, "Connection")).not.toHaveProperty("Checked");
+    expect(rows(detail, "Connection")).not.toHaveProperty("Last seen");
+    const online = deviceDetail({ ...listed, presence: "online" }, group, networks, tz, now);
+    expect(online.presence).toBe("online");
+    expect(rows(online, "Connection").Status).toBe("Online");
+  });
+
   it("describes an online wireless device, with its access point and when it connected", () => {
     const detail = deviceDetail(device({}), group, networks, tz, now);
     expect(detail.status).toBe("Online");
