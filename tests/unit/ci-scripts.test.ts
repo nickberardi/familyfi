@@ -94,6 +94,9 @@ describe("the release version", () => {
     expect(job).toContain("openapi/familyfi.v1.yaml");
     expect(job).toContain("src/lib/api-compat.ts");
     expect(job).toContain(`{base: "main", head: $head, title: $title, body: $body}`);
+    // release/ holds only production lines (docs/operations.md, Releases).
+    expect(job).toContain('branch="version-bump/$tag_version"');
+    expect(job).not.toMatch(/branch="release\//);
   });
 });
 

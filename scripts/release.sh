@@ -26,7 +26,8 @@
 #
 # The image reports the tag's version, whatever package.json says (docker/Dockerfile).
 # Creating the tag starts release.yml, which finds the image its notes name on GHCR and skips
-# the build; when main's package.json is behind the tag, it opens a PR bringing it up.
+# the build. Bump main's version before tagging (docs/operations.md, Releases); if main's
+# package.json is still behind the tag, release.yml opens a PR bringing it up.
 #
 # GHCR credentials: GHCR_TOKEN from the environment or a gitignored .release.env, otherwise
 # `gh auth token`, which needs the write:packages scope (gh auth refresh -s write:packages).
