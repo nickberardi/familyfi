@@ -62,11 +62,11 @@ export type ApplyHooks<R extends AppliedRecord> = {
 /** A record as hooks see it: an object not yet made, or whose create failed, has no id. */
 export type AppliedRecord = { key: string; objectId: string | null };
 
-export type HookedResult = ApplyResult & { failures: unknown[] };
+export type HookedResult = ApplyResult;
 
 /**
  * Core apply with a provider's hooks (`ApplyHooks`), over the records it keeps. Creates and updates
- * first, removals last; a failed object is noted and counted, and the pass goes on. `records` may
+ * first, removals last; a failed object is noted on its record and counted by the hooks, and the pass goes on. `records` may
  * hold more than one record of a key: the oldest holds the object, and every record of a key no
  * longer planned goes.
  */
@@ -79,7 +79,7 @@ export async function applyEntriesWith<E, R extends AppliedRecord>(
 ): Promise<HookedResult> {
   const { policies, refused } = await provider.plan(entries);
   const listed = new Set((await provider.list()).map((object) => object.id));
-  const result: HookedResult = { created: 0, updated: 0, removed: 0, refused, failures: [] };
+  const result: HookedResult = { created: 0, updated: 0, removed: 0, refused };
   for (const policy of policies) {
     hooks.step();
     const fingerprint = hooks.fingerprint(policy);
@@ -101,7 +101,6 @@ export async function applyEntriesWith<E, R extends AppliedRecord>(
       await hooks.confirm(policy, object, fingerprint, record);
       result.created += 1;
     } catch (error) {
-      result.failures.push(error);
       await hooks.failed(policy, error, fingerprint, record);
     }
   }
@@ -118,7 +117,6 @@ export async function applyEntriesWith<E, R extends AppliedRecord>(
       await hooks.forget(record);
       result.removed += 1;
     } catch (error) {
-      result.failures.push(error);
       await hooks.removeFailed(record, error);
     }
   }
