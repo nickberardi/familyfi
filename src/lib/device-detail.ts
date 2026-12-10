@@ -30,8 +30,10 @@ export type DeviceDetail = {
   name: string;
   presence: Presence;
   status: string;
-  /** One line under the name: how it is connected, or when it was last seen or checked. */
-  /** A line under the status; null when it would only repeat it (a server that leaves out the times). */
+  /**
+   * One line under the name: how it is connected, or when it was last seen or checked; null when it
+   * would only repeat the status (the times aren't known yet).
+   */
   summary: string | null;
   sections: { title: string; rows: DeviceDetailRow[] }[];
 };
