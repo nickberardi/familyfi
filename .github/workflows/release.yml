@@ -270,8 +270,11 @@ jobs:
     with:
       tag: ${{ github.ref_name }}
 
-  # The image reports the tag's version whatever package.json says. When main's package.json,
-  # OpenAPI info.version and API_VERSION are behind a stable tag, open a PR that brings them up to it.
+  # The image reports the tag's version whatever package.json says. A release bumps main's version
+  # before it is tagged (docs/operations.md, Releases), so this job is only the safety net: when
+  # main's package.json, OpenAPI info.version, API_VERSION and MCP_VERSION are behind a stable tag
+  # anyway, open a PR that brings them up to it. Its branch is version-bump/X.Y.Z, never under
+  # release/, which holds only production lines.
   version-pr:
     needs: [on-main, manifest]
     if: >-
@@ -308,7 +311,7 @@ jobs:
             echo "main's package.json is $main_version, not behind $GITHUB_REF_NAME"
             exit 0
           fi
-          branch="release/version-$tag_version"
+          branch="version-bump/$tag_version"
           if [ -n "$(api "$pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$branch" | jq -r '.[].number')" ]; then
             echo "A PR from $branch is already open"
             exit 0
