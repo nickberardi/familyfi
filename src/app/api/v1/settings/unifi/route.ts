@@ -1,8 +1,9 @@
+import { jsonWithETag } from "@/server/http";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { getUnifiSettings, UnifiSettingsBody, updateUnifiSettings } from "@/server/unifi-settings";
 
 export async function GET(request: Request) {
-  return withSession(request, async () => Response.json({ unifi: await getUnifiSettings() }));
+  return withSession(request, async () => jsonWithETag(request, { unifi: await getUnifiSettings() }));
 }
 
 export async function PUT(request: Request) {

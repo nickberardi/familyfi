@@ -1,3 +1,4 @@
+import { jsonWithETag } from "@/server/http";
 import { z } from "zod";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import {
@@ -42,7 +43,7 @@ const Body = z
 
 export async function GET(request: Request) {
   return withSession(request, async (session) =>
-    Response.json({
+    jsonWithETag(request, {
       household: await getHouseholdSettings({
         withHouse: !session.device || isFullApp(session.device),
       }),

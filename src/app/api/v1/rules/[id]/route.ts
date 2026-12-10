@@ -1,3 +1,4 @@
+import { jsonWithETag } from "@/server/http";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { deleteRule, updateRule } from "@/server/rule-lifts";
 import { getRule, RuleUpdateBody } from "@/server/rules";
@@ -7,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function GET(request: Request, ctx: Ctx) {
   return withSession(request, async () => {
     const { id } = await ctx.params;
-    return Response.json({ rule: await getRule(id) });
+    return jsonWithETag(request, { rule: await getRule(id) });
   });
 }
 

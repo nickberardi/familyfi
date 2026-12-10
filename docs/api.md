@@ -31,6 +31,26 @@ registration and choices (`PUT`/`DELETE /paired/devices/{id}/push`, `PUT /paired
 to installing FamilyFi at home ("Set up your own"). Clients show the message, and an error's `link` (https only) as a link
 under it; the household itself (groups, rules, pauses, devices) and pairing are unchanged.
 
+### Conditional reads
+
+The reads clients poll answer `If-None-Match` (#643):
+- `/groups`, `/rules` and `/devices`, and each one by its id;
+- `/sync`, `/checkup` and `/accounts`;
+- `/settings/household` and `/settings/unifi`;
+- `/connection`;
+- `/upstream/categories`, `/upstream/checks`, `/upstream/resolver` and `/groups/{id}/resolver`;
+- `/dpi/categories` and `/dpi/applications`.
+
+Each 200 carries a weak `ETag` hashed from its body (`jsonWithETag` in `src/server/http.ts`), with
+`Cache-Control: private, no-cache` and `Vary: Authorization, Cookie`. A request that names the
+current tag gets an empty 304 with the same headers. The DPI catalogs, the same for every caller,
+say `private, max-age=3600`.
+
+The tag is the body's, never `Household.revision`: the reconcile pass, the clock and writes that
+queue no change all move a body without moving the revision. A request without `If-None-Match` is
+answered as before. A client keeps the tag and body per house, account and path, and must handle 304
+before it sends the header. The browser does both by itself.
+
 For a change to either shared artifact:
 
 1. Identify the affected consumers and intended behaviour before editing. Follow the [root compatibility rules](../AGENTS.md#openapi-consumer-coordination) and [version policy](#versioning-the-contract) for HTTP changes.
