@@ -1653,6 +1653,12 @@
         "pairing",
         "sessions"
       ]
+    },
+    "tests/unit/companion-conditional-reads.test.ts": {
+      "categories": [
+        "sessions",
+        "contracts"
+      ]
     }
   }
 }
