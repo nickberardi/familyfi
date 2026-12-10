@@ -8,6 +8,7 @@ import { GET as listGroups } from "@/app/api/v1/groups/route";
 import { GET as listRules, POST as createRule } from "@/app/api/v1/rules/route";
 import { GET as getCheckup } from "@/app/api/v1/checkup/route";
 import { GET as getHousehold } from "@/app/api/v1/settings/household/route";
+import { GET as listDevices } from "@/app/api/v1/devices/route";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { createFixtureUnifiClient } from "@/server/unifi/dev-mock";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
@@ -53,7 +54,7 @@ describe("conditional reads", () => {
     expect(changed.headers.get("etag")).not.toBe(etag);
   });
 
-  it("keeps the tags of groups, rules, checkup and household settings across a pass that changes nothing", async () => {
+  it("keeps the tags of groups, rules, devices, checkup and household settings across a pass that changes nothing", async () => {
     await configureConnectedHousehold();
     await createFamilyGroup("Betsy");
     setReconcileClientForTests(createFixtureUnifiClient({ friendlyNames: true }));
@@ -63,6 +64,7 @@ describe("conditional reads", () => {
       ["/api/v1/groups", listGroups],
       ["/api/v1/groups?include=status", listGroups],
       ["/api/v1/rules", listRules],
+      ["/api/v1/devices", listDevices],
       ["/api/v1/checkup", getCheckup],
       ["/api/v1/settings/household", getHousehold],
     ] as const;

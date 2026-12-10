@@ -58,7 +58,13 @@ describe("v1 API contracts", () => {
     const single = await getDevice(request(`/api/v1/devices/${mac}`, { auth }), { params: Promise.resolve({ mac }) });
     const listed = (await list.json()).devices[0];
     const detail = (await single.json()).device;
-    expect(detail).toEqual(listed);
+    // The list leaves out the check and last-seen times; the device's own read keeps them.
+    const { lastSeenAt, presenceCheckedAt, ...rest } = detail;
+    expect(listed).toEqual(rest);
+    expect(listed).not.toHaveProperty("lastSeenAt");
+    expect(listed).not.toHaveProperty("presenceCheckedAt");
+    expect(lastSeenAt === null || typeof lastSeenAt === "string").toBe(true);
+    expect(presenceCheckedAt).toBe(checkedAt.toISOString());
     expect(detail).toMatchObject({
       manufacturer: "Example Registrant",
       presence: "online",

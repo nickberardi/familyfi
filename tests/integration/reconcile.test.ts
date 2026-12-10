@@ -88,18 +88,18 @@ describe("reconciliation against mocked UniFi", () => {
     expect(wired.accessPointName).toBeNull();
   });
 
-  it("marks an absent device offline without changing last seen, then records reconnection", async () => {
+  it("marks an absent device offline, last seen at the pass before, then records reconnection", async () => {
     const client = fixtureUnifiClient();
     setReconcileClientForTests(client);
     await runReconcileOnce();
-    const before = await prisma().device.findUniqueOrThrow({ where: { mac: "02:00:00:00:00:01" } });
+    const previousPass = (await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).presenceCheckedAt;
 
     const removed = client.state.clients.shift()!;
     await runReconcileOnce();
     const offline = await prisma().device.findUniqueOrThrow({ where: { mac: "02:00:00:00:00:01" } });
     expect(offline.presenceOnline).toBe(false);
     expect(offline.presenceCheckedAt).not.toBeNull();
-    expect(offline.lastSeenAt).toEqual(before.lastSeenAt);
+    expect(offline.lastSeenAt).toEqual(previousPass);
     expect(offline.connectedAt).toBeNull();
 
     client.state.clients.unshift(removed);
@@ -130,23 +130,24 @@ describe("reconciliation against mocked UniFi", () => {
     expect(shown.presenceCheckedAt).toBe(household.presenceCheckedAt!.toISOString());
   });
 
-  it("forgets an unassigned device unseen for a month, never one in a group", async () => {
+  it("forgets an unnamed unassigned device unseen for a day, never one in a group or named in FamilyFi", async () => {
     const client = fixtureUnifiClient();
     setReconcileClientForTests(client);
     const group = await prisma().group.create({ data: { kind: GroupKind.things, name: "TVs" } });
-    const longAgo = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
-    const lately = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000);
+    const longAgo = new Date(Date.now() - 25 * 60 * 60 * 1000);
+    const lately = new Date(Date.now() - 23 * 60 * 60 * 1000);
     await prisma().device.createMany({
       data: [
         { mac: "02:00:00:00:0f:01", assignment: AssignmentState.quarantined, lastSeenAt: longAgo },
         { mac: "02:00:00:00:0f:02", assignment: AssignmentState.quarantined, lastSeenAt: null, createdAt: longAgo },
         { mac: "02:00:00:00:0f:03", assignment: AssignmentState.quarantined, lastSeenAt: lately },
         { mac: "02:00:00:00:0f:04", assignment: AssignmentState.assigned, groupId: group.id, lastSeenAt: longAgo },
+        { mac: "02:00:00:00:0f:05", assignment: AssignmentState.quarantined, name: "Grandma's iPad", lastSeenAt: longAgo },
       ],
     });
     await runReconcileOnce();
     const left = await prisma().device.findMany({ where: { mac: { startsWith: "02:00:00:00:0f:" } }, orderBy: { mac: "asc" } });
-    expect(left.map((device) => device.mac)).toEqual(["02:00:00:00:0f:03", "02:00:00:00:0f:04"]);
+    expect(left.map((device) => device.mac)).toEqual(["02:00:00:00:0f:03", "02:00:00:00:0f:04", "02:00:00:00:0f:05"]);
   });
 
   it("preserves the last observation when the client read fails and tolerates an unknown access point", async () => {

@@ -169,7 +169,7 @@ describe("reconciler paths", () => {
       expect(kept.syncRunId).toBeNull();
     });
 
-    it("rewrites only the devices whose details changed, and marks every listed one seen", async () => {
+    it("rewrites only the devices whose details changed, and leaves the ones still online alone", async () => {
       const client = fixtureUnifiClient();
       setReconcileClientForTests(client);
       await runReconcileOnce();
@@ -189,7 +189,9 @@ describe("reconciler paths", () => {
       const after = await prisma().device.findUniqueOrThrow({ where: { mac: MAC } });
       expect(after.hostname).toBe("Renamed tablet");
       expect(after.ip).toBe(first.ipAddress ?? before.ip);
-      expect(after.lastSeenAt!.getTime()).toBeGreaterThan(before.lastSeenAt!.getTime());
+      // Still online: neither its last seen nor its check time is written again.
+      expect(after.lastSeenAt).toEqual(before.lastSeenAt);
+      expect(after.presenceCheckedAt).toEqual(before.presenceCheckedAt);
       expect(after.presenceOnline).toBe(true);
     });
 
