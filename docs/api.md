@@ -31,14 +31,25 @@ registration and choices (`PUT`/`DELETE /paired/devices/{id}/push`, `PUT /paired
 to installing FamilyFi at home ("Set up your own"). Clients show the message, and an error's `link` (https only) as a link
 under it; the household itself (groups, rules, pauses, devices) and pairing are unchanged.
 
+For a change to either shared artifact:
+
+1. Identify the affected consumers and intended behaviour before editing. Follow the [root compatibility rules](../AGENTS.md#openapi-consumer-coordination) and [version policy](#versioning-the-contract) for HTTP changes.
+2. Change the owning implementation and applicable artifact in the same PR. Add meaningful cases for changed shared display behaviour; do not change expected results merely to accept a regression.
+3. Run the applicable [validation](testing.md). Describe changed endpoints/schemas or vector cases, the server commit/version to adopt, and any rollout dependency in the PR.
+4. For an OpenAPI change, open the `familyfi-mobile` re-pin PR that adopts it, as `AGENTS.md` says, with an adoption issue only for app work that can't be finished in the same session. For display changes, make the behaviour and vector diff explicit in the PR so familyfi-mobile's Watch port can adopt them together.
+5. Use the [native repository's current adoption instructions](https://github.com/nickberardi/familyfi-mobile/blob/main/docs/development.md#paired-familyfi-changes) for its refresh, generation and validation procedure. Keep those commands there. A passing server check does not establish that a consumer has adopted the change.
+
+Platform-specific navigation, typography and layout are owned by each implementation; use the
+[design ownership map](design.md#ownership) when comparing them.
+
 ### Conditional reads
 
 The reads clients poll answer `If-None-Match` (#643):
 - `/groups`, `/rules` and `/devices`, and each one by its id;
-- `/sync`, `/checkup` and `/accounts`;
+- `/sync`, `/checkup`, and `/accounts` and each account by its id;
 - `/settings/household` and `/settings/unifi`;
 - `/connection`;
-- `/upstream/categories`, `/upstream/checks`, `/upstream/resolver` and `/groups/{id}/resolver`;
+- `/upstream/categories` and each category by its id, `/upstream/checks`, `/upstream/resolver` and `/groups/{id}/resolver`;
 - `/dpi/categories` and `/dpi/applications`.
 
 Each 200 carries a weak `ETag` hashed from its body (`jsonWithETag` in `src/server/http.ts`), with
@@ -50,17 +61,6 @@ The tag is the body's, never `Household.revision`: the reconcile pass, the clock
 queue no change all move a body without moving the revision. A request without `If-None-Match` is
 answered as before. A client keeps the tag and body per house, account and path, and must handle 304
 before it sends the header. The browser does both by itself.
-
-For a change to either shared artifact:
-
-1. Identify the affected consumers and intended behaviour before editing. Follow the [root compatibility rules](../AGENTS.md#openapi-consumer-coordination) and [version policy](#versioning-the-contract) for HTTP changes.
-2. Change the owning implementation and applicable artifact in the same PR. Add meaningful cases for changed shared display behaviour; do not change expected results merely to accept a regression.
-3. Run the applicable [validation](testing.md). Describe changed endpoints/schemas or vector cases, the server commit/version to adopt, and any rollout dependency in the PR.
-4. For an OpenAPI change, open the `familyfi-mobile` re-pin PR that adopts it, as `AGENTS.md` says, with an adoption issue only for app work that can't be finished in the same session. For display changes, make the behaviour and vector diff explicit in the PR so familyfi-mobile's Watch port can adopt them together.
-5. Use the [native repository's current adoption instructions](https://github.com/nickberardi/familyfi-mobile/blob/main/docs/development.md#paired-familyfi-changes) for its refresh, generation and validation procedure. Keep those commands there. A passing server check does not establish that a consumer has adopted the change.
-
-Platform-specific navigation, typography and layout are owned by each implementation; use the
-[design ownership map](design.md#ownership) when comparing them.
 
 ## Implemented
 
