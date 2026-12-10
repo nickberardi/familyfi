@@ -66,7 +66,7 @@ Never part of a deployment.
 | `CLOUDFLARED_BIN` | Points integration tests at a stand-in `cloudflared`. |
 | `CLOUDFLARE_API_URL` | Points integration tests at a stand-in Cloudflare API, which FamilyFi calls only to remove the DNS records of its own old tunnels. Honoured only on this machine (`localhost`, `127.0.0.1`). |
 | `CI` | Lets the production build start in `test` mode, as CI's browser tests run it. |
-| `BASE_REF`, `BREAKING_API_APPROVED` | The OpenAPI checks' base branch and the `breaking_api` label. |
+| `BASE_REF`, `BREAKING_API_APPROVED`, `API_OVERRIDE` | The OpenAPI checks' base branch and the `breaking_api` and `api_override` labels. |
 
 `FAMILYFI_DATABASE_SERVED` is set by the in-memory launcher for the command it runs, so a second database is not started; never set it yourself.
 

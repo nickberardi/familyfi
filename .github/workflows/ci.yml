@@ -89,7 +89,14 @@ jobs:
       - name: API floors
         env:
           BASE_REF: ${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # The operator's `api_override` label (scripts/ci/check-openapi-floors.mjs), read now rather
+          # than from the event, so re-running this job after adding the label sees it. Adding a label
+          # doesn't start this workflow: re-run the `contract` job.
+          API_OVERRIDE="$(node scripts/ci/pr-has-label.mjs api_override)"
+          export API_OVERRIDE
           base="${BASE_REF:-main}"
           if [ -z "$BASE_REF" ] && [ "$GITHUB_REF_TYPE" = tag ]; then
             line="$(sed -E 's/^v([0-9]+\.[0-9]+)\..*/\1/' <<< "$GITHUB_REF_NAME")"

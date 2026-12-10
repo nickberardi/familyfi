@@ -12,6 +12,9 @@
 //   - A major increase only with the `breaking_api` label (BREAKING_API_APPROVED=true).
 //   - With that label from 1.0.0 on, a major increase. Before 1.0.0 a minor one carries
 //     the break, as semver allows for 0.y.z.
+//   - The `api_override` label (API_OVERRIDE=true), which only the operator adds, lifts the rule
+//     above: a break `breaking_api` approved needs only the increase its change does, not a major
+//     one. A major increase still needs `breaking_api`.
 //   - While the base branch's version has not been released (it is above the latest release
 //     tag's), a change may keep that version: it is then held to the same rule against the
 //     latest release instead, so the changes between two releases share one increase. A tag
@@ -98,10 +101,10 @@ export function classifyChange(baseSpec, headSpec) {
 }
 
 /**
- * @param {{ baseSpec: object, headSpec: object, breakingApproved?: boolean }} input
+ * @param {{ baseSpec: object, headSpec: object, breakingApproved?: boolean, overridden?: boolean }} input
  * @returns {{ ok: boolean, change: string, from: string, to: string, message: string }}
  */
-export function checkVersion({ baseSpec, headSpec, breakingApproved = false }) {
+export function checkVersion({ baseSpec, headSpec, breakingApproved = false, overridden = false }) {
   const fromText = String(baseSpec?.info?.version ?? "");
   const toText = String(headSpec?.info?.version ?? "");
   const change = classifyChange(baseSpec, headSpec);
@@ -128,7 +131,7 @@ export function checkVersion({ baseSpec, headSpec, breakingApproved = false }) {
         `The operator adds it; otherwise raise the minor version instead.`,
     );
   }
-  if (breakingApproved && from.major >= 1 && kind !== "major") {
+  if (breakingApproved && !overridden && from.major >= 1 && kind !== "major") {
     return result(
       false,
       `The breaking_api label approves a breaking change, which from 1.0.0 on needs a major increase; ` +
@@ -153,15 +156,15 @@ export function checkVersion({ baseSpec, headSpec, breakingApproved = false }) {
 /**
  * The rule against the latest release, for a change that keeps the base branch's version while that
  * version is still unreleased; null when that is not the case, and the base branch decides.
- * @param {{ baseSpec: object, releaseSpec: object | null, headSpec: object, breakingApproved?: boolean }} input
+ * @param {{ baseSpec: object, releaseSpec: object | null, headSpec: object, breakingApproved?: boolean, overridden?: boolean }} input
  */
-export function checkUnreleased({ baseSpec, releaseSpec, headSpec, breakingApproved = false }) {
+export function checkUnreleased({ baseSpec, releaseSpec, headSpec, breakingApproved = false, overridden = false }) {
   const base = parseSemver(baseSpec?.info?.version);
   const release = parseSemver(releaseSpec?.info?.version);
   const head = parseSemver(headSpec?.info?.version);
   if (!base || !release || !head) return null;
   if (compareSemver(base, release) <= 0 || compareSemver(head, base) !== 0) return null;
-  const outcome = checkVersion({ baseSpec: releaseSpec, headSpec, breakingApproved });
+  const outcome = checkVersion({ baseSpec: releaseSpec, headSpec, breakingApproved, overridden });
   return { ...outcome, message: `${outcome.message} (${outcome.to} is not released yet, so it is measured from the latest release, ${outcome.from}.)` };
 }
 
@@ -241,6 +244,7 @@ async function main() {
     baseSpec: YAML.parse(baseText),
     headSpec: YAML.parse(readFileSync(SPEC, "utf8")),
     breakingApproved: process.env.BREAKING_API_APPROVED === "true",
+    overridden: process.env.API_OVERRIDE === "true",
   };
   let outcome = checkVersion(input);
   if (!outcome.ok) outcome = checkUnreleased({ ...input, releaseSpec: await latestReleaseSpec() }) ?? outcome;

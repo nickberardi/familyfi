@@ -138,7 +138,8 @@ call, and reports each as a result.
 
 `--base` defaults to `origin/main`, and nothing is fetched. `BREAKING_API_APPROVED=true` in the
 environment reflects an operator-approved breaking change, as the `breaking_api` label does in
-CI; agents must not set it to get past a failure. The `container` check leaves `familyfi:ci`
+CI, and `API_OVERRIDE=true` the operator's `api_override` label; agents must not set either to get
+past a failure. The `container` check leaves `familyfi:ci`
 behind, as `make docker-smoke` leaves `familyfi:dev`.
 
 ```sh

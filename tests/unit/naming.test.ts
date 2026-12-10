@@ -147,6 +147,9 @@ describe("naming conventions (AGENTS.md)", () => {
       "CLOUDFLARE_API_URL",
       "BASE_REF",
       "BREAKING_API_APPROVED",
+      "API_OVERRIDE",
+      "PR_NUMBER",
+      "GH_TOKEN",
     ]);
     const offenders = new Set<string>();
 

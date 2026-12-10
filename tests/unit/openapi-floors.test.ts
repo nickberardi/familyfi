@@ -37,6 +37,12 @@ describe("OpenAPI floors", () => {
     expect(checkFloors({ baseSpec: base, headSpec: spec("0.42.0", "0.42.0", "0.36.0"), breaking, requiredAdded: [] }).ok).toBe(true);
   });
 
+  it("let the api_override label set a breaking change's floors below the new version, never backwards", () => {
+    const breaking = ["GET /api/v1/devices  the response property `devices/items/lastSeenAt` became optional for the status `200`"];
+    expect(checkFloors({ baseSpec: base, headSpec: spec("0.42.0", "0.36.0", "0.36.0"), breaking, requiredAdded: [], overridden: true }).ok).toBe(true);
+    expect(checkFloors({ baseSpec: base, headSpec: spec("0.42.0", "0.35.0", "0.36.0"), breaking, requiredAdded: [], overridden: true }).ok).toBe(false);
+  });
+
   it("raise x-min-server to the new version when a response gains a required field", () => {
     // The 0.36 change that crashed release 0.37 against a 0.34 server: Checkup findings' message.
     const requiredAdded = ["GET /api/v1/checkup  added the required property `checkup/findings/items/message` to the response with the `200` status"];

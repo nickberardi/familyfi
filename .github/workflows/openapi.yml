@@ -1,7 +1,7 @@
 name: OpenAPI
 
 # Only when the contract changes. Label changes re-run it, so adding or removing
-# `breaking_api` takes effect without a new push.
+# `breaking_api` or `api_override` takes effect without a new push.
 on:
   pull_request:
     branches:
@@ -40,6 +40,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           GITHUB_TOKEN: ${{ github.token }}
           BREAKING_API_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'breaking_api') }}
+          API_OVERRIDE: ${{ contains(github.event.pull_request.labels.*.name, 'api_override') }}
         run: node scripts/ci/check-openapi-version.mjs
 
   breaking:
