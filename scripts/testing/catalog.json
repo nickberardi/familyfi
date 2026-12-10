@@ -663,6 +663,11 @@
         "runtime"
       ]
     },
+    "tests/unit/conditional-reads.test.ts": {
+      "categories": [
+        "contracts"
+      ]
+    },
     "tests/unit/api-compat.test.ts": {
       "categories": [
         "contracts"
@@ -766,6 +771,11 @@
       "categories": [
         "rules",
         "groups"
+      ]
+    },
+    "tests/integration/conditional-reads.test.ts": {
+      "categories": [
+        "contracts"
       ]
     },
     "tests/integration/route-responses.test.ts": {

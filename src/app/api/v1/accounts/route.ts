@@ -1,3 +1,4 @@
+import { jsonWithETag } from "@/server/http";
 import { z } from "zod";
 import { createAccount, listAccounts } from "@/server/accounts";
 import { readBody, withMutation, withSession } from "@/server/guard";
@@ -11,7 +12,7 @@ const Create = z.object({
 });
 
 export async function GET(request: Request) {
-  return withSession(request, async () => Response.json({ accounts: await listAccounts() }));
+  return withSession(request, async () => jsonWithETag(request, { accounts: await listAccounts() }));
 }
 
 export async function POST(request: Request) {

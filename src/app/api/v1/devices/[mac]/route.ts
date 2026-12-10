@@ -1,3 +1,4 @@
+import { jsonWithETag } from "@/server/http";
 import { z } from "zod";
 import { DEVICE_NAME_MAX, deviceMac, forgetDevice, getDevice, renameDevice } from "@/server/devices";
 import { readBody, withMutation, withSession } from "@/server/guard";
@@ -9,7 +10,7 @@ type Ctx = { params: Promise<{ mac: string }> };
 export async function GET(request: Request, ctx: Ctx) {
   return withSession(request, async () => {
     const { mac } = await ctx.params;
-    return Response.json({ device: await getDevice(deviceMac(mac)) });
+    return jsonWithETag(request, { device: await getDevice(deviceMac(mac)) });
   });
 }
 

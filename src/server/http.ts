@@ -1,4 +1,5 @@
 import { BlockList, isIP } from "node:net";
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { ErrorLink } from "@/lib/api-client";
 import { ConfigurationError } from "./env";
@@ -15,6 +16,33 @@ export type ApiErrorBody = {
     message: string;
   } & ApiErrorExtras;
 };
+
+/**
+ * A read that clients poll, answered with a weak ETag hashed from its body: a request whose
+ * `If-None-Match` names it gets an empty 304. The hash is of the body itself, never of
+ * `Household.revision`, which the reconcile pass, the clock and several writes outrun (issue 643).
+ * `private` always, as each caller's body can differ; `no-cache` makes every reuse ask again,
+ * unless `maxAge` (seconds) says how long a body that is the same for every caller stays fresh.
+ */
+export function jsonWithETag(request: Request, body: unknown, options: { maxAge?: number } = {}): Response {
+  const json = JSON.stringify(body);
+  const etag = `W/"${createHash("sha256").update(json).digest("base64url").slice(0, 32)}"`;
+  const headers: Record<string, string> = {
+    etag,
+    "cache-control": options.maxAge ? `private, max-age=${options.maxAge}` : "private, no-cache",
+    vary: "Authorization, Cookie",
+  };
+  if (etagMatches(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
+  return new Response(json, { status: 200, headers: { ...headers, "content-type": "application/json" } });
+}
+
+/** `If-None-Match` by weak comparison (RFC 9110 §13.1.2): `*`, or any listed tag with the same opaque value. */
+export function etagMatches(header: string | null, etag: string): boolean {
+  if (!header) return false;
+  if (header.trim() === "*") return true;
+  const opaque = (tag: string) => tag.trim().replace(/^W\//, "");
+  return header.split(",").some((tag) => opaque(tag) === opaque(etag));
+}
 
 /** `extras.link`: somewhere the person can go next, shown as a link under the message. */
 export function jsonError(status: number, code: string, message: string, extras: ApiErrorExtras = {}): NextResponse<ApiErrorBody> {

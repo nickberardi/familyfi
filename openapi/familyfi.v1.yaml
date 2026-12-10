@@ -282,9 +282,13 @@ paths:
       tags: [Accounts]
       summary: List recovery and personal accounts
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Accounts without password hashes
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -295,6 +299,7 @@ paths:
                   accounts:
                     type: array
                     items: { $ref: "#/components/schemas/Account" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -468,9 +473,13 @@ paths:
       tags: [Settings]
       summary: Household timezone and quarantine enforcement
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Household settings
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -480,6 +489,7 @@ paths:
                 properties:
                   household:
                     $ref: "#/components/schemas/Household"
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -645,9 +655,13 @@ paths:
       tags: [Settings]
       summary: Masked UniFi connection
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Never returns the raw API key
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -656,6 +670,7 @@ paths:
                 required: [unifi]
                 properties:
                   unifi: { $ref: "#/components/schemas/UnifiSettings" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -870,9 +885,13 @@ paths:
           explode: true
           schema: { type: array, items: { type: string, enum: [status] } }
           description: "`status` adds each group's card `status`: what a client that does not draw the card from FamilyFi's own code (such as Home Assistant) shows and does. Ignored for a child's phone."
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: Groups
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -883,6 +902,7 @@ paths:
                   groups:
                     type: array
                     items: { $ref: "#/components/schemas/Group" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -933,9 +953,13 @@ paths:
           explode: true
           schema: { type: array, items: { type: string, enum: [status] } }
           description: "`status` adds each group's card `status`: what a client that does not draw the card from FamilyFi's own code (such as Home Assistant) shows and does. Ignored for a child's phone."
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: Group
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -944,6 +968,7 @@ paths:
                 required: [group]
                 properties:
                   group: { $ref: "#/components/schemas/Group" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -1271,9 +1296,13 @@ paths:
       tags: [Groups, Upstream]
       summary: Effective category-check resolver for a group
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Effective resolver and discovered networks
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -1282,6 +1311,7 @@ paths:
                 required: [resolver]
                 properties:
                   resolver: { $ref: "#/components/schemas/EffectiveResolver" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -1371,9 +1401,13 @@ paths:
           in: query
           required: false
           schema: { type: string }
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: DPI categories
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -1385,6 +1419,7 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/DpiCatalogItem" }
                   curated: { $ref: "#/components/schemas/CuratedCategoryMap" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -1402,9 +1437,13 @@ paths:
           in: query
           required: false
           schema: { type: string }
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: DPI applications
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -1415,6 +1454,7 @@ paths:
                   applications:
                     type: array
                     items: { $ref: "#/components/schemas/DpiCatalogItem" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -1440,9 +1480,13 @@ paths:
           in: query
           required: false
           schema: { type: string }
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: Rules
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -1453,6 +1497,7 @@ paths:
                   rules:
                     type: array
                     items: { $ref: "#/components/schemas/Rule" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -1516,9 +1561,13 @@ paths:
       tags: [Rules]
       summary: Get a rule
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Rule
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -1527,6 +1576,7 @@ paths:
                 required: [rule]
                 properties:
                   rule: { $ref: "#/components/schemas/Rule" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -2248,9 +2298,13 @@ paths:
           schema:
             type: string
             enum: [assigned, quarantined]
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: Devices
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -2261,6 +2315,7 @@ paths:
                   devices:
                     type: array
                     items: { $ref: "#/components/schemas/Device" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -2270,10 +2325,13 @@ paths:
       tags: [Devices]
       summary: Get a device
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters: [{ $ref: "#/components/parameters/Mac" }]
+      parameters: [{ $ref: "#/components/parameters/Mac" }, { $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Device
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -2282,6 +2340,7 @@ paths:
                 required: [device]
                 properties:
                   device: { $ref: "#/components/schemas/Device" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -2418,12 +2477,17 @@ paths:
       tags: [Sync]
       summary: Latest reconciliation
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Sync status
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SyncStatus" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -2486,9 +2550,13 @@ paths:
         here carries a change envelope. Removed seeded domains are included so the UI
         can show them struck through and offer to restore them.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Categories
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -2499,6 +2567,7 @@ paths:
                   categories:
                     type: array
                     items: { $ref: "#/components/schemas/UpstreamCategory" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -2682,9 +2751,13 @@ paths:
       tags: [Upstream]
       summary: Latest verdict per category
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Checks
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -2695,6 +2768,7 @@ paths:
                   checks:
                     type: array
                     items: { $ref: "#/components/schemas/UpstreamCheckRow" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -2734,9 +2808,13 @@ paths:
         hour, from what it already read plus the Wi-Fi networks. FamilyFi only reads; a finding never
         changes the gateway.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: The checkup
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -2745,6 +2823,7 @@ paths:
                 required: [checkup]
                 properties:
                   checkup: { $ref: "#/components/schemas/CheckupState" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403":
@@ -2890,10 +2969,15 @@ paths:
       tags: [Connection]
       summary: Current connection status
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Phone-independent FamilyFi and UniFi status
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content: { application/json: { schema: { $ref: "#/components/schemas/ConnectionStatus" } } }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/connection/endpoints:
@@ -3552,9 +3636,13 @@ paths:
         logs or change a setting — and hiding it left a mistyped endpoint invisible
         behind an unknown verdict.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Resolver settings
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -3563,6 +3651,7 @@ paths:
                 required: [resolver]
                 properties:
                   resolver: { $ref: "#/components/schemas/UpstreamResolver" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -3638,6 +3727,14 @@ components:
         or a phone's ?claim=true for its Watch) or POST /api/v1/auth/refresh. Renew it with its refresh token before
         or after it expires; revoking the device ends both.
   parameters:
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: |
+        The `ETag` of a body this client already holds. When the body is still the same the answer
+        is an empty 304, and the client keeps using what it holds. Compared weakly.
+      schema: { type: string }
     CsrfToken:
       name: X-CSRF-Token
       in: header
@@ -3659,7 +3756,24 @@ components:
       in: path
       required: true
       schema: { type: string }
+  headers:
+    ETag:
+      description: |
+        A weak tag hashed from this body. Send it back as `If-None-Match` to get a 304 while the
+        body is the same. It names the body, not the household: two callers with different views
+        never share one.
+      schema: { type: string }
+    CacheControl:
+      description: |
+        `private, no-cache`: keep the body but ask again before every reuse. The DPI catalogs, the
+        same for every caller, say `private, max-age=3600`.
+      schema: { type: string }
   responses:
+    NotModified:
+      description: The body named by `If-None-Match` is still current. No body.
+      headers:
+        ETag: { $ref: "#/components/headers/ETag" }
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
     Error:
       description: Error
       content:

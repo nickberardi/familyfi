@@ -1,8 +1,9 @@
+import { jsonWithETag } from "@/server/http";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { createUpstreamCategory, listUpstreamCategories, UpstreamCategoryCreateBody } from "@/server/upstream/categories";
 
 export async function GET(request: Request) {
-  return withSession(request, async () => Response.json({ categories: await listUpstreamCategories() }));
+  return withSession(request, async () => jsonWithETag(request, { categories: await listUpstreamCategories() }));
 }
 
 export async function POST(request: Request) {

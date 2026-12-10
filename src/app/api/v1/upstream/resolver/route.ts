@@ -1,8 +1,9 @@
+import { jsonWithETag } from "@/server/http";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { clearHouseholdResolver, getHouseholdResolver, HouseholdResolverBody, setHouseholdResolver } from "@/server/upstream/household-resolver";
 
 export async function GET(request: Request) {
-  return withSession(request, async () => Response.json({ resolver: await getHouseholdResolver() }));
+  return withSession(request, async () => jsonWithETag(request, { resolver: await getHouseholdResolver() }));
 }
 
 export async function PUT(request: Request) {
