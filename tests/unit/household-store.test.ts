@@ -993,6 +993,46 @@ describe("household store compatibility check", () => {
     expect(store.getState()).toMatchObject({ status: "incompatible", compatibility: { status: "update_app" }, groups: [] });
   });
 
+  it("checks again after a read that couldn't reach the server, which may have restarted on a new release", async () => {
+    let answer: Record<string, unknown> = current;
+    let down = false;
+    const routes = reads(() => childGroup());
+    const rules = routes["GET /api/v1/rules"]!;
+    const { store } = checking({
+      ...routes,
+      "GET /api/v1/rules": (body) => (down ? offline() : rules(body)),
+      "GET /api/v1/health?clientType=app": () => ({ json: answer }),
+    });
+    await store.reload();
+    down = true;
+    await store.refresh();
+    down = false;
+    answer = { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" };
+    await store.refresh();
+    expect(store.getState()).toMatchObject({ status: "incompatible", compatibility: { status: "update_app" } });
+  });
+
+  it("lets an older check not answer for a newer checkServer", async () => {
+    let release!: () => void;
+    let first = true;
+    const { store, server } = checking({
+      ...reads(() => childGroup()),
+      "GET /api/v1/health?clientType=app": () => {
+        if (!first) return { json: current };
+        first = false;
+        return new Promise<Reply>((resolve) => (release = () => resolve({ json: current })));
+      },
+    });
+    const loading = store.reload();
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    // The Connection page opens while the launch check is still under way.
+    store.checkServer();
+    release();
+    await loading;
+    await store.refresh();
+    expect(server.calls.filter((call) => call.path === "/api/v1/health?clientType=app")).toHaveLength(2);
+  });
+
   it("asks again beside the next read when a check could not be made", async () => {
     let healthy = false;
     const { store, server } = checking({
