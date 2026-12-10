@@ -23,7 +23,6 @@ export {
   lockDnsExemptionsOf,
   lockDnsOpenDns,
   mapClientsToZones,
-  planPolicies,
   plannedKey,
   plannedRuleKey,
   policyFingerprint,
@@ -33,7 +32,8 @@ export {
   UnifiNetworkBlocking,
   withPolicyOwnership,
 } from "./unifi/network-blocking";
-export { contentEntriesFromEntries, shadowDifference, type EntryTopology } from "./unifi/plan-entries";
+export { applyInternetPolicies, consoleDrift, deleteFromGateway, driftCleared } from "./unifi/internet-objects";
+export { contentEntriesFromEntries, type EntryTopology } from "./unifi/plan-entries";
 export { appPolicyRecords, countOperations, countRecords, operationRecords, recordedObjectIds, rulePolicyRecords } from "./unifi/records";
 export { gatewayDrift, goneOnGateway, readGatewayTier, refusedByGateway, syncErrorText } from "./unifi/health";
 

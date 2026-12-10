@@ -23,7 +23,7 @@ import type { ConnectionEntry, NetworkBlockingDeclaration, NetworkBlockingProvid
 import { planFirewallFromEntries, planQuarantineFromEntries, type EntryTopology } from "./plan-entries";
 
 export { policyFingerprint, toPolicyUpdate };
-export { planPolicies, plannedKey } from "@/server/unifi/plan";
+export { plannedKey } from "@/server/unifi/plan";
 export { plannedRuleKey } from "@/server/unifi/plan-rules";
 export { mapClientsToZones, selectExternalZone } from "@/server/unifi/mapping";
 export { lockDnsExemptionsOf, lockDnsOpenDns } from "@/server/unifi/lock-dns";
