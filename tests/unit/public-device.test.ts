@@ -36,7 +36,7 @@ describe("public device observation", () => {
     expect(publicDevice(row({ presenceOnline: false, presenceCheckedAt: old }), undefined, NOW).presence).toBe("stale_offline");
   });
 
-  it("reads an offline device as checked by the household's last sweep, which does not rewrite it", () => {
+  it("reads a device as checked by the household's last sweep, which rewrites it only when it comes online or goes offline", () => {
     const old = new Date(NOW.getTime() - 60 * 60_000);
     const swept = new Date(NOW.getTime() - 10_000);
     const offline = publicDevice(row({ presenceOnline: false, presenceCheckedAt: old }), undefined, NOW, swept);
@@ -46,8 +46,12 @@ describe("public device observation", () => {
     expect(publicDevice(row({ presenceOnline: false, presenceCheckedAt: swept }), undefined, NOW, old).presenceCheckedAt).toBe(swept.toISOString());
     const added = publicDevice(row({ presenceOnline: false, presenceCheckedAt: old, createdAt: NOW }), undefined, NOW, swept);
     expect(added.presence).toBe("stale_offline");
-    // The sweep skips only devices already offline: an online one read before a later pass keeps its own check.
-    expect(publicDevice(row({ presenceOnline: true, presenceCheckedAt: old }), undefined, NOW, swept).presence).toBe("stale_online");
+    // An online device is skipped the same way: a later pass checked it, so it stays online.
+    const online = publicDevice(row({ presenceOnline: true, presenceCheckedAt: old }), undefined, NOW, swept);
+    expect(online.presence).toBe("online");
+    expect(online.presenceCheckedAt).toBe(swept.toISOString());
+    // Once passes stop, it ages like any other check.
+    expect(publicDevice(row({ presenceOnline: true, presenceCheckedAt: old }), undefined, NOW, old).presence).toBe("stale_online");
     // Never checked stays unknown.
     expect(publicDevice(row(), undefined, NOW, swept).presence).toBe("unknown");
   });

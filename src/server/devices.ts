@@ -47,7 +47,8 @@ export function publicDevice(
   pairedApp: PairedAppLink | undefined = undefined,
 ) {
   const inScope = scope ? networkInScope(scope, device.networkId) : true;
-  const swept = sweptAt && device.presenceOnline === false && device.presenceCheckedAt && device.createdAt <= sweptAt && sweptAt > device.presenceCheckedAt;
+  // A pass writes a device only when it comes online or goes offline; every later pass checked it too.
+  const swept = sweptAt && device.presenceOnline !== null && device.presenceCheckedAt && device.createdAt <= sweptAt && sweptAt > device.presenceCheckedAt;
   const checkedAt = swept ? sweptAt : device.presenceCheckedAt;
   const stale = checkedAt && now.getTime() - checkedAt.getTime() > 90_000;
   const presence = device.presenceOnline === null || !checkedAt
@@ -122,7 +123,14 @@ export async function publicDevices(assignment: string | null = null) {
     orderBy: { mac: "asc" },
   });
   const apps = await pairedAppsByMac();
-  return devices.map((device) => publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac, apps.get(device.mac)));
+  return devices.map((device) => {
+    // The list leaves out the times, which move on every pass; the device's own read keeps them.
+    type Listed = Omit<ReturnType<typeof publicDevice>, "lastSeenAt" | "presenceCheckedAt"> & { lastSeenAt?: string | null; presenceCheckedAt?: string | null };
+    const listed: Listed = publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac, apps.get(device.mac));
+    delete listed.lastSeenAt;
+    delete listed.presenceCheckedAt;
+    return listed;
+  });
 }
 
 export async function getDevice(mac: string) {

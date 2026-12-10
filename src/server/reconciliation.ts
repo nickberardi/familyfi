@@ -43,7 +43,7 @@ let lockRenewMs = 8_000;
 // Only the latest run is ever read; a week of sync and policy-write history is kept for diagnosis.
 const SYNC_HISTORY_MS = 7 * 24 * 60 * 60 * 1000;
 /** How long an unassigned device may go unseen before a pass forgets it. */
-const UNASSIGNED_DEVICE_MS = 30 * 24 * 60 * 60 * 1000;
+const UNASSIGNED_DEVICE_MS = 24 * 60 * 60 * 1000;
 // A create whose answer was lost has had its policy listed by then if it made one; a gateway that
 // keeps answering 5xx would otherwise leave a pending row every pass for a week.
 const LOST_CREATE_GRACE_MS = 10 * 60 * 1000;
@@ -374,15 +374,18 @@ async function tick(owner: string): Promise<boolean> {
       );
       if (changed.length) await prisma().device.updateMany({ where: { mac }, data: Object.fromEntries(changed) });
     }
+    // Only devices coming online now: one already online stays as it was, and the household's
+    // presenceCheckedAt below says it was checked, so an idle pass writes no device.
     await prisma().device.updateMany({
-      where: { mac: { in: seenMacs } },
-      data: { lastSeenAt: now, presenceOnline: true, presenceCheckedAt: now },
+      where: { mac: { in: seenMacs }, OR: [{ presenceOnline: false }, { presenceOnline: null }] },
+      data: { presenceOnline: true, presenceCheckedAt: now },
     });
-    // Only devices going offline now: one already offline stays as it was, and the household's
-    // presenceCheckedAt below says it was checked.
+    // Only devices going offline now: one already offline stays as it was. It was last seen by the
+    // previous pass, the last one that found it online.
     await prisma().device.updateMany({
       where: { mac: { notIn: [...observedMacs] }, OR: [{ presenceOnline: true }, { presenceOnline: null }] },
       data: {
+        lastSeenAt: household.presenceCheckedAt ?? now,
         presenceOnline: false,
         presenceCheckedAt: now,
         connectedAt: null,
@@ -396,12 +399,14 @@ async function tick(owner: string): Promise<boolean> {
     // The computer FamilyFi runs on, found now that this pass has seen the network's devices.
     await findFamilyfiComputer();
     const familyfiComputer = await familyfiMac();
-    // An unassigned device unseen for a month is forgotten, so rotating private addresses do not grow
-    // the list forever; one that comes back is discovered again. A device in a group stays.
+    // An unassigned device unseen for a day is forgotten, so visitors and rotating private addresses
+    // leave the list and the quarantine policy; one that comes back is discovered again. A device in
+    // a group, or one named in FamilyFi, stays.
     const forgetBefore = new Date(now.getTime() - UNASSIGNED_DEVICE_MS);
     await prisma().device.deleteMany({
       where: {
         assignment: AssignmentState.quarantined,
+        name: null,
         mac: { notIn: [...observedMacs, ...(familyfiComputer ? [familyfiComputer] : [])] },
         OR: [{ lastSeenAt: { lt: forgetBefore } }, { lastSeenAt: null, createdAt: { lt: forgetBefore } }],
       },
