@@ -1,6 +1,6 @@
 /**
  * UniFi health (issue 618): what a sync pass learns about the gateway itself, as the gateway's own
- * provider words it: the content-filter tier it reads, the console changes it notices on a policy,
+ * provider words it: the console changes it notices on a policy,
  * and how a gateway failure reads to the household. Checkup's wording is unchanged (issue 618,
  * decision 8); this module only moves where sync reaches it from.
  */
@@ -22,13 +22,12 @@ import type { UpdateCheck } from "@/lib/types";
 import { prisma } from "@/server/db";
 import { normalizeMac } from "@/server/mac";
 import type { HealthFinding, HealthProvider } from "@/server/plugins/interface";
-import { readGatewayTier } from "@/server/unifi/content-filter-tier";
 import { gatewayDrift, type GatewayDriftChange } from "@/server/unifi/drift";
 import { UnifiHttpError } from "@/server/unifi/errors";
 import { appPolicyRecords, quarantineFilter, rulePolicyRecords } from "./records";
 import { syncErrorText } from "@/server/unifi/explain";
 
-export { gatewayDrift, readGatewayTier, syncErrorText };
+export { gatewayDrift, syncErrorText };
 
 /** The gateway answered that the object is not there. */
 export function goneOnGateway(error: unknown): boolean {

@@ -39,6 +39,8 @@ import { demoModeEnabled } from "./env";
 import { householdDeclarations, householdLimits } from "./plugins/limits";
 import { needsSteering, steeringFinding } from "./plugins/steering";
 import { ruleEnforceability } from "@/lib/rule-limits";
+import { UNIFI_CYBERSECURE_PLUGIN_ID } from "./filters/plugins/unifi/plugin";
+import { providerFor } from "./plugins/settings";
 
 /**
  * The network checkup (`src/lib/checkup.ts` holds the checks): it reads what sync already read, plus
@@ -108,6 +110,8 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
     // A drift note gone, dismissed or not: its subject is when it was seen, so it never comes back the same.
     await tx.checkupFinding.deleteMany({ where: { check: "gateway_drift", key: { notIn: run.findings.map((finding) => finding.key) } } });
     await tx.checkupFinding.updateMany({ where: { ...unseen, dismissedAt: { not: null }, goneAt: null }, data: { goneAt: now } });
+    // CyberSecure's finding is only about UniFi CyberSecure: with another filter chosen it goes, dismissed or not.
+    if (inputs.cyberSecureActive === undefined) await tx.checkupFinding.deleteMany({ where: { check: "cybersecure_inactive" } });
     await tx.household.update({
       where: { id: currentHouseholdId() },
       // The Wi-Fi names phones match to tell which house they are at; kept as they were when UniFi would not list them.
@@ -207,6 +211,7 @@ async function readInputs(household: Household, client: UnifiClient, siteId: str
     homePort: await readHomePort(),
     unenforceableRules: await readUnenforceableRules(household),
     ...(await readUnsteeredGroups(household)),
+    ...(await readCyberSecure(client, siteId)),
   };
 }
 
@@ -281,6 +286,16 @@ async function readUnsteeredGroups(household: Household): Promise<Pick<CheckupIn
   const finding = steeringFinding(setup, groups);
   const unsteered = new Set((finding?.details?.groupIds as string[] | undefined) ?? []);
   return { unsteeredGroups: groups.filter((group) => unsteered.has(group.id)).map(({ id, name }) => ({ id, name })) };
+}
+
+/**
+ * With UniFi CyberSecure chosen, whether the gateway's IPS signature says it has a subscription
+ * (`ETPRO`); null when the gateway wouldn't say. Nothing when another content filter is chosen.
+ */
+export async function readCyberSecure(client: UnifiClient, siteId: string): Promise<Pick<CheckupInputs, "cyberSecureActive">> {
+  if ((await providerFor("content_filtering")) !== UNIFI_CYBERSECURE_PLUGIN_ID) return {};
+  const signature = await client.getGatewaySignatureType(siteId).catch(() => null);
+  return { cyberSecureActive: signature === null ? null : signature === "ETPRO" };
 }
 
 /** The household's rules its setup can't enforce (issue 618, declared limits), with why. */

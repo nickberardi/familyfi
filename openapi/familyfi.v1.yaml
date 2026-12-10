@@ -5012,13 +5012,6 @@ components:
           items: { $ref: "#/components/schemas/UnifiNetwork" }
         connectionStatus: { type: string }
         connectionError: { type: [string, "null"] }
-        contentFilterTier:
-          type: [string, "null"]
-          enum: [unavailable, free, full, null]
-          description: >-
-            What the gateway's content filter can do: `unavailable` (none), `free` (basic filtering and ads only)
-            or `full` (every category, with CyberSecure). Read from the gateway by sync at most hourly, unless the
-            household overrides it; null until a sync has read it. Servers before it leave it out.
     GatewayHealth:
       type: object
       additionalProperties: false
@@ -6139,7 +6132,7 @@ components:
         text: { type: string, description: "The message in short English, for a client without copy for `key`." }
     CheckupCheck:
       type: string
-      x-extensible-enum: [leftover_policies, gateway_drift, rule_unenforceable, dns_not_steered, sonos_mixed, private_addresses, wifi_multicast, sonos_mdns, casting_mdns, dns_override, smart_home_wifi, unmanaged_networks, update_tag, update_available, familyfi_computer, me_phone_network, home_port]
+      x-extensible-enum: [leftover_policies, gateway_drift, rule_unenforceable, dns_not_steered, sonos_mixed, private_addresses, wifi_multicast, sonos_mdns, casting_mdns, dns_override, smart_home_wifi, unmanaged_networks, update_tag, update_available, familyfi_computer, me_phone_network, home_port, cybersecure_inactive]
       description: |
         One check. New checks are added over time without a breaking change: a client that does not
         know a value shows the finding's `message` and asks to update the app, and ignores the value
@@ -6186,6 +6179,10 @@ components:
         FamilyFi keeps the Compose file it started with, which may not publish the port.
         `details.homePort` names the address. Skipped while there is no home route, or when FamilyFi
         could not tell.
+        cybersecure_inactive: UniFi CyberSecure (`familyfi.unifi-cybersecure`) is the content
+        filtering provider, but the gateway reports no CyberSecure subscription, so its categories
+        beyond adult content and ads aren't filtered. Nothing falls back to UniFi on its own. Run
+        only while UniFi CyberSecure is chosen; skipped when FamilyFi couldn't tell.
     CheckupFinding:
       type: object
       additionalProperties: false

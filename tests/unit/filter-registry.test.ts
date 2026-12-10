@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { adapt, checkInterfaceVersion, SUPPORTED_INTERFACE_VERSIONS, unsupportedVersionText, UnsupportedInterfaceVersion } from "@/server/filters/adapters";
 import { createMockPluginFixture, MOCK_PLUGIN_ID } from "@/server/filters/plugins/mock/plugin";
-import { UNIFI_PLUGIN_ID } from "@/server/filters/plugins/unifi/plugin";
+import { UNIFI_CYBERSECURE_PLUGIN_ID, UNIFI_PLUGIN_ID } from "@/server/filters/plugins/unifi/plugin";
 import type { Capability } from "@/server/plugins/interface";
 import { activePlugin, openPlugin, pluginSecrets, pluginSettings, REVIEWED_PLUGINS, reviewedPlugins, secretColumns, splitValues, usesUnifi } from "@/server/filters/registry";
 import { createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
@@ -41,13 +41,15 @@ describe("content filter plugin registry", () => {
     expect(activePlugin({ ...none, filterPluginId: MOCK_PLUGIN_ID })).toEqual({ id: MOCK_PLUGIN_ID, version: "1.0.0", reviewed: true });
     expect(activePlugin({ ...none, filterPluginId: "example.other", filterPluginSource: "x" })).toEqual({ id: "example.other", version: "", reviewed: false });
     expect(usesUnifi({ ...none, filterPluginId: "example.other" })).toBe(false);
+    // UniFi CyberSecure runs inside the sync pass, as UniFi does.
+    expect(usesUnifi({ ...none, filterPluginId: UNIFI_CYBERSECURE_PLUGIN_ID })).toBe(true);
     expect(pluginSettings({ ...none, filterPluginSettings: ["not", "an", "object"] })).toEqual({});
   });
 
   it("offers the mock filter only alongside the mock gateway", () => {
-    expect(REVIEWED_PLUGINS.map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID, "familyfi.nextdns", MOCK_PLUGIN_ID]);
-    expect(reviewedPlugins({ FAMILYFI_MODE: "prod" }).map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID, "familyfi.nextdns"]);
-    expect(reviewedPlugins({ FAMILYFI_MODE: "dev" }).map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID, "familyfi.nextdns", MOCK_PLUGIN_ID]);
+    expect(REVIEWED_PLUGINS.map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID, UNIFI_CYBERSECURE_PLUGIN_ID, "familyfi.nextdns", MOCK_PLUGIN_ID]);
+    expect(reviewedPlugins({ FAMILYFI_MODE: "prod" }).map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID, UNIFI_CYBERSECURE_PLUGIN_ID, "familyfi.nextdns"]);
+    expect(reviewedPlugins({ FAMILYFI_MODE: "dev" }).map((plugin) => plugin.id)).toEqual([UNIFI_PLUGIN_ID, UNIFI_CYBERSECURE_PLUGIN_ID, "familyfi.nextdns", MOCK_PLUGIN_ID]);
   });
 
   it("lists each reviewed plugin's capabilities and an interface version FamilyFi runs", () => {

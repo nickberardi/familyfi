@@ -39,6 +39,7 @@ export const CHECKUP_CHECKS = [
   "familyfi_computer",
   "me_phone_network",
   "home_port",
+  "cybersecure_inactive",
 ] as const;
 export type CheckupCheck = (typeof CHECKUP_CHECKS)[number];
 export type CheckupKind = "problem" | "note";
@@ -61,6 +62,7 @@ export const CHECK_KIND: Record<CheckupCheck, CheckupKind> = {
   familyfi_computer: "note",
   me_phone_network: "problem",
   home_port: "problem",
+  cybersecure_inactive: "problem",
 };
 
 /** A device as the checks read it. `groupKind` is null while it is unassigned. */
@@ -213,6 +215,11 @@ export type CheckupInputs = {
    * (issue 618, section 5); absent when the household's content filter doesn't answer DNS.
    */
   unsteeredGroups?: CheckupRef[];
+  /**
+   * With UniFi CyberSecure chosen for content filtering, whether the gateway reports a CyberSecure
+   * subscription; null when FamilyFi couldn't tell, absent when another content filter is chosen.
+   */
+  cyberSecureActive?: boolean | null;
 };
 
 /** Why FamilyFi Me's phone isn't blocked on home Wi-Fi, for `me_phone_network`. */
@@ -565,6 +572,13 @@ export function runChecks(inputs: CheckupInputs): CheckupRun {
       "home_port",
       inputs.homePort.open ? [] : [{ key: "home_port", check: "home_port", details: { homePort: inputs.homePort.address }, subject: inputs.homePort.address }],
     );
+
+  // UniFi CyberSecure is chosen, but the gateway has no subscription: its categories aren't filtered.
+  // Nothing falls back to basic on its own. With another filter chosen there is nothing to check, so
+  // it is neither passed nor found (the server drops a finding left from before the switch).
+  if (inputs.cyberSecureActive === null || inputs.cyberSecureActive === undefined) skipped.push("cybersecure_inactive");
+  else
+    add("cybersecure_inactive", inputs.cyberSecureActive ? [] : [{ key: "cybersecure_inactive", check: "cybersecure_inactive", details: {}, subject: "" }]);
 
   return { findings, passed, skipped };
 }
@@ -998,6 +1012,15 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
         ...show("Choose it on Devices", phone ? `/devices?me=${encodeURIComponent(phone.id)}` : "/devices"),
       };
     }
+    case "cybersecure_inactive":
+      return {
+        icon: "warning",
+        title: "CyberSecure isn’t active on your gateway",
+        seen: "You chose UniFi CyberSecure for content filtering, but your gateway has no CyberSecure subscription.",
+        why: "Without it, your gateway filters only adult content and ads. Rules that pick other categories don’t block them.",
+        fix: ["Turn on CyberSecure for your gateway in UniFi.", "Or choose UniFi under Content filtering in Settings › Gateway, so FamilyFi offers only the categories your gateway filters."],
+        show: { label: "Open Settings", href: "/settings?tab=gateway" },
+      };
     case "home_port": {
       const address = finding.details.homePort;
       const port = address?.slice(address.lastIndexOf(":") + 1) || "7003";
@@ -1209,7 +1232,6 @@ export const CHECKUP_COPY = {
     title: "Things to look at",
     checkNow: "Check now",
     checking: "Checking…",
-    contentFilter: "Content filter:",
     never: "Not checked yet",
     unknown: "Update the FamilyFi app to see more and act on this.",
     problems: (count: number) => plural(count, "problem", "problems"),
@@ -1278,5 +1300,6 @@ export const CHECKUP_COPY = {
     familyfi_computer: "Rules on whole networks leave FamilyFi’s computer alone",
     me_phone_network: "Rules reach every device FamilyFi Me is on at home",
     home_port: "Devices can reach FamilyFi through In-home access",
+    cybersecure_inactive: "CyberSecure is active on your gateway",
   } satisfies Record<CheckupCheck, string>,
 } as const;

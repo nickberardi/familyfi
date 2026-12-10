@@ -11,7 +11,7 @@ import { currentHouseholdId } from "../household-context";
 import type { LimitCapability, LimitRefusal, LimitSubject, SetupLimit } from "@/lib/rule-limits";
 import { declarationOf } from "../filters/adapters";
 import { MOCK_CAPABILITIES, MOCK_PLUGIN_ID } from "../filters/plugins/mock/plugin";
-import { UNIFI_CAPABILITIES, UNIFI_PLUGIN_ID } from "../filters/plugins/unifi/plugin";
+import { UNIFI_CAPABILITIES, unifiOfferOf } from "../filters/plugins/unifi/plugin";
 import { NEXTDNS_DECLARATION, NEXTDNS_PLUGIN_ID } from "../filters/plugins/nextdns/plugin";
 import { activeMockProfile, profileSetup } from "../filters/plugins/mock/profiles";
 import { activePlugin, mockProvidersEnabled } from "../filters/registry";
@@ -47,7 +47,7 @@ export function householdDeclarations(household: Parameters<typeof activePlugin>
   const content =
     !active.reviewed
       ? undefined
-      : active.id === UNIFI_PLUGIN_ID
+      : unifiOfferOf(active.id)
         ? declarationOf({ ...UNIFI_CAPABILITIES, hosts: [] })
         : active.id === MOCK_PLUGIN_ID
           ? declarationOf(MOCK_CAPABILITIES)

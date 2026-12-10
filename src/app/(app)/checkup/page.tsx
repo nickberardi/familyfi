@@ -150,7 +150,6 @@ export default function CheckupPage() {
           checkup={checkup}
           checking={checking}
           disabled={puttingBack}
-          contentFilterTier={unifi?.contentFilterTier ?? null}
           onCheckNow={() => void checkNow()}
           onDismiss={(finding: CheckupFinding, dismissed: boolean) => void write(() => setCheckupDismissed(request, finding.id, dismissed))}
           onRemovePolicies={askToRemove}

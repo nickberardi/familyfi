@@ -15,8 +15,7 @@ import { forgetDpiCatalogs } from "./unifi/dpi-catalog";
 import { settleLostCreates } from "./plugins/lost-creates";
 import { countOperations, operationRecords, recordedObjectIds } from "./plugins/unifi/records";
 import { recentSiteNetworks, rememberSiteNetworks } from "./unifi/network-cache";
-import { PolicyOperationIntent, Prisma, type ContentFilterTier, type Household } from "@prisma/client";
-import { contentFilterTier } from "./unifi/content-filter-tier";
+import { PolicyOperationIntent, Prisma, type Household } from "@prisma/client";
 import { withReconcileLock } from "./reconciliation";
 import { currentHouseholdId } from "./household-context";
 import { writeUnifiConnection } from "./plugins/settings";
@@ -286,7 +285,6 @@ export function publicUnifiSettings(
     connectionError: string | null;
   },
   networks: PublicUnifiNetwork[] = [],
-  contentFilterTier: ContentFilterTier | null = null,
 ) {
   return {
     configured: Boolean(household.unifiKeyLastFour),
@@ -302,7 +300,6 @@ export function publicUnifiSettings(
     networks,
     connectionStatus: household.connectionStatus,
     connectionError: household.connectionError,
-    contentFilterTier,
   };
 }
 
@@ -355,8 +352,7 @@ async function settingsWithNetworks(always: boolean) {
       networks = [];
     }
   }
-  const tier = household.unifiKeyLastFour ? await contentFilterTier(connectionIdentity(household)) : null;
-  return publicUnifiSettings(household, networks, tier);
+  return publicUnifiSettings(household, networks);
 }
 
 function unifiInvalid(error: unknown) {

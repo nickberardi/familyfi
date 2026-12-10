@@ -1,7 +1,7 @@
 import { minutesText } from "./alert-copy";
 import { namesList } from "./checkup";
 import type { HouseArea } from "./house-area";
-import type { Account, ContentFilterTier, Group, UnifiSettings } from "./types";
+import type { Account, Group, UnifiSettings } from "./types";
 import { consoleHostFromBaseUrl } from "./unifi-host";
 
 export function managedNetworksLabel(unifi: UnifiSettings): string {
@@ -33,16 +33,7 @@ export function gatewayFacts(unifi: UnifiSettings | null): { k: string; v: strin
     { k: "Networks", v: managedNetworksLabel(unifi) },
     { k: "TLS", v: unifi.tlsInsecure ? "Allow self-signed" : "Verify certificates" },
     { k: "Status", v: connectionStatusLabel(unifi.connectionStatus) },
-    // Once a sync has read it.
-    ...(unifi.contentFilterTier ? [{ k: "Content filter", v: contentFilterTierLabel(unifi.contentFilterTier) }] : []),
   ];
-}
-
-/** What the gateway's content filter can do, in a household's words. */
-export function contentFilterTierLabel(tier: ContentFilterTier): string {
-  if (tier === "full") return "Every category (UniFi CyberSecure)";
-  if (tier === "free") return "Basic categories and ad blocking";
-  return "Not available on this gateway";
 }
 
 export function connectionStatusLabel(status: string): string {

@@ -6,13 +6,14 @@
  */
 
 import type { FilterCatalogItem } from "@/lib/filter-rules";
-import { contentFilteringSettings } from "../plugins/settings";
 import { prisma } from "../db";
 import { currentHouseholdId } from "../household-context";
 import { gatewayHosts, syncClient } from "../reconciliation";
 import { connectionIdentity } from "../unifi/connection";
 import type { RuleFilterPlugin } from "./plugin";
-import { databaseOwnership, UnifiFilterPlugin } from "./plugins/unifi/plugin";
+import { activePlugin } from "./registry";
+import { contentFilteringSettings } from "../plugins/settings";
+import { databaseOwnership, UNIFI_BASIC_OFFER, UnifiFilterPlugin, unifiOfferOf } from "./plugins/unifi/plugin";
 
 export async function filterCatalog(): Promise<{ catalog: FilterCatalogItem[] | null; filterSchedules: boolean }> {
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
@@ -23,7 +24,7 @@ export async function filterCatalog(): Promise<{ catalog: FilterCatalogItem[] | 
     timezone: household.timezone,
     ownership: databaseOwnership({ connectionIdentity: connectionIdentity(household), siteId: household.unifiSiteId }),
     hosts: gatewayHosts(household),
-    tier: (await contentFilteringSettings(household.id)).contentFilterTier,
+    offer: unifiOfferOf(activePlugin(await contentFilteringSettings(household.id)).id) ?? UNIFI_BASIC_OFFER,
   });
   return offerOf(plugin);
 }

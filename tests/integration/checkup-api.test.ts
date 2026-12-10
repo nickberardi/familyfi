@@ -143,6 +143,29 @@ describe("network checkup", () => {
     expect((await checkup()).passed).toContain("dns_not_steered");
   });
 
+  it("says CyberSecure isn't active while UniFi CyberSecure is chosen on a gateway without it, and drops it on switching back (issue 620)", async () => {
+    const choose = (providerId: string) =>
+      prisma().providerSetting.update({ where: { householdId_capability: { householdId: "default", capability: "content_filtering" } }, data: { providerId } });
+    client.state.signatureType = "ET";
+    await choose("familyfi.unifi-cybersecure");
+    await checkNow();
+    expect((await checkup()).findings.find((item) => item.check === "cybersecure_inactive")).toMatchObject({
+      kind: "problem",
+      message: { key: "checkup.cybersecure_inactive", text: "CyberSecure isn’t active on your gateway" },
+    });
+    // With the subscription the check passes; with UniFi chosen there is nothing to check, so the finding goes.
+    client.state.signatureType = "ETPRO";
+    await checkNow();
+    expect((await checkup()).passed).toContain("cybersecure_inactive");
+    client.state.signatureType = "ET";
+    await checkNow();
+    await choose("familyfi.unifi");
+    await checkNow();
+    const state = await checkup();
+    expect(state.findings.some((item) => item.check === "cybersecure_inactive")).toBe(false);
+    expect(state.passed).not.toContain("cybersecure_inactive");
+  });
+
   it("runs after a sync, from what it read and the Wi-Fi networks, and writes nothing to the gateway", async () => {
     expect((await checkup()).ranAt).toBeNull();
     await runReconcileOnce();

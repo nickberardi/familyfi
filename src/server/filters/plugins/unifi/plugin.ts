@@ -13,7 +13,7 @@
  * `deregister` also removes an object a create made whose answer was lost and never adopted.
  */
 
-import { Prisma, PolicyObjectKind, PolicyOperationIntent, type ContentFilterTier } from "@prisma/client";
+import { Prisma, PolicyObjectKind, PolicyOperationIntent } from "@prisma/client";
 import { AssignmentState } from "@prisma/client";
 import { ruleParts, SAFE_SEARCH_PICK, WORKAROUNDS_PICK, YOUTUBE_RESTRICTED_PICK } from "@/lib/filter-rules";
 import { CURATED_CATEGORY_SLOTS } from "@/lib/rules";
@@ -47,6 +47,7 @@ import type {
 } from "../../plugin";
 
 export const UNIFI_PLUGIN_ID = "familyfi.unifi";
+export const UNIFI_CYBERSECURE_PLUGIN_ID = "familyfi.unifi-cybersecure";
 export const FIREWALL_KIND = "unifi.firewall_policy";
 export const CONTENT_KIND = "unifi.content_policy";
 
@@ -72,7 +73,24 @@ const SAFE_SEARCH_ENGINES: Record<string, ContentPolicyWrite["safe_search"]> = {
 };
 
 /** The content categories a gateway without CyberSecure offers: basic filtering and ads. */
-const FREE_CATEGORIES = new Set(["FAMILY", "ADVERTISEMENT"]);
+export const UNIFI_BASIC_CATEGORIES: ReadonlySet<string> = new Set(["FAMILY", "ADVERTISEMENT"]);
+
+/**
+ * Which of the gateway's content categories a UniFi content filter offers (issue 620): the two
+ * first-party plugins share the one UniFi connection and differ only in this, held by composition.
+ */
+export type UnifiOffer = { id: string; offers(category: string): boolean };
+
+/** UniFi: the categories every gateway has, without a subscription. */
+export const UNIFI_BASIC_OFFER: UnifiOffer = { id: UNIFI_PLUGIN_ID, offers: (category) => UNIFI_BASIC_CATEGORIES.has(category) };
+
+/** UniFi CyberSecure: basic plus every category CyberSecure adds, which is every one the gateway lists. */
+export const UNIFI_CYBERSECURE_OFFER: UnifiOffer = { id: UNIFI_CYBERSECURE_PLUGIN_ID, offers: () => true };
+
+/** The offer of a UniFi content filtering provider, by its id; null for any other provider. */
+export function unifiOfferOf(providerId: string | null | undefined): UnifiOffer | null {
+  return [UNIFI_BASIC_OFFER, UNIFI_CYBERSECURE_OFFER].find((offer) => offer.id === providerId) ?? null;
+}
 
 /**
  * The nine groups the UniFi console puts its content categories in, with the area FamilyFi shows
@@ -111,13 +129,6 @@ export function categoryName(key: string): string {
 
 function categoryArea(key: string): CatalogItem["area"] {
   return UNIFI_CATEGORY_GROUPS.find((group) => group.keys.includes(key))?.area ?? "more";
-}
-
-/** The tier the gateway's IPS signature means: every category with CyberSecure (`ETPRO`), basic filtering and ads without. */
-export function tierOfSignature(signature: string | null): ContentFilterTier {
-  if (signature === "ETPRO") return "full";
-  if (signature === "ET") return "free";
-  return "unavailable";
 }
 
 const DAYS: ContentFilterDay[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -364,8 +375,8 @@ export type UnifiPluginOptions = {
   hosts: readonly string[];
   /** This pass's zones, devices and networks, for entries that carry a rule (`UnifiRuleEntry`). */
   topology?: UnifiTopology;
-  /** The household's override of the tier the gateway reports (`Household.contentFilterTier`). */
-  tier?: ContentFilterTier | null;
+  /** Which content categories it offers: UniFi's basic ones (the default) or CyberSecure's. */
+  offer?: UnifiOffer;
   /** The console's content filtering page, for `manage("home")`. */
   manageUrl?: string;
 };
@@ -373,16 +384,19 @@ export type UnifiPluginOptions = {
 const isRuleEntry = (entry: FilterEntry): entry is UnifiRuleEntry => "firewall" in entry && Boolean((entry as UnifiRuleEntry).firewall);
 
 export class UnifiFilterPlugin implements RuleFilterPlugin {
-  readonly id = UNIFI_PLUGIN_ID;
+  readonly id: string;
   readonly interfaceVersion = 1 as const;
   readonly capabilities: Capabilities;
   readonly settings = { fields: [] };
-  /** Content categories the gateway offers on its tier, as `catalog()` last read them; null until read. */
+  readonly offer: UnifiOffer;
+  /** Content categories this plugin offers on the gateway, as `catalog()` last read them; null until read. */
   private offered: Set<string> | null = null;
   private view: ReturnType<UnifiFilterPlugin["dnsView"]> | null = null;
 
   constructor(readonly options: UnifiPluginOptions) {
     this.capabilities = { ...UNIFI_CAPABILITIES, hosts: [...options.hosts] };
+    this.offer = options.offer ?? UNIFI_BASIC_OFFER;
+    this.id = this.offer.id;
   }
 
   /**
@@ -455,7 +469,7 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
     const engines: ContentPolicyWrite["safe_search"] = [];
     for (const pick of entry.what.picks) {
       if (SAFE_SEARCH_ENGINES[pick]) engines.push(...SAFE_SEARCH_ENGINES[pick]);
-      else if (this.offered?.has(pick) ?? FREE_CATEGORIES.has(pick)) categories.push(pick);
+      else if (this.offered?.has(pick) ?? this.offer.offers(pick)) categories.push(pick);
       else if (/^(app|dpi|slot):/.test(pick)) refuse("unsupported", "Apps and app categories are blocked by the rule's firewall policies, not its content filter.", pick);
       else refuse("unknown_pick", `The gateway doesn't offer ${pick}.`, pick);
     }
@@ -492,21 +506,13 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
     };
   }
 
-  /** The tier: the household's override, else what the gateway's IPS signature says. */
-  async tier(): Promise<ContentFilterTier> {
-    return this.options.tier ?? tierOfSignature(await this.options.client.getGatewaySignatureType(this.options.siteId));
-  }
-
   async status(): Promise<ServiceStatus> {
     try {
       await this.options.client.listContentPolicies(this.options.siteId);
     } catch (error) {
       return statusOf(error);
     }
-    const tier = await this.tier();
-    if (tier === "full") return { kind: "ok" };
-    const text = tier === "free" ? "Only basic filtering and ad blocking: the other categories need CyberSecure." : "This gateway has no content filter: FamilyFi blocks with firewall policies only.";
-    return { kind: "ok", limits: [{ kind: "tier", text }] };
+    return { kind: "ok" };
   }
 
   /**
@@ -549,21 +555,20 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
   }
 
   /**
-   * The content categories the tier allows (every one only with CyberSecure), websites and their
+   * The gateway's content categories this plugin offers (`UnifiOffer`), websites and their
    * `requires`, the gateway's app categories and apps, and FamilyFi's curated slots.
    */
   async catalog(): Promise<CatalogItem[]> {
     const { client, siteId } = this.options;
-    const [keys, tier, categories, applications] = await Promise.all([
+    const [keys, categories, applications] = await Promise.all([
       client.listContentCategories(siteId),
-      this.tier(),
       client.listDpiCategories().catch(() => []),
       client.listDpiApplications().catch(() => []),
     ]);
-    const allowed = keys.filter((key) => tier === "full" || (tier === "free" && FREE_CATEGORIES.has(key)));
+    const allowed = keys.filter((key) => this.offer.offers(key));
     this.offered = new Set(allowed);
     const items: CatalogItem[] = allowed.map((key) => ({ key, area: categoryArea(key), name: categoryName(key), ...(SENSITIVE.has(key) ? { sensitive: true } : {}) }));
-    if (allowed.some((key) => FREE_CATEGORIES.has(key))) {
+    if (allowed.some((key) => UNIFI_BASIC_CATEGORIES.has(key))) {
       items.push(
         { key: SAFE_SEARCH_PICK, area: "parental", name: "Safe Search", requires: SAFE_SEARCH_REQUIRE },
         { key: YOUTUBE_RESTRICTED_PICK, area: "parental", name: "YouTube Restricted Mode", requires: SAFE_SEARCH_REQUIRE },
@@ -571,7 +576,7 @@ export class UnifiFilterPlugin implements RuleFilterPlugin {
         { key: "sites.allow", area: "websites", name: "Always allow", requires: SITES_REQUIRE },
       );
     }
-    // FamilyFi's own firewall policies block the ways around the gateway's DNS, on every tier.
+    // FamilyFi's own firewall policies block the ways around the gateway's DNS, with either offer.
     items.push({ key: WORKAROUNDS_PICK, area: "parental", name: "Block workarounds" });
     items.push(
       ...CURATED_CATEGORY_SLOTS.map((slot) => ({ key: `slot:${slot.slot}`, area: "more" as const, name: slot.label })),

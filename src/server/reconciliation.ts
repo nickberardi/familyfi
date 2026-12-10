@@ -27,7 +27,6 @@ import {
   plannedRuleKey,
   policyFingerprint,
   policyNamesMac,
-  readGatewayTier,
   recordedObjectIds,
   refusedByGateway,
   rulePolicyRecords,
@@ -57,14 +56,14 @@ import { recordSteering, steerDns } from "./plugins/steering";
 import type { NetworkBlockingProvider, Target } from "./plugins/interface";
 import type { HostedPlugin } from "./filters/adapters";
 import { applyPluginEntries, databaseStore } from "./filters/apply";
-import { openPlugin, usesUnifi } from "./filters/registry";
+import { activePlugin, openPlugin, usesUnifi } from "./filters/registry";
 import { isWriteFailure, storedCoverage } from "./policy-coverage";
 import { quarantineOn, ruleStateInput } from "./entries/state";
 import { queueWrites, BATCH_MS } from "./filters/queue";
 import type { Capabilities } from "./filters/plugin";
 import { edgeSchedule, normalised, serviceReason, translateEntries } from "./filters/translate";
 import { ruleParts, WORKAROUNDS_PICK } from "@/lib/filter-rules";
-import { databaseOwnership, memoryOwnership, UnifiFilterPlugin, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
+import { databaseOwnership, memoryOwnership, UNIFI_BASIC_OFFER, UnifiFilterPlugin, unifiOfferOf, type UnifiPlannedPolicy } from "./filters/plugins/unifi/plugin";
 import { lockDnsHandedOver, withProtectionsGroups, workaroundsCoverage } from "./protections";
 import { unrefTimer } from "./unref-timer";
 import { currentHouseholdId } from "./household-context";
@@ -327,8 +326,6 @@ async function tick(owner: string): Promise<boolean> {
     ]);
     // Settings reads both from here rather than asking the console on every page refresh.
     discovery.remember(networks);
-    // Best effort, at most hourly: Settings and Checkup show the gateway's content-filter tier.
-    await readGatewayTier(identity, client, siteId);
     await recordQuarantineObservation(gatewayPolicies);
     // What the gateway holds right now, kept current as this pass creates and deletes, so a
     // policy someone removed on the console is noticed even when nothing else changed.
@@ -591,7 +588,7 @@ async function tick(owner: string): Promise<boolean> {
       timezone: household.timezone,
       ownership: databaseOwnership({ connectionIdentity: identity, siteId }),
       hosts: gatewayHosts(household),
-      tier: (await contentFilteringSettings(household.id)).contentFilterTier,
+      offer: await unifiOffer(household.id),
       topology: {
         destinationZoneId: external.id,
         zoneNames: Object.fromEntries(zones.map((zone) => [zone.id, zone.name])),
@@ -1313,10 +1310,15 @@ async function contentOnRecord(identity: string, siteId: string): Promise<boolea
   return rows.length + operations > 0;
 }
 
+/** The UniFi plugin's offer: CyberSecure's categories when the household chose it, else the basic ones. */
+async function unifiOffer(householdId: string) {
+  return unifiOfferOf(activePlugin(await contentFilteringSettings(householdId)).id) ?? UNIFI_BASIC_OFFER;
+}
+
 /** A plugin that only reports the service's status after a failed pass; null when no client can be made. */
 async function outagePlugin(household: Household, siteId: string): Promise<UnifiFilterPlugin | null> {
   try {
-    return new UnifiFilterPlugin({ client: await syncClient(household), siteId, timezone: household.timezone, ownership: memoryOwnership(), hosts: gatewayHosts(household), tier: (await contentFilteringSettings(household.id)).contentFilterTier });
+    return new UnifiFilterPlugin({ client: await syncClient(household), siteId, timezone: household.timezone, ownership: memoryOwnership(), hosts: gatewayHosts(household), offer: await unifiOffer(household.id) });
   } catch {
     return null;
   }

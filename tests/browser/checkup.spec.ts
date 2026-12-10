@@ -48,19 +48,6 @@ test("Checkup shows recommended protection, and the mock household's problems ap
   await expect(badge).toHaveText(before ?? "");
 });
 
-test("Checkup and Settings say what the gateway's content filter can do", { tag: "@desktop" }, async ({ page }) => {
-  await signIn(page);
-  await page.route("**/api/v1/settings/unifi", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { unifi: Record<string, unknown> };
-    await route.fulfill({ response, json: { unifi: { ...body.unifi, contentFilterTier: "free" } } });
-  });
-  await page.goto("/checkup");
-  await expect(page.getByTestId("checkup-content-filter")).toHaveText("Content filter: Basic categories and ad blocking");
-  await page.goto("/settings?tab=gateway");
-  await expect(page.getByText("Basic categories and ad blocking")).toBeVisible();
-});
-
 test("the Block countries page edits its draft without saving until asked", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   await page.goto("/rules/countries");

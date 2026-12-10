@@ -93,6 +93,8 @@ export type MockPluginOptions = {
   unsupported?: readonly Unsupported[];
   /** The setup profile whose content filtering limits it declares: the process's active one, or `unifi-like`. */
   profile?: MockProfile;
+  /** Whether its plan limits it, which `status` reports; it does unless told otherwise. */
+  planLimited?: boolean;
 };
 
 export class MockContentFilterPlugin implements RuleFilterPlugin {
@@ -185,8 +187,7 @@ export class MockContentFilterPlugin implements RuleFilterPlugin {
     } catch (error) {
       return statusOf(error);
     }
-    const signature = await this.api.getGatewaySignatureType(this.options.siteId);
-    return signature === "ETPRO" ? { kind: "ok" } : { kind: "ok", limits: [{ kind: "tier", text: "Only basic filtering and ad blocking: enhanced categories need CyberSecure." }] };
+    return this.options.planLimited === false ? { kind: "ok" } : { kind: "ok", limits: [{ kind: "tier", text: "The mock's plan holds only some categories." }] };
   }
 
   async observe(group: GroupRef): Promise<"observed" | "not_observed" | "unknown"> {
@@ -273,12 +274,12 @@ export type MockGatewayPluginDeps = { gateway: MockUnifiClient; api: UnifiClient
 
 /**
  * The mock plugin on a fresh mock gateway, with its targets and the levers the suite pulls. With
- * `plugin`, another plugin runs over the same gateway and levers; `signatureType` sets the
- * gateway's tier (without CyberSecure, `ET`, by default).
+ * `plugin`, another plugin runs over the same gateway and levers, and `planLimited` says whether
+ * that plugin reports a plan limit (the mock plugin always does).
  */
 export function createMockPluginFixture(
   start = new Date("2027-01-12T17:00:00Z"),
-  options: { unsupported?: readonly Unsupported[]; plugin?: (deps: MockGatewayPluginDeps) => RuleFilterPlugin; signatureType?: string; profile?: MockProfile } = {},
+  options: { unsupported?: readonly Unsupported[]; plugin?: (deps: MockGatewayPluginDeps) => RuleFilterPlugin; planLimited?: boolean; profile?: MockProfile } = {},
 ): PluginFixture {
   let now = start;
   const [kidsA, kidsB, teen, onNetwork, unknown] = [device(1), device(2), device(3), device(4), device(5)];
@@ -307,7 +308,6 @@ export function createMockPluginFixture(
       networks: [network(HOME_NETWORK_ID, "Home", "192.0.2.1"), network(NETWORK_ID, "Things", "198.51.100.1")],
       networkClientIds: new Map([[NETWORK_ID, new Set([`client-${onNetwork.id}`])]]),
       contentCategories: createFixtureUnifiState().contentCategories,
-      signatureType: options.signatureType ?? "ET",
       contentDomainCategories: { ...DEV_MOCK_CONTENT_DOMAINS },
       clock: () => now,
     }),
@@ -354,7 +354,7 @@ export function createMockPluginFixture(
     },
     sites: { deny: "blocked.example", open: "notblocked.example" },
     limits: { sitesPerList: MOCK_PLUGIN_MAX_SITES },
-    planLimited: (options.signatureType ?? "ET") !== "ETPRO",
+    planLimited: options.plugin ? Boolean(options.planLimited) : true,
     probe: { reachable: async (who, target, at) => !gateway.resolve(who.mac, target, at).blocked },
     clock: { now: () => now, set: (at) => void (now = at) },
     writes: () => gateway.calls.filter((call) => call.method !== "GET").length,

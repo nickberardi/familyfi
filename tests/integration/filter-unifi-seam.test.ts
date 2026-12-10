@@ -11,7 +11,6 @@ import { prisma } from "@/server/db";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { databaseOwnership, UnifiFilterPlugin } from "@/server/filters/plugins/unifi/plugin";
 import { connectionIdentity } from "@/server/unifi/connection";
-import { forgetGatewayTier } from "@/server/unifi/content-filter-tier";
 import { getUnifiSettings } from "@/server/unifi-settings";
 import { internetBlockPolicy } from "@/server/unifi/payloads";
 import type { ContentPolicyWrite } from "@/server/unifi/types";
@@ -57,7 +56,6 @@ describe("sync through the UniFi plugin", () => {
   beforeEach(async () => {
     await resetDatabase();
     await configureConnectedHousehold();
-    forgetGatewayTier();
     perMinute.value = null;
   });
 
@@ -290,17 +288,5 @@ describe("sync through the UniFi plugin", () => {
     expect((await client.listContentPolicies(SITE_ID)).map((policy) => policy._id)).toEqual([parent._id]);
     expect(lost._id).not.toBe(parent._id);
     expect(await prisma().policyOperation.count({ where: { objectKind: "content", status: { in: ["pending", "applied"] } } })).toBe(1);
-  });
-
-  it("shows the gateway's tier in Settings once a sync has read it, and the household's override over it", async () => {
-    const client = fixtureUnifiClient();
-    setReconcileClientForTests(client);
-    await prisma().household.update({ where: { id: "default" }, data: { unifiKeyLastFour: "abcd" } });
-    vi.spyOn(client, "listNetworks").mockResolvedValue([]);
-    expect((await getUnifiSettings()).contentFilterTier).toBeNull();
-    await runReconcileOnce();
-    expect((await getUnifiSettings()).contentFilterTier).toBe("free");
-    await prisma().household.update({ where: { id: "default" }, data: { contentFilterTier: "full" } });
-    expect((await getUnifiSettings()).contentFilterTier).toBe("full");
   });
 });

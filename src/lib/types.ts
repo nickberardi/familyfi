@@ -146,11 +146,7 @@ export type UnifiSettings = {
   networks: UnifiNetwork[];
   connectionStatus: string;
   connectionError: string | null;
-  /** The gateway's content filter: none, basic filtering and ads, or every category (CyberSecure). Null until a sync has read it; absent from older servers. */
-  contentFilterTier?: ContentFilterTier | null;
 };
-
-export type ContentFilterTier = "unavailable" | "free" | "full";
 
 /** One UniFi device's latest load, as the console reports it; null for what it did not report. */
 export type GatewayDeviceHealth = {

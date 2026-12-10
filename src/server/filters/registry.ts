@@ -17,7 +17,7 @@ import { MockUnifiClient } from "../unifi/mock";
 import { adapt, type HostedPlugin } from "./adapters";
 import index from "./plugins/index.json";
 import { MOCK_PLUGIN_ID, MockContentFilterPlugin } from "./plugins/mock/plugin";
-import { UNIFI_PLUGIN_ID } from "./plugins/unifi/plugin";
+import { UNIFI_PLUGIN_ID, unifiOfferOf } from "./plugins/unifi/plugin";
 import { NEXTDNS_PLUGIN_ID, NextDnsContentFilterPlugin } from "./plugins/nextdns/plugin";
 import { fetchNextDnsApi, type NextDnsApi } from "./plugins/nextdns/api";
 import { NextDnsSimulator } from "./plugins/nextdns/simulator";
@@ -70,9 +70,9 @@ export function activePlugin(household: PluginColumns): ActivePlugin {
   return { id, version: household.filterPluginVersion ?? reviewed?.version ?? "", reviewed: Boolean(reviewed) && !household.filterPluginSource };
 }
 
-/** Whether the household filters through UniFi, as every household did before plugins. */
+/** Whether the household filters through UniFi or UniFi CyberSecure, which run inside the sync pass. */
 export function usesUnifi(household: PluginColumns): boolean {
-  return activePlugin(household).id === UNIFI_PLUGIN_ID;
+  return !household.filterPluginSource && unifiOfferOf(activePlugin(household).id) !== null;
 }
 
 export type PluginValues = Record<string, string | boolean>;
@@ -130,11 +130,11 @@ export type OpenDeps = { client: UnifiClient; siteId: string; timezone: string; 
 /**
  * Starts the household's plugin when it isn't UniFi, through the adapter for its interface version:
  * the mock filter as version 2, a third-party plugin as whichever version it was built for.
- * UniFi (null here) runs as it always has, inside the sync pass.
+ * UniFi and UniFi CyberSecure (null here) run as they always have, inside the sync pass.
  */
 export async function openPlugin(household: PluginColumns, deps: OpenDeps): Promise<HostedPlugin | null> {
   const active = activePlugin(household);
-  if (active.id === UNIFI_PLUGIN_ID) return null;
+  if (usesUnifi(household)) return null;
   if (household.filterPluginSource) {
     return startSandboxedPlugin({ source: household.filterPluginSource, settings: pluginSettings(household), secrets: pluginSecrets(household) });
   }

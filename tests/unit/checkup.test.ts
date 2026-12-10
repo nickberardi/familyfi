@@ -76,6 +76,7 @@ const inputs = (over: Partial<CheckupInputs> = {}): CheckupInputs => ({
   unrecordedPolicies: [],
   drift: [],
   homePort: { address: "192.168.1.10:7003", open: true },
+  cyberSecureActive: true,
   ...over,
 });
 
@@ -86,7 +87,7 @@ describe("network checkup", () => {
     const run = runChecks(inputs());
     expect(run.findings).toEqual([]);
     expect(run.skipped).toEqual([]);
-    expect(run.passed).toHaveLength(16);
+    expect(run.passed).toHaveLength(17);
   });
 
   it("finds each FamilyFi Me phone the child's rules don't reach at home, and why", () => {
@@ -214,6 +215,19 @@ describe("network checkup", () => {
     expect(checkupCopy({ check: "dns_not_steered", details: finding!.details }).seen).toBe("FamilyFi hasn’t sent DNS for Kids and Teens to your content filter.");
     expect(runChecks(inputs({ unsteeredGroups: [] })).passed).toContain("dns_not_steered");
     expect(runChecks(inputs()).passed).toContain("dns_not_steered");
+  });
+
+  it("says CyberSecure isn't active when UniFi CyberSecure is chosen and the gateway has no subscription, and nothing for another filter", () => {
+    const [finding] = found(runChecks(inputs({ cyberSecureActive: false })), "cybersecure_inactive");
+    expect(finding).toEqual({ key: "cybersecure_inactive", check: "cybersecure_inactive", details: {}, subject: "" });
+    const copy = checkupCopy({ check: "cybersecure_inactive", details: finding!.details });
+    expect(copy.title).toBe("CyberSecure isn’t active on your gateway");
+    expect(copy.fix[0]).toBe("Turn on CyberSecure for your gateway in UniFi.");
+    expect(runChecks(inputs({ cyberSecureActive: true })).passed).toContain("cybersecure_inactive");
+    // FamilyFi couldn't tell: the last answer stands.
+    expect(runChecks(inputs({ cyberSecureActive: null })).skipped).toContain("cybersecure_inactive");
+    // Another content filter: nothing to check, so nothing passes.
+    expect(runChecks(inputs({ cyberSecureActive: undefined })).passed).not.toContain("cybersecure_inactive");
   });
 
   it("says what a leftover removal did, leaving out what didn't happen", () => {

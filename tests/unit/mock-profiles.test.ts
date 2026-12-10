@@ -53,7 +53,7 @@ describe("mock setup profiles", () => {
   });
 
   it("is never offered in prod or demo", () => {
-    for (const mode of ["prod", "demo"]) expect(reviewedPlugins({ FAMILYFI_MODE: mode }).map((plugin) => plugin.id)).toEqual(["familyfi.unifi", "familyfi.nextdns"]);
+    for (const mode of ["prod", "demo"]) expect(reviewedPlugins({ FAMILYFI_MODE: mode }).map((plugin) => plugin.id)).toEqual(["familyfi.unifi", "familyfi.unifi-cybersecure", "familyfi.nextdns"]);
     for (const mode of ["dev", "test"]) expect(reviewedPlugins({ FAMILYFI_MODE: mode }).map((plugin) => plugin.id)).toContain("familyfi.mock");
   });
 });

@@ -6,7 +6,16 @@
       "version": "1.0.0",
       "interfaceVersion": 2,
       "capabilities": ["content_filtering"],
-      "description": "Your UniFi gateway's content filter, through the key in Settings › Gateway.",
+      "description": "Your UniFi gateway's content filter: adult content and ads, with no subscription.",
+      "process": "in_process"
+    },
+    {
+      "id": "familyfi.unifi-cybersecure",
+      "name": "UniFi CyberSecure",
+      "version": "1.0.0",
+      "interfaceVersion": 2,
+      "capabilities": ["content_filtering"],
+      "description": "Your UniFi gateway's content filter with a CyberSecure subscription: every category it offers.",
       "process": "in_process"
     },
     {

@@ -1,6 +1,7 @@
 /**
  * The UniFi content filter plugin against the content filter plugin standard: every plugin case
- * (P1 to P31) and the core cases so far, on the mock UniFi gateway, plus its catalog, tier and the
+ * (P1 to P31) and the core cases so far, on the mock UniFi gateway, for UniFi and UniFi CyberSecure,
+ * plus each one's catalog and the
  * firewall side that carries FamilyFi's rules today (one object per rule per group).
  */
 
@@ -16,7 +17,12 @@ import {
   FIREWALL_KIND,
   memoryOwnership,
   ruleEntries,
-  tierOfSignature,
+  UNIFI_BASIC_OFFER,
+  UNIFI_CYBERSECURE_OFFER,
+  UNIFI_CYBERSECURE_PLUGIN_ID,
+  UNIFI_PLUGIN_ID,
+  unifiOfferOf,
+  type UnifiOffer,
   UnifiFilterPlugin,
   type UnifiOwnership,
   type UnifiTopology,
@@ -27,37 +33,39 @@ import { createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
 import type { GroupRef } from "@/server/filters/plugin";
 import type { UnifiClient } from "@/server/unifi/client";
 
-const unifiFixture = (options: { signatureType?: string; ownership?: UnifiOwnership } = {}) =>
-  createMockPluginFixture(undefined, {
-    signatureType: options.signatureType ?? "ETPRO",
-    plugin: ({ api, siteId, timezone }) => new UnifiFilterPlugin({ client: api, siteId, timezone, ownership: options.ownership ?? memoryOwnership(), hosts: ["127.0.0.1"] }),
+/** The mock gateway with a UniFi plugin, its targets only the categories that plugin offers. */
+const unifiFixture = (options: { offer?: UnifiOffer; ownership?: UnifiOwnership } = {}) => {
+  const offer = options.offer ?? UNIFI_CYBERSECURE_OFFER;
+  const fixture = createMockPluginFixture(undefined, {
+    plugin: ({ api, siteId, timezone }) => new UnifiFilterPlugin({ client: api, siteId, timezone, ownership: options.ownership ?? memoryOwnership(), hosts: ["127.0.0.1"], offer }),
+  });
+  return { ...fixture, targets: Object.fromEntries(Object.entries(fixture.targets).filter(([key]) => offer.offers(key))) };
+};
+
+// Both first-party UniFi plugins pass the standard on the mock gateway: UniFi with its basic catalog, CyberSecure with every category.
+for (const offer of [UNIFI_BASIC_OFFER, UNIFI_CYBERSECURE_OFFER]) {
+  describe(`content filter plugin cases: ${offer.id}`, () => {
+    // Directly, as its own version 2 provider, and as version 1 through the adapter (issue 618).
+    for (const route of PLUGIN_ROUTES) {
+      for (const pluginCase of PLUGIN_CASES) {
+        it(`${route} ${pluginCase.id}: ${pluginCase.title}`, async () => {
+          const outcome = await runPluginCase(pluginCase, throughRoute(unifiFixture({ offer }), route));
+          // The one skip, from the closed list: UniFi can't say which policy answered a lookup.
+          if (pluginCase.id === "P27") expect(outcome).toEqual({ id: "P27", status: "skipped", reason: SKIPS.explain.why });
+          else expect(outcome).toEqual({ id: pluginCase.id, status: "passed" });
+        });
+      }
+    }
   });
 
-describe("content filter plugin cases: UniFi plugin", () => {
-  // Directly, as its own version 2 provider, and as version 1 through the adapter (issue 618).
-  for (const route of PLUGIN_ROUTES) {
-    for (const pluginCase of PLUGIN_CASES) {
-      it(`${route} ${pluginCase.id}: ${pluginCase.title}`, async () => {
-        const outcome = await runPluginCase(pluginCase, throughRoute(unifiFixture(), route));
-        // The one skip, from the closed list: UniFi can't say which policy answered a lookup.
-        if (pluginCase.id === "P27") expect(outcome).toEqual({ id: "P27", status: "skipped", reason: SKIPS.explain.why });
-        else expect(outcome).toEqual({ id: pluginCase.id, status: "passed" });
-      });
+  describe(`content filter core cases: ${offer.id} and mock gateway`, () => {
+    for (const route of PLUGIN_ROUTES) {
+      for (const coreCase of CORE_CASES) {
+        it(`${route} ${coreCase.id}: ${coreCase.title}`, () => coreCase.run(throughRoute(unifiFixture({ offer }), route)));
+      }
     }
-  }
-
-  it("passes the plan-limit case without CyberSecure too, reporting the tier", async () => {
-    expect(await runPluginCase(PLUGIN_CASES.find((item) => item.id === "P22")!, unifiFixture({ signatureType: "ET" }))).toEqual({ id: "P22", status: "passed" });
   });
-});
-
-describe("content filter core cases: UniFi plugin and mock gateway", () => {
-  for (const route of PLUGIN_ROUTES) {
-    for (const coreCase of CORE_CASES) {
-      it(`${route} ${coreCase.id}: ${coreCase.title}`, () => coreCase.run(throughRoute(unifiFixture(), route)));
-    }
-  }
-});
+}
 
 describe("UniFi plugin ownership", () => {
   it("deregisters an object whose create answer was lost and never adopted, and nothing else", async () => {
@@ -116,23 +124,21 @@ describe("UniFi plugin catalog and tier", () => {
         signatureType,
       }),
     );
-  const plugin = (signatureType: string | null, tier?: "unavailable" | "free" | "full", manageUrl?: string) =>
-    new UnifiFilterPlugin({ client: gateway(signatureType), siteId: SITE, timezone: "America/New_York", ownership: memoryOwnership(), hosts: ["127.0.0.1"], tier, manageUrl });
+  const plugin = (signatureType: string | null, offer: UnifiOffer = UNIFI_CYBERSECURE_OFFER, manageUrl?: string) =>
+    new UnifiFilterPlugin({ client: gateway(signatureType), siteId: SITE, timezone: "America/New_York", ownership: memoryOwnership(), hosts: ["127.0.0.1"], offer, manageUrl });
 
-  it("reads the tier from the gateway's IPS signature, unless the household overrides it", async () => {
-    expect([tierOfSignature("ETPRO"), tierOfSignature("ET"), tierOfSignature(null)]).toEqual(["full", "free", "unavailable"]);
-    expect(await plugin("ET", "full").tier()).toBe("full");
-    expect(await plugin("ETPRO").status()).toEqual({ kind: "ok" });
-    expect(await plugin("ET").status()).toMatchObject({ kind: "ok", limits: [{ kind: "tier", text: expect.stringContaining("CyberSecure") }] });
-    expect(await plugin(null).status()).toMatchObject({ kind: "ok", limits: [{ kind: "tier", text: expect.stringContaining("no content filter") }] });
+  it("is two plugins by id, neither checking the gateway's subscription", async () => {
+    expect([plugin("ET", UNIFI_BASIC_OFFER).id, plugin("ET").id]).toEqual([UNIFI_PLUGIN_ID, UNIFI_CYBERSECURE_PLUGIN_ID]);
+    expect([unifiOfferOf(UNIFI_PLUGIN_ID), unifiOfferOf(UNIFI_CYBERSECURE_PLUGIN_ID), unifiOfferOf("familyfi.nextdns")]).toEqual([UNIFI_BASIC_OFFER, UNIFI_CYBERSECURE_OFFER, null]);
+    // No silent fallback: CyberSecure offers its categories whatever the gateway says; Checkup names a missing subscription.
+    for (const signature of ["ETPRO", "ET", null]) expect(await plugin(signature).status()).toEqual({ kind: "ok" });
+    expect((await plugin("ET").catalog()).some((item) => item.key === "GAMBLING")).toBe(true);
   });
 
-  it("offers the CyberSecure categories only on the full tier, in FamilyFi's names and groups", async () => {
-    const keys = async (tier: "unavailable" | "free" | "full") => (await plugin(null, tier).catalog()).filter((item) => !item.key.startsWith("slot:")).map((item) => item.key);
-    expect(await keys("free")).toEqual(["FAMILY", "ADVERTISEMENT", "safe_search.search", "safe_search.youtube", "sites.deny", "sites.allow", "workarounds"]);
-    // Block workarounds is FamilyFi's own firewall policies, so a gateway with no content filter offers it too.
-    expect(await keys("unavailable")).toEqual(["workarounds"]);
-    const full = await plugin(null, "full").catalog();
+  it("offers the basic categories in UniFi and every category in CyberSecure, in FamilyFi's names and groups", async () => {
+    const keys = async (offer: UnifiOffer) => (await plugin(null, offer).catalog()).filter((item) => !item.key.startsWith("slot:")).map((item) => item.key);
+    expect(await keys(UNIFI_BASIC_OFFER)).toEqual(["FAMILY", "ADVERTISEMENT", "safe_search.search", "safe_search.youtube", "sites.deny", "sites.allow", "workarounds"]);
+    const full = await plugin(null).catalog();
     expect(full.find((item) => item.key === "FAMILY")).toEqual({ key: "FAMILY", area: "parental", name: "Adult content", sensitive: true });
     expect(full.find((item) => item.key === "SOCIAL_NETWORKS")).toEqual({ key: "SOCIAL_NETWORKS", area: "more", name: "Social networks" });
     expect(full.find((item) => item.key === "MALWARE")?.area).toBe("security");
@@ -263,7 +269,6 @@ describe("UniFi plugin: observe, against the mock gateway's DNS settings", () =>
     let gateway: MockUnifiClient | undefined;
     let api: UnifiClient | undefined;
     const fixture = createMockPluginFixture(undefined, {
-      signatureType: "ETPRO",
       plugin: (deps) => {
         gateway = deps.gateway;
         api = deps.api;

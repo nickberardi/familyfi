@@ -4,17 +4,15 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Provider settings (issue 606 part B): the old `Household` columns for UniFi, the content filter
- * plugin and the tier override are read only where they were read before `ProviderSetting` came, and
+ * plugin are read only where they were read before `ProviderSetting` came, and
  * those places move to `src/server/plugins/settings.ts` one by one. No new file reads them.
  */
 const ROOT = join(__dirname, "..", "..");
 const LEGACY_COLUMNS =
-  /\bunifi(Mode|BaseUrl|ConsoleId|SiteId|SiteName|KeyCiphertext|KeyIv|KeyAuthTag|KeyLastFour|TlsInsecure|ManageAllNetworks|ManagedNetworkIds)\b|\bfilterPlugin(Id|Version|Source|Settings|SecretCiphertext|SecretIv|SecretAuthTag)\b|\.contentFilterTier\b/;
+  /\bunifi(Mode|BaseUrl|ConsoleId|SiteId|SiteName|KeyCiphertext|KeyIv|KeyAuthTag|KeyLastFour|TlsInsecure|ManageAllNetworks|ManagedNetworkIds)\b|\bfilterPlugin(Id|Version|Source|Settings|SecretCiphertext|SecretIv|SecretAuthTag)\b/;
 
 /** Readers left from before provider settings, and the writers the compatibility trigger copies. Only shrinks. */
 const LEGACY_READERS = new Set([
-  "src/app/(app)/checkup/page.tsx",
-  "src/lib/settings-copy.ts",
   "src/server/checkup-run.ts",
   "src/server/checkup.ts",
   // Writes the plugin columns, which the trigger copies; reads come from provider settings.
@@ -22,7 +20,6 @@ const LEGACY_READERS = new Set([
   "src/server/dev-seed.ts",
   "src/server/devices.ts",
   "src/server/filters/catalog.ts",
-  "src/server/filters/plugins/unifi/plugin.ts",
   "src/server/filters/registry.ts",
   "src/server/gateway-health.ts",
   "src/server/groups.ts",
@@ -68,12 +65,9 @@ describe("provider settings fence (issue 606 part B)", () => {
     expect(source).not.toMatch(/unifiKey|unifiTlsInsecure|unifiConsoleId \?\? undefined|unifiBaseUrl \?\? undefined/);
   });
 
-  it("content filtering settings and the tier override read provider settings", () => {
+  it("content filtering settings read provider settings", () => {
     const settings = read("src/server/content-filtering-settings.ts");
     expect(settings).toMatch(/contentFilteringSettings\(\)/);
     expect(settings).not.toMatch(/\bunifiSiteId\b/);
-    const tier = read("src/server/unifi/content-filter-tier.ts");
-    expect(tier).toMatch(/contentFilteringSettings\(\)/);
-    expect(tier).not.toMatch(/override: ContentFilterTier/);
   });
 });

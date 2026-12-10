@@ -86,7 +86,6 @@ describe("openapi contract", () => {
       "Error.error.reasons", // only on rule_unenforceable
       "FilterPluginSettingsForm.fields.help", // only where the plugin gives a field help text
       "Error.error.sites", // only on a UniFi connection test or save that needs a site chosen
-      "UnifiSettings.contentFilterTier", // always sent, but servers released before it leave it out: required would raise x-min-server
       "UnifiSettings.siteName", // always sent, but servers before 2.2.2 leave it out: required would raise x-min-server
       "UpstreamDomain.block", // only on a category a rule can block
       "CapabilityProvider.profile", // the mock's profile, in dev and test only

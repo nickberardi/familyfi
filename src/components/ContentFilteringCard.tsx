@@ -27,7 +27,8 @@ import { ErrorNote } from "@/ui/ErrorNote";
 import { CannotDo, confirmProviderSwitch, MockProfilePicker, RulesDropped } from "./ProviderCard";
 
 const ROUTE = "/api/v1/settings/content-filtering";
-const UNIFI = "familyfi.unifi";
+/** UniFi and UniFi CyberSecure: the gateway's own filter, which the category websites fill gaps in. */
+const UNIFI = ["familyfi.unifi", "familyfi.unifi-cybersecure"];
 
 type Saved = { contentFiltering: ContentFiltering };
 
@@ -184,7 +185,7 @@ export function ContentFilteringCard({ entry, providers, onChanged }: { entry: C
             </form>
           ) : null}
 
-          {data.active.id === UNIFI ? (
+          {UNIFI.includes(data.active.id) ? (
             <div className="flex flex-col gap-1.5 border-t border-[var(--ff-hairline)] pt-4">
               <h3 className="text-[14px] font-semibold text-[var(--ff-ink)]">{COPY.gapTitle}</h3>
               <p className="text-[14px] text-[var(--ff-muted)]">{COPY.gapNote}</p>

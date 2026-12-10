@@ -8,7 +8,7 @@
  * Secrets stay encrypted: this module never decrypts them.
  */
 
-import type { ContentFilterTier, Household, Prisma, ProviderSetting } from "@prisma/client";
+import type { Household, Prisma, ProviderSetting } from "@prisma/client";
 import { prisma } from "../db";
 import { currentHouseholdId } from "../household-context";
 import type { Capability } from "./interface";
@@ -69,7 +69,6 @@ export type ContentFilteringSettings = Pick<
   | "filterPluginSecretCiphertext"
   | "filterPluginSecretIv"
   | "filterPluginSecretAuthTag"
-  | "contentFilterTier"
 >;
 
 const UNIFI_PROVIDER_ID = "familyfi.unifi";
@@ -77,7 +76,7 @@ const UNIFI_PROVIDER_ID = "familyfi.unifi";
 /** The household's content filter: UniFi with nothing stored when no row exists yet. */
 export async function contentFilteringSettings(householdId = currentHouseholdId(), db: Db = prisma()): Promise<ContentFilteringSettings> {
   const row = await settingsFor("content_filtering", householdId, db);
-  const settings = (row?.settings ?? {}) as { values?: Prisma.JsonValue; contentFilterTier?: ContentFilterTier | null };
+  const settings = (row?.settings ?? {}) as { values?: Prisma.JsonValue };
   return {
     filterPluginId: row && row.providerId !== UNIFI_PROVIDER_ID ? row.providerId : null,
     filterPluginVersion: row?.providerVersion ?? null,
@@ -86,7 +85,6 @@ export async function contentFilteringSettings(householdId = currentHouseholdId(
     filterPluginSecretCiphertext: row?.secretCiphertext ?? null,
     filterPluginSecretIv: row?.secretIv ?? null,
     filterPluginSecretAuthTag: row?.secretAuthTag ?? null,
-    contentFilterTier: settings.contentFilterTier ?? null,
   };
 }
 
@@ -162,8 +160,7 @@ export async function writeUnifiConnection(db: WriteDb, write: UnifiConnectionWr
   }
   // With UniFi configured, content filtering has a row too: UniFi's unless a plugin was chosen.
   if (!(await settingsFor("content_filtering", householdId, db))) {
-    const { contentFilterTier } = await db.household.findUniqueOrThrow({ where: { id: householdId }, select: { contentFilterTier: true } });
-    await db.providerSetting.create({ data: { householdId, capability: "content_filtering", providerId: UNIFI_PROVIDER_ID, settings: { values: {}, contentFilterTier } } });
+    await db.providerSetting.create({ data: { householdId, capability: "content_filtering", providerId: UNIFI_PROVIDER_ID, settings: { values: {} } } });
   }
   await db.household.update({
     where: { id: householdId },
@@ -191,15 +188,14 @@ export type ContentFilteringWrite = {
   secret: { ciphertext: Bytes; iv: Bytes; authTag: Bytes } | null;
 };
 
-/** Writes the content filter's settings, keeping the tier override, then keeps the old columns in step. Call it inside a transaction. */
+/** Writes the content filter's settings, then keeps the old columns in step. Call it inside a transaction. */
 export async function writeContentFiltering(db: WriteDb, write: ContentFilteringWrite, householdId = currentHouseholdId()) {
   await markWrite(db);
-  const { contentFilterTier } = await contentFilteringSettings(householdId, db);
   const row = {
     providerId: write.providerId,
     providerVersion: write.providerVersion,
     source: write.source,
-    settings: { values: write.values, contentFilterTier },
+    settings: { values: write.values },
     secretCiphertext: write.secret?.ciphertext ?? null,
     secretIv: write.secret?.iv ?? null,
     secretAuthTag: write.secret?.authTag ?? null,

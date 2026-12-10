@@ -35,7 +35,7 @@ export {
 } from "./unifi/network-blocking";
 export { contentEntriesFromEntries, shadowDifference, type EntryTopology } from "./unifi/plan-entries";
 export { appPolicyRecords, countOperations, countRecords, operationRecords, recordedObjectIds, rulePolicyRecords } from "./unifi/records";
-export { gatewayDrift, goneOnGateway, readGatewayTier, refusedByGateway, syncErrorText } from "./unifi/health";
+export { gatewayDrift, goneOnGateway, refusedByGateway, syncErrorText } from "./unifi/health";
 
 let testClient: UnifiClient | undefined;
 

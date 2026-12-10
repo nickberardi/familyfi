@@ -13,7 +13,7 @@ import { prisma } from "./db";
 import { UnsupportedInterfaceVersion } from "./filters/adapters";
 import { databaseStore, deregisterPlugin } from "./filters/apply";
 import type { SettingsForm } from "./filters/plugin";
-import { UNIFI_PLUGIN_ID } from "./filters/plugins/unifi/plugin";
+import { unifiOfferOf } from "./filters/plugins/unifi/plugin";
 import { NEXTDNS_PLUGIN_ID, NEXTDNS_SETTINGS } from "./filters/plugins/nextdns/plugin";
 import { NEXTDNS_HOST } from "./filters/plugins/nextdns/api";
 import {
@@ -102,7 +102,7 @@ export async function getContentFiltering() {
       description: reviewed?.description ?? "",
       interfaceVersion: reviewed?.interfaceVersion ?? 1,
       reviewed: true,
-      hosts: active.id === UNIFI_PLUGIN_ID ? gatewayHosts(current) : active.id === NEXTDNS_PLUGIN_ID ? [NEXTDNS_HOST] : [],
+      hosts: unifiOfferOf(active.id) ? gatewayHosts(current) : active.id === NEXTDNS_PLUGIN_ID ? [NEXTDNS_HOST] : [],
       settings: reviewedForm(active.id),
     };
   }
