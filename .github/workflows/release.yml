@@ -272,9 +272,9 @@ jobs:
 
   # The image reports the tag's version whatever package.json says. A release bumps main's version
   # before it is tagged (docs/operations.md, Releases), so this job is only the safety net: when
-  # main's package.json, OpenAPI info.version and API_VERSION are behind a stable tag anyway, open a
-  # PR that brings them up to it. Its branch is version-bump/X.Y.Z, never under release/, which holds
-  # only production lines.
+  # main's package.json, OpenAPI info.version, API_VERSION and MCP_VERSION are behind a stable tag
+  # anyway, open a PR that brings them up to it. Its branch is version-bump/X.Y.Z, never under
+  # release/, which holds only production lines.
   version-pr:
     needs: [on-main, manifest]
     if: >-
