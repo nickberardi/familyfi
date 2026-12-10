@@ -52,7 +52,8 @@ function extractLib(commit: string): string {
   const dir = path.join(repoRoot, "build/min-app", commit.slice(0, 12));
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  const archive = execFileSync("git", ["archive", commit, "src/lib", "package.json"], { cwd: repoRoot });
+  // src/lib is several MiB as a tar, past execFileSync's 1 MiB default.
+  const archive = execFileSync("git", ["archive", commit, "src/lib", "package.json"], { cwd: repoRoot, maxBuffer: 256 * 1024 * 1024 });
   execFileSync("tar", ["-x", "-C", dir], { input: archive });
   const lib = path.join(dir, "src/lib");
   const walk = (folder: string): string[] =>
