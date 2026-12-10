@@ -919,7 +919,7 @@ describe("reconciler paths", () => {
 
       expect(await pass).toBe(true);
       expect(client.calls.slice(before).some((call) => call.method !== "GET")).toBe(false);
-      expect((await lastRun()).error).toMatch(/Another sync took over/);
+      expect(await prisma().syncRun.count()).toBe(0);
       expect((await prisma().reconciliationLock.findUniqueOrThrow({ where: { id: "global" } })).owner).toBe("other");
     });
 
@@ -950,7 +950,7 @@ describe("reconciler paths", () => {
 
       expect(await runReconcileOnce()).toBe(true);
       expect(taken).toBe(true);
-      expect((await lastRun()).status).toBe(ChangeStatus.failed);
+      expect(await prisma().syncRun.count()).toBe(0);
       const pending = await prisma().changeResult.findFirstOrThrow({});
       expect(pending.status).toBe(ChangeStatus.pending);
     });
