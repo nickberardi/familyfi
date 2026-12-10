@@ -5476,7 +5476,7 @@ components:
     Device:
       type: object
       additionalProperties: false
-      required: [mac, manufacturer, hostname, ip, networkId, zoneId, groupId, assignment, lastSeenAt, presence, presenceCheckedAt, connectedAt, connectionType, accessPointName, unresolved, inScope]
+      required: [mac, manufacturer, hostname, ip, networkId, zoneId, groupId, assignment, presence, connectedAt, connectionType, accessPointName, unresolved, inScope]
       properties:
         mac: { type: string }
         manufacturer:
@@ -5499,12 +5499,22 @@ components:
         zoneId: { type: [string, "null"] }
         groupId: { type: [string, "null"] }
         assignment: { type: string, enum: [assigned, quarantined] }
-        lastSeenAt: { type: [string, "null"], format: date-time }
+        lastSeenAt:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            When FamilyFi last saw the device before it went offline. Left out of GET /api/v1/devices;
+            GET /api/v1/devices/{mac} keeps it.
         presence:
           type: string
           enum: [online, offline, stale_online, stale_offline, unknown]
           description: Last connected-client observation. A result over 90 seconds old is stale, and unknown means there has been no successful check.
-        presenceCheckedAt: { type: [string, "null"], format: date-time }
+        presenceCheckedAt:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            When FamilyFi last checked the device: the household's last sync pass. Left out of
+            GET /api/v1/devices, whose `presence` is already current; GET /api/v1/devices/{mac} keeps it.
         connectedAt:
           type: [string, "null"]
           format: date-time
