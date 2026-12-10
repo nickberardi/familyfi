@@ -116,6 +116,11 @@ interface FFSessionStore {
 /** ISO 8601 instants as JavaScript's `Date.toISOString()` writes them. */
 internal fun isoDate(value: String): Instant? = runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
 
+/** One answer: its body and tag, or that it is unchanged since the tag the request sent. */
+data class FFAnswer(val text: String, val etag: String?, val notModified: Boolean)
+
+private data class Reply(val status: Int, val location: String?, val text: String, val etag: String?)
+
 /**
  * `appVersion` is the watch app's own version (its `versionName`), sent when it renews, as every
  * device does from API 2.3.0. Null only from a caller not yet updated: FamilyFi then keeps the version
@@ -145,13 +150,25 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
     }
   }
 
-  suspend fun get(path: String): JSONObject {
-    val data = send(path, "GET", null)
-    return runCatching { JSONObject(data) }.getOrElse { throw FFDeviceException.Server(200, words.unexpected, null) }
+  suspend fun get(path: String): JSONObject = parse(send(path, "GET", null))
+
+  /**
+   * A read that sends the tag of what the caller already holds: null when FamilyFi answers 304 (it is
+   * unchanged), otherwise the body with its new tag.
+   */
+  suspend fun get(path: String, ifNoneMatch: String?): Pair<JSONObject, String?>? {
+    val answer = exchange(path, "GET", null, ifNoneMatch)
+    if (answer.notModified) return null
+    return parse(answer.text) to answer.etag
   }
 
+  private fun parse(text: String): JSONObject =
+    runCatching { JSONObject(text) }.getOrElse { throw FFDeviceException.Server(200, words.unexpected, null) }
+
   /** Sends with the device's bearer, renewing it first when it is about to expire, and once more after a 401. */
-  suspend fun send(path: String, method: String, body: JSONObject?): String {
+  suspend fun send(path: String, method: String, body: JSONObject?): String = exchange(path, method, body, null).text
+
+  private suspend fun exchange(path: String, method: String, body: JSONObject?, ifNoneMatch: String?): FFAnswer {
     val session = store.session ?: throw FFDeviceException.SignedOut(words.signedOut)
     val expires = isoDate(session.expiresAt)
     if (expires != null && expires.isBefore(Instant.now().plusSeconds(60))) {
@@ -164,12 +181,12 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
     }
     val sentWith = store.session?.token
     return try {
-      attempt(path, method, body, sentWith)
+      exchange(path, method, body, sentWith, ifNoneMatch)
     } catch (error: FFDeviceException.Server) {
       if (error.status != 401) throw error
       // Another request may have renewed meanwhile: then resend with its bearer, without renewing again.
       if (store.session?.token == sentWith) renew()
-      attempt(path, method, body, store.session?.token)
+      exchange(path, method, body, store.session?.token, ifNoneMatch)
     }
   }
 
@@ -217,7 +234,11 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
    * Tries each route in order. A read or a refresh that cannot reach a route, meets an Access
    * wall, or meets an edge that can't reach FamilyFi (a quick tunnel's 530), moves on; a household write never does, since it may have landed.
    */
-  suspend fun attempt(path: String, method: String, body: JSONObject?, bearer: String?): String = withContext(Dispatchers.IO) {
+  suspend fun attempt(path: String, method: String, body: JSONObject?, bearer: String?): String =
+    exchange(path, method, body, bearer, null).text
+
+  /** `attempt`, sending `If-None-Match` when the caller holds a tag: a 304 to it is not modified. */
+  private suspend fun exchange(path: String, method: String, body: JSONObject?, bearer: String?, ifNoneMatch: String?): FFAnswer = withContext(Dispatchers.IO) {
     require(path.startsWith("/api/v1/")) { "Only the household API" }
     val session = store.session ?: throw FFDeviceException.SignedOut(words.signedOut)
     val refresh = path == "/api/v1/auth/refresh"
@@ -229,12 +250,13 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
         header("Accept", "application/json")
         FFTrust.edgeHeaders(route, session.edgeCredentials).forEach { (name, value) -> header(name, value) }
         if (bearer != null) header("Authorization", "Bearer $bearer")
+        if (ifNoneMatch != null) header("If-None-Match", ifNoneMatch)
         method(method, body?.toString()?.toRequestBody("application/json".toMediaType()))
       }.build()
       val timeout = if (refresh) FFTrust.REFRESH_TIMEOUT_SECONDS else FFTrust.REQUEST_TIMEOUT_SECONDS
-      val (status, location, text) = try {
+      val (status, location, text, etag) = try {
         client(route).newBuilder().callTimeout(timeout, TimeUnit.SECONDS).build().newCall(request).execute().use {
-          Triple(it.code, it.header("Location"), it.body?.string().orEmpty())
+          Reply(it.code, it.header("Location"), it.body?.string().orEmpty(), it.header("ETag"))
         }
       } catch (_: IOException) {
         if (retryable) continue
@@ -245,6 +267,7 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
         throw FFDeviceException.Unreachable(words.unreachable)
       }
       store.updateSession { if (it.lastAnswered == route.id) null else it.copy(lastAnswered = route.id) }
+      if (status == 304 && ifNoneMatch != null) return@withContext FFAnswer("", ifNoneMatch, notModified = true)
       if (status !in 200 until 300) {
         if (FFTrust.isScopeRefusal(status, text)) throw FFDeviceException.NotAllowed(words.notAllowed)
         val message = runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrNull()
@@ -253,7 +276,7 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
         if (message == null && status >= 500) throw FFDeviceException.Unreachable(words.unreachable)
         throw FFDeviceException.Server(status, message ?: words.refused, FFTrust.errorCode(text))
       }
-      return@withContext text
+      return@withContext FFAnswer(text, etag, notModified = false)
     }
     throw FFDeviceException.Unreachable(words.unreachable)
   }
