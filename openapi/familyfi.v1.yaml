@@ -4844,7 +4844,7 @@ components:
         lastSyncAt:
           type: [string, "null"]
           format: date-time
-          description: When FamilyFi last changed UniFi, settled a change, or failed a pass; a pass that changes nothing leaves it.
+          description: When the newest sync run finished. A pass records one when it writes to UniFi, settles a change, follows a household change, fails or partly applies, or is the first good pass after one that didn't; a pass that changes nothing leaves it.
         lastReachedAt:
           type: [string, "null"]
           format: date-time
