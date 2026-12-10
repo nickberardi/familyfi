@@ -158,6 +158,13 @@ export type CompanionConnection = {
    */
   failover?: boolean;
   /**
+   * Who and where the reads are for: the household, the paired device and the signed-in account or
+   * person. While it names someone, a GET keeps its last answer's ETag and body, asks again with
+   * `If-None-Match`, and a 304 returns the kept body (the same object). A change of scope, or none,
+   * drops what was kept.
+   */
+  cacheScope?: () => string | null;
+  /**
    * Called once when a request that may move between routes found none that answered: looks the
    * household up (`lookupRoutes`) and says whether `routes` now holds newer ones, which the request
    * then tries once.
@@ -168,10 +175,19 @@ export type CompanionConnection = {
 };
 
 export function createCompanionRequest(transport: Transport, connection: CompanionConnection): ApiRequest {
+  /** The last tagged answer to each GET path, for `cacheScope` while it stays the same. */
+  let kept = new Map<string, { etag: string; body: unknown }>();
+  let keptScope: string | null = null;
   return async <T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> => {
     // Only the household API: never another host, never another path.
     if (!path.startsWith("/api/v1/")) throw new Error(`Not an /api/v1 path: ${path}`);
     const method = (init.method ?? "GET").toUpperCase();
+    const scope = method === "GET" ? (connection.cacheScope?.() ?? null) : null;
+    if (method === "GET" && scope !== keptScope) {
+      kept = new Map();
+      keptScope = scope;
+    }
+    const cache = scope === null ? null : kept;
     const retryable = connection.failover === true || SAFE_METHODS.has(method) || FAILOVER_WRITES.has(path);
     const token = connection.token?.() ?? null;
     let lastFailure: unknown = new Error("FamilyFi has no route to try.");
@@ -191,6 +207,8 @@ export function createCompanionRequest(transport: Transport, connection: Compani
         };
         if (token) headers.Authorization = `Bearer ${token}`;
         if (init.body !== undefined) headers["Content-Type"] = "application/json";
+        const held = cache?.get(path);
+        if (held) headers["If-None-Match"] = held.etag;
         let response;
         try {
           response = await transport({
@@ -222,8 +240,14 @@ export function createCompanionRequest(transport: Transport, connection: Compani
           throw new TransportError(lastFailure);
         }
         connection.onRoute?.(route, network);
+        if (response.status === 304 && held) return { body: held.body as T };
         if (response.status < 200 || response.status >= 300) {
           throw apiErrorOf(body, response.status);
+        }
+        if (cache) {
+          const etag = header(response.headers, "etag");
+          if (etag) cache.set(path, { etag, body });
+          else cache.delete(path);
         }
         return { body: body as T };
       }
