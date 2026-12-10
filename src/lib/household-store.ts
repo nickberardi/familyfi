@@ -116,7 +116,9 @@ export function createHouseholdStore(deps: {
   offlineGuard?: OfflineGuard;
   visibility?: Visibility;
   /**
-   * Check `GET /api/v1/health` against this build's contract beside every read, full or live (src/lib/api-compat.ts).
+   * Check `GET /api/v1/health` against this build's contract (src/lib/api-compat.ts) beside the first
+   * read, beside the first read after `checkServer()` (the app calls it when it comes back to the
+   * foreground and on its Connection page), and beside every read while the server can't be read.
    * A client that can meet a server of another version (a paired phone) turns this on; the web is
    * always served by its own server, so it leaves it off.
    */
@@ -217,12 +219,22 @@ export function createHouseholdStore(deps: {
     return { stale: false, unreachable: false, ...(answered ? { error: "" } : {}) };
   };
 
+  /** Whether the next read asks `/health`: at first, after `checkServer()`, and until a check is answered. */
+  let checkDue = true;
   /**
-   * Asked beside every read, full or live, not before it: nothing reads a body until the check
-   * says it can. A server can update between two refreshes, or while the app is in the background.
+   * Asked beside a read when a check is due, or while the server can't be read, not before it:
+   * nothing reads a body until the check says it can. A check that can't be made stays due.
    */
-  const askCompatibility = (): Promise<ApiCompatibility | null> =>
-    checkCompatibility ? request<HealthVersions | null>("/api/v1/health?clientType=app").then((health) => apiCompatibility(health ?? {}), () => null) : Promise.resolve(null);
+  const askCompatibility = (): Promise<ApiCompatibility | null> => {
+    if (!checkCompatibility || (!checkDue && state.status !== "incompatible")) return Promise.resolve(null);
+    return request<HealthVersions | null>("/api/v1/health?clientType=app").then(
+      (health) => {
+        checkDue = false;
+        return apiCompatibility(health ?? {});
+      },
+      () => null,
+    );
+  };
 
   /**
    * Whether this read must not be shown: the server can't be read, which empties the store, or the
@@ -462,6 +474,13 @@ export function createHouseholdStore(deps: {
     /** Whether a control may send a write now: always, unless an offline guard says the view is stale. */
     canControl,
     reload,
+    /**
+     * Asks `/health` beside the next read, for a client that checks compatibility: a server can
+     * update while the app is in the background, or when the person checks the connection.
+     */
+    checkServer: () => {
+      checkDue = true;
+    },
     /**
      * One device as `GET /api/v1/devices/{mac}` serves it, with the check and last-seen times the
      * list leaves out, for its page. Not kept in the store.

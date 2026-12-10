@@ -805,6 +805,8 @@ Any of them may rise on purpose and none ever falls or passes `info.version`. `s
 | The server's `apiVersion` < its own `x-min-server` | Update the server |
 | Otherwise | The household |
 
+The app asks beside its first read at launch, when it comes back to the foreground, on its Connection page, and on every read while it can't read the server; its 15-second refreshes don't ask (`checkServer` in `src/lib/household-store.ts`).
+
 Pairing makes the same check after the household's identity verifies and before the code is spent (`verifyHousehold` in `src/lib/companion-pairing.ts`), and the native watch apps port it, replaying its cases in `tests/fixtures/display-vectors.json`. A watch reads only a few routes, so it asks `/health?clientType=app-watch` only once one of them fails, compares its own version with `minApiVersion` (from a server before 2.0.0, `minWatchApiVersion`; `apiCompatibility`'s `watch` client), and asks for an update only for that true breakage. A health read that fails decides nothing. A server from before 0.41.0 sends no `apiVersion`; its `version` is the same number. The web skips the check, since its own server serves it. `tests/integration/min-app.test.ts` proves `x-min-app`: it runs `src/lib` from the commit that first carried that version against today's route handlers, and fails on any throw.
 
 ### Values that grow
