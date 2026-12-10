@@ -878,6 +878,11 @@
         "sync"
       ]
     },
+    "tests/integration/quarantine-write-path.test.ts": {
+      "categories": [
+        "sync"
+      ]
+    },
     "tests/integration/reconcile-paths.test.ts": {
       "categories": [
         "sync"
