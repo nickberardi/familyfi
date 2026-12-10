@@ -887,9 +887,8 @@ describe("reconciler paths", () => {
 
       expect(await pass).toBe(true);
       expect(client.calls.slice(before).some((call) => call.method !== "GET")).toBe(false);
-      const run = await lastRun();
-      expect(run.status).toBe(ChangeStatus.failed);
-      expect(run.error).toMatch(/Another sync took over/);
+      // A handover is no failure: no run, so Sync never shows one, and the new owner settles the changes.
+      expect(await prisma().syncRun.count()).toBe(0);
       const household = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
       expect(household.connectionStatus).not.toBe("error");
       expect((await prisma().reconciliationLock.findUniqueOrThrow({ where: { id: "global" } })).owner).toBe("other");
