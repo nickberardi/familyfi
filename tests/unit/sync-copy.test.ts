@@ -76,7 +76,7 @@ describe("sync copy", () => {
       { label: "App-owned policies", value: "3", ink: "var(--ff-ink)", note: "named FamilyFi …" },
       { label: "Admin policies touched", value: "0", ink: "var(--ff-on)", note: "never modified or reordered" },
       { label: "Failing", value: "0", ink: "var(--ff-on)", note: "nothing queued" },
-      { label: "Last sweep", value: "2m", ink: "var(--ff-ink)", note: "applied · revision 4" },
+      { label: "Last change", value: "2m", ink: "var(--ff-ink)", note: "applied · revision 4" },
     ]);
     const failing = syncStats(
       sync({
@@ -90,7 +90,7 @@ describe("sync copy", () => {
       now,
     );
     expect(failing[2]).toEqual({ label: "Failing", value: "2", ink: "var(--ff-danger)", note: "UniFi refused the policy" });
-    expect(failing[3]).toMatchObject({ value: "Never", note: "no sweep yet" });
+    expect(failing[3]).toMatchObject({ value: "Never", note: "nothing yet" });
     expect(syncStats(null, now)[0]!.value).toBe("0");
   });
 

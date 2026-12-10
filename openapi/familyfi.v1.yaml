@@ -4841,7 +4841,14 @@ components:
       properties:
         status: { type: string }
         error: { type: [string, "null"] }
-        lastSyncAt: { type: [string, "null"], format: date-time }
+        lastSyncAt:
+          type: [string, "null"]
+          format: date-time
+          description: When FamilyFi last changed UniFi, settled a change, or failed a pass; a pass that changes nothing leaves it.
+        lastReachedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When a pass last read the gateway, every 30 seconds while FamilyFi reaches it. Servers before it leave it out.
     UnifiSettings:
       type: object
       additionalProperties: false

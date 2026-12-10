@@ -8,9 +8,8 @@ import type { HouseholdStore } from "@/lib/household-store";
 import { ASKS_CARD_COPY, HOUSE_AREA_COPY, ROUTE_LOOKUP_COPY, HOUSE_RADIUS_DEFAULT_METERS, houseAreaChanged, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm, consoleTimezoneHint } from "@/lib/settings-copy";
 import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
 import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole, setRouteLookup } from "@/lib/settings-writes";
-import { lastSweepAt, relativeSweep } from "@/lib/sync-copy";
 import type { HouseArea } from "@/lib/house-area";
-import type { Account, Group, SyncStatus, UnifiSettings } from "@/lib/types";
+import type { Account, Group, UnifiSettings } from "@/lib/types";
 
 import { AddMemberField } from "./AddMemberField";
 import { Alert } from "./Alert";
@@ -123,13 +122,11 @@ export function GatewayCard({
 /** The masked UniFi key, whether it works, and what FamilyFi can and cannot do with it. `children` is the web's key editor. */
 export function KeyCard({
   unifi,
-  sync,
   issuer = COPY.keyIssuer,
   stored = COPY.keyStored,
   children,
 }: {
   unifi: UnifiSettings | null;
-  sync: SyncStatus | null;
   /** Who can replace the key, as this client says it. */
   issuer?: string;
   stored?: string;
@@ -147,7 +144,7 @@ export function KeyCard({
           </Text>
           <Text style={[text(14, 20, tokenOf(state.ink)), styles.bold, styles.chip, { backgroundColor: ui.color(tokenOf(state.bg)) }]}>{state.label}</Text>
         </View>
-        <Text style={[text(14, 20, "muted"), styles.keyLine]}>{keyStatusLine(unifi, lastSweepAt(sync), (iso) => relativeSweep(iso))}</Text>
+        <Text style={[text(14, 20, "muted"), styles.keyLine]}>{keyStatusLine(unifi)}</Text>
         <Text style={[text(14, 20, "muted"), styles.note, { backgroundColor: ui.color("note-fill") }]}>{issuer}</Text>
         {children}
         <Text style={[text(14, 20, "muted"), styles.stored]}>{stored}</Text>
