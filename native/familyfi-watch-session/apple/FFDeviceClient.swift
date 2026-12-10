@@ -29,6 +29,13 @@ enum FFISO {
     static func date(_ value: String) -> Date? { (try? withFraction.parse(value)) ?? (try? plain.parse(value)) }
 }
 
+/// One answer: its body and tag, or that it is unchanged since the tag the request sent.
+struct FFAnswer: Sendable {
+    var data: Data
+    var etag: String?
+    var notModified: Bool
+}
+
 actor FFDeviceClient {
     private let store: any FFSessionStore
     private var renewing: Task<Void, Error>?
@@ -70,7 +77,18 @@ actor FFDeviceClient {
     }
 
     func get<T: Decodable>(_ path: String, key: String) async throws -> T {
-        let data = try await send(path, method: "GET", body: nil)
+        try decode(try await send(path, method: "GET", body: nil), key: key)
+    }
+
+    /// A read that sends the tag of what the caller already holds: nil when FamilyFi answers 304 (it
+    /// is unchanged), otherwise the value with its new tag.
+    func get<T: Decodable>(_ path: String, key: String, ifNoneMatch etag: String?) async throws -> (value: T, etag: String?)? {
+        let answer = try await exchange(path, method: "GET", body: nil, ifNoneMatch: etag)
+        if answer.notModified { return nil }
+        return (try decode(answer.data, key: key), answer.etag)
+    }
+
+    private func decode<T: Decodable>(_ data: Data, key: String) throws -> T {
         let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         guard let value = object?[key] else { throw FFWatchAPIError.server(status: 200, message: "FamilyFi answered unexpectedly.", code: nil) }
         return try JSONDecoder().decode(T.self, from: JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed))
@@ -78,6 +96,10 @@ actor FFDeviceClient {
 
     /// Sends with the device's bearer, renewing it first when it is about to expire, and once more after a 401.
     func send(_ path: String, method: String, body: [String: Any]?) async throws -> Data {
+        try await exchange(path, method: method, body: body, ifNoneMatch: nil).data
+    }
+
+    private func exchange(_ path: String, method: String, body: [String: Any]?, ifNoneMatch: String?) async throws -> FFAnswer {
         guard let session = store.session else { throw FFWatchAPIError.signedOut }
         if let expires = FFISO.date(session.expiresAt), expires.timeIntervalSinceNow < 60 {
             // Unreachable, or the server failed to answer: left to the request itself.
@@ -85,11 +107,11 @@ actor FFDeviceClient {
         }
         let sentWith = store.session?.token
         do {
-            return try await attempt(path, method: method, body: body, bearer: sentWith)
+            return try await exchange(path, method: method, body: body, bearer: sentWith, ifNoneMatch: ifNoneMatch)
         } catch let FFWatchAPIError.server(status, _, _) where status == 401 {
             // Another request may have renewed meanwhile: then resend with its bearer, without renewing again.
             if let sentWith, store.session?.token == sentWith { try await renew(replacing: sentWith) }
-            return try await attempt(path, method: method, body: body, bearer: store.session?.token)
+            return try await exchange(path, method: method, body: body, bearer: store.session?.token, ifNoneMatch: ifNoneMatch)
         }
     }
 
@@ -132,6 +154,11 @@ actor FFDeviceClient {
     /// Tries each route in order. A read or a refresh that cannot reach a route, meets an Access
     /// wall, or meets an edge that can't reach FamilyFi (a quick tunnel's 530), moves on; a household write never does, since it may have landed.
     func attempt(_ path: String, method: String, body: [String: Any]?, bearer: String?) async throws -> Data {
+        try await exchange(path, method: method, body: body, bearer: bearer, ifNoneMatch: nil).data
+    }
+
+    /// `attempt`, sending `If-None-Match` when the caller holds a tag: a 304 to it is not modified.
+    private func exchange(_ path: String, method: String, body: [String: Any]?, bearer: String?, ifNoneMatch: String?) async throws -> FFAnswer {
         precondition(path.hasPrefix("/api/v1/"), "Only the household API")
         guard let session = store.session else { throw FFWatchAPIError.signedOut }
         let retryable = method == "GET" || path == "/api/v1/auth/refresh"
@@ -142,6 +169,11 @@ actor FFDeviceClient {
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             for (name, value) in FFTrust.edgeHeaders(route, credentials: session.edgeCredentials) { request.setValue(value, forHTTPHeaderField: name) }
             if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
+            if let ifNoneMatch {
+                request.setValue(ifNoneMatch, forHTTPHeaderField: "If-None-Match")
+                // Only the caller's tag decides; never a cache of URLSession's own.
+                request.cachePolicy = .reloadIgnoringLocalCacheData
+            }
             if let body {
                 request.httpBody = try JSONSerialization.data(withJSONObject: body)
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -169,6 +201,7 @@ actor FFDeviceClient {
                 current.lastAnswered = route.id
                 store.saveSession(current)
             }
+            if response.statusCode == 304, ifNoneMatch != nil { return FFAnswer(data: Data(), etag: ifNoneMatch, notModified: true) }
             guard (200..<300).contains(response.statusCode) else {
                 if FFTrust.isScopeRefusal(status: response.statusCode, body: data) { throw FFWatchAPIError.notAllowed }
                 struct Wire: Decodable { struct E: Decodable { var message: String; var code: String? }; var error: E }
@@ -179,7 +212,7 @@ actor FFDeviceClient {
                 if message == nil && response.statusCode >= 500 { throw FFWatchAPIError.unreachable }
                 throw FFWatchAPIError.server(status: response.statusCode, message: message ?? "FamilyFi refused the request.", code: wire?.code)
             }
-            return data
+            return FFAnswer(data: data, etag: response.value(forHTTPHeaderField: "ETag"), notModified: false)
         }
         throw FFWatchAPIError.unreachable
     }
