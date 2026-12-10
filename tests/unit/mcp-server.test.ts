@@ -122,6 +122,34 @@ describe("MCP protocol", () => {
   });
 });
 
+describe("MCP conditional reads", () => {
+  it("sends a read's tag back and answers its kept body on a 304; writes are never tagged", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "familyfi-mcp-unit-"));
+    try {
+      const statePath = path.join(directory, "mcp.json");
+      await writeFile(statePath, JSON.stringify({ url: "http://10.0.0.2:3000", token: "bearer", refreshToken: "refresh", expiresAt: "2099-01-01T00:00:00Z" }));
+      const sent: { method: string; tag: string | null }[] = [];
+      const fetchImpl = (async (_url: string, init: RequestInit) => {
+        const tag = new Headers(init.headers).get("if-none-match");
+        sent.push({ method: init.method ?? "GET", tag });
+        if (init.method === "GET" && tag === 'W/"rules-1"') return new Response(null, { status: 304, headers: { etag: 'W/"rules-1"' } });
+        return new Response(JSON.stringify({ rules: [{ id: "r-bed" }] }), { status: 200, headers: { etag: 'W/"rules-1"' } });
+      }) as unknown as typeof fetch;
+      const connection = createConnection({ statePath, fetch: fetchImpl });
+      const first = await connection.request("GET", "/api/v1/rules");
+      expect(await connection.request("GET", "/api/v1/rules")).toBe(first);
+      await connection.request("POST", "/api/v1/rules", {});
+      expect(sent).toEqual([
+        { method: "GET", tag: null },
+        { method: "GET", tag: 'W/"rules-1"' },
+        { method: "POST", tag: null },
+      ]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("MCP connect when FamilyFi can't be reached", () => {
   /** Node's fetch: "fetch failed", with the system's reason in `cause`. */
   function failing(code: string) {
