@@ -341,10 +341,13 @@ paths:
       tags: [Accounts]
       summary: Get an account
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters: [{ $ref: "#/components/parameters/AccountId" }]
+      parameters: [{ $ref: "#/components/parameters/AccountId" }, { $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Account
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -353,6 +356,7 @@ paths:
                 required: [account]
                 properties:
                   account: { $ref: "#/components/schemas/Account" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
@@ -2617,9 +2621,13 @@ paths:
       tags: [Upstream]
       summary: Get one upstream category
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: Category
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema:
@@ -2628,6 +2636,7 @@ paths:
                 required: [category]
                 properties:
                   category: { $ref: "#/components/schemas/UpstreamCategory" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }

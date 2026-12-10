@@ -1,3 +1,4 @@
+import { jsonWithETag } from "@/server/http";
 import { z } from "zod";
 import { deleteAccount, getAccount, updateAccount } from "@/server/accounts";
 import { readBody, withMutation, withSession } from "@/server/guard";
@@ -13,7 +14,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function GET(request: Request, ctx: Ctx) {
   return withSession(request, async () => {
     const { id } = await ctx.params;
-    return Response.json({ account: await getAccount(id) });
+    return jsonWithETag(request, { account: await getAccount(id) });
   });
 }
 
