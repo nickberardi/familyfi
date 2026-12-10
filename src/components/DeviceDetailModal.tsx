@@ -10,6 +10,7 @@ import { DEVICE_MODAL_PARAM, deviceDetail, deviceHref, deviceModalSearch } from 
 import { DEVICES_COPY } from "@/lib/device-list";
 import { renameDevice } from "@/lib/device-writes";
 import { DeviceDetailContent } from "@/ui/DeviceDetailContent";
+import { useDeviceReading } from "@/ui/use-device-reading";
 import { PrivateAddressCard } from "@/ui/PrivateAddress";
 
 /** The device modal a wide screen opens over any page with `?device=<mac>`; its page is `/devices/<mac>`. */
@@ -76,7 +77,7 @@ function DeviceModal({ mac }: { mac: string }) {
     }
   }
 
-  const device = devices.find((item) => item.mac.toLowerCase() === mac.toLowerCase());
+  const device = useDeviceReading(store, devices.find((item) => item.mac.toLowerCase() === mac.toLowerCase()));
   const group = device?.groupId ? groups.find((item) => item.id === device.groupId) : null;
   const timezone = household?.timezone ?? "UTC";
   const networks = unifi?.networks ?? [];

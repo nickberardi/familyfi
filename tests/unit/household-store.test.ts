@@ -865,6 +865,16 @@ describe("household store with an offline guard (a phone)", () => {
   });
 });
 
+describe("household store device read", () => {
+  it("reads one device for its page, by its encoded MAC address, without keeping it", async () => {
+    const one = { mac: "02:00:00:00:00:0a", lastSeenAt: null, presenceCheckedAt: "2026-03-04T14:59:30Z" };
+    const { store, server } = setup({ ...reads(() => childGroup()), "GET /api/v1/devices/02%3A00%3A00%3A00%3A00%3A0a": () => ({ json: { device: one } }) });
+    await expect(store.readDevice("02:00:00:00:00:0a")).resolves.toEqual(one);
+    expect(server.calls.map((call) => call.path)).toEqual(["/api/v1/devices/02%3A00%3A00%3A00%3A00%3A0a"]);
+    expect(store.getState().devices).toEqual([]);
+  });
+});
+
 describe("household store compatibility check", () => {
   const health = (json: Record<string, unknown>): Handler => () => ({ json });
   const current = { version: API_VERSION, apiVersion: API_VERSION, minAppApiVersion: MIN_APP_API_VERSION };

@@ -463,6 +463,11 @@ export function createHouseholdStore(deps: {
     canControl,
     reload,
     /**
+     * One device as `GET /api/v1/devices/{mac}` serves it, with the check and last-seen times the
+     * list leaves out, for its page. Not kept in the store.
+     */
+    readDevice: (mac: string) => request<{ device: Device }>(`/api/v1/devices/${encodeURIComponent(mac)}`).then((body) => body.device),
+    /**
      * One scheduled refresh, for a client that runs its own schedule: a full reload when nothing has
      * loaded, the view is stale, or the last full reload is `fullInterval` old; otherwise only what
      * changes on its own. Resolves to whether it was a full reload.
