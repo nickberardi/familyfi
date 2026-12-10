@@ -159,6 +159,15 @@ describe("checkVersion", () => {
     expect(checkVersion({ baseSpec: spec("1.2.0"), headSpec: withPath(spec("2.0.0")), breakingApproved: true }).ok).toBe(true);
   });
 
+  it("lets the api_override label carry an approved break in a minor increase", () => {
+    const head = withPath(spec("1.3.0"));
+    expect(checkVersion({ baseSpec: spec("1.2.0"), headSpec: head, breakingApproved: true, overridden: true }).ok).toBe(true);
+    expect(checkVersion({ baseSpec: spec("1.2.0"), headSpec: withPath(spec("1.2.0")), overridden: true }).ok).toBe(false);
+    expect(checkVersion({ baseSpec: spec("1.2.0"), headSpec: withPath(spec("1.2.1")), overridden: true }).ok).toBe(false);
+    // The label never approves a break itself: a major increase still needs breaking_api.
+    expect(checkVersion({ baseSpec: spec("1.2.0"), headSpec: withPath(spec("2.0.0")), overridden: true }).ok).toBe(false);
+  });
+
   it("lets a change keep a version that is not released yet, measured from the latest release", () => {
     const kept = checkUnreleased({ baseSpec: spec("1.1.0"), releaseSpec: spec("1.0.0"), headSpec: withPath(spec("1.1.0")) });
     expect(kept?.ok).toBe(true);

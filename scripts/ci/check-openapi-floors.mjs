@@ -9,6 +9,8 @@
 //     be the new info.version, since an older server never sends it.
 //   - info.x-min-app-watch, the watches' floor, is set by hand.
 //   - No floor goes backwards, or past info.version.
+//   - The `api_override` label (API_OVERRIDE=true), which only the operator adds, lets the operator
+//     set x-min-app and x-min-server below info.version, where they know which older apps still work.
 //
 // Usage: node scripts/ci/check-openapi-floors.mjs [base-ref]
 // Without a ref it fetches origin/$BASE_REF (default main), the way CI runs it.
@@ -26,11 +28,11 @@ const SHOWN = 10;
 export const SERVER_FLOOR_IDS = new Set(["response-required-property-added", "response-property-became-required"]);
 
 /**
- * @param {{ baseSpec: object, headSpec: object, breaking: string[], requiredAdded: string[] }} input
+ * @param {{ baseSpec: object, headSpec: object, breaking: string[], requiredAdded: string[], overridden?: boolean }} input
  *   `breaking` and `requiredAdded` are oasdiff's lines for each kind of change, empty when none.
  * @returns {{ ok: boolean, problems: string[] }}
  */
-export function checkFloors({ baseSpec, headSpec, breaking, requiredAdded }) {
+export function checkFloors({ baseSpec, headSpec, breaking, requiredAdded, overridden = false }) {
   const problems = [];
   const version = String(headSpec?.info?.version ?? "");
   const head = parseSemver(version);
@@ -54,7 +56,7 @@ export function checkFloors({ baseSpec, headSpec, breaking, requiredAdded }) {
     if (before && compareSemver(floor, before) < 0) {
       problems.push(`info.${key} went backwards, from ${baseSpec.info[key]} to ${text}: a floor only rises.`);
     }
-    if (raise.length && text !== version) {
+    if (raise.length && !overridden && text !== version) {
       problems.push(
         [
           `${SPEC} ${why}:`,
@@ -114,7 +116,7 @@ function main() {
   try {
     const basePath = path.join(work, "base-openapi.yaml");
     writeFileSync(basePath, baseText);
-    const outcome = checkFloors({ baseSpec: YAML.parse(baseText), headSpec: YAML.parse(headText), ...changes(basePath) });
+    const outcome = checkFloors({ baseSpec: YAML.parse(baseText), headSpec: YAML.parse(headText), ...changes(basePath), overridden: process.env.API_OVERRIDE === "true" });
     const info = YAML.parse(headText).info;
     if (process.env.GITHUB_STEP_SUMMARY) {
       appendFileSync(
