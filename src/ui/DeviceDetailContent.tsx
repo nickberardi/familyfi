@@ -59,7 +59,7 @@ export function DeviceDetailContent({
           <DeviceMark hostname={knownDeviceName(device)} size="detail" />
           <View style={styles.compactWords}>
             {pill}
-            <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("muted") }]}>{detail.summary}</Text>
+            {detail.summary ? <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("muted") }]}>{detail.summary}</Text> : null}
           </View>
         </View>
       ) : (
@@ -74,7 +74,7 @@ export function DeviceDetailContent({
               ) : null}
               {pill}
             </View>
-            <Text style={[styles.body, styles.summary, { fontFamily: ui.font, color: ui.color("muted") }]}>{detail.summary}</Text>
+            {detail.summary ? <Text style={[styles.body, styles.summary, { fontFamily: ui.font, color: ui.color("muted") }]}>{detail.summary}</Text> : null}
           </View>
         </View>
       )}
