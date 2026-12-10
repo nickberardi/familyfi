@@ -727,11 +727,12 @@ async function tick(owner: string): Promise<boolean> {
     await recordSyncOutcome(true, now);
   } catch (error) {
     const message = syncErrorText(error, cloud);
+    // Not the gateway's fault, and the pass that took over settles the pending changes: no run, so
+    // Sync never shows a failure that was only a handover.
+    if (error instanceof LockLostError || lock.lost()) return true;
     const run = await prisma().syncRun.create({
       data: { requestedRevision: revision, status: ChangeStatus.failed, startedAt, finishedAt: new Date(), error: message },
     });
-    // Not the gateway's fault, and the pass that took over settles the pending changes.
-    if (error instanceof LockLostError || lock.lost()) return true;
     await prisma().household.update({
       where: { id: currentHouseholdId() },
       data: { connectionStatus: "error", connectionError: message },

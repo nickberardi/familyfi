@@ -90,7 +90,7 @@ describe("sync copy", () => {
       now,
     );
     expect(failing[2]).toEqual({ label: "Failing", value: "2", ink: "var(--ff-danger)", note: "UniFi refused the policy" });
-    expect(failing[3]).toMatchObject({ value: "Never", note: "nothing yet" });
+    expect(failing[3]).toMatchObject({ value: "Never", note: "" });
     expect(syncStats(null, now)[0]!.value).toBe("0");
   });
 

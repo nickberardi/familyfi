@@ -137,7 +137,7 @@ export function syncStats(sync: SyncStatus | null | undefined, now = new Date())
       label: "Last change",
       value: relativeSweep(lastSweepAt(sync), now),
       ink: run?.status === "failed" ? "var(--ff-danger)" : "var(--ff-ink)",
-      note: run ? `${run.status} · revision ${run.appliedRevision ?? run.requestedRevision}` : "nothing yet",
+      note: run ? `${run.status} · revision ${run.appliedRevision ?? run.requestedRevision}` : "",
     },
   ];
 }

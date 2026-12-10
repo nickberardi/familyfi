@@ -149,10 +149,11 @@ export function settingsTab(value: string | string[] | null | undefined): Settin
   return SETTINGS_TABS.find((tab) => tab.value === asked)?.value ?? "household";
 }
 
-/** The line under the key: why it is failing, or that it works. */
-export function keyStatusLine(unifi: Pick<UnifiSettings, "connectionStatus" | "connectionError"> | null): string {
+/** The line under the key: why it is failing, that it works, or to save one; none while a saved key is set up. */
+export function keyStatusLine(unifi: Pick<UnifiSettings, "connectionStatus" | "connectionError" | "apiKeyMasked"> | null): string | null {
   if (unifi?.connectionError) return unifi.connectionError;
   if (unifi?.connectionStatus === "connected") return "FamilyFi is reaching your gateway.";
+  if (unifi?.apiKeyMasked) return null;
   return "Save a key to start discovery and quarantine.";
 }
 
