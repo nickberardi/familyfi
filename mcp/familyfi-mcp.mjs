@@ -249,6 +249,9 @@ export function createConnection(options = {}) {
     }
   }
 
+  // Each read's last tagged answer, by URL: sent back as If-None-Match, and answered again on a 304.
+  const kept = new Map();
+
   async function send(url, init) {
     try {
       return await fetchImpl(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -389,6 +392,7 @@ export function createConnection(options = {}) {
     /**
      * Calls the FamilyFi API as this agent, renewing the bearer first when it is nearly spent, and
      * once more on a 401. Answers the parsed body; an error answer throws {@link FamilyFiError}.
+     * A read FamilyFi says is unchanged (304) answers the body it last sent for that read.
      * @param {string} method @param {string} apiPath @param {unknown} [json]
      */
     async request(method, apiPath, json) {
@@ -402,15 +406,24 @@ export function createConnection(options = {}) {
       }
       if (!state.token || !state.expiresAt || Date.parse(state.expiresAt) - now() <= RENEW_MARGIN_MS) state = await renew(state.token);
       for (let attempt = 0; ; attempt += 1) {
+        const url = `${state.url}${apiPath}`;
+        const held = method === "GET" ? kept.get(url) : undefined;
         const headers = { authorization: `Bearer ${state.token}` };
         if (json !== undefined) headers["content-type"] = "application/json";
-        const response = await send(`${state.url}${apiPath}`, { method, headers, body: json === undefined ? undefined : JSON.stringify(json) });
+        if (held) headers["if-none-match"] = held.etag;
+        const response = await send(url, { method, headers, body: json === undefined ? undefined : JSON.stringify(json) });
+        if (response.status === 304 && held) return held.body;
         const payload = await body(response);
         if (response.status === 401 && attempt === 0) {
           state = await renew(state.token);
           continue;
         }
         if (!response.ok) throw failure(response, payload);
+        if (method === "GET") {
+          const etag = response.headers.get("etag");
+          if (etag) kept.set(url, { etag, body: payload });
+          else kept.delete(url);
+        }
         return payload;
       }
     },
