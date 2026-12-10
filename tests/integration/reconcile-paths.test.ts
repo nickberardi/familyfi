@@ -191,6 +191,14 @@ describe("reconciler paths", () => {
       expect((await lastRun()).status).toBe(ChangeStatus.applied);
     });
 
+    it("records a run for a household change that writes nothing to UniFi, so Sync shows it in sync", async () => {
+      setReconcileClientForTests(fixtureUnifiClient());
+      await runReconcileOnce();
+      const household = await prisma().household.update({ where: { id: "default" }, data: { revision: { increment: 1 } } });
+      await runReconcileOnce();
+      expect((await lastRun()).appliedRevision).toBe(household.revision);
+    });
+
     it("keeps the newest run however old it is", async () => {
       setReconcileClientForTests(fixtureUnifiClient());
       await runReconcileOnce();
