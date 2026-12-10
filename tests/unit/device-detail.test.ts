@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deviceDetail, deviceHref, deviceModalSearch, groupHref, presenceTone } from "@/lib/device-detail";
+import { deviceDetail, deviceHref, deviceModalSearch, groupHref, presenceTone, withDeviceTimes } from "@/lib/device-detail";
 import { formatLogWhen } from "@/lib/sync-copy";
 import type { Device, Group } from "@/lib/types";
 
@@ -112,5 +112,20 @@ describe("deviceModalSearch", () => {
   it("closes it and keeps the rest of the query", () => {
     expect(deviceModalSearch("?device=aa%3Abb", null)).toBe("");
     expect(deviceModalSearch("?private=1&device=aa%3Abb", null)).toBe("?private=1");
+  });
+});
+
+describe("withDeviceTimes", () => {
+  it("adds the device's own read's times to the listed device, and only for the same device", () => {
+    const listed = device({ presence: "offline" });
+    delete listed.presenceCheckedAt;
+    delete listed.lastSeenAt;
+    const read = { mac: "02:00:00:00:00:0A", lastSeenAt: "2026-03-04T14:00:00Z", presenceCheckedAt: fresh };
+    expect(withDeviceTimes(listed, read)).toEqual({ ...listed, lastSeenAt: read.lastSeenAt, presenceCheckedAt: fresh });
+    expect(withDeviceTimes(listed, { ...read, mac: "02:00:00:00:00:0b" })).toBe(listed);
+    expect(withDeviceTimes(listed, null)).toBe(listed);
+    expect(withDeviceTimes(undefined, read)).toBeUndefined();
+    // The page shows its rows again.
+    expect(rows(deviceDetail(withDeviceTimes(listed, read)!, group, networks, tz, now), "Connection")).toHaveProperty("Last seen");
   });
 });
