@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { ApiRequest } from "@/lib/api-client";
 import { loadCheckup, type CheckupState } from "@/lib/checkup";
 import { fromCountriesRule, saveCountriesRule, validateCountriesDraft, type CountriesDraft } from "@/lib/countries-editor";
 import type { HouseholdStore } from "@/lib/household-store";
 import { fromLockDnsRule, saveLockDns, validateLockDnsDraft, type LockDnsDraft } from "@/lib/lock-dns";
-import { deleteRule, saveRule, validateRuleDraft, type EditorDraft } from "@/lib/rule-editor";
-import type { Rule } from "@/lib/rules";
+import { deleteRule, liveWindows, saveRule, validateRuleDraft, type EditorDraft } from "@/lib/rule-editor";
+import type { Rule, RulePlan } from "@/lib/rules";
 import type { Group } from "@/lib/types";
 
 type Mutate = HouseholdStore["mutate"];
@@ -85,4 +85,40 @@ export function useCheckup(request: ApiRequest): CheckupState | null {
     };
   }, [request]);
   return checkup;
+}
+
+/**
+ * What saving a filter draft will set up, asked 300 ms after the last change that matters: undefined
+ * while the first answer loads, null when the request failed. It keeps the last plan while a newer one loads.
+ */
+export function useRulePlan(request: ApiRequest, draft: EditorDraft, savedId: string | null, on: boolean): RulePlan | null | undefined {
+  const [plan, setPlan] = useState<RulePlan | null | undefined>(undefined);
+  const first = useRef(request);
+  const active = on && draft.kind === "filter";
+  const body = active
+    ? JSON.stringify({
+        id: savedId ?? undefined,
+        name: draft.name,
+        useGeneratedName: draft.useGeneratedName,
+        groupIds: draft.groupIds,
+        mode: draft.mode,
+        windows: draft.mode === "scheduled" ? liveWindows(draft).map(({ id, name, days, start, end }) => ({ id, name, days, start, end })) : [],
+        filterValues: draft.filterValues,
+      })
+    : null;
+  useEffect(() => {
+    if (!body) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      first.current<RulePlan>("/api/v1/rules/plan", { method: "POST", body: JSON.parse(body) }).then(
+        (next) => live && setPlan(next),
+        () => live && setPlan(null),
+      );
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [body]);
+  return plan;
 }

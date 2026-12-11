@@ -6,7 +6,7 @@
 import type { HouseholdStore } from "./household-store";
 import { rulePolicyNames, withWebsitesPolicyNames } from "./policy-names";
 import { overlapNotices, ruleWritePlan, type RuleDraft, type RuleWrite } from "./rule-writes";
-import { MAX_RULE_NAME, ruleCategoryWebsites, ruleWebsiteSlots, type CategoryWebsites, MAX_RULE_WINDOWS, normalizeDomain, type Rule, type RuleKind, type RuleWindow } from "./rules";
+import { MAX_RULE_NAME, ruleCategoryWebsites, type FilterPluginOffer, type FilterValue, type RulePlan, type RulePolicyProblem, ruleWebsiteSlots, type CategoryWebsites, MAX_RULE_WINDOWS, normalizeDomain, type Rule, type RuleKind, type RuleWindow } from "./rules";
 import type { Group } from "./types";
 
 export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -16,6 +16,7 @@ export const RULE_KINDS: readonly { value: RuleKind; label: string }[] = [
   { value: "category", label: "Categories" },
   { value: "app", label: "Apps" },
   { value: "domain", label: "Websites" },
+  { value: "filter", label: "Filter" },
 ];
 
 export const KIND_NOTE: Record<RuleKind, string> = {
@@ -52,6 +53,8 @@ export type EditorDraft = Omit<RuleDraft, "windows"> & {
   networkIds: string[];
   enabled: boolean;
   windows: EditWindow[];
+  /** A filter rule's selections, by the filter plugin's item ids. */
+  filterValues: Record<string, FilterValue>;
 };
 
 let nextKey = 0;
@@ -73,6 +76,7 @@ export function fromRule(rule: Rule): EditorDraft {
     enabled: rule.enabled,
     mode: rule.mode,
     windows: (rule.windows ?? []).map(keyed),
+    filterValues: rule.filterValues ?? {},
   };
 }
 
@@ -84,7 +88,8 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 /** A new rule's starting point from a link's query: `kind`, `group`, `target`, `name` and comma-separated `domains`. */
 export function ruleEditorParams(search: Record<string, string | string[] | undefined>): RuleEditorParams {
   const kindParam = one(search.kind);
-  const kind = RULE_KINDS.find((item) => item.value === kindParam)?.value ?? "internet";
+  // A link never starts a filter rule.
+  const kind = RULE_KINDS.find((item) => item.value === kindParam && item.value !== "filter")?.value ?? "internet";
   const target = one(search.target) ? Number(one(search.target)) : undefined;
   return {
     kind,
@@ -119,6 +124,7 @@ export function blankDraft(params: RuleEditorParams): EditorDraft {
     enabled: true,
     mode: scheduled ? "scheduled" : "always",
     windows: scheduled ? [keyed(DEFAULT_WINDOW)] : [],
+    filterValues: {},
   };
 }
 
@@ -149,6 +155,7 @@ export function validateRuleDraft(draft: EditorDraft): string | null {
   if ((draft.kind === "app" || draft.kind === "category") && draft.targetIds.length === 0) {
     return draft.kind === "app" ? "Pick at least one app." : "Pick at least one category.";
   }
+  if (draft.kind === "filter" && !Object.values(draft.filterValues).some(isOn)) return "Turn on at least one filter.";
   if (scheduled && windows.length === 0) return "Add at least one window.";
   if (scheduled && windows.some((window) => window.days.length === 0)) return "Each window needs at least one day.";
   if (scheduled && windows.some((window) => window.start === window.end)) return "A window cannot start and end at the same time.";
@@ -167,6 +174,7 @@ export function ruleSaveBody(draft: EditorDraft, saved: Pick<Rule, "id"> | null)
     domains: draft.kind === "domain" ? current.domains : undefined,
     mode: current.mode,
     windows: current.windows,
+    ...(draft.kind === "filter" ? { filterValues: draft.filterValues } : {}),
   };
   return saved ? body : { ...body, kind: draft.kind, scope: draft.scope, enabled: true };
 }
@@ -197,9 +205,11 @@ export function changeKind(draft: EditorDraft, kind: RuleKind): EditorDraft {
   return {
     ...draft,
     kind,
-    scope: kind === "internet" ? "group" : draft.scope,
+    scope: kind === "internet" || kind === "filter" ? "group" : draft.scope,
     mode: kind === "internet" ? "scheduled" : draft.mode,
     targetIds: [],
+    domains: kind === "filter" ? [] : draft.domains,
+    filterValues: {},
     windows: kind === "internet" && draft.windows.every((window) => window.removed) ? [...draft.windows, keyed(DEFAULT_WINDOW)] : draft.windows,
   };
 }
@@ -390,8 +400,49 @@ export const RULE_EDITOR_COPY = {
     networksLabel: "Networks",
     internetNote: "All internet can’t be blocked for a whole network, which would take every device offline. Choose the people and things it applies to.",
   },
+  filter: {
+    note: (service: string) => "Pick from any of these. Everything you don’t pick stays on. The choices are what " + service + " offers.",
+    parental: { title: "Parental controls", note: "What your kids can reach. Everything you don’t pick stays on." },
+    turnedOnFor: (name: string) => "Turned on for " + name,
+    schedules: (service: string) => service + " switches this on and off itself.",
+    setUp: {
+      title: "What FamilyFi will set up",
+      note: (service: string) => "Sent to " + service + " when you save. Anything you set up there yourself is never touched.",
+      none: (service: string) => "Nothing changes in " + service + ".",
+      unknown: (service: string) => "FamilyFi couldn’t ask " + service + " what this will set up. You can still save.",
+    },
+    off: "Filter rules are switched off on this server, so this rule does nothing.",
+    webOnly: "Change what this rule filters in FamilyFi on the web.",
+  },
   writes: { title: "What FamilyFi will write", note: "Sent to your gateway at the next sync. Rules you made on the gateway are never touched." },
 } as const;
+
+/** Whether a filter value is on: true, or a list with something in it. */
+const isOn = (value: FilterValue | undefined) => value === true || (Array.isArray(value) && value.length > 0);
+
+/** A new filter rule's starting values: each offered item's default that is on or not empty. */
+export function defaultFilterValues(offer: FilterPluginOffer): Record<string, FilterValue> {
+  return Object.fromEntries(offer.items.filter((item) => isOn(item.defaultValue)).map((item) => [item.id, item.defaultValue]));
+}
+
+/** Turns on the first item a problem needs, when the draft has none of them on. Only a problem about an item that is on counts. */
+export function applyFilterNeeds(draft: EditorDraft, problems: RulePolicyProblem[]): { draft: EditorDraft; added: { itemId: string; field: string; message: string } | null } {
+  const problem = problems.find((item) => item.needs?.length && draft.filterValues[item.field] === true && !item.needs.some((id) => draft.filterValues[id] === true));
+  if (!problem?.needs) return { draft, added: null };
+  const itemId = problem.needs[0];
+  return { draft: { ...draft, filterValues: { ...draft.filterValues, [itemId]: true } }, added: { itemId, field: problem.field, message: problem.message } };
+}
+
+/** The plan's entries as the write list shows them. */
+export function filterWrites(plan: RulePlan, draft: EditorDraft, groupNames: Map<string, string>): RuleWrite[] {
+  const verbs = { new: "NEW", changed: "CHANGE", removed: "DELETE" } as const;
+  const names = plan.offer.items.filter((item) => isOn(draft.filterValues[item.id])).map((item) => item.name);
+  return plan.entries.map((entry) => {
+    const groups = entry.impact.mode === "groups" ? entry.impact.groupIds.map((id) => groupNames.get(id) ?? id) : [];
+    const detail = entry.change === "removed" || groups.length === 0 ? `${entry.kind}.` : `${entry.kind} for ${andList(groups)}: ${names.join(", ")}.`;
+    return { verb: verbs[entry.change], name: entry.name, detail };
+  });
+}
 
 /** A window's name, or its place in the list. */
 export function windowTitle(window: Pick<RuleWindow, "name">, index: number): string {
