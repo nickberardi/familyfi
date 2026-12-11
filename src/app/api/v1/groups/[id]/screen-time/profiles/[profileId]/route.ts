@@ -9,7 +9,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     const parsed = await readBody(request, UpdateProfileBody, "Invalid profile update.");
     if (!parsed.ok) return parsed.response;
     await updateProfile(id, profileId, parsed.data);
-    return Response.json({ ok: true });
+    return new Response(null, { status: 204 });
   });
 }
 
@@ -17,6 +17,6 @@ export async function DELETE(request: Request, ctx: Ctx) {
   return withMutation(request, async () => {
     const { id, profileId } = await ctx.params;
     await deleteProfile(id, profileId);
-    return Response.json({ ok: true });
+    return new Response(null, { status: 204 });
   });
 }
