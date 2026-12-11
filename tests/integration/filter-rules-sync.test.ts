@@ -94,6 +94,29 @@ describe("filter rules sync", () => {
     expect(ours()[0].client_macs).toEqual([FIRST, SECOND]);
   });
 
+  it("a rule allow for the only group with devices switches the policy off, and the pass still applies", async () => {
+    const one = await child("One", FIRST);
+    const empty = await prisma().group.create({ data: { kind: GroupKind.family, name: "Empty", familyRole: FamilyRole.child } });
+    const rule = await filterRule([one.id, empty.id]);
+    await runReconcileOnce();
+    expect(ours()[0]).toMatchObject({ enabled: true, client_macs: [FIRST] });
+    await liftRule(session, "allow", { ruleId: rule.id, groupId: one.id }, {});
+    await runReconcileOnce();
+    expect(ours()).toHaveLength(1);
+    expect(ours()[0]).toMatchObject({ enabled: false, client_macs: [FIRST] });
+    expect((await syncStatus()).lastRun).toMatchObject({ status: "applied", error: null });
+  });
+
+  it("a filter rule whose only device is unassigned loses its policy", async () => {
+    const one = await child("One", FIRST);
+    await filterRule([one.id]);
+    await runReconcileOnce();
+    expect(ours()).toHaveLength(1);
+    await prisma().device.updateMany({ where: { groupId: one.id }, data: { groupId: null, assignment: AssignmentState.quarantined } });
+    await runReconcileOnce();
+    expect(ours()).toHaveLength(0);
+  });
+
   it("a rule pause switches the policy off and keeps it", async () => {
     const one = await child("One", FIRST);
     const rule = await filterRule([one.id]);
