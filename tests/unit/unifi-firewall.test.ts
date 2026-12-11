@@ -139,6 +139,22 @@ describe("UniFi plugin firewall policies", () => {
     expect(await records()).toEqual({});
   });
 
+  it("a deleted rule’s policy the gateway won’t delete fails the pass and is tried again", async () => {
+    const { plugin, client, records } = setup();
+    await plugin.sync([video()]);
+    const deletePolicy = client.deletePolicy.bind(client);
+    client.deletePolicy = async () => {
+      throw new UnifiHttpError(500, "DELETE", "/policies", "Refused.");
+    };
+    await expect(plugin.sync([])).rejects.toThrow();
+    expect(client.state.policies).toHaveLength(1);
+    expect((await records())[KEY].error).not.toBeNull();
+    client.deletePolicy = deletePolicy;
+    await plugin.sync([]);
+    expect(client.state.policies).toHaveLength(0);
+    expect(await records()).toEqual({});
+  });
+
   it("a rule whose devices are out of view keeps its policy, unless it names the FamilyFi computer", async () => {
     const devices = (zoneId: string | null) => [{ mac: MAC, groupId: "group-1", zoneId, inScope: true }];
     const first = setup({ devices: devices("zone-internal") });
