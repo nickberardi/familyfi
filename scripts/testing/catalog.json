@@ -987,6 +987,12 @@
         "sessions"
       ]
     },
+    "tests/integration/screen-time-profiles.test.ts": {
+      "categories": [
+        "groups",
+        "rules"
+      ]
+    },
     "tests/integration/me-device.test.ts": {
       "categories": [
         "pairing",
@@ -1594,6 +1600,12 @@
       "categories": [
         "pairing",
         "settings"
+      ]
+    },
+    "tests/unit/screen-time-profiles.test.ts": {
+      "categories": [
+        "rules",
+        "display"
       ]
     },
     "tests/unit/child-day.test.ts": {

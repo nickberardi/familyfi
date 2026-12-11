@@ -142,6 +142,8 @@ describe("openapi contract", () => {
       "Rule.countries", // only on Block countries
       "Rule.blockPrivateRelay", // only on Lock DNS
       "Rule.openDns", // only on Lock DNS
+      "ScreenTimeProfile.selection", // only with ?include=selection
+      "ScreenTime.alwaysAllowed.selection", // only with ?include=selection
     ];
     type Schema = Record<string, unknown> & {
       $ref?: string;
