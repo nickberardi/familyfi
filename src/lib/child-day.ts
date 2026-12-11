@@ -410,7 +410,8 @@ export function groupDayOf(
         return (rule.windows ?? []).map((window) => ({ ruleId: rule.id, ruleName: rule.name, name: window.name, days: [...window.days].sort((a, b) => a - b), start: window.start, end: window.end, allowed }));
       }),
     alwaysOn: own
-      .filter((rule) => rule.mode === "always")
+      // A filter rule blocks nothing a child can see as a block, and FamilyFi Me doesn’t know its kind.
+      .filter((rule): rule is typeof rule & { kind: Exclude<typeof rule.kind, "filter"> } => rule.mode === "always" && rule.kind !== "filter")
       .map((rule) => ({
         ruleId: rule.id,
         name: rule.name,

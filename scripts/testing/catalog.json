@@ -1670,6 +1670,26 @@
         "sessions",
         "contracts"
       ]
+    },
+    "tests/unit/flags.test.ts": {
+      "categories": [
+        "runtime"
+      ]
+    },
+    "tests/unit/plugin-store-memory.test.ts": {
+      "categories": [
+        "rules"
+      ]
+    },
+    "tests/integration/plugin-values.test.ts": {
+      "categories": [
+        "rules"
+      ]
+    },
+    "tests/integration/filter-rules-api.test.ts": {
+      "categories": [
+        "rules"
+      ]
     }
   }
 }

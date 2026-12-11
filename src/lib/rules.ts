@@ -5,7 +5,10 @@ import type { IconName } from "./icons";
 import { isWindowActive, nextWindowStart, windowDayBands, windowEndsAt, type InternetWindow } from "./rule-windows";
 import type { Actor } from "./types";
 
-export type RuleKind = "internet" | "category" | "app" | "domain";
+export type RuleKind = "internet" | "category" | "app" | "domain" | "filter";
+
+/** A filter rule's selection for one item: on or off, or a list entered. */
+export type FilterValue = boolean | string[];
 
 /** A pause suspends a rule; an allowance overrides it. Either lifts it until `until`, or until ended when null. */
 export type RulePause = { active: boolean; until: string | null; kind: "pause" | "allow"; by: Actor };
@@ -72,6 +75,8 @@ export type Rule = {
   policyNames: string[];
   /** Set on a rule FamilyFi provides, which cannot be deleted or renamed; null on the household's own. A built-in a newer server adds reads as itself: built-in, read-only, with no editor of its own. */
   builtIn: BuiltInRule | (string & {}) | null;
+  /** A filter rule's selections, by the filter plugin's item ids; only on a filter rule. */
+  filterValues?: Record<string, FilterValue>;
 };
 
 /**
@@ -322,12 +327,16 @@ export function alwaysWindow(ruleName: string): InternetWindow {
 
 /** What a rule blocks, in the words its card uses. */
 export function ruleBlocksLabel(
-  rule: Pick<Rule, "kind" | "targetIds" | "domains"> & Partial<Pick<Rule, "builtIn" | "countries">>,
+  rule: Pick<Rule, "kind" | "targetIds" | "domains"> & Partial<Pick<Rule, "builtIn" | "countries" | "filterValues">>,
   catalogNames: Map<string, string>,
 ): string {
   if (rule.builtIn === "quarantine") return "All internet · every unassigned device";
   if (rule.builtIn === "dns") return "Other DNS servers · everything else stays on";
   if (rule.builtIn === "countries") return `${countriesSummary(rule.countries ?? [])} · everything else stays on`;
+  if (rule.kind === "filter") {
+    const count = Object.keys(rule.filterValues ?? {}).length;
+    return count === 1 ? "Filter · 1 setting" : `Filter · ${count} settings`;
+  }
   if (rule.kind === "internet") return "All internet · every device";
   if (rule.kind === "domain") {
     const shown = (rule.domains ?? []).slice(0, 2).join(", ") + ((rule.domains ?? []).length > 2 ? "…" : "");

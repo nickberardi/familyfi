@@ -242,6 +242,11 @@ describe("what the editor shows", () => {
     expect(ruleEditorState(changeMode(blankDraft({ kind: "app" }), "always"), null).summary).toBe("Apps · always");
   });
 
+  it("a rule of a kind the editor doesn't know opens without throwing", () => {
+    const rule = { ...saved(), kind: "filter" as const };
+    expect(ruleEditorState(fromRule(rule), rule).summary).toMatch(/^Rule · /);
+  });
+
   it("reports overlapping windows only while scheduled", () => {
     const draft = addWindow(addWindow(blankDraft({ kind: "internet" })));
     expect(ruleEditorState(draft, null).overlaps).toHaveLength(1);

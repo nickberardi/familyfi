@@ -186,6 +186,12 @@ describe("client rule helpers", () => {
     expect(ruleBlocksLabel(rule({ kind: "domain", domains: ["a.com"] }), names)).toBe("1 website · a.com");
   });
 
+  it("a filter rule reads Filter and how many settings it has", () => {
+    const names = new Map<string, string>();
+    expect(ruleBlocksLabel(rule({ kind: "filter", filterValues: { SAFE_SEARCH: true } }), names)).toBe("Filter · 1 setting");
+    expect(ruleBlocksLabel(rule({ kind: "filter", filterValues: { SAFE_SEARCH: true, FAMILY: true } }), names)).toBe("Filter · 2 settings");
+  });
+
   it("draws a rule's windows on a bar", () => {
     expect(windowSegments({ start: "22:00", end: "06:00" })).toEqual([{ from: 1320, to: 1440 }, { from: 0, to: 360 }]);
     expect(windowSegments({ start: "15:00", end: "18:00" })).toEqual([{ from: 900, to: 1080 }]);

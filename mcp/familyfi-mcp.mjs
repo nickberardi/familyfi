@@ -141,7 +141,7 @@ function delay(ms) {
  * renews, so Pair Agent names the version each agent runs (`tests/unit/version.test.ts` keeps it equal
  * to the release's).
  */
-export const MCP_VERSION = "2.3.5";
+export const MCP_VERSION = "2.3.6";
 
 /**
  * The signed-in connection to one household, kept in a state file. Several copies of this server
@@ -556,7 +556,7 @@ export function createTools(connection, options = {}) {
       name: "list_rules",
       title: "List rules",
       description:
-        "Household rules: each blocks all internet, a category, apps or websites for its groups, always or in named windows. Every group has a built-in rule with id internet. Built-in quarantine, dns (Lock DNS) and countries rules never block a group's internet. Give groupId for one group's rules.",
+        "Household rules: each blocks all internet, a category, apps or websites, or is a filter, for its groups, always or in named windows. Every group has a built-in rule with id internet. Built-in quarantine, dns (Lock DNS) and countries rules never block a group's internet. Give groupId for one group's rules.",
       inputSchema: { type: "object", properties: { groupId: ID }, additionalProperties: false },
       annotations: { ...READ, title: "List rules" },
       run: ({ groupId }) => connection.request("GET", groupId ? `/api/v1/rules?groupId=${segment(groupId)}` : "/api/v1/rules"),
