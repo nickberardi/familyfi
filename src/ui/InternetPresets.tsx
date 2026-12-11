@@ -10,8 +10,9 @@ import type { Group } from "@/lib/types";
 import { PRESS_OPACITY, useUI } from "./UIContext";
 
 /**
- * For a group with no internet rule, one tap to a common no-internet schedule, or the rule editor
- * for a custom one. Shared by every client, under the group's schedule on its page.
+ * For a child or teen with no internet rule, one tap to a common no-internet schedule. Shared by
+ * every client, under the group's schedule on its page, above "+ Add a rule", which opens the
+ * rule editor for anything else; nothing for a group with no presets.
  */
 export function InternetPresets({
   group,
@@ -24,12 +25,14 @@ export function InternetPresets({
   disabled?: boolean;
 }) {
   const ui = useUI();
+  const presets = internetRulePresets(group);
+  if (!presets.length) return null;
   const accent = ui.color("accent");
   const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: accent };
   const chip = [styles.chip, { borderColor: ui.color("accent-line"), backgroundColor: ui.color("card") }];
   return (
     <View style={styles.presets}>
-      {internetRulePresets(group).map((preset) => (
+      {presets.map((preset) => (
         <Pressable
           key={preset.name}
           role="button"
@@ -43,12 +46,6 @@ export function InternetPresets({
           <Text style={label}>{preset.label}</Text>
         </Pressable>
       ))}
-      <ui.Link href={`/rules/new?kind=internet&group=${group.id}`} testID={`internet-custom-${group.id}`}>
-        <View style={chip}>
-          <ui.Icon name="plus" size={12} color={accent} />
-          <Text style={label}>Custom schedule</Text>
-        </View>
-      </ui.Link>
     </View>
   );
 }
