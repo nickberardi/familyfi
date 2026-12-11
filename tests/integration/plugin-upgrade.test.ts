@@ -13,6 +13,8 @@ import { prisma } from "@/server/db";
 import { loadHousehold } from "@/server/household";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { listRules } from "@/server/rules";
+import { categoryWebsites } from "@/server/upstream/blocked-websites";
+import { ensureUpstreamCategories } from "@/server/upstream-seed";
 import { connectionIdentity } from "@/server/unifi/connection";
 import { policyFingerprint } from "@/server/unifi/fingerprint";
 import { selectExternalZone } from "@/server/unifi/mapping";
@@ -122,7 +124,7 @@ async function householdBefore(rules: OldRule[]) {
     devices: devices.map((device) => ({ ...device, inScope: true })),
     networks: (await client.listNetworks(SITE_ID)).map((network) => ({ id: network.id, name: network.name, zoneId: network.id === IOT_NETWORK ? IOT_ZONE : INTERNAL_ZONE })),
     networkScope: { manageAllNetworks: true, managedNetworkIds: [] },
-    categoryWebsites: {},
+    categoryWebsites: await categoryWebsites(),
     rules: planRules,
   });
   for (const policy of planned.policies) {
@@ -162,6 +164,10 @@ describe("upgrading a household's rules into the filter plugin", () => {
     const one = await group("One", GroupKind.family, [["02:00:00:00:00:51", INTERNAL_ZONE], ["02:00:00:00:00:52", INTERNAL_ZONE]]);
     const two = await group("Two", GroupKind.family, [["02:00:00:00:00:53", INTERNAL_ZONE], ["02:00:00:00:00:54", IOT_ZONE]]);
     const things = await group("Things", GroupKind.things, [["02:00:00:00:00:55", IOT_ZONE], ["02:00:00:00:00:56", INTERNAL_ZONE]]);
+    // Video blocks a website beside its category, so the rule has a websites policy to move too.
+    await ensureUpstreamCategories();
+    const video = await prisma().upstreamCategory.findFirstOrThrow({ where: { source: "seed", slug: "video" } });
+    await prisma().upstreamDomain.create({ data: { categoryId: video.id, domain: "video-extra.example", source: "user", blocked: true } });
     const before = await householdBefore([
       { name: "Video and social", kind: "category", targetIds: [24, 4], groupIds: [one.id, two.id] },
       { name: "Evenings", kind: "category", targetIds: [8], groupIds: [one.id], windows: [{ name: "Evening", days: [0, 1, 2, 3, 4], start: "20:00", end: "07:00" }, { name: "", days: [5, 6], start: "22:00", end: "08:00" }] },
@@ -177,6 +183,7 @@ describe("upgrading a household's rules into the filter plugin", () => {
     const recorded = await prisma().rulePolicy.findMany();
     expect(before.planned.length).toBeGreaterThan(10);
     expect(recorded).toHaveLength(before.planned.length);
+    expect(recorded.some((row) => row.windowKey.endsWith("+websites"))).toBe(true);
     const internet = await prisma().rule.findFirstOrThrow({ where: { kind: RuleKind.internet, name: "Bedtime" } });
 
     await migrate();
