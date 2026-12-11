@@ -226,7 +226,7 @@ export type InternetRulePreset = { name: string; days: number[]; start: string; 
 
 /**
  * One-tap internet rules offered to a group with none. Only children and teens get them;
- * adults and things start from a custom schedule.
+ * adults and things start from "+ Add a rule".
  */
 export function internetRulePresets(group: { kind: "family" | "things"; familyRole: string | null }): InternetRulePreset[] {
   if (group.kind !== "family") return [];
