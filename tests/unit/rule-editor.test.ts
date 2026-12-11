@@ -477,8 +477,8 @@ describe("filter rules", () => {
         { name: "FamilyFi Net filter", change: "changed", kind: "Website filter", impact: { mode: "networks", networkIds: ["n1"] } },
       ],
     };
-    expect(filterWrites(plan, draft, new Map([["g1", "Kids"], ["g2", "TV"]]))).toEqual([
-      { verb: "NEW", name: "FamilyFi Homework filter", detail: "Website filter for Kids and TV: Basic filtering, Safe Search." },
+    expect(filterWrites(plan, new Map([["g1", "Kids"], ["g2", "TV"]]))).toEqual([
+      { verb: "NEW", name: "FamilyFi Homework filter", detail: "Website filter for Kids and TV." },
       { verb: "DELETE", name: "FamilyFi Old filter", detail: "Website filter." },
       { verb: "CHANGE", name: "FamilyFi Net filter", detail: "Website filter." },
     ]);

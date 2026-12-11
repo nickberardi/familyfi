@@ -387,6 +387,7 @@ export const RULE_EDITOR_COPY = {
     /** A category rule whose categories list websites to block too has a websites entry beside each window's. */
     websitesOne: "Names on the gateway",
     websitesMany: "Names on the gateway · two per window",
+    filter: "Names on the gateway",
     /** Under the names when the Categories lists couldn't be read for a category rule. */
     websitesUnknown: "FamilyFi couldn’t read which websites Categories blocks, so these names may leave some out.",
     useRuleName: "Use rule name",
@@ -410,6 +411,9 @@ export const RULE_EDITOR_COPY = {
     always: "Always",
     scheduled: "Scheduled",
     alwaysNote: "Blocked all day, every day. One entry on your gateway.",
+    /** A Filter rule: the service decides its entries, and "What FamilyFi will set up" lists them. */
+    filterNote: "Windows can cross midnight.",
+    filterAlwaysNote: "Blocked all day, every day.",
     alwaysWebsitesNote: (one: boolean) => `Blocked all day, every day. Two entries on your gateway: ${missing(one)}.`,
     removed: "removed on save.",
     undo: "Undo",
@@ -470,12 +474,11 @@ export function applyFilterNeeds(draft: EditorDraft, problems: RulePolicyProblem
 }
 
 /** The plan's entries as the write list shows them. */
-export function filterWrites(plan: RulePlan, draft: EditorDraft, groupNames: Map<string, string>): RuleWrite[] {
+export function filterWrites(plan: RulePlan, groupNames: Map<string, string>): RuleWrite[] {
   const verbs = { new: "NEW", changed: "CHANGE", removed: "DELETE" } as const;
-  const names = plan.offer.items.filter((item) => isOn(draft.filterValues[item.id])).map((item) => item.name);
   return plan.entries.map((entry) => {
     const groups = entry.impact.mode === "groups" ? entry.impact.groupIds.map((id) => groupNames.get(id) ?? id) : [];
-    const detail = entry.change === "removed" || groups.length === 0 ? `${entry.kind}.` : `${entry.kind} for ${andList(groups)}: ${names.join(", ")}.`;
+    const detail = entry.change === "removed" || groups.length === 0 ? `${entry.kind}.` : `${entry.kind} for ${andList(groups)}.`;
     return { verb: verbs[entry.change], name: entry.name, detail };
   });
 }
