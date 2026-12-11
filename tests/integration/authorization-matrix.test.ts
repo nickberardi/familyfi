@@ -226,6 +226,7 @@ const ACCESS: Record<string, Entry> = {
   "POST /api/v1/oauth/register": { access: "public" },
   "GET /api/v1/rules": { access: "session", devices: [...READERS_AND_WATCH, "me", "me-watch", "me-tv"] },
   "POST /api/v1/rules": { access: "session", devices: CONTROLLERS },
+  "POST /api/v1/rules/plan": { access: "session", devices: CONTROLLERS },
   "GET /api/v1/rules/{id}": { access: "session", devices: READERS },
   "PATCH /api/v1/rules/{id}": { access: "session", devices: CONTROLLERS },
   "DELETE /api/v1/rules/{id}": { access: "session", devices: CONTROLLERS },

@@ -90,6 +90,7 @@ const AGENT_WRITES: Record<string, RegExp[]> = {
   POST: [
     /^\/api\/v1\/groups$/,
     /^\/api\/v1\/rules$/,
+    /^\/api\/v1\/rules\/plan$/,
     RULE_VERBS,
     GROUP_RULE_VERBS,
     GROUP_UNBLOCK,

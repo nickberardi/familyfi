@@ -1554,6 +1554,39 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
+  /api/v1/rules/plan:
+    post:
+      operationId: planRule
+      tags: [Rules]
+      summary: What saving a filter rule will set up
+      description: |
+        Previews a filter rule without saving it: the filter plugin's offer with the draft's
+        selections, the problems with them, and the objects saving it would create, change or
+        remove. 404 while filter rules are off.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/CsrfToken" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RulePlanRequest" }
+      responses:
+        "200":
+          description: The plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RulePlan" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
   /api/v1/rules/{id}:
     parameters:
       - name: id
@@ -5033,6 +5066,80 @@ components:
       description: A filter rule's selections, by the filter plugin's item ids. An item left out has its default.
       maxProperties: 200
       additionalProperties: { $ref: "#/components/schemas/FilterValue" }
+    RulePlanRequest:
+      type: object
+      additionalProperties: false
+      required: [name, groupIds, mode, filterValues]
+      properties:
+        id: { type: string, description: "The saved rule being edited. Left out for a new rule" }
+        name: { type: string, maxLength: 60 }
+        useGeneratedName: { type: boolean, default: false }
+        groupIds: { type: array, items: { type: string } }
+        mode: { type: string, enum: [always, scheduled] }
+        windows: { type: array, items: { $ref: "#/components/schemas/RuleWindowInput" }, maxItems: 12 }
+        filterValues: { $ref: "#/components/schemas/FilterValues" }
+    RulePlan:
+      type: object
+      additionalProperties: false
+      required: [offer, problems, entries]
+      properties:
+        offer: { $ref: "#/components/schemas/FilterPluginOffer" }
+        problems: { type: array, items: { $ref: "#/components/schemas/RulePolicyProblem" } }
+        entries: { type: array, items: { $ref: "#/components/schemas/RulePolicyChange" } }
+    FilterPluginOffer:
+      type: object
+      additionalProperties: false
+      required: [name, items, schedules]
+      properties:
+        name: { type: string, description: "The filtering service's name" }
+        items: { type: array, items: { $ref: "#/components/schemas/FilterItem" } }
+        schedules:
+          type: array
+          description: The schedule modes the service keeps itself. Empty if it has none.
+          items: { type: string, x-extensible-enum: [daily, weekly, once, custom] }
+    FilterItem:
+      type: object
+      additionalProperties: false
+      required: [id, name, section, type, defaultValue, value]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        section: { type: string, x-extensible-enum: [parental, privacy, security, apps, more] }
+        type: { type: string, x-extensible-enum: [switch, pick, enter] }
+        defaultValue: { $ref: "#/components/schemas/FilterValue" }
+        value: { $ref: "#/components/schemas/FilterValue", description: "This rule's selection. The default when the rule has none" }
+    RulePolicyProblem:
+      type: object
+      additionalProperties: false
+      required: [field, message]
+      properties:
+        field: { type: string, description: "An item id, or schedule or impact" }
+        message: { type: string }
+        needs: { type: array, items: { type: string }, description: "Item ids, any one of which fixes it" }
+    RulePolicyChange:
+      type: object
+      additionalProperties: false
+      required: [name, change, kind, impact]
+      properties:
+        name: { type: string, description: "The entry's name in the service" }
+        change: { type: string, enum: [new, changed, removed] }
+        kind: { type: string, description: "What the service calls it" }
+        impact: { $ref: "#/components/schemas/RuleImpact" }
+    RuleImpact:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [mode, groupIds]
+          properties:
+            mode: { type: string, enum: [groups] }
+            groupIds: { type: array, items: { type: string } }
+        - type: object
+          additionalProperties: false
+          required: [mode, networkIds]
+          properties:
+            mode: { type: string, enum: [networks] }
+            networkIds: { type: array, items: { type: string } }
     Rule:
       type: object
       additionalProperties: false

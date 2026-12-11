@@ -30,7 +30,8 @@ import { networkInScope, type NetworkScope } from "./unifi/scope";
 import { currentHouseholdId } from "./household-context";
 import { flagEnabled } from "./env";
 import { ruleFilterValues, saveRuleFilterValues } from "./plugin-values";
-import { FILTER_PLUGIN } from "./plugins/filter/active";
+import { FILTER_OFFER, FILTER_PLUGIN } from "./plugins/filter/active";
+import { effectiveValues, ruleProblems } from "./plugins/filter/plugin-rules";
 import type { FilterValue } from "./plugins/filter/plugin";
 
 // A group's and a rule's allow share it with the clients.
@@ -330,13 +331,17 @@ export function ruleInternetWindows(rule: Pick<RuleWithWindows, "name" | "mode" 
         .map((window) => ({ name: window.name, days: window.days, start: window.start, end: window.end, ruleName: rule.name }));
 }
 
-const WindowBody = z.object({
+export const WindowBody = z.object({
   id: z.string().min(1).optional(),
   name: z.string().max(MAX_WINDOW_NAME).optional(),
   days: z.array(z.number().int().min(0).max(6)),
   start: z.string(),
   end: z.string(),
 });
+
+export const FilterValuesBody = z
+  .record(z.string().min(1).max(64), z.union([z.boolean(), z.array(z.string().min(1).max(253)).max(500)]))
+  .refine((values) => Object.keys(values).length <= 200, "A rule has at most 200 filter values.");
 
 const Fields = {
   name: z.string(),
@@ -351,10 +356,9 @@ const Fields = {
   mode: z.enum(["always", "scheduled"]),
   windows: z.array(WindowBody).max(MAX_RULE_WINDOWS),
   useGeneratedName: z.boolean(),
-  filterValues: z
-    .record(z.string().min(1).max(64), z.union([z.boolean(), z.array(z.string().min(1).max(253)).max(500)]))
-    .refine((values) => Object.keys(values).length <= 200, "A rule has at most 200 filter values."),
+  filterValues: FilterValuesBody,
 };
+
 
 export const RuleCreateBody = z
   .object(Fields)
@@ -403,6 +407,16 @@ export async function validateRule(
   networkScope: () => Promise<{ scope: NetworkScope; known?: Set<string> }>,
 ): Promise<RuleInput> {
   const shaped = validateRuleShape(input);
+  if (shaped.kind === RuleKind.filter) {
+    const problem = ruleProblems(effectiveValues(shaped.filterValues))[0];
+    if (problem) throw new RuleInputError(400, "invalid_filter", problem.message);
+    // Only a selection that differs from its item's default is stored.
+    const defaults = new Map(FILTER_OFFER.items.map((item) => [item.id, item.defaultValue]));
+    const sortedText = (value: FilterValue | undefined) => JSON.stringify(Array.isArray(value) ? [...value].sort() : value);
+    shaped.filterValues = Object.fromEntries(
+      Object.entries(shaped.filterValues).filter(([id, value]) => sortedText(value) !== sortedText(defaults.get(id))),
+    );
+  }
   if (shaped.scope === RuleScope.group) {
     const groups = await prisma().group.findMany({ where: { id: { in: shaped.groupIds } } });
     if (groups.length !== shaped.groupIds.length) throw new RuleInputError(404, "not_found", "Group not found.");
@@ -474,7 +488,7 @@ export function validateRuleShape(input: RuleInput): RuleInput {
 }
 
 /** Each entered list trimmed, lower-cased, without repeats and sorted. */
-function normalizeFilterValues(values: Record<string, FilterValue>): Record<string, FilterValue> {
+export function normalizeFilterValues(values: Record<string, FilterValue>): Record<string, FilterValue> {
   return Object.fromEntries(
     Object.entries(values).map(([id, value]) => [
       id,
