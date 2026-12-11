@@ -168,6 +168,12 @@
         "unifi"
       ]
     },
+    "tests/unit/content-filter-conformance.test.ts": {
+      "categories": [
+        "contracts",
+        "rules"
+      ]
+    },
     "tests/unit/content-filter-mock.test.ts": {
       "categories": [
         "rules"
