@@ -103,11 +103,21 @@ export type UnifiFilterClient = Pick<UnifiClient, "listContentFilters" | "create
 /** The same policy gives the same fingerprint, whether it was sent or read from the gateway. */
 function fingerprint(body: ContentFilterWrite): string {
   const sorted = (list: string[]) => [...list].sort();
-  const schedule = body.schedule.mode === "EVERY_WEEK" ? { ...body.schedule, repeat_on_days: sorted(body.schedule.repeat_on_days) } : body.schedule;
+  // Built key by key, so the order or extra keys a gateway answers with change nothing.
+  const schedule =
+    body.schedule.mode === "EVERY_WEEK"
+      ? {
+          mode: body.schedule.mode,
+          repeat_on_days: sorted(body.schedule.repeat_on_days),
+          time_all_day: body.schedule.time_all_day,
+          time_range_start: body.schedule.time_range_start,
+          time_range_end: body.schedule.time_range_end,
+        }
+      : { mode: body.schedule.mode };
   const shape = {
     name: body.name,
     enabled: body.enabled,
-    client_macs: sorted(body.client_macs),
+    client_macs: sorted(body.client_macs.map((mac) => mac.toLowerCase())),
     network_ids: sorted(body.network_ids),
     categories: sorted(body.categories),
     allow_list: sorted(body.allow_list),
@@ -214,6 +224,11 @@ export class UnifiFilterPlugin implements FilterPlugin {
       } else if (step.kind === "removed") {
         try {
           if (step.policy) {
+            // An adopted policy is recorded before the delete, so the ownership guard knows the id.
+            if (step.object.externalId !== step.policy._id) {
+              const { ruleId, fingerprint: print, error } = step.object;
+              await this.store.set(step.key, { ruleId, externalId: step.policy._id, fingerprint: print, error });
+            }
             await this.client.deleteContentFilter(this.siteId, step.policy._id).catch((error: unknown) => {
               if (!(error instanceof UnifiHttpError && error.status === 404)) throw error;
             });

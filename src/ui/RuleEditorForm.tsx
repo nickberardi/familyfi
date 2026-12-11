@@ -115,7 +115,8 @@ export function RuleEditorForm({
             testID="rule-name"
           />
         </RuleNameField>
-        <PolicyNames names={state.policyNames} websiteDomains={state.websiteDomains} websiteCategories={state.websiteCategories} websitesUnknown={websitesUnknown} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
+        {/* A filter's entries are named by its service, and listed under what FamilyFi will set up. */}
+        {filter ? null : <PolicyNames names={state.policyNames} websiteDomains={state.websiteDomains} websiteCategories={state.websiteCategories} websitesUnknown={websitesUnknown} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />}
       </EditorSection>
 
       <EditorSection title={COPY.blocks.title} note={filter ? COPY.filter.note(service) : state.websites ? categoryWithWebsitesNote(state.websiteDomains, state.ruleCategoryCount, state.websiteCategories) : KIND_NOTE[draft.kind]}>
@@ -335,12 +336,14 @@ function FilterItems({ plan, draft, added, edit, disabled }: { plan: RulePlan; d
               testID={`rule-filter-${item.id}`}
             />
           </View>
-          {reason && added?.itemId === item.id ? (
-            <>
-              <Text style={[body, { fontWeight: "600", color: ui.color("accent") }]}>{COPY.filter.turnedOnFor(reason.name)}</Text>
-              <Text style={body}>{added.message}</Text>
-            </>
-          ) : null}
+          <View aria-live="polite">
+            {reason && added?.itemId === item.id ? (
+              <>
+                <Text style={[body, { fontWeight: "600", color: ui.color("accent") }]}>{COPY.filter.turnedOnFor(reason.name)}</Text>
+                <Text style={body}>{added.message}</Text>
+              </>
+            ) : null}
+          </View>
         </View>
       ))}
     </View>

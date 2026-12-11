@@ -18,7 +18,7 @@ import { PolicyOwnershipError, PreviousTargetError, UnifiHttpError } from "@/ser
 import { internetBlockPolicy } from "@/server/unifi/payloads";
 import { withPolicyOwnership } from "@/server/unifi/policy-ownership";
 import { pluginStore } from "@/server/plugin-values";
-import { UNIFI_PLUGIN, unifiScope } from "@/server/plugins/filter/unifi";
+import { UNIFI_FILTER_OFFER, UNIFI_PLUGIN, UnifiFilterPlugin, unifiScope } from "@/server/plugins/filter/unifi";
 import type { FirewallPolicy } from "@/server/unifi/types";
 import { INTERNAL_ZONE, SITE_ID, configureConnectedHousehold, resetDatabase } from "../helpers/db";
 import { authFromLogin, request } from "../helpers/http";
@@ -189,6 +189,30 @@ describe("policy ownership guard", () => {
     await guarded.updateContentFilter(SITE_ID, ours._id, { ...write, enabled: false });
     await guarded.deleteContentFilter(SITE_ID, ours._id);
     expect(client.state.contentFilters.map((policy) => policy._id)).toEqual([foreign._id]);
+  });
+
+  it("a filter whose create answer was lost is deleted through the guard when its rule goes", async () => {
+    const scope = ownershipScope(await household());
+    const guarded = withPolicyOwnership(client, scope);
+    const store = pluginStore({ plugin: UNIFI_PLUGIN, scope: unifiScope(scope.connectionIdentity, SITE_ID) });
+    const plugin = new UnifiFilterPlugin({ client: guarded, siteId: SITE_ID, store });
+    const family = UNIFI_FILTER_OFFER.items.find((item) => item.id === "FAMILY")!;
+    const create = client.createContentFilter.bind(client);
+    client.createContentFilter = async (siteId, body) => {
+      client.createContentFilter = create;
+      await create(siteId, body);
+      throw new Error("The answer was lost.");
+    };
+    await plugin.sync([
+      {
+        key: "rule:r1", ruleId: "r1", name: "Homework", enabled: true, impact: { mode: "groups", groupIds: ["g1"] },
+        schedule: [{ mode: "always" }], values: { FAMILY: { ...family, value: true } }, devicesImpacted: async () => ["02:00:00:00:00:01"],
+      },
+    ]);
+    expect(client.state.contentFilters).toHaveLength(1);
+    await plugin.sync([]);
+    expect(client.state.contentFilters).toHaveLength(0);
+    expect(await store.list("object:")).toHaveLength(0);
   });
 
   it("passes reads straight through to the client", async () => {

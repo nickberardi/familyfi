@@ -31,7 +31,7 @@ Record deliberate web choices here and native choices there, with links rather t
 ## Non-negotiables
 
 - **Never restyle a verdict.** See [Colour](#colour).
-- **Accent blue is interaction only**, never a verdict. Its uses as state are named exceptions: the internet rule (its band on the day timeline and its Internet mark) and CHANGE in an editor's write preview (2026-12-07, Nick); the Connection diagram's node glyphs are the one drawing in it (see Connection, below). Nothing clickable takes the brand cyan.
+- **Accent blue is interaction only**, never a verdict. Its uses as state are named exceptions: the internet rule (its band on the day timeline and its Internet mark), CHANGE in an editor's write preview (2026-12-07, Nick), and the "Turned on for" line under a Filter rule's item (2026-12-10, Nick); the Connection diagram's node glyphs are the one drawing in it (see Connection, below). Nothing clickable takes the brand cyan.
 - **Everything sits on a card.** Hairlines do a shadow's job; only sheets, toasts, dropdowns and popovers (with `--ff-shadow-toast`), switch knobs, the phone's card stack and a row being dragged into order lift.
 - **14px is the floor** for anything a person reads. The exceptions are the 10 / 9 caption and state word under a `Mark`, the letters and glyphs inside a mark (monograms at 9 to 12px, the More mark's count and a checkbox's check at 10px; 2026-12-07, Nick), and the web navigation's footer line at 11px (see [Type](#type)); the logo tagline is artwork.
 - **Voice:** second person, sentence case, no exclamation, no emoji. Destructive copy states the consequence in one sentence before the button.

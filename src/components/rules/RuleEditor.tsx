@@ -57,7 +57,16 @@ export function RuleEditorPage({ params, searchParams, filterRules }: { params?:
   }
   if (rule?.builtIn === "dns") return <LockDnsPage key={rule.id} rule={rule} returnGroup={one(search.group) ?? null} />;
   if (rule?.builtIn === "countries") return <CountriesEditor key={rule.id} saved={rule} returnGroup={one(search.group) ?? null} />;
-  if (rule?.kind === "filter" && !filterRules) return <p className="p-6 text-[14px] text-[var(--ff-muted)]">{COPY.filter.off}</p>;
+  if (rule?.kind === "filter" && !filterRules) {
+    return (
+      <p className="p-6 text-[14px] text-[var(--ff-muted)]">
+        {COPY.filter.off}{" "}
+        <Link href={ruleEditorBack(null, []).href} className="text-[var(--ff-accent)]">
+          {ruleEditorBack(null, []).label}
+        </Link>
+      </p>
+    );
+  }
   if (rule?.builtIn) {
     return (
       <p className="p-6 text-[14px] text-[var(--ff-muted)]">
