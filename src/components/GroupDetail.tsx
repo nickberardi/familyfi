@@ -113,7 +113,7 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
           />
         </section>
         <GroupDevicesCard group={group} members={members} />
-        {group.kind === "family" && !demo ? <GroupChildPhones group={group} /> : null}
+        {group.kind === "family" && !demo ? <GroupChildPhones group={group} rules={rules} /> : null}
       </div>
       {sheet ? <PauseSheet group={group} target={sheet} timezone={timezone} onOpen={setSheet} onClose={() => setSheet(null)} /> : null}
       {editing ? (
