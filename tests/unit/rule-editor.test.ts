@@ -7,6 +7,9 @@ import {
   NEW_WINDOW,
   addDomain,
   addWindow,
+  applyFilterNeeds,
+  defaultFilterValues,
+  filterWrites,
   blankDraft,
   canAddWindow,
   changeKind,
@@ -33,7 +36,7 @@ import {
   windowTitle,
   type EditorDraft,
 } from "@/lib/rule-editor";
-import { MAX_RULE_WINDOWS, type Rule } from "@/lib/rules";
+import { MAX_RULE_WINDOWS, type FilterItem, type Rule, type RulePlan } from "@/lib/rules";
 
 const saved = (over: Partial<Rule> = {}) =>
   ({
@@ -242,9 +245,9 @@ describe("what the editor shows", () => {
     expect(ruleEditorState(changeMode(blankDraft({ kind: "app" }), "always"), null).summary).toBe("Apps · always");
   });
 
-  it("a rule of a kind the editor doesn't know opens without throwing", () => {
+  it("a filter rule opens as Filter", () => {
     const rule = { ...saved(), kind: "filter" as const };
-    expect(ruleEditorState(fromRule(rule), rule).summary).toMatch(/^Rule · /);
+    expect(ruleEditorState(fromRule(rule), rule).summary).toMatch(/^Filter · /);
   });
 
   it("reports overlapping windows only while scheduled", () => {
@@ -308,5 +311,96 @@ describe("websites entries from the domains switched on to Block on Categories",
     expect(names[1]!.endsWith("… (websites)")).toBe(true);
     expect(names[1]!.length).toBeLessThanOrEqual(100);
     expect(names[0]).not.toBe(names[1]);
+  });
+});
+
+const item = (id: string, name: string, over: Partial<FilterItem> = {}): FilterItem => ({
+  id,
+  name,
+  section: "parental",
+  type: "switch",
+  defaultValue: false,
+  value: false,
+  ...over,
+});
+
+const offer = (items: FilterItem[]): RulePlan["offer"] => ({ name: "UniFi Network", items, schedules: ["weekly"] });
+const family = item("FAMILY", "Basic filtering");
+const safeSearch = item("SAFE_SEARCH", "Safe Search");
+
+describe("filter rules", () => {
+  it("choosing Filter makes a rule for people and things, with no categories or websites", () => {
+    const draft = { ...blankDraft({ kind: "domain" }), scope: "network" as const, domains: ["example.com"], targetIds: [3] };
+    expect(changeKind(draft, "filter")).toMatchObject({ kind: "filter", scope: "group", targetIds: [], domains: [], filterValues: {} });
+  });
+
+  it("choosing another kind clears the filter's values", () => {
+    const draft = { ...changeKind(blankDraft({ kind: "internet" }), "filter"), filterValues: { FAMILY: true } };
+    expect(changeKind(draft, "category").filterValues).toEqual({});
+  });
+
+  it("a filter rule needs at least one filter turned on", () => {
+    const draft = named(changeKind(blankDraft({ kind: "app" }), "filter"));
+    expect(validateRuleDraft(draft)).toBe("Turn on at least one filter.");
+    expect(validateRuleDraft({ ...draft, filterValues: { FAMILY: false, LIST: [] } })).toBe("Turn on at least one filter.");
+    expect(validateRuleDraft({ ...draft, filterValues: { FAMILY: true } })).toBeNull();
+    expect(validateRuleDraft({ ...draft, filterValues: { LIST: ["example.com"] } })).toBeNull();
+  });
+
+  it("a filter rule saves its kind and values, and no targetIds", () => {
+    const draft = { ...named(changeKind(blankDraft({ kind: "app" }), "filter")), filterValues: { FAMILY: true } };
+    const body = ruleSaveBody(draft, null);
+    expect(body).toMatchObject({ kind: "filter", scope: "group", filterValues: { FAMILY: true } });
+    expect(body.targetIds).toBeUndefined();
+    expect(ruleSaveBody(named(blankDraft({ kind: "internet" })), null)).not.toHaveProperty("filterValues");
+  });
+
+  it("a saved filter rule opens with its values", () => {
+    expect(fromRule(saved({ kind: "filter", filterValues: { FAMILY: true, SAFE_SEARCH: true } })).filterValues).toEqual({ FAMILY: true, SAFE_SEARCH: true });
+    expect(fromRule(saved()).filterValues).toEqual({});
+    expect(ruleEditorParams({ kind: "filter" }).kind).toBe("internet");
+  });
+
+  it("a new filter rule starts with the offer's defaults", () => {
+    const values = defaultFilterValues(offer([family, item("SAFE_SEARCH", "Safe Search", { defaultValue: true, value: true }), item("LIST", "Websites", { type: "enter", defaultValue: [], value: [] })]));
+    expect(values).toEqual({ SAFE_SEARCH: true });
+  });
+
+  it("a problem that needs an item turns the first one on, once", () => {
+    const draft = { ...changeKind(blankDraft({ kind: "internet" }), "filter"), filterValues: { SAFE_SEARCH: true } };
+    const problems = [{ field: "SAFE_SEARCH", message: "UniFi Network needs basic filtering on to use Safe Search.", needs: ["FAMILY", "OTHER"] }];
+    const first = applyFilterNeeds(draft, problems);
+    expect(first.draft.filterValues).toEqual({ SAFE_SEARCH: true, FAMILY: true });
+    expect(first.added).toEqual({ itemId: "FAMILY", field: "SAFE_SEARCH", message: problems[0].message });
+    const again = applyFilterNeeds(first.draft, problems);
+    expect(again).toEqual({ draft: first.draft, added: null });
+    expect(applyFilterNeeds(draft, [{ field: "schedule", message: "No." }]).added).toBeNull();
+    // A problem about an item that is off, such as an empty rule's, turns nothing on.
+    expect(applyFilterNeeds({ ...draft, filterValues: {} }, [{ field: "FAMILY", message: "Pick one.", needs: ["FAMILY"] }]).added).toBeNull();
+  });
+
+  it("the plan's entries read as writes, with the groups' and the items' names", () => {
+    const draft = { ...changeKind(blankDraft({ kind: "internet" }), "filter"), filterValues: { FAMILY: true, SAFE_SEARCH: true } };
+    const plan: RulePlan = {
+      offer: offer([family, safeSearch]),
+      problems: [],
+      entries: [
+        { name: "FamilyFi Homework filter", change: "new", kind: "Website filter", impact: { mode: "groups", groupIds: ["g1", "g2"] } },
+        { name: "FamilyFi Old filter", change: "removed", kind: "Website filter", impact: { mode: "groups", groupIds: ["g1"] } },
+        { name: "FamilyFi Net filter", change: "changed", kind: "Website filter", impact: { mode: "networks", networkIds: ["n1"] } },
+      ],
+    };
+    expect(filterWrites(plan, draft, new Map([["g1", "Kids"], ["g2", "TV"]]))).toEqual([
+      { verb: "NEW", name: "FamilyFi Homework filter", detail: "Website filter for Kids and TV: Basic filtering, Safe Search." },
+      { verb: "DELETE", name: "FamilyFi Old filter", detail: "Website filter." },
+      { verb: "CHANGE", name: "FamilyFi Net filter", detail: "Website filter." },
+    ]);
+  });
+
+  it("the offer's items come back with this rule's values", () => {
+    // The plan's offer carries this rule's selection in each item's value; the editor draws from the draft.
+    const plan = offer([family, { ...safeSearch, value: true }]);
+    const draft: EditorDraft = { ...changeKind(blankDraft({ kind: "internet" }), "filter"), filterValues: { SAFE_SEARCH: true } };
+    expect(plan.items.map((entry) => entry.value)).toEqual(plan.items.map((entry) => draft.filterValues[entry.id] ?? entry.defaultValue));
   });
 });

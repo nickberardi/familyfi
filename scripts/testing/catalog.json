@@ -1216,6 +1216,7 @@
         "schedules"
       ]
     },
+    "tests/browser/smoke.spec.ts > Rules: a filter rule turns on Safe Search, and basic filtering with it, shown before Save": { "categories": ["rules"] },
     "tests/browser/smoke.spec.ts > Rules: Lock DNS is a built-in rule whose page changes only what it applies to": {
       "categories": [
         "rules"
