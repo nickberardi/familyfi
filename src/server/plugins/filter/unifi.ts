@@ -1,0 +1,266 @@
+/**
+ * The UniFi Network content filtering plugin. It makes one content filtering policy per schedule
+ * entry of each rule, through the private Network API, and keeps what it made in its
+ * `PluginStore`. It changes and removes only the policies it recorded, never one found by name.
+ */
+
+import { createHash } from "node:crypto";
+import type { UnifiClient } from "../../unifi/client";
+import { UnifiHttpError } from "../../unifi/errors";
+import type { ContentFilterPolicy, ContentFilterWrite } from "../../unifi/types";
+import {
+  checkAgainstOffer,
+  collapseSchedule,
+  type FilterPlugin,
+  type FilterPluginOffer,
+  type PluginStore,
+  type Rule,
+  type RuleOutcome,
+  type RulePolicyChange,
+  type RulePolicyProblem,
+} from "./plugin";
+
+export const UNIFI_PLUGIN = "unifi";
+
+export const UNIFI_FILTER_OFFER: FilterPluginOffer = {
+  name: "UniFi Network",
+  items: [
+    { id: "FAMILY", name: "Basic filtering", description: "Adult and other unsafe websites.", section: "parental", type: "switch", defaultValue: false, value: false, pluginValue: null },
+    { id: "SAFE_SEARCH", name: "Safe Search", description: "Hides explicit results on Google, Bing and YouTube.", section: "parental", type: "switch", defaultValue: false, value: false, pluginValue: null },
+  ],
+  targets: { devices: false, groups: true, networks: false, household: false },
+  // Only weekly is offered until the other modes have been tried on a console.
+  schedules: ["weekly"],
+};
+
+/** What the plugin keeps about one policy it made, under the key "object:" + rule.key + ":" + index. */
+export type UnifiFilterObject = { ruleId: string; externalId: string | null; fingerprint: string; error: string | null };
+
+const SAFE_SEARCH = "SAFE_SEARCH";
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+function isOn(rule: Rule, id: string): boolean {
+  return rule.values[id]?.value === true;
+}
+
+/** The rule's categories: every item that is on, other than Safe Search. */
+function categories(rule: Rule): string[] {
+  return Object.keys(rule.values).filter((id) => id !== SAFE_SEARCH && isOn(rule, id));
+}
+
+/** UniFi's own objections to a rule. */
+export function unifiFilterCheck(rule: Rule): RulePolicyProblem[] {
+  if (categories(rule).length > 0) return [];
+  if (isOn(rule, SAFE_SEARCH)) {
+    return [{ field: SAFE_SEARCH, message: "UniFi Network needs basic filtering on to use Safe Search.", needs: ["FAMILY"] }];
+  }
+  return [{ field: "FAMILY", message: "UniFi Network needs at least one pick in a filter.", needs: ["FAMILY"] }];
+}
+
+/** The policy UniFi gets for one schedule entry of a rule. `index` is the entry's place in `rule.schedule`. */
+export function unifiFilterBody(rule: Rule, index: number, devices: string[]): ContentFilterWrite {
+  const entries = collapseSchedule(rule.schedule);
+  const entry = entries[index];
+  const name = `FamilyFi ${rule.name}${entries.length > 1 ? ` – ${index + 1}` : ""}`.slice(0, 64);
+  let schedule: ContentFilterWrite["schedule"] = { mode: "ALWAYS" };
+  if (entry.mode === "weekly") {
+    schedule = {
+      mode: "EVERY_WEEK",
+      repeat_on_days: entry.days.map((day) => DAYS[day]),
+      time_all_day: entry.time === null,
+      time_range_start: entry.time?.start ?? "00:00",
+      time_range_end: entry.time?.end ?? "23:59",
+    };
+  }
+  return {
+    name,
+    enabled: rule.enabled,
+    client_macs: devices.map((mac) => mac.toLowerCase()).sort(),
+    network_ids: [],
+    categories: categories(rule).sort(),
+    allow_list: [],
+    block_list: [],
+    safe_search: isOn(rule, SAFE_SEARCH) ? ["GOOGLE", "BING", "YOUTUBE"] : [],
+    schedule,
+  };
+}
+
+/** The store scope for one console and site. */
+export function unifiScope(connectionIdentity: string, siteId: string): string {
+  return `${connectionIdentity}:${siteId}`;
+}
+
+export type UnifiFilterClient = Pick<UnifiClient, "listContentFilters" | "createContentFilter" | "updateContentFilter" | "deleteContentFilter">;
+
+/** The same policy gives the same fingerprint, whether it was sent or read from the gateway. */
+function fingerprint(body: ContentFilterWrite): string {
+  const sorted = (list: string[]) => [...list].sort();
+  const schedule = body.schedule.mode === "EVERY_WEEK" ? { ...body.schedule, repeat_on_days: sorted(body.schedule.repeat_on_days) } : body.schedule;
+  const shape = {
+    name: body.name,
+    enabled: body.enabled,
+    client_macs: sorted(body.client_macs),
+    network_ids: sorted(body.network_ids),
+    categories: sorted(body.categories),
+    allow_list: sorted(body.allow_list),
+    block_list: sorted(body.block_list),
+    safe_search: sorted(body.safe_search),
+    schedule,
+  };
+  return createHash("sha256").update(JSON.stringify(shape)).digest("hex");
+}
+
+type Stored = { key: string; value: UnifiFilterObject };
+
+type Step =
+  | { kind: "refused"; rule: Rule; problem: RulePolicyProblem; objects: Stored[] }
+  | {
+      kind: "new" | "same" | "changed";
+      rule: Rule;
+      key: string;
+      object: UnifiFilterObject | null;
+      id: string | null;
+      body: ContentFilterWrite;
+      fingerprint: string;
+    }
+  | { kind: "removed"; key: string; object: UnifiFilterObject; policy: ContentFilterPolicy | undefined };
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+export class UnifiFilterPlugin implements FilterPlugin {
+  name = UNIFI_PLUGIN;
+  private readonly client: UnifiFilterClient;
+  private readonly siteId: string;
+  private readonly store: PluginStore;
+
+  constructor(deps: { client: UnifiFilterClient; siteId: string; store: PluginStore }) {
+    this.client = deps.client;
+    this.siteId = deps.siteId;
+    this.store = deps.store;
+  }
+
+  async offer(): Promise<FilterPluginOffer> {
+    return structuredClone(UNIFI_FILTER_OFFER);
+  }
+
+  check(rule: Rule): RulePolicyProblem[] {
+    return unifiFilterCheck(rule);
+  }
+
+  async plan(rules: Rule[]): Promise<RulePolicyChange[]> {
+    const changes: RulePolicyChange[] = [];
+    for (const step of await this.steps(rules)) {
+      if (step.kind === "new" || step.kind === "changed") {
+        changes.push({ ruleId: step.rule.ruleId, name: step.body.name, change: step.kind, kind: "Website filter", impact: step.rule.impact });
+      } else if (step.kind === "removed" && step.policy) {
+        changes.push({ ruleId: step.object.ruleId, name: step.policy.name, change: "removed", kind: "Website filter", impact: { mode: "groups", groupIds: [] } });
+      }
+    }
+    return changes;
+  }
+
+  async sync(rules: Rule[]): Promise<RuleOutcome[]> {
+    const errors = new Map<string, string>();
+    const fail = (rule: Rule, error: string) => {
+      if (!errors.has(rule.key)) errors.set(rule.key, error);
+    };
+    let removalError: unknown = null;
+    for (const step of await this.steps(rules)) {
+      if (step.kind === "refused") {
+        fail(step.rule, step.problem.message);
+        for (const object of step.objects) await this.store.set(object.key, { ...object.value, error: step.problem.message });
+      } else if (step.kind === "new") {
+        const object: UnifiFilterObject = { ruleId: step.rule.ruleId, externalId: null, fingerprint: step.fingerprint, error: null };
+        await this.store.set(step.key, object);
+        try {
+          const created = await this.client.createContentFilter(this.siteId, step.body);
+          await this.store.set(step.key, { ...object, externalId: created._id });
+        } catch (error) {
+          fail(step.rule, errorText(error));
+          await this.store.set(step.key, { ...object, error: errorText(error) });
+        }
+      } else if (step.kind === "changed") {
+        let object = step.object!;
+        if (object.externalId !== step.id) {
+          object = { ...object, externalId: step.id };
+          await this.store.set(step.key, object);
+        }
+        try {
+          await this.client.updateContentFilter(this.siteId, step.id!, step.body);
+          await this.store.set(step.key, { ...object, fingerprint: step.fingerprint, error: null });
+        } catch (error) {
+          fail(step.rule, errorText(error));
+          await this.store.set(step.key, { ...object, error: errorText(error) });
+        }
+      } else if (step.kind === "same") {
+        const object = step.object!;
+        if (object.externalId !== step.id || object.error) {
+          await this.store.set(step.key, { ...object, externalId: step.id, error: null });
+        }
+      } else if (step.kind === "removed") {
+        try {
+          if (step.policy) {
+            await this.client.deleteContentFilter(this.siteId, step.policy._id).catch((error: unknown) => {
+              if (!(error instanceof UnifiHttpError && error.status === 404)) throw error;
+            });
+          }
+          await this.store.remove(step.key);
+        } catch (error) {
+          await this.store.set(step.key, { ...step.object, error: errorText(error) });
+          removalError ??= error;
+        }
+      }
+    }
+    if (removalError) throw removalError;
+    return rules.map((rule) => ({ key: rule.key, ruleId: rule.ruleId, error: errors.get(rule.key) ?? null }));
+  }
+
+  /** Decides everything: `plan` reports it and `sync` carries it out. */
+  private async steps(rules: Rule[]): Promise<Step[]> {
+    const objects: Stored[] = (await this.store.list<UnifiFilterObject>("object:")).map((row) => ({ key: row.key, value: row.value }));
+    if (rules.length === 0 && objects.length === 0) return [];
+    const policies = await this.client.listContentFilters(this.siteId);
+    const recorded = new Set(objects.map((object) => object.value.externalId).filter((id): id is string => id !== null));
+    const used = new Set<string>();
+    const steps: Step[] = [];
+    for (const rule of rules) {
+      const prefix = `object:${rule.key}:`;
+      const own = objects.filter((object) => object.key.startsWith(prefix));
+      const refuse = (problem: RulePolicyProblem) => {
+        for (const object of own) used.add(object.key);
+        steps.push({ kind: "refused", rule, problem, objects: own });
+      };
+      const problem = [...checkAgainstOffer(UNIFI_FILTER_OFFER, rule), ...this.check(rule)][0];
+      if (problem) {
+        refuse(problem);
+        continue;
+      }
+      const devices = await rule.devicesImpacted();
+      if (devices.length === 0) {
+        refuse({ field: "impact", message: "UniFi Network needs at least one device in a filter." });
+        continue;
+      }
+      collapseSchedule(rule.schedule).forEach((_entry, index) => {
+        const key = `${prefix}${index}`;
+        used.add(key);
+        const object = objects.find((candidate) => candidate.key === key)?.value ?? null;
+        const body = unifiFilterBody(rule, index, devices);
+        const print = fingerprint(body);
+        const id = object
+          ? object.externalId ??
+            policies.find((policy) => !recorded.has(policy._id) && fingerprint(policy) === object.fingerprint)?._id ??
+            null
+          : null;
+        const policy = id ? policies.find((candidate) => candidate._id === id) : undefined;
+        const kind = !object || !id || !policy ? "new" : fingerprint(policy) === print ? "same" : "changed";
+        steps.push({ kind, rule, key, object, id, body, fingerprint: print });
+      });
+    }
+    for (const object of objects) {
+      if (used.has(object.key)) continue;
+      const policy = object.value.externalId ? policies.find((candidate) => candidate._id === object.value.externalId) : undefined;
+      steps.push({ kind: "removed", key: object.key, object: object.value, policy });
+    }
+    return steps;
+  }
+}

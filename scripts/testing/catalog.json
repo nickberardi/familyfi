@@ -179,6 +179,13 @@
         "rules"
       ]
     },
+    "tests/unit/content-filter-unifi.test.ts": {
+      "categories": [
+        "contracts",
+        "rules",
+        "unifi"
+      ]
+    },
     "tests/unit/house-detect.test.ts": {
       "categories": [
         "pairing"
