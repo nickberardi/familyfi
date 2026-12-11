@@ -249,6 +249,9 @@ describe("upgrading a household's rules into the filter plugin", () => {
 
     expect({ rules: await rules(), records: await records(), created: await created() }).toEqual(before);
     expect(await prisma().pluginValue.count()).toBe(0);
+    // The migration is no longer recorded, so a later release runs it again.
+    const applied = await prisma().$queryRaw<{ count: bigint }[]>`SELECT count(*) FROM "_prisma_migrations" WHERE "migration_name" LIKE '%rules_into_filter_plugin'`;
+    expect(Number(applied[0]!.count)).toBe(0);
   });
 
   it("the reverse script stops at a rule that mixes kinds, and takes its first kind when forced", async () => {
