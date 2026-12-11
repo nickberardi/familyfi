@@ -1,0 +1,296 @@
+{
+  "groups": [
+    {
+      "id": "group-1",
+      "kind": "family"
+    },
+    {
+      "id": "group-2",
+      "kind": "family"
+    },
+    {
+      "id": "group-3",
+      "kind": "things"
+    }
+  ],
+  "devices": [
+    {
+      "mac": "02:00:00:00:00:01",
+      "groupId": "group-1",
+      "zone": 1
+    },
+    {
+      "mac": "02:00:00:00:00:02",
+      "groupId": "group-1",
+      "zone": 1
+    },
+    {
+      "mac": "02:00:00:00:00:03",
+      "groupId": "group-2",
+      "zone": 1
+    },
+    {
+      "mac": "02:00:00:00:00:04",
+      "groupId": "group-2",
+      "zone": 1
+    },
+    {
+      "mac": "02:00:00:00:00:05",
+      "groupId": "group-2",
+      "zone": 2
+    },
+    {
+      "mac": "02:00:00:00:00:06",
+      "groupId": "group-3",
+      "zone": 2
+    }
+  ],
+  "categoryWebsites": {
+    "video": 2
+  },
+  "rules": [
+    {
+      "id": "rule-1",
+      "name": "Rule 1",
+      "useGeneratedName": false,
+      "kind": "category",
+      "scope": "group",
+      "enabled": true,
+      "paused": false,
+      "groupIds": [
+        "group-1",
+        "group-2"
+      ],
+      "liftedGroupIds": [],
+      "networks": 0,
+      "targetIds": [
+        4,
+        24
+      ],
+      "domains": [],
+      "mode": "always",
+      "windows": []
+    },
+    {
+      "id": "rule-2",
+      "name": "Rule 2",
+      "useGeneratedName": false,
+      "kind": "category",
+      "scope": "group",
+      "enabled": true,
+      "paused": false,
+      "groupIds": [
+        "group-1"
+      ],
+      "liftedGroupIds": [],
+      "networks": 0,
+      "targetIds": [
+        8
+      ],
+      "domains": [],
+      "mode": "scheduled",
+      "windows": [
+        {
+          "id": "window-1",
+          "name": "Evening",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "start": "18:00",
+          "end": "21:00"
+        },
+        {
+          "id": "window-2",
+          "name": "",
+          "days": [
+            0,
+            6
+          ],
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ]
+    },
+    {
+      "id": "rule-3",
+      "name": "Rule 3",
+      "useGeneratedName": true,
+      "kind": "app",
+      "scope": "group",
+      "enabled": true,
+      "paused": false,
+      "groupIds": [
+        "group-1",
+        "group-2"
+      ],
+      "liftedGroupIds": [
+        "group-2"
+      ],
+      "networks": 0,
+      "targetIds": [
+        262256,
+        65537
+      ],
+      "domains": [],
+      "mode": "scheduled",
+      "windows": [
+        {
+          "id": "window-3",
+          "name": "",
+          "days": [
+            1,
+            2
+          ],
+          "start": "20:00",
+          "end": "07:00"
+        }
+      ]
+    },
+    {
+      "id": "rule-4",
+      "name": "Rule 4",
+      "useGeneratedName": false,
+      "kind": "domain",
+      "scope": "group",
+      "enabled": true,
+      "paused": false,
+      "groupIds": [
+        "group-3"
+      ],
+      "liftedGroupIds": [
+        "group-3"
+      ],
+      "networks": 0,
+      "targetIds": [],
+      "domains": [
+        "site1.example",
+        "site2.example"
+      ],
+      "mode": "always",
+      "windows": []
+    },
+    {
+      "id": "rule-5",
+      "name": "Rule 5",
+      "useGeneratedName": false,
+      "kind": "domain",
+      "scope": "network",
+      "enabled": true,
+      "paused": false,
+      "groupIds": [],
+      "liftedGroupIds": [],
+      "networks": 1,
+      "targetIds": [],
+      "domains": [
+        "site3.example"
+      ],
+      "mode": "always",
+      "windows": []
+    },
+    {
+      "id": "rule-6",
+      "name": "Rule 6",
+      "useGeneratedName": false,
+      "kind": "app",
+      "scope": "network",
+      "enabled": true,
+      "paused": false,
+      "groupIds": [],
+      "liftedGroupIds": [],
+      "networks": 1,
+      "targetIds": [
+        65537
+      ],
+      "domains": [],
+      "mode": "scheduled",
+      "windows": [
+        {
+          "id": "window-4",
+          "name": "",
+          "days": [
+            5,
+            6
+          ],
+          "start": "22:00",
+          "end": "06:00"
+        }
+      ]
+    },
+    {
+      "id": "rule-7",
+      "name": "Rule 7",
+      "useGeneratedName": false,
+      "kind": "category",
+      "scope": "group",
+      "enabled": true,
+      "paused": true,
+      "groupIds": [
+        "group-1"
+      ],
+      "liftedGroupIds": [],
+      "networks": 0,
+      "targetIds": [
+        24
+      ],
+      "domains": [],
+      "mode": "always",
+      "windows": []
+    },
+    {
+      "id": "rule-8",
+      "name": "Rule 8",
+      "useGeneratedName": false,
+      "kind": "category",
+      "scope": "group",
+      "enabled": false,
+      "paused": false,
+      "groupIds": [
+        "group-2"
+      ],
+      "liftedGroupIds": [],
+      "networks": 0,
+      "targetIds": [
+        4
+      ],
+      "domains": [],
+      "mode": "always",
+      "windows": []
+    },
+    {
+      "id": "rule-9",
+      "name": "Rule 9",
+      "useGeneratedName": false,
+      "kind": "internet",
+      "scope": "group",
+      "enabled": true,
+      "paused": false,
+      "groupIds": [
+        "group-1"
+      ],
+      "liftedGroupIds": [],
+      "networks": 0,
+      "targetIds": [],
+      "domains": [],
+      "mode": "scheduled",
+      "windows": [
+        {
+          "id": "window-5",
+          "name": "Bedtime",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "start": "21:30",
+          "end": "06:45"
+        }
+      ]
+    }
+  ]
+}

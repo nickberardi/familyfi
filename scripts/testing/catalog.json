@@ -863,6 +863,13 @@
         "sync"
       ]
     },
+    "tests/integration/plugin-upgrade.test.ts": {
+      "categories": [
+        "sync",
+        "rules",
+        "unifi"
+      ]
+    },
     "tests/integration/reconcile-paths.test.ts": {
       "categories": [
         "sync"

@@ -1,0 +1,2221 @@
+{
+  "policies": [
+    {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "index": 10,
+      "name": "Allow LAN DNS",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "ALLOW"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333"
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335"
+      },
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "id": "66666666-6666-4666-8666-666666666666",
+      "index": 11,
+      "name": "FamilyFi Rogue Prefix",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "ALLOW"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333"
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335"
+      },
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 1",
+      "description": "FamilyFi managed category block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:01",
+              "02:00:00:00:00:03",
+              "02:00:00:00:00:04"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION_CATEGORY",
+          "applicationCategoryFilter": {
+            "applicationCategoryIds": [
+              4,
+              24
+            ]
+          }
+        }
+      },
+      "id": "a73aaea6-d2df-4ccf-9829-a2d22f04c269",
+      "index": 3,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 1 (websites)",
+      "description": "FamilyFi managed website block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:01",
+              "02:00:00:00:00:03",
+              "02:00:00:00:00:04"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "DOMAIN",
+          "domainFilter": {
+            "type": "DOMAINS",
+            "domains": [
+              "category-site1.example",
+              "category-site2.example",
+              "peacocktv.com"
+            ]
+          }
+        }
+      },
+      "id": "38bbd582-e24e-4c5e-a08c-ccd98e9c1988",
+      "index": 4,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 1 (IoT)",
+      "description": "FamilyFi managed category block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333334",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:02",
+              "02:00:00:00:00:05"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION_CATEGORY",
+          "applicationCategoryFilter": {
+            "applicationCategoryIds": [
+              4,
+              24
+            ]
+          }
+        }
+      },
+      "id": "7de83549-d01c-4f33-8301-c7047cfaeac8",
+      "index": 5,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 1 (IoT) (websites)",
+      "description": "FamilyFi managed website block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333334",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:02",
+              "02:00:00:00:00:05"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "DOMAIN",
+          "domainFilter": {
+            "type": "DOMAINS",
+            "domains": [
+              "category-site1.example",
+              "category-site2.example",
+              "peacocktv.com"
+            ]
+          }
+        }
+      },
+      "id": "f84f863c-feaf-4c00-9551-2a5dcb84add5",
+      "index": 6,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 2 – Evening",
+      "description": "FamilyFi managed category block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:01"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION_CATEGORY",
+          "applicationCategoryFilter": {
+            "applicationCategoryIds": [
+              8
+            ]
+          }
+        }
+      },
+      "schedule": {
+        "mode": "EVERY_WEEK",
+        "repeatOnDays": [
+          "MONDAY",
+          "TUESDAY",
+          "WEDNESDAY",
+          "THURSDAY",
+          "FRIDAY"
+        ],
+        "timeFilter": {
+          "startTime": "18:00",
+          "stopTime": "21:00"
+        }
+      },
+      "id": "826b2444-fe86-481c-ae1c-a7100f28e028",
+      "index": 7,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 2 – Window 2",
+      "description": "FamilyFi managed category block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:01"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION_CATEGORY",
+          "applicationCategoryFilter": {
+            "applicationCategoryIds": [
+              8
+            ]
+          }
+        }
+      },
+      "schedule": {
+        "mode": "EVERY_WEEK",
+        "repeatOnDays": [
+          "SUNDAY",
+          "SATURDAY"
+        ],
+        "timeFilter": {
+          "startTime": "09:00",
+          "stopTime": "12:00"
+        }
+      },
+      "id": "d8790755-0d2c-43d8-a615-4ebbf4b64c0b",
+      "index": 8,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 2 – Evening (IoT)",
+      "description": "FamilyFi managed category block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333334",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:02"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION_CATEGORY",
+          "applicationCategoryFilter": {
+            "applicationCategoryIds": [
+              8
+            ]
+          }
+        }
+      },
+      "schedule": {
+        "mode": "EVERY_WEEK",
+        "repeatOnDays": [
+          "MONDAY",
+          "TUESDAY",
+          "WEDNESDAY",
+          "THURSDAY",
+          "FRIDAY"
+        ],
+        "timeFilter": {
+          "startTime": "18:00",
+          "stopTime": "21:00"
+        }
+      },
+      "id": "6b439406-90a0-449c-ab87-1e759cf6b898",
+      "index": 9,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 2 – Window 2 (IoT)",
+      "description": "FamilyFi managed category block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333334",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:02"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION_CATEGORY",
+          "applicationCategoryFilter": {
+            "applicationCategoryIds": [
+              8
+            ]
+          }
+        }
+      },
+      "schedule": {
+        "mode": "EVERY_WEEK",
+        "repeatOnDays": [
+          "SUNDAY",
+          "SATURDAY"
+        ],
+        "timeFilter": {
+          "startTime": "09:00",
+          "stopTime": "12:00"
+        }
+      },
+      "id": "37a8cd2b-c3a2-41fe-9fe4-9f373165daa3",
+      "index": 10,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule LE-3",
+      "description": "FamilyFi managed app block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:01"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION",
+          "applicationFilter": {
+            "applicationIds": [
+              65537,
+              262256
+            ]
+          }
+        }
+      },
+      "schedule": {
+        "mode": "EVERY_WEEK",
+        "repeatOnDays": [
+          "MONDAY",
+          "TUESDAY"
+        ],
+        "timeFilter": {
+          "startTime": "20:00",
+          "stopTime": "07:00"
+        }
+      },
+      "id": "20876129-686a-4eb2-9f0f-c6a5b9d8d183",
+      "index": 11,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule LE-3 (IoT)",
+      "description": "FamilyFi managed app block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333334",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:02"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION",
+          "applicationFilter": {
+            "applicationIds": [
+              65537,
+              262256
+            ]
+          }
+        }
+      },
+      "schedule": {
+        "mode": "EVERY_WEEK",
+        "repeatOnDays": [
+          "MONDAY",
+          "TUESDAY"
+        ],
+        "timeFilter": {
+          "startTime": "20:00",
+          "stopTime": "07:00"
+        }
+      },
+      "id": "7cab80b3-9847-4d4e-bf33-fd4b0484b112",
+      "index": 12,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 4 (IoT)",
+      "description": "FamilyFi managed website block.",
+      "enabled": false,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333334",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:06"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "DOMAIN",
+          "domainFilter": {
+            "type": "DOMAINS",
+            "domains": [
+              "site1.example",
+              "site2.example"
+            ]
+          }
+        }
+      },
+      "id": "ca770f00-648e-461a-86a0-05de09f2ab93",
+      "index": 13,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 5",
+      "description": "FamilyFi managed website block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333",
+        "trafficFilter": {
+          "type": "NETWORK",
+          "networkFilter": {
+            "matchOpposite": false,
+            "networkIds": [
+              "22222222-2222-4222-8222-222222222222"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "DOMAIN",
+          "domainFilter": {
+            "type": "DOMAINS",
+            "domains": [
+              "site3.example"
+            ]
+          }
+        }
+      },
+      "id": "da74f6ba-8ef2-4209-924c-94f92b2b487f",
+      "index": 14,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 6",
+      "description": "FamilyFi managed network app block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333",
+        "trafficFilter": {
+          "type": "NETWORK",
+          "networkFilter": {
+            "matchOpposite": false,
+            "networkIds": [
+              "22222222-2222-4222-8222-222222222222"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION",
+          "applicationFilter": {
+            "applicationIds": [
+              65537
+            ]
+          }
+        }
+      },
+      "schedule": {
+        "mode": "EVERY_WEEK",
+        "repeatOnDays": [
+          "FRIDAY",
+          "SATURDAY"
+        ],
+        "timeFilter": {
+          "startTime": "22:00",
+          "stopTime": "06:00"
+        }
+      },
+      "id": "74172800-2db8-4983-9332-fbade603006d",
+      "index": 15,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 7",
+      "description": "FamilyFi managed category block.",
+      "enabled": false,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:01"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION_CATEGORY",
+          "applicationCategoryFilter": {
+            "applicationCategoryIds": [
+              24
+            ]
+          }
+        }
+      },
+      "id": "51624005-34d4-4d08-bd14-7820e342806f",
+      "index": 16,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 7 (IoT)",
+      "description": "FamilyFi managed category block.",
+      "enabled": false,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333334",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:02"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION_CATEGORY",
+          "applicationCategoryFilter": {
+            "applicationCategoryIds": [
+              24
+            ]
+          }
+        }
+      },
+      "id": "53ce8aeb-f39d-4942-956f-1a7018ca17cf",
+      "index": 17,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 8",
+      "description": "FamilyFi managed category block.",
+      "enabled": false,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:03",
+              "02:00:00:00:00:04"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION_CATEGORY",
+          "applicationCategoryFilter": {
+            "applicationCategoryIds": [
+              4
+            ]
+          }
+        }
+      },
+      "id": "7f803aad-4916-4d65-8263-6fc7ad580ef2",
+      "index": 18,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 8 (websites)",
+      "description": "FamilyFi managed website block.",
+      "enabled": false,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:03",
+              "02:00:00:00:00:04"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "DOMAIN",
+          "domainFilter": {
+            "type": "DOMAINS",
+            "domains": [
+              "category-site1.example",
+              "category-site2.example",
+              "peacocktv.com"
+            ]
+          }
+        }
+      },
+      "id": "7639e264-d283-426c-b4c5-c13f02f28144",
+      "index": 19,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 8 (IoT)",
+      "description": "FamilyFi managed category block.",
+      "enabled": false,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333334",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:05"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "APPLICATION_CATEGORY",
+          "applicationCategoryFilter": {
+            "applicationCategoryIds": [
+              4
+            ]
+          }
+        }
+      },
+      "id": "9d9fbf34-3114-4b50-ab17-306ab1497157",
+      "index": 20,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 8 (IoT) (websites)",
+      "description": "FamilyFi managed website block.",
+      "enabled": false,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333334",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:05"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335",
+        "trafficFilter": {
+          "type": "DOMAIN",
+          "domainFilter": {
+            "type": "DOMAINS",
+            "domains": [
+              "category-site1.example",
+              "category-site2.example",
+              "peacocktv.com"
+            ]
+          }
+        }
+      },
+      "id": "cb151c79-502d-44f9-a7d4-b857f82e00c4",
+      "index": 21,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 9",
+      "description": "FamilyFi managed internet block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333333",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:01"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335"
+      },
+      "schedule": {
+        "mode": "EVERY_WEEK",
+        "repeatOnDays": [
+          "MONDAY",
+          "TUESDAY",
+          "WEDNESDAY",
+          "THURSDAY",
+          "FRIDAY"
+        ],
+        "timeFilter": {
+          "startTime": "21:30",
+          "stopTime": "06:45"
+        }
+      },
+      "id": "2644a468-cf6c-479d-af74-a9c1bb86ea32",
+      "index": 22,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    },
+    {
+      "name": "FamilyFi Rule 9 (IoT)",
+      "description": "FamilyFi managed internet block.",
+      "enabled": true,
+      "loggingEnabled": false,
+      "action": {
+        "type": "BLOCK"
+      },
+      "ipProtocolScope": {
+        "ipVersion": "IPV4_AND_IPV6"
+      },
+      "source": {
+        "zoneId": "33333333-3333-4333-8333-333333333334",
+        "trafficFilter": {
+          "type": "MAC_ADDRESS",
+          "macAddressFilter": {
+            "macAddresses": [
+              "02:00:00:00:00:02"
+            ]
+          }
+        }
+      },
+      "destination": {
+        "zoneId": "33333333-3333-4333-8333-333333333335"
+      },
+      "schedule": {
+        "mode": "EVERY_WEEK",
+        "repeatOnDays": [
+          "MONDAY",
+          "TUESDAY",
+          "WEDNESDAY",
+          "THURSDAY",
+          "FRIDAY"
+        ],
+        "timeFilter": {
+          "startTime": "21:30",
+          "stopTime": "06:45"
+        }
+      },
+      "id": "5f429730-3dcf-4cc1-b392-3a9ce3a10562",
+      "index": 23,
+      "metadata": {
+        "origin": "USER_DEFINED"
+      }
+    }
+  ],
+  "ordering": {
+    "beforeSystemDefined": [],
+    "afterSystemDefined": [
+      "55555555-5555-4555-8555-555555555555",
+      "66666666-6666-4666-8666-666666666666",
+      "a73aaea6-d2df-4ccf-9829-a2d22f04c269",
+      "38bbd582-e24e-4c5e-a08c-ccd98e9c1988",
+      "7de83549-d01c-4f33-8301-c7047cfaeac8",
+      "f84f863c-feaf-4c00-9551-2a5dcb84add5",
+      "826b2444-fe86-481c-ae1c-a7100f28e028",
+      "d8790755-0d2c-43d8-a615-4ebbf4b64c0b",
+      "6b439406-90a0-449c-ab87-1e759cf6b898",
+      "37a8cd2b-c3a2-41fe-9fe4-9f373165daa3",
+      "20876129-686a-4eb2-9f0f-c6a5b9d8d183",
+      "7cab80b3-9847-4d4e-bf33-fd4b0484b112",
+      "ca770f00-648e-461a-86a0-05de09f2ab93",
+      "da74f6ba-8ef2-4209-924c-94f92b2b487f",
+      "74172800-2db8-4983-9332-fbade603006d",
+      "51624005-34d4-4d08-bd14-7820e342806f",
+      "53ce8aeb-f39d-4942-956f-1a7018ca17cf",
+      "7f803aad-4916-4d65-8263-6fc7ad580ef2",
+      "7639e264-d283-426c-b4c5-c13f02f28144",
+      "9d9fbf34-3114-4b50-ab17-306ab1497157",
+      "cb151c79-502d-44f9-a7d4-b857f82e00c4",
+      "2644a468-cf6c-479d-af74-a9c1bb86ea32",
+      "5f429730-3dcf-4cc1-b392-3a9ce3a10562"
+    ]
+  },
+  "rules": [
+    {
+      "id": "countries",
+      "name": "Block countries",
+      "useGeneratedName": false,
+      "kind": "domain",
+      "scope": "group",
+      "networkIds": [],
+      "targetIds": [],
+      "domains": [],
+      "countries": [
+        "CN",
+        "CU",
+        "IR",
+        "KP",
+        "RU",
+        "SY"
+      ],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": false,
+      "mode": "always",
+      "pauseActive": false,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.240Z",
+      "updatedAt": "2026-12-11T15:10:48.240Z",
+      "windows": [],
+      "groups": []
+    },
+    {
+      "id": "dns",
+      "name": "Lock DNS",
+      "useGeneratedName": false,
+      "kind": "domain",
+      "scope": "group",
+      "networkIds": [],
+      "targetIds": [],
+      "domains": [],
+      "countries": [],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": false,
+      "mode": "always",
+      "pauseActive": false,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.237Z",
+      "updatedAt": "2026-12-11T15:10:48.237Z",
+      "windows": [],
+      "groups": []
+    },
+    {
+      "id": "quarantine",
+      "name": "Quarantine",
+      "useGeneratedName": false,
+      "kind": "internet",
+      "scope": "group",
+      "networkIds": [],
+      "targetIds": [],
+      "domains": [],
+      "countries": [],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": true,
+      "mode": "always",
+      "pauseActive": false,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.234Z",
+      "updatedAt": "2026-12-11T15:10:48.234Z",
+      "windows": [],
+      "groups": []
+    },
+    {
+      "id": "rule-1",
+      "name": "Rule 1",
+      "useGeneratedName": false,
+      "kind": "category",
+      "scope": "group",
+      "networkIds": [],
+      "targetIds": [
+        4,
+        24
+      ],
+      "domains": [],
+      "countries": [],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": true,
+      "mode": "always",
+      "pauseActive": false,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.296Z",
+      "updatedAt": "2026-12-11T15:10:48.296Z",
+      "windows": [],
+      "groups": [
+        {
+          "ruleId": "rule-1",
+          "groupId": "group-1",
+          "pauseActive": false,
+          "pauseUntil": null,
+          "pauseKind": "pause",
+          "pausedByAccountId": null,
+          "pausedByName": null
+        },
+        {
+          "ruleId": "rule-1",
+          "groupId": "group-2",
+          "pauseActive": false,
+          "pauseUntil": null,
+          "pauseKind": "pause",
+          "pausedByAccountId": null,
+          "pausedByName": null
+        }
+      ]
+    },
+    {
+      "id": "rule-2",
+      "name": "Rule 2",
+      "useGeneratedName": false,
+      "kind": "category",
+      "scope": "group",
+      "networkIds": [],
+      "targetIds": [
+        8
+      ],
+      "domains": [],
+      "countries": [],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": true,
+      "mode": "scheduled",
+      "pauseActive": false,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.300Z",
+      "updatedAt": "2026-12-11T15:10:48.300Z",
+      "windows": [
+        {
+          "id": "window-1",
+          "ruleId": "rule-2",
+          "position": 0,
+          "name": "Evening",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "start": "18:00",
+          "end": "21:00"
+        },
+        {
+          "id": "window-2",
+          "ruleId": "rule-2",
+          "position": 1,
+          "name": "",
+          "days": [
+            0,
+            6
+          ],
+          "start": "09:00",
+          "end": "12:00"
+        }
+      ],
+      "groups": [
+        {
+          "ruleId": "rule-2",
+          "groupId": "group-1",
+          "pauseActive": false,
+          "pauseUntil": null,
+          "pauseKind": "pause",
+          "pausedByAccountId": null,
+          "pausedByName": null
+        }
+      ]
+    },
+    {
+      "id": "rule-3",
+      "name": "Rule 3",
+      "useGeneratedName": true,
+      "kind": "app",
+      "scope": "group",
+      "networkIds": [],
+      "targetIds": [
+        262256,
+        65537
+      ],
+      "domains": [],
+      "countries": [],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": true,
+      "mode": "scheduled",
+      "pauseActive": false,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.303Z",
+      "updatedAt": "2026-12-11T15:10:48.303Z",
+      "windows": [
+        {
+          "id": "window-3",
+          "ruleId": "rule-3",
+          "position": 0,
+          "name": "",
+          "days": [
+            1,
+            2
+          ],
+          "start": "20:00",
+          "end": "07:00"
+        }
+      ],
+      "groups": [
+        {
+          "ruleId": "rule-3",
+          "groupId": "group-1",
+          "pauseActive": false,
+          "pauseUntil": null,
+          "pauseKind": "pause",
+          "pausedByAccountId": null,
+          "pausedByName": null
+        },
+        {
+          "ruleId": "rule-3",
+          "groupId": "group-2",
+          "pauseActive": true,
+          "pauseUntil": null,
+          "pauseKind": "pause",
+          "pausedByAccountId": null,
+          "pausedByName": null
+        }
+      ]
+    },
+    {
+      "id": "rule-4",
+      "name": "Rule 4",
+      "useGeneratedName": false,
+      "kind": "domain",
+      "scope": "group",
+      "networkIds": [],
+      "targetIds": [],
+      "domains": [
+        "site1.example",
+        "site2.example"
+      ],
+      "countries": [],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": true,
+      "mode": "always",
+      "pauseActive": false,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.305Z",
+      "updatedAt": "2026-12-11T15:10:48.305Z",
+      "windows": [],
+      "groups": [
+        {
+          "ruleId": "rule-4",
+          "groupId": "group-3",
+          "pauseActive": true,
+          "pauseUntil": null,
+          "pauseKind": "pause",
+          "pausedByAccountId": null,
+          "pausedByName": null
+        }
+      ]
+    },
+    {
+      "id": "rule-5",
+      "name": "Rule 5",
+      "useGeneratedName": false,
+      "kind": "domain",
+      "scope": "network",
+      "networkIds": [
+        "22222222-2222-4222-8222-222222222222"
+      ],
+      "targetIds": [],
+      "domains": [
+        "site3.example"
+      ],
+      "countries": [],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": true,
+      "mode": "always",
+      "pauseActive": false,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.307Z",
+      "updatedAt": "2026-12-11T15:10:48.307Z",
+      "windows": [],
+      "groups": []
+    },
+    {
+      "id": "rule-6",
+      "name": "Rule 6",
+      "useGeneratedName": false,
+      "kind": "app",
+      "scope": "network",
+      "networkIds": [
+        "22222222-2222-4222-8222-222222222222"
+      ],
+      "targetIds": [
+        65537
+      ],
+      "domains": [],
+      "countries": [],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": true,
+      "mode": "scheduled",
+      "pauseActive": false,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.308Z",
+      "updatedAt": "2026-12-11T15:10:48.308Z",
+      "windows": [
+        {
+          "id": "window-4",
+          "ruleId": "rule-6",
+          "position": 0,
+          "name": "",
+          "days": [
+            5,
+            6
+          ],
+          "start": "22:00",
+          "end": "06:00"
+        }
+      ],
+      "groups": []
+    },
+    {
+      "id": "rule-7",
+      "name": "Rule 7",
+      "useGeneratedName": false,
+      "kind": "category",
+      "scope": "group",
+      "networkIds": [],
+      "targetIds": [
+        24
+      ],
+      "domains": [],
+      "countries": [],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": true,
+      "mode": "always",
+      "pauseActive": true,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.310Z",
+      "updatedAt": "2026-12-11T15:10:48.310Z",
+      "windows": [],
+      "groups": [
+        {
+          "ruleId": "rule-7",
+          "groupId": "group-1",
+          "pauseActive": false,
+          "pauseUntil": null,
+          "pauseKind": "pause",
+          "pausedByAccountId": null,
+          "pausedByName": null
+        }
+      ]
+    },
+    {
+      "id": "rule-8",
+      "name": "Rule 8",
+      "useGeneratedName": false,
+      "kind": "category",
+      "scope": "group",
+      "networkIds": [],
+      "targetIds": [
+        4
+      ],
+      "domains": [],
+      "countries": [],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": false,
+      "mode": "always",
+      "pauseActive": false,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.312Z",
+      "updatedAt": "2026-12-11T15:10:48.312Z",
+      "windows": [],
+      "groups": [
+        {
+          "ruleId": "rule-8",
+          "groupId": "group-2",
+          "pauseActive": false,
+          "pauseUntil": null,
+          "pauseKind": "pause",
+          "pausedByAccountId": null,
+          "pausedByName": null
+        }
+      ]
+    },
+    {
+      "id": "rule-9",
+      "name": "Rule 9",
+      "useGeneratedName": false,
+      "kind": "internet",
+      "scope": "group",
+      "networkIds": [],
+      "targetIds": [],
+      "domains": [],
+      "countries": [],
+      "blockPrivateRelay": false,
+      "openDns": [],
+      "enabled": true,
+      "mode": "scheduled",
+      "pauseActive": false,
+      "pauseUntil": null,
+      "pauseKind": "pause",
+      "pausedByAccountId": null,
+      "pausedByName": null,
+      "systemGroupId": null,
+      "expiresAt": null,
+      "blockedByAccountId": null,
+      "blockedByName": null,
+      "createdAt": "2026-12-11T15:10:48.313Z",
+      "updatedAt": "2026-12-11T15:10:48.313Z",
+      "windows": [
+        {
+          "id": "window-5",
+          "ruleId": "rule-9",
+          "position": 0,
+          "name": "Bedtime",
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "start": "21:30",
+          "end": "06:45"
+        }
+      ],
+      "groups": [
+        {
+          "ruleId": "rule-9",
+          "groupId": "group-1",
+          "pauseActive": false,
+          "pauseUntil": null,
+          "pauseKind": "pause",
+          "pausedByAccountId": null,
+          "pausedByName": null
+        }
+      ]
+    }
+  ],
+  "rulePolicies": [
+    {
+      "id": "cmxj4i49t005i2b0ijbwe4ktk",
+      "ruleId": "rule-1",
+      "windowKey": "always",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "a73aaea6-d2df-4ccf-9829-a2d22f04c269",
+      "zoneId": "33333333-3333-4333-8333-333333333333",
+      "ipVersion": "dual",
+      "desiredFingerprint": "7b4bd773ee50d7ef1d54745697533a7573862cd0732000aea67d2889b1748fa5",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "7b4bd773ee50d7ef1d54745697533a7573862cd0732000aea67d2889b1748fa5",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.353Z",
+      "updatedAt": "2026-12-11T15:10:48.353Z"
+    },
+    {
+      "id": "cmxj4i49x005m2b0insyskoc5",
+      "ruleId": "rule-1",
+      "windowKey": "always",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "7de83549-d01c-4f33-8301-c7047cfaeac8",
+      "zoneId": "33333333-3333-4333-8333-333333333334",
+      "ipVersion": "dual",
+      "desiredFingerprint": "8a7b6955f3633e21c6d7942444bb2a6c114d170975fb6adc095cc06ebc7d4399",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "8a7b6955f3633e21c6d7942444bb2a6c114d170975fb6adc095cc06ebc7d4399",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.357Z",
+      "updatedAt": "2026-12-11T15:10:48.357Z"
+    },
+    {
+      "id": "cmxj4i49w005k2b0ixjvzmonn",
+      "ruleId": "rule-1",
+      "windowKey": "always+websites",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "38bbd582-e24e-4c5e-a08c-ccd98e9c1988",
+      "zoneId": "33333333-3333-4333-8333-333333333333",
+      "ipVersion": "dual",
+      "desiredFingerprint": "909b7c61745271f3dd954deab01a278624fb1c64eced49ad1be1b68b7bd2b8db",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "909b7c61745271f3dd954deab01a278624fb1c64eced49ad1be1b68b7bd2b8db",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.356Z",
+      "updatedAt": "2026-12-11T15:10:48.356Z"
+    },
+    {
+      "id": "cmxj4i49z005o2b0ipaxkqjlm",
+      "ruleId": "rule-1",
+      "windowKey": "always+websites",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "f84f863c-feaf-4c00-9551-2a5dcb84add5",
+      "zoneId": "33333333-3333-4333-8333-333333333334",
+      "ipVersion": "dual",
+      "desiredFingerprint": "d6105cf59b2a3edfd50b8967f38bfb82e9d64000631a1b557632361fc58547e1",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "d6105cf59b2a3edfd50b8967f38bfb82e9d64000631a1b557632361fc58547e1",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.359Z",
+      "updatedAt": "2026-12-11T15:10:48.359Z"
+    },
+    {
+      "id": "cmxj4i4a1005q2b0ic3oejo2k",
+      "ruleId": "rule-2",
+      "windowKey": "window-1",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "826b2444-fe86-481c-ae1c-a7100f28e028",
+      "zoneId": "33333333-3333-4333-8333-333333333333",
+      "ipVersion": "dual",
+      "desiredFingerprint": "8c9e53712189f4e09a246e6253eafcca494854ec8f1fc5646d788dab8acb3f0f",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "8c9e53712189f4e09a246e6253eafcca494854ec8f1fc5646d788dab8acb3f0f",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.361Z",
+      "updatedAt": "2026-12-11T15:10:48.361Z"
+    },
+    {
+      "id": "cmxj4i4a4005u2b0ibvmo1nah",
+      "ruleId": "rule-2",
+      "windowKey": "window-1",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "6b439406-90a0-449c-ab87-1e759cf6b898",
+      "zoneId": "33333333-3333-4333-8333-333333333334",
+      "ipVersion": "dual",
+      "desiredFingerprint": "9a2f0267021250d82d62d4ff4d3d4f25f6c3046df9fd287bf06384a489da6707",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "9a2f0267021250d82d62d4ff4d3d4f25f6c3046df9fd287bf06384a489da6707",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.364Z",
+      "updatedAt": "2026-12-11T15:10:48.364Z"
+    },
+    {
+      "id": "cmxj4i4a2005s2b0i8kvmvklo",
+      "ruleId": "rule-2",
+      "windowKey": "window-2",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "d8790755-0d2c-43d8-a615-4ebbf4b64c0b",
+      "zoneId": "33333333-3333-4333-8333-333333333333",
+      "ipVersion": "dual",
+      "desiredFingerprint": "fb17a99acca8b6bfaa426084b4d0c98313a61b1bb994fc9739f463d0d2cbc882",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "fb17a99acca8b6bfaa426084b4d0c98313a61b1bb994fc9739f463d0d2cbc882",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.362Z",
+      "updatedAt": "2026-12-11T15:10:48.362Z"
+    },
+    {
+      "id": "cmxj4i4a5005w2b0i8eceywxs",
+      "ruleId": "rule-2",
+      "windowKey": "window-2",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "37a8cd2b-c3a2-41fe-9fe4-9f373165daa3",
+      "zoneId": "33333333-3333-4333-8333-333333333334",
+      "ipVersion": "dual",
+      "desiredFingerprint": "93e2d56891fcbf0e948820ff30cbc2d305087c257c0e6de3203700f868eb0c5e",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "93e2d56891fcbf0e948820ff30cbc2d305087c257c0e6de3203700f868eb0c5e",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.365Z",
+      "updatedAt": "2026-12-11T15:10:48.365Z"
+    },
+    {
+      "id": "cmxj4i4a7005y2b0ivi61jc4m",
+      "ruleId": "rule-3",
+      "windowKey": "window-3",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "20876129-686a-4eb2-9f0f-c6a5b9d8d183",
+      "zoneId": "33333333-3333-4333-8333-333333333333",
+      "ipVersion": "dual",
+      "desiredFingerprint": "bfa4b544ed46320c18463e187dc2e6d3184564fc53b15b495011e1d6fe22043d",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "bfa4b544ed46320c18463e187dc2e6d3184564fc53b15b495011e1d6fe22043d",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.367Z",
+      "updatedAt": "2026-12-11T15:10:48.367Z"
+    },
+    {
+      "id": "cmxj4i4a800602b0ihz6zwlhh",
+      "ruleId": "rule-3",
+      "windowKey": "window-3",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "7cab80b3-9847-4d4e-bf33-fd4b0484b112",
+      "zoneId": "33333333-3333-4333-8333-333333333334",
+      "ipVersion": "dual",
+      "desiredFingerprint": "19e11625603fa403cd7f428c0ab8296a891c1fada1f1cdf0262303340eb82f7f",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "19e11625603fa403cd7f428c0ab8296a891c1fada1f1cdf0262303340eb82f7f",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.368Z",
+      "updatedAt": "2026-12-11T15:10:48.368Z"
+    },
+    {
+      "id": "cmxj4i4aa00622b0ie5to7irs",
+      "ruleId": "rule-4",
+      "windowKey": "always",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "ca770f00-648e-461a-86a0-05de09f2ab93",
+      "zoneId": "33333333-3333-4333-8333-333333333334",
+      "ipVersion": "dual",
+      "desiredFingerprint": "0326caa2c6fd13655166074353ef2f61189c4475dc4eb80ef68975f0f9a52c4f",
+      "desiredRevision": 1,
+      "observedEnabled": false,
+      "observedFingerprint": "0326caa2c6fd13655166074353ef2f61189c4475dc4eb80ef68975f0f9a52c4f",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.370Z",
+      "updatedAt": "2026-12-11T15:10:48.370Z"
+    },
+    {
+      "id": "cmxj4i4ab00642b0i0e6p05ao",
+      "ruleId": "rule-5",
+      "windowKey": "always",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "da74f6ba-8ef2-4209-924c-94f92b2b487f",
+      "zoneId": "33333333-3333-4333-8333-333333333333",
+      "ipVersion": "dual",
+      "desiredFingerprint": "e0570484bc1dddfdee3df77b730b6d983a8cec7a2e148ed002565f3411c5c2c7",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "e0570484bc1dddfdee3df77b730b6d983a8cec7a2e148ed002565f3411c5c2c7",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.371Z",
+      "updatedAt": "2026-12-11T15:10:48.371Z"
+    },
+    {
+      "id": "cmxj4i4ad00662b0iqd0lvjug",
+      "ruleId": "rule-6",
+      "windowKey": "window-4",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "74172800-2db8-4983-9332-fbade603006d",
+      "zoneId": "33333333-3333-4333-8333-333333333333",
+      "ipVersion": "dual",
+      "desiredFingerprint": "94a8d824a61c3fee5b03a6e48ffc226fe74707d8b3c113c427093220c82c71c6",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "94a8d824a61c3fee5b03a6e48ffc226fe74707d8b3c113c427093220c82c71c6",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.373Z",
+      "updatedAt": "2026-12-11T15:10:48.373Z"
+    },
+    {
+      "id": "cmxj4i4ae00682b0ih1c3sxfb",
+      "ruleId": "rule-7",
+      "windowKey": "always",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "51624005-34d4-4d08-bd14-7820e342806f",
+      "zoneId": "33333333-3333-4333-8333-333333333333",
+      "ipVersion": "dual",
+      "desiredFingerprint": "e67e03ad10b3ecdfdead7ac4e4519c209580c349d20d8eaf4585cb0dd9612e51",
+      "desiredRevision": 1,
+      "observedEnabled": false,
+      "observedFingerprint": "e67e03ad10b3ecdfdead7ac4e4519c209580c349d20d8eaf4585cb0dd9612e51",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.374Z",
+      "updatedAt": "2026-12-11T15:10:48.374Z"
+    },
+    {
+      "id": "cmxj4i4ag006a2b0il85ml3bn",
+      "ruleId": "rule-7",
+      "windowKey": "always",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "53ce8aeb-f39d-4942-956f-1a7018ca17cf",
+      "zoneId": "33333333-3333-4333-8333-333333333334",
+      "ipVersion": "dual",
+      "desiredFingerprint": "e735db5581a4055175cca952b32ce280b9be80bf2d0f4128cb09cdb95f76deef",
+      "desiredRevision": 1,
+      "observedEnabled": false,
+      "observedFingerprint": "e735db5581a4055175cca952b32ce280b9be80bf2d0f4128cb09cdb95f76deef",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.376Z",
+      "updatedAt": "2026-12-11T15:10:48.376Z"
+    },
+    {
+      "id": "cmxj4i4ah006c2b0iw4w9qpeu",
+      "ruleId": "rule-8",
+      "windowKey": "always",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "7f803aad-4916-4d65-8263-6fc7ad580ef2",
+      "zoneId": "33333333-3333-4333-8333-333333333333",
+      "ipVersion": "dual",
+      "desiredFingerprint": "b02d2367521af6ac3916fbc6e8828f5056e25c11a12f8a6d9799680c88b04f02",
+      "desiredRevision": 1,
+      "observedEnabled": false,
+      "observedFingerprint": "b02d2367521af6ac3916fbc6e8828f5056e25c11a12f8a6d9799680c88b04f02",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.377Z",
+      "updatedAt": "2026-12-11T15:10:48.377Z"
+    },
+    {
+      "id": "cmxj4i4ak006g2b0ioy4xhszo",
+      "ruleId": "rule-8",
+      "windowKey": "always",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "9d9fbf34-3114-4b50-ab17-306ab1497157",
+      "zoneId": "33333333-3333-4333-8333-333333333334",
+      "ipVersion": "dual",
+      "desiredFingerprint": "3e803ef0ffe38e7b43cd706f11ebfc0386a05a72714278b51e7368010ade8752",
+      "desiredRevision": 1,
+      "observedEnabled": false,
+      "observedFingerprint": "3e803ef0ffe38e7b43cd706f11ebfc0386a05a72714278b51e7368010ade8752",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.380Z",
+      "updatedAt": "2026-12-11T15:10:48.380Z"
+    },
+    {
+      "id": "cmxj4i4aj006e2b0i0r4lk0rj",
+      "ruleId": "rule-8",
+      "windowKey": "always+websites",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "7639e264-d283-426c-b4c5-c13f02f28144",
+      "zoneId": "33333333-3333-4333-8333-333333333333",
+      "ipVersion": "dual",
+      "desiredFingerprint": "fa69376033ada999f8e4bb94ff21feabb1d666b9c664cf8740cd1561bc93fbc8",
+      "desiredRevision": 1,
+      "observedEnabled": false,
+      "observedFingerprint": "fa69376033ada999f8e4bb94ff21feabb1d666b9c664cf8740cd1561bc93fbc8",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.379Z",
+      "updatedAt": "2026-12-11T15:10:48.379Z"
+    },
+    {
+      "id": "cmxj4i4al006i2b0ig6hizonh",
+      "ruleId": "rule-8",
+      "windowKey": "always+websites",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "cb151c79-502d-44f9-a7d4-b857f82e00c4",
+      "zoneId": "33333333-3333-4333-8333-333333333334",
+      "ipVersion": "dual",
+      "desiredFingerprint": "30b9615a736403d4ed2219e235dec4723750f86e0d449b8fb131ada6f3d4990d",
+      "desiredRevision": 1,
+      "observedEnabled": false,
+      "observedFingerprint": "30b9615a736403d4ed2219e235dec4723750f86e0d449b8fb131ada6f3d4990d",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.381Z",
+      "updatedAt": "2026-12-11T15:10:48.381Z"
+    },
+    {
+      "id": "cmxj4i4an006k2b0ivfmcnvlx",
+      "ruleId": "rule-9",
+      "windowKey": "window-5",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "2644a468-cf6c-479d-af74-a9c1bb86ea32",
+      "zoneId": "33333333-3333-4333-8333-333333333333",
+      "ipVersion": "dual",
+      "desiredFingerprint": "b61c371f264044848c53d5daccfe25449558f23751fba84518fdda78569c2411",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "b61c371f264044848c53d5daccfe25449558f23751fba84518fdda78569c2411",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.383Z",
+      "updatedAt": "2026-12-11T15:10:48.383Z"
+    },
+    {
+      "id": "cmxj4i4ao006m2b0itb3q27nz",
+      "ruleId": "rule-9",
+      "windowKey": "window-5",
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "unifiPolicyId": "5f429730-3dcf-4cc1-b392-3a9ce3a10562",
+      "zoneId": "33333333-3333-4333-8333-333333333334",
+      "ipVersion": "dual",
+      "desiredFingerprint": "b873f09629c2e0064db36fea7ac80d4727e7ac349d82eebb19b214ae23728f81",
+      "desiredRevision": 1,
+      "observedEnabled": true,
+      "observedFingerprint": "b873f09629c2e0064db36fea7ac80d4727e7ac349d82eebb19b214ae23728f81",
+      "lastError": null,
+      "gatewayDrift": null,
+      "driftSeenAt": null,
+      "createdAt": "2026-12-11T15:10:48.384Z",
+      "updatedAt": "2026-12-11T15:10:48.384Z"
+    }
+  ],
+  "policyOperations": [
+    {
+      "id": "cmxj4i49r005h2b0ia8244k5p",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "7b4bd773ee50d7ef1d54745697533a7573862cd0732000aea67d2889b1748fa5",
+      "payload": null,
+      "unifiPolicyId": "a73aaea6-d2df-4ccf-9829-a2d22f04c269",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.351Z",
+      "updatedAt": "2026-12-11T15:10:48.353Z"
+    },
+    {
+      "id": "cmxj4i49v005j2b0ijsbkj1uj",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "909b7c61745271f3dd954deab01a278624fb1c64eced49ad1be1b68b7bd2b8db",
+      "payload": null,
+      "unifiPolicyId": "38bbd582-e24e-4c5e-a08c-ccd98e9c1988",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.355Z",
+      "updatedAt": "2026-12-11T15:10:48.355Z"
+    },
+    {
+      "id": "cmxj4i49w005l2b0idobt2gem",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "8a7b6955f3633e21c6d7942444bb2a6c114d170975fb6adc095cc06ebc7d4399",
+      "payload": null,
+      "unifiPolicyId": "7de83549-d01c-4f33-8301-c7047cfaeac8",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.356Z",
+      "updatedAt": "2026-12-11T15:10:48.357Z"
+    },
+    {
+      "id": "cmxj4i49y005n2b0i39azu249",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "d6105cf59b2a3edfd50b8967f38bfb82e9d64000631a1b557632361fc58547e1",
+      "payload": null,
+      "unifiPolicyId": "f84f863c-feaf-4c00-9551-2a5dcb84add5",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.358Z",
+      "updatedAt": "2026-12-11T15:10:48.358Z"
+    },
+    {
+      "id": "cmxj4i4a0005p2b0icccmc6qq",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "8c9e53712189f4e09a246e6253eafcca494854ec8f1fc5646d788dab8acb3f0f",
+      "payload": null,
+      "unifiPolicyId": "826b2444-fe86-481c-ae1c-a7100f28e028",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.360Z",
+      "updatedAt": "2026-12-11T15:10:48.360Z"
+    },
+    {
+      "id": "cmxj4i4a1005r2b0in7d09zhp",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "fb17a99acca8b6bfaa426084b4d0c98313a61b1bb994fc9739f463d0d2cbc882",
+      "payload": null,
+      "unifiPolicyId": "d8790755-0d2c-43d8-a615-4ebbf4b64c0b",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.361Z",
+      "updatedAt": "2026-12-11T15:10:48.362Z"
+    },
+    {
+      "id": "cmxj4i4a3005t2b0izibi8gzj",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "9a2f0267021250d82d62d4ff4d3d4f25f6c3046df9fd287bf06384a489da6707",
+      "payload": null,
+      "unifiPolicyId": "6b439406-90a0-449c-ab87-1e759cf6b898",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.363Z",
+      "updatedAt": "2026-12-11T15:10:48.363Z"
+    },
+    {
+      "id": "cmxj4i4a4005v2b0ibz2saw2a",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "93e2d56891fcbf0e948820ff30cbc2d305087c257c0e6de3203700f868eb0c5e",
+      "payload": null,
+      "unifiPolicyId": "37a8cd2b-c3a2-41fe-9fe4-9f373165daa3",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.364Z",
+      "updatedAt": "2026-12-11T15:10:48.365Z"
+    },
+    {
+      "id": "cmxj4i4a6005x2b0ihuqclpmw",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "bfa4b544ed46320c18463e187dc2e6d3184564fc53b15b495011e1d6fe22043d",
+      "payload": null,
+      "unifiPolicyId": "20876129-686a-4eb2-9f0f-c6a5b9d8d183",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.366Z",
+      "updatedAt": "2026-12-11T15:10:48.366Z"
+    },
+    {
+      "id": "cmxj4i4a7005z2b0izzmhq5e1",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "19e11625603fa403cd7f428c0ab8296a891c1fada1f1cdf0262303340eb82f7f",
+      "payload": null,
+      "unifiPolicyId": "7cab80b3-9847-4d4e-bf33-fd4b0484b112",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.367Z",
+      "updatedAt": "2026-12-11T15:10:48.368Z"
+    },
+    {
+      "id": "cmxj4i4a900612b0ic443v61l",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "0326caa2c6fd13655166074353ef2f61189c4475dc4eb80ef68975f0f9a52c4f",
+      "payload": null,
+      "unifiPolicyId": "ca770f00-648e-461a-86a0-05de09f2ab93",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.369Z",
+      "updatedAt": "2026-12-11T15:10:48.369Z"
+    },
+    {
+      "id": "cmxj4i4aa00632b0i6mnv2l8t",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "e0570484bc1dddfdee3df77b730b6d983a8cec7a2e148ed002565f3411c5c2c7",
+      "payload": null,
+      "unifiPolicyId": "da74f6ba-8ef2-4209-924c-94f92b2b487f",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.370Z",
+      "updatedAt": "2026-12-11T15:10:48.371Z"
+    },
+    {
+      "id": "cmxj4i4ac00652b0ihjtw3j43",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "94a8d824a61c3fee5b03a6e48ffc226fe74707d8b3c113c427093220c82c71c6",
+      "payload": null,
+      "unifiPolicyId": "74172800-2db8-4983-9332-fbade603006d",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.372Z",
+      "updatedAt": "2026-12-11T15:10:48.372Z"
+    },
+    {
+      "id": "cmxj4i4ad00672b0ifhya58q4",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "e67e03ad10b3ecdfdead7ac4e4519c209580c349d20d8eaf4585cb0dd9612e51",
+      "payload": null,
+      "unifiPolicyId": "51624005-34d4-4d08-bd14-7820e342806f",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.373Z",
+      "updatedAt": "2026-12-11T15:10:48.374Z"
+    },
+    {
+      "id": "cmxj4i4af00692b0igbltb228",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "e735db5581a4055175cca952b32ce280b9be80bf2d0f4128cb09cdb95f76deef",
+      "payload": null,
+      "unifiPolicyId": "53ce8aeb-f39d-4942-956f-1a7018ca17cf",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.375Z",
+      "updatedAt": "2026-12-11T15:10:48.375Z"
+    },
+    {
+      "id": "cmxj4i4ag006b2b0imhjnq489",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "b02d2367521af6ac3916fbc6e8828f5056e25c11a12f8a6d9799680c88b04f02",
+      "payload": null,
+      "unifiPolicyId": "7f803aad-4916-4d65-8263-6fc7ad580ef2",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.376Z",
+      "updatedAt": "2026-12-11T15:10:48.377Z"
+    },
+    {
+      "id": "cmxj4i4ai006d2b0i7fa1txq7",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "fa69376033ada999f8e4bb94ff21feabb1d666b9c664cf8740cd1561bc93fbc8",
+      "payload": null,
+      "unifiPolicyId": "7639e264-d283-426c-b4c5-c13f02f28144",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.378Z",
+      "updatedAt": "2026-12-11T15:10:48.378Z"
+    },
+    {
+      "id": "cmxj4i4aj006f2b0iqjhptdob",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "3e803ef0ffe38e7b43cd706f11ebfc0386a05a72714278b51e7368010ade8752",
+      "payload": null,
+      "unifiPolicyId": "9d9fbf34-3114-4b50-ab17-306ab1497157",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.379Z",
+      "updatedAt": "2026-12-11T15:10:48.380Z"
+    },
+    {
+      "id": "cmxj4i4al006h2b0iexasckzk",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "30b9615a736403d4ed2219e235dec4723750f86e0d449b8fb131ada6f3d4990d",
+      "payload": null,
+      "unifiPolicyId": "cb151c79-502d-44f9-a7d4-b857f82e00c4",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.381Z",
+      "updatedAt": "2026-12-11T15:10:48.381Z"
+    },
+    {
+      "id": "cmxj4i4am006j2b0inp67ln4y",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "b61c371f264044848c53d5daccfe25449558f23751fba84518fdda78569c2411",
+      "payload": null,
+      "unifiPolicyId": "2644a468-cf6c-479d-af74-a9c1bb86ea32",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.382Z",
+      "updatedAt": "2026-12-11T15:10:48.383Z"
+    },
+    {
+      "id": "cmxj4i4an006l2b0i2xjv9n6m",
+      "intent": "create",
+      "appPolicyId": null,
+      "connectionIdentity": "local:https://10.1.2.1/proxy/network/integration:11111111-1111-4111-8111-111111111111",
+      "siteId": "11111111-1111-4111-8111-111111111111",
+      "payloadFingerprint": "b873f09629c2e0064db36fea7ac80d4727e7ac349d82eebb19b214ae23728f81",
+      "payload": null,
+      "unifiPolicyId": "5f429730-3dcf-4cc1-b392-3a9ce3a10562",
+      "status": "applied",
+      "createdAt": "2026-12-11T15:10:48.383Z",
+      "updatedAt": "2026-12-11T15:10:48.384Z"
+    }
+  ]
+}
