@@ -26,10 +26,10 @@ import { assistantAddress, assistantData, assistantTeam, ownRouteHosts, type Ass
 import { AUD_TAG, assistantOrigin, cloudflareAccessTeamDomain } from "./edge-auth";
 import { assertEndpoint, endAssistantLinks, ensureConnectionIdentity, removeAccountDevices, revokeDevice } from "./connection";
 import { dumpDatabase } from "./database-dump";
-import { blockButtonCandidate } from "./groups";
+import { blockButtonCandidate, blockButtonValues } from "./groups";
 import { deleteRulesFilterValues, ruleFilterValues, saveRuleFilterValues } from "./plugin-values";
 import { FILTER_PLUGIN } from "./plugins/filter/active";
-import { assertManagedNetworkIds, ensureCountriesRule, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
+import { assertManagedNetworkIds, ensureCountriesRule, legacyShape, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
 import { customSlugFor } from "./upstream-seed";
 import { categoryBlocksWebsites, domainBlock } from "./upstream-categories";
@@ -361,16 +361,21 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       groupId: account.groupId,
     })),
     devices: devices.map((device) => ({ mac: device.mac, hostname: device.hostname, ...(device.name ? { name: device.name } : {}), groupId: device.groupId, assignment: device.assignment })),
-    rules: rules.map((rule) => ({
+    rules: rules.map((rule) => {
+      // A rule that blocks one kind of thing is written as that old kind, which an older FamilyFi
+      // can import too. Any other filter rule is written with its selections.
+      const values = filterValues.get(rule.id) ?? {};
+      const shape = rule.kind === RuleKind.filter ? legacyShape(values) : { kind: rule.kind };
+      return {
       id: rule.id,
-      filterValues: filterValues.get(rule.id) ?? {},
+      filterValues: shape.kind === RuleKind.filter ? values : {},
       name: rule.name,
       useGeneratedName: rule.useGeneratedName,
-      kind: rule.kind,
+      kind: shape.kind as RuleKind,
       scope: rule.scope,
       networkIds: rule.networkIds,
-      targetIds: rule.targetIds,
-      domains: rule.domains,
+      targetIds: "targetIds" in shape ? (shape.targetIds ?? []) : [],
+      domains: "domains" in shape ? (shape.domains ?? []) : [],
       countries: rule.countries,
       enabled: rule.enabled,
       mode: rule.mode,
@@ -383,7 +388,8 @@ export async function householdConfig(): Promise<HouseholdConfig> {
         start: window.start,
         end: window.end,
       })),
-    })),
+      };
+    }),
     categories: categories.map((category) => ({
       slug: category.slug,
       label: category.label,
@@ -510,6 +516,7 @@ function checkWrites(config: HouseholdConfig): HouseholdConfig {
       return {
         ...rule,
         name: shaped.name,
+        kind: shaped.kind,
         filterValues: shaped.filterValues,
         targetIds: shaped.targetIds,
         domains: shaped.domains,
@@ -834,7 +841,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       await restoreLockedPairedDevices(tx, locked, familyfiMac);
 
       for (const rule of config.rules) {
-        const { groupIds, windows, filterValues, ...fields } = rule;
+        const { groupIds, windows, filterValues, targetIds: _targetIds, domains: _domains, ...fields } = rule;
         await tx.rule.create({
           data: {
             ...fields,
@@ -847,7 +854,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       for (const group of config.groups) {
         const rule = group.blockButtonRuleId && config.rules.find((item) => item.id === group.blockButtonRuleId);
         // Only one of the group's own category, app or website rules, as the groups API allows.
-        if (rule && blockButtonCandidate({ id: rule.id, kind: rule.kind, systemGroupId: null }) && rule.groupIds.includes(group.id)) {
+        if (rule && blockButtonCandidate({ id: rule.id, kind: rule.kind, systemGroupId: null }) && blockButtonValues(rule.filterValues) && rule.groupIds.includes(group.id)) {
           await tx.group.update({ where: { id: group.id }, data: { blockButtonRuleId: rule.id } });
         }
       }

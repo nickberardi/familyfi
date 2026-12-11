@@ -8,6 +8,7 @@ import { PATCH as patchRule } from "@/app/api/v1/rules/[id]/route";
 import type { ApiRequest } from "@/lib/api-client";
 import { SCHEDULE_SUGGESTIONS, saveMembers, saveSchedules, saveSetupLogin, type SetupMember } from "@/lib/setup";
 import { prisma } from "@/server/db";
+import { presentRules, ruleInclude } from "@/server/rules";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
 
@@ -94,14 +95,16 @@ describe("setup writes", () => {
 
     const result = await saveSchedules(api, [bedtime, homework], saved.members, {});
     expect(result.error).toBeNull();
-    const rules = await prisma().rule.findMany({ where: { id: { notIn: ["quarantine", "dns", "countries"] } }, include: { groups: true, windows: true }, orderBy: { name: "asc" } });
+    const rules = await prisma().rule.findMany({ where: { id: { notIn: ["quarantine", "dns", "countries"] } }, include: ruleInclude, orderBy: { name: "asc" } });
+    // A category rule is stored as a filter rule: its kind and categories are the ones the API shows.
+    const shown = new Map((await presentRules(rules)).map((rule) => [rule.id, rule]));
     const byId = new Map(groups.map((group) => [group.id, group.name]));
     expect(
       rules.map((rule) => ({
         name: rule.name,
-        kind: rule.kind,
+        kind: shown.get(rule.id)!.kind,
         mode: rule.mode,
-        targetIds: [...rule.targetIds].sort((a, b) => a - b),
+        targetIds: [...(shown.get(rule.id)!.targetIds ?? [])].sort((a, b) => a - b),
         groups: rule.groups.map((link) => byId.get(link.groupId)).sort(),
         windows: rule.windows.map(({ days, start, end }) => ({ days, start, end })),
       })),

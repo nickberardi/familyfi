@@ -4,6 +4,7 @@ import { DEV_DEVICES, DEV_DOH_URL } from "@/server/dev-household";
 import { ensureUpstreamCategories } from "@/server/upstream-seed";
 import { prisma } from "@/server/db";
 import { ensureDevDummyData, DEV_SEED_ADULT_USERNAME } from "@/server/dev-seed";
+import { presentRules, ruleInclude } from "@/server/rules";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { saveUnifiConnection } from "@/server/unifi-settings";
 import { DEV_MOCK_API_KEY, DEV_MOCK_BASE_URL, resetDevMockClientForTests } from "@/server/unifi/dev-mock";
@@ -62,8 +63,10 @@ describe("dev UniFi mock household", () => {
     // Lock DNS is built in: on for the teens and the child.
     const lockDns = await prisma().rule.findUniqueOrThrow({ where: { id: "dns" }, include: { groups: true } });
     expect([lockDns.enabled, lockDns.groups.map((link) => byName.get(link.groupId)).sort()]).toEqual([true, ["Abby", "Betsy", "Cassie"]]);
-    const rules = await prisma().rule.findMany({ where: { systemGroupId: null, id: { notIn: ["quarantine", "dns"] } }, include: { groups: true, windows: true }, orderBy: { name: "asc" } });
-    expect(rules.map((rule) => [rule.name, rule.kind, rule.groups.map((link) => byName.get(link.groupId)).sort(), rule.windows.length])).toEqual([
+    const rules = await prisma().rule.findMany({ where: { systemGroupId: null, id: { notIn: ["quarantine", "dns"] } }, include: ruleInclude, orderBy: { name: "asc" } });
+    // A category, app or website rule is stored as a filter rule: its kind is the one the API shows.
+    const kindOf = new Map((await presentRules(rules)).map((rule) => [rule.id, rule.kind]));
+    expect(rules.map((rule) => [rule.name, kindOf.get(rule.id), rule.groups.map((link) => byName.get(link.groupId)).sort(), rule.windows.length])).toEqual([
       ["Adult content", "category", ["Computers"], 0],
       ["Bedtime", "internet", ["Cassie"], 1],
       ["Block countries", "domain", [], 0],
@@ -78,7 +81,7 @@ describe("dev UniFi mock household", () => {
       ["TV video evenings", "category", ["TV"], 2],
     ]);
     // The browser specs edit Betsy and Abby and delete Betsy's category rules: she has none.
-    expect(rules.filter((rule) => rule.kind === "category" && rule.groups.some((link) => link.groupId === idOf("Betsy")))).toEqual([]);
+    expect(rules.filter((rule) => kindOf.get(rule.id) === "category" && rule.groups.some((link) => link.groupId === idOf("Betsy")))).toEqual([]);
     // Adults have no rules, so the Rules page has a group to name as unfiltered.
     expect(rules.filter((rule) => rule.groups.some((link) => [idOf("Nick"), idOf("Melinda")].includes(link.groupId)))).toEqual([]);
 

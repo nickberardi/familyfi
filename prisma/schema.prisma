@@ -691,7 +691,9 @@ enum RuleKind {
   app
   internet
   domain
-  /// Asks the filter plugin for what its PluginValue rows say.
+  /// Asks the filter plugin for what its PluginValue rows say. Every rule that blocks categories,
+  /// apps or websites is one; `category`, `app` and `domain` are how the API shows it until 2.5.0,
+  /// and `domain` is also what the built-in Lock DNS and Block countries rules are stored as.
   filter
 }
 
@@ -740,8 +742,6 @@ model Rule {
   kind             RuleKind
   scope            RuleScope    @default(group)
   networkIds       String[]     @default([])
-  targetIds        Int[]        @default([])
-  domains          String[]     @default([])
   /// The built-in `countries` rule's ISO 3166-1 alpha-2 codes; empty on every other rule.
   countries        String[]     @default([])
   /// The built-in `dns` rule also turns off iCloud Private Relay (experimental); false on every other rule.

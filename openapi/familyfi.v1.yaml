@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FamilyFi API
-  version: 2.3.6
+  version: 2.3.7
   # The oldest app API version this server still serves: raised to `version` when a change breaks
   # old apps (oasdiff `breaking`). GET /api/v1/health?clientType=app reports it as `minApiVersion` (and,
   # until 2.5.0, to anyone as `minAppApiVersion`).
@@ -1562,7 +1562,8 @@ paths:
       description: |
         Previews a filter rule without saving it: the filter plugin's offer with the draft's
         selections, the problems with them, and the objects saving it would create, change or
-        remove. 404 while filter rules are off.
+        remove. The offer's items are the plugin's fixed items, every item the draft has on, and
+        up to 30 of the plugin's other items whose name contains `search`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }
@@ -5051,10 +5052,13 @@ components:
       type: string
       enum: [internet, category, app, domain, filter]
       description: |
-        internet = all internet on every covered device; category / app = UniFi DPI ids in
-        `targetIds`; domain = the websites in `domains` and their subdomains, matched by
-        the gateway from DNS lookups (encrypted DNS can get around it); filter = what
-        `filterValues` holds, by the filter plugin's item ids.
+        internet = all internet on every covered device; filter = what `filterValues` holds, by
+        the filter plugin's item ids. Every rule that isn't all internet or built in is a filter
+        rule. Until 2.5.0 one that blocks only categories, only apps or only websites is shown as
+        category or app (UniFi DPI ids in `targetIds`) or domain (the websites in `domains` and
+        their subdomains, matched by the gateway from DNS lookups; encrypted DNS can get around
+        it), and can be created and changed that way. The built-in Lock DNS and Block countries
+        rules are domain.
     FilterValue:
       oneOf:
         - type: boolean
@@ -5075,9 +5079,12 @@ components:
         name: { type: string, maxLength: 60 }
         useGeneratedName: { type: boolean, default: false }
         groupIds: { type: array, items: { type: string } }
+        scope: { type: string, enum: [group, network], default: group }
+        networkIds: { type: array, items: { type: string }, description: "The networks the draft covers, when scope=network" }
         mode: { type: string, enum: [always, scheduled] }
         windows: { type: array, items: { $ref: "#/components/schemas/RuleWindowInput" }, maxItems: 12 }
         filterValues: { $ref: "#/components/schemas/FilterValues" }
+        search: { type: string, maxLength: 64, description: "Part of a name to look for among the plugin's apps and other items" }
     RulePlan:
       type: object
       additionalProperties: false
@@ -5164,12 +5171,18 @@ components:
           type: array
           items: { type: integer }
           maxItems: 100
-          description: DPI ids. Only on category and app rules
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: Deprecated, and removed in 2.5.0, read `filterValues`. DPI ids. Only on category and app rules
         domains:
           type: array
           items: { type: string }
           maxItems: 100
-          description: Website domains. Only on domain rules (Lock DNS lists the encrypted DNS services it blocks); not on Block countries
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: |
+            Deprecated, and removed in 2.5.0: read `filterValues`. Website domains. Only on domain
+            rules (Lock DNS lists the encrypted DNS services it blocks); not on Block countries
         countries:
           type: array
           items: { type: string, pattern: "^[A-Z]{2}$" }
@@ -5288,13 +5301,19 @@ components:
           items: { type: integer, minimum: 0 }
           minItems: 1
           maxItems: 100
-          description: Required for category and app rules
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: Deprecated, and removed in 2.5.0, send kind filter with `filterValues`. Required for category and app rules
         domains:
           type: array
           items: { type: string }
           minItems: 1
           maxItems: 100
-          description: Required for domain rules. A pasted URL is reduced to its host.
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: |
+            Deprecated, and removed in 2.5.0: send kind filter with `filterValues`. Required for
+            domain rules. A pasted URL is reduced to its host.
         enabled: { type: boolean, default: true }
         mode: { type: string, enum: [always, scheduled] }
         windows:
@@ -5328,11 +5347,21 @@ components:
           items: { type: integer, minimum: 0 }
           minItems: 1
           maxItems: 100
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: |
+            Deprecated, and removed in 2.5.0: send `filterValues`. Replaces a category or app
+            rule's DPI ids. Refused with `invalid_filter` on a rule whose kind reads filter.
         domains:
           type: array
           items: { type: string }
           minItems: 1
           maxItems: 100
+          deprecated: true
+          x-removed-in: 2.5.0
+          description: |
+            Deprecated, and removed in 2.5.0: send `filterValues`. Replaces a domain rule's
+            websites. Refused with `invalid_filter` on a rule whose kind reads filter.
         countries:
           type: array
           items: { type: string }

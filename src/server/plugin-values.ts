@@ -81,6 +81,21 @@ export function memoryPluginStore(): PluginStore {
   };
 }
 
+/** A plugin's scopes that start with `prefix`. */
+export async function pluginScopes(plugin: string, prefix: string): Promise<string[]> {
+  const rows = await prisma().pluginValue.findMany({
+    where: { houseId: currentHouseholdId(), plugin, scope: { startsWith: prefix } },
+    distinct: ["scope"],
+    select: { scope: true },
+  });
+  return rows.map((row) => row.scope);
+}
+
+/** Removes everything a plugin keeps in one scope. */
+export async function clearPluginScope(plugin: string, scope: string): Promise<void> {
+  await prisma().pluginValue.deleteMany({ where: { houseId: currentHouseholdId(), plugin, scope } });
+}
+
 /** The scope that holds a rule's selections. */
 export function ruleScope(ruleId: string): string {
   return "rule:" + ruleId;

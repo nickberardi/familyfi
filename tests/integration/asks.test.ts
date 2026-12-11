@@ -23,7 +23,7 @@ import { registerPush } from "@/server/alerts/registrations";
 import { ASKS_PER_HOUR, closeLapsedAsks, tellAnsweredAsks } from "@/server/asks";
 import { liftGroupRule } from "@/server/group-internet";
 import { prisma } from "@/server/db";
-import { resetDatabase } from "../helpers/db";
+import { resetDatabase, seedContentRule } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
 import { bearer, claimWatchRequest, pairAgent, pairChildPhone, pairHomeAssistant, pairingAdminAuth, pairPhone } from "../helpers/pairing";
 import { adminSession } from "../helpers/session";
@@ -206,7 +206,7 @@ describe("asking for more time", () => {
 
   it("asks to unblock a Thing for a length, which the Thing's Unblock gives", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
-    const video = await prisma().rule.create({ data: { name: "Video", kind: RuleKind.category, mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } } });
+    const video = await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } });
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
     const waiting = await askOf(await ask(child, tv.id, { about: "pause", minutes: 120 }));
     expect(waiting).toMatchObject({ about: "pause", minutes: 120, from: { name: "Emma" } });
@@ -402,7 +402,7 @@ describe("asking for more time", () => {
 
   it("asks to unblock a Thing its Block button rule blocks, and what the card's Unblock sends says yes", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
-    const video = await prisma().rule.create({ data: { name: "Video", kind: RuleKind.category, mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } } });
+    const video = await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } });
     // Nothing blocks TV yet that its Unblock is for: always-on Video is how TV is set up.
     expect(await errorCode(await ask(child, tv.id, { about: "pause" }))).toBe("not_blocked");
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
@@ -421,7 +421,7 @@ describe("asking for more time", () => {
   });
 
   it("asks a family group to be unpaused only while it is paused, whatever its Block button default", async () => {
-    const gaming = await prisma().rule.create({ data: { name: "Gaming", kind: RuleKind.category, mode: RuleMode.always, targetIds: [5], groups: { create: { groupId: emma.id } } } });
+    const gaming = await seedContentRule({ name: "Gaming", kind: "category", mode: RuleMode.always, targetIds: [5], groups: { create: { groupId: emma.id } } });
     await prisma().group.update({ where: { id: emma.id }, data: { blockButtonRuleId: gaming.id } });
     expect(await errorCode(await ask(child, emma.id, { about: "pause" }))).toBe("not_blocked");
     await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 10 * MINUTE).toISOString() });
@@ -434,7 +434,7 @@ describe("asking for more time", () => {
 
   it("keeps an ask to unblock a Thing waiting while its Block button rule blocks, and answers it when that rule is lifted any way", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
-    const video = await prisma().rule.create({ data: { name: "Video", kind: RuleKind.category, mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } } });
+    const video = await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } });
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
     const waiting = await askOf(await ask(child, tv.id, { about: "pause" }));
 
@@ -461,16 +461,14 @@ describe("asking for more time", () => {
   it("re-times an ask to unblock a Thing when a resume leaves only its Block button rule, which ends sooner", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
     const now = Date.now();
-    const video = await prisma().rule.create({
-      data: {
+    const video = await seedContentRule({
         name: "Video",
-        kind: RuleKind.category,
+        kind: "category",
         mode: RuleMode.scheduled,
         targetIds: [4],
         groups: { create: { groupId: tv.id } },
         windows: { create: [{ position: 0, name: "", days: [0, 1, 2, 3, 4, 5, 6], start: hhmm(new Date(now - 60 * MINUTE)), end: hhmm(new Date(now + 5 * MINUTE)) }] },
-      },
-    });
+      });
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
     await verb(pauseRoute, "pause", admin, tv.id, "internet");
     const waiting = await askOf(await ask(child, tv.id, { about: "pause" }));
@@ -712,7 +710,7 @@ describe("asking for more time", () => {
 
   it("ends a yes to unblock a Thing once its Block button rule is put back, by the card's Block or the rule's resume", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
-    const video = await prisma().rule.create({ data: { name: "Video", kind: RuleKind.category, mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } } });
+    const video = await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } });
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
 
     // Yes through the card's Unblock, ended by the card's Block (the unblock's end).
@@ -733,7 +731,7 @@ describe("asking for more time", () => {
 
   it("ends a Thing's earlier yes when a parent unblocks it again without an ask, or resumes its Block button rule for everyone", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
-    const video = await prisma().rule.create({ data: { name: "Video", kind: RuleKind.category, mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } } });
+    const video = await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } });
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
 
     // Mom's yes unblocks TV for a while; Video blocks it again on its own when that ends.

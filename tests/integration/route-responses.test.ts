@@ -50,7 +50,7 @@ import { GET as getUpdateRoute } from "@/app/api/v1/settings/update/route";
 import { PUT as putScheduleRoute } from "@/app/api/v1/settings/update/schedule/route";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { prisma } from "@/server/db";
-import { createRule, RuleCreateBody } from "@/server/rules";
+import { createRule, getRule, RuleCreateBody } from "@/server/rules";
 import { configureConnectedHousehold, createFamilyGroup, resetDatabase } from "../helpers/db";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
@@ -157,15 +157,15 @@ describe("route responses match the contract", () => {
     const stored = () => prisma().rule.findUniqueOrThrow({ where: { id: ruleId }, include: { windows: true, groups: true } });
     expect(await stored()).toMatchObject({
       name: "Video evenings",
-      kind: "category",
       scope: "group",
-      targetIds: [4],
       enabled: false,
       mode: "scheduled",
       useGeneratedName: false,
       groups: [{ groupId: group.id }],
       windows: [{ name: "Evenings", days: [1, 2, 3], start: "18:00", end: "20:00" }],
     });
+    // What a category rule blocks is kept as the rule's filter values, which the API reads back.
+    expect(await getRule(ruleId)).toMatchObject({ kind: "category", targetIds: [4] });
 
     const other = await createFamilyGroup("Abby");
     const window = (await stored()).windows[0];
@@ -185,10 +185,10 @@ describe("route responses match the contract", () => {
     const after = await stored();
     expect(after).toMatchObject({
       name: "Video nights",
-      targetIds: [4, 24],
       enabled: true,
       windows: [{ id: window.id, name: "Nights", days: [0, 6], start: "21:00", end: "23:00" }],
     });
+    expect(await getRule(ruleId)).toMatchObject({ kind: "category", targetIds: [4, 24] });
     expect(after.groups.map((link) => link.groupId).sort()).toEqual([group.id, other.id].sort());
   });
 

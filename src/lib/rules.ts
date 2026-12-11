@@ -1,5 +1,6 @@
 /** Client-safe rule helpers + curated slots (mirrors server curated-categories). */
 
+import { BLOCKED_WEBSITES, dpiItemId } from "./filter-items";
 import { countriesSummary } from "./countries";
 import type { IconName } from "./icons";
 import { isWindowActive, nextWindowStart, windowDayBands, windowEndsAt, type InternetWindow } from "./rule-windows";
@@ -173,15 +174,38 @@ export function curatedSlotOfCategory(category: { slug: string; source: "seed" |
 /** Websites each curated slot blocks too, by slot; what `GET /upstream/categories` says, as the editor reads it. */
 export type CategoryWebsites = Partial<Record<CuratedSlot, readonly string[]>>;
 
-/** The curated slots whose lists give a category rule websites to block too, in slot order. */
-export function ruleWebsiteSlots(rule: { kind: RuleKind; targetIds?: readonly number[] }, websites: CategoryWebsites): CuratedCategorySlot[] {
-  if (rule.kind !== "category") return [];
-  const ids = new Set(rule.targetIds ?? []);
+/** What a rule's categories, apps and websites are read from: its selections, or the older fields. */
+type RulePicks = { kind: RuleKind; targetIds?: readonly number[]; domains?: readonly string[]; filterValues?: Record<string, FilterValue> };
+
+const pickedIds = (rule: RulePicks, kind: "category" | "app"): number[] =>
+  rule.filterValues
+    ? Object.entries(rule.filterValues).flatMap(([id, value]) => {
+        const item = value === true ? dpiItemId(id) : null;
+        return item?.kind === kind ? [item.id] : [];
+      })
+    : rule.kind === kind
+      ? [...(rule.targetIds ?? [])]
+      : [];
+
+/** The gateway categories a rule blocks, whatever else it blocks. */
+export const ruleCategoryIds = (rule: RulePicks): number[] => pickedIds(rule, "category");
+/** The gateway apps a rule blocks. */
+export const ruleAppIds = (rule: RulePicks): number[] => pickedIds(rule, "app");
+/** The websites a rule's own list blocks. */
+export function ruleWebsites(rule: RulePicks): string[] {
+  const value = rule.filterValues?.[BLOCKED_WEBSITES];
+  if (rule.filterValues) return Array.isArray(value) ? [...value] : [];
+  return rule.kind === "domain" ? [...(rule.domains ?? [])] : [];
+}
+
+/** The curated slots whose lists give a rule that blocks categories websites to block too, in slot order. */
+export function ruleWebsiteSlots(rule: RulePicks, websites: CategoryWebsites): CuratedCategorySlot[] {
+  const ids = new Set(ruleCategoryIds(rule));
   return CURATED_CATEGORY_SLOTS.filter((slot) => ids.has(slot.categoryId) && (websites[slot.slot]?.length ?? 0) > 0);
 }
 
 /** The websites a category rule blocks too, because its gateway categories miss them. */
-export function ruleCategoryWebsites(rule: { kind: RuleKind; targetIds?: readonly number[] }, websites: CategoryWebsites): string[] {
+export function ruleCategoryWebsites(rule: RulePicks, websites: CategoryWebsites): string[] {
   const domains = ruleWebsiteSlots(rule, websites).flatMap((slot) => websites[slot.slot] ?? []);
   return [...new Set(domains)].sort();
 }
@@ -222,7 +246,7 @@ export function categoryRuleForSlot(rules: Rule[], groupId: string, categoryId: 
 
 /** Every one of the group's category rules that blocks `categoryId`, oldest first. */
 export function categoryRulesForSlot(rules: Rule[], groupId: string, categoryId: number): Rule[] {
-  return groupScopedRules(rules, groupId).filter((rule) => rule.kind === "category" && (rule.targetIds ?? []).includes(categoryId));
+  return groupScopedRules(rules, groupId).filter((rule) => ruleCategoryIds(rule).includes(categoryId));
 }
 
 export function appRulesForGroup(rules: Rule[], groupId: string): Rule[] {

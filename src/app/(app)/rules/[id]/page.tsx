@@ -1,7 +1,6 @@
 import { connection } from "next/server";
 
 import { RuleEditorPage } from "@/components/rules/RuleEditor";
-import { flagEnabled } from "@/server/env";
 
 export default async function Page({
   params,
@@ -11,5 +10,5 @@ export default async function Page({
   searchParams: Promise<{ group?: string | string[] }>;
 }) {
   await connection();
-  return <RuleEditorPage params={params} searchParams={searchParams} filterRules={flagEnabled("filter-rules")} />;
+  return <RuleEditorPage params={params} searchParams={searchParams} />;
 }

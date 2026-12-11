@@ -1233,7 +1233,7 @@ test("Websites rule blocks named domains, with the encrypted DNS caveat", { tag:
   const ruleName = `QA sites ${test.info().project.name} ${Date.now() % 100000}`;
 
   await page.goto(`/rules/new?group=${child!.id}`);
-  await page.getByRole("button", { name: "Websites" }).click();
+  await page.getByRole("group", { name: "What it blocks" }).getByRole("button", { name: "Filter" }).click();
   await expect(page.getByText(/a device using its own DNS can get around this unless Lock DNS covers its group/)).toBeVisible();
   await page.getByRole("button", { name: "Always", exact: true }).click();
   await page.getByLabel("Rule name").fill(ruleName);
@@ -1280,36 +1280,70 @@ test("cards show every household category; one UniFi cannot block offers a Websi
   await expect(page.getByLabel("Rule name")).toHaveValue(`AI for ${kid!.name}`);
   await expect(page.getByRole("button", { name: "Remove openai.com" })).toBeVisible();
 
-  // Categories and apps are picked like websites: nothing is listed until you search the
-  // gateway's catalog, and a rule can block several at once.
-  for (const { kind, noun, first, second, ids } of [
-    { kind: "category", noun: "categories", first: ["media", /Video/], second: ["alpha", "Fixture Category Alpha"], ids: [4, 9001] },
-    { kind: "app", noun: "apps", first: ["one", "Fixture App One"], second: ["suite", "Fixture Productivity Suite"], ids: [] as number[] },
-  ] as const) {
-    await page.goto(`/rules/new?kind=${kind}&group=${kid!.id}`);
-    const matches = page.getByRole("group", { name: `Matching ${noun}` });
-    await expect(matches).toHaveCount(0);
-    const search = page.getByLabel(`Search ${noun}`);
-    for (const [text, name] of [first, second] as const) {
-      const searched = page.waitForResponse((response) => response.url().includes(`filter=${text}`));
-      await search.fill(text);
-      await searched;
-      await matches.getByRole("button", { name }).click();
-      await expect(search).toHaveValue("");
+  // One Filter rule holds a category chip, an app and a category found by search, and a website.
+  await page.goto(`/rules/new?kind=category&group=${kid!.id}`);
+  const filterName = `QA filter picks ${test.info().project.name} ${Date.now() % 100000}`;
+  await page.getByLabel("Rule name").fill(filterName);
+  const categories = page.getByRole("group", { name: "Categories" });
+  await categories.getByRole("button", { name: "Video" }).click();
+  await expect(categories.getByRole("button", { name: "Video" })).toHaveAttribute("aria-pressed", "true");
+  const more = page.getByTestId("rule-filter-more");
+  const search = page.getByLabel("Search apps and categories");
+  // Nothing is listed until you search the gateway's list.
+  await expect(more.getByRole("button")).toHaveCount(0);
+  for (const [text, name] of [["one", "Fixture App One"], ["alpha", "Fixture Category Alpha"]] as const) {
+    const searched = page.waitForResponse((response) => response.url().endsWith("/api/v1/rules/plan") && (response.request().postData() ?? "").includes(`"search":"${text}"`));
+    await search.fill(text);
+    await searched;
+    await more.getByRole("button", { name }).click();
+    await expect(more.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+  }
+  await search.fill("zzzz no such thing");
+  await expect(more.getByText("UniFi Network has nothing by that name.")).toBeVisible();
+  await search.fill("");
+  await page.getByLabel("Add a website").fill("blocked.example");
+  await page.getByLabel("Add a website").press("Enter");
+  await expect(page.getByTestId("rule-writes").getByText("NEW", { exact: true }).first()).toBeVisible();
+  const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/rules"));
+  await page.getByRole("button", { name: "Create rule" }).last().click();
+  const res = await created;
+  expect(res.ok()).toBeTruthy();
+  const { rule } = (await res.json()) as { rule: { id: string; kind: string; filterValues: Record<string, unknown> } };
+  try {
+    expect(rule.kind).toBe("filter");
+    expect(rule.filterValues).toMatchObject({ DPI_CATEGORY_4: true, DPI_CATEGORY_9001: true, BLOCKED_WEBSITES: ["blocked.example"] });
+    expect(Object.keys(rule.filterValues).filter((key) => key.startsWith("DPI_APP_"))).toHaveLength(1);
+    // Opened again, it shows everything it blocks.
+    await page.goto(`/rules/${rule.id}`);
+    await expect(page.getByRole("group", { name: "Categories" }).getByRole("button", { name: "Video" })).toHaveAttribute("aria-pressed", "true");
+    for (const name of ["Fixture App One", "Fixture Category Alpha"]) {
+      await expect(page.getByTestId("rule-filter-more").getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
     }
-    await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(2);
-    await page.getByLabel("Rule name").fill(`QA ${noun} ${test.info().project.name} ${Date.now() % 100000}`);
-    const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/rules"));
-    await page.getByRole("button", { name: "Create rule" }).last().click();
-    const res = await created;
-    expect(res.ok()).toBeTruthy();
-    const { rule } = (await res.json()) as { rule: { id: string; targetIds: number[] } };
-    try {
-      expect(rule.targetIds).toHaveLength(2);
-      if (ids.length) expect(rule.targetIds).toEqual(ids);
-    } finally {
-      await page.request.delete(`/api/v1/rules/${rule.id}`, { headers: await csrfHeaders(page) });
-    }
+    await expect(page.getByRole("button", { name: "Remove blocked.example" })).toBeVisible();
+  } finally {
+    await page.request.delete(`/api/v1/rules/${rule.id}`, { headers: await csrfHeaders(page) });
+  }
+
+  // A category rule from an older app opens as a Filter rule with its category picked, and nothing to set up.
+  const old = await page.request.post("/api/v1/rules", {
+    headers: await csrfHeaders(page),
+    data: { name: `QA old kind ${test.info().project.name} ${Date.now() % 100000}`, kind: "category", groupIds: [kid!.id], targetIds: [8], mode: "always" },
+  });
+  expect(old.ok()).toBeTruthy();
+  const { rule: oldRule } = (await old.json()) as { rule: { id: string; kind: string; targetIds: number[] } };
+  try {
+    expect([oldRule.kind, oldRule.targetIds]).toEqual(["category", [8]]);
+    await page.goto(`/rules/${oldRule.id}`);
+    await expect(page.getByRole("group", { name: "Categories" }).getByRole("button", { name: "Gaming" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Nothing changes in UniFi Network.")).toBeVisible();
+    await expect(page.getByText("Unsaved changes")).toHaveCount(0);
+    // Saved as it is, it still reads as the category rule it was.
+    const saved = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith(`/api/v1/rules/${oldRule.id}`));
+    await page.getByRole("button", { name: "Save" }).last().click();
+    const { rule: again } = (await (await saved).json()) as { rule: { kind: string; targetIds: number[] } };
+    expect([again.kind, again.targetIds]).toEqual(["category", [8]]);
+  } finally {
+    await page.request.delete(`/api/v1/rules/${oldRule.id}`, { headers: await csrfHeaders(page) });
   }
 });
 
@@ -1472,11 +1506,9 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   // No Category +
   await expect(page.getByRole("button", { name: "Add category filter" })).toHaveCount(0);
 
-  // The rule editor names categories, never raw DPI ids.
-  // Searching by the familiar name finds it, though the gateway calls it "Media streaming".
+  // The rule editor names categories, never raw DPI ids: Video, though the gateway calls it "Media streaming".
   await page.goto("/rules/new?kind=category");
-  await page.getByLabel("Search categories").fill("video");
-  const curated = page.getByRole("group", { name: "Matching categories" });
+  const curated = page.getByRole("group", { name: "Categories" });
   await expect(curated.getByRole("button", { name: /Video/i })).toBeVisible();
   await expect(curated.getByText(/\(\s*4\s*\)/)).toHaveCount(0);
   await expect(page.getByText(/permanent block/i)).toHaveCount(0);

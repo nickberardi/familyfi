@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { ApiRequest } from "@/lib/api-client";
+import { BLOCKED_WEBSITES } from "@/lib/filter-items";
 import { FAMILYFI_POLICY_PREFIX, MAX_POLICY_NAME } from "@/lib/policy-names";
 import {
   KIND_NOTE,
@@ -14,6 +15,8 @@ import {
   addWindow,
   applyFilterNeeds,
   defaultFilterValues,
+  draftWebsites,
+  toggleFilterItem,
   filterWrites,
   canAddWindow,
   changeKind,
@@ -34,7 +37,7 @@ import { loadCategoryWebsites } from "@/lib/upstream-writes";
 import type { Group } from "@/lib/types";
 
 import { Alert } from "./Alert";
-import { CatalogPicker } from "./CatalogPicker";
+import { Chip, ChipGroup } from "./Chips";
 import { EditorSection } from "./EditorSection";
 import { RuleAppliesTo } from "./RuleAppliesTo";
 import { RuleBar } from "./RuleBar";
@@ -79,18 +82,19 @@ export function RuleEditorForm({
   outsideDns?: string | null;
   edit: Edit;
   onError: (message: string) => void;
-  /** True on the web while the filter-rules flag is on. The native app leaves it off. */
+  /** True where a filter rule's picks can be changed: the web. The native app leaves it off. */
   filterRules?: boolean;
 }) {
   const ui = useUI();
   const filter = draft.kind === "filter";
-  const plan = useRulePlan(request, draft, saved?.id ?? null, filterRules);
+  const [search, setSearch] = useState("");
+  const plan = useRulePlan(request, draft, saved?.id ?? null, filterRules, search);
   const service = plan?.offer.name ?? "your filtering service";
   const added = useFilterPlan(plan, draft, saved, edit);
   const categoryWebsites = useCategoryWebsites(request);
   const state = ruleEditorState(draft, saved, categoryWebsites ?? {});
   // A category rule's websites entries come from Categories; when those can't be read, say so rather than show none.
-  const websitesUnknown = categoryWebsites === null && draft.kind === "category";
+  const websitesUnknown = categoryWebsites === null && state.ruleCategoryCount > 0;
   const text = (size: number, lineHeight: number) => ({ fontFamily: ui.font, fontSize: size, lineHeight });
   const note = [text(14, 20), { color: ui.color("ink-2") }];
   const set = (patch: Partial<EditorDraft>) => edit((current) => ({ ...current, ...patch }));
@@ -122,18 +126,16 @@ export function RuleEditorForm({
         <ui.Segmented
           name={COPY.blocks.title}
           value={draft.kind}
-          segments={RULE_KINDS.filter((item) => item.value !== "filter" || filterRules || filter).map((item) => ({ ...item, disabled: Boolean(saved) && item.value !== draft.kind }))}
+          segments={RULE_KINDS.map((item) => ({ ...item, disabled: Boolean(saved) && item.value !== draft.kind }))}
           onChange={(kind) => edit((current) => changeKind(current, kind as EditorDraft["kind"]))}
           disabled={disabled}
           testID="rule-kind"
         />
         {saved ? <Text style={note}>{COPY.blocks.savedKind}</Text> : null}
-        {draft.kind === "category" || draft.kind === "app" ? (
-          <CatalogPicker key={draft.kind} kind={draft.kind} targetIds={draft.targetIds} onChange={(targetIds) => set({ targetIds })} request={request} disabled={disabled} />
-        ) : null}
-        {draft.kind === "domain" ? <DomainPicker draft={draft} edit={edit} onError={onError} disabled={disabled} /> : null}
         {filter && !filterRules ? <Text style={note}>{COPY.filter.webOnly}</Text> : null}
-        {filter && filterRules && plan ? <FilterItems plan={plan} draft={draft} added={added} edit={edit} disabled={disabled} /> : null}
+        {filter && filterRules && plan ? (
+          <FilterItems plan={plan} draft={draft} added={added} edit={edit} onError={onError} search={search} onSearch={setSearch} disabled={disabled} />
+        ) : null}
       </EditorSection>
 
       <EditorSection title={COPY.when.title} note={state.websites ? COPY.when.websitesNote(state.ruleCategoryCount === 1) : COPY.when.note}>
@@ -241,7 +243,7 @@ export function RuleEditorForm({
         groups={groups}
         networks={networks}
         edit={edit}
-        locked={{ group: Boolean(saved) && draft.scope !== "group", network: draft.kind === "internet" || filter || (Boolean(saved) && draft.scope !== "network") }}
+        locked={{ group: Boolean(saved) && draft.scope !== "group", network: draft.kind === "internet" || (Boolean(saved) && draft.scope !== "network") }}
         disabled={disabled}
         testID="rule"
       >
@@ -307,43 +309,125 @@ function useFilterPlan(plan: RulePlan | null | undefined, draft: EditorDraft, sa
   return added;
 }
 
-/** The offer's parental switches, each toggling the draft's value for its item. */
-function FilterItems({ plan, draft, added, edit, disabled }: { plan: RulePlan; draft: EditorDraft; added: Added; edit: Edit; disabled: boolean }) {
+/**
+ * What a filter rule can pick, from the plan's offer: the parental switches and categories, the
+ * apps and other categories found by search, and the websites it always blocks. A section the
+ * service offers nothing for isn't drawn.
+ */
+function FilterItems({
+  plan,
+  draft,
+  added,
+  edit,
+  onError,
+  search,
+  onSearch,
+  disabled,
+}: {
+  plan: RulePlan & { search: string };
+  draft: EditorDraft;
+  added: Added;
+  edit: Edit;
+  onError: (message: string) => void;
+  search: string;
+  onSearch: (search: string) => void;
+  disabled: boolean;
+}) {
   const ui = useUI();
   const body = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") };
-  const items = plan.offer.items.filter((item) => item.section === "parental" && item.type === "switch");
+  const title = [body, styles.itemTitle, { color: ui.color("ink") }];
+  const service = plan.offer.name;
+  const { items } = plan.offer;
   const on = (id: string) => draft.filterValues[id] === true;
-  const reason = added && on(added.itemId) && on(added.field) ? plan.offer.items.find((item) => item.id === added.field) : undefined;
+  const switches = items.filter((item) => item.section === "parental" && item.type === "switch");
+  const categories = items.filter((item) => item.section === "parental" && item.type === "pick");
+  const more = items.filter((item) => (item.section === "apps" || item.section === "more") && item.type === "pick");
+  const websites = items.some((item) => item.id === BLOCKED_WEBSITES);
+  const reason = added && on(added.itemId) && on(added.field) ? items.find((item) => item.id === added.field) : undefined;
+  const toggle = (id: string) => edit((current) => toggleFilterItem(current, id));
+  const box = [styles.policyBox, styles.filterBox, { backgroundColor: ui.color("field-soft") }];
+  const matches = more.filter((item) => !on(item.id));
   return (
-    <View style={[styles.policyBox, styles.filterBox, { backgroundColor: ui.color("field-soft") }]} testID="rule-filter-parental">
-      <View>
-        <Text style={[body, styles.itemTitle, { color: ui.color("ink") }]}>{COPY.filter.parental.title}</Text>
-        <Text style={body}>{COPY.filter.parental.note}</Text>
-      </View>
-      {items.map((item) => (
-        <View key={item.id}>
-          <View style={styles.toggleRow}>
-            <View style={styles.grow}>
-              <Text style={[body, styles.itemTitle, { color: ui.color("ink") }]}>{item.name}</Text>
-              {item.description ? <Text style={body}>{item.description}</Text> : null}
-            </View>
-            <ui.Toggle
-              label={item.name}
-              on={on(item.id)}
-              onToggle={() => edit((current) => ({ ...current, filterValues: { ...current.filterValues, [item.id]: !(current.filterValues[item.id] === true) } }))}
-              disabled={disabled}
-              testID={`rule-filter-${item.id}`}
-            />
+    <>
+      {switches.length + categories.length > 0 ? (
+        <View style={box} testID="rule-filter-parental">
+          <View>
+            <Text style={title}>{COPY.filter.parental.title}</Text>
+            <Text style={body}>{COPY.filter.parental.note}</Text>
           </View>
-          {reason && added?.itemId === item.id ? (
-            <>
-              <Text style={[body, { fontWeight: "600", color: ui.color("accent") }]}>{COPY.filter.turnedOnFor(reason.name)}</Text>
-              <Text style={body}>{added.message}</Text>
-            </>
+          {switches.map((item) => (
+            <View key={item.id}>
+              <View style={styles.toggleRow}>
+                <View style={styles.grow}>
+                  <Text style={title}>{item.name}</Text>
+                  {item.description ? <Text style={body}>{item.description}</Text> : null}
+                </View>
+                <ui.Toggle label={item.name} on={on(item.id)} onToggle={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`} />
+              </View>
+              {reason && added?.itemId === item.id ? (
+                <>
+                  <Text style={[body, { fontWeight: "600", color: ui.color("accent") }]}>{COPY.filter.turnedOnFor(reason.name)}</Text>
+                  <Text style={body}>{added.message}</Text>
+                </>
+              ) : null}
+            </View>
+          ))}
+          {categories.length > 0 ? (
+            <View style={styles.filterBox}>
+              <View>
+                <Text style={title}>{COPY.filter.categories.title}</Text>
+                <Text style={body}>{COPY.filter.categories.note}</Text>
+              </View>
+              <ChipGroup label={COPY.filter.categories.title}>
+                {categories.map((item) => (
+                  <Chip key={item.id} on={on(item.id)} onPress={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`}>
+                    {item.name}
+                  </Chip>
+                ))}
+              </ChipGroup>
+            </View>
           ) : null}
         </View>
-      ))}
-    </View>
+      ) : null}
+      <View style={box} testID="rule-filter-more">
+        <View>
+          <Text style={title}>{COPY.filter.more.title}</Text>
+          <Text style={body}>{COPY.filter.more.note(service)}</Text>
+        </View>
+        {more.some((item) => on(item.id)) ? (
+          <ChipGroup label={COPY.filter.more.title}>
+            {more
+              .filter((item) => on(item.id))
+              .map((item) => (
+                <Chip key={item.id} on onPress={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`}>
+                  {item.name}
+                </Chip>
+              ))}
+          </ChipGroup>
+        ) : null}
+        <ui.TextField label={COPY.filter.more.search} value={search} onChange={onSearch} placeholder={COPY.filter.more.search} disabled={disabled} testID="rule-filter-search" />
+        {search.trim() && matches.length > 0 ? (
+          <ChipGroup label={COPY.filter.more.search}>
+            {matches.map((item) => (
+              <Chip key={item.id} on={false} onPress={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`}>
+                {item.name}
+              </Chip>
+            ))}
+          </ChipGroup>
+        ) : search.trim() && plan.search === search.trim() ? (
+          <Text style={body}>{COPY.filter.more.none(service)}</Text>
+        ) : null}
+      </View>
+      {websites ? (
+        <View style={box} testID="rule-filter-websites">
+          <View>
+            <Text style={title}>{COPY.filter.websites.title}</Text>
+            <Text style={body}>{COPY.filter.websites.note}</Text>
+          </View>
+          <DomainPicker draft={draft} edit={edit} onError={onError} disabled={disabled} />
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -435,7 +519,7 @@ function PolicyNames({
   );
 }
 
-/** A Websites rule's domains: each one picked, and a field to add another. */
+/** The websites a filter rule always blocks: each one picked, and a field to add another. */
 function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; edit: Edit; onError: (message: string) => void; disabled: boolean }) {
   const ui = useUI();
   const [domain, setDomain] = useState("");
@@ -446,13 +530,13 @@ function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; 
       onError(added.error);
       return;
     }
-    edit((current) => ({ ...current, domains: added.draft.domains }));
+    edit((current) => addDomain(current, domain).draft);
     setDomain("");
   }
   return (
     <View style={styles.domainPicker}>
       <View style={[styles.domainBox, { borderColor: ui.color("input-line"), backgroundColor: ui.color("card") }]}>
-        {draft.domains.map((item) => (
+        {draftWebsites(draft).map((item) => (
           <View key={item} style={[styles.domain, { backgroundColor: ui.color("field") }]} testID={`rule-domain-${item}`}>
             <Text style={[mono, { color: ui.color("ink") }]}>{item}</Text>
             <Pressable

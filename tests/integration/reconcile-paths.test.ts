@@ -10,6 +10,9 @@ import { SYNC_FAILURE } from "@/lib/sync-copy";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentState, ChangeStatus, FamilyRole, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
 import { prisma } from "@/server/db";
+import { saveRuleFilterValues } from "@/server/plugin-values";
+import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
+import { legacyFilterValues } from "@/server/rules";
 import {
   requestReconcile,
   runReconcileOnce,
@@ -27,8 +30,7 @@ import {
   configureConnectedHousehold,
   createFamilyGroup,
   resetDatabase,
-  seedDevice,
-} from "../helpers/db";
+  seedDevice, seedContentRule } from "../helpers/db";
 import { fixtureUnifiClient, policyMacs } from "../helpers/unifi-world";
 
 const MAC = "02:00:00:00:00:01";
@@ -75,14 +77,38 @@ async function groupWithPolicy(client: MockUnifiClient) {
   return { group, block, policy };
 }
 
+/** A record the filter plugin keeps of a content rule's policy, read as a `RulePolicy` row reads. */
+function contentPolicyRow(row: { id: string; value: unknown; updatedAt: Date }) {
+  const value = row.value as { ruleId: string; externalId: string | null; fingerprint: string; observed: string | null; error: string | null };
+  return { id: row.id, ruleId: value.ruleId, unifiPolicyId: value.externalId, desiredFingerprint: value.fingerprint, observedFingerprint: value.observed, lastError: value.error, updatedAt: row.updatedAt };
+}
+
+/** The first policy record the filter plugin keeps for a content rule. */
+async function contentPolicy(ruleId: string) {
+  const row = await prisma().pluginValue.findFirstOrThrow({ where: { plugin: FILTER_PLUGIN, key: { startsWith: `policy:rule:${ruleId}:` } }, orderBy: { createdAt: "asc" } });
+  return contentPolicyRow(row);
+}
+
+/** That record again by its row id: null once the plugin has dropped it. */
+async function contentPolicyById(id: string): Promise<ReturnType<typeof contentPolicyRow> | null>;
+async function contentPolicyById(id: string, required: true): Promise<ReturnType<typeof contentPolicyRow>>;
+async function contentPolicyById(id: string, required = false) {
+  const row = required ? await prisma().pluginValue.findUniqueOrThrow({ where: { id } }) : await prisma().pluginValue.findUnique({ where: { id } });
+  return row ? contentPolicyRow(row) : null;
+}
+
+/** Clears what the gateway was last seen to hold from a content rule's policy record. */
+async function forgetObserved(id: string) {
+  const row = await prisma().pluginValue.findUniqueOrThrow({ where: { id } });
+  await prisma().pluginValue.update({ where: { id }, data: { value: { ...(row.value as object), observed: null } } });
+}
+
 /** As `groupWithPolicy`, plus an app-category rule on the group and its live UniFi policy. */
 async function groupWithRule(client: MockUnifiClient) {
   const { group } = await groupWithPolicy(client);
-  const rule = await prisma().rule.create({
-    data: { name: "Video", kind: RuleKind.category, groups: { create: [{ groupId: group.id }] }, targetIds: [4] },
-  });
+  const rule = await seedContentRule({ name: "Video", kind: "category", groups: { create: [{ groupId: group.id }] }, targetIds: [4] });
   await runReconcileOnce();
-  const rulePolicy = await prisma().rulePolicy.findFirstOrThrow({ where: { ruleId: rule.id } });
+  const rulePolicy = await contentPolicy(rule.id);
   return { group, rule, rulePolicy };
 }
 
@@ -584,7 +610,7 @@ describe("reconciler paths", () => {
 
       const since = client.calls.slice(writes);
       expect(since.some((call) => call.method !== "GET")).toBe(false);
-      const kept = await prisma().rulePolicy.findUniqueOrThrow({ where: { id: rulePolicy.id } });
+      const kept = await contentPolicyById(rulePolicy.id, true);
       expect(kept.unifiPolicyId).toBe(rulePolicy.unifiPolicyId);
       expect(kept.observedFingerprint).toBe(rulePolicy.desiredFingerprint);
       // Nor does it rewrite the record.
@@ -596,28 +622,26 @@ describe("reconciler paths", () => {
       await prisma().household.update({ where: { id: "default" }, data: { quarantineEnforced: true } });
       const { rulePolicy } = await groupWithRule(client);
       const quarantine = await prisma().appPolicy.findFirstOrThrow({ where: { ownerScope: "quarantine" } });
-      await prisma().rulePolicy.update({ where: { id: rulePolicy.id }, data: { observedFingerprint: null } });
+      await forgetObserved(rulePolicy.id);
       await prisma().appPolicy.update({ where: { id: quarantine.id }, data: { observedFingerprint: null } });
       const writes = client.calls.length;
 
       await runReconcileOnce();
 
       expect(client.calls.slice(writes).some((call) => call.method !== "GET")).toBe(false);
-      expect((await prisma().rulePolicy.findUniqueOrThrow({ where: { id: rulePolicy.id } })).observedFingerprint).toBe(rulePolicy.desiredFingerprint);
+      expect((await contentPolicyById(rulePolicy.id, true)).observedFingerprint).toBe(rulePolicy.desiredFingerprint);
       expect((await prisma().appPolicy.findUniqueOrThrow({ where: { id: quarantine.id } })).observedFingerprint).toBe(quarantine.desiredFingerprint);
     });
 
     it("records a failed create on a new rule policy, then creates it on the next pass", async () => {
       const client = fixtureUnifiClient();
       const { group } = await groupWithPolicy(client);
-      const rule = await prisma().rule.create({
-        data: { name: "Video", kind: RuleKind.category, groups: { create: [{ groupId: group.id }] }, targetIds: [4] },
-      });
+      const rule = await seedContentRule({ name: "Video", kind: "category", groups: { create: [{ groupId: group.id }] }, targetIds: [4] });
       client.createError = gatewayError(500, "POST");
       await runReconcileOnce();
 
       expect((await lastRun()).status).toBe(ChangeStatus.partial);
-      const failed = await prisma().rulePolicy.findFirstOrThrow({ where: { ruleId: rule.id } });
+      const failed = await contentPolicy(rule.id);
       expect(failed.unifiPolicyId).toBeNull();
       expect(failed.lastError).toMatch(/500/);
 
@@ -625,7 +649,7 @@ describe("reconciler paths", () => {
       await runReconcileOnce();
 
       expect((await lastRun()).status).toBe(ChangeStatus.applied);
-      const created = await prisma().rulePolicy.findUniqueOrThrow({ where: { id: failed.id } });
+      const created = await contentPolicyById(failed.id, true);
       expect(created.lastError).toBeNull();
       expect(client.state.policies.some((item) => item.id === created.unifiPolicyId)).toBe(true);
     });
@@ -634,12 +658,12 @@ describe("reconciler paths", () => {
       const client = fixtureUnifiClient();
       const { rule, rulePolicy } = await groupWithRule(client);
 
-      await prisma().rule.update({ where: { id: rule.id }, data: { targetIds: [4, 5] } });
+      await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, legacyFilterValues("category", [4, 5], [])));
       vi.spyOn(client, "updatePolicy").mockRejectedValueOnce(gatewayError(500, "PUT"));
       await runReconcileOnce();
 
       expect((await lastRun()).status).toBe(ChangeStatus.partial);
-      const failed = await prisma().rulePolicy.findUniqueOrThrow({ where: { id: rulePolicy.id } });
+      const failed = await contentPolicyById(rulePolicy.id, true);
       expect(failed.lastError).toMatch(/500/);
       expect(failed.unifiPolicyId).toBe(rulePolicy.unifiPolicyId);
       expect(client.state.policies.some((item) => item.id === rulePolicy.unifiPolicyId)).toBe(true);
@@ -651,14 +675,14 @@ describe("reconciler paths", () => {
 
       client.state.policies = client.state.policies.filter((item) => item.id !== rulePolicy.unifiPolicyId);
       await runReconcileOnce();
-      const recreated = await prisma().rulePolicy.findUniqueOrThrow({ where: { id: rulePolicy.id } });
+      const recreated = await contentPolicyById(rulePolicy.id, true);
       expect(recreated.unifiPolicyId).not.toBe(rulePolicy.unifiPolicyId);
       expect(client.state.policies.some((item) => item.id === recreated.unifiPolicyId)).toBe(true);
 
-      await prisma().rule.update({ where: { id: rule.id }, data: { targetIds: [4, 5] } });
+      await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, legacyFilterValues("category", [4, 5], [])));
       vi.spyOn(client, "getPolicy").mockRejectedValueOnce(gatewayError(404, "GET"));
       await runReconcileOnce();
-      const replaced = await prisma().rulePolicy.findUniqueOrThrow({ where: { id: rulePolicy.id } });
+      const replaced = await contentPolicyById(rulePolicy.id, true);
       expect(replaced.unifiPolicyId).not.toBe(recreated.unifiPolicyId);
       expect(replaced.lastError).toBeNull();
       expect((await lastRun()).status).toBe(ChangeStatus.applied);
@@ -671,31 +695,29 @@ describe("reconciler paths", () => {
       // A device that leaves the group must not stay in the group's rules.
       await prisma().device.update({ where: { mac: MAC }, data: { groupId: null, assignment: AssignmentState.quarantined } });
       await runReconcileOnce();
-      expect(await prisma().rulePolicy.findUnique({ where: { id: rulePolicy.id } })).toBeNull();
+      expect(await contentPolicyById(rulePolicy.id)).toBeNull();
       expect(client.state.policies.some((item) => item.id === rulePolicy.unifiPolicyId)).toBe(false);
 
       await prisma().device.update({ where: { mac: MAC }, data: { groupId: group.id, assignment: AssignmentState.assigned } });
       await runReconcileOnce();
-      const recreated = await prisma().rulePolicy.findFirstOrThrow({ where: { ruleId: rule.id } });
+      const recreated = await contentPolicy(rule.id);
       expect(policyMacs(client.state.policies.find((item) => item.id === recreated.unifiPolicyId) ?? {})).toContain(MAC);
     });
 
     it("drops a rule policy that never reached the gateway once its group leaves the rule", async () => {
       const client = fixtureUnifiClient();
       const { group } = await groupWithPolicy(client);
-      const rule = await prisma().rule.create({
-        data: { name: "Video", kind: RuleKind.category, groups: { create: [{ groupId: group.id }] }, targetIds: [4] },
-      });
+      const rule = await seedContentRule({ name: "Video", kind: "category", groups: { create: [{ groupId: group.id }] }, targetIds: [4] });
       client.createError = gatewayError(500, "POST");
       await runReconcileOnce();
-      const failed = await prisma().rulePolicy.findFirstOrThrow({ where: { ruleId: rule.id } });
+      const failed = await contentPolicy(rule.id);
       expect(failed.unifiPolicyId).toBeNull();
 
       client.createError = undefined;
       await prisma().ruleGroup.deleteMany({ where: { ruleId: rule.id, groupId: group.id } });
       await runReconcileOnce();
 
-      expect(await prisma().rulePolicy.findUnique({ where: { id: failed.id } })).toBeNull();
+      expect(await contentPolicyById(failed.id)).toBeNull();
       expect(await prisma().rule.findUnique({ where: { id: rule.id } })).not.toBeNull();
     });
 
@@ -708,13 +730,13 @@ describe("reconciler paths", () => {
       await runReconcileOnce();
 
       expect((await lastRun()).status).toBe(ChangeStatus.partial);
-      const kept = await prisma().rulePolicy.findUniqueOrThrow({ where: { id: rulePolicy.id } });
+      const kept = await contentPolicyById(rulePolicy.id, true);
       expect(kept.lastError).toMatch(/500/);
       expect(client.state.policies.some((item) => item.id === rulePolicy.unifiPolicyId)).toBe(true);
 
       refusal.mockRestore();
       await runReconcileOnce();
-      expect(await prisma().rulePolicy.findUnique({ where: { id: rulePolicy.id } })).toBeNull();
+      expect(await contentPolicyById(rulePolicy.id)).toBeNull();
       expect(client.state.policies.some((item) => item.id === rulePolicy.unifiPolicyId)).toBe(false);
     });
 
@@ -722,13 +744,11 @@ describe("reconciler paths", () => {
       const client = fixtureUnifiClient();
       setReconcileClientForTests(client);
       const appId = client.state.dpiApplications[0]!.id;
-      const rule = await prisma().rule.create({
-        data: { name: "Apps", kind: RuleKind.app, scope: RuleScope.network, networkIds: [IOT_NETWORK], targetIds: [appId] },
-      });
+      const rule = await seedContentRule({ name: "Apps", kind: "app", scope: RuleScope.network, networkIds: [IOT_NETWORK], targetIds: [appId] });
 
       await runReconcileOnce();
 
-      const rulePolicy = await prisma().rulePolicy.findFirstOrThrow({ where: { ruleId: rule.id } });
+      const rulePolicy = await contentPolicy(rule.id);
       const policy = client.state.policies.find((item) => item.id === rulePolicy.unifiPolicyId);
       expect(JSON.stringify(policy?.destination)).toContain(String(appId));
       expect(JSON.stringify(policy?.source)).toContain(IOT_NETWORK);
@@ -738,11 +758,9 @@ describe("reconciler paths", () => {
     it("deletes a network rule left with only unmanaged networks once its policies are gone", async () => {
       const client = fixtureUnifiClient();
       setReconcileClientForTests(client);
-      const rule = await prisma().rule.create({
-        data: { name: "Video", kind: RuleKind.category, scope: RuleScope.network, networkIds: [IOT_NETWORK], targetIds: [4] },
-      });
+      const rule = await seedContentRule({ name: "Video", kind: "category", scope: RuleScope.network, networkIds: [IOT_NETWORK], targetIds: [4] });
       await runReconcileOnce();
-      const rulePolicy = await prisma().rulePolicy.findFirstOrThrow({ where: { ruleId: rule.id } });
+      const rulePolicy = await contentPolicy(rule.id);
       expect(client.state.policies.some((item) => item.id === rulePolicy.unifiPolicyId)).toBe(true);
 
       // The operator stops managing the rule's only network, and the gateway refuses the first delete.
