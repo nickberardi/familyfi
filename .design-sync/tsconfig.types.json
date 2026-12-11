@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "incremental": false,
+    "composite": false,
+    "outDir": "../.ds-sync/pkg/dist/types",
+    "rootDir": "..",
+    "moduleSuffixes": [".web", ""],
+    "plugins": []
+  },
+  "include": ["entry.ts", "../types/**/*.d.ts", "../next-env.d.ts"],
+  "exclude": []
+}
