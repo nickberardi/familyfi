@@ -96,4 +96,7 @@ DELETE FROM "PluginValue" v USING "_back" b WHERE v."plugin" = 'unifi' AND v."sc
 DROP TABLE "_policy";
 DROP TABLE "_back";
 
+-- The migration is no longer applied, so a later release runs it again.
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261211020000_rules_into_filter_plugin';
+
 COMMIT;
