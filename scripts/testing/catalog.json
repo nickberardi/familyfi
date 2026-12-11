@@ -1697,6 +1697,18 @@
       "categories": [
         "rules"
       ]
+    },
+    "tests/unit/content-filter-plugin-rules.test.ts": {
+      "categories": [
+        "rules",
+        "sync"
+      ]
+    },
+    "tests/integration/filter-rules-sync.test.ts": {
+      "categories": [
+        "sync",
+        "rules"
+      ]
     }
   }
 }

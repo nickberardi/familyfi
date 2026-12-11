@@ -10,6 +10,35 @@ export type RuleKind = "internet" | "category" | "app" | "domain" | "filter";
 /** A filter rule's selection for one item: on or off, or a list entered. */
 export type FilterValue = boolean | string[];
 
+/** One thing the filter plugin lets a customer set, with this rule's selection in `value`. */
+export type FilterItem = {
+  id: string;
+  name: string;
+  description?: string;
+  section: "parental" | "privacy" | "security" | "apps" | "more";
+  type: "switch" | "pick" | "enter";
+  defaultValue: FilterValue;
+  value: FilterValue;
+};
+
+/** What the filter plugin supports. */
+export type FilterPluginOffer = {
+  name: string;
+  items: FilterItem[];
+  schedules: ("daily" | "weekly" | "once" | "custom")[];
+};
+
+/** Why a filter can't be applied. `needs`: item ids, any one of which would fix it. */
+export type RulePolicyProblem = { field: string; message: string; needs?: string[] };
+
+export type RuleImpact = { mode: "groups"; groupIds: string[] } | { mode: "networks"; networkIds: string[] };
+
+/** One object saving the rule would create, change or remove in the service. */
+export type RulePolicyChange = { name: string; change: "new" | "changed" | "removed"; kind: string; impact: RuleImpact };
+
+/** What saving a filter rule will set up. */
+export type RulePlan = { offer: FilterPluginOffer; problems: RulePolicyProblem[]; entries: RulePolicyChange[] };
+
 /** A pause suspends a rule; an allowance overrides it. Either lifts it until `until`, or until ended when null. */
 export type RulePause = { active: boolean; until: string | null; kind: "pause" | "allow"; by: Actor };
 
