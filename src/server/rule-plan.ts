@@ -70,10 +70,12 @@ export async function planRule(body: z.infer<typeof RulePlanBody>): Promise<Rule
     useGeneratedName: body.useGeneratedName ?? false,
     enabled: saved?.enabled ?? true,
     paused: saved?.paused ?? false,
+    scope: "group",
     groupIds: body.groupIds,
+    networkIds: [],
     liftedGroupIds: saved?.liftedGroupIds ?? [],
     mode: body.mode,
-    windows: windows.map((window, position) => ({ position, days: window.days, start: window.start, end: window.end })),
+    windows: windows.map((window, position) => ({ id: window.id ?? `draft-${position}`, name: window.name ?? "", position, days: window.days, start: window.start, end: window.end })),
     rows: saved?.rows ?? {},
     values,
   };

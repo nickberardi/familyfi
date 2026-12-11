@@ -186,6 +186,19 @@
         "unifi"
       ]
     },
+    "tests/unit/filter-plugin-equivalence.test.ts": {
+      "categories": [
+        "rules",
+        "sync",
+        "unifi"
+      ]
+    },
+    "tests/unit/unifi-firewall.test.ts": {
+      "categories": [
+        "sync",
+        "unifi"
+      ]
+    },
     "tests/unit/house-detect.test.ts": {
       "categories": [
         "pairing"
