@@ -236,10 +236,9 @@ export class UnifiFilterPlugin implements FilterPlugin {
         continue;
       }
       const devices = await rule.devicesImpacted();
-      if (devices.length === 0) {
-        refuse({ field: "impact", message: "UniFi Network needs at least one device in a filter." });
-        continue;
-      }
+      // No devices left: the rule's policies go, as a firewall rule's do. They are made again
+      // when a device comes back. Keeping them would go on filtering devices that left.
+      if (devices.length === 0) continue;
       collapseSchedule(rule.schedule).forEach((_entry, index) => {
         const key = `${prefix}${index}`;
         used.add(key);

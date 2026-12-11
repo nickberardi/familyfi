@@ -122,14 +122,19 @@ describe("UniFi filter plugin", () => {
     expect((await fixture.store.list("object:")).map((row) => row.key)).toEqual(["object:a:0"]);
   });
 
-  it("a rule whose groups have no device is refused, and what it had stays", async () => {
+  it("a rule whose groups have no device left loses its policy, and gets it back with a device", async () => {
     const fixture = makeFixture();
     const macs = [MAC];
-    await fixture.plugin.sync([rule("a", { FAMILY: true }, () => macs)]);
+    const set = [rule("a", { FAMILY: true }, () => macs)];
+    await fixture.plugin.sync(set);
     macs.length = 0;
-    const [outcome] = await fixture.plugin.sync([rule("a", { FAMILY: true }, () => macs)]);
-    expect(outcome.error).toBe("UniFi Network needs at least one device in a filter.");
-    expect(fixture.client.state.contentFilters).toHaveLength(1);
+    const [outcome] = await fixture.plugin.sync(set);
+    expect(outcome.error).toBeNull();
+    expect(fixture.client.state.contentFilters).toHaveLength(0);
+    expect(await fixture.plugin.plan(set)).toEqual([]);
+    macs.push(OTHER_MAC);
+    await fixture.plugin.sync(set);
+    expect(fixture.client.state.contentFilters.map((policy) => policy.client_macs)).toEqual([[OTHER_MAC]]);
   });
 
   it("a device that joins the rule's group is added to its policy at the next sync", async () => {
