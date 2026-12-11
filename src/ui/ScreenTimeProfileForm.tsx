@@ -158,7 +158,7 @@ export function ScreenTimeProfileForm({
           disabled={disabled}
           onPress={onDelete}
           testID="profile-delete"
-          style={({ pressed }) => [styles.delete, { backgroundColor: ui.color("danger-fill") }, (pressed || disabled) && { opacity: PRESS_OPACITY }]}
+          style={({ pressed }) => [styles.delete, { backgroundColor: ui.color("danger-fill") }, pressed && { opacity: PRESS_OPACITY }, disabled && { opacity: 0.4 }]}
         >
           <Text style={[text, styles.strong, { color: ui.color("danger") }]}>{COPY.delete}</Text>
         </Pressable>

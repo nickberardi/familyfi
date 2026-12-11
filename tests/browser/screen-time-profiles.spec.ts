@@ -156,13 +156,13 @@ test("the card says what is missing: no FamilyFi Me yet, or Screen Time off on t
   await signIn(page);
   const group = await cassie(page);
   await page.goto(`/family/${group.id}`);
-  await expect(page.getByTestId("screen-time")).toContainText("Pair FamilyFi Me on Cassie's iPhone or iPad first.");
+  await expect(page.getByTestId("screen-time")).toContainText("Pair FamilyFi Me on Cassie’s iPhone or iPad first.");
   await expect(page.getByTestId("screen-time-new")).toHaveCount(0);
   await shot(page, "screen-time-card-not-paired");
 
   await withPhone(page, group, "notAllowed");
   await page.reload();
-  await expect(page.getByTestId("screen-time-off")).toContainText("Screen Time is off on Cassie's device");
+  await expect(page.getByTestId("screen-time-off")).toContainText("Screen Time is off on Cassie’s device");
   await shot(page, "screen-time-card-off");
   await expectAccessible(page, "The Screen Time card with Screen Time off", '[data-testid="screen-time"]');
 });

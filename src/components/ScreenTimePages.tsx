@@ -24,7 +24,7 @@ import {
 } from "@/lib/screen-time-profiles";
 import type { Group } from "@/lib/types";
 import { EditorSection } from "@/ui/EditorSection";
-import { EmptyCard } from "@/ui/EmptyCard";
+import { Alert } from "@/ui/Alert";
 import { PickedApps, ScreenTimeProfileForm } from "@/ui/ScreenTimeProfileForm";
 import { useScreenTime } from "@/ui/use-screen-time";
 
@@ -44,20 +44,22 @@ const missingChild = <NotFound title="Family member not found" line="They may ha
 export function ScreenTimeProfilePage({ params }: { params: Promise<{ id: string; profileId?: string }> }) {
   const { id, profileId = null } = use(params);
   const { group, loading, back } = useChild(id);
-  const { screenTime, status } = useScreenTime(request, id);
+  const { screenTime, status, load } = useScreenTime(request, id);
   if (!group) return loading ? null : missingChild;
-  if (status === "failed" || status === "missing") {
+  // A server that has no Screen Time for this group answers 404: there is nothing here to open.
+  if (status === "missing") return missingChild;
+  if (!screenTime) {
+    // The header and the way back show while Screen Time loads, and a failed load offers another try.
     return (
       <>
         <PageHeader title={SCREEN_TIME_COPY.title} sub={COPY.sub(group.name)} />
         <div className={EDITOR_PAGE}>
           <BackLink href={back} label={group.name} />
-          <EmptyCard text={SCREEN_TIME_COPY.loadFailed} />
+          {status === "failed" ? <LoadFailed onRetry={() => void load()} /> : null}
         </div>
       </>
     );
   }
-  if (!screenTime) return null;
   const saved = profileId ? screenTime.profiles.find((profile) => profile.id === profileId) : undefined;
   if (profileId && !saved) return <NotFound title={COPY.notFoundTitle} line={COPY.notFoundLine} back={{ href: back, label: group.name }} />;
   return <ProfileEditor key={saved?.id ?? "new"} group={group} saved={saved ?? null} others={screenTime.profiles.filter((profile) => profile.id !== saved?.id)} back={back} />;
@@ -128,23 +130,33 @@ function ProfileEditor({ group, saved, others, back }: { group: Group; saved: Sc
   );
 }
 
+/** A failed load: a danger alert with another try, never "not found". */
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Alert tone="danger" role="alert" action={{ label: SCREEN_TIME_COPY.tryAgain, onPress: onRetry, testID: "screen-time-retry" }}>
+      {SCREEN_TIME_COPY.loadFailed}
+    </Alert>
+  );
+}
+
 /** A child's always-allowed apps on the web: how many, and where to change them. */
 export function ScreenTimeAlwaysAllowedPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { group, loading, back } = useChild(id);
-  const { screenTime, status } = useScreenTime(request, id);
+  const { screenTime, status, load } = useScreenTime(request, id);
   if (!group) return loading ? null : missingChild;
+  if (status === "missing") return missingChild;
   return (
     <>
       <PageHeader title={ALWAYS.title} sub={ALWAYS.sub(group.name)} />
       <div className={EDITOR_PAGE}>
         <BackLink href={back} label={group.name} />
-        {status === "failed" || status === "missing" ? (
-          <EmptyCard text={SCREEN_TIME_COPY.loadFailed} />
+        {status === "failed" ? (
+          <LoadFailed onRetry={() => void load()} />
         ) : screenTime ? (
           <>
             <EditorSection title={COPY.apps.title} note={ALWAYS.note(group.name)}>
-              <PickedApps counts={screenTime.alwaysAllowed?.counts ?? { apps: 0, categories: 0, websites: 0 }} none={ALWAYS.onApple(group.name)} elsewhere={ALWAYS.onApple(group.name)} />
+              <PickedApps counts={screenTime.alwaysAllowed?.counts ?? { apps: 0, categories: 0, websites: 0 }} none={ALWAYS.chooseOnApple(group.name)} elsewhere={ALWAYS.onApple(group.name)} />
             </EditorSection>
             <p className="text-[14px] leading-5 text-[var(--ff-ink-3)]">{ALWAYS.hint(group.name)}</p>
           </>

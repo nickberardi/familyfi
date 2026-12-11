@@ -14,7 +14,7 @@ export async function GET(request: Request, ctx: Ctx) {
       const own = session.device.groupId;
       if (!own || own !== id) throw new ApiError(404, "not_found", "Group not found.");
     }
-    const include = new URL(request.url).searchParams.get("include")?.split(",") ?? [];
-    return jsonWithETag(request, await readScreenTime(id, include.includes("selection")));
+    const withSelection = new URL(request.url).searchParams.get("include") === "selection";
+    return jsonWithETag(request, await readScreenTime(id, withSelection));
   });
 }
