@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: FamilyFi API
-  version: 2.3.6
+  version: 2.3.5
   # The oldest app API version this server still serves: raised to `version` when a change breaks
   # old apps (oasdiff `breaking`). GET /api/v1/health?clientType=app reports it as `minApiVersion` (and,
   # until 2.5.0, to anyone as `minAppApiVersion`).
-  x-min-app: 2.3.6
+  x-min-app: 2.3.5
   # 1.4.0 until 2.3.0 for app 1.4 paired before a server's upgrade (familyfi#454); 2.0.0 from 2.3.0, as
   # x-min-app-by promised and tests/unit/api-deprecations.test.ts holds.
   x-min-app-by:
