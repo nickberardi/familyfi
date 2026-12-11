@@ -34,7 +34,15 @@ export const UNIFI_FILTER_OFFER: FilterPluginOffer = {
 };
 
 /** What the plugin keeps about one policy it made, under the key "object:" + rule.key + ":" + index. */
-export type UnifiFilterObject = { ruleId: string; externalId: string | null; fingerprint: string; error: string | null };
+export type UnifiFilterObject = {
+  ruleId: string;
+  externalId: string | null;
+  fingerprint: string;
+  error: string | null;
+  /** The gateway's policy ids before a create whose answer never came. Only a policy that is not
+   *  among them can be the one that create made. Absent when no create is unanswered. */
+  before?: string[];
+};
 
 const SAFE_SEARCH = "SAFE_SEARCH";
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -121,6 +129,8 @@ type Step =
       object: UnifiFilterObject | null;
       id: string | null;
       body: ContentFilterWrite;
+      /** The gateway's policy ids when the step was decided. */
+      before: string[];
       fingerprint: string;
     }
   | { kind: "removed"; key: string; object: UnifiFilterObject; policy: ContentFilterPolicy | undefined };
@@ -171,18 +181,22 @@ export class UnifiFilterPlugin implements FilterPlugin {
         for (const object of step.objects) await this.store.set(object.key, { ...object.value, error: step.problem.message });
       } else if (step.kind === "new") {
         const object: UnifiFilterObject = { ruleId: step.rule.ruleId, externalId: null, fingerprint: step.fingerprint, error: null };
-        await this.store.set(step.key, object);
+        // Written first, so a create whose answer is lost can still be found, and only among
+        // policies that were not there before it.
+        await this.store.set(step.key, { ...object, before: step.before });
         try {
           const created = await this.client.createContentFilter(this.siteId, step.body);
           await this.store.set(step.key, { ...object, externalId: created._id });
         } catch (error) {
           fail(step.rule, errorText(error));
-          await this.store.set(step.key, { ...object, error: errorText(error) });
+          // A refusal made nothing, so nothing may be adopted for it later.
+          const refused = error instanceof UnifiHttpError && error.status >= 400 && error.status < 500;
+          await this.store.set(step.key, { ...object, error: errorText(error), ...(refused ? {} : { before: step.before }) });
         }
       } else if (step.kind === "changed") {
         let object = step.object!;
         if (object.externalId !== step.id) {
-          object = { ...object, externalId: step.id };
+          object = { ruleId: object.ruleId, externalId: step.id, fingerprint: object.fingerprint, error: object.error };
           await this.store.set(step.key, object);
         }
         try {
@@ -195,7 +209,7 @@ export class UnifiFilterPlugin implements FilterPlugin {
       } else if (step.kind === "same") {
         const object = step.object!;
         if (object.externalId !== step.id || object.error) {
-          await this.store.set(step.key, { ...object, externalId: step.id, error: null });
+          await this.store.set(step.key, { ruleId: object.ruleId, externalId: step.id, fingerprint: object.fingerprint, error: null });
         }
       } else if (step.kind === "removed") {
         try {
@@ -223,6 +237,21 @@ export class UnifiFilterPlugin implements FilterPlugin {
     const recorded = new Set(objects.map((object) => object.value.externalId).filter((id): id is string => id !== null));
     const used = new Set<string>();
     const steps: Step[] = [];
+    const before = policies.map((policy) => policy._id);
+    const adopted = new Set<string>();
+    // The policy an object stands for: the one it recorded, or the one its unanswered create
+    // made. That one must match what was sent, be nobody else's, and not have been on the
+    // gateway before the create, so an administrator's matching policy is never taken.
+    const idOf = (object: UnifiFilterObject): string | null => {
+      if (object.externalId) return object.externalId;
+      const seen = object.before;
+      if (!seen) return null;
+      const found = policies.find(
+        (policy) => !recorded.has(policy._id) && !adopted.has(policy._id) && !seen.includes(policy._id) && fingerprint(policy) === object.fingerprint,
+      );
+      if (found) adopted.add(found._id);
+      return found?._id ?? null;
+    };
     for (const rule of rules) {
       const prefix = `object:${rule.key}:`;
       const own = objects.filter((object) => object.key.startsWith(prefix));
@@ -245,19 +274,17 @@ export class UnifiFilterPlugin implements FilterPlugin {
         const object = objects.find((candidate) => candidate.key === key)?.value ?? null;
         const body = unifiFilterBody(rule, index, devices);
         const print = fingerprint(body);
-        const id = object
-          ? object.externalId ??
-            policies.find((policy) => !recorded.has(policy._id) && fingerprint(policy) === object.fingerprint)?._id ??
-            null
-          : null;
+        const id = object ? idOf(object) : null;
         const policy = id ? policies.find((candidate) => candidate._id === id) : undefined;
         const kind = !object || !id || !policy ? "new" : fingerprint(policy) === print ? "same" : "changed";
-        steps.push({ kind, rule, key, object, id, body, fingerprint: print });
+        steps.push({ kind, rule, key, object, id, body, fingerprint: print, before });
       });
     }
     for (const object of objects) {
       if (used.has(object.key)) continue;
-      const policy = object.value.externalId ? policies.find((candidate) => candidate._id === object.value.externalId) : undefined;
+      // An unanswered create is looked for here too, so its policy is deleted with its record.
+      const id = idOf(object.value);
+      const policy = id ? policies.find((candidate) => candidate._id === id) : undefined;
       steps.push({ kind: "removed", key: object.key, object: object.value, policy });
     }
     return steps;
