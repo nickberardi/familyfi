@@ -17,6 +17,8 @@ import {
 import { PolicyOwnershipError, PreviousTargetError, UnifiHttpError } from "@/server/unifi/errors";
 import { internetBlockPolicy } from "@/server/unifi/payloads";
 import { withPolicyOwnership } from "@/server/unifi/policy-ownership";
+import { pluginStore } from "@/server/plugin-values";
+import { UNIFI_PLUGIN, unifiScope } from "@/server/plugins/filter/unifi";
 import type { FirewallPolicy } from "@/server/unifi/types";
 import { INTERNAL_ZONE, SITE_ID, configureConnectedHousehold, resetDatabase } from "../helpers/db";
 import { authFromLogin, request } from "../helpers/http";
@@ -167,6 +169,26 @@ describe("policy ownership guard", () => {
     await prisma().policyOperation.updateMany({ where: { status: "pending" }, data: { status: "applied" } });
     await expect(guarded.deletePolicy("another-site", created.id)).rejects.toThrow(PolicyOwnershipError);
     expect(writes(client)).toEqual([]);
+  });
+
+  it("a content filtering policy that isn't on record is never updated or deleted", async () => {
+    const scope = ownershipScope(await household());
+    const guarded = withPolicyOwnership(client, scope);
+    const write = {
+      name: "Someone else’s filter", enabled: true, client_macs: ["02:00:00:00:00:01"], network_ids: [], categories: ["FAMILY"],
+      allow_list: [], block_list: [], safe_search: [], schedule: { mode: "ALWAYS" as const },
+    };
+    const foreign = await client.createContentFilter(SITE_ID, write);
+    const ours = await client.createContentFilter(SITE_ID, write);
+    await pluginStore({ plugin: UNIFI_PLUGIN, scope: unifiScope(scope.connectionIdentity, SITE_ID) }).set("object:rule:r1:0", {
+      ruleId: "r1", externalId: ours._id, fingerprint: "test", error: null,
+    });
+    await expect(guarded.updateContentFilter(SITE_ID, foreign._id, { ...write, enabled: false })).rejects.toThrow(PolicyOwnershipError);
+    await expect(guarded.deleteContentFilter(SITE_ID, foreign._id)).rejects.toThrow(PolicyOwnershipError);
+    expect(writes(client)).toEqual([]);
+    await guarded.updateContentFilter(SITE_ID, ours._id, { ...write, enabled: false });
+    await guarded.deleteContentFilter(SITE_ID, ours._id);
+    expect(client.state.contentFilters.map((policy) => policy._id)).toEqual([foreign._id]);
   });
 
   it("passes reads straight through to the client", async () => {
