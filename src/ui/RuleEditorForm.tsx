@@ -12,6 +12,9 @@ import {
   RULE_KINDS,
   addDomain,
   addWindow,
+  applyFilterNeeds,
+  defaultFilterValues,
+  filterWrites,
   canAddWindow,
   changeKind,
   changeMode,
@@ -26,7 +29,7 @@ import {
   type EditorDraft,
 } from "@/lib/rule-editor";
 import type { RuleWrite } from "@/lib/rule-writes";
-import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type Rule } from "@/lib/rules";
+import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type Rule, type RulePlan } from "@/lib/rules";
 import { loadCategoryWebsites } from "@/lib/upstream-writes";
 import type { Group } from "@/lib/types";
 
@@ -39,6 +42,7 @@ import { RuleNameField } from "./RuleNameField";
 import { RuleWindowFrame } from "./RuleWindowFrame";
 import { PRESS_OPACITY, useUI } from "./UIContext";
 import { useLargeText } from "./use-large-text";
+import { useRulePlan } from "./use-rule-editor";
 
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
 
@@ -60,6 +64,7 @@ export function RuleEditorForm({
   outsideDns = null,
   edit,
   onError,
+  filterRules = false,
 }: {
   draft: EditorDraft;
   saved: Rule | null;
@@ -74,8 +79,14 @@ export function RuleEditorForm({
   outsideDns?: string | null;
   edit: Edit;
   onError: (message: string) => void;
+  /** True on the web while the filter-rules flag is on. The native app leaves it off. */
+  filterRules?: boolean;
 }) {
   const ui = useUI();
+  const filter = draft.kind === "filter";
+  const plan = useRulePlan(request, draft, saved?.id ?? null, filterRules);
+  const service = plan?.offer.name ?? "your filtering service";
+  const added = useFilterPlan(plan, draft, saved, edit);
   const categoryWebsites = useCategoryWebsites(request);
   const state = ruleEditorState(draft, saved, categoryWebsites ?? {});
   // A category rule's websites entries come from Categories; when those can't be read, say so rather than show none.
@@ -107,11 +118,11 @@ export function RuleEditorForm({
         <PolicyNames names={state.policyNames} websiteDomains={state.websiteDomains} websiteCategories={state.websiteCategories} websitesUnknown={websitesUnknown} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
       </EditorSection>
 
-      <EditorSection title={COPY.blocks.title} note={state.websites ? categoryWithWebsitesNote(state.websiteDomains, state.ruleCategoryCount, state.websiteCategories) : KIND_NOTE[draft.kind]}>
+      <EditorSection title={COPY.blocks.title} note={filter ? COPY.filter.note(service) : state.websites ? categoryWithWebsitesNote(state.websiteDomains, state.ruleCategoryCount, state.websiteCategories) : KIND_NOTE[draft.kind]}>
         <ui.Segmented
           name={COPY.blocks.title}
           value={draft.kind}
-          segments={RULE_KINDS.map((item) => ({ ...item, disabled: Boolean(saved) && item.value !== draft.kind }))}
+          segments={RULE_KINDS.filter((item) => item.value !== "filter" || filterRules || filter).map((item) => ({ ...item, disabled: Boolean(saved) && item.value !== draft.kind }))}
           onChange={(kind) => edit((current) => changeKind(current, kind as EditorDraft["kind"]))}
           disabled={disabled}
           testID="rule-kind"
@@ -121,6 +132,8 @@ export function RuleEditorForm({
           <CatalogPicker key={draft.kind} kind={draft.kind} targetIds={draft.targetIds} onChange={(targetIds) => set({ targetIds })} request={request} disabled={disabled} />
         ) : null}
         {draft.kind === "domain" ? <DomainPicker draft={draft} edit={edit} onError={onError} disabled={disabled} /> : null}
+        {filter && !filterRules ? <Text style={note}>{COPY.filter.webOnly}</Text> : null}
+        {filter && filterRules && plan ? <FilterItems plan={plan} draft={draft} added={added} edit={edit} disabled={disabled} /> : null}
       </EditorSection>
 
       <EditorSection title={COPY.when.title} note={state.websites ? COPY.when.websitesNote(state.ruleCategoryCount === 1) : COPY.when.note}>
@@ -136,6 +149,7 @@ export function RuleEditorForm({
           fit
           testID="rule-mode"
         />
+        {filter && plan && plan.offer.schedules.length > 0 ? <Text style={note}>{COPY.filter.schedules(service)}</Text> : null}
         {!state.scheduled ? (
           <Text style={note}>{state.websites ? COPY.when.alwaysWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.alwaysNote}</Text>
         ) : (
@@ -227,7 +241,7 @@ export function RuleEditorForm({
         groups={groups}
         networks={networks}
         edit={edit}
-        locked={{ group: Boolean(saved) && draft.scope !== "group", network: draft.kind === "internet" || (Boolean(saved) && draft.scope !== "network") }}
+        locked={{ group: Boolean(saved) && draft.scope !== "group", network: draft.kind === "internet" || filter || (Boolean(saved) && draft.scope !== "network") }}
         disabled={disabled}
         testID="rule"
       >
@@ -239,9 +253,96 @@ export function RuleEditorForm({
         ) : null}
       </RuleAppliesTo>
 
-      <EditorSection title={COPY.writes.title} note={COPY.writes.note}>
-        <RuleWritesList writes={state.writes} />
-      </EditorSection>
+      {!filter ? (
+        <EditorSection title={COPY.writes.title} note={COPY.writes.note}>
+          <RuleWritesList writes={state.writes} />
+        </EditorSection>
+      ) : filterRules ? (
+        <EditorSection title={COPY.filter.setUp.title} note={COPY.filter.setUp.note(service)}>
+          {plan && plan.entries.length > 0 ? (
+            <RuleWritesList writes={filterWrites(plan, draft, new Map(groups.map((group) => [group.id, group.name])))} />
+          ) : plan && plan.problems.length === 0 ? (
+            <Text style={note}>{COPY.filter.setUp.none(service)}</Text>
+          ) : plan === null ? (
+            <Text style={note}>{COPY.filter.setUp.unknown(service)}</Text>
+          ) : null}
+        </EditorSection>
+      ) : null}
+    </View>
+  );
+}
+
+type Added = ReturnType<typeof applyFilterNeeds>["added"];
+
+/**
+ * A filter draft's edits from its plan: a new rule with no values starts with the offer's defaults,
+ * and an item a problem needs is turned on. Returns the item turned on last, to say why.
+ */
+function useFilterPlan(plan: RulePlan | null | undefined, draft: EditorDraft, saved: Rule | null, edit: Edit): Added {
+  const [added, setAdded] = useState<Added>(null);
+  const [seen, setSeen] = useState(plan);
+  const started = useRef(false);
+  // Which item a new plan turned on is worked out while rendering, as React advises for state that follows a prop.
+  if (plan !== seen) {
+    setSeen(plan);
+    const next = plan && draft.kind === "filter" ? applyFilterNeeds(draft, plan.problems).added : null;
+    if (next) setAdded(next);
+  }
+  useEffect(() => {
+    if (!plan || draft.kind !== "filter") return;
+    if (!started.current && !saved && Object.keys(draft.filterValues).length === 0) {
+      started.current = true;
+      const defaults = defaultFilterValues(plan.offer);
+      if (Object.keys(defaults).length > 0) {
+        edit((current) => ({ ...current, filterValues: defaults }));
+        return;
+      }
+    }
+    started.current = true;
+    const next = applyFilterNeeds(draft, plan.problems);
+    if (next.added) edit((current) => ({ ...current, filterValues: next.draft.filterValues }));
+    // Only a new plan can need an edit; the draft it is checked against is the one it was asked for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan]);
+  return added;
+}
+
+/** The offer's parental switches, each toggling the draft's value for its item. */
+function FilterItems({ plan, draft, added, edit, disabled }: { plan: RulePlan; draft: EditorDraft; added: Added; edit: Edit; disabled: boolean }) {
+  const ui = useUI();
+  const body = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") };
+  const items = plan.offer.items.filter((item) => item.section === "parental" && item.type === "switch");
+  const on = (id: string) => draft.filterValues[id] === true;
+  const reason = added && on(added.itemId) && on(added.field) ? plan.offer.items.find((item) => item.id === added.field) : undefined;
+  return (
+    <View style={[styles.policyBox, styles.filterBox, { backgroundColor: ui.color("field-soft") }]} testID="rule-filter-parental">
+      <View>
+        <Text style={[body, styles.itemTitle, { color: ui.color("ink") }]}>{COPY.filter.parental.title}</Text>
+        <Text style={body}>{COPY.filter.parental.note}</Text>
+      </View>
+      {items.map((item) => (
+        <View key={item.id}>
+          <View style={styles.toggleRow}>
+            <View style={styles.grow}>
+              <Text style={[body, styles.itemTitle, { color: ui.color("ink") }]}>{item.name}</Text>
+              {item.description ? <Text style={body}>{item.description}</Text> : null}
+            </View>
+            <ui.Toggle
+              label={item.name}
+              on={on(item.id)}
+              onToggle={() => edit((current) => ({ ...current, filterValues: { ...current.filterValues, [item.id]: !(current.filterValues[item.id] === true) } }))}
+              disabled={disabled}
+              testID={`rule-filter-${item.id}`}
+            />
+          </View>
+          {reason && added?.itemId === item.id ? (
+            <>
+              <Text style={[body, { fontWeight: "600", color: ui.color("accent") }]}>{COPY.filter.turnedOnFor(reason.name)}</Text>
+              <Text style={body}>{added.message}</Text>
+            </>
+          ) : null}
+        </View>
+      ))}
     </View>
   );
 }
@@ -427,6 +528,9 @@ const styles = StyleSheet.create({
   policyList: { marginTop: 8, gap: 4 },
   policyRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   policyNote: { marginTop: 8 },
+  filterBox: { gap: 12 },
+  itemTitle: { fontWeight: "600", lineHeight: 20 },
+  toggleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   domainPicker: { gap: 8 },
   domainBox: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, borderRadius: 9, borderWidth: 1, padding: 8 },
   domain: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },

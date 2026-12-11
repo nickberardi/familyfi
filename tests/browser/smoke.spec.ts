@@ -843,6 +843,38 @@ test("Rules: a two-window internet rule across midnight, named in UniFi, on the 
   }
 });
 
+test("Rules: a filter rule turns on Safe Search, and basic filtering with it, shown before Save", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  const groupsRes = await page.request.get("/api/v1/groups");
+  expect(groupsRes.ok()).toBeTruthy();
+  const { groups } = (await groupsRes.json()) as { groups: { id: string; kind: string }[] };
+  const child = groups.find((group) => group.kind === "family");
+  expect(child, "The mock seed must include a family group").toBeTruthy();
+
+  await page.goto(`/rules/new?group=${child!.id}`);
+  await expect(page.getByRole("heading", { name: "New rule" })).toBeVisible();
+  await page.getByLabel("Rule name").fill(`QA filter ${Date.now() % 100000}`);
+  await page.getByRole("group", { name: "What it blocks" }).getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("switch", { name: "Safe Search" }).click();
+  await expect(page.getByRole("switch", { name: "Basic filtering" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Turned on for Safe Search")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What FamilyFi will set up" })).toBeVisible();
+  const setUp = page.getByTestId("rule-writes");
+  await expect(setUp.getByRole("listitem")).toHaveCount(1);
+  await expect(setUp.getByText("NEW", { exact: true })).toBeVisible();
+
+  const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/rules"));
+  await page.getByRole("button", { name: "Create rule" }).last().click();
+  const createdRes = await created;
+  expect(createdRes.ok()).toBeTruthy();
+  const { rule } = (await createdRes.json()) as { rule: { id: string; filterValues?: Record<string, unknown> } };
+  try {
+    expect(rule.filterValues).toEqual({ FAMILY: true, SAFE_SEARCH: true });
+  } finally {
+    await page.request.delete(`/api/v1/rules/${rule.id}`, { headers: await csrfHeaders(page) });
+  }
+});
+
 test("Rules: pause a rule from its card and resume it", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   const groupsRes = await page.request.get("/api/v1/groups");

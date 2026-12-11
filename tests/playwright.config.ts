@@ -35,6 +35,8 @@ const ciExcluded = ci ? Object.keys(CI_EXCLUDED_TAGS).map(tagPattern) : [];
 const port = process.env.PLAYWRIGHT_PORT || "3100";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://127.0.0.1:${port}`;
 
+process.env.FAMILYFI_FLAGS ??= "filter-rules";
+
 export default defineConfig({
   testDir: "./browser",
   outputDir: path.join(repoRoot, "test-results"),

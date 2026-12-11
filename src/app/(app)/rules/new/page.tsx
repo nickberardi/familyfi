@@ -1,9 +1,13 @@
-import { RuleEditorPage } from "@/components/rules/RuleEditor";
+import { connection } from "next/server";
 
-export default function Page({
+import { RuleEditorPage } from "@/components/rules/RuleEditor";
+import { flagEnabled } from "@/server/env";
+
+export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<{ group?: string | string[]; kind?: string | string[]; target?: string | string[] }>;
 }) {
-  return <RuleEditorPage searchParams={searchParams} />;
+  await connection();
+  return <RuleEditorPage searchParams={searchParams} filterRules={flagEnabled("filter-rules")} />;
 }
