@@ -168,6 +168,11 @@
         "unifi"
       ]
     },
+    "tests/unit/content-filter-mock.test.ts": {
+      "categories": [
+        "rules"
+      ]
+    },
     "tests/unit/house-detect.test.ts": {
       "categories": [
         "pairing"
