@@ -16,6 +16,9 @@ import {
   type DevVerdict,
 } from "./dev-household";
 import { prisma } from "./db";
+import { saveRuleFilterValues } from "./plugin-values";
+import { FILTER_PLUGIN } from "./plugins/filter/active";
+import { legacyFilterValues } from "./rules";
 import { recoveryPassword, unifiMockEnabled } from "./env";
 import { pauseRuleName } from "./unifi/names";
 import { refreshResolverContexts } from "./upstream/discovery";
@@ -104,14 +107,17 @@ async function ensureDummyHouseholdMembers() {
     const created = await prisma().rule.create({
       data: {
         name: rule.name,
-        kind: RuleKind[rule.kind],
-        targetIds: rule.targetIds ?? [],
-        domains: rule.domains ?? [],
+        // A category, app or website rule is stored as a filter rule with those picks.
+        kind: rule.kind === "internet" ? RuleKind.internet : RuleKind.filter,
         mode: rule.windows ? RuleMode.scheduled : RuleMode.always,
         groups: { create: rule.groups.map((name) => ({ groupId: idOf(name) })) },
         windows: { create: (rule.windows ?? []).map((window, position) => ({ ...window, position })) },
       },
     });
+    if (rule.kind !== "internet") {
+      const values = legacyFilterValues(rule.kind, rule.targetIds ?? [], rule.domains ?? []);
+      await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, created.id, values));
+    }
     ruleIds.set(rule.name, created.id);
   }
 

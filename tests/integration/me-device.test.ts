@@ -26,7 +26,7 @@ import { exportHousehold, importHousehold } from "@/server/household-export";
 import { deviceTokenAppVersion } from "@/server/device-token";
 import { readSessionFromRequest } from "@/server/auth";
 import { claimMeWatch, meWatchHost } from "@/server/pairing";
-import { resetDatabase } from "../helpers/db";
+import { resetDatabase, seedContentRule } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
 import { bearer, claimInvite, claimWatchRequest, homeRoute, issuedInvite, pairingAdmin, pairingAdminAuth, pairPhone, type Claim } from "../helpers/pairing";
 
@@ -158,15 +158,15 @@ describe("FamilyFi Me on a child's phone", () => {
         windows: { create: [{ position: 0, name: "", days: [5, 0, 1], start: "21:00", end: "07:00" }] },
       },
     });
-    await prisma().rule.create({ data: { name: "Games", kind: RuleKind.category, mode: RuleMode.always, targetIds: [8], groups: { create: { groupId: group.id } } } });
-    await prisma().rule.create({ data: { name: "Paused rule", kind: RuleKind.app, mode: RuleMode.always, targetIds: [1], pauseActive: true, groups: { create: { groupId: group.id } } } });
+    await seedContentRule({ name: "Games", kind: "category", mode: RuleMode.always, targetIds: [8], groups: { create: { groupId: group.id } } });
+    await seedContentRule({ name: "Paused rule", kind: "app", mode: RuleMode.always, targetIds: [1], pauseActive: true, groups: { create: { groupId: group.id } } });
     await prisma().rule.create({ data: { name: "Sam only", kind: RuleKind.internet, mode: RuleMode.always, groups: { create: { groupId: sam.id } } } });
     const until = new Date(Date.now() + 60 * 60_000);
     await prisma().rule.create({
       data: { name: "Emma paused", kind: RuleKind.internet, mode: RuleMode.always, systemGroupId: group.id, enabled: true, expiresAt: until, blockedByAccountId: mom.id, blockedByName: "Dad", groups: { create: { groupId: group.id } } },
     });
     // A rule-wide lift by the same account, on a rule the group has.
-    await prisma().rule.create({ data: { name: "Video", kind: RuleKind.category, mode: RuleMode.always, targetIds: [5], pauseActive: true, pauseUntil: until, pauseKind: "allow", pausedByAccountId: mom.id, pausedByName: "Mom", groups: { create: { groupId: group.id } } } });
+    await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [5], pauseActive: true, pauseUntil: until, pauseKind: "allow", pausedByAccountId: mom.id, pausedByName: "Mom", groups: { create: { groupId: group.id } } });
     const claim = await pairMe(admin, group.id);
     const read = ((await (await meDay(bearer(claim.token), group.id)).json()) as { group: Group }).group;
     expect(read.suspension.by).toEqual({ accountId: mom.id, name: "Dad" });
@@ -192,9 +192,7 @@ describe("FamilyFi Me on a child's phone", () => {
     await prisma().rule.create({
       data: { name: "Bedtime", kind: RuleKind.internet, mode: RuleMode.scheduled, pauseActive: true, pauseUntil: later, pauseKind: "allow", groups: { create: { groupId: group.id } }, windows: window },
     });
-    await prisma().rule.create({
-      data: { name: "Games", kind: RuleKind.category, mode: RuleMode.always, targetIds: [8], groups: { create: { groupId: group.id, pauseActive: true, pauseUntil: later, pauseKind: "allow" } } },
-    });
+    await seedContentRule({ name: "Games", kind: "category", mode: RuleMode.always, targetIds: [8], groups: { create: { groupId: group.id, pauseActive: true, pauseUntil: later, pauseKind: "allow" } } });
     await prisma().rule.create({ data: { name: "Homework", kind: RuleKind.internet, mode: RuleMode.scheduled, groups: { create: { groupId: group.id } }, windows: window } });
     await prisma().rule.create({
       data: { name: "Reading", kind: RuleKind.internet, mode: RuleMode.scheduled, groups: { create: { groupId: group.id, pauseActive: true, pauseUntil: null, pauseKind: "allow" } }, windows: window },

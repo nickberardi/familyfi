@@ -7,9 +7,9 @@ import { recordQuietMePhones } from "./alerts/producers";
 import { closeLapsedAsks } from "./asks";
 import { randomToken } from "./crypto";
 import { prisma } from "./db";
-import { env, flagEnabled } from "./env";
-import { ruleFilterRows } from "./plugin-values";
-import { FILTER_PLUGIN, filterPlugin } from "./plugins/filter/active";
+import { env } from "./env";
+import { deleteRuleFilterValues, ruleFilterRows } from "./plugin-values";
+import { FILTER_PLUGIN, filterObjects, filterPlugin, filterPolicyClaims } from "./plugins/filter/active";
 import { pluginRules } from "./plugins/filter/plugin-rules";
 import { normalizeMac } from "./mac";
 import { macRegistrants } from "./mac-vendor";
@@ -572,6 +572,7 @@ async function tick(owner: string): Promise<boolean> {
         .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
         .map((link) => link.groupId),
     }));
+    const websites = await categoryWebsites();
     const rulePlan = planRulePolicies({
       destinationZoneId: external.id,
       zoneNames: Object.fromEntries(zones.map((zone) => [zone.id, zone.name])),
@@ -591,9 +592,10 @@ async function tick(owner: string): Promise<boolean> {
       networkScope: scope,
       lockDnsExemptions: lockDnsExempt ?? undefined,
       familyfiMac: familyfiComputer,
-      categoryWebsites: await categoryWebsites(),
-      // A filter rule makes no firewall policy; the filter plugin keeps it.
-      rules: planRules.filter((rule) => rule.kind !== RuleKind.filter),
+      categoryWebsites: websites,
+      // A filter rule's policies are the filter plugin's to keep. What is left blocks all internet
+      // or is built in, and names no targets or websites of its own.
+      rules: planRules.filter((rule) => rule.kind !== RuleKind.filter).map((rule) => ({ ...rule, targetIds: [], domains: [] })),
     });
     const { policies: desiredRules, retainRuleIds, orphanRuleIds } = rulePlan;
     if (lockDnsExempt === null) {
@@ -662,22 +664,32 @@ async function tick(owner: string): Promise<boolean> {
       }
     }
 
-    // Sync cleanup: network rules with no remaining managed network ids leave no silent orphans.
-    for (const orphanId of orphanRuleIds) {
-      const remaining = await prisma().rulePolicy.count({ where: { ruleId: orphanId } });
-      if (remaining === 0) {
-        await prisma().rule.delete({ where: { id: orphanId } }).catch(() => undefined);
-      }
-    }
-
-    // Filter rules are enforced by the filter plugin. With the flag off it gets an empty set, and
-    // removes everything it made.
-    const filterRules = flagEnabled("filter-rules") ? planRules.filter((rule) => rule.kind === RuleKind.filter) : [];
+    // Filter rules are enforced by the filter plugin: every rule that blocks categories, apps or
+    // websites, or asks for content filtering.
+    const filterRules = planRules.filter((rule) => rule.kind === RuleKind.filter);
     const rows = await ruleFilterRows(FILTER_PLUGIN, filterRules.map((rule) => rule.id));
     const valuesOf = (ruleId: string) => Object.fromEntries(Object.entries(rows.get(ruleId) ?? {}).map(([key, row]) => [key, row.value]));
     stillHeld();
     try {
-      const outcomes = await filterPlugin({ client, connectionIdentity: identity, siteId }).sync(
+      const outcomes = await filterPlugin({
+        client,
+        connectionIdentity: identity,
+        siteId,
+        explain: (error) => syncErrorText(error, cloud),
+        site: {
+          destinationZoneId: external.id,
+          zoneNames: Object.fromEntries(zones.map((zone) => [zone.id, zone.name])),
+          devices: devices.flatMap((device) =>
+            device.assignment === AssignmentState.assigned && device.groupId && device.mac && device.mac !== familyfiComputer
+              ? [{ mac: device.mac, groupId: device.groupId, zoneId: device.zoneId, inScope: networkInScope(scope, device.networkId) }]
+              : [],
+          ),
+          networks: networks.map((network) => ({ id: network.id, name: network.name, zoneId: network.zoneId ?? null })),
+          networkScope: scope,
+          categoryWebsites: websites,
+          familyfiMac: familyfiComputer,
+        },
+      }).sync(
         pluginRules({
           rules: filterRules.map((rule) => ({ ...rule, rows: rows.get(rule.id) ?? {}, values: valuesOf(rule.id) })),
           devices: devices.map((device) => ({ ...device, inScope: networkInScope(scope, device.networkId) })),
@@ -692,6 +704,23 @@ async function tick(owner: string): Promise<boolean> {
     } catch (error) {
       failed += 1;
       noteFailure(error);
+    }
+
+    // Sync cleanup: network rules with no remaining managed network ids leave no silent orphans.
+    for (const rule of filterRules) {
+      if (rule.scope === RuleScope.network && !rule.networkIds.some((id) => networkInScope(scope, id))) orphanRuleIds.add(rule.id);
+    }
+    const kept = new Set((await filterObjects(identity, siteId)).map((object) => object.ruleId));
+    for (const orphanId of orphanRuleIds) {
+      const remaining = await prisma().rulePolicy.count({ where: { ruleId: orphanId } });
+      if (remaining === 0 && !kept.has(orphanId)) {
+        await prisma()
+          .$transaction(async (tx) => {
+            await tx.rule.delete({ where: { id: orphanId } });
+            await deleteRuleFilterValues(tx, orphanId);
+          })
+          .catch(() => undefined);
+      }
     }
 
     const orphanErrors = await removeOrphanedPolicies(client, siteId, identity, onGateway, stillHeld);
@@ -1154,7 +1183,9 @@ async function removeOrphanedPolicies(
       where: { ...scope, intent: PolicyOperationIntent.create, status: "applied", unifiPolicyId: { not: null } },
     }),
   ]);
-  const recorded = new Set([...appPolicies, ...rulePolicies].map((row) => row.unifiPolicyId));
+  const recorded = new Set<string | null>([...appPolicies, ...rulePolicies].map((row) => row.unifiPolicyId));
+  // A policy the filter plugin took over, or made after a core rule's delete failed, is still recorded.
+  for (const id of (await filterPolicyClaims(identity, siteId)).ids) recorded.add(id);
   const errors: unknown[] = [];
   for (const creation of creations) {
     const policyId = creation.unifiPolicyId!;

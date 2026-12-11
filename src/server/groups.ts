@@ -1,15 +1,17 @@
-import { AskState, AssignmentState, FamilyRole, GroupKind, Prisma, RuleKind, RuleLiftKind, type Ask } from "@prisma/client";
+import { AskState, AssignmentState, FamilyRole, GroupKind, Prisma, RuleLiftKind, type Ask } from "@prisma/client";
 import { mapLimited } from "@/lib/concurrency";
 import { internetState, isWindowActive, type InternetWindow } from "@/lib/rule-windows";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
-import { deleteRulesFilterValues } from "./plugin-values";
+import { deleteRulesFilterValues, ruleFilterValues } from "./plugin-values";
+import { FILTER_PLUGIN } from "./plugins/filter/active";
+import type { FilterValue } from "./plugins/filter/plugin";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
 import { revokeGroupDevices } from "./connection";
-import { builtInRule, joinCountriesRule, lockHousehold, ruleInternetWindows } from "./rules";
+import { builtInRule, joinCountriesRule, legacyShape, lockHousehold, ruleInternetWindows } from "./rules";
 import { clientForHousehold, connectionIdentity } from "./unifi/connection";
 import { GATEWAY_CONCURRENCY } from "./unifi/networks";
 import { currentHouseholdId } from "./household-context";
@@ -143,9 +145,18 @@ export function blockButtonRuleOf(group: Pick<GroupWithRules, "rules" | "blockBu
     .find((rule) => rule.id === group.blockButtonRuleId && blockButtonCandidate(rule));
 }
 
-/** A rule a group's Block button can stand for: a category, app or website rule of its own, not built in. */
+/**
+ * A rule a group's Block button can stand for: one of its own that isn't all internet and isn't
+ * built in. Which of those may be chosen is `blockButtonValues`, checked when the default is set
+ * and when the rule is saved.
+ */
 export function blockButtonCandidate(rule: Pick<GroupWithRules["rules"][number]["rule"], "id" | "kind" | "systemGroupId">): boolean {
-  return rule.kind !== "internet" && rule.kind !== RuleKind.filter && rule.systemGroupId === null && builtInRule(rule) === null;
+  return rule.kind !== "internet" && rule.systemGroupId === null && builtInRule(rule) === null;
+}
+
+/** Whether a rule with these selections can be a Block button default: it blocks categories, apps or websites, one kind only. */
+export function blockButtonValues(values: Record<string, FilterValue>): boolean {
+  return legacyShape(values).kind !== "filter";
 }
 
 /** How long a group shows its latest ask for more time. */
@@ -253,7 +264,8 @@ export async function updateGroup(
     throw new ApiError(400, "invalid_request", "Only a Things group can be shown in FamilyFi Me.");
   }
   const { blockButtonRuleId } = input;
-  if (blockButtonRuleId && !existing.rules.some((link) => link.rule.id === blockButtonRuleId && blockButtonCandidate(link.rule))) {
+  const chosen = blockButtonRuleId ? ((await ruleFilterValues(FILTER_PLUGIN, [blockButtonRuleId])).get(blockButtonRuleId) ?? {}) : {};
+  if (blockButtonRuleId && !(existing.rules.some((link) => link.rule.id === blockButtonRuleId && blockButtonCandidate(link.rule)) && blockButtonValues(chosen))) {
     throw new ApiError(400, "invalid_block_button_rule", "The Block button can stand for one of this group's own category, app or website rules.");
   }
   const household = await loadHousehold();

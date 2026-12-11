@@ -66,8 +66,6 @@ export const POLICY_PREFIX = "policy:";
 
 /** How soon the same console change seen again counts as the gateway's own doing, not a person's. */
 const DRIFT_REPEAT_MS = 10 * 60_000;
-/** How long a create with no answer and no rule left is still looked for. */
-const LOST_CREATE_MS = 60 * 60_000;
 
 /** The categories, apps and websites a rule blocks through the firewall. */
 export function firewallPicks(rule: Rule): { categories: number[]; apps: number[]; websites: string[] } {
@@ -204,11 +202,14 @@ export async function keepFirewallPolicies(input: {
   /** Rules that were refused: what the plugin made for them earlier stays as it was. */
   refusedRuleIds: Set<string>;
   write: boolean;
+  /** How a failure reads in what is returned. The record keeps the error's own message. */
+  explain?: (error: unknown) => string;
 }): Promise<{
   failures: { key: string; ruleId: string; error: string }[];
   changes: { key: string; ruleId: string; name: string; change: "new" | "changed" | "removed" }[];
 }> {
   const { client, siteId, store, site, write } = input;
+  const explain = input.explain ?? errorText;
   const failures: { key: string; ruleId: string; error: string }[] = [];
   const changes: { key: string; ruleId: string; name: string; change: "new" | "changed" | "removed" }[] = [];
   const { policies, retainRuleIds } = await firewallPolicies(input.rules, site);
@@ -296,7 +297,7 @@ export async function keepFirewallPolicies(input: {
       claimed.add(created.id);
       await save(planned.key, { ...base, externalId: created.id, observed: fingerprint });
     } catch (error) {
-      failures.push({ key: planned.key, ruleId: planned.ruleId, error: errorText(error) });
+      failures.push({ key: planned.key, ruleId: planned.ruleId, error: explain(error) });
       if (write) await save(planned.key, { ...base, error: errorText(error) });
     }
   };
@@ -314,9 +315,8 @@ export async function keepFirewallPolicies(input: {
     // removed it. Never one that still names the computer FamilyFi runs on.
     if (kept && !(id && !onGateway.has(id)) && !namesMac(copies.get(id ?? ""), site.familyfiMac)) continue;
     if (!id) {
-      // A create with no answer may still show up, so its record waits a while for it.
-      const waiting = object.pending && Date.now() - row.updatedAt.getTime() < LOST_CREATE_MS;
-      if (!waiting && write) await store.remove(row.key);
+      // Nothing on the gateway is its policy, not even one a create with no answer made.
+      if (write) await store.remove(row.key);
       continue;
     }
     if (onGateway.has(id)) changes.push({ key, ruleId: object.ruleId, name: copies.get(id)?.name ?? key, change: "removed" });
@@ -330,7 +330,7 @@ export async function keepFirewallPolicies(input: {
       }
       await store.remove(row.key);
     } catch (error) {
-      failures.push({ key, ruleId: object.ruleId, error: errorText(error) });
+      failures.push({ key, ruleId: object.ruleId, error: explain(error) });
       await save(key, { ...object, externalId: id, error: errorText(error) });
     }
   }

@@ -3,27 +3,25 @@
  * what it sends, and its copy. A draft keeps a removed window until it is saved, so the window can
  * come back.
  */
+import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem } from "./filter-items";
 import type { HouseholdStore } from "./household-store";
-import { rulePolicyNames, withWebsitesPolicyNames } from "./policy-names";
+import { appsPolicyName, rulePolicyNames, withWebsitesPolicyNames } from "./policy-names";
 import { overlapNotices, ruleWritePlan, type RuleDraft, type RuleWrite } from "./rule-writes";
-import { MAX_RULE_NAME, ruleCategoryWebsites, type FilterPluginOffer, type FilterValue, type RulePlan, type RulePolicyProblem, ruleWebsiteSlots, type CategoryWebsites, MAX_RULE_WINDOWS, normalizeDomain, type Rule, type RuleKind, type RuleWindow } from "./rules";
+import { MAX_RULE_NAME, ruleAppIds, ruleCategoryIds, ruleCategoryWebsites, ruleWebsites, type FilterPluginOffer, type FilterValue, type RulePlan, type RulePolicyProblem, ruleWebsiteSlots, type CategoryWebsites, MAX_RULE_WINDOWS, normalizeDomain, type Rule, type RuleKind, type RuleWindow } from "./rules";
 import type { Group } from "./types";
 
 export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
-export const RULE_KINDS: readonly { value: RuleKind; label: string }[] = [
+/** What a rule does: turn the internet off, or filter it. */
+export type EditorKind = "internet" | "filter";
+
+export const RULE_KINDS: readonly { value: EditorKind; label: string }[] = [
   { value: "internet", label: "All internet" },
-  { value: "category", label: "Categories" },
-  { value: "app", label: "Apps" },
-  { value: "domain", label: "Websites" },
   { value: "filter", label: "Filter" },
 ];
 
-export const KIND_NOTE: Record<RuleKind, string> = {
+export const KIND_NOTE: Record<EditorKind, string> = {
   internet: "Every site and app on every device in the chosen groups.",
-  category: "Only this category. Everything else stays on.",
-  app: "Only these apps, matched by the gateway’s app detection. Everything else stays on.",
-  domain: "Only these websites and their subdomains. Everything else stays on.",
   filter: "Pick from any of these. Everything you don’t pick stays on.",
 };
 
@@ -48,7 +46,8 @@ export const NEW_WINDOW: RuleWindow = { name: "", days: [1, 2, 3, 4, 5], start: 
 
 /** A window being edited: `key` tells rows apart before a new window has an id. */
 export type EditWindow = RuleWindow & { key: string; removed?: boolean };
-export type EditorDraft = Omit<RuleDraft, "windows"> & {
+export type EditorDraft = Omit<RuleDraft, "windows" | "kind" | "filterValues"> & {
+  kind: EditorKind;
   scope: "group" | "network";
   networkIds: string[];
   enabled: boolean;
@@ -67,29 +66,43 @@ export function fromRule(rule: Rule): EditorDraft {
     id: rule.id,
     name: rule.name,
     useGeneratedName: rule.useGeneratedName,
-    kind: rule.kind,
+    // A category, app or website rule is a filter rule with those picked.
+    // A kind this editor doesn't know stays as it is, and draws nothing to pick.
+    kind: ["category", "app", "domain"].includes(rule.kind) ? "filter" : (rule.kind as EditorKind),
     scope: rule.scope,
-    targetIds: [...(rule.targetIds ?? [])],
-    domains: [...(rule.domains ?? [])],
+    targetIds: [],
+    domains: [],
     groupIds: [...(rule.groupIds ?? [])],
     networkIds: [...(rule.networkIds ?? [])],
     enabled: rule.enabled,
     mode: rule.mode,
     windows: (rule.windows ?? []).map(keyed),
-    filterValues: rule.filterValues ?? {},
+    filterValues: rule.filterValues ?? picksOf(rule),
+  };
+}
+
+/** The selections a rule's older fields stand for, when a server sends no `filterValues`. */
+function picksOf(rule: Pick<Rule, "kind" | "targetIds" | "domains">): Record<string, FilterValue> {
+  const websites = ruleWebsites(rule);
+  return {
+    ...Object.fromEntries(ruleCategoryIds(rule).map((id) => [dpiCategoryItem(id), true])),
+    ...Object.fromEntries(ruleAppIds(rule).map((id) => [dpiAppItem(id), true])),
+    ...(websites.length > 0 ? { [BLOCKED_WEBSITES]: websites } : {}),
   };
 }
 
 /** What a link into the editor can start a new rule with. */
-export type RuleEditorParams = { kind: RuleKind; group?: string; target?: number; name?: string; domains?: string };
+export type RuleEditorParams = { kind: EditorKind; group?: string; target?: number; name?: string; domains?: string };
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-/** A new rule's starting point from a link's query: `kind`, `group`, `target`, `name` and comma-separated `domains`. */
+/**
+ * A new rule's starting point from a link's query: `kind`, `group`, `target`, `name` and
+ * comma-separated `domains`. An older link's `category`, `app` or `domain` starts a filter rule.
+ */
 export function ruleEditorParams(search: Record<string, string | string[] | undefined>): RuleEditorParams {
   const kindParam = one(search.kind);
-  // A link never starts a filter rule.
-  const kind = RULE_KINDS.find((item) => item.value === kindParam && item.value !== "filter")?.value ?? "internet";
+  const kind: EditorKind = kindParam && ["category", "app", "domain", "filter"].includes(kindParam) ? "filter" : "internet";
   const target = one(search.target) ? Number(one(search.target)) : undefined;
   return {
     kind,
@@ -105,7 +118,7 @@ export function blankDraft(params: RuleEditorParams): EditorDraft {
   const { kind } = params;
   const scheduled = kind === "internet";
   const domains =
-    kind === "domain" && params.domains
+    kind === "filter" && params.domains
       ? params.domains
           .split(",")
           .map(normalizeDomain)
@@ -117,14 +130,17 @@ export function blankDraft(params: RuleEditorParams): EditorDraft {
     useGeneratedName: false,
     kind,
     scope: "group",
-    targetIds: kind === "category" && params.target !== undefined ? [params.target] : [],
-    domains: [...new Set(domains)],
+    targetIds: [],
+    domains: [],
     groupIds: params.group ? [params.group] : [],
     networkIds: [],
     enabled: true,
     mode: scheduled ? "scheduled" : "always",
     windows: scheduled ? [keyed(DEFAULT_WINDOW)] : [],
-    filterValues: {},
+    filterValues: {
+      ...(kind === "filter" && params.target !== undefined ? { [dpiCategoryItem(params.target)]: true } : {}),
+      ...(domains.length > 0 ? { [BLOCKED_WEBSITES]: [...new Set(domains)] } : {}),
+    },
   };
 }
 
@@ -151,11 +167,7 @@ export function validateRuleDraft(draft: EditorDraft): string | null {
   if (!draft.name.trim()) return "Give the rule a name.";
   if (draft.scope === "group" && draft.groupIds.length === 0) return "Pick at least one person or thing it applies to.";
   if (draft.scope === "network" && draft.networkIds.length === 0) return "Pick at least one network.";
-  if (draft.kind === "domain" && draft.domains.length === 0) return "Add at least one website.";
-  if ((draft.kind === "app" || draft.kind === "category") && draft.targetIds.length === 0) {
-    return draft.kind === "app" ? "Pick at least one app." : "Pick at least one category.";
-  }
-  if (draft.kind === "filter" && !Object.values(draft.filterValues).some(isOn)) return "Turn on at least one filter.";
+  if (draft.kind === "filter" && !Object.values(draft.filterValues).some(isOn)) return "Pick at least one thing to filter.";
   if (scheduled && windows.length === 0) return "Add at least one window.";
   if (scheduled && windows.some((window) => window.days.length === 0)) return "Each window needs at least one day.";
   if (scheduled && windows.some((window) => window.start === window.end)) return "A window cannot start and end at the same time.";
@@ -170,8 +182,6 @@ export function ruleSaveBody(draft: EditorDraft, saved: Pick<Rule, "id"> | null)
     useGeneratedName: current.useGeneratedName,
     groupIds: draft.scope === "group" ? current.groupIds : undefined,
     networkIds: draft.scope === "network" ? draft.networkIds : undefined,
-    targetIds: draft.kind === "category" || draft.kind === "app" ? current.targetIds : undefined,
-    domains: draft.kind === "domain" ? current.domains : undefined,
     mode: current.mode,
     windows: current.windows,
     ...(draft.kind === "filter" ? { filterValues: draft.filterValues } : {}),
@@ -201,14 +211,12 @@ export function deleteRule(mutate: Mutate, saved: Pick<Rule, "id" | "name">) {
 }
 
 /** Block something else: all internet is always for groups and scheduled, starting a window if none is left. */
-export function changeKind(draft: EditorDraft, kind: RuleKind): EditorDraft {
+export function changeKind(draft: EditorDraft, kind: EditorKind): EditorDraft {
   return {
     ...draft,
     kind,
-    scope: kind === "internet" || kind === "filter" ? "group" : draft.scope,
+    scope: kind === "internet" ? "group" : draft.scope,
     mode: kind === "internet" ? "scheduled" : draft.mode,
-    targetIds: [],
-    domains: kind === "filter" ? [] : draft.domains,
     filterValues: {},
     windows: kind === "internet" && draft.windows.every((window) => window.removed) ? [...draft.windows, keyed(DEFAULT_WINDOW)] : draft.windows,
   };
@@ -255,15 +263,30 @@ export function addWindow(draft: EditorDraft): EditorDraft {
   return canAddWindow(draft) ? { ...draft, windows: [...draft.windows, keyed(NEW_WINDOW)] } : draft;
 }
 
+/** The websites the draft's own list blocks. */
+export const draftWebsites = (draft: Pick<EditorDraft, "filterValues">): string[] => ruleWebsites({ kind: "filter", filterValues: draft.filterValues });
+
+function withWebsites(draft: EditorDraft, websites: string[]): EditorDraft {
+  const { [BLOCKED_WEBSITES]: _old, ...rest } = draft.filterValues;
+  return { ...draft, filterValues: websites.length > 0 ? { ...rest, [BLOCKED_WEBSITES]: websites } : rest };
+}
+
 /** Add a typed website, or say why it is not one. Adding one already listed changes nothing. */
 export function addDomain(draft: EditorDraft, raw: string): { draft: EditorDraft; error?: string } {
   const domain = normalizeDomain(raw);
   if (!domain) return { draft, error: `“${raw.trim()}” is not a website domain.` };
-  return { draft: draft.domains.includes(domain) ? draft : { ...draft, domains: [...draft.domains, domain] } };
+  const websites = draftWebsites(draft);
+  return { draft: websites.includes(domain) ? draft : withWebsites(draft, [...websites, domain]) };
 }
 
 export function removeDomain(draft: EditorDraft, domain: string): EditorDraft {
-  return { ...draft, domains: draft.domains.filter((item) => item !== domain) };
+  return withWebsites(draft, draftWebsites(draft).filter((item) => item !== domain));
+}
+
+/** Pick an item or drop it. An item that is off is left out, as the server stores it. */
+export function toggleFilterItem(draft: EditorDraft, itemId: string): EditorDraft {
+  const { [itemId]: value, ...rest } = draft.filterValues;
+  return { ...draft, filterValues: value === true ? rest : { ...rest, [itemId]: true } };
 }
 
 /** Add or drop a group or network from the rule. */
@@ -308,8 +331,14 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null, category
   /** The categories those websites are for, by their FamilyFi names ("Video"). */
   const websiteCategories = ruleWebsiteSlots(current, categoryWebsites).map((slot) => slot.label);
   /** How many categories the rule blocks, which "the category" or "the categories" follows. */
-  const ruleCategoryCount = new Set(current.targetIds).size;
-  const policyNames = withWebsitesPolicyNames(rulePolicyNames({ ...current, id }), websites);
+  const ruleCategoryCount = new Set(ruleCategoryIds(current)).size;
+  const names = rulePolicyNames({ ...current, id });
+  const blocked = ruleCategoryCount + ruleAppIds(current).length;
+  // As the server names them: a websites entry beside a category's or an app's, and an apps entry beside a category's.
+  const policyNames = [
+    ...withWebsitesPolicyNames(names, websites || (draftWebsites(draft).length > 0 && blocked > 0)),
+    ...(ruleCategoryCount > 0 && blocked > ruleCategoryCount ? names.map(appsPolicyName) : []),
+  ];
   const writes: RuleWrite[] = ruleWritePlan(saved ? liveDraft(fromRule(saved)) : null, { ...current, id }, categoryWebsites);
   const summary = [
     (RULE_KINDS.find((item) => item.value === draft.kind)?.label ?? "Rule"),
@@ -411,7 +440,14 @@ export const RULE_EDITOR_COPY = {
       none: (service: string) => "Nothing changes in " + service + ".",
       unknown: (service: string) => "FamilyFi couldn’t ask " + service + " what this will set up. You can still save.",
     },
-    off: "Filter rules are switched off on this server, so this rule does nothing.",
+    categories: { title: "Categories", note: "Whole kinds of websites and apps." },
+    more: {
+      title: "Apps and more categories",
+      note: (service: string) => "Single apps, and everything else " + service + " can filter.",
+      search: "Search apps and categories",
+      none: (service: string) => service + " has nothing by that name.",
+    },
+    websites: { title: "Websites", note: "Sites this rule always blocks." },
     webOnly: "Change what this rule filters in FamilyFi on the web.",
   },
   writes: { title: "What FamilyFi will write", note: "Sent to your gateway at the next sync. Rules you made on the gateway are never touched." },
@@ -450,7 +486,7 @@ export function windowTitle(window: Pick<RuleWindow, "name">, index: number): st
 }
 
 /** A window's two times: when internet goes off and comes back, or when the narrower block starts and ends. */
-export function windowTimeLabels(kind: RuleKind): { start: string; end: string } {
+export function windowTimeLabels(kind: RuleKind | EditorKind): { start: string; end: string } {
   return kind === "internet" ? { start: "Offline", end: "Back on" } : { start: "Blocked", end: "Until" };
 }
 

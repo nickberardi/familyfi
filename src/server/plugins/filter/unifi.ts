@@ -193,13 +193,16 @@ export class UnifiFilterPlugin implements FilterPlugin {
   private readonly store: PluginStore;
   private readonly site: UnifiSite | undefined;
   private readonly catalog: UnifiCatalog | undefined;
+  private readonly explain: (error: unknown) => string;
 
-  constructor(deps: { client: UnifiFilterClient; siteId: string; store: PluginStore; site?: UnifiSite; catalog?: UnifiCatalog }) {
+  constructor(deps: { client: UnifiFilterClient; siteId: string; store: PluginStore; site?: UnifiSite; catalog?: UnifiCatalog; explain?: (error: unknown) => string }) {
     this.client = deps.client;
     this.siteId = deps.siteId;
     this.store = deps.store;
     this.site = deps.site;
     this.catalog = deps.catalog;
+    // How a failed firewall write reads in a rule's outcome. The record keeps the gateway's own words.
+    this.explain = deps.explain ?? errorText;
   }
 
   /** The fixed items, then every category and app the gateway knows. Only the fixed items when the gateway's list can't be read. */
@@ -260,6 +263,7 @@ export class UnifiFilterPlugin implements FilterPlugin {
       siteId: this.siteId,
       store: this.store,
       site,
+      explain: this.explain,
       rules: rules.filter((rule) => !refused.includes(rule) && hasFirewallPicks(rule)),
       refusedRuleIds: new Set(refused.map((rule) => rule.ruleId)),
     };

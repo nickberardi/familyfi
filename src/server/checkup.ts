@@ -302,7 +302,14 @@ async function readDrift(now = new Date()): Promise<CheckupDrift[]> {
       select: { gatewayDrift: true, driftSeenAt: true, lastError: true, rule: { select: { id: true, name: true, systemGroup: { select: { id: true, name: true, kind: true } } } } },
     }),
   ]);
-  if (!appPolicies.length && !rulePolicies.length) return [];
+  // A filter rule's policies are the filter plugin's, which records what changed on its own rows.
+  const { householdFilterObjects } = await import("./policy-coverage");
+  const since = now.getTime() - DRIFT_NOTE_MS;
+  const objects = (await householdFilterObjects()).filter((object) => object.driftSeenAt !== null && new Date(object.driftSeenAt).getTime() >= since);
+  const objectRules = new Map(
+    (await prisma().rule.findMany({ where: { id: { in: objects.map((object) => object.ruleId) } }, select: { id: true, name: true } })).map((rule) => [rule.id, rule]),
+  );
+  if (!appPolicies.length && !rulePolicies.length && !objects.length) return [];
   const names = new Map((await prisma().device.findMany({ select: { mac: true, hostname: true, name: true } })).map((device) => [normalizeMac(device.mac), device.name?.trim() || device.hostname?.trim() || device.mac]));
   const named = (macs: string[]) => macs.map((mac) => names.get(normalizeMac(mac)) ?? mac).sort((a, b) => a.localeCompare(b));
   const drift = (row: { gatewayDrift: Prisma.JsonValue; driftSeenAt: Date | null; lastError: string | null }) => ({
@@ -319,6 +326,10 @@ async function readDrift(now = new Date()): Promise<CheckupDrift[]> {
       ...(row.rule.systemGroup ? { group: row.rule.systemGroup } : {}),
       ...drift(row),
     })),
+    ...objects.flatMap((object) => {
+      const rule = objectRules.get(object.ruleId);
+      return rule ? [{ rule, ...drift({ gatewayDrift: object.drift as Prisma.JsonValue, driftSeenAt: new Date(object.driftSeenAt!), lastError: object.error }) }] : [];
+    }),
   ];
 }
 

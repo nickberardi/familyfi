@@ -86,12 +86,8 @@ export async function storedCoverage(input: {
     prisma().rulePolicy.findMany({ where: input.policyScope, select: { ruleId: true, unifiPolicyId: true, lastError: true } }),
   ]);
   const ruleGroups = new Map(rules.map((rule) => [rule.id, rule.groups.map((link) => link.groupId)]));
-  // A filter rule covers its groups through the filter plugin's objects, while filter rules are on.
-  const { flagEnabled } = await import("./env");
-  const filtersOn = flagEnabled("filter-rules");
-  const ruled = new Set(
-    rules.filter((rule) => rule.enabled && (rule.kind !== "filter" || filtersOn)).flatMap((rule) => ruleGroups.get(rule.id) ?? []),
-  );
+  // A filter rule covers its groups through the filter plugin's objects.
+  const ruled = new Set(rules.filter((rule) => rule.enabled).flatMap((rule) => ruleGroups.get(rule.id) ?? []));
   const objects = await householdFilterObjects(input.policyScope);
   const issues = coverageIssues({
     groups: groups.map((group) => ({

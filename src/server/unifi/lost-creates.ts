@@ -1,5 +1,6 @@
 import { PolicyOperationIntent, Prisma } from "@prisma/client";
 import { prisma } from "../db";
+import { filterPolicyClaims } from "../plugins/filter/active";
 import type { OwnershipScope } from "./policy-ownership";
 import type { FirewallPolicy, FirewallPolicyWrite } from "./types";
 
@@ -65,7 +66,9 @@ export async function settleLostCreates(
       select: { unifiPolicyId: true },
     }),
   ]);
-  const claimed = new Set([...appPolicies, ...rulePolicies, ...creations].map((row) => row.unifiPolicyId));
+  const claimed = new Set<string | null>([...appPolicies, ...rulePolicies, ...creations].map((row) => row.unifiPolicyId));
+  // The filter plugin's policies are claimed too, and it looks for its own lost creates.
+  for (const id of (await filterPolicyClaims(scope.connectionIdentity, scope.siteId)).ids) claimed.add(id);
   const unclaimed = gatewayPolicies.filter((policy) => !claimed.has(policy.id));
   const matched: FirewallPolicy[] = [];
   for (const operation of pending) {

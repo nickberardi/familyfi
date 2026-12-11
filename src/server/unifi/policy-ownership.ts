@@ -1,6 +1,7 @@
 import { PolicyOperationIntent } from "@prisma/client";
 import { prisma } from "../db";
 import { pluginStore } from "../plugin-values";
+import { filterPolicyClaims } from "../plugins/filter/active";
 import { UNIFI_PLUGIN, unifiScope, type UnifiFilterObject } from "../plugins/filter/unifi";
 import type { UnifiClient } from "./client";
 import { PolicyOwnershipError } from "./errors";
@@ -10,8 +11,8 @@ export type OwnershipScope = { connectionIdentity: string; siteId: string | null
 
 /**
  * Whether FamilyFi has this UniFi policy on record for this console and site: an
- * `AppPolicy` or `RulePolicy` row holds its id, or an applied create operation returned
- * it. Never by name: an administrator's policy can carry any name, and so may ours.
+ * `AppPolicy` or `RulePolicy` row holds its id, an applied create operation returned it, or
+ * the filter plugin recorded it. Never by name: an administrator's policy can carry any name, and so may ours.
  */
 export async function policyOnRecord(scope: OwnershipScope, siteId: string, policyId: string): Promise<boolean> {
   if (!scope.siteId || siteId !== scope.siteId) return false;
@@ -21,7 +22,8 @@ export async function policyOnRecord(scope: OwnershipScope, siteId: string, poli
     prisma().rulePolicy.count({ where }),
     prisma().policyOperation.count({ where: { ...where, intent: PolicyOperationIntent.create, status: "applied" } }),
   ]);
-  return appPolicies + rulePolicies + creations > 0;
+  if (appPolicies + rulePolicies + creations > 0) return true;
+  return (await filterPolicyClaims(scope.connectionIdentity, siteId)).ids.has(policyId);
 }
 
 /** Whether a content filtering policy is one the UniFi plugin recorded for this console and site. */

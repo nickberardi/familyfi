@@ -69,6 +69,11 @@ examples, the TV group has **Video** and **Social** blocked all day, and **Gamin
 | **Scheduled rule** | A category, app or website rule that blocks only in its windows. | Rules page | `kind` ≠ internet, `mode: "scheduled"` |
 | **All-day rule** | A category, app or website rule that is always on. It is how the group is set up. | Rules page | `kind` ≠ internet, `mode: "always"` (`standingRule`) |
 | **Block button default** | One of the group's own category, app or website rules, picked so the button controls it. Optional. | Group's Edit sheet | `Group.blockButtonRuleId`, read through `blockButtonRule()` |
+
+A category, app or website rule is stored as a filter rule. One that blocks only categories, only
+apps or only websites is read here as the category, app or website rule it was, and only such a
+rule can be a Block button default. One that mixes them, or turns on Basic filtering or Safe
+Search, is a filter rule: it is a scheduled or all-day rule like the others.
 | **Pause** | The group's own block of all internet. | Block | `Group.suspension` |
 | **Unblock** | Every rule that was blocking is lifted for this group, until a time. They are put back together. | Unblock | `groupPauses` entries of kind `allow` |
 | **Rule lift** | One rule is lifted for this group, until a time. | The dropdown's Unblock <rule>, or Unblock on the default | `groupPauses` entries of kind `pause` |

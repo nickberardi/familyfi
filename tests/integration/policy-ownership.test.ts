@@ -20,7 +20,7 @@ import { withPolicyOwnership } from "@/server/unifi/policy-ownership";
 import { pluginStore } from "@/server/plugin-values";
 import { UNIFI_PLUGIN, unifiScope } from "@/server/plugins/filter/unifi";
 import type { FirewallPolicy } from "@/server/unifi/types";
-import { INTERNAL_ZONE, SITE_ID, configureConnectedHousehold, resetDatabase } from "../helpers/db";
+import { INTERNAL_ZONE, SITE_ID, configureConnectedHousehold, resetDatabase, seedContentRule } from "../helpers/db";
 import { authFromLogin, request } from "../helpers/http";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
 
@@ -71,7 +71,7 @@ describe("policy ownership guard", () => {
       data: { ...onRecord, unifiPolicyId: ours.id, ownerScope: PolicyOwnerScope.quarantine, ipVersion: "dual" },
     });
     const forRule = await guarded.createPolicy(SITE_ID, blockPolicy());
-    const rule = await prisma().rule.create({ data: { name: "Rule", kind: RuleKind.category, targetIds: [1] } });
+    const rule = await seedContentRule({ name: "Rule", kind: "category", targetIds: [1] });
     await prisma().rulePolicy.create({ data: { ...onRecord, ruleId: rule.id, unifiPolicyId: forRule.id } });
     const justCreated = await guarded.createPolicy(SITE_ID, blockPolicy());
     await prisma().policyOperation.create({
@@ -120,11 +120,29 @@ describe("policy ownership guard", () => {
     expect(client.state.policies.some((policy) => policy.id === created.id)).toBe(false);
   });
 
+  it("accepts the filter plugin's record of a firewall policy as evidence, for its console and site only", async () => {
+    const scope = ownershipScope(await household());
+    const guarded = withPolicyOwnership(client, scope);
+    const forRule = await client.createPolicy(SITE_ID, blockPolicy());
+    const elsewhere = await client.createPolicy(SITE_ID, blockPolicy());
+    const rule = await seedContentRule({ name: "Rule", kind: "category", targetIds: [1] });
+    const record = (externalId: string) => ({ ruleId: rule.id, externalId, fingerprint: "test", observed: "test", error: null, drift: null, driftSeenAt: null });
+    await prisma().pluginValue.createMany({
+      data: [
+        { houseId: "default", plugin: "unifi", scope: `${scope.connectionIdentity}:${SITE_ID}`, key: `policy:rule:${rule.id}:always|${INTERNAL_ZONE}`, value: record(forRule.id) },
+        { houseId: "default", plugin: "unifi", scope: `${scope.connectionIdentity}:another-site`, key: `policy:rule:${rule.id}:always|${INTERNAL_ZONE}`, value: record(elsewhere.id) },
+      ],
+    });
+    await expect(guarded.deletePolicy(SITE_ID, elsewhere.id)).rejects.toThrow(PolicyOwnershipError);
+    await guarded.deletePolicy(SITE_ID, forRule.id);
+    expect(writes(client).map((call) => call.path.split("/").at(-1))).toEqual([forRule.id]);
+  });
+
   it("accepts a DPI rule's record and an applied create operation as evidence", async () => {
     const scope = ownershipScope(await household());
     const guarded = withPolicyOwnership(client, scope);
     const forRule = await guarded.createPolicy(SITE_ID, blockPolicy());
-    const rule = await prisma().rule.create({ data: { name: "Rule", kind: RuleKind.category, targetIds: [1] } });
+    const rule = await seedContentRule({ name: "Rule", kind: "category", targetIds: [1] });
     await prisma().rulePolicy.create({
       data: {
         ruleId: rule.id,

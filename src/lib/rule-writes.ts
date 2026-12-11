@@ -1,7 +1,7 @@
 import { daysLabel, windowTimes } from "./display";
 import { FAMILYFI_POLICY_PREFIX, rulePolicyNames, websitesPolicyName } from "./policy-names";
 import { windowOverlaps } from "./rule-windows";
-import { ruleCategoryWebsites, type CategoryWebsites, type RuleKind, type RuleWindow } from "./rules";
+import { ruleCategoryWebsites, type CategoryWebsites, type FilterValue, type RuleKind, type RuleWindow } from "./rules";
 
 /** A rule as the editor holds it. A window without an id has not been saved yet. */
 export type RuleDraft = {
@@ -11,6 +11,8 @@ export type RuleDraft = {
   kind: RuleKind;
   targetIds: number[];
   domains: string[];
+  /** A filter rule's selections, by the filter plugin's item ids. */
+  filterValues?: Record<string, FilterValue>;
   groupIds: string[];
   mode: "always" | "scheduled";
   windows: RuleWindow[];

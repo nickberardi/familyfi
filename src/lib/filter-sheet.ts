@@ -12,7 +12,7 @@
 import type { ApiRequest } from "./api-client";
 import type { CategorySheetState } from "./category-marks";
 import { daysLabel, windowTimes } from "./display";
-import { CURATED_CATEGORY_SLOTS, groupLift, rulePaused } from "./rules";
+import { CURATED_CATEGORY_SLOTS, groupLift, ruleCategoryIds, rulePaused } from "./rules";
 import type { Group } from "./types";
 import { checkedAgo } from "./upstream";
 
@@ -53,7 +53,7 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
   const ruleName = state.rule?.name ?? state.name;
   // Everything the rule blocks, since turning it off unblocks all of it ("Video and Social").
   const blocks = (() => {
-    const ids = state.rule?.kind === "category" ? (state.rule.targetIds ?? []) : [];
+    const ids = state.rule ? ruleCategoryIds(state.rule) : [];
     const labels = ids.map((id) => CURATED_CATEGORY_SLOTS.find((slot) => slot.categoryId === id)?.label);
     if (labels.length < 2 || labels.some((label) => !label)) return state.name;
     const known = labels as string[];

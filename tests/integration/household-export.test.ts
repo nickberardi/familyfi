@@ -19,7 +19,7 @@ import { stopUpstreamProbeForTests } from "@/server/upstream/schedule";
 import { ensureUpstreamCategories } from "@/server/upstream-seed";
 import { updateUpstreamCategory } from "@/server/upstream/categories";
 import { answered } from "../helpers/answered";
-import { ADMIN_POLICY_ID, configureConnectedHousehold, createFamilyGroup, resetDatabase, seedDevice } from "../helpers/db";
+import { ADMIN_POLICY_ID, configureConnectedHousehold, createFamilyGroup, resetDatabase, seedDevice, seedContentRule } from "../helpers/db";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
 
@@ -163,9 +163,7 @@ describe("household export", () => {
   it("carries the configuration without secrets, and imports back to the same household", async () => {
     const built = await buildHousehold();
     // The TVs' Block button stands for their video rule; Block countries never can, even on import.
-    const video = await prisma().rule.create({
-      data: { name: "TV video", kind: RuleKind.category, mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: built.things.id } } },
-    });
+    const video = await seedContentRule({ name: "TV video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: built.things.id } } });
     await prisma().group.update({ where: { id: built.things.id }, data: { blockButtonRuleId: video.id, kidsCanAsk: true } });
     // Categories' Block switches go with it: the seeded Peacock off, one of the household's on.
     const videoCategory = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" }, include: { domains: true } });

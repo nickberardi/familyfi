@@ -1,4 +1,4 @@
-import { GroupKind, RuleLiftKind } from "@prisma/client";
+import { GroupKind, RuleLiftKind, type RuleKind } from "@prisma/client";
 import { z } from "zod";
 import { mapLimited } from "@/lib/concurrency";
 import { QUARANTINE_RULE_ID, type BuiltInRule } from "@/lib/rules";
@@ -31,7 +31,7 @@ import {
 import { clientForHousehold, connectionIdentity } from "./unifi/connection";
 import { GATEWAY_CONCURRENCY } from "./unifi/networks";
 import { currentHouseholdId } from "./household-context";
-import { flagEnabled } from "./env";
+
 import { deleteRuleFilterValues } from "./plugin-values";
 
 export type LiftAction = "pause" | "resume" | "extend" | "allow" | "disallow";
@@ -253,18 +253,20 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
   }
   if (patch.countries !== undefined) throw new ApiError(400, "invalid_request", "Only Block countries has countries.");
   if (patch.blockPrivateRelay !== undefined) throw new ApiError(400, "invalid_request", "Only Lock DNS turns off iCloud Private Relay.");
-  if (patch.filterValues !== undefined && !flagEnabled("filter-rules")) {
-    throw new ApiError(400, "invalid_filter", "Filter rules are switched off on this server.");
-  }
   if (patch.scope !== undefined && patch.scope !== existing.scope) {
     throw new ApiError(400, "invalid_request", "A rule's scope can't change. Make a new rule to cover something else.");
   }
   const current = await presentRule(existing);
+  const old = patch.targetIds !== undefined || patch.domains !== undefined;
+  if (old && patch.filterValues !== undefined) throw new ApiError(400, "invalid_filter", "Send filterValues, or targetIds and domains, not both.");
+  if (old && current.kind === "filter") throw new ApiError(400, "invalid_filter", "Change what this rule filters in FamilyFi on the web.");
+  const legacy = old && current.kind !== "internet";
   return refusingRuleInput(async () => {
     const input = await validateRule(
       {
         name: patch.name ?? current.name,
-        kind: existing.kind,
+        // A rule that reads as one old kind takes that kind's targets or websites from an older client.
+        kind: legacy ? (current.kind as RuleKind) : existing.kind,
         scope: existing.scope,
         groupIds: patch.groupIds ?? current.groupIds ?? [],
         networkIds: patch.networkIds ?? current.networkIds ?? [],
@@ -274,7 +276,7 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
         mode: patch.mode ?? current.mode,
         windows: (patch.windows ?? current.windows ?? []).map((window) => ({ ...window, name: window.name ?? "" })),
         useGeneratedName: patch.useGeneratedName ?? current.useGeneratedName,
-        filterValues: patch.filterValues ?? current.filterValues ?? {},
+        filterValues: legacy ? {} : (patch.filterValues ?? current.filterValues ?? {}),
       },
       // Unchanged networks were valid when saved; only a new list is checked against the site.
       patch.networkIds ? householdNetworkScope : async () => ({ scope: { manageAllNetworks: true, managedNetworkIds: [] } }),

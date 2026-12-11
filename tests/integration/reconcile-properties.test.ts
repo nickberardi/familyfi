@@ -15,11 +15,12 @@ import { AssignmentState, FamilyRole, GroupKind, RuleKind, RuleMode } from "@pri
 import { lockDnsParts } from "@/lib/policy-names";
 import { LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { prisma } from "@/server/db";
+import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { createFixtureUnifiClient } from "@/server/unifi/dev-mock";
 import { toUnifiSchedule } from "@/server/unifi/schedule-map";
 import type { FirewallPolicy } from "@/server/unifi/types";
-import { INTERNAL_NETWORK, IOT_NETWORK, configureConnectedHousehold, resetDatabase } from "../helpers/db";
+import { INTERNAL_NETWORK, IOT_NETWORK, configureConnectedHousehold, policyRecords, resetDatabase, seedContentRule } from "../helpers/db";
 import { policyMacs } from "../helpers/unifi-world";
 
 const MACS = [1, 2, 3, 4, 5].map((n) => `02:00:00:00:01:0${n}`);
@@ -206,17 +207,15 @@ async function build(spec: World): Promise<{ client: Client; groupIds: string[];
   for (const [n, rule] of spec.rules.entries()) {
     // Either kind may be always on: one unscheduled policy instead of one per window.
     const always = rule.always;
-    await prisma().rule.create({
-      data: {
-        name: `Rule ${n}`,
-        kind: rule.kind === "internet" ? RuleKind.internet : RuleKind.category,
-        targetIds: rule.kind === "internet" ? [] : [4],
-        enabled: rule.enabled,
-        mode: always ? RuleMode.always : RuleMode.scheduled,
-        groups: { create: [...new Set(rule.groups)].map((index) => ({ groupId: groupIds[index]! })) },
-        windows: { create: always ? [] : rule.windows.map((window, position) => ({ ...window, position })) },
-      },
-    });
+    const data = {
+      name: `Rule ${n}`,
+      enabled: rule.enabled,
+      mode: always ? RuleMode.always : RuleMode.scheduled,
+      groups: { create: [...new Set(rule.groups)].map((index) => ({ groupId: groupIds[index]! })) },
+      windows: { create: always ? [] : rule.windows.map((window, position) => ({ ...window, position })) },
+    };
+    if (rule.kind === "internet") await prisma().rule.create({ data: { ...data, kind: RuleKind.internet } });
+    else await seedContentRule({ ...data, kind: "category", targetIds: [4] });
   }
   await prisma().rule.update({
     where: { id: LOCK_DNS_RULE_ID },
@@ -314,6 +313,10 @@ async function apply(change: Step, client: Client, groupIds: string[]) {
       const records = [
         ...(await db.appPolicy.findMany({ where: { unifiPolicyId: { not: null } }, orderBy: { id: "asc" } })).map((row) => ({ table: "app" as const, row })),
         ...(await db.rulePolicy.findMany({ where: { unifiPolicyId: { not: null } }, orderBy: { id: "asc" } })).map((row) => ({ table: "rule" as const, row })),
+        // A category rule's policies are on record with the filter plugin.
+        ...(await db.pluginValue.findMany({ where: { plugin: FILTER_PLUGIN, key: { startsWith: "policy:" } }, orderBy: { id: "asc" } }))
+          .map((row) => ({ table: "filter" as const, row: { id: row.id, unifiPolicyId: (row.value as { externalId: string | null }).externalId } }))
+          .filter((record) => record.row.unifiPolicyId),
       ];
       if (!records.length) return;
       const record = records[change.pick % records.length]!;
@@ -321,6 +324,10 @@ async function apply(change: Step, client: Client, groupIds: string[]) {
         client.state.policies = client.state.policies.filter((policy) => policy.id !== record.row.unifiPolicyId);
       } else if (record.table === "app") {
         await db.appPolicy.delete({ where: { id: record.row.id } });
+      } else if (record.table === "filter") {
+        // The filter plugin removes its record only after its delete succeeded, and nothing else
+        // deletes one, so its policies are never orphaned this way.
+        return;
       } else {
         await db.rulePolicy.delete({ where: { id: record.row.id } });
       }
@@ -338,7 +345,7 @@ async function checkGateway(client: Client, admin: Map<string, string>) {
     db.device.findMany(),
     db.appPolicy.findMany(),
     db.rule.findMany({ include: { groups: true, windows: true } }),
-    db.rulePolicy.findMany(),
+    policyRecords(),
   ]);
   const now = new Date();
 
