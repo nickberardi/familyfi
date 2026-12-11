@@ -8,6 +8,7 @@ import { memoryPluginStore } from "@/server/plugin-values";
 import { CONTENT_FILTER_CONFORMANCE, type ConformanceFixture } from "@/server/plugins/filter/conformance-cases";
 import type { FilterValue, PluginStore, Rule, RulePolicyProblem, RuleSchedule } from "@/server/plugins/filter/plugin";
 import { UNIFI_FILTER_OFFER, unifiFilterBody, UnifiFilterPlugin, type UnifiFilterObject } from "@/server/plugins/filter/unifi";
+import type { UnifiPolicyObject, UnifiSite } from "@/server/plugins/filter/unifi-firewall";
 import { UnifiHttpError } from "@/server/unifi/errors";
 import { createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
 
@@ -25,14 +26,24 @@ function makeFixture() {
       return [...(problem ? [problem] : []), ...super.check(rule)];
     }
   }
-  const plugin = new Refusing({ client, siteId: SITE, store });
+  // One internal zone, with both test devices in the group every case uses.
+  const site: UnifiSite = {
+    destinationZoneId: "zone-external",
+    zoneNames: { "zone-internal": "Internal" },
+    devices: [MAC, OTHER_MAC].map((mac) => ({ mac, groupId: "group-1", zoneId: "zone-internal", inScope: true })),
+    networks: [],
+    networkScope: { manageAllNetworks: true, managedNetworkIds: [] },
+    categoryWebsites: {},
+    familyfiMac: null,
+  };
+  const plugin = new Refusing({ client, siteId: SITE, store, site });
   const objectIds = async (prefix = "object:") =>
     (await store.list<UnifiFilterObject>(prefix)).map((row) => row.value.externalId).filter((id): id is string => id !== null);
   const fixture: ConformanceFixture & { client: MockUnifiClient; store: PluginStore } = {
     plugin,
     client,
     store,
-    writes: () => client.calls.filter((call) => call.method !== "GET" && call.path.includes("content-filtering")).length,
+    writes: () => client.calls.filter((call) => call.method !== "GET").length,
     addForeign: async () => {
       const id = `foreign-${client.state.contentFilters.length}`;
       client.state.contentFilters.push({
@@ -56,6 +67,19 @@ function makeFixture() {
         if (!policy.enabled || !ids.has(policy._id) || !policy.client_macs.includes(device.mac)) continue;
         for (const category of policy.categories) result[category] = true;
         if (policy.safe_search.length > 0) result.SAFE_SEARCH = true;
+      }
+      // The firewall policies the plugin recorded count too: categories, apps and websites.
+      const firewall = new Set((await store.list<UnifiPolicyObject>("policy:")).map((row) => row.value.externalId));
+      for (const policy of client.state.policies) {
+        const source = policy.source?.trafficFilter as { macAddressFilter?: { macAddresses?: string[] } } | undefined;
+        if (!policy.enabled || !firewall.has(policy.id) || !source?.macAddressFilter?.macAddresses?.includes(device.mac)) continue;
+        const filter = policy.destination?.trafficFilter as
+          | { applicationCategoryFilter?: { applicationCategoryIds: number[] }; applicationFilter?: { applicationIds: number[] }; domainFilter?: { domains: string[] } }
+          | undefined;
+        for (const id of filter?.applicationCategoryFilter?.applicationCategoryIds ?? []) result[`DPI_CATEGORY_${id}`] = true;
+        for (const id of filter?.applicationFilter?.applicationIds ?? []) result[`DPI_APP_${id}`] = true;
+        const domains = filter?.domainFilter?.domains ?? [];
+        if (domains.length > 0) result.BLOCKED_WEBSITES = [...new Set([...((result.BLOCKED_WEBSITES as string[] | undefined) ?? []), ...domains])].sort();
       }
       return result;
     },

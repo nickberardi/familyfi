@@ -10,7 +10,9 @@ function stored(over: Partial<StoredFilterRule> = {}): StoredFilterRule {
     useGeneratedName: false,
     enabled: true,
     paused: false,
+    scope: "group",
     groupIds: ["g1", "g2"],
+    networkIds: [],
     liftedGroupIds: [],
     mode: "always",
     windows: [],
@@ -47,8 +49,8 @@ describe("pluginRules", () => {
       rules: [stored({
         mode: "scheduled",
         windows: [
-          { position: 1, days: [6], start: "10:00", end: "12:00" },
-          { position: 0, days: [1, 2], start: "21:00", end: "07:00" },
+          { id: "w2", name: "", position: 1, days: [6], start: "10:00", end: "12:00" },
+          { id: "w1", name: "", position: 0, days: [1, 2], start: "21:00", end: "07:00" },
         ],
       })],
       devices: [],
