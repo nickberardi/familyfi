@@ -250,6 +250,12 @@ describe("what the editor shows", () => {
     expect(ruleEditorState(fromRule(rule), rule).summary).toMatch(/^Filter · /);
   });
 
+  it("a rule of a kind the editor doesn't know opens without throwing", () => {
+    // An older app meets a kind a newer server added.
+    const rule = { ...saved(), kind: "later-kind" as unknown as "internet" };
+    expect(ruleEditorState(fromRule(rule), rule).summary).toMatch(/^Rule · /);
+  });
+
   it("reports overlapping windows only while scheduled", () => {
     const draft = addWindow(addWindow(blankDraft({ kind: "internet" })));
     expect(ruleEditorState(draft, null).overlaps).toHaveLength(1);
