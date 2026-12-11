@@ -337,6 +337,8 @@ export class UnifiFilterPlugin implements FilterPlugin {
         const windowKey = failure.key.slice(`rule:${failure.ruleId}:`.length).split("|")[0].split("+")[0];
         const rule = keys.get(`rule:${failure.ruleId}:${windowKey}`) ?? keys.get(windowKey) ?? rules.find((each) => each.ruleId === failure.ruleId);
         if (rule) fail(rule, failure.error);
+        // A deleted rule has no outcome to carry its failure, so the pass itself fails.
+        else removalError ??= new Error(failure.error);
       }
     } else {
       for (const rule of rules) if (hasFirewallPicks(rule) && !this.problem(rule)) fail(rule, NO_FIREWALL);
