@@ -42,7 +42,14 @@ function ruleValues(values: Record<string, FilterValue>, rows: Record<string, Pl
 export function pluginRules(input: { rules: StoredFilterRule[]; devices: FilterDevice[]; familyfiMac?: string | null }): PluginRule[] {
   return input.rules.map((rule) => {
     const lifted = new Set(rule.liftedGroupIds);
-    const live = rule.groupIds.filter((id) => !lifted.has(id));
+    const counts = (device: FilterDevice) =>
+      device.assignment === "assigned" && device.mac !== null && device.mac !== input.familyfiMac && device.inScope !== false;
+    const hasDevice = (ids: string[]) =>
+      input.devices.some((device) => counts(device) && device.groupId !== null && ids.includes(device.groupId));
+    const unlifted = rule.groupIds.filter((id) => !lifted.has(id));
+    // A lift that leaves no device to filter switches the rule off and keeps its policy, as a
+    // lift for every group does: the policy still covers the groups, and comes back on unchanged.
+    const live = unlifted.length > 0 && lifted.size > 0 && !hasDevice(unlifted) && hasDevice(rule.groupIds) ? [] : unlifted;
     const groupIds = live.length > 0 ? live : [...rule.groupIds];
     const base = ruleBaseName(rule);
     const name = base.startsWith(FAMILYFI_POLICY_PREFIX) ? base.slice(FAMILYFI_POLICY_PREFIX.length) : base;
@@ -63,15 +70,7 @@ export function pluginRules(input: { rules: StoredFilterRule[]; devices: FilterD
       values: ruleValues(rule.values, rule.rows),
       devicesImpacted: async () =>
         input.devices
-          .filter(
-            (device) =>
-              device.assignment === "assigned" &&
-              device.mac !== null &&
-              device.mac !== input.familyfiMac &&
-              device.inScope !== false &&
-              device.groupId !== null &&
-              groups.has(device.groupId),
-          )
+          .filter((device) => counts(device) && device.groupId !== null && groups.has(device.groupId))
           .map((device) => device.mac!)
           .sort(),
     };
