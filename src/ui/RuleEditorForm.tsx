@@ -119,7 +119,7 @@ export function RuleEditorForm({
             testID="rule-name"
           />
         </RuleNameField>
-        <PolicyNames names={state.policyNames} websiteDomains={state.websiteDomains} websiteCategories={state.websiteCategories} websitesUnknown={websitesUnknown} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
+        <PolicyNames counted={!filter} names={state.policyNames} websiteDomains={state.websiteDomains} websiteCategories={state.websiteCategories} websitesUnknown={websitesUnknown} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
       </EditorSection>
 
       <EditorSection title={COPY.blocks.title} note={filter ? COPY.filter.note(service) : state.websites ? categoryWithWebsitesNote(state.websiteDomains, state.ruleCategoryCount, state.websiteCategories) : KIND_NOTE[draft.kind]}>
@@ -138,7 +138,7 @@ export function RuleEditorForm({
         ) : null}
       </EditorSection>
 
-      <EditorSection title={COPY.when.title} note={state.websites ? COPY.when.websitesNote(state.ruleCategoryCount === 1) : COPY.when.note}>
+      <EditorSection title={COPY.when.title} note={filter ? COPY.when.filterNote : state.websites ? COPY.when.websitesNote(state.ruleCategoryCount === 1) : COPY.when.note}>
         <ui.Segmented
           name={COPY.when.title}
           value={draft.mode}
@@ -153,7 +153,7 @@ export function RuleEditorForm({
         />
         {filter && plan && plan.offer.schedules.length > 0 ? <Text style={note}>{COPY.filter.schedules(service)}</Text> : null}
         {!state.scheduled ? (
-          <Text style={note}>{state.websites ? COPY.when.alwaysWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.alwaysNote}</Text>
+          <Text style={note}>{filter ? COPY.when.filterAlwaysNote : state.websites ? COPY.when.alwaysWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.alwaysNote}</Text>
         ) : (
           <>
             <RuleBar rule={{ kind: draft.kind, mode: "scheduled", windows: state.windows }} />
@@ -232,7 +232,7 @@ export function RuleEditorForm({
             ) : null}
             <View style={styles.addRow}>
               <TextButton label={COPY.when.add} onPress={() => edit(addWindow)} disabled={disabled || !canAddWindow(draft)} testID="rule-add-window" />
-              <Text style={[text(14, 20), { color: ui.color("ink-2") }]}>{state.websites ? COPY.when.addWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.addNote}</Text>
+              {filter ? null : <Text style={[text(14, 20), { color: ui.color("ink-2") }]}>{state.websites ? COPY.when.addWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.addNote}</Text>}
             </View>
           </>
         )}
@@ -262,7 +262,7 @@ export function RuleEditorForm({
       ) : filterRules ? (
         <EditorSection title={COPY.filter.setUp.title} note={COPY.filter.setUp.note(service)}>
           {plan && plan.entries.length > 0 ? (
-            <RuleWritesList writes={filterWrites(plan, draft, new Map(groups.map((group) => [group.id, group.name])))} />
+            <RuleWritesList writes={filterWrites(plan, new Map(groups.map((group) => [group.id, group.name])))} />
           ) : plan && plan.problems.length === 0 ? (
             <Text style={note}>{COPY.filter.setUp.none(service)}</Text>
           ) : plan === null ? (
@@ -473,6 +473,7 @@ function PolicyNames({
   websiteDomains,
   websiteCategories,
   websitesUnknown,
+  counted,
   generated,
   onToggle,
   disabled,
@@ -481,13 +482,15 @@ function PolicyNames({
   websiteDomains: string[];
   websiteCategories: string[];
   websitesUnknown: boolean;
+  /** False for a Filter rule, whose entries the service decides: nothing here counts them. */
+  counted: boolean;
   generated: boolean; onToggle: () => void; disabled: boolean }) {
   const ui = useUI();
   // The websites entries follow the window entries, one each, so they don't count as windows.
   const many = names.length > (websiteDomains.length > 0 ? 2 : 1);
-  const heading =
+  const heading = !counted ? (names.length > 1 ? COPY.policyNames.filter : COPY.policyNames.one) :
     websiteDomains.length > 0 ? (many ? COPY.policyNames.websitesMany : COPY.policyNames.websitesOne) : many ? COPY.policyNames.many : COPY.policyNames.one;
-  const note = [many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote, ...(websiteDomains.length > 0 ? [COPY.policyNames.websitesNote(websiteCategories, websiteDomains)] : []), ...(websitesUnknown ? [COPY.policyNames.websitesUnknown] : [])].join(" ");
+  const note = [...(counted ? [many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote] : []), ...(websiteDomains.length > 0 ? [COPY.policyNames.websitesNote(websiteCategories, websiteDomains)] : []), ...(websitesUnknown ? [COPY.policyNames.websitesUnknown] : [])].join(" ");
   const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 20 };
   // At large text sizes the length goes under the name, which would otherwise wrap a few letters a line.
   const stacked = useLargeText();
