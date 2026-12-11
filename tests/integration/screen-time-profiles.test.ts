@@ -170,6 +170,16 @@ describe("Screen Time profiles", () => {
     expect((await removeProfile(send(admin, "DELETE", `/api/v1/groups/${other.id}/screen-time/profiles/${id}`), atProfile(other.id, id))).status).toBe(404);
   });
 
+  it("creates a profile with its first pick, and a pick too large makes no profile and moves no rule", async () => {
+    const homeworkTime = await rule("Homework time", [child.id]);
+    const first = await created(admin, child.id, { name: "Homework", mode: "block", ruleIds: [homeworkTime.id], ...PICK });
+    expect((await read(admin, child.id)).profiles).toEqual([{ id: first, name: "Homework", mode: "block", counts: PICK.counts, ruleIds: [homeworkTime.id] }]);
+    const refused = await create(admin, child.id, { name: "Bedtime", mode: "block", ruleIds: [homeworkTime.id], selection: "x".repeat(MAX_SELECTION_CHARS + 1), counts: PICK.counts });
+    expect(refused.status).toBe(413);
+    expect((await read(admin, child.id)).profiles).toEqual([{ id: first, name: "Homework", mode: "block", counts: PICK.counts, ruleIds: [homeworkTime.id] }]);
+    expect((await create(admin, child.id, { name: "Bedtime", mode: "block", selection: PICK.selection })).status).toBe(400);
+  });
+
   it("stops at the most profiles one child can have", async () => {
     for (let index = 0; index < MAX_PROFILES_PER_GROUP; index += 1) await created(admin, child.id, { name: `Profile ${index}`, mode: "block" });
     const refused = await create(admin, child.id, { name: "One more", mode: "block" });

@@ -1453,6 +1453,8 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 30 }
                 mode: { $ref: "#/components/schemas/ScreenTimeProfileMode" }
                 ruleIds: { type: array, maxItems: 100, items: { type: string } }
+                selection: { type: string, minLength: 1, description: "Apple's encoded pick, base64, sent with `counts`." }
+                counts: { $ref: "#/components/schemas/ScreenTimeCounts" }
       responses:
         "201": { description: Created, content: { application/json: { schema: { type: object, additionalProperties: false, required: [id], properties: { id: { type: string } } } } } }
         "400": { $ref: "#/components/responses/Error" }
@@ -1460,6 +1462,7 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
   /api/v1/groups/{id}/screen-time/profiles/{profileId}:
     parameters:
       - name: id
