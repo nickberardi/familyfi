@@ -151,10 +151,8 @@ describe(`the oldest client the server serves (x-min-app ${MIN_APP_API_VERSION})
     await ensureUpstreamCategories();
     await ensureDevDummyData();
     // A filter rule: an app on the floor must open the household with one in it.
-    process.env.FAMILYFI_FLAGS = "filter-rules";
     const group = await prisma().group.findFirstOrThrow({ orderBy: { createdAt: "asc" } });
     await createRule({ name: "Safe searching", kind: "filter", groupIds: [group.id], mode: "always", filterValues: { SAFE_SEARCH: true, FAMILY: true } });
-    delete process.env.FAMILYFI_FLAGS;
     expect(await runReconcileOnce()).toBe(true);
   });
 

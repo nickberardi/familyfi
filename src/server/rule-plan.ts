@@ -1,51 +1,82 @@
 import { z } from "zod";
-import { RuleKind } from "@prisma/client";
+import { AssignmentState, RuleKind } from "@prisma/client";
 import { MAX_RULE_NAME, MAX_RULE_WINDOWS, type RulePlan } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
 import { prisma } from "./db";
 import { deviceScope } from "./devices";
-import { flagEnabled } from "./env";
 import { familyfiMac } from "./familyfi-computer";
 import { loadHousehold } from "./household";
-import { ApiError } from "./http";
 import { ruleFilterRows } from "./plugin-values";
-import { FILTER_OFFER, FILTER_PLUGIN, filterPlugin } from "./plugins/filter/active";
+import { FILTER_OFFER, FILTER_PLUGIN, filterItem, filterPlugin, type FilterSite } from "./plugins/filter/active";
+import type { FilterItem } from "./plugins/filter/plugin";
 import { effectiveValues, pluginRules, ruleProblems, type StoredFilterRule } from "./plugins/filter/plugin-rules";
 import { FilterValuesBody, normalizeFilterValues, WindowBody } from "./rules";
 import { syncClient } from "./reconciliation";
+import { listSiteNetworks } from "./unifi-settings";
 import { connectionIdentity } from "./unifi/connection";
+import { dpiCatalog } from "./unifi/dpi-catalog";
+import { selectExternalZone } from "./unifi/mapping";
 import { networkInScope } from "./unifi/scope";
+import { categoryWebsites } from "./upstream/blocked-websites";
+
+/** How many of the plugin's apps and other items one search answers with. */
+const SEARCH_MATCHES = 30;
 
 export const RulePlanBody = z.object({
   id: z.string().min(1).optional(),
   name: z.string().max(MAX_RULE_NAME),
   useGeneratedName: z.boolean().optional(),
   groupIds: z.array(z.string().min(1)),
+  scope: z.enum(["group", "network"]).optional(),
+  networkIds: z.array(z.string().min(1)).optional(),
   mode: z.enum(["always", "scheduled"]),
   windows: z.array(WindowBody).max(MAX_RULE_WINDOWS).optional(),
   filterValues: FilterValuesBody,
+  search: z.string().max(64).optional(),
 }).strict();
 
-/** What saving a filter rule will set up: the offer with the draft's selections, its problems, and its changes. */
+const isOn = (value: unknown) => value === true || (Array.isArray(value) && value.length > 0);
+/** An item found by search, not always shown: a pick among the apps and the other categories. */
+const searched = (item: FilterItem) => item.type === "pick" && (item.section === "apps" || item.section === "more");
+
+/**
+ * What saving a filter rule will set up: the offer with the draft's selections, its problems, and
+ * its changes. The offer holds the plugin's fixed items, every item the draft has on, and the first
+ * items the search finds among the rest.
+ */
 export async function planRule(body: z.infer<typeof RulePlanBody>): Promise<RulePlan> {
-  if (!flagEnabled("filter-rules")) throw new ApiError(404, "not_found", "Not found.");
   const values = effectiveValues(normalizeFilterValues(body.filterValues));
+  const household = await loadHousehold();
+  const configured = household.connectionStatus !== "unconfigured" && Boolean(household.unifiSiteId);
+  const client = configured ? syncClient(household) : null;
+  const identity = connectionIdentity(household);
+  const catalog = async () => ({
+    categories: await dpiCatalog(identity, "categories", client!),
+    applications: await dpiCatalog(identity, "applications", client!),
+  });
+  const full = client ? (await filterPlugin({ client, connectionIdentity: identity, siteId: household.unifiSiteId!, catalog }).offer()).items : FILTER_OFFER.items;
+  const search = body.search?.trim().toLowerCase() ?? "";
+  const shown = full.filter((item) => !searched(item) || isOn(values[item.id]));
+  const listed = new Set(shown.map((item) => item.id));
+  // An item the draft has on that the gateway's list didn't give still shows, by its id.
+  for (const id of Object.keys(values)) {
+    const item = listed.has(id) || !isOn(values[id]) ? null : filterItem(id);
+    if (item) shown.push(item);
+  }
+  if (search) shown.push(...full.filter((item) => searched(item) && !isOn(values[item.id]) && item.name.toLowerCase().includes(search)).slice(0, SEARCH_MATCHES));
   const offer = {
     name: FILTER_OFFER.name,
-    items: FILTER_OFFER.items.map(({ pluginValue: _row, ...item }) => ({ ...item, value: values[item.id] ?? item.defaultValue })),
+    items: shown.map(({ pluginValue: _row, ...item }) => ({ ...item, value: values[item.id] ?? item.defaultValue })),
     schedules: [...FILTER_OFFER.schedules],
   };
-  const problems = ruleProblems(values);
+  const scope = body.scope ?? "group";
+  const networkIds = scope === "network" ? (body.networkIds ?? []) : [];
+  const problems = ruleProblems(values, scope === "network" ? networkIds : null);
   const windows = body.windows ?? [];
-  const household = await loadHousehold();
-  if (
-    problems.length > 0 ||
-    household.connectionStatus === "unconfigured" ||
-    !household.unifiSiteId ||
-    (body.mode === "scheduled" && windows.length === 0)
-  ) {
+  if (problems.length > 0 || !client || (body.mode === "scheduled" && windows.length === 0)) {
     return { offer, problems, entries: [] };
   }
+  const siteId = household.unifiSiteId!;
 
   const now = new Date();
   const stored = await prisma().rule.findMany({ where: { kind: RuleKind.filter }, include: { groups: true, windows: true } });
@@ -70,9 +101,9 @@ export async function planRule(body: z.infer<typeof RulePlanBody>): Promise<Rule
     useGeneratedName: body.useGeneratedName ?? false,
     enabled: saved?.enabled ?? true,
     paused: saved?.paused ?? false,
-    scope: "group",
-    groupIds: body.groupIds,
-    networkIds: [],
+    scope,
+    groupIds: scope === "group" ? body.groupIds : [],
+    networkIds,
     liftedGroupIds: saved?.liftedGroupIds ?? [],
     mode: body.mode,
     windows: windows.map((window, position) => ({ id: window.id ?? `draft-${position}`, name: window.name ?? "", position, days: window.days, start: window.start, end: window.end })),
@@ -80,18 +111,30 @@ export async function planRule(body: z.infer<typeof RulePlanBody>): Promise<Rule
     values,
   };
   const others = mapped.filter((rule) => rule.id !== body.id);
-  const scope = deviceScope(household);
+  const managed = deviceScope(household);
   const devices = await prisma().device.findMany();
-  const changes = await filterPlugin({
-    // The household's client, as sync uses it (`clientForHousehold` outside tests).
-    client: syncClient(household),
-    connectionIdentity: connectionIdentity(household),
-    siteId: household.unifiSiteId,
-  }).plan(
+  const computer = await familyfiMac();
+  // The site as sync describes it to the plugin, from one read of the zones.
+  const zones = await client.listZones(siteId);
+  const external = selectExternalZone(zones);
+  const site: FilterSite | undefined = external && {
+    destinationZoneId: external.id,
+    zoneNames: Object.fromEntries(zones.map((zone) => [zone.id, zone.name])),
+    devices: devices.flatMap((device) =>
+      device.assignment === AssignmentState.assigned && device.groupId && device.mac && device.mac !== computer
+        ? [{ mac: device.mac, groupId: device.groupId, zoneId: device.zoneId, inScope: networkInScope(managed, device.networkId) }]
+        : [],
+    ),
+    networks: (await listSiteNetworks(household)).map((network) => ({ id: network.id, name: network.name, zoneId: network.zoneId })),
+    networkScope: managed,
+    categoryWebsites: await categoryWebsites(),
+    familyfiMac: computer,
+  };
+  const changes = await filterPlugin({ client, connectionIdentity: identity, siteId, site }).plan(
     pluginRules({
       rules: [...others, draft],
-      devices: devices.map((device) => ({ ...device, inScope: networkInScope(scope, device.networkId) })),
-      familyfiMac: await familyfiMac(),
+      devices: devices.map((device) => ({ ...device, inScope: networkInScope(managed, device.networkId) })),
+      familyfiMac: computer,
     }),
   );
   return {

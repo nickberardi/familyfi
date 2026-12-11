@@ -1692,9 +1692,9 @@
         "contracts"
       ]
     },
-    "tests/unit/flags.test.ts": {
+    "tests/unit/rule-picks.test.ts": {
       "categories": [
-        "runtime"
+        "rules"
       ]
     },
     "tests/unit/plugin-store-memory.test.ts": {
@@ -1716,6 +1716,13 @@
       "categories": [
         "rules",
         "sync"
+      ]
+    },
+    "tests/integration/plugin-upgrade.test.ts": {
+      "categories": [
+        "sync",
+        "rules",
+        "unifi"
       ]
     },
     "tests/integration/filter-rules-sync.test.ts": {

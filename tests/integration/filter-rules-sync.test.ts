@@ -40,7 +40,6 @@ const writes = () => client.calls.filter((call) => call.method !== "GET" && call
 
 describe("filter rules sync", () => {
   beforeEach(async () => {
-    process.env.FAMILYFI_FLAGS = "filter-rules";
     await resetDatabase();
     await configureConnectedHousehold();
     client = fixtureUnifiClient();
@@ -49,7 +48,6 @@ describe("filter rules sync", () => {
   });
 
   afterEach(() => {
-    delete process.env.FAMILYFI_FLAGS;
     setReconcileClientForTests(undefined);
   });
 
@@ -156,18 +154,6 @@ describe("filter rules sync", () => {
     await runReconcileOnce();
     const { issues } = await storedCoverage({ now: new Date(), deviceInScope: () => true });
     expect(issues.filter((issue) => issue.groupId === one.id)).toEqual([]);
-  });
-
-  it("with the flag off, sync deletes the plugin's policies and leaves the rule and its selections", async () => {
-    const one = await child("One", FIRST);
-    const rule = await filterRule([one.id]);
-    await runReconcileOnce();
-    expect(ours()).toHaveLength(1);
-    delete process.env.FAMILYFI_FLAGS;
-    await runReconcileOnce();
-    expect(ours()).toHaveLength(0);
-    expect(await prisma().rule.findUnique({ where: { id: rule.id } })).not.toBeNull();
-    expect((await ruleFilterValues(FILTER_PLUGIN, [rule.id])).get(rule.id)).toEqual({ SAFE_SEARCH: true, FAMILY: true });
   });
 
   it("a content filtering policy an administrator made is never touched", async () => {

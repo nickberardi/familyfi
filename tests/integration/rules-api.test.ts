@@ -379,7 +379,7 @@ describe("household rules", () => {
     const { rule } = (await internet.json()) as { rule: PublicRule };
     await deleteRule(rule.id);
     await runReconcileOnce();
-    expect(await prisma().rule.count({ where: { kind: "category" } })).toBe(1);
+    expect((await listRulesFn()).filter((listed) => listed.kind === "category")).toHaveLength(1);
     expect(client.state.policies.filter((policy) => policyMacs(policy).includes(MAC)).map((policy) => policy.name)).toEqual([
       "FamilyFi TV video evenings – After school",
       "FamilyFi TV video evenings – Late",

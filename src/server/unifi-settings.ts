@@ -1,3 +1,4 @@
+import { filterPolicyClaims, forgetFilterObjects } from "./plugins/filter/active";
 import { z } from "zod";
 import { encryptSecret } from "./crypto";
 import { prisma } from "./db";
@@ -127,6 +128,8 @@ async function removePreviousTargetPolicies(household: Household, identity: stri
     prisma().policyOperation.findMany({ where: applied, select: { unifiPolicyId: true } }),
   ]);
   const owned = new Set([...appPolicies, ...rulePolicies, ...creations].flatMap((row) => row.unifiPolicyId ?? []));
+  // The filter plugin's firewall policies there go too.
+  for (const id of (await filterPolicyClaims(identity, siteId)).ids) owned.add(id);
   for (const policyId of owned) {
     stillHeld();
     try {
@@ -152,6 +155,7 @@ async function forgetPreviousTarget(identity: string, siteId: string) {
     prisma().policyOperation.updateMany({ where: { ...creations, status: "applied" }, data: { status: "removed" } }),
     prisma().policyOperation.updateMany({ where: { ...creations, status: "pending" }, data: { status: "failed", payload: Prisma.DbNull } }),
   ]);
+  await forgetFilterObjects(identity);
 }
 
 export async function saveUnifiConnection(input: {

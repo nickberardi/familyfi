@@ -46,7 +46,7 @@ type Search = Promise<{
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-export function RuleEditorPage({ params, searchParams, filterRules }: { params?: Params; searchParams: Search; filterRules: boolean }) {
+export function RuleEditorPage({ params, searchParams }: { params?: Params; searchParams: Search }) {
   const id = params ? use(params).id : null;
   const search = use(searchParams);
   const { rules, loading } = useAppData();
@@ -57,7 +57,6 @@ export function RuleEditorPage({ params, searchParams, filterRules }: { params?:
   }
   if (rule?.builtIn === "dns") return <LockDnsPage key={rule.id} rule={rule} returnGroup={one(search.group) ?? null} />;
   if (rule?.builtIn === "countries") return <CountriesEditor key={rule.id} saved={rule} returnGroup={one(search.group) ?? null} />;
-  if (rule?.kind === "filter" && !filterRules) return <p className="p-6 text-[14px] text-[var(--ff-muted)]">{COPY.filter.off}</p>;
   if (rule?.builtIn) {
     return (
       <p className="p-6 text-[14px] text-[var(--ff-muted)]">
@@ -74,12 +73,11 @@ export function RuleEditorPage({ params, searchParams, filterRules }: { params?:
       saved={rule ?? null}
       initial={rule ? fromRule(rule) : blankDraft(ruleEditorParams(search))}
       returnGroup={one(search.group) ?? null}
-      filterRules={filterRules}
     />
   );
 }
 
-function RuleEditor({ saved, initial, returnGroup, filterRules }: { saved: Rule | null; initial: Draft; returnGroup: string | null; filterRules: boolean }) {
+function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initial: Draft; returnGroup: string | null }) {
   const router = useRouter();
   const { groups, devices, unifi, store, busy } = useAppData();
   const checkup = useCheckup(request);
@@ -140,7 +138,7 @@ function RuleEditor({ saved, initial, returnGroup, filterRules }: { saved: Rule 
           outsideDns={outsideDnsNote(draft, devices, checkup)}
           edit={editor.edit}
           onError={editor.setError}
-          filterRules={filterRules}
+          filterRules
         />
       </form>
 

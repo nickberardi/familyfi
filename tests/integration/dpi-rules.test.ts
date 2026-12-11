@@ -16,6 +16,8 @@ import {
   createFamilyGroup,
   resetDatabase,
   seedDevice,
+  seedContentRule,
+  policyRecords,
 } from "../helpers/db";
 import { fixtureUnifiClient, policyMacs } from "../helpers/unifi-world";
 import { CURATED_CATEGORY_CANDIDATES } from "@/server/unifi/curated-categories";
@@ -215,16 +217,14 @@ describe("Phase 2 DPI rules", () => {
     const group = await createFamilyGroup();
     await seedDevice({ mac: "02:00:00:00:00:01", groupId: group.id, zoneId: INTERNAL_ZONE });
 
-    const rule = await prisma().rule.create({
-      data: {
+    const rule = await seedContentRule({
         name: "Video",
-        kind: RuleKind.category,
+        kind: "category",
         groups: { create: [{ groupId: group.id }] },
         targetIds: [4],
         enabled: true,
         mode: RuleMode.always,
-      },
-    });
+      });
 
     expect(await runReconcileOnce()).toBe(true);
     const createCall = client.calls.find(
@@ -250,7 +250,7 @@ describe("Phase 2 DPI rules", () => {
     expect(createBody.schedule).toBeUndefined();
     expect(createBody.enabled).toBe(true);
 
-    const ownership = await prisma().rulePolicy.findFirst({ where: { ruleId: rule.id } });
+    const [ownership] = await policyRecords(rule.id);
     expect(ownership?.unifiPolicyId).toBeTruthy();
     const dpiPolicyId = ownership!.unifiPolicyId!;
 
@@ -264,20 +264,20 @@ describe("Phase 2 DPI rules", () => {
     expect((updateCall!.body as { enabled: boolean }).enabled).toBe(false);
 
     // The group's internet rule has its own policies; capture ids before category delete.
-    const internetBefore = await prisma().rulePolicy.findMany({ where: { ruleId: { not: rule.id } } });
+    const internetBefore = (await policyRecords()).filter((row) => row.ruleId !== rule.id);
     const internetUnifiIds = new Set(
       internetBefore.map((row) => row.unifiPolicyId).filter((id): id is string => Boolean(id)),
     );
     expect(internetUnifiIds.size).toBeGreaterThan(0);
     expect(client.state.policies.some((p) => p.id === ADMIN_POLICY_ID)).toBe(true);
 
-    await prisma().rulePolicy.deleteMany({ where: { ruleId: rule.id } });
+    await prisma().pluginValue.deleteMany({ where: { plugin: "unifi", key: { startsWith: `policy:rule:${rule.id}:` } } });
     // Re-create ownership then delete via reconcile path: remove Rule, keep policy row? API deletes UniFi then rows.
     // Simulate API delete: delete UniFi by recorded id, then DB rows.
     await client.deletePolicy("11111111-1111-4111-8111-111111111111", dpiPolicyId);
     await prisma().rule.delete({ where: { id: rule.id } });
     // Recreate empty — ensure internet untouched
-    const internetAfter = await prisma().rulePolicy.findMany();
+    const internetAfter = await policyRecords();
     expect(internetAfter.map((r) => r.unifiPolicyId).sort()).toEqual([...internetUnifiIds].sort());
     expect(client.state.policies.some((p) => p.id === ADMIN_POLICY_ID)).toBe(true);
     expect(client.state.policies.some((p) => p.id === dpiPolicyId)).toBe(false);

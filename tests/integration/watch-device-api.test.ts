@@ -25,7 +25,7 @@ import { POST as pauseRule } from "@/app/api/v1/rules/[id]/pause/route";
 import { POST as resumeRule } from "@/app/api/v1/rules/[id]/resume/route";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { authFromLogin, request } from "../helpers/http";
-import { resetDatabase } from "../helpers/db";
+import { resetDatabase, seedContentRule } from "../helpers/db";
 import { pairingAdmin } from "../helpers/pairing";
 
 const watchId = "f626e8d1-57bc-4c88-9068-7c9ce6d4d0d1";
@@ -218,9 +218,7 @@ describe("independent Watch device", () => {
     const phone = await pairedPhone();
     const auth = bearer((await enrolledWatch(phone.auth)).token);
     const group = await prisma().group.create({ data: { kind: GroupKind.family, name: "Child", familyRole: FamilyRole.child } });
-    const created = await prisma().rule.create({
-      data: { name: "TV Video", kind: "category", targetIds: [4], groups: { create: { groupId: group.id } } },
-    });
+    const created = await seedContentRule({ name: "TV Video", kind: "category", targetIds: [4], groups: { create: { groupId: group.id } } });
     const ctx = { params: Promise.resolve({ id: created.id }) };
     const json = { "content-type": "application/json" };
     const path = (action: string) => `/api/v1/rules/${created.id}/${action}`;
