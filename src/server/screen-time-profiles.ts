@@ -9,6 +9,7 @@ import {
   type ScreenTimeCounts,
 } from "@/lib/screen-time-profiles";
 import { prisma } from "./db";
+import { builtInRule } from "./rules";
 import { ApiError } from "./http";
 
 /*
@@ -61,7 +62,9 @@ async function requireProfile(groupId: string, profileId: string): Promise<Apple
 /** Every rule a profile follows must cover the child's group. */
 async function requireRulesCover(groupId: string, ruleIds: string[]): Promise<string[]> {
   const unique = [...new Set(ruleIds)];
-  const covering = await prisma().ruleGroup.count({ where: { groupId, ruleId: { in: unique } } });
+  // The household's own rules only: a built-in rule (Lock DNS, Block countries, a group's own pause) is not one a profile follows.
+  const own = unique.filter((id) => builtInRule({ id }) === null);
+  const covering = own.length === unique.length ? await prisma().ruleGroup.count({ where: { groupId, ruleId: { in: own }, rule: { systemGroupId: null } } }) : -1;
   if (covering !== unique.length) throw new ApiError(400, "rule_not_on_group", "A profile can only follow rules that cover this family member.");
   return unique;
 }

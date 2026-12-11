@@ -9,6 +9,7 @@ import { DELETE as removeProfile, PATCH as patchProfile } from "@/app/api/v1/gro
 import { POST as addProfile } from "@/app/api/v1/groups/[id]/screen-time/profiles/route";
 import { GET as screenTime } from "@/app/api/v1/groups/[id]/screen-time/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
+import { LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { MAX_PROFILES_PER_GROUP, MAX_SELECTION_CHARS, type ScreenTime } from "@/lib/screen-time-profiles";
 import { prisma } from "@/server/db";
 import { exportHousehold, importHousehold } from "@/server/household-export";
@@ -138,6 +139,9 @@ describe("Screen Time profiles", () => {
     expect(await errorCode(refused)).toBe("rule_not_on_group");
     const id = await created(admin, child.id, { name: "Homework", mode: "block" });
     expect(await errorCode(await patch(admin, child.id, id, { ruleIds: ["no-such-rule"] }))).toBe("rule_not_on_group");
+    // A built-in rule is not one a profile follows, even when it names the child.
+    await prisma().rule.upsert({ where: { id: LOCK_DNS_RULE_ID }, update: { groups: { create: [{ groupId: child.id }] } }, create: { id: LOCK_DNS_RULE_ID, name: "Lock DNS", kind: RuleKind.category, mode: RuleMode.always, groups: { create: [{ groupId: child.id }] } } });
+    expect(await errorCode(await patch(admin, child.id, id, { ruleIds: [LOCK_DNS_RULE_ID] }))).toBe("rule_not_on_group");
   });
 
   it("drops a rule from its profile when the rule goes or stops covering the child", async () => {

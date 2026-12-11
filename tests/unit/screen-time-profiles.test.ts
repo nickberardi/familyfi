@@ -91,12 +91,25 @@ describe("Screen Time profiles", () => {
     ]);
   });
 
+  it("takes a new profile back when its first pick can't be saved, so Create can be pressed again", async () => {
+    const calls: string[] = [];
+    const request = (async (path: string, init?: { method?: string }) => {
+      calls.push(`${init?.method} ${path}`);
+      if (init?.method === "PATCH") throw new Error("too large");
+      return { id: "new" };
+    }) as never;
+    const pick = { selection: "abc", counts: { apps: 2, categories: 0, websites: 0 } };
+    await expect(saveProfile(request, "kid", { ...blankProfileDraft(), name: "Bedtime", pick }, null)).rejects.toThrow("too large");
+    expect(calls.at(-1)).toBe("DELETE /api/v1/groups/kid/screen-time/profiles/new");
+  });
+
   it("asks before deleting with what stops first, then what stays", () => {
     expect(deleteProfileConfirm({ name: "Homework", ruleIds: ["r1"] }, "Sam", rules)).toMatchObject({
       title: "Delete “Homework”?",
-      message: "Sam's device stops turning these apps off during Homework time. The rule stays and still blocks at home.",
+      message: "Sam’s device stops turning these apps off during Homework time. The rule stays and still blocks at home.",
       confirmLabel: "Delete profile",
     });
-    expect(deleteProfileConfirm(homework, "Sam", rules).message).toBe("Sam's device stops turning these apps off. Its rules stay and still block at home.");
+    expect(deleteProfileConfirm(homework, "Sam", rules).message).toBe("Sam’s device stops turning these apps off. Its rules stay and still block at home.");
+    expect(deleteProfileConfirm({ name: "Homework", ruleIds: [] }, "Sam", rules).message).toBe("Sam’s device stops turning these apps off.");
   });
 });

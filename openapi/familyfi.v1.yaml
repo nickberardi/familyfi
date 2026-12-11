@@ -1452,7 +1452,7 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 30 }
                 mode: { $ref: "#/components/schemas/ScreenTimeProfileMode" }
-                ruleIds: { type: array, items: { type: string } }
+                ruleIds: { type: array, maxItems: 100, items: { type: string } }
       responses:
         "201": { description: Created, content: { application/json: { schema: { type: object, additionalProperties: false, required: [id], properties: { id: { type: string } } } } } }
         "400": { $ref: "#/components/responses/Error" }
@@ -1488,7 +1488,7 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 30 }
                 mode: { $ref: "#/components/schemas/ScreenTimeProfileMode" }
-                ruleIds: { type: array, items: { type: string } }
+                ruleIds: { type: array, maxItems: 100, items: { type: string } }
                 selection: { type: string, minLength: 1, description: "Apple's encoded pick, base64." }
                 counts: { $ref: "#/components/schemas/ScreenTimeCounts" }
       responses:
