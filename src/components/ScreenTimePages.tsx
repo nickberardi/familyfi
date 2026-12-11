@@ -91,12 +91,14 @@ function ProfileEditor({ group, saved, others, back }: { group: Group; saved: Sc
   }
 
   function save() {
+    // One save at a time: a second press while the first is on its way would make a second profile.
+    if (saving) return;
     if (!draft.name.trim()) return setError(COPY.nameNeeded);
     void run(() => saveProfile(request, group.id, draft, saved));
   }
 
   async function remove() {
-    if (!saved || !(await askConfirm(deleteProfileConfirm(saved, group.name, rules)))) return;
+    if (saving || !saved || !(await askConfirm(deleteProfileConfirm(saved, group.name, rules)))) return;
     void run(() => deleteProfile(request, group.id, saved.id));
   }
 

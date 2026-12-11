@@ -133,7 +133,7 @@ export function draftCounts(draft: ProfileDraft, saved: ScreenTimeProfile | null
   return draft.pick?.counts ?? saved?.counts ?? { apps: 0, categories: 0, websites: 0 };
 }
 
-/** Saves a profile's page: a new profile is created, then given its pick; a saved one takes what changed. */
+/** Saves a profile's page: a new profile is created with its pick; a saved one takes what changed. */
 export async function saveProfile(request: ApiRequest, groupId: string, draft: ProfileDraft, saved: ScreenTimeProfile | null): Promise<void> {
   const base = `/api/v1/groups/${encodeURIComponent(groupId)}/screen-time/profiles`;
   if (saved) {
@@ -141,15 +141,8 @@ export async function saveProfile(request: ApiRequest, groupId: string, draft: P
     if (body) await request(`${base}/${encodeURIComponent(saved.id)}`, { method: "PATCH", body });
     return;
   }
-  const { id } = await request<{ id: string }>(base, { method: "POST", body: { name: draft.name.trim(), mode: draft.mode, ruleIds: draft.ruleIds } });
-  if (!draft.pick) return;
-  try {
-    await request(`${base}/${encodeURIComponent(id)}`, { method: "PATCH", body: draft.pick });
-  } catch (error) {
-    // The page is still "New profile", so a second Create must not make a second one.
-    await request(`${base}/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
-    throw error;
-  }
+  // The first pick goes with the profile, so a pick the server refuses leaves no profile and moves no rule.
+  await request(base, { method: "POST", body: { name: draft.name.trim(), mode: draft.mode, ruleIds: draft.ruleIds, ...draft.pick } });
 }
 
 export function deleteProfile(request: ApiRequest, groupId: string, profileId: string): Promise<unknown> {

@@ -26,7 +26,11 @@ const Name = z.string().trim().min(1).max(MAX_PROFILE_NAME);
 const Mode = z.enum(["block", "allowOnly"]);
 const RuleIds = z.array(z.string().min(1)).max(100);
 
-export const CreateProfileBody = z.object({ name: Name, mode: Mode, ruleIds: RuleIds.optional() }).strict();
+/** A new profile may bring its first pick, so its apps and its rules are saved together or not at all. */
+export const CreateProfileBody = z
+  .object({ name: Name, mode: Mode, ruleIds: RuleIds.optional(), selection: Selection.optional(), counts: Counts.optional() })
+  .strict()
+  .refine((body) => (body.selection === undefined) === (body.counts === undefined));
 
 /** A pick is its value and its counts together, never one without the other. */
 export const UpdateProfileBody = z
@@ -95,8 +99,9 @@ export async function createProfile(groupId: string, input: z.infer<typeof Creat
     throw new ApiError(409, "profile_limit", `A family member can have ${MAX_PROFILES_PER_GROUP} profiles. Delete one to add another.`);
   }
   const ruleIds = await requireRulesCover(groupId, input.ruleIds ?? []);
+  const pick = input.selection !== undefined && input.counts ? pickColumns({ selection: input.selection, counts: input.counts }) : undefined;
   return prisma().$transaction(async (tx) => {
-    const profile = await tx.appleScreenTimeProfile.create({ data: { groupId, name: input.name, mode: input.mode }, select: { id: true } });
+    const profile = await tx.appleScreenTimeProfile.create({ data: { groupId, name: input.name, mode: input.mode, ...pick }, select: { id: true } });
     // A rule follows one profile for a child: taking it here takes it from the child's other profile.
     await tx.appleScreenTimeProfileRule.deleteMany({ where: { groupId, ruleId: { in: ruleIds } } });
     await tx.appleScreenTimeProfileRule.createMany({ data: ruleIds.map((ruleId) => ({ groupId, ruleId, profileId: profile.id })) });

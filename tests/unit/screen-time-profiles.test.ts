@@ -77,7 +77,7 @@ describe("Screen Time profiles", () => {
     expect(profileChanges({ ...draft, mode: "allowOnly", pick }, homework)).toEqual({ mode: "allowOnly", ...pick });
   });
 
-  it("creates a new profile, then gives it its pick", async () => {
+  it("creates a new profile with its pick in one write, so a refused pick leaves nothing behind", async () => {
     const calls: { path: string; method?: string; body?: unknown }[] = [];
     const request = (async (path: string, init?: { method?: string; body?: unknown }) => {
       calls.push({ path, ...init });
@@ -85,22 +85,7 @@ describe("Screen Time profiles", () => {
     }) as never;
     const pick = { selection: "abc", counts: { apps: 2, categories: 0, websites: 0 } };
     await saveProfile(request, "kid", { ...blankProfileDraft(), name: "Bedtime", ruleIds: ["r1"], pick }, null);
-    expect(calls).toEqual([
-      { path: "/api/v1/groups/kid/screen-time/profiles", method: "POST", body: { name: "Bedtime", mode: "block", ruleIds: ["r1"] } },
-      { path: "/api/v1/groups/kid/screen-time/profiles/new", method: "PATCH", body: pick },
-    ]);
-  });
-
-  it("takes a new profile back when its first pick can't be saved, so Create can be pressed again", async () => {
-    const calls: string[] = [];
-    const request = (async (path: string, init?: { method?: string }) => {
-      calls.push(`${init?.method} ${path}`);
-      if (init?.method === "PATCH") throw new Error("too large");
-      return { id: "new" };
-    }) as never;
-    const pick = { selection: "abc", counts: { apps: 2, categories: 0, websites: 0 } };
-    await expect(saveProfile(request, "kid", { ...blankProfileDraft(), name: "Bedtime", pick }, null)).rejects.toThrow("too large");
-    expect(calls.at(-1)).toBe("DELETE /api/v1/groups/kid/screen-time/profiles/new");
+    expect(calls).toEqual([{ path: "/api/v1/groups/kid/screen-time/profiles", method: "POST", body: { name: "Bedtime", mode: "block", ruleIds: ["r1"], ...pick } }]);
   });
 
   it("asks before deleting with what stops first, then what stays", () => {
