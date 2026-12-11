@@ -5,12 +5,15 @@
  */
 
 import { createHash } from "node:crypto";
+import { BLOCKED_WEBSITES, dpiCategoryItem, dpiAppItem, dpiItemId } from "@/lib/filter-items";
 import type { UnifiClient } from "../../unifi/client";
+import { CURATED_CATEGORY_CANDIDATES } from "../../unifi/curated-categories";
 import { UnifiHttpError } from "../../unifi/errors";
-import type { ContentFilterPolicy, ContentFilterWrite } from "../../unifi/types";
+import type { ContentFilterPolicy, ContentFilterWrite, DpiCatalogItem } from "../../unifi/types";
 import {
   checkAgainstOffer,
   collapseSchedule,
+  type FilterItem,
   type FilterPlugin,
   type FilterPluginOffer,
   type PluginStore,
@@ -19,6 +22,7 @@ import {
   type RulePolicyChange,
   type RulePolicyProblem,
 } from "./plugin";
+import { hasFirewallPicks, keepFirewallPolicies, type UnifiFirewallClient, type UnifiSite } from "./unifi-firewall";
 
 export const UNIFI_PLUGIN = "unifi";
 
@@ -27,11 +31,36 @@ export const UNIFI_FILTER_OFFER: FilterPluginOffer = {
   items: [
     { id: "FAMILY", name: "Basic filtering", description: "Adult and other unsafe websites.", section: "parental", type: "switch", defaultValue: false, value: false, pluginValue: null },
     { id: "SAFE_SEARCH", name: "Safe Search", description: "Hides explicit results on Google, Bing and YouTube.", section: "parental", type: "switch", defaultValue: false, value: false, pluginValue: null },
+    ...CURATED_CATEGORY_CANDIDATES.map(
+      (slot): FilterItem => ({ id: dpiCategoryItem(slot.categoryId), name: slot.label, section: "parental", type: "pick", defaultValue: false, value: false, pluginValue: null }),
+    ),
+    { id: BLOCKED_WEBSITES, name: "Websites", description: "Websites this rule always blocks.", section: "more", type: "enter", defaultValue: [], value: [], pluginValue: null },
   ],
-  targets: { devices: false, groups: true, networks: false, household: false },
+  targets: { devices: false, groups: true, networks: true, household: false },
   // Only weekly is offered until the other modes have been tried on a console.
   schedules: ["weekly"],
 };
+
+/** One of the offer's items, or the item a gateway category or app id stands for. Null for any other id. */
+export function unifiItem(id: string, name?: string): FilterItem | null {
+  const fixed = UNIFI_FILTER_OFFER.items.find((item) => item.id === id);
+  if (fixed) return fixed;
+  const dpi = dpiItemId(id);
+  if (!dpi) return null;
+  const category = dpi.kind === "category";
+  return { id, name: name ?? `${category ? "Category" : "App"} ${dpi.id}`, section: category ? "more" : "apps", type: "pick", defaultValue: false, value: false, pluginValue: null };
+}
+
+/** The offer a rule is checked against: the fixed items, and an item for each gateway id the rule names. */
+function offerFor(rule: Rule): FilterPluginOffer {
+  const more = Object.keys(rule.values).flatMap((id) => (UNIFI_FILTER_OFFER.items.some((item) => item.id === id) ? [] : (unifiItem(id) ?? [])));
+  return { ...UNIFI_FILTER_OFFER, items: [...UNIFI_FILTER_OFFER.items, ...more] };
+}
+
+/** The problems the offer and UniFi have with a rule. */
+export function unifiProblems(rule: Rule): RulePolicyProblem[] {
+  return [...checkAgainstOffer(offerFor(rule), rule), ...unifiFilterCheck(rule)];
+}
 
 /** What the plugin keeps about one policy it made, under the key "object:" + rule.key + ":" + index. */
 export type UnifiFilterObject = {
@@ -44,6 +73,7 @@ export type UnifiFilterObject = {
   before?: string[];
 };
 
+const FAMILY = "FAMILY";
 const SAFE_SEARCH = "SAFE_SEARCH";
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
@@ -51,18 +81,32 @@ function isOn(rule: Rule, id: string): boolean {
   return rule.values[id]?.value === true;
 }
 
-/** The rule's categories: every item that is on, other than Safe Search. */
+/** The rule's content filtering categories: basic filtering, when it is on. */
 function categories(rule: Rule): string[] {
-  return Object.keys(rule.values).filter((id) => id !== SAFE_SEARCH && isOn(rule, id));
+  return isOn(rule, FAMILY) ? [FAMILY] : [];
+}
+
+/** Whether the rule asks for a content filtering policy. */
+function hasContent(rule: Rule): boolean {
+  return isOn(rule, FAMILY) || isOn(rule, SAFE_SEARCH);
 }
 
 /** UniFi's own objections to a rule. */
 export function unifiFilterCheck(rule: Rule): RulePolicyProblem[] {
-  if (categories(rule).length > 0) return [];
-  if (isOn(rule, SAFE_SEARCH)) {
-    return [{ field: SAFE_SEARCH, message: "UniFi Network needs basic filtering on to use Safe Search.", needs: ["FAMILY"] }];
+  const firewall = hasFirewallPicks(rule);
+  if (isOn(rule, SAFE_SEARCH) && !isOn(rule, FAMILY)) {
+    return [{ field: SAFE_SEARCH, message: "UniFi Network needs basic filtering on to use Safe Search.", needs: [FAMILY] }];
   }
-  return [{ field: "FAMILY", message: "UniFi Network needs at least one pick in a filter.", needs: ["FAMILY"] }];
+  if (!hasContent(rule) && !firewall) {
+    return [{ field: FAMILY, message: "UniFi Network needs at least one pick in a filter.", needs: [FAMILY] }];
+  }
+  if (hasContent(rule) && rule.impact.mode === "networks") {
+    return [{ field: "impact", message: "UniFi Network can’t use Basic filtering or Safe Search on a whole network." }];
+  }
+  if (firewall && collapseSchedule(rule.schedule).length > 1) {
+    return [{ field: "schedule", message: "UniFi Network takes one schedule for each firewall policy." }];
+  }
+  return [];
 }
 
 /** The policy UniFi gets for one schedule entry of a rule. `index` is the entry's place in `rule.schedule`. */
@@ -98,7 +142,12 @@ export function unifiScope(connectionIdentity: string, siteId: string): string {
   return `${connectionIdentity}:${siteId}`;
 }
 
-export type UnifiFilterClient = Pick<UnifiClient, "listContentFilters" | "createContentFilter" | "updateContentFilter" | "deleteContentFilter">;
+export type UnifiFilterClient = Pick<UnifiClient, "listContentFilters" | "createContentFilter" | "updateContentFilter" | "deleteContentFilter"> & UnifiFirewallClient;
+
+/** The gateway's categories and apps, by name. */
+export type UnifiCatalog = () => Promise<{ categories: DpiCatalogItem[]; applications: DpiCatalogItem[] }>;
+
+const NO_FIREWALL = "UniFi Network has no firewall to write to here.";
 
 /** The same policy gives the same fingerprint, whether it was sent or read from the gateway. */
 function fingerprint(body: ContentFilterWrite): string {
@@ -142,15 +191,36 @@ export class UnifiFilterPlugin implements FilterPlugin {
   private readonly client: UnifiFilterClient;
   private readonly siteId: string;
   private readonly store: PluginStore;
+  private readonly site: UnifiSite | undefined;
+  private readonly catalog: UnifiCatalog | undefined;
 
-  constructor(deps: { client: UnifiFilterClient; siteId: string; store: PluginStore }) {
+  constructor(deps: { client: UnifiFilterClient; siteId: string; store: PluginStore; site?: UnifiSite; catalog?: UnifiCatalog }) {
     this.client = deps.client;
     this.siteId = deps.siteId;
     this.store = deps.store;
+    this.site = deps.site;
+    this.catalog = deps.catalog;
   }
 
+  /** The fixed items, then every category and app the gateway knows. Only the fixed items when the gateway's list can't be read. */
   async offer(): Promise<FilterPluginOffer> {
-    return structuredClone(UNIFI_FILTER_OFFER);
+    const offer = structuredClone(UNIFI_FILTER_OFFER);
+    if (!this.catalog) return offer;
+    try {
+      const { categories, applications } = await this.catalog();
+      const listed = new Set(offer.items.map((item) => item.id));
+      for (const [id, name] of [
+        ...categories.map((item) => [dpiCategoryItem(item.id), item.name]),
+        ...applications.map((item) => [dpiAppItem(item.id), item.name]),
+      ]) {
+        if (listed.has(id)) continue;
+        listed.add(id);
+        offer.items.push(unifiItem(id, name)!);
+      }
+    } catch {
+      // The fixed items still work without the gateway's list.
+    }
+    return offer;
   }
 
   check(rule: Rule): RulePolicyProblem[] {
@@ -166,7 +236,37 @@ export class UnifiFilterPlugin implements FilterPlugin {
         changes.push({ ruleId: step.object.ruleId, name: step.policy.name, change: "removed", kind: "Website filter", impact: { mode: "groups", groupIds: [] } });
       }
     }
+    if (this.site) {
+      const firewall = await keepFirewallPolicies({ ...this.firewallInput(rules, this.site), write: false });
+      for (const change of firewall.changes) {
+        const rule = rules.find((each) => each.ruleId === change.ruleId);
+        changes.push({
+          ruleId: change.ruleId,
+          name: change.name,
+          change: change.change,
+          kind: "Firewall policy",
+          impact: change.change === "removed" || !rule ? { mode: "groups", groupIds: [] } : rule.impact,
+        });
+      }
+    }
     return changes;
+  }
+
+  /** The rules the firewall half applies, and the rules whose earlier policies stay because they are refused. */
+  private firewallInput(rules: Rule[], site: UnifiSite) {
+    const refused = rules.filter((rule) => this.problem(rule));
+    return {
+      client: this.client,
+      siteId: this.siteId,
+      store: this.store,
+      site,
+      rules: rules.filter((rule) => !refused.includes(rule) && hasFirewallPicks(rule)),
+      refusedRuleIds: new Set(refused.map((rule) => rule.ruleId)),
+    };
+  }
+
+  private problem(rule: Rule): RulePolicyProblem | undefined {
+    return [...checkAgainstOffer(offerFor(rule), rule), ...this.check(rule)][0];
   }
 
   async sync(rules: Rule[]): Promise<RuleOutcome[]> {
@@ -225,6 +325,18 @@ export class UnifiFilterPlugin implements FilterPlugin {
         }
       }
     }
+    if (this.site) {
+      const firewall = await keepFirewallPolicies({ ...this.firewallInput(rules, this.site), write: true });
+      const keys = new Map(rules.map((rule) => [rule.key, rule]));
+      for (const failure of firewall.failures) {
+        // A policy's key is "rule:" + rule id + ":" + the filter's window, then "|" and its zone.
+        const windowKey = failure.key.slice(`rule:${failure.ruleId}:`.length).split("|")[0].split("+")[0];
+        const rule = keys.get(`rule:${failure.ruleId}:${windowKey}`) ?? keys.get(windowKey) ?? rules.find((each) => each.ruleId === failure.ruleId);
+        if (rule) fail(rule, failure.error);
+      }
+    } else {
+      for (const rule of rules) if (hasFirewallPicks(rule) && !this.problem(rule)) fail(rule, NO_FIREWALL);
+    }
     if (removalError) throw removalError;
     return rules.map((rule) => ({ key: rule.key, ruleId: rule.ruleId, error: errors.get(rule.key) ?? null }));
   }
@@ -232,8 +344,10 @@ export class UnifiFilterPlugin implements FilterPlugin {
   /** Decides everything: `plan` reports it and `sync` carries it out. */
   private async steps(rules: Rule[]): Promise<Step[]> {
     const objects: Stored[] = (await this.store.list<UnifiFilterObject>("object:")).map((row) => ({ key: row.key, value: row.value }));
-    if (rules.length === 0 && objects.length === 0) return [];
-    const policies = await this.client.listContentFilters(this.siteId);
+    const problems = new Map(rules.map((rule) => [rule, this.problem(rule)]));
+    // Content filtering is read only when a rule asks for it or the plugin made a policy there.
+    const asked = rules.some((rule) => hasContent(rule) && !problems.get(rule));
+    const policies = asked || objects.length > 0 ? await this.client.listContentFilters(this.siteId) : [];
     const recorded = new Set(objects.map((object) => object.value.externalId).filter((id): id is string => id !== null));
     const used = new Set<string>();
     const steps: Step[] = [];
@@ -259,11 +373,13 @@ export class UnifiFilterPlugin implements FilterPlugin {
         for (const object of own) used.add(object.key);
         steps.push({ kind: "refused", rule, problem, objects: own });
       };
-      const problem = [...checkAgainstOffer(UNIFI_FILTER_OFFER, rule), ...this.check(rule)][0];
+      const problem = problems.get(rule);
       if (problem) {
         refuse(problem);
         continue;
       }
+      // A rule with only firewall picks has no content filtering policy.
+      if (!hasContent(rule)) continue;
       const devices = await rule.devicesImpacted();
       // No devices left: the rule's policies go, as a firewall rule's do. They are made again
       // when a device comes back. Keeping them would go on filtering devices that left.
