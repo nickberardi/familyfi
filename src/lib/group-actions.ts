@@ -49,7 +49,7 @@ function buttonRuleLift(rule: Rule, groupId: string, now: Date) {
 
 /** A rule a group's Block button can stand for: a category, app or website rule, not built in. */
 export function blockButtonChoice(rule: Pick<Rule, "kind" | "builtIn">): boolean {
-  return rule.kind !== "internet" && !rule.builtIn;
+  return rule.kind !== "internet" && rule.kind !== "filter" && !rule.builtIn;
 }
 
 /** What a tap on the group's header button, or More time in its dropdown, does. */

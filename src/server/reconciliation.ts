@@ -580,7 +580,8 @@ async function tick(owner: string): Promise<boolean> {
       lockDnsExemptions: lockDnsExempt ?? undefined,
       familyfiMac: familyfiComputer,
       categoryWebsites: await categoryWebsites(),
-      rules: rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
+      // A filter rule makes no firewall policy; the filter plugin keeps it.
+      rules: rules.filter((rule) => rule.kind !== "filter" && !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
         ...rule,
         groupIds: rule.groups.map((link) => link.groupId),
         paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
