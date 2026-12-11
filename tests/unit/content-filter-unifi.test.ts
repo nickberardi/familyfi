@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { memoryPluginStore } from "@/server/plugin-values";
 import { CONTENT_FILTER_CONFORMANCE, type ConformanceFixture } from "@/server/plugins/filter/conformance-cases";
 import type { FilterValue, PluginStore, Rule, RulePolicyProblem, RuleSchedule } from "@/server/plugins/filter/plugin";
-import { UNIFI_FILTER_OFFER, UnifiFilterPlugin, type UnifiFilterObject } from "@/server/plugins/filter/unifi";
+import { UNIFI_FILTER_OFFER, unifiFilterBody, UnifiFilterPlugin, type UnifiFilterObject } from "@/server/plugins/filter/unifi";
+import { UnifiHttpError } from "@/server/unifi/errors";
 import { createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
 
 const SITE = "site-1";
@@ -158,17 +159,67 @@ describe("UniFi filter plugin", () => {
     expect(fixture.client.state.contentFilters).toHaveLength(2);
   });
 
+  /** The next create reaches the gateway, and its answer never arrives. */
+  function loseNextCreateAnswer(client: MockUnifiClient) {
+    const create = client.createContentFilter.bind(client);
+    client.createContentFilter = async (siteId, body) => {
+      client.createContentFilter = create;
+      await create(siteId, body);
+      throw new Error("The answer was lost.");
+    };
+  }
+
   it("a create whose answer was lost is found by what was sent, not made twice", async () => {
     const fixture = makeFixture();
     const set = [rule("a", { FAMILY: true })];
-    await fixture.plugin.sync(set);
-    const object = (await fixture.store.get<UnifiFilterObject>("object:a:0"))!;
-    await fixture.store.set("object:a:0", { ...object, externalId: null });
+    loseNextCreateAnswer(fixture.client);
+    expect((await fixture.plugin.sync(set))[0].error).toBe("The answer was lost.");
+    expect((await fixture.store.get<UnifiFilterObject>("object:a:0"))!.externalId).toBeNull();
     const writes = fixture.writes();
-    await fixture.plugin.sync(set);
+    expect((await fixture.plugin.sync(set))[0].error).toBeNull();
     expect(fixture.writes()).toBe(writes);
     expect(fixture.client.state.contentFilters).toHaveLength(1);
-    expect((await fixture.store.get<UnifiFilterObject>("object:a:0"))!.externalId).toBe(object.externalId);
+    const object = (await fixture.store.get<UnifiFilterObject>("object:a:0"))!;
+    expect(object.externalId).toBe(fixture.client.state.contentFilters[0]._id);
+    expect(object.before).toBeUndefined();
+  });
+
+  it("an administrator's policy that matches a failed create is never taken or deleted", async () => {
+    const fixture = makeFixture();
+    const set = [rule("a", { FAMILY: true })];
+    // The administrator's policy is exactly what FamilyFi is about to send, and was there first.
+    fixture.client.state.contentFilters.push({ _id: "theirs", ...unifiFilterBody(set[0], 0, [MAC]) });
+    fixture.failNextWrite();
+    await fixture.plugin.sync(set);
+    await fixture.plugin.sync(set);
+    expect(fixture.client.state.contentFilters).toHaveLength(2);
+    expect((await fixture.store.get<UnifiFilterObject>("object:a:0"))!.externalId).not.toBe("theirs");
+    await fixture.plugin.sync([]);
+    expect(fixture.client.state.contentFilters.map((policy) => policy._id)).toEqual(["theirs"]);
+  });
+
+  it("a create the gateway refused adopts nothing, even a matching policy made afterwards", async () => {
+    const fixture = makeFixture();
+    const set = [rule("a", { FAMILY: true })];
+    const create = fixture.client.createContentFilter.bind(fixture.client);
+    fixture.client.createContentFilter = async () => {
+      fixture.client.createContentFilter = create;
+      throw new UnifiHttpError(403, "POST", "/site/default/content-filtering/create", "Forbidden");
+    };
+    await fixture.plugin.sync(set);
+    fixture.client.state.contentFilters.push({ _id: "theirs", ...unifiFilterBody(set[0], 0, [MAC]) });
+    await fixture.plugin.sync([]);
+    expect(fixture.client.state.contentFilters.map((policy) => policy._id)).toEqual(["theirs"]);
+  });
+
+  it("a create whose answer was lost is still deleted when its rule goes before the next sync", async () => {
+    const fixture = makeFixture();
+    loseNextCreateAnswer(fixture.client);
+    await fixture.plugin.sync([rule("a", { FAMILY: true })]);
+    expect(fixture.client.state.contentFilters).toHaveLength(1);
+    await fixture.plugin.sync([]);
+    expect(fixture.client.state.contentFilters).toHaveLength(0);
+    expect(await fixture.store.list("object:")).toHaveLength(0);
   });
 
   it("a policy changed in UniFi Network is put back", async () => {
