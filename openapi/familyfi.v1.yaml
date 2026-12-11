@@ -1492,7 +1492,7 @@ paths:
                 selection: { type: string, minLength: 1, description: "Apple's encoded pick, base64." }
                 counts: { $ref: "#/components/schemas/ScreenTimeCounts" }
       responses:
-        "200": { description: Saved, content: { application/json: { schema: { type: object, additionalProperties: false, required: [ok], properties: { ok: { type: boolean } } } } } }
+        "204": { description: "Saved. No body." }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
@@ -1507,7 +1507,7 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }
       responses:
-        "200": { description: Deleted, content: { application/json: { schema: { type: object, additionalProperties: false, required: [ok], properties: { ok: { type: boolean } } } } } }
+        "204": { description: "Deleted. No body." }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -1537,7 +1537,7 @@ paths:
                 selection: { type: string, minLength: 1, description: "Apple's encoded pick, base64." }
                 counts: { $ref: "#/components/schemas/ScreenTimeCounts" }
       responses:
-        "200": { description: Saved, content: { application/json: { schema: { type: object, additionalProperties: false, required: [ok], properties: { ok: { type: boolean } } } } } }
+        "204": { description: "Saved. No body." }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
@@ -1551,7 +1551,7 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }
       responses:
-        "200": { description: Removed, content: { application/json: { schema: { type: object, additionalProperties: false, required: [ok], properties: { ok: { type: boolean } } } } } }
+        "204": { description: "Removed. No body." }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }

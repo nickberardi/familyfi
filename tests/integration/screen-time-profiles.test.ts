@@ -80,8 +80,8 @@ describe("Screen Time profiles", () => {
     const homework = await created(admin, child.id, { name: "Homework", mode: "block" });
     await created(admin, child.id, { name: "Bedtime", mode: "allowOnly" });
     const saved = await patch(admin, child.id, homework, PICK);
-    expect(saved.status).toBe(200);
-    expect(await saved.json()).toEqual({ ok: true });
+    expect(saved.status).toBe(204);
+    expect(await saved.text()).toBe("");
     expect(await read(admin, child.id)).toEqual({
       profiles: [
         { id: expect.any(String), name: "Bedtime", mode: "allowOnly", counts: { apps: 0, categories: 0, websites: 0 }, ruleIds: [] },
@@ -111,7 +111,7 @@ describe("Screen Time profiles", () => {
   it("renames a profile and changes what it does without touching its pick", async () => {
     const id = await created(admin, child.id, { name: "Homework", mode: "block" });
     await patch(admin, child.id, id, PICK);
-    expect((await patch(admin, child.id, id, { name: "School night", mode: "allowOnly" })).status).toBe(200);
+    expect((await patch(admin, child.id, id, { name: "School night", mode: "allowOnly" })).status).toBe(204);
     expect((await read(admin, child.id, "?include=selection")).profiles).toEqual([
       { id, name: "School night", mode: "allowOnly", counts: PICK.counts, ruleIds: [], selection: PICK.selection },
     ]);
@@ -126,7 +126,7 @@ describe("Screen Time profiles", () => {
     const follows = async () => Object.fromEntries((await read(admin, child.id)).profiles.map((profile) => [profile.id, profile.ruleIds]));
     expect(await follows()).toEqual({ [homework]: [homeworkTime.id], [night]: [bedtime.id] });
     // The list a patch sends is the whole list: Homework takes Bedtime back and drops Homework time.
-    expect((await patch(admin, child.id, homework, { ruleIds: [bedtime.id] })).status).toBe(200);
+    expect((await patch(admin, child.id, homework, { ruleIds: [bedtime.id] })).status).toBe(204);
     expect(await follows()).toEqual({ [homework]: [bedtime.id], [night]: [] });
   });
 
@@ -153,7 +153,7 @@ describe("Screen Time profiles", () => {
     const homeworkTime = await rule("Homework time", [child.id]);
     const id = await created(admin, child.id, { name: "Homework", mode: "block", ruleIds: [homeworkTime.id] });
     const gone = await removeProfile(send(admin, "DELETE", `/api/v1/groups/${child.id}/screen-time/profiles/${id}`), atProfile(child.id, id));
-    expect(gone.status).toBe(200);
+    expect(gone.status).toBe(204);
     expect((await read(admin, child.id)).profiles).toEqual([]);
     expect(await prisma().rule.count({ where: { id: homeworkTime.id } })).toBe(1);
     expect((await patch(admin, child.id, id, { name: "Gone" })).status).toBe(404);
@@ -175,13 +175,13 @@ describe("Screen Time profiles", () => {
 
   it("sets, replaces and removes the always-allowed apps", async () => {
     const path = `/api/v1/groups/${child.id}/screen-time/always-allowed`;
-    expect((await setAlways(send(admin, "PUT", path, PICK), at(child.id))).status).toBe(200);
+    expect((await setAlways(send(admin, "PUT", path, PICK), at(child.id))).status).toBe(204);
     expect((await read(admin, child.id)).alwaysAllowed).toEqual({ counts: PICK.counts });
     const fewer = { selection: "ZmV3ZXI=", counts: { apps: 4, categories: 0, websites: 0 } };
     await setAlways(send(admin, "PUT", path, fewer), at(child.id));
     expect((await read(admin, child.id, "?include=selection")).alwaysAllowed).toEqual(fewer);
     expect((await setAlways(send(admin, "PUT", path, { selection: fewer.selection }), at(child.id))).status).toBe(400);
-    expect((await clearAlways(send(admin, "DELETE", path), at(child.id))).status).toBe(200);
+    expect((await clearAlways(send(admin, "DELETE", path), at(child.id))).status).toBe(204);
     expect((await read(admin, child.id)).alwaysAllowed).toBeNull();
   });
 
