@@ -213,3 +213,13 @@ export function encryptionKey(): Buffer {
 export function isConfigurationError(error: unknown): error is ConfigurationError {
   return error instanceof ConfigurationError;
 }
+
+export type Flag = "filter-rules";
+
+/** Whether a flag is named in FAMILYFI_FLAGS, a list separated by commas. Read on every call. */
+export function flagEnabled(name: Flag, source: Record<string, string | undefined> = process.env): boolean {
+  return (source["FAMILYFI_FLAGS"] ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .includes(name);
+}

@@ -1,8 +1,9 @@
-import { AskState, AssignmentState, FamilyRole, GroupKind, Prisma, RuleLiftKind, type Ask } from "@prisma/client";
+import { AskState, AssignmentState, FamilyRole, GroupKind, Prisma, RuleKind, RuleLiftKind, type Ask } from "@prisma/client";
 import { mapLimited } from "@/lib/concurrency";
 import { internetState, isWindowActive, type InternetWindow } from "@/lib/rule-windows";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
+import { deleteRulesFilterValues } from "./plugin-values";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { loadHousehold } from "./household";
@@ -144,7 +145,7 @@ export function blockButtonRuleOf(group: Pick<GroupWithRules, "rules" | "blockBu
 
 /** A rule a group's Block button can stand for: a category, app or website rule of its own, not built in. */
 export function blockButtonCandidate(rule: Pick<GroupWithRules["rules"][number]["rule"], "id" | "kind" | "systemGroupId">): boolean {
-  return rule.kind !== "internet" && rule.systemGroupId === null && builtInRule(rule) === null;
+  return rule.kind !== "internet" && rule.kind !== RuleKind.filter && rule.systemGroupId === null && builtInRule(rule) === null;
 }
 
 /** How long a group shows its latest ask for more time. */
@@ -306,7 +307,11 @@ export async function deleteGroup(id: string) {
     }
   }
   await prisma().rulePolicy.deleteMany({ where: { ruleId: { in: rules.map((r) => r.id) } } });
-  await prisma().rule.deleteMany({ where: { id: { in: rules.map((r) => r.id) } } });
+  // A filter rule's selections go with the rule, in the same transaction.
+  await prisma().$transaction(async (tx) => {
+    await tx.rule.deleteMany({ where: { id: { in: rules.map((r) => r.id) } } });
+    await deleteRulesFilterValues(tx, rules.map((r) => r.id));
+  });
   await prisma().$transaction(async (db) => {
     // A child's phone signs in for this group alone, so it is signed out with it. Revoked, not
     // deleted, so its record and history stay; the group link then clears. The row is locked first: a

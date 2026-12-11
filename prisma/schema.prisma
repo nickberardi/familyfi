@@ -256,6 +256,7 @@ model Household {
   updatedAt              DateTime  @updatedAt @db.Timestamptz(3)
   connectionEndpoints    ConnectionEndpoint[]
   pairings               Pairing[]
+  pluginValues           PluginValue[]
 }
 
 model ConnectionEndpoint {
@@ -690,6 +691,28 @@ enum RuleKind {
   app
   internet
   domain
+  /// Asks the filter plugin for what its PluginValue rows say.
+  filter
+}
+
+/// One stored value for a plugin: a customer's selection on a rule, or something the plugin
+/// keeps for itself. Plugins reach it only through a PluginStore.
+model PluginValue {
+  id          String    @id @default(cuid())
+  houseId     String    @default("default")
+  house       Household @relation(fields: [houseId], references: [id], onDelete: Cascade)
+  /// Which plugin the row belongs to, e.g. "unifi".
+  plugin      String
+  /// What the row is about. "rule:<rule id>" for a selection on a rule. Otherwise the plugin's
+  /// own area; UniFi's is its console and site.
+  scope       String
+  /// A selection: the FilterItem id. The plugin's own: any key it chooses.
+  key         String
+  value       Json
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([houseId, plugin, scope, key])
 }
 
 enum RuleMode {

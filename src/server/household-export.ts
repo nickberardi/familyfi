@@ -27,6 +27,8 @@ import { AUD_TAG, assistantOrigin, cloudflareAccessTeamDomain } from "./edge-aut
 import { assertEndpoint, endAssistantLinks, ensureConnectionIdentity, removeAccountDevices, revokeDevice } from "./connection";
 import { dumpDatabase } from "./database-dump";
 import { blockButtonCandidate } from "./groups";
+import { deleteRulesFilterValues, ruleFilterValues, saveRuleFilterValues } from "./plugin-values";
+import { FILTER_PLUGIN } from "./plugins/filter/active";
 import { assertManagedNetworkIds, ensureCountriesRule, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
 import { customSlugFor } from "./upstream-seed";
@@ -184,6 +186,11 @@ const Config = z
         windows: z.array(
           z.object({ id: Id, position: z.number().int(), name: z.string(), days: Days, start: Hhmm, end: Hhmm }),
         ),
+        // A filter rule's selections; exports before filter rules have none.
+        filterValues: z
+          .record(z.string().min(1).max(64), z.union([z.boolean(), z.array(z.string().min(1).max(253)).max(500)]))
+          .refine((values) => Object.keys(values).length <= 200, "A rule has at most 200 filter values.")
+          .default({}),
       }),
     ),
     categories: z.array(
@@ -302,6 +309,7 @@ export async function householdConfig(): Promise<HouseholdConfig> {
     db.connectionEndpoint.findMany({ orderBy: [{ priority: "asc" }, { url: "asc" }] }),
     db.rule.findUnique({ where: { id: LOCK_DNS_RULE_ID }, include: { groups: true } }),
   ]);
+  const filterValues = await ruleFilterValues(FILTER_PLUGIN, rules.filter((rule) => rule.kind === RuleKind.filter).map((rule) => rule.id));
   return {
     household: {
       timezone: household.timezone,
@@ -355,6 +363,7 @@ export async function householdConfig(): Promise<HouseholdConfig> {
     devices: devices.map((device) => ({ mac: device.mac, hostname: device.hostname, ...(device.name ? { name: device.name } : {}), groupId: device.groupId, assignment: device.assignment })),
     rules: rules.map((rule) => ({
       id: rule.id,
+      filterValues: filterValues.get(rule.id) ?? {},
       name: rule.name,
       useGeneratedName: rule.useGeneratedName,
       kind: rule.kind,
@@ -501,6 +510,7 @@ function checkWrites(config: HouseholdConfig): HouseholdConfig {
       return {
         ...rule,
         name: shaped.name,
+        filterValues: shaped.filterValues,
         targetIds: shaped.targetIds,
         domains: shaped.domains,
         groupIds: shaped.groupIds,
@@ -745,7 +755,10 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
 
       // Rules (system rules go with their groups), then groups; devices and accounts let go of them.
       // The built-in rules stay: Lock DNS loses its groups with them and takes the export's below.
-      await tx.rule.deleteMany({ where: { systemGroupId: null, id: { notIn: [QUARANTINE_RULE_ID, LOCK_DNS_RULE_ID] } } });
+      const replaced = { systemGroupId: null, id: { notIn: [QUARANTINE_RULE_ID, LOCK_DNS_RULE_ID] } };
+      // A filter rule's selections go with it.
+      await deleteRulesFilterValues(tx, (await tx.rule.findMany({ where: replaced, select: { id: true } })).map((rule) => rule.id));
+      await tx.rule.deleteMany({ where: replaced });
       // A child's phone signs in for its group, and a TV for its Things group: read which before the
       // groups go, and after they are made again keep it where its group came back with the same id and
       // kind, and sign it out where it did not.
@@ -821,7 +834,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       await restoreLockedPairedDevices(tx, locked, familyfiMac);
 
       for (const rule of config.rules) {
-        const { groupIds, windows, ...fields } = rule;
+        const { groupIds, windows, filterValues, ...fields } = rule;
         await tx.rule.create({
           data: {
             ...fields,
@@ -829,6 +842,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
             windows: { create: windows },
           },
         });
+        if (rule.kind === RuleKind.filter) await saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, filterValues);
       }
       for (const group of config.groups) {
         const rule = group.blockButtonRuleId && config.rules.find((item) => item.id === group.blockButtonRuleId);

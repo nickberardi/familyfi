@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: FamilyFi API
-  version: 2.3.5
+  version: 2.3.6
   # The oldest app API version this server still serves: raised to `version` when a change breaks
   # old apps (oasdiff `breaking`). GET /api/v1/health?clientType=app reports it as `minApiVersion` (and,
   # until 2.5.0, to anyone as `minAppApiVersion`).
-  x-min-app: 2.3.5
+  x-min-app: 2.3.6
   # 1.4.0 until 2.3.0 for app 1.4 paired before a server's upgrade (familyfi#454); 2.0.0 from 2.3.0, as
   # x-min-app-by promised and tests/unit/api-deprecations.test.ts holds.
   x-min-app-by:
@@ -5016,11 +5016,23 @@ components:
         end: { type: string }
     RuleKind:
       type: string
-      enum: [internet, category, app, domain]
+      enum: [internet, category, app, domain, filter]
       description: |
         internet = all internet on every covered device; category / app = UniFi DPI ids in
         `targetIds`; domain = the websites in `domains` and their subdomains, matched by
-        the gateway from DNS lookups (encrypted DNS can get around it).
+        the gateway from DNS lookups (encrypted DNS can get around it); filter = what
+        `filterValues` holds, by the filter plugin's item ids.
+    FilterValue:
+      oneOf:
+        - type: boolean
+        - type: array
+          items: { type: string, minLength: 1, maxLength: 253 }
+          maxItems: 500
+    FilterValues:
+      type: object
+      description: A filter rule's selections, by the filter plugin's item ids. An item left out has its default.
+      maxProperties: 200
+      additionalProperties: { $ref: "#/components/schemas/FilterValue" }
     Rule:
       type: object
       additionalProperties: false
@@ -5055,6 +5067,7 @@ components:
           type: array
           items: { type: string, pattern: "^[A-Z]{2}$" }
           description: ISO 3166-1 alpha-2 codes the built-in Block countries rule blocks. Only on that rule
+        filterValues: { $ref: "#/components/schemas/FilterValues" }
         blockPrivateRelay:
           type: boolean
           description: |
@@ -5184,6 +5197,7 @@ components:
           maxItems: 12
           description: Required when mode=scheduled
         useGeneratedName: { type: boolean, default: false }
+        filterValues: { $ref: "#/components/schemas/FilterValues" }
     RuleUpdate:
       type: object
       additionalProperties: false
@@ -5228,6 +5242,7 @@ components:
           items: { $ref: "#/components/schemas/RuleWindowInput" }
           maxItems: 12
         useGeneratedName: { type: boolean }
+        filterValues: { $ref: "#/components/schemas/FilterValues" }
     Actor:
       type: [object, "null"]
       additionalProperties: false

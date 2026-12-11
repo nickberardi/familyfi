@@ -11,6 +11,8 @@ import { createSession, hashPassword } from "@/server/auth";
 import { dumpDatabase, setDatabaseDumpForTests } from "@/server/database-dump";
 import { prisma } from "@/server/db";
 import { exportHousehold, householdConfig, IMPORT_MAX_BYTES, importHousehold, type HouseholdConfig } from "@/server/household-export";
+import { ruleFilterValues, saveRuleFilterValues } from "@/server/plugin-values";
+import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { stopAutoUpdateForTests } from "@/server/updater";
 import { stopUpstreamProbeForTests } from "@/server/upstream/schedule";
@@ -392,6 +394,28 @@ describe("household export", () => {
     config.household.resolver.probeEnabled = false;
     await imported(auth, writeArchive([{ name: "manifest.json", data: files.get("manifest.json")! }, { name: "config.json", data: Buffer.from(JSON.stringify(config)) }]));
     expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toMatchObject({ updateScheduleEnabled: false, updateSchedule: "30 4 * * 0" });
+  });
+
+  it("a filter rule's values survive an export and import, and an export without them imports", async () => {
+    const built = await buildHousehold();
+    const filter = await prisma().rule.create({
+      data: { name: "Safe searching", kind: RuleKind.filter, mode: RuleMode.always, groups: { create: { groupId: built.child.id } } },
+    });
+    await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, filter.id, { SAFE_SEARCH: true, FAMILY: true }));
+    const auth = await recoveryAuth();
+    const files = readArchive(await exportArchive(), FILES);
+    const config = JSON.parse(files.get("config.json")!.toString()) as HouseholdConfig;
+    expect(config.rules.find((rule) => rule.id === filter.id)?.filterValues).toEqual({ FAMILY: true, SAFE_SEARCH: true });
+
+    await imported(auth, writeArchive([...files].map(([name, data]) => ({ name, data }))));
+    expect((await ruleFilterValues(FILTER_PLUGIN, [filter.id])).get(filter.id)).toEqual({ FAMILY: true, SAFE_SEARCH: true });
+
+    // An export from before filter rules: no filter rule, and no filterValues on any rule. The
+    // filter rule the import replaces takes its selections with it.
+    const older = { ...config, rules: config.rules.filter((rule) => rule.id !== filter.id).map(({ filterValues: _values, ...rule }) => rule) };
+    await imported(auth, writeArchive([{ name: "manifest.json", data: files.get("manifest.json")! }, { name: "config.json", data: Buffer.from(JSON.stringify(older)) }]));
+    expect(await prisma().rule.findUnique({ where: { id: filter.id } })).toBeNull();
+    expect((await ruleFilterValues(FILTER_PLUGIN, [filter.id])).get(filter.id)).toEqual({});
   });
 
   it("imports an export from before Lock DNS with Lock DNS off, covering no group", async () => {

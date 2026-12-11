@@ -23,6 +23,7 @@ export const KIND_NOTE: Record<RuleKind, string> = {
   category: "Only this category. Everything else stays on.",
   app: "Only these apps, matched by the gateway’s app detection. Everything else stays on.",
   domain: "Only these websites and their subdomains. Everything else stays on.",
+  filter: "Pick from any of these. Everything you don’t pick stays on.",
 };
 
 /** What it blocks, for a category rule whose categories have websites to block too. */
@@ -301,7 +302,7 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null, category
   const policyNames = withWebsitesPolicyNames(rulePolicyNames({ ...current, id }), websites);
   const writes: RuleWrite[] = ruleWritePlan(saved ? liveDraft(fromRule(saved)) : null, { ...current, id }, categoryWebsites);
   const summary = [
-    RULE_KINDS.find((item) => item.value === draft.kind)!.label,
+    (RULE_KINDS.find((item) => item.value === draft.kind)?.label ?? "Rule"),
     scheduled ? `${windows.length} ${windows.length === 1 ? "window" : "windows"}` : "always",
   ].join(" · ");
   return {
