@@ -23,7 +23,8 @@ import { mayHoldScope, type ClientScope } from "@/lib/client-type";
  * - `me:askOnly`: FamilyFi Me on a child's phone (`me`), which signs in for its family group and
  *   never as an account: its session, `GET /connection` for the manifest it needs away from home, its
  *   own group and the Things groups shared with children (`GET /groups`, `GET /groups/{id}`) and the
- *   rules that cover them (`GET /rules`), asking for more time on those (`POST /groups/{id}/asks`),
+ *   rules that cover them (`GET /rules`), its own group's Screen Time profiles
+ *   (`GET /groups/{id}/screen-time`, the phone or tablet only), asking for more time on those (`POST /groups/{id}/asks`),
  *   un-pairing itself, telling its own Screen Time permission (`PATCH /paired/devices/{its id}`), and
  *   setting up its Watch (`POST /paired/invites?claim=true`, which takes only `me-watch` from it).
  *   Its Watch (`me-watch`) holds the same scope for the same person, without the Screen Time report
@@ -42,6 +43,8 @@ const RULE_VERBS = /^\/api\/v1\/rules\/[^/]+\/(pause|resume|extend|allow|disallo
 const GROUP_RULE_VERBS = /^\/api\/v1\/groups\/[^/]+\/rules\/[^/]+\/(pause|resume|extend|allow|disallow)$/;
 /** One group (the route answers a child's phone for its own group and shared Things only). */
 const ONE_GROUP = /^\/api\/v1\/groups\/[^/]+$/;
+/** A group's Screen Time profiles and always-allowed apps (the route answers a child's phone for its own group only). */
+const GROUP_SCREEN_TIME = /^\/api\/v1\/groups\/[^/]+\/screen-time$/;
 /** A child's ask for more time, on a group (`POST /groups/{id}/asks`). */
 const GROUP_ASKS = /^\/api\/v1\/groups\/[^/]+\/asks$/;
 /** A group's unblock, which lifts whatever blocks it now, and its end and extend. */
@@ -145,7 +148,9 @@ function homeAssistantFull(request: ScopedCall): boolean {
 function meAskOnly({ method, path, deviceId, clientType }: ScopedCall): boolean {
   const phone = clientType === "me";
   if (method === "GET") {
-    return path === "/api/v1/auth/session" || path === "/api/v1/connection" || path === "/api/v1/groups" || ONE_GROUP.test(path) || path === "/api/v1/rules";
+    return path === "/api/v1/auth/session" || path === "/api/v1/connection" || path === "/api/v1/groups" || ONE_GROUP.test(path) || path === "/api/v1/rules"
+      // Only the phone or tablet turns apps off with Screen Time, never its Watch or a TV.
+      || (phone && GROUP_SCREEN_TIME.test(path));
   }
   // Asking for more time; the route answers only for the device's own group and shared Things. The
   // phone also sets up its Watch: the invite route takes only `?claim=true` and `me-watch` from it.

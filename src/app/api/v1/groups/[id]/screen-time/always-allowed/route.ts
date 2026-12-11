@@ -1,0 +1,22 @@
+import { readBody, withMutation } from "@/server/guard";
+import { AlwaysAllowedBody, clearAlwaysAllowed, setAlwaysAllowed } from "@/server/screen-time-profiles";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+export async function PUT(request: Request, ctx: Ctx) {
+  return withMutation(request, async () => {
+    const { id } = await ctx.params;
+    const parsed = await readBody(request, AlwaysAllowedBody, "Send the pick and its counts together.");
+    if (!parsed.ok) return parsed.response;
+    await setAlwaysAllowed(id, parsed.data);
+    return Response.json({ ok: true });
+  });
+}
+
+export async function DELETE(request: Request, ctx: Ctx) {
+  return withMutation(request, async () => {
+    const { id } = await ctx.params;
+    await clearAlwaysAllowed(id);
+    return Response.json({ ok: true });
+  });
+}
