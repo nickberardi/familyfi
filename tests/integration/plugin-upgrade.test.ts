@@ -145,7 +145,10 @@ async function householdBefore(rules: OldRule[]) {
 const HOMEWORK = [{ name: "Homework", days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }];
 
 describe("upgrading a household's rules into the filter plugin", () => {
+  let migrationRow: unknown;
+
   beforeEach(async () => {
+    migrationRow ??= (await prisma().$queryRaw<unknown[]>`SELECT * FROM "_prisma_migrations" WHERE "migration_name" LIKE '%rules_into_filter_plugin'`)[0];
     // A run that died between the two could have left the columns behind.
     await dropColumns();
     await resetDatabase();
@@ -158,6 +161,11 @@ describe("upgrading a household's rules into the filter plugin", () => {
   afterEach(async () => {
     setReconcileClientForTests(undefined);
     await dropColumns();
+    // The reverse script un-records the migration. Later test files must still find it applied.
+    const applied = await prisma().$queryRaw<unknown[]>`SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" LIKE '%rules_into_filter_plugin'`;
+    if (!applied.length && migrationRow) {
+      await prisma().$executeRaw`INSERT INTO "_prisma_migrations" SELECT * FROM json_populate_record(null::"_prisma_migrations", ${JSON.stringify(migrationRow)}::json)`;
+    }
   });
 
   it("keeps every policy and writes nothing to the gateway", async () => {
