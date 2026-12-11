@@ -1,5 +1,7 @@
 import { PolicyOperationIntent } from "@prisma/client";
 import { prisma } from "../db";
+import { pluginStore } from "../plugin-values";
+import { UNIFI_PLUGIN, unifiScope, type UnifiFilterObject } from "../plugins/filter/unifi";
 import type { UnifiClient } from "./client";
 import { PolicyOwnershipError } from "./errors";
 
@@ -20,6 +22,13 @@ export async function policyOnRecord(scope: OwnershipScope, siteId: string, poli
     prisma().policyOperation.count({ where: { ...where, intent: PolicyOperationIntent.create, status: "applied" } }),
   ]);
   return appPolicies + rulePolicies + creations > 0;
+}
+
+/** Whether a content filtering policy is one the UniFi plugin recorded for this console and site. */
+export async function contentFilterOnRecord(scope: OwnershipScope, siteId: string, id: string): Promise<boolean> {
+  const store = pluginStore({ plugin: UNIFI_PLUGIN, scope: unifiScope(scope.connectionIdentity, siteId) });
+  const objects = await store.list<UnifiFilterObject>("object:");
+  return objects.some((object) => object.value.externalId === id);
 }
 
 /** How long an administrator's confirmation to remove a leftover stands: the removal that recorded it. */
@@ -63,7 +72,10 @@ export function withPolicyOwnership(
     if (action === "delete" && (await deleteConfirmed(scope, siteId, policyId))) return;
     throw new PolicyOwnershipError(action, policyId);
   };
-  const guarded: Pick<UnifiClient, "updatePolicy" | "deletePolicy"> = {
+  const assertContentFilterOnRecord = async (action: "update" | "delete", siteId: string, id: string) => {
+    if (!(await contentFilterOnRecord(scope, siteId, id))) throw new PolicyOwnershipError(action, id);
+  };
+  const guarded: Pick<UnifiClient, "updatePolicy" | "deletePolicy" | "updateContentFilter" | "deleteContentFilter"> = {
     async updatePolicy(siteId, policyId, body) {
       await assertOnRecord("update", siteId, policyId);
       return client.updatePolicy(siteId, policyId, body);
@@ -72,11 +84,21 @@ export function withPolicyOwnership(
       await assertOnRecord("delete", siteId, policyId);
       return client.deletePolicy(siteId, policyId);
     },
+    async updateContentFilter(siteId, id, body) {
+      await assertContentFilterOnRecord("update", siteId, id);
+      return client.updateContentFilter(siteId, id, body);
+    },
+    async deleteContentFilter(siteId, id) {
+      await assertContentFilterOnRecord("delete", siteId, id);
+      return client.deleteContentFilter(siteId, id);
+    },
   };
   // A proxy rather than a copy, so a test fixture's own state stays on the one object.
   return new Proxy(client, {
     get(target, property, receiver) {
-      if (property === "updatePolicy" || property === "deletePolicy") return guarded[property];
+      if (property === "updatePolicy" || property === "deletePolicy" || property === "updateContentFilter" || property === "deleteContentFilter") {
+        return guarded[property];
+      }
       const value = Reflect.get(target, property, receiver);
       return typeof value === "function" ? value.bind(target) : value;
     },

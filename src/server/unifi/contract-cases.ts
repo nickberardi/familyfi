@@ -14,7 +14,7 @@ import type { UnifiClient } from "./client";
 import { UnifiHttpError } from "./errors";
 import { orderedPolicyIds } from "./ordering";
 import { internetBlockPolicy, toPolicyUpdate } from "./payloads";
-import type { FirewallPolicy, FirewallPolicyWrite } from "./types";
+import type { ContentFilterWrite, FirewallPolicy, FirewallPolicyWrite } from "./types";
 
 /** Locally administered: the bit no vendor-assigned MAC sets, so no real device matches it. */
 export const CONTRACT_SCRATCH_MAC = "02:00:00:00:00:09";
@@ -62,6 +62,21 @@ async function withScratchPolicy(
   } finally {
     if (!deleted) await context.client.deletePolicy(context.siteId, policy.id).catch(() => undefined);
   }
+}
+
+/** A disabled content filter for the scratch MAC, so it never filters a real device. */
+function scratchContentFilter(name: string, categories = ["FAMILY"]): ContentFilterWrite {
+  return {
+    name,
+    enabled: false,
+    client_macs: [CONTRACT_SCRATCH_MAC],
+    network_ids: [],
+    categories,
+    allow_list: [],
+    block_list: [],
+    safe_search: [],
+    schedule: { mode: "ALWAYS" },
+  };
 }
 
 export async function rejectsWithStatus(promise: Promise<unknown>, status: number, what: string): Promise<void> {
@@ -134,6 +149,48 @@ export const UNIFI_CLIENT_CONTRACT: ContractCase[] = [
           assert.equal(policy.source.zoneId, context.sourceZoneId, "every policy in a zone's ordering has that source zone");
         }
       });
+    },
+  },
+  {
+    name: "a created content filter is listed with its id",
+    async run(context) {
+      const write = scratchContentFilter("FamilyFi Contract Filter");
+      const created = await context.client.createContentFilter(context.siteId, write);
+      try {
+        assert.ok(created._id, "a created content filter has an id");
+        const listed = (await context.client.listContentFilters(context.siteId)).find((policy) => policy._id === created._id);
+        assert.deepEqual(listed, { ...write, _id: created._id }, "the list holds the content filter as it was sent");
+      } finally {
+        await context.client.deleteContentFilter(context.siteId, created._id);
+      }
+    },
+  },
+  {
+    name: "a content filter with no category is refused with 400",
+    async run(context) {
+      await rejectsWithStatus(
+        context.client.createContentFilter(context.siteId, scratchContentFilter("FamilyFi Contract Empty", [])),
+        400,
+        "create of a content filter with no category",
+      );
+    },
+  },
+  {
+    name: "an updated content filter is replaced whole, and a deleted one is gone",
+    async run(context) {
+      const created = await context.client.createContentFilter(context.siteId, scratchContentFilter("FamilyFi Contract Filter"));
+      let deleted = false;
+      try {
+        const write = { ...scratchContentFilter("FamilyFi Contract Filter Replaced"), safe_search: ["GOOGLE"] };
+        const updated = await context.client.updateContentFilter(context.siteId, created._id, write);
+        assert.deepEqual(updated, { ...write, _id: created._id }, "PUT answers with exactly the write body plus its id");
+        await context.client.deleteContentFilter(context.siteId, created._id);
+        deleted = true;
+        const listed = await context.client.listContentFilters(context.siteId);
+        assert.ok(!listed.some((policy) => policy._id === created._id), "a deleted content filter is not listed");
+      } finally {
+        if (!deleted) await context.client.deleteContentFilter(context.siteId, created._id).catch(() => undefined);
+      }
     },
   },
 ];

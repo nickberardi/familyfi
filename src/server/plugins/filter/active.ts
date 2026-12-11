@@ -1,2 +1,2 @@
 /** The filter plugin this server uses. The one place the core names a plugin. */
-export const FILTER_PLUGIN = "unifi";
+export { UNIFI_PLUGIN as FILTER_PLUGIN } from "./unifi";

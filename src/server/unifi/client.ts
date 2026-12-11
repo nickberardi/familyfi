@@ -1,11 +1,13 @@
 import { resolveIntegrationBase } from "./base-url";
-import { UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "./errors";
+import { UnifiConfigError, UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "./errors";
 import { collectPages } from "./paginate";
 import { recordUnifiRequest } from "./request-meter";
 import { UNIFI_PAGE_LIMIT } from "./types";
 import type {
   ApplicationInfo,
   ClientOverview,
+  ContentFilterPolicy,
+  ContentFilterWrite,
   DeviceLatestStatistics,
   DpiCatalogItem,
   FirewallPolicy,
@@ -57,6 +59,11 @@ export type UnifiClient = {
   /** The whole catalog: the gateway's `filter` takes an expression, never a search word. */
   listDpiCategories(): Promise<DpiCatalogItem[]>;
   listDpiApplications(): Promise<DpiCatalogItem[]>;
+  /** Content filtering policies, on the private Network API beside the official one. */
+  listContentFilters(siteId: string): Promise<ContentFilterPolicy[]>;
+  createContentFilter(siteId: string, body: ContentFilterWrite): Promise<ContentFilterPolicy>;
+  updateContentFilter(siteId: string, id: string, body: ContentFilterWrite): Promise<ContentFilterPolicy>;
+  deleteContentFilter(siteId: string, id: string): Promise<void>;
 };
 
 export type HttpUnifiClientOptions = {
@@ -87,12 +94,19 @@ function withQuery(path: string, query: Record<string, string | number | undefin
   return `${dummy.pathname}${dummy.search}`;
 }
 
+/** The private Network API sits beside the official one: `/proxy/network/v2/api`. */
+function privateBase(baseUrl: string): string {
+  return baseUrl.replace(/\/integration$/, "/v2/api");
+}
+
 export class HttpUnifiClient implements UnifiClient {
   readonly baseUrl: string;
   private readonly apiKey: string;
   private readonly consoleId: string | undefined;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
+  /** Each site's `internalReference`, by site id, for the private Network API's paths. */
+  private readonly siteReferences = new Map<string, string>();
 
   constructor(options: HttpUnifiClientOptions) {
     this.baseUrl = resolveIntegrationBase({ baseUrl: options.baseUrl, consoleId: options.consoleId });
@@ -219,6 +233,33 @@ export class HttpUnifiClient implements UnifiClient {
 
   async listDpiApplications(): Promise<DpiCatalogItem[]> {
     return this.paginate("/v1/dpi/applications");
+  }
+
+  async listContentFilters(siteId: string): Promise<ContentFilterPolicy[]> {
+    return this.request("GET", await this.contentFilterPath(siteId), undefined, privateBase(this.baseUrl));
+  }
+
+  async createContentFilter(siteId: string, body: ContentFilterWrite): Promise<ContentFilterPolicy> {
+    return this.request("POST", `${await this.contentFilterPath(siteId)}/create`, body, privateBase(this.baseUrl));
+  }
+
+  async updateContentFilter(siteId: string, id: string, body: ContentFilterWrite): Promise<ContentFilterPolicy> {
+    return this.request("PUT", `${await this.contentFilterPath(siteId)}/${encodeURIComponent(id)}`, body, privateBase(this.baseUrl));
+  }
+
+  async deleteContentFilter(siteId: string, id: string): Promise<void> {
+    await this.request("DELETE", `${await this.contentFilterPath(siteId)}/${encodeURIComponent(id)}`, undefined, privateBase(this.baseUrl));
+  }
+
+  private async contentFilterPath(siteId: string): Promise<string> {
+    let reference = this.siteReferences.get(siteId);
+    if (!reference) {
+      const site = (await this.listSites()).find((candidate) => candidate.id === siteId);
+      if (!site) throw new UnifiConfigError("The UniFi site was not found.");
+      reference = site.internalReference;
+      this.siteReferences.set(siteId, reference);
+    }
+    return `/site/${encodeURIComponent(reference)}/content-filtering`;
   }
 
   private async paginate<T>(path: string, filter?: string): Promise<T[]> {

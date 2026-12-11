@@ -292,3 +292,22 @@ export type ClientZoneMapping = {
   sourceZoneId: string | null;
   method: "network-reference" | "ipv4-subnet" | "unresolved";
 };
+
+export type ContentFilterSchedule =
+  | { mode: "ALWAYS" }
+  | { mode: "EVERY_WEEK"; repeat_on_days: string[]; time_all_day: boolean; time_range_start: string; time_range_end: string };
+
+/** A content filtering policy as the private Network API takes it. */
+export type ContentFilterWrite = {
+  name: string;
+  enabled: boolean;
+  client_macs: string[];
+  network_ids: string[];
+  categories: string[];
+  allow_list: string[];
+  block_list: string[];
+  safe_search: string[];
+  schedule: ContentFilterSchedule;
+};
+
+export type ContentFilterPolicy = ContentFilterWrite & { _id: string };

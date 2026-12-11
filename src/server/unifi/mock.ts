@@ -4,6 +4,8 @@ import { UnifiHttpError } from "./errors";
 import type {
   ApplicationInfo,
   ClientOverview,
+  ContentFilterPolicy,
+  ContentFilterWrite,
   DeviceLatestStatistics,
   DpiCatalogItem,
   FirewallPolicy,
@@ -40,6 +42,7 @@ export type MockUnifiState = {
   networkClientIds: Map<string, Set<string>>;
   dpiCategories: DpiCatalogItem[];
   dpiApplications: DpiCatalogItem[];
+  contentFilters: ContentFilterPolicy[];
 };
 
 function page<T>(items: T[], offset: number, limit: number): UnifiPage<T> {
@@ -64,6 +67,7 @@ export function createMockUnifiState(partial: Partial<MockUnifiState> = {}): Moc
     networkClientIds: partial.networkClientIds ?? new Map(),
     dpiCategories: partial.dpiCategories ?? [],
     dpiApplications: partial.dpiApplications ?? [],
+    contentFilters: partial.contentFilters ?? [],
   };
 }
 
@@ -73,6 +77,8 @@ export class MockUnifiClient implements UnifiClient {
   createError?: Error | ((body: FirewallPolicyWrite) => Error | undefined);
   /** Persist the policy, then throw — interrupted create. */
   throwAfterCreate = false;
+  /** When true, the next content filter create, update or delete clears it and fails. */
+  failNextContentFilterWrite = false;
 
   constructor(readonly state: MockUnifiState) {}
 
@@ -239,14 +245,58 @@ export class MockUnifiClient implements UnifiClient {
     return [...this.state.dpiApplications];
   }
 
+  async listContentFilters(_siteId: string): Promise<ContentFilterPolicy[]> {
+    this.record("GET", CONTENT_FILTERS);
+    return this.state.contentFilters.map((policy) => structuredClone(policy));
+  }
+
+  async createContentFilter(_siteId: string, body: ContentFilterWrite): Promise<ContentFilterPolicy> {
+    const path = `${CONTENT_FILTERS}/create`;
+    this.record("POST", path, body);
+    this.refuseContentFilterWrite("POST", path, body);
+    const policy: ContentFilterPolicy = { ...structuredClone(body), _id: randomUUID() };
+    this.state.contentFilters.push(policy);
+    return structuredClone(policy);
+  }
+
+  async updateContentFilter(_siteId: string, id: string, body: ContentFilterWrite): Promise<ContentFilterPolicy> {
+    const path = `${CONTENT_FILTERS}/${encodeURIComponent(id)}`;
+    this.record("PUT", path, body);
+    this.refuseContentFilterWrite("PUT", path, body);
+    const index = this.state.contentFilters.findIndex((policy) => policy._id === id);
+    if (index === -1) throw notFound("PUT", path);
+    const next: ContentFilterPolicy = { ...structuredClone(body), _id: id };
+    this.state.contentFilters[index] = next;
+    return structuredClone(next);
+  }
+
+  async deleteContentFilter(_siteId: string, id: string): Promise<void> {
+    const path = `${CONTENT_FILTERS}/${encodeURIComponent(id)}`;
+    this.record("DELETE", path);
+    this.refuseContentFilterWrite("DELETE", path);
+    if (!this.state.contentFilters.some((policy) => policy._id === id)) throw notFound("DELETE", path);
+    this.state.contentFilters = this.state.contentFilters.filter((policy) => policy._id !== id);
+  }
+
   pageForTests<T>(items: T[], offset: number, limit = UNIFI_PAGE_LIMIT): UnifiPage<T> {
     return page(items, offset, limit);
+  }
+
+  private refuseContentFilterWrite(method: string, path: string, body?: ContentFilterWrite) {
+    if (this.failNextContentFilterWrite) {
+      this.failNextContentFilterWrite = false;
+      throw new UnifiHttpError(500, method, path, "The mock refused the write.");
+    }
+    if (body && body.categories.length === 0) throw new UnifiHttpError(400, method, path, "categories must not be empty");
   }
 
   private record(method: string, path: string, body?: unknown) {
     this.calls.push(body === undefined ? { method, path } : { method, path, body });
   }
 }
+
+/** The path the real client sends for content filtering, for the mock site’s reference. */
+const CONTENT_FILTERS = "/site/default/content-filtering";
 
 /** What the Integration API answers for an id it does not have, as `HttpUnifiClient` surfaces it. */
 function notFound(method: string, path: string): UnifiHttpError {

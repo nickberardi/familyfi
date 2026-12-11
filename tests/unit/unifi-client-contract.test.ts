@@ -19,7 +19,7 @@ import {
   DEV_MOCK_INTERNAL_ZONE,
   DEV_MOCK_SITE_ID,
 } from "@/server/unifi/dev-mock";
-import type { FirewallPolicy, FirewallPolicyWrite } from "@/server/unifi/types";
+import type { ContentFilterPolicy, ContentFilterWrite, FirewallPolicy, FirewallPolicyWrite } from "@/server/unifi/types";
 
 const SITE = DEV_MOCK_SITE_ID;
 const EXTERNAL_ZONE = "33333333-3333-4333-8333-333333333335";
@@ -35,11 +35,43 @@ function httpClient(): UnifiClient {
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const notFound = () => json(404, { statusCode: 404, statusName: "NOT_FOUND", message: "Not Found" });
   let created = 0;
+  const contentFilters = new Map<string, ContentFilterPolicy>();
+  const contentFiltersPath = "/proxy/network/v2/api/site/default/content-filtering";
 
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = init?.method ?? "GET";
+    if (url.pathname === contentFiltersPath && method === "GET") return json(200, [...contentFilters.values()]);
+    if (url.pathname.startsWith(`${contentFiltersPath}/`)) {
+      const write = init?.body ? (JSON.parse(String(init.body)) as ContentFilterWrite) : undefined;
+      const tail = url.pathname.slice(contentFiltersPath.length + 1);
+      if ((method === "POST" || method === "PUT") && write!.categories.length === 0) {
+        return json(400, { code: "api.err.Invalid", message: "categories must not be empty" });
+      }
+      if (tail === "create" && method === "POST") {
+        created += 1;
+        const policy: ContentFilterPolicy = { ...write!, _id: `cf-${created}` };
+        contentFilters.set(policy._id, policy);
+        return json(201, policy);
+      }
+      const id = decodeURIComponent(tail);
+      if (!contentFilters.has(id)) return notFound();
+      if (method === "PUT") {
+        const policy: ContentFilterPolicy = { ...write!, _id: id };
+        contentFilters.set(id, policy);
+        return json(200, policy);
+      }
+      if (method === "DELETE") {
+        contentFilters.delete(id);
+        return new Response(null, { status: 204 });
+      }
+      return notFound();
+    }
     const path = url.pathname.replace(new URL(BASE).pathname, "");
+    if (path === "/v1/sites" && method === "GET") {
+      const sites = [{ id: SITE, internalReference: "default", name: "Default" }];
+      return json(200, { data: sites, count: 1, offset: 0, limit: 200, totalCount: 1 });
+    }
     const body = init?.body ? (JSON.parse(String(init.body)) as FirewallPolicyWrite) : undefined;
     const policiesPath = `/v1/sites/${SITE}/firewall/policies`;
     if (path === `${policiesPath}/ordering` && method === "GET") {
