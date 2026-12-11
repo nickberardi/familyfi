@@ -86,8 +86,13 @@ export async function storedCoverage(input: {
     prisma().rulePolicy.findMany({ where: input.policyScope, select: { ruleId: true, unifiPolicyId: true, lastError: true } }),
   ]);
   const ruleGroups = new Map(rules.map((rule) => [rule.id, rule.groups.map((link) => link.groupId)]));
-  // A filter rule makes no firewall policy, so it covers nobody here.
-  const ruled = new Set(rules.filter((rule) => rule.enabled && rule.kind !== "filter").flatMap((rule) => ruleGroups.get(rule.id) ?? []));
+  // A filter rule covers its groups through the filter plugin's objects, while filter rules are on.
+  const { flagEnabled } = await import("./env");
+  const filtersOn = flagEnabled("filter-rules");
+  const ruled = new Set(
+    rules.filter((rule) => rule.enabled && (rule.kind !== "filter" || filtersOn)).flatMap((rule) => ruleGroups.get(rule.id) ?? []),
+  );
+  const objects = await householdFilterObjects(input.policyScope);
   const issues = coverageIssues({
     groups: groups.map((group) => ({
       ...group,
@@ -96,7 +101,19 @@ export async function storedCoverage(input: {
     devices: devices.map((device) => ({ ...device, inScope: input.deviceInScope(device.networkId) })),
     policies: [
       ...rulePolicies.map((row) => ({ ...row, groupIds: ruleGroups.get(row.ruleId) ?? [] })),
+      ...objects.map((object) => ({ groupIds: ruleGroups.get(object.ruleId) ?? [], unifiPolicyId: object.externalId, lastError: object.error })),
     ],
   });
   return { issues };
+}
+
+/** The filter plugin's objects on a console and site: the one given, or the household's own. */
+export async function householdFilterObjects(policyScope?: { connectionIdentity: string; siteId: string }) {
+  const { filterObjects } = await import("./plugins/filter/active");
+  if (policyScope) return filterObjects(policyScope.connectionIdentity, policyScope.siteId);
+  const { loadHousehold } = await import("./household");
+  const { connectionIdentity } = await import("./unifi/connection");
+  const household = await loadHousehold();
+  if (!household.unifiSiteId) return [];
+  return filterObjects(connectionIdentity(household), household.unifiSiteId);
 }

@@ -11,6 +11,7 @@ import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { deleteRule, switchRule, updateRule } from "@/server/rule-lifts";
 import { createRule, getRule, RuleCreateBody } from "@/server/rules";
+import { planRule, RulePlanBody } from "@/server/rule-plan";
 import { INTERNAL_ZONE, configureConnectedHousehold, resetDatabase, seedDevice } from "../helpers/db";
 import { refusal } from "../helpers/refusal";
 import { adminSession } from "../helpers/session";
@@ -51,8 +52,8 @@ describe("filter rules", () => {
 
   it("a filter rule is created with its values, and reads them back with no targetIds", async () => {
     const group = await child();
-    const { rule } = await create(filterBody(group.id, { filterValues: { SAFE_SEARCH: true, FAMILY: true, SITES: [" B.example.com", "a.example.com", "b.example.com"] } }));
-    const expected = { SAFE_SEARCH: true, FAMILY: true, SITES: ["a.example.com", "b.example.com"] };
+    const { rule } = await create(filterBody(group.id));
+    const expected = { SAFE_SEARCH: true, FAMILY: true };
     expect(rule).toMatchObject({ kind: "filter", filterValues: expected });
     expect(rule).not.toHaveProperty("targetIds");
     expect(rule).not.toHaveProperty("domains");
@@ -129,5 +130,57 @@ describe("filter rules", () => {
     expect(await runReconcileOnce()).toBe(true);
     expect(client.state.policies.filter((policy) => policy.name.includes("Safe searching"))).toEqual([]);
     expect(await prisma().rulePolicy.count({ where: { ruleId: rule.id } })).toBe(0);
+  });
+
+  it("Safe Search without basic filtering is refused with the plugin's message", async () => {
+    const group = await child();
+    const error = await create(filterBody(group.id, { filterValues: { SAFE_SEARCH: true } })).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ status: 400, code: "invalid_filter", message: "UniFi Network needs basic filtering on to use Safe Search." });
+  });
+
+  it("a value for an item the plugin doesn't offer is refused", async () => {
+    const group = await child();
+    expect(await refusal(create(filterBody(group.id, { filterValues: { FAMILY: true, SITES: ["a.example.com"] } })))).toEqual([400, "invalid_filter"]);
+  });
+
+  it("a value equal to the item's default is not stored", async () => {
+    const group = await child();
+    const { rule } = await create(filterBody(group.id, { filterValues: { FAMILY: true, SAFE_SEARCH: false } }));
+    expect(rule.filterValues).toEqual({ FAMILY: true });
+    expect(await prisma().pluginValue.count()).toBe(1);
+  });
+
+  const plan = (body: object) => planRule(RulePlanBody.parse(body));
+
+  it("the plan names the offer, a problem that needs basic filtering, and no entries", async () => {
+    const group = await child();
+    const result = await plan({ name: "Safe searching", groupIds: [group.id], mode: "always", filterValues: { SAFE_SEARCH: true } });
+    expect(result.offer.name).toBe("UniFi Network");
+    expect(result.offer.items.map((item) => [item.id, item.value])).toEqual([["FAMILY", false], ["SAFE_SEARCH", true]]);
+    expect(result.problems).toEqual([{ field: "SAFE_SEARCH", message: "UniFi Network needs basic filtering on to use Safe Search.", needs: ["FAMILY"] }]);
+    expect(result.entries).toEqual([]);
+  });
+
+  it("the plan of a valid new rule has one new entry for its groups", async () => {
+    const group = await child();
+    const result = await plan({ name: "Safe searching", groupIds: [group.id], mode: "always", filterValues: { SAFE_SEARCH: true, FAMILY: true } });
+    expect(result.problems).toEqual([]);
+    expect(result.entries).toEqual([
+      { name: "FamilyFi Safe searching", change: "new", kind: "Website filter", impact: { mode: "groups", groupIds: [group.id] } },
+    ]);
+  });
+
+  it("the plan of a saved rule that is in sync has no entries", async () => {
+    const group = await child();
+    const { rule } = await create(filterBody(group.id));
+    expect(await runReconcileOnce()).toBe(true);
+    const result = await plan({ id: rule.id, name: rule.name, groupIds: [group.id], mode: "always", filterValues: { SAFE_SEARCH: true, FAMILY: true } });
+    expect(result.entries).toEqual([]);
+  });
+
+  it("the plan answers 404 with the flag off", async () => {
+    const group = await child();
+    delete process.env.FAMILYFI_FLAGS;
+    expect(await refusal(plan({ name: "Safe searching", groupIds: [group.id], mode: "always", filterValues: { FAMILY: true } }))).toEqual([404, "not_found"]);
   });
 });

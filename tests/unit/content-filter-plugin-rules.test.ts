@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { AssignmentState } from "@prisma/client";
+import { pluginRules, type FilterDevice, type StoredFilterRule } from "@/server/plugins/filter/plugin-rules";
+import type { FilterValue, PluginValue } from "@/server/plugins/filter/plugin";
+
+function stored(over: Partial<StoredFilterRule> = {}): StoredFilterRule {
+  return {
+    id: "r1",
+    name: "Safe searching",
+    useGeneratedName: false,
+    enabled: true,
+    paused: false,
+    groupIds: ["g1", "g2"],
+    liftedGroupIds: [],
+    mode: "always",
+    windows: [],
+    rows: {},
+    values: { FAMILY: true },
+    ...over,
+  };
+}
+
+const device = (mac: string, groupId: string | null, over: Partial<FilterDevice> = {}): FilterDevice => ({
+  mac,
+  assignment: AssignmentState.assigned,
+  groupId,
+  ...over,
+});
+
+describe("pluginRules", () => {
+  it("an always-on filter rule becomes one rule that impacts its groups, always, with its values", () => {
+    const [rule] = pluginRules({ rules: [stored()], devices: [] });
+    expect(rule).toMatchObject({
+      key: "rule:r1",
+      ruleId: "r1",
+      name: "Safe searching",
+      enabled: true,
+      impact: { mode: "groups", groupIds: ["g1", "g2"] },
+      schedule: [{ mode: "always" }],
+    });
+    expect(Object.keys(rule.values)).toEqual(["FAMILY"]);
+    expect(rule.values.FAMILY.value).toBe(true);
+  });
+
+  it("a scheduled filter rule has one weekly schedule entry per window, in order", () => {
+    const [rule] = pluginRules({
+      rules: [stored({
+        mode: "scheduled",
+        windows: [
+          { position: 1, days: [6], start: "10:00", end: "12:00" },
+          { position: 0, days: [1, 2], start: "21:00", end: "07:00" },
+        ],
+      })],
+      devices: [],
+    });
+    expect(rule.schedule).toEqual([
+      { mode: "weekly", days: [1, 2], time: { start: "21:00", end: "07:00" } },
+      { mode: "weekly", days: [6], time: { start: "10:00", end: "12:00" } },
+    ]);
+  });
+
+  it("a group the rule is lifted for leaves the impact, and the others stay", () => {
+    const [rule] = pluginRules({ rules: [stored({ liftedGroupIds: ["g1"] })], devices: [] });
+    expect(rule.impact).toEqual({ mode: "groups", groupIds: ["g2"] });
+    expect(rule.enabled).toBe(true);
+  });
+
+  it("a rule lifted for every group keeps its groups and is switched off", () => {
+    const [rule] = pluginRules({ rules: [stored({ liftedGroupIds: ["g1", "g2"] })], devices: [] });
+    expect(rule.impact).toEqual({ mode: "groups", groupIds: ["g1", "g2"] });
+    expect(rule.enabled).toBe(false);
+  });
+
+  it("a paused or switched-off rule is switched off", () => {
+    const [paused, off] = pluginRules({ rules: [stored({ paused: true }), stored({ id: "r2", enabled: false })], devices: [] });
+    expect(paused.enabled).toBe(false);
+    expect(off.enabled).toBe(false);
+  });
+
+  it("devicesImpacted never has the FamilyFi computer or a device outside the managed networks", async () => {
+    const [rule] = pluginRules({
+      rules: [stored()],
+      devices: [
+        device("02:00:00:00:00:03", "g1"),
+        device("02:00:00:00:00:01", "g2"),
+        device("02:00:00:00:00:02", "g1", { inScope: false }),
+        device("02:00:00:00:00:04", "g1"),
+        device("02:00:00:00:00:05", "g3"),
+        device("02:00:00:00:00:06", "g1", { assignment: AssignmentState.quarantined }),
+      ],
+      familyfiMac: "02:00:00:00:00:04",
+    });
+    expect(await rule.devicesImpacted()).toEqual(["02:00:00:00:00:01", "02:00:00:00:00:03"]);
+  });
+
+  it("devicesImpacted follows a device that joins the group after the rule was built", async () => {
+    const devices = [device("02:00:00:00:00:01", "g1")];
+    const [rule] = pluginRules({ rules: [stored()], devices });
+    devices.push(device("02:00:00:00:00:02", "g2"));
+    expect(await rule.devicesImpacted()).toEqual(["02:00:00:00:00:01", "02:00:00:00:00:02"]);
+  });
+
+  it("an item with no stored value has its default and no pluginValue", () => {
+    const [rule] = pluginRules({ rules: [stored({ values: { FAMILY: true } })], devices: [] });
+    expect(rule.values.FAMILY.pluginValue).toBeNull();
+    // Safe Search is off by default, so it is left out.
+    expect(rule.values.SAFE_SEARCH).toBeUndefined();
+  });
+
+  it("an item with a stored value carries its row as pluginValue", () => {
+    const now = new Date();
+    const row: PluginValue<FilterValue> = {
+      id: "row-1", houseId: "house-1", plugin: "unifi", scope: "rule:r1", key: "SAFE_SEARCH", value: true, createdAt: now, updatedAt: now,
+    };
+    const [rule] = pluginRules({ rules: [stored({ values: { FAMILY: true, SAFE_SEARCH: true }, rows: { SAFE_SEARCH: row } })], devices: [] });
+    expect(rule.values.SAFE_SEARCH).toMatchObject({ value: true, pluginValue: row });
+  });
+});

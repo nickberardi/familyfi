@@ -1,13 +1,16 @@
 import { isDeepStrictEqual } from "node:util";
 import { categoryWebsites } from "./upstream/blocked-websites";
-import { AssignmentState, ChangeStatus, IpVersion, PolicyOperationIntent, PolicyOwnerScope, Prisma, RuleScope, type Household } from "@prisma/client";
+import { AssignmentState, ChangeStatus, IpVersion, PolicyOperationIntent, PolicyOwnerScope, Prisma, RuleKind, RuleScope, type Household } from "@prisma/client";
 import { LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
 import { recordQuietMePhones } from "./alerts/producers";
 import { closeLapsedAsks } from "./asks";
 import { randomToken } from "./crypto";
 import { prisma } from "./db";
-import { env } from "./env";
+import { env, flagEnabled } from "./env";
+import { ruleFilterRows } from "./plugin-values";
+import { FILTER_PLUGIN, filterPlugin } from "./plugins/filter/active";
+import { pluginRules } from "./plugins/filter/plugin-rules";
 import { normalizeMac } from "./mac";
 import { macRegistrants } from "./mac-vendor";
 import { loadNetworkClientIds, loadNetworkDetails } from "./unifi/networks";
@@ -81,7 +84,7 @@ export function syncClient(household: Household): UnifiClient {
 
 /** The client, counting each policy write it is asked to make (create, update, delete), sent or not. */
 function countingWrites(client: UnifiClient, counted: () => void): UnifiClient {
-  const writes = new Set<PropertyKey>(["createPolicy", "updatePolicy", "deletePolicy"]);
+  const writes = new Set<PropertyKey>(["createPolicy", "updatePolicy", "deletePolicy", "createContentFilter", "updateContentFilter", "deleteContentFilter"]);
   // A proxy rather than a copy, as withPolicyOwnership: a class client keeps its methods.
   return new Proxy(client, {
     get(target, property, receiver) {
@@ -560,6 +563,15 @@ async function tick(owner: string): Promise<boolean> {
     // Compared as values: JSONB keeps an object's keys in its own order.
     if (lockDnsRule && lockDnsOpen && !isDeepStrictEqual(lockDnsRule.openDns, lockDnsOpen))
       await prisma().rule.update({ where: { id: LOCK_DNS_RULE_ID }, data: { openDns: lockDnsOpen } });
+    const planRules = rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
+      ...rule,
+      groupIds: rule.groups.map((link) => link.groupId),
+      paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
+      system: rule.systemGroupId !== null,
+      liftedGroupIds: rule.groups
+        .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
+        .map((link) => link.groupId),
+    }));
     const rulePlan = planRulePolicies({
       destinationZoneId: external.id,
       zoneNames: Object.fromEntries(zones.map((zone) => [zone.id, zone.name])),
@@ -581,15 +593,7 @@ async function tick(owner: string): Promise<boolean> {
       familyfiMac: familyfiComputer,
       categoryWebsites: await categoryWebsites(),
       // A filter rule makes no firewall policy; the filter plugin keeps it.
-      rules: rules.filter((rule) => rule.kind !== "filter" && !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
-        ...rule,
-        groupIds: rule.groups.map((link) => link.groupId),
-        paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
-        system: rule.systemGroupId !== null,
-        liftedGroupIds: rule.groups
-          .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
-          .map((link) => link.groupId),
-      })),
+      rules: planRules.filter((rule) => rule.kind !== RuleKind.filter),
     });
     const { policies: desiredRules, retainRuleIds, orphanRuleIds } = rulePlan;
     if (lockDnsExempt === null) {
@@ -664,6 +668,30 @@ async function tick(owner: string): Promise<boolean> {
       if (remaining === 0) {
         await prisma().rule.delete({ where: { id: orphanId } }).catch(() => undefined);
       }
+    }
+
+    // Filter rules are enforced by the filter plugin. With the flag off it gets an empty set, and
+    // removes everything it made.
+    const filterRules = flagEnabled("filter-rules") ? planRules.filter((rule) => rule.kind === RuleKind.filter) : [];
+    const rows = await ruleFilterRows(FILTER_PLUGIN, filterRules.map((rule) => rule.id));
+    const valuesOf = (ruleId: string) => Object.fromEntries(Object.entries(rows.get(ruleId) ?? {}).map(([key, row]) => [key, row.value]));
+    stillHeld();
+    try {
+      const outcomes = await filterPlugin({ client, connectionIdentity: identity, siteId }).sync(
+        pluginRules({
+          rules: filterRules.map((rule) => ({ ...rule, rows: rows.get(rule.id) ?? {}, values: valuesOf(rule.id) })),
+          devices: devices.map((device) => ({ ...device, inScope: networkInScope(scope, device.networkId) })),
+          familyfiMac: familyfiComputer,
+        }),
+      );
+      for (const outcome of outcomes) {
+        if (outcome.error === null) continue;
+        failed += 1;
+        errors.push(outcome.error);
+      }
+    } catch (error) {
+      failed += 1;
+      noteFailure(error);
     }
 
     const orphanErrors = await removeOrphanedPolicies(client, siteId, identity, onGateway, stillHeld);
