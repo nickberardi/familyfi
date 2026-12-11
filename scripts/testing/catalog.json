@@ -1023,6 +1023,12 @@
         "devices"
       ]
     },
+    "tests/browser/screen-time-profiles.spec.ts": {
+      "categories": [
+        "groups",
+        "rules"
+      ]
+    },
     "tests/browser/about.spec.ts": {
       "categories": [
         "navigation"
