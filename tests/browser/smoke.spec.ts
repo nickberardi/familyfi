@@ -512,6 +512,9 @@ test("add person opens a sheet over Family, and the new person can be edited", a
   // A child is offered one-tap schedules.
   await expect(page.getByRole("button", { name: "Bedtime 9 PM–7 AM" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Homework 3–6 PM" })).toBeVisible();
+  // Anything else starts from Add a rule, the schedule's one way into the rule editor.
+  await expect(page.getByRole("link", { name: "+ Add a rule" })).toBeVisible();
+  await expect(page.getByText("Custom schedule")).toHaveCount(0);
 
   // Edit opens the design's "Edit <name>" sheet over the page; Save closes it with a notice.
   const renamed = `${name} Jr`;
@@ -527,12 +530,12 @@ test("add person opens a sheet over Family, and the new person can be edited", a
   // Groups can no longer be protected from FamilyFi.
   await expect(page.getByLabel(/Protected/)).toHaveCount(0);
 
-  // An adult starts from a custom schedule only.
+  // An adult has no one-tap schedules, only Add a rule.
   const role = await openEdit(page, renamed);
   await role.getByRole("group", { name: "Role" }).getByRole("button", { name: "Adult" }).click();
   await role.getByRole("button", { name: "Save" }).click();
   await expect(role).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Custom schedule" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "+ Add a rule" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bedtime 9 PM–7 AM" })).toHaveCount(0);
   // Role never limits a control: an adult can be blocked too. Only the suggested schedules differ.
   await expect(page.getByRole("button", { name: "Block", exact: true })).toBeVisible();

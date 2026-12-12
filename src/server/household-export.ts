@@ -14,6 +14,7 @@ import {
   RuleScope,
   UpstreamSource,
   type Prisma,
+  AppleScreenTimeProfileMode,
 } from "@prisma/client";
 import { z } from "zod";
 import { RECOVERY_USERNAME } from "@/lib/constants";
@@ -66,6 +67,9 @@ const FILES = ["manifest.json", "config.json", "database.dump"] as const;
 const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const Days = z.array(z.number().int().min(0).max(6)).max(7);
 const Id = z.string().min(1).max(100);
+const PickCount = z.number().int().min(0);
+/** An Apple Screen Time pick's value and its three counts, as the tables hold them. */
+const ScreenTimePick = { selection: z.string(), appCount: PickCount, categoryCount: PickCount, websiteCount: PickCount };
 
 const Manifest = z.object({
   format: z.literal(EXPORT_FORMAT),
@@ -147,6 +151,13 @@ const Config = z
         blockButtonRuleId: Id.nullable().default(null),
         /** Older exports share no Things with children. */
         kidsCanAsk: z.boolean().default(false),
+        /** A child's Apple Screen Time profiles and always-allowed apps; absent in exports made before them. */
+        screenTime: z
+          .object({
+            profiles: z.array(z.object({ name: z.string().min(1), mode: z.enum(AppleScreenTimeProfileMode), ...ScreenTimePick, selection: z.string().nullable(), ruleIds: z.array(Id) })),
+            alwaysAllowed: z.object(ScreenTimePick).nullable(),
+          })
+          .optional(),
       }),
     ),
     accounts: z.array(
@@ -294,7 +305,10 @@ export async function householdConfig(): Promise<HouseholdConfig> {
   const db = prisma();
   const [household, groups, accounts, devices, rules, categories, endpoints, lockDns] = await Promise.all([
     db.household.findUniqueOrThrow({ where: { id: currentHouseholdId() } }),
-    db.group.findMany({ orderBy: { createdAt: "asc" } }),
+    db.group.findMany({
+      orderBy: { createdAt: "asc" },
+      include: { appleScreenTimeProfiles: { include: { rules: { orderBy: { ruleId: "asc" } } }, orderBy: [{ name: "asc" }, { id: "asc" }] }, appleScreenTimeAlwaysAllowed: true },
+    }),
     db.account.findMany({ where: { kind: AccountKind.personal }, orderBy: { username: "asc" } }),
     db.device.findMany({ orderBy: { mac: "asc" } }),
     db.rule.findMany({
@@ -352,6 +366,14 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       dohOverrideUrl: group.dohOverrideUrl,
       blockButtonRuleId: group.blockButtonRuleId,
       kidsCanAsk: group.kidsCanAsk,
+      ...(group.appleScreenTimeProfiles.length || group.appleScreenTimeAlwaysAllowed
+        ? {
+            screenTime: {
+              profiles: group.appleScreenTimeProfiles.map(({ rules: links, id: _id, groupId: _group, ...profile }) => ({ ...profile, ruleIds: links.map((link) => link.ruleId) })),
+              alwaysAllowed: group.appleScreenTimeAlwaysAllowed ? (({ groupId: _group, ...pick }) => pick)(group.appleScreenTimeAlwaysAllowed) : null,
+            },
+          }
+        : {}),
     })),
     accounts: accounts.map((account) => ({
       username: account.username,
@@ -775,7 +797,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       const locked = await lockedPairedDevices(tx);
       await tx.group.deleteMany({});
       // A group's Block button default names one of its rules, made below: it is set once they are.
-      for (const { blockButtonRuleId: _rule, ...group } of config.groups) await tx.group.create({ data: group });
+      for (const { blockButtonRuleId: _rule, screenTime: _screenTime, ...group } of config.groups) await tx.group.create({ data: group });
       const family = new Set(config.groups.filter((group) => group.kind === GroupKind.family).map((group) => group.id));
       const things = new Set(config.groups.filter((group) => group.kind === GroupKind.things).map((group) => group.id));
       const cameBack = (device: { clientType: string; groupId: string | null }) => (device.clientType === "me-tv" ? things : family).has(device.groupId!);
@@ -850,6 +872,18 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
           },
         });
         if (rule.kind === RuleKind.filter) await saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, filterValues);
+      }
+      for (const group of config.groups) {
+        if (!group.screenTime || group.kind !== GroupKind.family) continue;
+        if (group.screenTime.alwaysAllowed) await tx.appleScreenTimeAlwaysAllowed.create({ data: { groupId: group.id, ...group.screenTime.alwaysAllowed } });
+        // A rule follows one profile for a child, and only while it covers them.
+        const taken = new Set<string>();
+        for (const { ruleIds, ...profile } of group.screenTime.profiles) {
+          const follows = ruleIds.filter((ruleId) => !taken.has(ruleId) && config.rules.some((rule) => rule.id === ruleId && rule.groupIds.includes(group.id)));
+          follows.forEach((ruleId) => taken.add(ruleId));
+          const created = await tx.appleScreenTimeProfile.create({ data: { groupId: group.id, ...profile }, select: { id: true } });
+          await tx.appleScreenTimeProfileRule.createMany({ data: follows.map((ruleId) => ({ groupId: group.id, ruleId, profileId: created.id })) });
+        }
       }
       for (const group of config.groups) {
         const rule = group.blockButtonRuleId && config.rules.find((item) => item.id === group.blockButtonRuleId);

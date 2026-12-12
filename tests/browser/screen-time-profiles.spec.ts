@@ -1,0 +1,168 @@
+import AxeBuilder from "@axe-core/playwright";
+
+import { expect, test, type Page } from "./fixtures";
+
+import { answerConfirm } from "./confirm-dialog";
+
+const password = process.env.FAMILYFI_DEFAULT_PASSWORD;
+const shots = process.env.SCREEN_TIME_SCREENSHOT_DIR;
+
+test.describe.configure({ mode: "serial" });
+
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+async function signIn(page: Page) {
+  test.skip(!password, "FAMILYFI_DEFAULT_PASSWORD is required for browser tests");
+  const login = await page.request.post("/api/v1/auth/login", { data: { username: "admin", password, client: "browser" } });
+  expect(login.ok()).toBe(true);
+}
+
+async function csrf(page: Page): Promise<Record<string, string>> {
+  const value = (await page.context().cookies()).find((cookie) => cookie.name === "familyfi_csrf")?.value ?? "";
+  return { "x-csrf-token": value, "content-type": "application/json" };
+}
+
+/** Screenshots for review, when `SCREEN_TIME_SCREENSHOT_DIR` names a folder for them. */
+async function shot(page: Page, name: string) {
+  if (shots) await page.screenshot({ path: `${shots}/${name}-${test.info().project.name}.png`, fullPage: true });
+}
+
+/** WCAG 2.1 A and AA with axe; only within `within` when given, as the card on a page other specs hold. */
+async function expectAccessible(page: Page, what: string, within?: string) {
+  const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
+  const result = await (within ? builder.include(within) : builder).analyze();
+  const problems = result.violations.flatMap((violation) => violation.nodes.map((node) => `${violation.id} at ${node.target.join(" ")}: ${violation.help}`));
+  expect(problems, `${what} accessibility`).toEqual([]);
+}
+
+type Group = { id: string; name: string; kind: string };
+type Rule = { id: string; name: string; groupIds?: string[]; builtIn: string | null; scope: string };
+
+async function cassie(page: Page): Promise<Group> {
+  const { groups } = (await (await page.request.get("/api/v1/groups")).json()) as { groups: Group[] };
+  const group = groups.find((item) => item.kind === "family" && item.name === "Cassie");
+  expect(group, "the seed household has Cassie").toBeTruthy();
+  return group!;
+}
+
+/**
+ * A child's phone can't pair in a browser test, so the paired devices' answer carries Cassie's
+ * iPhone as FamilyFi sends it, with Screen Time allowed or not.
+ */
+async function withPhone(page: Page, group: Group, protection: "on" | "notAllowed") {
+  await page.route(/\/api\/v1\/paired\/devices$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const body = (await response.json()) as { devices: unknown[] };
+    body.devices.push({
+      id: "me-browser",
+      displayName: "Cassie's iPhone",
+      clientType: "me",
+      scope: "me:askOnly",
+      actsAs: null,
+      person: { id: group.id, name: group.name },
+      protection,
+      protectionAt: new Date().toISOString(),
+      parentDeviceId: null,
+      enrolledAt: new Date().toISOString(),
+      lastSeenAt: new Date().toISOString(),
+      appVersion: "1.2.0",
+      revokedAt: null,
+      pairedVia: null,
+      edgeTokens: [],
+      sessions: [],
+    });
+    await route.fulfill({ response, json: body });
+  });
+}
+
+async function clear(page: Page, group: Group) {
+  const base = `/api/v1/groups/${group.id}/screen-time`;
+  const { profiles } = (await (await page.request.get(base)).json()) as { profiles: { id: string }[] };
+  for (const profile of profiles) await page.request.delete(`${base}/profiles/${profile.id}`, { headers: await csrf(page) });
+  await page.request.delete(`${base}/always-allowed`, { headers: await csrf(page) });
+}
+
+test("a child's page lists their Screen Time profiles, and a profile is made, changed and deleted", async ({ page }) => {
+  await signIn(page);
+  const group = await cassie(page);
+  await clear(page, group);
+  await withPhone(page, group, "on");
+  const { rules } = (await (await page.request.get("/api/v1/rules")).json()) as { rules: Rule[] };
+  const rule = rules.find((item) => !item.builtIn && item.scope === "group" && item.groupIds?.includes(group.id));
+  expect(rule, "the seed household has a rule that covers Cassie").toBeTruthy();
+
+  await page.goto(`/family/${group.id}`);
+  const card = page.getByTestId("screen-time");
+  await expect(card).toContainText("No profiles yet.");
+  await expect(card.getByTestId("screen-time-always-allowed")).toContainText("No apps chosen yet");
+  await shot(page, "screen-time-card-empty");
+  await expectAccessible(page, "An empty Screen Time card", '[data-testid="screen-time"]');
+
+  await card.getByTestId("screen-time-new").click();
+  await expect(page).toHaveURL(new RegExp(`/family/${group.id}/screen-time/new$`));
+  await expect(page.getByTestId("profile-no-apps")).toBeVisible();
+  await page.getByLabel("Name").fill("Homework");
+  await page.getByTestId(`profile-rule-${rule!.id}`).click();
+  await shot(page, "screen-time-profile-new");
+  await expectAccessible(page, "A new Screen Time profile");
+  await page.getByRole("button", { name: "Create profile" }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/family/${group.id}$`));
+  const row = page.getByTestId("screen-time").getByRole("button", { name: /^Homework/ });
+  await expect(row).toContainText("No apps chosen yet");
+  await expect(row).toContainText(`On during ${rule!.name}`);
+
+  // The pick comes from Apple's picker on an iPhone; here the API stands in for it.
+  const { profiles } = (await (await page.request.get(`/api/v1/groups/${group.id}/screen-time`)).json()) as { profiles: { id: string }[] };
+  const saved = await page.request.patch(`/api/v1/groups/${group.id}/screen-time/profiles/${profiles[0].id}`, {
+    headers: await csrf(page),
+    data: { selection: "QXBwbGUncyBwaWNr", counts: { apps: 6, categories: 2, websites: 1 } },
+  });
+  expect(saved.ok()).toBe(true);
+  await page.request.put(`/api/v1/groups/${group.id}/screen-time/always-allowed`, { headers: await csrf(page), data: { selection: "ZmV3ZXI=", counts: { apps: 4, categories: 0, websites: 0 } } });
+  await page.reload();
+  await expect(page.getByTestId("screen-time").getByRole("button", { name: /^Homework/ })).toContainText("Blocks 6 apps, 2 categories and 1 website");
+  await expect(page.getByTestId("screen-time-always-allowed")).toContainText("4 apps stay on whatever is blocked");
+  await shot(page, "screen-time-card");
+
+  await page.getByTestId("screen-time-always-allowed").click();
+  await expect(page.getByTestId("profile-counts")).toHaveText("4 apps");
+  await shot(page, "screen-time-always-allowed");
+  await expectAccessible(page, "Always allowed");
+  await page.getByRole("link", { name: "← Cassie" }).click();
+
+  await page.getByTestId("screen-time").getByRole("button", { name: /^Homework/ }).click();
+  await expect(page.getByTestId("profile-counts")).toHaveText("6 apps, 2 categories and 1 website");
+  await page.getByRole("button", { name: "Allow only chosen apps" }).click();
+  await expect(page.getByRole("button", { name: "Allow only chosen apps" })).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(300); // the segment's fade, for the screenshot
+  await shot(page, "screen-time-profile");
+  await expectAccessible(page, "A Screen Time profile");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("screen-time").getByRole("button", { name: /^Homework/ })).toContainText("Allows only 6 apps, 2 categories and 1 website");
+
+  await page.getByTestId("screen-time").getByRole("button", { name: /^Homework/ }).click();
+  await page.getByTestId("profile-delete").click();
+  await shot(page, "screen-time-profile-delete");
+  await answerConfirm(page);
+  await expect(page.getByTestId("screen-time")).toContainText("No profiles yet.");
+  await clear(page, group);
+});
+
+test("the card says what is missing: no FamilyFi Me yet, or Screen Time off on the device", async ({ page }) => {
+  await signIn(page);
+  const group = await cassie(page);
+  await page.goto(`/family/${group.id}`);
+  await expect(page.getByTestId("screen-time")).toContainText("Pair FamilyFi Me on Cassie’s iPhone or iPad first.");
+  await expect(page.getByTestId("screen-time-new")).toHaveCount(0);
+  await shot(page, "screen-time-card-not-paired");
+
+  await withPhone(page, group, "notAllowed");
+  await page.reload();
+  await expect(page.getByTestId("screen-time-off")).toContainText("Screen Time is off on Cassie’s device");
+  await shot(page, "screen-time-card-off");
+  await expectAccessible(page, "The Screen Time card with Screen Time off", '[data-testid="screen-time"]');
+});

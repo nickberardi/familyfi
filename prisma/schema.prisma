@@ -501,6 +501,8 @@ model Group {
   asks             Ask[]
   /// The asks this family group's child filed, on itself or on a shared Thing.
   asksMade         Ask[]           @relation("askFrom")
+  appleScreenTimeProfiles      AppleScreenTimeProfile[]
+  appleScreenTimeAlwaysAllowed AppleScreenTimeAlwaysAllowed?
 }
 
 model Account {
@@ -787,6 +789,9 @@ model RuleGroup {
   pausedByAccountId String?
   pausedByName      String?
 
+  /// The Screen Time profile this rule turns on for this group, on Apple devices.
+  appleScreenTimeProfile AppleScreenTimeProfileRule?
+
   @@id([ruleId, groupId])
   @@index([groupId])
 }
@@ -944,4 +949,59 @@ model Ask {
   @@index([groupId, createdAt])
   @@index([fromGroupId, createdAt])
   @@index([state, expiresAt])
+}
+
+/*
+ * Apple Screen Time (FamilyFi Me on an iPhone or iPad). A parent picks apps, categories and
+ * websites in Apple's own picker, in the FamilyFi app. Apple encodes the pick as one value only its
+ * devices can read, so the server stores it as it came, beside the three counts the picking device
+ * sent with it: the web and Android can say "6 apps, 2 categories and 1 website" and nothing more.
+ */
+enum AppleScreenTimeProfileMode {
+  /// The picked apps are off while the profile is on.
+  block
+  /// Only the picked apps stay on while the profile is on.
+  allowOnly
+}
+
+/// A named pick for one child (a family group), on while a rule that follows it is on.
+model AppleScreenTimeProfile {
+  id            String                     @id @default(cuid())
+  groupId       String
+  group         Group                      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name          String
+  mode          AppleScreenTimeProfileMode
+  /// Apple's encoded pick, base64. Null until a parent picks on an iPhone or iPad.
+  selection     String?
+  appCount      Int                        @default(0)
+  categoryCount Int                        @default(0)
+  websiteCount  Int                        @default(0)
+  rules         AppleScreenTimeProfileRule[]
+
+  @@unique([id, groupId])
+  @@index([groupId])
+}
+
+/// The profile a rule follows for one child. The key makes it one profile per rule per child, and
+/// the row goes with the rule's cover of the group (`RuleGroup`) or with the profile.
+model AppleScreenTimeProfileRule {
+  groupId   String
+  ruleId    String
+  profileId String
+  ruleGroup RuleGroup              @relation(fields: [ruleId, groupId], references: [ruleId, groupId], onDelete: Cascade)
+  profile   AppleScreenTimeProfile @relation(fields: [profileId, groupId], references: [id, groupId], onDelete: Cascade)
+
+  @@id([ruleId, groupId])
+  @@index([profileId])
+}
+
+/// The apps that stay on for one child whenever FamilyFi turns apps off on their device.
+model AppleScreenTimeAlwaysAllowed {
+  groupId       String @id
+  group         Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  /// Apple's encoded pick, base64.
+  selection     String
+  appCount      Int
+  categoryCount Int
+  websiteCount  Int
 }

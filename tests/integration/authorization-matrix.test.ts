@@ -211,6 +211,13 @@ const ACCESS: Record<string, Entry> = {
   "GET /api/v1/dpi/categories": { access: "session", devices: READERS },
   "GET /api/v1/groups": { access: "session", devices: [...READERS_AND_WATCH, "me", "me-watch", "me-tv"] },
   "GET /api/v1/groups/{id}/resolver": { access: "session" },
+  // Only the app and a child's own phone read Screen Time profiles: no agent, Watch or TV.
+  "GET /api/v1/groups/{id}/screen-time": { access: "session", devices: ["me"] },
+  "POST /api/v1/groups/{id}/screen-time/profiles": { access: "session" },
+  "PATCH /api/v1/groups/{id}/screen-time/profiles/{profileId}": { access: "session" },
+  "DELETE /api/v1/groups/{id}/screen-time/profiles/{profileId}": { access: "session" },
+  "PUT /api/v1/groups/{id}/screen-time/always-allowed": { access: "session" },
+  "DELETE /api/v1/groups/{id}/screen-time/always-allowed": { access: "session" },
   "POST /api/v1/groups": { access: "session", devices: CONTROLLERS },
   "GET /api/v1/groups/{id}": { access: "session", devices: [...READERS, "me", "me-watch", "me-tv"] },
   "PUT /api/v1/groups/{id}": { access: "session", devices: CONTROLLERS },
@@ -284,7 +291,7 @@ const BODIES: Record<string, unknown> = {
   "POST /api/v1/auth/refresh": { refreshToken: "not-a-refresh-token" },
 };
 
-const PARAMS: Record<string, string> = { id: "matrix-missing-id", ruleId: "matrix-missing-rule", askId: "matrix-missing-ask", sessionId: "matrix-missing-session", mac: "02:00:00:00:0a:99" };
+const PARAMS: Record<string, string> = { id: "matrix-missing-id", ruleId: "matrix-missing-rule", askId: "matrix-missing-ask", profileId: "matrix-missing-profile", sessionId: "matrix-missing-session", mac: "02:00:00:00:0a:99" };
 
 type Handler = (request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response>;
 type Route = { key: string; method: (typeof METHODS)[number]; template: string; handler: Handler };

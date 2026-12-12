@@ -1,18 +1,28 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { PairPhoneSheet } from "@/components/pair/PairPhoneSheet";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
 import { childPhonesOf, revokeConfirm, revokePhone } from "@/lib/pair-device";
+import type { Rule } from "@/lib/rules";
+import { screenTimeDevice, screenTimeHref } from "@/lib/screen-time-profiles";
 import type { Group } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
 import { ChildPhonesCard } from "@/ui/ChildPhonesCard";
+import { ScreenTimeCard } from "@/ui/ScreenTimeCard";
 import { usePairDevice } from "@/ui/use-pair-device";
+import { useScreenTime } from "@/ui/use-screen-time";
 
-/** A family member's FamilyFi Me phones on their page, with Pair FamilyFi Me for them and Revoke. */
-export function GroupChildPhones({ group }: { group: Group }) {
+/**
+ * A family member's FamilyFi Me phones on their page, with Pair FamilyFi Me for them and Revoke, and
+ * under it their Screen Time: the apps those phones turn off while a rule is on.
+ */
+export function GroupChildPhones({ group, rules }: { group: Group; rules: Pick<Rule, "id" | "name">[] }) {
+  const router = useRouter();
+  const { screenTime, status: screenTimeStatus, load: loadScreenTime } = useScreenTime(request, group.id);
   const { phones, error, loaded, forbidden, load, run, pairingRoute, pairsAtHome, canPair } = usePairDevice(request);
   const [pairing, setPairing] = useState(false);
   return (
@@ -35,6 +45,19 @@ export function GroupChildPhones({ group }: { group: Group }) {
           void run(() => revokePhone(request, phone));
         }}
       />
+      {loaded && screenTimeStatus !== "missing" ? (
+        <ScreenTimeCard
+          group={group}
+          screenTime={screenTime}
+          status={screenTimeStatus}
+          device={screenTimeDevice(childPhonesOf(phones, group.id))}
+          rules={rules}
+          onRetry={() => void loadScreenTime()}
+          onNew={() => router.push(screenTimeHref.newProfile(group.id))}
+          onOpenProfile={(profile) => router.push(screenTimeHref.profile(group.id, profile.id))}
+          onOpenAlwaysAllowed={() => router.push(screenTimeHref.alwaysAllowed(group.id))}
+        />
+      ) : null}
       {pairing && pairingRoute ? (
         <PairPhoneSheet
           route={pairingRoute}
