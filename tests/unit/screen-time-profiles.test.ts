@@ -42,6 +42,7 @@ describe("Screen Time profiles", () => {
 
   it("is there from this contract on, and not on a server that does not say its version", () => {
     expect(supportsScreenTimeProfiles(API_VERSION)).toBe(true);
+    expect(supportsScreenTimeProfiles("2.3.5")).toBe(false);
     expect(supportsScreenTimeProfiles("2.2.7")).toBe(false);
     expect(supportsScreenTimeProfiles(undefined)).toBe(false);
   });
