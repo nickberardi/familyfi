@@ -117,4 +117,28 @@ describe("pluginRules", () => {
     const [rule] = pluginRules({ rules: [stored({ values: { FAMILY: true, SAFE_SEARCH: true }, rows: { SAFE_SEARCH: row } })], devices: [] });
     expect(rule.values.SAFE_SEARCH).toMatchObject({ value: true, pluginValue: row });
   });
+
+  it("basic filtering and a category on one rule give a content filter and a firewall rule", () => {
+    const rules = pluginRules({ rules: [stored({ values: { FAMILY: true, DPI_CATEGORY_4: true } })], devices: [] });
+    expect(rules.map((rule) => [rule.key, Object.keys(rule.values)])).toEqual([
+      ["rule:r1", ["FAMILY"]],
+      ["rule:r1:always", ["DPI_CATEGORY_4"]],
+    ]);
+  });
+
+  it("the content filtering switch moves the websites to the content filter rule", () => {
+    const rules = pluginRules({
+      rules: [stored({ values: { FAMILY: true, DPI_CATEGORY_4: true, BLOCKED_WEBSITES: ["a.example"], WEBSITES_CONTENT_FILTER: true } })],
+      devices: [],
+    });
+    expect(rules.map((rule) => [rule.key, Object.keys(rule.values).sort()])).toEqual([
+      ["rule:r1", ["BLOCKED_WEBSITES", "FAMILY", "WEBSITES_CONTENT_FILTER"]],
+      ["rule:r1:always", ["DPI_CATEGORY_4"]],
+    ]);
+  });
+
+  it("the content filtering switch with no websites is left out, so it makes no content filter", () => {
+    const rules = pluginRules({ rules: [stored({ values: { DPI_CATEGORY_4: true, WEBSITES_CONTENT_FILTER: true } })], devices: [] });
+    expect(rules.map((rule) => [rule.key, Object.keys(rule.values)])).toEqual([["rule:r1:always", ["DPI_CATEGORY_4"]]]);
+  });
 });

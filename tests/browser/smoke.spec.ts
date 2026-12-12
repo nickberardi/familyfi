@@ -875,6 +875,82 @@ test("Rules: a filter rule turns on Safe Search, and basic filtering with it, sh
   }
 });
 
+test("Rules: Block ads can stand in for basic filtering beside Safe Search, shown before Save", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  const groupsRes = await page.request.get("/api/v1/groups");
+  expect(groupsRes.ok()).toBeTruthy();
+  const { groups } = (await groupsRes.json()) as { groups: { id: string; kind: string }[] };
+  const child = groups.find((group) => group.kind === "family");
+  expect(child, "The mock seed must include a family group").toBeTruthy();
+
+  await page.goto(`/rules/new?group=${child!.id}`);
+  await expect(page.getByRole("heading", { name: "New rule" })).toBeVisible();
+  await page.getByLabel("Rule name").fill(`QA ads ${Date.now() % 100000}`);
+  await page.getByRole("group", { name: "What it blocks" }).getByRole("button", { name: "Filter" }).click();
+  const privacy = page.getByTestId("rule-filter-privacy");
+  await expect(privacy.getByText("Privacy", { exact: true })).toBeVisible();
+  await expect(privacy.getByText("What follows your family around the internet.")).toBeVisible();
+  await expect(privacy.getByText("Ads on websites and in apps.")).toBeVisible();
+  await page.getByRole("switch", { name: "Safe Search" }).click();
+  const basic = page.getByRole("switch", { name: "Basic filtering" });
+  await expect(basic).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Turned on for Safe Search")).toBeVisible();
+  await expect(page.getByText(/You can use Block ads instead\./)).toBeVisible();
+  await page.getByRole("switch", { name: "Block ads" }).click();
+  await basic.click();
+  await expect(basic).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("switch", { name: "Block ads" })).toHaveAttribute("aria-checked", "true");
+  const setUp = page.getByTestId("rule-writes");
+  await expect(setUp.getByRole("listitem")).toHaveCount(1);
+  await expect(setUp.getByText("NEW", { exact: true })).toBeVisible();
+
+  const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/rules"));
+  await page.getByRole("button", { name: "Create rule" }).last().click();
+  const createdRes = await created;
+  expect(createdRes.ok()).toBeTruthy();
+  const { rule } = (await createdRes.json()) as { rule: { id: string; filterValues?: Record<string, unknown> } };
+  try {
+    expect(rule.filterValues).toEqual({ ADVERTISEMENT: true, SAFE_SEARCH: true });
+  } finally {
+    await page.request.delete(`/api/v1/rules/${rule.id}`, { headers: await csrfHeaders(page) });
+  }
+});
+
+test("Rules: websites in the content filter turn on basic filtering for Websites", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page);
+  const groupsRes = await page.request.get("/api/v1/groups");
+  expect(groupsRes.ok()).toBeTruthy();
+  const { groups } = (await groupsRes.json()) as { groups: { id: string; kind: string }[] };
+  const child = groups.find((group) => group.kind === "family");
+  expect(child, "The mock seed must include a family group").toBeTruthy();
+
+  await page.goto(`/rules/new?group=${child!.id}`);
+  await expect(page.getByRole("heading", { name: "New rule" })).toBeVisible();
+  await page.getByLabel("Rule name").fill(`QA sites ${Date.now() % 100000}`);
+  await page.getByRole("group", { name: "What it blocks" }).getByRole("button", { name: "Filter" }).click();
+  const websites = page.getByTestId("rule-filter-websites");
+  await websites.getByRole("switch", { name: "Use content filtering" }).click();
+  await websites.getByPlaceholder("Add a domain, then Enter").fill("answers.example");
+  await websites.getByPlaceholder("Add a domain, then Enter").press("Enter");
+  await expect(page.getByRole("switch", { name: "Basic filtering" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Turned on for Websites")).toBeVisible();
+  await expect(page.getByText(/UniFi Network needs basic filtering on to block websites\. You can use Block ads instead\./)).toBeVisible();
+  const setUp = page.getByTestId("rule-writes");
+  await expect(setUp.getByRole("listitem")).toHaveCount(1);
+  await expect(setUp.getByText(/Website filter/)).toBeVisible();
+
+  const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/rules"));
+  await page.getByRole("button", { name: "Create rule" }).last().click();
+  const createdRes = await created;
+  expect(createdRes.ok()).toBeTruthy();
+  const { rule } = (await createdRes.json()) as { rule: { id: string; filterValues?: Record<string, unknown> } };
+  try {
+    expect(rule.filterValues).toEqual({ FAMILY: true, BLOCKED_WEBSITES: ["answers.example"], WEBSITES_CONTENT_FILTER: true });
+  } finally {
+    await page.request.delete(`/api/v1/rules/${rule.id}`, { headers: await csrfHeaders(page) });
+  }
+});
+
 test("Rules: pause a rule from its card and resume it", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page);
   const groupsRes = await page.request.get("/api/v1/groups");

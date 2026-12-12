@@ -5,7 +5,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { BLOCKED_WEBSITES, dpiCategoryItem, dpiAppItem, dpiItemId } from "@/lib/filter-items";
+import { BLOCKED_WEBSITES, dpiCategoryItem, dpiAppItem, dpiItemId, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
 import type { UnifiClient } from "../../unifi/client";
 import { CURATED_CATEGORY_CANDIDATES } from "../../unifi/curated-categories";
 import { UnifiHttpError } from "../../unifi/errors";
@@ -31,10 +31,21 @@ export const UNIFI_FILTER_OFFER: FilterPluginOffer = {
   items: [
     { id: "FAMILY", name: "Basic filtering", description: "Adult and other unsafe websites.", section: "parental", type: "switch", defaultValue: false, value: false, pluginValue: null },
     { id: "SAFE_SEARCH", name: "Safe Search", description: "Hides explicit results on Google, Bing and YouTube.", section: "parental", type: "switch", defaultValue: false, value: false, pluginValue: null },
+    { id: "ADVERTISEMENT", name: "Block ads", description: "Ads on websites and in apps.", section: "privacy", type: "switch", defaultValue: false, value: false, pluginValue: null },
     ...CURATED_CATEGORY_CANDIDATES.map(
       (slot): FilterItem => ({ id: dpiCategoryItem(slot.categoryId), name: slot.label, section: "parental", type: "pick", defaultValue: false, value: false, pluginValue: null }),
     ),
     { id: BLOCKED_WEBSITES, name: "Websites", description: "Websites this rule always blocks.", section: "more", type: "enter", defaultValue: [], value: [], pluginValue: null },
+    {
+      id: WEBSITES_CONTENT_FILTER,
+      name: "Use content filtering",
+      description: "Blocks these websites with UniFi’s content filter instead of a firewall policy. Needs basic filtering or Block ads.",
+      section: "more",
+      type: "switch",
+      defaultValue: false,
+      value: false,
+      pluginValue: null,
+    },
   ],
   targets: { devices: false, groups: true, networks: true, household: false },
   // Only weekly is offered until the other modes have been tried on a console.
@@ -74,6 +85,7 @@ export type UnifiFilterObject = {
 };
 
 const FAMILY = "FAMILY";
+const ADVERTISEMENT = "ADVERTISEMENT";
 const SAFE_SEARCH = "SAFE_SEARCH";
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
@@ -81,27 +93,39 @@ function isOn(rule: Rule, id: string): boolean {
   return rule.values[id]?.value === true;
 }
 
-/** The rule's content filtering categories: basic filtering, when it is on. */
+/** The rule's content filtering categories: basic filtering and ads, each when it is on. */
 function categories(rule: Rule): string[] {
-  return isOn(rule, FAMILY) ? [FAMILY] : [];
+  return [FAMILY, ADVERTISEMENT].filter((id) => isOn(rule, id));
+}
+
+/** The websites the rule puts in the content filter: its websites, when its switch says so. */
+function contentWebsites(rule: Rule): string[] {
+  const websites = rule.values[BLOCKED_WEBSITES]?.value;
+  return isOn(rule, WEBSITES_CONTENT_FILTER) && Array.isArray(websites) ? [...new Set(websites)].sort() : [];
 }
 
 /** Whether the rule asks for a content filtering policy. */
 function hasContent(rule: Rule): boolean {
-  return isOn(rule, FAMILY) || isOn(rule, SAFE_SEARCH);
+  return categories(rule).length > 0 || isOn(rule, SAFE_SEARCH) || contentWebsites(rule).length > 0;
 }
 
 /** UniFi's own objections to a rule. */
 export function unifiFilterCheck(rule: Rule): RulePolicyProblem[] {
   const firewall = hasFirewallPicks(rule);
-  if (isOn(rule, SAFE_SEARCH) && !isOn(rule, FAMILY)) {
-    return [{ field: SAFE_SEARCH, message: "UniFi Network needs basic filtering on to use Safe Search.", needs: [FAMILY] }];
+  // First, so a network rule is never given an item that can't work there either.
+  if (hasContent(rule) && rule.impact.mode === "networks") {
+    return [{ field: "impact", message: "UniFi Network can’t use basic filtering, Block ads or Safe Search on a whole network." }];
+  }
+  // UniFi takes Safe Search or websites only beside a category: basic filtering or ads.
+  const categorized = categories(rule).length > 0;
+  if (isOn(rule, SAFE_SEARCH) && !categorized) {
+    return [{ field: SAFE_SEARCH, message: "UniFi Network needs basic filtering on to use Safe Search.", needs: [FAMILY, ADVERTISEMENT] }];
+  }
+  if (contentWebsites(rule).length > 0 && !categorized) {
+    return [{ field: BLOCKED_WEBSITES, message: "UniFi Network needs basic filtering on to block websites.", needs: [FAMILY, ADVERTISEMENT] }];
   }
   if (!hasContent(rule) && !firewall) {
     return [{ field: FAMILY, message: "UniFi Network needs at least one pick in a filter.", needs: [FAMILY] }];
-  }
-  if (hasContent(rule) && rule.impact.mode === "networks") {
-    return [{ field: "impact", message: "UniFi Network can’t use Basic filtering or Safe Search on a whole network." }];
   }
   if (firewall && collapseSchedule(rule.schedule).length > 1) {
     return [{ field: "schedule", message: "UniFi Network takes one schedule for each firewall policy." }];
@@ -131,7 +155,7 @@ export function unifiFilterBody(rule: Rule, index: number, devices: string[]): C
     network_ids: [],
     categories: categories(rule).sort(),
     allow_list: [],
-    block_list: [],
+    block_list: contentWebsites(rule),
     safe_search: isOn(rule, SAFE_SEARCH) ? ["GOOGLE", "BING", "YOUTUBE"] : [],
     schedule,
   };
