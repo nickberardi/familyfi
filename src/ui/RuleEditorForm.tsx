@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { ApiRequest } from "@/lib/api-client";
-import { BLOCKED_WEBSITES } from "@/lib/filter-items";
+import { BLOCKED_WEBSITES, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
 import { FAMILYFI_POLICY_PREFIX, MAX_POLICY_NAME } from "@/lib/policy-names";
 import {
   KIND_NOTE,
@@ -32,7 +32,7 @@ import {
   type EditorDraft,
 } from "@/lib/rule-editor";
 import type { RuleWrite } from "@/lib/rule-writes";
-import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type Rule, type RulePlan } from "@/lib/rules";
+import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type FilterItem, type Rule, type RulePlan } from "@/lib/rules";
 import { loadCategoryWebsites } from "@/lib/upstream-writes";
 import type { Group } from "@/lib/types";
 
@@ -341,9 +341,17 @@ function FilterItems({
   const on = (id: string) => draft.filterValues[id] === true;
   const switches = items.filter((item) => item.section === "parental" && item.type === "switch");
   const categories = items.filter((item) => item.section === "parental" && item.type === "pick");
+  const privacy = items.filter((item) => item.section === "privacy" && item.type === "switch");
   const more = items.filter((item) => (item.section === "apps" || item.section === "more") && item.type === "pick");
   const websites = items.some((item) => item.id === BLOCKED_WEBSITES);
-  const reason = added && on(added.itemId) && on(added.field) ? items.find((item) => item.id === added.field) : undefined;
+  const websiteSwitches = items.filter((item) => item.id === WEBSITES_CONTENT_FILTER);
+  // The field that needed it may be a switch or a list, such as the websites.
+  const fieldOn = (id: string) => {
+    const value = draft.filterValues[id];
+    return value === true || (Array.isArray(value) && value.length > 0);
+  };
+  const reason = added && on(added.itemId) && fieldOn(added.field) ? items.find((item) => item.id === added.field) : undefined;
+  const instead = added ? added.instead.flatMap((id) => items.find((item) => item.id === id)?.name ?? []) : [];
   const toggle = (id: string) => edit((current) => toggleFilterItem(current, id));
   const box = [styles.policyBox, styles.filterBox, { backgroundColor: ui.color("field-soft") }];
   const matches = more.filter((item) => !on(item.id));
@@ -355,23 +363,7 @@ function FilterItems({
             <Text style={title}>{COPY.filter.parental.title}</Text>
             <Text style={body}>{COPY.filter.parental.note}</Text>
           </View>
-          {switches.map((item) => (
-            <View key={item.id}>
-              <View style={styles.toggleRow}>
-                <View style={styles.grow}>
-                  <Text style={title}>{item.name}</Text>
-                  {item.description ? <Text style={body}>{item.description}</Text> : null}
-                </View>
-                <ui.Toggle label={item.name} on={on(item.id)} onToggle={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`} />
-              </View>
-              {reason && added?.itemId === item.id ? (
-                <>
-                  <Text style={[body, { fontWeight: "600", color: ui.color("accent") }]}>{COPY.filter.turnedOnFor(reason.name)}</Text>
-                  <Text style={body}>{added.message}</Text>
-                </>
-              ) : null}
-            </View>
-          ))}
+          {switches.map(switchRow)}
           {categories.length > 0 ? (
             <View style={styles.filterBox}>
               <View>
@@ -387,6 +379,15 @@ function FilterItems({
               </ChipGroup>
             </View>
           ) : null}
+        </View>
+      ) : null}
+      {privacy.length > 0 ? (
+        <View style={box} testID="rule-filter-privacy">
+          <View>
+            <Text style={title}>{COPY.filter.privacy.title}</Text>
+            <Text style={body}>{COPY.filter.privacy.note}</Text>
+          </View>
+          {privacy.map(switchRow)}
         </View>
       ) : null}
       <View style={box} testID="rule-filter-more">
@@ -425,10 +426,35 @@ function FilterItems({
             <Text style={body}>{COPY.filter.websites.note}</Text>
           </View>
           <DomainPicker draft={draft} edit={edit} onError={onError} disabled={disabled} />
+          {websiteSwitches.map(switchRow)}
         </View>
       ) : null}
     </>
   );
+
+  /** A switch's row, and under it why it was turned on, when a pick needed it. */
+  function switchRow(item: FilterItem) {
+    return (
+      <View key={item.id}>
+        <View style={styles.toggleRow}>
+          <View style={styles.grow}>
+            <Text style={title}>{item.name}</Text>
+            {item.description ? <Text style={body}>{item.description}</Text> : null}
+          </View>
+          <ui.Toggle label={item.name} on={on(item.id)} onToggle={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`} />
+        </View>
+        {reason && added?.itemId === item.id ? (
+          <>
+            <Text style={[body, { fontWeight: "600", color: ui.color("accent") }]}>{COPY.filter.turnedOnFor(reason.name)}</Text>
+            <Text style={body}>
+              {added.message}
+              {instead.length > 0 ? " " + COPY.filter.instead(instead) : ""}
+            </Text>
+          </>
+        ) : null}
+      </View>
+    );
+  }
 }
 
 function TextButton({ label, onPress, disabled = false, testID }: { label: string; onPress: () => void; disabled?: boolean; testID?: string }) {

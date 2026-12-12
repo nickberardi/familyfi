@@ -458,12 +458,40 @@ describe("filter rules", () => {
     const problems = [{ field: "SAFE_SEARCH", message: "UniFi Network needs basic filtering on to use Safe Search.", needs: ["FAMILY", "OTHER"] }];
     const first = applyFilterNeeds(draft, problems);
     expect(first.draft.filterValues).toEqual({ SAFE_SEARCH: true, FAMILY: true });
-    expect(first.added).toEqual({ itemId: "FAMILY", field: "SAFE_SEARCH", message: problems[0].message });
+    expect(first.added).toEqual({ itemId: "FAMILY", field: "SAFE_SEARCH", message: problems[0].message, instead: ["OTHER"] });
     const again = applyFilterNeeds(first.draft, problems);
     expect(again).toEqual({ draft: first.draft, added: null });
     expect(applyFilterNeeds(draft, [{ field: "schedule", message: "No." }]).added).toBeNull();
     // A problem about an item that is off, such as an empty rule's, turns nothing on.
     expect(applyFilterNeeds({ ...draft, filterValues: {} }, [{ field: "FAMILY", message: "Pick one.", needs: ["FAMILY"] }]).added).toBeNull();
+  });
+
+  it("Safe Search with Block ads on turns nothing on, and with neither turns on basic filtering, naming Block ads", () => {
+    const problems = [{ field: "SAFE_SEARCH", message: "UniFi Network needs basic filtering on to use Safe Search.", needs: ["FAMILY", "ADVERTISEMENT"] }];
+    const base = changeKind(blankDraft({ kind: "internet" }), "filter");
+    expect(applyFilterNeeds({ ...base, filterValues: { SAFE_SEARCH: true, ADVERTISEMENT: true } }, problems).added).toBeNull();
+    const neither = applyFilterNeeds({ ...base, filterValues: { SAFE_SEARCH: true } }, problems);
+    expect(neither.draft.filterValues).toEqual({ SAFE_SEARCH: true, FAMILY: true });
+    expect(neither.added?.instead).toEqual(["ADVERTISEMENT"]);
+    // Basic filtering turned off while Block ads is on isn't turned back on.
+    const swapped = toggleFilterItem({ ...neither.draft, filterValues: { ...neither.draft.filterValues, ADVERTISEMENT: true } }, "FAMILY");
+    expect(applyFilterNeeds(swapped, problems)).toEqual({ draft: swapped, added: null });
+  });
+
+  it("websites put in the content filter turn on basic filtering for Websites", () => {
+    const problems = [{ field: "BLOCKED_WEBSITES", message: "UniFi Network needs basic filtering on to block websites.", needs: ["FAMILY", "ADVERTISEMENT"] }];
+    const draft = { ...changeKind(blankDraft({ kind: "internet" }), "filter"), filterValues: { BLOCKED_WEBSITES: ["a.example"], WEBSITES_CONTENT_FILTER: true } };
+    const next = applyFilterNeeds(draft, problems);
+    expect(next.draft.filterValues.FAMILY).toBe(true);
+    expect(next.added).toEqual({ itemId: "FAMILY", field: "BLOCKED_WEBSITES", message: problems[0].message, instead: ["ADVERTISEMENT"] });
+    // An empty list is off, so it needs nothing.
+    expect(applyFilterNeeds({ ...draft, filterValues: { BLOCKED_WEBSITES: [] } }, problems).added).toBeNull();
+  });
+
+  it("the editor says which other items would do", () => {
+    expect(RULE_EDITOR_COPY.filter.instead(["Block ads"])).toBe("You can use Block ads instead.");
+    expect(RULE_EDITOR_COPY.filter.instead(["Block ads", "Block trackers"])).toBe("You can use Block ads or Block trackers instead.");
+    expect(RULE_EDITOR_COPY.filter.privacy).toEqual({ title: "Privacy", note: "What follows your family around the internet." });
   });
 
   it("the plan's entries read as writes, with the groups' and the items' names", () => {

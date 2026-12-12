@@ -76,7 +76,7 @@ describe("filter rules", () => {
     const { rule } = await create({ ...onNetwork, filterValues: { DPI_CATEGORY_4: true, BLOCKED_WEBSITES: ["one.example"] } });
     expect(rule).toMatchObject({ kind: "filter", scope: "network", networkIds: [INTERNAL_NETWORK] });
     const result = await plan({ name: "Network", groupIds: [], scope: "network", networkIds: [INTERNAL_NETWORK], mode: "always", filterValues: { FAMILY: true } });
-    expect(result.problems).toEqual([{ field: "impact", message: "UniFi Network can’t use Basic filtering or Safe Search on a whole network." }]);
+    expect(result.problems).toEqual([{ field: "impact", message: "UniFi Network can’t use basic filtering, Block ads or Safe Search on a whole network." }]);
   });
 
   it("a 2.3 app creates a category rule and reads it back as one", async () => {
@@ -121,7 +121,7 @@ describe("filter rules", () => {
     const ids = (items: { id: string }[]) => items.map((item) => item.id);
     const quiet = await plan(draft);
     // No search: the fixed items, and the two the draft has on, one of them unknown to the gateway.
-    expect(ids(quiet.offer.items)).toEqual(["FAMILY", "SAFE_SEARCH", "DPI_CATEGORY_4", "DPI_CATEGORY_24", "DPI_CATEGORY_8", "DPI_CATEGORY_11", "DPI_CATEGORY_0", "BLOCKED_WEBSITES", "DPI_APP_30039", "DPI_APP_99999"]);
+    expect(ids(quiet.offer.items)).toEqual(["FAMILY", "SAFE_SEARCH", "ADVERTISEMENT", "DPI_CATEGORY_4", "DPI_CATEGORY_24", "DPI_CATEGORY_8", "DPI_CATEGORY_11", "DPI_CATEGORY_0", "BLOCKED_WEBSITES", "WEBSITES_CONTENT_FILTER", "DPI_APP_30039", "DPI_APP_99999"]);
     expect(quiet.offer.items.find((item) => item.id === "DPI_APP_30039")).toMatchObject({ name: "Bulk app 39", value: true, section: "apps" });
     expect(quiet.offer.items.find((item) => item.id === "DPI_APP_99999")).toMatchObject({ name: "App 99999", value: true });
     const found = await plan({ ...draft, search: "  BULK APP " });
@@ -214,7 +214,7 @@ describe("filter rules", () => {
     const result = await plan({ name: "Safe searching", groupIds: [group.id], mode: "always", filterValues: { SAFE_SEARCH: true } });
     expect(result.offer.name).toBe("UniFi Network");
     expect(result.offer.items.slice(0, 2).map((item) => [item.id, item.value])).toEqual([["FAMILY", false], ["SAFE_SEARCH", true]]);
-    expect(result.problems).toEqual([{ field: "SAFE_SEARCH", message: "UniFi Network needs basic filtering on to use Safe Search.", needs: ["FAMILY"] }]);
+    expect(result.problems).toEqual([{ field: "SAFE_SEARCH", message: "UniFi Network needs basic filtering on to use Safe Search.", needs: ["FAMILY", "ADVERTISEMENT"] }]);
     expect(result.entries).toEqual([]);
   });
 
@@ -233,5 +233,38 @@ describe("filter rules", () => {
     expect(await runReconcileOnce()).toBe(true);
     const result = await plan({ id: rule.id, name: rule.name, groupIds: [group.id], mode: "always", filterValues: { SAFE_SEARCH: true, FAMILY: true } });
     expect(result.entries).toEqual([]);
+  });
+
+  it("Safe Search with Block ads saves, reads back as a Filter rule, and syncs ADVERTISEMENT to UniFi Network", async () => {
+    const group = await child();
+    const values = { ADVERTISEMENT: true, SAFE_SEARCH: true };
+    const result = await plan({ name: "Safe searching", groupIds: [group.id], mode: "always", filterValues: values });
+    expect(result.problems).toEqual([]);
+    expect(result.entries).toEqual([{ name: "FamilyFi Safe searching", change: "new", kind: "Website filter", impact: { mode: "groups", groupIds: [group.id] } }]);
+    const { rule } = await create(filterBody(group.id, { filterValues: values }));
+    expect(rule).toMatchObject({ kind: "filter", filterValues: values });
+    expect((await getRule(rule.id)).kind).toBe("filter");
+    expect(await runReconcileOnce()).toBe(true);
+    expect(client.state.contentFilters).toEqual([
+      expect.objectContaining({ name: "FamilyFi Safe searching", client_macs: [MAC], categories: ["ADVERTISEMENT"], safe_search: ["GOOGLE", "BING", "YOUTUBE"] }),
+    ]);
+  });
+
+  it("the content filtering switch left on with no websites keeps a category rule a category rule for older apps", async () => {
+    const group = await child();
+    const { rule } = await create(filterBody(group.id, { name: "Video", filterValues: { DPI_CATEGORY_4: true, WEBSITES_CONTENT_FILTER: true } }));
+    expect(rule).toMatchObject({ kind: "category", targetIds: [4] });
+  });
+
+  it("websites put in the content filter sync as its block list, with no firewall policy", async () => {
+    const group = await child();
+    const values = { FAMILY: true, BLOCKED_WEBSITES: ["one.example"], WEBSITES_CONTENT_FILTER: true };
+    const { rule } = await create(filterBody(group.id, { name: "Sites", filterValues: values }));
+    expect(rule).toMatchObject({ kind: "filter", filterValues: values });
+    expect(await runReconcileOnce()).toBe(true);
+    expect(client.state.contentFilters).toEqual([expect.objectContaining({ name: "FamilyFi Sites", categories: ["FAMILY"], block_list: ["one.example"] })]);
+    expect(client.state.policies.filter((policy) => policy.name.includes("Sites"))).toEqual([]);
+    const error = await create(filterBody(group.id, { name: "Bare", filterValues: { BLOCKED_WEBSITES: ["two.example"], WEBSITES_CONTENT_FILTER: true } })).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ status: 400, code: "invalid_filter", message: "UniFi Network needs basic filtering on to block websites." });
   });
 });

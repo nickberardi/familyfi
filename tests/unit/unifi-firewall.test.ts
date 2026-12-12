@@ -1,7 +1,7 @@
 /** The firewall half of the UniFi plugin: how it keeps the policies it made, in its own store. */
 
 import { describe, expect, it } from "vitest";
-import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem } from "@/lib/filter-items";
+import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
 import { memoryPluginStore } from "@/server/plugin-values";
 import type { FilterItem, FilterValue, Rule } from "@/server/plugins/filter/plugin";
 import { unifiItem, UnifiFilterPlugin } from "@/server/plugins/filter/unifi";
@@ -213,7 +213,7 @@ describe("UniFi plugin firewall policies", () => {
     const { plugin } = setup({ networks: [{ id: "net-1", name: "Home", zoneId: "zone-internal" }] });
     const onNetwork = { impact: { mode: "networks" as const, networkIds: ["net-1"] } };
     const outcomes = await plugin.sync([rule({ FAMILY: true }, { ...onNetwork, key: "rule:r2", ruleId: "r2" }), rule({ [dpiCategoryItem(4)]: true }, onNetwork, [])]);
-    expect(outcomes.map((outcome) => outcome.error)).toEqual(["UniFi Network can’t use Basic filtering or Safe Search on a whole network.", null]);
+    expect(outcomes.map((outcome) => outcome.error)).toEqual(["UniFi Network can’t use basic filtering, Block ads or Safe Search on a whole network.", null]);
   });
 
   it("the offer lists the gateway’s categories and apps by name", async () => {
@@ -229,7 +229,7 @@ describe("UniFi plugin firewall policies", () => {
     const { plugin } = setup({}, async () => {
       throw new Error("The gateway is away.");
     });
-    expect((await plugin.offer()).items.map((item) => item.id)).toEqual(["FAMILY", "SAFE_SEARCH", ...[4, 24, 8, 11, 0].map(dpiCategoryItem), BLOCKED_WEBSITES]);
+    expect((await plugin.offer()).items.map((item) => item.id)).toEqual(["FAMILY", "SAFE_SEARCH", "ADVERTISEMENT", ...[4, 24, 8, 11, 0].map(dpiCategoryItem), BLOCKED_WEBSITES, WEBSITES_CONTENT_FILTER]);
   });
 
   it("a household with no content item makes no content filtering call", async () => {

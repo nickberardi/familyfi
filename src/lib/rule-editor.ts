@@ -33,7 +33,12 @@ export const categoryWithWebsitesNote = (domains: string[], ruleCategories: numb
 
 /** "a", "a and b", "a, b and c". */
 function andList(items: string[]): string {
-  return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+  return joinList(items, "and");
+}
+
+/** "a", "a or b", "a, b or c". */
+function joinList(items: string[], word: "and" | "or"): string {
+  return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} ${word} ${items.at(-1)}`;
 }
 
 /** The two entries of a window, for one category or several. */
@@ -436,7 +441,10 @@ export const RULE_EDITOR_COPY = {
   filter: {
     note: (service: string) => "Pick from any of these. Everything you don’t pick stays on. The choices are what " + service + " offers.",
     parental: { title: "Parental controls", note: "What your kids can reach. Everything you don’t pick stays on." },
+    privacy: { title: "Privacy", note: "What follows your family around the internet." },
     turnedOnFor: (name: string) => "Turned on for " + name,
+    /** The other items that would do instead of the one turned on. */
+    instead: (names: string[]) => "You can use " + joinList(names, "or") + " instead.",
     schedules: (service: string) => service + " switches this on and off itself.",
     setUp: {
       title: "What FamilyFi will set up",
@@ -465,12 +473,19 @@ export function defaultFilterValues(offer: FilterPluginOffer): Record<string, Fi
   return Object.fromEntries(offer.items.filter((item) => isOn(item.defaultValue)).map((item) => [item.id, item.defaultValue]));
 }
 
-/** Turns on the first item a problem needs, when the draft has none of them on. Only a problem about an item that is on counts. */
-export function applyFilterNeeds(draft: EditorDraft, problems: RulePolicyProblem[]): { draft: EditorDraft; added: { itemId: string; field: string; message: string } | null } {
-  const problem = problems.find((item) => item.needs?.length && draft.filterValues[item.field] === true && !item.needs.some((id) => draft.filterValues[id] === true));
+/**
+ * Turns on the first item a problem needs, when the draft has none of them on. Only a problem about
+ * an item that is on counts: a switch that is on, or a list with something in it. `instead` holds
+ * the other items that would do.
+ */
+export function applyFilterNeeds(
+  draft: EditorDraft,
+  problems: RulePolicyProblem[],
+): { draft: EditorDraft; added: { itemId: string; field: string; message: string; instead: string[] } | null } {
+  const problem = problems.find((item) => item.needs?.length && isOn(draft.filterValues[item.field]) && !item.needs.some((id) => draft.filterValues[id] === true));
   if (!problem?.needs) return { draft, added: null };
-  const itemId = problem.needs[0];
-  return { draft: { ...draft, filterValues: { ...draft.filterValues, [itemId]: true } }, added: { itemId, field: problem.field, message: problem.message } };
+  const [itemId, ...instead] = problem.needs;
+  return { draft: { ...draft, filterValues: { ...draft.filterValues, [itemId]: true } }, added: { itemId, field: problem.field, message: problem.message, instead } };
 }
 
 /** The plan's entries as the write list shows them. */
