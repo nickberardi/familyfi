@@ -28,7 +28,7 @@ export type ScreenTimeAlwaysAllowed = { counts: ScreenTimeCounts; selection?: st
 export type ScreenTime = { profiles: ScreenTimeProfile[]; alwaysAllowed: ScreenTimeAlwaysAllowed | null };
 
 /** The first server whose API has Screen Time profiles. */
-export const SCREEN_TIME_PROFILES_MIN_API = "2.3.5";
+export const SCREEN_TIME_PROFILES_MIN_API = "2.3.6";
 
 /** Whether a server, by the `apiVersion` its `/health` reports, has Screen Time profiles. */
 export function supportsScreenTimeProfiles(apiVersion: string | null | undefined): boolean {
