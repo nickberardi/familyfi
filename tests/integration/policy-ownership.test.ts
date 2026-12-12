@@ -18,7 +18,8 @@ import { PolicyOwnershipError, PreviousTargetError, UnifiHttpError } from "@/ser
 import { internetBlockPolicy } from "@/server/unifi/payloads";
 import { withPolicyOwnership } from "@/server/unifi/policy-ownership";
 import { pluginStore } from "@/server/plugin-values";
-import { UNIFI_PLUGIN, unifiScope } from "@/server/plugins/filter/unifi";
+import type { Rule as FilterRule } from "@/server/plugins/filter/plugin";
+import { UNIFI_FILTER_OFFER, UNIFI_PLUGIN, UnifiFilterPlugin, unifiScope } from "@/server/plugins/filter/unifi";
 import type { FirewallPolicy } from "@/server/unifi/types";
 import { INTERNAL_ZONE, SITE_ID, configureConnectedHousehold, resetDatabase, seedContentRule } from "../helpers/db";
 import { authFromLogin, request } from "../helpers/http";
@@ -209,6 +210,33 @@ describe("policy ownership guard", () => {
     expect(client.state.contentFilters.map((policy) => policy._id)).toEqual([foreign._id]);
   });
 
+  it("lets the filter plugin delete a content filter whose create answer was lost, once its rule is deleted", async () => {
+    const scope = ownershipScope(await household());
+    const store = pluginStore({ plugin: UNIFI_PLUGIN, scope: unifiScope(scope.connectionIdentity, SITE_ID) });
+    const plugin = new UnifiFilterPlugin({ client: withPolicyOwnership(client, scope), siteId: SITE_ID, store });
+    const family = UNIFI_FILTER_OFFER.items.find((item) => item.id === "FAMILY")!;
+    const rule: FilterRule = {
+      key: "rule:r1", ruleId: "r1", name: "Rule", enabled: true,
+      impact: { mode: "groups", groupIds: ["group-1"] },
+      schedule: [{ mode: "always" }],
+      values: { FAMILY: { ...family, value: true } },
+      devicesImpacted: async () => ["02:00:00:00:00:01"],
+    };
+    // The create reaches the gateway, and its answer never arrives.
+    const create = client.createContentFilter.bind(client);
+    client.createContentFilter = async (siteId, body) => {
+      client.createContentFilter = create;
+      await create(siteId, body);
+      throw new Error("The answer was lost.");
+    };
+    expect((await plugin.sync([rule]))[0].error).toBe("The answer was lost.");
+    expect(client.state.contentFilters).toHaveLength(1);
+
+    await plugin.sync([]);
+    expect(client.state.contentFilters).toEqual([]);
+    expect(await store.list("object:")).toEqual([]);
+  });
+
   it("passes reads straight through to the client", async () => {
     const guarded = withPolicyOwnership(client, ownershipScope(await household()));
     expect((await guarded.listPolicies(SITE_ID)).map((policy) => policy.id)).toContain(admin.id);
@@ -294,6 +322,30 @@ describe("switching to another gateway", () => {
     expect(await prisma().appPolicy.count({ where: { connectionIdentity: scope.connectionIdentity } })).toBe(0);
     expect((await prisma().policyOperation.findFirstOrThrow({ where: { unifiPolicyId: orphan.id } })).status).toBe("removed");
     expect((await household()).unifiBaseUrl).toBe("https://10.0.0.2/proxy/network/integration");
+  });
+
+  it("removes the filter plugin's content filters on the old one before it forgets them, and leaves an administrator's", async () => {
+    const current = await household();
+    const scope = ownershipScope(current);
+    const siteId = current.unifiSiteId!;
+    const gateway = getSharedDevMockClient();
+    const write = {
+      name: "Filter", enabled: true, client_macs: ["02:00:00:00:00:01"], network_ids: [], categories: ["ADVERTISEMENT"],
+      allow_list: [], block_list: [], safe_search: [], schedule: { mode: "ALWAYS" as const },
+    };
+    const foreign = await gateway.createContentFilter(siteId, write);
+    const ours = await gateway.createContentFilter(siteId, write);
+    const store = pluginStore({ plugin: UNIFI_PLUGIN, scope: unifiScope(scope.connectionIdentity, siteId) });
+    await store.set("object:rule:r1:0", { ruleId: "r1", externalId: ours._id, fingerprint: "test", error: null });
+    // Someone already removed this one on the console.
+    const gone = await gateway.createContentFilter(siteId, write);
+    await store.set("object:rule:r2:0", { ruleId: "r2", externalId: gone._id, fingerprint: "test", error: null });
+    await gateway.deleteContentFilter(siteId, gone._id);
+
+    await saveUnifiConnection({ apiKey: DEV_MOCK_API_KEY, baseUrl: "https://10.0.0.2/proxy/network/integration" });
+
+    expect((await gateway.listContentFilters(siteId)).map((policy) => policy._id)).toEqual([foreign._id]);
+    expect(await store.list("object:")).toEqual([]);
   });
 
   it("forgets the old console's map location when the gateway changes, and keeps it when the same one is saved again", async () => {

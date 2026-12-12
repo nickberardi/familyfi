@@ -351,15 +351,21 @@ export class UnifiFilterPlugin implements FilterPlugin {
           await this.store.set(step.key, { ruleId: object.ruleId, externalId: step.id, fingerprint: object.fingerprint, error: null });
         }
       } else if (step.kind === "removed") {
+        let object = step.object;
         try {
           if (step.policy) {
+            // A lost create found by what was sent is recorded first: the guarded client deletes only a policy on record.
+            if (object.externalId !== step.policy._id) {
+              object = { ruleId: object.ruleId, externalId: step.policy._id, fingerprint: object.fingerprint, error: object.error };
+              await this.store.set(step.key, object);
+            }
             await this.client.deleteContentFilter(this.siteId, step.policy._id).catch((error: unknown) => {
               if (!(error instanceof UnifiHttpError && error.status === 404)) throw error;
             });
           }
           await this.store.remove(step.key);
         } catch (error) {
-          await this.store.set(step.key, { ...step.object, error: errorText(error) });
+          await this.store.set(step.key, { ...object, error: errorText(error) });
           removalError ??= error;
         }
       }
