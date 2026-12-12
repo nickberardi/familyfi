@@ -1,4 +1,4 @@
-import { filterPolicyClaims, forgetFilterObjects } from "./plugins/filter/active";
+import { filterObjects, filterPolicyClaims, forgetFilterObjects } from "./plugins/filter/active";
 import { z } from "zod";
 import { encryptSecret } from "./crypto";
 import { prisma } from "./db";
@@ -109,7 +109,7 @@ export async function listSiteNetworks(household: Household, options: { fresh?: 
 
 /**
  * Deletes every policy FamilyFi owns on the console and site it is leaving: quarantine and rule
- * policies, any it created that no record points at any more, and any a lost create made. Nothing sweeps that console
+ * policies, the filter plugin's content filters, any it created that no record points at any more, and any a lost create made. Nothing sweeps that console
  * once the household points elsewhere, so whatever stays there keeps enforcing. One someone
  * already deleted there counts as removed. The records go only after the gateway deletes, since
  * they are what lets the guarded client delete at all.
@@ -134,6 +134,16 @@ async function removePreviousTargetPolicies(household: Household, identity: stri
     stillHeld();
     try {
       await client.deletePolicy(siteId, policyId);
+    } catch (error) {
+      if (!(error instanceof UnifiHttpError && error.status === 404)) throw error;
+    }
+  }
+  // And its content filtering policies: Basic filtering, Block ads and Safe Search keep filtering otherwise.
+  for (const object of await filterObjects(identity, siteId)) {
+    if (object.firewall || !object.externalId) continue;
+    stillHeld();
+    try {
+      await client.deleteContentFilter(siteId, object.externalId);
     } catch (error) {
       if (!(error instanceof UnifiHttpError && error.status === 404)) throw error;
     }

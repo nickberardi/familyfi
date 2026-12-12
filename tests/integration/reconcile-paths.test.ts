@@ -740,6 +740,28 @@ describe("reconciler paths", () => {
       expect(client.state.policies.some((item) => item.id === rulePolicy.unifiPolicyId)).toBe(false);
     });
 
+    it("reports a partial run when the gateway won't delete a deleted rule's policy, and removes it on the next pass", async () => {
+      const client = fixtureUnifiClient();
+      const { rule, rulePolicy } = await groupWithRule(client);
+
+      await prisma().$transaction(async (tx) => {
+        await tx.rule.delete({ where: { id: rule.id } });
+        await tx.pluginValue.deleteMany({ where: { plugin: FILTER_PLUGIN, scope: `rule:${rule.id}` } });
+      });
+      const refusal = refuseDelete(client, rulePolicy.unifiPolicyId);
+      await runReconcileOnce();
+
+      const failed = await lastRun();
+      expect(failed.status).toBe(ChangeStatus.partial);
+      expect(failed.error).toBeTruthy();
+      expect(client.state.policies.some((item) => item.id === rulePolicy.unifiPolicyId)).toBe(true);
+
+      refusal.mockRestore();
+      await runReconcileOnce();
+      expect(await contentPolicyById(rulePolicy.id)).toBeNull();
+      expect(client.state.policies.some((item) => item.id === rulePolicy.unifiPolicyId)).toBe(false);
+    });
+
     it("blocks an app for a whole network", async () => {
       const client = fixtureUnifiClient();
       setReconcileClientForTests(client);

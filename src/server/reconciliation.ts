@@ -719,7 +719,7 @@ async function tick(owner: string): Promise<boolean> {
             await tx.rule.delete({ where: { id: orphanId } });
             await deleteRuleFilterValues(tx, orphanId);
           })
-          .catch(() => undefined);
+          .catch(() => undefined); // coverage-exempt: the rule was deleted meanwhile, which leaves nothing to clean up
       }
     }
 
