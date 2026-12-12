@@ -1,4 +1,4 @@
-import { GroupKind, RuleLiftKind } from "@prisma/client";
+import { GroupKind, RuleLiftKind, type RuleKind } from "@prisma/client";
 import { z } from "zod";
 import { mapLimited } from "@/lib/concurrency";
 import { QUARANTINE_RULE_ID, type BuiltInRule } from "@/lib/rules";
@@ -31,6 +31,8 @@ import {
 import { clientForHousehold, connectionIdentity } from "./unifi/connection";
 import { GATEWAY_CONCURRENCY } from "./unifi/networks";
 import { currentHouseholdId } from "./household-context";
+
+import { deleteRuleFilterValues } from "./plugin-values";
 
 export type LiftAction = "pause" | "resume" | "extend" | "allow" | "disallow";
 
@@ -255,11 +257,16 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
     throw new ApiError(400, "invalid_request", "A rule's scope can't change. Make a new rule to cover something else.");
   }
   const current = await presentRule(existing);
+  const old = patch.targetIds !== undefined || patch.domains !== undefined;
+  if (old && patch.filterValues !== undefined) throw new ApiError(400, "invalid_filter", "Send filterValues, or targetIds and domains, not both.");
+  if (old && current.kind === "filter") throw new ApiError(400, "invalid_filter", "Change what this rule filters in FamilyFi on the web.");
+  const legacy = old && current.kind !== "internet";
   return refusingRuleInput(async () => {
     const input = await validateRule(
       {
         name: patch.name ?? current.name,
-        kind: existing.kind,
+        // A rule that reads as one old kind takes that kind's targets or websites from an older client.
+        kind: legacy ? (current.kind as RuleKind) : existing.kind,
         scope: existing.scope,
         groupIds: patch.groupIds ?? current.groupIds ?? [],
         networkIds: patch.networkIds ?? current.networkIds ?? [],
@@ -269,6 +276,7 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
         mode: patch.mode ?? current.mode,
         windows: (patch.windows ?? current.windows ?? []).map((window) => ({ ...window, name: window.name ?? "" })),
         useGeneratedName: patch.useGeneratedName ?? current.useGeneratedName,
+        filterValues: legacy ? {} : (patch.filterValues ?? current.filterValues ?? {}),
       },
       // Unchanged networks were valid when saved; only a new list is checked against the site.
       patch.networkIds ? householdNetworkScope : async () => ({ scope: { manageAllNetworks: true, managedNetworkIds: [] } }),
@@ -311,10 +319,11 @@ export async function deleteRule(id: string) {
     }
   }
   // A group whose Block button stood for it goes back to all internet.
-  await prisma().$transaction([
-    prisma().rulePolicy.deleteMany({ where: { ruleId: id } }),
-    prisma().rule.delete({ where: { id } }),
-    prisma().group.updateMany({ where: { blockButtonRuleId: id }, data: { blockButtonRuleId: null } }),
-  ]);
+  await prisma().$transaction(async (tx) => {
+    await tx.rulePolicy.deleteMany({ where: { ruleId: id } });
+    await tx.rule.delete({ where: { id } });
+    await tx.group.updateMany({ where: { blockButtonRuleId: id }, data: { blockButtonRuleId: null } });
+    await deleteRuleFilterValues(tx, id);
+  });
   return { change: await enqueueChange("rule") };
 }

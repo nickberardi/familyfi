@@ -34,14 +34,15 @@ export function windowLabel(window: { name: string }, index: number): string {
  * window when scheduled. A second window adds the window's name after the rule's.
  */
 export function rulePolicyNames(rule: NamedRule, zoneName = "Internal"): string[] {
+  return rulePolicyTails(rule).map((tail) => withZone(`${FAMILYFI_POLICY_PREFIX}${tail}`, zoneName));
+}
+
+/** The rule's policy names before the FamilyFi prefix and the zone are added. */
+export function rulePolicyTails(rule: NamedRule): string[] {
   const base = ruleBaseName(rule);
-  const tails =
-    rule.mode === "always"
-      ? [base]
-      : rule.windows.length > 1
-        ? rule.windows.map((window, index) => `${base} – ${windowLabel(window, index)}`)
-        : rule.windows.map(() => base);
-  return tails.map((tail) => withZone(`${FAMILYFI_POLICY_PREFIX}${tail}`, zoneName));
+  if (rule.mode === "always") return [base];
+  if (rule.windows.length > 1) return rule.windows.map((window, index) => `${base} – ${windowLabel(window, index)}`);
+  return rule.windows.map(() => base);
 }
 
 /** The policy for one zone of a multi-zone household names its zone, unless it is Internal. */
@@ -95,8 +96,16 @@ export function lockDnsPolicyName(part: LockDnsPart, zoneName = "Internal"): str
  * more policy beside each of its category policies, named like it with this on the end.
  */
 export function websitesPolicyName(name: string): string {
+  return markedPolicyName(name, " (websites)");
+}
+
+/** A rule that blocks categories and apps has one more policy for the apps, named like this. */
+export function appsPolicyName(name: string): string {
+  return markedPolicyName(name, " (apps)");
+}
+
+function markedPolicyName(name: string, mark: string): string {
   // Clip the name, never the mark, so the two entries never share a name.
-  const mark = " (websites)";
   const base = name.length + mark.length <= MAX_POLICY_NAME ? name : `${name.slice(0, MAX_POLICY_NAME - mark.length - 1).trimEnd()}…`;
   return `${base}${mark}`;
 }

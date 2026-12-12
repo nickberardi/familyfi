@@ -256,6 +256,7 @@ model Household {
   updatedAt              DateTime  @updatedAt @db.Timestamptz(3)
   connectionEndpoints    ConnectionEndpoint[]
   pairings               Pairing[]
+  pluginValues           PluginValue[]
 }
 
 model ConnectionEndpoint {
@@ -692,6 +693,30 @@ enum RuleKind {
   app
   internet
   domain
+  /// Asks the filter plugin for what its PluginValue rows say. Every rule that blocks categories,
+  /// apps or websites is one; `category`, `app` and `domain` are how the API shows it until 2.5.0,
+  /// and `domain` is also what the built-in Lock DNS and Block countries rules are stored as.
+  filter
+}
+
+/// One stored value for a plugin: a customer's selection on a rule, or something the plugin
+/// keeps for itself. Plugins reach it only through a PluginStore.
+model PluginValue {
+  id          String    @id @default(cuid())
+  houseId     String    @default("default")
+  house       Household @relation(fields: [houseId], references: [id], onDelete: Cascade)
+  /// Which plugin the row belongs to, e.g. "unifi".
+  plugin      String
+  /// What the row is about. "rule:<rule id>" for a selection on a rule. Otherwise the plugin's
+  /// own area; UniFi's is its console and site.
+  scope       String
+  /// A selection: the FilterItem id. The plugin's own: any key it chooses.
+  key         String
+  value       Json
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([houseId, plugin, scope, key])
 }
 
 enum RuleMode {
@@ -719,8 +744,6 @@ model Rule {
   kind             RuleKind
   scope            RuleScope    @default(group)
   networkIds       String[]     @default([])
-  targetIds        Int[]        @default([])
-  domains          String[]     @default([])
   /// The built-in `countries` rule's ISO 3166-1 alpha-2 codes; empty on every other rule.
   countries        String[]     @default([])
   /// The built-in `dns` rule also turns off iCloud Private Relay (experimental); false on every other rule.

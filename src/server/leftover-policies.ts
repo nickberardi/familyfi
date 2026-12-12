@@ -1,6 +1,7 @@
 import { PolicyOperationIntent, type Household } from "@prisma/client";
 import { leftoverPolicies, type CheckupPolicy, type CheckupPolicyBlocks } from "@/lib/checkup";
 import { prisma } from "./db";
+import { filterObjects, filterPolicyClaims } from "./plugins/filter/active";
 import type { UnifiClient } from "./unifi/client";
 import { ownershipScope } from "./unifi/connection";
 import { UnifiHttpError } from "./unifi/errors";
@@ -30,8 +31,11 @@ export async function unrecordedPolicies(scope: OwnershipScope & { siteId: strin
       select: { status: true, unifiPolicyId: true, payload: true },
     }),
   ]);
-  const claimed = new Set([...appPolicies, ...rulePolicies, ...operations.filter((row) => row.status === "applied")].map((row) => row.unifiPolicyId));
-  const pending = operations.filter((row) => row.status === "pending" && row.payload).map((row) => row.payload);
+  // The filter plugin's policies, and the creates it still waits on, are FamilyFi's too.
+  const plugin = await filterPolicyClaims(scope.connectionIdentity, scope.siteId);
+  const claimed = new Set<string | null>([...appPolicies, ...rulePolicies, ...operations.filter((row) => row.status === "applied")].map((row) => row.unifiPolicyId));
+  for (const id of plugin.ids) claimed.add(id);
+  const pending: unknown[] = [...operations.filter((row) => row.status === "pending" && row.payload).map((row) => row.payload), ...plugin.pending];
   return gatewayPolicies.filter(
     (policy) => policy.metadata?.origin !== "SYSTEM_DEFINED" && !claimed.has(policy.id) && !pending.some((payload) => carriesWrite(policy, payload)),
   );
@@ -54,7 +58,12 @@ export async function recordedPurposes(scope: OwnershipScope & { siteId: string 
     prisma().appPolicy.findMany({ where, select: { unifiPolicyId: true, ownerScope: true, group: { select: { name: true } } } }),
     prisma().rulePolicy.findMany({ where, select: { unifiPolicyId: true, rule: { select: { name: true } } } }),
   ]);
+  const objects = (await filterObjects(scope.connectionIdentity, scope.siteId)).filter((object) => object.firewall);
+  const ruleNames = new Map(
+    (await prisma().rule.findMany({ where: { id: { in: objects.map((object) => object.ruleId) } }, select: { id: true, name: true } })).map((rule) => [rule.id, rule.name]),
+  );
   const purpose = new Map<string | null, string>([
+    ...objects.flatMap((object) => (ruleNames.has(object.ruleId) ? [[object.externalId, ruleNames.get(object.ruleId)!] as const] : [])),
     ...appPolicies.map((row) => [row.unifiPolicyId, row.ownerScope === "quarantine" ? "Quarantine" : (row.group?.name ?? "a group")] as const),
     ...rulePolicies.map((row) => [row.unifiPolicyId, row.rule.name] as const),
   ]);

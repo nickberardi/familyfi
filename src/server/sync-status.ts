@@ -4,7 +4,7 @@ import { checkupProblemCount } from "./checkup";
 import { prisma } from "./db";
 import { deviceScope } from "./devices";
 import { loadHousehold } from "./household";
-import { isWriteFailure, storedCoverage } from "./policy-coverage";
+import { householdFilterObjects, isWriteFailure, storedCoverage } from "./policy-coverage";
 import { networkInScope } from "./unifi/scope";
 
 /**
@@ -18,17 +18,21 @@ export async function syncStatus({ withActors = false }: { withActors?: boolean 
   // loaded: every open page and phone polls this.
   const live = { unifiPolicyId: { not: null } };
   const failing = { lastError: { not: null } };
-  const [run, liveCounts, errorCounts, changeRows, coverage, checkupProblems] = await Promise.all([
+  const [run, liveCounts, errorCounts, changeRows, coverage, checkupProblems, filterObjects] = await Promise.all([
     prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" } }),
     Promise.all([prisma().appPolicy.count({ where: live }), prisma().rulePolicy.count({ where: live })]),
     Promise.all([prisma().appPolicy.count({ where: failing }), prisma().rulePolicy.count({ where: failing })]),
     prisma().changeResult.findMany({ orderBy: { updatedAt: "desc" }, take: 30, include: CHANGE_ACTOR_INCLUDE }),
     storedCoverage({ now: new Date(), deviceInScope: (networkId) => networkInScope(scope, networkId) }),
     checkupProblemCount(),
+    householdFilterObjects(),
   ]);
+  // The filter plugin's objects count beside the firewall policies.
+  const filterLive = filterObjects.filter((object) => object.externalId !== null).length;
+  const filterFailing = filterObjects.filter((object) => object.error !== null).length;
   const { issues } = coverage;
   const writeIssues = issues.filter(isWriteFailure);
-  const policyErrors = errorCounts[0] + errorCounts[1];
+  const policyErrors = errorCounts[0] + errorCounts[1] + filterFailing;
   const failingCount = policyErrors + writeIssues.length;
   const staleNoMembers =
     failingCount === 0 &&
@@ -50,7 +54,7 @@ export async function syncStatus({ withActors = false }: { withActors?: boolean 
   return {
     revision: household.revision,
     connectionStatus: household.connectionStatus,
-    appPolicyCount: liveCounts[0] + liveCounts[1],
+    appPolicyCount: liveCounts[0] + liveCounts[1] + filterLive,
     failingCount,
     issues,
     lastRun: run

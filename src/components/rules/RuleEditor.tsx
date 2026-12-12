@@ -138,6 +138,7 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
           outsideDns={outsideDnsNote(draft, devices, checkup)}
           edit={editor.edit}
           onError={editor.setError}
+          filterRules
         />
       </form>
 

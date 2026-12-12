@@ -21,6 +21,8 @@ import { POST as runCheckup } from "@/app/api/v1/checkup/run/route";
 import { GET as getHealth } from "@/app/api/v1/health/route";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { ensureDevDummyData } from "@/server/dev-seed";
+import { prisma } from "@/server/db";
+import { createRule } from "@/server/rules";
 import { saveUnifiConnection } from "@/server/unifi-settings";
 import { DEV_MOCK_API_KEY, DEV_MOCK_BASE_URL, resetDevMockClientForTests } from "@/server/unifi/dev-mock";
 import { ensureUpstreamCategories } from "@/server/upstream-seed";
@@ -148,6 +150,9 @@ describe(`the oldest client the server serves (x-min-app ${MIN_APP_API_VERSION})
     await saveUnifiConnection({ apiKey: DEV_MOCK_API_KEY, baseUrl: DEV_MOCK_BASE_URL });
     await ensureUpstreamCategories();
     await ensureDevDummyData();
+    // A filter rule: an app on the floor must open the household with one in it.
+    const group = await prisma().group.findFirstOrThrow({ orderBy: { createdAt: "asc" } });
+    await createRule({ name: "Safe searching", kind: "filter", groupIds: [group.id], mode: "always", filterValues: { SAFE_SEARCH: true, FAMILY: true } });
     expect(await runReconcileOnce()).toBe(true);
   });
 

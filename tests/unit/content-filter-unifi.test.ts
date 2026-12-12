@@ -1,0 +1,395 @@
+/**
+ * The UniFi filter plugin against the UniFi mock: the conformance cases every plugin must pass,
+ * then UniFi's own behaviour, one content filtering policy per schedule entry of a rule.
+ */
+
+import { describe, expect, it } from "vitest";
+import { memoryPluginStore } from "@/server/plugin-values";
+import { CONTENT_FILTER_CONFORMANCE, type ConformanceFixture } from "@/server/plugins/filter/conformance-cases";
+import type { FilterValue, PluginStore, Rule, RulePolicyProblem, RuleSchedule } from "@/server/plugins/filter/plugin";
+import { BLOCKED_WEBSITES, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
+import { UNIFI_FILTER_OFFER, unifiFilterBody, UnifiFilterPlugin, type UnifiFilterObject } from "@/server/plugins/filter/unifi";
+import type { UnifiPolicyObject, UnifiSite } from "@/server/plugins/filter/unifi-firewall";
+import { UnifiHttpError } from "@/server/unifi/errors";
+import { createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
+
+const SITE = "site-1";
+const MAC = "02:00:00:00:00:01";
+const OTHER_MAC = "02:00:00:00:00:02";
+
+function makeFixture() {
+  const client = new MockUnifiClient(createMockUnifiState({}));
+  const store = memoryPluginStore();
+  const refused = new Map<string, RulePolicyProblem>();
+  class Refusing extends UnifiFilterPlugin {
+    check(rule: Rule): RulePolicyProblem[] {
+      const problem = refused.get(rule.key);
+      return [...(problem ? [problem] : []), ...super.check(rule)];
+    }
+  }
+  // One internal zone, with both test devices in the group every case uses.
+  const site: UnifiSite = {
+    destinationZoneId: "zone-external",
+    zoneNames: { "zone-internal": "Internal" },
+    devices: [MAC, OTHER_MAC].map((mac) => ({ mac, groupId: "group-1", zoneId: "zone-internal", inScope: true })),
+    networks: [],
+    networkScope: { manageAllNetworks: true, managedNetworkIds: [] },
+    categoryWebsites: {},
+    familyfiMac: null,
+  };
+  const plugin = new Refusing({ client, siteId: SITE, store, site });
+  const objectIds = async (prefix = "object:") =>
+    (await store.list<UnifiFilterObject>(prefix)).map((row) => row.value.externalId).filter((id): id is string => id !== null);
+  const fixture: ConformanceFixture & { client: MockUnifiClient; store: PluginStore } = {
+    plugin,
+    client,
+    store,
+    writes: () => client.calls.filter((call) => call.method !== "GET").length,
+    addForeign: async () => {
+      const id = `foreign-${client.state.contentFilters.length}`;
+      client.state.contentFilters.push({
+        _id: id, name: "Someone else’s filter", enabled: true, client_macs: [MAC], network_ids: [], categories: ["FAMILY"],
+        allow_list: [], block_list: [], safe_search: [], schedule: { mode: "ALWAYS" },
+      });
+      return { stillThere: async () => client.state.contentFilters.some((policy) => policy._id === id) };
+    },
+    deleteOutside: async (key) => {
+      const ids = new Set(await objectIds(`object:${key}:`));
+      client.state.contentFilters = client.state.contentFilters.filter((policy) => !ids.has(policy._id));
+    },
+    failNextWrite: () => {
+      client.failNextContentFilterWrite = true;
+    },
+    refuse: (key, problem) => refused.set(key, problem),
+    effective: async (device) => {
+      const ids = new Set(await objectIds());
+      const result: Record<string, FilterValue> = {};
+      for (const policy of client.state.contentFilters) {
+        if (!policy.enabled || !ids.has(policy._id) || !policy.client_macs.includes(device.mac)) continue;
+        for (const category of policy.categories) result[category] = true;
+        if (policy.safe_search.length > 0) result.SAFE_SEARCH = true;
+        if (policy.block_list.length > 0) result.BLOCKED_WEBSITES = [...new Set([...((result.BLOCKED_WEBSITES as string[] | undefined) ?? []), ...policy.block_list])].sort();
+      }
+      // The firewall policies the plugin recorded count too: categories, apps and websites.
+      const firewall = new Set((await store.list<UnifiPolicyObject>("policy:")).map((row) => row.value.externalId));
+      for (const policy of client.state.policies) {
+        const source = policy.source?.trafficFilter as { macAddressFilter?: { macAddresses?: string[] } } | undefined;
+        if (!policy.enabled || !firewall.has(policy.id) || !source?.macAddressFilter?.macAddresses?.includes(device.mac)) continue;
+        const filter = policy.destination?.trafficFilter as
+          | { applicationCategoryFilter?: { applicationCategoryIds: number[] }; applicationFilter?: { applicationIds: number[] }; domainFilter?: { domains: string[] } }
+          | undefined;
+        for (const id of filter?.applicationCategoryFilter?.applicationCategoryIds ?? []) result[`DPI_CATEGORY_${id}`] = true;
+        for (const id of filter?.applicationFilter?.applicationIds ?? []) result[`DPI_APP_${id}`] = true;
+        const domains = filter?.domainFilter?.domains ?? [];
+        if (domains.length > 0) result.BLOCKED_WEBSITES = [...new Set([...((result.BLOCKED_WEBSITES as string[] | undefined) ?? []), ...domains])].sort();
+      }
+      return result;
+    },
+  };
+  return fixture;
+}
+
+function rule(key: string, values: Record<string, FilterValue>, macs: string[] | (() => string[]) = [MAC], overrides: Partial<Rule> = {}): Rule {
+  const items = new Map(UNIFI_FILTER_OFFER.items.map((item) => [item.id, item]));
+  return {
+    key,
+    ruleId: key,
+    name: key,
+    enabled: true,
+    impact: { mode: "groups", groupIds: ["group-1"] },
+    schedule: [{ mode: "always" }],
+    values: Object.fromEntries(Object.entries(values).map(([id, value]) => [id, { ...items.get(id)!, value }])),
+    devicesImpacted: async () => (typeof macs === "function" ? macs() : macs),
+    ...overrides,
+  };
+}
+
+const weekly = (days: number[]): RuleSchedule => ({ mode: "weekly", days, time: { start: "20:00", end: "07:00" } });
+
+describe("content filter conformance: UniFi", () => {
+  // A case that doesn't apply to this offer isn't registered: the runner counts a skip as a failure.
+  for (const conformanceCase of CONTENT_FILTER_CONFORMANCE.filter((each) => each.applies(UNIFI_FILTER_OFFER))) {
+    it(conformanceCase.name, () => conformanceCase.run(makeFixture()));
+  }
+});
+
+describe("UniFi filter plugin", () => {
+  it("Safe Search without basic filtering or ads is refused, and names basic filtering, then ads, as the fix", async () => {
+    const fixture = makeFixture();
+    expect(fixture.plugin.check(rule("a", { SAFE_SEARCH: true }))).toEqual([
+      { field: "SAFE_SEARCH", message: "UniFi Network needs basic filtering on to use Safe Search.", needs: ["FAMILY", "ADVERTISEMENT"] },
+    ]);
+    const [outcome] = await fixture.plugin.sync([rule("a", { SAFE_SEARCH: true })]);
+    expect(outcome.error).toBe("UniFi Network needs basic filtering on to use Safe Search.");
+    expect(fixture.writes()).toBe(0);
+  });
+
+  it("a rule becomes one policy with its devices, FAMILY, all three search engines, and a weekly schedule", async () => {
+    const fixture = makeFixture();
+    await fixture.plugin.sync([rule("a", { FAMILY: true, SAFE_SEARCH: true }, [OTHER_MAC.toUpperCase(), MAC], { name: "Homework", schedule: [weekly([1, 3])] })]);
+    expect(fixture.client.state.contentFilters).toEqual([
+      expect.objectContaining({
+        name: "FamilyFi Homework",
+        enabled: true,
+        client_macs: [MAC, OTHER_MAC],
+        categories: ["FAMILY"],
+        safe_search: ["GOOGLE", "BING", "YOUTUBE"],
+        schedule: { mode: "EVERY_WEEK", repeat_on_days: ["mon", "wed"], time_all_day: false, time_range_start: "20:00", time_range_end: "07:00" },
+      }),
+    ]);
+  });
+
+  it("a rule with two schedule entries becomes two policies, and losing one entry deletes one", async () => {
+    const fixture = makeFixture();
+    const both = rule("a", { FAMILY: true }, [MAC], { name: "Homework", schedule: [weekly([1]), weekly([2])] });
+    await fixture.plugin.sync([both]);
+    expect(fixture.client.state.contentFilters.map((policy) => policy.name).sort()).toEqual(["FamilyFi Homework – 1", "FamilyFi Homework – 2"]);
+    await fixture.plugin.sync([{ ...both, schedule: [weekly([1])] }]);
+    expect(fixture.client.state.contentFilters.map((policy) => policy.name)).toEqual(["FamilyFi Homework"]);
+    expect((await fixture.store.list("object:")).map((row) => row.key)).toEqual(["object:a:0"]);
+  });
+
+  it("a rule whose groups have no device left loses its policy, and gets it back with a device", async () => {
+    const fixture = makeFixture();
+    const macs = [MAC];
+    const set = [rule("a", { FAMILY: true }, () => macs)];
+    await fixture.plugin.sync(set);
+    macs.length = 0;
+    const [outcome] = await fixture.plugin.sync(set);
+    expect(outcome.error).toBeNull();
+    expect(fixture.client.state.contentFilters).toHaveLength(0);
+    expect(await fixture.plugin.plan(set)).toEqual([]);
+    macs.push(OTHER_MAC);
+    await fixture.plugin.sync(set);
+    expect(fixture.client.state.contentFilters.map((policy) => policy.client_macs)).toEqual([[OTHER_MAC]]);
+  });
+
+  it("a device that joins the rule's group is added to its policy at the next sync", async () => {
+    const fixture = makeFixture();
+    const macs = [MAC];
+    const set = [rule("a", { FAMILY: true }, () => macs)];
+    await fixture.plugin.sync(set);
+    macs.push(OTHER_MAC);
+    await fixture.plugin.sync(set);
+    expect(fixture.client.state.contentFilters[0].client_macs).toEqual([MAC, OTHER_MAC]);
+  });
+
+  it("a failed create is reported on its rule, the other rule applies, and the next sync finishes", async () => {
+    const fixture = makeFixture();
+    const set = [rule("a", { FAMILY: true }), rule("b", { FAMILY: true }, [OTHER_MAC])];
+    fixture.failNextWrite();
+    const outcomes = await fixture.plugin.sync(set);
+    expect(outcomes.map((outcome) => outcome.error)).toEqual(["UniFi POST /site/default/content-filtering/create failed with HTTP 500: The mock refused the write.", null]);
+    const again = await fixture.plugin.sync(set);
+    expect(again.map((outcome) => outcome.error)).toEqual([null, null]);
+    expect(fixture.client.state.contentFilters).toHaveLength(2);
+  });
+
+  /** The next create reaches the gateway, and its answer never arrives. */
+  function loseNextCreateAnswer(client: MockUnifiClient) {
+    const create = client.createContentFilter.bind(client);
+    client.createContentFilter = async (siteId, body) => {
+      client.createContentFilter = create;
+      await create(siteId, body);
+      throw new Error("The answer was lost.");
+    };
+  }
+
+  it("a create whose answer was lost is found by what was sent, not made twice", async () => {
+    const fixture = makeFixture();
+    const set = [rule("a", { FAMILY: true })];
+    loseNextCreateAnswer(fixture.client);
+    expect((await fixture.plugin.sync(set))[0].error).toBe("The answer was lost.");
+    expect((await fixture.store.get<UnifiFilterObject>("object:a:0"))!.externalId).toBeNull();
+    const writes = fixture.writes();
+    expect((await fixture.plugin.sync(set))[0].error).toBeNull();
+    expect(fixture.writes()).toBe(writes);
+    expect(fixture.client.state.contentFilters).toHaveLength(1);
+    const object = (await fixture.store.get<UnifiFilterObject>("object:a:0"))!;
+    expect(object.externalId).toBe(fixture.client.state.contentFilters[0]._id);
+    expect(object.before).toBeUndefined();
+  });
+
+  it("an administrator's policy that matches a failed create is never taken or deleted", async () => {
+    const fixture = makeFixture();
+    const set = [rule("a", { FAMILY: true })];
+    // The administrator's policy is exactly what FamilyFi is about to send, and was there first.
+    fixture.client.state.contentFilters.push({ _id: "theirs", ...unifiFilterBody(set[0], 0, [MAC]) });
+    fixture.failNextWrite();
+    await fixture.plugin.sync(set);
+    await fixture.plugin.sync(set);
+    expect(fixture.client.state.contentFilters).toHaveLength(2);
+    expect((await fixture.store.get<UnifiFilterObject>("object:a:0"))!.externalId).not.toBe("theirs");
+    await fixture.plugin.sync([]);
+    expect(fixture.client.state.contentFilters.map((policy) => policy._id)).toEqual(["theirs"]);
+  });
+
+  it("a create the gateway refused adopts nothing, even a matching policy made afterwards", async () => {
+    const fixture = makeFixture();
+    const set = [rule("a", { FAMILY: true })];
+    const create = fixture.client.createContentFilter.bind(fixture.client);
+    fixture.client.createContentFilter = async () => {
+      fixture.client.createContentFilter = create;
+      throw new UnifiHttpError(403, "POST", "/site/default/content-filtering/create", "Forbidden");
+    };
+    await fixture.plugin.sync(set);
+    fixture.client.state.contentFilters.push({ _id: "theirs", ...unifiFilterBody(set[0], 0, [MAC]) });
+    await fixture.plugin.sync([]);
+    expect(fixture.client.state.contentFilters.map((policy) => policy._id)).toEqual(["theirs"]);
+  });
+
+  it("a create whose answer was lost is still deleted when its rule goes before the next sync", async () => {
+    const fixture = makeFixture();
+    loseNextCreateAnswer(fixture.client);
+    await fixture.plugin.sync([rule("a", { FAMILY: true })]);
+    expect(fixture.client.state.contentFilters).toHaveLength(1);
+    await fixture.plugin.sync([]);
+    expect(fixture.client.state.contentFilters).toHaveLength(0);
+    expect(await fixture.store.list("object:")).toHaveLength(0);
+  });
+
+  it("a policy changed in UniFi Network is put back", async () => {
+    const fixture = makeFixture();
+    const set = [rule("a", { FAMILY: true })];
+    await fixture.plugin.sync(set);
+    fixture.client.state.contentFilters[0].client_macs = [OTHER_MAC];
+    expect((await fixture.plugin.plan(set)).map((change) => change.change)).toEqual(["changed"]);
+    await fixture.plugin.sync(set);
+    expect(fixture.client.state.contentFilters[0].client_macs).toEqual([MAC]);
+  });
+
+  it("a household with no filters and no objects makes no content filtering call", async () => {
+    const fixture = makeFixture();
+    expect(await fixture.plugin.sync([])).toEqual([]);
+    expect(await fixture.plugin.plan([])).toEqual([]);
+    expect(fixture.client.calls).toEqual([]);
+  });
+
+  it("the name is cut to 64 characters", async () => {
+    const fixture = makeFixture();
+    await fixture.plugin.sync([rule("a", { FAMILY: true }, [MAC], { name: "x".repeat(80) })]);
+    expect(fixture.client.state.contentFilters[0].name).toBe(`FamilyFi ${"x".repeat(80)}`.slice(0, 64));
+  });
+});
+
+describe("UniFi filter plugin: Block ads", () => {
+  it("the offer has Block ads as a privacy switch, off by default", () => {
+    expect(UNIFI_FILTER_OFFER.items.find((item) => item.id === "ADVERTISEMENT")).toMatchObject({
+      name: "Block ads",
+      description: "Ads on websites and in apps.",
+      section: "privacy",
+      type: "switch",
+      defaultValue: false,
+    });
+  });
+
+  it("Block ads alone is one policy with the ADVERTISEMENT category", async () => {
+    const fixture = makeFixture();
+    const [outcome] = await fixture.plugin.sync([rule("a", { ADVERTISEMENT: true })]);
+    expect(outcome.error).toBeNull();
+    expect(fixture.client.state.contentFilters).toEqual([expect.objectContaining({ categories: ["ADVERTISEMENT"], safe_search: [], block_list: [] })]);
+  });
+
+  it("basic filtering and Block ads together send both categories", () => {
+    expect(unifiFilterBody(rule("a", { FAMILY: true, ADVERTISEMENT: true }), 0, [MAC]).categories).toEqual(["ADVERTISEMENT", "FAMILY"]);
+  });
+
+  it("Safe Search with Block ads needs no basic filtering", async () => {
+    const fixture = makeFixture();
+    expect(fixture.plugin.check(rule("a", { SAFE_SEARCH: true, ADVERTISEMENT: true }))).toEqual([]);
+    const [outcome] = await fixture.plugin.sync([rule("a", { SAFE_SEARCH: true, ADVERTISEMENT: true })]);
+    expect(outcome.error).toBeNull();
+    expect(fixture.client.state.contentFilters).toEqual([expect.objectContaining({ categories: ["ADVERTISEMENT"], safe_search: ["GOOGLE", "BING", "YOUTUBE"] })]);
+  });
+
+  it("Block ads on a whole network is refused", () => {
+    const fixture = makeFixture();
+    expect(fixture.plugin.check(rule("a", { ADVERTISEMENT: true }, [MAC], { impact: { mode: "networks", networkIds: ["network-1"] } }))).toEqual([
+      { field: "impact", message: "UniFi Network can’t use basic filtering, Block ads or Safe Search on a whole network." },
+    ]);
+  });
+
+  it("turning Block ads off changes the rule's policy, and a rule without ads is left alone", async () => {
+    const fixture = makeFixture();
+    await fixture.plugin.sync([rule("a", { FAMILY: true, ADVERTISEMENT: true }), rule("b", { FAMILY: true }, [OTHER_MAC])]);
+    const [first, second] = fixture.client.state.contentFilters;
+    expect(second.categories).toEqual(["FAMILY"]);
+    const before = fixture.writes();
+    await fixture.plugin.sync([rule("a", { FAMILY: true }), rule("b", { FAMILY: true }, [OTHER_MAC])]);
+    // One write: rule a's policy loses ads. Rule b's policy is untouched.
+    expect(fixture.writes() - before).toBe(1);
+    expect(fixture.client.state.contentFilters.find((policy) => policy._id === first._id)?.categories).toEqual(["FAMILY"]);
+    expect(fixture.client.state.contentFilters.find((policy) => policy._id === second._id)).toEqual(second);
+  });
+
+  it("a rule without ads sends the body it sent before Block ads existed", () => {
+    expect(unifiFilterBody(rule("a", { FAMILY: true, SAFE_SEARCH: true }), 0, [MAC])).toEqual({
+      name: "FamilyFi a",
+      enabled: true,
+      client_macs: [MAC],
+      network_ids: [],
+      categories: ["FAMILY"],
+      allow_list: [],
+      block_list: [],
+      safe_search: ["GOOGLE", "BING", "YOUTUBE"],
+      schedule: { mode: "ALWAYS" },
+    });
+  });
+});
+
+describe("UniFi filter plugin: websites in the content filter", () => {
+  const sites = ["b.example", "a.example", "b.example"];
+
+  it("with the switch on, websites go in the content filter's block list and make no firewall policy", async () => {
+    const fixture = makeFixture();
+    const [outcome] = await fixture.plugin.sync([rule("a", { FAMILY: true, [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true })]);
+    expect(outcome.error).toBeNull();
+    expect(fixture.client.state.contentFilters).toEqual([expect.objectContaining({ categories: ["FAMILY"], block_list: ["a.example", "b.example"] })]);
+    expect(fixture.client.state.policies).toEqual([]);
+  });
+
+  it("with the switch on, websites need basic filtering or ads", async () => {
+    const fixture = makeFixture();
+    const problem = { field: BLOCKED_WEBSITES, message: "UniFi Network needs basic filtering on to block websites.", needs: ["FAMILY", "ADVERTISEMENT"] };
+    expect(fixture.plugin.check(rule("a", { [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true }))).toEqual([problem]);
+    expect(fixture.plugin.check(rule("a", { ADVERTISEMENT: true, [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true }))).toEqual([]);
+    const [outcome] = await fixture.plugin.sync([rule("a", { [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true })]);
+    expect(outcome.error).toBe(problem.message);
+    expect(fixture.writes()).toBe(0);
+  });
+
+  it("on a whole network, the network refusal comes before anything is turned on for the websites", () => {
+    const fixture = makeFixture();
+    const onNetwork: Partial<Rule> = { impact: { mode: "networks", networkIds: ["network-1"] } };
+    expect(fixture.plugin.check(rule("a", { [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true }, [MAC], onNetwork))).toEqual([
+      { field: "impact", message: "UniFi Network can’t use basic filtering, Block ads or Safe Search on a whole network." },
+    ]);
+  });
+
+  it("turning the switch on keeps the websites' firewall policy until the content filter is written", async () => {
+    const fixture = makeFixture();
+    await fixture.plugin.sync([rule("a", { [BLOCKED_WEBSITES]: sites })]);
+    expect(fixture.client.state.policies).toHaveLength(1);
+
+    const moved = rule("a", { FAMILY: true, [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true });
+    fixture.failNextWrite();
+    const [failed] = await fixture.plugin.sync([moved]);
+    expect(failed.error).not.toBeNull();
+    expect(fixture.client.state.contentFilters).toEqual([]);
+    expect(fixture.client.state.policies).toHaveLength(1);
+
+    const [outcome] = await fixture.plugin.sync([moved]);
+    expect(outcome.error).toBeNull();
+    expect(fixture.client.state.contentFilters).toEqual([expect.objectContaining({ block_list: ["a.example", "b.example"] })]);
+    expect(fixture.client.state.policies).toEqual([]);
+  });
+
+  it("with the switch off, websites stay a firewall policy and need nothing", async () => {
+    const fixture = makeFixture();
+    expect(fixture.plugin.check(rule("a", { [BLOCKED_WEBSITES]: sites }))).toEqual([]);
+    const [outcome] = await fixture.plugin.sync([rule("a", { [BLOCKED_WEBSITES]: sites })]);
+    expect(outcome.error).toBeNull();
+    expect(fixture.client.state.contentFilters).toEqual([]);
+    expect(fixture.client.state.policies).toHaveLength(1);
+  });
+});

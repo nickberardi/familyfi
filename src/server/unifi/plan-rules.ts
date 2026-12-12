@@ -292,5 +292,7 @@ export function rulePolicyWrite(planned: PlannedRulePolicy): FirewallPolicyWrite
       return network
         ? dpiAppNetworkBlockPolicy({ ...common, networkIds: planned.networkIds, applicationIds: planned.targetIds })
         : dpiAppBlockPolicy({ ...common, macAddresses: planned.macAddresses, applicationIds: planned.targetIds });
+    case "filter":
+      throw new Error("A filter rule has no firewall policy."); // coverage-exempt: the filter plugin plans filter rules, so none reaches here
   }
 }

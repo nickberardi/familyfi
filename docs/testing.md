@@ -57,6 +57,7 @@ The authorization matrix runs with the integration suite. When you add a route, 
   - fixture IPv4 addresses come from the documentation ranges `192.0.2.0/24`, `198.51.100.0/24` and `203.0.113.0/24`;
   - never commit a live UniFi response.
 - **The UniFi mock answers like the real API.** `tests/unit/unifi-client-contract.test.ts` runs the cases in `src/server/unifi/contract-cases.ts` against `MockUnifiClient` and `HttpUnifiClient`. Change the mock and those cases together.
+- **Every content filtering plugin passes the conformance cases.** `tests/unit/content-filter-conformance.test.ts` runs `src/server/plugins/filter/conformance-cases.ts` against the Mock plugin; change the Mock and those cases together.
 - **Display behaviour is shared with familyfi-mobile through `tests/fixtures/display-vectors.json`.** See [Display vectors](#display-vectors).
 - **Every test has a category.** A new test file needs an entry in `scripts/testing/catalog.json`, keyed by its path, so `--category` finds it; every run and `check catalog` fail on an uncategorized test or an entry that names none. Pick existing categories where they fit.
 - **Every invariant in docs/invariants.md names its tests.** A new invariant comes with them and a one-line summary in AGENTS.md; `tests/unit/invariants.test.ts` fails when one names none or a missing file, or when the two lists differ.

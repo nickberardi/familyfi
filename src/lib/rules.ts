@@ -1,11 +1,44 @@
 /** Client-safe rule helpers + curated slots (mirrors server curated-categories). */
 
+import { BLOCKED_WEBSITES, dpiItemId } from "./filter-items";
 import { countriesSummary } from "./countries";
 import type { IconName } from "./icons";
 import { isWindowActive, nextWindowStart, windowDayBands, windowEndsAt, type InternetWindow } from "./rule-windows";
 import type { Actor } from "./types";
 
-export type RuleKind = "internet" | "category" | "app" | "domain";
+export type RuleKind = "internet" | "category" | "app" | "domain" | "filter";
+
+/** A filter rule's selection for one item: on or off, or a list entered. */
+export type FilterValue = boolean | string[];
+
+/** One thing the filter plugin lets a customer set, with this rule's selection in `value`. */
+export type FilterItem = {
+  id: string;
+  name: string;
+  description?: string;
+  section: "parental" | "privacy" | "security" | "apps" | "more";
+  type: "switch" | "pick" | "enter";
+  defaultValue: FilterValue;
+  value: FilterValue;
+};
+
+/** What the filter plugin supports. */
+export type FilterPluginOffer = {
+  name: string;
+  items: FilterItem[];
+  schedules: ("daily" | "weekly" | "once" | "custom")[];
+};
+
+/** Why a filter can't be applied. `needs`: item ids, any one of which would fix it. */
+export type RulePolicyProblem = { field: string; message: string; needs?: string[] };
+
+export type RuleImpact = { mode: "groups"; groupIds: string[] } | { mode: "networks"; networkIds: string[] };
+
+/** One object saving the rule would create, change or remove in the service. */
+export type RulePolicyChange = { name: string; change: "new" | "changed" | "removed"; kind: string; impact: RuleImpact };
+
+/** What saving a filter rule will set up. */
+export type RulePlan = { offer: FilterPluginOffer; problems: RulePolicyProblem[]; entries: RulePolicyChange[] };
 
 /** A pause suspends a rule; an allowance overrides it. Either lifts it until `until`, or until ended when null. */
 export type RulePause = { active: boolean; until: string | null; kind: "pause" | "allow"; by: Actor };
@@ -72,6 +105,8 @@ export type Rule = {
   policyNames: string[];
   /** Set on a rule FamilyFi provides, which cannot be deleted or renamed; null on the household's own. A built-in a newer server adds reads as itself: built-in, read-only, with no editor of its own. */
   builtIn: BuiltInRule | (string & {}) | null;
+  /** A filter rule's selections, by the filter plugin's item ids; only on a filter rule. */
+  filterValues?: Record<string, FilterValue>;
 };
 
 /**
@@ -139,15 +174,38 @@ export function curatedSlotOfCategory(category: { slug: string; source: "seed" |
 /** Websites each curated slot blocks too, by slot; what `GET /upstream/categories` says, as the editor reads it. */
 export type CategoryWebsites = Partial<Record<CuratedSlot, readonly string[]>>;
 
-/** The curated slots whose lists give a category rule websites to block too, in slot order. */
-export function ruleWebsiteSlots(rule: { kind: RuleKind; targetIds?: readonly number[] }, websites: CategoryWebsites): CuratedCategorySlot[] {
-  if (rule.kind !== "category") return [];
-  const ids = new Set(rule.targetIds ?? []);
+/** What a rule's categories, apps and websites are read from: its selections, or the older fields. */
+type RulePicks = { kind: RuleKind; targetIds?: readonly number[]; domains?: readonly string[]; filterValues?: Record<string, FilterValue> };
+
+const pickedIds = (rule: RulePicks, kind: "category" | "app"): number[] =>
+  rule.filterValues
+    ? Object.entries(rule.filterValues).flatMap(([id, value]) => {
+        const item = value === true ? dpiItemId(id) : null;
+        return item?.kind === kind ? [item.id] : [];
+      })
+    : rule.kind === kind
+      ? [...(rule.targetIds ?? [])]
+      : [];
+
+/** The gateway categories a rule blocks, whatever else it blocks. */
+export const ruleCategoryIds = (rule: RulePicks): number[] => pickedIds(rule, "category");
+/** The gateway apps a rule blocks. */
+export const ruleAppIds = (rule: RulePicks): number[] => pickedIds(rule, "app");
+/** The websites a rule's own list blocks. */
+export function ruleWebsites(rule: RulePicks): string[] {
+  const value = rule.filterValues?.[BLOCKED_WEBSITES];
+  if (rule.filterValues) return Array.isArray(value) ? [...value] : [];
+  return rule.kind === "domain" ? [...(rule.domains ?? [])] : [];
+}
+
+/** The curated slots whose lists give a rule that blocks categories websites to block too, in slot order. */
+export function ruleWebsiteSlots(rule: RulePicks, websites: CategoryWebsites): CuratedCategorySlot[] {
+  const ids = new Set(ruleCategoryIds(rule));
   return CURATED_CATEGORY_SLOTS.filter((slot) => ids.has(slot.categoryId) && (websites[slot.slot]?.length ?? 0) > 0);
 }
 
 /** The websites a category rule blocks too, because its gateway categories miss them. */
-export function ruleCategoryWebsites(rule: { kind: RuleKind; targetIds?: readonly number[] }, websites: CategoryWebsites): string[] {
+export function ruleCategoryWebsites(rule: RulePicks, websites: CategoryWebsites): string[] {
   const domains = ruleWebsiteSlots(rule, websites).flatMap((slot) => websites[slot.slot] ?? []);
   return [...new Set(domains)].sort();
 }
@@ -188,7 +246,7 @@ export function categoryRuleForSlot(rules: Rule[], groupId: string, categoryId: 
 
 /** Every one of the group's category rules that blocks `categoryId`, oldest first. */
 export function categoryRulesForSlot(rules: Rule[], groupId: string, categoryId: number): Rule[] {
-  return groupScopedRules(rules, groupId).filter((rule) => rule.kind === "category" && (rule.targetIds ?? []).includes(categoryId));
+  return groupScopedRules(rules, groupId).filter((rule) => ruleCategoryIds(rule).includes(categoryId));
 }
 
 export function appRulesForGroup(rules: Rule[], groupId: string): Rule[] {
@@ -322,12 +380,16 @@ export function alwaysWindow(ruleName: string): InternetWindow {
 
 /** What a rule blocks, in the words its card uses. */
 export function ruleBlocksLabel(
-  rule: Pick<Rule, "kind" | "targetIds" | "domains"> & Partial<Pick<Rule, "builtIn" | "countries">>,
+  rule: Pick<Rule, "kind" | "targetIds" | "domains"> & Partial<Pick<Rule, "builtIn" | "countries" | "filterValues">>,
   catalogNames: Map<string, string>,
 ): string {
   if (rule.builtIn === "quarantine") return "All internet · every unassigned device";
   if (rule.builtIn === "dns") return "Other DNS servers · everything else stays on";
   if (rule.builtIn === "countries") return `${countriesSummary(rule.countries ?? [])} · everything else stays on`;
+  if (rule.kind === "filter") {
+    const count = Object.keys(rule.filterValues ?? {}).length;
+    return count === 1 ? "Filter · 1 setting" : `Filter · ${count} settings`;
+  }
   if (rule.kind === "internet") return "All internet · every device";
   if (rule.kind === "domain") {
     const shown = (rule.domains ?? []).slice(0, 2).join(", ") + ((rule.domains ?? []).length > 2 ? "…" : "");

@@ -168,6 +168,37 @@
         "unifi"
       ]
     },
+    "tests/unit/content-filter-conformance.test.ts": {
+      "categories": [
+        "contracts",
+        "rules"
+      ]
+    },
+    "tests/unit/content-filter-mock.test.ts": {
+      "categories": [
+        "rules"
+      ]
+    },
+    "tests/unit/content-filter-unifi.test.ts": {
+      "categories": [
+        "contracts",
+        "rules",
+        "unifi"
+      ]
+    },
+    "tests/unit/filter-plugin-equivalence.test.ts": {
+      "categories": [
+        "rules",
+        "sync",
+        "unifi"
+      ]
+    },
+    "tests/unit/unifi-firewall.test.ts": {
+      "categories": [
+        "sync",
+        "unifi"
+      ]
+    },
     "tests/unit/house-detect.test.ts": {
       "categories": [
         "pairing"
@@ -1210,6 +1241,9 @@
         "schedules"
       ]
     },
+    "tests/browser/smoke.spec.ts > Rules: a filter rule turns on Safe Search, and basic filtering with it, shown before Save": { "categories": ["rules"] },
+    "tests/browser/smoke.spec.ts > Rules: Block ads can stand in for basic filtering beside Safe Search, shown before Save": { "categories": ["rules"] },
+    "tests/browser/smoke.spec.ts > Rules: websites in the content filter turn on basic filtering for Websites": { "categories": ["rules"] },
     "tests/browser/smoke.spec.ts > Rules: Lock DNS is a built-in rule whose page changes only what it applies to": {
       "categories": [
         "rules"
@@ -1676,6 +1710,45 @@
       "categories": [
         "sessions",
         "contracts"
+      ]
+    },
+    "tests/unit/rule-picks.test.ts": {
+      "categories": [
+        "rules"
+      ]
+    },
+    "tests/unit/plugin-store-memory.test.ts": {
+      "categories": [
+        "rules"
+      ]
+    },
+    "tests/integration/plugin-values.test.ts": {
+      "categories": [
+        "rules"
+      ]
+    },
+    "tests/integration/filter-rules-api.test.ts": {
+      "categories": [
+        "rules"
+      ]
+    },
+    "tests/unit/content-filter-plugin-rules.test.ts": {
+      "categories": [
+        "rules",
+        "sync"
+      ]
+    },
+    "tests/integration/plugin-upgrade.test.ts": {
+      "categories": [
+        "sync",
+        "rules",
+        "unifi"
+      ]
+    },
+    "tests/integration/filter-rules-sync.test.ts": {
+      "categories": [
+        "sync",
+        "rules"
       ]
     }
   }

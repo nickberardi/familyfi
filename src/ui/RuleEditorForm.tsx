@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { ApiRequest } from "@/lib/api-client";
+import { BLOCKED_WEBSITES, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
 import { FAMILYFI_POLICY_PREFIX, MAX_POLICY_NAME } from "@/lib/policy-names";
 import {
   KIND_NOTE,
@@ -12,6 +13,11 @@ import {
   RULE_KINDS,
   addDomain,
   addWindow,
+  applyFilterNeeds,
+  defaultFilterValues,
+  draftWebsites,
+  toggleFilterItem,
+  filterWrites,
   canAddWindow,
   changeKind,
   changeMode,
@@ -26,12 +32,12 @@ import {
   type EditorDraft,
 } from "@/lib/rule-editor";
 import type { RuleWrite } from "@/lib/rule-writes";
-import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type Rule } from "@/lib/rules";
+import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type FilterItem, type Rule, type RulePlan } from "@/lib/rules";
 import { loadCategoryWebsites } from "@/lib/upstream-writes";
 import type { Group } from "@/lib/types";
 
 import { Alert } from "./Alert";
-import { CatalogPicker } from "./CatalogPicker";
+import { Chip, ChipGroup } from "./Chips";
 import { EditorSection } from "./EditorSection";
 import { RuleAppliesTo } from "./RuleAppliesTo";
 import { RuleBar } from "./RuleBar";
@@ -39,6 +45,7 @@ import { RuleNameField } from "./RuleNameField";
 import { RuleWindowFrame } from "./RuleWindowFrame";
 import { PRESS_OPACITY, useUI } from "./UIContext";
 import { useLargeText } from "./use-large-text";
+import { useRulePlan } from "./use-rule-editor";
 
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
 
@@ -60,6 +67,7 @@ export function RuleEditorForm({
   outsideDns = null,
   edit,
   onError,
+  filterRules = false,
 }: {
   draft: EditorDraft;
   saved: Rule | null;
@@ -74,12 +82,19 @@ export function RuleEditorForm({
   outsideDns?: string | null;
   edit: Edit;
   onError: (message: string) => void;
+  /** True where a filter rule's picks can be changed: the web. The native app leaves it off. */
+  filterRules?: boolean;
 }) {
   const ui = useUI();
+  const filter = draft.kind === "filter";
+  const [search, setSearch] = useState("");
+  const plan = useRulePlan(request, draft, saved?.id ?? null, filterRules, search);
+  const service = plan?.offer.name ?? "your filtering service";
+  const added = useFilterPlan(plan, draft, saved, edit);
   const categoryWebsites = useCategoryWebsites(request);
   const state = ruleEditorState(draft, saved, categoryWebsites ?? {});
   // A category rule's websites entries come from Categories; when those can't be read, say so rather than show none.
-  const websitesUnknown = categoryWebsites === null && draft.kind === "category";
+  const websitesUnknown = categoryWebsites === null && state.ruleCategoryCount > 0;
   const text = (size: number, lineHeight: number) => ({ fontFamily: ui.font, fontSize: size, lineHeight });
   const note = [text(14, 20), { color: ui.color("ink-2") }];
   const set = (patch: Partial<EditorDraft>) => edit((current) => ({ ...current, ...patch }));
@@ -104,10 +119,10 @@ export function RuleEditorForm({
             testID="rule-name"
           />
         </RuleNameField>
-        <PolicyNames names={state.policyNames} websiteDomains={state.websiteDomains} websiteCategories={state.websiteCategories} websitesUnknown={websitesUnknown} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
+        <PolicyNames counted={!filter} names={state.policyNames} websiteDomains={state.websiteDomains} websiteCategories={state.websiteCategories} websitesUnknown={websitesUnknown} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
       </EditorSection>
 
-      <EditorSection title={COPY.blocks.title} note={state.websites ? categoryWithWebsitesNote(state.websiteDomains, state.ruleCategoryCount, state.websiteCategories) : KIND_NOTE[draft.kind]}>
+      <EditorSection title={COPY.blocks.title} note={filter ? COPY.filter.note(service) : state.websites ? categoryWithWebsitesNote(state.websiteDomains, state.ruleCategoryCount, state.websiteCategories) : KIND_NOTE[draft.kind]}>
         <ui.Segmented
           name={COPY.blocks.title}
           value={draft.kind}
@@ -117,13 +132,13 @@ export function RuleEditorForm({
           testID="rule-kind"
         />
         {saved ? <Text style={note}>{COPY.blocks.savedKind}</Text> : null}
-        {draft.kind === "category" || draft.kind === "app" ? (
-          <CatalogPicker key={draft.kind} kind={draft.kind} targetIds={draft.targetIds} onChange={(targetIds) => set({ targetIds })} request={request} disabled={disabled} />
+        {filter && !filterRules ? <Text style={note}>{COPY.filter.webOnly}</Text> : null}
+        {filter && filterRules && plan ? (
+          <FilterItems plan={plan} draft={draft} added={added} edit={edit} onError={onError} search={search} onSearch={setSearch} disabled={disabled} />
         ) : null}
-        {draft.kind === "domain" ? <DomainPicker draft={draft} edit={edit} onError={onError} disabled={disabled} /> : null}
       </EditorSection>
 
-      <EditorSection title={COPY.when.title} note={state.websites ? COPY.when.websitesNote(state.ruleCategoryCount === 1) : COPY.when.note}>
+      <EditorSection title={COPY.when.title} note={filter ? COPY.when.filterNote : state.websites ? COPY.when.websitesNote(state.ruleCategoryCount === 1) : COPY.when.note}>
         <ui.Segmented
           name={COPY.when.title}
           value={draft.mode}
@@ -136,8 +151,9 @@ export function RuleEditorForm({
           fit
           testID="rule-mode"
         />
+        {filter && plan && plan.offer.schedules.length > 0 ? <Text style={note}>{COPY.filter.schedules(service)}</Text> : null}
         {!state.scheduled ? (
-          <Text style={note}>{state.websites ? COPY.when.alwaysWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.alwaysNote}</Text>
+          <Text style={note}>{filter ? COPY.when.filterAlwaysNote : state.websites ? COPY.when.alwaysWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.alwaysNote}</Text>
         ) : (
           <>
             <RuleBar rule={{ kind: draft.kind, mode: "scheduled", windows: state.windows }} />
@@ -216,7 +232,7 @@ export function RuleEditorForm({
             ) : null}
             <View style={styles.addRow}>
               <TextButton label={COPY.when.add} onPress={() => edit(addWindow)} disabled={disabled || !canAddWindow(draft)} testID="rule-add-window" />
-              <Text style={[text(14, 20), { color: ui.color("ink-2") }]}>{state.websites ? COPY.when.addWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.addNote}</Text>
+              {filter ? null : <Text style={[text(14, 20), { color: ui.color("ink-2") }]}>{state.websites ? COPY.when.addWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.addNote}</Text>}
             </View>
           </>
         )}
@@ -239,11 +255,206 @@ export function RuleEditorForm({
         ) : null}
       </RuleAppliesTo>
 
-      <EditorSection title={COPY.writes.title} note={COPY.writes.note}>
-        <RuleWritesList writes={state.writes} />
-      </EditorSection>
+      {!filter ? (
+        <EditorSection title={COPY.writes.title} note={COPY.writes.note}>
+          <RuleWritesList writes={state.writes} />
+        </EditorSection>
+      ) : filterRules ? (
+        <EditorSection title={COPY.filter.setUp.title} note={COPY.filter.setUp.note(service)}>
+          {plan && plan.entries.length > 0 ? (
+            <RuleWritesList writes={filterWrites(plan, new Map(groups.map((group) => [group.id, group.name])))} />
+          ) : plan && plan.problems.length === 0 ? (
+            <Text style={note}>{COPY.filter.setUp.none(service)}</Text>
+          ) : plan === null ? (
+            <Text style={note}>{COPY.filter.setUp.unknown(service)}</Text>
+          ) : null}
+        </EditorSection>
+      ) : null}
     </View>
   );
+}
+
+type Added = ReturnType<typeof applyFilterNeeds>["added"];
+
+/**
+ * A filter draft's edits from its plan: a new rule with no values starts with the offer's defaults,
+ * and an item a problem needs is turned on. Returns the item turned on last, to say why.
+ */
+function useFilterPlan(plan: RulePlan | null | undefined, draft: EditorDraft, saved: Rule | null, edit: Edit): Added {
+  const [added, setAdded] = useState<Added>(null);
+  const [seen, setSeen] = useState(plan);
+  const started = useRef(false);
+  // Which item a new plan turned on is worked out while rendering, as React advises for state that follows a prop.
+  if (plan !== seen) {
+    setSeen(plan);
+    const next = plan && draft.kind === "filter" ? applyFilterNeeds(draft, plan.problems).added : null;
+    if (next) setAdded(next);
+  }
+  useEffect(() => {
+    if (!plan || draft.kind !== "filter") return;
+    if (!started.current && !saved && Object.keys(draft.filterValues).length === 0) {
+      started.current = true;
+      const defaults = defaultFilterValues(plan.offer);
+      if (Object.keys(defaults).length > 0) {
+        edit((current) => ({ ...current, filterValues: defaults }));
+        return;
+      }
+    }
+    started.current = true;
+    const next = applyFilterNeeds(draft, plan.problems);
+    if (next.added) edit((current) => ({ ...current, filterValues: next.draft.filterValues }));
+    // Only a new plan can need an edit; the draft it is checked against is the one it was asked for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan]);
+  return added;
+}
+
+/**
+ * What a filter rule can pick, from the plan's offer: the parental switches and categories, the
+ * apps and other categories found by search, and the websites it always blocks. A section the
+ * service offers nothing for isn't drawn.
+ */
+function FilterItems({
+  plan,
+  draft,
+  added,
+  edit,
+  onError,
+  search,
+  onSearch,
+  disabled,
+}: {
+  plan: RulePlan & { search: string };
+  draft: EditorDraft;
+  added: Added;
+  edit: Edit;
+  onError: (message: string) => void;
+  search: string;
+  onSearch: (search: string) => void;
+  disabled: boolean;
+}) {
+  const ui = useUI();
+  const body = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") };
+  const title = [body, styles.itemTitle, { color: ui.color("ink") }];
+  const service = plan.offer.name;
+  const { items } = plan.offer;
+  const on = (id: string) => draft.filterValues[id] === true;
+  const switches = items.filter((item) => item.section === "parental" && item.type === "switch");
+  const categories = items.filter((item) => item.section === "parental" && item.type === "pick");
+  const privacy = items.filter((item) => item.section === "privacy" && item.type === "switch");
+  const more = items.filter((item) => (item.section === "apps" || item.section === "more") && item.type === "pick");
+  const websites = items.some((item) => item.id === BLOCKED_WEBSITES);
+  const websiteSwitches = items.filter((item) => item.id === WEBSITES_CONTENT_FILTER);
+  // The field that needed it may be a switch or a list, such as the websites.
+  const fieldOn = (id: string) => {
+    const value = draft.filterValues[id];
+    return value === true || (Array.isArray(value) && value.length > 0);
+  };
+  const reason = added && on(added.itemId) && fieldOn(added.field) ? items.find((item) => item.id === added.field) : undefined;
+  const instead = added ? added.instead.flatMap((id) => items.find((item) => item.id === id)?.name ?? []) : [];
+  const toggle = (id: string) => edit((current) => toggleFilterItem(current, id));
+  const box = [styles.policyBox, styles.filterBox, { backgroundColor: ui.color("field-soft") }];
+  const matches = more.filter((item) => !on(item.id));
+  return (
+    <>
+      {switches.length + categories.length > 0 ? (
+        <View style={box} testID="rule-filter-parental">
+          <View>
+            <Text style={title}>{COPY.filter.parental.title}</Text>
+            <Text style={body}>{COPY.filter.parental.note}</Text>
+          </View>
+          {switches.map(switchRow)}
+          {categories.length > 0 ? (
+            <View style={styles.filterBox}>
+              <View>
+                <Text style={title}>{COPY.filter.categories.title}</Text>
+                <Text style={body}>{COPY.filter.categories.note}</Text>
+              </View>
+              <ChipGroup label={COPY.filter.categories.title}>
+                {categories.map((item) => (
+                  <Chip key={item.id} on={on(item.id)} onPress={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`}>
+                    {item.name}
+                  </Chip>
+                ))}
+              </ChipGroup>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {privacy.length > 0 ? (
+        <View style={box} testID="rule-filter-privacy">
+          <View>
+            <Text style={title}>{COPY.filter.privacy.title}</Text>
+            <Text style={body}>{COPY.filter.privacy.note}</Text>
+          </View>
+          {privacy.map(switchRow)}
+        </View>
+      ) : null}
+      <View style={box} testID="rule-filter-more">
+        <View>
+          <Text style={title}>{COPY.filter.more.title}</Text>
+          <Text style={body}>{COPY.filter.more.note(service)}</Text>
+        </View>
+        {more.some((item) => on(item.id)) ? (
+          <ChipGroup label={COPY.filter.more.title}>
+            {more
+              .filter((item) => on(item.id))
+              .map((item) => (
+                <Chip key={item.id} on onPress={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`}>
+                  {item.name}
+                </Chip>
+              ))}
+          </ChipGroup>
+        ) : null}
+        <ui.TextField label={COPY.filter.more.search} value={search} onChange={onSearch} placeholder={COPY.filter.more.search} disabled={disabled} testID="rule-filter-search" />
+        {search.trim() && matches.length > 0 ? (
+          <ChipGroup label={COPY.filter.more.search}>
+            {matches.map((item) => (
+              <Chip key={item.id} on={false} onPress={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`}>
+                {item.name}
+              </Chip>
+            ))}
+          </ChipGroup>
+        ) : search.trim() && plan.search === search.trim() ? (
+          <Text style={body}>{COPY.filter.more.none(service)}</Text>
+        ) : null}
+      </View>
+      {websites ? (
+        <View style={box} testID="rule-filter-websites">
+          <View>
+            <Text style={title}>{COPY.filter.websites.title}</Text>
+            <Text style={body}>{COPY.filter.websites.note}</Text>
+          </View>
+          <DomainPicker draft={draft} edit={edit} onError={onError} disabled={disabled} />
+          {websiteSwitches.map(switchRow)}
+        </View>
+      ) : null}
+    </>
+  );
+
+  /** A switch's row, and under it why it was turned on, when a pick needed it. */
+  function switchRow(item: FilterItem) {
+    return (
+      <View key={item.id}>
+        <View style={styles.toggleRow}>
+          <View style={styles.grow}>
+            <Text style={title}>{item.name}</Text>
+            {item.description ? <Text style={body}>{item.description}</Text> : null}
+          </View>
+          <ui.Toggle label={item.name} on={on(item.id)} onToggle={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`} />
+        </View>
+        {reason && added?.itemId === item.id ? (
+          <>
+            <Text style={[body, { fontWeight: "600", color: ui.color("accent") }]}>{COPY.filter.turnedOnFor(reason.name)}</Text>
+            <Text style={body}>
+              {added.message}
+              {instead.length > 0 ? " " + COPY.filter.instead(instead) : ""}
+            </Text>
+          </>
+        ) : null}
+      </View>
+    );
+  }
 }
 
 function TextButton({ label, onPress, disabled = false, testID }: { label: string; onPress: () => void; disabled?: boolean; testID?: string }) {
@@ -288,6 +499,7 @@ function PolicyNames({
   websiteDomains,
   websiteCategories,
   websitesUnknown,
+  counted,
   generated,
   onToggle,
   disabled,
@@ -296,13 +508,15 @@ function PolicyNames({
   websiteDomains: string[];
   websiteCategories: string[];
   websitesUnknown: boolean;
+  /** False for a Filter rule, whose entries the service decides: nothing here counts them. */
+  counted: boolean;
   generated: boolean; onToggle: () => void; disabled: boolean }) {
   const ui = useUI();
   // The websites entries follow the window entries, one each, so they don't count as windows.
   const many = names.length > (websiteDomains.length > 0 ? 2 : 1);
-  const heading =
+  const heading = !counted ? (names.length > 1 ? COPY.policyNames.filter : COPY.policyNames.one) :
     websiteDomains.length > 0 ? (many ? COPY.policyNames.websitesMany : COPY.policyNames.websitesOne) : many ? COPY.policyNames.many : COPY.policyNames.one;
-  const note = [many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote, ...(websiteDomains.length > 0 ? [COPY.policyNames.websitesNote(websiteCategories, websiteDomains)] : []), ...(websitesUnknown ? [COPY.policyNames.websitesUnknown] : [])].join(" ");
+  const note = [...(counted ? [many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote] : []), ...(websiteDomains.length > 0 ? [COPY.policyNames.websitesNote(websiteCategories, websiteDomains)] : []), ...(websitesUnknown ? [COPY.policyNames.websitesUnknown] : [])].join(" ");
   const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 20 };
   // At large text sizes the length goes under the name, which would otherwise wrap a few letters a line.
   const stacked = useLargeText();
@@ -334,7 +548,7 @@ function PolicyNames({
   );
 }
 
-/** A Websites rule's domains: each one picked, and a field to add another. */
+/** The websites a filter rule always blocks: each one picked, and a field to add another. */
 function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; edit: Edit; onError: (message: string) => void; disabled: boolean }) {
   const ui = useUI();
   const [domain, setDomain] = useState("");
@@ -345,13 +559,13 @@ function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; 
       onError(added.error);
       return;
     }
-    edit((current) => ({ ...current, domains: added.draft.domains }));
+    edit((current) => addDomain(current, domain).draft);
     setDomain("");
   }
   return (
     <View style={styles.domainPicker}>
       <View style={[styles.domainBox, { borderColor: ui.color("input-line"), backgroundColor: ui.color("card") }]}>
-        {draft.domains.map((item) => (
+        {draftWebsites(draft).map((item) => (
           <View key={item} style={[styles.domain, { backgroundColor: ui.color("field") }]} testID={`rule-domain-${item}`}>
             <Text style={[mono, { color: ui.color("ink") }]}>{item}</Text>
             <Pressable
@@ -427,6 +641,9 @@ const styles = StyleSheet.create({
   policyList: { marginTop: 8, gap: 4 },
   policyRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   policyNote: { marginTop: 8 },
+  filterBox: { gap: 12 },
+  itemTitle: { fontWeight: "600", lineHeight: 20 },
+  toggleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   domainPicker: { gap: 8 },
   domainBox: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, borderRadius: 9, borderWidth: 1, padding: 8 },
   domain: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },

@@ -17,6 +17,7 @@ scripts/
 │                      promotion and failed-release helpers
 ├── release.sh         checks and tests, then build, push and publish a release from this machine
 ├── doh-probe.mjs      ask a DNS-over-HTTPS endpoint which transports it actually serves
+├── rules-out-of-plugin.sql  the way back from the rules_into_filter_plugin migration; run it before deploying an older release
 ├── update-mac-vendors.py  rebuild the committed IEEE MAC registrant database; run on request
 ├── update-cloudflared.sh  pin the image's cloudflared to a release (default: the latest)
 └── runtime/           with-env, validate-env, docker-entrypoint and the rest of startup;

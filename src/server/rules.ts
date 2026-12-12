@@ -1,7 +1,8 @@
 import { GroupKind, Prisma, RuleKind, RuleLiftKind, RuleMode, RuleScope } from "@prisma/client";
 import { z } from "zod";
 import { encryptedDnsHosts } from "@/lib/encrypted-dns";
-import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, withWebsitesPolicyNames } from "@/lib/policy-names";
+import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem, dpiItemId, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
+import { appsPolicyName, lockDnsParts, lockDnsPolicyName, rulePolicyNames, withWebsitesPolicyNames } from "@/lib/policy-names";
 import { categoryWebsites } from "./upstream/blocked-websites";
 import { isCountryCode, RECOMMENDED_BLOCKED_COUNTRIES } from "@/lib/countries";
 import {
@@ -28,6 +29,10 @@ import { ApiError } from "./http";
 import { quarantinePolicyName } from "./unifi/names";
 import { networkInScope, type NetworkScope } from "./unifi/scope";
 import { currentHouseholdId } from "./household-context";
+import { ruleFilterValues, saveRuleFilterValues } from "./plugin-values";
+import { FILTER_PLUGIN, filterItem } from "./plugins/filter/active";
+import { effectiveValues, ruleProblems } from "./plugins/filter/plugin-rules";
+import type { FilterValue } from "./plugins/filter/plugin";
 
 // A group's and a rule's allow share it with the clients.
 export { activeWindowsEnd, askableWindows } from "@/lib/rules";
@@ -63,9 +68,19 @@ function publicPause(state: LiftColumns) {
  * quarantine (`quarantineEnforced`), which callers pass; `presentRules` reads it for them. Lock DNS
  * shows the encrypted DNS services' host names it blocks as its `domains`.
  */
-export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, websites: CategoryWebsites = {}): Rule {
+export function publicRule(
+  rule: RuleWithWindows,
+  quarantineEnforced: boolean,
+  websites: CategoryWebsites = {},
+  filterValues?: Record<string, FilterValue>,
+): Rule {
   const windows = [...rule.windows].sort((a, b) => a.position - b.position);
   const builtIn = builtInRule(rule);
+  // A stored filter rule reads as one old kind when everything it blocks is of that kind.
+  const stored = rule.kind === RuleKind.filter ? (filterValues ?? {}) : null;
+  const shape: { kind: RuleKind; targetIds?: number[]; domains?: string[] } = stored ? legacyShape(stored) : { kind: rule.kind };
+  const picked = stored ? filterPicks(stored) : { categories: [], apps: [], websites: [] };
+  const policyNames = rulePolicyNames({ ...rule, windows });
   const quarantine = builtIn === "quarantine";
   // Quarantine covers unassigned devices, never a group, so it has neither groups nor group lifts.
   const byGroup = rule.scope === RuleScope.group && !quarantine;
@@ -73,11 +88,12 @@ export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, w
   return {
     id: rule.id,
     name: rule.name,
-    kind: rule.kind,
+    kind: shape.kind,
     scope: rule.scope,
     ...(byGroup ? { groupIds: rule.groups.map((link) => link.groupId).sort() } : { networkIds: [...rule.networkIds] }),
-    ...(rule.kind === RuleKind.category || rule.kind === RuleKind.app ? { targetIds: [...rule.targetIds] } : {}),
-    ...(builtIn === "dns" ? { domains: encryptedDnsHosts() } : rule.kind === RuleKind.domain && builtIn !== "countries" ? { domains: [...rule.domains] } : {}),
+    ...(shape.targetIds ? { targetIds: shape.targetIds } : {}),
+    ...(stored ? { filterValues: stored } : {}),
+    ...(builtIn === "dns" ? { domains: encryptedDnsHosts() } : shape.domains ? { domains: shape.domains } : {}),
     ...(builtIn === "countries" ? { countries: [...rule.countries] } : {}),
     ...(builtIn === "dns" ? { blockPrivateRelay: rule.blockPrivateRelay, openDns: rule.openDns as LockDnsOpen[] } : {}),
     enabled: quarantine ? quarantineEnforced : rule.enabled,
@@ -108,7 +124,16 @@ export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, w
       ? [quarantinePolicyName("Internal")]
       : builtIn === "dns"
         ? lockDnsParts(rule.blockPrivateRelay).map((part) => lockDnsPolicyName(part))
-        : withWebsitesPolicyNames(rulePolicyNames({ ...rule, windows }), ruleCategoryWebsites(rule, websites).length > 0),
+        : [
+            ...withWebsitesPolicyNames(
+              policyNames,
+              // A websites policy sits beside the main one when a category brings websites, or
+              // when websites are entered on a rule whose main policy blocks categories or apps.
+              ruleCategoryWebsites({ kind: "category", targetIds: picked.categories }, websites).length > 0 ||
+                (picked.websites.length > 0 && picked.categories.length + picked.apps.length > 0),
+            ),
+            ...(picked.categories.length > 0 && picked.apps.length > 0 ? policyNames.map(appsPolicyName) : []),
+          ],
     builtIn,
   };
 }
@@ -118,12 +143,46 @@ export async function presentRules(rules: RuleWithWindows[]) {
   const enforced = rules.some(isQuarantineRule)
     ? (await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } })).quarantineEnforced
     : false;
-  const websites = rules.some((rule) => rule.kind === RuleKind.category) ? await categoryWebsites() : {};
-  return rules.map((rule) => publicRule(rule, enforced, websites));
+  const websites = rules.some((rule) => rule.kind === RuleKind.filter) ? await categoryWebsites() : {};
+  const filters = rules.filter((rule) => rule.kind === RuleKind.filter).map((rule) => rule.id);
+  const values = filters.length > 0 ? await ruleFilterValues(FILTER_PLUGIN, filters) : new Map<string, Record<string, FilterValue>>();
+  return rules.map((rule) => publicRule(rule, enforced, websites, values.get(rule.id)));
 }
 
 export async function presentRule(rule: RuleWithWindows) {
   return (await presentRules([rule]))[0]!;
+}
+
+/** The categories, apps and websites among a rule's selections, the ids in number order. */
+export function filterPicks(values: Record<string, FilterValue>): { categories: number[]; apps: number[]; websites: string[] } {
+  const picks = { categories: [] as number[], apps: [] as number[], websites: [] as string[] };
+  for (const [id, value] of Object.entries(values)) {
+    const dpi = dpiItemId(id);
+    if (dpi && value === true) (dpi.kind === "category" ? picks.categories : picks.apps).push(dpi.id);
+    if (id === BLOCKED_WEBSITES && Array.isArray(value)) picks.websites = [...value];
+  }
+  picks.categories.sort((a, b) => a - b);
+  picks.apps.sort((a, b) => a - b);
+  return picks;
+}
+
+/** The picks a category, app or website rule from an older client stands for. */
+export function legacyFilterValues(kind: "category" | "app" | "domain", targetIds: number[], domains: string[]): Record<string, FilterValue> {
+  if (kind === "domain") return { [BLOCKED_WEBSITES]: [...domains] };
+  return Object.fromEntries(targetIds.map((id) => [kind === "category" ? dpiCategoryItem(id) : dpiAppItem(id), true]));
+}
+
+/** How a Filter rule reads to an older client: one old kind when its picks are all of that kind. */
+export function legacyShape(values: Record<string, FilterValue>): { kind: "category" | "app" | "domain" | "filter"; targetIds?: number[]; domains?: string[] } {
+  const picks = filterPicks(values);
+  const on = Object.entries(values).filter(([, value]) => value === true || (Array.isArray(value) && value.length > 0));
+  // The content filtering switch counts only beside websites: with none, it does nothing.
+  const other = on.some(([id]) => id !== BLOCKED_WEBSITES && dpiItemId(id) === null && !(id === WEBSITES_CONTENT_FILTER && picks.websites.length === 0));
+  const kinds = [picks.categories.length > 0, picks.apps.length > 0, picks.websites.length > 0].filter(Boolean).length;
+  if (other || kinds !== 1) return { kind: "filter" };
+  if (picks.categories.length > 0) return { kind: "category", targetIds: picks.categories };
+  if (picks.apps.length > 0) return { kind: "app", targetIds: picks.apps };
+  return { kind: "domain", domains: picks.websites };
 }
 
 export function isQuarantineRule(rule: Pick<RuleWithWindows, "id">): boolean {
@@ -318,7 +377,7 @@ export function ruleInternetWindows(rule: Pick<RuleWithWindows, "name" | "mode" 
         .map((window) => ({ name: window.name, days: window.days, start: window.start, end: window.end, ruleName: rule.name }));
 }
 
-const WindowBody = z.object({
+export const WindowBody = z.object({
   id: z.string().min(1).optional(),
   name: z.string().max(MAX_WINDOW_NAME).optional(),
   days: z.array(z.number().int().min(0).max(6)),
@@ -326,9 +385,13 @@ const WindowBody = z.object({
   end: z.string(),
 });
 
+export const FilterValuesBody = z
+  .record(z.string().min(1).max(64), z.union([z.boolean(), z.array(z.string().min(1).max(253)).max(500)]))
+  .refine((values) => Object.keys(values).length <= 200, "A rule has at most 200 filter values.");
+
 const Fields = {
   name: z.string(),
-  kind: z.enum(["internet", "category", "app", "domain"]),
+  kind: z.enum(["internet", "category", "app", "domain", "filter"]),
   scope: z.enum(["group", "network"]),
   groupIds: z.array(z.string().min(1)),
   networkIds: z.array(z.string().min(1)),
@@ -339,7 +402,9 @@ const Fields = {
   mode: z.enum(["always", "scheduled"]),
   windows: z.array(WindowBody).max(MAX_RULE_WINDOWS),
   useGeneratedName: z.boolean(),
+  filterValues: FilterValuesBody,
 };
+
 
 export const RuleCreateBody = z
   .object(Fields)
@@ -366,7 +431,11 @@ export type RuleInput = {
   mode: RuleMode;
   windows: { id?: string; name: string; days: number[]; start: string; end: string }[];
   useGeneratedName: boolean;
+  filterValues: Record<string, FilterValue>;
 };
+
+/** The most categories, and the most apps, one rule may block: what one UniFi policy takes. */
+const MAX_FILTER_PICKS = 100;
 
 export class RuleInputError extends Error {
   constructor(
@@ -387,6 +456,15 @@ export async function validateRule(
   networkScope: () => Promise<{ scope: NetworkScope; known?: Set<string> }>,
 ): Promise<RuleInput> {
   const shaped = validateRuleShape(input);
+  if (shaped.kind === RuleKind.filter) {
+    const problem = ruleProblems(effectiveValues(shaped.filterValues), shaped.scope === RuleScope.network ? shaped.networkIds : null)[0];
+    if (problem) throw new RuleInputError(400, "invalid_filter", problem.message);
+    // Only a selection that differs from its item's default is stored.
+    const sortedText = (value: FilterValue | undefined) => JSON.stringify(Array.isArray(value) ? [...value].sort() : value);
+    shaped.filterValues = Object.fromEntries(
+      Object.entries(shaped.filterValues).filter(([id, value]) => sortedText(value) !== sortedText(filterItem(id)?.defaultValue)),
+    );
+  }
   if (shaped.scope === RuleScope.group) {
     const groups = await prisma().group.findMany({ where: { id: { in: shaped.groupIds } } });
     if (groups.length !== shaped.groupIds.length) throw new RuleInputError(404, "not_found", "Group not found.");
@@ -408,17 +486,33 @@ export function validateRuleShape(input: RuleInput): RuleInput {
     throw new RuleInputError(400, "invalid_name", `A rule needs a name of 1 to ${MAX_RULE_NAME} characters.`);
   }
 
-  let targetIds: number[] = [];
-  let domains: string[] = [];
-  if (input.kind === RuleKind.category || input.kind === RuleKind.app) {
-    targetIds = normalizeTargetIds(input.kind, input.targetIds);
-  } else if (input.kind === RuleKind.domain) {
-    domains = normalizeDomains(input.domains);
+  let filterValues = normalizeFilterValues(input.filterValues);
+  let kind = input.kind;
+  const anyOn = Object.values(filterValues).some((value) => value === true || (Array.isArray(value) && value.length > 0));
+  if (kind !== RuleKind.filter && anyOn) {
+    throw new RuleInputError(400, "invalid_filter", "Only a filter rule has filter values.");
+  }
+  if (kind === RuleKind.filter && !anyOn) {
+    throw new RuleInputError(400, "invalid_filter", "Turn on at least one filter.");
+  }
+  if (kind === RuleKind.category || kind === RuleKind.app) {
+    // An older client's category or app rule is stored as a filter rule with those picks.
+    filterValues = legacyFilterValues(kind, normalizeTargetIds(kind, input.targetIds), []);
+    kind = RuleKind.filter;
+  } else if (kind === RuleKind.domain) {
+    filterValues = legacyFilterValues("domain", [], normalizeDomains(input.domains));
+    kind = RuleKind.filter;
+  } else if (kind === RuleKind.filter) {
+    const picks = filterPicks(filterValues);
+    if (picks.categories.length > MAX_FILTER_PICKS) throw new RuleInputError(400, "invalid_targets", `A rule may block at most ${MAX_FILTER_PICKS} categories.`);
+    if (picks.apps.length > MAX_FILTER_PICKS) throw new RuleInputError(400, "invalid_targets", "App rules may target at most 100 applications.");
+    if (picks.websites.length > MAX_RULE_DOMAINS) throw new RuleInputError(400, "invalid_domains", `A rule may block at most ${MAX_RULE_DOMAINS} websites.`);
+    if (picks.websites.length > 0) filterValues = { ...filterValues, [BLOCKED_WEBSITES]: normalizeDomains(picks.websites) };
   }
 
   // All internet can be blocked for chosen people and things, always or on a schedule,
   // but never for a whole network: that would take every device offline.
-  if (input.kind === RuleKind.internet && input.scope !== RuleScope.group) {
+  if (kind === RuleKind.internet && input.scope !== RuleScope.group) {
     throw new RuleInputError(400, "invalid_scope", "All internet can't be blocked for a whole network. Choose the people and things it applies to.");
   }
 
@@ -441,7 +535,17 @@ export function validateRuleShape(input: RuleInput): RuleInput {
     networkIds = normalizeNetworkIds(input.networkIds);
   }
 
-  return { ...input, name, targetIds, domains, groupIds, networkIds, windows };
+  return { ...input, kind, name, targetIds: [], domains: [], groupIds, networkIds, windows, filterValues };
+}
+
+/** Each entered list trimmed, lower-cased, without repeats and sorted. */
+export function normalizeFilterValues(values: Record<string, FilterValue>): Record<string, FilterValue> {
+  return Object.fromEntries(
+    Object.entries(values).map(([id, value]) => [
+      id,
+      Array.isArray(value) ? [...new Set(value.map((entry) => entry.trim().toLowerCase()))].sort() : value,
+    ]),
+  );
 }
 
 function normalizeWindow(window: RuleInput["windows"][number]): RuleInput["windows"][number] {
@@ -528,8 +632,6 @@ export async function saveRule(input: RuleInput, existingId?: string): Promise<R
       kind: input.kind,
       scope: input.scope,
       networkIds: input.networkIds,
-      targetIds: input.targetIds,
-      domains: input.domains,
       enabled: input.enabled,
       mode: input.mode,
       // Off and paused never overlap: turning a rule off ends its pause.
@@ -556,6 +658,11 @@ export async function saveRule(input: RuleInput, existingId?: string): Promise<R
       } else {
         await tx.ruleWindow.create({ data: { ruleId: rule.id, ...fields } });
       }
+    }
+    if (input.kind === RuleKind.filter) {
+      await saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, input.filterValues);
+      // A group's Block button stands for a rule that reads as one old kind, never a mixed one.
+      if (legacyShape(input.filterValues).kind === "filter") await tx.group.updateMany({ where: { blockButtonRuleId: rule.id }, data: { blockButtonRuleId: null } });
     }
     return tx.rule.findUniqueOrThrow({ where: { id: rule.id }, include: ruleInclude });
   });
@@ -623,6 +730,7 @@ export async function createRule(body: z.infer<typeof RuleCreateBody>) {
         mode: body.mode as RuleMode,
         windows: (body.windows ?? []).map((window) => ({ ...window, id: undefined, name: window.name ?? "" })),
         useGeneratedName: body.useGeneratedName ?? false,
+        filterValues: body.filterValues ?? {},
       },
       householdNetworkScope,
     );

@@ -1,5 +1,8 @@
-import { AssignmentState, GroupKind, FamilyRole, RuleKind, RuleMode } from "@prisma/client";
+import { AssignmentState, GroupKind, FamilyRole, RuleKind, RuleMode, type Prisma } from "@prisma/client";
 import { prisma } from "@/server/db";
+import { saveRuleFilterValues } from "@/server/plugin-values";
+import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
+import { legacyFilterValues } from "@/server/rules";
 import { ensureHousehold, ensureRecoveryAccount } from "@/server/auth";
 import { setAutoReconcileForTests, setReconcileClientForTests } from "@/server/reconciliation";
 import { resetDevMockClientForTests } from "@/server/unifi/dev-mock";
@@ -131,4 +134,36 @@ export async function seedDevice(input: {
       assignment: input.assignment ?? (input.groupId ? AssignmentState.assigned : AssignmentState.quarantined),
     },
   });
+}
+
+/**
+ * Stores a category, app or website rule as the server stores one: a filter rule whose picks are
+ * in the filter plugin's values. Takes what `prisma().rule.create` takes, with the old kind and
+ * its `targetIds` or `domains`.
+ */
+export async function seedContentRule(
+  data: Omit<Prisma.RuleCreateInput, "kind"> & { kind: "category" | "app" | "domain"; targetIds?: number[]; domains?: string[] },
+) {
+  const { kind, targetIds, domains, ...rest } = data;
+  const rule = await prisma().rule.create({ data: { ...rest, kind: RuleKind.filter }, include: { groups: true, windows: true } });
+  await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, legacyFilterValues(kind, targetIds ?? [], domains ?? [])));
+  return rule;
+}
+
+/**
+ * Every record of a UniFi policy a rule has, wherever it is kept: `RulePolicy` rows for all
+ * internet and built-in rules, and the filter plugin's own records for filter rules.
+ */
+export async function policyRecords(ruleId?: string) {
+  const rows = await prisma().rulePolicy.findMany({ where: ruleId ? { ruleId } : {}, orderBy: { createdAt: "asc" } });
+  const values = await prisma().pluginValue.findMany({ where: { plugin: FILTER_PLUGIN, key: { startsWith: "policy:" } }, orderBy: { createdAt: "asc" } });
+  const records = [
+    ...rows.map((row) => ({ ruleId: row.ruleId, windowKey: row.windowKey, zoneId: row.zoneId, unifiPolicyId: row.unifiPolicyId, lastError: row.lastError, desiredFingerprint: row.desiredFingerprint })),
+    ...values.map((row) => {
+      const value = row.value as { ruleId: string; externalId: string | null; error: string | null; fingerprint: string };
+      const [windowKey, zoneId] = row.key.slice(`policy:rule:${value.ruleId}:`.length).split("|");
+      return { ruleId: value.ruleId, windowKey, zoneId, unifiPolicyId: value.externalId, lastError: value.error, desiredFingerprint: value.fingerprint };
+    }),
+  ];
+  return ruleId ? records.filter((record) => record.ruleId === ruleId) : records;
 }

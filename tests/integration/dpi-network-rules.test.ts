@@ -15,6 +15,8 @@ import {
   IOT_NETWORK,
   configureConnectedHousehold,
   resetDatabase,
+  seedContentRule,
+  policyRecords,
 } from "../helpers/db";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
 
@@ -178,7 +180,7 @@ describe("Phase 3 network-scoped DPI", () => {
     expect(createBody.destination.trafficFilter.applicationCategoryFilter.applicationCategoryIds).toEqual([4]);
     expect(createBody.schedule).toBeUndefined();
 
-    const ownership = await prisma().rulePolicy.findFirst({ where: { ruleId: createdBody.rule.id } });
+    const [ownership] = await policyRecords(createdBody.rule.id);
     expect(ownership?.unifiPolicyId).toBeTruthy();
 
     const patched = await patchRule(
@@ -212,28 +214,24 @@ describe("Phase 3 network-scoped DPI", () => {
       },
     });
 
-    const rule = await prisma().rule.create({
-      data: {
+    const rule = await seedContentRule({
         name: "Network rule",
-        kind: RuleKind.category,
+        kind: "category",
         scope: RuleScope.network,
         networkIds: [INTERNAL_NETWORK, IOT_NETWORK],
         targetIds: [8],
         enabled: true,
         mode: RuleMode.always,
-      },
-    });
-    const orphanOnly = await prisma().rule.create({
-      data: {
+      });
+    const orphanOnly = await seedContentRule({
         name: "Network rule",
-        kind: RuleKind.app,
+        kind: "app",
         scope: RuleScope.network,
         networkIds: [IOT_NETWORK],
         targetIds: [10001],
         enabled: true,
         mode: RuleMode.always,
-      },
-    });
+      });
 
     // Simulate Settings narrowing managed list to INTERNAL only.
     const scope = { manageAllNetworks: false, managedNetworkIds: [INTERNAL_NETWORK] };
@@ -254,17 +252,15 @@ describe("Phase 3 network-scoped DPI", () => {
 
     // Also assert Settings PUT path invokes prune (via saveManagedNetworks).
     const auth = await signedIn();
-    await prisma().rule.create({
-      data: {
+    await seedContentRule({
         name: "Network rule",
-        kind: RuleKind.category,
+        kind: "category",
         scope: RuleScope.network,
         networkIds: [INTERNAL_NETWORK],
         targetIds: [4],
         enabled: true,
         mode: RuleMode.always,
-      },
-    });
+      });
     const put = await putUnifiSettings(
       request("/api/v1/settings/unifi", {
         method: "PUT",
@@ -279,17 +275,15 @@ describe("Phase 3 network-scoped DPI", () => {
 
   it("lists network rules alongside group rules", async () => {
     const auth = await signedIn();
-    await prisma().rule.create({
-      data: {
+    await seedContentRule({
         name: "Network rule",
-        kind: RuleKind.category,
+        kind: "category",
         scope: RuleScope.network,
         networkIds: [INTERNAL_NETWORK],
         targetIds: [4],
         enabled: true,
         mode: RuleMode.always,
-      },
-    });
+      });
     const listed = await listRules(request("/api/v1/rules", { auth }));
     expect(listed.status).toBe(200);
     const body = (await listed.json()) as { rules: { scope: string; networkIds: string[] }[] };
@@ -379,9 +373,7 @@ describe("Phase 3 network-scoped DPI", () => {
 
     it("leave every other rule with the scope it was made with", async () => {
       const auth = await signedIn();
-      const rule = await prisma().rule.create({
-        data: { name: "Network rule", kind: RuleKind.category, scope: RuleScope.network, networkIds: [INTERNAL_NETWORK], targetIds: [4], enabled: true, mode: RuleMode.always },
-      });
+      const rule = await seedContentRule({ name: "Network rule", kind: "category", scope: RuleScope.network, networkIds: [INTERNAL_NETWORK], targetIds: [4], enabled: true, mode: RuleMode.always });
       const response = await patch(auth, rule.id, { scope: "group", groupIds: [] });
       expect([response.status, ((await response.json()) as Body).error?.code]).toEqual([400, "invalid_request"]);
       expect((await patch(auth, rule.id, { scope: "network", targetIds: [8] })).status).toBe(200);

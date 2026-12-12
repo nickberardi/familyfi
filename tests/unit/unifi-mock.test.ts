@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Household } from "@prisma/client";
 import { loadEnv, unifiMockEnabled } from "@/server/env";
-import { MockUnifiClient } from "@/server/unifi/mock";
+import { createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
+import { UnifiHttpError } from "@/server/unifi/errors";
 import { clientForHousehold, probeClient } from "@/server/unifi/connection";
 import { HttpUnifiClient } from "@/server/unifi/client";
 import { resetDevMockClientForTests, getSharedDevMockClient } from "@/server/unifi/dev-mock";
@@ -95,6 +96,23 @@ describe("UniFi mock", () => {
       baseUrl: "https://127.0.0.1/proxy/network/integration",
     });
     expect(client).toBeInstanceOf(HttpUnifiClient);
+  });
+
+  it("content filters are created, replaced and deleted, and one with no category is refused", async () => {
+    const client = new MockUnifiClient(createMockUnifiState({}));
+    const write = {
+      name: "FamilyFi Test", enabled: false, client_macs: ["02:00:00:00:00:01"], network_ids: [], categories: ["FAMILY"],
+      allow_list: [], block_list: [], safe_search: [], schedule: { mode: "ALWAYS" as const },
+    };
+    const created = await client.createContentFilter("site", write);
+    expect(await client.listContentFilters("site")).toEqual([{ ...write, _id: created._id }]);
+    await client.updateContentFilter("site", created._id, { ...write, safe_search: ["GOOGLE"] });
+    expect((await client.listContentFilters("site"))[0].safe_search).toEqual(["GOOGLE"]);
+    await client.deleteContentFilter("site", created._id);
+    expect(await client.listContentFilters("site")).toEqual([]);
+    const refused = await client.createContentFilter("site", { ...write, categories: [] }).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(UnifiHttpError);
+    expect((refused as UnifiHttpError).status).toBe(400);
   });
 
   it("documents the dummy key in the startup banner", () => {
