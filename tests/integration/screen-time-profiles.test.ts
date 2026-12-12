@@ -13,6 +13,8 @@ import { LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { MAX_PROFILES_PER_GROUP, MAX_SELECTION_CHARS, type ScreenTime } from "@/lib/screen-time-profiles";
 import { prisma } from "@/server/db";
 import { exportHousehold, importHousehold } from "@/server/household-export";
+import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
+import { saveRuleFilterValues } from "@/server/plugin-values";
 import { resetDatabase } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
 import { bearer, claimInvite, homeRoute, issuedInvite, pairingAdmin, pairingAdminAuth, type Claim } from "../helpers/pairing";
@@ -52,7 +54,9 @@ function patch(auth: SessionAuth, groupId: string, profileId: string, body: Reco
 }
 
 async function rule(name: string, groupIds: string[]) {
-  return prisma().rule.create({ data: { name, kind: RuleKind.app, mode: RuleMode.always, targetIds: [1], groups: { create: groupIds.map((groupId) => ({ groupId })) } } });
+  const made = await prisma().rule.create({ data: { name, kind: RuleKind.filter, mode: RuleMode.always, groups: { create: groupIds.map((groupId) => ({ groupId })) } } });
+  await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, made.id, { FAMILY: true }));
+  return made;
 }
 
 async function pairMe(admin: SessionAuth, groupId: string, clientType = "me"): Promise<Claim> {
