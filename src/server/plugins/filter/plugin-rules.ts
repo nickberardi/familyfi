@@ -1,6 +1,6 @@
 /** The rules FamilyFi hands the filter plugin, built from stored filter rules and the devices. */
 import type { AssignmentState } from "@prisma/client";
-import { BLOCKED_WEBSITES, dpiItemId } from "@/lib/filter-items";
+import { BLOCKED_WEBSITES, dpiItemId, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
 import { FAMILYFI_POLICY_PREFIX, ruleBaseName, rulePolicyTails } from "@/lib/policy-names";
 import { FILTER_OFFER, filterCheck, filterItem } from "./active";
 import type { FilterItem, FilterValue, PluginValue, Rule as PluginRule, RulePolicyProblem, RuleSchedule } from "./plugin";
@@ -41,12 +41,14 @@ function ruleValues(values: Record<string, FilterValue>, rows: Record<string, Pl
   );
 }
 
-/** A firewall item is a gateway category, a gateway app or the website list. The rest is content filtering. */
-const isFirewallItem = (id: string) => id === BLOCKED_WEBSITES || dpiItemId(id) !== null;
+/** A firewall item is a gateway category, a gateway app or the website list, unless the rule puts
+ *  its websites in the content filter. The rest is content filtering. */
+const isFirewallItem = (id: string, websitesInContent: boolean) => (id === BLOCKED_WEBSITES && !websitesInContent) || dpiItemId(id) !== null;
 
 /**
- * The filters the plugin should hold. A stored rule gives one content filter when basic filtering
- * or Safe Search is on, and one firewall filter per window when a category, an app or a website is.
+ * The filters the plugin should hold. A stored rule gives one content filter when basic filtering,
+ * Block ads, Safe Search or content-filtered websites are on, and one firewall filter per window
+ * when a category, an app or another website is.
  */
 export function pluginRules(input: { rules: StoredFilterRule[]; devices: FilterDevice[]; familyfiMac?: string | null }): PluginRule[] {
   return input.rules.flatMap((rule) => {
@@ -61,8 +63,12 @@ export function pluginRules(input: { rules: StoredFilterRule[]; devices: FilterD
         .map((device) => device.mac!)
         .sort();
     const unlifted = rule.groupIds.filter((id) => !lifted.has(id));
-    const values = ruleValues(rule.values, rule.rows);
-    const only = (firewall: boolean) => Object.fromEntries(Object.entries(values).filter(([id]) => isFirewallItem(id) === firewall));
+    const all = ruleValues(rule.values, rule.rows);
+    // The content filtering switch only says where the websites go: with none, it is left out.
+    const { [WEBSITES_CONTENT_FILTER]: websitesSwitch, ...values } = all;
+    const websitesInContent = websitesSwitch !== undefined && values[BLOCKED_WEBSITES] !== undefined;
+    if (websitesInContent) values[WEBSITES_CONTENT_FILTER] = websitesSwitch;
+    const only = (firewall: boolean) => Object.fromEntries(Object.entries(values).filter(([id]) => isFirewallItem(id, websitesInContent) === firewall));
     const filters: PluginRule[] = [];
 
     const content = only(false);

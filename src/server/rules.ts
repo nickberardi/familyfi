@@ -1,7 +1,7 @@
 import { GroupKind, Prisma, RuleKind, RuleLiftKind, RuleMode, RuleScope } from "@prisma/client";
 import { z } from "zod";
 import { encryptedDnsHosts } from "@/lib/encrypted-dns";
-import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem, dpiItemId } from "@/lib/filter-items";
+import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem, dpiItemId, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
 import { appsPolicyName, lockDnsParts, lockDnsPolicyName, rulePolicyNames, withWebsitesPolicyNames } from "@/lib/policy-names";
 import { categoryWebsites } from "./upstream/blocked-websites";
 import { isCountryCode, RECOMMENDED_BLOCKED_COUNTRIES } from "@/lib/countries";
@@ -176,7 +176,8 @@ export function legacyFilterValues(kind: "category" | "app" | "domain", targetId
 export function legacyShape(values: Record<string, FilterValue>): { kind: "category" | "app" | "domain" | "filter"; targetIds?: number[]; domains?: string[] } {
   const picks = filterPicks(values);
   const on = Object.entries(values).filter(([, value]) => value === true || (Array.isArray(value) && value.length > 0));
-  const other = on.some(([id]) => id !== BLOCKED_WEBSITES && dpiItemId(id) === null);
+  // The content filtering switch counts only beside websites: with none, it does nothing.
+  const other = on.some(([id]) => id !== BLOCKED_WEBSITES && dpiItemId(id) === null && !(id === WEBSITES_CONTENT_FILTER && picks.websites.length === 0));
   const kinds = [picks.categories.length > 0, picks.apps.length > 0, picks.websites.length > 0].filter(Boolean).length;
   if (other || kinds !== 1) return { kind: "filter" };
   if (picks.categories.length > 0) return { kind: "category", targetIds: picks.categories };

@@ -6,7 +6,7 @@
  */
 
 import { isDeepStrictEqual } from "node:util";
-import { BLOCKED_WEBSITES, dpiItemId } from "@/lib/filter-items";
+import { BLOCKED_WEBSITES, dpiItemId, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
 import { appsPolicyName, websitesPolicyName } from "@/lib/policy-names";
 import type { CategoryWebsites } from "@/lib/rules";
 import type { UnifiClient } from "../../unifi/client";
@@ -72,7 +72,8 @@ export function firewallPicks(rule: Rule): { categories: number[]; apps: number[
   const picks = { categories: [] as number[], apps: [] as number[], websites: [] as string[] };
   for (const [id, item] of Object.entries(rule.values)) {
     if (id === BLOCKED_WEBSITES) {
-      if (Array.isArray(item.value)) picks.websites = [...new Set(item.value)].sort();
+      // Websites the rule puts in the content filter make no firewall policy.
+      if (Array.isArray(item.value) && rule.values[WEBSITES_CONTENT_FILTER]?.value !== true) picks.websites = [...new Set(item.value)].sort();
       continue;
     }
     const dpi = dpiItemId(id);
