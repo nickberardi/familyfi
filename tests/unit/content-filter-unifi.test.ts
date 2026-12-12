@@ -366,6 +366,24 @@ describe("UniFi filter plugin: websites in the content filter", () => {
     ]);
   });
 
+  it("turning the switch on keeps the websites' firewall policy until the content filter is written", async () => {
+    const fixture = makeFixture();
+    await fixture.plugin.sync([rule("a", { [BLOCKED_WEBSITES]: sites })]);
+    expect(fixture.client.state.policies).toHaveLength(1);
+
+    const moved = rule("a", { FAMILY: true, [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true });
+    fixture.failNextWrite();
+    const [failed] = await fixture.plugin.sync([moved]);
+    expect(failed.error).not.toBeNull();
+    expect(fixture.client.state.contentFilters).toEqual([]);
+    expect(fixture.client.state.policies).toHaveLength(1);
+
+    const [outcome] = await fixture.plugin.sync([moved]);
+    expect(outcome.error).toBeNull();
+    expect(fixture.client.state.contentFilters).toEqual([expect.objectContaining({ block_list: ["a.example", "b.example"] })]);
+    expect(fixture.client.state.policies).toEqual([]);
+  });
+
   it("with the switch off, websites stay a firewall policy and need nothing", async () => {
     const fixture = makeFixture();
     expect(fixture.plugin.check(rule("a", { [BLOCKED_WEBSITES]: sites }))).toEqual([]);

@@ -279,8 +279,12 @@ export class UnifiFilterPlugin implements FilterPlugin {
     return changes;
   }
 
-  /** The rules the firewall half applies, and the rules whose earlier policies stay because they are refused. */
-  private firewallInput(rules: Rule[], site: UnifiSite) {
+  /**
+   * The rules the firewall half applies, and the rules whose earlier policies stay: refused ones,
+   * and `held` ones, whose websites moved to a content filter that wasn't written. A held rule
+   * keeps all its earlier policies until then, so a failed write never unblocks anything.
+   */
+  private firewallInput(rules: Rule[], site: UnifiSite, held: ReadonlySet<string> = new Set()) {
     const refused = rules.filter((rule) => this.problem(rule));
     return {
       client: this.client,
@@ -289,7 +293,7 @@ export class UnifiFilterPlugin implements FilterPlugin {
       site,
       explain: this.explain,
       rules: rules.filter((rule) => !refused.includes(rule) && hasFirewallPicks(rule)),
-      refusedRuleIds: new Set(refused.map((rule) => rule.ruleId)),
+      refusedRuleIds: new Set([...refused.map((rule) => rule.ruleId), ...held]),
     };
   }
 
@@ -303,6 +307,11 @@ export class UnifiFilterPlugin implements FilterPlugin {
       if (!errors.has(rule.key)) errors.set(rule.key, error);
     };
     let removalError: unknown = null;
+    // Websites whose content filter failed to write keep their earlier firewall policies until it succeeds.
+    const held = new Set<string>();
+    const hold = (rule: Rule) => {
+      if (contentWebsites(rule).length > 0) held.add(rule.ruleId);
+    };
     for (const step of await this.steps(rules)) {
       if (step.kind === "refused") {
         fail(step.rule, step.problem.message);
@@ -317,6 +326,7 @@ export class UnifiFilterPlugin implements FilterPlugin {
           await this.store.set(step.key, { ...object, externalId: created._id });
         } catch (error) {
           fail(step.rule, errorText(error));
+          hold(step.rule);
           // A refusal made nothing, so nothing may be adopted for it later.
           const refused = error instanceof UnifiHttpError && error.status >= 400 && error.status < 500;
           await this.store.set(step.key, { ...object, error: errorText(error), ...(refused ? {} : { before: step.before }) });
@@ -332,6 +342,7 @@ export class UnifiFilterPlugin implements FilterPlugin {
           await this.store.set(step.key, { ...object, fingerprint: step.fingerprint, error: null });
         } catch (error) {
           fail(step.rule, errorText(error));
+          hold(step.rule);
           await this.store.set(step.key, { ...object, error: errorText(error) });
         }
       } else if (step.kind === "same") {
@@ -354,7 +365,7 @@ export class UnifiFilterPlugin implements FilterPlugin {
       }
     }
     if (this.site) {
-      const firewall = await keepFirewallPolicies({ ...this.firewallInput(rules, this.site), write: true });
+      const firewall = await keepFirewallPolicies({ ...this.firewallInput(rules, this.site, held), write: true });
       const keys = new Map(rules.map((rule) => [rule.key, rule]));
       for (const failure of firewall.failures) {
         // A policy's key is "rule:" + rule id + ":" + the filter's window, then "|" and its zone.
