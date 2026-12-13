@@ -13,11 +13,11 @@ The operator's words are "major" and "minor". They are not semantic versioning:
 
 | The operator asks for | It is | Playbook |
 | --- | --- | --- |
-| A major release, a production release, "release 2.4", moving `main`'s line to the stores | A **major release**: the pre-release line on `main` (2.3.x) becomes the next even minor (2.4.0) on `release/2.4`, promoted to `:latest`, the apps submitted to every store | [major.md](major.md) |
-| A minor release, a bug-fix update, "2.2.8", "ship this fix to 2.2" | A **minor release**: fixes cherry-picked onto the current production branch (`release/2.2`), the next patch (2.2.8) promoted, and the apps updated in the stores when the fix is in them | [minor.md](minor.md) |
-| "Publish" or "release" an odd minor (2.3.7) | Neither: a pre-release to `:next`, TestFlight and Play closed testing | the repositories' own release skills |
+| A major release, a production release, the next production line in the stores, or promoting 2.4 | A **major release**: the pre-release line on `main` (2.3.x) becomes the next even minor (2.4.0) on `release/2.4`, promoted to `:latest`, the apps submitted to every store | [major.md](major.md) |
+| A minor release, a bug-fix update of a production line, a fix to 2.2 promoted or sent to the stores | A **minor release**: fixes cherry-picked onto the current production branch (`release/2.2`), the next patch (2.2.8) promoted, and the apps updated in the stores when the fix is in them | [minor.md](minor.md) |
+| "Publish", "release" or "ship" a version and nothing more (2.3.7, or even 2.4.0 or 2.2.8) | Neither: a pre-release to `:next`, TestFlight and Play closed testing. "Publish" or "release" alone never means production ([agent rules](../../../docs/agent-rules.md#releases)) | the repositories' own release skills |
 
-**Ask when it is not clear.** When the request fits more than one row (for example "release the fixes" with no line named, or a version that doesn't match its words), ask one question before any step, with the row you recommend and why, and work on nothing that leaves the repository until the operator answers. Ask in the same way when a minor release's fixes aren't named.
+**Ask when it is not clear.** When the request fits more than one row (for example "release 2.4" or "release the fixes" with nothing that says production, the stores or a line, or a version that doesn't match its words), ask one question before any step, with the row you recommend and why, and work on nothing that leaves the repository until the operator answers. Ask in the same way when a minor release's fixes aren't named.
 
 ## Rules for both
 

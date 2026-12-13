@@ -41,7 +41,7 @@ Send one message with links: the release notes, each What's New, the site and wi
 2. **Version pull requests:** into `release/2.4`, set `package.json`, OpenAPI `info.version`, `API_VERSION` and `MCP_VERSION` to 2.4.0; into `main`, set them to 2.5.0. Auto-merge both, or tell the operator they are ready when it won't arm.
 The server is promoted only once the stores have approved the apps. A promoted server raises `x-min-app` for every household on `:latest` at once, so promoting it while the new apps wait in review would lock families out of the FamilyFi app they have ([familyfi-mobile's submission guide](https://github.com/nickberardi/familyfi-mobile/blob/main/store/submission.md)).
 
-3. **Tag the server:** v2.4.0 on `release/2.4`'s merged commit, created as a **Pre-release** with the approved notes. Wait for the Release workflow (its checks report as `ci / …`) to build both architectures and add the image line. If a job fails, fix it and re-run the failed jobs.
+3. **Tag the server,** once both version pull requests have merged (a tag while `main` still says 2.3 makes the Release workflow open a stray version bump on `main`): v2.4.0 on `release/2.4`'s merged commit, created as a **Pre-release** with the approved notes. Wait for the Release workflow (its checks report as `ci / …`) to build both architectures and add the image line. If a job fails, fix it and re-run the failed jobs.
 4. **Demo:** run getfamilyfi.com's Demo image workflow with `v2.4.0` (it accepts a pre-release), then check `https://demo.getfamilyfi.com/api/v1/health` reports 2.4.0 and both apps pair with it. App Review uses the demo; check it still reports 2.4.0 while review runs.
 5. **App builds:** tag FamilyFi v2.4.0 and FamilyFi Me v1.4.0 on their `main`, with the pins frozen in step 2.2. Their Release workflows upload to TestFlight and Play closed testing and attach the Android TV builds. Install both from TestFlight and pair them with the demo.
 6. **Submit to the stores**, using the approved text, each set to be released by hand rather than on approval:
@@ -52,7 +52,7 @@ The server is promoted only once the stores have approved the apps. A promoted s
 7. **Promote, once every store where an app is already live has approved its new version** (the App Store for both apps; Play production once FamilyFi is live there): change v2.4.0 from Pre-release to Latest. Check `promote.yml` moved `:latest` and `:2.4` to the digest the notes name, and the demo's health still reports 2.4.0.
 8. **Release the apps** right after: in App Store Connect, Play and Amazon, wherever they were approved.
 9. **Home Assistant app:** promote's `home-assistant` job opens the app's version pull request. When it fails (`RELEASE_PR_TOKEN` missing), run the App workflow by hand with the tag and digest and open the version change (`config.yaml` version and changelog) by hand, as that repository's rules allow, with auto-merge.
-10. **Website and wiki:** merge the approved site pull requests (the operator merges what deploys) and push the wiki pages.
+10. **Website and wiki:** push the wiki pages, and tell the operator the approved website pull requests are ready to merge.
 11. **Video:** upload the approved video to the FamilyFi YouTube channel, labelled as AI-narrated when the voice is synthetic, and the recut App Store previews with the new version.
 12. **Follow through:** watch the crash issues for the new builds for the first days.
 
