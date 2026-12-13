@@ -1,6 +1,6 @@
 # Minor release
 
-Fixes go out on the current production line without the rest of `main`. Below, **X.Y** is that line (for example 2.2) and **X.Y.Z** the new patch. FamilyFi Me's matching line is 1.Y ([naming](SKILL.md#choose-the-playbook)): its branch is `release/1.Y`, its tags `v1.Y.Z`.
+Fixes go out on the current production line without the rest of `main`. Below, **X.Y** is that line (for example 2.2) and **X.Y.Z** the new patch. FamilyFi Me's matching line is 1.Y ([naming](SKILL.md#choose-the-playbook)): its branch is `release/1.Y`, and its next tag is its own next patch on 1.Y.
 
 Copy this checklist and keep it current:
 
