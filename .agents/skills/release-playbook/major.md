@@ -13,22 +13,23 @@ The pre-release line on `main` becomes the next production line. The examples us
 ## 2. Freeze and test
 
 1. Pick the release commit: `main`'s head with every check green, or the commit the operator names.
-2. **Regression run on familyfi:** the full suite through `scripts/test.py` (every layer, `check audit lint typecheck api catalog db-drift db-upgrade`), as [testing](../../../docs/testing.md) lists. `db-upgrade` must upgrade a filled database from the last production release.
-3. **Upgrade test:** run the last production image with the seed household, then switch it to the release commit's image, and check it starts, keeps the household and its pairings, and that a paired app from the last production release still signs in (`x-min-app`, `x-min-me` and `x-min-app-watch` leave it working, or the notes say it must update).
-4. **The apps:** each repository's validate-change checks, the release build check (`scripts/release.sh --unsigned --no-upload`, with `--apple-tv` and `--google-tv` for FamilyFi Me), and the Maestro smoke flows (`scripts/e2e.sh`) on iPhone and Android against familyfi-mobile's dev server, where an emulator runs.
-5. **Home Assistant:** the integration's tests against the release commit's API.
-6. **A real gateway:** nothing in CI proves a block holds ([what no test proves](../../../docs/testing.md#what-no-test-proves)). Ask the operator whether a block was checked on a real gateway since the last production release; the notes say so either way.
-7. Fix what fails on `main` through normal pull requests before cutting the branch. A failure you can't fix goes to the operator in the review, not around it.
+2. **Freeze the apps' pins:** move `vendor/familyfi` in FamilyFi and FamilyFi Me `main` to exactly the release commit (their re-pin skill), and hold any other re-pin on either app until both are tagged in section 5. The apps are tagged on `main` with the pin on familyfi `main`, so this is the only way their store builds carry the server they ship with. If an app's `main` already needs newer familyfi than the release commit, pick a later release commit rather than moving the pin back.
+3. **Regression run on familyfi:** the full suite through `scripts/test.py` (every layer, `check audit lint typecheck api catalog db-drift db-upgrade`), as [testing](../../../docs/testing.md) lists. `db-upgrade` must upgrade a filled database from the last production release.
+4. **Upgrade test:** run the last production image with the seed household, then switch it to the release commit's image, and check it starts, keeps the household and its pairings, and that a paired app from the last production release still signs in (`x-min-app`, `x-min-me` and `x-min-app-watch` leave it working, or the notes say it must update).
+5. **The apps:** each repository's validate-change checks, the release build check (`scripts/release.sh --unsigned --no-upload`, with `--apple-tv` and `--google-tv` for FamilyFi Me), and the Maestro smoke flows (`scripts/e2e.sh`) on iPhone and Android against familyfi-mobile's dev server, where an emulator runs.
+6. **Home Assistant:** the integration's tests against the release commit's API.
+7. **A real gateway:** nothing in CI proves a block holds ([what no test proves](../../../docs/testing.md#what-no-test-proves)). Ask the operator whether a block was checked on a real gateway since the last production release; the notes say so either way.
+8. Fix what fails on `main` through normal pull requests before cutting the branch. A failure you can't fix goes to the operator in the review, not around it.
 
 ## 3. Prepare the release (pull requests only)
 
 1. **Release notes, server:** one set for everything since the last production release, for parents, per the [voice guide](../../../docs/voice.md): what's new first, then changes, an "Updating from 2.2" section (anything a household must do, such as a new port or re-pairing), the real-gateway line, and removals. No image line.
 2. **What's New, apps:** FamilyFi in familyfi-mobile's store listings (App Store up to 4,000 characters; Play up to 500), FamilyFi Me in its store listings (App Store, and Amazon for the TV app). Update the listings' descriptions, screenshots and Watch or TV screenshots when what they show changed. Screenshots come from the seed household.
-3. **Home Assistant:** the app's changelog entry, as the App workflow writes it, and the integration's own version and notes when it changed.
+3. **Home Assistant:** the app's changelog entry, as the App workflow writes it, and the integration's notes when it changed. Show them in the review only: the app's version moves only after promotion (step 5.9), and raising the integration's version on `main` publishes it.
 4. **Website and wiki:** the held site pull requests, plus pages for features new on this line (setup steps, feature list, FamilyFi Me, Home Assistant, install ports), and wiki pages for what changed, including the upgrade steps. The README's feature list in familyfi.
 5. **Release video:** a 30 to 60 second customer video of the most exciting features on this line, from both apps, made as familyfi-mobile's release skill says (release builds on simulators, seed household, captions, narration). App Store preview videos are recut only when a new feature changes what they show, in the full-frame style the App Store accepted.
 6. **Announcement drafts** for the places the project announces releases. "Source-available", never "open source". The operator posts them.
-7. Open the pull requests for the copy above, without auto-merge where they deploy on merge (the website).
+7. Open the pull requests for the website and wiki copy, without auto-merge: they wait for the release.
 
 ## 4. Operator review
 
@@ -41,15 +42,15 @@ Send one message with links: the release notes, each What's New, the site and wi
 The server is promoted only once the stores have approved the apps. A promoted server raises `x-min-app` for every household on `:latest` at once, so promoting it while the new apps wait in review would lock families out of the FamilyFi app they have ([familyfi-mobile's submission guide](https://github.com/nickberardi/familyfi-mobile/blob/main/store/submission.md)).
 
 3. **Tag the server:** v2.4.0 on `release/2.4`'s merged commit, created as a **Pre-release** with the approved notes. Wait for the Release workflow (its checks report as `ci / …`) to build both architectures and add the image line. If a job fails, fix it and re-run the failed jobs.
-4. **Demo:** run getfamilyfi.com's Demo image workflow with `v2.4.0` (it accepts a pre-release), then check `https://demo.getfamilyfi.com/api/v1/health` reports 2.4.0 and both apps pair with it. App Review uses the demo. The workflow's weekly Monday run builds the newest promoted release, which would move the demo back, so run it again with `v2.4.0` after each Monday until step 7.
-5. **App builds:** tag FamilyFi v2.4.0 and FamilyFi Me v1.4.0 on their `main`, each with `vendor/familyfi` on the familyfi commit `release/2.4` was cut from (on familyfi `main`). Their Release workflows upload to TestFlight and Play closed testing and attach the Android TV builds. Install both from TestFlight and pair them with the demo.
+4. **Demo:** run getfamilyfi.com's Demo image workflow with `v2.4.0` (it accepts a pre-release), then check `https://demo.getfamilyfi.com/api/v1/health` reports 2.4.0 and both apps pair with it. App Review uses the demo; check it still reports 2.4.0 while review runs.
+5. **App builds:** tag FamilyFi v2.4.0 and FamilyFi Me v1.4.0 on their `main`, with the pins frozen in step 2.2. Their Release workflows upload to TestFlight and Play closed testing and attach the Android TV builds. Install both from TestFlight and pair them with the demo.
 6. **Submit to the stores**, using the approved text, each set to be released by hand rather than on approval:
    - **Apple:** FamilyFi (iPhone, iPad, Watch) and FamilyFi Me (iPhone, iPad, Watch, Apple TV), through the App Store Connect API: new version, build, What's New, screenshots that changed, App Review notes for the demo, **Manually release this version**.
-   - **Google Play:** FamilyFi phone and Wear OS from closed testing to production. When the Play Console still keeps production locked (a new account's testers requirement), leave it on closed testing and say so in the report. FamilyFi Me on Google TV once its Play listing is complete.
+   - **Google Play:** FamilyFi phone and Wear OS from closed testing to production, held for release by hand (managed publishing). When the Play Console still keeps production locked (a new account's testers requirement), leave it on closed testing and say so in the report. FamilyFi Me on Google TV once its Play listing is complete.
    - **Amazon:** FamilyFi Me's Fire TV APK from the v1.4.0 release in a new Fire OS release, with the What's New text, submitted for review.
    Watch each review; fix and resubmit a rejection.
-7. **Promote, once Apple has approved both apps:** change v2.4.0 from Pre-release to Latest. Check `promote.yml` moved `:latest` and `:2.4` to the digest the notes name, and the demo's health still reports 2.4.0.
-8. **Release the apps** right after: in App Store Connect, and in Play and Amazon where they were approved.
+7. **Promote, once every store where an app is already live has approved its new version** (the App Store for both apps; Play production once FamilyFi is live there): change v2.4.0 from Pre-release to Latest. Check `promote.yml` moved `:latest` and `:2.4` to the digest the notes name, and the demo's health still reports 2.4.0.
+8. **Release the apps** right after: in App Store Connect, Play and Amazon, wherever they were approved.
 9. **Home Assistant app:** promote's `home-assistant` job opens the app's version pull request. When it fails (`RELEASE_PR_TOKEN` missing), run the App workflow by hand with the tag and digest and open the version change (`config.yaml` version and changelog) by hand, as that repository's rules allow, with auto-merge.
 10. **Website and wiki:** merge the approved site pull requests (the operator merges what deploys) and push the wiki pages.
 11. **Video:** upload the approved video to the FamilyFi YouTube channel, labelled as AI-narrated when the voice is synthetic, and the recut App Store previews with the new version.

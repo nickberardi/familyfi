@@ -29,7 +29,7 @@ Fixes go out to families on the current production line without the rest of `mai
 3. **Home Assistant app**, when `:latest` moved: the version pull request from promote, or by hand as in a major release.
 4. **Demo**, when `:latest` moved: run the Demo image workflow with `v2.2.8` and check its health reports 2.2.8. The demo follows `:latest`, so never move it to an older line.
 5. **Apps, when they changed:** tag FamilyFi v2.2.8 and FamilyFi Me v1.2.N on their `release/` branches, check the TestFlight and Play closed testing uploads, then submit to the App Store, Play production (when it is open) and Amazon with the approved What's New.
-6. Merge or push the approved website and wiki changes.
+6. Push the approved wiki changes, and tell the operator the approved website pull requests are ready to merge.
 7. Watch store review and the crash issues for the new builds; fix and resubmit a rejection.
 
 No release video for a minor release.
