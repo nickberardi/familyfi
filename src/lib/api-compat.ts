@@ -21,7 +21,7 @@ export const MIN_APP_API_VERSION = "2.3.5";
 /** The oldest server API version a client built from this contract can read (`info.x-min-server`). */
 export const MIN_SERVER_API_VERSION = "2.0.0";
 /** The oldest watch app API version this server still serves (`info.x-min-app-watch`), set by hand. */
-export const MIN_WATCH_API_VERSION = "0.30.0";
+export const MIN_WATCH_API_VERSION = "0.34.0";
 /** The oldest FamilyFi Me API version this server still serves (`info.x-min-me`), set by hand. */
 export const MIN_ME_API_VERSION = "2.0.0";
 
