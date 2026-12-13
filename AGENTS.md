@@ -125,6 +125,7 @@ stale the moment the second one lands, and a stale description is read as the tr
 
 - [Validate a change](.agents/skills/validate-change/SKILL.md): select and run checks before handoff or reproduce a CI failure.
 - [Release](.agents/skills/release/SKILL.md): prepare or publish a release when requested by the operator.
+- [Release playbook](.agents/skills/release-playbook/SKILL.md): carry out a major release (a new production line) or a minor release (a fix to a production line) across every repository and store, asking which when it isn't clear.
 - [Pull request](.agents/skills/pull-request/SKILL.md): review, open and hand over a pull request, with or without auto-merge.
 - [Design sync](.agents/skills/design-sync/SKILL.md): bring `docs/design.md` and the FamilyFi Design System project back into agreement, in either direction.
 
