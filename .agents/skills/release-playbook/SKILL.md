@@ -1,31 +1,32 @@
 ---
 name: release-playbook
-description: Carry out a whole FamilyFi release across every repository and store, as a major release (a new production line, such as 2.4.0) or a minor release (a fix to a production line, such as 2.2.8). Use when the operator asks for a production release, a store release or a bug-fix update of a production line.
+description: Carries out a FamilyFi release that reaches families across every repository and store, as a major release (a new production line) or a minor release (fixes to a production line). Use when the operator asks for a production release, a store release, promoting a release, or a bug-fix update of a production line.
 ---
 
 # Release playbook
 
-The step-by-step an agent follows when the operator asks for a release that reaches families: the server, the FamilyFi app, FamilyFi Me, Home Assistant, the demo, the website, the wiki and the stores. Each repository's own release skill holds the mechanics of one step (familyfi's [release skill](../release/SKILL.md), and familyfi-mobile's and FamilyFi Me's); this playbook says what to do, in what order, and what the operator sees before anything goes out. [Agent rules](../../../docs/agent-rules.md#releases) and [operations](../../../docs/operations.md#production-lines) hold the rules it follows.
+This playbook covers what to do and in what order. Each repository's own release skill covers how to do one step: familyfi's [release skill](../release/SKILL.md), and those in familyfi-mobile and FamilyFi Me. The rules come from [agent rules](../../../docs/agent-rules.md#releases) and [operations](../../../docs/operations.md#production-lines).
 
-## Which release is this?
+## Choose the playbook
 
-The operator's words are "major" and "minor". They are not semantic versioning:
+| The request | Playbook |
+| --- | --- |
+| A major release, a production release, the next production line, or the apps in the stores for it | [major.md](major.md) |
+| A minor release, or fixes to a production line promoted or sent to the stores | [minor.md](minor.md) |
+| "Publish", "release" or "ship" a version and nothing more | Neither. It is a pre-release; use the repositories' release skills |
 
-| The operator asks for | It is | Playbook |
-| --- | --- | --- |
-| A major release, a production release, the next production line in the stores, or promoting 2.4 | A **major release**: the pre-release line on `main` (2.3.x) becomes the next even minor (2.4.0) on `release/2.4`, promoted to `:latest`, the apps submitted to every store | [major.md](major.md) |
-| A minor release, a bug-fix update of a production line, a fix to 2.2 promoted or sent to the stores | A **minor release**: fixes cherry-picked onto the current production branch (`release/2.2`), the next patch (2.2.8) promoted, and the apps updated in the stores when the fix is in them | [minor.md](minor.md) |
-| "Publish", "release" or "ship" a version and nothing more (2.3.7, or even 2.4.0 or 2.2.8) | Neither: a pre-release to `:next`, TestFlight and Play closed testing. "Publish" or "release" alone never means production ([agent rules](../../../docs/agent-rules.md#releases)) | the repositories' own release skills |
+The operator's "major" and "minor" aren't semantic versioning. A major release turns the pre-release line on `main` (an odd minor) into the next even minor, on its own `release/X.Y` branch. A minor release is the next patch of the current production line.
 
-**Ask when it is not clear.** When the request fits more than one row (for example "release 2.4" or "release the fixes" with nothing that says production, the stores or a line, or a version that doesn't match its words), ask one question before any step, with the row you recommend and why, and work on nothing that leaves the repository until the operator answers. Ask in the same way when a minor release's fixes aren't named.
+When a request fits more than one row, or doesn't name the fixes for a minor release, ask one question with a recommendation before anything leaves the repositories.
 
 ## Rules for both
 
-- **One request, one session.** Only the session started for this release tags, publishes, promotes or submits. Any other session that sees the request leaves it alone. Before each tag or submission, check it doesn't exist yet in GitHub, App Store Connect, the Play Console or the Amazon Appstore.
-- **Prepare, show, then ship.** Everything is prepared first, with nothing outside the repositories changed except pull requests. Then the operator gets one review of what families will read and see: the release notes for every place they go, the website, wiki and store text, and the video for a major release, with the test results and the list of every tag, promotion and store submission to come. The release request already approves the tags, promotions, store submissions and the demo deploy; the review approves the copy and the video, which the [mocks rule](../../../docs/agent-rules.md#design) and the video's upload need. Never ask for a "go" or a typed phrase on top of that.
-- **The wiki** is a separate repository whose only branch is `master`, with no pull requests, and the agent guard refuses a push to `master`. Push the approved pages to a branch of the wiki repository and tell the operator they are ready to go onto `master`.
-- **Store media stays out of the app repositories** unless the app compiles it in; keep it in the project's files.
-- **Never copy an old release body whole.** Its last line names the old image, and a release whose notes name an image GHCR has skips its own image build. Write the notes fresh and let the Release workflow add the image line.
-- **The operator merges** a pull request the [merging rules](../../../docs/agent-rules.md#merging) hold for them (release machinery, website changes held for this release). Everything else takes auto-merge with the rebase method. When GitHub won't arm auto-merge on a pull request into `release/X.Y` (it is already clean), tell the operator it is ready to merge.
-- **When a step fails** after something went out, find out what completed (tag, image, release, store build) before retrying, report it, and never delete or overwrite a published tag, image or build without the operator's decision.
-- **Report at the end** each version, tag and commit, image digest, where each app went and its review state, what the operator still needs to do (a store gate only they can lift), and anything that could not be checked.
+- **One session.** Only the session started for this release tags, publishes, promotes or submits. Before each one, check that it doesn't exist yet on GitHub or in the store.
+- **Prepare, review, ship.** Change nothing outside the repositories except pull requests until the operator has reviewed the copy (notes, What's New, website, wiki, README, store text) and, for a major release, the video. The release request already approves the tags, promotions, store submissions and the demo deploy. Never ask for a "go" or a typed phrase on top of that.
+- **Promote last.** Promoting raises the API floors (`x-min-*`) for every household on `:latest`. Promote a release only after every store where an affected app is live has approved its new version. Then release the apps right after.
+- **Write notes fresh.** Never copy an old release body: its image line makes the Release workflow skip the build. The workflow adds the image line itself.
+- **Merging.** The [merging rules](../../../docs/agent-rules.md#merging) apply on `release/X.Y` as on `main`. Hunt fixes, their re-pins, release machinery and website changes wait for the operator. Turn on auto-merge for everything else once the copy is approved. When auto-merge won't arm, tell the operator the pull request is ready.
+- **The wiki** has only a `master` branch and no pull requests, and the agent guard refuses a push to `master`. Push approved pages to a branch of the wiki repository and tell the operator they are ready.
+- **Store media** (screenshots, videos, artwork) stays out of the app repositories unless the app compiles it in.
+- **On a failure** after something went out, find out what completed (tag, image, release, store build) before retrying, and report it. Never delete or overwrite a published tag, image or build without the operator's decision.
+- **Report** each version, tag, commit and image digest, where each app went and its review state, anything only the operator can do, and anything you couldn't check.
