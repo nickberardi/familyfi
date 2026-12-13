@@ -1,31 +1,20 @@
 # Release notes format
 
-Every release's notes follow the same shape, so a household reads them the same way each time. Write for parents, per the [voice guide](../../../docs/voice.md). The models to follow are the release notes of v2.2.7 on GitHub (a patch on top of a production line) and the "What's New" sections in the apps' store listing sheets for 2.2 (familyfi-mobile `store/app-store.md` and `store/play.md`, FamilyFi Me `store/app-store.md`). Read them before writing.
+The operator likes how the v2.2.7 release notes on GitHub and the apps' 2.2 store "What's New" read: familyfi-mobile `store/app-store.md` and `store/play.md`, and FamilyFi Me `store/app-store.md`. Read them before writing, and keep that shape for every release, so households read each one the same way. The shape below is a default, not a template to fill in: leave out what a release doesn't need, and adapt it when a release calls for something else. Write for the people using each app, per the [voice guide](../../../docs/voice.md).
 
 ## Server release notes (GitHub)
 
-**A production line's first release (X.Y.0)** opens with a short paragraph: it is the first full release since the last production line, it carries that pre-release line, and which app versions to update alongside it (older apps keep working until then). Then come these sections, leaving out any that would be empty:
-
-- `## Updating from <last production line>`: first, what comes across unchanged. Then one bullet for each thing a household must do or will notice, each opening with a bold instruction ("**Docker: add port 7003.**") followed by why and how.
-- `## New`: one bullet per feature, each opening with its bold name ("**More than one house.**") followed by what it does for the family.
-- `## Improved`: bullets with a bold lead for the notable changes, then plain short bullets for small ones (plainer wording, dependency updates).
-- `## On your gateway`: what changes in the policies FamilyFi writes, or that nothing does, and whether a block was checked on a real gateway.
-
-**A patch (X.Y.Z)** puts its own section, `## X.Y.Z`, on top. Below it go the earlier patches' sections, newest first.
-
-- Each fix is a bullet that opens with the outcome in bold ("**Searching for an app or category works again.**"), then says what went wrong and what happens now.
-- Thank a reporter by their GitHub handle when they helped find the cause.
-- Each patch section closes with one line saying what the fix changes: the server only, so the apps need no update, or which apps to update. Add whether anything about how FamilyFi writes gateway policies changed.
-
-After the patch sections, write "If this is your first update to X.Y, here is everything X.Y brings:", then a `---` rule, then the X.Y.0 notes in full.
-
-The Release workflow adds the `Image:` line at the end. Never write or copy one.
+- **Lead with the outcome.** Each item is a bullet that opens with a bold sentence saying what a household gets or what works again ("**Searching for an app or category works again.**"). Then a sentence or two on what changed, or what went wrong and what happens now. Thank a reporter by their GitHub handle when they helped.
+- **Say what to update.** Close with a line saying whether the apps need an update, or which ones.
+- **Say what happened on the gateway.** Say whether how FamilyFi writes gateway policies changed, and whether anyone checked a block on a real gateway since the last release ([operations](../../../docs/operations.md#releases)).
+- **A line's first release** opens with a short paragraph: what it carries and which app versions go with it. It groups items under `## Updating from <last production line>` (what comes across, then anything a household must do), `## New`, `## Improved`, and `## On your gateway`.
+- **A patch** puts its own `## X.Y.Z` section on top, with earlier patches below, newest first. After them, write "If this is your first update to X.Y, here is everything X.Y brings:", then the line's first notes in full.
+- The Release workflow adds the `Image:` line. Never write or copy one.
 
 ## Store "What's New"
 
-Write these from the server notes, keeping only what that app shows, most exciting first. Store each one in the app's listing sheet with a line naming the release notes it came from.
+Write these from the server notes, keeping only what that app shows, most exciting first. Save each one in the app's listing sheet with a note on which release notes it came from.
 
-- **App Store** (FamilyFi and FamilyFi Me): a plain-text block of `•` bullets, one short sentence each, addressed to the parent ("your child") in the FamilyFi app and to the child in FamilyFi Me. End with "Some of these need FamilyFi X.Y on your home server." (FamilyFi Me: "at home").
-- **Google Play**: one paragraph within 500 characters. Open with "FamilyFi X.Y.", follow with short sentences in the same order as the App Store bullets, and end with the same "need FamilyFi X.Y at home" line.
-- **Amazon Appstore**: the Play paragraph, within Amazon's limit.
-- **A patch**: the same shapes with only the fixes the app shows. Leave out the "need FamilyFi" line when the fix is in the app alone.
+- **App Store:** a plain-text list of `•` bullets of one or two short sentences each. The FamilyFi app speaks to the parent. FamilyFi Me speaks to the person using it, neutrally, since an adult can use it too. End with the line saying which features need FamilyFi X.Y at home, when any do.
+- **Google Play:** the same items as one paragraph within 500 characters, opening with "FamilyFi X.Y." and ending with the same line.
+- **Amazon Appstore** (FamilyFi Me's TV app): only what changed on the TV, in the shape its listing takes.
