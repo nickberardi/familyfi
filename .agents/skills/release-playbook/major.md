@@ -6,7 +6,7 @@ The pre-release line on `main` becomes the next production line. The examples us
 
 1. Read the latest release of each repository and line: the last production release (`:latest`, for example v2.2.7), the newest pre-release on `main` (v2.3.6), and FamilyFi app's and FamilyFi Me's newest tags. The new line is the next even minor after `main`'s; stop and ask if the request names another.
 2. Check that no `v2.4.0` tag, release or `release/2.4` branch exists in familyfi, familyfi-mobile or FamilyFi Me, and no 2.4 version in App Store Connect or the Play Console.
-3. Check the "production branches" ruleset of familyfi, familyfi-mobile and FamilyFi Me has **Do not require status checks on creation** on (`do_not_enforce_on_create`); without it nobody can create `release/2.4` ([operations](../../../docs/operations.md#production-lines)). If it is off, ask the operator to turn it on, naming the setting, and continue with the steps that don't need the branch.
+3. Check familyfi's "production branches" ruleset has **Do not require status checks on creation** on (`do_not_enforce_on_create`); without it nobody can create `release/2.4` ([operations](../../../docs/operations.md#production-lines)). If it is off, ask the operator to turn it on, naming the setting, and continue with the steps that don't need the branch.
 4. List what is in the release: every pull request merged into each repository since the last production release, and every pre-release's notes on the line (2.3.0 to 2.3.6). This list feeds every set of notes below.
 5. List what is held for this release: getfamilyfi.com pull requests and wiki changes waiting for the next production release, deprecations whose `x-removed-in` falls on the new line, and anything the project's notes say waits for it.
 
@@ -19,7 +19,7 @@ The pre-release line on `main` becomes the next production line. The examples us
 5. **The apps:** each repository's validate-change checks, the release build check (`scripts/release.sh --unsigned --no-upload`, with `--apple-tv` and `--google-tv` for FamilyFi Me), and the Maestro smoke flows (`scripts/e2e.sh`) on iPhone and Android against familyfi-mobile's dev server, where an emulator runs.
 6. **Home Assistant:** the integration's tests against the release commit's API.
 7. **A real gateway:** nothing in CI proves a block holds ([what no test proves](../../../docs/testing.md#what-no-test-proves)). Ask the operator whether a block was checked on a real gateway since the last production release; the notes say so either way.
-8. Fix what fails on `main` through normal pull requests before cutting the branch. A failure you can't fix goes to the operator in the review, not around it.
+8. Fix what fails on `main` through normal pull requests before cutting the branch. A fix changes the release commit, so freeze the apps' pins again (step 2) and re-run what the fix touches. A failure you can't fix goes to the operator in the review, not around it.
 
 ## 3. Prepare the release (pull requests only)
 
@@ -29,7 +29,7 @@ The pre-release line on `main` becomes the next production line. The examples us
 4. **Website and wiki:** the held site pull requests, plus pages for features new on this line (setup steps, feature list, FamilyFi Me, Home Assistant, install ports), and wiki pages for what changed, including the upgrade steps. The README's feature list in familyfi.
 5. **Release video:** a 30 to 60 second customer video of the most exciting features on this line, from both apps, made as familyfi-mobile's release skill says (release builds on simulators, seed household, captions, narration). App Store preview videos are recut only when a new feature changes what they show, in the full-frame style the App Store accepted.
 6. **Announcement drafts** for the places the project announces releases. "Source-available", never "open source". The operator posts them.
-7. Open the pull requests for the website and wiki copy, without auto-merge: they wait for the release.
+7. Open the website pull requests without auto-merge (they wait for the release), and keep the wiki pages on a branch of the wiki repository.
 
 ## 4. Operator review
 
@@ -42,17 +42,17 @@ Send one message with links: the release notes, each What's New, the site and wi
 The server is promoted only once the stores have approved the apps. A promoted server raises `x-min-app` for every household on `:latest` at once, so promoting it while the new apps wait in review would lock families out of the FamilyFi app they have ([familyfi-mobile's submission guide](https://github.com/nickberardi/familyfi-mobile/blob/main/store/submission.md)).
 
 3. **Tag the server,** once both version pull requests have merged (a tag while `main` still says 2.3 makes the Release workflow open a stray version bump on `main`): v2.4.0 on `release/2.4`'s merged commit, created as a **Pre-release** with the approved notes. Wait for the Release workflow (its checks report as `ci / …`) to build both architectures and add the image line. If a job fails, fix it and re-run the failed jobs.
-4. **Demo:** run getfamilyfi.com's Demo image workflow with `v2.4.0` (it accepts a pre-release), then check `https://demo.getfamilyfi.com/api/v1/health` reports 2.4.0 and both apps pair with it. App Review uses the demo; check it still reports 2.4.0 while review runs.
-5. **App builds:** tag FamilyFi v2.4.0 and FamilyFi Me v1.4.0 on their `main`, with the pins frozen in step 2.2. Their Release workflows upload to TestFlight and Play closed testing and attach the Android TV builds. Install both from TestFlight and pair them with the demo.
+4. **Demo:** run getfamilyfi.com's Demo image workflow with `v2.4.0` (it accepts a pre-release), then check `https://demo.getfamilyfi.com/api/v1/health` reports 2.4.0 and both apps pair with it. App Review uses the demo. The workflow's weekly Monday run builds the newest promoted release when it isn't built yet, so check the demo's health after each Monday until step 7 and run the workflow again with `v2.4.0` if it moved.
+5. **App builds:** check each app's `vendor/familyfi` still equals the release commit (another session's re-pin can move it; move it back to the release commit before tagging), then tag FamilyFi v2.4.0 and FamilyFi Me v1.4.0 on their `main`. Their Release workflows upload to TestFlight and Play closed testing and attach the Android TV builds. Install both from TestFlight and pair them with the demo.
 6. **Submit to the stores**, using the approved text, each set to be released by hand rather than on approval:
    - **Apple:** FamilyFi (iPhone, iPad, Watch) and FamilyFi Me (iPhone, iPad, Watch, Apple TV), through the App Store Connect API: new version, build, What's New, screenshots that changed, App Review notes for the demo, **Manually release this version**.
    - **Google Play:** FamilyFi phone and Wear OS from closed testing to production, held for release by hand (turn managed publishing on in the Play Console first). When the Play Console still keeps production locked (a new account's testers requirement), leave it on closed testing and say so in the report. FamilyFi Me on Google TV once its Play listing is complete.
-   - **Amazon:** FamilyFi Me's Fire TV APK from the v1.4.0 release in a new Fire OS release, with the What's New text, submitted for review.
+   - **Amazon:** FamilyFi Me's Fire TV APK from the v1.4.0 release in a new Fire OS release, with the What's New text, submitted for review. If the app isn't live on Amazon yet, this is its first submission: complete the listing, Fire TV screenshots and Live App Testing first, as FamilyFi Me's Amazon listing says.
    Watch each review; fix and resubmit a rejection.
 7. **Promote, once every store where an app is already live has approved its new version** (the App Store for both apps; Play production once FamilyFi is live there): change v2.4.0 from Pre-release to Latest. Check `promote.yml` moved `:latest` and `:2.4` to the digest the notes name, and the demo's health still reports 2.4.0.
 8. **Release the apps** right after: in App Store Connect, Play and Amazon, wherever they were approved.
 9. **Home Assistant app:** promote's `home-assistant` job opens the app's version pull request. When it fails (`RELEASE_PR_TOKEN` missing), run the App workflow by hand with the tag and digest and open the version change (`config.yaml` version and changelog) by hand, as that repository's rules allow, with auto-merge.
-10. **Website and wiki:** push the wiki pages, and tell the operator the approved website pull requests are ready to merge.
+10. **Website and wiki:** tell the operator the approved website pull requests and wiki branch are ready to go live.
 11. **Video:** upload the approved video to the FamilyFi YouTube channel, labelled as AI-narrated when the voice is synthetic, and the recut App Store previews with the new version.
 12. **Follow through:** watch the crash issues for the new builds for the first days.
 

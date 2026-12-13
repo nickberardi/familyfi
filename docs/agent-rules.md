@@ -37,7 +37,7 @@ Agents act on GitHub as the operator, so GitHub can't tell an agent's merge from
 - **Fixing a production release.** A fix goes onto the production branch (`release/2.2` today) only when the operator asks for it. The agent cherry-picks it from `main`, publishes the next 2.2.x and promotes it.
 - **The apps pin familyfi `main`,** so they only ship shared code that reached `main`. The one exception is an app release built from its own production branch: the FamilyFi app's 2.2.x from its `release/2.2`, and FamilyFi Me's 1.2.x from its `release/1.2`, each pin familyfi's `release/2.2` ([how](operations.md#production-lines)).
 - **One request, one release thread.** Two sessions acting on one request once shipped 2.3.1 as a full release. A release request is carried out by the one session started for it. Any other session, Mac session or agent that sees the request does not publish, tag or promote. Before publishing, check that the release doesn't already exist.
-- **The [release playbook](../.agents/skills/release-playbook/SKILL.md)** is the step-by-step for a major release (a new production line, every store) and a minor release (a fix to a production line). An agent asks which one the operator means when the request doesn't say.
+- **The [release playbook](../.agents/skills/release-playbook/SKILL.md)** is the step-by-step for a major release (a new production line, every store) and a minor release (a fix to a production line). When a request for a production release doesn't say which, the agent asks.
 
 ## The API
 
