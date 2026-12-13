@@ -217,9 +217,14 @@ async function sampleValue(client, table, column, reference, row) {
  */
 async function fillEveryTable(client) {
   const names = await tables(client);
+  // Each key with all its columns, in order, and the parent columns they point at: a composite key
+  // (`AppleScreenTimeProfileRule` to `RuleGroup` by rule and group) takes every column from one parent row.
   const { rows: keys } = await client.query(`
     SELECT child.relname AS child, parent.relname AS parent,
-           (SELECT attname FROM pg_attribute WHERE attrelid = fk.conrelid AND attnum = fk.conkey[1]) AS column
+           ARRAY(SELECT attname FROM unnest(fk.conkey) WITH ORDINALITY AS k(num, pos)
+                 JOIN pg_attribute ON attrelid = fk.conrelid AND attnum = k.num ORDER BY k.pos)::text[] AS columns,
+           ARRAY(SELECT attname FROM unnest(fk.confkey) WITH ORDINALITY AS k(num, pos)
+                 JOIN pg_attribute ON attrelid = fk.confrelid AND attnum = k.num ORDER BY k.pos)::text[] AS refs
     FROM pg_constraint fk
     JOIN pg_class child ON child.oid = fk.conrelid
     JOIN pg_class parent ON parent.oid = fk.confrelid
@@ -243,16 +248,32 @@ async function fillEveryTable(client) {
       const singleton = columns.some((column) => column.name === "id" && column.hasDefault);
       const parents = keys.filter((key) => key.child === table && key.parent !== table);
       const ids = [];
+      const filledRows = [];
+      const selfKeys = keys.filter((key) => key.child === table && key.parent === table);
       for (let row = singleton ? 1 : 0; row < (singleton ? 2 : ROWS_PER_TABLE); row += 1) {
+        // Each key's columns come from one parent row, the row-th, or the first whose values agree
+        // with a column another key already set (a group both of a profile's keys name).
+        const referenced = new Map();
+        for (const key of parents) {
+          const rows = inserted.get(key.parent);
+          if (!rows.length) continue;
+          const agrees = (candidate) =>
+            key.columns.every((name, n) => !referenced.has(name) || referenced.get(name) === candidate[key.refs[n]]);
+          const order = rows.map((_, n) => rows[(row + n) % rows.length]);
+          const chosen = order.find(agrees) ?? order[0];
+          key.columns.forEach((name, n) => referenced.set(name, chosen[key.refs[n]]));
+        }
         const values = [];
         for (const column of columns) {
           if (singleton && column.name === "id") continue;
-          const parent = parents.find((key) => key.column === column.name);
           // A reference to the same table (a Watch's parent phone) points at the row before,
           // or stays empty on the first.
-          const self = keys.some((key) => key.child === table && key.parent === table && key.column === column.name);
-          const targets = self ? ids : parent && inserted.get(parent.parent);
-          const value = self && !ids.length ? null : await sampleValue(client, table, column, targets?.[row % targets.length], row);
+          const self = selfKeys.some((key) => key.columns.includes(column.name));
+          const value = self
+            ? ids.length
+              ? await sampleValue(client, table, column, ids[row % ids.length], row)
+              : null
+            : await sampleValue(client, table, column, referenced.get(column.name), row);
           if (value !== null) values.push([column.name, value]);
         }
         await client.query("SAVEPOINT fill_row");
@@ -266,16 +287,17 @@ async function fillEveryTable(client) {
           // A table keyed by a composite (`DeviceEdgeToken`) has no `id`, and nothing references
           // it by one; its rows still count, so record the row whether or not it has an id.
           ids.push(rows[0].id);
+          filledRows.push(rows[0]);
         } catch (error) {
           await client.query("ROLLBACK TO SAVEPOINT fill_row");
           if (error.code !== "23505" || !ids.length) throw new Error(`Filling ${table}: ${error.message}`);
         }
       }
-      inserted.set(table, ids);
+      inserted.set(table, filledRows);
       remaining.delete(table);
     }
   }
-  return [...inserted.values()].reduce((sum, ids) => sum + ids.length, 0);
+  return [...inserted.values()].reduce((sum, rows) => sum + rows.length, 0);
 }
 
 /** Creates a scratch database and returns its URL. */
