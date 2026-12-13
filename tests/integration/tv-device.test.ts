@@ -285,14 +285,19 @@ describe("FamilyFi Me on a TV", () => {
     expect(reread[0]?.ask?.id).toBe(tvAsk.id);
   });
 
-  it("claims, reads and renews through remote access, as a child's phone does", async () => {
+  it("claims, reads and renews through remote access, as a child's phone does, and is never tied to a device from there", async () => {
     await inHomeAccess();
+    const mac = "02:00:00:00:03:0d";
+    await seedDevice({ mac });
+    await prisma().device.update({ where: { mac }, data: { ip: "192.0.2.61" } });
     const tv = mailbox.tv();
     await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code });
     const decoded = decodePairingCode(openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!));
-    const tunnelled = await claimInvite(decoded, "Apple TV", { "x-familyfi-via": "tunnel" });
+    const tunnelled = await claimInvite(decoded, "Apple TV", { "x-familyfi-via": "tunnel", "x-forwarded-for": "192.0.2.61" });
     expect(tunnelled.status).toBe(200);
     const claim = (await tunnelled.json()) as Claim;
+    // Through a tunnel FamilyFi never sees which device on the network this is.
+    expect(await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claim.device.id } })).toMatchObject({ networkMac: null });
     const read = await groups(new Request("http://localhost/api/v1/groups", { headers: { authorization: `Bearer ${claim.token}`, "x-familyfi-via": "tunnel" } }));
     expect(read.status).toBe(200);
     const renewed = await refresh(
