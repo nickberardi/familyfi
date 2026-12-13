@@ -159,15 +159,14 @@ describe("ci.yml's documentation-only skip", () => {
   });
 
   // A job skipped by its `if` reports success to a required check. A bare `needs` would also skip
-  // verify and browser when `changes` failed, so each names contract's result.
-  it("runs verify and browser whenever contract passed", () => {
+  // every job when `changes` failed, so each runs unless changes said documentation only, and a
+  // failed changes job runs everything. None waits for another, so none waits for contract.
+  it("runs contract, verify and browser unless only documentation changed, and database unless nothing it reads did", () => {
     const ci = read(".github/workflows/ci.yml");
-    // Contract runs unless changes said documentation only, so a failed changes job runs everything.
-    expect(ci).toContain("if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}");
-    for (const job of ["verify", "browser"]) {
+    for (const [job, output] of [["contract", "code"], ["verify", "code"], ["browser", "code"], ["database", "database"]]) {
       const body = ci.match(new RegExp(`^  ${job}:\\n((?:    .*\\n|\\s*\\n)+?)    steps:`, "m"))?.[1];
-      expect(body).toContain("needs: contract");
-      expect(body).toContain("if: ${{ !cancelled() && needs.contract.result == 'success' }}");
+      expect(body, job).toContain("needs: changes");
+      expect(body, job).toContain(`if: \${{ !cancelled() && needs.changes.outputs.${output} != 'false' }}`);
     }
   });
 });

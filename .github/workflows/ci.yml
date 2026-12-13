@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      database: ${{ steps.diff.outputs.database }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,7 +42,7 @@ jobs:
         run: |
           # Without the base commit, run everything rather than skip it.
           if [[ "$EVENT" != pull_request ]] || ! git rev-parse --verify --quiet HEAD^1 >/dev/null; then
-            echo "code=true" >>"$GITHUB_OUTPUT"; exit 0
+            echo "code=true" >>"$GITHUB_OUTPUT"; echo "database=true" >>"$GITHUB_OUTPUT"; exit 0
           fi
           # Both sides of a rename: moving code into docs/ is still a code change.
           files="$(git diff --no-renames --name-only HEAD^1 HEAD)"
@@ -56,10 +57,18 @@ jobs:
           else
             echo "code=true" >>"$GITHUB_OUTPUT"
           fi
+          # What the database checks read (the database job): on a pull request they run only when one changes.
+          database='^(prisma/|prisma\.config\.ts|scripts/test\.py|scripts/ci/check-migration-upgrade\.mjs|scripts/runtime/|scripts/testing/|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml)'
+          if grep -qE "$database" <<<"$files"; then
+            echo "database=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "database=false" >>"$GITHUB_OUTPUT"
+          fi
           echo "Changed files:"; echo "$files"
 
-  # The API contract's floors, first and in minutes: a pull request that forgot to raise one fails
-  # here and never starts the half-hour jobs (docs/api.md, "Versioning the contract").
+  # The API contract's floors, in minutes: a pull request that forgot to raise one fails here
+  # (docs/api.md, "Versioning the contract"). verify, browser and database start beside it rather
+  # than after it, so no pull request waits for it before its longer jobs begin.
   contract:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
@@ -122,17 +131,16 @@ jobs:
 
   # Each job calls scripts/test.py, which starts and removes its own PostgreSQL containers.
   verify:
-    needs: contract
+    needs: changes
     # Explicit: a bare `if` would also skip this when `changes` failed, which a required check reads as success.
-    if: ${{ !cancelled() && needs.contract.result == 'success' }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
-          # Every commit: the merge commit's first parent, for the database checks' change detection,
-          # the base branch, for changed-line coverage, the commit tests/integration/min-app.test.ts
-          # reads, and the release commits db-upgrade extracts its start points from.
+          # Every commit: the base branch, for changed-line coverage, and the commit
+          # tests/integration/min-app.test.ts reads.
           fetch-depth: 0
       - uses: ./.github/actions/runner-cleanup
       # Node first: pnpm/action-setup bootstraps with the npm on PATH, and the runner's own
@@ -161,20 +169,6 @@ jobs:
         run: |
           git fetch --quiet --depth=1 origin "$BASE_REF"
           scripts/test.py check coverage --run-id "$RUN_ID" --base FETCH_HEAD
-      # db-drift: exit 2 when schema.prisma differs from what the migrations built. db-upgrade: a
-      # database from every supported release upgraded to these migrations, so a household that
-      # skipped releases is covered. A pull request runs them only when it changes their inputs;
-      # a release runs them always. They run even when a test failed, so one failure never hides the other.
-      - id: changes
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'pull_request' }}
-        run: |
-          # Without the base commit, run them rather than skip them.
-          if ! git rev-parse --verify --quiet HEAD^1 >/dev/null ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(prisma/|prisma\.config\.ts|scripts/test\.py|scripts/ci/check-migration-upgrade\.mjs|scripts/runtime/|scripts/testing/|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml)'; then
-            echo "database=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: ${{ !cancelled() && steps.install.outcome == 'success' && (github.event_name != 'pull_request' || steps.changes.outputs.database == 'true') }}
-        run: scripts/test.py check db-drift db-upgrade
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -187,12 +181,54 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # db-drift: exit 2 when schema.prisma differs from what the migrations built. db-upgrade: a
+  # database from every supported release upgraded to these migrations, so a household that
+  # skipped releases is covered. Their own job, beside verify's test run rather than after it.
+  # A pull request runs them only when it changes what they read (`changes`); a release, or a
+  # `changes` job that fails, runs them always.
+  database:
+    needs: changes
+    # Explicit: a bare `if` would also skip this when `changes` failed, which a required check reads as success.
+    if: ${{ !cancelled() && needs.changes.outputs.database != 'false' }}
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted' || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Every commit: the release commits db-upgrade extracts its start points from.
+          fetch-depth: 0
+      - uses: ./.github/actions/runner-cleanup
+      # Node first: pnpm/action-setup bootstraps with the npm on PATH, and the runner's own
+      # Node has a broken npm since runner 2.338.0.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.15.1
+          cache: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/test.py check db-drift db-upgrade
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: database-results
+          path: |
+            build/test-runs/**/results.json
+            build/test-runs/**/summary.md
+            build/test-runs/**/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Also the static checks and the UTC+14 unit replay, which keep verify, the longer job, shorter:
   # verify's coverage run takes about seven minutes, this job's browser run about five.
   browser:
-    needs: contract
+    needs: changes
     # Explicit: a bare `if` would also skip this when `changes` failed, which a required check reads as success.
-    if: ${{ !cancelled() && needs.contract.result == 'success' }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
