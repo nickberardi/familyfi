@@ -1,13 +1,13 @@
 # Release notes format
 
-Households should read every release the same way, so keep one shape across releases. Before writing, read the last production release's notes on GitHub and the What's New in each app's listing sheets, and follow how they read unless the operator asked for a change. The shape below is a default, not a template to fill in: leave out what a release doesn't need, and adapt it when a release calls for something else. Write for the people using each app, per the [voice guide](../../../docs/voice.md).
+Households should read every release the same way, so keep one shape across releases. Before writing, read the last production release's notes on GitHub and the What's New in each app's listing sheets, and follow how they read unless the operator asked for a change. The shape below is a default, not a template to fill in: leave out what a release doesn't need, and adapt it when a release calls for something else. Write for the people using each app, and check every line against the [voice guide](../../../docs/voice.md): plain words, one idea per sentence, no semicolons, exact screen labels in bold, and no bold claims.
 
 ## Server release notes (GitHub)
 
-- **Lead with the outcome.** Each item is a bullet that opens with a bold sentence saying what a household gets or what works again ("**Searching for an app or category works again.**"). Then a sentence or two on what changed, or what went wrong and what happens now. Thank a reporter by their GitHub handle when they helped.
+- **Name it, then lead with the outcome.** Each item is a bullet that opens with the feature or area's name in bold, then a plain sentence saying what a household gets or what works again ("**Search.** Searching for an app or category from a rule works again."). Then a sentence or two on what changed, or what went wrong and what happens now. Thank a reporter by their GitHub handle when they helped.
 - **Say what to update.** Close with a line saying whether the apps need an update, or which ones.
 - **Say what happened on the gateway.** Say whether how FamilyFi writes gateway policies changed, and whether anyone checked a block on a real gateway since the last release ([operations](../../../docs/operations.md#releases)).
-- **A line's first release** opens with a short paragraph: what it carries and which app versions go with it. It groups items under `## Updating from <last production line>` (what comes across, then anything a household must do), `## New`, `## Improved`, and `## On your gateway`.
+- **A line's first release** opens with a short paragraph that starts with what a family gets, then says what it carries and which app versions go with it. It groups items under `## Updating from <last production line>` (what comes across, then anything a household must do), `## New`, `## Improved`, and `## On your gateway`.
 - **A patch** puts its own `## X.Y.Z` section on top, with earlier patches below, newest first. After them, write "If this is your first update to X.Y, here is everything X.Y brings:", then the line's first notes in full.
 - The Release workflow adds the `Image:` line. Never write or copy one.
 
