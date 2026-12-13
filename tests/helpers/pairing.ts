@@ -118,12 +118,12 @@ export async function pairAgent(admin: SessionAuth, scope: "agent:full" | "agent
 }
 
 /** Home Assistant connected the way Connect Home Assistant does it: an administrator makes its code, and the integration claims it. */
-export async function pairHomeAssistant(admin: SessionAuth): Promise<Claim> {
+export async function pairHomeAssistant(admin: SessionAuth, headers: Record<string, string> = {}): Promise<Claim> {
   const created = await invite(
     request("/api/v1/paired/invites", { method: "POST", auth: admin, headers: { "content-type": "application/json" }, body: JSON.stringify({ clientType: "home-assistant" }) }),
   );
   expect(created.status).toBe(201);
-  const claimed = await claimInvite(await issuedInvite(created), "Home Assistant");
+  const claimed = await claimInvite(await issuedInvite(created), "Home Assistant", headers);
   expect(claimed.status).toBe(200);
   return (await claimed.json()) as Claim;
 }

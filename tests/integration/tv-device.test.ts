@@ -9,6 +9,8 @@ import { ConnectionTrustMode, ConnectionTransport, GroupKind } from "@prisma/cli
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { POST as createEndpoint } from "@/app/api/v1/connection/endpoints/route";
 import { GET as connection } from "@/app/api/v1/connection/route";
+import { PUT as assignDevice } from "@/app/api/v1/devices/[mac]/assignment/route";
+import { GET as listDevices } from "@/app/api/v1/devices/route";
 import { GET as groups } from "@/app/api/v1/groups/route";
 import { GET as oneGroup } from "@/app/api/v1/groups/[id]/route";
 import { POST as fileAsk } from "@/app/api/v1/groups/[id]/asks/route";
@@ -20,14 +22,14 @@ import { GET as inviteStatus } from "@/app/api/v1/paired/invites/[id]/route";
 import { GET as listRules } from "@/app/api/v1/rules/route";
 import { verifyManifest } from "@/lib/companion-trust";
 import { openOnTv, tvKeyPair } from "@/lib/tv-pairing";
-import type { Group } from "@/lib/types";
+import type { Device, Group } from "@/lib/types";
 import { registerPush } from "@/server/alerts/registrations";
 import { ensureConnectionIdentity } from "@/server/connection";
 import { prisma } from "@/server/db";
 import { deleteGroup } from "@/server/groups";
 import { currentHouseholdId } from "@/server/household-context";
 import { setTvMailboxFetchForTests } from "@/server/tv-pairing";
-import { resetDatabase } from "../helpers/db";
+import { resetDatabase, seedDevice } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
 import { bearer, claimInvite, type Claim, decodePairingCode, pairChildPhone, pairingAdminAuth, pairPhone } from "../helpers/pairing";
 
@@ -102,7 +104,7 @@ describe("FamilyFi Me on a TV", () => {
   afterEach(() => setTvMailboxFetchForTests(null));
 
   /** Pairs a TV the way it happens: the parent enters the TV's code, and the TV opens its box and claims it. */
-  async function pairTv(groupId = denTv.id): Promise<Claim> {
+  async function pairTv(groupId = denTv.id, headers: Record<string, string> = {}): Promise<Claim> {
     const tv = mailbox.tv();
     const created = await inviteTv(admin, { groupId, tvCode: "k7m-2xp" });
     expect(created.status).toBe(201);
@@ -112,7 +114,7 @@ describe("FamilyFi Me on a TV", () => {
     const code = openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!);
     const decoded = decodePairingCode(code);
     expect(decoded.inviteId).toBe(made.id);
-    const claimed = await claimInvite(decoded, "Apple TV");
+    const claimed = await claimInvite(decoded, "Apple TV", headers);
     expect(claimed.status).toBe(200);
     expect(((await (await inviteStatus(request(`/api/v1/paired/invites/${made.id}`, { auth: admin }), params(made.id))).json()) as { invite: { status: string } }).invite.status).toBe("claimed");
     return (await claimed.json()) as Claim;
@@ -296,6 +298,22 @@ describe("FamilyFi Me on a TV", () => {
       new Request("http://localhost/api/v1/auth/refresh", { method: "POST", headers: { ...json, ...homePort }, body: JSON.stringify({ refreshToken: claim.refreshToken, appVersion: "1.3.0" }) }),
     );
     expect(renewed.status).toBe(200);
+  });
+
+  it("is tied to the TV it pairs from, which goes into its Things group and stays there", async () => {
+    await inHomeAccess();
+    const mac = "02:00:00:00:03:0c";
+    await seedDevice({ mac });
+    await prisma().device.update({ where: { mac }, data: { ip: "192.0.2.60" } });
+    const claim = await pairTv(denTv.id, { "x-forwarded-for": "192.0.2.60" });
+    expect(await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claim.device.id } })).toMatchObject({ networkMac: mac, networkMacSource: "seen" });
+    const tv = ((await (await listDevices(request("/api/v1/devices", { auth: admin }))).json()) as { devices: Device[] }).devices.find((device) => device.mac === mac)!;
+    expect(tv.groupId).toBe(denTv.id);
+    expect(tv.pairedApp).toMatchObject({ clientType: "me-tv", groupId: denTv.id, person: "Den TV" });
+    const move = (body: Record<string, unknown>) =>
+      assignDevice(request(`/api/v1/devices/${mac}/assignment`, { method: "PUT", auth: admin, headers: json, body: JSON.stringify(body) }), { params: Promise.resolve({ mac }) });
+    expect(await errorCode(await move({ groupId: null }))).toBe("paired_device_locked");
+    expect((await move({ groupId: null, override: true })).status).toBe(200);
   });
 
   it("is signed out when its group is deleted", async () => {

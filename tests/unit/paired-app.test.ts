@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchesDeviceSearch } from "@/lib/device-list";
-import { meCandidates, meChooseCopy, meDeviceChoices, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
+import { meCandidates, meChooseCopy, meDeviceChoices, PAIRED_APP_COPY, pairedAppCopy, pairedAppIcon, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
 import type { Device } from "@/lib/types";
 
 const NOW = new Date("2026-12-02T12:00:00Z");
@@ -25,6 +25,17 @@ describe("paired apps on Devices", () => {
     expect(pairedAppMark({ clientType: "app", person: "Sam" })).toBe("FamilyFi app · Sam");
     expect(pairedAppMark({ clientType: "app-watch" })).toBe("FamilyFi Watch");
     expect(pairedAppMark({ clientType: "home-assistant" })).toBe("Home Assistant");
+    expect(pairedAppMark({ clientType: "me-tv", person: "TV" })).toBe("FamilyFi Me · TV");
+    expect(pairedAppIcon({ clientType: "me-tv" })).toBe("television");
+  });
+
+  it("says a TV stays in its Things group, in words for a TV rather than a person", () => {
+    const copy = pairedAppCopy("me-tv");
+    expect(copy.title("Living Room Apple TV", "TV")).toBe("Living Room Apple TV stays in TV");
+    expect(copy.ask("TV")).toBe("Move this TV out of TV?");
+    expect(copy.notTheirsAction).toBe("Not this TV");
+    expect(copy.moveTo).toBe(PAIRED_APP_COPY.moveTo);
+    expect(pairedAppCopy("me")).toBe(PAIRED_APP_COPY);
   });
 
   it("locks Belongs to only while the device is in its person's group", () => {

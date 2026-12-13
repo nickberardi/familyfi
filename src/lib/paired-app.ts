@@ -1,6 +1,6 @@
 /**
  * Which paired app runs on a device on the network, as Devices marks it: the FamilyFi app, either
- * Watch, FamilyFi Me on a child's phone, or Home Assistant (src/server/paired-network.ts). Shared by
+ * Watch, FamilyFi Me on a child's phone or a TV, or Home Assistant (src/server/paired-network.ts). Shared by
  * every client.
  */
 import { effectivePresence } from "./device-presence";
@@ -46,7 +46,7 @@ export function pairedAppIcon(app: Pick<Linked, "clientType">) {
   return APP_ICON[app.clientType] ?? "device-mobile";
 }
 
-/** Whether Belongs to is locked: the device runs a person's paired app and is in that person's group. */
+/** Whether Belongs to is locked: the device runs a person's (or a TV's) paired app and is in that group. */
 export function pairedAppLocked(device: Pick<Device, "groupId" | "pairedApp">): boolean {
   return Boolean(device.pairedApp?.groupId && device.pairedApp.groupId === device.groupId);
 }
@@ -70,7 +70,7 @@ export const PAIRED_APP_COPY = {
 /** The same for FamilyFi Me on a TV, which is paired for a Things group, not a person. */
 export const PAIRED_TV_COPY = {
   ...PAIRED_APP_COPY,
-  ownerLabel: (group: string) => `In ${group}, because FamilyFi Me on it is paired for ${group}`,
+  ownerLabel: (group: string, _app: string) => `In ${group}, because FamilyFi Me on it is paired for ${group}`,
   ask: (group: string) => `Move this TV out of ${group}?`,
   title: (name: string, group: string) => `${name} stays in ${group}`,
   body: (_app: string, group: string) => `FamilyFi Me on this TV is paired for ${group}, so FamilyFi keeps it there, where ${group}’s rules and its asks for more time reach it.`,

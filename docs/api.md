@@ -185,19 +185,20 @@ service token, which is served only to phones (below).
 
 ### A paired app's device on the network
 
-FamilyFi ties the FamilyFi app, either Watch, FamilyFi Me and Home Assistant to the device on the
-network they run on (`src/server/paired-network.ts`), so a child's rules reach the phone FamilyFi Me
-runs on. It sees the device when the app claims its code, renews its sign-in, or, every quarter of an hour it
+FamilyFi ties the FamilyFi app, either Watch, FamilyFi Me on a phone or a TV, and Home Assistant to the
+device on the network they run on (`src/server/paired-network.ts`), so a child's rules reach the phone
+FamilyFi Me runs on, and a Things group's rules and asks the TV that asks for it. It sees the device when the app claims its code, renews its sign-in, or, every quarter of an hour it
 is heard from, calls from the home network: straight to FamilyFi, or at the home port, whose gateway passes on
 the address that connected (`x-familyfi-home`). Through a tunnel the address is the internet's, so
-nothing is seen. The one device holding that address is recorded as `networkMac` (`seen`); an
+nothing is seen. Inside the Home Assistant app, Home Assistant calls from that app's internal network,
+which no device holds: when no device has the address, it is the computer FamilyFi runs on. The one device holding that address is recorded as `networkMac` (`seen`); an
 administrator can choose it instead with `PATCH /api/v1/paired/devices/{id}` `networkMac`
 (`chosen`, never replaced; `null` says it runs on no device FamilyFi sees, and FamilyFi stops looking
 until an administrator chooses one), or say a device isn't it with `notThisMac`. Only an IPv4
 address matches, since UniFi records devices by theirs. Agents and the app's controls
 are never tied to a device.
 
-A device seen or chosen for FamilyFi Me (its group), or for an administrator's app whose account is a
+A device seen or chosen for FamilyFi Me (its group, or a TV's Things group), or for an administrator's app whose account is a
 family member, goes into that group when it is in none; a device already in another group stays, and
 Checkup's `me_phone_network` says so. While FamilyFi Me is matched to no device, that finding links Devices with `?me=<paired device>`, where an administrator chooses it (`networkMac`). Devices marks each such device `pairedApp`. While it is in its
 person's group, `PUT /api/v1/devices/{mac}/assignment` moving it elsewhere answers 409

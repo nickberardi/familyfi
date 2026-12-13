@@ -4,22 +4,25 @@ import { NETWORK_LINKED_CLIENTS, isNetworkLinked } from "@/lib/paired-app";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { familyfiMac } from "./familyfi-computer";
+import { runsAsHomeAssistantApp } from "./home-assistant-app";
 import { ApiError, clientIp } from "./http";
 import { normalizeMac } from "./mac";
 
 /**
  * Which device on the network a paired app runs on: the FamilyFi app, either Watch, FamilyFi Me on
- * a child's phone and Home Assistant. Agents and the app's controls are left out: an agent runs on
+ * a child's phone or a TV, and Home Assistant. Agents and the app's controls are left out: an agent runs on
  * a computer no person owns, and the controls run on the app's own phone.
  *
  * FamilyFi learns it when the app calls from the home network, by the address it called from, at
  * pairing and then every quarter of an hour it is heard from: straight to FamilyFi, or at the home
  * port, whose gateway passes on the address that connected (`HOME_HEADER`). Through a tunnel the
- * address is the internet's, which no device on the network has. An administrator can choose the
+ * address is the internet's, which no device on the network has. Home Assistant calling FamilyFi
+ * inside the Home Assistant app comes from that app's internal network instead, and runs on the
+ * computer FamilyFi runs on. An administrator can choose the
  * device instead (`chosen`), which FamilyFi never replaces, or say a device isn't this one.
  *
  * A device seen for a person's app (FamilyFi Me and its Watch, or the app of an administrator whose
- * account is a family member) that is in no group goes into that person's group; one already in
+ * account is a family member), or for a TV's (its Things group), that is in no group goes into that group; one already in
  * another group stays there, and Checkup says so. While it is in its person's group, moving it out
  * needs an administrator's override (`paired_device_locked`).
  */
@@ -33,7 +36,7 @@ export function homeNetworkAddress(request: Request): string | null {
   return address === "unknown" ? null : address;
 }
 
-/** The family group a paired app belongs to: FamilyFi Me's, or its administrator's when their account is a family member. */
+/** The group a paired app belongs to: FamilyFi Me's or a TV's, or its administrator's when their account is a family member. */
 async function ownerGroupId(device: Pick<Linkable, "clientType" | "groupId" | "accountId">): Promise<string | null> {
   if (device.clientType === "me" || device.clientType === "me-watch" || device.clientType === "me-tv") return device.groupId;
   if ((device.clientType === "app" || device.clientType === "app-watch") && device.accountId) {
@@ -64,7 +67,10 @@ export async function noteNetworkAddress(device: Linkable, address: string | nul
     const matches = await prisma().device.findMany({ where: { ip: address }, select: { mac: true, presenceOnline: true } });
     // An offline device can keep an old address: one online now wins, and one known offline never does. Two still holding it: not sure which.
     const online = matches.filter((match) => match.presenceOnline);
-    const mac = online.length === 1 ? online[0]!.mac : matches.length === 1 && matches[0]!.presenceOnline !== false ? matches[0]!.mac : null;
+    const seen = online.length === 1 ? online[0]!.mac : matches.length === 1 && matches[0]!.presenceOnline !== false ? matches[0]!.mac : null;
+    // Inside the Home Assistant app, Home Assistant calls from the app's own internal network, which no
+    // device on the household's network has: it runs on the computer FamilyFi runs on.
+    const mac = seen ?? (!matches.length && device.clientType === "home-assistant" && runsAsHomeAssistantApp() ? await familyfiMac() : null);
     if (!mac || mac === device.notThisMac) return device.networkMac;
     // Already linked: nothing new, and an administrator who moved it out of the person's group keeps that.
     if (mac === device.networkMac) return mac;

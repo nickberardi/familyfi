@@ -4,7 +4,7 @@
  * their group unless an administrator overrides it, and Devices marks it.
  */
 import { GroupKind } from "@prisma/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as listDevices } from "@/app/api/v1/devices/route";
 import { PUT as assignRoute } from "@/app/api/v1/devices/[mac]/assignment/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
@@ -16,6 +16,7 @@ import { readSessionFromRequest } from "@/server/auth";
 import { setDatabaseDumpForTests } from "@/server/database-dump";
 import { prisma } from "@/server/db";
 import { exportHousehold, importHousehold } from "@/server/household-export";
+import { currentHouseholdId } from "@/server/household-context";
 import { stopAutoUpdateForTests } from "@/server/updater";
 import { stopUpstreamProbeForTests } from "@/server/upstream/schedule";
 import { createFamilyGroup, resetDatabase, seedDevice } from "../helpers/db";
@@ -168,6 +169,40 @@ describe("a paired app's device on the network", () => {
     expect(phone.pairedApp).toMatchObject({ clientType: "home-assistant" });
     expect(phone.pairedApp?.person).toBeUndefined();
     expect((await assign(admin, PHONE, { groupId: null })).status).toBe(200);
+  });
+
+  describe("inside the Home Assistant app", () => {
+    const FAMILYFI = "02:00:00:00:02:09";
+    beforeEach(async () => {
+      vi.stubEnv("FAMILYFI_HOME_ASSISTANT_APP", "1");
+      vi.stubEnv("SUPERVISOR_TOKEN", "supervisor-token");
+      await seedDevice({ mac: FAMILYFI });
+      await prisma().household.update({ where: { id: currentHouseholdId() }, data: { familyfiMac: FAMILYFI, familyfiMacSource: "install" } });
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("ties Home Assistant to the computer FamilyFi runs on, when it calls from the app's own network", async () => {
+      const ha = await pairHomeAssistant(admin, { "x-forwarded-for": "172.30.32.1" });
+      expect(await prisma().pairedDevice.findUniqueOrThrow({ where: { id: ha.device.id } })).toMatchObject({ networkMac: FAMILYFI, networkMacSource: "seen" });
+      const computer = (await devices(admin)).find((device) => device.mac === FAMILYFI)!;
+      expect(computer).toMatchObject({ runsFamilyFi: true, groupId: null, pairedApp: { clientType: "home-assistant" } });
+      expect(computer.pairedApp?.person).toBeUndefined();
+    });
+
+    it("still ties a Home Assistant on another computer to that computer", async () => {
+      const ha = await pairHomeAssistant(admin, { "x-forwarded-for": PHONE_IP });
+      expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: ha.device.id } })).networkMac).toBe(PHONE);
+    });
+
+    it("never ties any other app to the computer FamilyFi runs on", async () => {
+      const claim = await pairMe(admin, emma.id, { "x-forwarded-for": "172.30.32.1" });
+      expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claim.device.id } })).networkMac).toBeNull();
+    });
+  });
+
+  it("leaves Home Assistant untied outside the Home Assistant app when no device has its address", async () => {
+    const ha = await pairHomeAssistant(admin, { "x-forwarded-for": "172.30.32.1" });
+    expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: ha.device.id } })).networkMac).toBeNull();
   });
 
   it("keeps an administrator's override when the phone calls again from home", async () => {

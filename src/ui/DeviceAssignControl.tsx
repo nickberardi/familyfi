@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { FAMILYFI_COMPUTER_COPY, deviceGroupLabel, deviceGroupOptions } from "@/lib/device-list";
 import { assignDevice } from "@/lib/group-writes";
-import { PAIRED_APP_COPY, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
+import { pairedAppCopy, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
 import type { HouseholdStore } from "@/lib/household-store";
 import type { Device, Group } from "@/lib/types";
 
@@ -41,7 +41,7 @@ export function DeviceAssignControl({
   const app = device.pairedApp;
   if (app?.person && pairedAppLocked(device)) {
     return (
-      <View accessible accessibilityLabel={PAIRED_APP_COPY.ownerLabel(app.person, pairedAppMark({ clientType: app.clientType }))} style={styles.owner} testID={`device-group-${device.mac}`}>
+      <View accessible accessibilityLabel={pairedAppCopy(app.clientType).ownerLabel(app.person, pairedAppMark({ clientType: app.clientType }))} style={styles.owner} testID={`device-group-${device.mac}`}>
         <ui.Icon name="lock-simple" size={15} color={ui.color("locked")} />
         <Text numberOfLines={1} style={[styles.ownerText, { fontFamily: ui.font, color: ui.color("ink") }]}>
           {app.person}

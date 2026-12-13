@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FamilyFi API
-  version: 2.3.6
+  version: 2.3.7
   # The oldest app API version this server still serves: raised to `version` when a change breaks
   # old apps (oasdiff `breaking`). GET /api/v1/health?clientType=app reports it as `minApiVersion` (and,
   # until 2.5.0, to anyone as `minAppApiVersion`).
@@ -4881,8 +4881,9 @@ components:
           type: [string, "null"]
           description: >-
             The device on the network this app runs on, by MAC address, for `app`, `app-watch`, `me`,
-            `me-watch` and `home-assistant` only: seen when it called FamilyFi from home Wi-Fi, or chosen
-            by an administrator. Left out for other client types.
+            `me-watch`, `me-tv` and `home-assistant` only: seen when it called FamilyFi from home Wi-Fi
+            (Home Assistant inside the Home Assistant app: the computer FamilyFi runs on), or chosen by an
+            administrator. Left out for other client types.
         networkMacSource:
           type: [string, "null"]
           x-extensible-enum: [seen, chosen]
@@ -4983,8 +4984,8 @@ components:
           type: [string, "null"]
           description: >-
             Administrator only, for the apps FamilyFi ties to a device on the network (`app`, `app-watch`,
-            `me`, `me-watch`, `home-assistant`): the MAC address of the device it runs on, which FamilyFi
-            then never replaces with one it sees, and puts in the person's group when it is in none;
+            `me`, `me-watch`, `me-tv`, `home-assistant`): the MAC address of the device it runs on, which FamilyFi
+            then never replaces with one it sees, and puts in the person's (or a TV's Things) group when it is in none;
             null when it runs on no device FamilyFi sees. 404 when no such device. Not with `notThisMac`.
         notThisMac:
           type: string
@@ -5744,10 +5745,11 @@ components:
           additionalProperties: false
           required: [id, clientType, displayName]
           description: >-
-            The paired app this device runs (`app`, `app-watch`, `me`, `me-watch` or `home-assistant`):
+            The paired app this device runs (`app`, `app-watch`, `me`, `me-watch`, `me-tv` or `home-assistant`):
             FamilyFi sees it when the app calls from home Wi-Fi, or an administrator chooses it
-            (`PATCH /api/v1/paired/devices/{id}` `networkMac`). `groupId` and `person` name the family
-            member it is for: FamilyFi Me's, or the administrator's whose account is a family member.
+            (`PATCH /api/v1/paired/devices/{id}` `networkMac`). `groupId` and `person` name the group
+            it is for: FamilyFi Me's family member, a TV's Things group, or the administrator's family
+            group when their account is a family member.
             While the device is in that group, moving it out answers 409 `paired_device_locked` unless
             the assignment sends `override: true`. Left out for every other device.
           properties:
@@ -5755,7 +5757,7 @@ components:
             clientType: { $ref: "#/components/schemas/ClientType" }
             displayName: { type: string }
             groupId: { type: string }
-            person: { type: string, description: The family member's name. }
+            person: { type: string, description: "The group's name: the family member's, or a TV's Things group." }
         runsFamilyFi:
           type: boolean
           enum: [true]
