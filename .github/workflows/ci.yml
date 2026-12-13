@@ -132,6 +132,8 @@ jobs:
   # Each job calls scripts/test.py, which starts and removes its own PostgreSQL containers.
   verify:
     needs: changes
+    permissions:
+      contents: read
     # Explicit: a bare `if` would also skip this when `changes` failed, which a required check reads as success.
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted' || 'ubuntu-24.04' }}
@@ -188,6 +190,8 @@ jobs:
   # `changes` job that fails, runs them always.
   database:
     needs: changes
+    permissions:
+      contents: read
     # Explicit: a bare `if` would also skip this when `changes` failed, which a required check reads as success.
     if: ${{ !cancelled() && needs.changes.outputs.database != 'false' }}
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted' || 'ubuntu-24.04' }}
@@ -227,6 +231,8 @@ jobs:
   # verify's coverage run takes about seven minutes, this job's browser run about five.
   browser:
     needs: changes
+    permissions:
+      contents: read
     # Explicit: a bare `if` would also skip this when `changes` failed, which a required check reads as success.
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted' || 'ubuntu-24.04' }}
