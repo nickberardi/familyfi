@@ -1,6 +1,6 @@
 # Major release
 
-The pre-release line on `main` (an odd minor) becomes the next production line, an even minor. Below, **X.Y** is the new line (for example 2.4), **X.Y.0** its first release, and **X.Y+1** the next pre-release line (2.5). FamilyFi Me's version has the same minor (Me 1.4 with FamilyFi 2.4).
+The pre-release line on `main` (an odd minor) becomes the next production line, an even minor. Below, **X.Y** is the new line (for example 2.4), **X.Y.0** its first release, and **X.Y+1** the next pre-release line (2.5). FamilyFi Me's versions start with 1 instead ([naming](SKILL.md#choose-the-playbook)).
 
 Copy this checklist and keep it current:
 
@@ -17,7 +17,7 @@ Copy this checklist and keep it current:
 ## 1. Establish the target
 
 - Find the last production release (the one on `:latest`), the newest pre-release on `main`, and each app's newest tag.
-- Check that no `vX.Y.0` tag, `release/X.Y` branch or X.Y store version exists in any repository or store.
+- Check that the new versions don't exist yet: the `vX.Y.0` tags and familyfi's `release/X.Y` branch, FamilyFi Me's `v1.Y.0` tag, and both apps' versions in every store.
 - Check familyfi's "production branches" ruleset has **Do not require status checks on creation** on ([operations](../../../docs/operations.md#production-lines)). If it's off, ask the operator to turn it on and carry on with what doesn't need the branch.
 - List what's in the release: every pull request merged in each repository since the last production release, and that line's pre-release notes.
 - List what's held for it: website pull requests and wiki changes waiting for a production release, and deprecations due on this line.
@@ -52,8 +52,8 @@ Send one message linking the notes, every What's New, the website, wiki and READ
 1. Create `release/X.Y` in familyfi from the release commit through the API ([operations](../../../docs/operations.md#production-lines)).
 2. Open two version pull requests, setting `package.json`, OpenAPI `info.version`, `API_VERSION` and `MCP_VERSION`: one to X.Y.0 into `release/X.Y`, and one to X.Y+1.0 into `main`.
 3. Once **both** have merged, create `vX.Y.0` on `release/X.Y`'s head as a **Pre-release** with the approved notes. A tag while `main` still names the old line makes the Release workflow open a stray version bump. Wait for the workflow to build the image and add the image line. If a job fails, fix it and re-run the failed jobs.
-4. Run getfamilyfi.com's Demo image workflow with `vX.Y.0`, and check the demo's health reports X.Y.0 and both apps pair with it. App Review uses the demo. Its weekly run builds the newest *promoted* release, so check the demo again after each Monday until promotion.
-5. Tag both apps on the newest commit of their `main` whose `vendor/familyfi` is still the release commit. Leave any later re-pin where it is. Their Release workflows upload to TestFlight and Play testing and attach the TV builds. Install both from TestFlight and pair them with the demo.
+4. Run getfamilyfi.com's Demo image workflow with `vX.Y.0`, and check the demo's health reports X.Y.0 and both apps pair with it. App Review uses the demo. Its weekly run builds the newest *promoted* release, so check the demo again after each Monday until promotion and run the workflow again with `vX.Y.0` if it moved.
+5. Tag the FamilyFi app `vX.Y.0` and FamilyFi Me `v1.Y.0` on the newest commit of their `main` whose `vendor/familyfi` is still the release commit. Leave any later re-pin where it is. Their Release workflows upload to TestFlight and Play testing and attach the TV builds. Install both from TestFlight and pair them with the demo.
 6. Submit each app to every store it's listed in, with the approved text, set to **release by hand**:
    - **App Store:** each app's iPhone, iPad, Watch and TV builds, with App Review notes for the demo.
    - **Google Play:** from testing to production, held with Managed publishing. If you can't turn Managed publishing on, ask the operator once, naming the setting. If production isn't open to the app yet, leave it in testing and say so.
@@ -62,6 +62,8 @@ Send one message linking the notes, every What's New, the website, wiki and READ
    Watch each review. Fix and resubmit a rejection.
 
 ## 6. Promote and release
+
+Promoting raises the API floors (`x-min-*`) for every household on `:latest`, so promoting before the stores approve the new apps would lock families out of the apps they have.
 
 1. Once every store where an app is already live has approved its new version, mark `vX.Y.0` as Latest. Check that `promote.yml` moved `:latest` and `:X.Y` to the digest in the notes, and that the demo still reports X.Y.0.
 2. Release the approved apps in every store.
