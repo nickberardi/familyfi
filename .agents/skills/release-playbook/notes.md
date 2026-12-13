@@ -1,6 +1,6 @@
 # Release notes format
 
-The operator likes how the v2.2.7 release notes on GitHub and the apps' 2.2 store "What's New" read: the 2.2 text in familyfi-mobile `store/app-store.md` and `store/play.md`, and FamilyFi Me `store/app-store.md` (in their git history once a later release replaces it). Read them before writing, and keep that shape for every release, so households read each one the same way. The shape below is a default, not a template to fill in: leave out what a release doesn't need, and adapt it when a release calls for something else. Write for the people using each app, per the [voice guide](../../../docs/voice.md).
+Households should read every release the same way, so keep one shape across releases. Before writing, read the last production release's notes on GitHub and the What's New in each app's listing sheets, and follow how they read unless the operator asked for a change. The shape below is a default, not a template to fill in: leave out what a release doesn't need, and adapt it when a release calls for something else. Write for the people using each app, per the [voice guide](../../../docs/voice.md).
 
 ## Server release notes (GitHub)
 
