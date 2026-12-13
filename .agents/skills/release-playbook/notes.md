@@ -1,6 +1,6 @@
 # Release notes format
 
-Households should read every release the same way, so keep one shape across releases. Before writing, read the last production release's notes on GitHub and the What's New in each app's listing sheets, and follow how they read unless the operator asked for a change. The shape below is a default, not a template to fill in: leave out what a release doesn't need, and adapt it when a release calls for something else. Write for the people using each app, and check every line against the [voice guide](../../../docs/voice.md): plain words, one idea per sentence, no semicolons, exact screen labels in bold, and no bold claims.
+Households should read every release the same way, so keep one shape across releases. Before writing, read the last production release's notes on GitHub and the What's New in each app's listing sheets, and follow how they read unless the operator asked for a change. Where they differ from this page or the voice guide, this page and the voice guide win. The shape below is a default, not a template to fill in: leave out what a release doesn't need, and adapt it when a release calls for something else. Write for the people using each app, and check every line against the [voice guide](../../../docs/voice.md): plain words, one idea per sentence, no semicolons, exact screen labels in bold, and no bold claims.
 
 ## Server release notes (GitHub)
 
