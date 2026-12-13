@@ -493,11 +493,6 @@ export const NO_ROUTE_COPY = {
   title: "Devices can’t reach FamilyFi yet",
   device: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access below. Then you can pair a device.",
   me: "Save FamilyFi’s address on your home network under In-home access, or turn on remote access on Pair Device. Then you can pair FamilyFi Me.",
-  /** A TV reaches FamilyFi only on the home Wi-Fi, so remote access alone never lets one pair. */
-  tvTitle: "A TV can’t reach FamilyFi yet",
-  tv: "A TV reaches FamilyFi only on your home Wi-Fi. Save FamilyFi’s address on your home network under In-home access, then you can pair one.",
-  /** The app's Pair a TV, which can't set up In-home access itself. */
-  tvOnWeb: "A TV reaches FamilyFi only on your home Wi-Fi. In FamilyFi on the web, save an In-home access address in Settings › Household, then you can pair one.",
   openHomeAccess: "Open In-home access",
 } as const;
 
@@ -626,7 +621,11 @@ export const TV_PAIR_COPY = {
   enterNewCode: "Enter new code",
   waiting: "Waiting for the TV…",
   paired: (name: string) => `${name} is paired.`,
-  expired: "The TV didn't pair in time. Check it's on your home Wi-Fi, then enter the new code it shows.",
+  expired: "The TV didn't pair in time. Check it's online, then enter the new code it shows.",
+  route: "Route",
+  /** The TV pairs over the route a phone would: the one Remote access publishes, or else the home route. */
+  routeNote: (home: boolean) =>
+    home ? "The TV must be on home Wi-Fi while it pairs. Turn on Remote access so it reaches home from anywhere." : "The TV must reach this address while it pairs. Change it under Remote access.",
   // The app scans the QR code the TV shows, or takes its code typed.
   scanTitle: "Scan the code on the TV",
   scanBody: "Open FamilyFi Me on the TV and point your camera at the code. You can do this from across the room.",
@@ -645,8 +644,8 @@ export function pairingTvGroups(groups: readonly Group[]): Group[] {
   return groups.filter((group) => group.kind === "things");
 }
 
-/** What an administrator's invite for FamilyFi Me on a TV carries: the Things group it asks for and the code the TV shows. */
-export type TvInvite = { groupId: string; displayName: string; tvCode: string };
+/** What an administrator's invite for FamilyFi Me on a TV carries: the Things group it asks for, the code the TV shows and the route it pairs over. */
+export type TvInvite = { groupId: string; displayName: string; tvCode: string; endpointId: string };
 
 /** Invites FamilyFi Me on a TV by the code it shows; FamilyFi hands the TV its pairing code itself. */
 export async function inviteTv<T>(request: ApiRequest, invite: TvInvite): Promise<T> {

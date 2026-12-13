@@ -16,7 +16,8 @@ import {
   TV_PAIR_COPY as COPY,
 } from "@/lib/pair-device";
 import { normalizeTvCode, TV_CODE_INVALID, TvCodeError } from "@/lib/tv-code";
-import type { Group, PairingState } from "@/lib/types";
+import { transportLabel } from "@/lib/connection-routes";
+import type { ConnectionRoute, Group, PairingState } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
 
 type Issued = { id: string; expiresAt: string };
@@ -28,12 +29,18 @@ type Issued = { id: string; expiresAt: string };
  */
 export function PairTvSheet({
   groups,
+  route,
+  home,
   canPair,
   onClose,
   onPaired,
 }: {
   groups: readonly Group[];
-  /** False without In-home access, the one way a TV reaches FamilyFi. */
+  /** The route the TV pairs over, as a phone does: the one Remote access publishes, or else the home route. */
+  route: ConnectionRoute | null;
+  /** `route` is the home route, so the TV must be on home Wi-Fi. */
+  home: boolean;
+  /** False while no route reaches FamilyFi. */
   canPair: boolean;
   onClose: () => void;
   onPaired: () => void;
@@ -79,12 +86,14 @@ export function PairTvSheet({
       );
       return;
     }
+    if (!route) return;
     setBusy(true);
     try {
       const { invite } = await inviteTv<{ invite: Issued }>(request, {
         groupId,
         displayName: name.trim(),
         tvCode,
+        endpointId: route.id,
       });
       setIssued(invite);
     } catch (caught) {
@@ -177,7 +186,12 @@ export function PairTvSheet({
             form="pair-tv-form"
             className={PRIMARY_BUTTON}
             disabled={
-              busy || !canPair || !things.length || !code.trim() || !name.trim()
+              busy ||
+              !canPair ||
+              !route ||
+              !things.length ||
+              !code.trim() ||
+              !name.trim()
             }
             data-testid="pair-tv-submit"
           >
@@ -186,9 +200,9 @@ export function PairTvSheet({
         </>
       }
     >
-      {!canPair ? (
-        <NoRouteAlert title={NO_ROUTE_COPY.tvTitle} testID="pair-tv-no-route">
-          {NO_ROUTE_COPY.tv}
+      {!canPair || !route ? (
+        <NoRouteAlert testID="pair-tv-no-route">
+          {NO_ROUTE_COPY.me}
         </NoRouteAlert>
       ) : null}
       {!things.length ? <Alert tone="warning">{COPY.noThings}</Alert> : null}
@@ -200,6 +214,18 @@ export function PairTvSheet({
           void pair();
         }}
       >
+        {route ? (
+          <div data-testid="pair-tv-route">
+            <p className="font-semibold text-[var(--ff-muted)]">{COPY.route}</p>
+            <p className="mt-1">
+              <span className="font-mono">{route.url}</span> ·{" "}
+              {transportLabel(route.transport)}
+            </p>
+            <p className="mt-1 text-[var(--ff-muted)]">
+              {COPY.routeNote(home)}
+            </p>
+          </div>
+        ) : null}
         <label className="font-semibold text-[var(--ff-muted)]">
           {COPY.code}
           <input
