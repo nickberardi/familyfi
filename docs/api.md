@@ -82,7 +82,7 @@ before it sends the header. The browser does both by itself.
 | PUT/DELETE | `/api/v1/connection/endpoints/{id}` | Update or remove a route the household runs. A write-only `serviceToken` puts an `own` `cloudflare` route behind Cloudflare Access (a different token replaces it); `edgeAuth: none` turns Access off; any other route is 409 `access_unsupported`. An address on the hostname [Remote access for AI assistants](#mcp-address) uses is 400 `invalid_endpoint`. A duplicate address is 409 `endpoint_exists`; deleting a route while an unclaimed pairing uses it is 409 `endpoint_in_use`; a `quick` or `domain` route is 409 `managed_route`. Deleting the published route turns remote access off. Any update clears the route's reachability evidence |
 | POST | `/api/v1/connection/endpoints/{id}/check` | Checks from home whether a route the household runs answers as this FamilyFi: it requests the route's `/api/v1/connection/identity` with the route's own trust and Access token and compares `instanceId`. Stores and returns `reachability`; a `quick` or `domain` route is 409 `managed_route` |
 | GET/PUT | `/api/v1/connection/tunnel` | Remote access: publish one route — `off`, `quick`, or `named` with a `hostname` (FamilyFi's Cloudflare tunnel on your domain) or an `endpointId` (a route you run). Every other route is turned off. A published route you run always reports `status: running`; `reachability` says whether it works: `reachedAt`, the last request the remote-access port answered through it (written at most once a minute), and FamilyFi's own last check (`checkedAt`, `result`, `message`), run once on publish and on request. Publishing again clears it. Clients never show such a route as on without that evidence |
-| POST | `/api/v1/paired/invites` | Invite a device to join. An administrator invites a phone, tablet or Mac (`clientType: app`; its route, the administrator it signs in as; five minutes) a child's phone (`clientType: me`; its route and `personId`; five minutes), a TV (`clientType: me-tv`; the Things group and the code the TV shows; over In-home access), or an agent (`clientType: agent`, `scope`; fifteen minutes, home network only) and gets a single-use `code`. With `?claim=true`, a signed-in paired app invites and claims its Watch, or its own sign-in for Siri and shortcuts (`clientType: app-controls`), in one call, and FamilyFi Me on a child's phone its own Watch (`clientType: me-watch`) |
+| POST | `/api/v1/paired/invites` | Invite a device to join. An administrator invites a phone, tablet or Mac (`clientType: app`; its route, the administrator it signs in as; five minutes) a child's phone (`clientType: me`; its route and `personId`; five minutes), a TV (`clientType: me-tv`; the Things group, the code the TV shows and its route, or In-home access when it names none), or an agent (`clientType: agent`, `scope`; fifteen minutes, home network only) and gets a single-use `code`. With `?claim=true`, a signed-in paired app invites and claims its Watch, or its own sign-in for Siri and shortcuts (`clientType: app-controls`), in one call, and FamilyFi Me on a child's phone its own Watch (`clientType: me-watch`) |
 | GET/PUT | `/api/v1/connection/assistant` | Administrator reads or sets Remote access for AI assistants (Pair Agent): `mode` `off`, `devices` (the devices' published route, the default), `myDomain` (`url`) or `cloudflare` (`url`, `teamDomain`, `aud`), and `reachedAt`, the last MCP call an assistant made from outside. See [MCP address](#mcp-address). 403 `demo_locked` in the demo |
 | GET/PUT | `/api/v1/connection/home` | Administrator reads or sets the home network address: where FamilyFi is inside the home (an http or https origin, 400 `invalid_home_url` otherwise; `null` clears it), apart from the route remote access publishes. Both answer `current`, the address this request reached and whether it is `private`, which stands in while none is saved. Agents pair there |
 | POST | `/api/v1/connection/pins` | Administrator computes a route's SPKI pin from its live address (TLS handshake only) or a pasted PEM; stores nothing |
@@ -493,9 +493,10 @@ TV (`me-tv`, `me:askOnly`) pairs through a short code and FamilyFi's lookup serv
 1. The TV makes an X25519 key pair, leaves its public key with the lookup service (`POST /v1/tv`),
    and shows the 6-letter code it gets back, with a QR code of `https://getfamilyfi.com/tv#<code>` (the code after `#` never reaches the site).
 2. An administrator enters that code: `POST /paired/invites` with
-   `{ clientType: "me-tv", displayName, groupId, tvCode }`, for a Things group. FamilyFi reads the
-   TV's key by its code, makes the invite over In-home access (409 `home_route_required` while there
-   is none), seals the pairing code to the key (X25519, HKDF-SHA256, XChaCha20-Poly1305) and leaves it
+   `{ clientType: "me-tv", displayName, groupId, tvCode, endpointId }`, for a Things group. FamilyFi reads the
+   TV's key by its code, makes the invite over the route `endpointId` names, as a phone's (the web app
+   and the FamilyFi app send the route a phone would pair over), or over In-home access when it names
+   none (409 `home_route_required` while there is none), seals the pairing code to the key (X25519, HKDF-SHA256, XChaCha20-Poly1305) and leaves it
    there. The answer's `code` is the TV's own short code; the pairing code never leaves FamilyFi
    except sealed to the TV. A code no TV shows is 404 `tv_code_not_found`, one already used 409
    `tv_code_used`, and a lookup service FamilyFi can't reach 502 `tv_unreachable`.
@@ -505,10 +506,11 @@ TV (`me-tv`, `me:askOnly`) pairs through a short code and FamilyFi's lookup serv
 The TV signs in for its Things group, never as an account. It reads that group alone and the rules
 that cover it, and asks to unblock it (`POST /groups/{id}/asks`) under its own name: the group's
 `ask.from` is the TV, by its name, with the group's id, and parents' phones hear "Living room TV
-asked to unblock Den TV". It connects from the home network only: its manifest names the
-home-network routes alone and no Cloudflare Access token, and remote access refuses it at its claim,
-refresh and every call (403 `tv_remote`). It registers for no alerts, and deleting its group revokes
-it. Pairing a TV is off in the demo.
+asked to unblock Den TV". It connects as a child's phone does: its manifest names every route, with
+the Cloudflare Access token of a route behind Access, and it claims, renews and calls through remote
+access too. It is tied to its device on the network only from calls on the home network. It
+registers for no alerts, and deleting its group revokes it. The demo pairs a TV through its own
+address.
 
 #### FamilyFi Me's Watch
 

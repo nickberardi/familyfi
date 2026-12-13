@@ -32,7 +32,7 @@ describe("client types and scopes", () => {
     expect(["agent:full", "agent:rulesOnly", "agent:readOnly", "app:full", "app:rulesOnly", "me:askOnly", null].filter(agentMayUseRemoteAccess)).toEqual(["agent:rulesOnly", "agent:readOnly"]);
   });
 
-  it("keeps Home Assistant, a TV and full agents on the home network, and says which one was refused", () => {
+  it("keeps Home Assistant and full agents on the home network, lets a TV through remote access, and says which one was refused", () => {
     const home = [
       { clientType: "home-assistant", scope: "home-assistant:full" },
       { clientType: "agent", scope: "agent:full" },
@@ -42,9 +42,8 @@ describe("client types and scopes", () => {
       { clientType: "me", scope: "me:askOnly" },
       { clientType: "me-tv", scope: "me:askOnly" },
     ].filter(homeNetworkOnly);
-    expect(home.map((device) => device.clientType)).toEqual(["home-assistant", "agent", "me-tv"]);
+    expect(home.map((device) => device.clientType)).toEqual(["home-assistant", "agent"]);
     expect(homeNetworkRefusal("home-assistant").code).toBe("home_assistant_remote");
-    expect(homeNetworkRefusal("me-tv")).toEqual({ code: "tv_remote", message: "A TV connects from the home network only." });
     expect(homeNetworkRefusal("agent").code).toBe("agent_remote");
     expect(["app", "app-watch", "app-controls", "me", "me-watch", "agent", "home-assistant"].filter(actsLikeAgent)).toEqual(["agent", "home-assistant"]);
   });
@@ -67,19 +66,18 @@ describe("client types and scopes", () => {
     expect(apiCompatibility({ apiVersion: "1.7.0", minAppApiVersion: "1.7.0" }, client).status).toBe("update_app");
   });
 
-  it("lets only a TV through the home port, and refuses Home Assistant and a full agent there as through remote access", () => {
-    const cases: [{ clientType: string; scope: string }, [boolean, boolean, boolean]][] = [
-      [{ clientType: "home-assistant", scope: "home-assistant:full" }, [false, true, true]],
-      [{ clientType: "agent", scope: "agent:full" }, [false, true, true]],
-      [{ clientType: "me-tv", scope: "me:askOnly" }, [false, true, false]],
-      [{ clientType: "app", scope: "app:full" }, [false, false, false]],
-      [{ clientType: "agent", scope: "agent:rulesOnly" }, [false, false, false]],
-      [{ clientType: "me", scope: "me:askOnly" }, [false, false, false]],
+  it("refuses Home Assistant and a full agent through any tunnel, the home port among them, and lets a TV through as a phone", () => {
+    const cases: [{ clientType: string; scope: string }, [boolean, boolean]][] = [
+      [{ clientType: "home-assistant", scope: "home-assistant:full" }, [false, true]],
+      [{ clientType: "agent", scope: "agent:full" }, [false, true]],
+      [{ clientType: "me-tv", scope: "me:askOnly" }, [false, false]],
+      [{ clientType: "app", scope: "app:full" }, [false, false]],
+      [{ clientType: "agent", scope: "agent:rulesOnly" }, [false, false]],
+      [{ clientType: "me", scope: "me:askOnly" }, [false, false]],
     ];
-    for (const [device, [direct, tunnel, home]] of cases) {
+    for (const [device, [direct, tunnel]] of cases) {
       expect(homeNetworkRefused(device, { tunnelled: false }), `${device.scope} direct`).toBe(direct);
       expect(homeNetworkRefused(device, { tunnelled: true }), `${device.scope} tunnel`).toBe(tunnel);
-      expect(homeNetworkRefused(device, { tunnelled: true, home: true }), `${device.scope} home port`).toBe(home);
     }
   });
 });

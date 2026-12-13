@@ -12,7 +12,7 @@ const Invite = z.discriminatedUnion("clientType", [
   z.object({ clientType: z.literal("app"), displayName: Name, endpointId: z.string().min(1), accountId: z.string().min(1).optional(), replacesDeviceId: z.string().min(1).optional() }).strict(),
   z.object({ clientType: z.literal("me"), displayName: Name, endpointId: z.string().min(1), personId: z.string().min(1) }).strict(),
   // A TV pairs over the home route by the short code it shows; the answer carries no code (src/lib/tv-pairing.ts).
-  z.object({ clientType: z.literal("me-tv"), displayName: Name, groupId: z.string().min(1), tvCode: z.string().trim().min(1).max(64) }).strict(),
+  z.object({ clientType: z.literal("me-tv"), displayName: Name, groupId: z.string().min(1), tvCode: z.string().trim().min(1).max(64), endpointId: z.string().min(1).optional() }).strict(),
   z.object({ clientType: z.literal("agent"), displayName: Name, scope: z.enum(AGENT_SCOPE_VALUES) }).strict(),
   // Home Assistant holds one scope, so an invite may name it or leave it out.
   z.object({ clientType: z.literal("home-assistant"), displayName: Name.optional(), scope: z.literal("home-assistant:full").optional() }).strict(),

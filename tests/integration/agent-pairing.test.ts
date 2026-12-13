@@ -269,7 +269,7 @@ describe("paired agents", () => {
     const remoteInvite = await homeAssistant(tunnelled);
     expect(remoteInvite.status).toBe(403);
     expect(await errorCode(remoteInvite)).toBe("home_assistant_remote");
-    // The home port lets a TV through (`homeNetworkRefused`), never Home Assistant.
+    // The home port is a tunnel too (`homeNetworkRefused`): Home Assistant is refused there.
     const homePort = { [TUNNEL_HEADER]: "tunnel", "x-familyfi-home": "1" };
     const atHome = await listGroups(request("/api/v1/groups", { auth: bearer(claimed.token), headers: homePort }));
     expect(atHome.status).toBe(403);

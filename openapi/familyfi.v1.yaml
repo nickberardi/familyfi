@@ -206,8 +206,7 @@ paths:
         retry already on its way) means a copy exists, so the whole sign-in is revoked
         (403 `refresh_reused`); once the new refresh token has been used, it is simply invalid. An unknown, expired or revoked token, or a revoked device, is
         403 `invalid_refresh`: sign in again. A refresh through remote access by an agent with
-        `agent:full` is 403 `agent_remote`, by Home Assistant 403 `home_assistant_remote`, and by a
-        TV (`me-tv`) 403 `tv_remote`.
+        `agent:full` is 403 `agent_remote`, and by Home Assistant 403 `home_assistant_remote`.
       security: []
       requestBody:
         required: true
@@ -3433,16 +3432,17 @@ paths:
 
         A TV (`me-tv`, FamilyFi Me on a TV) is invited with the 6-letter code it shows (`tvCode`)
         for a Things group (`groupId`; 400 `things_group_required` for a person's group). Its code
-        carries the household's In-home access route alone (409 `home_route_required` while there is
-        none), never a Cloudflare Access token. FamilyFi reads the TV's public key by its code from
+        carries the route `endpointId` names, as a phone's does, with its pin and Cloudflare Access
+        token; a TV invite that names none (one made before 2.3.7) pairs over In-home access (409
+        `home_route_required` while there is none). FamilyFi reads the TV's public key by its code from
         FamilyFi's lookup service and leaves the pairing code there sealed to it: only the TV can
         open it, and it claims it as any device does. The answer's `code` is the TV's own short
         code, normalized, never the pairing code; read the invite's status to see the TV join. A code no TV shows is 404 `tv_code_not_found`, one already used 409
         `tv_code_used`, one that is not 6 letters and numbers 400 `invalid_tv_code`, and a lookup
         service FamilyFi can't reach 502 `tv_unreachable`; the invite is cancelled then. The TV
         signs in for its group, never as an account, reads that group alone, asks for it under
-        its own name, connects from the home network only (403 `tv_remote` through remote
-        access), and deleting the group revokes it. Off in the demo (403 `demo_locked`).
+        its own name, connects as a child's phone does, through remote access too, and deleting
+        the group revokes it. The demo pairs a TV through its own address.
 
         An invite a paired phone makes names that phone as the device's `parentDeviceId`, except a
         child's phone's or a TV's, which belongs to its group.
@@ -3531,8 +3531,8 @@ paths:
         Signs the device in, as the account its invite names: every client gets the same answer,
         its device, a one-hour bearer and a rotating refresh token, and never a password or device
         credential. A phone also gets `connection` (the route it paired through and its signed
-        manifest). Claiming an `agent:full` invite through remote access is 403 `agent_remote`, a
-        Home Assistant invite 403 `home_assistant_remote`, and a TV's (`me-tv`) 403 `tv_remote`. An
+        manifest). Claiming an `agent:full` invite through remote access is 403 `agent_remote`,
+        and a Home Assistant invite 403 `home_assistant_remote`. An
         unknown, used, expired or cancelled code is 403 `invalid_pairing`.
       security: []
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
@@ -4657,12 +4657,13 @@ components:
         Home Assistant (`home-assistant`) holds `home-assistant:full` alone, so its `scope` may be
         left out, and so may its `displayName` ("Home Assistant"); every other client type needs one.
         A TV (`me-tv`, FamilyFi Me on a TV) needs the Things group it asks for (`groupId`) and the
-        code it shows (`tvCode`), and pairs over In-home access.
+        code it shows (`tvCode`), and pairs over the route `endpointId` names, or In-home access
+        when it names none.
       required: [clientType]
       properties:
         clientType: { type: string, enum: [app, me, me-tv, agent, home-assistant], description: The client type to invite. }
         displayName: { type: string, minLength: 1, maxLength: 80 }
-        endpointId: { type: string }
+        endpointId: { type: string, description: "The route a phone (`app`, `me`) pairs over, and the one a TV (`me-tv`) does; a TV invite without one pairs over In-home access." }
         accountId: { type: string }
         replacesDeviceId: { type: string, description: "Re-pair: when this invite is claimed, the phone with this id is revoked and its record removed, so it is not listed twice. 404 if it no longer exists." }
         scope: { type: string, enum: ["agent:full", "agent:rulesOnly", "agent:readOnly", "home-assistant:full"], description: "An agent's scope, or Home Assistant's one." }

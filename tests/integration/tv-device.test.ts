@@ -1,8 +1,8 @@
 /**
  * FamilyFi Me on a TV (`me-tv`, `me:askOnly`): it pairs by the short code it shows, through the lookup
- * service's mailbox, over the home route only. It signs in for one Things group, reads that group
- * alone, asks for it under its own name, never connects through remote access, and is never handed a
- * Cloudflare Access token.
+ * service's mailbox, over the route a phone pairs over (In-home access when the invite names none).
+ * It signs in for one Things group, reads that group alone, asks for it under its own name, and
+ * connects as a child's phone does: through remote access too, with the route's Cloudflare Access token.
  */
 import { randomBytes } from "node:crypto";
 import { ConnectionTrustMode, ConnectionTransport, GroupKind } from "@prisma/client";
@@ -26,6 +26,7 @@ import type { Device, Group } from "@/lib/types";
 import { registerPush } from "@/server/alerts/registrations";
 import { ensureConnectionIdentity } from "@/server/connection";
 import { prisma } from "@/server/db";
+import { ensureDemoRoute } from "@/server/demo";
 import { deleteGroup } from "@/server/groups";
 import { currentHouseholdId } from "@/server/household-context";
 import { setTvMailboxFetchForTests } from "@/server/tv-pairing";
@@ -120,7 +121,7 @@ describe("FamilyFi Me on a TV", () => {
     return (await claimed.json()) as Claim;
   }
 
-  it("pairs by the code the TV shows, over In-home access alone, for a Things group", async () => {
+  it("pairs by the code the TV shows, over In-home access when the invite names no route, for a Things group", async () => {
     const home = await inHomeAccess();
     const tv = mailbox.tv();
     const created = await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code });
@@ -138,33 +139,54 @@ describe("FamilyFi Me on a TV", () => {
     expect(made.id).toBeTruthy();
   });
 
-  it("is handed the home-network routes alone, never a Cloudflare Access token", async () => {
+  it("pairs over the route it is given, behind Cloudflare Access too, and is handed every route and its token", async () => {
     const home = await inHomeAccess();
-    const route = await createEndpoint(
+    const created = await createEndpoint(
       request("/api/v1/connection/endpoints", { method: "POST", auth: admin, headers: json, body: JSON.stringify({ url: "https://familyfi.example.com", transport: "cloudflare", trustMode: "system", serviceToken: ACCESS_TOKEN }) }),
     );
-    expect(route.status).toBe(201);
-    // A child's phone is handed it; the TV is not.
-    const child = await pairChildPhone(admin, (await prisma().group.create({ data: { kind: GroupKind.family, name: "Emma" } })).id);
-    const signed = (manifest: { signedPayload: string }) => JSON.parse(Buffer.from(manifest.signedPayload, "base64url").toString("utf8")) as { edgeCredentials?: unknown[] };
-    expect(signed(child.connection!.manifest).edgeCredentials).toHaveLength(1);
-    const claim = await pairTv();
+    expect(created.status).toBe(201);
+    const remote = ((await created.json()) as { endpoint: { id: string; url: string } }).endpoint;
+    const tv = mailbox.tv();
+    expect((await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code, endpointId: remote.id })).status).toBe(201);
+    const decoded = decodePairingCode(openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!));
+    // As a child's phone's code: the remote route, with its Access token.
+    expect(decoded.payload).toMatchObject({ clientType: "me-tv", url: remote.url, access: ACCESS_TOKEN });
+    const claim = (await (await claimInvite(decoded, "Apple TV", { "x-familyfi-via": "tunnel" })).json()) as Claim;
     const household = await ensureConnectionIdentity();
     const manifest = verifyManifest(claim.connection!.manifest, JSON.parse(household.instancePublicKey!).x, household.instanceId!);
-    // The home route, and the child's on familyfi.local, a home-network name; never the route behind Access.
-    expect(manifest.endpoints.map((route) => route.url).sort()).toEqual([home.url, "https://familyfi.local"]);
-    expect(manifest.edgeCredentials).toEqual([]);
-    expect(manifest.lookup ?? null).toBeNull();
+    expect(manifest.endpoints.map((route) => route.url)).toEqual(expect.arrayContaining([home.url, remote.url]));
+    expect(manifest.edgeCredentials).toHaveLength(1);
     const read = await connection(request("/api/v1/connection", { auth: bearer(claim.token) }));
     expect(read.status).toBe(200);
     const again = (await read.json()) as { endpointManifest: { signedPayload: string } };
-    expect(JSON.parse(Buffer.from(again.endpointManifest.signedPayload, "base64url").toString("utf8")).edgeCredentials).toEqual([]);
+    expect(JSON.parse(Buffer.from(again.endpointManifest.signedPayload, "base64url").toString("utf8")).edgeCredentials).toHaveLength(1);
   });
 
-  it("refuses a person's group, a code no TV shows, no In-home access, and a lookup service it can't reach", async () => {
+  it("pairs in the demo, through the demo's own address", async () => {
+    const saved = { mode: process.env.FAMILYFI_MODE, url: process.env.FAMILYFI_DEMO_URL };
+    process.env.FAMILYFI_MODE = "demo";
+    process.env.FAMILYFI_DEMO_URL = "https://demo.familyfi.test";
+    try {
+      await ensureDemoRoute();
+      const route = await prisma().connectionEndpoint.findUniqueOrThrow({ where: { url: "https://demo.familyfi.test" } });
+      const tv = mailbox.tv();
+      expect((await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code, endpointId: route.id })).status).toBe(201);
+      const decoded = decodePairingCode(openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!));
+      expect(decoded.payload.url).toBe(route.url);
+      expect((await claimInvite(decoded, "Fire TV", { "x-familyfi-via": "tunnel" })).status).toBe(200);
+    } finally {
+      for (const [key, value] of [["FAMILYFI_MODE", saved.mode], ["FAMILYFI_DEMO_URL", saved.url]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
+  it("refuses a person's group, a code no TV shows, no route, and a lookup service it can't reach", async () => {
     const emma = await prisma().group.create({ data: { kind: GroupKind.family, name: "Emma" } });
     mailbox.tv();
     expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "K7M2XP" }))).toBe("home_route_required");
+    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "K7M2XP", endpointId: "missing" }))).toBe("not_found");
     await inHomeAccess();
     expect(await errorCode(await inviteTv(admin, { groupId: emma.id, tvCode: "K7M2XP" }))).toBe("things_group_required");
     expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "K0M2XP" }))).toBe("invalid_tv_code");
@@ -263,23 +285,20 @@ describe("FamilyFi Me on a TV", () => {
     expect(reread[0]?.ask?.id).toBe(tvAsk.id);
   });
 
-  it("never connects through remote access, from its claim on", async () => {
+  it("claims, reads and renews through remote access, as a child's phone does", async () => {
     await inHomeAccess();
     const tv = mailbox.tv();
     await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code });
     const decoded = decodePairingCode(openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!));
     const tunnelled = await claimInvite(decoded, "Apple TV", { "x-familyfi-via": "tunnel" });
-    expect(tunnelled.status).toBe(403);
-    expect(await errorCode(tunnelled)).toBe("tv_remote");
-    const claim = (await (await claimInvite(decoded, "Apple TV")).json()) as Claim;
+    expect(tunnelled.status).toBe(200);
+    const claim = (await tunnelled.json()) as Claim;
     const read = await groups(new Request("http://localhost/api/v1/groups", { headers: { authorization: `Bearer ${claim.token}`, "x-familyfi-via": "tunnel" } }));
-    expect(read.status).toBe(403);
-    expect(await errorCode(read)).toBe("tv_remote");
+    expect(read.status).toBe(200);
     const renewed = await refresh(
       new Request("http://localhost/api/v1/auth/refresh", { method: "POST", headers: { ...json, "x-familyfi-via": "tunnel" }, body: JSON.stringify({ refreshToken: claim.refreshToken }) }),
     );
-    expect(renewed.status).toBe(403);
-    expect(await errorCode(renewed)).toBe("tv_remote");
+    expect(renewed.status).toBe(200);
   });
 
   it("pairs, reads and renews through the home port, which the gateway marks as a tunnel too", async () => {
