@@ -8,7 +8,7 @@ import { deviceKindLabel } from "./display";
 import type { Device } from "./types";
 
 /** The paired apps FamilyFi ties to a device on the network. Agents and the app's controls are not. */
-export const NETWORK_LINKED_CLIENTS = ["app", "app-watch", "me", "me-watch", "home-assistant"] as const;
+export const NETWORK_LINKED_CLIENTS = ["app", "app-watch", "me", "me-watch", "me-tv", "home-assistant"] as const;
 
 export function isNetworkLinked(clientType: string): boolean {
   return (NETWORK_LINKED_CLIENTS as readonly string[]).includes(clientType);
@@ -20,15 +20,17 @@ const APP_NAME: Record<string, string> = {
   "app-watch": "FamilyFi Watch",
   me: "FamilyFi Me",
   "me-watch": "FamilyFi Me Watch",
+  "me-tv": "FamilyFi Me",
   "home-assistant": "Home Assistant",
 };
 
 /** The icon beside it. */
-const APP_ICON: Record<string, "device-mobile" | "watch" | "house-line"> = {
+const APP_ICON: Record<string, "device-mobile" | "watch" | "television" | "house-line"> = {
   app: "device-mobile",
   "app-watch": "watch",
   me: "device-mobile",
   "me-watch": "watch",
+  "me-tv": "television",
   "home-assistant": "house-line",
 };
 
@@ -64,6 +66,22 @@ export const PAIRED_APP_COPY = {
   move: "Move it",
   saving: "Saving…",
 } as const;
+
+/** The same for FamilyFi Me on a TV, which is paired for a Things group, not a person. */
+export const PAIRED_TV_COPY = {
+  ...PAIRED_APP_COPY,
+  ownerLabel: (group: string) => `In ${group}, because FamilyFi Me on it is paired for ${group}`,
+  ask: (group: string) => `Move this TV out of ${group}?`,
+  title: (name: string, group: string) => `${name} stays in ${group}`,
+  body: (_app: string, group: string) => `FamilyFi Me on this TV is paired for ${group}, so FamilyFi keeps it there, where ${group}’s rules and its asks for more time reach it.`,
+  notTheirs: (_group: string) => `If FamilyFi Me isn’t on this one, choose Not this TV. FamilyFi stops matching it and finds the right one the next time FamilyFi Me opens.`,
+  notTheirsAction: "Not this TV",
+} as const;
+
+/** The copy for a device's paired app: a TV's, or a person's. */
+export function pairedAppCopy(clientType: string) {
+  return clientType === "me-tv" ? PAIRED_TV_COPY : PAIRED_APP_COPY;
+}
 
 /** Phones and tablets lead the devices offered as a child's phone, then the rest, by name. */
 const PHONE_KINDS = new Set(["Phone", "Tablet"]);

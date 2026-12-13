@@ -11,7 +11,7 @@ import { deviceName } from "@/lib/device-assign";
 import { deviceGroupOptions } from "@/lib/device-list";
 import { notPairedAppDevice } from "@/lib/device-writes";
 import { assignDevice } from "@/lib/group-writes";
-import { PAIRED_APP_COPY as COPY, pairedAppMark } from "@/lib/paired-app";
+import { pairedAppCopy, pairedAppMark } from "@/lib/paired-app";
 import type { Device } from "@/lib/types";
 
 /**
@@ -29,6 +29,7 @@ export function PairedAppDialog({ device, onClose }: { device: Device; onClose: 
   const [failure, setFailure] = useState("");
   if (!app?.person) return null;
   const person = app.person;
+  const COPY = pairedAppCopy(app.clientType);
 
   async function run(action: "move" | "notTheirs", write: () => Promise<unknown>) {
     setSaving(action);

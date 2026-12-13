@@ -35,7 +35,7 @@ export function homeNetworkAddress(request: Request): string | null {
 
 /** The family group a paired app belongs to: FamilyFi Me's, or its administrator's when their account is a family member. */
 async function ownerGroupId(device: Pick<Linkable, "clientType" | "groupId" | "accountId">): Promise<string | null> {
-  if (device.clientType === "me" || device.clientType === "me-watch") return device.groupId;
+  if (device.clientType === "me" || device.clientType === "me-watch" || device.clientType === "me-tv") return device.groupId;
   if ((device.clientType === "app" || device.clientType === "app-watch") && device.accountId) {
     const account = await prisma().account.findUnique({ where: { id: device.accountId }, select: { group: { select: { id: true, kind: true } } } });
     return account?.group?.kind === "family" ? account.group.id : null;
@@ -193,7 +193,7 @@ export async function pairedAppsByMac(macs?: string[], db: Db = prisma() as unkn
   });
   const byMac = new Map<string, PairedAppLink>();
   const personOf = (device: (typeof devices)[number]) =>
-    device.clientType === "me" || device.clientType === "me-watch"
+    device.clientType === "me" || device.clientType === "me-watch" || device.clientType === "me-tv"
       ? device.group
       : (device.clientType === "app" || device.clientType === "app-watch") && device.account?.group?.kind === "family"
         ? device.account.group

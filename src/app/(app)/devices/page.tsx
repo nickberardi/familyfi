@@ -21,7 +21,7 @@ import { FamilyfiComputerDialog } from "@/components/FamilyfiComputerDialog";
 import { PairedAppDialog } from "@/components/PairedAppDialog";
 import { Modal } from "@/components/ui/Modal";
 import { ME_DEVICE_TITLE_ID, MeDeviceSheet } from "@/ui/MeDeviceSheet";
-import { PAIRED_APP_COPY, pairedAppLocked } from "@/lib/paired-app";
+import { pairedAppCopy, pairedAppLocked } from "@/lib/paired-app";
 import { PairedAppMark } from "@/ui/PairedAppMark";
 import { Icon } from "@/components/ui/Icon";
 import { FamilyfiComputerMark, FamilyfiComputerNotice } from "@/ui/FamilyfiComputer";
@@ -236,9 +236,10 @@ function DevicesBody() {
                         inline={<span className="lg:hidden">{deviceAddressSuffix(device)}</span>}
                         below={
                           device.runsFamilyFi ? (
-                            <div className="mt-0.5 flex items-center gap-2">
+                            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
                               <span className="hidden text-[14px] text-[var(--ff-muted)] lg:inline">{deviceKindLabel(knownDeviceName(device))}</span>
                               <FamilyfiComputerMark />
+                              {device.pairedApp ? <PairedAppMark app={device.pairedApp} /> : null}
                             </div>
                           ) : device.pairedApp ? (
                             <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
@@ -285,8 +286,8 @@ function DevicesBody() {
                         type="button"
                         disabled={busy}
                         onClick={() => setMoving(device.mac)}
-                        aria-label={PAIRED_APP_COPY.ask(device.pairedApp.person)}
-                        title={PAIRED_APP_COPY.ask(device.pairedApp.person)}
+                        aria-label={pairedAppCopy(device.pairedApp.clientType).ask(device.pairedApp.person)}
+                        title={pairedAppCopy(device.pairedApp.clientType).ask(device.pairedApp.person)}
                         className="-m-1.5 flex h-8 w-8 items-center justify-center rounded-md disabled:opacity-40"
                         style={{ color: "var(--ff-accent)" }}
                         data-testid={`paired-app-ask-${device.mac}`}
