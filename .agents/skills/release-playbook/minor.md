@@ -27,7 +27,7 @@ Copy this checklist and keep it current:
 
 ## 3. Operator review
 
-Write short notes for parents: what's fixed, plus the real-gateway line. Write each app's What's New (Play up to 500 characters). Update the website and wiki only where a fix changes what they describe. Send the operator the copy, the test results and the list of tags, the promotion and store submissions still to come. Ship once the copy is approved.
+Write the notes and each changed app's What's New in the [notes format](notes.md) for a patch. Update the website and wiki only where a fix changes what they describe. Send the operator the copy, the test results and the list of tags, the promotion and store submissions still to come. Ship once the copy is approved.
 
 ## 4. Ship
 

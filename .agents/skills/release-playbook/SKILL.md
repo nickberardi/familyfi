@@ -23,7 +23,7 @@ When a request fits more than one row, or doesn't name the fixes for a minor rel
 
 - **One session.** Only the session started for this release tags, publishes, promotes or submits. Before each one, check that it doesn't exist yet on GitHub or in the store.
 - **Prepare, review, ship.** Change nothing outside the repositories except pull requests until the operator has reviewed the copy (notes, What's New, website, wiki, README, store text) and, for a major release, the video. The release request already approves the tags, promotions, store submissions and the demo deploy. Never ask for a "go" or a typed phrase on top of that.
-- **Write notes fresh.** Never copy an old release body: its image line makes the Release workflow skip the build. The workflow adds the image line itself.
+- **Notes follow one format.** Write the server notes and each store's What's New as [notes.md](notes.md) describes. Write them fresh: an old release body's image line makes the Release workflow skip the build.
 - **Merging.** The [merging rules](../../../docs/agent-rules.md#merging) apply on `release/X.Y` as on `main`. Hunt fixes, their re-pins, release machinery and website changes wait for the operator. Copy pull requests wait until the operator approves the copy. Everything else takes auto-merge as usual. When auto-merge won't arm, tell the operator the pull request is ready.
 - **The wiki** has only a `master` branch and no pull requests, and the agent guard refuses a push to `master`. Push approved pages to a branch of the wiki repository and tell the operator they are ready.
 - **Store media** (screenshots, videos, artwork) stays out of the app repositories unless the app compiles it in.

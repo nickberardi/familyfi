@@ -34,8 +34,8 @@ Copy this checklist and keep it current:
 
 ## 3. Prepare the copy and video
 
-- **Server notes:** everything since the last production release, for parents, per the [voice guide](../../../docs/voice.md). Lead with what's new. Add an "Updating from" section for anything a household must do, the real-gateway line and any removals.
-- **What's New** for each app and store (App Store up to 4,000 characters, Play up to 500), plus listing text and screenshots wherever what they show changed. Screenshots come from the seed household.
+- **Server notes** covering everything since the last production release, and **What's New** for each app and store, in the [notes format](notes.md) for a line's first release.
+- **Store listings:** update the listing text and screenshots wherever what they show changed. Screenshots come from the seed household.
 - **Home Assistant:** the app's changelog entry and, if the integration changed, its notes. Show them in the review only. The app's version moves after promotion, and raising the integration's version publishes it.
 - **Website, wiki and README:** the held changes, plus pages for what's new on this line, including the upgrade steps.
 - **Release video:** 30 to 60 seconds on the best new features of both apps, made as familyfi-mobile's release skill describes. Recut the App Store previews only if a new feature changes what they show.
