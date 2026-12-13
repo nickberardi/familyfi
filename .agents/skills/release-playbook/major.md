@@ -32,24 +32,28 @@ The pre-release line on `main` becomes the next production line. The examples us
 
 ## 4. Operator review
 
-Send one message with links: the release notes, each What's New, the site and wiki changes, the video, the test results with anything not checked, and the list of steps in section 5 with every tag and store named. Ask for the typed yes there if the publishing session needs one. Fix what the operator asks and show it again; ship once they say yes.
+Send one message with links: the release notes, each What's New, the site and wiki changes, the video, the test results with anything not checked, and the list of steps in section 5 with every tag and store named. Fix what the operator asks and show it again; ship once they approve the copy and the video.
 
 ## 5. Ship (in this order)
 
 1. **Cut the branch:** create `release/2.4` in familyfi from the release commit through the API (`gh api -X POST repos/nickberardi/familyfi/git/refs …`).
 2. **Version pull requests:** into `release/2.4`, set `package.json`, OpenAPI `info.version`, `API_VERSION` and `MCP_VERSION` to 2.4.0; into `main`, set them to 2.5.0. Auto-merge both, or tell the operator they are ready when it won't arm.
+The server is promoted only once the stores have approved the apps. A promoted server raises `x-min-app` for every household on `:latest` at once, so promoting it while the new apps wait in review would lock families out of the FamilyFi app they have ([familyfi-mobile's submission guide](https://github.com/nickberardi/familyfi-mobile/blob/main/store/submission.md)).
+
 3. **Tag the server:** v2.4.0 on `release/2.4`'s merged commit, created as a **Pre-release** with the approved notes. Wait for the Release workflow (its checks report as `ci / …`) to build both architectures and add the image line. If a job fails, fix it and re-run the failed jobs.
-4. **Promote:** change v2.4.0 from Pre-release to Latest. Check `promote.yml` moved `:latest` and `:2.4` to the digest the notes name.
-5. **Home Assistant app:** promote's `home-assistant` job opens the app's version pull request. When it fails (`RELEASE_PR_TOKEN` missing), run the App workflow by hand with the tag and digest and open the version change (`config.yaml` version and changelog) by hand, as that repository's rules allow, with auto-merge.
-6. **Demo:** run getfamilyfi.com's Demo image workflow with `v2.4.0`, then check `https://demo.getfamilyfi.com/api/v1/health` reports 2.4.0 and both apps pair with it. App Review uses the demo, so this comes before submitting.
-7. **App builds:** tag FamilyFi v2.4.0 and FamilyFi Me v1.4.0 on their `main`, each with `vendor/familyfi` on the familyfi commit `release/2.4` was cut from (on familyfi `main`). Their Release workflows upload to TestFlight and Play closed testing and attach the Android TV builds. Install both from TestFlight and pair them with the demo.
-8. **Submit to the stores**, using the approved text:
-   - **Apple:** FamilyFi (iPhone, iPad, Watch) and FamilyFi Me (iPhone, iPad, Watch, Apple TV), through the App Store Connect API from the Mac: new version, build, What's New, screenshots that changed, App Review notes for the demo, released after approval unless the operator says otherwise.
+4. **Demo:** run getfamilyfi.com's Demo image workflow with `v2.4.0` (it accepts a pre-release), then check `https://demo.getfamilyfi.com/api/v1/health` reports 2.4.0 and both apps pair with it. App Review uses the demo. The workflow's weekly Monday run builds the newest promoted release, which would move the demo back, so run it again with `v2.4.0` after each Monday until step 7.
+5. **App builds:** tag FamilyFi v2.4.0 and FamilyFi Me v1.4.0 on their `main`, each with `vendor/familyfi` on the familyfi commit `release/2.4` was cut from (on familyfi `main`). Their Release workflows upload to TestFlight and Play closed testing and attach the Android TV builds. Install both from TestFlight and pair them with the demo.
+6. **Submit to the stores**, using the approved text, each set to be released by hand rather than on approval:
+   - **Apple:** FamilyFi (iPhone, iPad, Watch) and FamilyFi Me (iPhone, iPad, Watch, Apple TV), through the App Store Connect API: new version, build, What's New, screenshots that changed, App Review notes for the demo, **Manually release this version**.
    - **Google Play:** FamilyFi phone and Wear OS from closed testing to production. When the Play Console still keeps production locked (a new account's testers requirement), leave it on closed testing and say so in the report. FamilyFi Me on Google TV once its Play listing is complete.
    - **Amazon:** FamilyFi Me's Fire TV APK from the v1.4.0 release in a new Fire OS release, with the What's New text, submitted for review.
-9. **Website and wiki:** merge the approved site pull requests (the operator merges what deploys) and push the wiki pages.
-10. **Video:** upload the approved video to the FamilyFi YouTube channel, labelled as AI-narrated when the voice is synthetic, and the recut App Store previews with the new version.
-11. **Follow through:** watch App Review, Play and Amazon review until each is approved or answered; fix and resubmit a rejection. Watch the crash issues for the new builds for the first days.
+   Watch each review; fix and resubmit a rejection.
+7. **Promote, once Apple has approved both apps:** change v2.4.0 from Pre-release to Latest. Check `promote.yml` moved `:latest` and `:2.4` to the digest the notes name, and the demo's health still reports 2.4.0.
+8. **Release the apps** right after: in App Store Connect, and in Play and Amazon where they were approved.
+9. **Home Assistant app:** promote's `home-assistant` job opens the app's version pull request. When it fails (`RELEASE_PR_TOKEN` missing), run the App workflow by hand with the tag and digest and open the version change (`config.yaml` version and changelog) by hand, as that repository's rules allow, with auto-merge.
+10. **Website and wiki:** merge the approved site pull requests (the operator merges what deploys) and push the wiki pages.
+11. **Video:** upload the approved video to the FamilyFi YouTube channel, labelled as AI-narrated when the voice is synthetic, and the recut App Store previews with the new version.
+12. **Follow through:** watch the crash issues for the new builds for the first days.
 
 ## 6. Report
 
