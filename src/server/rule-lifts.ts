@@ -176,29 +176,35 @@ export async function readLiftBody(
     return { ok: true, body: parsed.data };
   }
   if (action === "pause" || action === "allow") {
-    let value: unknown = {};
-    try {
-      value = await request.json();
-    } catch {
-      value = {};
-    }
-    const parsed = UntilBody.safeParse(value);
+    const read = await readOptionalJson(request);
+    if (!read.ok) return read;
+    const parsed = UntilBody.safeParse(read.value);
     if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", `Invalid ${action} request.`) };
     return { ok: true, body: parsed.data };
   }
   if (action === "resume") {
     // No body, or an askId (and the break's `until`) when a group's resume answers a child's ask.
-    let value: unknown = {};
-    try {
-      value = await request.json();
-    } catch {
-      value = {};
-    }
-    const parsed = ResumeBody.safeParse(value ?? {});
+    const read = await readOptionalJson(request);
+    if (!read.ok) return read;
+    const parsed = ResumeBody.safeParse(read.value ?? {});
     if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", "Invalid resume request.") };
     return { ok: true, body: parsed.data };
   }
   return { ok: true, body: {} };
+}
+
+/**
+ * A body that may be left out (docs/api.md): none, or only whitespace, reads as `{}`. One that is
+ * there but is not JSON, such as a truncated pause with its time, is refused before anything is written.
+ */
+async function readOptionalJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
+  const text = await request.text();
+  if (text.trim() === "") return { ok: true, value: {} };
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: false, response: jsonError(400, "invalid_json", "Request body must be JSON.") };
+  }
 }
 
 type SwitchSession = Parameters<typeof switchQuarantineRule>[0];

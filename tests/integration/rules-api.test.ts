@@ -582,6 +582,34 @@ describe("household rules", () => {
       expect(await errorCode(await ruleAction(extendRule, video.id, { minutes: 15 }))).toEqual([409, "indefinite"]);
     });
 
+    it("refuses a body that is there but is not JSON, and writes nothing, while an empty body still works", async () => {
+      const { emma, video } = await videoAndBedtime();
+      const truncated = '{"until":"2030-01-01T00:00:00Z"';
+      for (const action of [pauseRule, allowRule, resumeRule] as const) {
+        const read = await readLiftBody(sent(truncated), action);
+        expect(read.ok, action).toBe(false);
+        if (!read.ok) expect(await errorCode(await documented(`POST /api/v1/rules/{id}/${action}`, read.response)), action).toEqual([400, "invalid_json"]);
+      }
+      for (const action of [unblockGroup, endGroupUnblock] as const) {
+        const read = await readUnblockBody(sent(truncated), action);
+        expect(read.ok, action).toBe(false);
+        if (!read.ok) expect(await errorCode(read.response), action).toEqual([400, "invalid_json"]);
+      }
+      // A truncated timed pause is never an indefinite one.
+      expect(await errorCode(await groupRuleBody(pauseGroupRule, emma.id, video.id, truncated))).toEqual([400, "invalid_json"]);
+      expect((await ruleOf(await getRule(video.id))).groupPauses.find((item) => item.groupId === emma.id)?.pause.active ?? false).toBe(false);
+      // A truncated yes to an ask, with its break, never becomes a resume that ends the pause.
+      await groupAction(pause, emma.id);
+      expect(await errorCode(await groupRuleBody(resume, emma.id, "internet", '{"askId":"an-ask","until":"2030-01-01T00:00:00Z"'))).toEqual([400, "invalid_json"]);
+      expect((await readGroup(emma.id)).suspension.active).toBe(true);
+      // No body at all, or whitespace, is still no body: pause until resumed, and resume.
+      for (const body of [undefined, "", "  "]) {
+        expect(await readLiftBody(sent(body), pauseRule), JSON.stringify(body)).toEqual({ ok: true, body: {} });
+        expect(await readLiftBody(sent(body), resumeRule), JSON.stringify(body)).toEqual({ ok: true, body: {} });
+      }
+      expect(await readLiftBody(sent("null"), resumeRule)).toEqual({ ok: true, body: {} });
+    });
+
     it("allows a rule until its active window ends, and an always-on rule until resumed", async () => {
       const { emma, video, bedtime } = await videoAndBedtime();
       const allowed = await ruleOf(await ruleAction(allowRule, bedtime.id));
