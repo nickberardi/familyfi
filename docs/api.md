@@ -558,8 +558,8 @@ No route says yes: a parent answers with the verb that lifts what the ask is abo
 /groups/{id}/rules/{ruleId}/allow` lifts the rule for the group for the minutes asked, from now (from the window's start when the
 ask came in the five minutes before it), or until the parent's own `until`, and never past the end of that window
 (409 `not_in_window` once it is neither on nor starting within `askAheadMinutes`). Only an administrator answers by `askId`, as only one declines: in a browser, in their app, or through Home Assistant acting for them (403 `administrator_required` for a Watch, the app's controls or an agent). The ask is taken
-before the write, so a second parent answering it gets 409 `ask_closed`, and is put back if the
-write fails. `POST /groups/{id}/asks/{askId}/decline` is Not now. Any other write that lifts what a
+before the write, so a second parent answering it gets 409 `ask_closed`. Taking it, the write and
+its change are one transaction: if any of it fails, the ask waits again with nothing lifted. `POST /groups/{id}/asks/{askId}/decline` is Not now. Any other write that lifts what a
 waiting ask is about (the group's unblock or allowance, the rule paused or allowed for the group or
 for everyone) answers it yes as well, by that parent. An ask nobody answers closes at the earlier of
 the household's `askTimeoutMinutes` and the end of the block it asks about (moved when the pause is set again or extended): `timedOut` or `ended`. It

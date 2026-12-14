@@ -1,7 +1,7 @@
 import { ChangeStatus } from "@prisma/client";
 import { actsLikeAgent } from "@/lib/client-type";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { prisma } from "./db";
+import { afterCommit, prisma } from "./db";
 import { ApiError } from "./http";
 import { currentHouseholdId } from "./household-context";
 
@@ -34,8 +34,11 @@ export async function enqueueChange(scope: string, deviceMac?: string) {
       actorDeviceId: actor?.deviceId ?? undefined,
     },
   });
-  const { requestReconcile } = await import("./reconciliation");
-  requestReconcile();
+  // Inside a transaction, the pass starts once it commits, so it never reads or writes through it.
+  await afterCommit(async () => {
+    const { requestReconcile } = await import("./reconciliation");
+    requestReconcile();
+  });
   return { changeId: change.id, revision };
 }
 

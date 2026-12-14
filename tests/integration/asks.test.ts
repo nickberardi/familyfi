@@ -23,10 +23,13 @@ import { registerPush } from "@/server/alerts/registrations";
 import { ASKS_PER_HOUR, closeLapsedAsks, tellAnsweredAsks } from "@/server/asks";
 import { liftGroupRule } from "@/server/group-internet";
 import { prisma } from "@/server/db";
-import { resetDatabase } from "../helpers/db";
+import { setAutoReconcileForTests, setReconcileClientForTests } from "@/server/reconciliation";
+import { configureConnectedHousehold, resetDatabase } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
 import { bearer, claimWatchRequest, pairAgent, pairChildPhone, pairHomeAssistant, pairingAdminAuth, pairPhone } from "../helpers/pairing";
 import { adminSession } from "../helpers/session";
+import { fixtureUnifiClient } from "../helpers/unifi-world";
+import { MockUnifiClient } from "@/server/unifi/mock";
 
 const json = { "content-type": "application/json" };
 const MINUTE = 60_000;
@@ -235,6 +238,86 @@ describe("asking for more time", () => {
     expect((await verb(allowRoute, "allow", admin, emma.id, reading.id, { askId: short.id })).status).toBe(200);
     const capped = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: reading.id, groupId: emma.id } } });
     expect(capped.pauseUntil!.getTime()).toBe(windowEnd);
+  });
+
+  /** Every change record the database is asked to write fails, as on a restart, until the returned function is called. */
+  async function failChangeRecords() {
+    await prisma().$executeRawUnsafe(`CREATE FUNCTION fail_change_record() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'database restarting'; END $$`);
+    await prisma().$executeRawUnsafe(`CREATE TRIGGER fail_change_record BEFORE INSERT ON "ChangeResult" FOR EACH ROW EXECUTE FUNCTION fail_change_record()`);
+    return async () => {
+      await prisma().$executeRawUnsafe(`DROP TRIGGER IF EXISTS fail_change_record ON "ChangeResult"`);
+      await prisma().$executeRawUnsafe(`DROP FUNCTION IF EXISTS fail_change_record()`);
+    };
+  }
+
+  // Audit 2026-12-14 #2: the yes takes the ask, lifts, and records its change in one transaction.
+  it.each([
+    {
+      name: "minutes in a window",
+      setUp: async () => {
+        const homework = await windowRule(emma.id);
+        const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
+        const lifted = async () => (await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: homework.id, groupId: emma.id } } })).pauseActive;
+        return { waiting, yes: async () => liftGroupRule(await adminSession(), "allow", { groupId: emma.id, ruleId: homework.id }, { askId: waiting.id }), lifted };
+      },
+    },
+    {
+      name: "being unpaused",
+      setUp: async () => {
+        expect((await verb(pauseRoute, "pause", admin, emma.id, "internet")).status).toBe(200);
+        const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+        const lifted = async () => !(await prisma().rule.findFirst({ where: { systemGroupId: emma.id, enabled: true } }));
+        return { waiting, yes: async () => liftGroupRule(await adminSession(), "resume", { groupId: emma.id, ruleId: "internet" }, { askId: waiting.id }), lifted };
+      },
+    },
+  ])("keeps an ask about $name and what its yes lifts in step when the change record fails", async ({ setUp }) => {
+    const { waiting, yes, lifted } = await setUp();
+    const state = async () => [(await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state, await lifted()];
+    const restore = await failChangeRecords();
+    try {
+      await expect(yes()).rejects.toThrow(/database restarting/);
+    } finally {
+      await restore();
+    }
+    // Neither happened: the ask waits, with nothing lifted.
+    expect(await state()).toEqual(["waiting", false]);
+    // A second parent's Not now then leaves nothing lifted behind it.
+    expect((await decline(admin, emma.id, waiting.id)).status).toBe(200);
+    expect(await state()).toEqual(["no", false]);
+  });
+
+  it("calls the gateway only outside a yes's transaction, and its sync pass applies its change", async () => {
+    // Every gateway call notes whether it runs inside a transaction that has written: the yes's,
+    // which has from its first statement, holds the Household row and must not wait on the network.
+    const inside: string[] = [];
+    const methods = Object.getOwnPropertyNames(MockUnifiClient.prototype).filter(
+      (name) => (MockUnifiClient.prototype as unknown as Record<string, unknown>)[name]?.constructor?.name === "AsyncFunction",
+    );
+    expect(methods.length).toBeGreaterThan(0);
+    const prototype = MockUnifiClient.prototype as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    for (const name of methods) {
+      const real = prototype[name]!;
+      vi.spyOn(prototype, name).mockImplementation(async function (this: unknown, ...args: unknown[]) {
+        const [row] = await prisma().$queryRaw<{ tx: string | null }[]>`SELECT txid_current_if_assigned()::text AS tx`;
+        if (row?.tx) inside.push(name);
+        return real.apply(this, args);
+      });
+    }
+    try {
+      await configureConnectedHousehold();
+      setReconcileClientForTests(fixtureUnifiClient());
+      const homework = await windowRule(emma.id);
+      const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
+      setAutoReconcileForTests(true);
+      const yes = await verb(allowRoute, "allow", admin, emma.id, homework.id, { askId: waiting.id });
+      expect(yes.status).toBe(200);
+      const { change } = (await yes.json()) as { change: { changeId: string } };
+      await vi.waitFor(async () => expect((await prisma().changeResult.findUniqueOrThrow({ where: { id: change.changeId } })).status).toBe("applied"), { timeout: 10_000 });
+      expect(inside).toEqual([]);
+    } finally {
+      setAutoReconcileForTests(false);
+      vi.restoreAllMocks();
+    }
   });
 
   // familyfi#457: the heads-up's countdown asks before the window starts; a yes pushes its start back.
