@@ -166,6 +166,7 @@ export function createHouseholdStore(deps: {
   const listeners = new Set<() => void>();
   const gate: MutateGate = { latest: 0 };
   let loadGen = 0;
+  /** Bumped by every write, even one refused or failed: only the latest may show success feedback. */
   let followGen = 0;
   /** When the last full reload started, so the timer knows when the next is due. */
   let fullLoadAt = Number.NEGATIVE_INFINITY;
@@ -377,16 +378,43 @@ export function createHouseholdStore(deps: {
     }
   }
 
+  /**
+   * Follows a write's change to the gateway. A refusal is always reported; any other outcome, and
+   * the success that clears an error, only while no newer write has started (`followToken`).
+   */
+  function followChange(changeId: string, followToken: number, feedback: MutateOptions["feedback"]) {
+    void follow(deps.request, changeId)
+      .then(async (change) => {
+        // A change the gateway refused is reported even after a newer write, so it is never lost.
+        if (change.status === "failed") set({ error: change.error ?? "That change did not apply." });
+        else if (followToken !== followGen) return;
+        else if (change.status === "partial") set({ notice: change.error ?? "Some changes didn’t reach your gateway. Sync shows which." });
+        else if (change.status === "pending") set({ notice: change.error ?? "Still applying." });
+        // Keep the change's own notice, and its Undo, once the gateway has it.
+        else if (feedback) set({ error: "" });
+        else set({ error: "", notice: "Saved. Your gateway has every change." });
+        await reload();
+      })
+      .catch(async (error: unknown) => {
+        if (followToken !== followGen) return;
+        // Desired state is already saved; the gateway follow-up is only a soft warning.
+        set({ error: "", notice: `Saved. Sync follow-up: ${error instanceof Error ? error.message : String(error)}` });
+        await reload();
+      });
+  }
+
   async function mutate(run: (request: ApiRequest) => Promise<unknown>, options: MutateOptions = {}): Promise<MutationPayload | undefined> {
     const { optimistic, feedback, groupId } = options;
     // Never write to a server this client can't read.
     if (state.status === "incompatible") return undefined;
     // Never send, or queue, a write from a view that may be out of date.
     if (offlineGuard && !canControl()) {
+      followGen += 1;
       set({ error: offlineGuard.notSent, notice: "", noticeAction: null });
       return undefined;
     }
     if (groupId && state.busyGroupIds.includes(groupId)) return undefined;
+    const followToken = ++followGen;
     const previous = lists();
     const token = beginMutate(gate);
     // A load already on its way read the household before this write: set it aside, and read
@@ -408,13 +436,13 @@ export function createHouseholdStore(deps: {
       }
       const result = asMutationPayload(await run(request));
       // A newer write owns what is shown; this one's result arrives with the reload once both end.
+      // Its change is still followed, so a gateway refusal of it is reported.
       if (!canCommitMutate(gate, token)) {
+        if (result.change?.changeId) followChange(result.change.changeId, followToken, feedback);
         reloadAfterWrites = true;
         return result;
       }
       loadGen += 1;
-      followGen += 1;
-      const followToken = followGen;
       const next = applyMutationResult(lists(), result);
       let rules = state.rules;
       if (result.rule) rules = upsertBy(rules, result.rule, (rule) => rule.id);
@@ -439,26 +467,7 @@ export function createHouseholdStore(deps: {
         notice: feedback?.notice ?? "Saved.",
         noticeAction: feedback?.action ?? null,
       });
-      if (result.change?.changeId) {
-        void follow(deps.request, result.change.changeId)
-          .then(async (change) => {
-            // A change the gateway refused is reported even after a newer write, so it is never lost.
-            if (change.status === "failed") set({ error: change.error ?? "That change did not apply." });
-            else if (followToken !== followGen) return;
-            else if (change.status === "partial") set({ notice: change.error ?? "Some changes didn’t reach your gateway. Sync shows which." });
-            else if (change.status === "pending") set({ notice: change.error ?? "Still applying." });
-            // Keep the change's own notice, and its Undo, once the gateway has it.
-            else if (feedback) set({ error: "" });
-            else set({ error: "", notice: "Saved. Your gateway has every change." });
-            await reload();
-          })
-          .catch(async (error: unknown) => {
-            if (followToken !== followGen) return;
-            // Desired state is already saved; the gateway follow-up is only a soft warning.
-            set({ error: "", notice: `Saved. Sync follow-up: ${error instanceof Error ? error.message : String(error)}` });
-            await reload();
-          });
-      }
+      if (result.change?.changeId) followChange(result.change.changeId, followToken, feedback);
       return result;
     } catch (error) {
       const lostConnection = offlineGuard && error instanceof TransportError;

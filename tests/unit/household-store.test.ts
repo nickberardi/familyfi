@@ -443,6 +443,52 @@ describe("household store", () => {
     expect(store.getState().error).toBe("The gateway refused the first change.");
   });
 
+  it("follows the change of a write whose answer came after a newer write's, and reports its refusal", async () => {
+    // A sync pass settles only the changes up to its revision, so the older change can fail alone.
+    let answerA: () => void = () => {};
+    const server = fakeServer({
+      ...reads(() => childGroup()),
+      "POST /api/v1/groups/a/rules/internet/pause": () => new Promise((resolve) => (answerA = () => resolve({ json: { change: { changeId: "change-a" } } }))),
+      "POST /api/v1/groups/b/rules/internet/pause": () => ({ json: { change: { changeId: "change-b" } } }),
+    });
+    const waitForChange = vi.fn(async (_send: ApiRequest, id: string) =>
+      id === "change-a" ? { status: "failed", error: "The gateway refused the first change." } : { status: "applied", error: null },
+    );
+    const store = createHouseholdStore({ request: server.request, waitForChange: waitForChange as never });
+    await store.reload();
+    const first = store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }), { groupId: "a" });
+    await flush();
+    await store.mutate((send) => send("/api/v1/groups/b/rules/internet/pause", { method: "POST" }), { groupId: "b" });
+    await flush();
+    answerA();
+    await first;
+    await flush();
+    expect(waitForChange.mock.calls.map((call) => call[1]).sort()).toEqual(["change-a", "change-b"]);
+    expect(store.getState().error).toBe("The gateway refused the first change.");
+  });
+
+  it.each([
+    ["no notice of its own", undefined],
+    ["its own notice", { notice: "Paused." }],
+  ])("keeps a newer write's refusal when an older write's change applies, with %s", async (_name, feedback) => {
+    let applied: (outcome: { status: string; error: string | null }) => void = () => {};
+    const server = fakeServer({
+      ...reads(() => childGroup()),
+      "POST /api/v1/groups/a/rules/internet/pause": () => ({ json: { change: { changeId: "change-a" } } }),
+      "POST /api/v1/groups/b/rules/internet/pause": () => ({ status: 409, json: { error: { message: "The second change was refused." } } }),
+    });
+    const waitForChange = vi.fn(() => new Promise<{ status: string; error: string | null }>((resolve) => (applied = resolve)));
+    const store = createHouseholdStore({ request: server.request, waitForChange: waitForChange as never });
+    await store.reload();
+    await store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }), { feedback });
+    await store.mutate((send) => send("/api/v1/groups/b/rules/internet/pause", { method: "POST" }));
+    expect(store.getState().error).toBe("The second change was refused.");
+    applied({ status: "applied", error: null });
+    await flush();
+    expect(store.getState().error).toBe("The second change was refused.");
+    expect(store.getState().notice).not.toBe("Saved. Your gateway has every change.");
+  });
+
   it("keeps a write's optimistic change when a refresh that started before it comes back", async () => {
     let answerRefresh: () => void = () => {};
     let slow = false;
