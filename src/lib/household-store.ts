@@ -110,6 +110,9 @@ export type Visibility = {
 
 export type HouseholdStore = ReturnType<typeof createHouseholdStore>;
 
+/** A `/health` answer, with the `checkServer()` it answers. */
+type Checked = { compatibility: ApiCompatibility; asked: number };
+
 export function createHouseholdStore(deps: {
   request: ApiRequest;
   waitForChange?: (request: ApiRequest, changeId: string) => Promise<ChangeOutcome>;
@@ -240,19 +243,23 @@ export function createHouseholdStore(deps: {
   let checkAsked = 0;
   /**
    * Asked beside a read when a check is due, or while the server can't be read, not before it:
-   * nothing reads a body until the check says it can. A check that can't be made stays due.
+   * nothing reads a body until the check says it can. A check that can't be made stays due, and
+   * so does one whose read was set aside before acting on it (`settled`).
    */
-  const askCompatibility = (): Promise<ApiCompatibility | null> => {
+  const askCompatibility = (): Promise<Checked | null> => {
     if (!checkCompatibility || (!checkDue && state.status !== "incompatible")) return Promise.resolve(null);
     const asked = checkAsked;
     return request<HealthVersions | null>("/api/v1/health?clientType=app").then(
-      (health) => {
-        if (asked === checkAsked) checkDue = false;
-        return apiCompatibility(health ?? {});
-      },
+      (health) => ({ compatibility: apiCompatibility(health ?? {}), asked }),
       () => null,
     );
   };
+
+  /** A read acts on its check's answer: the check is no longer due, unless a newer one was asked meanwhile. */
+  function settled(checked: Checked | null): ApiCompatibility | null {
+    if (checked && checked.asked === checkAsked) checkDue = false;
+    return checked?.compatibility ?? null;
+  }
 
   /**
    * Whether this read must not be shown: the server can't be read, which empties the store, or the
@@ -299,9 +306,9 @@ export function createHouseholdStore(deps: {
       ]);
       // Its failure is read below, unless the check makes the household unreadable anyway.
       loading.catch(() => {});
-      const compatibility = await compatible;
+      const checked = await compatible;
       if (gen !== loadGen) return;
-      if (withheld(compatibility)) return;
+      if (withheld(settled(checked))) return;
       const [session, groups, devices, rules, sync, unifi, household, accounts] = await loading;
       if (gen !== loadGen) return;
       // A write in flight shows its optimistic change; what this read says waits until it ends.
@@ -346,9 +353,9 @@ export function createHouseholdStore(deps: {
         request<SyncStatus>("/api/v1/sync"),
       ]);
       loading.catch(() => {});
-      const compatibility = await compatible;
+      const checked = await compatible;
       if (gen !== loadGen) return;
-      if (withheld(compatibility)) return;
+      if (withheld(settled(checked))) return;
       const [groups, devices, rules, sync] = await loading;
       if (gen !== loadGen) return;
       if (busyCount > 0) {

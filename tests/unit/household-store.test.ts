@@ -1047,6 +1047,49 @@ describe("household store compatibility check", () => {
     expect(server.calls.filter((call) => call.path === "/api/v1/health?clientType=app")).toHaveLength(2);
   });
 
+  it.each([
+    ["the check answers before the write ends", true],
+    ["the write ends before the check answers", false],
+  ])("keeps a check due until a read acts on it, when a write sets the read aside and %s", async (_name, checkFirst) => {
+    // The app comes back to the foreground after the server updated past it, and the person taps
+    // a control while the check is still under way.
+    let held = false;
+    const checks: (() => void)[] = [];
+    const answerHealth = () => checks.splice(0).forEach((answer) => answer());
+    let answerWrite: () => void = () => {};
+    const server = fakeServer({
+      ...reads(() => childGroup()),
+      "GET /api/v1/health?clientType=app": () =>
+        held ? new Promise<Reply>((resolve) => checks.push(() => resolve({ json: { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" } }))) : { json: current },
+      "POST /api/v1/groups/group-child/rules/internet/pause": () => new Promise<Reply>((resolve) => (answerWrite = () => resolve({ json: {} }))),
+    });
+    const store = createHouseholdStore({ request: server.request, offlineGuard: GUARD, checkCompatibility: true });
+    await store.reload();
+    expect(store.getState().status).toBe("ready");
+    held = true;
+    store.checkServer();
+    const reloading = store.reload();
+    await flush();
+    const writing = store.mutate((send) => send("/api/v1/groups/group-child/rules/internet/pause", { method: "POST" }));
+    await flush();
+    if (checkFirst) {
+      answerHealth();
+      await reloading;
+      answerWrite();
+    } else {
+      answerWrite();
+      await writing;
+      await flush();
+      answerHealth();
+    }
+    await Promise.all([reloading, writing]);
+    // A read that asks again is answered the same way.
+    await vi.waitFor(() => {
+      answerHealth();
+      expect(store.getState()).toMatchObject({ status: "incompatible", compatibility: { status: "update_app" }, groups: [] });
+    });
+  });
+
   it("asks again beside the next read when a check could not be made", async () => {
     let healthy = false;
     const { store, server } = checking({
