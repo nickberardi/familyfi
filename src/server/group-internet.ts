@@ -6,7 +6,7 @@ import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { BREAK_CLEARED, blockRuleOf, groupInclude, internetLinks, lifted, pauseOf, publicGroup, sessionActor } from "./groups";
 import { ApiError } from "./http";
-import { CLEARED, liftRule, type LiftAction, type LiftBody } from "./rule-lifts";
+import { CLEARED, liftRule, pauseChanged, type LiftAction, type LiftBody } from "./rule-lifts";
 import { activeWindowsEnd, askableWindows, ruleInternetWindows } from "./rules";
 import { pauseRuleName } from "./unifi/names";
 import { currentHouseholdId } from "./household-context";
@@ -99,7 +99,9 @@ export async function liftGroupInternet(
     if (!block || !set) throw new ApiError(409, "not_paused", "Extend requires an active pause.");
     if (!block.expiresAt) throw new ApiError(409, "indefinite", "An indefinite pause has no expiry to extend.");
     const extended = extendSuspensionUntil(block.expiresAt, now, body.minutes! * 60_000);
-    await prisma().rule.update({ where: { id: block.id }, data: { expiresAt: extended } });
+    // Only over the pause it read: another write that landed meanwhile refuses this one.
+    const written = await prisma().rule.updateMany({ where: { id: block.id, enabled: true, expiresAt: block.expiresAt }, data: { expiresAt: extended } });
+    if (written.count === 0) throw pauseChanged();
     await followPause(groupId);
   } else if (action === "allow") {
     const requested = until(body.until);

@@ -4,7 +4,7 @@
  * policy names that follow the rule (#101), and the pause and allowance a parent uses on
  * top of them.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { POST as createRuleRoute } from "@/app/api/v1/rules/route";
@@ -1078,6 +1078,130 @@ describe("household rules", () => {
       const later = inMinutes(90);
       const again = ((await (await groupAction(allow, emma.id, JSON.stringify({ until: later.toISOString() }))).json()) as { group: PublicGroup }).group;
       expect(again.allowance.until).toBe(later.toISOString());
+    });
+  });
+
+  describe("an extend that races another write to the same pause", () => {
+    const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+    type Tx = Parameters<Parameters<ReturnType<typeof prisma>["$transaction"]>[0]>[0];
+    /** One extend path: the row it changes, another request's write to that row, the extend, and the end it leaves. */
+    type Path = {
+      setUp(): Promise<{ lock: (tx: Tx) => Promise<unknown>; land: (tx: Tx, end: Date | null) => Promise<unknown>; extend: () => Promise<Response>; end: () => Promise<Date | null> }>;
+    };
+
+    async function timedRule() {
+      const emma = await child();
+      const video = await ruleOf(await postRule({ name: "Video", kind: "category", groupIds: [emma.id], targetIds: [4], mode: "always" }));
+      return { emma, video };
+    }
+
+    const paths: Record<string, Path> = {
+      "a rule's pause": {
+        async setUp() {
+          const { video } = await timedRule();
+          await ruleAction(pauseRule, video.id, { until: inMinutes(30).toISOString() });
+          return {
+            lock: (tx) => tx.$queryRaw`SELECT "id" FROM "Rule" WHERE "id" = ${video.id} FOR UPDATE`,
+            land: (tx, end) => tx.rule.update({ where: { id: video.id }, data: { pauseUntil: end } }),
+            extend: () => ruleAction(extendRule, video.id, { minutes: 15 }),
+            end: async () => (await prisma().rule.findUniqueOrThrow({ where: { id: video.id } })).pauseUntil,
+          };
+        },
+      },
+      "a rule's pause for one group": {
+        async setUp() {
+          const { emma, video } = await timedRule();
+          await groupRuleAction(pauseGroupRule, emma.id, video.id, { until: inMinutes(30).toISOString() });
+          const where = { ruleId_groupId: { ruleId: video.id, groupId: emma.id } };
+          return {
+            lock: (tx) => tx.$queryRaw`SELECT "ruleId" FROM "RuleGroup" WHERE "ruleId" = ${video.id} AND "groupId" = ${emma.id} FOR UPDATE`,
+            land: (tx, end) => tx.ruleGroup.update({ where, data: { pauseUntil: end } }),
+            extend: () => groupRuleAction(extendGroupRule, emma.id, video.id, { minutes: 15 }),
+            end: async () => (await prisma().ruleGroup.findUniqueOrThrow({ where })).pauseUntil,
+          };
+        },
+      },
+      "a group's internet pause": {
+        async setUp() {
+          const emma = await child();
+          await groupAction(pause, emma.id, JSON.stringify({ until: inMinutes(30).toISOString() }));
+          const block = await prisma().rule.findFirstOrThrow({ where: { systemGroupId: emma.id } });
+          return {
+            lock: (tx) => tx.$queryRaw`SELECT "id" FROM "Rule" WHERE "id" = ${block.id} FOR UPDATE`,
+            land: (tx, end) => tx.rule.update({ where: { id: block.id }, data: { expiresAt: end } }),
+            extend: () => groupAction("extend", emma.id, JSON.stringify({ minutes: 15 })),
+            end: async () => (await prisma().rule.findUniqueOrThrow({ where: { id: block.id } })).expiresAt,
+          };
+        },
+      },
+      "a group's unblock": {
+        async setUp() {
+          const emma = await child();
+          await postRule({ name: "Homework", kind: "internet", groupIds: [emma.id], mode: "scheduled", windows: [{ days: EVERY_DAY, start: utcClock(-60), end: utcClock(60) }] });
+          await postRule({ name: "Video", kind: "category", groupIds: [emma.id], targetIds: [4], mode: "scheduled", windows: [{ days: EVERY_DAY, start: utcClock(-60), end: utcClock(60) }] });
+          expect((await unblockAction(unblockGroup, emma.id, { until: inMinutes(30).toISOString() })).status).toBe(200);
+          const links = { groupId: emma.id, pauseActive: true, rule: { systemGroupId: null } };
+          return {
+            lock: (tx) => tx.$queryRaw`SELECT "ruleId" FROM "RuleGroup" WHERE "groupId" = ${emma.id} FOR UPDATE`,
+            land: (tx, end) => tx.ruleGroup.updateMany({ where: links, data: { pauseUntil: end } }),
+            extend: () => unblockAction(extendGroupUnblock, emma.id, { minutes: 15 }),
+            end: async () => {
+              const ends = [...new Set((await prisma().ruleGroup.findMany({ where: links })).map((link) => link.pauseUntil?.getTime() ?? null))];
+              expect(ends).toHaveLength(1);
+              return ends[0] === null ? null : new Date(ends[0]!);
+            },
+          };
+        },
+      },
+    };
+
+    /**
+     * Holds the extend's row in a transaction of its own while the extend starts, then lands another
+     * request's write to it and lets go: the write lands after the extend has read the row, as a
+     * second parent's request that got there first would.
+     */
+    async function landsMeanwhile(path: Awaited<ReturnType<Path["setUp"]>>, end: Date | null) {
+      let letGo!: () => void;
+      const held = new Promise<void>((resolve) => (letGo = resolve));
+      let holding!: () => void;
+      const locked = new Promise<void>((resolve) => (holding = resolve));
+      const other = prisma().$transaction(
+        async (tx) => {
+          await path.lock(tx);
+          holding();
+          await held;
+          await path.land(tx, end);
+        },
+        { timeout: 20_000 },
+      );
+      await locked;
+      const extending = path.extend();
+      // The extend waits on the row before it writes.
+      await vi.waitFor(
+        async () => {
+          const [{ waiting }] = await prisma().$queryRaw<{ waiting: number }[]>`SELECT count(*)::int AS waiting FROM pg_locks WHERE NOT granted`;
+          expect(waiting).toBeGreaterThan(0);
+        },
+        { timeout: 10_000, interval: 20 },
+      );
+      letGo();
+      await other;
+      return extending;
+    }
+
+    it.each(Object.keys(paths))("refuses the second of two extends at once, leaving the first, on %s", async (name) => {
+      const path = await paths[name]!.setUp();
+      const before = (await path.end())!;
+      const first = new Date(before.getTime() + 10 * 60_000);
+      // Never silently lost: the second is told nothing was extended.
+      expect(await errorCode(await landsMeanwhile(path, first))).toEqual([409, "pause_changed"]);
+      expect((await path.end())?.getTime()).toBe(first.getTime());
+    });
+
+    it.each(Object.keys(paths))("never gives an end to a pause made indefinite meanwhile, on %s", async (name) => {
+      const path = await paths[name]!.setUp();
+      expect(await errorCode(await landsMeanwhile(path, null))).toEqual([409, "pause_changed"]);
+      expect(await path.end()).toBeNull();
     });
   });
 

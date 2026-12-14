@@ -45,6 +45,14 @@ const UntilBody = z.object({ until: z.string().datetime().nullable().optional(),
 const ResumeBody = z.object({ askId: z.string().min(1).optional(), until: z.string().datetime().optional() });
 const ExtendBody = z.object({ minutes: z.number().int().positive() });
 
+/**
+ * What an extend answers when its pause or unblock changed after the extend read it, such as a
+ * second parent's extend or a pause made indefinite: nothing was extended (docs/api.md).
+ */
+export function pauseChanged(): ApiError {
+  return new ApiError(409, "pause_changed", "This changed while it was being extended. Check its time and try again.");
+}
+
 export const CLEARED = { pauseActive: false, pauseUntil: null, pauseKind: RuleLiftKind.pause, pausedByAccountId: null, pausedByName: null };
 
 /**
@@ -109,7 +117,14 @@ export async function liftRule(
     }
   }
 
-  if (data) {
+  if (data && action === "extend") {
+    // Only over the pause it read: another write that landed meanwhile refuses this one.
+    const read = { pauseActive: true, pauseKind: RuleLiftKind.pause, pauseUntil: state.pauseUntil };
+    const written = link
+      ? await prisma().ruleGroup.updateMany({ where: { ruleId: rule.id, groupId: link.groupId, ...read }, data })
+      : await prisma().rule.updateMany({ where: { id: rule.id, ...read }, data });
+    if (written.count === 0) throw pauseChanged();
+  } else if (data) {
     if (link) await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: rule.id, groupId: link.groupId } }, data });
     else await prisma().rule.update({ where: { id: rule.id }, data });
   }

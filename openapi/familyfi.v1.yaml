@@ -1135,7 +1135,7 @@ paths:
       tags: [Groups]
       summary: Add time to a group's unblock
       description: |
-        Gives each timed allowance the group has on its rules one new end: the latest of them plus `minutes`, so the group's rules apply again together. 409 `not_unblocked` when it has none, `indefinite` when none has an end time.
+        Gives each timed allowance the group has on its rules one new end: the latest of them plus `minutes`, so the group's rules apply again together. 409 `not_unblocked` when it has none, `indefinite` when none has an end time, `pause_changed` when the unblock changed after the extend read it, so nothing was extended.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -1930,7 +1930,8 @@ paths:
       summary: Extend a timed rule pause
       description: |
         Adds `minutes` to a timed pause. 409 `not_paused` when the rule is not paused (an allowance
-        is not extended), `indefinite` when the pause has no end, `rule_off` when the rule is off.
+        is not extended), `indefinite` when the pause has no end, `rule_off` when the rule is off,
+        `pause_changed` when the pause changed after the extend read it, so nothing was extended.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id

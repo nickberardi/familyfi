@@ -790,6 +790,12 @@
         "groups"
       ]
     },
+    "tests/integration/rules-api.test.ts > household rules > an extend that races another write to the same pause": {
+      "categories": [
+        "rules"
+      ],
+      "postgres": "it holds a row in one transaction while the extend runs in another, and PGlite serves one transaction at a time"
+    },
     "tests/integration/assistant-access.test.ts": {
       "categories": [
         "trust"
