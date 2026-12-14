@@ -2,7 +2,7 @@ import { GroupKind, RuleLiftKind } from "@prisma/client";
 import { z } from "zod";
 import { mapLimited } from "@/lib/concurrency";
 import { QUARANTINE_RULE_ID, type BuiltInRule } from "@/lib/rules";
-import { extendSuspensionUntil } from "@/lib/schedule";
+import { extendSuspensionUntil, isSuspended } from "@/lib/schedule";
 import { answerAsks, endEarlierUnblockYes } from "./asks";
 import { enqueueChange } from "./changes";
 import { deviceScopeRefusal } from "./auth";
@@ -81,7 +81,9 @@ export async function liftRule(
     const enabled = quarantine ? (await loadHousehold()).quarantineEnforced : rule.enabled;
     if (!enabled) throw new ApiError(409, "rule_off", "This rule is off.");
     if (action === "extend") {
-      if (!state.pauseActive || state.pauseKind !== RuleLiftKind.pause) throw new ApiError(409, "not_paused", "Extend requires an active pause.");
+      // A pause that has ended is over, whether or not sync has cleared it yet.
+      const paused = state.pauseKind === RuleLiftKind.pause && isSuspended({ active: state.pauseActive, until: state.pauseUntil }, now);
+      if (!paused) throw new ApiError(409, "not_paused", "Extend requires an active pause.");
       if (!state.pauseUntil) throw new ApiError(409, "indefinite", "An indefinite pause has no expiry to extend.");
       data = { pauseUntil: extendSuspensionUntil(state.pauseUntil, now, body.minutes! * 60_000) };
     } else {

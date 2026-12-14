@@ -142,7 +142,8 @@ async function ruleOf(response: Response): Promise<PublicRule> {
 }
 
 async function errorCode(response: Response): Promise<[number, string]> {
-  return [response.status, ((await response.json()) as { error: { code: string } }).error.code];
+  // A success has no error code: say so, rather than failing on reading one.
+  return [response.status, ((await response.json()) as { error?: { code: string } }).error?.code ?? "(none)"];
 }
 
 async function readGroup(id: string): Promise<PublicGroup> {
@@ -580,6 +581,18 @@ describe("household rules", () => {
       const paused = await ruleOf(await ruleAction(pauseRule, video.id));
       expect([paused.pause.active, paused.pause.until]).toEqual([true, null]);
       expect(await errorCode(await ruleAction(extendRule, video.id, { minutes: 15 }))).toEqual([409, "indefinite"]);
+    });
+
+    it("refuses an extend once the pause has ended, before sync clears it", async () => {
+      const { emma, video } = await videoAndBedtime();
+      await ruleAction(pauseRule, video.id, { until: inMinutes(30).toISOString() });
+      await groupRuleAction(pauseGroupRule, emma.id, video.id, { until: inMinutes(30).toISOString() });
+      // Both pauses ended a minute ago; no sync pass has run since.
+      await prisma().rule.update({ where: { id: video.id }, data: { pauseUntil: inMinutes(-1) } });
+      await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: video.id, groupId: emma.id } }, data: { pauseUntil: inMinutes(-1) } });
+      expect(await errorCode(await ruleAction(extendRule, video.id, { minutes: 15 }))).toEqual([409, "not_paused"]);
+      expect(await errorCode(await groupRuleAction(extendGroupRule, emma.id, video.id, { minutes: 15 }))).toEqual([409, "not_paused"]);
+      expect((await prisma().rule.findUniqueOrThrow({ where: { id: video.id } })).pauseUntil!.getTime()).toBeLessThan(Date.now());
     });
 
     it("refuses a body that is there but is not JSON, and writes nothing, while an empty body still works", async () => {
