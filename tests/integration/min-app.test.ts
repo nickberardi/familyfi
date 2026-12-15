@@ -238,17 +238,15 @@ describe("the versions GET /api/v1/health reports", () => {
     await resetDatabase();
   });
 
-  it("names the contract and the oldest app and watch it serves to anyone, over the tunnel too", async () => {
+  it("names the contract to anyone, over the tunnel too, and no floor without a client type", async () => {
     const info = YAML.parse(readFileSync(path.join(repoRoot, SPEC), "utf8")).info as Record<string, string>;
     for (const headers of [{}, { "x-familyfi-via": "tunnel" }] as Record<string, string>[]) {
       const response = await getHealth(request("/api/v1/health", { headers }));
       expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({
-        version: API_VERSION,
-        apiVersion: info.version,
-        minAppApiVersion: info["x-min-app"],
-        minWatchApiVersion: info["x-min-app-watch"],
-      });
+      const body = await response.json();
+      expect(body).toMatchObject({ version: API_VERSION, apiVersion: info.version });
+      expect(body).not.toHaveProperty("minAppApiVersion");
+      expect(body).not.toHaveProperty("minWatchApiVersion");
     }
   });
 
@@ -265,7 +263,8 @@ describe("the versions GET /api/v1/health reports", () => {
     for (const [client, floor] of Object.entries(floors)) {
       const body = (await (await getHealth(request(`/api/v1/health?clientType=${client}`))).json()) as Record<string, unknown>;
       expect(body.minApiVersion, client).toBe(floor);
-      expect(body.minAppApiVersion).toBe(info["x-min-app"]);
+      expect(body).not.toHaveProperty("minAppApiVersion");
+      expect(body).not.toHaveProperty("minWatchApiVersion");
     }
     for (const url of ["/api/v1/health", "/api/v1/health?clientType=kids-watch", "/api/v1/health?client=me"]) {
       expect(await (await getHealth(request(url))).json(), url).not.toHaveProperty("minApiVersion");
