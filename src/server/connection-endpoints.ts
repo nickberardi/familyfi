@@ -82,7 +82,7 @@ export async function connectionOverview(session: SignedInSession) {
     // The caller's own last change; a child's phone acts as no account and makes none.
     session.accountId ? prisma().changeResult.findFirst({ where: { actorAccountId: session.accountId }, orderBy: { updatedAt: "desc" } }) : null,
   ]);
-  const manifest = await signedEndpointManifest({ deviceId: session.deviceId, homeNetwork: session.device?.clientType === "me-tv" });
+  const manifest = await signedEndpointManifest({ deviceId: session.deviceId });
   return {
     endpoints: manifest.endpoints,
     endpointManifest: manifest,

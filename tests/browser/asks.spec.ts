@@ -341,7 +341,7 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
     route.fulfill({ json: { invite: claimed ? { status: "claimed", device: { displayName: "Den TV" } } : { status: "pending" } } }),
   );
 
-  // A TV reaches FamilyFi over In-home access alone: the household's home route is answered here.
+  // With no remote access published, a TV pairs over In-home access, as a phone does: the household's home route is answered here.
   let home = false;
   await page.route("**/api/v1/connection/tunnel", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
@@ -355,7 +355,7 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
     const response = await route.fetch();
     const body = (await response.json()) as { endpoints: Record<string, unknown>[] };
     const own = body.endpoints.filter((endpoint) => endpoint.id !== "home-route");
-    const homeRoute = { ...(own[0] ?? {}), id: "home-route", enabled: true };
+    const homeRoute = { ...(own[0] ?? {}), id: "home-route", url: "https://192.168.1.20:7003", transport: "lan", enabled: true };
     await route.fulfill({ response, json: { ...body, endpoints: home ? [...own, homeRoute] : own } });
   });
 
@@ -365,10 +365,10 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
     await page.getByTestId("pair-tv").click();
   };
   const sheet = page.getByRole("dialog", { name: "Pair a TV" });
-  // Without In-home access the sheet says so before anything is typed, and can't pair.
+  // With no route the sheet says so, as the page does, before anything is typed, and can't pair.
   await openSheet();
   await expect(sheet.getByTestId("pair-tv-no-route")).toBeVisible();
-  await expect(sheet.getByTestId("pair-tv-no-route")).toContainText("A TV can’t reach FamilyFi yet");
+  await expect(sheet.getByTestId("pair-tv-no-route")).toContainText("Devices can’t reach FamilyFi yet");
   await expect(sheet.getByRole("button", { name: "Pair TV" })).toBeDisabled();
   await sheet.getByRole("button", { name: "Cancel" }).click();
 
@@ -377,6 +377,9 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
   await openSheet();
   await expect(sheet).toContainText("The TV can ask to be unblocked");
   await expect(sheet.getByTestId("pair-tv-no-route")).toHaveCount(0);
+  // The route it pairs over, with the phone pairing sheet's note.
+  await expect(sheet.getByTestId("pair-tv-route")).toContainText("https://192.168.1.20:7003");
+  await expect(sheet.getByTestId("pair-tv-route")).toContainText("The TV must be on home Wi-Fi while it pairs.");
 
   // A 0 or an O is never in a TV's code, so it is refused before anything is sent.
   await sheet.getByLabel("Code on the TV").fill("K7M-20P");
@@ -392,7 +395,7 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
   await shot(page, "pair-tv");
   await sheet.getByRole("button", { name: "Pair TV" }).click();
   await expect(sheet.getByTestId("pair-tv-status")).toContainText("Waiting");
-  expect(sent).toEqual([expect.objectContaining({ clientType: "me-tv", tvCode: "K7M2XP", displayName: "Den TV" })]);
+  expect(sent).toEqual([expect.objectContaining({ clientType: "me-tv", tvCode: "K7M2XP", displayName: "Den TV", endpointId: "home-route" })]);
   claimed = true;
   await expect(sheet.getByTestId("pair-tv-status")).toContainText("Den TV");
   // Once paired, the sheet ends on one Done.

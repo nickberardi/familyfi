@@ -6,7 +6,7 @@ import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { BREAK_CLEARED, groupInclude, lifted, publicGroup, sessionActor } from "./groups";
 import { ApiError } from "./http";
-import { CLEARED, readLiftBody, type LiftBody } from "./rule-lifts";
+import { CLEARED, pauseChanged, readLiftBody, type LiftBody } from "./rule-lifts";
 import { presentRules, ruleInclude } from "./rules";
 import { unblockTargets } from "./unblock-targets";
 import { currentHouseholdId } from "./household-context";
@@ -80,9 +80,25 @@ export async function unblockGroup(
     // timed allowance then lasts until that one new time, so the group blocks again all at once.
     const latest = new Date(Math.max(...timed.map((link) => link.pauseUntil!.getTime())));
     const until = extendSuspensionUntil(latest, now, body.minutes! * 60_000);
-    await prisma().ruleGroup.updateMany({
-      where: { groupId, ruleId: { in: timed.map((link) => link.ruleId) } },
-      data: { pauseUntil: until },
+    // Only over the unblock it read: the group's links are held while they are read again, and
+    // any timed allowance changed, added or ended meanwhile refuses this extend.
+    await prisma().$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "ruleId" FROM "RuleGroup" WHERE "groupId" = ${groupId} ORDER BY "ruleId" FOR UPDATE`;
+      const current = await tx.ruleGroup.findMany({
+        where: {
+          groupId,
+          rule: { systemGroupId: null },
+          ruleId: { notIn: [LOCK_DNS_RULE_ID, COUNTRIES_RULE_ID] },
+          pauseActive: true,
+          pauseKind: RuleLiftKind.allow,
+          pauseUntil: { gt: now },
+        },
+        select: { ruleId: true, pauseUntil: true },
+      });
+      const key = (links: { ruleId: string; pauseUntil: Date | null }[]) =>
+        links.map((link) => `${link.ruleId}@${link.pauseUntil!.getTime()}`).sort().join(",");
+      if (key(current) !== key(timed)) throw pauseChanged();
+      await tx.ruleGroup.updateMany({ where: { groupId, ruleId: { in: timed.map((link) => link.ruleId) } }, data: { pauseUntil: until } });
     });
   }
 

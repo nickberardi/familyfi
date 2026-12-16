@@ -5,7 +5,7 @@ import { ASK_MINUTES } from "@/lib/child-day";
 import { recordAsk, recordAskAnswered } from "./alerts/producers";
 import type { SignedInSession } from "./auth";
 import { groupForChild, recoveryAccountIds, requireChildReads } from "./child-day";
-import { prisma } from "./db";
+import { afterCommit, prisma } from "./db";
 import { groupInclude, type GroupWithRules, lifted, publicGroup, sessionActor } from "./groups";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
@@ -187,8 +187,9 @@ function askClosed() {
 
 /**
  * Takes a waiting ask for the yes a parent is giving it with `askId`, before the write that gives
- * it, so two parents answering at once cannot both say yes; `releaseAsk` puts it back when that
- * write fails. The ask must be on `groupId` and about what the verb lifts.
+ * it, so two parents answering at once cannot both say yes. It is taken in the yes's transaction
+ * (`liftForAsk`), so a write that fails puts it back. The ask must be on `groupId` and about what
+ * the verb lifts.
  */
 export async function claimAsk(session: Parameters<typeof sessionActor>[0], askId: string, target: { groupId: string; about: "pause" | "rule"; ruleId?: string }): Promise<Ask> {
   const ask = await prisma().ask.findUnique({ where: { id: askId } });
@@ -205,13 +206,6 @@ export async function claimAsk(session: Parameters<typeof sessionActor>[0], askI
   });
   if (!claimed.count) throw askClosed();
   return ask;
-}
-
-export async function releaseAsk(askId: string): Promise<void> {
-  await prisma().ask.updateMany({
-    where: { id: askId, state: AskState.yes },
-    data: { state: AskState.waiting, answeredAt: null, answeredByAccountId: null, answeredByName: null, answerToldAt: null },
-  });
 }
 
 /** An answer older than this is never told: the child has long seen it in the app. */
@@ -265,7 +259,8 @@ export async function answerAsks(
   lifted: { pause?: boolean; ruleIds?: string[] },
 ): Promise<void> {
   await answerLiftedAsks(session, groupId, lifted);
-  await tellAnsweredAsks();
+  // Inside a yes's transaction, the child is told once it commits, never of a yes that rolls back.
+  await afterCommit(() => tellAnsweredAsks());
 }
 
 async function answerLiftedAsks(

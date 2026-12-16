@@ -2,7 +2,7 @@ import { GroupKind, RuleLiftKind, type RuleKind } from "@prisma/client";
 import { z } from "zod";
 import { mapLimited } from "@/lib/concurrency";
 import { QUARANTINE_RULE_ID, type BuiltInRule } from "@/lib/rules";
-import { extendSuspensionUntil } from "@/lib/schedule";
+import { extendSuspensionUntil, isSuspended } from "@/lib/schedule";
 import { answerAsks, endEarlierUnblockYes } from "./asks";
 import { enqueueChange } from "./changes";
 import { deviceScopeRefusal } from "./auth";
@@ -47,6 +47,14 @@ const UntilBody = z.object({ until: z.string().datetime().nullable().optional(),
 const ResumeBody = z.object({ askId: z.string().min(1).optional(), until: z.string().datetime().optional() });
 const ExtendBody = z.object({ minutes: z.number().int().positive() });
 
+/**
+ * What an extend answers when its pause or unblock changed after the extend read it, such as a
+ * second parent's extend or a pause made indefinite: nothing was extended (docs/api.md).
+ */
+export function pauseChanged(): ApiError {
+  return new ApiError(409, "pause_changed", "This changed while it was being extended. Check its time and try again.");
+}
+
 export const CLEARED = { pauseActive: false, pauseUntil: null, pauseKind: RuleLiftKind.pause, pausedByAccountId: null, pausedByName: null };
 
 /**
@@ -83,7 +91,9 @@ export async function liftRule(
     const enabled = quarantine ? (await loadHousehold()).quarantineEnforced : rule.enabled;
     if (!enabled) throw new ApiError(409, "rule_off", "This rule is off.");
     if (action === "extend") {
-      if (!state.pauseActive || state.pauseKind !== RuleLiftKind.pause) throw new ApiError(409, "not_paused", "Extend requires an active pause.");
+      // A pause that has ended is over, whether or not sync has cleared it yet.
+      const paused = state.pauseKind === RuleLiftKind.pause && isSuspended({ active: state.pauseActive, until: state.pauseUntil }, now);
+      if (!paused) throw new ApiError(409, "not_paused", "Extend requires an active pause.");
       if (!state.pauseUntil) throw new ApiError(409, "indefinite", "An indefinite pause has no expiry to extend.");
       data = { pauseUntil: extendSuspensionUntil(state.pauseUntil, now, body.minutes! * 60_000) };
     } else {
@@ -109,7 +119,14 @@ export async function liftRule(
     }
   }
 
-  if (data) {
+  if (data && action === "extend") {
+    // Only over the pause it read: another write that landed meanwhile refuses this one.
+    const read = { pauseActive: true, pauseKind: RuleLiftKind.pause, pauseUntil: state.pauseUntil };
+    const written = link
+      ? await prisma().ruleGroup.updateMany({ where: { ruleId: rule.id, groupId: link.groupId, ...read }, data })
+      : await prisma().rule.updateMany({ where: { id: rule.id, ...read }, data });
+    if (written.count === 0) throw pauseChanged();
+  } else if (data) {
     if (link) await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: rule.id, groupId: link.groupId } }, data });
     else await prisma().rule.update({ where: { id: rule.id }, data });
   }
@@ -178,29 +195,35 @@ export async function readLiftBody(
     return { ok: true, body: parsed.data };
   }
   if (action === "pause" || action === "allow") {
-    let value: unknown = {};
-    try {
-      value = await request.json();
-    } catch {
-      value = {};
-    }
-    const parsed = UntilBody.safeParse(value);
+    const read = await readOptionalJson(request);
+    if (!read.ok) return read;
+    const parsed = UntilBody.safeParse(read.value);
     if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", `Invalid ${action} request.`) };
     return { ok: true, body: parsed.data };
   }
   if (action === "resume") {
     // No body, or an askId (and the break's `until`) when a group's resume answers a child's ask.
-    let value: unknown = {};
-    try {
-      value = await request.json();
-    } catch {
-      value = {};
-    }
-    const parsed = ResumeBody.safeParse(value ?? {});
+    const read = await readOptionalJson(request);
+    if (!read.ok) return read;
+    const parsed = ResumeBody.safeParse(read.value ?? {});
     if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", "Invalid resume request.") };
     return { ok: true, body: parsed.data };
   }
   return { ok: true, body: {} };
+}
+
+/**
+ * A body that may be left out (docs/api.md): none, or only whitespace, reads as `{}`. One that is
+ * there but is not JSON, such as a truncated pause with its time, is refused before anything is written.
+ */
+async function readOptionalJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
+  const text = await request.text();
+  if (text.trim() === "") return { ok: true, value: {} };
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: false, response: jsonError(400, "invalid_json", "Request body must be JSON.") };
+  }
 }
 
 type SwitchSession = Parameters<typeof switchQuarantineRule>[0];

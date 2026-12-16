@@ -1,4 +1,4 @@
-import { API_VERSION, MIN_API_VERSION_BY_CLIENT, MIN_APP_API_VERSION, MIN_WATCH_API_VERSION } from "@/lib/api-compat";
+import { API_VERSION, MIN_API_VERSION_BY_CLIENT } from "@/lib/api-compat";
 import { isClientType } from "@/lib/client-type";
 import { gatewayHealth } from "@/server/gateway-health";
 import { withSession } from "@/server/guard";
@@ -15,8 +15,6 @@ function healthResponse({ body, status }: Readiness, client: string | null) {
     {
       ...body,
       apiVersion: API_VERSION,
-      minAppApiVersion: MIN_APP_API_VERSION,
-      minWatchApiVersion: MIN_WATCH_API_VERSION,
       ...(isClientType(client) ? { minApiVersion: MIN_API_VERSION_BY_CLIENT[client] } : {}),
       update: getUpdateCheckSnapshot(),
     },

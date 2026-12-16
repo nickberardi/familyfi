@@ -118,6 +118,9 @@ jobs:
           scripts/test.py check api-floors --base "origin/$base"
       # The oldest app x-min-app claims, against what this server sends, on the in-memory database.
       - run: scripts/test.py run tests/integration/min-app.test.ts --database memory
+      # A parent's yes runs in one transaction. PGlite serves one at a time, so a query that slips
+      # out of it waits until the transaction times out and fails the test; PostgreSQL lets it through.
+      - run: scripts/test.py run tests/integration/asks.test.ts --database memory
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

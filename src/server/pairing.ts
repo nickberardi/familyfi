@@ -10,7 +10,6 @@ import { loadHousehold } from "./household";
 import { ApiError } from "./http";
 import { encodePairingCode, PAIRING_CODE_VERSION } from "./pairing-code";
 import { currentHouseholdId } from "./household-context";
-import { demoModeEnabled } from "./env";
 import { homeRoute } from "./tunnel/home-route";
 import { leaveForTv, tvPublicKey } from "./tv-pairing";
 import { normalizeTvCode, TvCodeError } from "@/lib/tv-code";
@@ -56,9 +55,8 @@ function inviteStatus(invite: { claimedAt: Date | null; expiresAt: Date }, now =
 }
 
 /**
- * A phone invite, over the published route the phone pairs through: the app's, acting as an account,
- * or a child's (`me`), signing in for a family group; or a TV's (`me-tv`), over the home route, signing
- * in for a Things group.
+ * A phone invite, over the route the phone pairs through: the app's, acting as an account, or a
+ * child's (`me`), signing in for a family group; or a TV's (`me-tv`), signing in for a Things group.
  */
 async function invitePhone(input: { endpointId: string; displayName: string; createdByAccountId: string; parentDeviceId?: string | null; madeByDeviceId?: string | null; replacesDeviceId?: string | null } & ({ clientType: "app"; accountId: string } | { clientType: "me" | "me-tv"; groupId: string })) {
   const token = randomToken();
@@ -84,8 +82,7 @@ async function invitePhone(input: { endpointId: string; displayName: string; cre
   const endpoint = invite.endpoint!;
   // A route behind Cloudflare Access is unreachable without its token, so the code carries it: a phone
   // pairs over the protected route itself. The token only gets past Cloudflare; joining still needs the single-use code.
-  // A TV pairs over the home route alone and is never handed one.
-  const edgeToken = clientType === "me-tv" ? null : storedServiceToken(endpoint);
+  const edgeToken = storedServiceToken(endpoint);
   const code = encodePairingCode({
     version: PAIRING_CODE_VERSION,
     clientType,
@@ -208,8 +205,6 @@ export function publicDeviceKind(device: { id: string; displayName: string; clie
 export async function claimResponse(joined: Joined, endpoint: Parameters<typeof publicEndpoint>[0] | null) {
   const { invite, device, bearer } = joined;
   const remote = !actsLikeAgent(invite.clientType);
-  // A TV connects from the home network only, so its manifest names the home-network routes alone.
-  const homeNetwork = invite.clientType === "me-tv";
   const session = joined.account
     ? toPublicSession({ username: joined.account.username, expiresAt: bearer.expiresAt, account: joined.account })
     : toPublicSession({ username: meSessionUsername(device.id), expiresAt: bearer.expiresAt, account: null, device: { clientType: device.clientType, group: joined.group } });
@@ -221,7 +216,7 @@ export async function claimResponse(joined: Joined, endpoint: Parameters<typeof 
     refreshToken: bearer.refreshToken,
     refreshExpiresAt: bearer.refreshExpiresAt.toISOString(),
     ...(remote
-      ? { connection: { ...(endpoint ? { endpoint: publicEndpoint(endpoint) } : {}), manifest: await signedEndpointManifest({ deviceId: device.id, homeNetwork }) } }
+      ? { connection: { ...(endpoint ? { endpoint: publicEndpoint(endpoint) } : {}), manifest: await signedEndpointManifest({ deviceId: device.id }) } }
       : {}),
   };
 }
@@ -357,7 +352,7 @@ function inviteBody(invite: { id: string; expiresAt: Date }, code: string) {
 type InviteInput =
   | { clientType: "app"; displayName: string; endpointId: string; accountId?: string; replacesDeviceId?: string }
   | { clientType: "me"; displayName: string; endpointId: string; personId: string }
-  | { clientType: "me-tv"; displayName: string; groupId: string; tvCode: string }
+  | { clientType: "me-tv"; displayName: string; groupId: string; tvCode: string; endpointId?: string }
   | { clientType: "agent"; displayName: string; scope: ClientScope }
   | { clientType: "home-assistant"; displayName?: string };
 
@@ -421,11 +416,10 @@ export async function inviteDevice(session: SignedInSession, input: InviteInput,
  * FamilyFi Me on a TV, for a Things group: the code the TV shows finds its key at the lookup service,
  * and the TV's pairing code goes there sealed to it. The answer's `code` is the TV's own short code,
  * never the pairing code, which only the TV can open. The screen that made the invite reads its
- * status (`GET /paired/invites/{id}`) to see the TV join.
+ * status (`GET /paired/invites/{id}`) to see the TV join. It pairs over the route it names, as a phone
+ * does; one that names none pairs over In-home access, as every TV did before 2.3.7.
  */
-async function inviteTv(createdByAccountId: string, input: { displayName: string; groupId: string; tvCode: string }, madeByDeviceId: string | null) {
-  // The demo's visitors share one household and reach no service outside it.
-  if (demoModeEnabled()) throw new ApiError(403, "demo_locked", "Pairing a TV is off in the demo.");
+async function inviteTv(createdByAccountId: string, input: { displayName: string; groupId: string; tvCode: string; endpointId?: string }, madeByDeviceId: string | null) {
   let tvCode: string;
   try {
     tvCode = normalizeTvCode(input.tvCode);
@@ -436,11 +430,18 @@ async function inviteTv(createdByAccountId: string, input: { displayName: string
   const group = await prisma().group.findUnique({ where: { id: input.groupId }, select: { id: true, kind: true } });
   if (!group) throw new ApiError(404, "not_found", "Group not found.");
   if (group.kind !== GroupKind.things) throw new ApiError(400, "things_group_required", "A TV asks for a group of things, such as the TV's own group, not a person.");
-  // A TV pairs and connects on the home network only, over In-home access.
-  const home = await homeRoute();
-  if (!home?.enabled) throw new ApiError(409, "home_route_required", "Save FamilyFi's address on your home network under In-home access first. A TV pairs on home Wi-Fi.");
+  let endpointId: string;
+  if (input.endpointId) {
+    const endpoint = await prisma().connectionEndpoint.findFirst({ where: { id: input.endpointId, householdId: currentHouseholdId(), enabled: true }, select: { id: true } });
+    if (!endpoint) throw new ApiError(404, "not_found", "Connection endpoint not found.");
+    endpointId = endpoint.id;
+  } else {
+    const home = await homeRoute();
+    if (!home?.enabled) throw new ApiError(409, "home_route_required", "Save FamilyFi's address on your home network under In-home access first, or choose the route the TV pairs through.");
+    endpointId = home.id;
+  }
   const publicKey = await tvPublicKey(tvCode);
-  const { invite, code } = await invitePhone({ clientType: "me-tv", endpointId: home.id, displayName: input.displayName, groupId: group.id, createdByAccountId, madeByDeviceId });
+  const { invite, code } = await invitePhone({ clientType: "me-tv", endpointId, displayName: input.displayName, groupId: group.id, createdByAccountId, madeByDeviceId });
   try {
     await leaveForTv(tvCode, sealForTv(publicKey, code));
   } catch (caught) {
@@ -540,7 +541,7 @@ export async function getInvite(id: string) {
  * with full access never join through the tunnel; a rules-only or read-only agent may. A refusal
  * comes back as a result, not a throw: the claim route has no guard to answer one.
  */
-export async function claimInviteFrom(input: Parameters<typeof claimInvite>[0] & { tunnelled: boolean; home?: boolean }) {
+export async function claimInviteFrom(input: Parameters<typeof claimInvite>[0] & { tunnelled: boolean }) {
   if (input.tunnelled) {
     const invite = await prisma().pairing.findUnique({ where: { id: input.id }, select: { clientType: true, scope: true } });
     if (invite && homeNetworkRefused(invite, input)) {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HOME_HEADER, TUNNEL_HEADER } from "@/lib/constants";
+import { TUNNEL_HEADER } from "@/lib/constants";
 import { originAllowed, refreshSession, toPublicSession } from "@/server/auth";
 import { namedAppVersion } from "@/server/device-token";
 import { homeNetworkAddress } from "@/server/paired-network";
@@ -17,7 +17,6 @@ export async function POST(request: Request) {
   try {
     const result = await refreshSession(parsed.data.refreshToken, {
       tunnelled: request.headers.get(TUNNEL_HEADER) === "tunnel",
-      home: request.headers.get(HOME_HEADER) === "1",
       appVersion: namedAppVersion(parsed.data.appVersion),
       address: homeNetworkAddress(request),
     });

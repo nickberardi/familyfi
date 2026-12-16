@@ -443,6 +443,52 @@ describe("household store", () => {
     expect(store.getState().error).toBe("The gateway refused the first change.");
   });
 
+  it("follows the change of a write whose answer came after a newer write's, and reports its refusal", async () => {
+    // A sync pass settles only the changes up to its revision, so the older change can fail alone.
+    let answerA: () => void = () => {};
+    const server = fakeServer({
+      ...reads(() => childGroup()),
+      "POST /api/v1/groups/a/rules/internet/pause": () => new Promise((resolve) => (answerA = () => resolve({ json: { change: { changeId: "change-a" } } }))),
+      "POST /api/v1/groups/b/rules/internet/pause": () => ({ json: { change: { changeId: "change-b" } } }),
+    });
+    const waitForChange = vi.fn(async (_send: ApiRequest, id: string) =>
+      id === "change-a" ? { status: "failed", error: "The gateway refused the first change." } : { status: "applied", error: null },
+    );
+    const store = createHouseholdStore({ request: server.request, waitForChange: waitForChange as never });
+    await store.reload();
+    const first = store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }), { groupId: "a" });
+    await flush();
+    await store.mutate((send) => send("/api/v1/groups/b/rules/internet/pause", { method: "POST" }), { groupId: "b" });
+    await flush();
+    answerA();
+    await first;
+    await flush();
+    expect(waitForChange.mock.calls.map((call) => call[1]).sort()).toEqual(["change-a", "change-b"]);
+    expect(store.getState().error).toBe("The gateway refused the first change.");
+  });
+
+  it.each([
+    ["no notice of its own", undefined],
+    ["its own notice", { notice: "Paused." }],
+  ])("keeps a newer write's refusal when an older write's change applies, with %s", async (_name, feedback) => {
+    let applied: (outcome: { status: string; error: string | null }) => void = () => {};
+    const server = fakeServer({
+      ...reads(() => childGroup()),
+      "POST /api/v1/groups/a/rules/internet/pause": () => ({ json: { change: { changeId: "change-a" } } }),
+      "POST /api/v1/groups/b/rules/internet/pause": () => ({ status: 409, json: { error: { message: "The second change was refused." } } }),
+    });
+    const waitForChange = vi.fn(() => new Promise<{ status: string; error: string | null }>((resolve) => (applied = resolve)));
+    const store = createHouseholdStore({ request: server.request, waitForChange: waitForChange as never });
+    await store.reload();
+    await store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }), { feedback });
+    await store.mutate((send) => send("/api/v1/groups/b/rules/internet/pause", { method: "POST" }));
+    expect(store.getState().error).toBe("The second change was refused.");
+    applied({ status: "applied", error: null });
+    await flush();
+    expect(store.getState().error).toBe("The second change was refused.");
+    expect(store.getState().notice).not.toBe("Saved. Your gateway has every change.");
+  });
+
   it("keeps a write's optimistic change when a refresh that started before it comes back", async () => {
     let answerRefresh: () => void = () => {};
     let slow = false;
@@ -1045,6 +1091,49 @@ describe("household store compatibility check", () => {
     await loading;
     await store.refresh();
     expect(server.calls.filter((call) => call.path === "/api/v1/health?clientType=app")).toHaveLength(2);
+  });
+
+  it.each([
+    ["the check answers before the write ends", true],
+    ["the write ends before the check answers", false],
+  ])("keeps a check due until a read acts on it, when a write sets the read aside and %s", async (_name, checkFirst) => {
+    // The app comes back to the foreground after the server updated past it, and the person taps
+    // a control while the check is still under way.
+    let held = false;
+    const checks: (() => void)[] = [];
+    const answerHealth = () => checks.splice(0).forEach((answer) => answer());
+    let answerWrite: () => void = () => {};
+    const server = fakeServer({
+      ...reads(() => childGroup()),
+      "GET /api/v1/health?clientType=app": () =>
+        held ? new Promise<Reply>((resolve) => checks.push(() => resolve({ json: { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" } }))) : { json: current },
+      "POST /api/v1/groups/group-child/rules/internet/pause": () => new Promise<Reply>((resolve) => (answerWrite = () => resolve({ json: {} }))),
+    });
+    const store = createHouseholdStore({ request: server.request, offlineGuard: GUARD, checkCompatibility: true });
+    await store.reload();
+    expect(store.getState().status).toBe("ready");
+    held = true;
+    store.checkServer();
+    const reloading = store.reload();
+    await flush();
+    const writing = store.mutate((send) => send("/api/v1/groups/group-child/rules/internet/pause", { method: "POST" }));
+    await flush();
+    if (checkFirst) {
+      answerHealth();
+      await reloading;
+      answerWrite();
+    } else {
+      answerWrite();
+      await writing;
+      await flush();
+      answerHealth();
+    }
+    await Promise.all([reloading, writing]);
+    // A read that asks again is answered the same way.
+    await vi.waitFor(() => {
+      answerHealth();
+      expect(store.getState()).toMatchObject({ status: "incompatible", compatibility: { status: "update_app" }, groups: [] });
+    });
   });
 
   it("asks again beside the next read when a check could not be made", async () => {

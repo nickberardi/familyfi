@@ -44,8 +44,6 @@ describe("openapi contract", () => {
       "FilterItem.description", // only on an item that has one
       "RulePolicyProblem.needs", // only on a problem one item fixes
       "Health.apiVersion", // always sent, but servers before 0.41.0 leave it out: required would raise x-min-server
-      "Health.minAppApiVersion", // always sent until 2.5.0, but servers before 0.41.0 leave it out: required would raise x-min-server
-      "Health.minWatchApiVersion", // likewise
       "Health.minApiVersion", // only with ?clientType= naming a client type this server knows
       "Health.revision", // only when the database answered
       "Health.error", // only when degraded by configuration
