@@ -35,7 +35,7 @@ Write the notes and each changed app's What's New in the [notes format](notes.md
 2. Promote it: Latest while X.Y is the newest production line, otherwise None. Check `promote.yml`'s result against the digest in the notes. When a newer line holds `:latest`, only `:X.Y` moves ([tracks](../../../docs/operations.md#tracks)), so skip steps 3 and 4.
 3. **Home Assistant**, when `:latest` moved: its version pull request, as in a [major release](major.md#6-promote-and-release).
 4. **Demo**, when `:latest` moved and no major release is in review on it: run the Demo image workflow with `vX.Y.Z` and check its health.
-5. **Apps**, when they changed: tag them on their production branches, check the testing uploads, then submit to every store they're listed in. Each build carries its tag's full version, which the App Store requires to be higher than the version it approved; check App Store Connect shows it.
+5. **Apps**, when they changed: tag them on their production branches, check the testing uploads, then submit them to all of their stores, as in a [major release](major.md#5-cut-tag-and-submit): the FamilyFi app to the App Store and Google Play, FamilyFi Me to the App Store, Google Play and the Amazon Appstore. A fix's store version is its tag's full X.Y.Z, which the App Store takes as higher than the X.Y it approved; check App Store Connect shows it.
 6. Tell the operator the website pull requests and wiki branch, if any, are ready to go live.
 7. Watch store review and the new builds' crash issues. Fix and resubmit a rejection.
 

@@ -15,8 +15,8 @@ import { randomToken } from "./crypto";
 export const DEVICE_TOKEN_VERSION = 1;
 
 /**
- * An app version as the apps write it: their marketing version, the full X.Y.Z (X.Y in builds
- * before 2.3.8 and FamilyFi Me 1.3.5), either with an optional pre-release or build suffix.
+ * An app version as the apps write it: their marketing version, X.Y.Z or X.Y (X.Y for a vX.Y.0 tag after
+ * v2.4.0 and FamilyFi Me v1.4.0, and in builds before 2.3.8 and FamilyFi Me 1.3.5), either with an optional pre-release or build suffix.
  */
 export const AppVersion = z
   .string()

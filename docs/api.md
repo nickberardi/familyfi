@@ -436,8 +436,8 @@ bearer with no payload is an app before 2.0. Tokens are still opaque to the devi
 hashes are stored: the payload is not a secret, and changing it changes the token, which then matches
 no session. An app that refreshes without naming a version gets bare tokens again, and its device
 keeps the last version it named. A Watch and the app's Siri sign-in start with the version of the app that
-set them up; from 2.3.0 their own refreshes name theirs, and one built before keeps that first version. A version is X.Y.Z (the
-apps' marketing version; X.Y in older app builds) or X.Y; one that can't be read is ignored, never refused, since a refused
+set them up; from 2.3.0 their own refreshes name theirs, and one built before keeps that first version. A version is the apps' marketing version,
+X.Y.Z, or X.Y for a `vX.Y.0` tag after 2.4.0 and FamilyFi Me 1.4.0 and in builds before 2.3.8 and Me 1.3.5; one that can't be read is ignored, never refused, since a refused
 refresh signs the app out. `appVersion` stays optional, so a client not yet updated still
 pairs and renews. An assistant FamilyFi claims and renews for itself (at the MCP address over OAuth,
 or behind Cloudflare Access) names none.
