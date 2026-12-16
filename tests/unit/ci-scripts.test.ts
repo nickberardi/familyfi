@@ -367,7 +367,7 @@ describe("the :next and :latest tracks", () => {
     const release = read(".github/workflows/release.yml");
     expect(release).toContain('node scripts/ci/release-line.mjs "$GITHUB_REF_NAME"');
     expect(release).toContain("'{body: $body, prerelease: true}'");
-  });
+  }, 30_000); // a dozen node processes, which a busy runner can take past the 5s default
 
   it("is moved to :latest by promote.yml alone, and every release starts as a Pre-release", () => {
     const latest = /:latest\b/;
