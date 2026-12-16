@@ -4,7 +4,7 @@ info:
   version: 2.5.0
   # The oldest app API version this server still serves: raised to `version` when a change breaks
   # old apps (oasdiff `breaking`). GET /api/v1/health?clientType=app reports it as `minApiVersion`.
-  x-min-app: 2.3.5
+  x-min-app: 2.5.0
   # 1.4.0 until 2.3.0 for app 1.4 paired before a server's upgrade (familyfi#454); 2.0.0 from 2.3.0, as
   # x-min-app-by promised and tests/unit/api-deprecations.test.ts holds.
   x-min-app-by:
@@ -5246,7 +5246,7 @@ components:
       description: |
         internet = all internet on every covered device; filter = what `filterValues` holds, by
         the filter plugin's item ids. Every rule that isn't all internet or built in is a filter
-        rule. Until 2.5.0 one that blocks only categories, only apps or only websites is shown as
+        rule. Until 2.7.0 one that blocks only categories, only apps or only websites is shown as
         category or app (UniFi DPI ids in `targetIds`) or domain (the websites in `domains` and
         their subdomains, matched by the gateway from DNS lookups; encrypted DNS can get around
         it), and can be created and changed that way. The built-in Lock DNS and Block countries
@@ -5364,16 +5364,16 @@ components:
           items: { type: integer }
           maxItems: 100
           deprecated: true
-          x-removed-in: 2.5.0
-          description: Deprecated, and removed in 2.5.0, read `filterValues`. DPI ids. Only on category and app rules
+          x-removed-in: 2.7.0
+          description: Deprecated, and removed in 2.7.0, read `filterValues`. DPI ids. Only on category and app rules
         domains:
           type: array
           items: { type: string }
           maxItems: 100
           deprecated: true
-          x-removed-in: 2.5.0
+          x-removed-in: 2.7.0
           description: |
-            Deprecated, and removed in 2.5.0: read `filterValues`. Website domains. Only on domain
+            Deprecated, and removed in 2.7.0: read `filterValues`. Website domains. Only on domain
             rules (Lock DNS lists the encrypted DNS services it blocks); not on Block countries
         countries:
           type: array
@@ -5494,17 +5494,17 @@ components:
           minItems: 1
           maxItems: 100
           deprecated: true
-          x-removed-in: 2.5.0
-          description: Deprecated, and removed in 2.5.0, send kind filter with `filterValues`. Required for category and app rules
+          x-removed-in: 2.7.0
+          description: Deprecated, and removed in 2.7.0, send kind filter with `filterValues`. Required for category and app rules
         domains:
           type: array
           items: { type: string }
           minItems: 1
           maxItems: 100
           deprecated: true
-          x-removed-in: 2.5.0
+          x-removed-in: 2.7.0
           description: |
-            Deprecated, and removed in 2.5.0: send kind filter with `filterValues`. Required for
+            Deprecated, and removed in 2.7.0: send kind filter with `filterValues`. Required for
             domain rules. A pasted URL is reduced to its host.
         enabled: { type: boolean, default: true }
         mode: { type: string, enum: [always, scheduled] }
@@ -5540,9 +5540,9 @@ components:
           minItems: 1
           maxItems: 100
           deprecated: true
-          x-removed-in: 2.5.0
+          x-removed-in: 2.7.0
           description: |
-            Deprecated, and removed in 2.5.0: send `filterValues`. Replaces a category or app
+            Deprecated, and removed in 2.7.0: send `filterValues`. Replaces a category or app
             rule's DPI ids. Refused with `invalid_filter` on a rule whose kind reads filter.
         domains:
           type: array
@@ -5550,9 +5550,9 @@ components:
           minItems: 1
           maxItems: 100
           deprecated: true
-          x-removed-in: 2.5.0
+          x-removed-in: 2.7.0
           description: |
-            Deprecated, and removed in 2.5.0: send `filterValues`. Replaces a domain rule's
+            Deprecated, and removed in 2.7.0: send `filterValues`. Replaces a domain rule's
             websites. Refused with `invalid_filter` on a rule whose kind reads filter.
         countries:
           type: array
