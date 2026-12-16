@@ -83,8 +83,8 @@ export function SignInForm({
           enterKeyHint="next"
           // Return submits once a password is filled in (as the web's form always did), else moves to it.
           onSubmitEditing={() => (password ? void submit() : passwordField.current?.focus())}
-          // Keeps focus in the field when Return submits (react-native-web reads only blurOnSubmit).
-          blurOnSubmit={false}
+          // Keeps focus in the field when Return submits.
+          {...keepFocusOnSubmit}
         />
       </View>
       <View style={styles.field}>
@@ -104,9 +104,8 @@ export function SignInForm({
           autoComplete="current-password"
           textContentType="password"
           enterKeyHint="go"
-          // Return keeps the field focused, so a wrong password can be retyped straight away. (react-native-web
-          // reads only blurOnSubmit; React Native reads it as submitBehavior "submit".)
-          blurOnSubmit={false}
+          // Return keeps the field focused, so a wrong password can be retyped straight away.
+          {...keepFocusOnSubmit}
           onSubmitEditing={() => void submit()}
         />
       </View>
@@ -120,6 +119,10 @@ export function SignInForm({
     </View>
   );
 }
+
+// Return submits without leaving the field. React Native reads submitBehavior; react-native-web 0.21 reads only
+// blurOnSubmit, which React Native 0.89 dropped from TextInput's props, so it rides in a spread. Each ignores the other.
+const keepFocusOnSubmit = { submitBehavior: "submit", blurOnSubmit: false } as const;
 
 const styles = StyleSheet.create({
   card: { gap: 14, borderWidth: 1, borderRadius: 14, padding: 20 },
