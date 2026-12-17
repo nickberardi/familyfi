@@ -17,7 +17,9 @@ export const CYBERSECURE_PLUGIN = "cybersecure";
  * CyberSecure's categories: the gateway's key, FamilyFi's name, and the editor section. Adult and
  * sensitive content is parental; threats, risky domains and the rest are found by search, as the
  * editor draws no security section. The keys are the console's (unifi-content-filtering-api.md), without basic filtering and
- * ads, which UniFi Network's items already hold.
+ * ads, which UniFi Network's items already hold. The console's own list
+ * (`GET /content-filtering/categories`) gives bare keys, with no names or sections, and lists them
+ * whether or not the gateway has CyberSecure, so FamilyFi keeps its own names and sections here.
  */
 const CATEGORIES: [string, string, FilterSection][] = [
   ["ADULT", "Adult", "parental"],
