@@ -1,6 +1,7 @@
 /**
- * The UniFi filter plugin against the UniFi mock: the conformance cases every plugin must pass,
- * then UniFi's own behaviour, one content filtering policy per schedule entry of a rule.
+ * The UniFi Network and CyberSecure filter plugins against the UniFi mock: the conformance cases
+ * every plugin must pass, then UniFi's own behaviour, one content filtering policy per schedule entry
+ * of a rule, and CyberSecure's categories on the same engine.
  */
 
 import { describe, expect, it } from "vitest";
@@ -8,7 +9,10 @@ import { memoryPluginStore } from "@/server/plugin-values";
 import { CONTENT_FILTER_CONFORMANCE, type ConformanceFixture } from "@/server/plugins/filter/conformance-cases";
 import type { FilterValue, PluginStore, Rule, RulePolicyProblem, RuleSchedule } from "@/server/plugins/filter/plugin";
 import { BLOCKED_WEBSITES, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
-import { UNIFI_FILTER_OFFER, unifiFilterBody, UnifiFilterPlugin, type UnifiFilterObject } from "@/server/plugins/filter/unifi";
+import { UNIFI_FILTER_OFFER, unifiFilterBody, UnifiFilterPlugin, unifiProblems, type UnifiFilterObject } from "@/server/plugins/filter/unifi";
+import { CYBERSECURE_FILTER_OFFER, cybersecureFilterBody, CyberSecureFilterPlugin, cybersecureProblems } from "@/server/plugins/filter/cybersecure";
+import { notOfferedIds } from "@/server/plugins/filter/active";
+import { pluginRules, type StoredFilterRule } from "@/server/plugins/filter/plugin-rules";
 import type { UnifiPolicyObject, UnifiSite } from "@/server/plugins/filter/unifi-firewall";
 import { UnifiHttpError } from "@/server/unifi/errors";
 import { createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
@@ -17,11 +21,11 @@ const SITE = "site-1";
 const MAC = "02:00:00:00:00:01";
 const OTHER_MAC = "02:00:00:00:00:02";
 
-function makeFixture() {
+function makeFixture(Base: typeof UnifiFilterPlugin = UnifiFilterPlugin) {
   const client = new MockUnifiClient(createMockUnifiState({}));
   const store = memoryPluginStore();
   const refused = new Map<string, RulePolicyProblem>();
-  class Refusing extends UnifiFilterPlugin {
+  class Refusing extends Base {
     check(rule: Rule): RulePolicyProblem[] {
       const problem = refused.get(rule.key);
       return [...(problem ? [problem] : []), ...super.check(rule)];
@@ -90,7 +94,7 @@ function makeFixture() {
 }
 
 function rule(key: string, values: Record<string, FilterValue>, macs: string[] | (() => string[]) = [MAC], overrides: Partial<Rule> = {}): Rule {
-  const items = new Map(UNIFI_FILTER_OFFER.items.map((item) => [item.id, item]));
+  const items = new Map(CYBERSECURE_FILTER_OFFER.items.map((item) => [item.id, item]));
   return {
     key,
     ruleId: key,
@@ -391,5 +395,51 @@ describe("UniFi filter plugin: websites in the content filter", () => {
     expect(outcome.error).toBeNull();
     expect(fixture.client.state.contentFilters).toEqual([]);
     expect(fixture.client.state.policies).toHaveLength(1);
+  });
+});
+
+describe("content filter conformance: CyberSecure", () => {
+  for (const conformanceCase of CONTENT_FILTER_CONFORMANCE.filter((each) => each.applies(CYBERSECURE_FILTER_OFFER))) {
+    // CyberSecure is UniFi's engine with more items: its own class, run through the same fixture.
+    it(conformanceCase.name, () => conformanceCase.run(makeFixture(CyberSecureFilterPlugin as unknown as typeof UnifiFilterPlugin)));
+  }
+});
+
+describe("CyberSecure filter plugin", () => {
+  it("offers UniFi Network's items and CyberSecure's categories, each once", () => {
+    const ids = CYBERSECURE_FILTER_OFFER.items.map((item) => item.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(expect.arrayContaining([...UNIFI_FILTER_OFFER.items.map((item) => item.id), "GAMBLING", "PHISHING", "SOCIAL_NETWORKS"]));
+    expect(CYBERSECURE_FILTER_OFFER.items.length - UNIFI_FILTER_OFFER.items.length).toBe(114);
+    expect(CYBERSECURE_FILTER_OFFER.name).toBe("CyberSecure");
+  });
+
+  it("sends its categories in the policy, and lets one stand in for basic filtering with Safe Search", () => {
+    const body = cybersecureFilterBody(rule("a", { GAMBLING: true, FAMILY: true, SAFE_SEARCH: true }), 0, [MAC]);
+    expect(body.categories).toEqual(["FAMILY", "GAMBLING"]);
+    expect(cybersecureProblems(rule("a", { GAMBLING: true, SAFE_SEARCH: true }))).toEqual([]);
+    expect(cybersecureProblems(rule("a", { SAFE_SEARCH: true }))[0].message).toBe("CyberSecure needs basic filtering on to use Safe Search.");
+  });
+
+  it("UniFi Network doesn't offer CyberSecure's categories, and its policy body is unchanged", () => {
+    expect(unifiProblems(rule("a", { GAMBLING: true })).length).toBeGreaterThan(0);
+    expect(unifiFilterBody(rule("a", { FAMILY: true }), 0, [MAC])).toEqual(cybersecureFilterBody(rule("a", { FAMILY: true }), 0, [MAC]));
+  });
+
+  it("a selection only another plugin offers is kept and not offered; one no plugin knows is not", () => {
+    expect(notOfferedIds({ FAMILY: true, GAMBLING: true, NOT_A_THING: true }, "unifi")).toEqual(["GAMBLING"]);
+    expect(notOfferedIds({ FAMILY: true, GAMBLING: true }, "cybersecure")).toEqual([]);
+  });
+
+  it("a rule whose only selections aren't offered gives UniFi Network no content filter; a mixed one sends the rest", () => {
+    const stored = (id: string, values: Record<string, FilterValue>): StoredFilterRule => ({
+      id, name: id, useGeneratedName: false, enabled: true, paused: false, scope: "group", groupIds: ["group-1"], networkIds: [],
+      liftedGroupIds: [], mode: "always", windows: [], rows: {}, values,
+    });
+    const given = pluginRules({ plugin: "unifi", rules: [stored("only", { GAMBLING: true }), stored("mixed", { FAMILY: true, GAMBLING: true })], devices: [] });
+    expect(given.map((each) => each.ruleId)).toEqual(["mixed"]);
+    expect(Object.keys(given[0].values)).toEqual(["FAMILY"]);
+    // Under CyberSecure both have their policy.
+    expect(pluginRules({ plugin: "cybersecure", rules: [stored("only", { GAMBLING: true })], devices: [] }).map((each) => each.ruleId)).toEqual(["only"]);
   });
 });

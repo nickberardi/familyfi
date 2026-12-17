@@ -1756,6 +1756,13 @@
         "sync",
         "rules"
       ]
+    },
+    "tests/integration/filter-plugin-switch.test.ts": {
+      "categories": [
+        "sync",
+        "rules",
+        "settings"
+      ]
     }
   }
 }
