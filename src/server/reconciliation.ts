@@ -9,7 +9,7 @@ import { randomToken } from "./crypto";
 import { prisma } from "./db";
 import { env } from "./env";
 import { deleteRuleFilterValues, ruleFilterRows } from "./plugin-values";
-import { FILTER_PLUGIN, filterObjects, filterPlugin, filterPolicyClaims } from "./plugins/filter/active";
+import { filterObjects, filterPlugin, filterPluginName, filterPolicyClaims } from "./plugins/filter/active";
 import { pluginRules } from "./plugins/filter/plugin-rules";
 import { normalizeMac } from "./mac";
 import { macRegistrants } from "./mac-vendor";
@@ -667,11 +667,14 @@ async function tick(owner: string): Promise<boolean> {
     // Filter rules are enforced by the filter plugin: every rule that blocks categories, apps or
     // websites, or asks for content filtering.
     const filterRules = planRules.filter((rule) => rule.kind === RuleKind.filter);
-    const rows = await ruleFilterRows(FILTER_PLUGIN, filterRules.map((rule) => rule.id));
+    // The household's plugin, as the pass began: a switch waits for the pass, so it can't change meanwhile.
+    const plugin = filterPluginName(household);
+    const rows = await ruleFilterRows(plugin, filterRules.map((rule) => rule.id));
     const valuesOf = (ruleId: string) => Object.fromEntries(Object.entries(rows.get(ruleId) ?? {}).map(([key, row]) => [key, row.value]));
     stillHeld();
     try {
       const outcomes = await filterPlugin({
+        name: plugin,
         client,
         connectionIdentity: identity,
         siteId,
@@ -691,6 +694,7 @@ async function tick(owner: string): Promise<boolean> {
         },
       }).sync(
         pluginRules({
+          plugin,
           rules: filterRules.map((rule) => ({ ...rule, rows: rows.get(rule.id) ?? {}, values: valuesOf(rule.id) })),
           devices: devices.map((device) => ({ ...device, inScope: networkInScope(scope, device.networkId) })),
           familyfiMac: familyfiComputer,

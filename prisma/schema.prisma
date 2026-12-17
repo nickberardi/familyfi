@@ -134,6 +134,9 @@ model Household {
   unifiManageAllNetworks Boolean   @default(false)
   unifiManagedNetworkIds String[]  @default([])
   quarantineEnforced     Boolean   @default(false)
+  /// The content filtering plugin the household chose ("cybersecure"); null is UniFi Network
+  /// ("unifi"). Read only through src/server/plugins/filter/active.ts.
+  contentFilterPlugin    String?
   dohUrl                 String?
   dohProbeEnabled        Boolean   @default(true)
   dohProbeTime           String    @default("00:00")

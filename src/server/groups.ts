@@ -4,7 +4,7 @@ import { internetState, isWindowActive, type InternetWindow } from "@/lib/rule-w
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
 import { deleteRulesFilterValues, ruleFilterValues } from "./plugin-values";
-import { FILTER_PLUGIN } from "./plugins/filter/active";
+import { activeFilterPluginName } from "./plugins/filter/active";
 import type { FilterValue } from "./plugins/filter/plugin";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
@@ -264,7 +264,7 @@ export async function updateGroup(
     throw new ApiError(400, "invalid_request", "Only a Things group can be shown in FamilyFi Me.");
   }
   const { blockButtonRuleId } = input;
-  const chosen = blockButtonRuleId ? ((await ruleFilterValues(FILTER_PLUGIN, [blockButtonRuleId])).get(blockButtonRuleId) ?? {}) : {};
+  const chosen = blockButtonRuleId ? ((await ruleFilterValues(await activeFilterPluginName(), [blockButtonRuleId])).get(blockButtonRuleId) ?? {}) : {};
   if (blockButtonRuleId && !(existing.rules.some((link) => link.rule.id === blockButtonRuleId && blockButtonCandidate(link.rule)) && blockButtonValues(chosen))) {
     throw new ApiError(400, "invalid_block_button_rule", "The Block button can stand for one of this group's own category, app or website rules.");
   }

@@ -1,8 +1,8 @@
 import { PolicyOperationIntent } from "@prisma/client";
 import { prisma } from "../db";
 import { pluginStore } from "../plugin-values";
-import { filterPolicyClaims } from "../plugins/filter/active";
-import { UNIFI_PLUGIN, unifiScope, type UnifiFilterObject } from "../plugins/filter/unifi";
+import { activeFilterPluginName, filterPolicyClaims } from "../plugins/filter/active";
+import { gatewayScope as unifiScope, type UnifiFilterObject } from "../plugins/filter/unifi-content";
 import type { UnifiClient } from "./client";
 import { PolicyOwnershipError } from "./errors";
 
@@ -26,9 +26,9 @@ export async function policyOnRecord(scope: OwnershipScope, siteId: string, poli
   return (await filterPolicyClaims(scope.connectionIdentity, siteId)).ids.has(policyId);
 }
 
-/** Whether a content filtering policy is one the UniFi plugin recorded for this console and site. */
+/** Whether a content filtering policy is one the household's filter plugin recorded for this console and site. */
 export async function contentFilterOnRecord(scope: OwnershipScope, siteId: string, id: string): Promise<boolean> {
-  const store = pluginStore({ plugin: UNIFI_PLUGIN, scope: unifiScope(scope.connectionIdentity, siteId) });
+  const store = pluginStore({ plugin: await activeFilterPluginName(), scope: unifiScope(scope.connectionIdentity, siteId) });
   const objects = await store.list<UnifiFilterObject>("object:");
   return objects.some((object) => object.value.externalId === id);
 }

@@ -30,7 +30,7 @@ import { quarantinePolicyName } from "./unifi/names";
 import { networkInScope, type NetworkScope } from "./unifi/scope";
 import { currentHouseholdId } from "./household-context";
 import { ruleFilterValues, saveRuleFilterValues } from "./plugin-values";
-import { FILTER_PLUGIN, filterItem } from "./plugins/filter/active";
+import { activeFilterPluginName, anyFilterItem, lockedFilterPluginName } from "./plugins/filter/active";
 import { effectiveValues, ruleProblems } from "./plugins/filter/plugin-rules";
 import type { FilterValue } from "./plugins/filter/plugin";
 
@@ -145,7 +145,7 @@ export async function presentRules(rules: RuleWithWindows[]) {
     : false;
   const websites = rules.some((rule) => rule.kind === RuleKind.filter) ? await categoryWebsites() : {};
   const filters = rules.filter((rule) => rule.kind === RuleKind.filter).map((rule) => rule.id);
-  const values = filters.length > 0 ? await ruleFilterValues(FILTER_PLUGIN, filters) : new Map<string, Record<string, FilterValue>>();
+  const values = filters.length > 0 ? await ruleFilterValues(await activeFilterPluginName(), filters) : new Map<string, Record<string, FilterValue>>();
   return rules.map((rule) => publicRule(rule, enforced, websites, values.get(rule.id)));
 }
 
@@ -457,12 +457,13 @@ export async function validateRule(
 ): Promise<RuleInput> {
   const shaped = validateRuleShape(input);
   if (shaped.kind === RuleKind.filter) {
-    const problem = ruleProblems(effectiveValues(shaped.filterValues), shaped.scope === RuleScope.network ? shaped.networkIds : null)[0];
+    const plugin = await activeFilterPluginName();
+    const problem = ruleProblems(effectiveValues(shaped.filterValues, plugin), plugin, shaped.scope === RuleScope.network ? shaped.networkIds : null)[0];
     if (problem) throw new RuleInputError(400, "invalid_filter", problem.message);
     // Only a selection that differs from its item's default is stored.
     const sortedText = (value: FilterValue | undefined) => JSON.stringify(Array.isArray(value) ? [...value].sort() : value);
     shaped.filterValues = Object.fromEntries(
-      Object.entries(shaped.filterValues).filter(([id, value]) => sortedText(value) !== sortedText(filterItem(id)?.defaultValue)),
+      Object.entries(shaped.filterValues).filter(([id, value]) => sortedText(value) !== sortedText(anyFilterItem(id, plugin)?.defaultValue)),
     );
   }
   if (shaped.scope === RuleScope.group) {
@@ -660,7 +661,7 @@ export async function saveRule(input: RuleInput, existingId?: string): Promise<R
       }
     }
     if (input.kind === RuleKind.filter) {
-      await saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, input.filterValues);
+      await saveRuleFilterValues(tx, await lockedFilterPluginName(tx), rule.id, input.filterValues);
       // A group's Block button stands for a rule that reads as one old kind, never a mixed one.
       if (legacyShape(input.filterValues).kind === "filter") await tx.group.updateMany({ where: { blockButtonRuleId: rule.id }, data: { blockButtonRuleId: null } });
     }

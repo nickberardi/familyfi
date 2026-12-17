@@ -13,7 +13,7 @@ import { LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { MAX_PROFILES_PER_GROUP, MAX_SELECTION_CHARS, type ScreenTime } from "@/lib/screen-time-profiles";
 import { prisma } from "@/server/db";
 import { exportHousehold, importHousehold } from "@/server/household-export";
-import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
+import { UNIFI_PLUGIN as FILTER_PLUGIN } from "@/server/plugins/filter/unifi";
 import { saveRuleFilterValues } from "@/server/plugin-values";
 import { resetDatabase } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";

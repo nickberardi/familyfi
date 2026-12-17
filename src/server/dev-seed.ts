@@ -17,7 +17,7 @@ import {
 } from "./dev-household";
 import { prisma } from "./db";
 import { saveRuleFilterValues } from "./plugin-values";
-import { FILTER_PLUGIN } from "./plugins/filter/active";
+import { lockedFilterPluginName } from "./plugins/filter/active";
 import { legacyFilterValues } from "./rules";
 import { recoveryPassword, unifiMockEnabled } from "./env";
 import { pauseRuleName } from "./unifi/names";
@@ -116,7 +116,7 @@ async function ensureDummyHouseholdMembers() {
     });
     if (rule.kind !== "internet") {
       const values = legacyFilterValues(rule.kind, rule.targetIds ?? [], rule.domains ?? []);
-      await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, created.id, values));
+      await prisma().$transaction(async (tx) => saveRuleFilterValues(tx, await lockedFilterPluginName(tx), created.id, values));
     }
     ruleIds.set(rule.name, created.id);
   }

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentState, ChangeStatus, FamilyRole, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { saveRuleFilterValues } from "@/server/plugin-values";
-import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
+import { UNIFI_PLUGIN as FILTER_PLUGIN } from "@/server/plugins/filter/unifi";
 import { legacyFilterValues } from "@/server/rules";
 import {
   requestReconcile,

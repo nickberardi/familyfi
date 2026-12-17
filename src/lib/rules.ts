@@ -38,7 +38,9 @@ export type RuleImpact = { mode: "groups"; groupIds: string[] } | { mode: "netwo
 export type RulePolicyChange = { name: string; change: "new" | "changed" | "removed"; kind: string; impact: RuleImpact };
 
 /** What saving a filter rule will set up. */
-export type RulePlan = { offer: FilterPluginOffer; problems: RulePolicyProblem[]; entries: RulePolicyChange[] };
+/** `notOffered`: the rule's selections the household's plugin doesn't offer, kept on the rule and
+ *  never sent to the gateway; `offer.items` leaves them out. Servers before Stage 5 leave it out. */
+export type RulePlan = { offer: FilterPluginOffer; problems: RulePolicyProblem[]; entries: RulePolicyChange[]; notOffered?: FilterPluginOffer["items"] };
 
 /** A pause suspends a rule; an allowance overrides it. Either lifts it until `until`, or until ended when null. */
 export type RulePause = { active: boolean; until: string | null; kind: "pause" | "allow"; by: Actor };

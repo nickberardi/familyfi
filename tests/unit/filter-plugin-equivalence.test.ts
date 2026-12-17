@@ -73,6 +73,7 @@ async function bothWays(given: Input) {
   });
   await plugin.sync(
     pluginRules({
+      plugin: "unifi",
       rules: given.rules.map((rule) => {
         const values: Record<string, FilterValue> = {};
         for (const id of rule.targetIds) values[rule.kind === "category" ? dpiCategoryItem(id) : dpiAppItem(id)] = true;

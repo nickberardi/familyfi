@@ -31,7 +31,7 @@ const device = (mac: string, groupId: string | null, over: Partial<FilterDevice>
 
 describe("pluginRules", () => {
   it("an always-on filter rule becomes one rule that impacts its groups, always, with its values", () => {
-    const [rule] = pluginRules({ rules: [stored()], devices: [] });
+    const [rule] = pluginRules({ plugin: "unifi", rules: [stored()], devices: [] });
     expect(rule).toMatchObject({
       key: "rule:r1",
       ruleId: "r1",
@@ -46,6 +46,7 @@ describe("pluginRules", () => {
 
   it("a scheduled filter rule has one weekly schedule entry per window, in order", () => {
     const [rule] = pluginRules({
+      plugin: "unifi",
       rules: [stored({
         mode: "scheduled",
         windows: [
@@ -62,25 +63,26 @@ describe("pluginRules", () => {
   });
 
   it("a group the rule is lifted for leaves the impact, and the others stay", () => {
-    const [rule] = pluginRules({ rules: [stored({ liftedGroupIds: ["g1"] })], devices: [] });
+    const [rule] = pluginRules({ plugin: "unifi", rules: [stored({ liftedGroupIds: ["g1"] })], devices: [] });
     expect(rule.impact).toEqual({ mode: "groups", groupIds: ["g2"] });
     expect(rule.enabled).toBe(true);
   });
 
   it("a rule lifted for every group keeps its groups and is switched off", () => {
-    const [rule] = pluginRules({ rules: [stored({ liftedGroupIds: ["g1", "g2"] })], devices: [] });
+    const [rule] = pluginRules({ plugin: "unifi", rules: [stored({ liftedGroupIds: ["g1", "g2"] })], devices: [] });
     expect(rule.impact).toEqual({ mode: "groups", groupIds: ["g1", "g2"] });
     expect(rule.enabled).toBe(false);
   });
 
   it("a paused or switched-off rule is switched off", () => {
-    const [paused, off] = pluginRules({ rules: [stored({ paused: true }), stored({ id: "r2", enabled: false })], devices: [] });
+    const [paused, off] = pluginRules({ plugin: "unifi", rules: [stored({ paused: true }), stored({ id: "r2", enabled: false })], devices: [] });
     expect(paused.enabled).toBe(false);
     expect(off.enabled).toBe(false);
   });
 
   it("devicesImpacted never has the FamilyFi computer or a device outside the managed networks", async () => {
     const [rule] = pluginRules({
+      plugin: "unifi",
       rules: [stored()],
       devices: [
         device("02:00:00:00:00:03", "g1"),
@@ -97,13 +99,13 @@ describe("pluginRules", () => {
 
   it("devicesImpacted follows a device that joins the group after the rule was built", async () => {
     const devices = [device("02:00:00:00:00:01", "g1")];
-    const [rule] = pluginRules({ rules: [stored()], devices });
+    const [rule] = pluginRules({ plugin: "unifi", rules: [stored()], devices });
     devices.push(device("02:00:00:00:00:02", "g2"));
     expect(await rule.devicesImpacted()).toEqual(["02:00:00:00:00:01", "02:00:00:00:00:02"]);
   });
 
   it("an item with no stored value has its default and no pluginValue", () => {
-    const [rule] = pluginRules({ rules: [stored({ values: { FAMILY: true } })], devices: [] });
+    const [rule] = pluginRules({ plugin: "unifi", rules: [stored({ values: { FAMILY: true } })], devices: [] });
     expect(rule.values.FAMILY.pluginValue).toBeNull();
     // Safe Search is off by default, so it is left out.
     expect(rule.values.SAFE_SEARCH).toBeUndefined();
@@ -114,12 +116,12 @@ describe("pluginRules", () => {
     const row: PluginValue<FilterValue> = {
       id: "row-1", houseId: "house-1", plugin: "unifi", scope: "rule:r1", key: "SAFE_SEARCH", value: true, createdAt: now, updatedAt: now,
     };
-    const [rule] = pluginRules({ rules: [stored({ values: { FAMILY: true, SAFE_SEARCH: true }, rows: { SAFE_SEARCH: row } })], devices: [] });
+    const [rule] = pluginRules({ plugin: "unifi", rules: [stored({ values: { FAMILY: true, SAFE_SEARCH: true }, rows: { SAFE_SEARCH: row } })], devices: [] });
     expect(rule.values.SAFE_SEARCH).toMatchObject({ value: true, pluginValue: row });
   });
 
   it("basic filtering and a category on one rule give a content filter and a firewall rule", () => {
-    const rules = pluginRules({ rules: [stored({ values: { FAMILY: true, DPI_CATEGORY_4: true } })], devices: [] });
+    const rules = pluginRules({ plugin: "unifi", rules: [stored({ values: { FAMILY: true, DPI_CATEGORY_4: true } })], devices: [] });
     expect(rules.map((rule) => [rule.key, Object.keys(rule.values)])).toEqual([
       ["rule:r1", ["FAMILY"]],
       ["rule:r1:always", ["DPI_CATEGORY_4"]],
@@ -128,6 +130,7 @@ describe("pluginRules", () => {
 
   it("the content filtering switch moves the websites to the content filter rule", () => {
     const rules = pluginRules({
+      plugin: "unifi",
       rules: [stored({ values: { FAMILY: true, DPI_CATEGORY_4: true, BLOCKED_WEBSITES: ["a.example"], WEBSITES_CONTENT_FILTER: true } })],
       devices: [],
     });
@@ -138,7 +141,7 @@ describe("pluginRules", () => {
   });
 
   it("the content filtering switch with no websites is left out, so it makes no content filter", () => {
-    const rules = pluginRules({ rules: [stored({ values: { DPI_CATEGORY_4: true, WEBSITES_CONTENT_FILTER: true } })], devices: [] });
+    const rules = pluginRules({ plugin: "unifi", rules: [stored({ values: { DPI_CATEGORY_4: true, WEBSITES_CONTENT_FILTER: true } })], devices: [] });
     expect(rules.map((rule) => [rule.key, Object.keys(rule.values)])).toEqual([["rule:r1:always", ["DPI_CATEGORY_4"]]]);
   });
 });

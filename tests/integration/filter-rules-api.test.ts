@@ -7,7 +7,7 @@ import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { deleteGroup, updateGroup } from "@/server/groups";
 import { ruleFilterValues } from "@/server/plugin-values";
-import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
+import { UNIFI_PLUGIN as FILTER_PLUGIN } from "@/server/plugins/filter/unifi";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { deleteRule, switchRule, updateRule } from "@/server/rule-lifts";
 import { createRule, getRule, RuleCreateBody } from "@/server/rules";

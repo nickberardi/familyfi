@@ -2,7 +2,7 @@
 import type { AssignmentState } from "@prisma/client";
 import { BLOCKED_WEBSITES, dpiItemId, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
 import { FAMILYFI_POLICY_PREFIX, ruleBaseName, rulePolicyTails } from "@/lib/policy-names";
-import { FILTER_OFFER, filterCheck, filterItem } from "./active";
+import { filterCheck, filterItem, filterOffer, notOfferedIds, type FilterPluginName } from "./active";
 import type { FilterItem, FilterValue, PluginValue, Rule as PluginRule, RulePolicyProblem, RuleSchedule } from "./plugin";
 
 /** A stored filter rule, as sync reads it. */
@@ -26,16 +26,21 @@ export type FilterDevice = { mac: string | null; assignment: AssignmentState; gr
 
 const isOn = (value: FilterValue | undefined) => value === true || (Array.isArray(value) && value.length > 0);
 
-/** The offer's items that are on, by id, each carrying its value and its stored row. */
-function ruleValues(values: Record<string, FilterValue>, rows: Record<string, PluginValue<FilterValue> | null>): Record<string, FilterItem> {
-  const effective = effectiveValues(values);
-  const offered = new Map(FILTER_OFFER.items.map((item) => [item.id, item]));
+/**
+ * The offer's items that are on, by id, each carrying its value and its stored row. A selection
+ * another plugin offers and this one doesn't is kept on the rule but left out here, so it is never
+ * sent to the gateway.
+ */
+function ruleValues(values: Record<string, FilterValue>, rows: Record<string, PluginValue<FilterValue> | null>, plugin: FilterPluginName): Record<string, FilterItem> {
+  const effective = effectiveValues(values, plugin);
+  const offered = new Map(filterOffer(plugin).items.map((item) => [item.id, item]));
+  const kept = new Set(notOfferedIds(values, plugin));
   return Object.fromEntries(
     Object.entries(effective)
-      .filter(([, value]) => isOn(value))
+      .filter(([id, value]) => isOn(value) && !kept.has(id))
       .map(([id, value]): [string, FilterItem] => {
         // A value for an item the offer doesn't have is passed on, so the offer's check refuses it.
-        const item = offered.get(id) ?? filterItem(id) ?? { id, name: id, section: "more", type: Array.isArray(value) ? "enter" : "switch", defaultValue: false, value, pluginValue: null };
+        const item = offered.get(id) ?? filterItem(id, plugin) ?? { id, name: id, section: "more", type: Array.isArray(value) ? "enter" : "switch", defaultValue: false, value, pluginValue: null };
         return [id, { ...item, value, pluginValue: rows[id] ?? null }];
       }),
   );
@@ -50,7 +55,7 @@ const isFirewallItem = (id: string, websitesInContent: boolean) => (id === BLOCK
  * Block ads, Safe Search or content-filtered websites are on, and one firewall filter per window
  * when a category, an app or another website is.
  */
-export function pluginRules(input: { rules: StoredFilterRule[]; devices: FilterDevice[]; familyfiMac?: string | null }): PluginRule[] {
+export function pluginRules(input: { plugin: FilterPluginName; rules: StoredFilterRule[]; devices: FilterDevice[]; familyfiMac?: string | null }): PluginRule[] {
   return input.rules.flatMap((rule) => {
     const lifted = new Set(rule.liftedGroupIds);
     const counts = (device: FilterDevice) =>
@@ -63,7 +68,9 @@ export function pluginRules(input: { rules: StoredFilterRule[]; devices: FilterD
         .map((device) => device.mac!)
         .sort();
     const unlifted = rule.groupIds.filter((id) => !lifted.has(id));
-    const all = ruleValues(rule.values, rule.rows);
+    const all = ruleValues(rule.values, rule.rows, input.plugin);
+    // Every pick it has is one this plugin doesn't offer: it filters nothing until it is changed.
+    const onlyKept = Object.keys(all).length === 0 && notOfferedIds(rule.values, input.plugin).some((id) => isOn(rule.values[id]));
     // The content filtering switch only says where the websites go: with none, it is left out.
     const { [WEBSITES_CONTENT_FILTER]: websitesSwitch, ...values } = all;
     const websitesInContent = websitesSwitch !== undefined && values[BLOCKED_WEBSITES] !== undefined;
@@ -73,7 +80,7 @@ export function pluginRules(input: { rules: StoredFilterRule[]; devices: FilterD
 
     const content = only(false);
     // A rule with nothing on still goes to the plugin, which refuses it.
-    if (Object.keys(content).length > 0 || Object.keys(values).length === 0) {
+    if (Object.keys(content).length > 0 || (Object.keys(values).length === 0 && !onlyKept)) {
       // A lift that leaves no device to filter switches the rule off and keeps its policy, as a
       // lift for every group does: the policy still covers the groups, and comes back on unchanged.
       const live = unlifted.length > 0 && lifted.size > 0 && !hasDevice(unlifted) && hasDevice(rule.groupIds) ? [] : unlifted;
@@ -120,12 +127,15 @@ export function pluginRules(input: { rules: StoredFilterRule[]; devices: FilterD
 }
 
 /** An item's value for a rule: the stored one, or the item's default. */
-export function effectiveValues(stored: Record<string, FilterValue>): Record<string, FilterValue> {
-  return { ...Object.fromEntries(FILTER_OFFER.items.map((item) => [item.id, item.defaultValue])), ...stored };
+export function effectiveValues(stored: Record<string, FilterValue>, plugin: FilterPluginName): Record<string, FilterValue> {
+  return { ...Object.fromEntries(filterOffer(plugin).items.map((item) => [item.id, item.defaultValue])), ...stored };
 }
 
-/** The problems with what a rule asks for, whoever it applies to. */
-export function ruleProblems(values: Record<string, FilterValue>, networkIds: string[] | null = null): RulePolicyProblem[] {
+/** The problems with what a rule asks for, whoever it applies to. Selections kept but not offered raise none. */
+export function ruleProblems(values: Record<string, FilterValue>, plugin: FilterPluginName, networkIds: string[] | null = null): RulePolicyProblem[] {
+  const kept = notOfferedIds(values, plugin);
+  // A rule whose only picks are kept is saved as it is: it filters nothing until it is changed.
+  if (kept.some((id) => isOn(values[id])) && Object.keys(ruleValues(values, {}, plugin)).length === 0) return [];
   return filterCheck({
     key: "check",
     ruleId: "check",
@@ -133,7 +143,7 @@ export function ruleProblems(values: Record<string, FilterValue>, networkIds: st
     enabled: true,
     impact: networkIds ? { mode: "networks", networkIds } : { mode: "groups", groupIds: ["check"] },
     schedule: [{ mode: "always" }],
-    values: ruleValues(values, {}),
+    values: ruleValues(values, {}, plugin),
     devicesImpacted: async () => [],
-  });
+  }, plugin);
 }

@@ -15,7 +15,7 @@ import { AssignmentState, FamilyRole, GroupKind, RuleKind, RuleMode } from "@pri
 import { lockDnsParts } from "@/lib/policy-names";
 import { LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { prisma } from "@/server/db";
-import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
+import { UNIFI_PLUGIN as FILTER_PLUGIN } from "@/server/plugins/filter/unifi";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { createFixtureUnifiClient } from "@/server/unifi/dev-mock";
 import { toUnifiSchedule } from "@/server/unifi/schedule-map";

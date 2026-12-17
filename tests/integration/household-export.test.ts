@@ -12,7 +12,7 @@ import { dumpDatabase, setDatabaseDumpForTests } from "@/server/database-dump";
 import { prisma } from "@/server/db";
 import { exportHousehold, householdConfig, IMPORT_MAX_BYTES, importHousehold, type HouseholdConfig } from "@/server/household-export";
 import { ruleFilterValues, saveRuleFilterValues } from "@/server/plugin-values";
-import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
+import { UNIFI_PLUGIN as FILTER_PLUGIN } from "@/server/plugins/filter/unifi";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { stopAutoUpdateForTests } from "@/server/updater";
 import { stopUpstreamProbeForTests } from "@/server/upstream/schedule";

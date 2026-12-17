@@ -29,7 +29,7 @@ import { assertEndpoint, endAssistantLinks, ensureConnectionIdentity, removeAcco
 import { dumpDatabase } from "./database-dump";
 import { blockButtonCandidate, blockButtonValues } from "./groups";
 import { deleteRulesFilterValues, ruleFilterValues, saveRuleFilterValues } from "./plugin-values";
-import { FILTER_PLUGIN } from "./plugins/filter/active";
+import { activeFilterPluginName, lockedFilterPluginName } from "./plugins/filter/active";
 import { assertManagedNetworkIds, ensureCountriesRule, legacyShape, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
 import { customSlugFor } from "./upstream-seed";
@@ -323,7 +323,7 @@ export async function householdConfig(): Promise<HouseholdConfig> {
     db.connectionEndpoint.findMany({ orderBy: [{ priority: "asc" }, { url: "asc" }] }),
     db.rule.findUnique({ where: { id: LOCK_DNS_RULE_ID }, include: { groups: true } }),
   ]);
-  const filterValues = await ruleFilterValues(FILTER_PLUGIN, rules.filter((rule) => rule.kind === RuleKind.filter).map((rule) => rule.id));
+  const filterValues = await ruleFilterValues(await activeFilterPluginName(), rules.filter((rule) => rule.kind === RuleKind.filter).map((rule) => rule.id));
   return {
     household: {
       timezone: household.timezone,
@@ -871,7 +871,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
             windows: { create: windows },
           },
         });
-        if (rule.kind === RuleKind.filter) await saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, filterValues);
+        if (rule.kind === RuleKind.filter) await saveRuleFilterValues(tx, await lockedFilterPluginName(tx), rule.id, filterValues);
       }
       for (const group of config.groups) {
         if (!group.screenTime || group.kind !== GroupKind.family) continue;

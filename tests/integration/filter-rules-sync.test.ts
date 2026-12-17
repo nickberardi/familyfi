@@ -10,7 +10,7 @@ import { deleteRule, liftRule } from "@/server/rule-lifts";
 import { createRule, RuleCreateBody } from "@/server/rules";
 import { storedCoverage } from "@/server/policy-coverage";
 import { ruleFilterValues } from "@/server/plugin-values";
-import { FILTER_PLUGIN } from "@/server/plugins/filter/active";
+import { UNIFI_PLUGIN as FILTER_PLUGIN } from "@/server/plugins/filter/unifi";
 import { syncStatus } from "@/server/sync-status";
 import { INTERNAL_ZONE, configureConnectedHousehold, resetDatabase, seedDevice } from "../helpers/db";
 import { adminSession } from "../helpers/session";
