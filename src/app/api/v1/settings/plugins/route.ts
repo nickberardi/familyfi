@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { jsonWithETag } from "@/server/http";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { FILTER_PLUGINS } from "@/server/plugins/filter/active";
 import { getFilterPluginSettings, setFilterPlugin } from "@/server/filter-plugin-settings";
@@ -6,7 +7,7 @@ import { getFilterPluginSettings, setFilterPlugin } from "@/server/filter-plugin
 const Body = z.object({ plugin: z.enum(FILTER_PLUGINS) }).strict();
 
 export async function GET(request: Request) {
-  return withSession(request, async () => Response.json(await getFilterPluginSettings()));
+  return withSession(request, async () => jsonWithETag(request, await getFilterPluginSettings()));
 }
 
 export async function PUT(request: Request) {

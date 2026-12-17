@@ -44,12 +44,18 @@ export const FILTER_SWITCH_COPY = {
   sub: "Your gateway keeps the same filters, changed in place",
   alreadyInUse: (name: string) => `${name} already runs your filter rules.`,
   rulesTitle: "Your rules",
-  rulesSub: (total: number, changed: number) =>
-    total === 0
-      ? "You have no filter rules yet."
-      : changed === 0
-        ? `${total === 1 ? "Your rule carries" : `All ${total} rules carry`} over as they are, and no group goes unfiltered.`
-        : `${total - changed} of ${total} rules carry over as they are, and no group goes unfiltered.`,
+  /** How many rules carry over, and whether any then filters nothing: never "no group goes unfiltered" when one does. */
+  rulesSub: (total: number, changed: number, filteringNothing: number, service: string) => {
+    if (total === 0) return "You have no filter rules yet.";
+    const carry =
+      changed === 0
+        ? `${total === 1 ? "Your rule carries" : `All ${total} rules carry`} over as they are`
+        : total === 1
+          ? "Your rule changes"
+          : `${total - changed} of ${total} rules carry over as they are`;
+    if (filteringNothing === 0) return `${carry}, and no group goes unfiltered.`;
+    return `${carry}. ${filteringNothing === 1 ? "1 rule filters" : `${filteringNothing} rules filter`} nothing on ${service} until you change ${filteringNothing === 1 ? "it" : "them"}.`;
+  },
   notDetectedTitle: "Your gateway doesn’t show CyberSecure",
   notDetected: "If it doesn’t have it, it may refuse CyberSecure’s categories, and Sync shows which rules it refused.",
   unknownTitle: "FamilyFi couldn’t tell whether your gateway has CyberSecure",

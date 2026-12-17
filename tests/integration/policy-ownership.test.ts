@@ -16,7 +16,7 @@ import {
 } from "@/server/unifi/dev-mock";
 import { PolicyOwnershipError, PreviousTargetError, UnifiHttpError } from "@/server/unifi/errors";
 import { internetBlockPolicy } from "@/server/unifi/payloads";
-import { withPolicyOwnership } from "@/server/unifi/policy-ownership";
+import { DELETE_CONFIRMATION_MS, withPolicyOwnership } from "@/server/unifi/policy-ownership";
 import { pluginStore } from "@/server/plugin-values";
 import type { Rule as FilterRule } from "@/server/plugins/filter/plugin";
 import { UNIFI_FILTER_OFFER, UNIFI_PLUGIN, UnifiFilterPlugin, unifiScope } from "@/server/plugins/filter/unifi";
@@ -208,6 +208,25 @@ describe("policy ownership guard", () => {
     await guarded.updateContentFilter(SITE_ID, ours._id, { ...write, enabled: false });
     await guarded.deleteContentFilter(SITE_ID, ours._id);
     expect(client.state.contentFilters.map((policy) => policy._id)).toEqual([foreign._id]);
+  });
+
+  it("lets a confirmed leftover content filter be deleted, never updated, and only while the confirmation is fresh", async () => {
+    const scope = ownershipScope(await household());
+    const guarded = withPolicyOwnership(client, scope);
+    const write = {
+      name: "FamilyFi Old filter", enabled: true, client_macs: [], network_ids: [], categories: ["FAMILY"],
+      allow_list: [], block_list: [], safe_search: [], schedule: { mode: "ALWAYS" as const },
+    };
+    const stale = await client.createContentFilter(SITE_ID, write);
+    const leftover = await client.createContentFilter(SITE_ID, write);
+    const confirmation = { intent: PolicyOperationIntent.delete, status: "confirmed", connectionIdentity: scope.connectionIdentity, siteId: SITE_ID };
+    await prisma().policyOperation.create({ data: { ...confirmation, unifiPolicyId: stale._id, createdAt: new Date(Date.now() - DELETE_CONFIRMATION_MS - 60_000) } });
+    await prisma().policyOperation.create({ data: { ...confirmation, unifiPolicyId: leftover._id } });
+    await expect(guarded.deleteContentFilter(SITE_ID, stale._id)).rejects.toThrow(PolicyOwnershipError);
+    await expect(guarded.updateContentFilter(SITE_ID, leftover._id, { ...write, enabled: false })).rejects.toThrow(PolicyOwnershipError);
+    expect(writes(client)).toEqual([]);
+    await guarded.deleteContentFilter(SITE_ID, leftover._id);
+    expect(client.state.contentFilters.map((policy) => policy._id)).toEqual([stale._id]);
   });
 
   it("lets the filter plugin delete a content filter whose create answer was lost, once its rule is deleted", async () => {

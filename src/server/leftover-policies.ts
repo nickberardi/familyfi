@@ -51,13 +51,16 @@ export async function unrecordedContentFilters(scope: OwnershipScope & { siteId:
   return filters.filter((filter) => !claims.ids.has(filter._id) && claims.unanswered.every((before) => before.has(filter._id)));
 }
 
-/** The gateway's content filtering policies, or none from a console that has no such list. */
+/**
+ * The gateway's content filtering policies, or none when they can't be read: a console without
+ * the list, or any other failure, which then never hides the firewall leftovers beside them.
+ */
 export async function listContentFilters(client: UnifiClient, siteId: string): Promise<ContentFilterPolicy[]> {
   try {
     return await client.listContentFilters(siteId);
   } catch (error) {
-    if (error instanceof UnifiHttpError && error.status === 404) return [];
-    throw error;
+    if (!(error instanceof UnifiHttpError && error.status === 404)) console.warn("Content filtering policies could not be read for leftovers:", error);
+    return [];
   }
 }
 

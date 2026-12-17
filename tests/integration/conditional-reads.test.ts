@@ -8,6 +8,7 @@ import { GET as listGroups } from "@/app/api/v1/groups/route";
 import { GET as listRules, POST as createRule } from "@/app/api/v1/rules/route";
 import { GET as getCheckup } from "@/app/api/v1/checkup/route";
 import { GET as getHousehold } from "@/app/api/v1/settings/household/route";
+import { GET as getPlugins } from "@/app/api/v1/settings/plugins/route";
 import { GET as listDevices } from "@/app/api/v1/devices/route";
 import { GET as getSync } from "@/app/api/v1/sync/route";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
@@ -69,6 +70,7 @@ describe("conditional reads", () => {
       ["/api/v1/sync", getSync],
       ["/api/v1/checkup", getCheckup],
       ["/api/v1/settings/household", getHousehold],
+      ["/api/v1/settings/plugins", getPlugins],
     ] as const;
     const tags = await Promise.all(reads.map(async ([path, read]) => (await read(send(path))).headers.get("etag")!));
     await runReconcileOnce();

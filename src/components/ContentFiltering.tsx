@@ -196,6 +196,16 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
   const [switching, setSwitching] = useState(false);
   const inUse = settings?.plugin === to;
   const changed = preview?.rules.filter((rule) => rule.notOffered.length > 0 || rule.problems.length > 0 || rule.entries.length > 0).length ?? 0;
+  // A rule filters nothing after the switch when every selection it has on is one the other service doesn't offer.
+  const filtersNothing = (rule: Preview["rules"][number]) => {
+    const kept = new Set(rule.notOffered.map((item) => item.id));
+    const values = rules.find((each) => each.id === rule.ruleId)?.filterValues ?? {};
+    const onIds = Object.entries(values)
+      .filter(([, value]) => value === true || (Array.isArray(value) && value.length > 0))
+      .map(([id]) => id);
+    return kept.size > 0 && onIds.length > 0 && onIds.every((id) => kept.has(id));
+  };
+  const filteringNothing = preview?.rules.filter(filtersNothing).length ?? 0;
 
   async function confirm() {
     setSwitching(true);
@@ -211,7 +221,7 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
         sub={SWITCH.sub}
         actionLabel={switching ? SWITCH.switching : SWITCH.title(name)}
         onAction={() => void confirm()}
-        actionDisabled={!preview || switching || inUse}
+        actionDisabled={!preview || !settings || switching || inUse}
       />
       <div className={EDITOR_PAGE}>
         <BackLink href="/settings/content-filtering" label={SWITCH.back} />
@@ -231,15 +241,9 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
           </Alert>
         ) : null}
         {preview ? (
-          <SettingsCard title={SWITCH.rulesTitle} sub={SWITCH.rulesSub(preview.rules.length, changed)} testID="content-filtering-preview">
+          <SettingsCard title={SWITCH.rulesTitle} sub={SWITCH.rulesSub(preview.rules.length, changed, filteringNothing, name)} testID="content-filtering-preview">
             {preview.rules.map((rule, index) => {
-              // Every selection the rule has on is one the other service doesn't offer.
-              const kept = new Set(rule.notOffered.map((item) => item.id));
-              const values = rules.find((each) => each.id === rule.ruleId)?.filterValues ?? {};
-              const onIds = Object.entries(values)
-                .filter(([, value]) => value === true || (Array.isArray(value) && value.length > 0))
-                .map(([id]) => id);
-              const filtersNothing = kept.size > 0 && onIds.length > 0 && onIds.every((id) => kept.has(id));
+              const nothing = filtersNothing(rule);
               return (
                 <div
                   key={rule.ruleId}
@@ -251,13 +255,13 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
                   {rule.notOffered.length > 0 ? (
                     <p className={LINE}>{SWITCH.notOffered(name, namesList(rule.notOffered.map((item) => item.name), rule.notOffered.length))}</p>
                   ) : null}
-                  {filtersNothing ? <p className="text-[14px] leading-5 text-[var(--ff-ink)]">{SWITCH.filtersNothing(name)}</p> : null}
+                  {nothing ? <p className="text-[14px] leading-5 text-[var(--ff-ink)]">{SWITCH.filtersNothing(name)}</p> : null}
                   {rule.problems.map((problem) => (
                     <p key={problem.field + problem.message} className={LINE}>
                       {problem.message}
                     </p>
                   ))}
-                  {rule.entries.length > 0 && !filtersNothing ? <p className={LINE}>{SWITCH.changes(rule.entries.length)}</p> : null}
+                  {rule.entries.length > 0 && !nothing ? <p className={LINE}>{SWITCH.changes(rule.entries.length)}</p> : null}
                 </div>
               );
             })}

@@ -374,7 +374,7 @@ function FilterItems({
                 }
           }
         >
-          {COPY.filter.notOffered.note(namesList(kept.map((item) => item.name), kept.length))}
+          {COPY.filter.notOffered.note(namesList(kept.map((item) => item.name), kept.length), kept.length)}
         </Alert>
       ) : null}
       {switches.length + categories.length > 0 ? (

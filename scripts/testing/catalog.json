@@ -168,6 +168,12 @@
         "unifi"
       ]
     },
+    "tests/unit/cybersecure-detection.test.ts": {
+      "categories": [
+        "settings",
+        "unifi"
+      ]
+    },
     "tests/unit/content-filter-conformance.test.ts": {
       "categories": [
         "contracts",

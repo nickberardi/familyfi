@@ -797,7 +797,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
         try {
           await switchFilterPlugin(tx, config.household.contentFilterPlugin);
         } catch (error) {
-          if (error instanceof FilterSwitchCollision) throw new HouseholdImportError("invalid_export", error.message);
+          if (error instanceof FilterSwitchCollision) throw new ApiError(409, "plugin_conflict", error.message);
           throw error;
         }
       }
@@ -875,6 +875,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       }
       await restoreLockedPairedDevices(tx, locked, familyfiMac);
 
+      const filterPlugin = await lockedFilterPluginName(tx);
       for (const rule of config.rules) {
         const { groupIds, windows, filterValues, targetIds: _targetIds, domains: _domains, ...fields } = rule;
         await tx.rule.create({
@@ -884,7 +885,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
             windows: { create: windows },
           },
         });
-        if (rule.kind === RuleKind.filter) await saveRuleFilterValues(tx, await lockedFilterPluginName(tx), rule.id, filterValues);
+        if (rule.kind === RuleKind.filter) await saveRuleFilterValues(tx, filterPlugin, rule.id, filterValues);
       }
       for (const group of config.groups) {
         if (!group.screenTime || group.kind !== GroupKind.family) continue;

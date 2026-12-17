@@ -259,7 +259,7 @@ const ACCESS: Record<string, Entry> = {
   "GET /api/v1/settings/export": { access: "administrator" },
   "GET /api/v1/settings/household": { access: "session", devices: READERS },
   "PUT /api/v1/settings/household": { access: "session" },
-  // Settings → Content filtering, on the web: no paired device chooses the plugin.
+  // Settings → Content filtering: any administrator's session, the web app's or a paired phone app's (its bearer); no agent, Home Assistant or Watch.
   "GET /api/v1/settings/plugins": { access: "session" },
   "PUT /api/v1/settings/plugins": { access: "session" },
   "POST /api/v1/settings/plugins/preview": { access: "session" },

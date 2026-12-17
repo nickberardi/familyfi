@@ -589,12 +589,17 @@ paths:
         `detected.cybersecure` comes from the gateway's threat signatures; null when FamilyFi can't tell.
         Servers before API 2.5.0 answer 404.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
         "200":
           description: The plugin in use
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/FilterPluginSettings" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           $ref: "#/components/responses/Error"
         "403":
@@ -705,10 +710,13 @@ paths:
         DNS categories and settings with the export's, then reconciles. A UniFi key, tunnel credential or
         Access token saved here is kept; a route whose token is missing is imported switched off. The importing
         account is never removed or demoted and keeps its password; any other account whose password changes
-        is signed out.
+        is signed out. An export that names a content filtering plugin (`household.contentFilterPlugin`) switches
+        the household to it, handing the gateway's records over as `PUT /api/v1/settings/plugins` does; one
+        without keeps the household's own.
         Pairings, paired devices and history are not imported. 400 `invalid_export` for a file FamilyFi did not
-        write or a damaged one, 409 `export_too_new` for one a newer FamilyFi wrote, 413 `export_too_large`
-        over 50 MB. A browser session only: a paired device gets 403 `browser_session_required`. 403
+        write or a damaged one, 409 `export_too_new` for one a newer FamilyFi wrote, 409 `sync_running` while a
+        sync pass holds the gateway past a minute, 409 `plugin_conflict` when FamilyFi already has records for
+        the export's plugin, 413 `export_too_large` over 50 MB. A browser session only: a paired device gets 403 `browser_session_required`. 403
         `demo_locked` in the demo.
       security: [{ cookieAuth: [] }]
       parameters:
