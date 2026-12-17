@@ -25,8 +25,7 @@ import { useUpdateSettings } from "@/ui/use-update-settings";
 import { forgetCatalogNames } from "@/components/GroupGrid";
 import { CANCEL_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { SheetFrame } from "@/components/pair/SheetFrame";
-import Link from "next/link";
-import { FILTER_PLUGIN_COPY } from "@/lib/filter-plugin-copy";
+import { ContentFilteringCard } from "@/components/ContentFiltering";
 
 const FIELD = "ff-input mt-1 font-normal";
 
@@ -423,17 +422,7 @@ function Settings() {
               {probeError ? <div className="mt-2.5"><ErrorNote notice={probeError} /></div> : null}
             </KeyCard>
 
-            {unifi?.configured ? (
-              <section className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--ff-hairline-card)] bg-[var(--ff-card)] px-[18px] py-[15px]" data-testid="settings-content-filtering">
-                <div className="min-w-0 flex-[1_1_220px]">
-                  <h2 className="text-[14px] font-semibold text-[var(--ff-ink)]">{FILTER_PLUGIN_COPY.title}</h2>
-                  <p className="text-[14px] text-[var(--ff-muted)]">{FILTER_PLUGIN_COPY.sub}</p>
-                </div>
-                <Link href="/settings/content-filtering" className={SECONDARY_BUTTON}>
-                  {FILTER_PLUGIN_COPY.open}
-                </Link>
-              </section>
-            ) : null}
+            {unifi?.configured ? <ContentFilteringCard /> : null}
           </div>
         ) : null}
 

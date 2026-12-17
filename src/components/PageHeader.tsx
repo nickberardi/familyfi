@@ -10,6 +10,7 @@ export function PageHeader({
   actionLabel,
   onAction,
   secondary,
+  actionDisabled = false,
 }: {
   title: string;
   sub?: string;
@@ -19,6 +20,8 @@ export function PageHeader({
   onAction?: (event: MouseEvent<HTMLButtonElement>) => void;
   /** A second, lesser header action, before the primary one. */
   secondary?: ReactNode;
+  /** The action waits, as a switch page's does while its preview loads. */
+  actionDisabled?: boolean;
 }) {
   const { toggle } = useNavDrawer();
   let action: ReactNode = null;
@@ -33,6 +36,7 @@ export function PageHeader({
       <button
         type="button"
         onClick={onAction}
+        disabled={actionDisabled}
         className={PRIMARY_BUTTON}
       >
         {actionLabel}

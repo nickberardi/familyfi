@@ -462,7 +462,8 @@ export const RULE_EDITOR_COPY = {
     websites: { title: "Websites", note: "Sites this rule always blocks." },
     notOffered: {
       title: (service: string) => "Not offered by " + service,
-      note: "Kept on this rule from your last filtering service, and not filtered. Tap one to remove it.",
+      note: (names: string) => names + " stayed on this rule from your last filtering service, and isn’t filtered.",
+      remove: "Remove them",
     },
     webOnly: "Change what this rule filters in FamilyFi on the web.",
   },

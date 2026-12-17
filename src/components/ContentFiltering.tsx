@@ -2,221 +2,197 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
-import { errorNotice, type ErrorNotice } from "@/lib/api-client";
+import { namesList } from "@/lib/checkup";
 import { FILTER_PLUGIN_COPY as COPY, FILTER_PLUGIN_NAMES, FILTER_SWITCH_COPY as SWITCH, type FilterPluginName } from "@/lib/filter-plugin-copy";
 import type { FilterItem, RulePolicyChange, RulePolicyProblem } from "@/lib/rules";
 import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
-import { CANCEL_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
-import { ErrorNote } from "@/ui/ErrorNote";
+import { BackLink, DETAIL_PAGE, EDITOR_PAGE } from "@/components/ui/BackLink";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
+import { Card } from "@/components/ui/Controls";
+import { Alert } from "@/ui/Alert";
+import { Tag } from "@/ui/Tag";
 
 type Settings = { plugin: FilterPluginName; detected: { cybersecure: boolean | null } };
 type Preview = { rules: { ruleId: string; notOffered: FilterItem[]; problems: RulePolicyProblem[]; entries: RulePolicyChange[] }[] };
 
 const PLUGINS: FilterPluginName[] = ["unifi", "cybersecure"];
-const CARD = "overflow-hidden rounded-xl border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]";
-const NOTE = "text-[14px] text-[var(--ff-ink-2)]";
+const LINE = "text-[14px] leading-5 text-[var(--ff-muted)]";
 
-function useFilterSettings() {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [error, setError] = useState<ErrorNotice | null>(null);
-  useEffect(() => {
-    let live = true;
-    api<Settings>("/api/v1/settings/plugins").then(
-      (next) => live && setSettings(next),
-      (caught) => live && setError(errorNotice(caught, COPY.loadFailed)),
-    );
-    return () => {
-      live = false;
-    };
+/** A GET or POST loaded on mount, with a reload for Try again. */
+function useLoad<T>(load: () => Promise<T>) {
+  const [value, setValue] = useState<T | null>(null);
+  const [failed, setFailed] = useState(false);
+  const run = useCallback(() => {
+    setFailed(false);
+    load().then(setValue, () => setFailed(true));
+    // `load` is built from its key on each render; the page's key never changes while it is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return { settings, error };
+  useEffect(() => {
+    const start = window.setTimeout(run, 0);
+    return () => window.clearTimeout(start);
+  }, [run]);
+  return { value, failed, reload: run };
 }
 
-function detectedText(detected: boolean | null) {
-  return detected === true ? COPY.detected.yes : detected === false ? COPY.detected.no : COPY.detected.unknown;
+const loadSettings = () => api<Settings>("/api/v1/settings/plugins");
+
+/** A settings card: the 14px/600 head over its body, as Backup and the Gateway cards draw it. */
+function SettingsCard({ title, sub, testID, children }: { title: string; sub?: string; testID?: string; children: ReactNode }) {
+  return (
+    <Card>
+      <section aria-label={title} data-testid={testID}>
+        <div className="border-b border-[var(--ff-hairline-card)] px-[18px] py-[15px]">
+          <h2 className="text-[14px] leading-5 font-semibold text-[var(--ff-ink)]">{title}</h2>
+          {sub ? <p className={LINE}>{sub}</p> : null}
+        </div>
+        {children}
+      </section>
+    </Card>
+  );
 }
 
-/** Settings → Content filtering: the service in use, and the two to choose between. */
+/** The Gateway tab's card: which service runs the filter rules, and the way to choose. */
+export function ContentFilteringCard() {
+  const { value } = useLoad(loadSettings);
+  return (
+    <SettingsCard title={COPY.title} sub={COPY.cardSub} testID="settings-content-filtering">
+      <div className="flex flex-wrap items-center gap-3 px-[18px] py-4">
+        {value ? <p className="min-w-0 flex-[1_1_220px] text-[14px] leading-5 text-[var(--ff-ink)]">{COPY.cardInUse(FILTER_PLUGIN_NAMES[value.plugin])}</p> : null}
+        <Link href="/settings/content-filtering" className={PRIMARY_BUTTON}>
+          {COPY.open}
+        </Link>
+      </div>
+    </SettingsCard>
+  );
+}
+
+/** Settings → Content filtering: one row per service, the one in use tagged. */
 export function ContentFilteringSettings() {
-  const { settings, error } = useFilterSettings();
-  const current = settings?.plugin;
+  const { value: settings, failed, reload } = useLoad(loadSettings);
   return (
     <>
       <PageHeader title={COPY.title} sub={COPY.sub} />
-      <div className="mx-auto flex max-w-[776px] flex-col gap-4 px-4 pb-8">
-        <Link href="/settings?tab=gateway" className="text-[14px] font-semibold text-[var(--ff-accent)]">
-          {COPY.back}
-        </Link>
-        {error ? <ErrorNote notice={error} /> : null}
-        {current ? (
-          <>
-            <section className={`${CARD} flex flex-col gap-1 p-[18px]`} data-testid="content-filtering-in-use">
-              <p className="text-[14px] font-semibold text-[var(--ff-muted)]">{COPY.inUse}</p>
-              <p className="text-[17px] font-semibold text-[var(--ff-ink)]">{FILTER_PLUGIN_NAMES[current]}</p>
-              <p className={NOTE}>{COPY.inUseNote(FILTER_PLUGIN_NAMES[current])}</p>
-              <p className={NOTE}>{COPY.internetNote}</p>
-            </section>
-            <section className={`${CARD} flex flex-col gap-3 p-[18px]`} data-testid="content-filtering-services">
-              <div>
-                <h2 className="text-[17px] font-semibold text-[var(--ff-ink)]">{COPY.servicesTitle}</h2>
-                <p className={NOTE}>{COPY.servicesNote}</p>
+      <div className={DETAIL_PAGE}>
+        <BackLink href="/settings?tab=gateway" label={COPY.back} />
+        {failed ? (
+          <Alert tone="danger" role="alert" action={{ label: COPY.retry, onPress: reload }}>
+            {COPY.loadFailed}
+          </Alert>
+        ) : null}
+        {settings ? (
+          <SettingsCard title={COPY.servicesTitle} sub={COPY.servicesSub} testID="content-filtering-services">
+            {PLUGINS.map((plugin, index) => (
+              <div
+                key={plugin}
+                className={`flex flex-wrap items-center gap-3 px-[18px] py-4 ${index > 0 ? "border-t border-[var(--ff-hairline)]" : ""}`}
+                data-testid={`content-filtering-${plugin}`}
+              >
+                <div className="min-w-0 flex-[1_1_260px]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-[14px] leading-5 font-semibold text-[var(--ff-ink)]">{FILTER_PLUGIN_NAMES[plugin]}</h3>
+                    {plugin === settings.plugin ? <Tag>{COPY.inUse}</Tag> : null}
+                  </div>
+                  <p className={LINE}>{COPY.filters[plugin]}</p>
+                  <p className={LINE}>{COPY.needs[plugin]}</p>
+                  {plugin === "cybersecure" ? (
+                    <p className={LINE}>
+                      {settings.detected.cybersecure === true ? COPY.detected.yes : settings.detected.cybersecure === false ? COPY.detected.no : COPY.detected.unknown}
+                    </p>
+                  ) : null}
+                </div>
+                {plugin === settings.plugin ? null : (
+                  <Link href={`/settings/content-filtering/switch?to=${plugin}`} className={SECONDARY_BUTTON} data-testid={`content-filtering-switch-${plugin}`}>
+                    {COPY.switchTo(FILTER_PLUGIN_NAMES[plugin])}
+                  </Link>
+                )}
               </div>
-              <div className="-mx-[18px] overflow-x-auto px-[18px]">
-                <table className="w-full min-w-[520px] border-collapse text-[14px]">
-                  <thead>
-                    <tr>
-                      <th scope="col" className="sr-only">
-                        {COPY.rows.categories}
-                      </th>
-                      {PLUGINS.map((plugin) => (
-                        <th key={plugin} scope="col" className={`px-2.5 pb-2.5 pt-2.5 text-left align-bottom ${plugin === current ? "rounded-t-lg bg-[var(--ff-accent-fill)]" : ""}`}>
-                          <div className="font-semibold text-[var(--ff-ink)]">{FILTER_PLUGIN_NAMES[plugin]}</div>
-                          {plugin === current ? (
-                            <span className="inline-flex rounded-full border border-[var(--ff-accent-line)] bg-[var(--ff-accent-fill)] px-2 py-0.5 text-[12px] font-semibold text-[var(--ff-accent-hover)]">
-                              {COPY.usingNow}
-                            </span>
-                          ) : null}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(["categories", "need"] as const).map((row) => (
-                      <tr key={row}>
-                        <th scope="row" className="w-[150px] border-t border-[var(--ff-hairline)] py-2.5 pr-2.5 text-left align-top font-semibold text-[var(--ff-ink)]">
-                          {COPY.rows[row]}
-                        </th>
-                        {PLUGINS.map((plugin) => (
-                          <td key={plugin} className={`border-t border-[var(--ff-hairline)] px-2.5 py-2.5 align-top text-[var(--ff-ink-2)] ${plugin === current ? "bg-[var(--ff-accent-fill)]" : ""}`}>
-                            {COPY.cells[plugin][row]}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                    <tr>
-                      <th scope="row" className="border-t border-[var(--ff-hairline)] py-2.5 pr-2.5 text-left align-top font-semibold text-[var(--ff-ink)]">
-                        {COPY.rows.gateway}
-                      </th>
-                      <td className={`border-t border-[var(--ff-hairline)] px-2.5 py-2.5 align-top text-[var(--ff-ink-2)] ${current === "unifi" ? "bg-[var(--ff-accent-fill)]" : ""}`} />
-                      <td className={`border-t border-[var(--ff-hairline)] px-2.5 py-2.5 align-top text-[var(--ff-ink-2)] ${current === "cybersecure" ? "bg-[var(--ff-accent-fill)]" : ""}`}>
-                        {detectedText(settings.detected.cybersecure)}
-                      </td>
-                    </tr>
-                    <tr>
-                      <th scope="row" className="border-t border-[var(--ff-hairline)]">
-                        <span className="sr-only">{COPY.switchTo}</span>
-                      </th>
-                      {PLUGINS.map((plugin) => (
-                        <td key={plugin} className={`border-t border-[var(--ff-hairline)] px-2.5 py-2.5 ${plugin === current ? "rounded-b-lg bg-[var(--ff-accent-fill)]" : ""}`}>
-                          {plugin === current ? null : (
-                            <Link href={`/settings/content-filtering/switch?to=${plugin}`} className={SECONDARY_BUTTON} data-testid={`content-filtering-switch-${plugin}`}>
-                              {COPY.switchTo}
-                            </Link>
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </>
+            ))}
+          </SettingsCard>
         ) : null}
       </div>
     </>
   );
 }
 
-/** The switch page: what happens to each filter rule under the other service, then the switch. */
+/** The switch page: what happens to each filter rule under the other service; its one action is in the header. */
 export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
   const router = useRouter();
   const { rules, mutate } = useAppData();
-  const { settings, error: settingsError } = useFilterSettings();
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const [error, setError] = useState<ErrorNotice | null>(null);
-  const [switching, setSwitching] = useState(false);
   const name = FILTER_PLUGIN_NAMES[to];
-  useEffect(() => {
-    let live = true;
-    api<Preview>("/api/v1/settings/plugins/preview", { method: "POST", body: JSON.stringify({ plugin: to }) }).then(
-      (next) => live && setPreview(next),
-      (caught) => live && setError(errorNotice(caught, SWITCH.loadFailed)),
-    );
-    return () => {
-      live = false;
-    };
-  }, [to]);
-  const ruleName = (id: string) => rules.find((rule) => rule.id === id)?.name ?? id;
+  const { value: settings } = useLoad(loadSettings);
+  const { value: preview, failed, reload } = useLoad(() =>
+    api<Preview>("/api/v1/settings/plugins/preview", { method: "POST", body: JSON.stringify({ plugin: to }) }),
+  );
+  const [switching, setSwitching] = useState(false);
+  const inUse = settings?.plugin === to;
   const changed = preview?.rules.filter((rule) => rule.notOffered.length > 0 || rule.problems.length > 0 || rule.entries.length > 0).length ?? 0;
 
   async function confirm() {
     setSwitching(true);
-    const done = await mutate(
-      (request) => request("/api/v1/settings/plugins", { method: "PUT", body: { plugin: to } }),
-      undefined,
-      { notice: SWITCH.done(name) },
-    );
+    const done = await mutate((request) => request("/api/v1/settings/plugins", { method: "PUT", body: { plugin: to } }), undefined, { notice: SWITCH.done(name) });
     setSwitching(false);
     if (done) router.push("/settings/content-filtering");
   }
 
   return (
     <>
-      <PageHeader title={SWITCH.title(name)} />
-      <div className="mx-auto flex max-w-[776px] flex-col gap-4 px-4 pb-8">
-        <Link href="/settings/content-filtering" className="text-[14px] font-semibold text-[var(--ff-accent)]">
-          {SWITCH.back}
-        </Link>
-        <p className={`rounded-xl border border-[var(--ff-accent-line)] bg-[var(--ff-accent-fill)] px-3.5 py-3 ${NOTE}`}>{SWITCH.samePolicies}</p>
+      <PageHeader
+        title={SWITCH.title(name)}
+        sub={SWITCH.sub}
+        actionLabel={switching ? SWITCH.switching : SWITCH.title(name)}
+        onAction={() => void confirm()}
+        actionDisabled={!preview || switching || inUse}
+      />
+      <div className={EDITOR_PAGE}>
+        <BackLink href="/settings/content-filtering" label={SWITCH.back} />
+        {inUse ? <p className={LINE}>{SWITCH.alreadyInUse(name)}</p> : null}
         {to === "cybersecure" && settings && settings.detected.cybersecure !== true ? (
-          <p
-            className="rounded-xl border border-[var(--ff-verdict-rule-line)] bg-[var(--ff-verdict-rule-fill)] px-3.5 py-3 text-[14px] text-[var(--ff-ink)]"
-            data-testid="content-filtering-not-detected"
-          >
+          <Alert tone="warning" title={SWITCH.notDetectedTitle} testID="content-filtering-not-detected">
             {SWITCH.notDetected}
-          </p>
+          </Alert>
         ) : null}
-        {error ?? settingsError ? <ErrorNote notice={(error ?? settingsError)!} /> : null}
+        {failed ? (
+          <Alert tone="danger" role="alert" action={{ label: COPY.retry, onPress: reload }}>
+            {SWITCH.loadFailed}
+          </Alert>
+        ) : null}
         {preview ? (
-          <section className={`${CARD} flex flex-col gap-3 p-[18px]`} data-testid="content-filtering-preview">
-            <div>
-              <h2 className="text-[17px] font-semibold text-[var(--ff-ink)]">{SWITCH.rulesTitle}</h2>
-              <p className={NOTE}>{SWITCH.rulesNote(preview.rules.length, changed)}</p>
-            </div>
-            {preview.rules.map((rule) => {
+          <SettingsCard title={SWITCH.rulesTitle} sub={SWITCH.rulesSub(preview.rules.length, changed)} testID="content-filtering-preview">
+            {preview.rules.map((rule, index) => {
               // Every selection the rule has on is one the other service doesn't offer.
               const kept = new Set(rule.notOffered.map((item) => item.id));
               const values = rules.find((each) => each.id === rule.ruleId)?.filterValues ?? {};
-              const onIds = Object.entries(values).filter(([, value]) => value === true || (Array.isArray(value) && value.length > 0)).map(([id]) => id);
+              const onIds = Object.entries(values)
+                .filter(([, value]) => value === true || (Array.isArray(value) && value.length > 0))
+                .map(([id]) => id);
               const filtersNothing = kept.size > 0 && onIds.length > 0 && onIds.every((id) => kept.has(id));
               return (
-                <div key={rule.ruleId} className="flex flex-col gap-1 border-t border-[var(--ff-hairline)] pt-3" data-testid={`content-filtering-rule-${rule.ruleId}`}>
-                  <p className="text-[14px] font-semibold text-[var(--ff-ink)]">{ruleName(rule.ruleId)}</p>
-                  {rule.notOffered.length === 0 && rule.problems.length === 0 ? <p className={NOTE}>{SWITCH.carriesOver}</p> : null}
-                  {rule.notOffered.length > 0 ? <p className={NOTE}>{SWITCH.notOffered(name, rule.notOffered.map((item) => item.name).join(", "))}</p> : null}
-                  {filtersNothing ? <p className="text-[14px] font-semibold text-[var(--ff-ink)]">{SWITCH.filtersNothing(name)}</p> : null}
+                <div
+                  key={rule.ruleId}
+                  className={`flex flex-col px-[18px] py-3 ${index > 0 ? "border-t border-[var(--ff-hairline)]" : ""}`}
+                  data-testid={`content-filtering-rule-${rule.ruleId}`}
+                >
+                  <h3 className="text-[14px] leading-5 font-semibold text-[var(--ff-ink)]">{rules.find((each) => each.id === rule.ruleId)?.name ?? rule.ruleId}</h3>
+                  {rule.notOffered.length === 0 && rule.problems.length === 0 ? <p className={LINE}>{SWITCH.carriesOver}</p> : null}
+                  {rule.notOffered.length > 0 ? (
+                    <p className={LINE}>{SWITCH.notOffered(name, namesList(rule.notOffered.map((item) => item.name), rule.notOffered.length))}</p>
+                  ) : null}
+                  {filtersNothing ? <p className="text-[14px] leading-5 text-[var(--ff-ink)]">{SWITCH.filtersNothing(name)}</p> : null}
                   {rule.problems.map((problem) => (
-                    <p key={problem.field + problem.message} className={NOTE}>
-                      <span className="font-semibold text-[var(--ff-ink)]">{SWITCH.problem}</span> {problem.message}
+                    <p key={problem.field + problem.message} className={LINE}>
+                      {problem.message}
                     </p>
                   ))}
-                  {rule.entries.length > 0 && !filtersNothing ? <p className={NOTE}>{SWITCH.changes(rule.entries.length)}</p> : null}
+                  {rule.entries.length > 0 && !filtersNothing ? <p className={LINE}>{SWITCH.changes(rule.entries.length)}</p> : null}
                 </div>
               );
             })}
-          </section>
+          </SettingsCard>
         ) : null}
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <Link href="/settings/content-filtering" className={CANCEL_BUTTON}>
-            {SWITCH.cancel}
-          </Link>
-          <button type="button" className={PRIMARY_BUTTON} disabled={!preview || switching || settings?.plugin === to} onClick={() => void confirm()} data-testid="content-filtering-confirm">
-            {switching ? SWITCH.switching : SWITCH.confirm(name)}
-          </button>
-        </div>
       </div>
     </>
   );

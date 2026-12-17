@@ -36,6 +36,7 @@ import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type FilterItem,
 import { loadCategoryWebsites } from "@/lib/upstream-writes";
 import type { Group } from "@/lib/types";
 
+import { namesList } from "@/lib/checkup";
 import { Alert } from "./Alert";
 import { Chip, ChipGroup } from "./Chips";
 import { EditorSection } from "./EditorSection";
@@ -359,19 +360,22 @@ function FilterItems({
   return (
     <>
       {kept.length > 0 ? (
-        <View style={box} testID="rule-filter-not-offered">
-          <View>
-            <Text style={title}>{COPY.filter.notOffered.title(service)}</Text>
-            <Text style={body}>{COPY.filter.notOffered.note}</Text>
-          </View>
-          <ChipGroup label={COPY.filter.notOffered.title(service)}>
-            {kept.map((item) => (
-              <Chip key={item.id} on onPress={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`}>
-                {item.name}
-              </Chip>
-            ))}
-          </ChipGroup>
-        </View>
+        <Alert
+          tone="warning"
+          title={COPY.filter.notOffered.title(service)}
+          testID="rule-filter-not-offered"
+          action={
+            disabled
+              ? undefined
+              : {
+                  label: COPY.filter.notOffered.remove,
+                  onPress: () =>
+                    edit((current) => ({ ...current, filterValues: Object.fromEntries(Object.entries(current.filterValues).filter(([id]) => !kept.some((item) => item.id === id))) })),
+                }
+          }
+        >
+          {COPY.filter.notOffered.note(namesList(kept.map((item) => item.name), kept.length))}
+        </Alert>
       ) : null}
       {switches.length + categories.length > 0 ? (
         <View style={box} testID="rule-filter-parental">
