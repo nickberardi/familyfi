@@ -488,8 +488,8 @@ export function applyFilterNeeds(
   problems: RulePolicyProblem[],
 ): { draft: EditorDraft; added: { itemId: string; field: string; message: string; instead: string[] } | null } {
   const problem = problems.find((item) => item.needs?.length && isOn(draft.filterValues[item.field]) && !item.needs.some((id) => draft.filterValues[id] === true));
-  if (!problem?.needs) return { draft, added: null };
-  const [itemId, ...instead] = problem.needs;
+  const [itemId, ...instead] = problem?.needs ?? [];
+  if (!problem || itemId === undefined) return { draft, added: null };
   return { draft: { ...draft, filterValues: { ...draft.filterValues, [itemId]: true } }, added: { itemId, field: problem.field, message: problem.message, instead } };
 }
 
