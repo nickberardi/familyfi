@@ -6138,8 +6138,9 @@ components:
         One check. New checks are added over time without a breaking change: a client that does not
         know a value shows the finding's `message` and asks to update the app, and ignores the value
         in `passed`.
-        leftover_policies: firewall policies on the gateway named with FamilyFi's prefix that no
-        FamilyFi record claims; `POST /api/v1/checkup/leftover-policies/remove` removes them.
+        leftover_policies: firewall and content filtering policies on the gateway named with
+        FamilyFi's prefix that no FamilyFi record claims; `POST /api/v1/checkup/leftover-policies/remove`
+        removes them. A content filtering policy's `what` is `categories`, `websites` or `traffic`.
         gateway_drift (a note): someone changed one of FamilyFi's own policies in the UniFi
         console; sync changes it back on its own, and `details.drift` says what was changed. While
         changing it back fails, `POST /api/v1/sync/retry` tries again. One finding per rule; it goes

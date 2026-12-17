@@ -75,7 +75,10 @@ export function withPolicyOwnership(
     throw new PolicyOwnershipError(action, policyId);
   };
   const assertContentFilterOnRecord = async (action: "update" | "delete", siteId: string, id: string) => {
-    if (!(await contentFilterOnRecord(scope, siteId, id))) throw new PolicyOwnershipError(action, id);
+    if (await contentFilterOnRecord(scope, siteId, id)) return;
+    // The same exception as a firewall policy's: a leftover an administrator confirmed in Checkup.
+    if (action === "delete" && (await deleteConfirmed(scope, siteId, id))) return;
+    throw new PolicyOwnershipError(action, id);
   };
   const guarded: Pick<UnifiClient, "updatePolicy" | "deletePolicy" | "updateContentFilter" | "deleteContentFilter"> = {
     async updatePolicy(siteId, policyId, body) {

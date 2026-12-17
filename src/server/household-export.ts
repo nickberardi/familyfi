@@ -29,7 +29,8 @@ import { assertEndpoint, endAssistantLinks, ensureConnectionIdentity, removeAcco
 import { dumpDatabase } from "./database-dump";
 import { blockButtonCandidate, blockButtonValues } from "./groups";
 import { deleteRulesFilterValues, ruleFilterValues, saveRuleFilterValues } from "./plugin-values";
-import { activeFilterPluginName, lockedFilterPluginName } from "./plugins/filter/active";
+import { activeFilterPluginName, filterPluginName, FILTER_PLUGINS, FilterSwitchCollision, lockedFilterPluginName, switchFilterPlugin } from "./plugins/filter/active";
+import { withReconcileLock } from "./reconciliation";
 import { assertManagedNetworkIds, ensureCountriesRule, legacyShape, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
 import { customSlugFor } from "./upstream-seed";
@@ -88,6 +89,8 @@ const Config = z
       timezone: z.string().min(1),
       displayName: z.string().trim().min(1).max(80),
       quarantineEnforced: z.boolean(),
+      /** The content filtering service; exports before the choice leave it out, and the household keeps its own. */
+      contentFilterPlugin: z.enum(FILTER_PLUGINS).optional(),
       /** Asking for more time; absent in exports made before it. */
       asks: z
         .object({
@@ -329,6 +332,7 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       timezone: household.timezone,
       displayName: household.displayName,
       quarantineEnforced: household.quarantineEnforced,
+      contentFilterPlugin: filterPluginName(household),
       asks: { timeoutMinutes: household.askTimeoutMinutes, waitMinutes: household.askWaitMinutes, aheadMinutes: household.askAheadMinutes },
       area: houseArea(household),
       unifi: {
@@ -788,6 +792,15 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       // A filter rule's selections go with it.
       await deleteRulesFilterValues(tx, (await tx.rule.findMany({ where: replaced, select: { id: true } })).map((rule) => rule.id));
       await tx.rule.deleteMany({ where: replaced });
+      // The export's filtering service takes over the gateway's records, as a switch in Settings does.
+      if (config.household.contentFilterPlugin) {
+        try {
+          await switchFilterPlugin(tx, config.household.contentFilterPlugin);
+        } catch (error) {
+          if (error instanceof FilterSwitchCollision) throw new HouseholdImportError("invalid_export", error.message);
+          throw error;
+        }
+      }
       // A child's phone signs in for its group, and a TV for its Things group: read which before the
       // groups go, and after they are made again keep it where its group came back with the same id and
       // kind, and sign it out where it did not.
@@ -1050,7 +1063,10 @@ async function importCategories(tx: Prisma.TransactionClient, categories: Househ
 export async function importHousehold(mode: "preview" | "apply", upload: Buffer, importer: { accountId: string | null }) {
   try {
     if (mode === "preview") return { summary: await previewImport(upload), change: null };
-    const summary = await applyImport(upload, importer);
+    // It waits for a running sync, so no pass writes records under a filtering service it replaces.
+    const summary = await withReconcileLock(() => applyImport(upload, importer), {
+      busy: () => new ApiError(409, "sync_running", "A sync with the gateway is still running. Try importing again in a minute."),
+    });
     const change = await enqueueChange("import");
     rescheduleUpstreamProbe();
     rescheduleAutoUpdate();

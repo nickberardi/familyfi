@@ -1,18 +1,18 @@
 import { PolicyOperationIntent, type Household } from "@prisma/client";
 import { leftoverPolicies, type CheckupPolicy, type CheckupPolicyBlocks } from "@/lib/checkup";
 import { prisma } from "./db";
-import { filterObjects, filterPolicyClaims } from "./plugins/filter/active";
+import { contentFilterClaims, filterObjects, filterPolicyClaims } from "./plugins/filter/active";
 import type { UnifiClient } from "./unifi/client";
 import { ownershipScope } from "./unifi/connection";
 import { UnifiHttpError } from "./unifi/errors";
 import { carriesWrite } from "./unifi/lost-creates";
 import { selectExternalZone } from "./unifi/mapping";
 import { expireDeleteConfirmations, type OwnershipScope } from "./unifi/policy-ownership";
-import type { FirewallPolicy, FirewallZone } from "./unifi/types";
+import type { ContentFilterPolicy, FirewallPolicy, FirewallZone } from "./unifi/types";
 
 /**
- * Leftover policies: firewall policies on the gateway named with FamilyFi's prefix that no
- * FamilyFi record claims, most often left by an earlier install or a reset database. Checkup
+ * Leftover policies: firewall and content filtering policies on the gateway named with FamilyFi's
+ * prefix that no FamilyFi record claims, most often left by an earlier install or a reset database. Checkup
  * lists them; FamilyFi deletes one only when an administrator ticks it and confirms, and records
  * that confirmation before the delete so the ownership guard lets that one delete through.
  */
@@ -41,6 +41,26 @@ export async function unrecordedPolicies(scope: OwnershipScope & { siteId: strin
   );
 }
 
+/**
+ * The gateway's content filtering policies that the filter plugin's records don't claim for this
+ * console and site. While a create's answer never came, only a policy that was there before it is
+ * left in: a new one may be the one that create made.
+ */
+export async function unrecordedContentFilters(scope: OwnershipScope & { siteId: string }, filters: ContentFilterPolicy[]): Promise<ContentFilterPolicy[]> {
+  const claims = await contentFilterClaims(scope.connectionIdentity, scope.siteId);
+  return filters.filter((filter) => !claims.ids.has(filter._id) && claims.unanswered.every((before) => before.has(filter._id)));
+}
+
+/** The gateway's content filtering policies, or none from a console that has no such list. */
+export async function listContentFilters(client: UnifiClient, siteId: string): Promise<ContentFilterPolicy[]> {
+  try {
+    return await client.listContentFilters(siteId);
+  } catch (error) {
+    if (error instanceof UnifiHttpError && error.status === 404) return [];
+    throw error;
+  }
+}
+
 const BLOCKS: Record<string, CheckupPolicyBlocks> = {
   APPLICATION_CATEGORY: "categories",
   APPLICATION: "apps",
@@ -52,13 +72,17 @@ const BLOCKS: Record<string, CheckupPolicyBlocks> = {
  * What each of FamilyFi's recorded policies on the gateway is for, by policy name: the rule's name,
  * Quarantine, or the group's name. A leftover with one of these names is an old copy.
  */
-export async function recordedPurposes(scope: OwnershipScope & { siteId: string }, gatewayPolicies: FirewallPolicy[]): Promise<Map<string, string>> {
+export async function recordedPurposes(
+  scope: OwnershipScope & { siteId: string },
+  gatewayPolicies: FirewallPolicy[],
+  contentFilters: ContentFilterPolicy[] = [],
+): Promise<Map<string, string>> {
   const where = { connectionIdentity: scope.connectionIdentity, siteId: scope.siteId };
   const [appPolicies, rulePolicies] = await Promise.all([
     prisma().appPolicy.findMany({ where, select: { unifiPolicyId: true, ownerScope: true, group: { select: { name: true } } } }),
     prisma().rulePolicy.findMany({ where, select: { unifiPolicyId: true, rule: { select: { name: true } } } }),
   ]);
-  const objects = (await filterObjects(scope.connectionIdentity, scope.siteId)).filter((object) => object.firewall);
+  const objects = await filterObjects(scope.connectionIdentity, scope.siteId);
   const ruleNames = new Map(
     (await prisma().rule.findMany({ where: { id: { in: objects.map((object) => object.ruleId) } }, select: { id: true, name: true } })).map((rule) => [rule.id, rule.name]),
   );
@@ -68,7 +92,7 @@ export async function recordedPurposes(scope: OwnershipScope & { siteId: string 
     ...rulePolicies.map((row) => [row.unifiPolicyId, row.rule.name] as const),
   ]);
   const byName = new Map<string, string>();
-  for (const policy of gatewayPolicies) {
+  for (const policy of [...gatewayPolicies.map((row) => ({ id: row.id, name: row.name })), ...contentFilters.map((row) => ({ id: row._id, name: row.name }))]) {
     const label = purpose.get(policy.id);
     if (label) byName.set(policy.name, label);
   }
@@ -92,6 +116,20 @@ export function checkupPolicy(policy: FirewallPolicy, zones: FirewallZone[], cop
   };
 }
 
+/** A content filtering policy as Checkup describes it: what it filters, by its categories and websites. */
+export function checkupContentFilter(filter: ContentFilterPolicy, copyOf?: string): CheckupPolicy {
+  return {
+    id: filter._id,
+    name: filter.name,
+    enabled: filter.enabled,
+    blocks: true,
+    what: filter.categories.length > 0 ? "categories" : filter.block_list.length > 0 ? "websites" : "traffic",
+    devices: filter.client_macs.length > 0 ? filter.client_macs.length : null,
+    scheduled: filter.schedule.mode !== "ALWAYS",
+    ...(copyOf ? { copyOf } : {}),
+  };
+}
+
 export type LeftoverRemovalResult = { removed: string[]; skipped: string[]; failed: string[] };
 
 /**
@@ -106,7 +144,10 @@ export async function removeLeftoverPolicies(household: Household, client: Unifi
   const scope = { connectionIdentity: ownershipScope(household).connectionIdentity, siteId };
   // A confirmation an earlier removal left behind no longer stands: only the ones this call records may.
   await expireDeleteConfirmations();
-  const leftovers = new Map(leftoverPolicies(await unrecordedPolicies(scope, await client.listPolicies(siteId))).map((policy) => [policy.id, policy]));
+  const leftovers = new Map<string, { name: string; content: boolean }>([
+    ...leftoverPolicies(await unrecordedPolicies(scope, await client.listPolicies(siteId))).map((policy) => [policy.id, { name: policy.name, content: false }] as const),
+    ...leftoverPolicies(await unrecordedContentFilters(scope, await listContentFilters(client, siteId))).map((filter) => [filter._id, { name: filter.name, content: true }] as const),
+  ]);
   const removed: string[] = [];
   const skipped: string[] = [];
   const failed: string[] = [];
@@ -128,7 +169,8 @@ export async function removeLeftoverPolicies(household: Household, client: Unifi
       throw error;
     }
     try {
-      await client.deletePolicy(siteId, policyId);
+      if (policy.content) await client.deleteContentFilter(siteId, policyId);
+      else await client.deletePolicy(siteId, policyId);
     } catch (error) {
       if (!(error instanceof UnifiHttpError && error.status === 404)) {
         console.warn(`Leftover policy ${policyId} could not be removed:`, error);

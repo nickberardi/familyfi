@@ -135,6 +135,19 @@ export async function filterPolicyClaims(connectionIdentity: string, siteId: str
   };
 }
 
+/**
+ * The content filtering policies the household's plugin recorded for a console and site, and for
+ * each create whose answer never came, the policies that were there before it: only one of those
+ * can be a leftover while it waits.
+ */
+export async function contentFilterClaims(connectionIdentity: string, siteId: string): Promise<{ ids: Set<string>; unanswered: Set<string>[] }> {
+  const rows = await pluginStore({ plugin: await activeFilterPluginName(), scope: gatewayScope(connectionIdentity, siteId) }).list<UnifiFilterObject>("object:");
+  return {
+    ids: new Set(rows.flatMap((row) => row.value.externalId ?? [])),
+    unanswered: rows.flatMap((row) => (row.value.externalId === null && row.value.before ? [new Set(row.value.before)] : [])),
+  };
+}
+
 /** Removes every row the household's plugin keeps for a console, in every site, and returns the firewall policy ids they recorded. */
 export async function forgetFilterObjects(connectionIdentity: string): Promise<string[]> {
   const plugin = await activeFilterPluginName();
