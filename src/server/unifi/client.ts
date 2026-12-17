@@ -164,6 +164,7 @@ export class HttpUnifiClient implements UnifiClient {
    * Whether the gateway runs CyberSecure's threat signatures (`ETPRO`), from the older Network
    * API's device list. Reads only that one field and never logs the body. Null when it can't be
    * read. Every console lists CyberSecure's categories, so this is the only sign of a subscription.
+   * Through Cloud console ID the older API isn't reachable this way, so a cloud connection is always null.
    */
   async hasCyberSecure(siteId: string): Promise<boolean | null> {
     try {
