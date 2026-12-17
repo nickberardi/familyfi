@@ -612,8 +612,8 @@ paths:
         Hands the household's filtering to another plugin. The gateway's policies stay and the new
         plugin edits them in place on the next sync; a selection it doesn't offer stays on its rule,
         unsent (see `RulePlan.notOffered`). Waits for a running sync, and answers 409 `sync_running`
-        when it doesn't finish in time. The plugin in use answers with a null `change`. Demo mode
-        answers 403 `demo_locked`.
+        when it doesn't finish in time, and 409 `plugin_conflict` when FamilyFi already has records for
+        that plugin. The plugin in use answers with a null `change`. Demo mode answers 403 `demo_locked`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }

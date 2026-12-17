@@ -189,7 +189,7 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
   const router = useRouter();
   const { rules, mutate } = useAppData();
   const name = FILTER_PLUGIN_NAMES[to];
-  const { value: settings } = useLoad(loadSettings);
+  const { value: settings, failed: settingsFailed, reload: reloadSettings } = useLoad(loadSettings);
   const { value: preview, failed, reload } = useLoad(() =>
     api<Preview>("/api/v1/settings/plugins/preview", { method: "POST", body: JSON.stringify({ plugin: to }) }),
   );
@@ -233,6 +233,11 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
             testID="content-filtering-not-detected"
           >
             {SWITCH.notDetected}
+          </Alert>
+        ) : null}
+        {settingsFailed ? (
+          <Alert tone="danger" role="alert" action={{ label: COPY.retry, onPress: reloadSettings }}>
+            {COPY.loadFailed}
           </Alert>
         ) : null}
         {failed ? (

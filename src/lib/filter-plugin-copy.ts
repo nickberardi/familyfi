@@ -21,7 +21,7 @@ export const FILTER_PLUGIN_COPY = {
   switchTo: (name: string) => `Switch to ${name}`,
   rows: { filters: "What it filters", needs: "You need", gateway: "Your gateway" },
   filters: {
-    unifi: "Adult sites, ads, app categories and single apps, and Safe Search",
+    unifi: "Adult sites, ads, app categories, single apps and Safe Search",
     cybersecure: "Everything UniFi Network does, and 114 more categories, such as Gambling, Phishing and Social networks",
   },
   needs: {
@@ -41,7 +41,7 @@ export const FILTER_PLUGIN_COPY = {
 export const FILTER_SWITCH_COPY = {
   back: "Content filtering",
   title: (name: string) => `Switch to ${name}`,
-  sub: "Your gateway keeps the same filters, changed in place",
+  sub: "Your rules stay as they are, and their gateway filters change in place",
   alreadyInUse: (name: string) => `${name} already runs your filter rules.`,
   rulesTitle: "Your rules",
   /** How many rules carry over, and whether any then filters nothing: never "no group goes unfiltered" when one does. */
@@ -52,9 +52,12 @@ export const FILTER_SWITCH_COPY = {
         ? `${total === 1 ? "Your rule carries" : `All ${total} rules carry`} over as they are`
         : total === 1
           ? "Your rule changes"
-          : `${total - changed} of ${total} rules carry over as they are`;
+          : changed === total
+            ? `All ${total} rules change`
+            : `${total - changed} of ${total} rules carry over as they are`;
     if (filteringNothing === 0) return `${carry}, and no group goes unfiltered.`;
-    return `${carry}. ${filteringNothing === 1 ? "1 rule filters" : `${filteringNothing} rules filter`} nothing on ${service} until you change ${filteringNothing === 1 ? "it" : "them"}.`;
+    const who = total === 1 ? "It filters" : filteringNothing === 1 ? "1 rule filters" : `${filteringNothing} rules filter`;
+    return `${carry}. ${who} nothing on ${service} until you change ${filteringNothing === 1 ? "it" : "them"}.`;
   },
   notDetectedTitle: "Your gateway doesn’t show CyberSecure",
   notDetected: "If it doesn’t have it, it may refuse CyberSecure’s categories, and Sync shows which rules it refused.",
