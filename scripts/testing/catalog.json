@@ -168,6 +168,11 @@
         "unifi"
       ]
     },
+    "tests/unit/filter-plugin-copy.test.ts": {
+      "categories": [
+        "settings"
+      ]
+    },
     "tests/unit/cybersecure-detection.test.ts": {
       "categories": [
         "settings",

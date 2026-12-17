@@ -494,7 +494,7 @@ export function applyFilterNeeds(
 }
 
 /** The plan's entries as the write list shows them. */
-export function filterWrites(plan: RulePlan, groupNames: Map<string, string>): RuleWrite[] {
+export function filterWrites(plan: Pick<RulePlan, "entries">, groupNames: Map<string, string>): RuleWrite[] {
   const verbs = { new: "NEW", changed: "CHANGE", removed: "DELETE" } as const;
   return plan.entries.map((entry) => {
     const groups = entry.impact.mode === "groups" ? entry.impact.groupIds.map((id) => groupNames.get(id) ?? id) : [];

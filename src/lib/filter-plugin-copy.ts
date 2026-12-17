@@ -49,7 +49,9 @@ export const FILTER_SWITCH_COPY = {
     if (total === 0) return "You have no filter rules yet.";
     const carry =
       changed === 0
-        ? `${total === 1 ? "Your rule carries" : `All ${total} rules carry`} over as they are`
+        ? total === 1
+          ? "Your rule carries over as it is"
+          : `All ${total} rules carry over as they are`
         : total === 1
           ? "Your rule changes"
           : changed === total
@@ -65,7 +67,7 @@ export const FILTER_SWITCH_COPY = {
   carriesOver: "Carries over.",
   notOffered: (service: string, names: string) => `${names}: not offered by ${service}. Kept on the rule, not filtered.`,
   filtersNothing: (service: string) => `Filters nothing on ${service} until you change it.`,
-  changes: (count: number) => `${count} ${count === 1 ? "filter changes" : "filters change"} on your gateway.`,
+  changes: "What FamilyFi will write:",
   switching: "Switching…",
   done: (name: string) => `${name} now runs your filter rules.`,
   loadFailed: "FamilyFi couldn’t check your rules.",

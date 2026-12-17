@@ -13,6 +13,8 @@ import { BackLink, DETAIL_PAGE, EDITOR_PAGE } from "@/components/ui/BackLink";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { Card } from "@/components/ui/Controls";
 import { Alert } from "@/ui/Alert";
+import { RuleWritesList } from "@/ui/RuleEditorForm";
+import { filterWrites } from "@/lib/rule-editor";
 import { Tag } from "@/ui/Tag";
 
 type Settings = { plugin: FilterPluginName; detected: { cybersecure: boolean | null } };
@@ -187,7 +189,8 @@ export function ContentFilteringSettings() {
 /** The switch page: what happens to each filter rule under the other service; its one action is in the header. */
 export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
   const router = useRouter();
-  const { rules, mutate } = useAppData();
+  const { rules, groups, mutate } = useAppData();
+  const groupNames = new Map(groups.map((group) => [group.id, group.name]));
   const name = FILTER_PLUGIN_NAMES[to];
   const { value: settings, failed: settingsFailed, reload: reloadSettings } = useLoad(loadSettings);
   const { value: preview, failed, reload } = useLoad(() =>
@@ -195,7 +198,8 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
   );
   const [switching, setSwitching] = useState(false);
   const inUse = settings?.plugin === to;
-  const changed = preview?.rules.filter((rule) => rule.notOffered.length > 0 || rule.problems.length > 0 || rule.entries.length > 0).length ?? 0;
+  // A rule changes when a selection isn't offered or the other service has a problem with it; its gateway filters are listed in its row.
+  const changed = preview?.rules.filter((rule) => rule.notOffered.length > 0 || rule.problems.length > 0).length ?? 0;
   // A rule filters nothing after the switch when every selection it has on is one the other service doesn't offer.
   const filtersNothing = (rule: Preview["rules"][number]) => {
     const kept = new Set(rule.notOffered.map((item) => item.id));
@@ -261,12 +265,19 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
                     <p className={LINE}>{SWITCH.notOffered(name, namesList(rule.notOffered.map((item) => item.name), rule.notOffered.length))}</p>
                   ) : null}
                   {nothing ? <p className="text-[14px] leading-5 text-[var(--ff-ink)]">{SWITCH.filtersNothing(name)}</p> : null}
-                  {rule.problems.map((problem) => (
-                    <p key={problem.field + problem.message} className={LINE}>
-                      {problem.message}
-                    </p>
-                  ))}
-                  {rule.entries.length > 0 && !nothing ? <p className={LINE}>{SWITCH.changes(rule.entries.length)}</p> : null}
+                  {rule.problems.length > 0 ? (
+                    <div className="mt-2">
+                      <Alert tone="warning" testID={`content-filtering-problems-${rule.ruleId}`}>
+                        {rule.problems.map((problem) => problem.message).join(" ")}
+                      </Alert>
+                    </div>
+                  ) : null}
+                  {rule.entries.length > 0 ? (
+                    <div className="mt-2">
+                      <p className={LINE}>{SWITCH.changes}</p>
+                      <RuleWritesList writes={filterWrites(rule, groupNames)} />
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
