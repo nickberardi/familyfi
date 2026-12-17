@@ -151,7 +151,11 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
         <BackLink href="/settings/content-filtering" label={SWITCH.back} />
         {inUse ? <p className={LINE}>{SWITCH.alreadyInUse(name)}</p> : null}
         {to === "cybersecure" && settings && settings.detected.cybersecure !== true ? (
-          <Alert tone="warning" title={SWITCH.notDetectedTitle} testID="content-filtering-not-detected">
+          <Alert
+            tone="warning"
+            title={settings.detected.cybersecure === false ? SWITCH.notDetectedTitle : SWITCH.unknownTitle}
+            testID="content-filtering-not-detected"
+          >
             {SWITCH.notDetected}
           </Alert>
         ) : null}

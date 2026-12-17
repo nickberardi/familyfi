@@ -368,7 +368,7 @@ function FilterItems({
             disabled
               ? undefined
               : {
-                  label: COPY.filter.notOffered.remove,
+                  label: COPY.filter.notOffered.remove(kept.length),
                   onPress: () =>
                     edit((current) => ({ ...current, filterValues: Object.fromEntries(Object.entries(current.filterValues).filter(([id]) => !kept.some((item) => item.id === id))) })),
                 }
