@@ -42,6 +42,7 @@ describe("openapi contract", () => {
     const sometimesOmitted = [
       "Rule.filterValues", // only on a filter rule
       "FilterItem.description", // only on an item that has one
+      "RulePlan.notOffered", // only when the rule keeps a selection its plugin doesn't offer
       "RulePolicyProblem.needs", // only on a problem one item fixes
       "Health.apiVersion", // always sent, but servers before 0.41.0 leave it out: required would raise x-min-server
       "Health.minApiVersion", // only with ?clientType= naming a client type this server knows

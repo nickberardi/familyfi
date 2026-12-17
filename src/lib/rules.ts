@@ -39,7 +39,7 @@ export type RulePolicyChange = { name: string; change: "new" | "changed" | "remo
 
 /** What saving a filter rule will set up. */
 /** `notOffered`: the rule's selections the household's plugin doesn't offer, kept on the rule and
- *  never sent to the gateway; `offer.items` leaves them out. Servers before Stage 5 leave it out. */
+ *  never sent to the gateway; `offer.items` leaves them out. Absent when there are none. */
 export type RulePlan = { offer: FilterPluginOffer; problems: RulePolicyProblem[]; entries: RulePolicyChange[]; notOffered?: FilterPluginOffer["items"] };
 
 /** A pause suspends a rule; an allowance overrides it. Either lifts it until `until`, or until ended when null. */

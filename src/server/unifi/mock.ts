@@ -31,6 +31,10 @@ export type MockUnifiState = {
   siteLocation: SiteLocation | null;
   /** The console's time zone (the older API's locale); null when it can't be read. */
   siteTimezone: string | null;
+  /** Whether the gateway runs CyberSecure's signatures; null when its device list doesn't say. */
+  cybersecure: boolean | null;
+  /** The gateway refuses a content filter policy holding a CyberSecure category, as one without the subscription might. */
+  refuseCyberSecureCategories: boolean;
   networks: NetworkDetails[];
   zones: FirewallZone[];
   wifiBroadcasts: WifiBroadcastDetails[];
@@ -56,6 +60,8 @@ export function createMockUnifiState(partial: Partial<MockUnifiState> = {}): Moc
     sites: partial.sites ?? [],
     siteLocation: partial.siteLocation ?? null,
     siteTimezone: partial.siteTimezone ?? null,
+    cybersecure: partial.cybersecure ?? null,
+    refuseCyberSecureCategories: partial.refuseCyberSecureCategories ?? false,
     networks: partial.networks ?? [],
     zones: partial.zones ?? [],
     wifiBroadcasts: partial.wifiBroadcasts ?? [],
@@ -100,6 +106,11 @@ export class MockUnifiClient implements UnifiClient {
   async getSiteTimezone(siteId: string): Promise<string | null> {
     this.record("GET", "/get/setting/locale");
     return this.state.sites.some((site) => site.id === siteId) ? this.state.siteTimezone : null;
+  }
+
+  async hasCyberSecure(siteId: string): Promise<boolean | null> {
+    this.record("GET", "/stat/device");
+    return this.state.sites.some((site) => site.id === siteId) ? this.state.cybersecure : null;
   }
 
   async listNetworks(siteId: string): Promise<NetworkOverview[]> {
@@ -288,6 +299,8 @@ export class MockUnifiClient implements UnifiClient {
       throw new UnifiHttpError(500, method, path, "The mock refused the write.");
     }
     if (body && body.categories.length === 0) throw new UnifiHttpError(400, method, path, "categories must not be empty");
+    const refused = this.state.refuseCyberSecureCategories ? body?.categories.find((id) => id !== "FAMILY" && id !== "ADVERTISEMENT") : undefined;
+    if (refused) throw new UnifiHttpError(400, method, path, `Category ${refused} needs CyberSecure.`);
   }
 
   private record(method: string, path: string, body?: unknown) {

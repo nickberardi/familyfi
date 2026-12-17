@@ -259,6 +259,10 @@ const ACCESS: Record<string, Entry> = {
   "GET /api/v1/settings/export": { access: "administrator" },
   "GET /api/v1/settings/household": { access: "session", devices: READERS },
   "PUT /api/v1/settings/household": { access: "session" },
+  // Settings → Content filtering, on the web: no paired device chooses the plugin.
+  "GET /api/v1/settings/plugins": { access: "session" },
+  "PUT /api/v1/settings/plugins": { access: "session" },
+  "POST /api/v1/settings/plugins/preview": { access: "session" },
   "POST /api/v1/settings/import": { access: "administrator" },
   "GET /api/v1/settings/unifi": { access: "session" },
   "PUT /api/v1/settings/unifi": { access: "session" },

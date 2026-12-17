@@ -1,18 +1,19 @@
 import { z } from "zod";
-import { AssignmentState, RuleKind } from "@prisma/client";
-import { MAX_RULE_NAME, MAX_RULE_WINDOWS, type RulePlan } from "@/lib/rules";
+import { AssignmentState, RuleKind, type Household } from "@prisma/client";
+import { MAX_RULE_NAME, MAX_RULE_WINDOWS, type RulePlan, type RulePolicyChange, type RulePolicyProblem } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
 import { prisma } from "./db";
 import { deviceScope } from "./devices";
 import { familyfiMac } from "./familyfi-computer";
 import { loadHousehold } from "./household";
-import { ruleFilterRows } from "./plugin-values";
-import { anyFilterItem, filterItem, filterOffer, filterPlugin, filterPluginName, notOfferedIds, type FilterSite } from "./plugins/filter/active";
+import { ruleFilterRows, ruleFilterValues } from "./plugin-values";
+import { anyFilterItem, filterItem, filterOffer, filterPlugin, filterPluginName, notOfferedIds, type FilterPluginName, type FilterSite } from "./plugins/filter/active";
 import type { FilterItem } from "./plugins/filter/plugin";
 import { effectiveValues, pluginRules, ruleProblems, type StoredFilterRule } from "./plugins/filter/plugin-rules";
 import { FilterValuesBody, normalizeFilterValues, WindowBody } from "./rules";
 import { syncClient } from "./reconciliation";
 import { listSiteNetworks } from "./unifi-settings";
+import type { UnifiClient } from "./unifi/client";
 import { connectionIdentity } from "./unifi/connection";
 import { dpiCatalog } from "./unifi/dpi-catalog";
 import { selectExternalZone } from "./unifi/mapping";
@@ -82,13 +83,51 @@ export async function planRule(body: z.infer<typeof RulePlanBody>): Promise<Rule
   const problems = ruleProblems(values, plugin, scope === "network" ? networkIds : null);
   const windows = body.windows ?? [];
   if (problems.length > 0 || !client || (body.mode === "scheduled" && windows.length === 0)) {
-    return { offer, problems, entries: [], notOffered };
+    return { offer, problems, entries: [], ...(notOffered.length > 0 ? { notOffered } : {}) };
   }
   const siteId = household.unifiSiteId!;
 
+  const { changes } = await planStoredRules({ household, client, siteId, identity, plugin, records: plugin }, (mapped) => {
+    const saved = body.id ? mapped.find((rule) => rule.id === body.id) : undefined;
+    const draft: StoredFilterRule = {
+      id: body.id ?? "draft",
+      name: body.name,
+      useGeneratedName: body.useGeneratedName ?? false,
+      enabled: saved?.enabled ?? true,
+      paused: saved?.paused ?? false,
+      scope,
+      groupIds: scope === "group" ? body.groupIds : [],
+      networkIds,
+      liftedGroupIds: saved?.liftedGroupIds ?? [],
+      mode: body.mode,
+      windows: windows.map((window, position) => ({ id: window.id ?? `draft-${position}`, name: window.name ?? "", position, days: window.days, start: window.start, end: window.end })),
+      rows: saved?.rows ?? {},
+      values,
+    };
+    return [...mapped.filter((rule) => rule.id !== body.id), draft];
+  });
+  const draftId = body.id ?? "draft";
+  return {
+    offer,
+    problems,
+    entries: changes.filter((change) => change.ruleId === draftId).map(({ name, change, kind, impact }) => ({ name, change, kind, impact })),
+    ...(notOffered.length > 0 ? { notOffered } : {}),
+  };
+}
+
+/**
+ * The changes the household's saved filter rules make under a plugin, as sync would make them.
+ * `records` is the plugin whose records it reads: a switch's preview reads the plugin in use, since
+ * the switch hands those records over. `edit` can change the rules first, as a draft does.
+ */
+async function planStoredRules(
+  input: { household: Household; client: UnifiClient; siteId: string; identity: string; plugin: FilterPluginName; records: FilterPluginName },
+  edit: (rules: StoredFilterRule[]) => StoredFilterRule[] = (rules) => rules,
+) {
+  const { household, client, siteId } = input;
   const now = new Date();
   const stored = await prisma().rule.findMany({ where: { kind: RuleKind.filter }, include: { groups: true, windows: true } });
-  const rows = await ruleFilterRows(plugin, stored.map((rule) => rule.id));
+  const rows = await ruleFilterRows(input.records, stored.map((rule) => rule.id));
   const mapped = stored.map((rule): StoredFilterRule => {
     const byKey = rows.get(rule.id) ?? {};
     return {
@@ -102,23 +141,7 @@ export async function planRule(body: z.infer<typeof RulePlanBody>): Promise<Rule
       values: Object.fromEntries(Object.entries(byKey).map(([key, row]) => [key, row.value])),
     };
   });
-  const saved = body.id ? mapped.find((rule) => rule.id === body.id) : undefined;
-  const draft: StoredFilterRule = {
-    id: body.id ?? "draft",
-    name: body.name,
-    useGeneratedName: body.useGeneratedName ?? false,
-    enabled: saved?.enabled ?? true,
-    paused: saved?.paused ?? false,
-    scope,
-    groupIds: scope === "group" ? body.groupIds : [],
-    networkIds,
-    liftedGroupIds: saved?.liftedGroupIds ?? [],
-    mode: body.mode,
-    windows: windows.map((window, position) => ({ id: window.id ?? `draft-${position}`, name: window.name ?? "", position, days: window.days, start: window.start, end: window.end })),
-    rows: saved?.rows ?? {},
-    values,
-  };
-  const others = mapped.filter((rule) => rule.id !== body.id);
+  const rules = edit(mapped);
   const managed = deviceScope(household);
   const devices = await prisma().device.findMany();
   const computer = await familyfiMac();
@@ -138,19 +161,43 @@ export async function planRule(body: z.infer<typeof RulePlanBody>): Promise<Rule
     categoryWebsites: await categoryWebsites(),
     familyfiMac: computer,
   };
-  const changes = await filterPlugin({ name: plugin, client, connectionIdentity: identity, siteId, site }).plan(
+  const changes = await filterPlugin({ name: input.plugin, recordsOf: input.records, client, connectionIdentity: input.identity, siteId, site }).plan(
     pluginRules({
-      plugin,
-      rules: [...others, draft],
+      plugin: input.plugin,
+      rules,
       devices: devices.map((device) => ({ ...device, inScope: networkInScope(managed, device.networkId) })),
       familyfiMac: computer,
     }),
   );
-  return {
-    offer,
-    problems,
-    entries: changes.filter((change) => change.ruleId === draft.id).map(({ name, change, kind, impact }) => ({ name, change, kind, impact })),
+  return { rules, changes };
+}
 
-    notOffered,
+/** What a switch to another plugin does to each saved filter rule. Writes nothing. */
+export type PluginPreview = { rules: { ruleId: string; notOffered: Omit<FilterItem, "pluginValue">[]; problems: RulePolicyProblem[]; entries: RulePolicyChange[] }[] };
+
+export async function previewFilterPlugin(to: FilterPluginName): Promise<PluginPreview> {
+  const household = await loadHousehold();
+  const from = filterPluginName(household);
+  const stored = await prisma().rule.findMany({ where: { kind: RuleKind.filter }, select: { id: true }, orderBy: { createdAt: "asc" } });
+  const values = await ruleFilterValues(from, stored.map((rule) => rule.id));
+  const configured = household.connectionStatus !== "unconfigured" && Boolean(household.unifiSiteId);
+  const changes = configured
+    ? (await planStoredRules({ household, client: syncClient(household), siteId: household.unifiSiteId!, identity: connectionIdentity(household), plugin: to, records: from })).changes
+    : [];
+  return {
+    rules: stored.map(({ id }) => {
+      const ruleValues = effectiveValues(values.get(id) ?? {}, to);
+      return {
+        ruleId: id,
+        notOffered: notOfferedIds(ruleValues, to)
+          .filter((item) => isOn(ruleValues[item]))
+          .flatMap((item) => {
+            const found = anyFilterItem(item, to);
+            return found ? [(({ pluginValue: _row, ...rest }) => ({ ...rest, value: ruleValues[item] }))(found)] : [];
+          }),
+        problems: ruleProblems(ruleValues, to),
+        entries: changes.filter((change) => change.ruleId === id).map(({ name, change, kind, impact }) => ({ name, change, kind, impact })),
+      };
+    }),
   };
 }

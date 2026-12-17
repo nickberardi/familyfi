@@ -40,6 +40,8 @@ export type UnifiClient = {
    * for the site, else, with a cloud key, the console's host record. Null when neither says. Never throws.
    */
   getSiteTimezone(siteId: string): Promise<string | null>;
+  /** Whether the gateway runs CyberSecure's signatures; null when it can't be read. Never throws. */
+  hasCyberSecure(siteId: string): Promise<boolean | null>;
   listNetworks(siteId: string): Promise<NetworkOverview[]>;
   getNetwork(siteId: string, networkId: string): Promise<NetworkDetails>;
   getNetworkReferences(siteId: string, networkId: string): Promise<NetworkReferences>;
@@ -153,6 +155,23 @@ export class HttpUnifiClient implements UnifiClient {
       if (fromSite || !this.consoleId) return fromSite;
       const host = await this.request<unknown>("GET", `/v1/hosts/${encodeURIComponent(this.consoleId)}`, undefined, SITE_MANAGER_BASE);
       return hostTimezoneOf(host);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Whether the gateway runs CyberSecure's threat signatures (`ETPRO`), from the older Network
+   * API's device list. Reads only that one field and never logs the body. Null when it can't be
+   * read. Every console lists CyberSecure's categories, so this is the only sign of a subscription.
+   */
+  async hasCyberSecure(siteId: string): Promise<boolean | null> {
+    try {
+      const site = (await this.listSites()).find((candidate) => candidate.id === siteId);
+      if (!site) return null;
+      const legacy = this.baseUrl.replace(/\/integration$/, "/api");
+      const listed = await this.request<{ data?: unknown }>("GET", `/s/${encodeURIComponent(site.internalReference)}/stat/device`, undefined, legacy);
+      return cyberSecureSignatures(listed);
     } catch {
       return null;
     }
@@ -377,3 +396,13 @@ const insecureFetch: typeof fetch = async (input, init) => {
   const dispatcher = (insecureDispatcher ??= new undici.Agent({ connect: { rejectUnauthorized: false } }));
   return undici.fetch(String(input), { ...(init as object), dispatcher } as never) as unknown as Response;
 };
+
+/** Whether any gateway in an older-API device list runs CyberSecure's signatures. Null when none says. */
+export function cyberSecureSignatures(listed: { data?: unknown } | null): boolean | null {
+  const devices = Array.isArray(listed?.data) ? listed.data : [];
+  const types = devices.flatMap((device) => {
+    const signature = (device as { ids_ips_signature?: { signature_type?: unknown } } | null)?.ids_ips_signature;
+    return typeof signature?.signature_type === "string" ? [signature.signature_type] : [];
+  });
+  return types.length === 0 ? null : types.includes("ETPRO");
+}

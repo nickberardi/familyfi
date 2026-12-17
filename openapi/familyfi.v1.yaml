@@ -578,6 +578,98 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+  /api/v1/settings/plugins:
+    get:
+      operationId: getFilterPlugin
+      tags: [Settings]
+      summary: The content filtering plugin in use
+      description: |
+        Which content filtering plugin the household uses (`unifi` until it chooses another), and
+        whether the gateway shows CyberSecure. Every console lists CyberSecure's categories, so
+        `detected.cybersecure` comes from the gateway's threat signatures; null when FamilyFi can't tell.
+        Servers before API 2.5.0 answer 404.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      responses:
+        "200":
+          description: The plugin in use
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FilterPluginSettings" }
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: setFilterPlugin
+      tags: [Settings]
+      summary: Switch the content filtering plugin
+      description: |
+        Hands the household's filtering to another plugin. The gateway's policies stay and the new
+        plugin edits them in place on the next sync; a selection it doesn't offer stays on its rule,
+        unsent (see `RulePlan.notOffered`). Waits for a running sync, and answers 409 `sync_running`
+        when it doesn't finish in time. The plugin in use answers with a null `change`. Demo mode
+        answers 403 `demo_locked`.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/CsrfToken" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FilterPluginChoice" }
+      responses:
+        "200":
+          description: Switched
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [plugin, change]
+                properties:
+                  plugin: { $ref: "#/components/schemas/FilterPluginName" }
+                  change:
+                    description: The sync the switch asked for; null when the plugin was already in use.
+                    oneOf:
+                      - { $ref: "#/components/schemas/ChangeSummary" }
+                      - { type: "null" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /api/v1/settings/plugins/preview:
+    post:
+      operationId: previewFilterPlugin
+      tags: [Settings]
+      summary: What switching the content filtering plugin would do
+      description: |
+        For each saved filter rule, what a switch to `plugin` would do: the selections it doesn't
+        offer (kept on the rule, unsent), the problems it has with the rule, and the policies the
+        next sync would create, change or remove. Writes nothing.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/CsrfToken" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FilterPluginChoice" }
+      responses:
+        "200":
+          description: The preview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FilterPluginPreview" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
   /api/v1/settings/export:
     get:
       operationId: exportHousehold
@@ -5277,6 +5369,46 @@ components:
         windows: { type: array, items: { $ref: "#/components/schemas/RuleWindowInput" }, maxItems: 12 }
         filterValues: { $ref: "#/components/schemas/FilterValues" }
         search: { type: string, maxLength: 64, description: "Part of a name to look for among the plugin's apps and other items" }
+    FilterPluginName:
+      type: string
+      description: A content filtering plugin. `unifi` is UniFi Network; `cybersecure` is CyberSecure.
+      x-extensible-enum: [unifi, cybersecure]
+    FilterPluginChoice:
+      type: object
+      additionalProperties: false
+      required: [plugin]
+      properties:
+        plugin: { type: string, enum: [unifi, cybersecure] }
+    FilterPluginSettings:
+      type: object
+      additionalProperties: false
+      required: [plugin, detected]
+      properties:
+        plugin: { $ref: "#/components/schemas/FilterPluginName" }
+        detected:
+          type: object
+          additionalProperties: false
+          required: [cybersecure]
+          properties:
+            cybersecure:
+              type: [boolean, "null"]
+              description: Whether the gateway shows CyberSecure; null when FamilyFi can't tell.
+    FilterPluginPreview:
+      type: object
+      additionalProperties: false
+      required: [rules]
+      properties:
+        rules:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [ruleId, notOffered, problems, entries]
+            properties:
+              ruleId: { type: string }
+              notOffered: { type: array, items: { $ref: "#/components/schemas/FilterItem" } }
+              problems: { type: array, items: { $ref: "#/components/schemas/RulePolicyProblem" } }
+              entries: { type: array, items: { $ref: "#/components/schemas/RulePolicyChange" } }
     RulePlan:
       type: object
       additionalProperties: false
@@ -5285,6 +5417,13 @@ components:
         offer: { $ref: "#/components/schemas/FilterPluginOffer" }
         problems: { type: array, items: { $ref: "#/components/schemas/RulePolicyProblem" } }
         entries: { type: array, items: { $ref: "#/components/schemas/RulePolicyChange" } }
+        notOffered:
+          type: array
+          description: >-
+            Present only when the draft has one: its selections the household's plugin doesn't offer but another does, kept on the
+            rule and never sent to the gateway; `offer.items` leaves them out. Servers before API
+            2.5.0 leave it out.
+          items: { $ref: "#/components/schemas/FilterItem" }
     FilterPluginOffer:
       type: object
       additionalProperties: false
