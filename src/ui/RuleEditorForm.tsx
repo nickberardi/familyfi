@@ -355,8 +355,24 @@ function FilterItems({
   const toggle = (id: string) => edit((current) => toggleFilterItem(current, id));
   const box = [styles.policyBox, styles.filterBox, { backgroundColor: ui.color("field-soft") }];
   const matches = more.filter((item) => !on(item.id));
+  const kept = (plan.notOffered ?? []).filter((item) => fieldOn(item.id));
   return (
     <>
+      {kept.length > 0 ? (
+        <View style={box} testID="rule-filter-not-offered">
+          <View>
+            <Text style={title}>{COPY.filter.notOffered.title(service)}</Text>
+            <Text style={body}>{COPY.filter.notOffered.note}</Text>
+          </View>
+          <ChipGroup label={COPY.filter.notOffered.title(service)}>
+            {kept.map((item) => (
+              <Chip key={item.id} on onPress={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`}>
+                {item.name}
+              </Chip>
+            ))}
+          </ChipGroup>
+        </View>
+      ) : null}
       {switches.length + categories.length > 0 ? (
         <View style={box} testID="rule-filter-parental">
           <View>

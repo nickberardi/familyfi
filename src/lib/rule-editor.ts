@@ -460,6 +460,10 @@ export const RULE_EDITOR_COPY = {
       none: (service: string) => service + " has nothing by that name.",
     },
     websites: { title: "Websites", note: "Sites this rule always blocks." },
+    notOffered: {
+      title: (service: string) => "Not offered by " + service,
+      note: "Kept on this rule from your last filtering service, and not filtered. Tap one to remove it.",
+    },
     webOnly: "Change what this rule filters in FamilyFi on the web.",
   },
   writes: { title: "What FamilyFi will write", note: "Sent to your gateway at the next sync. Rules you made on the gateway are never touched." },

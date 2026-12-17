@@ -132,6 +132,8 @@ export function createFixtureUnifiState(options?: { friendlyNames?: boolean }): 
     siteLocation: { latitude: 38.8977, longitude: -77.0365, accuracyMeters: 0 },
     // The console's own time zone, the sample household's too, so dev and the demo say it came from the console.
     siteTimezone: "America/New_York",
+    // The dev gateway runs CyberSecure, so Settings offers it as detected.
+    cybersecure: true,
     networks: readJson<UnifiPage<NetworkDetails>>("networks.page.json").data,
     zones: readJson<UnifiPage<FirewallZone>>("zones.page.json").data,
     clients: readJson<UnifiPage<ClientOverview>>("clients.page.json").data,
