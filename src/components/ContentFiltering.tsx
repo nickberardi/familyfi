@@ -70,7 +70,98 @@ export function ContentFilteringCard() {
   );
 }
 
-/** Settings → Content filtering: one row per service, the one in use tagged. */
+const ROWS = ["filters", "needs", "gateway"] as const;
+
+function cell(settings: Settings, plugin: FilterPluginName, row: (typeof ROWS)[number]): string {
+  if (row === "filters") return COPY.filters[plugin];
+  if (row === "needs") return COPY.needs[plugin];
+  if (plugin === "unifi") return COPY.detected.always;
+  return settings.detected.cybersecure === true ? COPY.detected.yes : settings.detected.cybersecure === false ? COPY.detected.no : COPY.detected.unknown;
+}
+
+function SwitchLink({ plugin, stacked = false }: { plugin: FilterPluginName; stacked?: boolean }) {
+  return (
+    <Link href={`/settings/content-filtering/switch?to=${plugin}`} className={`${SECONDARY_BUTTON} w-fit`} data-testid={`content-filtering-switch-${plugin}${stacked ? "-stacked" : ""}`}>
+      {COPY.switchTo(FILTER_PLUGIN_NAMES[plugin])}
+    </Link>
+  );
+}
+
+/**
+ * The services side by side, the system's one comparison table: Devices' column titles on the
+ * field-soft band, a row header per question, and the way to switch under the other service. Its
+ * cells mean nothing alone, so it is a real table. Where the card is narrower than 560 each
+ * service stacks, as the Category page's rows do.
+ */
+function ServiceComparison({ settings }: { settings: Settings }) {
+  const name = (plugin: FilterPluginName) => (
+    <span className="flex flex-wrap items-center gap-2">
+      <span>{FILTER_PLUGIN_NAMES[plugin]}</span>
+      {plugin === settings.plugin ? <Tag>{COPY.inUse}</Tag> : null}
+    </span>
+  );
+  const head = "px-[18px] text-left align-top text-[14px] leading-5 font-semibold text-[var(--ff-ink-2)]";
+  const cellClass = "px-[18px] py-3 align-top text-[14px] leading-5 text-[var(--ff-ink)]";
+  return (
+    <div className="@container">
+      <table aria-label={COPY.servicesTitle} className="hidden w-full table-fixed border-collapse @[560px]:table">
+        <colgroup>
+          <col className="w-[168px]" />
+          <col />
+          <col />
+        </colgroup>
+        <thead className="bg-[var(--ff-field-soft)]">
+          <tr>
+            <td />
+            {PLUGINS.map((plugin) => (
+              <th key={plugin} scope="col" className={`${head} py-2.5`}>
+                {name(plugin)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {ROWS.map((row) => (
+            <tr key={row} className="border-t border-[var(--ff-hairline)]">
+              <th scope="row" className={`${head} py-3`}>
+                {COPY.rows[row]}
+              </th>
+              {PLUGINS.map((plugin) => (
+                <td key={plugin} className={cellClass}>
+                  {cell(settings, plugin, row)}
+                </td>
+              ))}
+            </tr>
+          ))}
+          <tr>
+            <td />
+            {PLUGINS.map((plugin) => (
+              <td key={plugin} className="px-[18px] pt-1 pb-4">
+                {plugin === settings.plugin ? null : <SwitchLink plugin={plugin} />}
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+      <div className="@[560px]:hidden">
+        {PLUGINS.map((plugin, index) => (
+          <div key={plugin} className={`flex flex-col gap-2 px-[18px] py-4 ${index > 0 ? "border-t border-[var(--ff-hairline)]" : ""}`}>
+            <h3 className="text-[14px] leading-5 font-semibold text-[var(--ff-ink)]">{name(plugin)}</h3>
+            {ROWS.map((row) => (
+              <div key={row} className="text-[14px] leading-5">
+                <p className="font-semibold text-[var(--ff-ink-2)]">{COPY.rows[row]}</p>
+                <p className="text-[var(--ff-ink)]">{cell(settings, plugin, row)}</p>
+              </div>
+            ))}
+            {plugin === settings.plugin ? null : <SwitchLink plugin={plugin} stacked />}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Settings → Content filtering: the services compared, the one in use tagged. */
 export function ContentFilteringSettings() {
   const { value: settings, failed, reload } = useLoad(loadSettings);
   return (
@@ -85,32 +176,7 @@ export function ContentFilteringSettings() {
         ) : null}
         {settings ? (
           <SettingsCard title={COPY.servicesTitle} sub={COPY.servicesSub} testID="content-filtering-services">
-            {PLUGINS.map((plugin, index) => (
-              <div
-                key={plugin}
-                className={`flex flex-wrap items-center gap-3 px-[18px] py-4 ${index > 0 ? "border-t border-[var(--ff-hairline)]" : ""}`}
-                data-testid={`content-filtering-${plugin}`}
-              >
-                <div className="min-w-0 flex-[1_1_260px]">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-[14px] leading-5 font-semibold text-[var(--ff-ink)]">{FILTER_PLUGIN_NAMES[plugin]}</h3>
-                    {plugin === settings.plugin ? <Tag>{COPY.inUse}</Tag> : null}
-                  </div>
-                  <p className={LINE}>{COPY.filters[plugin]}</p>
-                  <p className={LINE}>{COPY.needs[plugin]}</p>
-                  {plugin === "cybersecure" ? (
-                    <p className={LINE}>
-                      {settings.detected.cybersecure === true ? COPY.detected.yes : settings.detected.cybersecure === false ? COPY.detected.no : COPY.detected.unknown}
-                    </p>
-                  ) : null}
-                </div>
-                {plugin === settings.plugin ? null : (
-                  <Link href={`/settings/content-filtering/switch?to=${plugin}`} className={SECONDARY_BUTTON} data-testid={`content-filtering-switch-${plugin}`}>
-                    {COPY.switchTo(FILTER_PLUGIN_NAMES[plugin])}
-                  </Link>
-                )}
-              </div>
-            ))}
+            <ServiceComparison settings={settings} />
           </SettingsCard>
         ) : null}
       </div>
