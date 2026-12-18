@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The alert sounds are named only in channel URIs (AlertMessagingService), which the release
+     build's resource shrinker can't see: keep them. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/familyfi_ask,@raw/familyfi_me_yes,@raw/familyfi_me_no" />

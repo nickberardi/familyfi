@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -17,7 +18,9 @@ import com.google.firebase.messaging.RemoteMessage
  * this opens it with the key kept on this device (AlertKeyStore) and posts the notification, whose
  * tap opens the app's own link. It holds no session and calls nothing. A Wear OS watch shows what
  * the phone posts. Both apps link it: FamilyFi (`com.getfamilyfi`) and FamilyFi Me
- * (`com.getfamilyfi.me`), each with its own name, scheme and channel words.
+ * (`com.getfamilyfi.me`), each with its own name, scheme and channel words. A child's ask, and a
+ * parent's answer, post to channels of their own with their sound (familyfi `alertSound`): Android
+ * fixes a channel's sound when it is made, so the sound switch picks a quiet channel instead.
  */
 class AlertMessagingService : FirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
@@ -33,14 +36,38 @@ class AlertMessagingService : FirebaseMessagingService() {
   companion object {
     const val CHANNEL = "alerts"
 
+    /** Where the sound switch is kept (familyfi `ALERT_SOUND_SETTING`): on until turned off. */
+    private const val PREFERENCES = "familyfi-alerts"
+    private const val SOUND_SETTING = "alertSound"
+
+    fun soundOn(context: Context): Boolean =
+      context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(SOUND_SETTING, true)
+
+    fun setSoundOn(context: Context, on: Boolean) {
+      context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(SOUND_SETTING, on).apply()
+    }
+
+    /** The channel an alert posts to: its sound's own, a quiet one while the sound is off, or `alerts`. */
+    fun channelFor(alert: AlertOpener.Opened?, soundOn: Boolean): String {
+      val sound = alert?.sound ?: return CHANNEL
+      val ask = sound == "familyfi_ask"
+      return when {
+        !soundOn -> if (ask) "asks-quiet" else "answers-quiet"
+        ask -> "asks"
+        sound == "familyfi_me_yes" -> "answers-yes"
+        else -> "answers-no"
+      }
+    }
+
     fun post(context: Context, alert: AlertOpener.Opened?) {
       val manager = NotificationManagerCompat.from(context)
       if (!manager.areNotificationsEnabled()) return
-      ensureChannel(context)
+      val channel = channelFor(alert, soundOn(context))
+      ensureChannel(context, channel)
       val me = isMe(context)
       val title = alert?.title ?: if (me) "FamilyFi Me" else "FamilyFi"
       val body = alert?.body ?: if (me) AlertOpener.ME_FALLBACK else AlertOpener.FALLBACK
-      val builder = NotificationCompat.Builder(context, CHANNEL)
+      val builder = NotificationCompat.Builder(context, channel)
         .setSmallIcon(android.R.drawable.stat_notify_more)
         .setContentTitle(title)
         .setContentText(body)
@@ -74,12 +101,35 @@ class AlertMessagingService : FirebaseMessagingService() {
       return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    private fun ensureChannel(context: Context) {
+    /** Makes `id` the first time it is posted to; its sound can't change after, so each sound has its own. */
+    private fun ensureChannel(context: Context, id: String) {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
       val manager = context.getSystemService(NotificationManager::class.java)
-      if (manager.getNotificationChannel(CHANNEL) != null) return
-      manager.createNotificationChannel(NotificationChannel(CHANNEL, "Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-        description = if (isMe(context)) "When a parent answers your ask for more time." else "New devices waiting in Unassigned, and when FamilyFi can't reach your gateway."
+      if (manager.getNotificationChannel(id) != null) return
+      val me = isMe(context)
+      val (name, description) = when (id) {
+        "asks" -> "Asks for more time" to "A child's ask for more time, with its sound."
+        "asks-quiet" -> "Asks for more time, no sound" to "A child's ask for more time, while its sound is off in FamilyFi."
+        "answers-yes" -> "Yes answers" to "When a parent says yes, with a happy sound."
+        "answers-no" -> "No answers" to "When a parent says not this time, with a soft sound."
+        "answers-quiet" -> "Answers, no sound" to "A parent's answer, while its sound is off in FamilyFi Me."
+        else -> "Alerts" to (if (me) "When a parent answers your ask for more time." else "New devices waiting in Unassigned, and when FamilyFi can't reach your gateway.")
+      }
+      manager.createNotificationChannel(NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
+        this.description = description
+        val sound = when (id) {
+          "asks" -> "familyfi_ask"
+          "answers-yes" -> "familyfi_me_yes"
+          "answers-no" -> "familyfi_me_no"
+          else -> null
+        }
+        when {
+          sound != null -> setSound(
+            Uri.parse("android.resource://${context.packageName}/raw/$sound"),
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+          )
+          id.endsWith("-quiet") -> setSound(null, null)
+        }
       })
     }
   }

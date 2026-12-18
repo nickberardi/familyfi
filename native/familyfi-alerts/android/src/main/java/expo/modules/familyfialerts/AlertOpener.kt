@@ -31,7 +31,8 @@ object AlertOpener {
 
   private val AAD = "familyfi-alert-v1".toByteArray(Charsets.UTF_8)
 
-  data class Opened(val id: String, val kind: String, val title: String, val body: String, val path: String)
+  /** An opened alert; `sound` is its raw resource name (`sound`), or null for the phone's default. */
+  data class Opened(val id: String, val kind: String, val title: String, val body: String, val path: String, val sound: String? = null)
 
   /** The alert, or null when it is not for this key, was changed on the way, or is a version or kind this app does not show (`me`: FamilyFi Me's kinds). */
   fun open(ciphertext: String, key: ByteArray, me: Boolean = false): Opened? {
@@ -43,7 +44,21 @@ object AlertOpener {
     if (kind !in (if (me) ME_KINDS else KINDS)) return null
     val data = envelope.optJSONObject("d") ?: JSONObject()
     val (title, body) = text(kind, data) ?: return null
-    return Opened(id, kind, title, body, destination(kind, data))
+    return Opened(id, kind, title, body, destination(kind, data), sound(kind, data))
+  }
+
+  /**
+   * familyfi `alertSound` as the raw resource it plays (`ALERT_SOUND_FILES`): a child's ask, and a
+   * parent's yes or no; null for every other kind, and for an answer it can't read.
+   */
+  fun sound(kind: String, data: JSONObject): String? = when (kind) {
+    "ask.new" -> "familyfi_ask"
+    "ask.answered" -> when (data.opt("a")) {
+      "yes" -> "familyfi_me_yes"
+      "no" -> "familyfi_me_no"
+      else -> null
+    }
+    else -> null
   }
 
   fun decrypt(ciphertext: String, key: ByteArray): JSONObject? = runCatching {
