@@ -86,6 +86,8 @@ describe("alert sounds", () => {
     expect(kotlin).toContain('id.endsWith("-quiet") -> setSound(null, null)');
     // With the switch off, an ask or an answer goes to a quiet channel.
     expect(kotlin).toContain('!soundOn -> if (ask) "asks-quiet" else "answers-quiet"');
+    // An answer the phone can't read plays nothing: never the default sound of the old channel.
+    expect(kotlin).toContain('if (alert?.kind == "ask.answered") "answers-quiet" else CHANNEL');
     // Android's settings show the channels in the shared words.
     for (const [id, words] of Object.entries(ALERT_SOUND_COPY.androidChannels)) {
       expect(kotlin).toContain(`"${id}" -> "${words.name}" to "${words.description}"`);
