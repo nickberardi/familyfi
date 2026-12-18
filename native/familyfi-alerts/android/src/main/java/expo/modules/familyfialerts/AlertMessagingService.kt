@@ -47,9 +47,12 @@ class AlertMessagingService : FirebaseMessagingService() {
       context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(SOUND_SETTING, on).apply()
     }
 
-    /** The channel an alert posts to: its sound's own, a quiet one while the sound is off, or `alerts`. */
+    /**
+     * The channel an alert posts to: its sound's own, a quiet one while the sound is off or for an
+     * answer it can't read (never the default sound of `alerts`), or `alerts` for every other kind.
+     */
     fun channelFor(alert: AlertOpener.Opened?, soundOn: Boolean): String {
-      val sound = alert?.sound ?: return CHANNEL
+      val sound = alert?.sound ?: return if (alert?.kind == "ask.answered") "answers-quiet" else CHANNEL
       val ask = sound == "familyfi_ask"
       return when {
         !soundOn -> if (ask) "asks-quiet" else "answers-quiet"
