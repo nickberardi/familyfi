@@ -68,7 +68,6 @@ export function RuleEditorForm({
   outsideDns = null,
   edit,
   onError,
-  filterRules = false,
 }: {
   draft: EditorDraft;
   saved: Rule | null;
@@ -83,13 +82,11 @@ export function RuleEditorForm({
   outsideDns?: string | null;
   edit: Edit;
   onError: (message: string) => void;
-  /** True where a filter rule's picks can be changed: the web. The native app leaves it off. */
-  filterRules?: boolean;
 }) {
   const ui = useUI();
   const filter = draft.kind === "filter";
   const [search, setSearch] = useState("");
-  const plan = useRulePlan(request, draft, saved?.id ?? null, filterRules, search);
+  const plan = useRulePlan(request, draft, saved?.id ?? null, search);
   const service = plan?.offer.name ?? "your filtering service";
   const added = useFilterPlan(plan, draft, saved, edit);
   const categoryWebsites = useCategoryWebsites(request);
@@ -133,8 +130,7 @@ export function RuleEditorForm({
           testID="rule-kind"
         />
         {saved ? <Text style={note}>{COPY.blocks.savedKind}</Text> : null}
-        {filter && !filterRules ? <Text style={note}>{COPY.filter.webOnly}</Text> : null}
-        {filter && filterRules && plan ? (
+        {filter && plan ? (
           <FilterItems plan={plan} draft={draft} added={added} edit={edit} onError={onError} search={search} onSearch={setSearch} disabled={disabled} />
         ) : null}
       </EditorSection>
@@ -260,7 +256,7 @@ export function RuleEditorForm({
         <EditorSection title={COPY.writes.title} note={COPY.writes.note}>
           <RuleWritesList writes={state.writes} />
         </EditorSection>
-      ) : filterRules ? (
+      ) : (
         <EditorSection title={COPY.filter.setUp.title} note={COPY.filter.setUp.note(service)}>
           {plan && plan.entries.length > 0 ? (
             <RuleWritesList writes={filterWrites(plan, new Map(groups.map((group) => [group.id, group.name])))} />
@@ -270,7 +266,7 @@ export function RuleEditorForm({
             <Text style={note}>{COPY.filter.setUp.unknown(service)}</Text>
           ) : null}
         </EditorSection>
-      ) : null}
+      )}
     </View>
   );
 }

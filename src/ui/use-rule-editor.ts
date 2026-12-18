@@ -91,10 +91,10 @@ export function useCheckup(request: ApiRequest): CheckupState | null {
  * What saving a filter draft will set up, asked 300 ms after the last change that matters: undefined
  * while the first answer loads, null when the request failed. It keeps the last plan while a newer one loads.
  */
-export function useRulePlan(request: ApiRequest, draft: EditorDraft, savedId: string | null, on: boolean, search = ""): (RulePlan & { search: string }) | null | undefined {
+export function useRulePlan(request: ApiRequest, draft: EditorDraft, savedId: string | null, search = ""): (RulePlan & { search: string }) | null | undefined {
   const [plan, setPlan] = useState<(RulePlan & { search: string }) | null | undefined>(undefined);
   const first = useRef(request);
-  const active = on && draft.kind === "filter";
+  const active = draft.kind === "filter";
   const body = active
     ? JSON.stringify({
         id: savedId ?? undefined,
