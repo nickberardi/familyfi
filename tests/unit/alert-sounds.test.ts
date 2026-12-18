@@ -55,7 +55,8 @@ describe("alert sounds", () => {
     expect(module).toContain(".providesAppNotificationSettings");
     expect(module).toMatch(/AsyncFunction\("soundOn"\)/);
     expect(module).toMatch(/AsyncFunction\("setSoundOn"\)/);
-    expect(module).toContain("AlertSound.setting");
+    // The module is in the app, which doesn't link the extension's files: it names the same setting itself.
+    expect(module).toContain(`"${ALERT_SOUND_SETTING}"`);
   });
 
   it("is picked the same way on Android, on channels of its own, with a way in from Android's settings", () => {

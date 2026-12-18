@@ -8,9 +8,13 @@ import UserNotifications
 /// alert is locked with. The key is 32 random bytes made here, kept in the app's App Group Keychain
 /// where the app's alerts extension reads it (apple-extension/AlertEnvelope.swift), and sent only to the
 /// household's own server. tests/unit/alerts-contract.test.ts keeps the names here and there equal.
+/// It also keeps the sound switch the extension reads (apple-extension/AlertSound.swift), and asks iOS
+/// to show the app's own notification settings, which open its Alerts screen.
 public class FamilyfiAlertsModule: Module {
     private static let service = "com.getfamilyfi.alerts"
     private static let keyItem = "key"
+    /// The sound switch, in App Group UserDefaults (familyfi's `ALERT_SOUND_SETTING`, AlertSound.setting).
+    private static let soundSetting = "alertSound"
 
     /// The app's App Group: `group.` and the app's bundle id.
     private static var appGroup: String { "group.\(Bundle.main.bundleIdentifier ?? "")" }
@@ -36,9 +40,19 @@ public class FamilyfiAlertsModule: Module {
         /// Asks to send notifications the first time, then Apple's push token for this app, in hex;
         /// nil when notifications are refused.
         AsyncFunction("token") { () async throws -> String? in
-            let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .providesAppNotificationSettings])
             guard granted else { return nil }
             return try await AlertsAppDelegate.token()
+        }
+
+        /// Whether an ask or an answer plays its sound on this device (on until turned off).
+        AsyncFunction("soundOn") { () -> Bool in
+            UserDefaults(suiteName: Self.appGroup)?.object(forKey: Self.soundSetting) as? Bool ?? true
+        }
+
+        /// Turns that sound on or off; the alerts extension reads it for the next alert.
+        AsyncFunction("setSoundOn") { (on: Bool) in
+            UserDefaults(suiteName: Self.appGroup)?.set(on, forKey: Self.soundSetting)
         }
 
         /// The device's alert key in base64, made the first time.

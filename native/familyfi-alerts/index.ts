@@ -2,7 +2,7 @@
  * Alerts from the household's server (familyfi issue 263): this device's push token and the key each
  * alert is locked with. The key is made here and sent only to the household's own server; the iOS
  * alerts extension of each app (its notification service target, which links
- * apple-extension/AlertEnvelope.swift and AlertText.swift) and the Android messaging service open each alert
+ * apple-extension/AlertEnvelope.swift, AlertText.swift and AlertSound.swift) and the Android messaging service open each alert
  * with it and write its words. Each app signs the device up through familyfi's
  * `registerAlerts`.
  */
@@ -28,6 +28,10 @@ type NativeAlerts = {
   hasKey(): Promise<boolean>;
   /** Forgets the key, so nothing still on its way can be opened. */
   forget(): Promise<void>;
+  /** Whether an ask (FamilyFi) or an answer (FamilyFi Me) plays its sound here: on until turned off. */
+  soundOn(): Promise<boolean>;
+  /** Turns that sound on or off on this device; the next alert follows it. */
+  setSoundOn(on: boolean): Promise<void>;
 };
 
 export const alerts = requireOptionalNativeModule<NativeAlerts>("FamilyfiAlerts");
