@@ -1,0 +1,72 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { ALERT_SOUND_COPY } from "@/lib/alert-copy";
+import { ALERT_KINDS } from "@/lib/alert-kinds";
+import { ALERT_SOUND_FILES, ALERT_SOUND_SETTING, alertSound } from "@/lib/alert-sounds";
+
+const root = path.resolve(__dirname, "../..");
+const alerts = path.join(root, "native/familyfi-alerts");
+const read = (file: string) => readFileSync(path.join(alerts, file), "utf8");
+const names = Object.values(ALERT_SOUND_FILES);
+
+describe("alert sounds", () => {
+  it("sounds a child's ask on a parent's phone", () => {
+    expect(alertSound("ask.new", {})).toBe("ask");
+  });
+
+  it("sounds a yes happily and a no softly, and nothing for an answer it can't read", () => {
+    expect(alertSound("ask.answered", { a: "yes" })).toBe("yes");
+    expect(alertSound("ask.answered", { a: "no" })).toBe("no");
+    expect(alertSound("ask.answered", {})).toBeNull();
+    expect(alertSound("ask.answered", { a: "pause" })).toBeNull();
+  });
+
+  it("leaves every other kind as it was", () => {
+    for (const kind of ALERT_KINDS.filter((k) => k !== "ask.new" && k !== "ask.answered")) expect(alertSound(kind, {})).toBeNull();
+    expect(alertSound("not.a.kind", {})).toBeNull();
+  });
+
+  it("ships each sound short, as CAF for iOS and WAV for Android", () => {
+    for (const name of names) {
+      const caf = readFileSync(path.join(alerts, "sounds", `${name}.caf`));
+      expect(caf.subarray(0, 4).toString("latin1")).toBe("caff");
+      const wav = readFileSync(path.join(alerts, "android/src/main/res/raw", `${name}.wav`));
+      expect(wav.subarray(0, 4).toString("latin1")).toBe("RIFF");
+      const byteRate = wav.readUInt32LE(28);
+      const dataAt = wav.indexOf("data", 12, "latin1");
+      expect(wav.readUInt32LE(dataAt + 4) / byteRate).toBeLessThan(2);
+    }
+  });
+
+  it("words the switches as the mocks do", () => {
+    expect(ALERT_SOUND_COPY.askSwitch).toBe("Play a sound for asks");
+    expect(ALERT_SOUND_COPY.meIntro("this iPhone")).toBe("Get an alert on this iPhone when a parent answers your ask.");
+    expect(ALERT_SOUND_COPY.meSwitch("this iPhone")).toBe("Alerts on this iPhone");
+  });
+
+  it("is picked the same way by the iOS extension", () => {
+    const swift = read("apple-extension/AlertSound.swift");
+    for (const name of [...names, ALERT_SOUND_SETTING]) expect(swift).toContain(`"${name}"`);
+    expect(swift).toMatch(/"ask\.new"/);
+    expect(swift).toMatch(/"ask\.answered"/);
+    expect(swift).not.toMatch(/default:\s*return "/);
+    const module = read("ios/FamilyfiAlertsModule.swift");
+    expect(module).toContain(".providesAppNotificationSettings");
+    expect(module).toMatch(/AsyncFunction\("soundOn"\)/);
+    expect(module).toMatch(/AsyncFunction\("setSoundOn"\)/);
+    expect(module).toContain("AlertSound.setting");
+  });
+
+  it("is picked the same way on Android, on channels of its own, with a way in from Android's settings", () => {
+    const dir = "android/src/main/java/expo/modules/familyfialerts";
+    const kotlin = ["AlertOpener.kt", "AlertMessagingService.kt", "FamilyfiAlertsModule.kt", "AlertSettingsActivity.kt"].map((f) => read(`${dir}/${f}`)).join("\n");
+    for (const name of [...names, ALERT_SOUND_SETTING]) expect(kotlin).toContain(`"${name}"`);
+    for (const channel of ["alerts", "asks", "asks-quiet", "answers-yes", "answers-no", "answers-quiet"]) expect(kotlin).toContain(`"${channel}"`);
+    expect(kotlin).toContain("more/alerts");
+    expect(kotlin).toContain("about/alerts");
+    const manifest = read("android/src/main/AndroidManifest.xml");
+    expect(manifest).toContain("android.intent.category.NOTIFICATION_PREFERENCES");
+    expect(manifest).toContain("AlertSettingsActivity");
+  });
+});

@@ -147,3 +147,17 @@ export const ALERTS_CARD_COPY = {
   accessOn: "Alerts on",
   accessOff: "Alerts off",
 } as const;
+
+/** The sound switches: the FamilyFi app's Alerts screen, and FamilyFi Me's (`device` is "this iPhone", "this phone"). */
+export const ALERT_SOUND_COPY = {
+  section: "Sound",
+  askSwitch: "Play a sound for asks",
+  askNote: "A short sound plays when your child asks for more time. On silent, the alert still shows, without the sound.",
+  meTitle: "Alerts",
+  meIntro: (device: string) => `Get an alert on ${device} when a parent answers your ask.`,
+  meSwitch: (device: string) => `Alerts on ${device}`,
+  answerSwitch: "Play a sound for answers",
+  answerNote: "A happy sound for a yes, and a soft one for a no. On silent, the alert still shows, without the sound.",
+  on: "On",
+  off: "Off",
+};
