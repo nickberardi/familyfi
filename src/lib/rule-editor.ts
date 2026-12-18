@@ -465,7 +465,6 @@ export const RULE_EDITOR_COPY = {
       note: (names: string, count: number) => names + " stayed on this rule from your last filtering service. FamilyFi doesn’t filter " + (count === 1 ? "it" : "them") + " now.",
       remove: (count: number) => (count === 1 ? "Remove it" : "Remove them"),
     },
-    webOnly: "Change what this rule filters in FamilyFi on the web.",
   },
   writes: { title: "What FamilyFi will write", note: "Sent to your gateway at the next sync. Rules you made on the gateway are never touched." },
 } as const;
