@@ -557,9 +557,11 @@ function PolicyNames({
           </View>
         ))}
       </View>
-      <Text style={[styles.policyNote, { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") }]}>
-        {note}
-      </Text>
+      {note ? (
+        <Text style={[styles.policyNote, { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") }]}>
+          {note}
+        </Text>
+      ) : null}
     </View>
   );
 }
