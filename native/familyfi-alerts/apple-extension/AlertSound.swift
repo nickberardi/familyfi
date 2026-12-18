@@ -31,7 +31,7 @@ enum AlertSound {
 
   /// The sound to set on the notification, or nil to leave it silent.
   static func sound(kind: String, data: [String: Any]) -> UNNotificationSound? {
-    guard let name = name(kind: kind, data: data), isOn() else { return nil }
+    guard let name = Self.name(kind: kind, data: data), Self.isOn() else { return nil }
     return UNNotificationSound(named: UNNotificationSoundName("\(name).caf"))
   }
 }

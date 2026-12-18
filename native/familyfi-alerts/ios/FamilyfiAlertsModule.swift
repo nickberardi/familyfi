@@ -51,7 +51,7 @@ public class FamilyfiAlertsModule: Module {
         }
 
         /// Turns that sound on or off; the alerts extension reads it for the next alert.
-        AsyncFunction("setSoundOn") { (on: Bool) in
+        AsyncFunction("setSoundOn") { (on: Bool) -> Void in
             UserDefaults(suiteName: Self.appGroup)?.set(on, forKey: Self.soundSetting)
         }
 
