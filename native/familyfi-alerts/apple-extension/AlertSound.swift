@@ -29,9 +29,10 @@ enum AlertSound {
     UserDefaults(suiteName: appGroup)?.object(forKey: setting) as? Bool ?? true
   }
 
-  /// The sound to set on the notification, or nil to leave it silent.
-  static func sound(kind: String, data: [String: Any]) -> UNNotificationSound? {
-    guard let name = Self.name(kind: kind, data: data), Self.isOn() else { return nil }
+  /// The notification's sound for the file `name` (from `name(kind:data:)`, which an app's opener
+  /// keeps on the alert it opened), or nil while the person turned the sound off.
+  static func sound(name: String) -> UNNotificationSound? {
+    guard isOn() else { return nil }
     return UNNotificationSound(named: UNNotificationSoundName("\(name).caf"))
   }
 }
