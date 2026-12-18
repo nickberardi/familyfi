@@ -6,5 +6,15 @@
         <action android:name="com.google.firebase.MESSAGING_EVENT" />
       </intent-filter>
     </service>
+    <!-- Android's notification settings for the app offer this: it opens the app's Alerts screen. -->
+    <activity
+      android:name="expo.modules.familyfialerts.AlertSettingsActivity"
+      android:exported="true"
+      android:theme="@android:style/Theme.NoDisplay">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.NOTIFICATION_PREFERENCES" />
+      </intent-filter>
+    </activity>
   </application>
 </manifest>

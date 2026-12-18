@@ -1586,6 +1586,11 @@
         "display"
       ]
     },
+    "tests/unit/alert-sounds.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/alert-copy.test.ts": {
       "categories": [
         "display"
