@@ -33,6 +33,25 @@ enum AlertSound {
   /// keeps on the alert it opened), or nil while the person turned the sound off.
   static func sound(name: String) -> UNNotificationSound? {
     guard isOn() else { return nil }
-    return UNNotificationSound(named: UNNotificationSoundName("\(name).caf"))
+    let file = "\(name).caf"
+    placeInAppGroup(file)
+    return UNNotificationSound(named: UNNotificationSoundName(file))
+  }
+
+  /// iOS looks for a notification's sound in the app's or an App Group's Library/Sounds, or the
+  /// app's own bundle, and not reliably in this extension's bundle, where the file ships. So the
+  /// extension copies it into the App Group's Library/Sounds once; if that fails, iOS plays its
+  /// default sound, never another alert's.
+  static func placeInAppGroup(_ file: String, appGroup: String = AlertEnvelope.appGroup) {
+    let manager = FileManager.default
+    guard
+      let source = Bundle.main.url(forResource: file, withExtension: nil),
+      let container = manager.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+    else { return }
+    let sounds = container.appendingPathComponent("Library/Sounds", isDirectory: true)
+    let target = sounds.appendingPathComponent(file)
+    if manager.fileExists(atPath: target.path) { return }
+    try? manager.createDirectory(at: sounds, withIntermediateDirectories: true)
+    try? manager.copyItem(at: source, to: target)
   }
 }

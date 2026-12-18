@@ -57,6 +57,10 @@ describe("alert sounds", () => {
     // A no never plays the happy sound.
     expect(swift).toMatch(/case "yes": return "familyfi_me_yes"/);
     expect(swift).toMatch(/case "no": return "familyfi_me_no"/);
+    // iOS finds a notification's sound in the App Group's Library/Sounds, not in the extension's own
+    // bundle: the extension puts its file there before naming it.
+    expect(swift).toContain("containerURL(forSecurityApplicationGroupIdentifier:");
+    expect(swift).toContain('"Library/Sounds"');
     const iosModule = read("ios/FamilyfiAlertsModule.swift");
     expect(iosModule).toContain(".providesAppNotificationSettings");
     expect(iosModule).toMatch(/AsyncFunction\("soundOn"\)/);
