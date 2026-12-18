@@ -109,12 +109,12 @@ class AlertMessagingService : FirebaseMessagingService() {
       val me = isMe(context)
       // familyfi's ALERT_SOUND_COPY.androidChannels, which tests/unit/alert-sounds.test.ts checks.
       val (name, description) = when (id) {
-        "asks" -> "Asks for more time" to "Your child's ask for more time, with its sound."
-        "asks-quiet" -> "Asks for more time, no sound" to "While Play a sound for asks is off in FamilyFi."
+        "asks" -> "Asks for more time" to "When your child asks for more time, with a short sound."
+        "asks-quiet" -> "Asks for more time, no sound" to "While “Play a sound for asks” is off in FamilyFi."
         "answers-yes" -> "When a parent says yes" to "With a happy sound."
         "answers-no" -> "When a parent says not this time" to "With a soft sound."
-        "answers-quiet" -> "When a parent answers, no sound" to "While Play a sound for answers is off in FamilyFi Me."
-        else -> "Alerts" to (if (me) "Other news from FamilyFi Me." else "New devices waiting in Unassigned, and when FamilyFi can't reach your gateway.")
+        "answers-quiet" -> "When a parent answers, no sound" to "While “Play a sound for answers” is off in FamilyFi Me."
+        else -> "Alerts" to (if (me) "When a parent answers your ask for more time." else "New devices waiting in Unassigned, and when FamilyFi can't reach your gateway.")
       }
       manager.createNotificationChannel(NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
         this.description = description

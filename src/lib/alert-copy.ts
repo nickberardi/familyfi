@@ -165,10 +165,10 @@ export const ALERT_SOUND_COPY = {
    * AlertMessagingService, which restates these): asks in the FamilyFi app, answers in FamilyFi Me.
    */
   androidChannels: {
-    asks: { name: "Asks for more time", description: "Your child's ask for more time, with its sound." },
-    "asks-quiet": { name: "Asks for more time, no sound", description: "While Play a sound for asks is off in FamilyFi." },
+    asks: { name: "Asks for more time", description: "When your child asks for more time, with a short sound." },
+    "asks-quiet": { name: "Asks for more time, no sound", description: "While “Play a sound for asks” is off in FamilyFi." },
     "answers-yes": { name: "When a parent says yes", description: "With a happy sound." },
     "answers-no": { name: "When a parent says not this time", description: "With a soft sound." },
-    "answers-quiet": { name: "When a parent answers, no sound", description: "While Play a sound for answers is off in FamilyFi Me." },
+    "answers-quiet": { name: "When a parent answers, no sound", description: "While “Play a sound for answers” is off in FamilyFi Me." },
   },
 };

@@ -76,8 +76,12 @@ describe("alert sounds", () => {
     expect(kotlin).toMatch(/"answers-yes" -> "familyfi_me_yes"/);
     expect(kotlin).toMatch(/"answers-no" -> "familyfi_me_no"/);
     expect(kotlin).toMatch(/sound == "familyfi_me_yes" -> "answers-yes"/);
-    // The old channel keeps its sound: nothing sets one on it.
+    // The old channel stays as it was: its words, and no sound of FamilyFi's set on it.
     expect(kotlin).toContain('const val CHANNEL = "alerts"');
+    expect(kotlin).toContain('else -> "Alerts" to (if (me) "When a parent answers your ask for more time." else "New devices waiting in Unassigned, and when FamilyFi can\'t reach your gateway.")');
+    expect(kotlin).toContain('id.endsWith("-quiet") -> setSound(null, null)');
+    // With the switch off, an ask or an answer goes to a quiet channel.
+    expect(kotlin).toContain('!soundOn -> if (ask) "asks-quiet" else "answers-quiet"');
     // Android's settings show the channels in the shared words.
     for (const [id, words] of Object.entries(ALERT_SOUND_COPY.androidChannels)) {
       expect(kotlin).toContain(`"${id}" -> "${words.name}" to "${words.description}"`);
