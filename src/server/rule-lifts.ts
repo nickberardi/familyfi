@@ -282,7 +282,7 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
   const current = await presentRule(existing);
   const old = patch.targetIds !== undefined || patch.domains !== undefined;
   if (old && patch.filterValues !== undefined) throw new ApiError(400, "invalid_filter", "Send filterValues, or targetIds and domains, not both.");
-  if (old && current.kind === "filter") throw new ApiError(400, "invalid_filter", "Change what this rule filters in FamilyFi on the web.");
+  if (old && current.kind === "filter") throw new ApiError(400, "invalid_filter", "Change what this rule filters in FamilyFi on the web or in an updated app.");
   const legacy = old && current.kind !== "internet";
   return refusingRuleInput(async () => {
     const input = await validateRule(

@@ -422,7 +422,7 @@ function FilterItems({
               ))}
           </ChipGroup>
         ) : null}
-        <ui.TextField label={COPY.filter.more.search} value={search} onChange={onSearch} placeholder={COPY.filter.more.search} disabled={disabled} testID="rule-filter-search" />
+        <ui.TextField label={COPY.filter.more.search} value={search} onChange={onSearch} placeholder={COPY.filter.more.search} disabled={disabled} search testID="rule-filter-search" />
         {search.trim() && matches.length > 0 ? (
           <ChipGroup label={COPY.filter.more.search}>
             {matches.map((item) => (
