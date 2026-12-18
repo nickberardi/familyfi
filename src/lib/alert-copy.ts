@@ -148,7 +148,7 @@ export const ALERTS_CARD_COPY = {
   accessOff: "Alerts off",
 } as const;
 
-/** The sound switches: the FamilyFi app's Alerts screen, and FamilyFi Me's (`device` is "this iPhone", "this phone"). */
+/** The sound switches: the FamilyFi app's Alerts screen, and FamilyFi Me's (`device` is FamilyFi Me's `THIS_DEVICE`: "this iPhone", "this iPad" or "this phone"). */
 export const ALERT_SOUND_COPY = {
   section: "Sound",
   askSwitch: "Play a sound for asks",
@@ -160,4 +160,15 @@ export const ALERT_SOUND_COPY = {
   answerNote: "A happy sound for a yes, and a soft one for a no. On silent, the alert still shows, without the sound.",
   on: "On",
   off: "Off",
+  /**
+   * Android's notification settings list each channel an alert with a sound posts to (familyfi-alerts'
+   * AlertMessagingService, which restates these): asks in the FamilyFi app, answers in FamilyFi Me.
+   */
+  androidChannels: {
+    asks: { name: "Asks for more time", description: "Your child's ask for more time, with its sound." },
+    "asks-quiet": { name: "Asks for more time, no sound", description: "While Play a sound for asks is off in FamilyFi." },
+    "answers-yes": { name: "When a parent says yes", description: "With a happy sound." },
+    "answers-no": { name: "When a parent says not this time", description: "With a soft sound." },
+    "answers-quiet": { name: "When a parent answers, no sound", description: "While Play a sound for answers is off in FamilyFi Me." },
+  },
 };

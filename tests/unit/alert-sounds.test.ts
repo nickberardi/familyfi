@@ -40,9 +40,12 @@ describe("alert sounds", () => {
   });
 
   it("words the switches as the mocks do", () => {
-    expect(ALERT_SOUND_COPY.askSwitch).toBe("Play a sound for asks");
-    expect(ALERT_SOUND_COPY.meIntro("this iPhone")).toBe("Get an alert on this iPhone when a parent answers your ask.");
-    expect(ALERT_SOUND_COPY.meSwitch("this iPhone")).toBe("Alerts on this iPhone");
+    const copy = ALERT_SOUND_COPY;
+    expect([copy.section, copy.askSwitch, copy.meTitle, copy.answerSwitch, copy.on, copy.off]).toEqual(["Sound", "Play a sound for asks", "Alerts", "Play a sound for answers", "On", "Off"]);
+    expect(copy.askNote).toBe("A short sound plays when your child asks for more time. On silent, the alert still shows, without the sound.");
+    expect(copy.answerNote).toBe("A happy sound for a yes, and a soft one for a no. On silent, the alert still shows, without the sound.");
+    expect(copy.meIntro("this iPhone")).toBe("Get an alert on this iPhone when a parent answers your ask.");
+    expect(copy.meSwitch("this iPhone")).toBe("Alerts on this iPhone");
   });
 
   it("is picked the same way by the iOS extension", () => {
@@ -51,6 +54,9 @@ describe("alert sounds", () => {
     expect(swift).toMatch(/"ask\.new"/);
     expect(swift).toMatch(/"ask\.answered"/);
     expect(swift).not.toMatch(/default:\s*return "/);
+    // A no never plays the happy sound.
+    expect(swift).toMatch(/case "yes": return "familyfi_me_yes"/);
+    expect(swift).toMatch(/case "no": return "familyfi_me_no"/);
     const iosModule = read("ios/FamilyfiAlertsModule.swift");
     expect(iosModule).toContain(".providesAppNotificationSettings");
     expect(iosModule).toMatch(/AsyncFunction\("soundOn"\)/);
@@ -64,6 +70,18 @@ describe("alert sounds", () => {
     const kotlin = ["AlertOpener.kt", "AlertMessagingService.kt", "FamilyfiAlertsModule.kt", "AlertSettingsActivity.kt"].map((f) => read(`${dir}/${f}`)).join("\n");
     for (const name of [...names, ALERT_SOUND_SETTING]) expect(kotlin).toContain(`"${name}"`);
     for (const channel of ["alerts", "asks", "asks-quiet", "answers-yes", "answers-no", "answers-quiet"]) expect(kotlin).toContain(`"${channel}"`);
+    // A no never plays the happy sound, on the alert or its channel.
+    expect(kotlin).toMatch(/"yes" -> "familyfi_me_yes"/);
+    expect(kotlin).toMatch(/"no" -> "familyfi_me_no"/);
+    expect(kotlin).toMatch(/"answers-yes" -> "familyfi_me_yes"/);
+    expect(kotlin).toMatch(/"answers-no" -> "familyfi_me_no"/);
+    expect(kotlin).toMatch(/sound == "familyfi_me_yes" -> "answers-yes"/);
+    // The old channel keeps its sound: nothing sets one on it.
+    expect(kotlin).toContain('const val CHANNEL = "alerts"');
+    // Android's settings show the channels in the shared words.
+    for (const [id, words] of Object.entries(ALERT_SOUND_COPY.androidChannels)) {
+      expect(kotlin).toContain(`"${id}" -> "${words.name}" to "${words.description}"`);
+    }
     expect(kotlin).toContain("more/alerts");
     expect(kotlin).toContain("about/alerts");
     const manifest = read("android/src/main/AndroidManifest.xml");
