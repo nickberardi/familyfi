@@ -45,6 +45,8 @@ export function Chip({
       disabled={disabled}
       onPress={onPress}
       testID={testID}
+      // A chip is 34 tall; this reaches a 44 touch target on the phones.
+      hitSlop={{ top: 5, bottom: 5 }}
       style={({ pressed }) => [
         styles.chip,
         { backgroundColor: ui.color(colors.fill), borderColor: ui.color(colors.line) },
