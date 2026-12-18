@@ -46,5 +46,10 @@ class FamilyfiAlertsModule : Module() {
     AsyncFunction("hasKey") { AlertKeyStore.has(context) }
 
     AsyncFunction("forget") { AlertKeyStore.forget(context) }
+
+    /** Whether an ask or an answer plays its sound here (familyfi `ALERT_SOUND_SETTING`, "alertSound"). */
+    AsyncFunction("soundOn") { AlertMessagingService.soundOn(context) }
+
+    AsyncFunction("setSoundOn") { on: Boolean -> AlertMessagingService.setSoundOn(context, on) }
   }
 }

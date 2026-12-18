@@ -51,12 +51,12 @@ describe("alert sounds", () => {
     expect(swift).toMatch(/"ask\.new"/);
     expect(swift).toMatch(/"ask\.answered"/);
     expect(swift).not.toMatch(/default:\s*return "/);
-    const module = read("ios/FamilyfiAlertsModule.swift");
-    expect(module).toContain(".providesAppNotificationSettings");
-    expect(module).toMatch(/AsyncFunction\("soundOn"\)/);
-    expect(module).toMatch(/AsyncFunction\("setSoundOn"\)/);
+    const iosModule = read("ios/FamilyfiAlertsModule.swift");
+    expect(iosModule).toContain(".providesAppNotificationSettings");
+    expect(iosModule).toMatch(/AsyncFunction\("soundOn"\)/);
+    expect(iosModule).toMatch(/AsyncFunction\("setSoundOn"\)/);
     // The module is in the app, which doesn't link the extension's files: it names the same setting itself.
-    expect(module).toContain(`"${ALERT_SOUND_SETTING}"`);
+    expect(iosModule).toContain(`"${ALERT_SOUND_SETTING}"`);
   });
 
   it("is picked the same way on Android, on channels of its own, with a way in from Android's settings", () => {
