@@ -4825,7 +4825,7 @@ components:
       properties:
         clientType: { type: string, enum: [app, me, agent, home-assistant], description: The client type to invite. }
         displayName: { type: string, minLength: 1, maxLength: 80 }
-        endpointId: { type: string, description: "The route a phone (`app`, `me`) pairs over, and the one a TV (`me-tv`) does; a TV invite without one pairs over In-home access." }
+        endpointId: { type: string, description: "The route a phone (`app`, `me`) pairs over." }
         accountId: { type: string }
         replacesDeviceId: { type: string, description: "Re-pair: when this invite is claimed, the phone with this id is revoked and its record removed, so it is not listed twice. 404 if it no longer exists." }
         scope: { type: string, enum: ["agent:full", "agent:rulesOnly", "agent:readOnly", "home-assistant:full"], description: "An agent's scope, or Home Assistant's one." }
