@@ -3620,6 +3620,7 @@ paths:
             schema:
               oneOf:
                 - $ref: "#/components/schemas/PairedInviteCreate"
+                - $ref: "#/components/schemas/PairedTvInviteCreate"
                 - $ref: "#/components/schemas/PairedWatchCreate"
       responses:
         "201":
@@ -4819,21 +4820,32 @@ components:
         as no account. An agent needs a `scope` of `agent:full`, `agent:rulesOnly` or `agent:readOnly`.
         Home Assistant (`home-assistant`) holds `home-assistant:full` alone, so its `scope` may be
         left out, and so may its `displayName` ("Home Assistant"); every other client type needs one.
-        A TV (`me-tv`, FamilyFi Me on a TV) needs the Things group it asks for (`groupId`), the
-        code it shows (`tvCode`) and its check number (`check`), and pairs over the route `endpointId` names, or In-home access
-        when it names none.
+        A TV (`me-tv`) is invited with `PairedTvInviteCreate`.
       required: [clientType]
       properties:
-        clientType: { type: string, enum: [app, me, me-tv, agent, home-assistant], description: The client type to invite. }
+        clientType: { type: string, enum: [app, me, agent, home-assistant], description: The client type to invite. }
         displayName: { type: string, minLength: 1, maxLength: 80 }
         endpointId: { type: string, description: "The route a phone (`app`, `me`) pairs over, and the one a TV (`me-tv`) does; a TV invite without one pairs over In-home access." }
         accountId: { type: string }
         replacesDeviceId: { type: string, description: "Re-pair: when this invite is claimed, the phone with this id is revoked and its record removed, so it is not listed twice. 404 if it no longer exists." }
         scope: { type: string, enum: ["agent:full", "agent:rulesOnly", "agent:readOnly", "home-assistant:full"], description: "An agent's scope, or Home Assistant's one." }
         personId: { type: string, description: "The person a child's phone (`me`) signs in for: the id of their family group." }
-        groupId: { type: string, description: "The Things group a TV (`me-tv`) signs in for and asks for." }
+    PairedTvInviteCreate:
+      type: object
+      additionalProperties: false
+      description: |
+        An administrator's invite for FamilyFi Me on a TV (`me-tv`): the Things group it asks for
+        (`groupId`), the code it shows (`tvCode`) and its check number (`check`), which the parent
+        saw match the TV's before saying Yes. It pairs over the route `endpointId` names, or
+        In-home access when it names none.
+      required: [clientType, displayName, groupId, tvCode, check]
+      properties:
+        clientType: { type: string, enum: [me-tv], description: The client type to invite. }
+        displayName: { type: string, minLength: 1, maxLength: 80 }
+        endpointId: { type: string, description: "The route the TV pairs over; without one it pairs over In-home access." }
+        groupId: { type: string, description: "The Things group the TV signs in for and asks for." }
         tvCode: { type: string, minLength: 1, maxLength: 64, description: "The 6 letters and numbers the TV shows. Case, spaces, a dash and the `https://getfamilyfi.com/tv#` link its QR code carries are ignored." }
-        check: { type: string, pattern: "^[0-9]{4}$", description: "A TV's (`me-tv`) check number, as `GET /paired/tv-codes/{code}` gave it and the parent saw it on the TV; required for a TV." }
+        check: { type: string, pattern: "^[0-9]{4}$", description: "The TV's check number, as `GET /paired/tv-codes/{code}` gave it and the parent saw it on the TV." }
     PairedWatchCreate:
       type: object
       additionalProperties: false
