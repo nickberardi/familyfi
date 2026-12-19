@@ -140,6 +140,51 @@ export function withoutExpired(pattern: RoutinePattern, now: Date): RoutinePatte
   return { ...pattern, overrides: pattern.overrides.filter((override) => !ended(override.until, now)) };
 }
 
+export type ScheduleSlot = { name: string; start: string; end: string };
+export type ScheduleWake = { name: string; at: string };
+
+/**
+ * The daily Screen Time schedules the phone registers so its extension wakes at each routine
+ * boundary: one per distinct (start, end) across every routine's windows, sorted, named
+ * `familyfi.slot.HHMM-HHMM`. An always-on routine has no windows and needs none.
+ */
+export function scheduleSlots(pattern: RoutinePattern): ScheduleSlot[] {
+  const slots = new Map<string, ScheduleSlot>();
+  for (const routine of pattern.routines) {
+    for (const window of routine.windows) {
+      const name = `familyfi.slot.${window.start.replace(":", "")}-${window.end.replace(":", "")}`;
+      slots.set(name, { name, start: window.start, end: window.end });
+    }
+  }
+  return [...slots.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+const MAX_WAKES = 8;
+
+/**
+ * One-time wakes for the moments an override tightens things, which no daily slot covers: a pause on
+ * a break coming back at its `from`, and a lift (extra time or an allowance) running out at its
+ * `until`. Distinct instants strictly after `now`, soonest first, at most 8, named
+ * `familyfi.once.<YYYYMMDDTHHMMZ>`. A pause's `until` and past instants are not wakes: a pause
+ * ending loosens, and a late wake is safe.
+ */
+export function scheduleWakes(pattern: RoutinePattern, now: number): ScheduleWake[] {
+  const times = new Set<number>();
+  for (const override of pattern.overrides) {
+    const at = override.kind === "pause" ? override.from : override.until;
+    if (at === null) continue;
+    const time = Date.parse(at);
+    if (Number.isFinite(time) && time > now) times.add(Math.floor(time / 60_000) * 60_000);
+  }
+  return [...times]
+    .sort((a, b) => a - b)
+    .slice(0, MAX_WAKES)
+    .map((time) => {
+      const at = new Date(time).toISOString();
+      return { name: `familyfi.once.${at.slice(0, 16).replace(/[-:]/g, "")}Z`, at };
+    });
+}
+
 /**
  * A short checksum (FNV-1a) of the pattern as canonical JSON, keys sorted: `<length>.<hash>`, as
  * `picksOf`'s stamp. Only the server and the JavaScript side compute it; the Swift side stores the

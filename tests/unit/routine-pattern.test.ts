@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import vectorFile from "@/lib/routine-vectors.json";
-import { routinePatternOf, routineStateAt, routineVersion, withoutExpired, type RoutinePattern, type RoutineState } from "@/lib/routine-pattern";
+import { routinePatternOf, routineStateAt, routineVersion, scheduleSlots, scheduleWakes, withoutExpired, type RoutinePattern, type RoutineState } from "@/lib/routine-pattern";
 import type { Rule, RulePause } from "@/lib/rules";
 import type { ScreenTime, ScreenTimeProfile } from "@/lib/screen-time-profiles";
 
@@ -162,5 +162,92 @@ describe("routineVersion", () => {
     expect(routineVersion(reordered)).toBe(routineVersion(pattern));
     expect(routineVersion(pattern)).toMatch(/^\d+\.[0-9a-z]+$/);
     expect(routineVersion({ ...pattern, always: null })).not.toBe(routineVersion(pattern));
+  });
+});
+
+function routineAt(ruleId: string, windows: { days: number[]; start: string; end: string }[]): RoutinePattern["routines"][number] {
+  return { ruleId, name: ruleId, always: windows.length === 0, windows, effect: { kind: "covered" } };
+}
+const weekdays = [1, 2, 3, 4, 5];
+function patternOf(routines: RoutinePattern["routines"], overrides: RoutinePattern["overrides"] = []): RoutinePattern {
+  return { routines, overrides, profiles: {}, always: null };
+}
+
+describe("scheduleSlots", () => {
+  it("three routines give three slots", () => {
+    const pattern = patternOf([
+      routineAt("school", [{ days: weekdays, start: "08:00", end: "15:00" }]),
+      routineAt("homework", [{ days: weekdays, start: "16:00", end: "18:00" }]),
+      routineAt("bedtime", [{ days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00" }]),
+    ]);
+    expect(scheduleSlots(pattern)).toEqual([
+      { name: "familyfi.slot.0800-1500", start: "08:00", end: "15:00" },
+      { name: "familyfi.slot.1600-1800", start: "16:00", end: "18:00" },
+      { name: "familyfi.slot.2100-0700", start: "21:00", end: "07:00" },
+    ]);
+  });
+
+  it("shared times share a slot", () => {
+    const pattern = patternOf([
+      routineAt("a", [{ days: [0, 1], start: "21:00", end: "07:00" }]),
+      routineAt("b", [{ days: [2, 3], start: "21:00", end: "07:00" }]),
+    ]);
+    expect(scheduleSlots(pattern).map((slot) => slot.name)).toEqual(["familyfi.slot.2100-0700"]);
+  });
+
+  it("always-on needs none", () => {
+    expect(scheduleSlots(patternOf([routineAt("always", [])]))).toEqual([]);
+  });
+});
+
+describe("scheduleWakes", () => {
+  const now = Date.parse("2027-01-09T12:00:00.000Z");
+  const empty: RoutinePattern["routines"] = [];
+
+  it("a break gives one wake at from", () => {
+    const wakes = scheduleWakes(patternOf(empty, [{ kind: "pause", from: "2027-01-09T16:00:00.000Z", until: "2027-01-10T16:00:00.000Z" }]), now);
+    expect(wakes).toEqual([{ name: "familyfi.once.20270109T1600Z", at: "2027-01-09T16:00:00.000Z" }]);
+  });
+
+  it("a lift with until gives a wake", () => {
+    const wakes = scheduleWakes(patternOf(empty, [{ kind: "lift", ruleId: "r", until: "2027-01-09T13:30:00.000Z" }]), now);
+    expect(wakes).toEqual([{ name: "familyfi.once.20270109T1330Z", at: "2027-01-09T13:30:00.000Z" }]);
+  });
+
+  it("past instants, null ends and a pause's until are not wakes", () => {
+    const wakes = scheduleWakes(
+      patternOf(empty, [
+        { kind: "pause", from: null, until: "2027-01-09T18:00:00.000Z" },
+        { kind: "pause", from: "2027-01-09T11:00:00.000Z", until: null },
+        { kind: "lift", ruleId: "r", until: "2027-01-09T12:00:00.000Z" },
+        { kind: "lift", ruleId: "s", until: null },
+      ]),
+      now,
+    );
+    expect(wakes).toEqual([]);
+  });
+
+  it("the same instant twice gives one wake, sorted by time", () => {
+    const wakes = scheduleWakes(
+      patternOf(empty, [
+        { kind: "lift", ruleId: "a", until: "2027-01-09T15:00:00.000Z" },
+        { kind: "lift", ruleId: "b", until: "2027-01-09T14:00:00.000Z" },
+        { kind: "pause", from: "2027-01-09T15:00:00.000Z", until: null },
+      ]),
+      now,
+    );
+    expect(wakes.map((wake) => wake.at)).toEqual(["2027-01-09T14:00:00.000Z", "2027-01-09T15:00:00.000Z"]);
+  });
+
+  it("the cap keeps the soonest 8", () => {
+    const overrides = Array.from({ length: 12 }, (_, index): RoutinePattern["overrides"][number] => ({
+      kind: "lift",
+      ruleId: `r${index}`,
+      until: new Date(now + (12 - index) * 3_600_000).toISOString(),
+    }));
+    const wakes = scheduleWakes(patternOf(empty, overrides), now);
+    expect(wakes).toHaveLength(8);
+    expect(wakes[0].at).toBe(new Date(now + 3_600_000).toISOString());
+    expect(wakes[7].at).toBe(new Date(now + 8 * 3_600_000).toISOString());
   });
 });
