@@ -130,7 +130,7 @@ export type RoutineWindow = { days: number[]; start: string; end: string };
 export type RoutineEffect = { kind: "covered" } | { kind: "profile"; profileId: string };
 export type Routine = { ruleId: string; name: string; always: boolean; windows: RoutineWindow[]; effect: RoutineEffect };
 export type RoutineOverride =
-  | { kind: "pause"; until: string | null }                  // the child's group is paused: everything covered
+  | { kind: "pause"; from: string | null; until: string | null }// the child's group is paused: everything covered
   | { kind: "lift"; ruleId: string; until: string | null };  // a rule paused or lifted for this child, or extra time
 export type RoutineSettings = {
   denyAppInstallation?: true; denyMultiplayerGaming?: true; denyAddingFriends?: true; denySiri?: true;
@@ -141,7 +141,7 @@ export type RoutinePattern = {
   routines: Routine[]; overrides: RoutineOverride[];
   profiles: Record<string, RoutineProfile>; always: string | null;
 };
-export type RoutineOn = { ruleId: string; name: string; until: string | null };
+export type RoutineOn = { kind: "rule"; ruleId: string; name: string; until: string | null } | { kind: "pause"; name: string; until: string | null }; // a pause on a break has `from` = the break's end
 export type RoutineState = { covered: boolean; on: RoutineOn[]; profiles: string[]; settings: RoutineSettings; clockLock: boolean };
 
 export function routinePatternOf(input: { group: GroupDayInput; rules: Rule[]; screenTime: ScreenTime | undefined; now: Date }): RoutinePattern;
