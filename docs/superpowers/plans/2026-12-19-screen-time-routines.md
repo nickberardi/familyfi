@@ -220,7 +220,7 @@ export function routineVersion(pattern: RoutinePattern): string; // FNV-1a of ca
 ```ts
 // src/lib/me-protection.ts
 export type MeRoutineReport = {
-  appliedAt: string;            // the server time of the pattern the phone applied: a push's `at`, or the HTTP `Date` header of the read it was built from (present on 200 and 304)
+  appliedAt: string;            // the server time of the pattern the phone applied: the push envelope's `t`, or the HTTP `Date` header of the read it was built from (present on 200 and 304)
   refused: string[];            // rule ids Screen Time would not schedule
   unmatched: string[];          // profile ids whose pick matched none of this phone's apps
   authorization: "child" | "individual";
@@ -256,8 +256,8 @@ A server time on `GET /groups/{id}/screen-time` would change the body on every r
 ### Task 7: Push a changed routine to the child's phones (F) — **Here, CI** — *after T3, T5*
 
 **Files:**
-- Modify: `F/src/lib/alert-kinds.ts` (`ME_ALERT_KINDS` gains `"routine.changed"`), `F/src/lib/alert-copy.ts` (its words), `F/src/server/alerts/producers.ts`, `F/src/server/alerts/sender.ts` (for `routine.changed` only: cleartext `passive: true` and `collapse: "routine"` to the relay; the event keeps its own fresh `dedupeKey`, which stays the envelope's `i`; the kind stays sealed), `F/src/server/reconciliation.ts`, `F/openapi/familyfi.v1.yaml` (the alert kind enum, and the `registerPush` text saying FamilyFi Me keeps only `ask.answered`: it now keeps `ask.answered` and `routine.changed`, and lists `routine.changed` only when registering with its main house), `F/docs/api.md` (the same)
-- Main house only: registration is the one gate. FamilyFi Me lists `routine.changed` only in its registration with its main house, and registers again when the main house changes; it sends `routine` reports to its main house only (Task 14). The server needs no house field.
+- Modify: `F/src/lib/alert-kinds.ts` (`ME_ALERT_KINDS` gains `"routine.changed"`), `F/src/lib/alert-copy.ts` (its words), `F/src/server/alerts/producers.ts`, `F/src/server/alerts/sender.ts` (for `routine.changed` only: cleartext `passive: true` and `collapse: "routine"` to the relay; the event keeps its own fresh `dedupeKey`, which stays the envelope's `i`; the kind stays sealed), `F/src/server/reconciliation.ts`, `F/openapi/familyfi.v1.yaml` (the alert kind enum, and the `registerPush` text saying FamilyFi Me keeps only `ask.answered`: it now keeps `ask.answered` and `routine.changed`, and lists `routine.changed` only when registering with its main house), `F/docs/api.md` (the same). Also in the OpenAPI `AlertKind` description and the `alert-kinds.ts` doc comment: `routine.changed`'s data keys (`overrides`, and `routines` left out when the sealed push would be too large), and that it goes only to a FamilyFi Me phone that registered for it with its main house. Also correct `appliedAt`'s wording in OpenAPI `MeRoutineReport`, `docs/api.md` and `F/src/lib/me-protection.ts` to "the push envelope's `t`, or the `Date` header of the read it was built from" (Task 5 said a push's `at`, which no longer exists).
+- Main house only: registration is the one gate. FamilyFi Me lists `routine.changed` only in its registration with its main house, registers again when the main house changes, and registers again *without* it with the house it leaves; it sends `routine` reports to its main house only (Task 14). When a `me` phone's registration drops `routine.changed`, or is deleted, the server clears that device's `routineReport`, `routineSent` and `routineSentAt` (in `src/server/alerts/registrations.ts`), so a former main house stops pushing and its card shows nothing. The server needs no house field.
 - Why a new kind: `ask.answered` answers one ask; a changed routine is a different event the child never asked for, and the phone must store it with no visible prompt to act on. `PUT /paired/devices/{id}/push` already validates `supportedKinds` against `ME_ALERT_KINDS`, so FamilyFi Me opts in by listing it; older apps never get it. The api-reviewer reviews this task's diff. Re-pin PRs: `Me` (Task 15 consumes it), `M`.
 - Create: `F/src/lib/routine-push.ts`
 - Test: `F/tests/unit/routine-push.test.ts`, `F/tests/integration/routine-push.test.ts`
@@ -287,7 +287,8 @@ export async function recordRoutineChanges(now?: Date): Promise<void>; // each `
   - no event goes to a phone registered without the kind;
   - a second sweep with no change writes nothing;
   - two changes in a row produce two events with different `i` (dedupeKey) and, at the relay, the same `collapse: "routine"` and `passive: true` (sender unit test with the relay call captured);
-  - an `ask.answered` send carries neither `passive` nor `collapse: "routine"`.
+  - an `ask.answered` send carries neither `passive` nor `collapse: "routine"`;
+  - a registration that drops `routine.changed`, or is deleted, clears `routineReport`, `routineSent` and `routineSentAt`, and the next sweep writes no event for that phone.
 - [ ] **Step 4:** Implement it. `recordRoutineChanges` runs beside `recordQuietMePhones` in `reconciliation.ts`, and the envelope is sealed as `ask.answered`'s is.
 - [ ] **Step 5:** Run unit tests here (PASS) and integration in CI (PASS).
 - [ ] **Step 6:** Update `docs/invariants.md`: FamilyFi Me registers for `ask.answered` and `routine.changed`. Then run `tests/unit/invariants.test.ts` (PASS).
@@ -298,7 +299,7 @@ export async function recordRoutineChanges(now?: Date): Promise<void>; // each `
 **Files:**
 - Create: `F/src/lib/routine-status.ts`
 - Modify: `F/src/ui/ScreenTimeCard.tsx`, the group card's status line (`src/lib/display.ts` per `docs/group-states.md`), `F/src/server/alerts/producers.ts`, `F/src/lib/alert-kinds.ts`, `F/src/lib/alert-copy.ts`, `F/openapi/familyfi.v1.yaml` (the kind enum), `F/docs/api.md`
-- One new parent alert kind, `me.routine`, after `me.protection` and `me.quiet`. Its data is `MePhoneData` (`p`, `g`, `n`) unchanged, with one line of copy covering both facts ("A change hasn't reached {n}'s phone yet" family; Task 2 fixes the words); the `AlertKind` description lists it with those keys. The card, not the alert, says which fact. It tells a parent either that a change hasn't reached a child's phone within `ROUTINE_UNDELIVERED_AFTER_MS`, or that the phone reported a rule Screen Time refused. One kind, not two: both open the same family member and share the Alerts row "FamilyFi Me phone didn't apply a change". Why existing kinds can't serve: `me.protection` means Screen Time is off and `me.quiet` means the phone isn't checking in, both different facts. The api-reviewer reviews it. Re-pin `M`.
+- One new parent alert kind, `me.routine`, after `me.protection` and `me.quiet`. Its data is `MePhoneData` (`p`, `g`, `n`) unchanged, with one line of copy covering both facts ("A change hasn't reached {n}'s phone yet" family; Task 2 fixes the words); the `AlertKind` description lists it with those keys. The card, not the alert, says which fact. It tells a parent that the phone reported a rule Screen Time refused. A change not yet reported is a line on the card only, never an alert: the phone reports from the app (Task 14), so a change its extension applied with FamilyFi Me closed stays unreported until the app next opens. A `me.routine` alert for "hasn't reached the phone" waits for a path that reports with the app closed (a background URL session, if a later device test allows it). One kind, not two: both open the same family member and share the Alerts row "FamilyFi Me phone didn't apply a change". Why existing kinds can't serve: `me.protection` means Screen Time is off and `me.quiet` means the phone isn't checking in, both different facts. The api-reviewer reviews it. Re-pin `M`.
 - Test: `F/tests/unit/routine-status.test.ts`, `F/tests/browser/screen-time.spec.ts`
 
 **Interfaces:**
@@ -313,14 +314,13 @@ export type RoutinePhoneStatus =
   | { kind: "ownDevice" }
   | { kind: "noNotices" };
 export function routinePhoneStatus(device: { routineSentAt: string | null; routineReport: MeRoutineReport | null }, pattern: RoutinePattern, now: Date): RoutinePhoneStatus[];
-export const ROUTINE_UNDELIVERED_AFTER_MS: number; // Task 2 decides the value with Nick; until then 30 * 60_000
 ```
 
   `pending` holds while the report is older than the send, by Task 5's whole-second rule: applied when `appliedAt >= floor(routineSentAt to the second)`, otherwise pending. A device whose `routineReport` is null (never reported, or a house that isn't the phone's main house) shows nothing.
 
 - [ ] **Step 1: Write the failing tests.** One for each status, then:
   - `applied is quiet`: only the muted line, no alert;
-  - `pending past ROUTINE_UNDELIVERED_AFTER_MS writes one me.routine alert`;
+  - `pending is a card line and never an alert`;
   - `a refused rule writes one me.routine alert, once per refusal`;
   - `"Homework paused. Bedtime is still on."` for a lift plus an on routine;
   - `unmatched profile shows on the card` (Review Focus 5).
@@ -450,7 +450,7 @@ appliedAt(): string | null;
   - `does not resend an unchanged report`;
   - `reports unmatched picks`;
   - `reports to the main house only` (another house never gets a `routine` report);
-  - `lists routine.changed only when registering with the main house, and re-registers when the main house changes` (in `Me/src/child/push.ts` or wherever the registration lives).
+  - `lists routine.changed only when registering with the main house, re-registers when the main house changes, and re-registers without it with the house it leaves` (in `Me/src/child/push.ts` or wherever the registration lives).
 - [ ] **Step 2:** Run them; expected FAIL.
 - [ ] **Step 3:** Implement it. `request()` records `"child"` or `"individual"` in the App Group when it is granted.
 - [ ] **Step 4:** Run them; expected PASS.
@@ -552,4 +552,4 @@ Built as commit `9c2d812` on G's session branch. The relay never sees a kind (it
 - [ ] **Step 2:** Run it; expected FAIL.
 - [ ] **Step 3:** Implement it, and delete dead code and its tests.
 - [ ] **Step 4:** Run `pnpm test`, `pnpm run typecheck`, `pnpm run lint` and the Swift packages; expected PASS. Re-pin `Me` and `M` to familyfi `main` once the familyfi PRs merge.
-- [ ] **Step 5:** Commit. Then do the acceptance pass: one real week on Nick's family's phones with FamilyFi Me never opened. Every change shows as applied, and alerts appear only for failures.
+- [ ] **Step 5:** Commit. Then do the acceptance pass: one real week on Nick's family's phones with FamilyFi Me never opened. Every change is in force on the phone on time (Nick checks the phone, not the card); the card shows applied after FamilyFi Me next opens; `me.routine` alerts appear only for refusals.
