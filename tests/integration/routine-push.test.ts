@@ -28,7 +28,7 @@ import {
   recordAskAnswered,
   recordRoutineChanges,
 } from "@/server/alerts/producers";
-import { createAlertSender } from "@/server/alerts/sender";
+import { createAlertSender, GIVE_UP_AFTER_MS } from "@/server/alerts/sender";
 import { prisma } from "@/server/db";
 import { setAutoReconcileForTests } from "@/server/reconciliation";
 import { resetDatabase } from "../helpers/db";
@@ -74,9 +74,10 @@ async function errorCode(response: Response) {
   return ((await response.json()) as { error: { code: string } }).error.code;
 }
 
-/** A stand-in relay that takes every send. */
+/** A stand-in relay that answers each send with the next queued status, else takes it. */
 function fakeRelay() {
   const sent: Record<string, unknown>[] = [];
+  const statuses: number[] = [];
   const fetchImpl = (async (
     input: string | URL | Request,
     init?: RequestInit,
@@ -86,9 +87,10 @@ function fakeRelay() {
     sent.push(
       JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>,
     );
-    return new Response(null, { status: 202 });
+    const status = statuses.shift() ?? 202;
+    return new Response(status === 202 ? null : "{}", { status });
   }) as typeof fetch;
-  return { fetchImpl, sent };
+  return { fetchImpl, sent, statuses };
 }
 
 /** A scheduled internet rule on `groupId`, every day from an hour ago for three hours. */
@@ -187,7 +189,10 @@ describe("routine pushes to a child's phone", () => {
 
   it("sends the first routine once, and nothing more while it stays the same", async () => {
     await windowRule(emma.id);
-    await recordRoutineChanges();
+    // A sweep part-way through a second still records the whole second, as the phone's appliedAt is.
+    await recordRoutineChanges(
+      new Date(Math.floor(Date.now() / 1000) * 1000 + 123),
+    );
     const [first, ...rest] = await routineEvents(phone.id);
     expect(rest).toEqual([]);
     const push = first.detail as unknown as RoutinePush;
@@ -200,6 +205,7 @@ describe("routine pushes to a child's phone", () => {
       push.routines,
     );
     expect(device.routineSentAt?.getTime()).toBe(first.createdAt.getTime());
+    expect(device.routineSentAt!.getTime() % 1000).toBe(0);
 
     await recordRoutineChanges();
     expect(await routineEvents(phone.id)).toHaveLength(1);
@@ -315,7 +321,7 @@ describe("routine pushes to a child's phone", () => {
         params: Promise.resolve({ id: emma.id, profileId }),
       },
     );
-    expect(patched.status).toBe(200);
+    expect(patched.status).toBe(204);
     await recordRoutineChanges();
     await recordRoutineChanges();
     const events = await routineEvents(phone.id);
@@ -471,9 +477,10 @@ describe("routine pushes to a child's phone", () => {
       const byOther = await patchDevice(other.auth, phone.id, {
         routine: null,
       });
+      // Another phone is turned away by its scope before the route reads anything.
       expect([byOther.status, await errorCode(byOther)]).toEqual([
         403,
-        "own_device_required",
+        "me_scope",
       ]);
       expect(
         (
@@ -512,5 +519,75 @@ describe("routine pushes to a child's phone", () => {
         })
       ).routineReport,
     ).toEqual(REPORT);
+  });
+
+  it("sends the routine again after giving up on a push, and not after a relay refusal", async () => {
+    let now = new Date();
+    const relay = fakeRelay();
+    const sender = createAlertSender({
+      fetchImpl: relay.fetchImpl,
+      now: () => now,
+      relayUrl: () => "https://relay.test",
+    });
+    await windowRule(emma.id);
+    await recordRoutineChanges();
+    const [lost] = await routineEvents(phone.id);
+    const sentAt = (
+      await prisma().pairedDevice.findUniqueOrThrow({ where: { id: phone.id } })
+    ).routineSentAt;
+
+    // Never delivered within a day: given up, and what was sent forgotten, keeping when.
+    now = new Date(lost.createdAt.getTime() + GIVE_UP_AFTER_MS + 1);
+    await sender.flush();
+    expect(relay.sent).toHaveLength(0);
+    expect(await routineEvents(phone.id)).toHaveLength(0);
+    const forgotten = await prisma().pairedDevice.findUniqueOrThrow({
+      where: { id: phone.id },
+    });
+    expect([forgotten.routineSent, forgotten.routineSentAt]).toEqual([
+      null,
+      sentAt,
+    ]);
+    await recordRoutineChanges();
+    expect(await routineEvents(phone.id)).toHaveLength(1);
+
+    // Refused by the relay (4xx): dropped, and what was sent is kept, so nothing is sent again.
+    now = new Date();
+    relay.statuses.push(400);
+    await sender.flush();
+    expect(relay.sent).toHaveLength(1);
+    expect(await routineEvents(phone.id)).toHaveLength(0);
+    expect(
+      (
+        await prisma().pairedDevice.findUniqueOrThrow({
+          where: { id: phone.id },
+        })
+      ).routineSent,
+    ).not.toBeNull();
+    await recordRoutineChanges();
+    expect(await routineEvents(phone.id)).toHaveLength(0);
+  });
+
+  it("leaves a phone sent a newer routine as it is when an older push is given up", async () => {
+    await windowRule(emma.id);
+    await recordRoutineChanges();
+    const [old] = await routineEvents(phone.id);
+    // A newer change was sent since (as by a later sweep).
+    const newer = new Date(old.createdAt.getTime() + 1000);
+    await prisma().pairedDevice.update({
+      where: { id: phone.id },
+      data: { routineSentAt: newer },
+    });
+    const sender = createAlertSender({
+      fetchImpl: fakeRelay().fetchImpl,
+      now: () => new Date(old.createdAt.getTime() + GIVE_UP_AFTER_MS + 1),
+      relayUrl: () => "https://relay.test",
+    });
+    await sender.flush();
+    const device = await prisma().pairedDevice.findUniqueOrThrow({
+      where: { id: phone.id },
+    });
+    expect(device.routineSent).not.toBeNull();
+    expect(device.routineSentAt).toEqual(newer);
   });
 });

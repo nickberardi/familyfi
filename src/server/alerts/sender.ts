@@ -1,4 +1,4 @@
-import type { AlertEvent } from "@prisma/client";
+import { Prisma, type AlertEvent } from "@prisma/client";
 import { ALERT_FORMAT, type AlertEnvelope } from "@/lib/alert-kinds";
 import { decryptSecret, encryptSecret } from "../crypto";
 import { prisma } from "../db";
@@ -137,6 +137,15 @@ export function createAlertSender(options: AlertSenderOptions = {}): AlertSender
       select: { alertsRelayEnabled: true, syncTroubleAlertedAt: true },
     });
     const alerted = household?.syncTroubleAlertedAt;
+    // A routine change given up on never reached the phone: forget what was sent it, keeping when, so
+    // the next sweep sends its routine again. Only if nothing was sent it since.
+    const givenUp = await prisma().alertEvent.findMany({
+      where: { kind: "routine.changed", sentAt: null, createdAt: { lt: new Date(at.getTime() - GIVE_UP_AFTER_MS) } },
+      select: { deviceId: true, createdAt: true },
+    });
+    for (const event of givenUp) {
+      await prisma().pairedDevice.updateMany({ where: { id: event.deviceId, routineSentAt: event.createdAt }, data: { routineSent: Prisma.DbNull } });
+    }
     await prisma().alertEvent.deleteMany({
       where: {
         OR: [

@@ -279,7 +279,8 @@ describe("FamilyFi Me on a child's phone", () => {
       const first = await pairMe(admin, group.id);
       const second = await pairMe(admin, group.id);
       const response = await patchDevice(bearer(first.token), second.device.id, { routine: report });
-      expect([response.status, await errorCode(response)]).toEqual([403, "own_device_required"]);
+      // Turned away by its scope before the route reads anything.
+      expect([response.status, await errorCode(response)]).toEqual([403, "me_scope"]);
     });
 
     it("an administrator cannot set it", async () => {

@@ -369,7 +369,7 @@ function routinePushFits(push: RoutinePush, now: Date): boolean {
  * The sync pass's sweep for children's routines: each FamilyFi Me phone that takes `routine.changed`
  * (it registers for it only with its main house) gets one push when its child's routine pattern is
  * not what it was last sent, less overrides that have since ended. The pattern sent is kept as
- * `routineSent`, and when as `routineSentAt`, with the alert in one transaction and only if no other
+ * `routineSent`, and when, in whole seconds, as `routineSentAt` (the alert's `createdAt`), with the alert in one transaction and only if no other
  * sweep sent one meanwhile. Nothing is marked sent while the relay is off, so turning it on sends
  * the routine as it is then. A push too large even without its routines is not written; the phone
  * reads its routine when it next opens. Reads and writes nothing on the gateway.
@@ -393,22 +393,29 @@ export async function recordRoutineChanges(now = new Date()): Promise<void> {
       }
       return patterns.get(groupId)!;
     };
+    // Whole seconds, as the envelope's `t` and the phone's `appliedAt` are, so the two compare exactly.
+    const sentAt = new Date(Math.floor(now.getTime() / 1000) * 1000);
     let written = 0;
     for (const phone of phones) {
-      const pattern = await patternOf(phone.groupId!);
-      if (!pattern || !needsPush((phone.routineSent as RoutinePattern | null) ?? null, pattern, now)) continue;
-      const push = routinePushOf(pattern, (candidate) => routinePushFits(candidate, now));
-      if (!push.routines && !routinePushFits(push, now)) {
-        console.warn("Phone alerts: a routine change is too large to send; the phone reads it when it opens.");
-        continue;
-      }
-      written += await prisma().$transaction(async (tx) => {
-        const marked = await tx.pairedDevice.updateMany({
-          where: { id: phone.id, routineSentAt: phone.routineSentAt },
-          data: { routineSent: pattern as unknown as Prisma.InputJsonObject, routineSentAt: now },
+      // One phone's failure leaves the others to be sent.
+      try {
+        const pattern = await patternOf(phone.groupId!);
+        if (!pattern || !needsPush((phone.routineSent as RoutinePattern | null) ?? null, pattern, now)) continue;
+        const push = routinePushOf(pattern, (candidate) => routinePushFits(candidate, sentAt));
+        if (!push.routines && !routinePushFits(push, sentAt)) {
+          console.warn("Phone alerts: a routine change is too large to send; the phone reads it when it opens.");
+          continue;
+        }
+        written += await prisma().$transaction(async (tx) => {
+          const marked = await tx.pairedDevice.updateMany({
+            where: { id: phone.id, routineSentAt: phone.routineSentAt },
+            data: { routineSent: pattern as unknown as Prisma.InputJsonObject, routineSentAt: sentAt },
+          });
+          return marked.count ? writeEvents("routine.changed", [phone.id], push as unknown as Prisma.InputJsonObject, sentAt, tx) : 0;
         });
-        return marked.count ? writeEvents("routine.changed", [phone.id], push as unknown as Prisma.InputJsonObject, now, tx) : 0;
-      });
+      } catch (error) {
+        warn(error);
+      }
     }
     if (written) wakeAlertSender();
   } catch (error) {

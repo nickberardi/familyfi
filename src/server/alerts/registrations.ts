@@ -60,7 +60,8 @@ export async function registerPush(session: Caller, id: string, input: PushRegis
   const token = encryptSecret(input.token);
   const sealedKey = encryptSecret(key.toString("base64url"));
   // A kind this server does not know is dropped: the phone may be newer than the server. So is one
-  // for the other app: FamilyFi Me hears only its own asks' answers, and the app never those.
+  // for the other app: FamilyFi Me hears only its own asks' answers and its routine's changes, and the app
+  // never those.
   const own = alertKindsFor(device.clientType);
   const supportedKinds = [...new Set(input.kinds.filter((kind) => isAlertKind(kind) && own.includes(kind)))];
   const data = {

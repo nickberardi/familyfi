@@ -100,6 +100,7 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
       return { title: by ? `${by} said yes` : "You got a yes", body: "Open FamilyFi Me to see how long." };
     }
     case "routine.changed":
+      // Placeholder until Nick approves Task 2's mock (item 7).
       // To the child, in FamilyFi Me: a quiet notice on the Lock Screen, never a sound.
       return { title: "Your routine changed", body: "FamilyFi Me has your new times." };
     case "sync.down":
@@ -132,6 +133,7 @@ export const ALERT_KIND_LABELS: Record<string, string> = {
   "update.ready": "FamilyFi update ready",
   "update.installed": "FamilyFi update installed",
   "ask.answered": "When a parent answers",
+  // Placeholder until Nick approves Task 2's mock (item 7).
   "routine.changed": "When your routine changes",
 };
 
