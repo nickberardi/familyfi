@@ -120,7 +120,7 @@ route, so a quick tunnel's new address or a new domain needs no re-pair.
 The service is a mailbox, never between a phone and home. It sees the lookup id, the household's
 public key and instance id, and the published routes' addresses (a `…trycloudflare.com`, `…ts.net` or
 your own domain); home-network routes and Cloudflare Access tokens never leave home. It binds each
-lookup id to the first key that publishes there and forgets a copy nobody refreshes for 90 days. At
+lookup id to the first key that publishes there and forgets a copy nobody refreshes for 7 days. At
 worst a broken or hostile service means phones can't find home there; it can't stand in for it.
 Turning the setting off removes the copy and stops `lookup` in the manifest; turning it on again
 gives the household a new lookup id, which retires one that got out. After a Cloudflare Access token

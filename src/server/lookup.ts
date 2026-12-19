@@ -22,7 +22,7 @@ import { unrefTimer } from "./unref-timer";
 const REQUEST_TIMEOUT_MS = 10_000;
 const FIRST_BACKOFF_MS = 60_000;
 const MAX_BACKOFF_MS = 60 * 60_000;
-/** The service forgets a copy nobody refreshes for 90 days; a day keeps it well clear of that. */
+/** The service forgets a copy nobody refreshes for 7 days; a day keeps it well clear of that. */
 export const REPUBLISH_AFTER_MS = 24 * 60 * 60_000;
 /** A change waits this long, so the switches that make one publish settle first. */
 const SETTLE_MS = 2_000;
@@ -138,7 +138,7 @@ export function createLookupPublisher(options: LookupPublisherOptions = {}) {
     },
     /**
      * Takes the copy for `lookupId` down, best effort: a copy left behind holds only routes, and the
-     * service forgets it after 90 days.
+     * service forgets it after 7 days.
      */
     async withdraw(lookupId: string) {
       sent = null;
