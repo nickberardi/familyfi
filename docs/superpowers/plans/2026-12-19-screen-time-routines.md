@@ -456,7 +456,10 @@ appliedAt(): string | null;
   - `reports to the main house only` (another house never gets a `routine` report);
   - `lists routine.changed only when registering with the main house, re-registers when the main house changes, and re-registers without it with the house it leaves` (in `Me/src/state/alerts.ts`);
   - `tells the house it leaves with routine: null, and retries it from a pending list when that house is out of reach` (also with notifications denied and alerts off);
-  - `retries a failed sign-up without routine.changed, and never sends routine: null before that sign-up goes through`.
+  - `retries a failed sign-up without routine.changed, and never sends routine: null before that sign-up goes through`;
+  - `walks every left house on app open with that house's own request, not only the shown or main house` (today `takeBackSignUp` runs only inside `syncAlerts` for those two);
+  - `turnOnAlerts after an ask, and the six-hour re-send, leave routine.changed out for a house that isn't the main one` (both pass `ME_ALERT_KINDS` as is today);
+  - `with a take-back still waiting at the left house, step 1 is that take-back going through`.
 - [ ] **Step 2:** Run them; expected FAIL.
 - [ ] **Step 3:** Implement it. `request()` records `"child"` or `"individual"` in the App Group when it is granted.
 - [ ] **Step 4:** Run them; expected PASS.
