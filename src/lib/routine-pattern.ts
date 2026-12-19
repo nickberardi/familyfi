@@ -14,20 +14,21 @@ import { picked, type ScreenTime, type ScreenTimeProfileMode } from "./screen-ti
  *
  * Windows are local wall-clock times, `days` the days a window starts on (0 = Sunday), and one whose
  * end is not after its start runs overnight, as in `rule-windows.ts`. A pattern never loosens on its
- * own: only an override's own end (a lift or pause with `until`) changes what it does over time.
+ * own: only an override's own times change what it does over time: a lift or pause ends at its `until`,
+ * and a pause on a break (a yes to the child's ask for a length) starts covering again at its `from`.
  *
  * In a state, `on` lists what is on now in the pattern's order: a pause of the child's group first, as
- * `{ ruleId: "pause", name: "Paused" }` with the pause's end, then each routine on and not lifted,
- * with the end of its window now (null for an always-on routine). A pause makes `covered` true, as an
- * internet routine with no profile does.
+ * `{ kind: "pause", name: "Paused" }` with the pause's end, then each routine on and not lifted
+ * (`kind: "rule"`), with the end of its window now (null for an always-on routine). A pause makes
+ * `covered` true, as an internet routine with no profile does.
  */
 
 export type RoutineWindow = { days: number[]; start: string; end: string };
 export type RoutineEffect = { kind: "covered" } | { kind: "profile"; profileId: string };
 export type Routine = { ruleId: string; name: string; always: boolean; windows: RoutineWindow[]; effect: RoutineEffect };
 export type RoutineOverride =
-  /** The child's group is paused: every app is covered. */
-  | { kind: "pause"; until: string | null }
+  /** The child's group is paused: every app is covered from `from` (null: already) until `until` (null: until a new pattern). */
+  | { kind: "pause"; from: string | null; until: string | null }
   /** A rule paused or allowed for this child or for everyone, or extra time: the rule is off. */
   | { kind: "lift"; ruleId: string; until: string | null };
 export type RoutineSettings = {
@@ -45,7 +46,7 @@ export type RoutinePattern = {
   /** The always-allowed pick. */
   always: string | null;
 };
-export type RoutineOn = { ruleId: string; name: string; until: string | null };
+export type RoutineOn = { kind: "rule"; ruleId: string; name: string; until: string | null } | { kind: "pause"; name: string; until: string | null };
 export type RoutineState = {
   covered: boolean;
   on: RoutineOn[];
@@ -57,14 +58,13 @@ export type RoutineState = {
   clockLock: boolean;
 };
 
-/** How a pause shows in a state's `on`. */
-export const PAUSE_ON = { ruleId: "pause", name: PHONE_VOICE.pauseWord } as const;
-
 /**
  * The child's routine pattern at `now`. A routine is a rule that covers the child's group, is enabled
  * and the household's own, and either is followed by one of the child's profiles with something
  * picked, or blocks all internet (every app covered). A rule lifted now for this group or for everyone
- * becomes a `lift` until the later end (none when either has none); a pause of the group, a `pause`.
+ * becomes a `lift` until the later end (none when either has none); a pause of the group, a `pause`,
+ * and a pause on a break, a `pause` from when the break ends. A scheduled rule with no windows never
+ * turns on and is left out.
  */
 export function routinePatternOf(input: { group: GroupDayInput; rules: Rule[]; screenTime: ScreenTime | undefined; now: Date }): RoutinePattern {
   const { group, rules, screenTime, now } = input;
@@ -77,15 +77,19 @@ export function routinePatternOf(input: { group: GroupDayInput; rules: Rule[]; s
     .flatMap((rule): Routine[] => {
       const profileId = profileOfRule.get(rule.id);
       const effect: RoutineEffect | null = profileId ? { kind: "profile", profileId } : rule.kind === "internet" ? { kind: "covered" } : null;
-      if (!effect) return [];
       const always = rule.mode === "always";
       const windows = always ? [] : (rule.windows ?? []).map((window) => ({ days: [...window.days].sort((a, b) => a - b), start: window.start, end: window.end }));
+      if (!effect || (!always && windows.length === 0)) return [];
       return [{ ruleId: rule.id, name: rule.name, always, windows, effect }];
     })
     .sort((a, b) => (a.ruleId < b.ruleId ? -1 : a.ruleId > b.ruleId ? 1 : 0));
 
   const overrides: RoutineOverride[] = [];
-  if (group.suspension.active && !ended(group.suspension.until, now)) overrides.push({ kind: "pause", until: group.suspension.until });
+  const { suspension } = group;
+  if (!ended(suspension.until, now)) {
+    if (suspension.active) overrides.push({ kind: "pause", from: null, until: suspension.until });
+    else if (suspension.resumesAt) overrides.push({ kind: "pause", from: suspension.resumesAt, until: suspension.until });
+  }
   for (const routine of routines) {
     const rule = rules.find((item) => item.id === routine.ruleId)!;
     const lifts = [rulePaused(rule, now) ? rule.pause : null, groupLift(rule, group.id, now)].filter((lift): lift is RulePause => lift !== null);
@@ -107,8 +111,8 @@ export function routinePatternOf(input: { group: GroupDayInput; rules: Rule[]; s
 export function routineStateAt(pattern: RoutinePattern, now: Date, timeZone: string): RoutineState {
   const current = withoutExpired(pattern, now).overrides;
   const lifted = new Set(current.flatMap((override) => (override.kind === "lift" ? [override.ruleId] : [])));
-  const pause = current.find((override) => override.kind === "pause");
-  const on: RoutineOn[] = pause ? [{ ...PAUSE_ON, until: pause.until }] : [];
+  const pause = current.find((override) => override.kind === "pause" && (override.from === null || Date.parse(override.from) <= now.getTime()));
+  const on: RoutineOn[] = pause ? [{ kind: "pause", name: PHONE_VOICE.pauseWord, until: pause.until }] : [];
   let covered = Boolean(pause);
   const profiles = new Set<string>();
 
@@ -116,7 +120,7 @@ export function routineStateAt(pattern: RoutinePattern, now: Date, timeZone: str
     if (lifted.has(routine.ruleId)) continue;
     const until = routine.always ? null : activeEnd(routine.windows, now, timeZone);
     if (until === undefined) continue;
-    on.push({ ruleId: routine.ruleId, name: routine.name, until });
+    on.push({ kind: "rule", ruleId: routine.ruleId, name: routine.name, until });
     if (routine.effect.kind === "covered") covered = true;
     else profiles.add(routine.effect.profileId);
   }
@@ -136,7 +140,11 @@ export function withoutExpired(pattern: RoutinePattern, now: Date): RoutinePatte
   return { ...pattern, overrides: pattern.overrides.filter((override) => !ended(override.until, now)) };
 }
 
-/** A short checksum (FNV-1a) of the pattern as canonical JSON, keys sorted: `<length>.<hash>`, as `picksOf`'s stamp. */
+/**
+ * A short checksum (FNV-1a) of the pattern as canonical JSON, keys sorted: `<length>.<hash>`, as
+ * `picksOf`'s stamp. Only the server and the JavaScript side compute it; the Swift side stores the
+ * version it is sent and compares it as an opaque string, and never recomputes it.
+ */
 export function routineVersion(pattern: RoutinePattern): string {
   const json = JSON.stringify(canonical(pattern));
   let hash = 0x811c9dc5;

@@ -52,7 +52,7 @@ function profile(overrides: Partial<ScreenTimeProfile>): ScreenTimeProfile {
   return { id: "night", name: "Night", mode: "block", counts: { apps: 3, categories: 0, websites: 0 }, ruleIds: ["bedtime"], selection: "bmlnaHQ=", ...overrides };
 }
 
-const group = (overrides: Partial<{ suspension: { active: boolean; until: string | null; by: null } }> = {}) => ({
+const group = (overrides: Partial<{ suspension: { active: boolean; until: string | null; by: null; resumesAt?: string } }> = {}) => ({
   id: "abby",
   name: "Abby",
   suspension: { active: false, until: null, by: null },
@@ -118,9 +118,24 @@ describe("routinePatternOf", () => {
 
   it("makes a group pause a pause override, and ignores one already over", () => {
     const paused = group({ suspension: { active: true, until: LATER, by: null } });
-    expect(routinePatternOf({ group: paused, rules: [], screenTime: undefined, now: NOW }).overrides).toEqual([{ kind: "pause", until: LATER }]);
+    expect(routinePatternOf({ group: paused, rules: [], screenTime: undefined, now: NOW }).overrides).toEqual([{ kind: "pause", from: null, until: LATER }]);
     const over = group({ suspension: { active: true, until: "2027-01-04T14:00:00.000Z", by: null } });
     expect(routinePatternOf({ group: over, rules: [], screenTime: undefined, now: NOW }).overrides).toEqual([]);
+  });
+
+  it("makes a pause on a break a pause from when the break ends", () => {
+    const resumesAt = "2027-01-04T16:00:00.000Z";
+    const onBreak = group({ suspension: { active: false, until: LATER, by: null, resumesAt } });
+    const pattern = routinePatternOf({ group: onBreak, rules: [], screenTime: undefined, now: NOW });
+    expect(pattern.overrides).toEqual([{ kind: "pause", from: resumesAt, until: LATER }]);
+    expect(routineStateAt(pattern, NOW, "America/New_York").covered).toBe(false);
+    expect(routineStateAt(pattern, new Date(resumesAt), "America/New_York")).toMatchObject({ covered: true, on: [{ kind: "pause", until: LATER }] });
+    const open = group({ suspension: { active: false, until: null, by: null, resumesAt } });
+    expect(routinePatternOf({ group: open, rules: [], screenTime: undefined, now: NOW }).overrides).toEqual([{ kind: "pause", from: resumesAt, until: null }]);
+  });
+
+  it("leaves out a scheduled rule with no windows, which never turns on", () => {
+    expect(routinePatternOf({ group: group(), rules: [rule({ kind: "internet", windows: [] })], screenTime: undefined, now: NOW }).routines).toEqual([]);
   });
 
   it("orders routines by rule so the same rules make the same pattern", () => {

@@ -85,6 +85,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "school",
             "name": "School",
             "until": "2027-01-04T20:00:00.000Z"
@@ -276,6 +277,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "school",
             "name": "School",
             "until": "2027-01-04T20:00:00.000Z"
@@ -467,6 +469,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "bedtime",
             "name": "Bedtime",
             "until": "2027-01-06T12:00:00.000Z"
@@ -565,6 +568,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "bedtime",
             "name": "Bedtime",
             "until": "2027-01-06T12:00:00.000Z"
@@ -751,6 +755,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "bedtime",
             "name": "Bedtime",
             "until": "2027-03-14T11:00:00.000Z"
@@ -937,6 +942,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "bedtime",
             "name": "Bedtime",
             "until": "2027-11-07T12:00:00.000Z"
@@ -1040,6 +1046,216 @@
       }
     },
     {
+      "name": "dst-spring-gap",
+      "about": "Sunday 2027-03-14 03:00 EDT, a window from 02:30 to 04:00 on the night 02:00-02:59 doesn't exist: it is on from the first moment after its start, 03:00 EDT, until 04:00 EDT",
+      "pattern": {
+        "routines": [
+          {
+            "ruleId": "late",
+            "name": "Late night",
+            "always": false,
+            "windows": [
+              {
+                "days": [
+                  0
+                ],
+                "start": "02:30",
+                "end": "04:00"
+              }
+            ],
+            "effect": {
+              "kind": "profile",
+              "profileId": "night"
+            }
+          }
+        ],
+        "overrides": [],
+        "profiles": {
+          "night": {
+            "id": "night",
+            "mode": "block",
+            "selection": "bmlnaHQ=",
+            "settings": {
+              "denySiri": true
+            }
+          }
+        },
+        "always": "YWx3YXlz"
+      },
+      "now": "2027-03-14T07:00:00.000Z",
+      "timeZone": "America/New_York",
+      "expect": {
+        "covered": false,
+        "on": [
+          {
+            "kind": "rule",
+            "ruleId": "late",
+            "name": "Late night",
+            "until": "2027-03-14T08:00:00.000Z"
+          }
+        ],
+        "profiles": [
+          "night"
+        ],
+        "settings": {
+          "denySiri": true
+        },
+        "clockLock": true
+      }
+    },
+    {
+      "name": "dst-spring-gap-before",
+      "about": "Sunday 2027-03-14 01:59 EST, a minute before clocks go forward: the 02:30 window is not on yet",
+      "pattern": {
+        "routines": [
+          {
+            "ruleId": "late",
+            "name": "Late night",
+            "always": false,
+            "windows": [
+              {
+                "days": [
+                  0
+                ],
+                "start": "02:30",
+                "end": "04:00"
+              }
+            ],
+            "effect": {
+              "kind": "profile",
+              "profileId": "night"
+            }
+          }
+        ],
+        "overrides": [],
+        "profiles": {
+          "night": {
+            "id": "night",
+            "mode": "block",
+            "selection": "bmlnaHQ=",
+            "settings": {
+              "denySiri": true
+            }
+          }
+        },
+        "always": "YWx3YXlz"
+      },
+      "now": "2027-03-14T06:59:00.000Z",
+      "timeZone": "America/New_York",
+      "expect": {
+        "covered": false,
+        "on": [],
+        "profiles": [],
+        "settings": {},
+        "clockLock": true
+      }
+    },
+    {
+      "name": "dst-fall-repeat",
+      "about": "Sunday 2027-11-07 01:30 EDT, the first pass of the repeated hour: a window from 01:30 to 03:00 is on until 03:00 EST",
+      "pattern": {
+        "routines": [
+          {
+            "ruleId": "late",
+            "name": "Late night",
+            "always": false,
+            "windows": [
+              {
+                "days": [
+                  0
+                ],
+                "start": "01:30",
+                "end": "03:00"
+              }
+            ],
+            "effect": {
+              "kind": "profile",
+              "profileId": "night"
+            }
+          }
+        ],
+        "overrides": [],
+        "profiles": {
+          "night": {
+            "id": "night",
+            "mode": "block",
+            "selection": "bmlnaHQ=",
+            "settings": {
+              "denySiri": true
+            }
+          }
+        },
+        "always": "YWx3YXlz"
+      },
+      "now": "2027-11-07T05:30:00.000Z",
+      "timeZone": "America/New_York",
+      "expect": {
+        "covered": false,
+        "on": [
+          {
+            "kind": "rule",
+            "ruleId": "late",
+            "name": "Late night",
+            "until": "2027-11-07T08:00:00.000Z"
+          }
+        ],
+        "profiles": [
+          "night"
+        ],
+        "settings": {
+          "denySiri": true
+        },
+        "clockLock": true
+      }
+    },
+    {
+      "name": "dst-fall-repeat-second-pass",
+      "about": "Sunday 2027-11-07 01:15 EST, the second pass of the repeated hour: wall-clock 01:15 is before 01:30, so the window is off from 01:00 to 01:29 EST and on again at 01:30 EST (what isWindowActive does today; a 30-minute gap)",
+      "pattern": {
+        "routines": [
+          {
+            "ruleId": "late",
+            "name": "Late night",
+            "always": false,
+            "windows": [
+              {
+                "days": [
+                  0
+                ],
+                "start": "01:30",
+                "end": "03:00"
+              }
+            ],
+            "effect": {
+              "kind": "profile",
+              "profileId": "night"
+            }
+          }
+        ],
+        "overrides": [],
+        "profiles": {
+          "night": {
+            "id": "night",
+            "mode": "block",
+            "selection": "bmlnaHQ=",
+            "settings": {
+              "denySiri": true
+            }
+          }
+        },
+        "always": "YWx3YXlz"
+      },
+      "now": "2027-11-07T06:15:00.000Z",
+      "timeZone": "America/New_York",
+      "expect": {
+        "covered": false,
+        "on": [],
+        "profiles": [],
+        "settings": {},
+        "clockLock": true
+      }
+    },
+    {
       "name": "zone-change-new-york",
       "about": "Tuesday 2027-01-05 21:30 in New York: Bedtime is on",
       "pattern": {
@@ -1123,6 +1339,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "bedtime",
             "name": "Bedtime",
             "until": "2027-01-06T12:00:00.000Z"
@@ -1309,6 +1526,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "bedtime",
             "name": "Bedtime",
             "until": "2027-01-06T15:00:00.000Z"
@@ -1378,6 +1596,7 @@
         "overrides": [
           {
             "kind": "pause",
+            "from": null,
             "until": "2027-01-04T23:00:00.000Z"
           }
         ],
@@ -1412,11 +1631,12 @@
         "covered": true,
         "on": [
           {
-            "ruleId": "pause",
+            "kind": "pause",
             "name": "Paused",
             "until": "2027-01-04T23:00:00.000Z"
           },
           {
+            "kind": "rule",
             "ruleId": "school",
             "name": "School",
             "until": "2027-01-04T20:00:00.000Z"
@@ -1491,6 +1711,7 @@
         "overrides": [
           {
             "kind": "pause",
+            "from": null,
             "until": "2027-01-04T23:00:00.000Z"
           }
         ],
@@ -1584,6 +1805,7 @@
         "overrides": [
           {
             "kind": "pause",
+            "from": null,
             "until": null
           }
         ],
@@ -1618,9 +1840,203 @@
         "covered": true,
         "on": [
           {
-            "ruleId": "pause",
+            "kind": "pause",
             "name": "Paused",
             "until": null
+          }
+        ],
+        "profiles": [],
+        "settings": {},
+        "clockLock": true
+      }
+    },
+    {
+      "name": "pause-break",
+      "about": "Saturday 2027-01-09 10:30 New York, on a break from a pause (a yes to an ask) until 11:00: open",
+      "pattern": {
+        "routines": [
+          {
+            "ruleId": "bedtime",
+            "name": "Bedtime",
+            "always": false,
+            "windows": [
+              {
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "07:00"
+              }
+            ],
+            "effect": {
+              "kind": "profile",
+              "profileId": "night"
+            }
+          },
+          {
+            "ruleId": "school",
+            "name": "School",
+            "always": false,
+            "windows": [
+              {
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "08:00",
+                "end": "15:00"
+              }
+            ],
+            "effect": {
+              "kind": "profile",
+              "profileId": "class"
+            }
+          }
+        ],
+        "overrides": [
+          {
+            "kind": "pause",
+            "from": "2027-01-09T16:00:00.000Z",
+            "until": "2027-01-09T23:00:00.000Z"
+          }
+        ],
+        "profiles": {
+          "night": {
+            "id": "night",
+            "mode": "block",
+            "selection": "bmlnaHQ=",
+            "settings": {
+              "denySiri": true
+            }
+          },
+          "class": {
+            "id": "class",
+            "mode": "allowOnly",
+            "selection": "Y2xhc3M=",
+            "settings": {
+              "webFilter": {
+                "kind": "only",
+                "domains": [
+                  "khanacademy.org"
+                ]
+              }
+            }
+          }
+        },
+        "always": "YWx3YXlz"
+      },
+      "now": "2027-01-09T15:30:00.000Z",
+      "timeZone": "America/New_York",
+      "expect": {
+        "covered": false,
+        "on": [],
+        "profiles": [],
+        "settings": {},
+        "clockLock": true
+      }
+    },
+    {
+      "name": "pause-break-resumed",
+      "about": "Saturday 2027-01-09 11:30 New York: the break ended at 11:00, so the pause covers again until 18:00",
+      "pattern": {
+        "routines": [
+          {
+            "ruleId": "bedtime",
+            "name": "Bedtime",
+            "always": false,
+            "windows": [
+              {
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "07:00"
+              }
+            ],
+            "effect": {
+              "kind": "profile",
+              "profileId": "night"
+            }
+          },
+          {
+            "ruleId": "school",
+            "name": "School",
+            "always": false,
+            "windows": [
+              {
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "08:00",
+                "end": "15:00"
+              }
+            ],
+            "effect": {
+              "kind": "profile",
+              "profileId": "class"
+            }
+          }
+        ],
+        "overrides": [
+          {
+            "kind": "pause",
+            "from": "2027-01-09T16:00:00.000Z",
+            "until": "2027-01-09T23:00:00.000Z"
+          }
+        ],
+        "profiles": {
+          "night": {
+            "id": "night",
+            "mode": "block",
+            "selection": "bmlnaHQ=",
+            "settings": {
+              "denySiri": true
+            }
+          },
+          "class": {
+            "id": "class",
+            "mode": "allowOnly",
+            "selection": "Y2xhc3M=",
+            "settings": {
+              "webFilter": {
+                "kind": "only",
+                "domains": [
+                  "khanacademy.org"
+                ]
+              }
+            }
+          }
+        },
+        "always": "YWx3YXlz"
+      },
+      "now": "2027-01-09T16:30:00.000Z",
+      "timeZone": "America/New_York",
+      "expect": {
+        "covered": true,
+        "on": [
+          {
+            "kind": "pause",
+            "name": "Paused",
+            "until": "2027-01-09T23:00:00.000Z"
           }
         ],
         "profiles": [],
@@ -1713,6 +2129,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "bedtime",
             "name": "Bedtime",
             "until": "2027-01-05T12:00:00.000Z"
@@ -1812,6 +2229,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "homework",
             "name": "Homework",
             "until": "2027-01-21T03:00:00.000Z"
@@ -1911,6 +2329,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "bedtime",
             "name": "Bedtime",
             "until": "2027-01-05T12:00:00.000Z"
@@ -1964,6 +2383,7 @@
         "covered": true,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "dinner",
             "name": "Dinner",
             "until": "2027-01-05T00:00:00.000Z"
@@ -2047,11 +2467,13 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "no-games",
             "name": "No games",
             "until": null
           },
           {
+            "kind": "rule",
             "ruleId": "school",
             "name": "School",
             "until": "2027-01-04T20:00:00.000Z"
@@ -2150,11 +2572,13 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "school",
             "name": "School",
             "until": "2027-01-04T20:00:00.000Z"
           },
           {
+            "kind": "rule",
             "ruleId": "no-games",
             "name": "No games",
             "until": null
@@ -2234,6 +2658,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "homework",
             "name": "Homework",
             "until": "2027-01-05T03:00:00.000Z"
@@ -2287,6 +2712,7 @@
         "covered": true,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "dinner",
             "name": "Dinner",
             "until": "2027-06-15T23:00:00.000Z"
@@ -2429,6 +2855,7 @@
         "covered": false,
         "on": [
           {
+            "kind": "rule",
             "ruleId": "no-games",
             "name": "No games",
             "until": null
