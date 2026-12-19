@@ -542,6 +542,12 @@
         "schedules"
       ]
     },
+    "tests/unit/routine-push.test.ts": {
+      "categories": [
+        "schedules",
+        "runtime"
+      ]
+    },
     "tests/unit/schedule.test.ts": {
       "categories": [
         "schedules"
@@ -1664,6 +1670,12 @@
       ]
     },
     "tests/integration/alert-sender.test.ts": {
+      "categories": [
+        "runtime",
+        "trust"
+      ]
+    },
+    "tests/integration/routine-push.test.ts": {
       "categories": [
         "runtime",
         "trust"

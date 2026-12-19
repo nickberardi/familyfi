@@ -3,7 +3,7 @@ import { categoryWebsites } from "./upstream/blocked-websites";
 import { AssignmentState, ChangeStatus, IpVersion, PolicyOperationIntent, PolicyOwnerScope, Prisma, RuleKind, RuleScope, type Household } from "@prisma/client";
 import { LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
-import { recordQuietMePhones } from "./alerts/producers";
+import { recordQuietMePhones, recordRoutineChanges } from "./alerts/producers";
 import { closeLapsedAsks } from "./asks";
 import { randomToken } from "./crypto";
 import { prisma } from "./db";
@@ -266,9 +266,11 @@ async function tick(owner: string): Promise<boolean> {
     where: { pauseActive: true, pauseUntil: { not: null, lte: now } },
     data: { pauseActive: false, pauseUntil: null, pausedByAccountId: null, pausedByName: null },
   });
-  // A child's ask nobody answered in time closes, and a child's phone gone quiet is told once.
+  // A child's ask nobody answered in time closes, a child's phone gone quiet is told once, and a
+  // child's phone whose Screen Time routine changed is sent the change.
   await closeLapsedAsks(now);
   await recordQuietMePhones(now);
+  await recordRoutineChanges(now);
 
   const household = await prisma().household.findUnique({ where: { id: currentHouseholdId() } });
   if (!household || household.connectionStatus === "unconfigured" || !household.unifiSiteId) return true;

@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { signsInForGroup } from "@/lib/client-type";
 import { CLIENT_TYPES } from "@/lib/client-type";
 import { isMeProtection, parseMeRoutineReport, type MeProtection, type MeRoutineReport } from "@/lib/me-protection";
@@ -165,14 +165,20 @@ export async function setMeProtection(session: Viewer, id: string, protection: M
 /**
  * A child's phone (FamilyFi Me) tells what it applied of its Screen Time routine. Only that phone:
  * the same refusals as `setMeProtection`. Stored as sent; FamilyFi compares `appliedAt` with
- * `routineSentAt` to see whether the phone has caught up.
+ * `routineSentAt` to see whether the phone has caught up. `null`: the phone no longer follows this
+ * house's routine (it moved its main house), and its report and what was last sent it are cleared,
+ * so its card says nothing. The phone drops `routine.changed` from its sign-up here first; one still
+ * signed up for it is sent the routine again at the next sweep.
  */
-export async function setMeRoutineReport(session: Viewer, id: string, report: MeRoutineReport, rest: { displayName?: string; scope?: string } = {}) {
+export async function setMeRoutineReport(session: Viewer, id: string, report: MeRoutineReport | null, rest: { displayName?: string; scope?: string } = {}) {
   if (!session.deviceId || session.deviceId !== id) throw new ApiError(403, "own_device_required", "Only FamilyFi Me on this phone can tell what its Screen Time routine applied.");
   if (rest.displayName !== undefined || rest.scope !== undefined) throw new ApiError(403, "administrator_required", "A FamilyFi administrator is required.");
   const device = await prisma().pairedDevice.findUnique({ where: { id }, select: { clientType: true, revokedAt: true } });
   if (!device || device.clientType !== "me" || device.revokedAt) throw new ApiError(403, "own_device_required", "Only FamilyFi Me on this phone can tell what its Screen Time routine applied.");
-  await prisma().pairedDevice.update({ where: { id }, data: { routineReport: report } });
+  await prisma().pairedDevice.update({
+    where: { id },
+    data: report ? { routineReport: report } : { routineReport: Prisma.DbNull, routineSent: Prisma.DbNull, routineSentAt: null },
+  });
   const updated = await prisma().pairedDevice.findUniqueOrThrow({ where: { id }, include: deviceInclude() });
   return publicPairedDevice(updated, isAdministrator(session));
 }

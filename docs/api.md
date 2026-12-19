@@ -90,7 +90,7 @@ before it sends the header. The browser does both by itself.
 | POST | `/api/v1/paired/invites/{id}/claim` | Join with the code: every client is signed in at once (bearer and refresh token, never a password or device credential); a phone also gets its route and signed manifest |
 | GET | `/api/v1/paired/devices` | Paired devices with each one's `scope`, the account it acts as (`actsAs`) and its parent: all of them for an administrator, itself and what it set up for a paired device; `?clientType=` and `?status=` narrow it; the route each phone paired through (`pairedVia`), the Cloudflare Access token version it last received per route (`edgeTokens`), and active sessions |
 | GET/PATCH/DELETE | `/api/v1/paired/devices/{id}` | Read one; an administrator renames it, changes an agent's scope (no other kind changes scope: 400 `invalid_scope`), or chooses [the device on the network it runs on](#a-paired-apps-device-on-the-network) (`networkMac`, or `notThisMac` for one it isn't), and FamilyFi Me on a child's phone tells its own Screen Time permission and what its routine applied (`protection` and `routine` only); an administrator, the device itself or its parent phone revokes it and its sessions. Only an administrator may use `?remove=true` to delete its record |
-| PUT/DELETE | `/api/v1/paired/devices/{id}/push` | The app on that device (`app:full`, or FamilyFi Me with `me:askOnly` for `ask.answered` alone; its own id only: 403 `own_device_required` for anyone else, a browser included) stores or forgets its push token and alert key; see [Phone alerts](#phone-alerts) |
+| PUT/DELETE | `/api/v1/paired/devices/{id}/push` | The app on that device (`app:full`, or FamilyFi Me with `me:askOnly` for `ask.answered` and `routine.changed` alone; its own id only: 403 `own_device_required` for anyone else, a browser included) stores or forgets its push token and alert key; see [Phone alerts](#phone-alerts) |
 | GET/PUT | `/api/v1/paired/devices/{id}/alerts` | The same app, the FamilyFi app only (FamilyFi Me turns its one kind off with `DELETE /push`), reads or sets which alert kinds it gets (`{ "kinds": { "device.new": true } }`); 404 `push_not_registered` before it registered |
 | DELETE | `/api/v1/paired/devices?status=revoked` | Administrator removes every revoked device's record; active ones are untouched |
 | GET/PUT | `/api/v1/settings/unifi` | Masked key; PUT probes then encrypts. Network allowlist: `manageAllNetworks` or `managedNetworkIds`. A key for a different console or site first removes FamilyFi's policies from the old one; if that fails, 409 `previous_gateway_unreachable` saves nothing, and `forgetPrevious: true` switches anyway, leaving those policies there |
@@ -351,9 +351,15 @@ for). `gateway.changed` and `update.ready` are told when their finding appears o
 about (another change in UniFi, a newer release still), unless it is dismissed and about what was dismissed; `checkup.problem` only for problems the last checkup did not find, so a problem that
 grows or shrinks, or a leftover policy removed, is not told again. `gateway.changed` and
 `checkup.problem` reach a phone at most four times an hour each. FamilyFi Me on a child's phone hears
-one kind, also since API 2.2.1: a parent's answer to its ask (`ask.answered`, yes or Not now, told once,
+two kinds, through its own app's push topic: since API 2.2.1, a parent's answer to its ask (`ask.answered`, yes or Not now, told once,
 naming the parent unless the recovery account answered, never for a yes whose write failed), sent to
-the phone that asked through its own app's push topic. Kinds are listed once in
+the phone that asked; and a change to its Screen Time routine (`routine.changed`), sent by the sync
+pass's sweep to each FamilyFi Me phone that registered for it, which it does only with its main house,
+when its child's routine pattern (`src/lib/routine-pattern.ts`) differs from the one last sent it, less
+overrides that have since ended. Its data is `overrides`, the pauses and lifts now, and `routines`,
+left out when the sealed push would be too large; picks never ride it, and the phone reads them. It
+goes to the relay with `passive: true` and `collapse: "routine"`, so it makes no sound and a newer one
+replaces an older one still waiting; its envelope keeps its own `i`. Kinds are listed once in
 `src/lib/alert-kinds.ts`. Reminders that a pause or allowance is ending are scheduled on the phone
 and never sent by the server.
 
@@ -484,10 +490,10 @@ which it needs to block apps, with `PATCH /paired/devices/{its id}` `{ "protecti
 "notAllowed" | "removed" }`, and what its routine applied (`routine`, below), and nothing else (403 `own_device_required` for an administrator, and
 any other device is refused by its scope or as no administrator); its record then shows `protection` and `protectionAt`, and Android's never
 does. It tells what its Screen Time routine applied the same way, with `{ "routine": { "appliedAt", "refused", "unmatched", "authorization", "notices" } }`,
-alone or with `protection`: `appliedAt` is the server time of the pattern it applied (a push's `at`, or the `Date` header of the read it was built from),
+alone or with `protection`: `appliedAt` is the server time of the pattern it applied (the push envelope's `t`, or the `Date` header of the read it was built from),
 `refused` the rule ids Screen Time would not schedule, `unmatched` the profile ids whose pick matched none of its apps (at most 64 ids of at most 64 characters
 each, else 400), `authorization` `child` or `individual`, and `notices` `allowed`, `denied` or `notDetermined`. Only administrators read it back, as
-`routineReport` and `routineSentAt` (when FamilyFi last sent the phone a change) on the device; the phone's own answer leaves both out. Deleting its group revokes it and cancels invites still
+`routineReport` and `routineSentAt` (when FamilyFi last sent the phone a change) on the device; the phone's own answer leaves both out. A phone whose main house changes sends `{ "routine": null }` to the house it leaves, after signing up there again without `routine.changed`: that clears its report and what was last sent it, so its card says nothing. Deleting its push sign-up clears neither. Deleting its group revokes it and cancels invites still
 waiting for the group, keeping the record; an import keeps it where its group comes back with the
 same id and revokes it otherwise.
 

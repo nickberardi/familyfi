@@ -25,7 +25,7 @@ describe("alert registration", () => {
     await registerAlerts(request, "me", { platform: "ios", channel: "release", token: "cd34", key: "a2V5" }, ME_ALERT_KINDS);
     expect(request).toHaveBeenLastCalledWith("/api/v1/paired/devices/me/push", {
       method: "PUT",
-      body: { platform: "ios", channel: "release", token: "cd34", key: "a2V5", format: 1, kinds: ["ask.answered"] },
+      body: { platform: "ios", channel: "release", token: "cd34", key: "a2V5", format: 1, kinds: ["ask.answered", "routine.changed"] },
     });
     await unregisterAlerts(request, "dev 1");
     expect(request).toHaveBeenLastCalledWith("/api/v1/paired/devices/dev%201/push", { method: "DELETE" });
@@ -64,6 +64,7 @@ describe("alert registration", () => {
     expect(alertDestination("update.ready", { v: "2.3.0" })).toBe("/update");
     expect(alertDestination("update.installed", { v: "2.3.0" })).toBe("/update");
     expect(alertDestination("ask.answered", { a: "yes" })).toBe("/");
+    expect(alertDestination("routine.changed", { overrides: [] })).toBe("/");
     expect(alertDestination("something.later")).toBe("/");
     // A child's ask opens that child's group, where the parent answers it.
     expect(alertDestination("ask.new", { g: "sam" })).toBe("/family/sam");

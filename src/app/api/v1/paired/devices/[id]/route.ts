@@ -13,10 +13,11 @@ const Update = z
     displayName: z.string().trim().min(1).max(80).optional(),
     scope: z.enum(AGENT_SCOPE_VALUES).optional(),
     protection: z.enum(ME_PROTECTION).optional(),
+    // null: the phone no longer follows this house's routine (it has another main house).
     routine: z
       .unknown()
-      .refine((value) => value === undefined || parseMeRoutineReport(value) !== null, "Send a routine report: appliedAt, refused, unmatched, authorization and notices.")
-      .transform((value) => (value === undefined ? undefined : (parseMeRoutineReport(value) as MeRoutineReport)))
+      .refine((value) => value === undefined || value === null || parseMeRoutineReport(value) !== null, "Send a routine report: appliedAt, refused, unmatched, authorization and notices, or null.")
+      .transform((value) => (value === undefined || value === null ? value : (parseMeRoutineReport(value) as MeRoutineReport)))
       .optional(),
     networkMac: z.string().trim().min(1).nullable().optional(),
     notThisMac: z.string().trim().min(1).optional(),
@@ -37,7 +38,8 @@ export async function GET(request: Request, context: Ctx) {
 /**
  * An administrator renames a device, changes an agent's scope, or chooses the device on the network a
  * paired app runs on (`networkMac`) or says a device isn't it (`notThisMac`). A child's phone (FamilyFi Me) tells
- * its own Screen Time permission, `protection`, and what its Screen Time routine applied, `routine`, and nothing else; no one else may set it.
+ * its own Screen Time permission, `protection`, and what its Screen Time routine applied, `routine` (null when it no longer
+ * follows this house's routine), and nothing else; no one else may set it.
  */
 export async function PATCH(request: Request, context: Ctx) {
   return withMutation(request, async (session) => {

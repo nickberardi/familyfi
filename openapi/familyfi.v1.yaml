@@ -3764,7 +3764,8 @@ paths:
       description: |
         The FamilyFi app on a phone, tablet or Mac (`app:full`), or FamilyFi Me on a child's phone (`me`),
         stores its own push token and alert key, replacing any earlier ones; its alert choices stay as
-        they were. FamilyFi Me keeps only `ask.answered`, and the FamilyFi app every other kind. Only the app on device `id` may
+        they were. FamilyFi Me keeps only `ask.answered` and `routine.changed`, and lists `routine.changed`
+        only when registering with its main house; the FamilyFi app keeps every other kind. Only the app on device `id` may
         call it: anyone else, an administrator's browser included, gets 403 `own_device_required`. The
         token and key are encrypted with `FAMILYFI_ENCRYPTION_KEY` and never returned. `key` is 32
         random bytes the app made, in base64; FamilyFi encrypts each alert for this app with it, so the
@@ -5068,9 +5069,13 @@ components:
         (data `v`, its version). `update.installed`: FamilyFi installed the update it was asked to (data `v`, the
         version it runs now). These four were added in API 2.2.1, and `x-extensible-enum` lists them from 2.3.0. `ask.answered`, sent only to FamilyFi Me on the phone that
         asked: a parent answered its ask (data `a` `yes` or `no`, `b` the parent's name, never the recovery
-        account's); added in API 2.2.1 like those four. New kinds may be added; FamilyFi
-        sends a phone only the kinds it registered.
-      x-extensible-enum: [device.new, sync.down, sync.up, ask.new, me.protection, me.quiet, gateway.changed, checkup.problem, update.ready, update.installed, ask.answered]
+        account's); added in API 2.2.1 like those four. `routine.changed`, sent only to FamilyFi Me on a
+        child's phone that registered for it, which it does with its main house alone: its child's Screen
+        Time routine changed (data `overrides`, the pauses and lifts now, and `routines`, left out when the
+        sealed push would be too large; never the picks, which the phone reads). It is passive and
+        collapsed as `routine`, so a newer one replaces an older one still waiting. New kinds may be
+        added; FamilyFi sends a phone only the kinds it registered.
+      x-extensible-enum: [device.new, sync.down, sync.up, ask.new, me.protection, me.quiet, gateway.changed, checkup.problem, update.ready, update.installed, ask.answered, routine.changed]
     PushRegistration:
       type: object
       additionalProperties: false
@@ -5103,7 +5108,12 @@ components:
         displayName: { type: string, minLength: 1, maxLength: 80 }
         scope: { type: string, enum: ["agent:full", "agent:rulesOnly", "agent:readOnly"], description: An agent's new scope. No other device changes scope. }
         protection: { $ref: "#/components/schemas/MeProtection" }
-        routine: { $ref: "#/components/schemas/MeRoutineReport" }
+        routine:
+          oneOf: [{ $ref: "#/components/schemas/MeRoutineReport" }, { type: "null" }]
+          description: >-
+            FamilyFi Me on the phone itself only: what its Screen Time routine applied, or null when it no
+            longer follows this house's routine (its main house changed), which clears its report and what was
+            last sent it.
         networkMac:
           type: [string, "null"]
           description: >-
@@ -5129,7 +5139,7 @@ components:
         What FamilyFi Me on a child's iPhone or iPad says it applied of its Screen Time routine. Only that
         phone sets it, on its own record, with `PATCH /paired/devices/{id}`.
       properties:
-        appliedAt: { type: string, format: date-time, description: "The server time of the pattern the phone applied: a push's `at`, or the `Date` header of the read it was built from (present on 200 and 304)." }
+        appliedAt: { type: string, format: date-time, description: "The server time of the pattern the phone applied: the push envelope's `t`, or the `Date` header of the read it was built from (present on 200 and 304)." }
         refused:
           type: array
           maxItems: 64

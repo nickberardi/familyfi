@@ -19,7 +19,7 @@ export const ME_QUIET_AFTER_MS = 24 * 60 * 60_000;
 /**
  * What a child's phone says it applied of its Screen Time routine (the weekly pattern FamilyFi sends
  * it), sent on `PATCH /paired/devices/{its id}` as `routine`. `appliedAt` is the server time of the
- * pattern it applied: a push's `at`, or the HTTP `Date` header of the read it was built from.
+ * pattern it applied: the push envelope's `t`, or the `Date` header of the read it was built from.
  * `refused` holds the rule ids Screen Time would not schedule, `unmatched` the profile ids whose pick
  * matched none of this phone's apps.
  */

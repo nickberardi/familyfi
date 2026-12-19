@@ -1,3 +1,5 @@
+import type { RoutinePush } from "./routine-push";
+
 /**
  * The kinds of phone alert FamilyFi sends through the push relay (issue 263). This list is the
  * one place a kind is named: the server validates against it, the OpenAPI document describes it (and
@@ -18,12 +20,16 @@ export const ALERT_KINDS = [
   "update.ready",
   "update.installed",
   "ask.answered",
+  "routine.changed",
 ] as const;
 
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
-/** The kinds FamilyFi Me on a child's phone gets: only the answer to its own ask. */
-export const ME_ALERT_KINDS: readonly AlertKind[] = ["ask.answered"];
+/**
+ * The kinds FamilyFi Me on a child's phone gets: the answer to its own ask, and its Screen Time
+ * routine changing. It lists `routine.changed` only when it registers with its main house.
+ */
+export const ME_ALERT_KINDS: readonly AlertKind[] = ["ask.answered", "routine.changed"];
 
 /** The kinds the FamilyFi app gets: every other. */
 export const APP_ALERT_KINDS: readonly AlertKind[] = ALERT_KINDS.filter((kind) => !ME_ALERT_KINDS.includes(kind));
@@ -92,3 +98,13 @@ export type UpdateData = { v?: string };
  * rule of several, for more or less than was asked, and the app shows it.
  */
 export type AskAnsweredData = { a: "yes" | "no"; b?: string };
+
+/**
+ * `routine.changed`, to FamilyFi Me on a child's phone that registered for it with its main house:
+ * what the phone should do changed (a rule's windows, a pause, an answered ask, a profile). The data
+ * is a `RoutinePush` (src/lib/routine-push.ts): `overrides`, the pauses and lifts now, and `routines`,
+ * left out when the sealed push would be too large. Picks never ride it; the phone reads them. Sent
+ * to the relay as a passive alert collapsed as `routine`, so a newer change replaces an older one
+ * waiting on the phone; the envelope's `i` stays the event's own.
+ */
+export type RoutineChangedData = RoutinePush;

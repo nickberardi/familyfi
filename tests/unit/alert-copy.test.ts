@@ -50,6 +50,7 @@ describe("alert copy", () => {
     expect(alertText("ask.answered", { a: "yes" })).toEqual({ title: "You got a yes", body: "Open FamilyFi Me to see how long." });
     expect(alertText("ask.answered", { a: "no", b: "Nick" })).toEqual({ title: "Nick said not this time", body: "Open FamilyFi Me to see when you can ask again." });
     expect(alertText("ask.answered", { a: "no" })?.title).toBe("Not this time");
+    expect(alertText("routine.changed", { overrides: [] })).toEqual({ title: "Your routine changed", body: "FamilyFi Me has your new times." });
   });
 
   it("says what changed in UniFi, what Checkup found and which FamilyFi is ready or installed", () => {

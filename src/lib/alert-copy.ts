@@ -4,7 +4,7 @@ import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, 
  * The words of phone alerts and of the Alerts card. A push carries only codes (src/lib/alert-kinds.ts);
  * the phone writes the sentence from them, so the apps restate `alertText` in Swift and Kotlin and
  * familyfi-mobile checks the copies against this file. Plain words for parents (Unassigned, never
- * quarantined), and for children and teens in FamilyFi Me's one kind, `ask.answered`.
+ * quarantined), and for children and teens in FamilyFi Me's kinds, `ask.answered` and `routine.changed`.
  */
 
 export type AlertText = { title: string; body: string };
@@ -99,6 +99,9 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
       if (a === "no") return { title: by ? `${by} said not this time` : "Not this time", body: "Open FamilyFi Me to see when you can ask again." };
       return { title: by ? `${by} said yes` : "You got a yes", body: "Open FamilyFi Me to see how long." };
     }
+    case "routine.changed":
+      // To the child, in FamilyFi Me: a quiet notice on the Lock Screen, never a sound.
+      return { title: "Your routine changed", body: "FamilyFi Me has your new times." };
     case "sync.down":
       return { title: "Can't reach your gateway", body: "Your rules may not apply until FamilyFi reaches it again." };
     case "sync.up":
@@ -129,6 +132,7 @@ export const ALERT_KIND_LABELS: Record<string, string> = {
   "update.ready": "FamilyFi update ready",
   "update.installed": "FamilyFi update installed",
   "ask.answered": "When a parent answers",
+  "routine.changed": "When your routine changes",
 };
 
 /** The Alerts card in Settings. */

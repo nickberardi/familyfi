@@ -1,8 +1,15 @@
 import type { Prisma } from "@prisma/client";
-import type { AlertKind, AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "@/lib/alert-kinds";
+import { randomBytes } from "node:crypto";
+import { ALERT_FORMAT, type AlertKind, type AskAnsweredData, type AskData, type CheckupProblemData, type GatewayChangedData, type MePhoneData, type NewDeviceData, type UpdateData } from "@/lib/alert-kinds";
 import { ME_QUIET_AFTER_MS } from "@/lib/me-protection";
+import { routinePatternOf, type RoutinePattern } from "@/lib/routine-pattern";
+import { needsPush, routinePushOf, type RoutinePush } from "@/lib/routine-push";
 import { privateId, randomToken } from "../crypto";
 import { prisma } from "../db";
+import { listGroups } from "../groups";
+import { listRules } from "../rules";
+import { readScreenTime } from "../screen-time-profiles";
+import { ALERT_KEY_BYTES, encryptAlert } from "./payload";
 import { wakeAlertSender } from "./sender";
 import { currentHouseholdId } from "../household-context";
 
@@ -33,6 +40,9 @@ export function signedInDevice(now: Date) {
   return { revokedAt: null, sessions: { some: { revokedAt: null, refreshExpiresAt: { gt: now } } } } satisfies Prisma.PairedDeviceWhereInput;
 }
 
+/** The random part of an event's id, the envelope's `i`. */
+const EVENT_ID_BYTES = 6;
+
 /** The database, or a transaction on it. */
 type Db = Prisma.TransactionClient;
 
@@ -58,7 +68,7 @@ async function relayEnabled(db: Db = prisma()): Promise<boolean> {
  */
 async function writeEvents(kind: AlertKind, deviceIds: string[], detail: Prisma.InputJsonObject, now: Date, db?: Db, once?: string): Promise<number> {
   if (!deviceIds.length) return 0;
-  const dedupeKey = once ? privateId("alert", `${kind}:${once}`) : randomToken(6);
+  const dedupeKey = once ? privateId("alert", `${kind}:${once}`) : randomToken(EVENT_ID_BYTES);
   const written = await (db ?? prisma()).alertEvent.createMany({
     data: deviceIds.map((deviceId) => ({ kind, deviceId, detail, dedupeKey, createdAt: now, nextAttemptAt: now })),
     skipDuplicates: true,
@@ -333,5 +343,75 @@ export async function recordAskAnswered(
   } catch (error) {
     warn(error);
     return false;
+  }
+}
+
+/**
+ * Whether a `routine.changed` push with this data, sealed as the sender seals it, is short enough to
+ * send: the same envelope with an id and time as long as a real one's, under a throwaway key.
+ */
+function routinePushFits(push: RoutinePush, now: Date): boolean {
+  try {
+    encryptAlert(randomBytes(ALERT_KEY_BYTES), {
+      v: ALERT_FORMAT,
+      i: randomToken(EVENT_ID_BYTES),
+      t: Math.floor(now.getTime() / 1000),
+      k: "routine.changed",
+      d: push as unknown as Record<string, unknown>,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The sync pass's sweep for children's routines: each FamilyFi Me phone that takes `routine.changed`
+ * (it registers for it only with its main house) gets one push when its child's routine pattern is
+ * not what it was last sent, less overrides that have since ended. The pattern sent is kept as
+ * `routineSent`, and when as `routineSentAt`, with the alert in one transaction and only if no other
+ * sweep sent one meanwhile. Nothing is marked sent while the relay is off, so turning it on sends
+ * the routine as it is then. A push too large even without its routines is not written; the phone
+ * reads its routine when it next opens. Reads and writes nothing on the gateway.
+ */
+export async function recordRoutineChanges(now = new Date()): Promise<void> {
+  try {
+    if (!(await relayEnabled())) return;
+    const takes = await recipients("routine.changed", now);
+    if (!takes.length) return;
+    const phones = await prisma().pairedDevice.findMany({
+      where: { id: { in: takes }, clientType: "me", groupId: { not: null } },
+      select: { id: true, groupId: true, routineSent: true, routineSentAt: true },
+    });
+    if (!phones.length) return;
+    const [groups, rules] = await Promise.all([listGroups(), listRules()]);
+    const patterns = new Map<string, RoutinePattern | null>();
+    const patternOf = async (groupId: string): Promise<RoutinePattern | null> => {
+      if (!patterns.has(groupId)) {
+        const group = groups.find((item) => item.id === groupId && item.kind === "family");
+        patterns.set(groupId, group ? routinePatternOf({ group, rules, screenTime: await readScreenTime(groupId, true), now }) : null);
+      }
+      return patterns.get(groupId)!;
+    };
+    let written = 0;
+    for (const phone of phones) {
+      const pattern = await patternOf(phone.groupId!);
+      if (!pattern || !needsPush((phone.routineSent as RoutinePattern | null) ?? null, pattern, now)) continue;
+      const push = routinePushOf(pattern, (candidate) => routinePushFits(candidate, now));
+      if (!push.routines && !routinePushFits(push, now)) {
+        console.warn("Phone alerts: a routine change is too large to send; the phone reads it when it opens.");
+        continue;
+      }
+      written += await prisma().$transaction(async (tx) => {
+        const marked = await tx.pairedDevice.updateMany({
+          where: { id: phone.id, routineSentAt: phone.routineSentAt },
+          data: { routineSent: pattern as unknown as Prisma.InputJsonObject, routineSentAt: now },
+        });
+        return marked.count ? writeEvents("routine.changed", [phone.id], push as unknown as Prisma.InputJsonObject, now, tx) : 0;
+      });
+    }
+    if (written) wakeAlertSender();
+  } catch (error) {
+    warn(error);
   }
 }

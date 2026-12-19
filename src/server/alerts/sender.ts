@@ -209,7 +209,9 @@ export function createAlertSender(options: AlertSenderOptions = {}): AlertSender
           ...(current.device.clientType === "me" ? { app: "me" } : {}),
           token: unseal(registration.tokenCiphertext, registration.tokenIv, registration.tokenAuthTag),
           ciphertext,
-          collapse: event.dedupeKey,
+          // A changed routine is passive, and a newer one replaces an older one still waiting on the
+          // phone; its envelope keeps the event's own id. Every other kind collapses by its own id.
+          ...(event.kind === "routine.changed" ? { passive: true, collapse: "routine" } : { collapse: event.dedupeKey }),
           ttl: ALERT_TTL_SECONDS,
         }, credential.secret);
       } catch {
