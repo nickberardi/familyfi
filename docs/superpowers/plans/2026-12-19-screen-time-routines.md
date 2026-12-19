@@ -46,8 +46,8 @@ Changes reach the phone in a passive alert push, sealed like `ask.answered`. The
 
 ```
 Lane 0 (start now, in parallel):  T1 device tests [Nick]   T2 mocks [Nick approves]   T3 shared routine module
-Lane 1 (after T3, in parallel):   T4 schedule slots   T5 device report API   T6 screen-time `at`   T9 Swift twin
-Lane 2 (after T5, T6):            T7 routine push producer      T8 parent status [mock-gated]
+Lane 1 (after T3, in parallel):   T4 schedule slots   T5 device report API   T9 Swift twin   (T6 dropped)
+Lane 2 (after T5):            T7 routine push producer      T8 parent status [mock-gated]
 Lane 3 (after T1:1-4):            T10 picker fix (M)    T11 chosen-apps list (M) [mock-gated, test-gated: 4]
 Lane 4 (after T3, T4, T9):        T12 native pattern store + monitor (Me)
 Lane 5 (after T12):               T13 provider builds/stores pattern (Me)   T14 report back (Me)   T15 NSE takes pushes (Me) [test-gated: 14]
@@ -59,10 +59,10 @@ Lane 9 (last):                    T20 Me re-pin to familyfi main, retire one-sho
 
 **Independent, can run in parallel:**
 - T1, T2 and T3.
-- T4, T5, T6 and T9, once T3 is done.
+- T4, T5 and T9, once T3 is done.
 - T10, once T1 tests 1–4 are done.
 - T17, once T2 and T3 are done.
-- T7 and T8, once T5 and T6 are done (T8 also needs T2).
+- T7 and T8, once T5 is done (T8 also needs T2).
 - T13, T14 and T15, once T12 is done (T15 also needs T1 test 14).
 
 **Strictly sequential:** T3 → T12 → T13 → T16 and T20; T5 → T7 → T19.
@@ -208,7 +208,6 @@ export function routineVersion(pattern: RoutinePattern): string; // FNV-1a of ca
 **Files:**
 - Modify: `F/prisma/schema.prisma` and add a migration for `PairedDevice`:
   - `routineReport Json?`
-  - `routineReportAt DateTime? @db.Timestamptz(3)`
   - `routineSent Json?`
   - `routineSentAt DateTime? @db.Timestamptz(3)`
 - Modify: `F/src/app/api/v1/paired/devices/[id]/route.ts`, `F/src/server/paired-devices.ts`, `F/src/lib/me-protection.ts`
@@ -221,7 +220,7 @@ export function routineVersion(pattern: RoutinePattern): string; // FNV-1a of ca
 ```ts
 // src/lib/me-protection.ts
 export type MeRoutineReport = {
-  appliedAt: string;            // the server time of the pattern the phone applied (a push's `at`, or a read's `at`)
+  appliedAt: string;            // the server time of the pattern the phone applied: a push's `at`, or the HTTP `Date` header of the read it was built from (present on 200 and 304)
   refused: string[];            // rule ids Screen Time would not schedule
   unmatched: string[];          // profile ids whose pick matched none of this phone's apps
   authorization: "child" | "individual";
@@ -232,35 +231,27 @@ export function parseMeRoutineReport(value: unknown): MeRoutineReport | null;
 export async function setMeRoutineReport(session: Viewer, id: string, report: MeRoutineReport): Promise<PairedDeviceView>;
 ```
 
-  `PATCH /paired/devices/{id}` accepts `routine` from the `me` device itself only (as for `protection`).
+  `PATCH /paired/devices/{id}` accepts `routine` from the `me` device itself only, with the same error codes `setMeProtection` uses (403 `own_device_required` for another device, 403 `administrator_required` for an administrator); a body may carry `protection` and `routine` together. `parseMeRoutineReport` caps `refused` and `unmatched` at 64 ids of at most 64 characters. `routineReport` and `routineSentAt` appear in the device view for administrators only. Update the route's `.refine` and the OpenAPI text that says a child's phone sends only `protection`.
+
+  Why existing fields can't serve: `protection` is one enum the parents' alert keys on; `PushRegistration` describes delivery, not what the phone applied. Readers: `refused`, `unmatched`, `authorization`, `notices` → Task 8's `refused`, `unmatched`, `ownDevice`, `noNotices`; `appliedAt` and `routineSentAt` → Task 8's `pending`; `routineSent` → Task 7's `needsPush`.
 
 - [ ] **Step 0:** db-reviewer and api-reviewer review this proposal (the columns, the `routine` body field) against `docs/lean-rules.md` before any code.
 - [ ] **Step 1: Write the failing tests.** `parseMeRoutineReport` accepts a full report, and refuses each missing or wrong field and unknown `authorization` values. In `me-device.test.ts`:
   - `a FamilyFi Me phone reports its routine`: 200, and the device view shows it.
-  - `another device cannot set it`: 403 `me_scope`.
-  - `an administrator cannot set it`: 400.
+  - `another device cannot set it`: 403 `own_device_required`.
+  - `an administrator cannot set it`: 403 `administrator_required`.
+  - `a report over the caps is refused`: 400.
 - [ ] **Step 2:** Run them; expected FAIL.
 - [ ] **Step 3:** Implement the parse, the route branch and the server write, and add the matrix row.
 - [ ] **Step 4:** Run unit tests here (PASS). Run integration in CI, or with Docker where available (PASS).
 - [ ] **Step 5:** Run `make test-api-breaking`. Expected: additive only.
 - [ ] **Step 6:** Commit.
 
-### Task 6: A server time on the Screen Time read (F) — **Here, CI** — *parallel with T4, T5, T9*
+### Task 6: Dropped (proposal review, 2026-12-19)
 
-**Files:**
-- Modify: `F/src/app/api/v1/groups/[id]/screen-time/route.ts`, `F/openapi/familyfi.v1.yaml`, `F/docs/api.md`, `F/src/lib/screen-time-profiles.ts` (`ScreenTime` gains `at?: string`)
-- Test: `F/tests/integration/screen-time.test.ts` (or the existing Screen Time route test)
+A server time on `GET /groups/{id}/screen-time` would change the body on every read and defeat the route's ETag (`jsonWithETag`). The phone reports the response's HTTP `Date` header instead (Task 13), so no API change is needed. Tasks that listed Task 6 as an input read the `Date` header.
 
-**Interfaces:**
-- Produces: `GET /groups/{id}/screen-time` returns `at` (ISO, the server's time of the read). The phone reports it as `appliedAt` after applying a pattern built from that read.
-
-- [ ] **Step 1:** Write the failing test `the read carries the server's time`: `at` is within 5 s of now.
-- [ ] **Step 2:** Run it; expected FAIL.
-- [ ] **Step 3:** Implement it.
-- [ ] **Step 4:** Run it; expected PASS.
-- [ ] **Step 5:** Commit. The api-reviewer reviews it with Task 5's PR.
-
-### Task 7: Push a changed routine to the child's phones (F) — **Here, CI** — *after T3, T5, T6*
+### Task 7: Push a changed routine to the child's phones (F) — **Here, CI** — *after T3, T5*
 
 **Files:**
 - Modify: `F/src/lib/alert-kinds.ts` (`ME_ALERT_KINDS` gains `"routine.changed"`), `F/src/lib/alert-copy.ts` (its words), `F/src/server/alerts/producers.ts`, `F/src/server/reconciliation.ts`
@@ -268,7 +259,7 @@ export async function setMeRoutineReport(session: Viewer, id: string, report: Me
 - Test: `F/tests/unit/routine-push.test.ts`, `F/tests/integration/routine-push.test.ts`
 
 **Interfaces:**
-- Consumes: `routinePatternOf`, `withoutExpired`, `routineVersion` (Task 3); `PairedDevice.routineSent*` (Task 5).
+- Consumes: `routinePatternOf`, `withoutExpired`, `routineVersion` (Task 3); `PairedDevice.routineSent`, `routineSentAt` (Task 5).
 - Produces:
 
 ```ts
@@ -423,11 +414,11 @@ appliedAt(): string | null;
 - Test: `Me/tests/unit/routine-handover.test.ts`, `Me/tests/unit/house-areas.test.ts`
 
 **Interfaces:**
-- Consumes: `routinePatternOf`, `routineVersion` (Task 3); `storePattern` (Task 12); `ScreenTime.at` (Task 6).
+- Consumes: `routinePatternOf`, `routineVersion` (Task 3); `storePattern` (Task 12); the HTTP `Date` header of the Screen Time read (or of the household read when Screen Time isn't read), passed as `appliedAt`. If the app's request helper doesn't expose response headers, add that to it in this task.
 - Produces: `export function routineHandOver(last: string | null, approved: boolean, version: string): { hand: boolean; last: string | null }`. It is `nextHandOver`'s rule, keyed on `routineVersion`.
 
 - [ ] **Step 1: Write the failing tests.**
-  - `a read with a new pattern hands it over with the read's at`;
+  - `a read with a new pattern hands it over with the read's Date header`;
   - `the same pattern is not handed again`;
   - `keeps last pattern without a push`: no read → nothing handed, and the stored pattern is unchanged;
   - `Screen Time follows the main house even at another house`.
