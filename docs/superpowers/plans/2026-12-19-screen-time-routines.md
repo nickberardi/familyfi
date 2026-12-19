@@ -185,7 +185,7 @@ export function routineVersion(pattern: RoutinePattern): string; // FNV-1a of ca
 - [ ] **Step 5: Run the tests to see them pass.** Run the same command with `TZ=Pacific/Kiritimati` too. Expected: PASS both times.
 - [ ] **Step 6: Commit.** `git add -- src/lib/routine-pattern.ts src/lib/routine-vectors.json tests/unit/routine-pattern.test.ts && git commit -m "Shared routine pattern and state for Screen Time on the child's phone"`
 
-### Task 4: Schedule slots (F) — **Here** — *parallel with T5, T6, T9*
+### Task 4: Schedule slots (F) — **Here** — *parallel with T5, T9*
 
 **Files:**
 - Modify: `F/src/lib/routine-pattern.ts`
@@ -203,7 +203,7 @@ export function routineVersion(pattern: RoutinePattern): string; // FNV-1a of ca
 - [ ] **Step 4:** Run it; expected PASS.
 - [ ] **Step 5:** Commit.
 
-### Task 5: The phone's routine report (F: schema, API) — **Here (unit), CI (integration)** — *parallel with T4, T6, T9*
+### Task 5: The phone's routine report (F: schema, API) — **Here (unit), CI (integration)** — *parallel with T4, T9*
 
 **Files:**
 - Modify: `F/prisma/schema.prisma` and add a migration for `PairedDevice`:
@@ -321,7 +321,7 @@ export const ROUTINE_UNDELIVERED_AFTER_MS: number; // Task 2 decides the value w
 - [ ] **Step 4:** Run the unit tests and the Playwright spec; expected PASS. Publish screenshots with `M/scripts/publish-screens.sh`.
 - [ ] **Step 5:** The design-reviewer reviews, then commit, adding the design decisions to `docs/design.md`.
 
-### Task 9: Swift twin of the routine state (Me) — **Mac** — *after T3; parallel with T4–T6*
+### Task 9: Swift twin of the routine state (Me) — **Mac** — *after T3; parallel with T4, T5*
 
 **Files:**
 - Create: `Me/targets/_shared/RoutineState.swift` (`#if !os(watchOS)`, as `ShieldPlan.swift`)
