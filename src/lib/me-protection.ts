@@ -52,5 +52,5 @@ export function parseMeRoutineReport(value: unknown): MeRoutineReport | null {
   if (!refusedIds || !unmatchedIds) return null;
   if (!(ME_ROUTINE_AUTHORIZATION as readonly unknown[]).includes(authorization)) return null;
   if (!(ME_ROUTINE_NOTICES as readonly unknown[]).includes(notices)) return null;
-  return { appliedAt, refused: refusedIds, unmatched: unmatchedIds, authorization: authorization as MeRoutineReport["authorization"], notices: notices as MeRoutineReport["notices"] };
+  return { appliedAt: new Date(appliedAt).toISOString(), refused: refusedIds, unmatched: unmatchedIds, authorization: authorization as MeRoutineReport["authorization"], notices: notices as MeRoutineReport["notices"] };
 }

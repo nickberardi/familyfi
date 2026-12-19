@@ -9,6 +9,11 @@ describe("parseMeRoutineReport", () => {
     expect(parseMeRoutineReport({ ...full, refused: [], unmatched: [], authorization: "individual", notices: "notDetermined" })).not.toBeNull();
   });
 
+  it("stores appliedAt in ISO form, whatever date text it came as", () => {
+    expect(parseMeRoutineReport({ ...full, appliedAt: "Dec 19 2026 20:30:00 GMT" })?.appliedAt).toBe("2026-12-19T20:30:00.000Z");
+    expect(parseMeRoutineReport({ ...full, appliedAt: "2026-12-19T15:30:00-05:00" })?.appliedAt).toBe("2026-12-19T20:30:00.000Z");
+  });
+
   it("refuses a missing or wrong field", () => {
     for (const key of Object.keys(full)) {
       const rest: Record<string, unknown> = { ...full };

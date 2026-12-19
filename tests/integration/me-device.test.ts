@@ -270,6 +270,8 @@ describe("FamilyFi Me on a child's phone", () => {
       const both = await patchDevice(bearer(first.token), first.device.id, { protection: "on", routine: report });
       expect(both.status).toBe(200);
       expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: first.device.id } })).protection).toBe("on");
+      const both2 = (await (await pairedDevice(request(`/api/v1/paired/devices/${first.device.id}`, { auth: admin }), params(first.device.id))).json()) as { device: Record<string, unknown> };
+      expect(both2.device).toMatchObject({ protection: "on", routineReport: report });
     });
 
     it("another device cannot set it", async () => {

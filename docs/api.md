@@ -481,7 +481,7 @@ waits when the phone that made it is revoked, or its administrator is demoted or
 (`meDaySubject`, `tellDay`) turns that answer into the day FamilyFi Me shows. It renews like any
 paired device, and may revoke itself. On an iPhone or iPad it tells its Screen Time permission,
 which it needs to block apps, with `PATCH /paired/devices/{its id}` `{ "protection": "on" |
-"notAllowed" | "removed" }` and nothing else (403 `own_device_required` for an administrator, and
+"notAllowed" | "removed" }`, and what its routine applied (`routine`, below), and nothing else (403 `own_device_required` for an administrator, and
 any other device is refused by its scope or as no administrator); its record then shows `protection` and `protectionAt`, and Android's never
 does. It tells what its Screen Time routine applied the same way, with `{ "routine": { "appliedAt", "refused", "unmatched", "authorization", "notices" } }`,
 alone or with `protection`: `appliedAt` is the server time of the pattern it applied (a push's `at`, or the `Date` header of the read it was built from),
@@ -761,7 +761,7 @@ allowlist in [`src/server/device-scope.ts`](../src/server/device-scope.ts), not 
 | `agent:rulesOnly` | Household reads; the rule and group-rule verbs and a group's unblock; works through remote access |
 | `agent:readOnly` | Household reads; works through remote access |
 | `home-assistant:full` | What `agent:full` may do, and answering asks (by `askId`, and Not now) and installing an update; home network only |
-| `me:askOnly` | Its session, connection manifest, its own group and the shared Things and the rules that cover them (`GET /groups`, `GET /groups/{id}`, `GET /rules`); asking for more time on those (`POST /groups/{id}/asks`); revoking itself. FamilyFi Me on the phone (`me`) also reads its own group's Screen Time profiles (`GET /groups/{id}/screen-time`), tells its own Screen Time permission (`PATCH /paired/devices/{its id}`) and sets up its own Watch (`POST /paired/invites?claim=true` with `me-watch`); its Watch (`me-watch`) and a TV (`me-tv`) do neither (403 `me_scope` beyond that); a TV reads and asks for its own Things group alone |
+| `me:askOnly` | Its session, connection manifest, its own group and the shared Things and the rules that cover them (`GET /groups`, `GET /groups/{id}`, `GET /rules`); asking for more time on those (`POST /groups/{id}/asks`); revoking itself. FamilyFi Me on the phone (`me`) also reads its own group's Screen Time profiles (`GET /groups/{id}/screen-time`), tells its own Screen Time permission and routine report (`PATCH /paired/devices/{its id}`, `protection` and `routine`) and sets up its own Watch (`POST /paired/invites?claim=true` with `me-watch`); its Watch (`me-watch`) and a TV (`me-tv`) do neither (403 `me_scope` beyond that); a TV reads and asks for its own Things group alone |
 
 A client type holds only the scopes in its row, and a device holding any other allows nothing. A
 phone, tablet or Mac always pairs as `app`, and a Watch and an app's Siri and shortcuts enroll with
