@@ -209,6 +209,11 @@ describe("scheduleWakes", () => {
     expect(wakes).toEqual([{ name: "familyfi.once.20270109T1600Z", at: "2027-01-09T16:00:00.000Z" }]);
   });
 
+  it("rounds a wake up to the next whole minute, never down", () => {
+    const wakes = scheduleWakes(patternOf(empty, [{ kind: "pause", from: "2027-01-09T16:00:30.000Z", until: null }]), now);
+    expect(wakes).toEqual([{ name: "familyfi.once.20270109T1601Z", at: "2027-01-09T16:01:00.000Z" }]);
+  });
+
   it("a lift with until gives a wake", () => {
     const wakes = scheduleWakes(patternOf(empty, [{ kind: "lift", ruleId: "r", until: "2027-01-09T13:30:00.000Z" }]), now);
     expect(wakes).toEqual([{ name: "familyfi.once.20270109T1330Z", at: "2027-01-09T13:30:00.000Z" }]);

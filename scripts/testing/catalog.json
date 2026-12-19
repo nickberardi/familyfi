@@ -51,6 +51,12 @@
         "sessions"
       ]
     },
+    "tests/unit/me-routine-report.test.ts": {
+      "categories": [
+        "pairing",
+        "devices"
+      ]
+    },
     "tests/unit/device-scope.test.ts": {
       "categories": [
         "pairing",
@@ -529,6 +535,11 @@
       "categories": [
         "rules",
         "display"
+      ]
+    },
+    "tests/unit/routine-pattern.test.ts": {
+      "categories": [
+        "schedules"
       ]
     },
     "tests/unit/schedule.test.ts": {

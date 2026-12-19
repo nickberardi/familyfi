@@ -164,7 +164,8 @@ const MAX_WAKES = 8;
 /**
  * One-time wakes for the moments an override tightens things, which no daily slot covers: a pause on
  * a break coming back at its `from`, and a lift (extra time or an allowance) running out at its
- * `until`. Distinct instants strictly after `now`, soonest first, at most 8, named
+ * `until`. Each instant is rounded up to the next whole minute, never down, so a wake never fires before its
+ * `from` and leaves the phone looser. Distinct instants strictly after `now`, soonest first, at most 8, named
  * `familyfi.once.<YYYYMMDDTHHMMZ>`. A pause's `until` and past instants are not wakes: a pause
  * ending loosens, and a late wake is safe.
  */
@@ -174,7 +175,7 @@ export function scheduleWakes(pattern: RoutinePattern, now: number): ScheduleWak
     const at = override.kind === "pause" ? override.from : override.until;
     if (at === null) continue;
     const time = Date.parse(at);
-    if (Number.isFinite(time) && time > now) times.add(Math.floor(time / 60_000) * 60_000);
+    if (Number.isFinite(time) && time > now) times.add(Math.ceil(time / 60_000) * 60_000);
   }
   return [...times]
     .sort((a, b) => a - b)
