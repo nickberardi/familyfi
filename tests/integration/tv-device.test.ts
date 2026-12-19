@@ -45,12 +45,15 @@ function fakeMailbox() {
   const keys = new Map<string, string>();
   const boxes = new Map<string, string>();
   let down = false;
+  let cancels = true;
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     if (down) throw new TypeError("fetch failed");
     const code = new URL(String(input)).pathname.split("/").at(-1)!;
     const key = keys.get(code);
     if (!key) return new Response(null, { status: 404 });
     if (init?.method === "DELETE") {
+      // A lookup service from before cancelling answers DELETE with 405.
+      if (!cancels) return new Response(null, { status: 405 });
       if (boxes.has(code)) return new Response(null, { status: 409 });
       keys.delete(code);
       return new Response(null, { status: 204 });
@@ -80,6 +83,10 @@ function fakeMailbox() {
     },
     goDown() {
       down = true;
+    },
+    /** The lookup service as it was before it could cancel a code. */
+    cannotCancel() {
+      cancels = false;
     },
   };
 }
@@ -261,6 +268,11 @@ describe("FamilyFi Me on a TV", () => {
     const sent = mailbox.tv("R4T9WN");
     expect((await inviteTv(admin, { groupId: denTv.id, tvCode: sent.code })).status).toBe(201);
     expect(await errorCode(await sayNo(admin, sent.code))).toBe("tv_code_used");
+    // Before the lookup service could cancel, a No still answers: the code runs out on its own.
+    mailbox.cannotCancel();
+    const older = mailbox.tv("H3N8QE");
+    expect((await sayNo(admin, older.code)).status).toBe(204);
+    expect(mailbox.keys.has(older.code)).toBe(true);
     mailbox.goDown();
     expect(await errorCode(await sayNo(admin, "K7M2XP"))).toBe("tv_unreachable");
     expect(await errorCode(await readCheck(admin, "K7M2XP"))).toBe("tv_unreachable");

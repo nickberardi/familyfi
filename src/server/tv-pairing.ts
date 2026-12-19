@@ -54,8 +54,8 @@ export async function leaveForTv(code: string, sealed: string): Promise<void> {
  */
 export async function cancelTvCode(code: string): Promise<void> {
   const response = await call(`/v1/tv/${code}`, { method: "DELETE" });
-  if (response.status === 404 || response.ok) return;
+  // 405: a lookup service from before cancelling; the code then runs out on its own.
+  if (response.status === 404 || response.status === 405 || response.ok) return;
   if (response.status === 409) throw new ApiError(409, "tv_code_used", USED);
   throw new ApiError(502, "tv_unreachable", UNREACHABLE);
 }
-

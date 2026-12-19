@@ -642,8 +642,8 @@ export const TV_PAIR_COPY = {
   checkSub: "Look for this number beside the code on the TV.",
   checkNumber: "Check number",
   checkCode: "Code",
-  checkNote: "If they match, FamilyFi sets up the TV. If they don't, choose No and nothing is sent.",
-  no: "No, it's different",
+  checkNote: "If they match, FamilyFi sets up the TV. If they don’t, choose No and nothing is sent.",
+  no: "No, it’s different",
   yes: (name: string) => `Yes, pair ${name}`,
   /** After a parent's No: the TV already shows a new code. */
   afterNo: "Nothing was sent to the TV. It shows a new code now. Enter it to try again.",

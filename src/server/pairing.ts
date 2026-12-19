@@ -414,13 +414,6 @@ export async function inviteDevice(session: SignedInSession, input: InviteInput,
   return inviteBody(invite, code);
 }
 
-/**
- * FamilyFi Me on a TV, for a Things group: the code the TV shows finds its key at the lookup service,
- * and the TV's pairing code goes there sealed to it. The answer's `code` is the TV's own short code,
- * never the pairing code, which only the TV can open. The screen that made the invite reads its
- * status (`GET /paired/invites/{id}`) to see the TV join. It pairs over the route it names, as a phone
- * does; one that names none pairs over In-home access, as every TV did before 2.3.7.
- */
 /** The code a TV shows, as typed or scanned, or a 400 `invalid_tv_code`. */
 function tvCodeOf(text: string): string {
   try {
@@ -450,6 +443,13 @@ function checkOf(publicKey: string): string {
   }
 }
 
+/**
+ * FamilyFi Me on a TV, for a Things group: the code the TV shows finds its key at the lookup service,
+ * and the TV's pairing code goes there sealed to it. The answer's `code` is the TV's own short code,
+ * never the pairing code, which only the TV can open. The screen that made the invite reads its
+ * status (`GET /paired/invites/{id}`) to see the TV join. It pairs over the route it names, as a phone
+ * does; one that names none pairs over In-home access, as every TV did before 2.3.7.
+ */
 async function inviteTv(createdByAccountId: string, input: { displayName: string; groupId: string; tvCode: string; check: string; endpointId?: string }, madeByDeviceId: string | null) {
   const tvCode = tvCodeOf(input.tvCode);
   const group = await prisma().group.findUnique({ where: { id: input.groupId }, select: { id: true, kind: true } });

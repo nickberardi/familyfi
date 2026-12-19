@@ -415,7 +415,7 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
   await shot(page, "pair-tv-check");
 
   // No sends nothing to the TV and cancels its code; the TV shows a new one.
-  await check.getByRole("button", { name: "No, it's different" }).click();
+  await check.getByRole("button", { name: "No, it’s different" }).click();
   await expect(sheet.getByTestId("pair-tv-status")).toHaveText("Nothing was sent to the TV. It shows a new code now. Enter it to try again.");
   expect(cancelled).toEqual(["K7M2XP"]);
   expect(sent).toEqual([]);

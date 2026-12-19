@@ -5,6 +5,7 @@ import { Image, type ImageSourcePropType, Platform, StyleSheet, Text, View } fro
 import { TV_PAIR_COPY as COPY } from "@/lib/pair-device";
 import { formatTvCode } from "@/lib/tv-code";
 import { paletteColor } from "./palette";
+import { useLargeText } from "./use-large-text";
 import { useUI } from "./UIContext";
 
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
@@ -21,10 +22,13 @@ const CARD = {
 /**
  * Pair a TV's check step (2026-12-19, Nick): the check number in four tiles on the brand navy, as the
  * TV shows it beside its code, with FamilyFi Me's child at the right and "Code K7M-2XP · Den TV" under
- * the tiles. Each app passes the child (`brand/kid-phone.svg` rendered in its own assets).
+ * the tiles. Each app passes the child (`brand/kid-phone.svg` rendered in its own assets). The tiles
+ * share the card's width up to 46 wide, so a narrow phone keeps them clear of the child; the digits
+ * grow with the text size only to 1.2, so they never clip; at large text the child steps aside.
  */
 export function TvCheckCard({ check, code, name, art }: { check: string; code: string; name: string; art: ImageSourcePropType }) {
   const ui = useUI();
+  const large = useLargeText();
   return (
     <View style={styles.card} testID="pair-tv-check-card">
       <View style={styles.text}>
@@ -32,7 +36,9 @@ export function TvCheckCard({ check, code, name, art }: { check: string; code: s
         <View style={styles.tiles} accessible accessibilityLabel={`${COPY.checkNumber} ${check.split("").join(" ")}`}>
           {check.split("").map((digit, index) => (
             <View key={index} style={styles.tile}>
-              <Text style={[styles.digit, { fontFamily: ui.font }]}>{digit}</Text>
+              <Text maxFontSizeMultiplier={DIGIT_GROWTH} style={[styles.digit, { fontFamily: ui.font }]}>
+                {digit}
+              </Text>
             </View>
           ))}
         </View>
@@ -40,10 +46,13 @@ export function TvCheckCard({ check, code, name, art }: { check: string; code: s
           {COPY.checkCode} <Text style={styles.code}>{formatTvCode(code)}</Text> · {name}
         </Text>
       </View>
-      <Image source={art} style={styles.art} resizeMode="contain" accessibilityIgnoresInvertColors />
+      {large ? null : <Image source={art} style={styles.art} resizeMode="contain" accessibilityIgnoresInvertColors />}
     </View>
   );
 }
+
+/** How far the digits follow the person's text size: 32 grows to 38, which a 46 × 56 tile still holds. */
+const DIGIT_GROWTH = 1.2;
 
 const styles = StyleSheet.create({
   card: {
@@ -56,12 +65,14 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     minHeight: 154,
   },
-  text: { flex: 1, gap: 12, paddingBottom: 20 },
+  text: { flex: 1, minWidth: 0, gap: 12, paddingBottom: 20, paddingRight: 20 },
   label: { color: CARD.ink, opacity: 0.85, fontSize: 14, lineHeight: 20, fontWeight: "600" },
   tiles: { flexDirection: "row", gap: 7 },
   tile: {
-    width: 46,
-    height: 56,
+    flexGrow: 1,
+    flexBasis: 0,
+    maxWidth: 46,
+    aspectRatio: 46 / 56,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: CARD.tileLine,
@@ -73,5 +84,5 @@ const styles = StyleSheet.create({
   line: { color: CARD.ink2, fontSize: 14, lineHeight: 20 },
   code: { color: CARD.ink, fontFamily: MONO },
   // The child stands on the card's foot and runs off it, as on the TV.
-  art: { width: 94, height: 150, marginRight: 28, marginTop: 12 },
+  art: { width: 94, height: 150, marginRight: 8, marginTop: 12 },
 });
