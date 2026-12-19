@@ -366,6 +366,9 @@ export type GroupDay = {
   askAheadMinutes?: number;
 };
 
+/** The group `groupDayOf` reads: what `GET /groups/{id}` answers a child's phone. */
+export type GroupDayInput = Pick<Group, "id" | "name" | "suspension" | "allowance" | "ask"> & Partial<Pick<Group, "kind" | "blockButtonRuleId">>;
+
 /**
  * A child's own day from what FamilyFi Me reads: its group (`GET /groups/{id}`), the rules that cover
  * it (`GET /rules`, which a child's phone gets for its own group alone) and the household's time zone
@@ -378,7 +381,7 @@ export type GroupDay = {
  * stays unnamed.
  */
 export function groupDayOf(
-  group: Pick<Group, "id" | "name" | "suspension" | "allowance" | "ask"> & Partial<Pick<Group, "kind" | "blockButtonRuleId">>,
+  group: GroupDayInput,
   rules: Rule[],
   timezone: string,
   now: Date,
