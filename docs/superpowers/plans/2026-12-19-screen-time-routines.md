@@ -256,7 +256,8 @@ A server time on `GET /groups/{id}/screen-time` would change the body on every r
 ### Task 7: Push a changed routine to the child's phones (F) — **Here, CI** — *after T3, T5*
 
 **Files:**
-- Modify: `F/src/lib/alert-kinds.ts` (`ME_ALERT_KINDS` gains `"routine.changed"`), `F/src/lib/alert-copy.ts` (its words), `F/src/server/alerts/producers.ts`, `F/src/server/reconciliation.ts`, `F/openapi/familyfi.v1.yaml` (the alert kind enum, and the text saying FamilyFi Me keeps only `ask.answered`), `F/docs/api.md` (the same)
+- Modify: `F/src/lib/alert-kinds.ts` (`ME_ALERT_KINDS` gains `"routine.changed"`), `F/src/lib/alert-copy.ts` (its words), `F/src/server/alerts/producers.ts`, `F/src/server/alerts/sender.ts` (for `routine.changed` only: cleartext `passive: true` and `collapse: "routine"` to the relay; the event keeps its own fresh `dedupeKey`, which stays the envelope's `i`; the kind stays sealed), `F/src/server/reconciliation.ts`, `F/openapi/familyfi.v1.yaml` (the alert kind enum, and the `registerPush` text saying FamilyFi Me keeps only `ask.answered`: it now keeps `ask.answered` and `routine.changed`, and lists `routine.changed` only when registering with its main house), `F/docs/api.md` (the same)
+- Main house only: registration is the one gate. FamilyFi Me lists `routine.changed` only in its registration with its main house, and registers again when the main house changes; it sends `routine` reports to its main house only (Task 14). The server needs no house field.
 - Why a new kind: `ask.answered` answers one ask; a changed routine is a different event the child never asked for, and the phone must store it with no visible prompt to act on. `PUT /paired/devices/{id}/push` already validates `supportedKinds` against `ME_ALERT_KINDS`, so FamilyFi Me opts in by listing it; older apps never get it. The api-reviewer reviews this task's diff. Re-pin PRs: `Me` (Task 15 consumes it), `M`.
 - Create: `F/src/lib/routine-push.ts`
 - Test: `F/tests/unit/routine-push.test.ts`, `F/tests/integration/routine-push.test.ts`
@@ -267,9 +268,9 @@ A server time on `GET /groups/{id}/screen-time` would change the body on every r
 
 ```ts
 // src/lib/routine-push.ts
-export type RoutinePush = { at: string; v: string; overrides: RoutineOverride[]; routines?: Routine[] }; // routines omitted when the sealed push would exceed ALERT_CIPHERTEXT_MAX_CHARS
+export type RoutinePush = { overrides: RoutineOverride[]; routines?: Routine[] }; // routines omitted when the sealed push would exceed ALERT_CIPHERTEXT_MAX_CHARS; the send time is the envelope's `t` (whole seconds), and routineSentAt is the event's createdAt
 export function needsPush(sent: RoutinePattern | null, current: RoutinePattern, now: Date): boolean; // false when current equals withoutExpired(sent, now)
-export function routinePushOf(pattern: RoutinePattern, at: Date, fits: (push: RoutinePush) => boolean): RoutinePush;
+export function routinePushOf(pattern: RoutinePattern, fits: (push: RoutinePush) => boolean): RoutinePush;
 // server
 export async function recordRoutineChanges(now?: Date): Promise<void>; // each `me` phone that registered for routine.changed: compute, compare, write one event, set routineSent/routineSentAt
 ```
@@ -284,7 +285,9 @@ export async function recordRoutineChanges(now?: Date): Promise<void>; // each `
   - a rule window edit, a group pause, an answered ask and a profile pick change each produce exactly one `routine.changed` event for the child's `me` phone;
   - no event goes to a sibling's phone;
   - no event goes to a phone registered without the kind;
-  - a second sweep with no change writes nothing.
+  - a second sweep with no change writes nothing;
+  - two changes in a row produce two events with different `i` (dedupeKey) and, at the relay, the same `collapse: "routine"` and `passive: true` (sender unit test with the relay call captured);
+  - an `ask.answered` send carries neither `passive` nor `collapse: "routine"`.
 - [ ] **Step 4:** Implement it. `recordRoutineChanges` runs beside `recordQuietMePhones` in `reconciliation.ts`, and the envelope is sealed as `ask.answered`'s is.
 - [ ] **Step 5:** Run unit tests here (PASS) and integration in CI (PASS).
 - [ ] **Step 6:** Update `docs/invariants.md`: FamilyFi Me registers for `ask.answered` and `routine.changed`. Then run `tests/unit/invariants.test.ts` (PASS).
@@ -295,7 +298,7 @@ export async function recordRoutineChanges(now?: Date): Promise<void>; // each `
 **Files:**
 - Create: `F/src/lib/routine-status.ts`
 - Modify: `F/src/ui/ScreenTimeCard.tsx`, the group card's status line (`src/lib/display.ts` per `docs/group-states.md`), `F/src/server/alerts/producers.ts`, `F/src/lib/alert-kinds.ts`, `F/src/lib/alert-copy.ts`, `F/openapi/familyfi.v1.yaml` (the kind enum), `F/docs/api.md`
-- One new parent alert kind, `me.routine`, after `me.protection` and `me.quiet`. It tells a parent either that a change hasn't reached a child's phone within `ROUTINE_UNDELIVERED_AFTER_MS`, or that the phone reported a rule Screen Time refused. One kind, not two: both open the same family member and share the Alerts row "FamilyFi Me phone didn't apply a change". Why existing kinds can't serve: `me.protection` means Screen Time is off and `me.quiet` means the phone isn't checking in, both different facts. The api-reviewer reviews it. Re-pin `M`.
+- One new parent alert kind, `me.routine`, after `me.protection` and `me.quiet`. Its data is `MePhoneData` (`p`, `g`, `n`) unchanged, with one line of copy covering both facts ("A change hasn't reached {n}'s phone yet" family; Task 2 fixes the words); the `AlertKind` description lists it with those keys. The card, not the alert, says which fact. It tells a parent either that a change hasn't reached a child's phone within `ROUTINE_UNDELIVERED_AFTER_MS`, or that the phone reported a rule Screen Time refused. One kind, not two: both open the same family member and share the Alerts row "FamilyFi Me phone didn't apply a change". Why existing kinds can't serve: `me.protection` means Screen Time is off and `me.quiet` means the phone isn't checking in, both different facts. The api-reviewer reviews it. Re-pin `M`.
 - Test: `F/tests/unit/routine-status.test.ts`, `F/tests/browser/screen-time.spec.ts`
 
 **Interfaces:**
@@ -313,7 +316,7 @@ export function routinePhoneStatus(device: { routineSentAt: string | null; routi
 export const ROUTINE_UNDELIVERED_AFTER_MS: number; // Task 2 decides the value with Nick; until then 30 * 60_000
 ```
 
-  `pending` holds while `routineSentAt > report.appliedAt`.
+  `pending` holds while the report is older than the send, by Task 5's whole-second rule: applied when `appliedAt >= floor(routineSentAt to the second)`, otherwise pending. A device whose `routineReport` is null (never reported, or a house that isn't the phone's main house) shows nothing.
 
 - [ ] **Step 1: Write the failing tests.** One for each status, then:
   - `applied is quiet`: only the muted line, no alert;
@@ -445,7 +448,9 @@ appliedAt(): string | null;
 - [ ] **Step 1: Write the failing tests.**
   - `reports appliedAt, refused, authorization and notices once`;
   - `does not resend an unchanged report`;
-  - `reports unmatched picks`.
+  - `reports unmatched picks`;
+  - `reports to the main house only` (another house never gets a `routine` report);
+  - `lists routine.changed only when registering with the main house, and re-registers when the main house changes` (in `Me/src/child/push.ts` or wherever the registration lives).
 - [ ] **Step 2:** Run them; expected FAIL.
 - [ ] **Step 3:** Implement it. `request()` records `"child"` or `"individual"` in the App Group when it is granted.
 - [ ] **Step 4:** Run them; expected PASS.
@@ -459,7 +464,7 @@ appliedAt(): string | null;
 
 **Interfaces:**
 - Consumes: `RoutinePush` (Task 7).
-- Produces: `RoutineMerge.merge(stored: Pattern, push: RoutinePush) -> Pattern`. It replaces `overrides`, replaces `routines` when present, and keeps `profiles`. It writes `routinePending = push.at` when `routines` were omitted, so the app re-reads at next open. With Family Controls on the extension, it also applies now; otherwise the next wake, app open or shield applies it.
+- Produces: `RoutineMerge.merge(stored: Pattern, push: RoutinePush) -> Pattern`. It replaces `overrides`, replaces `routines` when present, and keeps `profiles`. It writes `routinePending = envelope t` when `routines` were omitted, so the app re-reads at next open. With Family Controls on the extension, it also applies now; otherwise the next wake, app open or shield applies it.
 
 - [ ] **Step 1: Write the failing tests.**
   - `merge keeps profiles and replaces overrides`;
@@ -523,20 +528,18 @@ appliedAt(): string | null;
 - [ ] **Step 4:** Run it (PASS). On a phone during School: App Store installs are off and Safari opens only the typed websites.
 - [ ] **Step 5:** Commit.
 
-### Task 19: The relay sends passive routine pushes (G) — **Nick merges** — *after T7*
+### Task 19: The relay sends passive pushes (G) — **Nick merges** — *built ahead of T7*
 
-**Files:**
-- Modify: `G/push/src/send.js`
-- Test: `G/push/test/send.test.js`
+Built as commit `9c2d812` on G's session branch. The relay never sees a kind (it is sealed), so the server says what it wants in cleartext:
+
+**Files:** `G/push/src/send.js`, `G/push/test/relay.test.js`, `G/push/README.md`
 
 **Interfaces:**
-- Produces: for kind `routine.changed`, APNs `apns-push-type: alert`, `mutable-content: 1`, `interruption-level: passive` and `apns-collapse-id: routine`.
+- Produces: `POST /v1/send` takes an optional `passive`, which must be `true` when present (anything else is a 400). With it, the APNs body carries `aps["interruption-level"] = "passive"`; push type `alert`, `mutable-content: 1` and the `collapse` passthrough to `apns-collapse-id` are unchanged. Android ignores it.
+- Consumed by Task 7's sender: `passive: true`, `collapse: "routine"` for `routine.changed`.
 
-- [ ] **Step 1: Write the failing test.** `routine.changed is passive and collapsed`.
-- [ ] **Step 2:** Run `npm test` in `push/`; expected FAIL.
-- [ ] **Step 3:** Implement it.
-- [ ] **Step 4:** Run it; expected PASS.
-- [ ] **Step 5:** Commit and open a PR without auto-merge. Tell Nick: it deploys on merge.
+- [x] Tests: passive gives the interruption level; none without it; non-true values refused; `collapse: "routine"` becomes `apns-collapse-id: routine`.
+- [ ] Open a PR without auto-merge when Nick asks; it deploys on merge.
 
 ### Task 20: Retire the one-shot plan and finish (Me, F) — *last*
 
