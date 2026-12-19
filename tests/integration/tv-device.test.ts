@@ -19,9 +19,10 @@ import { POST as pauseGroup } from "@/app/api/v1/groups/[id]/rules/[ruleId]/paus
 import { POST as refresh } from "@/app/api/v1/auth/refresh/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
 import { GET as inviteStatus } from "@/app/api/v1/paired/invites/[id]/route";
+import { DELETE as cancelTvCode, GET as tvCodeCheck } from "@/app/api/v1/paired/tv-codes/[code]/route";
 import { GET as listRules } from "@/app/api/v1/rules/route";
 import { verifyManifest } from "@/lib/companion-trust";
-import { openOnTv, tvKeyPair } from "@/lib/tv-pairing";
+import { openOnTv, tvCheckNumber, tvKeyPair } from "@/lib/tv-pairing";
 import type { Device, Group } from "@/lib/types";
 import { registerPush } from "@/server/alerts/registrations";
 import { ensureConnectionIdentity } from "@/server/connection";
@@ -49,6 +50,11 @@ function fakeMailbox() {
     const code = new URL(String(input)).pathname.split("/").at(-1)!;
     const key = keys.get(code);
     if (!key) return new Response(null, { status: 404 });
+    if (init?.method === "DELETE") {
+      if (boxes.has(code)) return new Response(null, { status: 409 });
+      keys.delete(code);
+      return new Response(null, { status: 204 });
+    }
     if ((init?.method ?? "GET") === "GET") return Response.json({ publicKey: key, expiresAt: new Date(Date.now() + 10 * MINUTE).toISOString() });
     if (boxes.has(code)) return new Response(null, { status: 409 });
     const { sealed } = JSON.parse(String(init!.body)) as { sealed: string };
@@ -60,6 +66,12 @@ function fakeMailbox() {
   return {
     fetchImpl,
     boxes,
+    keys,
+    /** The check number the TV showing `code` shows, or a wrong one for a code no TV shows. */
+    check(code: string) {
+      const key = keys.get(code.toUpperCase().replace(/[^0-9A-Z]/g, ""));
+      return key ? tvCheckNumber(key) : "0000";
+    },
     /** A TV showing a code: its key pair is its own. */
     tv(code = "K7M2XP") {
       const pair = tvKeyPair();
@@ -81,9 +93,17 @@ async function inHomeAccess() {
   return route;
 }
 
+/** The mailbox of the test running, so an invite says Yes to the number its TV shows unless it names one. */
+let mailboxNow: ReturnType<typeof fakeMailbox> | null = null;
+
 function inviteTv(auth: SessionAuth, body: Record<string, unknown>) {
-  return invite(request("/api/v1/paired/invites", { method: "POST", auth, headers: json, body: JSON.stringify({ clientType: "me-tv", displayName: "Living room TV", ...body }) }));
+  const check = mailboxNow && typeof body.tvCode === "string" ? mailboxNow.check(body.tvCode) : "0000";
+  return invite(request("/api/v1/paired/invites", { method: "POST", auth, headers: json, body: JSON.stringify({ clientType: "me-tv", displayName: "Living room TV", check, ...body }) }));
 }
+
+const tvCodeParams = (code: string) => ({ params: Promise.resolve({ code }) });
+const readCheck = (auth: SessionAuth, code: string) => tvCodeCheck(request(`/api/v1/paired/tv-codes/${code}`, { auth }), tvCodeParams(code));
+const sayNo = (auth: SessionAuth, code: string) => cancelTvCode(request(`/api/v1/paired/tv-codes/${code}`, { method: "DELETE", auth }), tvCodeParams(code));
 
 async function errorCode(response: Response) {
   return ((await response.json()) as { error: { code: string } }).error.code;
@@ -98,11 +118,15 @@ describe("FamilyFi Me on a TV", () => {
     await resetDatabase();
     admin = await pairingAdminAuth();
     mailbox = fakeMailbox();
+    mailboxNow = mailbox;
     setTvMailboxFetchForTests(mailbox.fetchImpl);
     denTv = await prisma().group.create({ data: { kind: GroupKind.things, name: "Den TV" } });
   });
 
-  afterEach(() => setTvMailboxFetchForTests(null));
+  afterEach(() => {
+    setTvMailboxFetchForTests(null);
+    mailboxNow = null;
+  });
 
   /** Pairs a TV the way it happens: the parent enters the TV's code, and the TV opens its box and claims it. */
   async function pairTv(groupId = denTv.id, headers: Record<string, string> = {}): Promise<Claim> {
@@ -127,7 +151,8 @@ describe("FamilyFi Me on a TV", () => {
     const created = await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code });
     const { invite: made } = (await created.json()) as { invite: { id: string } };
     const payload = decodePairingCode(openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!)).payload;
-    expect(payload).toMatchObject({ clientType: "me-tv", url: home.url, pin: "a".repeat(43) });
+    // It names the TV as the parent did, for the TV's "Join this home?".
+    expect(payload).toMatchObject({ clientType: "me-tv", url: home.url, pin: "a".repeat(43), name: "Living room TV" });
     expect(payload.access).toBeUndefined();
 
     const claimed = (await (await claimInvite(decodePairingCode(openOnTv(tv.secretKey, mailbox.boxes.get(tv.code)!)), "Apple TV")).json()) as Claim & { session: { displayName: string } };
@@ -197,6 +222,48 @@ describe("FamilyFi Me on a TV", () => {
     expect(await errorCode(unreachable)).toBe("tv_unreachable");
     // Nothing anyone could claim was left behind.
     expect(await prisma().pairing.count({ where: { clientType: "me-tv", expiresAt: { gt: new Date() } } })).toBe(0);
+  });
+
+  it("shows the parent the TV's check number first, and seals nothing until Yes names the same number", async () => {
+    await inHomeAccess();
+    const tv = mailbox.tv();
+    const read = await readCheck(admin, "k7m-2xp");
+    expect(read.status).toBe(200);
+    expect(read.headers.get("cache-control")).toBe("no-store");
+    const { check } = (await read.json()) as { check: string };
+    expect(check).toBe(tvCheckNumber(tv.publicKey));
+    expect(mailbox.boxes.size).toBe(0);
+
+    // An invite with no number, or another TV's, is refused, and nothing is left for the TV.
+    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code, check: undefined }))).toBe("invalid_request");
+    const other = String((Number(check) + 1) % 10_000).padStart(4, "0");
+    const changed = await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code, check: other });
+    expect(changed.status).toBe(409);
+    expect(await errorCode(changed)).toBe("tv_check_changed");
+    expect(mailbox.boxes.size).toBe(0);
+    expect(await prisma().pairing.count({ where: { clientType: "me-tv" } })).toBe(0);
+
+    expect((await inviteTv(admin, { groupId: denTv.id, tvCode: tv.code, check })).status).toBe(201);
+    expect(mailbox.boxes.has(tv.code)).toBe(true);
+  });
+
+  it("cancels the code after a parent's No, so the TV shows a new one, and never once Yes sent it", async () => {
+    await inHomeAccess();
+    const tv = mailbox.tv();
+    const no = await sayNo(admin, tv.code);
+    expect(no.status).toBe(204);
+    expect(mailbox.keys.has(tv.code)).toBe(false);
+    expect(await errorCode(await readCheck(admin, tv.code))).toBe("tv_code_not_found");
+    // A code already gone is cancelled too.
+    expect((await sayNo(admin, tv.code)).status).toBe(204);
+    expect(await errorCode(await sayNo(admin, "K0M2XP"))).toBe("invalid_tv_code");
+
+    const sent = mailbox.tv("R4T9WN");
+    expect((await inviteTv(admin, { groupId: denTv.id, tvCode: sent.code })).status).toBe(201);
+    expect(await errorCode(await sayNo(admin, sent.code))).toBe("tv_code_used");
+    mailbox.goDown();
+    expect(await errorCode(await sayNo(admin, "K7M2XP"))).toBe("tv_unreachable");
+    expect(await errorCode(await readCheck(admin, "K7M2XP"))).toBe("tv_unreachable");
   });
 
   it("refuses a second parent pairing the same TV code, and cancels the second invite", async () => {

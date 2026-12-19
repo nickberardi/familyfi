@@ -11,9 +11,9 @@ import { ApiError } from "./http";
 import { encodePairingCode, PAIRING_CODE_VERSION } from "./pairing-code";
 import { currentHouseholdId } from "./household-context";
 import { homeRoute } from "./tunnel/home-route";
-import { leaveForTv, tvPublicKey } from "./tv-pairing";
+import { cancelTvCode, leaveForTv, tvPublicKey } from "./tv-pairing";
 import { normalizeTvCode, TvCodeError } from "@/lib/tv-code";
-import { sealForTv } from "@/lib/tv-pairing";
+import { sealForTv, tvCheckNumber } from "@/lib/tv-pairing";
 
 /**
  * How every paired device joins: an invite, then a claim that signs the device in. Pairing is the
@@ -89,6 +89,8 @@ async function invitePhone(input: { endpointId: string; displayName: string; cre
     url: endpoint.url,
     code: `${invite.id}.${token}`,
     fingerprint: instanceFingerprint(household.instancePublicKey!),
+    // A TV asks "Join this home?" before it trusts the household, and names itself as the parent named it.
+    ...(clientType === "me-tv" ? { name: input.displayName } : {}),
     ...(endpoint.trustMode === ConnectionTrustMode.pinned && endpoint.spkiSha256 ? { pin: endpoint.spkiSha256 } : {}),
     ...(edgeToken ? { access: edgeToken } : {}),
   });
@@ -352,7 +354,7 @@ function inviteBody(invite: { id: string; expiresAt: Date }, code: string) {
 type InviteInput =
   | { clientType: "app"; displayName: string; endpointId: string; accountId?: string; replacesDeviceId?: string }
   | { clientType: "me"; displayName: string; endpointId: string; personId: string }
-  | { clientType: "me-tv"; displayName: string; groupId: string; tvCode: string; endpointId?: string }
+  | { clientType: "me-tv"; displayName: string; groupId: string; tvCode: string; check: string; endpointId?: string }
   | { clientType: "agent"; displayName: string; scope: ClientScope }
   | { clientType: "home-assistant"; displayName?: string };
 
@@ -419,14 +421,37 @@ export async function inviteDevice(session: SignedInSession, input: InviteInput,
  * status (`GET /paired/invites/{id}`) to see the TV join. It pairs over the route it names, as a phone
  * does; one that names none pairs over In-home access, as every TV did before 2.3.7.
  */
-async function inviteTv(createdByAccountId: string, input: { displayName: string; groupId: string; tvCode: string; endpointId?: string }, madeByDeviceId: string | null) {
-  let tvCode: string;
+/** The code a TV shows, as typed or scanned, or a 400 `invalid_tv_code`. */
+function tvCodeOf(text: string): string {
   try {
-    tvCode = normalizeTvCode(input.tvCode);
+    return normalizeTvCode(text);
   } catch (caught) {
     if (caught instanceof TvCodeError) throw new ApiError(400, "invalid_tv_code", caught.message);
     throw caught;
   }
+}
+
+/** The check number of the TV showing `text`, for the parent to compare with the TV's before Yes. */
+export async function tvCodeCheck(text: string): Promise<{ check: string }> {
+  return { check: checkOf(await tvPublicKey(tvCodeOf(text))) };
+}
+
+/** A parent's No: the lookup service forgets the code, and the TV shows a new one. Nothing was sealed. */
+export async function cancelTvCodeAfterNo(text: string): Promise<void> {
+  await cancelTvCode(tvCodeOf(text));
+}
+
+/** The key's check number, or a 502 when the lookup service handed over something that isn't a TV's key. */
+function checkOf(publicKey: string): string {
+  try {
+    return tvCheckNumber(publicKey);
+  } catch {
+    throw new ApiError(502, "tv_unreachable", "That code didn't come from FamilyFi Me on a TV. Check the code on the TV and try again.");
+  }
+}
+
+async function inviteTv(createdByAccountId: string, input: { displayName: string; groupId: string; tvCode: string; check: string; endpointId?: string }, madeByDeviceId: string | null) {
+  const tvCode = tvCodeOf(input.tvCode);
   const group = await prisma().group.findUnique({ where: { id: input.groupId }, select: { id: true, kind: true } });
   if (!group) throw new ApiError(404, "not_found", "Group not found.");
   if (group.kind !== GroupKind.things) throw new ApiError(400, "things_group_required", "A TV asks for a group of things, such as the TV's own group, not a person.");
@@ -441,6 +466,8 @@ async function inviteTv(createdByAccountId: string, input: { displayName: string
     endpointId = home.id;
   }
   const publicKey = await tvPublicKey(tvCode);
+  // The parent said Yes to this number: a TV whose key works out to another is not the one they checked.
+  if (checkOf(publicKey) !== input.check) throw new ApiError(409, "tv_check_changed", "The TV's check number changed. Enter the code the TV shows now.");
   const { invite, code } = await invitePhone({ clientType: "me-tv", endpointId, displayName: input.displayName, groupId: group.id, createdByAccountId, madeByDeviceId });
   try {
     await leaveForTv(tvCode, sealForTv(publicKey, code));

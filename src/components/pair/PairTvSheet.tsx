@@ -6,26 +6,36 @@ import {
   CANCEL_BUTTON,
   FIELD,
   PRIMARY_BUTTON,
+  SECONDARY_BUTTON,
   SheetFrame,
 } from "@/components/pair/SheetFrame";
 import { api, ApiError, request } from "@/lib/api";
 import {
+  cancelTvCode,
   inviteTv,
   NO_ROUTE_COPY,
   pairingTvGroups,
   TV_PAIR_COPY as COPY,
+  tvCodeCheck,
 } from "@/lib/pair-device";
 import { normalizeTvCode, TV_CODE_INVALID, TvCodeError } from "@/lib/tv-code";
 import { transportLabel } from "@/lib/connection-routes";
 import type { ConnectionRoute, Group, PairingState } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
+import { TvCheckCard } from "@/ui/TvCheckCard";
+
+/** FamilyFi Me's child on the check step's card, rendered from `brand/kid-phone.svg` (`brand/assets.json`). */
+const KID_PHONE = { uri: "/brand/kid-phone-card.png" };
 
 type Issued = { id: string; expiresAt: string };
+/** The check step: the code entered and the check number of the TV showing it. */
+type Checking = { tvCode: string; check: string };
 
 /**
  * Pair FamilyFi Me › Pair a TV: the code the TV shows, the Things group it asks for and its name.
- * FamilyFi hands the TV its pairing code through the lookup service (`src/lib/tv-pairing.ts`); the
- * sheet waits until the TV claims it.
+ * Then the check step: "Does the TV show 4821?". Only Yes makes the invite, and FamilyFi hands the TV
+ * its pairing code through the lookup service (`src/lib/tv-pairing.ts`); the sheet waits until the TV
+ * claims it. No, or closing the step, sends nothing and cancels the code, and the TV shows a new one.
  */
 export function PairTvSheet({
   groups,
@@ -54,6 +64,8 @@ export function PairTvSheet({
   const name = typedName ?? chosen?.name ?? COPY.defaultName;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState<Checking | null>(null);
+  const [saidNo, setSaidNo] = useState(false);
   const [issued, setIssued] = useState<Issued | null>(null);
   const [state, setState] = useState<PairingState | null>(null);
 
@@ -89,12 +101,31 @@ export function PairTvSheet({
     if (!route) return;
     setBusy(true);
     try {
+      setChecking({ tvCode, check: await tvCodeCheck(request, tvCode) });
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : String(caught),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function yes(chosen: Checking) {
+    if (!route) return;
+    setError("");
+    setBusy(true);
+    try {
       const { invite } = await inviteTv<{ invite: Issued }>(request, {
         groupId,
         displayName: name.trim(),
-        tvCode,
+        tvCode: chosen.tvCode,
+        check: chosen.check,
         endpointId: route.id,
       });
+      setChecking(null);
       setIssued(invite);
     } catch (caught) {
       setError(
@@ -105,6 +136,21 @@ export function PairTvSheet({
     } finally {
       setBusy(false);
     }
+  }
+
+  /** No, or closing the check step: nothing was sealed, and the lookup service forgets the code. */
+  function no(chosen: Checking) {
+    void cancelTvCode(request, chosen.tvCode).catch(() => undefined);
+    setChecking(null);
+    setError("");
+    setSaidNo(true);
+  }
+
+  function enterNewCode() {
+    setIssued(null);
+    setState(null);
+    setSaidNo(false);
+    setCode("");
   }
 
   const cancel = (
@@ -135,11 +181,7 @@ export function PairTvSheet({
         <button
           type="button"
           className={PRIMARY_BUTTON}
-          onClick={() => {
-            setIssued(null);
-            setState(null);
-            setCode("");
-          }}
+          onClick={enterNewCode}
           data-testid="pair-tv-new-code"
         >
           {COPY.enterNewCode}
@@ -166,6 +208,87 @@ export function PairTvSheet({
             : expired
               ? COPY.expired
               : COPY.waiting}
+        </p>
+      </SheetFrame>
+    );
+  }
+
+  if (checking) {
+    return (
+      <SheetFrame
+        title={COPY.checkTitle(checking.check)}
+        sub={COPY.checkSub}
+        size="form"
+        onClose={busy ? () => {} : () => no(checking)}
+        testID="pair-tv-check"
+        footer={
+          <>
+            <button
+              type="button"
+              className={SECONDARY_BUTTON}
+              onClick={() => no(checking)}
+              disabled={busy}
+              data-testid="pair-tv-no"
+            >
+              {COPY.no}
+            </button>
+            <button
+              type="button"
+              className={PRIMARY_BUTTON}
+              onClick={() => void yes(checking)}
+              disabled={busy}
+              data-testid="pair-tv-yes"
+            >
+              {busy ? COPY.pairing : COPY.yes(name.trim())}
+            </button>
+          </>
+        }
+      >
+        <TvCheckCard
+          check={checking.check}
+          code={checking.tvCode}
+          name={name.trim()}
+          art={KID_PHONE}
+        />
+        <p className="text-[14px] leading-5 text-[var(--ff-muted)]">
+          {COPY.checkNote}
+        </p>
+        {error ? (
+          <Alert tone="danger" role="alert">
+            {error}
+          </Alert>
+        ) : null}
+      </SheetFrame>
+    );
+  }
+
+  if (saidNo) {
+    return (
+      <SheetFrame
+        title={COPY.title}
+        size="form"
+        onClose={onClose}
+        testID="pair-tv-sheet"
+        footer={
+          <>
+            {cancel}
+            <button
+              type="button"
+              className={PRIMARY_BUTTON}
+              onClick={enterNewCode}
+              data-testid="pair-tv-new-code"
+            >
+              {COPY.enterNewCode}
+            </button>
+          </>
+        }
+      >
+        <p
+          data-testid="pair-tv-status"
+          className="text-[14px] leading-5"
+          role="status"
+        >
+          {COPY.afterNo}
         </p>
       </SheetFrame>
     );

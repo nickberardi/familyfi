@@ -637,6 +637,16 @@ export const TV_PAIR_COPY = {
   confirmTitle: "Pair this TV",
   confirmBody: (code: string) => `Code ${code}. The TV can ask to be unblocked, and can't change anything else.`,
   groupHintFor: (group: string) => `Its asks show on the card for ${group}, and your alerts name the TV.`,
+  // The check step (2026-12-19, Nick): nothing is sealed or sent until Yes; No, or closing it, cancels the code.
+  checkTitle: (check: string) => `Does the TV show ${check}?`,
+  checkSub: "Look for this number beside the code on the TV.",
+  checkNumber: "Check number",
+  checkCode: "Code",
+  checkNote: "If they match, FamilyFi sets up the TV. If they don't, choose No and nothing is sent.",
+  no: "No, it's different",
+  yes: (name: string) => `Yes, pair ${name}`,
+  /** After a parent's No: the TV already shows a new code. */
+  afterNo: "Nothing was sent to the TV. It shows a new code now. Enter it to try again.",
 } as const;
 
 /** The groups a TV may ask for: Things groups, in the household's order. */
@@ -644,8 +654,22 @@ export function pairingTvGroups(groups: readonly Group[]): Group[] {
   return groups.filter((group) => group.kind === "things");
 }
 
-/** What an administrator's invite for FamilyFi Me on a TV carries: the Things group it asks for, the code the TV shows and the route it pairs over. */
-export type TvInvite = { groupId: string; displayName: string; tvCode: string; endpointId: string };
+/**
+ * What an administrator's invite for FamilyFi Me on a TV carries: the Things group it asks for, the
+ * code the TV shows, the check number the parent saw on it, and the route it pairs over.
+ */
+export type TvInvite = { groupId: string; displayName: string; tvCode: string; check: string; endpointId: string };
+
+/** The check number of the TV showing `tvCode`, for Pair a TV's check step. Nothing is sent to the TV. */
+export async function tvCodeCheck(request: ApiRequest, tvCode: string): Promise<string> {
+  const { check } = await request<{ check: string }>(`/api/v1/paired/tv-codes/${encodeURIComponent(tvCode)}`);
+  return check;
+}
+
+/** A parent's No on the check step, or closing it: FamilyFi cancels the code, and the TV shows a new one. */
+export async function cancelTvCode(request: ApiRequest, tvCode: string): Promise<void> {
+  await request(`/api/v1/paired/tv-codes/${encodeURIComponent(tvCode)}`, { method: "DELETE" });
+}
 
 /** Invites FamilyFi Me on a TV by the code it shows; FamilyFi hands the TV its pairing code itself. */
 export async function inviteTv<T>(request: ApiRequest, invite: TvInvite): Promise<T> {

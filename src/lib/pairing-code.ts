@@ -25,6 +25,8 @@ export type PairingPayload = {
   code: string;
   /** base64url SHA-256 of the household's signing key. */
   fingerprint: string;
+  /** A TV's (`me-tv`) name, as the parent named it, which the TV shows when it asks to join. Others leave it out. */
+  name?: string;
   /** A LAN route's certificate pin (base64url SHA-256 of the leaf SPKI). Never with `access`. */
   pin?: string;
   /** A Cloudflare Access service token, for a route behind Access. Never with `pin`. */
@@ -50,6 +52,8 @@ export type PairingCode = {
   edgeCredential: EdgeCredential | null;
   /** The client type the code admits, or null from a server before API 2.0.0. */
   clientType?: string | null;
+  /** A TV's name as the parent gave it, or null when the code names none (a phone's, or an older server's). */
+  name?: string | null;
 };
 
 export class PairingCodeError extends Error {
@@ -137,12 +141,14 @@ export function parsePairingCode(value: string): PairingCode {
 
   const url = new URL(payload.url.trim()).origin;
   const clientType = typeof payload.clientType === "string" ? payload.clientType : null;
+  const name = typeof payload.name === "string" && payload.name.trim() ? payload.name.trim().slice(0, 80) : null;
   const base = { id: "pairing", url, kind: "own" as const, priority: 0, enabled: true };
   if (typeof pin === "string") {
     return {
       pairingId,
       token,
       clientType,
+      name,
       keyFingerprint: payload.fingerprint,
       edgeCredential: null,
       endpoint: { ...base, transport: "lan", trustMode: "pinned", spkiSha256: pin, edgeAuth: "none", edgeTokenVersion: null },
@@ -155,6 +161,7 @@ export function parsePairingCode(value: string): PairingCode {
       pairingId,
       token,
       clientType,
+      name,
       keyFingerprint: payload.fingerprint,
       edgeCredential: { version: 1, clientId: access.clientId as string, clientSecret: access.clientSecret as string },
       endpoint: { ...base, transport: "cloudflare", trustMode: "system", spkiSha256: null, edgeAuth: "serviceToken", edgeTokenVersion: 1 },
@@ -164,6 +171,7 @@ export function parsePairingCode(value: string): PairingCode {
     pairingId,
     token,
     clientType,
+    name,
     keyFingerprint: payload.fingerprint,
     edgeCredential: null,
     endpoint: { ...base, transport: "lan", trustMode: "system", spkiSha256: null, edgeAuth: "none", edgeTokenVersion: null },

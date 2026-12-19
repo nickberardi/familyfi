@@ -185,6 +185,8 @@ const ACCESS: Record<string, Entry> = {
   "DELETE /api/v1/devices/{mac}": { access: "session", devices: CONTROLLERS },
   "PUT /api/v1/devices/{mac}/assignment": { access: "session", devices: CONTROLLERS },
   "POST /api/v1/paired/invites": { access: "administrator" },
+  "GET /api/v1/paired/tv-codes/{code}": { access: "administrator" },
+  "DELETE /api/v1/paired/tv-codes/{code}": { access: "administrator" },
   "GET /api/v1/paired/invites/{id}": { access: "administrator" },
   "DELETE /api/v1/paired/invites/{id}": { access: "administrator" },
   "POST /api/v1/paired/invites/{id}/claim": { access: "pairing-token" },
@@ -295,7 +297,7 @@ const BODIES: Record<string, unknown> = {
   "POST /api/v1/auth/refresh": { refreshToken: "not-a-refresh-token" },
 };
 
-const PARAMS: Record<string, string> = { id: "matrix-missing-id", ruleId: "matrix-missing-rule", askId: "matrix-missing-ask", profileId: "matrix-missing-profile", sessionId: "matrix-missing-session", mac: "02:00:00:00:0a:99" };
+const PARAMS: Record<string, string> = { id: "matrix-missing-id", ruleId: "matrix-missing-rule", askId: "matrix-missing-ask", profileId: "matrix-missing-profile", sessionId: "matrix-missing-session", mac: "02:00:00:00:0a:99", code: "K0M2XP" };
 
 type Handler = (request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response>;
 type Route = { key: string; method: (typeof METHODS)[number]; template: string; handler: Handler };

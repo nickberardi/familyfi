@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatTvCode, normalizeTvCode, TV_CODE_ALPHABET, TV_CODE_INVALID, tvCodeLink } from "@/lib/tv-code";
-import { openOnTv, sealForTv, tvKeyPair } from "@/lib/tv-pairing";
+import { openOnTv, sealForTv, tvCheckNumber, tvKeyPair } from "@/lib/tv-pairing";
 
 describe("pairing a TV", () => {
   it("reads a code however a parent typed or scanned it", () => {
@@ -37,5 +37,15 @@ describe("pairing a TV", () => {
     expect(() => openOnTv(tv.secretKey, flipped)).toThrow();
     expect(() => openOnTv(tv.secretKey, "AAAA")).toThrow();
     expect(() => sealForTv("short", "x")).toThrow();
+  });
+
+  it("works out the same 4-digit check number from a TV's key on every side, padded to 4 digits", () => {
+    // Fixed, so a TV and a FamilyFi of different versions always agree.
+    expect(tvCheckNumber("A".repeat(43))).toBe("1351");
+    expect(tvCheckNumber("_".repeat(42) + "8")).toBe("0352");
+    const { publicKey } = tvKeyPair();
+    expect(tvCheckNumber(publicKey)).toMatch(/^\d{4}$/);
+    expect(tvCheckNumber(publicKey)).toBe(tvCheckNumber(publicKey));
+    expect(() => tvCheckNumber("not-a-key")).toThrow("That isn't a TV's key.");
   });
 });

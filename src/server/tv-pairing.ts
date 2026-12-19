@@ -18,6 +18,7 @@ export function setTvMailboxFetchForTests(fetchImpl: typeof fetch | null): void 
 }
 
 const NOT_SHOWING = "No TV is showing that code. Check the code on the TV. It shows a new one every 10 minutes.";
+const USED = "That TV's code was already used. Wait for the TV to show a new one.";
 const UNREACHABLE = "Couldn't reach FamilyFi's lookup service to find the TV. Check FamilyFi is online, then try again.";
 
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
@@ -43,6 +44,18 @@ export async function leaveForTv(code: string, sealed: string): Promise<void> {
   const response = await call(`/v1/tv/${code}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ sealed }) });
   if (response.status === 404) throw new ApiError(404, "tv_code_not_found", NOT_SHOWING);
   // Another FamilyFi, or a second press, already paired the TV showing this code.
-  if (response.status === 409) throw new ApiError(409, "tv_code_used", "That TV's code was already used. Wait for the TV to show a new one.");
+  if (response.status === 409) throw new ApiError(409, "tv_code_used", USED);
   if (!response.ok) throw new ApiError(502, "tv_unreachable", UNREACHABLE);
 }
+
+/**
+ * Cancels the code after a parent's No: the TV finds it gone and shows a new one. A code already gone
+ * is cancelled too; one with a box is refused, since a Yes already reached the TV.
+ */
+export async function cancelTvCode(code: string): Promise<void> {
+  const response = await call(`/v1/tv/${code}`, { method: "DELETE" });
+  if (response.status === 404 || response.ok) return;
+  if (response.status === 409) throw new ApiError(409, "tv_code_used", USED);
+  throw new ApiError(502, "tv_unreachable", UNREACHABLE);
+}
+

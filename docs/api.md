@@ -82,10 +82,11 @@ before it sends the header. The browser does both by itself.
 | PUT/DELETE | `/api/v1/connection/endpoints/{id}` | Update or remove a route the household runs. A write-only `serviceToken` puts an `own` `cloudflare` route behind Cloudflare Access (a different token replaces it); `edgeAuth: none` turns Access off; any other route is 409 `access_unsupported`. An address on the hostname [Remote access for AI assistants](#mcp-address) uses is 400 `invalid_endpoint`. A duplicate address is 409 `endpoint_exists`; deleting a route while an unclaimed pairing uses it is 409 `endpoint_in_use`; a `quick` or `domain` route is 409 `managed_route`. Deleting the published route turns remote access off. Any update clears the route's reachability evidence |
 | POST | `/api/v1/connection/endpoints/{id}/check` | Checks from home whether a route the household runs answers as this FamilyFi: it requests the route's `/api/v1/connection/identity` with the route's own trust and Access token and compares `instanceId`. Stores and returns `reachability`; a `quick` or `domain` route is 409 `managed_route` |
 | GET/PUT | `/api/v1/connection/tunnel` | Remote access: publish one route — `off`, `quick`, or `named` with a `hostname` (FamilyFi's Cloudflare tunnel on your domain) or an `endpointId` (a route you run). Every other route is turned off. A published route you run always reports `status: running`; `reachability` says whether it works: `reachedAt`, the last request the remote-access port answered through it (written at most once a minute), and FamilyFi's own last check (`checkedAt`, `result`, `message`), run once on publish and on request. Publishing again clears it. Clients never show such a route as on without that evidence |
-| POST | `/api/v1/paired/invites` | Invite a device to join. An administrator invites a phone, tablet or Mac (`clientType: app`; its route, the administrator it signs in as; five minutes) a child's phone (`clientType: me`; its route and `personId`; five minutes), a TV (`clientType: me-tv`; the Things group, the code the TV shows and its route, or In-home access when it names none), or an agent (`clientType: agent`, `scope`; fifteen minutes, home network only) and gets a single-use `code`. With `?claim=true`, a signed-in paired app invites and claims its Watch, or its own sign-in for Siri and shortcuts (`clientType: app-controls`), in one call, and FamilyFi Me on a child's phone its own Watch (`clientType: me-watch`) |
+| POST | `/api/v1/paired/invites` | Invite a device to join. An administrator invites a phone, tablet or Mac (`clientType: app`; its route, the administrator it signs in as; five minutes) a child's phone (`clientType: me`; its route and `personId`; five minutes), a TV (`clientType: me-tv`; the Things group, the code the TV shows, its check number and its route, or In-home access when it names none), or an agent (`clientType: agent`, `scope`; fifteen minutes, home network only) and gets a single-use `code`. With `?claim=true`, a signed-in paired app invites and claims its Watch, or its own sign-in for Siri and shortcuts (`clientType: app-controls`), in one call, and FamilyFi Me on a child's phone its own Watch (`clientType: me-watch`) |
 | GET/PUT | `/api/v1/connection/assistant` | Administrator reads or sets Remote access for AI assistants (Pair Agent): `mode` `off`, `devices` (the devices' published route, the default), `myDomain` (`url`) or `cloudflare` (`url`, `teamDomain`, `aud`), and `reachedAt`, the last MCP call an assistant made from outside. See [MCP address](#mcp-address). 403 `demo_locked` in the demo |
 | GET/PUT | `/api/v1/connection/home` | Administrator reads or sets the home network address: where FamilyFi is inside the home (an http or https origin, 400 `invalid_home_url` otherwise; `null` clears it), apart from the route remote access publishes. Both answer `current`, the address this request reached and whether it is `private`, which stands in while none is saved. Agents pair there |
 | POST | `/api/v1/connection/pins` | Administrator computes a route's SPKI pin from its live address (TLS handshake only) or a pasted PEM; stores nothing |
+| GET/DELETE | `/api/v1/paired/tv-codes/{code}` | Administrator reads the check number of the TV showing a code (`{ check }`, never cached) before inviting it, or cancels the code after a parent's No, and the TV shows a new one |
 | GET/DELETE | `/api/v1/paired/invites/{id}` | Administrator reads an invite's status (`pending`, `claimed`, `expired`) or cancels it early |
 | POST | `/api/v1/paired/invites/{id}/claim` | Join with the code: every client is signed in at once (bearer and refresh token, never a password or device credential); a phone also gets its route and signed manifest |
 | GET | `/api/v1/paired/devices` | Paired devices with each one's `scope`, the account it acts as (`actsAs`) and its parent: all of them for an administrator, itself and what it set up for a paired device; `?clientType=` and `?status=` narrow it; the route each phone paired through (`pairedVia`), the Cloudflare Access token version it last received per route (`edgeTokens`), and active sessions |
@@ -495,16 +496,25 @@ TV (`me-tv`, `me:askOnly`) pairs through a short code and FamilyFi's lookup serv
 
 1. The TV makes an X25519 key pair, leaves its public key with the lookup service (`POST /v1/tv`),
    and shows the 6-letter code it gets back, with a QR code of `https://getfamilyfi.com/tv#<code>` (the code after `#` never reaches the site).
-2. An administrator enters that code: `POST /paired/invites` with
-   `{ clientType: "me-tv", displayName, groupId, tvCode, endpointId }`, for a Things group. FamilyFi reads the
-   TV's key by its code, makes the invite over the route `endpointId` names, as a phone's (the web app
+2. An administrator enters that code, and FamilyFi first shows the TV's check number:
+   `GET /paired/tv-codes/{code}` reads the TV's key by its code and answers `{ check }`, 4 digits worked
+   out from the key (`tvCheckNumber`), which the TV shows beside its code. Nothing is made or sealed
+   yet. If the TV shows a different number, the parent's No (or closing the step) is
+   `DELETE /paired/tv-codes/{code}`: the lookup service forgets the code, and the TV, finding it gone
+   before its end, shows a new one. The number catches a code that isn't the TV in front of the
+   parent, mistyped or planted; it is no defence against whoever runs the lookup service, who sees the
+   key and could make another with the same 4 digits.
+3. Yes is `POST /paired/invites` with
+   `{ clientType: "me-tv", displayName, groupId, tvCode, check, endpointId }`, for a Things group. FamilyFi reads the
+   TV's key again, refuses a key whose number isn't `check` (409 `tv_check_changed`, nothing sealed), makes the invite over the route `endpointId` names, as a phone's (the web app
    and the FamilyFi app send the route a phone would pair over), or over In-home access when it names
    none (409 `home_route_required` while there is none), seals the pairing code to the key (X25519, HKDF-SHA256, XChaCha20-Poly1305) and leaves it
-   there. The answer's `code` is the TV's own short code; the pairing code never leaves FamilyFi
+   there. The pairing code carries the TV's `name` as the parent gave it. The answer's `code` is the TV's own short code; the pairing code never leaves FamilyFi
    except sealed to the TV. A code no TV shows is 404 `tv_code_not_found`, one already used 409
    `tv_code_used`, and a lookup service FamilyFi can't reach 502 `tv_unreachable`.
-3. The TV takes the sealed code once with its poll token, opens it, and claims it as FamilyFi Me
-   claims a phone's code.
+4. The TV takes the sealed code once with its poll token, opens it and verifies the household, then
+   asks "Join this home?" with the household's name. It claims the code, as FamilyFi Me claims a
+   phone's, only on Join; Not this home drops it and shows a new code.
 
 The TV signs in for its Things group, never as an account. It reads that group alone and the rules
 that cover it, and asks to unblock it (`POST /groups/{id}/asks`) under its own name: the group's
