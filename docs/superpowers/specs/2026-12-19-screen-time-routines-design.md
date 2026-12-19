@@ -40,6 +40,10 @@ in the FamilyFi app shows the parent's own apps, not the child's, so profiles ca
 - Routines that change as a child grows, or copying routines between children (follow-up).
 - Per-device differences: a child's picks follow their Apple Account across their iPhone and iPad.
 - Tying rules to house areas: dropped.
+- Following the house the phone is at: Screen Time on a phone paired with several houses follows the
+  **main (primary) house's rules only** (Nick). Today it follows the house the phone is in when
+  location is allowed and a House area is set (familyfi-mobile-me phase 6b, `src/houses/`); that
+  switching stops applying to Screen Time, and the pattern, versions and reports are the main house's.
 - Limits and usage (661 stage 4), Android.
 
 ## Anti-goals (a failure even if it works)
