@@ -111,7 +111,8 @@ Lane 9 (last):                    T20 Me re-pin to familyfi main, retire one-sho
   3. The parent's group view: "Homework paused. Bedtime is still on."
   4. The block screen: "Off during Bedtime · until 7:00 AM".
   5. The profile's settings section (installs, multiplayer, adding friends, Siri, web filter with typed websites).
-  6. The new alerts (a change not delivered, a rule that didn't start).
+  6. The new alert: a rule that didn't start on the child's phone (`me.routine`).
+  7. The child's quiet lock-screen notice when a routine changes (`routine.changed`, passive).
 - [ ] **Step 2:** Nick reviews them; record his yes, with the date, in `F/docs/design.md` in the PR that builds each one.
 
 ### Task 3: Shared routine pattern and state (F) — **Here**
@@ -257,7 +258,7 @@ A server time on `GET /groups/{id}/screen-time` would change the body on every r
 
 **Files:**
 - Modify: `F/src/lib/alert-kinds.ts` (`ME_ALERT_KINDS` gains `"routine.changed"`), `F/src/lib/alert-copy.ts` (its words), `F/src/server/alerts/producers.ts`, `F/src/server/alerts/sender.ts` (for `routine.changed` only: cleartext `passive: true` and `collapse: "routine"` to the relay; the event keeps its own fresh `dedupeKey`, which stays the envelope's `i`; the kind stays sealed), `F/src/server/reconciliation.ts`, `F/openapi/familyfi.v1.yaml` (the alert kind enum, and the `registerPush` text saying FamilyFi Me keeps only `ask.answered`: it now keeps `ask.answered` and `routine.changed`, and lists `routine.changed` only when registering with its main house), `F/docs/api.md` (the same). Also in the OpenAPI `AlertKind` description and the `alert-kinds.ts` doc comment: `routine.changed`'s data keys (`overrides`, and `routines` left out when the sealed push would be too large), and that it goes only to a FamilyFi Me phone that registered for it with its main house. Also correct `appliedAt`'s wording in OpenAPI `MeRoutineReport`, `docs/api.md` and `F/src/lib/me-protection.ts` to "the push envelope's `t`, or the `Date` header of the read it was built from" (Task 5 said a push's `at`, which no longer exists).
-- Main house only: registration is the one gate. FamilyFi Me lists `routine.changed` only in its registration with its main house, registers again when the main house changes, and registers again *without* it with the house it leaves; it sends `routine` reports to its main house only (Task 14). When a `me` phone's registration drops `routine.changed`, or is deleted, the server clears that device's `routineReport`, `routineSent` and `routineSentAt` (in `src/server/alerts/registrations.ts`), so a former main house stops pushing and its card shows nothing. The server needs no house field.
+- Main house only: registration is the one gate. FamilyFi Me lists `routine.changed` only in its registration with its main house, registers again when the main house changes, and registers again *without* it with the house it leaves (that is how pushes stop); it sends `routine` reports to its main house only (Task 14). The house it leaves is told separately, with the existing route and field: `PATCH /paired/devices/{id}` with `routine: null` clears that device's `routineReport`, `routineSent` and `routineSentAt`, so its card shows nothing. Making `routine` nullable is additive. Why the push registration can't serve: a phone with notifications denied or alerts turned off has no registration to drop, and turning alerts off deletes every registration, which must not wipe the main house's report. Deleting a registration clears nothing. The phone keeps a pending list of houses to clear and retries, as `takeBackSignUp` does in `Me/src/state/alerts.ts`. Task 7 also edits `setMeRoutineReport`, `parseMeRoutineReport`'s caller in the PATCH route, OpenAPI `PairedDeviceUpdate.routine` (nullable) and `docs/api.md`. The server needs no house field.
 - Why a new kind: `ask.answered` answers one ask; a changed routine is a different event the child never asked for, and the phone must store it with no visible prompt to act on. `PUT /paired/devices/{id}/push` already validates `supportedKinds` against `ME_ALERT_KINDS`, so FamilyFi Me opts in by listing it; older apps never get it. The api-reviewer reviews this task's diff. Re-pin PRs: `Me` (Task 15 consumes it), `M`.
 - Create: `F/src/lib/routine-push.ts`
 - Test: `F/tests/unit/routine-push.test.ts`, `F/tests/integration/routine-push.test.ts`
@@ -288,7 +289,9 @@ export async function recordRoutineChanges(now?: Date): Promise<void>; // each `
   - a second sweep with no change writes nothing;
   - two changes in a row produce two events with different `i` (dedupeKey) and, at the relay, the same `collapse: "routine"` and `passive: true` (sender unit test with the relay call captured);
   - an `ask.answered` send carries neither `passive` nor `collapse: "routine"`;
-  - a registration that drops `routine.changed`, or is deleted, clears `routineReport`, `routineSent` and `routineSentAt`, and the next sweep writes no event for that phone.
+  - `PATCH` with `routine: null` from the phone itself clears `routineReport`, `routineSent` and `routineSentAt`; an administrator's or another device's is refused as Task 5's are;
+  - a registration without `routine.changed` gets no event at the next sweep;
+  - deleting a registration leaves `routineReport` as it was.
 - [ ] **Step 4:** Implement it. `recordRoutineChanges` runs beside `recordQuietMePhones` in `reconciliation.ts`, and the envelope is sealed as `ask.answered`'s is.
 - [ ] **Step 5:** Run unit tests here (PASS) and integration in CI (PASS).
 - [ ] **Step 6:** Update `docs/invariants.md`: FamilyFi Me registers for `ask.answered` and `routine.changed`. Then run `tests/unit/invariants.test.ts` (PASS).
@@ -299,7 +302,7 @@ export async function recordRoutineChanges(now?: Date): Promise<void>; // each `
 **Files:**
 - Create: `F/src/lib/routine-status.ts`
 - Modify: `F/src/ui/ScreenTimeCard.tsx`, the group card's status line (`src/lib/display.ts` per `docs/group-states.md`), `F/src/server/alerts/producers.ts`, `F/src/lib/alert-kinds.ts`, `F/src/lib/alert-copy.ts`, `F/openapi/familyfi.v1.yaml` (the kind enum), `F/docs/api.md`
-- One new parent alert kind, `me.routine`, after `me.protection` and `me.quiet`. Its data is `MePhoneData` (`p`, `g`, `n`) unchanged, with one line of copy covering both facts ("A change hasn't reached {n}'s phone yet" family; Task 2 fixes the words); the `AlertKind` description lists it with those keys. The card, not the alert, says which fact. It tells a parent that the phone reported a rule Screen Time refused. A change not yet reported is a line on the card only, never an alert: the phone reports from the app (Task 14), so a change its extension applied with FamilyFi Me closed stays unreported until the app next opens. A `me.routine` alert for "hasn't reached the phone" waits for a path that reports with the app closed (a background URL session, if a later device test allows it). One kind, not two: both open the same family member and share the Alerts row "FamilyFi Me phone didn't apply a change". Why existing kinds can't serve: `me.protection` means Screen Time is off and `me.quiet` means the phone isn't checking in, both different facts. The api-reviewer reviews it. Re-pin `M`.
+- One new parent alert kind, `me.routine`, after `me.protection` and `me.quiet`. It means one thing: the child's phone reported a rule Screen Time refused. Its data is `MePhoneData` (`p`, `g`, `n`) unchanged, and the `AlertKind` description lists it with those keys and that meaning. Its copy is one line in that family ("A rule didn't start on {n}'s phone"; Task 2 fixes the words), and its Alerts row is "A rule didn't start on a FamilyFi Me phone"; the card says which rule. A change not yet reported is a line on the card only, never an alert: the phone reports from the app (Task 14), so a change its extension applied with FamilyFi Me closed stays unreported until the app next opens. A `me.routine` alert for "hasn't reached the phone" waits for a path that reports with the app closed (a background URL session, if a later device test allows it). Why existing kinds can't serve: `me.protection` means Screen Time is off and `me.quiet` means the phone isn't checking in, both different facts. The api-reviewer reviews it. Re-pin `M`.
 - Test: `F/tests/unit/routine-status.test.ts`, `F/tests/browser/screen-time.spec.ts`
 
 **Interfaces:**
@@ -313,7 +316,7 @@ export type RoutinePhoneStatus =
   | { kind: "unmatched"; profileIds: string[] }
   | { kind: "ownDevice" }
   | { kind: "noNotices" };
-export function routinePhoneStatus(device: { routineSentAt: string | null; routineReport: MeRoutineReport | null }, pattern: RoutinePattern, now: Date): RoutinePhoneStatus[];
+export function routinePhoneStatus(device: { routineSentAt: string | null; routineReport: MeRoutineReport | null }, pattern: RoutinePattern, now: Date, timeZone: string): RoutinePhoneStatus[]; // timeZone: the household's, as the group card already uses, for applied.on via routineStateAt
 ```
 
   `pending` holds while the report is older than the send, by Task 5's whole-second rule: applied when `appliedAt >= floor(routineSentAt to the second)`, otherwise pending. A device whose `routineReport` is null (never reported, or a house that isn't the phone's main house) shows nothing.
@@ -450,7 +453,8 @@ appliedAt(): string | null;
   - `does not resend an unchanged report`;
   - `reports unmatched picks`;
   - `reports to the main house only` (another house never gets a `routine` report);
-  - `lists routine.changed only when registering with the main house, re-registers when the main house changes, and re-registers without it with the house it leaves` (in `Me/src/child/push.ts` or wherever the registration lives).
+  - `lists routine.changed only when registering with the main house, re-registers when the main house changes, and re-registers without it with the house it leaves` (in `Me/src/state/alerts.ts`);
+  - `tells the house it leaves with routine: null, and retries it from a pending list when that house is out of reach` (also with notifications denied and alerts off).
 - [ ] **Step 2:** Run them; expected FAIL.
 - [ ] **Step 3:** Implement it. `request()` records `"child"` or `"individual"` in the App Group when it is granted.
 - [ ] **Step 4:** Run them; expected PASS.
@@ -464,11 +468,11 @@ appliedAt(): string | null;
 
 **Interfaces:**
 - Consumes: `RoutinePush` (Task 7).
-- Produces: `RoutineMerge.merge(stored: Pattern, push: RoutinePush) -> Pattern`. It replaces `overrides`, replaces `routines` when present, and keeps `profiles`. It writes `routinePending = envelope t` when `routines` were omitted, so the app re-reads at next open. With Family Controls on the extension, it also applies now; otherwise the next wake, app open or shield applies it.
+- Produces: `RoutineMerge.merge(stored: Pattern, push: RoutinePush) -> Pattern`. It replaces `overrides`, replaces `routines` when present, and keeps `profiles`. It writes `routinePending = envelope t` when `routines` were omitted, so the app re-reads at next open; while `routinePending` is set, `appliedAt` keeps its previous value, so a report sent before the re-read never marks the card applied with old routines. Otherwise `appliedAt` becomes the envelope's `t`. With Family Controls on the extension, it also applies now; otherwise the next wake, app open or shield applies it.
 
 - [ ] **Step 1: Write the failing tests.**
   - `merge keeps profiles and replaces overrides`;
-  - `a push without routines marks pending`;
+  - `a push without routines marks pending and keeps the previous appliedAt`;
   - `the routine.changed envelope matches the server's`: the contract test against the vendored `alert-kinds.ts`.
 - [ ] **Step 2:** Run them; expected FAIL.
 - [ ] **Step 3:** Implement it. The notice uses Task 7's words at `interruptionLevel = .passive` and a collapse id, so one stays.
