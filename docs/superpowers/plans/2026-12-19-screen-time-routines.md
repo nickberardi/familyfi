@@ -233,7 +233,9 @@ export async function setMeRoutineReport(session: Viewer, id: string, report: Me
 
   `PATCH /paired/devices/{id}` accepts `routine` from the `me` device itself only, with the same error codes `setMeProtection` uses (403 `own_device_required` for another device, 403 `administrator_required` for an administrator); a body may carry `protection` and `routine` together. `parseMeRoutineReport` caps `refused` and `unmatched` at 64 ids of at most 64 characters. `routineReport` and `routineSentAt` appear in the device view for administrators only. Update the route's `.refine` and the OpenAPI text that says a child's phone sends only `protection`.
 
-  Why existing fields can't serve: `protection` is one enum the parents' alert keys on; `PushRegistration` describes delivery, not what the phone applied. Readers: `refused`, `unmatched`, `authorization`, `notices` → Task 8's `refused`, `unmatched`, `ownDevice`, `noNotices`; `appliedAt` and `routineSentAt` → Task 8's `pending`; `routineSent` → Task 7's `needsPush`.
+  `routineReport` is always replaced and read whole. Pending compares at whole seconds (`appliedAt >= floor(routineSentAt to the second)` counts as applied), since `Date` has one-second resolution; test `a read in the same second as the send counts as applied`. The phone's own write returns its own report, like `protection`; other readers see it as they see `protection`. Add both fields to the OpenAPI `PairedDevice` schema beside `protection`, and update `docs/invariants.md`'s "`protection` only".
+
+  Why existing fields can't serve: `AlertEvent.createdAt` can't hold the sent time, because the sender prunes sent rows; `protection` is one enum the parents' alert keys on; `PushRegistration` describes delivery, not what the phone applied. Readers: `refused`, `unmatched`, `authorization`, `notices` → Task 8's `refused`, `unmatched`, `ownDevice`, `noNotices`; `appliedAt` and `routineSentAt` → Task 8's `pending`; `routineSent` → Task 7's `needsPush`.
 
 - [ ] **Step 0:** db-reviewer and api-reviewer review this proposal (the columns, the `routine` body field) against `docs/lean-rules.md` before any code.
 - [ ] **Step 1: Write the failing tests.** `parseMeRoutineReport` accepts a full report, and refuses each missing or wrong field and unknown `authorization` values. In `me-device.test.ts`:
@@ -254,7 +256,8 @@ A server time on `GET /groups/{id}/screen-time` would change the body on every r
 ### Task 7: Push a changed routine to the child's phones (F) — **Here, CI** — *after T3, T5*
 
 **Files:**
-- Modify: `F/src/lib/alert-kinds.ts` (`ME_ALERT_KINDS` gains `"routine.changed"`), `F/src/lib/alert-copy.ts` (its words), `F/src/server/alerts/producers.ts`, `F/src/server/reconciliation.ts`
+- Modify: `F/src/lib/alert-kinds.ts` (`ME_ALERT_KINDS` gains `"routine.changed"`), `F/src/lib/alert-copy.ts` (its words), `F/src/server/alerts/producers.ts`, `F/src/server/reconciliation.ts`, `F/openapi/familyfi.v1.yaml` (the alert kind enum, and the text saying FamilyFi Me keeps only `ask.answered`), `F/docs/api.md` (the same)
+- Why a new kind: `ask.answered` answers one ask; a changed routine is a different event the child never asked for, and the phone must store it with no visible prompt to act on. `PUT /paired/devices/{id}/push` already validates `supportedKinds` against `ME_ALERT_KINDS`, so FamilyFi Me opts in by listing it; older apps never get it. The api-reviewer reviews this task's diff. Re-pin PRs: `Me` (Task 15 consumes it), `M`.
 - Create: `F/src/lib/routine-push.ts`
 - Test: `F/tests/unit/routine-push.test.ts`, `F/tests/integration/routine-push.test.ts`
 
@@ -291,7 +294,8 @@ export async function recordRoutineChanges(now?: Date): Promise<void>; // each `
 
 **Files:**
 - Create: `F/src/lib/routine-status.ts`
-- Modify: `F/src/ui/ScreenTimeCard.tsx`, the group card's status line (`src/lib/display.ts` per `docs/group-states.md`), `F/src/server/alerts/producers.ts` (two alert kinds), `F/src/lib/alert-kinds.ts`, `F/src/lib/alert-copy.ts`
+- Modify: `F/src/ui/ScreenTimeCard.tsx`, the group card's status line (`src/lib/display.ts` per `docs/group-states.md`), `F/src/server/alerts/producers.ts`, `F/src/lib/alert-kinds.ts`, `F/src/lib/alert-copy.ts`, `F/openapi/familyfi.v1.yaml` (the kind enum), `F/docs/api.md`
+- One new parent alert kind, `me.routine`, after `me.protection` and `me.quiet`. It tells a parent either that a change hasn't reached a child's phone within `ROUTINE_UNDELIVERED_AFTER_MS`, or that the phone reported a rule Screen Time refused. One kind, not two: both open the same family member and share the Alerts row "FamilyFi Me phone didn't apply a change". Why existing kinds can't serve: `me.protection` means Screen Time is off and `me.quiet` means the phone isn't checking in, both different facts. The api-reviewer reviews it. Re-pin `M`.
 - Test: `F/tests/unit/routine-status.test.ts`, `F/tests/browser/screen-time.spec.ts`
 
 **Interfaces:**
@@ -313,7 +317,8 @@ export const ROUTINE_UNDELIVERED_AFTER_MS: number; // Task 2 decides the value w
 
 - [ ] **Step 1: Write the failing tests.** One for each status, then:
   - `applied is quiet`: only the muted line, no alert;
-  - `pending past ROUTINE_UNDELIVERED_AFTER_MS writes one alert`;
+  - `pending past ROUTINE_UNDELIVERED_AFTER_MS writes one me.routine alert`;
+  - `a refused rule writes one me.routine alert, once per refusal`;
   - `"Homework paused. Bedtime is still on."` for a lift plus an on routine;
   - `unmatched profile shows on the card` (Review Focus 5).
 - [ ] **Step 2:** Run them; expected FAIL.
