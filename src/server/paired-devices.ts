@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { signsInForGroup } from "@/lib/client-type";
 import { CLIENT_TYPES } from "@/lib/client-type";
-import { isMeProtection, type MeProtection } from "@/lib/me-protection";
+import { isMeProtection, parseMeRoutineReport, type MeProtection, type MeRoutineReport } from "@/lib/me-protection";
 import { z } from "zod";
 import { isAdministrator, removeDevice, revokeDevice } from "./connection";
 import { recordMeProtectionLost } from "./alerts/producers";
@@ -40,7 +40,8 @@ function deviceInclude(now = new Date()) {
 
 type Listed = Prisma.PairedDeviceGetPayload<{ include: ReturnType<typeof deviceInclude> }>;
 
-function publicPairedDevice(device: Listed) {
+/** `administrator`: the viewer is an administrator, who alone reads what a child's phone reports of its routine. */
+function publicPairedDevice(device: Listed, administrator: boolean) {
   const route = device.pairings[0]?.endpoint ?? null;
   return {
     id: device.id,
@@ -53,6 +54,10 @@ function publicPairedDevice(device: Listed) {
     // What it last said of its Screen Time permission, once it has (an iPhone or iPad; Android never says).
     ...(device.clientType === "me" && isMeProtection(device.protection)
       ? { protection: device.protection, protectionAt: device.protectionAt?.toISOString() ?? null }
+      : {}),
+    // What it last said it applied of its Screen Time routine, and when FamilyFi last sent it a change: for parents, never for the phone itself.
+    ...(device.clientType === "me" && administrator
+      ? { routineReport: parseMeRoutineReport(device.routineReport), routineSentAt: device.routineSentAt?.toISOString() ?? null }
       : {}),
     parentDeviceId: device.parentDeviceId,
     enrolledAt: device.createdAt.toISOString(),
@@ -109,14 +114,15 @@ export async function listPairedDevices(session: Viewer, query: { clientType: st
     orderBy: { lastSeenAt: "desc" },
     include: deviceInclude(),
   });
-  return devices.map(publicPairedDevice);
+  const administrator = isAdministrator(session);
+  return devices.map((device) => publicPairedDevice(device, administrator));
 }
 
 export async function getPairedDevice(session: Viewer, id: string) {
   const visible = requireVisible(session);
   const device = await prisma().pairedDevice.findFirst({ where: { AND: [visible, { id }] }, include: deviceInclude() });
   if (!device) throw deviceNotFound();
-  return publicPairedDevice(device);
+  return publicPairedDevice(device, isAdministrator(session));
 }
 
 /**
@@ -132,7 +138,7 @@ export async function updatePairedDevice(session: Viewer, id: string, input: { d
   if (input.networkMac !== undefined || input.notThisMac !== undefined) await chooseNetworkDevice(id, input);
   await prisma().pairedDevice.update({ where: { id }, data: { displayName: input.displayName, ...(scope ? { scope } : {}) } });
   const updated = await prisma().pairedDevice.findUniqueOrThrow({ where: { id }, include: deviceInclude() });
-  return publicPairedDevice(updated);
+  return publicPairedDevice(updated, isAdministrator(session));
 }
 
 /**
@@ -153,7 +159,22 @@ export async function setMeProtection(session: Viewer, id: string, protection: M
     if (changed.count && device.protection === "on") await recordMeProtectionLost({ phone: device.displayName, group: device.group }, now);
   }
   const updated = await prisma().pairedDevice.findUniqueOrThrow({ where: { id }, include: deviceInclude() });
-  return publicPairedDevice(updated);
+  return publicPairedDevice(updated, isAdministrator(session));
+}
+
+/**
+ * A child's phone (FamilyFi Me) tells what it applied of its Screen Time routine. Only that phone:
+ * the same refusals as `setMeProtection`. Stored as sent; FamilyFi compares `appliedAt` with
+ * `routineSentAt` to see whether the phone has caught up.
+ */
+export async function setMeRoutineReport(session: Viewer, id: string, report: MeRoutineReport, rest: { displayName?: string; scope?: string } = {}) {
+  if (!session.deviceId || session.deviceId !== id) throw new ApiError(403, "own_device_required", "Only FamilyFi Me on this phone can tell what its Screen Time routine applied.");
+  if (rest.displayName !== undefined || rest.scope !== undefined) throw new ApiError(403, "administrator_required", "A FamilyFi administrator is required.");
+  const device = await prisma().pairedDevice.findUnique({ where: { id }, select: { clientType: true, revokedAt: true } });
+  if (!device || device.clientType !== "me" || device.revokedAt) throw new ApiError(403, "own_device_required", "Only FamilyFi Me on this phone can tell what its Screen Time routine applied.");
+  await prisma().pairedDevice.update({ where: { id }, data: { routineReport: report } });
+  const updated = await prisma().pairedDevice.findUniqueOrThrow({ where: { id }, include: deviceInclude() });
+  return publicPairedDevice(updated, isAdministrator(session));
 }
 
 /**

@@ -15,3 +15,42 @@ export function isMeProtection(value: unknown): value is MeProtection {
 
 /** A child's phone not heard from for this long has gone quiet: parents are told once, until it is heard from again. */
 export const ME_QUIET_AFTER_MS = 24 * 60 * 60_000;
+
+/**
+ * What a child's phone says it applied of its Screen Time routine (the weekly pattern FamilyFi sends
+ * it), sent on `PATCH /paired/devices/{its id}` as `routine`. `appliedAt` is the server time of the
+ * pattern it applied: a push's `at`, or the HTTP `Date` header of the read it was built from.
+ * `refused` holds the rule ids Screen Time would not schedule, `unmatched` the profile ids whose pick
+ * matched none of this phone's apps.
+ */
+export type MeRoutineReport = {
+  appliedAt: string;
+  refused: string[];
+  unmatched: string[];
+  authorization: "child" | "individual";
+  notices: "allowed" | "denied" | "notDetermined";
+};
+
+export const ME_ROUTINE_AUTHORIZATION = ["child", "individual"] as const;
+export const ME_ROUTINE_NOTICES = ["allowed", "denied", "notDetermined"] as const;
+/** The most ids a report lists in `refused` or `unmatched`, and the longest one. */
+export const ME_ROUTINE_MAX_IDS = 64;
+export const ME_ROUTINE_MAX_ID_LENGTH = 64;
+
+function idList(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > ME_ROUTINE_MAX_IDS) return null;
+  return value.every((id) => typeof id === "string" && id.length > 0 && id.length <= ME_ROUTINE_MAX_ID_LENGTH) ? (value as string[]) : null;
+}
+
+/** The report as the phone sent it, or null when a field is missing, wrong or over its cap. */
+export function parseMeRoutineReport(value: unknown): MeRoutineReport | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const { appliedAt, refused, unmatched, authorization, notices } = value as Record<string, unknown>;
+  if (typeof appliedAt !== "string" || Number.isNaN(Date.parse(appliedAt))) return null;
+  const refusedIds = idList(refused);
+  const unmatchedIds = idList(unmatched);
+  if (!refusedIds || !unmatchedIds) return null;
+  if (!(ME_ROUTINE_AUTHORIZATION as readonly unknown[]).includes(authorization)) return null;
+  if (!(ME_ROUTINE_NOTICES as readonly unknown[]).includes(notices)) return null;
+  return { appliedAt, refused: refusedIds, unmatched: unmatchedIds, authorization: authorization as MeRoutineReport["authorization"], notices: notices as MeRoutineReport["notices"] };
+}

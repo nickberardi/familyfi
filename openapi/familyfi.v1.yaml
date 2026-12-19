@@ -3717,13 +3717,14 @@ paths:
     patch:
       operationId: updatePairedDevice
       tags: [Paired]
-      summary: Rename a paired device, change its scope, choose its device on the network, or tell a child's phone's Screen Time permission
+      summary: Rename a paired device, change its scope, choose its device on the network, or tell a child's phone's Screen Time permission and routine
       description: |
         An administrator renames a device or changes an agent's scope, between `agent:full` and
         `agent:readOnly`; any other scope change answers 400 `invalid_scope`. FamilyFi Me on a child's
-        phone (`me:askOnly`) sends only `protection`, for its own id: an administrator sending
-        `protection` gets 403 `own_device_required`, a child's phone sending anything else 403
-        `administrator_required`, and anyone else is refused before the body is read. A `protection` that was `on` and changes tells parents' phones
+        phone (`me:askOnly`) sends only `protection`, `routine` or both, for its own id: an administrator sending
+        either gets 403 `own_device_required`, a child's phone sending anything else 403
+        `administrator_required`, and anyone else is refused before the body is read. A `routine` over its
+        caps or missing a field answers 400. A `protection` that was `on` and changes tells parents' phones
         (`me.protection`). An administrator chooses the device on the network a paired app runs on
         (`networkMac`) or says one isn't it (`notThisMac`).
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
@@ -5011,6 +5012,10 @@ components:
           description: "The app version the device last said it runs, at pairing or its last token refresh. Null for an app before 2.0, which never says, for an MCP server before 2.3.0, and for an assistant FamilyFi claims for itself. A Watch and the app's controls start with the version of the app that set them up, and name their own from 2.3.0. Absent from servers built before this field, including the first 2.0.0 pre-releases."
         protection: { $ref: "#/components/schemas/MeProtection", description: "A child's phone (`me`) only, once it has said: its Screen Time permission. Absent on Android and on every other device." }
         protectionAt: { type: [string, "null"], format: date-time, description: "When a child's phone last changed `protection`; present with it." }
+        routineReport:
+          oneOf: [{ $ref: "#/components/schemas/MeRoutineReport" }, { type: "null" }]
+          description: "A child's phone (`me`) only, and only to an administrator: what it last said it applied of its Screen Time routine. Null until it says."
+        routineSentAt: { type: [string, "null"], format: date-time, description: "A child's phone (`me`) only, and only to an administrator: when FamilyFi last sent it a routine change; present with `routineReport`." }
         revokedAt: { type: [string, "null"], format: date-time }
         pairedVia:
           type: [object, "null"]
@@ -5098,6 +5103,7 @@ components:
         displayName: { type: string, minLength: 1, maxLength: 80 }
         scope: { type: string, enum: ["agent:full", "agent:rulesOnly", "agent:readOnly"], description: An agent's new scope. No other device changes scope. }
         protection: { $ref: "#/components/schemas/MeProtection" }
+        routine: { $ref: "#/components/schemas/MeRoutineReport" }
         networkMac:
           type: [string, "null"]
           description: >-
@@ -5115,6 +5121,27 @@ components:
         block apps: `on` allowed, `notAllowed` never allowed or turned down, `removed` taken away after
         being on. Only that phone sets it, on its own record; Android never does. New values may be added.
       x-extensible-enum: ["on", notAllowed, removed]
+    MeRoutineReport:
+      type: object
+      additionalProperties: false
+      required: [appliedAt, refused, unmatched, authorization, notices]
+      description: |
+        What FamilyFi Me on a child's iPhone or iPad says it applied of its Screen Time routine. Only that
+        phone sets it, on its own record, with `PATCH /paired/devices/{id}`.
+      properties:
+        appliedAt: { type: string, format: date-time, description: "The server time of the pattern the phone applied: a push's `at`, or the `Date` header of the read it was built from (present on 200 and 304)." }
+        refused:
+          type: array
+          maxItems: 64
+          items: { type: string, minLength: 1, maxLength: 64 }
+          description: Ids of the rules Screen Time would not schedule.
+        unmatched:
+          type: array
+          maxItems: 64
+          items: { type: string, minLength: 1, maxLength: 64 }
+          description: Ids of the profiles whose pick matched none of this phone's apps.
+        authorization: { type: string, enum: [child, individual], description: How this phone holds Screen Time authorization. }
+        notices: { type: string, enum: [allowed, denied, notDetermined], description: Whether the phone lets FamilyFi Me send it notices. }
     ConnectionStatus:
       type: object
       additionalProperties: false

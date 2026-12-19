@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { AGENT_SCOPE_VALUES } from "@/lib/client-type";
-import { ME_PROTECTION } from "@/lib/me-protection";
+import { ME_PROTECTION, parseMeRoutineReport, type MeRoutineReport } from "@/lib/me-protection";
 import { isAdministrator } from "@/server/connection";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { jsonError } from "@/server/http";
-import { getPairedDevice, revokePairedDevice, setMeProtection, updatePairedDevice } from "@/server/paired-devices";
+import { getPairedDevice, revokePairedDevice, setMeProtection, setMeRoutineReport, updatePairedDevice } from "@/server/paired-devices";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -13,11 +13,16 @@ const Update = z
     displayName: z.string().trim().min(1).max(80).optional(),
     scope: z.enum(AGENT_SCOPE_VALUES).optional(),
     protection: z.enum(ME_PROTECTION).optional(),
+    routine: z
+      .unknown()
+      .refine((value) => value === undefined || parseMeRoutineReport(value) !== null, "Send a routine report: appliedAt, refused, unmatched, authorization and notices.")
+      .transform((value) => (value === undefined ? undefined : (parseMeRoutineReport(value) as MeRoutineReport)))
+      .optional(),
     networkMac: z.string().trim().min(1).nullable().optional(),
     notThisMac: z.string().trim().min(1).optional(),
   })
   .refine(
-    (body) => body.displayName !== undefined || body.scope !== undefined || body.protection !== undefined || body.networkMac !== undefined || body.notThisMac !== undefined,
+    (body) => body.displayName !== undefined || body.scope !== undefined || body.protection !== undefined || body.routine !== undefined || body.networkMac !== undefined || body.notThisMac !== undefined,
     "Nothing to change.",
   )
   .refine((body) => body.networkMac === undefined || body.notThisMac === undefined, "Send networkMac or notThisMac, not both.");
@@ -32,19 +37,23 @@ export async function GET(request: Request, context: Ctx) {
 /**
  * An administrator renames a device, changes an agent's scope, or chooses the device on the network a
  * paired app runs on (`networkMac`) or says a device isn't it (`notThisMac`). A child's phone (FamilyFi Me) tells
- * its own Screen Time permission, `protection`, and nothing else; no one else may set it.
+ * its own Screen Time permission, `protection`, and what its Screen Time routine applied, `routine`, and nothing else; no one else may set it.
  */
 export async function PATCH(request: Request, context: Ctx) {
   return withMutation(request, async (session) => {
     const { id } = await context.params;
     // Anyone but an administrator or the device itself is turned away before its body is read.
     if (!isAdministrator(session) && session.deviceId !== id) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
-    const parsed = await readBody(request, Update, "Send a displayName, a scope, a protection, a networkMac or a notThisMac.");
+    const parsed = await readBody(request, Update, "Send a displayName, a scope, a protection, a routine, a networkMac or a notThisMac.");
     if (!parsed.ok) return parsed.response;
-    const { protection, networkMac, notThisMac, ...update } = parsed.data;
-    if (protection !== undefined) {
+    const { protection, routine, networkMac, notThisMac, ...update } = parsed.data;
+    if (protection !== undefined || routine !== undefined) {
       if (networkMac !== undefined || notThisMac !== undefined) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
-      return Response.json({ device: await setMeProtection(session, id, protection, update) });
+      // Both may come together; each is checked as the phone's own before anything is written.
+      let device = null;
+      if (protection !== undefined) device = await setMeProtection(session, id, protection, update);
+      if (routine !== undefined) device = await setMeRoutineReport(session, id, routine, update);
+      return Response.json({ device });
     }
     return Response.json({ device: await updatePairedDevice(session, id, { ...update, networkMac, notThisMac }) });
   });

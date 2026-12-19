@@ -252,6 +252,58 @@ describe("FamilyFi Me on a child's phone", () => {
     expect((await currentSession(request("/api/v1/auth/session", { auth: bearer(second.token) }))).status).toBe(200);
   });
 
+  describe("its Screen Time routine report", () => {
+    const report = { appliedAt: "2026-12-19T20:30:00.000Z", refused: ["rule-1"], unmatched: ["profile-1"], authorization: "child", notices: "allowed" };
+    const patchDevice = (auth: SessionAuth, id: string, body: Record<string, unknown>) =>
+      updateDevice(request(`/api/v1/paired/devices/${id}`, { method: "PATCH", auth, headers: json, body: JSON.stringify(body) }), params(id));
+
+    it("a FamilyFi Me phone reports its routine", async () => {
+      const group = await childGroup();
+      const first = await pairMe(admin, group.id);
+      const told = await patchDevice(bearer(first.token), first.device.id, { routine: report });
+      expect(told.status).toBe(200);
+      // The phone's own answer leaves the report out; an administrator reads it.
+      expect(((await told.json()) as { device: Record<string, unknown> }).device).not.toHaveProperty("routineReport");
+      const read = (await (await pairedDevice(request(`/api/v1/paired/devices/${first.device.id}`, { auth: admin }), params(first.device.id))).json()) as { device: Record<string, unknown> };
+      expect(read.device).toMatchObject({ routineReport: report, routineSentAt: null });
+      // With protection in one body, both land.
+      const both = await patchDevice(bearer(first.token), first.device.id, { protection: "on", routine: report });
+      expect(both.status).toBe(200);
+      expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: first.device.id } })).protection).toBe("on");
+    });
+
+    it("another device cannot set it", async () => {
+      const group = await childGroup();
+      const first = await pairMe(admin, group.id);
+      const second = await pairMe(admin, group.id);
+      const response = await patchDevice(bearer(first.token), second.device.id, { routine: report });
+      expect([response.status, await errorCode(response)]).toEqual([403, "own_device_required"]);
+    });
+
+    it("an administrator cannot set it", async () => {
+      const group = await childGroup();
+      const first = await pairMe(admin, group.id);
+      const response = await patchDevice(admin, first.device.id, { routine: report });
+      expect([response.status, await errorCode(response)]).toEqual([403, "own_device_required"]);
+    });
+
+    it("a phone sending a name with it is refused", async () => {
+      const group = await childGroup();
+      const first = await pairMe(admin, group.id);
+      const response = await patchDevice(bearer(first.token), first.device.id, { routine: report, displayName: "Mine now" });
+      expect([response.status, await errorCode(response)]).toEqual([403, "administrator_required"]);
+    });
+
+    it("a report over the caps is refused", async () => {
+      const group = await childGroup();
+      const first = await pairMe(admin, group.id);
+      const tooMany = Array.from({ length: 65 }, (_, i) => `rule-${i}`);
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...report, refused: tooMany } })).status).toBe(400);
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...report, unmatched: ["x".repeat(65)] } })).status).toBe(400);
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...report, authorization: "parent" } })).status).toBe(400);
+    });
+  });
+
   it("tells its own Screen Time permission, and nothing else, and no one else may", async () => {
     const group = await childGroup();
     const first = await pairMe(admin, group.id);

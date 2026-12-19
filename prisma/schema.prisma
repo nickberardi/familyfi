@@ -327,6 +327,13 @@ model PairedDevice {
   /// `notAllowed` or `removed` (src/lib/me-protection.ts), and when. Null until it says.
   protection      String?
   protectionAt    DateTime? @db.Timestamptz(3)
+  /// A child's phone only: what it last said it applied of its Screen Time routine
+  /// (`MeRoutineReport`, src/lib/me-protection.ts). Null until it says.
+  routineReport   Json?
+  /// The routine pattern FamilyFi last sent this phone in a push, and when. Compared with the
+  /// report's `appliedAt` to see whether the phone has caught up. Null until one is sent.
+  routineSent     Json?
+  routineSentAt   DateTime? @db.Timestamptz(3)
   /// When parents were told this child's phone had gone quiet; cleared when it is heard from again.
   quietAlertedAt  DateTime? @db.Timestamptz(3)
   /// The app version it last said it runs, at pairing or at its last token refresh
