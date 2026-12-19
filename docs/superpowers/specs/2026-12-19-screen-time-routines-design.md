@@ -322,8 +322,10 @@ A throwaway test build, in the order that decides the most:
 13. Shield wording: the block screen shows the rule name and end from stored state.
 14. Notification service extension runs for the new kind with the app swiped away and the phone
     locked; how large a sealed change can be.
-15. With the Family Controls entitlement on the notification service extension: can it write the
-    settings store? (If Apple must grant distribution for that bundle id, ask before relying on it.)
+15. With the Family Controls entitlement on the notification service extension (a development build,
+    where it needs no grant): can it write the settings store? If yes, Nick asks Apple for Family
+    Controls distribution for `com.getfamilyfi.me.alerts` (Nick, 2026-12-19); if no, it is skipped and
+    changes apply at the next use.
 16. Apps on Apple's Always Allowed list vs a category shield and an app-token shield.
 17. Two profiles on at once (block + allow-only): the combined shield is what FamilyFi computes.
 18. A pick of more than 50 apps: what Apple does.
