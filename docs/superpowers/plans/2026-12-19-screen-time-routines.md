@@ -503,18 +503,24 @@ appliedAt(): string | null;
 ### Task 17: Settings on a profile (F: schema, API, UI) — **[mock-gated]** — *after T2, T3; parallel with T7–T10*
 
 **Files:**
-- Modify: `F/prisma/schema.prisma` (`AppleScreenTimeProfile` gains `denyAppInstallation Boolean @default(false)`, `denyMultiplayerGaming`, `denyAddingFriends`, `denySiri`, `webFilter String @default("off")` as `off | adult | only`, `webDomains String[]`), plus the migration
+- Modify: `F/prisma/schema.prisma` (`AppleScreenTimeProfile` gains `denyAppInstallation Boolean @default(false)`, `denyMultiplayerGaming`, `denyAddingFriends`, `denySiri`, `webFilter AppleScreenTimeWebFilter @default(off)` with `enum AppleScreenTimeWebFilter { off adult only }`, `webDomains String[] @default([])`), plus the migration
 - Modify: the profile routes, `F/openapi/familyfi.v1.yaml`, `F/docs/api.md`, `F/src/lib/screen-time-profiles.ts` (`ScreenTimeProfile.settings: RoutineSettings`, `ProfileDraft.settings`, `profileChanges`), `F/src/ui/ScreenTimeProfileForm.tsx`, `F/src/lib/routine-pattern.ts` (`routinePatternOf` fills `settings`)
 - Test: `F/tests/unit/screen-time-profiles.test.ts`, `F/tests/integration/screen-time.test.ts`, `F/tests/unit/routine-pattern.test.ts` (vectors gain settings)
 
 **Interfaces:**
-- Produces: `RoutineSettings` filled from the profile. The API validates `webDomains` with the website rule's domain validator, at most 50 entries (Apple's limit). The profile carries `settings` and the PATCH accepts it.
+- Produces: `RoutineSettings` filled from the profile. On the wire `settings` is `RoutineSettings` exactly (one `$ref` in `openapi/familyfi.v1.yaml`, flags `true` or absent, `webFilter` a `oneOf` with `additionalProperties: false`, `domains` `minItems: 1`, `maxItems: 50`): no flat `webFilter`/`webDomains` pair on the wire; the column mapping lives in `screen-time-profiles.ts`. The profile response always carries `settings` (`{}` when nothing is set), outside `?include=selection`. POST create and PATCH both accept it; it replaces the whole object, so an omitted flag or `webFilter` means off. Domains pass the website rule's validator, are normalised with `normalizeDomain` (`src/lib/rules.ts`) and de-duplicated before the 50 cap (Apple's limit). One home per fact: `webDomains` is non-empty if and only if `webFilter = only`; every write stores `[]` when the filter is not `only`. No new route; additive, no `x-min-*` change. Re-pin PRs in `M` (shared form) and `Me` (reads the GET). Reviews of the proposal: db-reviewer and api-reviewer, 2026-12-20, leaner alternatives adopted.
 
 - [ ] **Step 0:** db-reviewer and api-reviewer review the proposal before code.
 - [ ] **Step 1: Write the failing tests.**
   - `a profile saves its settings`;
   - `webDomains over 50 is refused 400`;
   - `only with no domains is refused 400`;
+  - `domains with a filter other than only is refused 400`;
+  - `switching away from only clears the stored domains`;
+  - `domains are normalised and de-duplicated before the cap`;
+  - `POST creates a profile with its settings`;
+  - `PATCH replaces settings: an omitted flag turns it off`;
+  - `a settings change changes the ETag`;
   - vector `school-settings` (School on → `settings.denyAppInstallation`, `webFilter only`).
 - [ ] **Step 2:** Run them; expected FAIL.
 - [ ] **Step 3:** Implement it with Task 2's words.
