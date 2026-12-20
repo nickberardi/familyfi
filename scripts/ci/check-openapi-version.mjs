@@ -134,11 +134,14 @@ export function checkVersion({ baseSpec, headSpec, breakingApproved = false, ove
     );
   }
   if (breakingApproved && !overridden && from.major >= 1 && kind !== "major" && !(kind === "minor" && to.minor % 2 === 1)) {
-    const next = `${from.major}.${from.minor + (from.minor % 2 === 0 ? 1 : 2)}.0`;
+    const advice =
+      from.minor % 2 === 1
+        ? `Keep ${fromText} while it is unreleased, or raise it to ${from.major}.${from.minor + 2}.0.`
+        : `Raise it to ${from.major}.${from.minor + 1}.0.`;
     return result(
       false,
-      `The breaking_api label approves a breaking change, which ships in the next odd minor, the ` +
-        `pre-release line; info.version went ${fromText} -> ${toText}. Raise it to ${next}.`,
+      `The breaking_api label approves a breaking change, which ships in an odd minor, the ` +
+        `pre-release line; info.version went ${fromText} -> ${toText}. ${advice}`,
     );
   }
   if (change === "contract" && kind === "patch") {

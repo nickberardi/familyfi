@@ -163,7 +163,7 @@ describe("checkVersion", () => {
     // Never in an even minor (a production line) or a patch.
     const even = approved("2.5.0", "2.6.0");
     expect(even.ok).toBe(false);
-    expect(even.message).toContain("2.7.0");
+    expect(even.message).toContain("Keep 2.5.0 while it is unreleased");
     expect(approved("2.4.0", "2.6.0").ok).toBe(false);
     const patch = approved("2.5.0", "2.5.1");
     expect(patch.ok).toBe(false);
