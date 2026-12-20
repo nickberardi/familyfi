@@ -743,6 +743,11 @@
         "contracts"
       ]
     },
+    "tests/unit/code-removals.test.ts": {
+      "categories": [
+        "contracts"
+      ]
+    },
     "tests/integration/agent-pairing.test.ts": {
       "categories": [
         "pairing",

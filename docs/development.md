@@ -12,6 +12,7 @@ Read the relevant sections before editing code. [AGENTS.md](../AGENTS.md) holds 
 - Validate untrusted input at the boundary. Preserve useful TypeScript types internally; do not use `any`, unchecked assertions or suppression comments to conceal a mismatch.
 - Handle errors where the caller can make a decision. Do not catch an error and return success, an empty result or a made-up default. Preserve the distinction between pending, failed, unknown and successful outcomes.
 - For asynchronous writes, consider retries, concurrent calls and partial failure. Use the existing transactions, locks and ownership checks. Explain a new retry or fallback with the failure it handles and how duplicate effects are prevented.
+- Code kept only for an older server or app carries `@removeIn <version> <what to do>` in a comment beside it, with the version the operator chose; `tests/unit/code-removals.test.ts` fails once `info.version` reaches it, so the path is removed on time rather than carried along.
 - Remove code made obsolete by the change, including dead parameters and stale comments. Keep unrelated cleanup separate. Comments should explain a constraint or decision that the code cannot express.
 - Tests assert observable behaviour and failure cases, not copies of the implementation. Mock external boundaries; keep the decision under test real. Coverage measures execution, not correctness.
 

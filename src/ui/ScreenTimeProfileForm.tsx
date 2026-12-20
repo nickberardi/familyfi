@@ -63,7 +63,10 @@ export function ScreenTimeProfileForm({
   childName: string;
   /** The names of the child's FamilyFi Me iPhones and iPads (`childPhonesOf`, with a Screen Time permission told), so the settings' note names the one. */
   phones?: readonly string[];
-  /** False hides the settings and websites, for a server too old to take them (the FamilyFi app gates on its API version); nothing is sent for them then. */
+  /**
+   * False hides the settings and websites, for a server too old to take them (the FamilyFi app gates on its API version); nothing is sent for them then.
+   * @removeIn 2.7.0 Remove `withSettings` and always show both cards (Nick, 2026-12-20). The apps drop their API 2.5.0 gate with it, and raise `x-min-server` to 2.5.0 in the same change.
+   */
   withSettings?: boolean;
   /** The rules that cover the child (`profileRules`). */
   rules: Pick<Rule, "id" | "name" | "mode" | "windows">[];
