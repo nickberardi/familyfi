@@ -183,6 +183,7 @@ export function ScreenTimeProfileForm({
                     onToggle={() => edit((current) => toggleProfileSetting(current, setting))}
                     onLabel={COPY.settings.blocked}
                     offLabel={COPY.settings.allowed}
+                    showState
                     disabled={disabled}
                     testID={`profile-setting-${setting}`}
                   />

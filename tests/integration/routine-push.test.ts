@@ -427,13 +427,15 @@ describe("routine pushes to a child's phone", () => {
       "routine.changed",
       "routine.changed",
     ]);
-    expect(envelopes.map((envelope) => envelope.i)).toEqual(
-      events.map((event) => event.dedupeKey),
+    // Both events can share a whole second, so neither their order nor the sends' is fixed.
+    expect(envelopes.map((envelope) => envelope.i).sort()).toEqual(
+      events.map((event) => event.dedupeKey).sort(),
     );
     expect(envelopes[0].i).not.toBe(envelopes[1].i);
-    expect(envelopes[1].t).toBe(
-      Math.floor(events[1].createdAt.getTime() / 1000),
-    );
+    for (const envelope of envelopes) {
+      const event = events.find((candidate) => candidate.dedupeKey === envelope.i)!;
+      expect(envelope.t).toBe(Math.floor(event.createdAt.getTime() / 1000));
+    }
 
     await recordAskAnswered(phone.id, { a: "yes", b: "Nick" });
     await sender.flush();

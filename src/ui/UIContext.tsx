@@ -52,6 +52,12 @@ export type UIToggleProps = {
   /** The words for each state where the platform shows them: "On" and "Off" unless given. */
   onLabel?: string;
   offLabel?: string;
+  /**
+   * Show the state word (`onLabel`/`offLabel`) beside the control on every platform, and give it to
+   * screen readers as the control's value. For a switch whose on means the named thing is blocked,
+   * where a bare platform switch would read the other way. The web's pill always shows it.
+   */
+  showState?: boolean;
   disabled?: boolean;
   /** A hint on what the control does, where the platform shows one. */
   title?: string;

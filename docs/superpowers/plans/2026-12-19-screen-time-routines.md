@@ -455,6 +455,7 @@ appliedAt(): string | null;
   - `does not resend an unchanged report`;
   - `reports unmatched picks`;
   - `reports to the main house only` (another house never gets a `routine` report);
+  - `lists routine.changed only on an iPhone or iPad` (Android and a TV never; remove the re-pin's `SIGN_UP_KINDS` filter only with this test);
   - `lists routine.changed only when registering with the main house, re-registers when the main house changes, and re-registers without it with the house it leaves` (in `Me/src/state/alerts.ts`);
   - `tells the house it leaves with routine: null, and retries it from a pending list when that house is out of reach` (also with notifications denied and alerts off);
   - `retries a failed sign-up without routine.changed, and never sends routine: null before that sign-up goes through`;
