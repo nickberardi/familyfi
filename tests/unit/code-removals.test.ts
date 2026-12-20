@@ -33,6 +33,11 @@ const markers = ["src", "native", "mcp", "scripts"].flatMap((dir) =>
 );
 
 describe("compatibility code ends on time", () => {
+  it("finds the markers it guards", () => {
+    // While any marker stands, an empty scan means the scan broke, not that the code is clean.
+    expect(markers.length).toBeGreaterThan(0);
+  });
+
   it("names a version in every marker", () => {
     for (const { at, due } of markers) expect(parseSemver(due), `${at}: @removeIn ${due} is not a version`).not.toBeNull();
   });
