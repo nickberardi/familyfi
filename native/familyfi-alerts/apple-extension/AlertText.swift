@@ -71,6 +71,11 @@ enum AlertText {
         return (by.map { "\($0) said not this time" } ?? "Not this time", "Open FamilyFi Me to see when you can ask again.")
       }
       return (by.map { "\($0) said yes" } ?? "You got a yes", "Open FamilyFi Me to see how long.")
+    case "routine.changed":
+      // To the child, in FamilyFi Me, passive. Naming the change ("Homework is paused until 5:00 PM.")
+      // needs the overrides the phone held before the push and its clock, which FamilyFi Me's own
+      // extension has; here, the fallback alertText gives without them.
+      return ("Your routine changed", "Open FamilyFi Me to see what changed.")
     case "sync.down":
       return ("Can't reach your gateway", "Your rules may not apply until FamilyFi reaches it again.")
     case "sync.up":
