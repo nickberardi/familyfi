@@ -510,8 +510,8 @@ TV (`me-tv`, `me:askOnly`) pairs through a short code and FamilyFi's lookup serv
    and the FamilyFi app send the route a phone would pair over), or over In-home access when it names
    none (409 `home_route_required` while there is none), seals the pairing code to the key (X25519, HKDF-SHA256, XChaCha20-Poly1305) and leaves it
    there. The pairing code carries the TV's `name` as the parent gave it. The answer's `code` is the TV's own short code; the pairing code never leaves FamilyFi
-   except sealed to the TV. A code no TV shows is 404 `tv_code_not_found`, one already used 409
-   `tv_code_used`, and a lookup service FamilyFi can't reach 502 `tv_unreachable`.
+   except sealed to the TV. A code no TV shows is 404 `code_not_found`, one already used 409
+   `code_used`, and a lookup service FamilyFi can't reach 502 `tv_unreachable`.
 4. The TV takes the sealed code once with its poll token, opens it and verifies the household, then
    asks "Join this home?" with the household's name. It claims the code, as FamilyFi Me claims a
    phone's, only on Join; Not this home drops it and shows a new code.

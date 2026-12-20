@@ -221,8 +221,8 @@ describe("FamilyFi Me on a TV", () => {
     expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "K7M2XP", endpointId: "missing" }))).toBe("not_found");
     await inHomeAccess();
     expect(await errorCode(await inviteTv(admin, { groupId: emma.id, tvCode: "K7M2XP" }))).toBe("things_group_required");
-    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "K0M2XP" }))).toBe("invalid_tv_code");
-    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "ZZZ999" }))).toBe("tv_code_not_found");
+    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "K0M2XP" }))).toBe("invalid_code");
+    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "ZZZ999" }))).toBe("code_not_found");
     mailbox.goDown();
     const unreachable = await inviteTv(admin, { groupId: denTv.id, tvCode: "K7M2XP" });
     expect(unreachable.status).toBe(502);
@@ -260,14 +260,14 @@ describe("FamilyFi Me on a TV", () => {
     const no = await sayNo(admin, tv.code);
     expect(no.status).toBe(204);
     expect(mailbox.keys.has(tv.code)).toBe(false);
-    expect(await errorCode(await readCheck(admin, tv.code))).toBe("tv_code_not_found");
+    expect(await errorCode(await readCheck(admin, tv.code))).toBe("code_not_found");
     // A code already gone is cancelled too.
     expect((await sayNo(admin, tv.code)).status).toBe(204);
-    expect(await errorCode(await sayNo(admin, "K0M2XP"))).toBe("invalid_tv_code");
+    expect(await errorCode(await sayNo(admin, "K0M2XP"))).toBe("invalid_code");
 
     const sent = mailbox.tv("R4T9WN");
     expect((await inviteTv(admin, { groupId: denTv.id, tvCode: sent.code })).status).toBe(201);
-    expect(await errorCode(await sayNo(admin, sent.code))).toBe("tv_code_used");
+    expect(await errorCode(await sayNo(admin, sent.code))).toBe("code_used");
     // Before the lookup service could cancel, a No still answers: the code runs out on its own.
     mailbox.cannotCancel();
     const older = mailbox.tv("H3N8QE");
@@ -282,7 +282,7 @@ describe("FamilyFi Me on a TV", () => {
     await inHomeAccess();
     mailbox.tv();
     expect((await inviteTv(admin, { groupId: denTv.id, tvCode: "K7M2XP" })).status).toBe(201);
-    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "K7M2XP" }))).toBe("tv_code_used");
+    expect(await errorCode(await inviteTv(admin, { groupId: denTv.id, tvCode: "K7M2XP" }))).toBe("code_used");
     expect(await prisma().pairing.count({ where: { clientType: "me-tv", expiresAt: { gt: new Date() } } })).toBe(1);
   });
 

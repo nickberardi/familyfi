@@ -414,12 +414,12 @@ export async function inviteDevice(session: SignedInSession, input: InviteInput,
   return inviteBody(invite, code);
 }
 
-/** The code a TV shows, as typed or scanned, or a 400 `invalid_tv_code`. */
+/** The code a TV shows, as typed or scanned, or a 400 `invalid_code`. */
 function tvCodeOf(text: string): string {
   try {
     return normalizeTvCode(text);
   } catch (caught) {
-    if (caught instanceof TvCodeError) throw new ApiError(400, "invalid_tv_code", caught.message);
+    if (caught instanceof TvCodeError) throw new ApiError(400, "invalid_code", caught.message);
     throw caught;
   }
 }

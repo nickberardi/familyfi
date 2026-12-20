@@ -29,10 +29,10 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
   }
 }
 
-/** The public key the TV showing `code` left, or a 404 `tv_code_not_found` when no TV is showing it. */
+/** The public key the TV showing `code` left, or a 404 `code_not_found` when no TV is showing it. */
 export async function tvPublicKey(code: string): Promise<string> {
   const response = await call(`/v1/tv/${code}`, { headers: { accept: "application/json" } });
-  if (response.status === 404) throw new ApiError(404, "tv_code_not_found", NOT_SHOWING);
+  if (response.status === 404) throw new ApiError(404, "code_not_found", NOT_SHOWING);
   if (!response.ok) throw new ApiError(502, "tv_unreachable", UNREACHABLE);
   const body = (await response.json().catch(() => null)) as { publicKey?: unknown } | null;
   if (typeof body?.publicKey !== "string") throw new ApiError(502, "tv_unreachable", UNREACHABLE);
@@ -42,9 +42,9 @@ export async function tvPublicKey(code: string): Promise<string> {
 /** Leaves the sealed pairing code for the TV showing `code`. */
 export async function leaveForTv(code: string, sealed: string): Promise<void> {
   const response = await call(`/v1/tv/${code}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ sealed }) });
-  if (response.status === 404) throw new ApiError(404, "tv_code_not_found", NOT_SHOWING);
+  if (response.status === 404) throw new ApiError(404, "code_not_found", NOT_SHOWING);
   // Another FamilyFi, or a second press, already paired the TV showing this code.
-  if (response.status === 409) throw new ApiError(409, "tv_code_used", USED);
+  if (response.status === 409) throw new ApiError(409, "code_used", USED);
   if (!response.ok) throw new ApiError(502, "tv_unreachable", UNREACHABLE);
 }
 
@@ -56,6 +56,6 @@ export async function cancelTvCode(code: string): Promise<void> {
   const response = await call(`/v1/tv/${code}`, { method: "DELETE" });
   // 405: a lookup service from before cancelling; the code then runs out on its own.
   if (response.status === 404 || response.status === 405 || response.ok) return;
-  if (response.status === 409) throw new ApiError(409, "tv_code_used", USED);
+  if (response.status === 409) throw new ApiError(409, "code_used", USED);
   throw new ApiError(502, "tv_unreachable", UNREACHABLE);
 }

@@ -3574,8 +3574,8 @@ paths:
         `home_route_required` while there is none). FamilyFi reads the TV's public key by its code from
         FamilyFi's lookup service and leaves the pairing code there sealed to it: only the TV can
         open it, and it claims it as any device does. The answer's `code` is the TV's own short
-        code, normalized, never the pairing code; read the invite's status to see the TV join. A code no TV shows is 404 `tv_code_not_found`, one already used 409
-        `tv_code_used`, one that is not 6 letters and numbers 400 `invalid_tv_code`, and a lookup
+        code, normalized, never the pairing code; read the invite's status to see the TV join. A code no TV shows is 404 `code_not_found`, one already used 409
+        `code_used`, one that is not 6 letters and numbers 400 `invalid_code`, and a lookup
         service FamilyFi can't reach 502 `tv_unreachable`; the invite is cancelled then. The TV
         signs in for its group, never as an account, reads that group alone, asks for it under
         its own name, connects as a child's phone does, through remote access too, and deleting
@@ -3648,7 +3648,7 @@ paths:
         beside its code. Nothing is made or sealed: Yes is `POST /paired/invites` with this `check`,
         and No is `DELETE`. The number catches a code that isn't the TV in front of the parent; it is
         no defence against whoever runs the lookup service. Never cached. A code that is not 6
-        letters and numbers is 400 `invalid_tv_code`, one no TV shows 404 `tv_code_not_found`, and a
+        letters and numbers is 400 `invalid_code`, one no TV shows 404 `code_not_found`, and a
         lookup service FamilyFi can't reach 502 `tv_unreachable`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters: [{ name: code, in: path, required: true, schema: { type: string, maxLength: 64 } }]
@@ -3669,8 +3669,8 @@ paths:
       description: |
         FamilyFi asks the lookup service to forget the code. Nothing was sealed, and the TV, finding
         its code gone before its end, shows a new one. A code already gone answers 204 too. A code
-        the TV was already sent a pairing for is 409 `tv_code_used`, one that is not 6 letters and
-        numbers 400 `invalid_tv_code`, and a lookup service FamilyFi can't reach 502 `tv_unreachable`.
+        the TV was already sent a pairing for is 409 `code_used`, one that is not 6 letters and
+        numbers 400 `invalid_code`, and a lookup service FamilyFi can't reach 502 `tv_unreachable`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters: [{ name: code, in: path, required: true, schema: { type: string, maxLength: 64 } }, { $ref: "#/components/parameters/CsrfToken" }]
       responses:
