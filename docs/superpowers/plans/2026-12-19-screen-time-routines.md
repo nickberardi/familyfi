@@ -396,6 +396,7 @@ export function routinePhoneStatus(device: { routineSentAt: string | null; routi
 
 **Interfaces:**
 - Consumes: `RoutineState.at`, `RoutineState.slots` (Task 9).
+- A profile in the pattern with a null `selection` applies its settings only and shields nothing, whatever its `mode` (an `allow` profile with no pick never covers every app). `RoutineApply.swift` and `Me/src/child/shield-plan.ts` both keep that rule; `RoutineApplyTests` pins it for `block` and `allow` (Nick, 2026-12-20: a settings-only profile counts; api-reviewer: owed with the pin).
 - Produces (JS):
 
 ```ts
