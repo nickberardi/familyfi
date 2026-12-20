@@ -1,5 +1,6 @@
 import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, MeRoutineData, NewDeviceData, RoutineChangedData, UpdateData } from "./alert-kinds";
 import { WEEKDAY_NAMES, formatClock, zonedParts } from "./clock";
+import type { RoutineOverride } from "./routine-pattern";
 import { relativeDayLabel } from "./display";
 
 /**
@@ -34,12 +35,15 @@ function count(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 1;
 }
 
+/** What the phone knows beside an alert: its own time zone and now, and the overrides it held before this push. */
+export type AlertPhone = { timeZone: string; now: Date; previous?: RoutineOverride[] };
+
 /**
  * What a phone shows for an alert of `kind` with data `data`, or null for a kind it does not know
- * (which the server never sends it). `clock` is the phone's own time zone and now: only
- * `routine.changed` uses it, to say until when, and says less without it.
+ * (which the server never sends it). `phone` is what the phone knows besides the push: only
+ * `routine.changed` uses it, to say which rule was newly paused and until when, and says less without it.
  */
-export function alertText(kind: string, data: Record<string, unknown>, clock?: { timeZone: string; now: Date }): AlertText | null {
+export function alertText(kind: string, data: Record<string, unknown>, phone?: AlertPhone): AlertText | null {
   switch (kind) {
     case "device.new": {
       const { n, h } = data as Partial<NewDeviceData>;
@@ -113,7 +117,7 @@ export function alertText(kind: string, data: Record<string, unknown>, clock?: {
     }
     case "routine.changed":
       // To the child, in FamilyFi Me: a quiet notice on the Lock Screen, never a sound.
-      return { title: "Your routine changed", body: routineChangeText(data as Partial<RoutineChangedData>, clock) ?? "Open FamilyFi Me to see what changed." };
+      return { title: "Your routine changed", body: routineChangeText(data as Partial<RoutineChangedData>, phone) ?? "Open FamilyFi Me to see what changed." };
     case "sync.down":
       return { title: "Can't reach your gateway", body: "Your rules may not apply until FamilyFi reaches it again." };
     case "sync.up":
@@ -126,31 +130,54 @@ export function alertText(kind: string, data: Record<string, unknown>, clock?: {
 /** The most calendar days ahead a lift's end is named by its weekday: past that, "Monday" could be either. */
 const ROUTINE_CHANGE_DAYS = 6;
 
+/** Whether two overrides are the same: a push carries every override, so one the phone held comes again. */
+function sameOverride(a: RoutineOverride, b: RoutineOverride): boolean {
+  if (a.kind === "lift" && b.kind === "lift") return a.ruleId === b.ruleId && a.until === b.until;
+  if (a.kind === "pause" && b.kind === "pause") return a.from === b.from && a.until === b.until;
+  return false;
+}
+
+/** Whether an override has ended by `now`: one the phone held that ended is no change. */
+function ended(override: RoutineOverride, now: Date): boolean {
+  if (override.until === null) return false;
+  const until = new Date(override.until).getTime();
+  return !Number.isNaN(until) && until <= now.getTime();
+}
+
 /**
- * "Homework is paused until 5:00 PM.": a change the push says without doubt, one rule lifted until
- * later today on the phone's clock, named in the push's routines; "… until tomorrow at 7:00 AM." or
- * "… until Monday at 5:00 PM." for an end within the week. Null otherwise (several changes, a pause,
- * no end, an end a week or more away, routines left out, or no clock), and the alert says less.
+ * "Homework is paused until 5:00 PM.": a change the phone can tell for sure from what it held before
+ * this push (`phone.previous`), one rule newly paused until later today on the phone's clock and
+ * nothing else among the overrides changed, named in the push's routines; "… until tomorrow at
+ * 7:00 AM." or "… until Monday at 5:00 PM." for an end within the week. A push carries every
+ * override, so one the phone already held is no news. Null otherwise (nothing held to compare with,
+ * no new override or several, another override gone before its end, a pause, no end, an end a week
+ * or more away, routines left out, or no clock), and the alert says less.
  */
-function routineChangeText(data: Partial<RoutineChangedData>, clock: { timeZone: string; now: Date } | undefined): string | null {
+function routineChangeText(data: Partial<RoutineChangedData>, phone: AlertPhone | undefined): string | null {
   const { overrides, routines } = data;
-  if (!clock || !Array.isArray(overrides) || overrides.length !== 1 || !Array.isArray(routines)) return null;
-  const [lift] = overrides;
+  if (!phone || !Array.isArray(phone.previous) || !Array.isArray(overrides) || !Array.isArray(routines)) return null;
+  const previous = phone.previous;
+  const added = overrides.filter((override) => !previous.some((held) => sameOverride(held, override)));
+  if (added.length !== 1) return null;
+  const [lift] = added;
   if (lift?.kind !== "lift" || typeof lift.until !== "string") return null;
+  // Something else stopped early (a pause lifted, a rule back on): more than one change.
+  const gone = previous.filter((held) => !overrides.some((override) => sameOverride(held, override)) && !ended(held, phone.now));
+  if (gone.some((held) => held.kind !== "lift" || held.ruleId !== lift.ruleId)) return null;
   const name = text(routines.find((routine) => routine?.ruleId === lift.ruleId)?.name);
   const until = new Date(lift.until);
-  if (!name || Number.isNaN(until.getTime()) || until.getTime() <= clock.now.getTime()) return null;
+  if (!name || Number.isNaN(until.getTime()) || until.getTime() <= phone.now.getTime()) return null;
   const day = (date: Date) => {
-    const parts = zonedParts(date, clock.timeZone);
+    const parts = zonedParts(date, phone.timeZone);
     return Date.UTC(parts.year, parts.month - 1, parts.day) / 86_400_000;
   };
-  const ahead = day(until) - day(clock.now);
+  const ahead = day(until) - day(phone.now);
   if (ahead > ROUTINE_CHANGE_DAYS) return null;
-  const time = formatClock(until, clock.timeZone);
+  const time = formatClock(until, phone.timeZone);
   if (ahead === 0) return `${name} is paused until ${time}.`;
   // "tomorrow", else the weekday in full.
-  const label = relativeDayLabel(until, clock.timeZone, clock.now);
-  return `${name} is paused until ${label === "tomorrow" ? label : WEEKDAY_NAMES[zonedParts(until, clock.timeZone).weekday]} at ${time}.`;
+  const label = relativeDayLabel(until, phone.timeZone, phone.now);
+  return `${name} is paused until ${label === "tomorrow" ? label : WEEKDAY_NAMES[zonedParts(until, phone.timeZone).weekday]} at ${time}.`;
 }
 
 /**

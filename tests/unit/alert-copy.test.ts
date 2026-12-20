@@ -54,7 +54,8 @@ describe("alert copy", () => {
   });
 
   it("names a routine change it can tell for sure, on the phone's clock", () => {
-    const clock = { timeZone: "America/New_York", now: new Date("2027-01-04T20:00:00.000Z") };
+    // The phone held no override before this push.
+    const clock = { timeZone: "America/New_York", now: new Date("2027-01-04T20:00:00.000Z"), previous: [] };
     const homework = { ruleId: "homework", name: "Homework", always: false, windows: [{ days: [1], start: "15:00", end: "18:00" }], effect: { kind: "covered" } };
     const lift = { kind: "lift", ruleId: "homework", until: "2027-01-04T22:00:00.000Z" };
     expect(alertText("routine.changed", { overrides: [lift], routines: [homework] }, clock)).toEqual({ title: "Your routine changed", body: "Homework is paused until 5:00 PM." });
@@ -73,6 +74,28 @@ describe("alert copy", () => {
     expect(alertText("routine.changed", { overrides: [{ ...lift, until: null }], routines: [homework] }, clock)?.body).toBe(fallback);
     expect(alertText("routine.changed", { overrides: [{ ...lift, until: "2027-01-04T19:00:00.000Z" }], routines: [homework] }, clock)?.body).toBe(fallback);
     expect(alertText("routine.changed", { overrides: [lift], routines: [{ ...homework, ruleId: "other" }] }, clock)?.body).toBe(fallback);
+  });
+
+  it("names a routine change only from what the phone held before the push", () => {
+    const now = new Date("2027-01-04T20:00:00.000Z");
+    const homework = { ruleId: "homework", name: "Homework", always: false, windows: [{ days: [1], start: "15:00", end: "18:00" }], effect: { kind: "covered" } };
+    const lift = { kind: "lift" as const, ruleId: "homework", until: "2027-01-04T22:00:00.000Z" };
+    const data = { overrides: [lift], routines: [homework] };
+    const fallback = "Open FamilyFi Me to see what changed.";
+    // Nothing held to compare with (the web, or a phone that kept nothing): never named.
+    expect(alertText("routine.changed", data, { timeZone: "America/New_York", now })?.body).toBe(fallback);
+    // A lift the phone already held, sent again with a pick edit: no override is new.
+    expect(alertText("routine.changed", data, { timeZone: "America/New_York", now, previous: [lift] })?.body).toBe(fallback);
+    // One new lift beside one the phone held: named.
+    const bedtime = { kind: "lift" as const, ruleId: "bedtime", until: null };
+    expect(alertText("routine.changed", { ...data, overrides: [bedtime, lift] }, { timeZone: "America/New_York", now, previous: [bedtime] })?.body).toBe("Homework is paused until 5:00 PM.");
+    // The same rule's lift moved later: named with its new end.
+    expect(alertText("routine.changed", data, { timeZone: "America/New_York", now, previous: [{ ...lift, until: "2027-01-04T21:00:00.000Z" }] })?.body).toBe("Homework is paused until 5:00 PM.");
+    // One the phone held that has ended since is no change.
+    expect(alertText("routine.changed", data, { timeZone: "America/New_York", now, previous: [{ ...bedtime, until: "2027-01-04T19:00:00.000Z" }] })?.body).toBe("Homework is paused until 5:00 PM.");
+    // Another override gone before its end (a pause lifted early): two changes.
+    expect(alertText("routine.changed", data, { timeZone: "America/New_York", now, previous: [{ kind: "pause" as const, from: null, until: null }] })?.body).toBe(fallback);
+    expect(alertText("routine.changed", data, { timeZone: "America/New_York", now, previous: [bedtime] })?.body).toBe(fallback);
   });
 
   it("tells parents a rule didn't start on a child's phone, and where to see which", () => {
