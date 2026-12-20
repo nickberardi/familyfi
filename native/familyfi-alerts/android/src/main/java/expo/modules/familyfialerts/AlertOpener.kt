@@ -12,16 +12,20 @@ import org.json.JSONObject
  * `src/server/alerts/payload.ts` (reading side), `alertText` in `src/lib/alert-copy.ts` and
  * `alertDestination` in `src/lib/alert-registration.ts`, the same as the iOS extension's
  * AlertOpener.swift; tests/unit/alerts-contract.test.ts checks its words against familyfi's.
- * FamilyFi Me's one kind (`ME_KINDS`, `ask.answered`) is checked by FamilyFi Me's own
- * tests/unit/alerts-contract.test.ts.
+ * FamilyFi Me's kinds (`ME_KINDS`) are checked by FamilyFi Me's own tests/unit/alerts-contract.test.ts.
  */
 object AlertOpener {
   /** The envelope versions this build reads. */
   const val FORMAT = 1
   /** The kinds FamilyFi shows; the server sends no other (the app registers this list). */
   val KINDS = setOf("device.new", "sync.down", "sync.up", "ask.new", "me.protection", "me.quiet", "me.routine", "gateway.changed", "checkup.problem", "update.ready", "update.installed")
-  /** FamilyFi Me's one kind, a parent's answer to the child's ask (familyfi's `ME_ALERT_KINDS`). */
-  val ME_KINDS = setOf("ask.answered")
+  /** FamilyFi Me's kinds, a parent's answer to the child's ask and its routine changing (familyfi's `ME_ALERT_KINDS`). */
+  val ME_KINDS = setOf("ask.answered", "routine.changed")
+  /**
+   * Kinds this module opens but never shows: `routine.changed` is for Screen Time, which Android
+   * doesn't have, so it is dropped without a notification (never the fallback line).
+   */
+  val SILENT_KINDS = setOf("routine.changed")
   /** The button an alert of a kind carries (familyfi's `ALERT_ACTIONS`): it opens the alert's link, as a tap does. */
   val ACTIONS = mapOf("device.new" to "Assign")
   /** What is shown when an alert cannot be opened. */
@@ -31,8 +35,8 @@ object AlertOpener {
 
   private val AAD = "familyfi-alert-v1".toByteArray(Charsets.UTF_8)
 
-  /** An opened alert; `sound` is its raw resource name (`sound`), or null for the phone's default. */
-  data class Opened(val id: String, val kind: String, val title: String, val body: String, val path: String, val sound: String? = null)
+  /** An opened alert; `sound` is its raw resource name (`sound`), or null for the phone's default; `silent` for a kind in `SILENT_KINDS`, which posts nothing. */
+  data class Opened(val id: String, val kind: String, val title: String, val body: String, val path: String, val sound: String? = null, val silent: Boolean = false)
 
   /** The alert, or null when it is not for this key, was changed on the way, or is a version or kind this app does not show (`me`: FamilyFi Me's kinds). */
   fun open(ciphertext: String, key: ByteArray, me: Boolean = false): Opened? {
@@ -42,6 +46,7 @@ object AlertOpener {
     val id = envelope.optString("i").takeIf { it.isNotEmpty() } ?: return null
     val kind = envelope.optString("k")
     if (kind !in (if (me) ME_KINDS else KINDS)) return null
+    if (kind in SILENT_KINDS) return Opened(id, kind, "", "", "/", silent = true)
     val data = envelope.optJSONObject("d") ?: JSONObject()
     val (title, body) = text(kind, data) ?: return null
     return Opened(id, kind, title, body, destination(kind, data), sound(kind, data))

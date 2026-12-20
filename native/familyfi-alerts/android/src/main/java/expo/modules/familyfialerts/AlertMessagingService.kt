@@ -27,6 +27,8 @@ class AlertMessagingService : FirebaseMessagingService() {
     val ciphertext = message.data["c"] ?: return
     val key = AlertKeyStore.read(this) ?: return
     val alert = AlertOpener.open(ciphertext, key, isMe(this))
+    // A kind for Screen Time alone (FamilyFi Me's routine.changed): nothing to show on Android.
+    if (alert?.silent == true) return
     post(this, alert)
   }
 

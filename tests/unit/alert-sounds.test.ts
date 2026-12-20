@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ALERT_SOUND_COPY } from "@/lib/alert-copy";
-import { ALERT_KINDS } from "@/lib/alert-kinds";
+import { ALERT_KINDS, ME_ALERT_KINDS } from "@/lib/alert-kinds";
 import { ALERT_SOUND_FILES, ALERT_SOUND_SETTING, alertSound } from "@/lib/alert-sounds";
 
 const root = path.resolve(__dirname, "../..");
@@ -97,5 +97,18 @@ describe("alert sounds", () => {
     const manifest = read("android/src/main/AndroidManifest.xml");
     expect(manifest).toContain("android.intent.category.NOTIFICATION_PREFERENCES");
     expect(manifest).toContain("AlertSettingsActivity");
+  });
+
+  it("opens FamilyFi Me's kinds on Android, and drops a routine change without a notification", () => {
+    const dir = "android/src/main/java/expo/modules/familyfialerts";
+    const opener = read(`${dir}/AlertOpener.kt`);
+    const service = read(`${dir}/AlertMessagingService.kt`);
+    expect(opener).toContain(`val ME_KINDS = setOf(${ME_ALERT_KINDS.map((kind) => `"${kind}"`).join(", ")})`);
+    // Android has no Screen Time: a routine change posts nothing, never the fallback line.
+    expect(opener).toContain('val SILENT_KINDS = setOf("routine.changed")');
+    expect(opener).toContain('if (kind in SILENT_KINDS) return Opened(id, kind, "", "", "/", silent = true)');
+    const received = service.slice(service.indexOf("override fun onMessageReceived"), service.indexOf("override fun onNewToken"));
+    expect(received.indexOf("if (alert?.silent == true) return")).toBeGreaterThan(-1);
+    expect(received.indexOf("if (alert?.silent == true) return")).toBeLessThan(received.indexOf("post(this, alert)"));
   });
 });
