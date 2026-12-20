@@ -14,7 +14,7 @@ Copy this checklist and keep it current:
 
 ## 1. Establish the target
 
-- Find the line's last release and its `release/X.Y` branch. The new version is the next patch. Check that its tag and store versions don't exist yet.
+- Find the line's last release and its `release/X.Y` branch. The new version is the next patch. Check that its tag doesn't exist yet. Its store version is the line's existing X.Y, so the apps' fix is a new build of that version, not a new store version.
 - Name the fixes: the ones the operator listed, or proposed ones (merged bug and crash fixes on `main` since the line's last release) shown to the operator before cherry-picking. A fix that isn't on `main` yet lands there first.
 - Check each fix keeps the line compatible: no API removal, no new required field, no migration that stops a household from going back to the last release. Raise any that does before going on.
 - Decide what the fixes touch: the server, code the apps share, or the apps.
