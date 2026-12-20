@@ -10,11 +10,13 @@
 //   - Only info.version, `description` or `summary` text changed: any semver increase; a patch is enough.
 //   - Anything else changed: at least a minor increase.
 //   - A major increase only with the `breaking_api` label (BREAKING_API_APPROVED=true).
-//   - With that label from 1.0.0 on, a major increase. Before 1.0.0 a minor one carries
-//     the break, as semver allows for 0.y.z.
+//   - With that label from 1.0.0 on, a move to a new odd minor (2.4.0 -> 2.5.0) or a major
+//     increase. The API version is the release version, and an approved break ships in the next
+//     odd minor, the pre-release line (docs/agent-rules.md), never in an even minor or a patch.
+//     Before 1.0.0 any minor increase carries the break, as semver allows for 0.y.z.
 //   - The `api_override` label (API_OVERRIDE=true), which only the operator adds, lifts the rule
-//     above: a break `breaking_api` approved needs only the increase its change does, not a major
-//     one. A major increase still needs `breaking_api`.
+//     above: a break `breaking_api` approved needs only the increase its change does. A major
+//     increase still needs `breaking_api`.
 //   - While the base branch's version has not been released (it is above the latest release
 //     tag's), a change may keep that version: it is then held to the same rule against the
 //     latest release instead, so the changes between two releases share one increase. A tag
@@ -131,11 +133,12 @@ export function checkVersion({ baseSpec, headSpec, breakingApproved = false, ove
         `The operator adds it; otherwise raise the minor version instead.`,
     );
   }
-  if (breakingApproved && !overridden && from.major >= 1 && kind !== "major") {
+  if (breakingApproved && !overridden && from.major >= 1 && kind !== "major" && !(kind === "minor" && to.minor % 2 === 1)) {
+    const next = `${from.major}.${from.minor + (from.minor % 2 === 0 ? 1 : 2)}.0`;
     return result(
       false,
-      `The breaking_api label approves a breaking change, which from 1.0.0 on needs a major increase; ` +
-        `info.version went ${fromText} -> ${toText}.`,
+      `The breaking_api label approves a breaking change, which ships in the next odd minor, the ` +
+        `pre-release line; info.version went ${fromText} -> ${toText}. Raise it to ${next}.`,
     );
   }
   if (change === "contract" && kind === "patch") {

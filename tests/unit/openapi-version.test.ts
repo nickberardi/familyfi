@@ -154,13 +154,35 @@ describe("checkVersion", () => {
     expect(checkVersion({ baseSpec: spec("0.7.0"), headSpec: withPath(spec("0.8.0")), breakingApproved: true }).ok).toBe(true);
   });
 
-  it("needs a major increase for an approved break from 1.0.0 on", () => {
-    expect(checkVersion({ baseSpec: spec("1.2.0"), headSpec: withPath(spec("1.3.0")), breakingApproved: true }).ok).toBe(false);
-    expect(checkVersion({ baseSpec: spec("1.2.0"), headSpec: withPath(spec("2.0.0")), breakingApproved: true }).ok).toBe(true);
+  it("ships an approved break from 1.0.0 on in a new odd minor, the pre-release line", () => {
+    const approved = (from: string, to: string) =>
+      checkVersion({ baseSpec: spec(from), headSpec: withPath(spec(to)), breakingApproved: true });
+    expect(approved("2.4.0", "2.5.0").ok).toBe(true);
+    expect(approved("2.3.7", "2.5.0").ok).toBe(true);
+    expect(approved("2.4.0", "3.0.0").ok).toBe(true);
+    // Never in an even minor (a production line) or a patch.
+    const even = approved("2.5.0", "2.6.0");
+    expect(even.ok).toBe(false);
+    expect(even.message).toContain("2.7.0");
+    expect(approved("2.4.0", "2.6.0").ok).toBe(false);
+    const patch = approved("2.5.0", "2.5.1");
+    expect(patch.ok).toBe(false);
+    expect(patch.message).toContain("2.7.0");
+    expect(approved("2.4.0", "2.4.1").message).toContain("2.5.0");
   });
 
-  it("lets the api_override label carry an approved break in a minor increase", () => {
-    const head = withPath(spec("1.3.0"));
+  it("measures an approved break that keeps an unreleased odd minor from the latest release", () => {
+    const kept = checkUnreleased({
+      baseSpec: spec("2.5.0"),
+      releaseSpec: spec("2.4.0"),
+      headSpec: withPath(spec("2.5.0")),
+      breakingApproved: true,
+    });
+    expect(kept?.ok).toBe(true);
+  });
+
+  it("lets the api_override label carry an approved break in an even minor too", () => {
+    const head = withPath(spec("1.4.0"));
     expect(checkVersion({ baseSpec: spec("1.2.0"), headSpec: head, breakingApproved: true, overridden: true }).ok).toBe(true);
     expect(checkVersion({ baseSpec: spec("1.2.0"), headSpec: withPath(spec("1.2.0")), overridden: true }).ok).toBe(false);
     expect(checkVersion({ baseSpec: spec("1.2.0"), headSpec: withPath(spec("1.2.1")), overridden: true }).ok).toBe(false);
