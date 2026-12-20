@@ -73,6 +73,13 @@ describe("alert copy", () => {
   it("tells parents a rule didn't start on a child's phone, and where to see which", () => {
     expect(alertText("me.routine", { p: "Sam’s iPhone", g: "sam", n: "Sam" })).toEqual({ title: "A rule didn’t start on Sam’s iPhone", body: "Open Sam’s page to see why." });
     expect(alertText("me.routine", {})).toEqual({ title: "A rule didn’t start on a FamilyFi Me phone", body: "Open FamilyFi to see why." });
+    // `r`, the refused rule's name, leads the body when the server could name it.
+    expect(alertText("me.routine", { p: "Sam’s iPhone", g: "sam", n: "Sam", r: "Homework" })).toEqual({
+      title: "A rule didn’t start on Sam’s iPhone",
+      body: "Screen Time didn’t start Homework. Open Sam’s page to see why.",
+    });
+    expect(alertText("me.routine", { p: "Sam’s iPhone", r: "Homework" })).toEqual({ title: "A rule didn’t start on Sam’s iPhone", body: "Screen Time didn’t start Homework. Open FamilyFi to see why." });
+    expect(alertText("me.routine", { r: " " })).toEqual({ title: "A rule didn’t start on a FamilyFi Me phone", body: "Open FamilyFi to see why." });
   });
 
   it("says what changed in UniFi, what Checkup found and which FamilyFi is ready or installed", () => {

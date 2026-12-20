@@ -293,6 +293,21 @@ describe("FamilyFi Me on a child's phone", () => {
       expect(await told()).toBe(2);
     });
 
+    it("a refusal names the first rule the card lists, in one alert for the report", async () => {
+      const group = await childGroup();
+      const first = await pairMe(admin, group.id);
+      const parentPhone = await pairPhone(await pairingAdminAuth(), { displayName: "Parent iPhone" });
+      await registerPush({ deviceId: parentPhone.device.id }, parentPhone.device.id, { platform: "ios", channel: "release", token: "token-parent", key: randomBytes(32).toString("base64"), format: 1, kinds: ["me.routine"] });
+      await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
+      const covering = (name: string) => prisma().rule.create({ data: { name, kind: RuleKind.internet, mode: RuleMode.always, groups: { create: { groupId: group.id } } } });
+      const [homework, bedtime] = [await covering("Homework"), await covering("Bedtime")];
+      // Refused in the phone's order, with a rule no longer in the routine first: the card skips it, and so does the alert.
+      const refused = ["deleted-rule", bedtime.id, homework.id];
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...report, refused } })).status).toBe(200);
+      const told = await prisma().alertEvent.findMany({ where: { kind: "me.routine" } });
+      expect(told.map((event) => event.detail)).toEqual([{ p: "Emma's iPhone", g: group.id, n: group.name, r: "Bedtime" }]);
+    });
+
     it("another device cannot set it", async () => {
       const group = await childGroup();
       const first = await pairMe(admin, group.id);

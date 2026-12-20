@@ -344,7 +344,7 @@ child's phone says its Screen Time permission is no longer on (`me.protection`, 
 request), when a child's phone has not reached FamilyFi for a day (`me.quiet`, once, by the sync
 pass's sweep, until the phone is heard from again) and when a child's phone reports a rule Screen
 Time refused to start (`me.routine`, made by that phone's routine report, once for each refusal: a
-rule its last report did not list). A change not yet on the phone is only a line on the child's
+rule its last report did not list; one alert a report, however many it refused). A change not yet on the phone is only a line on the child's
 Screen Time card, never an alert. Since API 2.2.1 it also tells them when someone
 changes one of FamilyFi's rules in the UniFi console (`gateway.changed`, as a sync pass finds it), when
 Checkup finds new problems (`checkup.problem`, never on a household's first checkup), when a newer
@@ -379,7 +379,10 @@ and never sent by the server.
   `ask.new` carries `g` and `n`, the group's id and name, `a` (`pause` or `rule`), for a rule
   `r`, its name, and `m`, the minutes asked for (for `pause` only when the child chose a length), `w`, for a rule whose window is still to start, when it starts (a yes counts from the answer once it is on), and `e` when it ends (seconds since the epoch), and `i`, the ask's id; a tap opens the group, and on an iPhone Allow and Not now answer that ask from the alert (docs/design.md). `me.protection`,
   `me.quiet` and `me.routine` carry `p`, the phone's name, and `g` and `n`, its family member's group id and name; a
-  tap opens that family member. `gateway.changed` carries `r`, the rule's name, and `checkup.problem`
+  tap opens that family member. `me.routine` also carries `r`, the refused rule's name, which FamilyFi
+  looks up from the rule's id, never taking a name from the phone: when the report refused several,
+  the first the child's Screen Time card lists (`refusedRoutines` in `src/lib/routine-status.ts`); the
+  card lists them all. `gateway.changed` carries `r`, the rule's name, and `checkup.problem`
   `n`, how many problems appeared; a tap opens Checkup. `update.ready` and `update.installed` carry `v`,
   the version ready or now running; a tap opens Update. Readers
   ignore keys they do not know; `v` rises only for an incompatible envelope.

@@ -1,6 +1,6 @@
 import { nextClockOnDays, formatClock } from "./clock";
 import type { MeRoutineReport } from "./me-protection";
-import { routineStateAt, withoutExpired, type RoutineOn, type RoutinePattern } from "./routine-pattern";
+import { routineStateAt, withoutExpired, type Routine, type RoutineOn, type RoutinePattern } from "./routine-pattern";
 import { isWindowActive } from "./rule-windows";
 import { SCREEN_TIME_COPY } from "./screen-time-profiles";
 
@@ -43,8 +43,7 @@ export function routinePhoneStatus(
   if (!report) return [];
   const statuses: RoutinePhoneStatus[] = [];
   if (report.authorization === "individual") statuses.push({ kind: "ownDevice" });
-  // Only rules still in the routine: one deleted since has nothing to show.
-  const refused = report.refused.filter((id) => pattern.routines.some((routine) => routine.ruleId === id));
+  const refused = refusedRoutines(report.refused, pattern).map((routine) => routine.ruleId);
   if (refused.length) statuses.push({ kind: "refused", ruleIds: refused });
   if (report.unmatched.length) statuses.push({ kind: "unmatched", profileIds: report.unmatched });
   if (report.notices !== "allowed") statuses.push({ kind: "noNotices" });
@@ -57,6 +56,15 @@ export function routinePhoneStatus(
     statuses.push({ kind: "applied", on, since: new Date(Math.max(appliedAt, latestStart(pattern, on, now, timeZone))).toISOString() });
   }
   return statuses;
+}
+
+/**
+ * The refused rules, in the order the Screen Time card warns about them: as the phone listed them,
+ * once each, and only rules still in the routine (one deleted since has nothing to show). The
+ * `me.routine` alert names the first of the newly refused, so the alert and the card agree.
+ */
+export function refusedRoutines(ruleIds: string[], pattern: RoutinePattern): Routine[] {
+  return [...new Set(ruleIds)].flatMap((id) => pattern.routines.filter((routine) => routine.ruleId === id));
 }
 
 /** When the latest of the rules on now started: the start of each one's window on now. Zero for one always on. */

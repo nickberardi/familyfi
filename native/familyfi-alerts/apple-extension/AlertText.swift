@@ -43,10 +43,12 @@ enum AlertText {
       if let phone = trimmed(data["p"]) { return ("\(phone) isn't checking in", body) }
       return ("A FamilyFi Me phone isn't checking in", body)
     case "me.routine":
-      // The data names no rule; the child's Screen Time card says which.
+      // `r` names the first rule refused (older servers leave it out); the child's Screen Time card lists them all.
       let phone = trimmed(data["p"]) ?? "a FamilyFi Me phone"
-      if let child = trimmed(data["n"]) { return ("A rule didn’t start on \(phone)", "Open \(child)’s page to see why.") }
-      return ("A rule didn’t start on \(phone)", "Open FamilyFi to see why.")
+      let open: String
+      if let child = trimmed(data["n"]) { open = "Open \(child)’s page to see why." } else { open = "Open FamilyFi to see why." }
+      if let rule = trimmed(data["r"]) { return ("A rule didn’t start on \(phone)", "Screen Time didn’t start \(rule). \(open)") }
+      return ("A rule didn’t start on \(phone)", open)
     case "gateway.changed":
       if let rule = trimmed(data["r"]) { return ("Rule changed in UniFi", "Checkup shows what someone changed in \(rule).") }
       return ("Rule changed in UniFi", "Checkup shows what someone changed in one of your rules.")

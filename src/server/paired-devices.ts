@@ -4,7 +4,8 @@ import { CLIENT_TYPES } from "@/lib/client-type";
 import { isMeProtection, newlyRefused, parseMeRoutineReport, type MeProtection, type MeRoutineReport } from "@/lib/me-protection";
 import { z } from "zod";
 import { isAdministrator, removeDevice, revokeDevice } from "./connection";
-import { recordMeProtectionLost, recordMeRoutineRefused } from "./alerts/producers";
+import { refusedRoutines } from "@/lib/routine-status";
+import { recordMeProtectionLost, recordMeRoutineRefused, routinePatternFor } from "./alerts/producers";
 import { prisma } from "./db";
 import { isFullApp, isValidScope } from "./device-scope";
 import { ApiError } from "./http";
@@ -182,13 +183,32 @@ export async function setMeRoutineReport(session: Viewer, id: string, report: Me
     where: { id },
     data: report ? { routineReport: report } : { routineReport: Prisma.DbNull, routineSent: Prisma.DbNull, routineSentAt: null },
   });
-  // A rule Screen Time refused since the last report tells parents (`me.routine`), once a refusal.
+  // A rule Screen Time refused since the last report tells parents (`me.routine`), once a refusal,
+  // naming the first of them the child's Screen Time card lists.
   if (report) {
     const ruleIds = newlyRefused(parseMeRoutineReport(device.routineReport), report);
-    if (ruleIds.length) await recordMeRoutineRefused({ id, phone: device.displayName, group: device.group }, { appliedAt: report.appliedAt, ruleIds });
+    if (ruleIds.length) {
+      const ruleName = device.group ? await firstRefusedName(device.group.id, ruleIds) : undefined;
+      await recordMeRoutineRefused({ id, phone: device.displayName, group: device.group }, { appliedAt: report.appliedAt, ruleIds, ruleName });
+    }
   }
   const updated = await prisma().pairedDevice.findUniqueOrThrow({ where: { id }, include: deviceInclude() });
   return publicPairedDevice(updated, isAdministrator(session));
+}
+
+/**
+ * The name of the first of `ruleIds` in the order the child's Screen Time card lists refused rules
+ * (`refusedRoutines`), from the household's own rules; none when it can't tell, and the alert then
+ * names no rule.
+ */
+async function firstRefusedName(groupId: string, ruleIds: string[]): Promise<string | undefined> {
+  try {
+    const pattern = await routinePatternFor(groupId, new Date());
+    return pattern ? refusedRoutines(ruleIds, pattern)[0]?.name : undefined;
+  } catch (error) {
+    console.warn("Could not name the rule Screen Time refused:", error instanceof Error ? error.message : error);
+    return undefined;
+  }
 }
 
 /**

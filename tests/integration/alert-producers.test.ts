@@ -135,6 +135,18 @@ describe("alert producers", () => {
     expect((await events("me.routine")).map((event) => [event.deviceId, event.detail])).toEqual([[phone, { p: "Cassie's iPad", g: "g-cassie", n: "Cassie" }]]);
   });
 
+  it("a me.routine alert names the rule it is given, and none without one", async () => {
+    const phone = await registeredPhone();
+    const child = { id: "me-1", phone: "Cassie's iPad", group: { id: "g-cassie", name: "Cassie" } };
+    await recordMeRoutineRefused(child, { appliedAt: "2026-12-19T20:30:00.000Z", ruleIds: ["homework", "bedtime"], ruleName: "Homework" });
+    await recordMeRoutineRefused({ ...child, group: null }, { appliedAt: "2026-12-19T21:30:00.000Z", ruleIds: ["bedtime"] });
+    // One alert a report, however many rules it refused.
+    expect((await events("me.routine")).map((event) => [event.deviceId, event.detail])).toEqual([
+      [phone, { p: "Cassie's iPad", g: "g-cassie", n: "Cassie", r: "Homework" }],
+      [phone, { p: "Cassie's iPad" }],
+    ]);
+  });
+
   it("tells each phone once about the devices a pass found, but not on the household's first pass", async () => {
     const [phone, tablet] = [await registeredPhone(), await registeredPhone("iPad")];
     await runReconcileOnce();

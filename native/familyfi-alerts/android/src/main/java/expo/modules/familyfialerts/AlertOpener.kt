@@ -115,10 +115,12 @@ object AlertOpener {
       if (phone != null) "$phone isn't checking in" to body else "A FamilyFi Me phone isn't checking in" to body
     }
     "me.routine" -> {
-      // The data names no rule; the child's Screen Time card says which.
+      // `r` names the first rule refused (older servers leave it out); the child's Screen Time card lists them all.
       val phone = trimmed(data.opt("p")) ?: "a FamilyFi Me phone"
       val child = trimmed(data.opt("n"))
-      "A rule didn’t start on $phone" to (if (child != null) "Open $child’s page to see why." else "Open FamilyFi to see why.")
+      val rule = trimmed(data.opt("r"))
+      val open = if (child != null) "Open $child’s page to see why." else "Open FamilyFi to see why."
+      "A rule didn’t start on $phone" to (if (rule != null) "Screen Time didn’t start $rule. $open" else open)
     }
     "gateway.changed" -> {
       val rule = trimmed(data.opt("r"))

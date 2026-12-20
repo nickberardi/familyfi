@@ -77,11 +77,17 @@ export type AskData = { g: string; n: string; t?: string; a: "pause" | "rule"; r
 /**
  * A child's phone (FamilyFi Me): `me.protection` when it says its Screen Time permission was taken
  * away or turned down after being on, `me.quiet` when it hasn't been heard from for a day, and
- * `me.routine` when it reports a rule Screen Time refused to start, once for each refusal (the
- * child's Screen Time card says which rule). `p` the phone's name, `g` its family member's group id
- * and `n` their name.
+ * `me.routine` when it reports a rule Screen Time refused to start, once for each refusal. `p` the
+ * phone's name, `g` its family member's group id and `n` their name.
  */
 export type MePhoneData = { p: string; g?: string; n?: string };
+
+/**
+ * `me.routine`: `MePhoneData`, and `r` the refused rule's name, as `r` means in `ask.new` and
+ * `gateway.changed`. One alert a report: when it refused several, `r` is the first the child's
+ * Screen Time card lists, and the card lists them all. The server names the rule, never the phone.
+ */
+export type MeRoutineData = MePhoneData & { r?: string };
 
 /**
  * `gateway.changed`: someone changed one of FamilyFi's own rules in the UniFi console, as a sync pass

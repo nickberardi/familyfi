@@ -1,4 +1,4 @@
-import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, RoutineChangedData, UpdateData } from "./alert-kinds";
+import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, MeRoutineData, NewDeviceData, RoutineChangedData, UpdateData } from "./alert-kinds";
 import { formatClock, zonedParts } from "./clock";
 
 /**
@@ -73,11 +73,13 @@ export function alertText(kind: string, data: Record<string, unknown>, clock?: {
       return { title: `${phone} isn't checking in`, body: "It hasn't reached FamilyFi for a day. It may be off or offline." };
     }
     case "me.routine": {
-      // The data names no rule (MePhoneData); the child's Screen Time card says which.
-      const { p, n } = data as Partial<MePhoneData>;
+      // `r` names the first rule refused (older servers leave it out); the child's Screen Time card lists them all.
+      const { p, n, r } = data as Partial<MeRoutineData>;
       const phone = text(p) ?? "a FamilyFi Me phone";
       const child = text(n);
-      return { title: `A rule didn’t start on ${phone}`, body: child ? `Open ${child}’s page to see why.` : "Open FamilyFi to see why." };
+      const rule = text(r);
+      const open = child ? `Open ${child}’s page to see why.` : "Open FamilyFi to see why.";
+      return { title: `A rule didn’t start on ${phone}`, body: rule ? `Screen Time didn’t start ${rule}. ${open}` : open };
     }
     case "gateway.changed": {
       const rule = text((data as GatewayChangedData).r);

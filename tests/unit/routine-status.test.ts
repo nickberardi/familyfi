@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MeRoutineReport } from "@/lib/me-protection";
 import type { RoutinePattern } from "@/lib/routine-pattern";
-import { routineCardView, routinePhoneStatus, routineStillOnLine } from "@/lib/routine-status";
+import { refusedRoutines, routineCardView, routinePhoneStatus, routineStillOnLine } from "@/lib/routine-status";
 
 const ZONE = "America/New_York";
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -69,6 +69,13 @@ describe("routinePhoneStatus", () => {
     expect(statuses.map((status) => status.kind)).toEqual(["ownDevice", "refused", "unmatched", "noNotices", "applied"]);
     expect(statuses[1]).toEqual({ kind: "refused", ruleIds: ["homework"] });
     expect(statuses[2]).toEqual({ kind: "unmatched", profileIds: ["study"] });
+  });
+});
+
+describe("refusedRoutines", () => {
+  it("is the card's order: as the phone listed them, once each, only rules still in the routine", () => {
+    expect(refusedRoutines(["homework", "gone", "bedtime", "homework"], pattern).map((routine) => routine.name)).toEqual(["Homework", "Bedtime"]);
+    expect(refusedRoutines(["gone"], pattern)).toEqual([]);
   });
 });
 

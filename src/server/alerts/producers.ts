@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { randomBytes } from "node:crypto";
-import { ALERT_FORMAT, type AlertKind, type AskAnsweredData, type AskData, type CheckupProblemData, type GatewayChangedData, type MePhoneData, type NewDeviceData, type UpdateData } from "@/lib/alert-kinds";
+import { ALERT_FORMAT, type AlertKind, type AskAnsweredData, type AskData, type CheckupProblemData, type GatewayChangedData, type MePhoneData, type MeRoutineData, type NewDeviceData, type UpdateData } from "@/lib/alert-kinds";
 import { ME_QUIET_AFTER_MS } from "@/lib/me-protection";
 import { routinePatternOf, type RoutinePattern } from "@/lib/routine-pattern";
 import { needsPush, routinePushOf, type RoutinePush } from "@/lib/routine-push";
@@ -222,17 +222,20 @@ export async function recordMeProtectionLost(phone: { phone: string; group: { id
 
 /**
  * A child's phone reported rules Screen Time refused that its last report did not (`ruleIds`): every
- * phone that takes `me.routine` hears it, once for that report, even if the phone sends it twice. The
- * child's Screen Time card says which rule. Made by that phone's request.
+ * phone that takes `me.routine` hears it, once for that report, even if the phone sends it twice.
+ * One alert a report, however many rules it refused: the once-key covers the whole set, the alert
+ * names one, `ruleName` (the first the child's Screen Time card lists, which the caller resolves on
+ * the server; never what the phone says), and the card lists them all. Rule names are at most
+ * `MAX_RULE_NAME` characters, so the sealed alert stays small. Made by that phone's request.
  */
 export async function recordMeRoutineRefused(
   phone: { id: string; phone: string; group: { id: string; name: string } | null },
-  report: { appliedAt: string; ruleIds: string[] },
+  report: { appliedAt: string; ruleIds: string[]; ruleName?: string },
   now = new Date(),
 ): Promise<void> {
   try {
     if (!report.ruleIds.length || !(await relayEnabled())) return;
-    const detail: MePhoneData = { p: phone.phone, ...(phone.group ? { g: phone.group.id, n: phone.group.name } : {}) };
+    const detail: MeRoutineData = { p: phone.phone, ...(phone.group ? { g: phone.group.id, n: phone.group.name } : {}), ...(report.ruleName ? { r: report.ruleName } : {}) };
     const once = `${phone.id}:${report.appliedAt}:${[...report.ruleIds].sort().join(",")}`;
     await writeEvents("me.routine", await recipients("me.routine", now), detail, now, undefined, once);
   } catch (error) {
@@ -385,6 +388,21 @@ function routinePushFits(push: RoutinePush, now: Date): boolean {
   }
 }
 
+const routineLists = async () => {
+  const [groups, rules] = await Promise.all([listGroups(), listRules()]);
+  return { groups, rules };
+};
+
+/**
+ * A child's routine pattern now, as their phone is sent it; null for a group that isn't a family
+ * member's. `lists`, the household's groups and rules, when the caller has read them already.
+ */
+export async function routinePatternFor(groupId: string, now: Date, lists?: Awaited<ReturnType<typeof routineLists>>): Promise<RoutinePattern | null> {
+  const { groups, rules } = lists ?? (await routineLists());
+  const group = groups.find((item) => item.id === groupId && item.kind === "family");
+  return group ? routinePatternOf({ group, rules, screenTime: await readScreenTime(groupId, true), now }) : null;
+}
+
 /**
  * The sync pass's sweep for children's routines: each FamilyFi Me phone that takes `routine.changed`
  * (it registers for it only with its main house) gets one push when its child's routine pattern is
@@ -404,13 +422,10 @@ export async function recordRoutineChanges(now = new Date()): Promise<void> {
       select: { id: true, groupId: true, routineSent: true, routineSentAt: true },
     });
     if (!phones.length) return;
-    const [groups, rules] = await Promise.all([listGroups(), listRules()]);
+    const lists = await routineLists();
     const patterns = new Map<string, RoutinePattern | null>();
     const patternOf = async (groupId: string): Promise<RoutinePattern | null> => {
-      if (!patterns.has(groupId)) {
-        const group = groups.find((item) => item.id === groupId && item.kind === "family");
-        patterns.set(groupId, group ? routinePatternOf({ group, rules, screenTime: await readScreenTime(groupId, true), now }) : null);
-      }
+      if (!patterns.has(groupId)) patterns.set(groupId, await routinePatternFor(groupId, now, lists));
       return patterns.get(groupId)!;
     };
     // Whole seconds, as the envelope's `t` and the phone's `appliedAt` are, so the two compare exactly.
