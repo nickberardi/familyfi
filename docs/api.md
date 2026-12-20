@@ -345,7 +345,8 @@ child's phone says its Screen Time permission is no longer on (`me.protection`, 
 request), when a child's phone has not reached FamilyFi for a day (`me.quiet`, once, by the sync
 pass's sweep, until the phone is heard from again) and when a child's phone reports a rule Screen
 Time refused to start (`me.routine`, made by that phone's routine report: one alert for each
-report that refuses a rule its last report did not list, however many it refused). A change not yet on the phone is only a line on the child's
+report that refuses a rule its last report did not list, however many it refused; a rule deleted since, which the
+child's Screen Time card doesn't list, tells no one). A change not yet on the phone is only a line on the child's
 Screen Time card, never an alert. Since API 2.2.1 it also tells them when someone
 changes one of FamilyFi's rules in the UniFi console (`gateway.changed`, as a sync pass finds it), when
 Checkup finds new problems (`checkup.problem`, never on a household's first checkup), when a newer

@@ -282,15 +282,29 @@ describe("FamilyFi Me on a child's phone", () => {
       const parentPhone = await pairPhone(await pairingAdminAuth(), { displayName: "Parent iPhone" });
       await registerPush({ deviceId: parentPhone.device.id }, parentPhone.device.id, { platform: "ios", channel: "release", token: "token-parent", key: randomBytes(32).toString("base64"), format: 1, kinds: ["me.routine"] });
       await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
+      const homework = await prisma().rule.create({ data: { name: "Homework", kind: RuleKind.internet, mode: RuleMode.always, groups: { create: { groupId: group.id } } } });
+      const refusing = { ...report, refused: [homework.id] };
       const told = () => prisma().alertEvent.count({ where: { kind: "me.routine" } });
-      expect((await patchDevice(bearer(first.token), first.device.id, { routine: report })).status).toBe(200);
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: refusing })).status).toBe(200);
       expect(await told()).toBe(1);
       // The same refusal reported again is not news.
-      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...report, appliedAt: "2026-12-19T21:00:00.000Z" } })).status).toBe(200);
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...refusing, appliedAt: "2026-12-19T21:00:00.000Z" } })).status).toBe(200);
       expect(await told()).toBe(1);
-      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...report, refused: [] } })).status).toBe(200);
-      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...report, appliedAt: "2026-12-19T22:00:00.000Z" } })).status).toBe(200);
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...refusing, refused: [] } })).status).toBe(200);
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...refusing, appliedAt: "2026-12-19T22:00:00.000Z" } })).status).toBe(200);
       expect(await told()).toBe(2);
+    });
+
+    it("a refusal of only rules deleted since tells no one, as the card lists none", async () => {
+      const group = await childGroup();
+      const first = await pairMe(admin, group.id);
+      const parentPhone = await pairPhone(await pairingAdminAuth(), { displayName: "Parent iPhone" });
+      await registerPush({ deviceId: parentPhone.device.id }, parentPhone.device.id, { platform: "ios", channel: "release", token: "token-parent", key: randomBytes(32).toString("base64"), format: 1, kinds: ["me.routine"] });
+      await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...report, refused: ["deleted-rule"] } })).status).toBe(200);
+      expect(await prisma().alertEvent.count({ where: { kind: "me.routine" } })).toBe(0);
+      // The report is still kept as sent.
+      expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: first.device.id } })).routineReport).toMatchObject({ refused: ["deleted-rule"] });
     });
 
     it("a refusal names the first rule the card lists, in one alert for the report", async () => {

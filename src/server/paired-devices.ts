@@ -184,30 +184,31 @@ export async function setMeRoutineReport(session: Viewer, id: string, report: Me
     data: report ? { routineReport: report } : { routineReport: Prisma.DbNull, routineSent: Prisma.DbNull, routineSentAt: null },
   });
   // A rule Screen Time refused since the last report tells parents (`me.routine`), once a refusal,
-  // naming the first of them the child's Screen Time card lists.
+  // naming the first of them the child's Screen Time card lists. Refusals of rules deleted since,
+  // which the card doesn't list, tell no one.
   if (report) {
-    const ruleIds = newlyRefused(parseMeRoutineReport(device.routineReport), report);
-    if (ruleIds.length) {
-      const ruleName = device.group ? await firstRefusedName(device.group.id, ruleIds) : undefined;
-      await recordMeRoutineRefused({ id, phone: device.displayName, group: device.group }, { appliedAt: report.appliedAt, ruleIds, ruleName });
-    }
+    const newly = newlyRefused(parseMeRoutineReport(device.routineReport), report);
+    const refused = newly.length && device.group ? await cardRefusals(device.group.id, newly) : { ruleIds: newly };
+    if (refused.ruleIds.length) await recordMeRoutineRefused({ id, phone: device.displayName, group: device.group }, { appliedAt: report.appliedAt, ...refused });
   }
   const updated = await prisma().pairedDevice.findUniqueOrThrow({ where: { id }, include: deviceInclude() });
   return publicPairedDevice(updated, isAdministrator(session));
 }
 
 /**
- * The name of the first of `ruleIds` in the order the child's Screen Time card lists refused rules
- * (`refusedRoutines`), from the household's own rules; none when it can't tell, and the alert then
- * names no rule.
+ * Of the refused `ruleIds`, those the child's Screen Time card lists (`refusedRoutines`: rules the
+ * household still has), and the name of the first in the card's order. When FamilyFi can't read the
+ * child's routine it keeps every id and names none, and the alert then names no rule.
  */
-async function firstRefusedName(groupId: string, ruleIds: string[]): Promise<string | undefined> {
+async function cardRefusals(groupId: string, ruleIds: string[]): Promise<{ ruleIds: string[]; ruleName?: string }> {
   try {
     const pattern = await routinePatternFor(groupId, new Date());
-    return pattern ? refusedRoutines(ruleIds, pattern)[0]?.name : undefined;
+    if (!pattern) return { ruleIds };
+    const listed = refusedRoutines(ruleIds, pattern);
+    return { ruleIds: [...new Set(listed.map((routine) => routine.ruleId))], ruleName: listed[0]?.name };
   } catch (error) {
-    console.warn("Could not name the rule Screen Time refused:", error instanceof Error ? error.message : error);
-    return undefined;
+    console.warn("Could not read the rules Screen Time refused:", error instanceof Error ? error.message : error);
+    return { ruleIds };
   }
 }
 
