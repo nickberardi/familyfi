@@ -974,19 +974,38 @@ enum AppleScreenTimeProfileMode {
   allowOnly
 }
 
+/// What the web filter does on the child's device while a profile is on.
+enum AppleScreenTimeWebFilter {
+  /// No filter from this profile.
+  off
+  /// Apple's filter for adult websites.
+  adult
+  /// Only the profile's `webDomains` open.
+  only
+}
+
 /// A named pick for one child (a family group), on while a rule that follows it is on.
 model AppleScreenTimeProfile {
-  id            String                     @id @default(cuid())
-  groupId       String
-  group         Group                      @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  name          String
-  mode          AppleScreenTimeProfileMode
+  id                    String                       @id @default(cuid())
+  groupId               String
+  group                 Group                        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name                  String
+  mode                  AppleScreenTimeProfileMode
   /// Apple's encoded pick, base64. Null until a parent picks on an iPhone or iPad.
-  selection     String?
-  appCount      Int                        @default(0)
-  categoryCount Int                        @default(0)
-  websiteCount  Int                        @default(0)
-  rules         AppleScreenTimeProfileRule[]
+  selection             String?
+  appCount              Int                          @default(0)
+  categoryCount         Int                          @default(0)
+  websiteCount          Int                          @default(0)
+  /// Settings the child's device switches while the profile is on; the strictest of each wins
+  /// across the profiles on (`src/lib/routine-pattern.ts`).
+  denyAppInstallation   Boolean                      @default(false)
+  denyMultiplayerGaming Boolean                      @default(false)
+  denyAddingFriends     Boolean                      @default(false)
+  denySiri              Boolean                      @default(false)
+  webFilter             AppleScreenTimeWebFilter     @default(off)
+  /// The only websites that open, while `webFilter` is `only`; empty otherwise.
+  webDomains            String[]                     @default([])
+  rules                 AppleScreenTimeProfileRule[]
 
   @@unique([id, groupId])
   @@index([groupId])

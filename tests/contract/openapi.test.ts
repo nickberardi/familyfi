@@ -147,6 +147,12 @@ describe("openapi contract", () => {
       "Rule.blockPrivateRelay", // only on Lock DNS
       "Rule.openDns", // only on Lock DNS
       "ScreenTimeProfile.selection", // only with ?include=selection
+      "ScreenTimeProfile.settings", // always sent, but servers before it leave it out: required would raise x-min-server
+      "RoutineSettings.denyAppInstallation", // a setting is true or absent
+      "RoutineSettings.denyMultiplayerGaming", // likewise
+      "RoutineSettings.denyAddingFriends", // likewise
+      "RoutineSettings.denySiri", // likewise
+      "RoutineSettings.webFilter", // absent when the profile filters no websites
       "ScreenTime.alwaysAllowed.selection", // only with ?include=selection
     ];
     type Schema = Record<string, unknown> & {

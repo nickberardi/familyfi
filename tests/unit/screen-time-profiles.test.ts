@@ -1,25 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { API_VERSION } from "@/lib/api-compat";
 import {
+  MAX_PROFILE_WEBSITES,
   NO_APPS_YET,
   SCREEN_TIME_COPY,
   blankProfileDraft,
   countsText,
   deleteProfileConfirm,
+  addProfileWebsite,
   picked,
   profileChanges,
   profileDraft,
   profileRules,
   profileSummary,
   profileWhen,
+  removeProfileWebsite,
   saveProfile,
   screenTimeDevice,
   supportsScreenTimeProfiles,
+  setProfileWebFilter,
   toggleProfileRule,
+  toggleProfileSetting,
+  webFilterChoice,
   type ScreenTimeProfile,
 } from "@/lib/screen-time-profiles";
 
-const homework: ScreenTimeProfile = { id: "p1", name: "Homework", mode: "block", counts: { apps: 6, categories: 0, websites: 0 }, ruleIds: ["r2", "r1"] };
+const homework: ScreenTimeProfile = { id: "p1", name: "Homework", mode: "block", counts: { apps: 6, categories: 0, websites: 0 }, ruleIds: ["r2", "r1"], settings: {} };
 const rules = [
   { id: "r1", name: "Homework time" },
   { id: "r2", name: "Dinner" },
@@ -87,6 +93,65 @@ describe("Screen Time profiles", () => {
     const pick = { selection: "abc", counts: { apps: 2, categories: 0, websites: 0 } };
     await saveProfile(request, "kid", { ...blankProfileDraft(), name: "Bedtime", ruleIds: ["r1"], pick }, null);
     expect(calls).toEqual([{ path: "/api/v1/groups/kid/screen-time/profiles", method: "POST", body: { name: "Bedtime", mode: "block", ruleIds: ["r1"], ...pick } }]);
+  });
+
+  it("creates a profile with its settings, and leaves them out when none is set", async () => {
+    const calls: { body?: unknown }[] = [];
+    const request = (async (_path: string, init?: { body?: unknown }) => {
+      calls.push({ body: init?.body });
+      return { id: "new" };
+    }) as never;
+    const draft = toggleProfileSetting({ ...blankProfileDraft(), name: "School" }, "denySiri");
+    await saveProfile(request, "kid", draft, null);
+    expect(calls[0]!.body).toEqual({ name: "School", mode: "block", ruleIds: [], settings: { denySiri: true } });
+  });
+
+  it("switches a setting on and off, keeping only true flags", () => {
+    const on = toggleProfileSetting(blankProfileDraft(), "denyAppInstallation");
+    expect(on.settings).toEqual({ denyAppInstallation: true });
+    expect(toggleProfileSetting(on, "denyAppInstallation").settings).toEqual({});
+  });
+
+  it("chooses the web filter, and only these starts with no websites and drops them when left", () => {
+    const draft = blankProfileDraft();
+    expect(webFilterChoice(draft.settings)).toBe("off");
+    const adult = setProfileWebFilter(draft, "adult");
+    expect(adult.settings).toEqual({ webFilter: { kind: "adult" } });
+    const only = addProfileWebsite(setProfileWebFilter(adult, "only"), "khanacademy.org").draft;
+    expect(webFilterChoice(only.settings)).toBe("only");
+    expect(only.settings).toEqual({ webFilter: { kind: "only", domains: ["khanacademy.org"] } });
+    expect(setProfileWebFilter(only, "off").settings).toEqual({});
+    expect(setProfileWebFilter(only, "only")).toBe(only);
+  });
+
+  it("adds a website as the website rule does: normalised, once, and refused when it is not one", () => {
+    const only = setProfileWebFilter(blankProfileDraft(), "only");
+    const added = addProfileWebsite(only, " https://www.KhanAcademy.org/math ");
+    expect(added.error).toBeUndefined();
+    expect(added.draft.settings.webFilter).toEqual({ kind: "only", domains: ["www.khanacademy.org"] });
+    expect(addProfileWebsite(added.draft, "www.khanacademy.org").draft).toBe(added.draft);
+    expect(addProfileWebsite(only, "not a site")).toEqual({ draft: only, error: "“not a site” is not a website domain." });
+    expect(removeProfileWebsite(added.draft, "www.khanacademy.org").settings.webFilter).toEqual({ kind: "only", domains: [] });
+  });
+
+  it("stops at Apple's 50 websites", () => {
+    let draft = setProfileWebFilter(blankProfileDraft(), "only");
+    for (let index = 0; index < MAX_PROFILE_WEBSITES; index++) draft = addProfileWebsite(draft, `site${index}.example`).draft;
+    const over = addProfileWebsite(draft, "one-more.example");
+    expect(over.draft).toBe(draft);
+    expect(over.error).toBe(SCREEN_TIME_COPY.profile.websites.tooMany);
+  });
+
+  it("sends the settings whole when they change, and refuses only these with no websites before sending", async () => {
+    const draft = profileDraft(homework);
+    const siri = toggleProfileSetting(draft, "denySiri");
+    expect(profileChanges(siri, homework)).toEqual({ settings: { denySiri: true } });
+    expect(profileChanges(draft, { ...homework, settings: { denySiri: true } })).toEqual({ settings: {} });
+    expect(profileChanges(profileDraft({ ...homework, settings: { denySiri: true, webFilter: { kind: "adult" } } }), { ...homework, settings: { webFilter: { kind: "adult" }, denySiri: true } })).toBeNull();
+    const calls: unknown[] = [];
+    const request = (async (...args: unknown[]) => calls.push(args)) as never;
+    await expect(saveProfile(request, "kid", setProfileWebFilter(draft, "only"), homework)).rejects.toThrow("Add at least one website.");
+    expect(calls).toEqual([]);
   });
 
   it("asks before deleting with what stops first, then what stays", () => {

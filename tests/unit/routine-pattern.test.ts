@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import vectorFile from "@/lib/routine-vectors.json";
-import { routinePatternOf, routineStateAt, routineVersion, scheduleSlots, scheduleWakes, withoutExpired, type RoutinePattern, type RoutineState } from "@/lib/routine-pattern";
+import { routinePatternOf, routineStateAt, routineVersion, scheduleSlots, scheduleWakes, withoutExpired, type RoutinePattern, type RoutineSettings, type RoutineState } from "@/lib/routine-pattern";
 import type { Rule, RulePause } from "@/lib/rules";
 import type { ScreenTime, ScreenTimeProfile } from "@/lib/screen-time-profiles";
 
@@ -49,7 +49,7 @@ function rule(overrides: Partial<Rule>): Rule {
 }
 
 function profile(overrides: Partial<ScreenTimeProfile>): ScreenTimeProfile {
-  return { id: "night", name: "Night", mode: "block", counts: { apps: 3, categories: 0, websites: 0 }, ruleIds: ["bedtime"], selection: "bmlnaHQ=", ...overrides };
+  return { id: "night", name: "Night", mode: "block", counts: { apps: 3, categories: 0, websites: 0 }, ruleIds: ["bedtime"], selection: "bmlnaHQ=", settings: {}, ...overrides };
 }
 
 const group = (overrides: Partial<{ suspension: { active: boolean; until: string | null; by: null; resumesAt?: string } }> = {}) => ({
@@ -71,6 +71,12 @@ describe("routinePatternOf", () => {
       profiles: { night: { id: "night", mode: "block", selection: "bmlnaHQ=", settings: {} } },
       always: "YWx3YXlz",
     });
+  });
+
+  it("fills each profile's settings from the profile", () => {
+    const settings: RoutineSettings = { denyAppInstallation: true, webFilter: { kind: "only", domains: ["khanacademy.org"] } };
+    const pattern = routinePatternOf({ group: group(), rules: [rule({})], screenTime: screenTime([profile({ settings })]), now: NOW });
+    expect(pattern.profiles.night!.settings).toEqual(settings);
   });
 
   it("makes an internet rule with no profile a covered routine, always on when it has no windows", () => {

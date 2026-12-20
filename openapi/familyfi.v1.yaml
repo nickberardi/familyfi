@@ -1535,7 +1535,7 @@ paths:
       operationId: createScreenTimeProfile
       tags: [Groups]
       summary: Add a Screen Time profile for a child
-      description: Nothing reaches the gateway, so there is no change to follow. A rule follows one profile for a child, so a rule named here leaves the child's other profile. 400 `rule_not_on_group` for a rule that does not cover the group; 409 `profile_limit` past 12 profiles.
+      description: Nothing reaches the gateway, so there is no change to follow. A rule follows one profile for a child, so a rule named here leaves the child's other profile. `settings` are off when left out. 400 `rule_not_on_group` for a rule that does not cover the group, `invalid_domains` for the web filter's websites; 409 `profile_limit` past 12 profiles.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }
@@ -1553,6 +1553,7 @@ paths:
                 ruleIds: { type: array, maxItems: 100, items: { type: string } }
                 selection: { type: string, minLength: 1, description: "Apple's encoded pick, base64, sent with `counts`." }
                 counts: { $ref: "#/components/schemas/ScreenTimeCounts" }
+                settings: { $ref: "#/components/schemas/RoutineSettings" }
       responses:
         "201": { description: Created, content: { application/json: { schema: { type: object, additionalProperties: false, required: [id], properties: { id: { type: string } } } } } }
         "400": { $ref: "#/components/responses/Error" }
@@ -1575,7 +1576,7 @@ paths:
       operationId: updateScreenTimeProfile
       tags: [Groups]
       summary: Change a Screen Time profile
-      description: Any of its name, what it does, the rules it follows (the whole list) and its pick. A pick is `selection` and `counts` together (400 with one alone); 413 `pick_too_large` past 262144 characters.
+      description: Any of its name, what it does, the rules it follows (the whole list), its pick and its settings (the whole object, so a setting left out is off; leave `settings` out to keep them). A pick is `selection` and `counts` together (400 with one alone); 413 `pick_too_large` past 262144 characters; 400 `invalid_domains` for the web filter's websites.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }
@@ -1592,6 +1593,7 @@ paths:
                 ruleIds: { type: array, maxItems: 100, items: { type: string } }
                 selection: { type: string, minLength: 1, description: "Apple's encoded pick, base64." }
                 counts: { $ref: "#/components/schemas/ScreenTimeCounts" }
+                settings: { $ref: "#/components/schemas/RoutineSettings" }
       responses:
         "204": { description: "Saved. No body." }
         "400": { $ref: "#/components/responses/Error" }
@@ -4117,7 +4119,42 @@ components:
         mode: { $ref: "#/components/schemas/ScreenTimeProfileMode" }
         counts: { $ref: "#/components/schemas/ScreenTimeCounts" }
         ruleIds: { type: array, items: { type: string }, description: The rules it follows for this child. }
+        settings:
+          $ref: "#/components/schemas/RoutineSettings"
+          description: "What else changes on the child's device while the profile is on; `{}` when nothing. Always sent, outside `?include=selection` too."
         selection: { type: [string, "null"], description: "Apple's encoded pick, base64, with `?include=selection` only; null until a parent picks." }
+    RoutineSettings:
+      type: object
+      additionalProperties: false
+      description: |
+        Settings a child's iPhone or iPad switches while a Screen Time profile is on, and back when it
+        ends. A setting is `true` or absent: absent is off. Across the profiles on at once, the
+        strictest of each wins (`src/lib/routine-pattern.ts`). Written whole: a profile's `settings` in
+        a POST or PATCH replaces the saved ones, so a setting left out is off.
+      properties:
+        denyAppInstallation: { type: boolean, const: true, description: New apps can't be installed. }
+        denyMultiplayerGaming: { type: boolean, const: true, description: Game Center games with other players are off. }
+        denyAddingFriends: { type: boolean, const: true, description: New Game Center friends can't be added. }
+        denySiri: { type: boolean, const: true, description: Siri is off. }
+        webFilter:
+          description: |
+            Absent: no web filter. `adult`: Apple's filter for adult websites. `only`: only `domains`
+            open, each with its pages and subdomains. A request's domains are normalised as a website
+            rule's are (`https://www.Example.com/page` is `www.example.com`; 400 `invalid_domains` for
+            one that is not a website) and de-duplicated before the cap of 50 (400 `invalid_domains`
+            past it, or with none); a response's are sorted.
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: { type: string, const: adult }
+            - type: object
+              additionalProperties: false
+              required: [kind, domains]
+              properties:
+                kind: { type: string, const: only }
+                domains: { type: array, minItems: 1, maxItems: 50, items: { type: string, minLength: 1 } }
     ScreenTime:
       type: object
       additionalProperties: false

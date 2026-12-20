@@ -1,5 +1,6 @@
 import type { ApiRequest } from "./api-client";
-import type { Rule } from "./rules";
+import type { RoutineSettings } from "./routine-pattern";
+import { normalizeDomain, type Rule } from "./rules";
 import { compareSemver, parseSemver } from "./semver";
 
 /*
@@ -19,6 +20,8 @@ export type ScreenTimeProfile = {
   counts: ScreenTimeCounts;
   /** The rules this profile follows for the child. */
   ruleIds: string[];
+  /** What else changes on the child's device while the profile is on; `{}` when nothing. */
+  settings: RoutineSettings;
   /** Apple's encoded pick, only with `?include=selection`; null until a parent picks. */
   selection?: string | null;
 };
@@ -41,6 +44,8 @@ export const MAX_PROFILES_PER_GROUP = 12;
 /** Apple's encoded pick, as base64 characters. */
 export const MAX_SELECTION_CHARS = 262_144;
 export const MAX_PICK_COUNT = 10_000;
+/** Apple's most websites for its web filter's "only these". */
+export const MAX_PROFILE_WEBSITES = 50;
 
 /** Whether a pick holds anything: a profile with none does nothing. */
 export function picked(counts: ScreenTimeCounts): boolean {
@@ -103,14 +108,14 @@ export function screenTimeDevice(phones: { clientType: string; protection?: stri
 }
 
 /** A profile as its page edits it. `pick` is a new pick from Apple's picker, not yet saved. */
-export type ProfileDraft = { name: string; mode: ScreenTimeProfileMode; ruleIds: string[]; pick: ScreenTimePick | null };
+export type ProfileDraft = { name: string; mode: ScreenTimeProfileMode; ruleIds: string[]; pick: ScreenTimePick | null; settings: RoutineSettings };
 
 export function blankProfileDraft(): ProfileDraft {
-  return { name: "", mode: "block", ruleIds: [], pick: null };
+  return { name: "", mode: "block", ruleIds: [], pick: null, settings: {} };
 }
 
 export function profileDraft(profile: ScreenTimeProfile): ProfileDraft {
-  return { name: profile.name, mode: profile.mode, ruleIds: [...profile.ruleIds].sort(), pick: null };
+  return { name: profile.name, mode: profile.mode, ruleIds: [...profile.ruleIds].sort(), pick: null, settings: copySettings(profile.settings) };
 }
 
 export function toggleProfileRule(draft: ProfileDraft, ruleId: string): ProfileDraft {
@@ -118,13 +123,76 @@ export function toggleProfileRule(draft: ProfileDraft, ruleId: string): ProfileD
   return { ...draft, ruleIds };
 }
 
-/** What a draft changes on a saved profile, as the PATCH body; null when nothing. */
+/** The settings a profile switches on or off, in the order its page shows them. */
+export const PROFILE_SETTINGS = ["denyAppInstallation", "denyMultiplayerGaming", "denyAddingFriends", "denySiri"] as const;
+export type ProfileSetting = (typeof PROFILE_SETTINGS)[number];
+
+/** What the web filter does while the profile is on: nothing, Apple's adult filter, or only the profile's websites. */
+export type WebFilterChoice = "off" | "adult" | "only";
+
+function copySettings(settings: RoutineSettings): RoutineSettings {
+  const { webFilter, ...flags } = settings;
+  return { ...flags, ...(webFilter ? { webFilter: webFilter.kind === "only" ? { kind: "only", domains: [...webFilter.domains] } : { kind: webFilter.kind } } : {}) };
+}
+
+/** A setting on or off. Off leaves it out: a setting is `true` or absent. */
+export function toggleProfileSetting(draft: ProfileDraft, setting: ProfileSetting): ProfileDraft {
+  const { [setting]: on, ...rest } = draft.settings;
+  return { ...draft, settings: on ? rest : { ...draft.settings, [setting]: true } };
+}
+
+export function webFilterChoice(settings: RoutineSettings): WebFilterChoice {
+  return settings.webFilter?.kind ?? "off";
+}
+
+/** Chooses the web filter. "Only these" starts with no websites; leaving it drops them. */
+export function setProfileWebFilter(draft: ProfileDraft, choice: WebFilterChoice): ProfileDraft {
+  if (webFilterChoice(draft.settings) === choice) return draft;
+  const { webFilter: _left, ...rest } = draft.settings;
+  const settings: RoutineSettings = choice === "off" ? rest : { ...rest, webFilter: choice === "adult" ? { kind: "adult" } : { kind: "only", domains: [] } };
+  return { ...draft, settings };
+}
+
+/** The websites "Only these" opens; none for any other choice. */
+export function profileWebsites(settings: RoutineSettings): string[] {
+  return settings.webFilter?.kind === "only" ? settings.webFilter.domains : [];
+}
+
+function withWebsites(draft: ProfileDraft, domains: string[]): ProfileDraft {
+  return { ...draft, settings: { ...draft.settings, webFilter: { kind: "only", domains } } };
+}
+
+/** Adds a typed website to "Only these", normalised as a website rule's are; an error when it is not one, or one too many. */
+export function addProfileWebsite(draft: ProfileDraft, raw: string): { draft: ProfileDraft; error?: string } {
+  const domain = normalizeDomain(raw);
+  if (!domain) return { draft, error: `“${raw.trim()}” is not a website domain.` };
+  const websites = profileWebsites(draft.settings);
+  if (websites.includes(domain)) return { draft };
+  if (websites.length >= MAX_PROFILE_WEBSITES) return { draft, error: SCREEN_TIME_COPY.profile.websites.tooMany };
+  return { draft: withWebsites(draft, [...websites, domain]) };
+}
+
+export function removeProfileWebsite(draft: ProfileDraft, domain: string): ProfileDraft {
+  return withWebsites(draft, profileWebsites(draft.settings).filter((item) => item !== domain));
+}
+
+/** Why a draft's settings can't be saved, or null: "Only these" needs a website. */
+export function profileSettingsProblem(settings: RoutineSettings): string | null {
+  return settings.webFilter?.kind === "only" && settings.webFilter.domains.length === 0 ? SCREEN_TIME_COPY.profile.websites.needed : null;
+}
+
+function settingsKey(settings: RoutineSettings): string {
+  return JSON.stringify([...PROFILE_SETTINGS.map((setting) => Boolean(settings[setting])), webFilterChoice(settings), profileWebsites(settings)]);
+}
+
+/** What a draft changes on a saved profile, as the PATCH body; null when nothing. Settings go whole. */
 export function profileChanges(draft: ProfileDraft, saved: ScreenTimeProfile): Record<string, unknown> | null {
   const body: Record<string, unknown> = {};
   if (draft.name.trim() !== saved.name) body.name = draft.name.trim();
   if (draft.mode !== saved.mode) body.mode = draft.mode;
   if (draft.ruleIds.join() !== [...saved.ruleIds].sort().join()) body.ruleIds = draft.ruleIds;
   if (draft.pick) Object.assign(body, draft.pick);
+  if (settingsKey(draft.settings) !== settingsKey(saved.settings)) body.settings = draft.settings;
   return Object.keys(body).length ? body : null;
 }
 
@@ -135,6 +203,8 @@ export function draftCounts(draft: ProfileDraft, saved: ScreenTimeProfile | null
 
 /** Saves a profile's page: a new profile is created with its pick; a saved one takes what changed. */
 export async function saveProfile(request: ApiRequest, groupId: string, draft: ProfileDraft, saved: ScreenTimeProfile | null): Promise<void> {
+  const problem = profileSettingsProblem(draft.settings);
+  if (problem) throw new Error(problem);
   const base = `/api/v1/groups/${encodeURIComponent(groupId)}/screen-time/profiles`;
   if (saved) {
     const body = profileChanges(draft, saved);
@@ -142,7 +212,9 @@ export async function saveProfile(request: ApiRequest, groupId: string, draft: P
     return;
   }
   // The first pick goes with the profile, so a pick the server refuses leaves no profile and moves no rule.
-  await request(base, { method: "POST", body: { name: draft.name.trim(), mode: draft.mode, ruleIds: draft.ruleIds, ...draft.pick } });
+  // Settings go only when there are some, so a profile with none saves on a server from before them.
+  const settings = Object.keys(draft.settings).length ? { settings: draft.settings } : null;
+  await request(base, { method: "POST", body: { name: draft.name.trim(), mode: draft.mode, ruleIds: draft.ruleIds, ...draft.pick, ...settings } });
 }
 
 export function deleteProfile(request: ApiRequest, groupId: string, profileId: string): Promise<unknown> {
@@ -228,6 +300,34 @@ export const SCREEN_TIME_COPY = {
       note: (name: string) => `While a rule you choose is on for ${name}, this profile is on too, at home and away. A rule follows one profile for ${name}.`,
       none: (name: string) => `No rule covers ${name} yet. Add a rule for them, then choose it here.`,
       onOther: (profile: string) => `On the ${profile} profile`,
+    },
+    /** Settings while the profile is on, and its web filter; approved by Nick, 2026-12-20. */
+    settings: {
+      title: "While it’s on",
+      note: (child: string, profile: string) => `These also change on ${child}’s iPhone while ${profile || "this profile"} is on, and go back when it ends.`,
+      blocked: "Blocked",
+      allowed: "Allowed",
+      denyAppInstallation: { label: "Installing apps", note: "New apps can’t be installed." },
+      denyMultiplayerGaming: { label: "Multiplayer games", note: "Game Center games with other players are off." },
+      denyAddingFriends: { label: "Adding friends", note: "New Game Center friends can’t be added." },
+      denySiri: { label: "Siri", note: "Siri is off." },
+    },
+    websites: {
+      title: "Websites",
+      note: (profile: string) => `Safari and apps that show the web follow this while ${profile || "this profile"} is on.`,
+      off: "Off",
+      adult: "Limit adult sites",
+      only: "Only these",
+      onlyNote: "Only the websites below open. Everything else is off.",
+      label: "Add a website",
+      placeholder: "example.com",
+      add: "Add",
+      remove: (domain: string) => `Remove ${domain}`,
+      hint: "Type the address without https://. A website covers its pages and its subdomains.",
+      /** The website rule's words. */
+      needed: "Add at least one website.",
+      /** Not yet approved. */
+      tooMany: `A profile can have ${MAX_PROFILE_WEBSITES} websites. Remove one to add another.`,
     },
     quiet: (name: string) => `Nothing changes on your gateway. ${name}’s device picks this up the next time it reaches FamilyFi.`,
     delete: "Delete profile…",

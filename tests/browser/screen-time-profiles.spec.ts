@@ -197,3 +197,66 @@ test("the card says what reached the child's phone: a change on its way, a rule 
   await expectAccessible(page, "The Screen Time card with the routine's status", '[data-testid="screen-time"]');
   await clear(page, group);
 });
+
+test("a profile's settings and websites: switched while it's on, only these websites with their own list", async ({ page }) => {
+  await signIn(page);
+  const group = await cassie(page);
+  await clear(page, group);
+  await withPhone(page, group, "on");
+  const created = await page.request.post(`/api/v1/groups/${group.id}/screen-time/profiles`, { headers: await csrf(page), data: { name: "School", mode: "allowOnly" } });
+  expect(created.ok()).toBe(true);
+  const profile = (await created.json()) as { id: string };
+
+  await page.goto(`/family/${group.id}/screen-time/${profile.id}`);
+  await expect(page.getByText("These also change on Cassie’s iPhone while School is on, and go back when it ends.")).toBeVisible();
+  const installing = page.getByRole("switch", { name: "Installing apps" });
+  await expect(installing).toHaveAttribute("aria-checked", "false");
+  await expect(installing).toContainText("Allowed");
+  await installing.click();
+  await expect(installing).toHaveAttribute("aria-checked", "true");
+  await expect(installing).toContainText("Blocked");
+  await page.getByRole("switch", { name: "Siri" }).click();
+
+  await expect(page.getByRole("textbox", { name: "Add a website" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Only these" }).click();
+  await expect(page.getByText("Only the websites below open. Everything else is off.")).toBeVisible();
+  // "Only these" with no websites is not saved.
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("profile-error")).toHaveText("Add at least one website.");
+
+  const field = page.getByRole("textbox", { name: "Add a website" });
+  await field.fill("not a site");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByTestId("profile-website-error")).toHaveText("“not a site” is not a website domain.");
+  await field.fill("https://www.KhanAcademy.org/math");
+  await field.press("Enter");
+  await field.fill("docs.google.com");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await field.fill("example.com");
+  await field.press("Enter");
+  await expect(page.getByTestId("profile-websites").getByRole("listitem")).toHaveText(["www.khanacademy.org", "docs.google.com", "example.com"]);
+  await page.getByRole("button", { name: "Remove example.com" }).click();
+  await expect(page.getByTestId("profile-website-example.com")).toHaveCount(0);
+  await shot(page, "screen-time-profile-settings");
+  await expectAccessible(page, "A Screen Time profile's settings and websites");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(new RegExp(`/family/${group.id}$`));
+
+  const read = (await (await page.request.get(`/api/v1/groups/${group.id}/screen-time`)).json()) as { profiles: { id: string; settings: unknown }[] };
+  expect(read.profiles.find((item) => item.id === profile.id)!.settings).toEqual({
+    denyAppInstallation: true,
+    denySiri: true,
+    webFilter: { kind: "only", domains: ["docs.google.com", "www.khanacademy.org"] },
+  });
+
+  // Switching away from only these drops its websites.
+  await page.goto(`/family/${group.id}/screen-time/${profile.id}`);
+  await expect(page.getByTestId("profile-website-docs.google.com")).toBeVisible();
+  await page.getByRole("button", { name: "Limit adult sites" }).click();
+  await page.getByRole("switch", { name: "Siri" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(new RegExp(`/family/${group.id}$`));
+  const after = (await (await page.request.get(`/api/v1/groups/${group.id}/screen-time`)).json()) as { profiles: { id: string; settings: unknown }[] };
+  expect(after.profiles.find((item) => item.id === profile.id)!.settings).toEqual({ denyAppInstallation: true, webFilter: { kind: "adult" } });
+  await clear(page, group);
+});

@@ -15,6 +15,7 @@ import {
   UpstreamSource,
   type Prisma,
   AppleScreenTimeProfileMode,
+  AppleScreenTimeWebFilter,
 } from "@prisma/client";
 import { z } from "zod";
 import { RECOVERY_USERNAME } from "@/lib/constants";
@@ -157,7 +158,25 @@ const Config = z
         /** A child's Apple Screen Time profiles and always-allowed apps; absent in exports made before them. */
         screenTime: z
           .object({
-            profiles: z.array(z.object({ name: z.string().min(1), mode: z.enum(AppleScreenTimeProfileMode), ...ScreenTimePick, selection: z.string().nullable(), ruleIds: z.array(Id) })),
+            profiles: z.array(
+              z
+                .object({
+                  name: z.string().min(1),
+                  mode: z.enum(AppleScreenTimeProfileMode),
+                  ...ScreenTimePick,
+                  selection: z.string().nullable(),
+                  ruleIds: z.array(Id),
+                  /** Older exports have no settings: all off. */
+                  denyAppInstallation: z.boolean().default(false),
+                  denyMultiplayerGaming: z.boolean().default(false),
+                  denyAddingFriends: z.boolean().default(false),
+                  denySiri: z.boolean().default(false),
+                  webFilter: z.enum(AppleScreenTimeWebFilter).default(AppleScreenTimeWebFilter.off),
+                  webDomains: z.array(z.string().min(1)).default([]),
+                })
+                // The websites are there exactly while the filter is `only`, as the table's check holds.
+                .refine((profile) => (profile.webFilter === AppleScreenTimeWebFilter.only) === (profile.webDomains.length > 0)),
+            ),
             alwaysAllowed: z.object(ScreenTimePick).nullable(),
           })
           .optional(),

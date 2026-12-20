@@ -1,10 +1,14 @@
-import { GroupKind, type AppleScreenTimeProfile } from "@prisma/client";
+import { AppleScreenTimeWebFilter, GroupKind, type AppleScreenTimeProfile } from "@prisma/client";
 import { z } from "zod";
+import type { RoutineSettings } from "@/lib/routine-pattern";
+import { MAX_RULE_DOMAINS, normalizeDomain } from "@/lib/rules";
 import {
   MAX_PICK_COUNT,
   MAX_PROFILE_NAME,
+  MAX_PROFILE_WEBSITES,
   MAX_PROFILES_PER_GROUP,
   MAX_SELECTION_CHARS,
+  SCREEN_TIME_COPY,
   type ScreenTime,
   type ScreenTimeCounts,
 } from "@/lib/screen-time-profiles";
@@ -26,15 +30,26 @@ const Name = z.string().trim().min(1).max(MAX_PROFILE_NAME);
 const Mode = z.enum(["block", "allowOnly"]);
 const RuleIds = z.array(z.string().min(1)).max(100);
 
+const Flag = z.literal(true).optional();
+/** "Only these" takes typed addresses; they are normalised and de-duplicated before Apple's cap (`settingsColumns`). */
+const WebFilter = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("adult") }).strict(),
+  z.object({ kind: z.literal("only"), domains: z.array(z.string().max(2048)).max(MAX_RULE_DOMAINS) }).strict(),
+]);
+/** `RoutineSettings` exactly: a setting is `true` or absent, and the whole object replaces the saved one. */
+const Settings = z
+  .object({ denyAppInstallation: Flag, denyMultiplayerGaming: Flag, denyAddingFriends: Flag, denySiri: Flag, webFilter: WebFilter.optional() })
+  .strict();
+
 /** A new profile may bring its first pick, so its apps and its rules are saved together or not at all. */
 export const CreateProfileBody = z
-  .object({ name: Name, mode: Mode, ruleIds: RuleIds.optional(), selection: Selection.optional(), counts: Counts.optional() })
+  .object({ name: Name, mode: Mode, ruleIds: RuleIds.optional(), selection: Selection.optional(), counts: Counts.optional(), settings: Settings.optional() })
   .strict()
   .refine((body) => (body.selection === undefined) === (body.counts === undefined));
 
 /** A pick is its value and its counts together, never one without the other. */
 export const UpdateProfileBody = z
-  .object({ name: Name.optional(), mode: Mode.optional(), ruleIds: RuleIds.optional(), selection: Selection.optional(), counts: Counts.optional() })
+  .object({ name: Name.optional(), mode: Mode.optional(), ruleIds: RuleIds.optional(), selection: Selection.optional(), counts: Counts.optional(), settings: Settings.optional() })
   .strict()
   .refine((body) => (body.selection === undefined) === (body.counts === undefined));
 
@@ -49,6 +64,46 @@ function countsOf(row: { appCount: number; categoryCount: number; websiteCount: 
 function pickColumns({ selection, counts }: Pick) {
   if (selection.length > MAX_SELECTION_CHARS) throw new ApiError(413, "pick_too_large", "That is too many apps for one pick. Choose fewer, or choose categories.");
   return { selection, appCount: counts.apps, categoryCount: counts.categories, websiteCount: counts.websites };
+}
+
+type SettingsColumn = "denyAppInstallation" | "denyMultiplayerGaming" | "denyAddingFriends" | "denySiri" | "webFilter" | "webDomains";
+type SettingsRow = { [Column in SettingsColumn]: AppleScreenTimeProfile[Column] };
+
+/**
+ * The columns for a profile's settings, all of them, so what a write leaves out is off. The websites
+ * are normalised as a website rule's are, de-duplicated and sorted, and stored only while the filter
+ * is `only` (the table's check holds it).
+ */
+function settingsColumns(settings: z.infer<typeof Settings>): SettingsRow {
+  const { webFilter } = settings;
+  const domains: string[] = [];
+  for (const value of webFilter?.kind === "only" ? webFilter.domains : []) {
+    const domain = normalizeDomain(value);
+    if (!domain) throw new ApiError(400, "invalid_domains", `“${value}” is not a website domain.`);
+    if (!domains.includes(domain)) domains.push(domain);
+  }
+  if (webFilter?.kind === "only" && domains.length === 0) throw new ApiError(400, "invalid_domains", SCREEN_TIME_COPY.profile.websites.needed);
+  if (domains.length > MAX_PROFILE_WEBSITES) throw new ApiError(400, "invalid_domains", SCREEN_TIME_COPY.profile.websites.tooMany);
+  return {
+    denyAppInstallation: settings.denyAppInstallation === true,
+    denyMultiplayerGaming: settings.denyMultiplayerGaming === true,
+    denyAddingFriends: settings.denyAddingFriends === true,
+    denySiri: settings.denySiri === true,
+    webFilter: webFilter ? AppleScreenTimeWebFilter[webFilter.kind] : AppleScreenTimeWebFilter.off,
+    webDomains: domains.sort(),
+  };
+}
+
+/** A profile's settings as the API and the routine pattern carry them: each setting `true` or absent. */
+function settingsOf(row: SettingsRow): RoutineSettings {
+  const settings: RoutineSettings = {};
+  if (row.denyAppInstallation) settings.denyAppInstallation = true;
+  if (row.denyMultiplayerGaming) settings.denyMultiplayerGaming = true;
+  if (row.denyAddingFriends) settings.denyAddingFriends = true;
+  if (row.denySiri) settings.denySiri = true;
+  if (row.webFilter === AppleScreenTimeWebFilter.adult) settings.webFilter = { kind: "adult" };
+  if (row.webFilter === AppleScreenTimeWebFilter.only) settings.webFilter = { kind: "only", domains: [...row.webDomains] };
+  return settings;
 }
 
 /** Screen Time belongs to a child's family group; any other group reads as not there. */
@@ -87,6 +142,7 @@ export async function readScreenTime(groupId: string, withSelection: boolean): P
       mode: profile.mode,
       counts: countsOf(profile),
       ruleIds: profile.rules.map((rule) => rule.ruleId),
+      settings: settingsOf(profile),
       ...(withSelection ? { selection: profile.selection } : null),
     })),
     alwaysAllowed: always ? { counts: countsOf(always), ...(withSelection ? { selection: always.selection } : null) } : null,
@@ -100,8 +156,9 @@ export async function createProfile(groupId: string, input: z.infer<typeof Creat
   }
   const ruleIds = await requireRulesCover(groupId, input.ruleIds ?? []);
   const pick = input.selection !== undefined && input.counts ? pickColumns({ selection: input.selection, counts: input.counts }) : undefined;
+  const settings = input.settings ? settingsColumns(input.settings) : undefined;
   return prisma().$transaction(async (tx) => {
-    const profile = await tx.appleScreenTimeProfile.create({ data: { groupId, name: input.name, mode: input.mode, ...pick }, select: { id: true } });
+    const profile = await tx.appleScreenTimeProfile.create({ data: { groupId, name: input.name, mode: input.mode, ...pick, ...settings }, select: { id: true } });
     // A rule follows one profile for a child: taking it here takes it from the child's other profile.
     await tx.appleScreenTimeProfileRule.deleteMany({ where: { groupId, ruleId: { in: ruleIds } } });
     await tx.appleScreenTimeProfileRule.createMany({ data: ruleIds.map((ruleId) => ({ groupId, ruleId, profileId: profile.id })) });
@@ -114,8 +171,10 @@ export async function updateProfile(groupId: string, profileId: string, input: z
   await requireProfile(groupId, profileId);
   const ruleIds = input.ruleIds ? await requireRulesCover(groupId, input.ruleIds) : undefined;
   const pick = input.selection !== undefined && input.counts ? pickColumns({ selection: input.selection, counts: input.counts }) : undefined;
+  // Settings replace the saved ones whole: one left out is off.
+  const settings = input.settings ? settingsColumns(input.settings) : undefined;
   await prisma().$transaction(async (tx) => {
-    await tx.appleScreenTimeProfile.update({ where: { id: profileId }, data: { name: input.name, mode: input.mode, ...pick } });
+    await tx.appleScreenTimeProfile.update({ where: { id: profileId }, data: { name: input.name, mode: input.mode, ...pick, ...settings } });
     if (!ruleIds) return;
     // Its own rules that are no longer ticked, and the ticked ones wherever they were.
     await tx.appleScreenTimeProfileRule.deleteMany({ where: { groupId, OR: [{ profileId }, { ruleId: { in: ruleIds } }] } });

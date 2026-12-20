@@ -10,7 +10,7 @@ import { POST as addProfile } from "@/app/api/v1/groups/[id]/screen-time/profile
 import { GET as screenTime } from "@/app/api/v1/groups/[id]/screen-time/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
 import { LOCK_DNS_RULE_ID } from "@/lib/rules";
-import { MAX_PROFILES_PER_GROUP, MAX_SELECTION_CHARS, type ScreenTime } from "@/lib/screen-time-profiles";
+import { MAX_PROFILES_PER_GROUP, MAX_PROFILE_WEBSITES, MAX_SELECTION_CHARS, type ScreenTime } from "@/lib/screen-time-profiles";
 import { prisma } from "@/server/db";
 import { exportHousehold, importHousehold } from "@/server/household-export";
 import { UNIFI_PLUGIN as FILTER_PLUGIN } from "@/server/plugins/filter/unifi";
@@ -89,8 +89,8 @@ describe("Screen Time profiles", () => {
     expect(await saved.text()).toBe("");
     expect(await read(admin, child.id)).toEqual({
       profiles: [
-        { id: expect.any(String), name: "Bedtime", mode: "allowOnly", counts: { apps: 0, categories: 0, websites: 0 }, ruleIds: [] },
-        { id: homework, name: "Homework", mode: "block", counts: PICK.counts, ruleIds: [] },
+        { id: expect.any(String), name: "Bedtime", mode: "allowOnly", counts: { apps: 0, categories: 0, websites: 0 }, ruleIds: [], settings: {} },
+        { id: homework, name: "Homework", mode: "block", counts: PICK.counts, ruleIds: [], settings: {} },
       ],
       alwaysAllowed: null,
     });
@@ -118,7 +118,7 @@ describe("Screen Time profiles", () => {
     await patch(admin, child.id, id, PICK);
     expect((await patch(admin, child.id, id, { name: "School night", mode: "allowOnly" })).status).toBe(204);
     expect((await read(admin, child.id, "?include=selection")).profiles).toEqual([
-      { id, name: "School night", mode: "allowOnly", counts: PICK.counts, ruleIds: [], selection: PICK.selection },
+      { id, name: "School night", mode: "allowOnly", counts: PICK.counts, ruleIds: [], settings: {}, selection: PICK.selection },
     ]);
   });
 
@@ -177,10 +177,10 @@ describe("Screen Time profiles", () => {
   it("creates a profile with its first pick, and a pick too large makes no profile and moves no rule", async () => {
     const homeworkTime = await rule("Homework time", [child.id]);
     const first = await created(admin, child.id, { name: "Homework", mode: "block", ruleIds: [homeworkTime.id], ...PICK });
-    expect((await read(admin, child.id)).profiles).toEqual([{ id: first, name: "Homework", mode: "block", counts: PICK.counts, ruleIds: [homeworkTime.id] }]);
+    expect((await read(admin, child.id)).profiles).toEqual([{ id: first, name: "Homework", mode: "block", counts: PICK.counts, ruleIds: [homeworkTime.id], settings: {} }]);
     const refused = await create(admin, child.id, { name: "Bedtime", mode: "block", ruleIds: [homeworkTime.id], selection: "x".repeat(MAX_SELECTION_CHARS + 1), counts: PICK.counts });
     expect(refused.status).toBe(413);
-    expect((await read(admin, child.id)).profiles).toEqual([{ id: first, name: "Homework", mode: "block", counts: PICK.counts, ruleIds: [homeworkTime.id] }]);
+    expect((await read(admin, child.id)).profiles).toEqual([{ id: first, name: "Homework", mode: "block", counts: PICK.counts, ruleIds: [homeworkTime.id], settings: {} }]);
     expect((await create(admin, child.id, { name: "Bedtime", mode: "block", selection: PICK.selection })).status).toBe(400);
   });
 
@@ -233,6 +233,90 @@ describe("Screen Time profiles", () => {
     expect((await setAlways(send(phone, "PUT", `/api/v1/groups/${child.id}/screen-time/always-allowed`, PICK), at(child.id))).status).toBe(403);
   });
 
+  describe("settings while a profile is on", () => {
+    const SCHOOL = { denyAppInstallation: true, denySiri: true, webFilter: { kind: "only", domains: ["docs.google.com", "khanacademy.org"] } };
+    const settingsOf = async (id: string) => (await read(admin, child.id)).profiles.find((profile) => profile.id === id)!.settings;
+    const sites = (count: number) => Array.from({ length: count }, (_, index) => `site${index}.example`);
+
+    it("a profile saves its settings", async () => {
+      const id = await created(admin, child.id, { name: "School", mode: "allowOnly" });
+      expect(await settingsOf(id)).toEqual({});
+      expect((await patch(admin, child.id, id, { settings: SCHOOL })).status).toBe(204);
+      expect(await settingsOf(id)).toEqual(SCHOOL);
+      const row = await prisma().appleScreenTimeProfile.findUniqueOrThrow({ where: { id } });
+      expect(row).toMatchObject({ denyAppInstallation: true, denyMultiplayerGaming: false, denyAddingFriends: false, denySiri: true, webFilter: "only", webDomains: ["docs.google.com", "khanacademy.org"] });
+    });
+
+    it("POST creates a profile with its settings", async () => {
+      const id = await created(admin, child.id, { name: "Bedtime", mode: "block", settings: { denyMultiplayerGaming: true, denyAddingFriends: true, webFilter: { kind: "adult" } } });
+      expect(await settingsOf(id)).toEqual({ denyMultiplayerGaming: true, denyAddingFriends: true, webFilter: { kind: "adult" } });
+    });
+
+    it("PATCH replaces settings: an omitted flag turns it off", async () => {
+      const id = await created(admin, child.id, { name: "School", mode: "allowOnly", settings: SCHOOL });
+      expect((await patch(admin, child.id, id, { settings: { denySiri: true } })).status).toBe(204);
+      expect(await settingsOf(id)).toEqual({ denySiri: true });
+      // A patch with no settings leaves them as they are.
+      expect((await patch(admin, child.id, id, { name: "School day" })).status).toBe(204);
+      expect(await settingsOf(id)).toEqual({ denySiri: true });
+    });
+
+    it("webDomains over 50 is refused 400", async () => {
+      const id = await created(admin, child.id, { name: "School", mode: "allowOnly" });
+      const refused = await patch(admin, child.id, id, { settings: { webFilter: { kind: "only", domains: sites(MAX_PROFILE_WEBSITES + 1) } } });
+      expect(refused.status).toBe(400);
+      expect(await errorCode(refused)).toBe("invalid_domains");
+      expect((await create(admin, child.id, { name: "Too many", mode: "block", settings: { webFilter: { kind: "only", domains: sites(MAX_PROFILE_WEBSITES + 1) } } })).status).toBe(400);
+      expect((await patch(admin, child.id, id, { settings: { webFilter: { kind: "only", domains: sites(MAX_PROFILE_WEBSITES) } } })).status).toBe(204);
+      expect(await settingsOf(id)).toEqual({ webFilter: { kind: "only", domains: [...sites(MAX_PROFILE_WEBSITES)].sort() } });
+    });
+
+    it("only with no domains is refused 400", async () => {
+      const id = await created(admin, child.id, { name: "School", mode: "allowOnly" });
+      const refused = await patch(admin, child.id, id, { settings: { webFilter: { kind: "only", domains: [] } } });
+      expect(refused.status).toBe(400);
+      expect(await errorCode(refused)).toBe("invalid_domains");
+      expect((await patch(admin, child.id, id, { settings: { webFilter: { kind: "only" } } })).status).toBe(400);
+      expect(await settingsOf(id)).toEqual({});
+    });
+
+    it("domains with a filter other than only is refused 400", async () => {
+      const id = await created(admin, child.id, { name: "School", mode: "allowOnly" });
+      expect((await patch(admin, child.id, id, { settings: { webFilter: { kind: "adult", domains: ["khanacademy.org"] } } })).status).toBe(400);
+      expect((await patch(admin, child.id, id, { settings: { webFilter: { kind: "off" } } })).status).toBe(400);
+      expect((await patch(admin, child.id, id, { settings: { denySiri: false } })).status).toBe(400);
+      expect((await patch(admin, child.id, id, { settings: { webDomains: ["khanacademy.org"] } })).status).toBe(400);
+      const refused = await patch(admin, child.id, id, { settings: { webFilter: { kind: "only", domains: ["not a site"] } } });
+      expect(refused.status).toBe(400);
+      expect(await errorCode(refused)).toBe("invalid_domains");
+      expect(await settingsOf(id)).toEqual({});
+    });
+
+    it("switching away from only clears the stored domains", async () => {
+      const id = await created(admin, child.id, { name: "School", mode: "allowOnly", settings: SCHOOL });
+      expect((await patch(admin, child.id, id, { settings: { webFilter: { kind: "adult" } } })).status).toBe(204);
+      expect((await prisma().appleScreenTimeProfile.findUniqueOrThrow({ where: { id } })).webDomains).toEqual([]);
+      await patch(admin, child.id, id, { settings: SCHOOL });
+      expect((await patch(admin, child.id, id, { settings: {} })).status).toBe(204);
+      expect(await prisma().appleScreenTimeProfile.findUniqueOrThrow({ where: { id } })).toMatchObject({ webFilter: "off", webDomains: [] });
+    });
+
+    it("domains are normalised and de-duplicated before the cap", async () => {
+      const id = await created(admin, child.id, { name: "School", mode: "allowOnly" });
+      const domains = [...sites(MAX_PROFILE_WEBSITES), "https://SITE0.example/maths", "*.site1.example", "site2.example."];
+      expect((await patch(admin, child.id, id, { settings: { webFilter: { kind: "only", domains } } })).status).toBe(204);
+      expect(await settingsOf(id)).toEqual({ webFilter: { kind: "only", domains: [...sites(MAX_PROFILE_WEBSITES)].sort() } });
+    });
+
+    it("a settings change changes the ETag", async () => {
+      const id = await created(admin, child.id, { name: "School", mode: "allowOnly" });
+      const tag = async () => (await screenTime(request(`/api/v1/groups/${child.id}/screen-time`, { auth: admin }), at(child.id))).headers.get("etag");
+      const before = await tag();
+      await patch(admin, child.id, id, { settings: { denyAppInstallation: true } });
+      expect(await tag()).not.toBe(before);
+    });
+  });
+
   it("answers 304 to a read that names the current tag", async () => {
     await created(admin, child.id, { name: "Homework", mode: "block" });
     const first = await screenTime(request(`/api/v1/groups/${child.id}/screen-time`, { auth: admin }), at(child.id));
@@ -243,7 +327,7 @@ describe("Screen Time profiles", () => {
 
   it("comes back from a household export, with each rule on one profile", async () => {
     const homeworkTime = await rule("Homework time", [child.id]);
-    const id = await created(admin, child.id, { name: "Homework", mode: "block", ruleIds: [homeworkTime.id] });
+    const id = await created(admin, child.id, { name: "Homework", mode: "block", ruleIds: [homeworkTime.id], settings: { denySiri: true, webFilter: { kind: "only", domains: ["khanacademy.org"] } } });
     await patch(admin, child.id, id, PICK);
     await setAlways(send(admin, "PUT", `/api/v1/groups/${child.id}/screen-time/always-allowed`, PICK), at(child.id));
     const before = await read(admin, child.id, "?include=selection");

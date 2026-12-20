@@ -1,18 +1,27 @@
 "use client";
 
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ruleWhenLines } from "@/lib/rule-list";
 import type { Rule } from "@/lib/rules";
 import {
   MAX_PROFILE_NAME,
+  PROFILE_SETTINGS,
   SCREEN_TIME_COPY,
+  addProfileWebsite,
   countsText,
   draftCounts,
   picked,
+  profileWebsites,
+  removeProfileWebsite,
+  setProfileWebFilter,
   toggleProfileRule,
+  toggleProfileSetting,
+  webFilterChoice,
   type PickApps,
   type ProfileDraft,
+  type WebFilterChoice,
   type ScreenTimeCounts,
   type ScreenTimeProfile,
 } from "@/lib/screen-time-profiles";
@@ -25,10 +34,11 @@ import { Tick } from "./Tick";
 import { PRESS_OPACITY, useUI } from "./UIContext";
 
 const COPY = SCREEN_TIME_COPY.profile;
+const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
 
 /**
- * A Screen Time profile's page, shared by every client: its name, what it does, its apps and the
- * rules that turn it on. Only an iPhone or iPad can open Apple's app picker (`pickApps`); the web
+ * A Screen Time profile's page, shared by every client: its name, what it does, its apps, the
+ * rules that turn it on, and the settings and websites that change with it. Only an iPhone or iPad can open Apple's app picker (`pickApps`); the web
  * and Android show how much is picked and where to change it. Save belongs to the page around it.
  */
 export function ScreenTimeProfileForm({
@@ -149,6 +159,44 @@ export function ScreenTimeProfileForm({
         </View>
       </EditorSection>
 
+      <EditorSection title={COPY.settings.title} note={COPY.settings.note(childName, draft.name.trim())}>
+        <View>
+          {PROFILE_SETTINGS.map((setting, index) => (
+            <View key={setting} style={[styles.setting, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ui.color("hairline") }]}>
+              <View style={styles.words}>
+                <Text style={[text, styles.strong, { color: ui.color("ink") }]}>{COPY.settings[setting].label}</Text>
+                <Text style={[text, { color: ui.color("ink-2") }]}>{COPY.settings[setting].note}</Text>
+              </View>
+              <ui.Toggle
+                label={COPY.settings[setting].label}
+                on={draft.settings[setting] === true}
+                onToggle={() => edit((current) => toggleProfileSetting(current, setting))}
+                onLabel={COPY.settings.blocked}
+                offLabel={COPY.settings.allowed}
+                disabled={disabled}
+                testID={`profile-setting-${setting}`}
+              />
+            </View>
+          ))}
+        </View>
+      </EditorSection>
+
+      <EditorSection title={COPY.websites.title} note={COPY.websites.note(draft.name.trim())}>
+        <ui.Segmented
+          name={COPY.websites.title}
+          value={webFilterChoice(draft.settings)}
+          segments={[
+            { value: "off", label: COPY.websites.off },
+            { value: "adult", label: COPY.websites.adult },
+            { value: "only", label: COPY.websites.only },
+          ]}
+          onChange={(choice) => edit((current) => setProfileWebFilter(current, choice as WebFilterChoice))}
+          disabled={disabled}
+          testID="profile-web-filter"
+        />
+        {webFilterChoice(draft.settings) === "only" ? <ProfileWebsites draft={draft} edit={edit} disabled={disabled} /> : null}
+      </EditorSection>
+
       <Text style={[text, { color: ui.color("ink-3") }]}>{COPY.quiet(childName)}</Text>
       {onDelete ? (
         // "Delete…" at the foot of an edit page: light red, full width (docs/design.md).
@@ -163,6 +211,76 @@ export function ScreenTimeProfileForm({
           <Text style={[text, styles.strong, { color: ui.color("danger") }]}>{COPY.delete}</Text>
         </Pressable>
       ) : null}
+    </View>
+  );
+}
+
+/** "Only these": the websites that open, each with its remove button, and a field to add another. */
+function ProfileWebsites({ draft, edit, disabled }: { draft: ProfileDraft; edit: (next: (draft: ProfileDraft) => ProfileDraft) => void; disabled: boolean }) {
+  const ui = useUI();
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState("");
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
+  const websites = profileWebsites(draft.settings);
+  function add() {
+    if (!typed.trim()) return;
+    const added = addProfileWebsite(draft, typed);
+    setError(added.error ?? "");
+    if (added.error) return;
+    edit((current) => addProfileWebsite(current, typed).draft);
+    setTyped("");
+  }
+  return (
+    <View style={styles.websites}>
+      <Text style={[text, { color: ui.color("ink-2") }]}>{COPY.websites.onlyNote}</Text>
+      {websites.length ? (
+        <View role="list" testID="profile-websites">
+          {websites.map((domain, index) => (
+            <View
+              key={domain}
+              role="listitem"
+              style={[styles.website, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ui.color("hairline") }]}
+              testID={`profile-website-${domain}`}
+            >
+              <Text style={[styles.words, { fontFamily: MONO, fontSize: 14, lineHeight: 20, color: ui.color("ink") }]}>{domain}</Text>
+              <Pressable
+                role="button"
+                aria-label={COPY.websites.remove(domain)}
+                aria-disabled={disabled}
+                disabled={disabled}
+                onPress={() => edit((current) => removeProfileWebsite(current, domain))}
+                style={({ pressed }) => [styles.remove, pressed && { opacity: PRESS_OPACITY }, disabled && { opacity: 0.4 }]}
+              >
+                <ui.Icon name="x" size={16} color={ui.color("danger")} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <View style={styles.addRow}>
+        <View style={styles.words}>
+          <ui.TextField
+            label={COPY.websites.label}
+            value={typed}
+            onChange={(next) => {
+              setTyped(next);
+              setError("");
+            }}
+            onSubmit={add}
+            placeholder={COPY.websites.placeholder}
+            mono
+            disabled={disabled}
+            testID="profile-website-field"
+          />
+        </View>
+        <Button label={COPY.websites.add} kind="secondary" size="md" disabled={disabled || !typed.trim()} onPress={add} testID="profile-website-add" />
+      </View>
+      {error ? (
+        <Text role="alert" style={[text, { color: ui.color("danger") }]} testID="profile-website-error">
+          {error}
+        </Text>
+      ) : null}
+      <Text style={[text, { color: ui.color("ink-3") }]}>{COPY.websites.hint}</Text>
     </View>
   );
 }
@@ -191,6 +309,11 @@ export function PickedApps({ counts, none, elsewhere }: { counts: ScreenTimeCoun
 const styles = StyleSheet.create({
   form: { gap: 16 },
   rule: { flexDirection: "row", alignItems: "flex-start", gap: 12, minHeight: 44, paddingVertical: 12 },
+  setting: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, paddingVertical: 12 },
+  websites: { gap: 12 },
+  website: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
+  remove: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  addRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   words: { flex: 1, minWidth: 0 },
   strong: { fontWeight: "600" },
   delete: { minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 9, paddingHorizontal: 14 },

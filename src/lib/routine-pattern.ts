@@ -102,7 +102,7 @@ export function routinePatternOf(input: { group: GroupDayInput; rules: Rule[]; s
   const profiles = Object.fromEntries(
     usable
       .filter((profile) => used.has(profile.id))
-      .map((profile): [string, RoutineProfile] => [profile.id, { id: profile.id, mode: profile.mode, selection: profile.selection ?? null, settings: {} }]),
+      .map((profile): [string, RoutineProfile] => [profile.id, { id: profile.id, mode: profile.mode, selection: profile.selection ?? null, settings: profile.settings }]),
   );
   return { routines, overrides, profiles, always: screenTime?.alwaysAllowed?.selection ?? null };
 }
