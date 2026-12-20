@@ -662,13 +662,13 @@ export type TvInvite = { groupId: string; displayName: string; tvCode: string; c
 
 /** The check number of the TV showing `tvCode`, for Pair a TV's check step. Nothing is sent to the TV. */
 export async function tvCodeCheck(request: ApiRequest, tvCode: string): Promise<string> {
-  const { check } = await request<{ check: string }>(`/api/v1/paired/tv-codes/${encodeURIComponent(tvCode)}`);
+  const { check } = await request<{ check: string }>(`/api/v1/paired/codes/${encodeURIComponent(tvCode)}`);
   return check;
 }
 
 /** A parent's No on the check step, or closing it: FamilyFi cancels the code, and the TV shows a new one. */
 export async function cancelTvCode(request: ApiRequest, tvCode: string): Promise<void> {
-  await request(`/api/v1/paired/tv-codes/${encodeURIComponent(tvCode)}`, { method: "DELETE" });
+  await request(`/api/v1/paired/codes/${encodeURIComponent(tvCode)}`, { method: "DELETE" });
 }
 
 /** Invites FamilyFi Me on a TV by the code it shows; FamilyFi hands the TV its pairing code itself. */

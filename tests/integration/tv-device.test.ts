@@ -19,7 +19,7 @@ import { POST as pauseGroup } from "@/app/api/v1/groups/[id]/rules/[ruleId]/paus
 import { POST as refresh } from "@/app/api/v1/auth/refresh/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
 import { GET as inviteStatus } from "@/app/api/v1/paired/invites/[id]/route";
-import { DELETE as cancelTvCode, GET as tvCodeCheck } from "@/app/api/v1/paired/tv-codes/[code]/route";
+import { DELETE as cancelTvCode, GET as tvCodeCheck } from "@/app/api/v1/paired/codes/[code]/route";
 import { GET as listRules } from "@/app/api/v1/rules/route";
 import { verifyManifest } from "@/lib/companion-trust";
 import { openOnTv, tvCheckNumber, tvKeyPair } from "@/lib/tv-pairing";
@@ -109,8 +109,8 @@ function inviteTv(auth: SessionAuth, body: Record<string, unknown>) {
 }
 
 const tvCodeParams = (code: string) => ({ params: Promise.resolve({ code }) });
-const readCheck = (auth: SessionAuth, code: string) => tvCodeCheck(request(`/api/v1/paired/tv-codes/${code}`, { auth }), tvCodeParams(code));
-const sayNo = (auth: SessionAuth, code: string) => cancelTvCode(request(`/api/v1/paired/tv-codes/${code}`, { method: "DELETE", auth }), tvCodeParams(code));
+const readCheck = (auth: SessionAuth, code: string) => tvCodeCheck(request(`/api/v1/paired/codes/${code}`, { auth }), tvCodeParams(code));
+const sayNo = (auth: SessionAuth, code: string) => cancelTvCode(request(`/api/v1/paired/codes/${code}`, { method: "DELETE", auth }), tvCodeParams(code));
 
 async function errorCode(response: Response) {
   return ((await response.json()) as { error: { code: string } }).error.code;

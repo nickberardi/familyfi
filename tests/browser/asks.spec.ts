@@ -338,7 +338,7 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
   });
   // The check step reads the TV's number, and a No cancels the code.
   const cancelled: string[] = [];
-  await page.route("**/api/v1/paired/tv-codes/*", async (route) => {
+  await page.route("**/api/v1/paired/codes/*", async (route) => {
     const code = route.request().url().split("/").at(-1)!;
     if (route.request().method() === "DELETE") {
       cancelled.push(code);

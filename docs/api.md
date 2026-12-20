@@ -86,7 +86,7 @@ before it sends the header. The browser does both by itself.
 | GET/PUT | `/api/v1/connection/assistant` | Administrator reads or sets Remote access for AI assistants (Pair Agent): `mode` `off`, `devices` (the devices' published route, the default), `myDomain` (`url`) or `cloudflare` (`url`, `teamDomain`, `aud`), and `reachedAt`, the last MCP call an assistant made from outside. See [MCP address](#mcp-address). 403 `demo_locked` in the demo |
 | GET/PUT | `/api/v1/connection/home` | Administrator reads or sets the home network address: where FamilyFi is inside the home (an http or https origin, 400 `invalid_home_url` otherwise; `null` clears it), apart from the route remote access publishes. Both answer `current`, the address this request reached and whether it is `private`, which stands in while none is saved. Agents pair there |
 | POST | `/api/v1/connection/pins` | Administrator computes a route's SPKI pin from its live address (TLS handshake only) or a pasted PEM; stores nothing |
-| GET/DELETE | `/api/v1/paired/tv-codes/{code}` | Administrator reads the check number of the TV showing a code (`{ check }`, never cached) before inviting it, or cancels the code after a parent's No, and the TV shows a new one |
+| GET/DELETE | `/api/v1/paired/codes/{code}` | Administrator reads the check number of the TV showing a code (`{ check }`, never cached) before inviting it, or cancels the code after a parent's No, and the TV shows a new one |
 | GET/DELETE | `/api/v1/paired/invites/{id}` | Administrator reads an invite's status (`pending`, `claimed`, `expired`) or cancels it early |
 | POST | `/api/v1/paired/invites/{id}/claim` | Join with the code: every client is signed in at once (bearer and refresh token, never a password or device credential); a phone also gets its route and signed manifest |
 | GET | `/api/v1/paired/devices` | Paired devices with each one's `scope`, the account it acts as (`actsAs`) and its parent: all of them for an administrator, itself and what it set up for a paired device; `?clientType=` and `?status=` narrow it; the route each phone paired through (`pairedVia`), the Cloudflare Access token version it last received per route (`edgeTokens`), and active sessions |
@@ -497,10 +497,10 @@ TV (`me-tv`, `me:askOnly`) pairs through a short code and FamilyFi's lookup serv
 1. The TV makes an X25519 key pair, leaves its public key with the lookup service (`POST /v1/tv`),
    and shows the 6-letter code it gets back, with a QR code of `https://getfamilyfi.com/tv#<code>` (the code after `#` never reaches the site).
 2. An administrator enters that code, and FamilyFi first shows the TV's check number:
-   `GET /paired/tv-codes/{code}` reads the TV's key by its code and answers `{ check }`, 4 digits worked
+   `GET /paired/codes/{code}` reads the TV's key by its code and answers `{ check }`, 4 digits worked
    out from the key (`tvCheckNumber`), which the TV shows beside its code. Nothing is made or sealed
    yet. If the TV shows a different number, the parent's No (or closing the step) is
-   `DELETE /paired/tv-codes/{code}`: the lookup service forgets the code, and the TV, finding it gone
+   `DELETE /paired/codes/{code}`: the lookup service forgets the code, and the TV, finding it gone
    before its end, shows a new one. The number catches a code that isn't the TV in front of the
    parent, mistyped or planted; it is no defence against whoever runs the lookup service, who sees the
    key and could make another with the same 4 digits.

@@ -3565,7 +3565,7 @@ paths:
         account, and deleting the group revokes it.
 
         A TV (`me-tv`, FamilyFi Me on a TV) is invited with the 6-letter code it shows (`tvCode`)
-        and the check number the parent saw on it (`check`, from `GET /paired/tv-codes/{code}`; the
+        and the check number the parent saw on it (`check`, from `GET /paired/codes/{code}`; the
         parent compared it with the TV's own and said Yes) for a Things group (`groupId`; 400
         `things_group_required` for a person's group). FamilyFi reads the TV's key again and works
         the number out from it: one that differs is 409 `tv_check_changed`, and nothing is sealed. Its code
@@ -3637,9 +3637,9 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
-  /api/v1/paired/tv-codes/{code}:
+  /api/v1/paired/codes/{code}:
     get:
-      operationId: getTvCodeCheck
+      operationId: getCodeCheck
       tags: [Paired]
       summary: The check number of the TV showing a code, for the parent to compare before Yes
       description: |
@@ -3663,7 +3663,7 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
     delete:
-      operationId: cancelTvCode
+      operationId: cancelCode
       tags: [Paired]
       summary: A parent's No on the check step, or closing it, cancels the TV's code
       description: |
@@ -4845,7 +4845,7 @@ components:
         endpointId: { type: string, description: "The route the TV pairs over; without one it pairs over In-home access." }
         groupId: { type: string, description: "The Things group the TV signs in for and asks for." }
         tvCode: { type: string, minLength: 1, maxLength: 64, description: "The 6 letters and numbers the TV shows. Case, spaces, a dash and the `https://getfamilyfi.com/tv#` link its QR code carries are ignored." }
-        check: { type: string, pattern: "^[0-9]{4}$", description: "The TV's check number, as `GET /paired/tv-codes/{code}` gave it and the parent saw it on the TV." }
+        check: { type: string, pattern: "^[0-9]{4}$", description: "The TV's check number, as `GET /paired/codes/{code}` gave it and the parent saw it on the TV." }
     PairedWatchCreate:
       type: object
       additionalProperties: false
