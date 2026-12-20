@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RoutinePattern } from "@/lib/routine-pattern";
+import { profilesVersion, type RoutinePattern } from "@/lib/routine-pattern";
 import { needsPush, routinePushOf } from "@/lib/routine-push";
 
 const NOW = new Date("2027-01-04T15:00:00.000Z");
@@ -113,6 +113,7 @@ describe("routinePushOf", () => {
     const push = routinePushOf(lifted, () => true);
     expect(push).toEqual({
       overrides: lifted.overrides,
+      profiles: profilesVersion(lifted),
       routines: lifted.routines,
     });
     expect(JSON.stringify(push)).not.toContain("pick");
@@ -124,9 +125,54 @@ describe("routinePushOf", () => {
       tried.push(candidate);
       return !("routines" in candidate);
     });
-    expect(push).toEqual({ overrides: lifted.overrides });
+    expect(push).toEqual({
+      overrides: lifted.overrides,
+      profiles: profilesVersion(lifted),
+    });
     expect(tried).toEqual([
-      { overrides: lifted.overrides, routines: lifted.routines },
+      {
+        overrides: lifted.overrides,
+        profiles: profilesVersion(lifted),
+        routines: lifted.routines,
+      },
     ]);
+  });
+
+  it("gives a different profiles version when only a profile's settings change", () => {
+    const strict = pattern();
+    strict.profiles.sleep.settings = { denySiri: true };
+    const before = routinePushOf(pattern(), () => true);
+    const after = routinePushOf(strict, () => true);
+    expect(after.overrides).toEqual(before.overrides);
+    expect(after.routines).toEqual(before.routines);
+    expect(after.profiles).not.toBe(before.profiles);
+  });
+
+  it("gives a different profiles version when only the always-allowed pick changes", () => {
+    const before = routinePushOf(pattern(), () => true);
+    const after = routinePushOf(pattern({ always: "always-pick" }), () => true);
+    expect(after.overrides).toEqual(before.overrides);
+    expect(after.routines).toEqual(before.routines);
+    expect(after.profiles).not.toBe(before.profiles);
+  });
+
+  it("gives the same profiles version for equal patterns, whatever their key order", () => {
+    const reordered: RoutinePattern = {
+      always: null,
+      profiles: {
+        sleep: {
+          settings: {},
+          selection: "pick",
+          mode: "allowOnly",
+          id: "sleep",
+        },
+      },
+      overrides: [],
+      routines: pattern().routines,
+    };
+    expect(profilesVersion(reordered)).toBe(profilesVersion(pattern()));
+    expect(routinePushOf(reordered, () => true).profiles).toBe(
+      routinePushOf(pattern(), () => true).profiles,
+    );
   });
 });

@@ -269,7 +269,7 @@ A server time on `GET /groups/{id}/screen-time` would change the body on every r
 
 ```ts
 // src/lib/routine-push.ts
-export type RoutinePush = { overrides: RoutineOverride[]; routines?: Routine[] }; // routines omitted when the sealed push would exceed ALERT_CIPHERTEXT_MAX_CHARS; the send time is the envelope's `t` (whole seconds), and routineSentAt is the event's createdAt
+export type RoutinePush = { overrides: RoutineOverride[]; profiles: string; routines?: Routine[] }; // profiles: profilesVersion(pattern) (routine-pattern.ts), the version of the pattern's profiles and always, always present; routines omitted when the sealed push would exceed ALERT_CIPHERTEXT_MAX_CHARS; the send time is the envelope's `t` (whole seconds), and routineSentAt is the event's createdAt
 export function needsPush(sent: RoutinePattern | null, current: RoutinePattern, now: Date): boolean; // false when current equals withoutExpired(sent, now)
 export function routinePushOf(pattern: RoutinePattern, fits: (push: RoutinePush) => boolean): RoutinePush;
 // server
@@ -474,11 +474,12 @@ appliedAt(): string | null;
 
 **Interfaces:**
 - Consumes: `RoutinePush` (Task 7).
-- Produces: `RoutineMerge.merge(stored: Pattern, push: RoutinePush) -> Pattern`. It replaces `overrides`, replaces `routines` when present, and keeps `profiles`. It writes `routinePending = envelope t` when `routines` were omitted, so the app re-reads at next open; while `routinePending` is set, `appliedAt` keeps its previous value, so a report sent before the re-read never marks the card applied with old routines. Otherwise `appliedAt` becomes the envelope's `t`. With Family Controls on the extension, it also applies now; otherwise the next wake, app open or shield applies it.
+- Produces: `RoutineMerge.merge(stored: Pattern, push: RoutinePush) -> Pattern`. It replaces `overrides`, replaces `routines` when present, and keeps `profiles`. It writes `routinePending = envelope t` when `routines` were omitted, or when the push's `profiles` version differs from the one stored with the profiles it last read (a change to a profile or `always` alone leaves `overrides` and `routines` as they were, and a newer push may have replaced the one that changed them), so the app re-reads `GET /groups/{id}/screen-time?include=selection` at next open or wake and then stores the push's `profiles` version; while `routinePending` is set, `appliedAt` keeps its previous value, so a report sent before the re-read never marks the card applied with old routines. Otherwise `appliedAt` becomes the envelope's `t`. With Family Controls on the extension, it also applies now; otherwise the next wake, app open or shield applies it.
 
 - [ ] **Step 1: Write the failing tests.**
   - `merge keeps profiles and replaces overrides`;
   - `a push without routines marks pending and keeps the previous appliedAt`;
+  - `a push whose profiles version differs marks pending and keeps the previous appliedAt`;
   - `the routine.changed envelope matches the server's`: the contract test against the vendored `alert-kinds.ts`.
 - [ ] **Step 2:** Run them; expected FAIL.
 - [ ] **Step 3:** Implement it. The notice uses Task 7's words at `interruptionLevel = .passive` and a collapse id, so one stays.

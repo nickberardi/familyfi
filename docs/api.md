@@ -361,8 +361,13 @@ naming the parent unless the recovery account answered, never for a yes whose wr
 the phone that asked; and a change to its Screen Time routine (`routine.changed`), sent by the sync
 pass's sweep to each FamilyFi Me phone that registered for it, which it does only with its main house,
 when its child's routine pattern (`src/lib/routine-pattern.ts`) differs from the one last sent it, less
-overrides that have since ended. Its data is `overrides`, the pauses and lifts now, and `routines`,
-left out when the sealed push would be too large; picks never ride it, and the phone reads them. It
+overrides that have since ended. Its data is `overrides`, the pauses and lifts now; `profiles`, a
+short opaque version of the profiles and the always-allowed pick, always present; and `routines`,
+left out when the sealed push would be too large; picks never ride it, and the phone reads them. The
+phone stores the `profiles` version of the profiles it last read; when a push's differs, it treats the
+routine as pending, as when `routines` is left out (its `appliedAt` keeps its previous value), re-reads
+`GET /groups/{id}/screen-time?include=selection` when it next opens or wakes, and then stores the
+push's version. A change to a profile alone, or to the always-allowed pick, reaches the phone this way. It
 goes to the relay with `passive: true` and `collapse: "routine"`, so it makes no sound and a newer one
 replaces an older one still waiting; its envelope keeps its own `i`. Kinds are listed once in
 `src/lib/alert-kinds.ts`. Reminders that a pause or allowance is ending are scheduled on the phone

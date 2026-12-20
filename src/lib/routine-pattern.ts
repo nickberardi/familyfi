@@ -212,7 +212,20 @@ export function scheduleWakes(pattern: RoutinePattern, now: number): ScheduleWak
  * version it is sent and compares it as an opaque string, and never recomputes it.
  */
 export function routineVersion(pattern: RoutinePattern): string {
-  const json = JSON.stringify(canonical(pattern));
+  return versionOf(pattern);
+}
+
+/**
+ * The version, as `routineVersion`'s, of what the phone applies from the pattern's `profiles` and
+ * `always`: each profile's id, mode, pick and settings, and the always-allowed pick. A
+ * `routine.changed` push carries it so the phone knows to re-read them.
+ */
+export function profilesVersion(pattern: RoutinePattern): string {
+  return versionOf({ profiles: pattern.profiles, always: pattern.always });
+}
+
+function versionOf(value: unknown): string {
+  const json = JSON.stringify(canonical(value));
   let hash = 0x811c9dc5;
   for (let index = 0; index < json.length; index++) hash = Math.imul(hash ^ json.charCodeAt(index), 0x01000193) >>> 0;
   return `${json.length}.${hash.toString(36)}`;

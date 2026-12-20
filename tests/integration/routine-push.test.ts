@@ -20,7 +20,7 @@ import {
   DELETE as deletePush,
   PUT as putPush,
 } from "@/app/api/v1/paired/devices/[id]/push/route";
-import type { RoutinePattern } from "@/lib/routine-pattern";
+import { profilesVersion, type RoutinePattern } from "@/lib/routine-pattern";
 import type { RoutinePush } from "@/lib/routine-push";
 import type { GroupAsk, Group } from "@/lib/types";
 import { decryptAlert } from "@/server/alerts/payload";
@@ -204,6 +204,9 @@ describe("routine pushes to a child's phone", () => {
     expect((device.routineSent as unknown as RoutinePattern).routines).toEqual(
       push.routines,
     );
+    expect(push.profiles).toBe(
+      profilesVersion(device.routineSent as unknown as RoutinePattern),
+    );
     expect(device.routineSentAt?.getTime()).toBe(first.createdAt.getTime());
     expect(device.routineSentAt!.getTime() % 1000).toBe(0);
 
@@ -337,6 +340,14 @@ describe("routine pushes to a child's phone", () => {
       await prisma().pairedDevice.findUniqueOrThrow({ where: { id: phone.id } })
     ).routineSent as unknown as RoutinePattern;
     expect(sent.profiles[profileId].selection).toBe(OTHER_PICK.selection);
+    // Only the pick changed: the push says so with its profiles version, so the phone re-reads.
+    const [before, after] = events.map(
+      (event) => event.detail as unknown as RoutinePush,
+    );
+    expect(after.overrides).toEqual(before.overrides);
+    expect(after.routines).toEqual(before.routines);
+    expect(after.profiles).toBe(profilesVersion(sent));
+    expect(after.profiles).not.toBe(before.profiles);
   });
 
   it("sends nothing to a sibling's phone, or to a phone registered without the kind", async () => {

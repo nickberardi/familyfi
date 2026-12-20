@@ -111,8 +111,10 @@ export type AskAnsweredData = { a: "yes" | "no"; b?: string };
 /**
  * `routine.changed`, to FamilyFi Me on a child's phone that registered for it with its main house:
  * what the phone should do changed (a rule's windows, a pause, an answered ask, a profile). The data
- * is a `RoutinePush` (src/lib/routine-push.ts): `overrides`, the pauses and lifts now, and `routines`,
- * left out when the sealed push would be too large. Picks never ride it; the phone reads them. Sent
+ * is a `RoutinePush` (src/lib/routine-push.ts): `overrides`, the pauses and lifts now, `profiles`, the
+ * version of the profiles and always-allowed pick (the phone re-reads them when it differs from the
+ * one it holds), and `routines`, left out when the sealed push would be too large. Picks never ride
+ * it; the phone reads them. Sent
  * to the relay as a passive alert collapsed as `routine`, so a newer change replaces an older one
  * waiting on the phone; the envelope's `i` stays the event's own.
  */

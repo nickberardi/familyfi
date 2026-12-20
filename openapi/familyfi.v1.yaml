@@ -5172,7 +5172,9 @@ components:
         asked: a parent answered its ask (data `a` `yes` or `no`, `b` the parent's name, never the recovery
         account's); added in API 2.2.1 like those four. `routine.changed`, sent only to FamilyFi Me on a
         child's phone that registered for it, which it does with its main house alone: its child's Screen
-        Time routine changed (data `overrides`, the pauses and lifts now, and `routines`, left out when the
+        Time routine changed (data `overrides`, the pauses and lifts now; `profiles`, an opaque version of
+        the profiles and the always-allowed pick, always sent, which the phone compares with the one it last
+        read and, when they differ, re-reads `GET /groups/{id}/screen-time`; and `routines`, left out when the
         sealed push would be too large; never the picks, which the phone reads). It is passive and
         collapsed as `routine`, so a newer one replaces an older one still waiting. New kinds may be
         added; FamilyFi sends a phone only the kinds it registered.
