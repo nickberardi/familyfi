@@ -101,6 +101,23 @@ export function openOnTv(secretKey: Uint8Array, sealed: string): string {
   );
 }
 
+const CHECK_INFO = new TextEncoder().encode("familyfi-tv-check-v1");
+
+/**
+ * The 4-digit check number for a TV's public key (base64url X25519). The TV shows it beside its code,
+ * and FamilyFi works it out from the key the lookup service handed over and asks the parent whether
+ * the TV shows the same, before anything is sealed. It catches a code that isn't the TV in front of
+ * the parent: mistyped, or planted. It is no defence against whoever runs the lookup service, who
+ * sees the TV's key and could make a key with the same 4 digits.
+ */
+export function tvCheckNumber(publicKey: string): string {
+  const key = base64UrlDecode(publicKey);
+  if (!key || key.length !== KEY_BYTES) throw new TvCodeError("That isn't a TV's key.");
+  const bytes = hkdf(sha256, key, undefined, CHECK_INFO, 4);
+  const value = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0);
+  return String(value % 10_000).padStart(4, "0");
+}
+
 /** The lookup service a TV leaves its key with: the one FamilyFi reads it from (`src/server/lookup-address.ts`). */
 export const TV_LOOKUP_URL = "https://tunnel.getfamilyfi.com";
 

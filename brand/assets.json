@@ -9,6 +9,7 @@
       "layers": [{ "source": "shield-family.svg", "box": [0, 62, 512, 393] }]
     },
     { "out": "../public/brand/shield-check-light.png", "size": [292, 343], "layers": [{ "source": "check-shield-light.svg", "box": [2, 11, 285, 321] }] },
+    { "out": "../public/brand/kid-phone-card.png", "layers": [{ "source": "kid-phone.svg", "crop": [212, 0, 600, 960], "height": 300 }] },
     { "out": "../public/brand/shield-check-deep.png", "size": [292, 343], "layers": [{ "source": "check-shield-dark.svg", "box": [2, 11, 285, 321] }] }
   ]
 }
