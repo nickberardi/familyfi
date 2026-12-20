@@ -7,6 +7,8 @@ import { PairPhoneSheet } from "@/components/pair/PairPhoneSheet";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
 import { childPhonesOf, revokeConfirm, revokePhone } from "@/lib/pair-device";
+import { routinePatternOf } from "@/lib/routine-pattern";
+import { routineCardView } from "@/lib/routine-status";
 import type { Rule } from "@/lib/rules";
 import { screenTimeDevice, screenTimeHref } from "@/lib/screen-time-profiles";
 import type { Group } from "@/lib/types";
@@ -20,11 +22,15 @@ import { useScreenTime } from "@/ui/use-screen-time";
  * A family member's FamilyFi Me phones on their page, with Pair FamilyFi Me for them and Revoke, and
  * under it their Screen Time: the apps those phones turn off while a rule is on.
  */
-export function GroupChildPhones({ group, rules }: { group: Group; rules: Pick<Rule, "id" | "name">[] }) {
+export function GroupChildPhones({ group, rules, timezone }: { group: Group; rules: Rule[]; timezone: string }) {
   const router = useRouter();
   const { screenTime, status: screenTimeStatus, load: loadScreenTime } = useScreenTime(request, group.id);
   const { phones, error, loaded, forbidden, load, run, pairingRoute, pairsAtHome, canPair } = usePairDevice(request);
   const [pairing, setPairing] = useState(false);
+  const mine = childPhonesOf(phones, group.id);
+  const now = new Date();
+  // What reached the child's phones of their routine, against the routine as FamilyFi has it now.
+  const routine = screenTime ? routineCardView({ child: group.name, phones: mine, pattern: routinePatternOf({ group, rules, screenTime, now }), now, timeZone: timezone }) : null;
   return (
     <>
       {/* A change that failed; a failed load is the card's own. */}
@@ -35,7 +41,7 @@ export function GroupChildPhones({ group, rules }: { group: Group; rules: Pick<R
       ) : null}
       <ChildPhonesCard
         group={group}
-        phones={childPhonesOf(phones, group.id)}
+        phones={mine}
         canPair={canPair}
         status={loaded ? "ready" : error || forbidden ? "failed" : "loading"}
         onRetry={() => void load()}
@@ -50,8 +56,9 @@ export function GroupChildPhones({ group, rules }: { group: Group; rules: Pick<R
           group={group}
           screenTime={screenTime}
           status={screenTimeStatus}
-          device={screenTimeDevice(childPhonesOf(phones, group.id))}
+          device={screenTimeDevice(mine)}
           rules={rules}
+          routine={routine}
           onRetry={() => void loadScreenTime()}
           onNew={() => router.push(screenTimeHref.newProfile(group.id))}
           onOpenProfile={(profile) => router.push(screenTimeHref.profile(group.id, profile.id))}

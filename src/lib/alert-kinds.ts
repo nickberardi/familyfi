@@ -15,6 +15,7 @@ export const ALERT_KINDS = [
   "ask.new",
   "me.protection",
   "me.quiet",
+  "me.routine",
   "gateway.changed",
   "checkup.problem",
   "update.ready",
@@ -75,8 +76,10 @@ export type AskData = { g: string; n: string; t?: string; a: "pause" | "rule"; r
 
 /**
  * A child's phone (FamilyFi Me): `me.protection` when it says its Screen Time permission was taken
- * away or turned down after being on, `me.quiet` when it hasn't been heard from for a day. `p` the
- * phone's name, `g` its family member's group id and `n` their name.
+ * away or turned down after being on, `me.quiet` when it hasn't been heard from for a day, and
+ * `me.routine` when it reports a rule Screen Time refused to start, once for each refusal (the
+ * child's Screen Time card says which rule). `p` the phone's name, `g` its family member's group id
+ * and `n` their name.
  */
 export type MePhoneData = { p: string; g?: string; n?: string };
 

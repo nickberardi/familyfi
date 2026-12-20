@@ -43,6 +43,7 @@ describe("alert registration", () => {
       { kind: "ask.new", on: true },
       { kind: "me.protection", on: true },
       { kind: "me.quiet", on: true },
+      { kind: "me.routine", on: true },
       { kind: "gateway.changed", on: true },
       { kind: "checkup.problem", on: true },
       { kind: "update.ready", on: true },
@@ -74,5 +75,6 @@ describe("alert registration", () => {
     // News of a child's phone opens their family member, where the phone is listed.
     expect(alertDestination("me.quiet", { g: "cassie", p: "Cassie's iPad" })).toBe("/family/cassie");
     expect(alertDestination("me.protection", {})).toBe("/family");
+    expect(alertDestination("me.routine", { g: "sam", p: "Sam’s iPhone" })).toBe("/family/sam");
   });
 });

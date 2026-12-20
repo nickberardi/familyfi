@@ -1,4 +1,5 @@
-import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "./alert-kinds";
+import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, RoutineChangedData, UpdateData } from "./alert-kinds";
+import { formatClock, zonedParts } from "./clock";
 
 /**
  * The words of phone alerts and of the Alerts card. A push carries only codes (src/lib/alert-kinds.ts);
@@ -34,9 +35,10 @@ function count(value: unknown): number {
 
 /**
  * What a phone shows for an alert of `kind` with data `data`, or null for a kind it does not know
- * (which the server never sends it).
+ * (which the server never sends it). `clock` is the phone's own time zone and now: only
+ * `routine.changed` uses it, to say until when, and says less without it.
  */
-export function alertText(kind: string, data: Record<string, unknown>): AlertText | null {
+export function alertText(kind: string, data: Record<string, unknown>, clock?: { timeZone: string; now: Date }): AlertText | null {
   switch (kind) {
     case "device.new": {
       const { n, h } = data as Partial<NewDeviceData>;
@@ -70,6 +72,13 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
       const phone = text(p) ?? "A FamilyFi Me phone";
       return { title: `${phone} isn't checking in`, body: "It hasn't reached FamilyFi for a day. It may be off or offline." };
     }
+    case "me.routine": {
+      // The data names no rule (MePhoneData); the child's Screen Time card says which.
+      const { p, n } = data as Partial<MePhoneData>;
+      const phone = text(p) ?? "a FamilyFi Me phone";
+      const child = text(n);
+      return { title: `A rule didn’t start on ${phone}`, body: child ? `Open ${child}’s page to see why.` : "Open FamilyFi to see why." };
+    }
     case "gateway.changed": {
       const rule = text((data as GatewayChangedData).r);
       return {
@@ -100,9 +109,8 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
       return { title: by ? `${by} said yes` : "You got a yes", body: "Open FamilyFi Me to see how long." };
     }
     case "routine.changed":
-      // Placeholder until Nick approves Task 2's mock (item 7).
       // To the child, in FamilyFi Me: a quiet notice on the Lock Screen, never a sound.
-      return { title: "Your routine changed", body: "FamilyFi Me has your new times." };
+      return { title: "Your routine changed", body: routineChangeText(data as Partial<RoutineChangedData>, clock) ?? "FamilyFi Me has your new times." };
     case "sync.down":
       return { title: "Can't reach your gateway", body: "Your rules may not apply until FamilyFi reaches it again." };
     case "sync.up":
@@ -110,6 +118,27 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
     default:
       return null;
   }
+}
+
+/**
+ * "Homework is paused until 5:00 PM.": a change the push says without doubt, one rule lifted until
+ * later today on the phone's clock, named in the push's routines. Null otherwise (several changes, a
+ * pause, no end, an end on another day, routines left out, or no clock), and the alert says less.
+ */
+function routineChangeText(data: Partial<RoutineChangedData>, clock: { timeZone: string; now: Date } | undefined): string | null {
+  const { overrides, routines } = data;
+  if (!clock || !Array.isArray(overrides) || overrides.length !== 1 || !Array.isArray(routines)) return null;
+  const [lift] = overrides;
+  if (lift?.kind !== "lift" || typeof lift.until !== "string") return null;
+  const name = text(routines.find((routine) => routine?.ruleId === lift.ruleId)?.name);
+  const until = new Date(lift.until);
+  if (!name || Number.isNaN(until.getTime()) || until.getTime() <= clock.now.getTime()) return null;
+  const day = (date: Date) => {
+    const parts = zonedParts(date, clock.timeZone);
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  };
+  if (day(until) !== day(clock.now)) return null;
+  return `${name} is paused until ${formatClock(until, clock.timeZone)}.`;
 }
 
 /**
@@ -128,12 +157,12 @@ export const ALERT_KIND_LABELS: Record<string, string> = {
   "ask.new": "Asks for more time",
   "me.protection": "Screen Time off on a FamilyFi Me phone",
   "me.quiet": "FamilyFi Me phone not checking in",
+  "me.routine": "A rule didn’t start on a FamilyFi Me phone",
   "gateway.changed": "Rules changed in UniFi",
   "checkup.problem": "Checkup problems",
   "update.ready": "FamilyFi update ready",
   "update.installed": "FamilyFi update installed",
   "ask.answered": "When a parent answers",
-  // Placeholder until Nick approves Task 2's mock (item 7).
   "routine.changed": "When your routine changes",
 };
 

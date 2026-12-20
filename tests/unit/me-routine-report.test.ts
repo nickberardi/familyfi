@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMeRoutineReport } from "@/lib/me-protection";
+import { newlyRefused, parseMeRoutineReport, type MeRoutineReport } from "@/lib/me-protection";
 
 const full = { appliedAt: "2026-12-19T20:30:00.000Z", refused: ["rule-1"], unmatched: ["profile-1"], authorization: "child", notices: "allowed" };
 
@@ -40,5 +40,17 @@ describe("parseMeRoutineReport", () => {
     expect(parseMeRoutineReport({ ...full, unmatched: Array.from({ length: 65 }, (_, i) => `p${i}`) })).toBeNull();
     expect(parseMeRoutineReport({ ...full, unmatched: ["x".repeat(64)] })).not.toBeNull();
     expect(parseMeRoutineReport({ ...full, unmatched: ["x".repeat(65)] })).toBeNull();
+  });
+});
+
+describe("newlyRefused", () => {
+  const report = full as MeRoutineReport;
+  it("a refused rule writes one me.routine alert, once per refusal", () => {
+    expect(newlyRefused(null, report)).toEqual(["rule-1"]);
+    expect(newlyRefused(report, report)).toEqual([]);
+    expect(newlyRefused(report, { ...report, refused: ["rule-1", "rule-2", "rule-2"] })).toEqual(["rule-2"]);
+    // Refused again after it started once is a new refusal.
+    const started = { ...report, refused: [] };
+    expect(newlyRefused(started, report)).toEqual(["rule-1"]);
   });
 });

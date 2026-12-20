@@ -221,6 +221,26 @@ export async function recordMeProtectionLost(phone: { phone: string; group: { id
 }
 
 /**
+ * A child's phone reported rules Screen Time refused that its last report did not (`ruleIds`): every
+ * phone that takes `me.routine` hears it, once for that report, even if the phone sends it twice. The
+ * child's Screen Time card says which rule. Made by that phone's request.
+ */
+export async function recordMeRoutineRefused(
+  phone: { id: string; phone: string; group: { id: string; name: string } | null },
+  report: { appliedAt: string; ruleIds: string[] },
+  now = new Date(),
+): Promise<void> {
+  try {
+    if (!report.ruleIds.length || !(await relayEnabled())) return;
+    const detail: MePhoneData = { p: phone.phone, ...(phone.group ? { g: phone.group.id, n: phone.group.name } : {}) };
+    const once = `${phone.id}:${report.appliedAt}:${[...report.ruleIds].sort().join(",")}`;
+    await writeEvents("me.routine", await recipients("me.routine", now), detail, now, undefined, once);
+  } catch (error) {
+    warn(error);
+  }
+}
+
+/**
  * The sync pass's sweep: a child's phone, still paired, not heard from for `ME_QUIET_AFTER_MS` has gone
  * quiet, and parents' phones hear it once (`me.quiet`). Its next request clears the mark (src/server/auth.ts),
  * so a phone that goes quiet again is told again. The mark is set even while the relay is off, so

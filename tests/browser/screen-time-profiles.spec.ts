@@ -51,7 +51,7 @@ async function cassie(page: Page): Promise<Group> {
  * A child's phone can't pair in a browser test, so the paired devices' answer carries Cassie's
  * iPhone as FamilyFi sends it, with Screen Time allowed or not.
  */
-async function withPhone(page: Page, group: Group, protection: "on" | "notAllowed") {
+async function withPhone(page: Page, group: Group, protection: "on" | "notAllowed", extra: Record<string, unknown> = {}) {
   await page.route(/\/api\/v1\/paired\/devices$/, async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     const response = await route.fetch();
@@ -73,6 +73,7 @@ async function withPhone(page: Page, group: Group, protection: "on" | "notAllowe
       pairedVia: null,
       edgeTokens: [],
       sessions: [],
+      ...extra,
     });
     await route.fulfill({ response, json: body });
   });
@@ -165,4 +166,34 @@ test("the card says what is missing: no FamilyFi Me yet, or Screen Time off on t
   await expect(page.getByTestId("screen-time-off")).toContainText("Screen Time is off on Cassie’s device");
   await shot(page, "screen-time-card-off");
   await expectAccessible(page, "The Screen Time card with Screen Time off", '[data-testid="screen-time"]');
+});
+
+test("the card says what reached the child's phone: a change on its way, a rule refused, a pick that doesn't match", async ({ page }) => {
+  await signIn(page);
+  const group = await cassie(page);
+  await clear(page, group);
+  const { rules } = (await (await page.request.get("/api/v1/rules")).json()) as { rules: Rule[] };
+  const rule = rules.find((item) => !item.builtIn && item.scope === "group" && item.groupIds?.includes(group.id));
+  expect(rule, "the seed household has a rule that covers Cassie").toBeTruthy();
+  const created = await page.request.post(`/api/v1/groups/${group.id}/screen-time/profiles`, {
+    headers: await csrf(page),
+    data: { name: "Homework", mode: "block", ruleIds: [rule!.id], selection: "QXBwbGUncyBwaWNr", counts: { apps: 6, categories: 0, websites: 0 } },
+  });
+  expect(created.ok()).toBe(true);
+  const profile = (await created.json()) as { id: string };
+  const sent = new Date(Date.now() - 60_000);
+  await withPhone(page, group, "on", {
+    routineReport: { appliedAt: new Date(sent.getTime() - 3_600_000).toISOString(), refused: [rule!.id], unmatched: [profile.id], authorization: "child", notices: "allowed" },
+    routineSentAt: sent.toISOString(),
+  });
+
+  await page.goto(`/family/${group.id}`);
+  const card = page.getByTestId("screen-time");
+  await expect(card.getByTestId("routine-pending-me-browser")).toContainText("Sent to Cassie's iPhone at");
+  await expect(card.getByTestId("routine-pending-me-browser")).toContainText("It confirms when Cassie next opens FamilyFi Me.");
+  await expect(card.getByTestId(`routine-refused-me-browser-${rule!.id}`)).toContainText(`${rule!.name} didn’t start on Cassie's iPhone`);
+  await expect(card.getByRole("button", { name: /^Homework/ })).toContainText("Doesn’t match Cassie’s phone. Choose apps again.");
+  await shot(page, "screen-time-card-routine");
+  await expectAccessible(page, "The Screen Time card with the routine's status", '[data-testid="screen-time"]');
+  await clear(page, group);
 });

@@ -1,10 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { signsInForGroup } from "@/lib/client-type";
 import { CLIENT_TYPES } from "@/lib/client-type";
-import { isMeProtection, parseMeRoutineReport, type MeProtection, type MeRoutineReport } from "@/lib/me-protection";
+import { isMeProtection, newlyRefused, parseMeRoutineReport, type MeProtection, type MeRoutineReport } from "@/lib/me-protection";
 import { z } from "zod";
 import { isAdministrator, removeDevice, revokeDevice } from "./connection";
-import { recordMeProtectionLost } from "./alerts/producers";
+import { recordMeProtectionLost, recordMeRoutineRefused } from "./alerts/producers";
 import { prisma } from "./db";
 import { isFullApp, isValidScope } from "./device-scope";
 import { ApiError } from "./http";
@@ -173,12 +173,20 @@ export async function setMeProtection(session: Viewer, id: string, protection: M
 export async function setMeRoutineReport(session: Viewer, id: string, report: MeRoutineReport | null, rest: { displayName?: string; scope?: string } = {}) {
   if (!session.deviceId || session.deviceId !== id) throw new ApiError(403, "own_device_required", "Only FamilyFi Me on this phone can tell what its Screen Time routine applied.");
   if (rest.displayName !== undefined || rest.scope !== undefined) throw new ApiError(403, "administrator_required", "A FamilyFi administrator is required.");
-  const device = await prisma().pairedDevice.findUnique({ where: { id }, select: { clientType: true, revokedAt: true } });
+  const device = await prisma().pairedDevice.findUnique({
+    where: { id },
+    select: { clientType: true, revokedAt: true, displayName: true, routineReport: true, group: { select: { id: true, name: true } } },
+  });
   if (!device || device.clientType !== "me" || device.revokedAt) throw new ApiError(403, "own_device_required", "Only FamilyFi Me on this phone can tell what its Screen Time routine applied.");
   await prisma().pairedDevice.update({
     where: { id },
     data: report ? { routineReport: report } : { routineReport: Prisma.DbNull, routineSent: Prisma.DbNull, routineSentAt: null },
   });
+  // A rule Screen Time refused since the last report tells parents (`me.routine`), once a refusal.
+  if (report) {
+    const ruleIds = newlyRefused(parseMeRoutineReport(device.routineReport), report);
+    if (ruleIds.length) await recordMeRoutineRefused({ id, phone: device.displayName, group: device.group }, { appliedAt: report.appliedAt, ruleIds });
+  }
   const updated = await prisma().pairedDevice.findUniqueOrThrow({ where: { id }, include: deviceInclude() });
   return publicPairedDevice(updated, isAdministrator(session));
 }

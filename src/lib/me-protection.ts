@@ -54,3 +54,9 @@ export function parseMeRoutineReport(value: unknown): MeRoutineReport | null {
   if (!(ME_ROUTINE_NOTICES as readonly unknown[]).includes(notices)) return null;
   return { appliedAt: new Date(appliedAt).toISOString(), refused: refusedIds, unmatched: unmatchedIds, authorization: authorization as MeRoutineReport["authorization"], notices: notices as MeRoutineReport["notices"] };
 }
+
+/** The rules `next` reports refused that `previous` did not: each refusal tells parents once (`me.routine`). */
+export function newlyRefused(previous: MeRoutineReport | null, next: MeRoutineReport): string[] {
+  const before = new Set(previous?.refused ?? []);
+  return [...new Set(next.refused)].filter((id) => !before.has(id));
+}

@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import type { MeRoutineReport } from "@/lib/me-protection";
+import type { RoutinePattern } from "@/lib/routine-pattern";
+import { routineCardView, routinePhoneStatus, routineStillOnLine } from "@/lib/routine-status";
+
+const ZONE = "America/New_York";
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
+// Monday 4 January 2027, 9:30 PM in New York: Bedtime (9 PM–7 AM) is on.
+const NOW = new Date("2027-01-05T02:30:00.000Z");
+
+const pattern: RoutinePattern = {
+  routines: [
+    { ruleId: "bedtime", name: "Bedtime", always: false, windows: [{ days: EVERY_DAY, start: "21:00", end: "07:00" }], effect: { kind: "profile", profileId: "night" } },
+    { ruleId: "homework", name: "Homework", always: false, windows: [{ days: EVERY_DAY, start: "16:00", end: "23:00" }], effect: { kind: "profile", profileId: "study" } },
+  ],
+  overrides: [],
+  profiles: {},
+  always: null,
+};
+
+function report(overrides: Partial<MeRoutineReport> = {}): MeRoutineReport {
+  return { appliedAt: "2027-01-05T02:02:00.000Z", refused: [], unmatched: [], authorization: "child", notices: "allowed", ...overrides };
+}
+
+const phone = { id: "p1", displayName: "Sam’s iPhone" };
+
+function view(device: { routineReport: MeRoutineReport | null; routineSentAt: string | null }, using: RoutinePattern = pattern) {
+  return routineCardView({ child: "Sam", phones: [{ ...phone, ...device }], pattern: using, now: NOW, timeZone: ZONE });
+}
+
+describe("routinePhoneStatus", () => {
+  it("shows nothing for a phone that never reported", () => {
+    expect(routinePhoneStatus({ routineReport: null, routineSentAt: "2027-01-05T02:00:00.000Z" }, pattern, NOW, ZONE)).toEqual([]);
+  });
+
+  it("is applied once the report is as new as the send, in whole seconds", () => {
+    const statuses = routinePhoneStatus({ routineReport: report({ appliedAt: "2027-01-05T02:02:00.000Z" }), routineSentAt: "2027-01-05T02:02:00.700Z" }, pattern, NOW, ZONE);
+    expect(statuses).toEqual([
+      {
+        kind: "applied",
+        on: [
+          { kind: "rule", ruleId: "bedtime", name: "Bedtime", until: "2027-01-05T12:00:00.000Z" },
+          { kind: "rule", ruleId: "homework", name: "Homework", until: "2027-01-05T04:00:00.000Z" },
+        ],
+        since: "2027-01-05T02:02:00.000Z",
+      },
+    ]);
+  });
+
+  it("is applied with no send recorded, since when the latest rule on started", () => {
+    const [status] = routinePhoneStatus({ routineReport: report({ appliedAt: "2027-01-04T18:00:00.000Z" }), routineSentAt: null }, pattern, NOW, ZONE);
+    // Bedtime started at 9 PM, after the change the phone applied.
+    expect(status).toMatchObject({ kind: "applied", since: "2027-01-05T02:00:00.000Z" });
+  });
+
+  it("is pending while the report is older than the send", () => {
+    expect(routinePhoneStatus({ routineReport: report({ appliedAt: "2027-01-04T21:11:00.000Z" }), routineSentAt: "2027-01-04T21:12:00.000Z" }, pattern, NOW, ZONE)).toEqual([
+      { kind: "pending", since: "2027-01-04T21:12:00.000Z" },
+    ]);
+  });
+
+  it("lists refused rules still in the routine, unmatched profiles, its own device and notifications off", () => {
+    const statuses = routinePhoneStatus(
+      { routineReport: report({ refused: ["homework", "gone"], unmatched: ["study"], authorization: "individual", notices: "denied" }), routineSentAt: null },
+      pattern,
+      NOW,
+      ZONE,
+    );
+    expect(statuses.map((status) => status.kind)).toEqual(["ownDevice", "refused", "unmatched", "noNotices", "applied"]);
+    expect(statuses[1]).toEqual({ kind: "refused", ruleIds: ["homework"] });
+    expect(statuses[2]).toEqual({ kind: "unmatched", profileIds: ["study"] });
+  });
+});
+
+describe("routineCardView", () => {
+  it("applied is quiet: only the muted line, no alert", () => {
+    const quiet = view({ routineReport: report(), routineSentAt: "2027-01-05T02:02:00.000Z" }, { ...pattern, routines: [pattern.routines[0]!] });
+    expect(quiet.alerts).toEqual([]);
+    expect(quiet.lines).toEqual([{ text: "On Sam’s iPhone: Bedtime on since 9:02 PM", testID: "routine-applied-p1" }]);
+  });
+
+  it("joins several rules on, and says nothing with none on", () => {
+    expect(view({ routineReport: report(), routineSentAt: null }).lines[0]!.text).toBe("On Sam’s iPhone: Bedtime and Homework on since 9:02 PM");
+    expect(view({ routineReport: report(), routineSentAt: null }, { ...pattern, routines: [] }).lines).toEqual([]);
+  });
+
+  it("pending is a card line and never an alert", () => {
+    const pending = view({ routineReport: report({ appliedAt: "2027-01-04T21:00:00.000Z" }), routineSentAt: "2027-01-04T21:12:00.000Z" });
+    expect(pending.alerts).toEqual([]);
+    expect(pending.lines).toEqual([{ text: "Sent to Sam’s iPhone at 4:12 PM. It confirms when Sam next opens FamilyFi Me.", testID: "routine-pending-p1" }]);
+  });
+
+  it("warns of a refused rule, one warning a rule", () => {
+    expect(view({ routineReport: report({ refused: ["homework"] }), routineSentAt: null }).alerts).toEqual([
+      {
+        title: "Homework didn’t start on Sam’s iPhone",
+        body: "Screen Time on that phone turned it down. Choose its apps again; if it still doesn’t start, choose fewer.",
+        testID: "routine-refused-p1-homework",
+      },
+    ]);
+  });
+
+  it("unmatched profile shows on the card", () => {
+    expect(view({ routineReport: report({ unmatched: ["study"] }), routineSentAt: null }).unmatched).toEqual(["study"]);
+  });
+
+  it("warns when the phone is the child's own device", () => {
+    expect(view({ routineReport: report({ authorization: "individual" }), routineSentAt: null }).alerts).toEqual([
+      {
+        title: "Sam’s iPhone isn’t in your Family Sharing",
+        body: "FamilyFi Me was allowed in Screen Time as Sam’s own device, so the apps you choose don’t reach it. Add Sam to Family Sharing as a child, then allow FamilyFi Me again on that phone.",
+        testID: "routine-own-device-p1",
+      },
+    ]);
+  });
+
+  it("says when FamilyFi Me's notifications are off", () => {
+    expect(view({ routineReport: report({ notices: "denied" }), routineSentAt: null }).lines[0]).toEqual({
+      text: "Notifications from FamilyFi Me are off on Sam’s iPhone. Changes reach it when Sam opens the app.",
+      testID: "routine-no-notices-p1",
+    });
+  });
+});
+
+describe("routineStillOnLine", () => {
+  it('"Homework paused. Bedtime is still on." for a lift plus an on routine', () => {
+    const lifted: RoutinePattern = { ...pattern, overrides: [{ kind: "lift", ruleId: "homework", until: "2027-01-05T04:00:00.000Z" }] };
+    expect(routineStillOnLine(lifted, NOW, ZONE)).toBe("Homework paused. Bedtime is still on.");
+    expect(view({ routineReport: report(), routineSentAt: null }, lifted).lines.at(-1)).toEqual({ text: "Homework paused. Bedtime is still on.", testID: "routine-still-on" });
+  });
+
+  it("says nothing with no lift, a lift that ended, or nothing else on", () => {
+    expect(routineStillOnLine(pattern, NOW, ZONE)).toBeNull();
+    expect(routineStillOnLine({ ...pattern, overrides: [{ kind: "lift", ruleId: "homework", until: "2027-01-05T02:00:00.000Z" }] }, NOW, ZONE)).toBeNull();
+    expect(
+      routineStillOnLine(
+        {
+          ...pattern,
+          overrides: [
+            { kind: "lift", ruleId: "homework", until: null },
+            { kind: "lift", ruleId: "bedtime", until: null },
+          ],
+        },
+        NOW,
+        ZONE,
+      ),
+    ).toBeNull();
+  });
+});

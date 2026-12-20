@@ -548,6 +548,12 @@
         "runtime"
       ]
     },
+    "tests/unit/routine-status.test.ts": {
+      "categories": [
+        "schedules",
+        "display"
+      ]
+    },
     "tests/unit/schedule.test.ts": {
       "categories": [
         "schedules"
