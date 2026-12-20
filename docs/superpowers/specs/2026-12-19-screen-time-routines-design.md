@@ -88,7 +88,7 @@ Nick's words where they are his; the rest are proposals he accepted.
 - **The picker setup:** Nick's children are Family Sharing child accounts, and FamilyFi Me was
   allowed in Screen Time on their phones with his Apple Account approving. He turned off Screen Time
   for FamilyFi on his own phone during the brainstorm. He also found App & Website Activity turned off
-  for one child (Betsy), whose Screen Time page in Settings was reduced as a result.
+  for one child, whose Screen Time page in Settings was reduced as a result.
 
 ## Approaches considered (for the on-phone schedule)
 
@@ -175,7 +175,7 @@ builder* how to detect it; if it cannot be detected, the card's line says it is 
 
 **Each pick is recorded per child.** The picker merges children's apps, so a pick is stored on the
 child it was made for (as today: profiles are per child). A rule can follow one profile per child
-(today's model), so School can be one rule with a pick for Abby and a pick for Betsy.
+(today's model), so School can be one rule with a pick for each child.
 
 **The phone confirms each pick.** When FamilyFi Me receives a pick it checks whether its apps resolve
 on that phone (`Label(token)` renders, or an equivalent check found in device test 4) and reports
@@ -222,7 +222,7 @@ not edge-based, so a missed wake is corrected at the next one.
 **Re-registering schedules:** when the pattern's distinct window times change (a change received), the
 phone stops schedules no longer needed and starts new ones. If Apple refuses one (`excessiveActivities`
 or another `MonitoringError`), the phone records which rule it could not schedule and reports it; the
-parent sees "Dinner isn't scheduled on Abby's phone: too many different times". FamilyFi never drops a
+parent sees "Dinner isn't scheduled on Sam's phone: too many different times". FamilyFi never drops a
 rule quietly.
 
 **Overnight windows** (21:00–07:00): one schedule if device test 7 shows Apple handles it, else two
@@ -276,7 +276,7 @@ app sees the new state ("next use").
 **Confirmation.** The phone reports "received" and "applied" per version, through the device report it
 already sends (`PATCH /paired/devices/{its id}`, today `protection` only), at the next point it can make
 a request (the app, or a background URL session if device tests allow). The parent's group view shows a
-change not yet applied on a child's phone ("Paused for tonight · not on Abby's phone yet"); once applied
+change not yet applied on a child's phone ("Paused for tonight · not on Sam's phone yet"); once applied
 it says nothing extra. *Builder's call:* how long before "not yet" becomes an alert (alongside the
 existing `me.quiet` "not checking in" alert).
 
@@ -302,7 +302,7 @@ AirDrop, the camera or FaceTime beyond shielding them as apps. Settings follow "
 on profiles. Columns per setting on the profile (as 661 stage 3 planned), mocks first, and the
 always-on stage's mocks already exist in the design project.
 
-### Part 5: device tests before the build (Nick's phone, Abby's and Betsy's)
+### Part 5: device tests before the build (Nick's phone and his children's)
 
 A throwaway test build, in the order that decides the most:
 

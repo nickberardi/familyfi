@@ -87,7 +87,7 @@ Lane 9 (last):                    T20 Me re-pin to familyfi main, retire one-sho
 
   The monitor logs to `ScreenTimeLog`.
 - [ ] **Step 2:** On `M`'s development build, with Nick's phone holding no Screen Time permission, open the picker for each child (tests 1–2, 4).
-- [ ] **Step 3:** Nick runs tests 1–19 on his phone and Abby's and Betsy's devices, including 8 days without opening FamilyFi Me (test 9).
+- [ ] **Step 3:** Nick runs tests 1–19 on his phone and his children's devices, including 8 days without opening FamilyFi Me (test 9).
 - [ ] **Step 4:** Record each result in the spec (pass, fail, or a number). Any result that contradicts a decision goes back to Nick before the gated tasks start.
 - [ ] **Step 5:** Commit the spec change in `F`. The probe stays on a `Me` branch, unmerged.
 
@@ -102,7 +102,7 @@ Lane 9 (last):                    T20 Me re-pin to familyfi main, retire one-sho
 - [ ] **Step 1:** Draw these, following `docs/design.md` (the Screen Time card and profile editor):
   1. The profile and Always allowed pages with chosen apps as rows (real icon and name, a remove button) and an **Add apps** row, on iPhone and iPad.
   2. The child's Screen Time card lines:
-     - pick doesn't match ("Doesn't match Abby's phone. Choose apps again.");
+     - pick doesn't match ("Doesn't match Sam's phone. Choose apps again.");
      - phone set up as the child's own device;
      - App & Website Activity needed;
      - a rule Apple refused;
