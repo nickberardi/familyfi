@@ -51,7 +51,8 @@ export async function PATCH(request: Request, context: Ctx) {
     const { protection, routine, networkMac, notThisMac, ...update } = parsed.data;
     if (protection !== undefined || routine !== undefined) {
       if (networkMac !== undefined || notThisMac !== undefined) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
-      // Both may come together; each is checked as the phone's own before anything is written.
+      // Both may come together. Each setter checks the same thing first (the phone itself, FamilyFi Me,
+      // still paired, nothing else in the body), so a caller the first turns away writes nothing.
       let device = null;
       if (protection !== undefined) device = await setMeProtection(session, id, protection, update);
       if (routine !== undefined) device = await setMeRoutineReport(session, id, routine, update);

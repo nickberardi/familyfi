@@ -159,7 +159,8 @@ function meAskOnly({ method, path, deviceId, clientType }: ScopedCall): boolean 
   const own = path === `/api/v1/paired/devices/${encodeURIComponent(deviceId)}`;
   // The phone turns on, or off, its own alerts (the route takes only FamilyFi Me's kinds from it).
   if (phone && path === `/api/v1/paired/devices/${encodeURIComponent(deviceId)}/push`) return method === "PUT" || method === "DELETE";
-  // Un-pairing itself; the phone also tells its Screen Time permission (the route takes only that from it).
+  // Un-pairing itself; the phone also tells its Screen Time permission and what its routine applied
+  // (the route takes only `protection` and `routine` from it).
   return own && (method === "DELETE" || (phone && method === "PATCH"));
 }
 
