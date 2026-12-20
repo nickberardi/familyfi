@@ -2980,6 +2980,136 @@
         },
         "clockLock": false
       }
+    },
+    {
+      "name": "settings-only-block",
+      "about": "Monday 2027-01-04 10:00 New York: Homework is on; its block profile has no pick (selection null), so it shields nothing and only its settings change",
+      "pattern": {
+        "routines": [
+          {
+            "ruleId": "homework",
+            "name": "Homework",
+            "always": false,
+            "windows": [
+              {
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "09:00",
+                "end": "17:00"
+              }
+            ],
+            "effect": {
+              "kind": "profile",
+              "profileId": "focus"
+            }
+          }
+        ],
+        "overrides": [],
+        "profiles": {
+          "focus": {
+            "id": "focus",
+            "mode": "block",
+            "selection": null,
+            "settings": {
+              "denySiri": true,
+              "denyAppInstallation": true
+            }
+          }
+        },
+        "always": "YWx3YXlz"
+      },
+      "now": "2027-01-04T15:00:00.000Z",
+      "timeZone": "America/New_York",
+      "expect": {
+        "covered": false,
+        "on": [
+          {
+            "kind": "rule",
+            "ruleId": "homework",
+            "name": "Homework",
+            "until": "2027-01-04T22:00:00.000Z"
+          }
+        ],
+        "profiles": [
+          "focus"
+        ],
+        "settings": {
+          "denySiri": true,
+          "denyAppInstallation": true
+        },
+        "clockLock": true
+      }
+    },
+    {
+      "name": "settings-only-allow-only",
+      "about": "Monday 2027-01-04 10:00 New York: Homework is on; its allow-only profile has no pick (selection null), so it shields nothing, not every app, and only its settings change",
+      "pattern": {
+        "routines": [
+          {
+            "ruleId": "homework",
+            "name": "Homework",
+            "always": false,
+            "windows": [
+              {
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "09:00",
+                "end": "17:00"
+              }
+            ],
+            "effect": {
+              "kind": "profile",
+              "profileId": "focus"
+            }
+          }
+        ],
+        "overrides": [],
+        "profiles": {
+          "focus": {
+            "id": "focus",
+            "mode": "allowOnly",
+            "selection": null,
+            "settings": {
+              "webFilter": {
+                "kind": "adult"
+              }
+            }
+          }
+        },
+        "always": "YWx3YXlz"
+      },
+      "now": "2027-01-04T15:00:00.000Z",
+      "timeZone": "America/New_York",
+      "expect": {
+        "covered": false,
+        "on": [
+          {
+            "kind": "rule",
+            "ruleId": "homework",
+            "name": "Homework",
+            "until": "2027-01-04T22:00:00.000Z"
+          }
+        ],
+        "profiles": [
+          "focus"
+        ],
+        "settings": {
+          "webFilter": {
+            "kind": "adult"
+          }
+        },
+        "clockLock": true
+      }
     }
   ]
 }

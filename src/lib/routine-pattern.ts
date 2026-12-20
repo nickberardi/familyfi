@@ -1,7 +1,7 @@
 import { PHONE_VOICE, type GroupDayInput } from "./child-day";
 import { groupLift, rulePaused, type Rule, type RulePause } from "./rules";
 import { isWindowActive, windowEndsAt, type RuleWindowSpec } from "./rule-windows";
-import { picked, type ScreenTime, type ScreenTimeProfileMode } from "./screen-time-profiles";
+import { picked, type ScreenTime, type ScreenTimeProfile, type ScreenTimeProfileMode } from "./screen-time-profiles";
 
 /*
  * Screen Time routines on a child's iPhone or iPad: the child's week as the phone keeps it, and what
@@ -38,6 +38,11 @@ export type RoutineSettings = {
   denySiri?: true;
   webFilter?: { kind: "adult" } | { kind: "only"; domains: string[] };
 };
+/**
+ * A profile a routine follows. One with no pick (`selection: null`) is in the pattern for its
+ * settings only: whatever its mode, it shields nothing, and only its settings change on the phone.
+ * `routineStateAt` itself shields nothing; the phone's Screen Time code reads `selection` and `mode`.
+ */
 export type RoutineProfile = { id: string; mode: ScreenTimeProfileMode; selection: string | null; settings: RoutineSettings };
 export type RoutinePattern = {
   routines: Routine[];
@@ -59,9 +64,19 @@ export type RoutineState = {
 };
 
 /**
+ * Whether settings change anything on the phone: a setting on, or a web filter that does something.
+ * "Only these" with no websites (a row from before they were required) does not count.
+ */
+export function anySetting(settings: RoutineSettings): boolean {
+  const { webFilter, ...flags } = settings;
+  return Object.values(flags).some(Boolean) || webFilter?.kind === "adult" || (webFilter?.kind === "only" && webFilter.domains.length > 0);
+}
+
+/**
  * The child's routine pattern at `now`. A routine is a rule that covers the child's group, is enabled
  * and the household's own, and either is followed by one of the child's profiles with something
- * picked, or blocks all internet (every app covered). A rule lifted now for this group or for everyone
+ * picked or a setting on (`anySetting`; with no pick, its `selection` is null), or blocks all internet
+ * (every app covered). A rule lifted now for this group or for everyone
  * becomes a `lift` until the later end (none when either has none); a pause of the group, a `pause`,
  * and a pause on a break, a `pause` from when the break ends. A scheduled rule with no windows never
  * turns on and is left out.
@@ -69,7 +84,8 @@ export type RoutineState = {
 export function routinePatternOf(input: { group: GroupDayInput; rules: Rule[]; screenTime: ScreenTime | undefined; now: Date }): RoutinePattern {
   const { group, rules, screenTime, now } = input;
   const profileOfRule = new Map<string, string>();
-  const usable = (screenTime?.profiles ?? []).filter((profile) => profile.selection && picked(profile.counts));
+  const hasPick = (profile: ScreenTimeProfile) => Boolean(profile.selection) && picked(profile.counts);
+  const usable = (screenTime?.profiles ?? []).filter((profile) => hasPick(profile) || anySetting(profile.settings ?? {}));
   for (const profile of usable) for (const ruleId of profile.ruleIds) profileOfRule.set(ruleId, profile.id);
 
   const routines: Routine[] = rules
@@ -102,7 +118,7 @@ export function routinePatternOf(input: { group: GroupDayInput; rules: Rule[]; s
   const profiles = Object.fromEntries(
     usable
       .filter((profile) => used.has(profile.id))
-      .map((profile): [string, RoutineProfile] => [profile.id, { id: profile.id, mode: profile.mode, selection: profile.selection ?? null, settings: profile.settings ?? {} }]),
+      .map((profile): [string, RoutineProfile] => [profile.id, { id: profile.id, mode: profile.mode, selection: hasPick(profile) ? profile.selection! : null, settings: profile.settings ?? {} }]),
   );
   return { routines, overrides, profiles, always: screenTime?.alwaysAllowed?.selection ?? null };
 }

@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import vectorFile from "@/lib/routine-vectors.json";
-import { routinePatternOf, routineStateAt, routineVersion, scheduleSlots, scheduleWakes, withoutExpired, type RoutinePattern, type RoutineSettings, type RoutineState } from "@/lib/routine-pattern";
+import { anySetting, routinePatternOf, routineStateAt, routineVersion, scheduleSlots, scheduleWakes, withoutExpired, type RoutinePattern, type RoutineSettings, type RoutineState } from "@/lib/routine-pattern";
 import type { Rule, RulePause } from "@/lib/rules";
 import type { ScreenTime, ScreenTimeProfile } from "@/lib/screen-time-profiles";
 
@@ -105,6 +105,35 @@ describe("routinePatternOf", () => {
     const pattern = routinePatternOf({ group: group(), rules: [rule({})], screenTime: screenTime(empty), now: NOW });
     expect(pattern.routines).toEqual([]);
     expect(pattern.profiles).toEqual({});
+  });
+
+  it("keeps a profile with no pick but a setting on, for its settings only", () => {
+    const settingsOnly = [profile({ selection: null, settings: { denySiri: true } }), profile({ id: "web", ruleIds: ["school"], counts: { apps: 0, categories: 0, websites: 0 }, settings: { webFilter: { kind: "adult" } } })];
+    const pattern = routinePatternOf({ group: group(), rules: [rule({}), rule({ id: "school", name: "School" })], screenTime: screenTime(settingsOnly), now: NOW });
+    expect(pattern.routines.map((routine) => routine.effect)).toEqual([
+      { kind: "profile", profileId: "night" },
+      { kind: "profile", profileId: "web" },
+    ]);
+    // No pick: the pattern carries no selection, even one left from an earlier pick.
+    expect(pattern.profiles).toEqual({
+      night: { id: "night", mode: "block", selection: null, settings: { denySiri: true } },
+      web: { id: "web", mode: "block", selection: null, settings: { webFilter: { kind: "adult" } } },
+    });
+  });
+
+  it("leaves out a profile with no pick whose only setting is “Only these” with no websites", () => {
+    const legacy = [profile({ selection: null, settings: { webFilter: { kind: "only", domains: [] } } })];
+    const pattern = routinePatternOf({ group: group(), rules: [rule({})], screenTime: screenTime(legacy), now: NOW });
+    expect(pattern.routines).toEqual([]);
+    expect(pattern.profiles).toEqual({});
+  });
+
+  it("anySetting counts a setting on or a web filter that does something", () => {
+    expect(anySetting({})).toBe(false);
+    expect(anySetting({ webFilter: { kind: "only", domains: [] } })).toBe(false);
+    expect(anySetting({ webFilter: { kind: "only", domains: ["khanacademy.org"] } })).toBe(true);
+    expect(anySetting({ webFilter: { kind: "adult" } })).toBe(true);
+    expect(anySetting({ denyAppInstallation: true })).toBe(true);
   });
 
   it("leaves out disabled rules, built-in rules and rules for other groups", () => {
