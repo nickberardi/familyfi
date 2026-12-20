@@ -61,7 +61,9 @@ export function routinePhoneStatus(
 /**
  * The refused rules, in the order the Screen Time card warns about them: as the phone listed them,
  * once each, and only rules still in the routine (one deleted since has nothing to show). The
- * `me.routine` alert names the first of the newly refused, so the alert and the card agree.
+ * `me.routine` alert names the first of the newly refused. Both read the routine from
+ * `routinePatternOf`, which decides its routines from what the card has too (a profile's counts and
+ * settings, never its pick), so the rule the alert names is one the card warns about.
  */
 export function refusedRoutines(ruleIds: string[], pattern: RoutinePattern): Routine[] {
   return [...new Set(ruleIds)].flatMap((id) => pattern.routines.filter((routine) => routine.ruleId === id));

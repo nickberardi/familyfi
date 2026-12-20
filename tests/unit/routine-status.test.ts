@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MeRoutineReport } from "@/lib/me-protection";
-import type { RoutinePattern } from "@/lib/routine-pattern";
+import { routinePatternOf, type RoutinePattern } from "@/lib/routine-pattern";
+import type { Rule } from "@/lib/rules";
 import { refusedRoutines, routineCardView, routinePhoneStatus, routineStillOnLine } from "@/lib/routine-status";
 
 const ZONE = "America/New_York";
@@ -80,6 +81,28 @@ describe("refusedRoutines", () => {
 });
 
 describe("routineCardView", () => {
+  it("warns of a refused rule that follows a picked profile, read without its pick as the web's card reads it", () => {
+    const homework: Rule = {
+      id: "homework",
+      name: "Homework",
+      kind: "category",
+      scope: "group",
+      groupIds: ["sam"],
+      enabled: true,
+      pause: { active: false, until: null, kind: "pause", by: null },
+      mode: "scheduled",
+      windows: [{ id: "w1", name: "", days: EVERY_DAY, start: "16:00", end: "23:00" }],
+      useGeneratedName: false,
+      policyNames: [],
+      builtIn: null,
+    };
+    const sam = { id: "sam", name: "Sam", suspension: { active: false, until: null, by: null }, allowance: { active: false, until: null, by: null } };
+    // No `selection`: the card loads Screen Time without picks. No settings either.
+    const screenTime = { profiles: [{ id: "study", name: "Study", mode: "block" as const, counts: { apps: 6, categories: 0, websites: 0 }, ruleIds: ["homework"], settings: {} }], alwaysAllowed: null };
+    const read = routinePatternOf({ group: sam, rules: [homework], screenTime, now: NOW });
+    expect(view({ routineReport: report({ refused: ["homework"] }), routineSentAt: null }, read).alerts.map((alert) => alert.title)).toEqual(["Homework didn’t start on Sam’s iPhone"]);
+  });
+
   it("applied is quiet: only the muted line, no alert", () => {
     const quiet = view({ routineReport: report(), routineSentAt: "2027-01-05T02:02:00.000Z" }, { ...pattern, routines: [pattern.routines[0]!] });
     expect(quiet.alerts).toEqual([]);

@@ -5100,8 +5100,8 @@ components:
         whose window is still to start, when it starts, and `e` when it ends, in seconds since the epoch, and `i` the ask's id).
         `me.protection`: a child's phone said its Screen Time permission, on until then, is not any more.
         `me.quiet`: a child's phone has not reached FamilyFi for a day, told once until it does.
-        `me.routine`: a child's phone reported a rule Screen Time refused to start, told once for each
-        refusal, one alert a report. All three carry `p` the phone's name, and `g` and `n` its family
+        `me.routine`: a child's phone reported a rule Screen Time refused to start, one alert for each
+        report that refuses a rule its last report did not. All three carry `p` the phone's name, and `g` and `n` its family
         member's group id and name; `me.routine` also carries `r`, the refused rule's name as FamilyFi
         knows it (the first the child's Screen Time card lists when the report refused several, which
         the card lists all of; left out when FamilyFi can't tell).

@@ -136,8 +136,8 @@ function ProfileEditor({ group, saved, others, back }: { group: Group; saved: Sc
 }
 
 /**
- * The names of the child's FamilyFi Me phones, as their Screen Time card finds them (`childPhonesOf`),
- * for the settings' note. None until they load, or if they don't: the note then says the child's device.
+ * The names of the child's FamilyFi Me iPhones and iPads, as their Screen Time card finds them
+ * (`childPhonesOf`), for the settings' note: those that have told their Screen Time permission. None until they load, or if they don't: the note then says the child's device.
  */
 function useChildPhones(groupId: string): string[] {
   const [phones, setPhones] = useState<string[]>([]);
@@ -145,7 +145,8 @@ function useChildPhones(groupId: string): string[] {
     let current = true;
     request<{ devices: PairedPhone[] }>("/api/v1/paired/devices")
       .then(({ devices }) => {
-        if (current) setPhones(childPhonesOf(devices, groupId).map((phone) => phone.displayName));
+        // Only an iPhone or iPad tells its Screen Time permission, and only there do a profile's settings change.
+        if (current) setPhones(childPhonesOf(devices, groupId).flatMap((phone) => (phone.protection ? [phone.displayName] : [])));
       })
       .catch(() => undefined);
     return () => {

@@ -100,15 +100,24 @@ describe("routinePatternOf", () => {
     expect(routinePatternOf({ group: group(), rules: [rule({})], screenTime: undefined, now: NOW })).toMatchObject({ routines: [], profiles: {}, always: null });
   });
 
+  it("decides a pick by its counts, so a profile read without its pick (as the web's card does) makes the same routines", () => {
+    const { selection: _left, ...withoutPick } = profile({});
+    const read = routinePatternOf({ group: group(), rules: [rule({})], screenTime: screenTime([withoutPick]), now: NOW });
+    const sent = routinePatternOf({ group: group(), rules: [rule({})], screenTime: screenTime([profile({})]), now: NOW });
+    expect(read.routines).toEqual(sent.routines);
+    expect(read.profiles.night!.selection).toBeNull();
+    expect(sent.profiles.night!.selection).toBe("bmlnaHQ=");
+  });
+
   it("leaves out a profile with no pick", () => {
-    const empty = [profile({ selection: null }), profile({ id: "none", counts: { apps: 0, categories: 0, websites: 0 } })];
+    const empty = [profile({ selection: null, counts: { apps: 0, categories: 0, websites: 0 } }), profile({ id: "none", counts: { apps: 0, categories: 0, websites: 0 } })];
     const pattern = routinePatternOf({ group: group(), rules: [rule({})], screenTime: screenTime(empty), now: NOW });
     expect(pattern.routines).toEqual([]);
     expect(pattern.profiles).toEqual({});
   });
 
   it("keeps a profile with no pick but a setting on, for its settings only", () => {
-    const settingsOnly = [profile({ selection: null, settings: { denySiri: true } }), profile({ id: "web", ruleIds: ["school"], counts: { apps: 0, categories: 0, websites: 0 }, settings: { webFilter: { kind: "adult" } } })];
+    const settingsOnly = [profile({ selection: null, counts: { apps: 0, categories: 0, websites: 0 }, settings: { denySiri: true } }), profile({ id: "web", ruleIds: ["school"], counts: { apps: 0, categories: 0, websites: 0 }, settings: { webFilter: { kind: "adult" } } })];
     const pattern = routinePatternOf({ group: group(), rules: [rule({}), rule({ id: "school", name: "School" })], screenTime: screenTime(settingsOnly), now: NOW });
     expect(pattern.routines.map((routine) => routine.effect)).toEqual([
       { kind: "profile", profileId: "night" },
@@ -122,7 +131,7 @@ describe("routinePatternOf", () => {
   });
 
   it("leaves out a profile with no pick whose only setting is “Only these” with no websites", () => {
-    const legacy = [profile({ selection: null, settings: { webFilter: { kind: "only", domains: [] } } })];
+    const legacy = [profile({ selection: null, counts: { apps: 0, categories: 0, websites: 0 }, settings: { webFilter: { kind: "only", domains: [] } } })];
     const pattern = routinePatternOf({ group: group(), rules: [rule({})], screenTime: screenTime(legacy), now: NOW });
     expect(pattern.routines).toEqual([]);
     expect(pattern.profiles).toEqual({});

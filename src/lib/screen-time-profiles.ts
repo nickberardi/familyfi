@@ -110,7 +110,8 @@ export function screenTimeDevice(phones: { clientType: string; protection?: stri
 /**
  * Where a profile's settings change, for its page's note: the child's one FamilyFi Me phone by its own
  * name ("Sam’s iPhone"), else "Sam’s device", or with two or more, "Sam’s devices". `phones`: the
- * names of the child's FamilyFi Me phones, as their Screen Time card finds them (`childPhonesOf`).
+ * names of the child's FamilyFi Me iPhones and iPads, as their Screen Time card finds them
+ * (`childPhonesOf`), counting those that have told their Screen Time permission (Android never does).
  */
 export function settingsDevice(child: string, phones: readonly string[]): string {
   const words = SCREEN_TIME_COPY.profile.settings;

@@ -60,7 +60,7 @@ export function ScreenTimeProfileForm({
   /** The saved profile, with its pick when the page can open Apple's picker; null for a new one. */
   saved: ScreenTimeProfile | null;
   childName: string;
-  /** The names of the child's FamilyFi Me phones (`childPhonesOf`), so the settings' note names the one phone. */
+  /** The names of the child's FamilyFi Me iPhones and iPads (`childPhonesOf`, with a Screen Time permission told), so the settings' note names the one. */
   phones?: readonly string[];
   /** The rules that cover the child (`profileRules`). */
   rules: Pick<Rule, "id" | "name" | "mode" | "windows">[];

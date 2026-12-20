@@ -75,7 +75,8 @@ export function anySetting(settings: RoutineSettings): boolean {
 /**
  * The child's routine pattern at `now`. A routine is a rule that covers the child's group, is enabled
  * and the household's own, and either is followed by one of the child's profiles with something
- * picked or a setting on (`anySetting`; with no pick, its `selection` is null), or blocks all internet
+ * picked (by its counts) or a setting on (`anySetting`; with no pick, its `selection` is null; read
+ * without picks, as the web's card does, every `selection` is null), or blocks all internet
  * (every app covered). A rule lifted now for this group or for everyone
  * becomes a `lift` until the later end (none when either has none); a pause of the group, a `pause`,
  * and a pause on a break, a `pause` from when the break ends. A scheduled rule with no windows never
@@ -84,7 +85,10 @@ export function anySetting(settings: RoutineSettings): boolean {
 export function routinePatternOf(input: { group: GroupDayInput; rules: Rule[]; screenTime: ScreenTime | undefined; now: Date }): RoutinePattern {
   const { group, rules, screenTime, now } = input;
   const profileOfRule = new Map<string, string>();
-  const hasPick = (profile: ScreenTimeProfile) => Boolean(profile.selection) && picked(profile.counts);
+  // Which profiles count is decided from what every reader has, the counts and the settings, so the
+  // card (read without picks) and the server (with them) build the same routines; `selection` only
+  // fills in what is sent to the phone.
+  const hasPick = (profile: ScreenTimeProfile) => picked(profile.counts);
   const usable = (screenTime?.profiles ?? []).filter((profile) => hasPick(profile) || anySetting(profile.settings ?? {}));
   for (const profile of usable) for (const ruleId of profile.ruleIds) profileOfRule.set(ruleId, profile.id);
 
@@ -118,7 +122,7 @@ export function routinePatternOf(input: { group: GroupDayInput; rules: Rule[]; s
   const profiles = Object.fromEntries(
     usable
       .filter((profile) => used.has(profile.id))
-      .map((profile): [string, RoutineProfile] => [profile.id, { id: profile.id, mode: profile.mode, selection: hasPick(profile) ? profile.selection! : null, settings: profile.settings ?? {} }]),
+      .map((profile): [string, RoutineProfile] => [profile.id, { id: profile.id, mode: profile.mode, selection: hasPick(profile) ? (profile.selection ?? null) : null, settings: profile.settings ?? {} }]),
   );
   return { routines, overrides, profiles, always: screenTime?.alwaysAllowed?.selection ?? null };
 }
