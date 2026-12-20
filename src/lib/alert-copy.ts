@@ -41,7 +41,7 @@ export type AlertPhone = { timeZone: string; now: Date; previous?: RoutineOverri
 /**
  * What a phone shows for an alert of `kind` with data `data`, or null for a kind it does not know
  * (which the server never sends it). `phone` is what the phone knows besides the push: only
- * `routine.changed` uses it, to say which rule was newly paused and until when, and says less without it.
+ * `routine.changed` uses it, to say which rule was newly paused, or paused to a new end, and until when, and says less without it.
  */
 export function alertText(kind: string, data: Record<string, unknown>, phone?: AlertPhone): AlertText | null {
   switch (kind) {
@@ -146,7 +146,7 @@ function ended(override: RoutineOverride, now: Date): boolean {
 
 /**
  * "Homework is paused until 5:00 PM.": a change the phone can tell for sure from what it held before
- * this push (`phone.previous`), one rule newly paused until later today on the phone's clock and
+ * this push (`phone.previous`), one rule newly paused (or its pause moved to a new end) until later today on the phone's clock and
  * nothing else among the overrides changed, named in the push's routines; "… until tomorrow at
  * 7:00 AM." or "… until Monday at 5:00 PM." for an end within the week. A push carries every
  * override, so one the phone already held is no news. Null otherwise (nothing held to compare with,
