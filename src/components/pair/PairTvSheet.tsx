@@ -66,6 +66,7 @@ export function PairTvSheet({
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState<Checking | null>(null);
   const [saidNo, setSaidNo] = useState(false);
+  const [cancelFailed, setCancelFailed] = useState(false);
   const [issued, setIssued] = useState<Issued | null>(null);
   const [state, setState] = useState<PairingState | null>(null);
 
@@ -116,6 +117,7 @@ export function PairTvSheet({
   async function yes(chosen: Checking) {
     if (!route) return;
     setError("");
+    setCancelFailed(false);
     setBusy(true);
     try {
       const { invite } = await inviteTv<{ invite: Issued }>(request, {
@@ -138,12 +140,30 @@ export function PairTvSheet({
     }
   }
 
-  /** No, or closing the check step: nothing was sealed, and the lookup service forgets the code. */
-  function no(chosen: Checking) {
-    void cancelTvCode(request, chosen.tvCode).catch(() => undefined);
-    setChecking(null);
+  /**
+   * No, or closing the check step: nothing was sealed, and the lookup service forgets the code. The
+   * sheet says the TV shows a new code only once it does; a failed cancel stays on the check step
+   * with its error, where No tries again. Closing after a failed cancel closes the sheet, and the
+   * TV's code runs out on its own.
+   */
+  async function no(chosen: Checking) {
     setError("");
-    setSaidNo(true);
+    setBusy(true);
+    try {
+      await cancelTvCode(request, chosen.tvCode);
+      setChecking(null);
+      setCancelFailed(false);
+      setSaidNo(true);
+    } catch (caught) {
+      setCancelFailed(true);
+      setError(
+        caught instanceof ApiError || caught instanceof Error
+          ? caught.message
+          : String(caught),
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   function enterNewCode() {
@@ -219,14 +239,16 @@ export function PairTvSheet({
         title={COPY.checkTitle(checking.check)}
         sub={COPY.checkSub}
         size="form"
-        onClose={busy ? () => {} : () => no(checking)}
+        onClose={
+          busy ? () => {} : cancelFailed ? onClose : () => void no(checking)
+        }
         testID="pair-tv-check"
         footer={
           <>
             <button
               type="button"
               className={SECONDARY_BUTTON}
-              onClick={() => no(checking)}
+              onClick={() => void no(checking)}
               disabled={busy}
               data-testid="pair-tv-no"
             >

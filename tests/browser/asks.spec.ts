@@ -338,8 +338,13 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
   });
   // The check step reads the TV's number, and a No cancels the code.
   const cancelled: string[] = [];
+  let cancelFails = 0;
   await page.route("**/api/v1/paired/codes/*", async (route) => {
     const code = route.request().url().split("/").at(-1)!;
+    if (route.request().method() === "DELETE" && cancelFails > 0) {
+      cancelFails -= 1;
+      return route.fulfill({ status: 502, json: { error: { code: "tv_unreachable", message: "Couldn't reach FamilyFi's lookup service to find the TV. Check FamilyFi is online, then try again." } } });
+    }
     if (route.request().method() === "DELETE") {
       cancelled.push(code);
       return route.fulfill({ status: 204 });
@@ -414,7 +419,14 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
   await expectAccessible(page, "the Pair a TV check step", "[role=dialog]");
   await shot(page, "pair-tv-check");
 
-  // No sends nothing to the TV and cancels its code; the TV shows a new one.
+  // A No whose cancel fails stays on the check step with the error, never saying the TV has a new code.
+  cancelFails = 1;
+  await check.getByRole("button", { name: "No, it’s different" }).click();
+  await expect(check.getByRole("alert")).toContainText("Couldn't reach FamilyFi's lookup service");
+  await expect(sheet.getByTestId("pair-tv-status")).toHaveCount(0);
+  expect(cancelled).toEqual([]);
+
+  // No again tries again: it sends nothing to the TV and cancels its code; the TV shows a new one.
   await check.getByRole("button", { name: "No, it’s different" }).click();
   await expect(sheet.getByTestId("pair-tv-status")).toHaveText("Nothing was sent to the TV. It shows a new code now. Enter it to try again.");
   expect(cancelled).toEqual(["K7M2XP"]);
@@ -431,6 +443,20 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
   await expect(sheet.getByTestId("pair-tv-status")).toContainText("Nothing was sent to the TV.");
   expect(cancelled).toEqual(["K7M2XP", "R4T9WN"]);
   await sheet.getByRole("button", { name: "Enter new code" }).click();
+
+  // Closing after a failed cancel closes the sheet; the TV's code runs out on its own.
+  await sheet.getByLabel("Code on the TV").fill("r4t-9wn");
+  await sheet.getByRole("button", { name: "Pair TV" }).click();
+  const again = page.getByRole("dialog", { name: "Does the TV show 1730?" });
+  await expect(again).toBeVisible();
+  cancelFails = 1;
+  await page.keyboard.press("Escape");
+  await expect(again.getByRole("alert")).toContainText("Couldn't reach FamilyFi's lookup service");
+  await page.keyboard.press("Escape");
+  await expect(again).toHaveCount(0);
+  expect(cancelled).toEqual(["K7M2XP", "R4T9WN"]);
+  await openSheet();
+  await sheet.getByLabel("Name").fill("Den TV");
 
   // Yes pairs, with the number the parent saw.
   await sheet.getByLabel("Code on the TV").fill("k7m-2xp");
