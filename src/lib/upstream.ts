@@ -1,5 +1,6 @@
 /** Client-safe types and presentation for upstream categories. */
 
+import { WEEKDAY_NAMES } from "@/lib/clock";
 import { formatHhmm, relativeDayLabel } from "@/lib/display";
 import { isWindowActive, type RuleWindowSpec } from "@/lib/rule-windows";
 
@@ -187,15 +188,13 @@ export function verdictDetailText(check: UpstreamCheckRow | null): string {
   return `${check.blockedCount} of ${check.totalCount} test domains blocked`;
 }
 
-const FULL_WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
 /** "Daily" / "Weekdays" / "Weekends" / a list of day names, for the check-schedule line. */
 export function probeScheduleWhen(days: number[]): string {
   const set = [...new Set(days)].sort((a, b) => a - b);
   if (set.length === 7) return "Daily";
   if (set.join(",") === "1,2,3,4,5") return "Weekdays";
   if (set.join(",") === "0,6") return "Weekends";
-  return set.map((day) => FULL_WEEKDAYS[day]).join(", ");
+  return set.map((day) => WEEKDAY_NAMES[day]).join(", ");
 }
 
 export function sourceNoteText(source: "seed" | "user"): string {

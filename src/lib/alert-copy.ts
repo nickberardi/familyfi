@@ -1,5 +1,6 @@
 import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, MeRoutineData, NewDeviceData, RoutineChangedData, UpdateData } from "./alert-kinds";
-import { formatClock, zonedParts } from "./clock";
+import { WEEKDAY_NAMES, formatClock, zonedParts } from "./clock";
+import { relativeDayLabel } from "./display";
 
 /**
  * The words of phone alerts and of the Alerts card. A push carries only codes (src/lib/alert-kinds.ts);
@@ -112,7 +113,7 @@ export function alertText(kind: string, data: Record<string, unknown>, clock?: {
     }
     case "routine.changed":
       // To the child, in FamilyFi Me: a quiet notice on the Lock Screen, never a sound.
-      return { title: "Your routine changed", body: routineChangeText(data as Partial<RoutineChangedData>, clock) ?? "FamilyFi Me has your new times." };
+      return { title: "Your routine changed", body: routineChangeText(data as Partial<RoutineChangedData>, clock) ?? "Open FamilyFi Me to see what changed." };
     case "sync.down":
       return { title: "Can't reach your gateway", body: "Your rules may not apply until FamilyFi reaches it again." };
     case "sync.up":
@@ -122,10 +123,14 @@ export function alertText(kind: string, data: Record<string, unknown>, clock?: {
   }
 }
 
+/** The most calendar days ahead a lift's end is named by its weekday: past that, "Monday" could be either. */
+const ROUTINE_CHANGE_DAYS = 6;
+
 /**
  * "Homework is paused until 5:00 PM.": a change the push says without doubt, one rule lifted until
- * later today on the phone's clock, named in the push's routines. Null otherwise (several changes, a
- * pause, no end, an end on another day, routines left out, or no clock), and the alert says less.
+ * later today on the phone's clock, named in the push's routines; "… until tomorrow at 7:00 AM." or
+ * "… until Monday at 5:00 PM." for an end within the week. Null otherwise (several changes, a pause,
+ * no end, an end a week or more away, routines left out, or no clock), and the alert says less.
  */
 function routineChangeText(data: Partial<RoutineChangedData>, clock: { timeZone: string; now: Date } | undefined): string | null {
   const { overrides, routines } = data;
@@ -137,10 +142,15 @@ function routineChangeText(data: Partial<RoutineChangedData>, clock: { timeZone:
   if (!name || Number.isNaN(until.getTime()) || until.getTime() <= clock.now.getTime()) return null;
   const day = (date: Date) => {
     const parts = zonedParts(date, clock.timeZone);
-    return `${parts.year}-${parts.month}-${parts.day}`;
+    return Date.UTC(parts.year, parts.month - 1, parts.day) / 86_400_000;
   };
-  if (day(until) !== day(clock.now)) return null;
-  return `${name} is paused until ${formatClock(until, clock.timeZone)}.`;
+  const ahead = day(until) - day(clock.now);
+  if (ahead > ROUTINE_CHANGE_DAYS) return null;
+  const time = formatClock(until, clock.timeZone);
+  if (ahead === 0) return `${name} is paused until ${time}.`;
+  // "tomorrow", else the weekday in full.
+  const label = relativeDayLabel(until, clock.timeZone, clock.now);
+  return `${name} is paused until ${label === "tomorrow" ? label : WEEKDAY_NAMES[zonedParts(until, clock.timeZone).weekday]} at ${time}.`;
 }
 
 /**

@@ -50,7 +50,7 @@ describe("alert copy", () => {
     expect(alertText("ask.answered", { a: "yes" })).toEqual({ title: "You got a yes", body: "Open FamilyFi Me to see how long." });
     expect(alertText("ask.answered", { a: "no", b: "Nick" })).toEqual({ title: "Nick said not this time", body: "Open FamilyFi Me to see when you can ask again." });
     expect(alertText("ask.answered", { a: "no" })?.title).toBe("Not this time");
-    expect(alertText("routine.changed", { overrides: [] })).toEqual({ title: "Your routine changed", body: "FamilyFi Me has your new times." });
+    expect(alertText("routine.changed", { overrides: [] })).toEqual({ title: "Your routine changed", body: "Open FamilyFi Me to see what changed." });
   });
 
   it("names a routine change it can tell for sure, on the phone's clock", () => {
@@ -58,14 +58,19 @@ describe("alert copy", () => {
     const homework = { ruleId: "homework", name: "Homework", always: false, windows: [{ days: [1], start: "15:00", end: "18:00" }], effect: { kind: "covered" } };
     const lift = { kind: "lift", ruleId: "homework", until: "2027-01-04T22:00:00.000Z" };
     expect(alertText("routine.changed", { overrides: [lift], routines: [homework] }, clock)).toEqual({ title: "Your routine changed", body: "Homework is paused until 5:00 PM." });
-    const fallback = "FamilyFi Me has your new times.";
-    // No clock, routines left out, two changes, a pause, no end, an end tomorrow or past.
+    // Tomorrow, and later in the week by its weekday.
+    expect(alertText("routine.changed", { overrides: [{ ...lift, until: "2027-01-05T12:00:00.000Z" }], routines: [homework] }, clock)?.body).toBe("Homework is paused until tomorrow at 7:00 AM.");
+    const wednesday = { ...clock, now: new Date("2027-01-06T20:00:00.000Z") };
+    expect(alertText("routine.changed", { overrides: [{ ...lift, until: "2027-01-11T22:00:00.000Z" }], routines: [homework] }, wednesday)?.body).toBe("Homework is paused until Monday at 5:00 PM.");
+    const fallback = "Open FamilyFi Me to see what changed.";
+    // A week or more away, where "Monday" could be today's or next week's.
+    expect(alertText("routine.changed", { overrides: [{ ...lift, until: "2027-01-11T22:00:00.000Z" }], routines: [homework] }, clock)?.body).toBe(fallback);
+    // No clock, routines left out, two changes, a pause, no end, an end past.
     expect(alertText("routine.changed", { overrides: [lift], routines: [homework] })?.body).toBe(fallback);
     expect(alertText("routine.changed", { overrides: [lift] }, clock)?.body).toBe(fallback);
     expect(alertText("routine.changed", { overrides: [lift, { ...lift, ruleId: "bedtime" }], routines: [homework] }, clock)?.body).toBe(fallback);
     expect(alertText("routine.changed", { overrides: [{ kind: "pause", from: null, until: lift.until }], routines: [homework] }, clock)?.body).toBe(fallback);
     expect(alertText("routine.changed", { overrides: [{ ...lift, until: null }], routines: [homework] }, clock)?.body).toBe(fallback);
-    expect(alertText("routine.changed", { overrides: [{ ...lift, until: "2027-01-05T22:00:00.000Z" }], routines: [homework] }, clock)?.body).toBe(fallback);
     expect(alertText("routine.changed", { overrides: [{ ...lift, until: "2027-01-04T19:00:00.000Z" }], routines: [homework] }, clock)?.body).toBe(fallback);
     expect(alertText("routine.changed", { overrides: [lift], routines: [{ ...homework, ruleId: "other" }] }, clock)?.body).toBe(fallback);
   });

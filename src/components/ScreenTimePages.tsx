@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 
 import { useAppData } from "@/components/AppDataProvider";
 import { PageHeader } from "@/components/PageHeader";
@@ -10,6 +10,7 @@ import { askConfirm } from "@/components/ui/ConfirmHost";
 import { NotFound } from "@/components/ui/NotFound";
 import { useLeaveGuard } from "@/components/ui/use-leave-guard";
 import { request } from "@/lib/api";
+import { childPhonesOf } from "@/lib/pair-device";
 import {
   SCREEN_TIME_COPY,
   blankProfileDraft,
@@ -22,7 +23,7 @@ import {
   type ProfileDraft,
   type ScreenTimeProfile,
 } from "@/lib/screen-time-profiles";
-import type { Group } from "@/lib/types";
+import type { Group, PairedPhone } from "@/lib/types";
 import { EditorSection } from "@/ui/EditorSection";
 import { Alert } from "@/ui/Alert";
 import { PickedApps, ScreenTimeProfileForm } from "@/ui/ScreenTimeProfileForm";
@@ -75,6 +76,7 @@ function ProfileEditor({ group, saved, others, back }: { group: Group; saved: Sc
   const [done, setDone] = useState(false);
   const dirty = saved ? profileChanges(draft, saved) !== null : JSON.stringify(draft) !== JSON.stringify(blankProfileDraft());
   useLeaveGuard(dirty && !done);
+  const phones = useChildPhones(group.id);
 
   async function run(work: () => Promise<unknown>) {
     setSaving(true);
@@ -120,6 +122,7 @@ function ProfileEditor({ group, saved, others, back }: { group: Group; saved: Sc
           draft={draft}
           saved={saved}
           childName={group.name}
+          phones={phones}
           rules={profileRules(group.id, rules)}
           others={others}
           error={error}
@@ -130,6 +133,26 @@ function ProfileEditor({ group, saved, others, back }: { group: Group; saved: Sc
       </form>
     </>
   );
+}
+
+/**
+ * The names of the child's FamilyFi Me phones, as their Screen Time card finds them (`childPhonesOf`),
+ * for the settings' note. None until they load, or if they don't: the note then says the child's device.
+ */
+function useChildPhones(groupId: string): string[] {
+  const [phones, setPhones] = useState<string[]>([]);
+  useEffect(() => {
+    let current = true;
+    request<{ devices: PairedPhone[] }>("/api/v1/paired/devices")
+      .then(({ devices }) => {
+        if (current) setPhones(childPhonesOf(devices, groupId).map((phone) => phone.displayName));
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [groupId]);
+  return phones;
 }
 
 /** A failed load: a danger alert with another try, never "not found". */

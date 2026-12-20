@@ -19,6 +19,7 @@ import {
   screenTimeDevice,
   supportsScreenTimeProfiles,
   setProfileWebFilter,
+  settingsDevice,
   toggleProfileRule,
   toggleProfileSetting,
   webFilterChoice,
@@ -139,7 +140,15 @@ describe("Screen Time profiles", () => {
     for (let index = 0; index < MAX_PROFILE_WEBSITES; index++) draft = addProfileWebsite(draft, `site${index}.example`).draft;
     const over = addProfileWebsite(draft, "one-more.example");
     expect(over.draft).toBe(draft);
-    expect(over.error).toBe(SCREEN_TIME_COPY.profile.websites.tooMany);
+    expect(over.error).toBe("A profile can have up to 50 websites. Remove one to add another.");
+  });
+
+  it("the settings' note names the child's one FamilyFi Me phone, else the child's device or devices", () => {
+    const note = (phones: string[]) => SCREEN_TIME_COPY.profile.settings.note(settingsDevice("Sam", phones), "Homework");
+    expect(note(["Sam’s iPhone"])).toBe("These also change on Sam’s iPhone while Homework is on, and go back when it ends.");
+    expect(note([])).toBe("These also change on Sam’s device while Homework is on, and go back when it ends.");
+    expect(note(["Sam’s iPhone", "Sam’s iPad"])).toBe("These also change on Sam’s devices while Homework is on, and go back when it ends.");
+    expect(SCREEN_TIME_COPY.profile.settings.note(settingsDevice("Sam", []), "")).toBe("These also change on Sam’s device while this profile is on, and go back when it ends.");
   });
 
   it("reads a profile from a server before settings, which has none, as all off", () => {

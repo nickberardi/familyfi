@@ -107,6 +107,17 @@ export function screenTimeDevice(phones: { clientType: string; protection?: stri
   return mine.some((phone) => phone.protection === "on") ? "on" : "off";
 }
 
+/**
+ * Where a profile's settings change, for its page's note: the child's one FamilyFi Me phone by its own
+ * name ("Sam’s iPhone"), else "Sam’s device", or with two or more, "Sam’s devices". `phones`: the
+ * names of the child's FamilyFi Me phones, as their Screen Time card finds them (`childPhonesOf`).
+ */
+export function settingsDevice(child: string, phones: readonly string[]): string {
+  const words = SCREEN_TIME_COPY.profile.settings;
+  if (phones.length === 1) return phones[0]!;
+  return phones.length ? words.childDevices(child) : words.childDevice(child);
+}
+
 /** A profile as its page edits it. `pick` is a new pick from Apple's picker, not yet saved. */
 export type ProfileDraft = { name: string; mode: ScreenTimeProfileMode; ruleIds: string[]; pick: ScreenTimePick | null; settings: RoutineSettings };
 
@@ -304,7 +315,11 @@ export const SCREEN_TIME_COPY = {
     /** Settings while the profile is on, and its web filter; approved by Nick, 2026-12-20. */
     settings: {
       title: "While it’s on",
-      note: (child: string, profile: string) => `These also change on ${child}’s iPhone while ${profile || "this profile"} is on, and go back when it ends.`,
+      /** `device`: `settingsDevice`. */
+      note: (device: string, profile: string) => `These also change on ${device} while ${profile || "this profile"} is on, and go back when it ends.`,
+      /** No FamilyFi Me phone paired, and two or more. */
+      childDevice: (child: string) => `${child}’s device`,
+      childDevices: (child: string) => `${child}’s devices`,
       blocked: "Blocked",
       allowed: "Allowed",
       denyAppInstallation: { label: "Installing apps", note: "New apps can’t be installed." },
@@ -326,8 +341,7 @@ export const SCREEN_TIME_COPY = {
       hint: "Type the address without https://. A website covers its pages and its subdomains.",
       /** The website rule's words. */
       needed: "Add at least one website.",
-      /** Not yet approved. */
-      tooMany: `A profile can have ${MAX_PROFILE_WEBSITES} websites. Remove one to add another.`,
+      tooMany: `A profile can have up to ${MAX_PROFILE_WEBSITES} websites. Remove one to add another.`,
     },
     quiet: (name: string) => `Nothing changes on your gateway. ${name}’s device picks this up the next time it reaches FamilyFi.`,
     delete: "Delete profile…",

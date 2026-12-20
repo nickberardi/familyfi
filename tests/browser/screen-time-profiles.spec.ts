@@ -208,7 +208,7 @@ test("a profile's settings and websites: switched while it's on, only these webs
   const profile = (await created.json()) as { id: string };
 
   await page.goto(`/family/${group.id}/screen-time/${profile.id}`);
-  await expect(page.getByText("These also change on Cassie’s iPhone while School is on, and go back when it ends.")).toBeVisible();
+  await expect(page.getByText("These also change on Cassie's iPhone while School is on, and go back when it ends.")).toBeVisible();
   const installing = page.getByRole("switch", { name: "Installing apps" });
   await expect(installing).toHaveAttribute("aria-checked", "false");
   await expect(installing).toContainText("Allowed");

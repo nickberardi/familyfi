@@ -16,6 +16,7 @@ import {
   profileWebsites,
   removeProfileWebsite,
   setProfileWebFilter,
+  settingsDevice,
   toggleProfileRule,
   toggleProfileSetting,
   webFilterChoice,
@@ -46,6 +47,7 @@ export function ScreenTimeProfileForm({
   draft,
   saved,
   childName,
+  phones = [],
   rules,
   others,
   error,
@@ -58,6 +60,8 @@ export function ScreenTimeProfileForm({
   /** The saved profile, with its pick when the page can open Apple's picker; null for a new one. */
   saved: ScreenTimeProfile | null;
   childName: string;
+  /** The names of the child's FamilyFi Me phones (`childPhonesOf`), so the settings' note names the one phone. */
+  phones?: readonly string[];
   /** The rules that cover the child (`profileRules`). */
   rules: Pick<Rule, "id" | "name" | "mode" | "windows">[];
   /** The child's other profiles, to say where a rule is now. */
@@ -160,7 +164,7 @@ export function ScreenTimeProfileForm({
         </View>
       </EditorSection>
 
-      <EditorSection title={COPY.settings.title} note={COPY.settings.note(childName, draft.name.trim())}>
+      <EditorSection title={COPY.settings.title} note={COPY.settings.note(settingsDevice(childName, phones), draft.name.trim())}>
         <View>
           {PROFILE_SETTINGS.map((setting, index) => (
             <View key={setting} style={[styles.setting, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ui.color("hairline") }]}>
