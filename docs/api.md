@@ -367,7 +367,7 @@ left out when the sealed push would be too large; picks never ride it, and the p
 phone stores the `profiles` version of the profiles it last read; when a push's differs, it treats the
 routine as pending, as when `routines` is left out (its `appliedAt` keeps its previous value), re-reads
 `GET /groups/{id}/screen-time?include=selection` when it next opens or wakes, and then stores the
-push's version. A change to a profile alone, or to the always-allowed pick, reaches the phone this way. It
+version that was pending when the read began, so a newer push that arrives during the read still differs and reads again. A change to a profile alone, or to the always-allowed pick, reaches the phone this way. It
 goes to the relay with `passive: true` and `collapse: "routine"`, so it makes no sound and a newer one
 replaces an older one still waiting; its envelope keeps its own `i`. Kinds are listed once in
 `src/lib/alert-kinds.ts`. Reminders that a pause or allowance is ending are scheduled on the phone

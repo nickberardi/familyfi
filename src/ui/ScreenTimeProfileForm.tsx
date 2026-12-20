@@ -40,7 +40,7 @@ const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "
 
 /**
  * A Screen Time profile's page, shared by every client: its name, what it does, its apps, the
- * rules that turn it on, and the settings and websites that change with it. Only an iPhone or iPad can open Apple's app picker (`pickApps`); the web
+ * rules that turn it on, and the settings and websites that change with it (unless `withSettings` is false). Only an iPhone or iPad can open Apple's app picker (`pickApps`); the web
  * and Android show how much is picked and where to change it. Save belongs to the page around it.
  */
 export function ScreenTimeProfileForm({

@@ -18,7 +18,8 @@ import {
  * when it reads the profiles (`GET /groups/{id}/screen-time?include=selection`) and compares, never
  * recomputes. When a push's `profiles` differs from the one it holds, the phone treats the routine
  * as pending, as when `routines` is left out: its `appliedAt` keeps its previous value, and it
- * re-reads the profiles when it next opens or wakes, then stores the push's version. A change to a
+ * re-reads the profiles when it next opens or wakes, then stores the version it held pending when
+ * that read began (not a newer push's that arrived meanwhile, which then still differs and reads again). A change to a
  * profile alone (its pick, mode or settings) or to `always` leaves `overrides` and `routines` as they
  * were, and this is how the phone learns of it, even when a newer push replaced an older one.
  */
