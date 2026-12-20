@@ -72,7 +72,7 @@ type SettingsRow = { [Column in SettingsColumn]: AppleScreenTimeProfile[Column] 
 /**
  * The columns for a profile's settings, all of them, so what a write leaves out is off. The websites
  * are normalised as a website rule's are, de-duplicated and sorted, and stored only while the filter
- * is `only` (the table's check holds it).
+ * is `only`: one home per fact.
  */
 function settingsColumns(settings: z.infer<typeof Settings>): SettingsRow {
   const { webFilter } = settings;

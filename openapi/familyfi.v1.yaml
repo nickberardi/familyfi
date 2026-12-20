@@ -4139,10 +4139,11 @@ components:
         webFilter:
           description: |
             Absent: no web filter. `adult`: Apple's filter for adult websites. `only`: only `domains`
-            open, each with its pages and subdomains. A request's domains are normalised as a website
-            rule's are (`https://www.Example.com/page` is `www.example.com`; 400 `invalid_domains` for
-            one that is not a website) and de-duplicated before the cap of 50 (400 `invalid_domains`
-            past it, or with none); a response's are sorted.
+            open, each with its pages and subdomains. A request may carry up to 100 entries of at most
+            2048 characters each, as typed: they are normalised as a website rule's are
+            (`https://www.Example.com/page` is `www.example.com`; 400 `invalid_domains` for one that is
+            not a website) and de-duplicated, and only then capped at Apple's 50 (400 `invalid_domains`
+            past it, or with none left). A response carries at most 50, normalised and sorted.
           oneOf:
             - type: object
               additionalProperties: false
@@ -4154,7 +4155,7 @@ components:
               required: [kind, domains]
               properties:
                 kind: { type: string, const: only }
-                domains: { type: array, minItems: 1, maxItems: 50, items: { type: string, minLength: 1 } }
+                domains: { type: array, minItems: 1, maxItems: 100, items: { type: string, minLength: 1, maxLength: 2048 } }
     ScreenTime:
       type: object
       additionalProperties: false

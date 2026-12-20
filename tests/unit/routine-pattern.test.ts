@@ -79,6 +79,12 @@ describe("routinePatternOf", () => {
     expect(pattern.profiles.night!.settings).toEqual(settings);
   });
 
+  it("reads a profile from a server before settings as having none", () => {
+    const { settings: _none, ...older } = profile({});
+    const pattern = routinePatternOf({ group: group(), rules: [rule({})], screenTime: screenTime([older]), now: NOW });
+    expect(pattern.profiles.night!.settings).toEqual({});
+  });
+
   it("makes an internet rule with no profile a covered routine, always on when it has no windows", () => {
     const pattern = routinePatternOf({ group: group(), rules: [rule({ id: "off", name: "Off", kind: "internet", mode: "always", windows: undefined })], screenTime: screenTime([]), now: NOW });
     expect(pattern.routines).toEqual([{ ruleId: "off", name: "Off", always: true, windows: [], effect: { kind: "covered" } }]);

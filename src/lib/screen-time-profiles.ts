@@ -20,8 +20,8 @@ export type ScreenTimeProfile = {
   counts: ScreenTimeCounts;
   /** The rules this profile follows for the child. */
   ruleIds: string[];
-  /** What else changes on the child's device while the profile is on; `{}` when nothing. */
-  settings: RoutineSettings;
+  /** What else changes on the child's device while the profile is on; `{}` when nothing. Servers before settings leave it out. */
+  settings?: RoutineSettings;
   /** Apple's encoded pick, only with `?include=selection`; null until a parent picks. */
   selection?: string | null;
 };
@@ -115,7 +115,7 @@ export function blankProfileDraft(): ProfileDraft {
 }
 
 export function profileDraft(profile: ScreenTimeProfile): ProfileDraft {
-  return { name: profile.name, mode: profile.mode, ruleIds: [...profile.ruleIds].sort(), pick: null, settings: copySettings(profile.settings) };
+  return { name: profile.name, mode: profile.mode, ruleIds: [...profile.ruleIds].sort(), pick: null, settings: copySettings(profile.settings ?? {}) };
 }
 
 export function toggleProfileRule(draft: ProfileDraft, ruleId: string): ProfileDraft {
@@ -182,7 +182,7 @@ export function profileSettingsProblem(settings: RoutineSettings): string | null
 }
 
 function settingsKey(settings: RoutineSettings): string {
-  return JSON.stringify([...PROFILE_SETTINGS.map((setting) => Boolean(settings[setting])), webFilterChoice(settings), profileWebsites(settings)]);
+  return JSON.stringify([...PROFILE_SETTINGS.map((setting) => Boolean(settings[setting])), webFilterChoice(settings), [...profileWebsites(settings)].sort()]);
 }
 
 /** What a draft changes on a saved profile, as the PATCH body; null when nothing. Settings go whole. */
@@ -192,7 +192,7 @@ export function profileChanges(draft: ProfileDraft, saved: ScreenTimeProfile): R
   if (draft.mode !== saved.mode) body.mode = draft.mode;
   if (draft.ruleIds.join() !== [...saved.ruleIds].sort().join()) body.ruleIds = draft.ruleIds;
   if (draft.pick) Object.assign(body, draft.pick);
-  if (settingsKey(draft.settings) !== settingsKey(saved.settings)) body.settings = draft.settings;
+  if (settingsKey(draft.settings) !== settingsKey(saved.settings ?? {})) body.settings = draft.settings;
   return Object.keys(body).length ? body : null;
 }
 

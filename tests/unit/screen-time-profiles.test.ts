@@ -142,6 +142,20 @@ describe("Screen Time profiles", () => {
     expect(over.error).toBe(SCREEN_TIME_COPY.profile.websites.tooMany);
   });
 
+  it("reads a profile from a server before settings, which has none, as all off", () => {
+    const { settings: _none, ...older } = homework;
+    const draft = profileDraft(older);
+    expect(draft.settings).toEqual({});
+    expect(profileChanges(draft, older)).toBeNull();
+    expect(profileChanges(toggleProfileSetting(draft, "denySiri"), older)).toEqual({ settings: { denySiri: true } });
+  });
+
+  it("compares websites as a set, so typed order alone sends nothing", () => {
+    const saved = { ...homework, settings: { webFilter: { kind: "only" as const, domains: ["a.example", "b.example"] } } };
+    const draft = { ...profileDraft(saved), settings: { webFilter: { kind: "only" as const, domains: ["b.example", "a.example"] } } };
+    expect(profileChanges(draft, saved)).toBeNull();
+  });
+
   it("sends the settings whole when they change, and refuses only these with no websites before sending", async () => {
     const draft = profileDraft(homework);
     const siri = toggleProfileSetting(draft, "denySiri");

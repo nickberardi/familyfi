@@ -21,6 +21,7 @@ import { z } from "zod";
 import { RECOVERY_USERNAME } from "@/lib/constants";
 import { isCountryCode } from "@/lib/countries";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
+import { MAX_PROFILE_WEBSITES } from "@/lib/screen-time-profiles";
 import type { ImportSummary } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { ArchiveError, readArchive, writeArchive } from "./archive";
@@ -172,9 +173,9 @@ const Config = z
                   denyAddingFriends: z.boolean().default(false),
                   denySiri: z.boolean().default(false),
                   webFilter: z.enum(AppleScreenTimeWebFilter).default(AppleScreenTimeWebFilter.off),
-                  webDomains: z.array(z.string().min(1)).default([]),
+                  webDomains: z.array(z.string().min(1)).max(MAX_PROFILE_WEBSITES).default([]),
                 })
-                // The websites are there exactly while the filter is `only`, as the table's check holds.
+                // The websites are there exactly while the filter is `only`, as every write keeps them.
                 .refine((profile) => (profile.webFilter === AppleScreenTimeWebFilter.only) === (profile.webDomains.length > 0)),
             ),
             alwaysAllowed: z.object(ScreenTimePick).nullable(),

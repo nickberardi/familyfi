@@ -32,6 +32,7 @@ import { EditorSection } from "./EditorSection";
 import { RuleNameField } from "./RuleNameField";
 import { Tick } from "./Tick";
 import { PRESS_OPACITY, useUI } from "./UIContext";
+import { useLargeText } from "./use-large-text";
 
 const COPY = SCREEN_TIME_COPY.profile;
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
@@ -220,8 +221,16 @@ function ProfileWebsites({ draft, edit, disabled }: { draft: ProfileDraft; edit:
   const ui = useUI();
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
+  // At large text the Add button goes under the field, which keeps the row's width (`STACK_AT`).
+  const stacked = useLargeText();
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const websites = profileWebsites(draft.settings);
+  // The field's error sits right under it, before the Add button when that is stacked under the field too.
+  const errorLine = error ? (
+    <Text role="alert" style={[text, { color: ui.color("danger") }]} testID="profile-website-error">
+      {error}
+    </Text>
+  ) : null;
   function add() {
     if (!typed.trim()) return;
     const added = addProfileWebsite(draft, typed);
@@ -257,8 +266,8 @@ function ProfileWebsites({ draft, edit, disabled }: { draft: ProfileDraft; edit:
           ))}
         </View>
       ) : null}
-      <View style={styles.addRow}>
-        <View style={styles.words}>
+      <View style={stacked ? styles.addStack : styles.addRow}>
+        <View style={stacked ? null : styles.words}>
           <ui.TextField
             label={COPY.websites.label}
             value={typed}
@@ -273,13 +282,10 @@ function ProfileWebsites({ draft, edit, disabled }: { draft: ProfileDraft; edit:
             testID="profile-website-field"
           />
         </View>
+        {stacked ? errorLine : null}
         <Button label={COPY.websites.add} kind="secondary" size="md" disabled={disabled || !typed.trim()} onPress={add} testID="profile-website-add" />
       </View>
-      {error ? (
-        <Text role="alert" style={[text, { color: ui.color("danger") }]} testID="profile-website-error">
-          {error}
-        </Text>
-      ) : null}
+      {!stacked ? errorLine : null}
       <Text style={[text, { color: ui.color("ink-3") }]}>{COPY.websites.hint}</Text>
     </View>
   );
@@ -314,6 +320,7 @@ const styles = StyleSheet.create({
   website: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   remove: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   addRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  addStack: { gap: 8 },
   words: { flex: 1, minWidth: 0 },
   strong: { fontWeight: "600" },
   delete: { minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 9, paddingHorizontal: 14 },
