@@ -89,7 +89,7 @@ export function alertDestination(kind: string, data: Record<string, unknown> = {
   // A child's ask on a shared Thing opens that Thing, where the parent answers it.
   if (kind === "ask.new" && typeof data.t === "string" && data.t) return typeof data.g === "string" && data.g ? `/things/${encodeURIComponent(data.g)}` : "/things";
   // A child's ask, or news of a child's phone, opens that family member, whose page lists their phones.
-  if (kind === "ask.new" || kind === "me.protection" || kind === "me.quiet") return typeof data.g === "string" && data.g ? `/family/${encodeURIComponent(data.g)}` : "/family";
+  if (kind === "ask.new" || kind === "me.protection" || kind === "me.quiet" || kind === "me.routine") return typeof data.g === "string" && data.g ? `/family/${encodeURIComponent(data.g)}` : "/family";
   // An answer opens FamilyFi Me on its day, where the child sees until when, as does a changed routine.
   if (kind === "ask.answered" || kind === "routine.changed") return "/";
   if (kind === "gateway.changed" || kind === "checkup.problem") return "/checkup";

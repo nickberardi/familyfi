@@ -3,6 +3,7 @@
  * group, never as an account. It is invited like a phone, reads its own group's day and nothing else
  * in the household, un-pairs itself, and is revoked when its group goes.
  */
+import { randomBytes } from "node:crypto";
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { beforeEach, describe, expect, it } from "vitest";
 import { POST as refresh } from "@/app/api/v1/auth/refresh/route";
@@ -19,6 +20,7 @@ import { groupDayOf, meDaySubject, tellDay, PHONE_VOICE, type GroupDay } from "@
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
 import { prisma } from "@/server/db";
+import { registerPush } from "@/server/alerts/registrations";
 import { deleteAccount } from "@/server/accounts";
 import { removeAccountDevices, revokeDevice } from "@/server/connection";
 import { deleteGroup } from "@/server/groups";
@@ -272,6 +274,23 @@ describe("FamilyFi Me on a child's phone", () => {
       expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: first.device.id } })).protection).toBe("on");
       const both2 = (await (await pairedDevice(request(`/api/v1/paired/devices/${first.device.id}`, { auth: admin }), params(first.device.id))).json()) as { device: Record<string, unknown> };
       expect(both2.device).toMatchObject({ protection: "on", routineReport: report });
+    });
+
+    it("a refused rule tells parents once, until it starts and is refused again", async () => {
+      const group = await childGroup();
+      const first = await pairMe(admin, group.id);
+      const parentPhone = await pairPhone(await pairingAdminAuth(), { displayName: "Parent iPhone" });
+      await registerPush({ deviceId: parentPhone.device.id }, parentPhone.device.id, { platform: "ios", channel: "release", token: "token-parent", key: randomBytes(32).toString("base64"), format: 1, kinds: ["me.routine"] });
+      await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
+      const told = () => prisma().alertEvent.count({ where: { kind: "me.routine" } });
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: report })).status).toBe(200);
+      expect(await told()).toBe(1);
+      // The same refusal reported again is not news.
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...report, appliedAt: "2026-12-19T21:00:00.000Z" } })).status).toBe(200);
+      expect(await told()).toBe(1);
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...report, refused: [] } })).status).toBe(200);
+      expect((await patchDevice(bearer(first.token), first.device.id, { routine: { ...report, appliedAt: "2026-12-19T22:00:00.000Z" } })).status).toBe(200);
+      expect(await told()).toBe(2);
     });
 
     it("another device cannot set it", async () => {

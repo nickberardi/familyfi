@@ -53,6 +53,28 @@ describe("alert copy", () => {
     expect(alertText("routine.changed", { overrides: [] })).toEqual({ title: "Your routine changed", body: "FamilyFi Me has your new times." });
   });
 
+  it("names a routine change it can tell for sure, on the phone's clock", () => {
+    const clock = { timeZone: "America/New_York", now: new Date("2027-01-04T20:00:00.000Z") };
+    const homework = { ruleId: "homework", name: "Homework", always: false, windows: [{ days: [1], start: "15:00", end: "18:00" }], effect: { kind: "covered" } };
+    const lift = { kind: "lift", ruleId: "homework", until: "2027-01-04T22:00:00.000Z" };
+    expect(alertText("routine.changed", { overrides: [lift], routines: [homework] }, clock)).toEqual({ title: "Your routine changed", body: "Homework is paused until 5:00 PM." });
+    const fallback = "FamilyFi Me has your new times.";
+    // No clock, routines left out, two changes, a pause, no end, an end tomorrow or past.
+    expect(alertText("routine.changed", { overrides: [lift], routines: [homework] })?.body).toBe(fallback);
+    expect(alertText("routine.changed", { overrides: [lift] }, clock)?.body).toBe(fallback);
+    expect(alertText("routine.changed", { overrides: [lift, { ...lift, ruleId: "bedtime" }], routines: [homework] }, clock)?.body).toBe(fallback);
+    expect(alertText("routine.changed", { overrides: [{ kind: "pause", from: null, until: lift.until }], routines: [homework] }, clock)?.body).toBe(fallback);
+    expect(alertText("routine.changed", { overrides: [{ ...lift, until: null }], routines: [homework] }, clock)?.body).toBe(fallback);
+    expect(alertText("routine.changed", { overrides: [{ ...lift, until: "2027-01-05T22:00:00.000Z" }], routines: [homework] }, clock)?.body).toBe(fallback);
+    expect(alertText("routine.changed", { overrides: [{ ...lift, until: "2027-01-04T19:00:00.000Z" }], routines: [homework] }, clock)?.body).toBe(fallback);
+    expect(alertText("routine.changed", { overrides: [lift], routines: [{ ...homework, ruleId: "other" }] }, clock)?.body).toBe(fallback);
+  });
+
+  it("tells parents a rule didn't start on a child's phone, and where to see which", () => {
+    expect(alertText("me.routine", { p: "Sam’s iPhone", g: "sam", n: "Sam" })).toEqual({ title: "A rule didn’t start on Sam’s iPhone", body: "Open Sam’s page to see why." });
+    expect(alertText("me.routine", {})).toEqual({ title: "A rule didn’t start on a FamilyFi Me phone", body: "Open FamilyFi to see why." });
+  });
+
   it("says what changed in UniFi, what Checkup found and which FamilyFi is ready or installed", () => {
     expect(alertText("gateway.changed", { r: "Bedtime" })).toEqual({
       title: "Rule changed in UniFi",
@@ -81,6 +103,8 @@ describe("alert copy", () => {
     expect(ALERT_KIND_LABELS["ask.new"]).toBe("Asks for more time");
     expect(ALERT_KIND_LABELS["me.protection"]).toBe("Screen Time off on a FamilyFi Me phone");
     expect(ALERT_KIND_LABELS["me.quiet"]).toBe("FamilyFi Me phone not checking in");
+    expect(ALERT_KIND_LABELS["me.routine"]).toBe("A rule didn’t start on a FamilyFi Me phone");
+    expect(ALERT_KIND_LABELS["routine.changed"]).toBe("When your routine changes");
   });
 
   it("says Unassigned to parents, never quarantined", () => {

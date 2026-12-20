@@ -19,7 +19,7 @@ object AlertOpener {
   /** The envelope versions this build reads. */
   const val FORMAT = 1
   /** The kinds FamilyFi shows; the server sends no other (the app registers this list). */
-  val KINDS = setOf("device.new", "sync.down", "sync.up", "ask.new", "me.protection", "me.quiet", "gateway.changed", "checkup.problem", "update.ready", "update.installed")
+  val KINDS = setOf("device.new", "sync.down", "sync.up", "ask.new", "me.protection", "me.quiet", "me.routine", "gateway.changed", "checkup.problem", "update.ready", "update.installed")
   /** FamilyFi Me's one kind, a parent's answer to the child's ask (familyfi's `ME_ALERT_KINDS`). */
   val ME_KINDS = setOf("ask.answered")
   /** The button an alert of a kind carries (familyfi's `ALERT_ACTIONS`): it opens the alert's link, as a tap does. */
@@ -114,6 +114,12 @@ object AlertOpener {
       val phone = trimmed(data.opt("p"))
       if (phone != null) "$phone isn't checking in" to body else "A FamilyFi Me phone isn't checking in" to body
     }
+    "me.routine" -> {
+      // The data names no rule; the child's Screen Time card says which.
+      val phone = trimmed(data.opt("p")) ?: "a FamilyFi Me phone"
+      val child = trimmed(data.opt("n"))
+      "A rule didn’t start on $phone" to (if (child != null) "Open $child’s page to see why." else "Open FamilyFi to see why.")
+    }
     "gateway.changed" -> {
       val rule = trimmed(data.opt("r"))
       val body = if (rule != null) "Checkup shows what someone changed in $rule." else "Checkup shows what someone changed in one of your rules."
@@ -160,7 +166,7 @@ object AlertOpener {
     kind == "device.new" -> "/devices?filter=loose"
     // A child's ask on a shared Thing opens that Thing.
     kind == "ask.new" && trimmed(data.opt("t")) != null -> (data.opt("g") as? String)?.takeIf { it.isNotEmpty() }?.let { "/things/${uriComponent(it)}" } ?: "/things"
-    kind == "ask.new" || kind == "me.protection" || kind == "me.quiet" -> (data.opt("g") as? String)?.takeIf { it.isNotEmpty() }?.let { "/family/${uriComponent(it)}" } ?: "/family"
+    kind == "ask.new" || kind == "me.protection" || kind == "me.quiet" || kind == "me.routine" -> (data.opt("g") as? String)?.takeIf { it.isNotEmpty() }?.let { "/family/${uriComponent(it)}" } ?: "/family"
     // A changed rule or a Checkup problem on Checkup, FamilyFi's updates on Update, both under More.
     kind == "gateway.changed" || kind == "checkup.problem" -> "/more/checkup"
     kind == "update.ready" || kind == "update.installed" -> "/more/update"

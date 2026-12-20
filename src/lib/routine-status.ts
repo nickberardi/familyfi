@@ -1,0 +1,153 @@
+import { nextClockOnDays, formatClock } from "./clock";
+import type { MeRoutineReport } from "./me-protection";
+import { routineStateAt, withoutExpired, type RoutineOn, type RoutinePattern } from "./routine-pattern";
+import { isWindowActive } from "./rule-windows";
+import { SCREEN_TIME_COPY } from "./screen-time-profiles";
+
+/*
+ * What reached a child's phone of their Screen Time routine, as a parent sees it on the child's
+ * Screen Time card: quiet when it works, loud only when it fails (docs/design.md, Screen Time card).
+ * Built from what the phone last reported (`MeRoutineReport`, Task 5) against when FamilyFi last sent
+ * it a change (`routineSentAt`). Shared by the web and the FamilyFi app.
+ */
+
+export type RoutinePhoneStatus =
+  /** The phone has the latest change; `on` is what it turns on now. `since` is when that started, no earlier than the change. */
+  | { kind: "applied"; on: RoutineOn[]; since: string }
+  /** FamilyFi sent a change at `since` that the phone has not reported yet. A line, never an alert. */
+  | { kind: "pending"; since: string }
+  /** Screen Time on the phone would not schedule these rules. */
+  | { kind: "refused"; ruleIds: string[] }
+  /** These profiles' picks match none of the phone's apps. */
+  | { kind: "unmatched"; profileIds: string[] }
+  /** FamilyFi Me was allowed in Screen Time as the child's own device, not through Family Sharing. */
+  | { kind: "ownDevice" }
+  /** FamilyFi Me's notifications are off on the phone, so changes wait for the app to open. */
+  | { kind: "noNotices" };
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * What a parent sees of one phone's routine, most urgent first: its own device, refused rules,
+ * unmatched profiles, notifications off, then applied or pending. A phone that never reported (or
+ * follows another house's rules) shows nothing. Applied when the report is no older than the last
+ * send, compared in whole seconds (`appliedAt` is whole seconds); `timeZone` is the household's.
+ */
+export function routinePhoneStatus(
+  device: { routineSentAt: string | null; routineReport: MeRoutineReport | null },
+  pattern: RoutinePattern,
+  now: Date,
+  timeZone: string,
+): RoutinePhoneStatus[] {
+  const report = device.routineReport;
+  if (!report) return [];
+  const statuses: RoutinePhoneStatus[] = [];
+  if (report.authorization === "individual") statuses.push({ kind: "ownDevice" });
+  // Only rules still in the routine: one deleted since has nothing to show.
+  const refused = report.refused.filter((id) => pattern.routines.some((routine) => routine.ruleId === id));
+  if (refused.length) statuses.push({ kind: "refused", ruleIds: refused });
+  if (report.unmatched.length) statuses.push({ kind: "unmatched", profileIds: report.unmatched });
+  if (report.notices !== "allowed") statuses.push({ kind: "noNotices" });
+  const appliedAt = Date.parse(report.appliedAt);
+  const sentAt = device.routineSentAt ? Math.floor(Date.parse(device.routineSentAt) / 1000) * 1000 : null;
+  if (sentAt !== null && appliedAt < sentAt) {
+    statuses.push({ kind: "pending", since: device.routineSentAt! });
+  } else {
+    const on = routineStateAt(pattern, now, timeZone).on;
+    statuses.push({ kind: "applied", on, since: new Date(Math.max(appliedAt, latestStart(pattern, on, now, timeZone))).toISOString() });
+  }
+  return statuses;
+}
+
+/** When the latest of the rules on now started: the start of each one's window on now. Zero for one always on. */
+function latestStart(pattern: RoutinePattern, on: RoutineOn[], now: Date, timeZone: string): number {
+  let latest = 0;
+  const dayAgo = new Date(now.getTime() - DAY_MS);
+  for (const item of on) {
+    if (item.kind !== "rule") continue;
+    const routine = pattern.routines.find((candidate) => candidate.ruleId === item.ruleId);
+    for (const window of routine?.windows ?? []) {
+      if (!isWindowActive({ name: "", ...window }, now, timeZone)) continue;
+      // A window on now started within the last day.
+      const start = nextClockOnDays(timeZone, window.days, window.start, dayAgo);
+      if (start && start.getTime() <= now.getTime()) latest = Math.max(latest, start.getTime());
+    }
+  }
+  return latest;
+}
+
+/**
+ * "Homework paused. Bedtime is still on.": a routine lifted now while another stays on, which the
+ * child's phone keeps on. Null when nothing is lifted or nothing else is on.
+ */
+export function routineStillOnLine(pattern: RoutinePattern, now: Date, timeZone: string): string | null {
+  const current = withoutExpired(pattern, now).overrides;
+  const lifted = pattern.routines.filter((routine) => current.some((override) => override.kind === "lift" && override.ruleId === routine.ruleId)).map((routine) => routine.name);
+  const on = routineStateAt(pattern, now, timeZone).on.flatMap((item) => (item.kind === "rule" ? [item.name] : []));
+  if (!lifted.length || !on.length) return null;
+  return SCREEN_TIME_COPY.routine.stillOn(listNames(lifted), listNames(on), new Set(on).size > 1);
+}
+
+/** What the Screen Time card shows of the routine: warnings, quiet lines, and the profiles whose pick doesn't match. */
+export type RoutineCardView = {
+  alerts: { title: string; body: string; testID: string }[];
+  lines: { text: string; testID: string }[];
+  unmatched: string[];
+};
+
+/**
+ * The card's view of the child's FamilyFi Me phones: each phone's statuses in words, then the
+ * still-on line once. `child` is the child's name as the household shows it; a phone goes by its own name.
+ */
+export function routineCardView(input: {
+  child: string;
+  phones: { id: string; displayName: string; routineReport?: MeRoutineReport | null; routineSentAt?: string | null }[];
+  pattern: RoutinePattern;
+  now: Date;
+  timeZone: string;
+}): RoutineCardView {
+  const { child, pattern, now, timeZone } = input;
+  const words = SCREEN_TIME_COPY.routine;
+  const view: RoutineCardView = { alerts: [], lines: [], unmatched: [] };
+  const nameOf = (ruleId: string) => pattern.routines.find((routine) => routine.ruleId === ruleId)?.name;
+  for (const phone of input.phones) {
+    const statuses = routinePhoneStatus({ routineReport: phone.routineReport ?? null, routineSentAt: phone.routineSentAt ?? null }, pattern, now, timeZone);
+    const id = phone.id;
+    for (const status of statuses) {
+      switch (status.kind) {
+        case "ownDevice":
+          view.alerts.push({ title: words.ownDeviceTitle(phone.displayName), body: words.ownDeviceBody(child), testID: `routine-own-device-${id}` });
+          break;
+        case "refused":
+          // One warning a rule, each in the approved words.
+          for (const ruleId of status.ruleIds) {
+            view.alerts.push({ title: words.refusedTitle(nameOf(ruleId)!, phone.displayName), body: words.refusedBody, testID: `routine-refused-${id}-${ruleId}` });
+          }
+          break;
+        case "unmatched":
+          for (const profileId of status.profileIds) if (!view.unmatched.includes(profileId)) view.unmatched.push(profileId);
+          break;
+        case "noNotices":
+          view.lines.push({ text: words.noNotices(phone.displayName, child), testID: `routine-no-notices-${id}` });
+          break;
+        case "pending":
+          view.lines.push({ text: words.pending(phone.displayName, formatClock(new Date(status.since), timeZone), child), testID: `routine-pending-${id}` });
+          break;
+        case "applied": {
+          // The rules on, by name; a pause is the group's own and its card says so. Nothing on, no line.
+          const names = status.on.flatMap((item) => (item.kind === "rule" ? [item.name] : []));
+          if (names.length) view.lines.push({ text: words.applied(phone.displayName, listNames(names), formatClock(new Date(status.since), timeZone)), testID: `routine-applied-${id}` });
+          break;
+        }
+      }
+    }
+  }
+  const stillOn = routineStillOnLine(pattern, now, timeZone);
+  if (stillOn) view.lines.push({ text: stillOn, testID: "routine-still-on" });
+  return view;
+}
+
+function listNames(items: string[]): string {
+  const unique = [...new Set(items)];
+  return unique.length <= 1 ? (unique[0] ?? "") : `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
+}

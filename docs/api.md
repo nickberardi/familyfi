@@ -341,8 +341,11 @@ Unassigned (`device.new`), when no sync pass has reached the gateway for 10 minu
 when one does again (`sync.up`, only to phones told `sync.down`), and when a child asks for more
 time in FamilyFi Me (`ask.new`, made by the child's request rather than a sync pass), when a
 child's phone says its Screen Time permission is no longer on (`me.protection`, made by that phone's
-request) and when a child's phone has not reached FamilyFi for a day (`me.quiet`, once, by the sync
-pass's sweep, until the phone is heard from again). Since API 2.2.1 it also tells them when someone
+request), when a child's phone has not reached FamilyFi for a day (`me.quiet`, once, by the sync
+pass's sweep, until the phone is heard from again) and when a child's phone reports a rule Screen
+Time refused to start (`me.routine`, made by that phone's routine report, once for each refusal: a
+rule its last report did not list). A change not yet on the phone is only a line on the child's
+Screen Time card, never an alert. Since API 2.2.1 it also tells them when someone
 changes one of FamilyFi's rules in the UniFi console (`gateway.changed`, as a sync pass finds it), when
 Checkup finds new problems (`checkup.problem`, never on a household's first checkup), when a newer
 FamilyFi is ready to install (`update.ready`, once a release, even on a new install: it is news a household can act on) and when FamilyFi installed the update it was asked to
@@ -374,8 +377,8 @@ and never sent by the server.
   with no sentence in it: the phone writes the words from `k` and `d` (`src/lib/alert-copy.ts`).
   `device.new` carries `n`, the number of new devices, and `h`, the hostname when `n` is 1.
   `ask.new` carries `g` and `n`, the group's id and name, `a` (`pause` or `rule`), for a rule
-  `r`, its name, and `m`, the minutes asked for (for `pause` only when the child chose a length), `w`, for a rule whose window is still to start, when it starts (a yes counts from the answer once it is on), and `e` when it ends (seconds since the epoch), and `i`, the ask's id; a tap opens the group, and on an iPhone Allow and Not now answer that ask from the alert (docs/design.md). `me.protection` and
-  `me.quiet` carry `p`, the phone's name, and `g` and `n`, its family member's group id and name; a
+  `r`, its name, and `m`, the minutes asked for (for `pause` only when the child chose a length), `w`, for a rule whose window is still to start, when it starts (a yes counts from the answer once it is on), and `e` when it ends (seconds since the epoch), and `i`, the ask's id; a tap opens the group, and on an iPhone Allow and Not now answer that ask from the alert (docs/design.md). `me.protection`,
+  `me.quiet` and `me.routine` carry `p`, the phone's name, and `g` and `n`, its family member's group id and name; a
   tap opens that family member. `gateway.changed` carries `r`, the rule's name, and `checkup.problem`
   `n`, how many problems appeared; a tap opens Checkup. `update.ready` and `update.installed` carry `v`,
   the version ready or now running; a tap opens Update. Readers

@@ -2,6 +2,7 @@
 
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import type { RoutineCardView } from "@/lib/routine-status";
 import type { Rule } from "@/lib/rules";
 import { SCREEN_TIME_COPY as COPY, picked, profileSummary, profileWhen, type ScreenTime, type ScreenTimeDevice, type ScreenTimeProfile } from "@/lib/screen-time-profiles";
 import type { Group } from "@/lib/types";
@@ -14,7 +15,9 @@ import { useLargeText } from "./use-large-text";
  * A child's Screen Time on their page, as every client shows it: the apps that always stay on, then
  * their profiles, each with what it does and the rules that turn it on. Until the child has FamilyFi
  * Me on an iPhone or iPad the card only says so; with Screen Time off on it, the profiles stay
- * listed under a warning that they do nothing yet.
+ * listed under a warning that they do nothing yet. `routine` is what reached the child's phones
+ * (`routineCardView`): warnings for what failed, a muted line for what worked or is on its way, and a
+ * warning on a profile whose pick matches none of the phone's apps.
  */
 export function ScreenTimeCard({
   group,
@@ -27,6 +30,7 @@ export function ScreenTimeCard({
   onOpenAlwaysAllowed,
   onRetry,
   disabled,
+  routine,
 }: {
   group: Pick<Group, "name">;
   screenTime: ScreenTime | null;
@@ -39,6 +43,7 @@ export function ScreenTimeCard({
   onOpenAlwaysAllowed: () => void;
   onRetry: () => void;
   disabled?: boolean;
+  routine?: RoutineCardView | null;
 }) {
   const ui = useUI();
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
@@ -84,6 +89,22 @@ export function ScreenTimeCard({
               </Alert>
             </View>
           ) : null}
+          {device === "on" && routine
+            ? routine.alerts.map((alert) => (
+                <View key={alert.testID} style={styles.block}>
+                  <Alert tone="warning" title={alert.title} role="status" testID={alert.testID}>
+                    {alert.body}
+                  </Alert>
+                </View>
+              ))
+            : null}
+          {device === "on" && routine
+            ? routine.lines.map((line) => (
+                <Text key={line.testID} testID={line.testID} style={[text, styles.line, { color: ui.color("muted") }]}>
+                  {line.text}
+                </Text>
+              ))
+            : null}
           <Row
             icon="check-circle"
             title={COPY.alwaysAllowed.title}
@@ -101,7 +122,11 @@ export function ScreenTimeCard({
               key={profile.id}
               icon="app-window"
               title={profile.name}
-              lines={[{ text: profileSummary(profile), warning: !picked(profile.counts) }, { text: profileWhen(profile, rules) }]}
+              lines={[
+                { text: profileSummary(profile), warning: !picked(profile.counts) },
+                { text: profileWhen(profile, rules) },
+                ...(device === "on" && routine?.unmatched.includes(profile.id) ? [{ text: COPY.routine.unmatched(group.name), warning: true }] : []),
+              ]}
               onPress={() => onOpenProfile(profile)}
               disabled={disabled}
               testID={`screen-time-profile-${profile.id}`}

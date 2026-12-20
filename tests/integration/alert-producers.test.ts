@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/server/db";
 import { privateId } from "@/server/crypto";
-import { CHECKUP_ALERTS_PER_HOUR, recordCheckupFindings, recordMeProtectionLost, recordNewDevices, recordQuietMePhones, recordSyncOutcome, SYNC_TROUBLE_AFTER_MS } from "@/server/alerts/producers";
+import { CHECKUP_ALERTS_PER_HOUR, recordCheckupFindings, recordMeProtectionLost, recordMeRoutineRefused, recordNewDevices, recordQuietMePhones, recordSyncOutcome, SYNC_TROUBLE_AFTER_MS } from "@/server/alerts/producers";
 import { checkupProblemCount, recordUpdateFinding, setFindingDismissed } from "@/server/checkup";
 import { runCheckupNow } from "@/server/checkup-run";
 import { refreshUpdateCheck } from "@/server/update-check";
@@ -18,7 +18,7 @@ import { configureConnectedHousehold, resetDatabase } from "../helpers/db";
 import { pairingAdminAuth, pairPhone } from "../helpers/pairing";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
 
-const KINDS = ["device.new", "sync.down", "sync.up", "me.protection", "me.quiet", "gateway.changed", "checkup.problem", "update.ready", "update.installed"];
+const KINDS = ["device.new", "sync.down", "sync.up", "me.protection", "me.quiet", "me.routine", "gateway.changed", "checkup.problem", "update.ready", "update.installed"];
 
 async function registeredPhone(displayName = "iPhone") {
   const phone = await pairPhone(await pairingAdminAuth(), { displayName });
@@ -122,6 +122,17 @@ describe("alert producers", () => {
     const phone = await registeredPhone();
     await recordMeProtectionLost({ phone: "Cassie's iPad", group: { id: "g-cassie", name: "Cassie" } });
     expect((await events("me.protection")).map((event) => [event.deviceId, event.detail])).toEqual([[phone, { p: "Cassie's iPad", g: "g-cassie", n: "Cassie" }]]);
+  });
+
+  it("a refused rule writes one me.routine alert, once per refusal", async () => {
+    const phone = await registeredPhone();
+    const child = { id: "me-1", phone: "Cassie's iPad", group: { id: "g-cassie", name: "Cassie" } };
+    const refusal = { appliedAt: "2026-12-19T20:30:00.000Z", ruleIds: ["homework"] };
+    await recordMeRoutineRefused(child, refusal);
+    // The same report sent twice tells no one twice.
+    await recordMeRoutineRefused(child, refusal);
+    await recordMeRoutineRefused(child, { ...refusal, ruleIds: [] });
+    expect((await events("me.routine")).map((event) => [event.deviceId, event.detail])).toEqual([[phone, { p: "Cassie's iPad", g: "g-cassie", n: "Cassie" }]]);
   });
 
   it("tells each phone once about the devices a pass found, but not on the household's first pass", async () => {

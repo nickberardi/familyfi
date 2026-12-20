@@ -173,6 +173,19 @@ export const SCREEN_TIME_COPY = {
   loading: "Loading…",
   loadFailed: "Couldn’t load Screen Time.",
   tryAgain: "Try again",
+  /** What reached the child's phone of their routine (`src/lib/routine-status.ts`); approved by Nick, 2026-12-20. */
+  routine: {
+    applied: (phone: string, rules: string, time: string) => `On ${phone}: ${rules} on since ${time}`,
+    pending: (phone: string, time: string, child: string) => `Sent to ${phone} at ${time}. It confirms when ${child} next opens FamilyFi Me.`,
+    refusedTitle: (rule: string, phone: string) => `${rule} didn’t start on ${phone}`,
+    refusedBody: "Screen Time on that phone turned it down. Choose its apps again; if it still doesn’t start, choose fewer.",
+    unmatched: (child: string) => `Doesn’t match ${child}’s phone. Choose apps again.`,
+    ownDeviceTitle: (phone: string) => `${phone} isn’t in your Family Sharing`,
+    ownDeviceBody: (child: string) =>
+      `FamilyFi Me was allowed in Screen Time as ${child}’s own device, so the apps you choose don’t reach it. Add ${child} to Family Sharing as a child, then allow FamilyFi Me again on that phone.`,
+    noNotices: (phone: string, child: string) => `Notifications from FamilyFi Me are off on ${phone}. Changes reach it when ${child} opens the app.`,
+    stillOn: (lifted: string, on: string, several: boolean) => `${lifted} paused. ${on} ${several ? "are" : "is"} still on.`,
+  },
   alwaysAllowed: {
     title: "Always allowed",
     sub: (name: string) => `Screen Time for ${name}`,
