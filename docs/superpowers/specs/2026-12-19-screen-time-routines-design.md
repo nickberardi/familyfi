@@ -338,7 +338,7 @@ the build plan, and any that contradict a decision come back to Nick.
 ## Constraints
 
 - Repository rules: mocks before anything a family sees, Nick's yes before build; API changes follow
-  `docs/api.md` and the OpenAPI coordination rules (a familyfi-mobile re-pin PR, FamilyFi Me re-pin;
+  `docs/api.md` and the OpenAPI coordination rules (the apps adopt the change with their next real change;
   `x-min-me` if a route FamilyFi Me reads changes incompatibly); invariants updated with their tests;
   reviewers per AGENTS.md (reviewer, design-reviewer, api-reviewer, db-reviewer as touched).
 - The relay (`getfamilyfi.com/push`) deploys on merge and waits for Nick.
