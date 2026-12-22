@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Agent guard: a hook that Claude Code and Codex run before every shell command and GitHub merge tool.
+"""Agent guard: a hook that Claude Code and Codex run before every shell command and GitHub merge or
+auto-merge tool.
 
 It stops the commands the agent rules (docs/agent-rules.md) say an agent never runs: merging a pull
-request directly, pushing to `main` or a production branch (`release/2.2`), and a plain force-push.
-Turning on auto-merge, pushing your own branch (`--force-with-lease` included) and pushing a tag stay
-allowed. It reads the hook's JSON on stdin; exit 2 with a reason on stderr blocks the call in both
+request or turning on its auto-merge, pushing to `main` or a production branch (`release/X.Y`), and a
+plain force-push. Pushing your own branch (`--force-with-lease` included), pushing a tag and turning
+auto-merge off stay allowed. It reads the hook's JSON on stdin; exit 2 with a reason on stderr blocks the call in both
 tools. With `session` as its argument it prints one line of context for a new session instead.
 
 It reads the command text, so it is a guardrail for the usual forms, not a security boundary: a push
@@ -100,8 +101,9 @@ def check_words(words, cwd):
             return check_push(words[i + 1 :], cwd)
         return None
     # bash -c "...": the string is a command line of its own.
-    if os.path.basename(words[0]) in ("bash", "sh", "zsh") and "-c" in words[1:-1]:
-        inner = words[words.index("-c") + 1]
+    shell_c = next((i for i, w in enumerate(words[1:-1], 1) if re.match(r"^-[a-z]*c$", w)), None)
+    if os.path.basename(words[0]) in ("bash", "sh", "zsh") and shell_c:
+        inner = words[shell_c + 1]
         for inner_words in split_commands(inner):
             reason = check_words(inner_words, cwd)
             if reason:
@@ -112,16 +114,22 @@ def check_words(words, cwd):
         # gh -R owner/repo pr merge ...: the repository flag can come before the subcommand.
         while rest and rest[0].startswith("-"):
             rest = rest[2:] if rest[0] in ("-R", "--repo") else rest[1:]
-        if rest[:2] == ["pr", "merge"] and ("--admin" in rest or ("--auto" not in rest and "--disable-auto" not in rest)):
-            return "merging a pull request directly. Turn on auto-merge where the rules allow it."
+        # gh pr -R owner/repo merge ...: it can come after `pr` as well.
+        if rest[:1] == ["pr"]:
+            sub = rest[1:]
+            while sub and sub[0].startswith("-"):
+                sub = sub[2:] if sub[0] in ("-R", "--repo") else sub[1:]
+            rest = ["pr", *sub]
+        if rest[:2] == ["pr", "merge"] and ("--admin" in rest or "--disable-auto" not in rest):
+            return "merging a pull request or turning on auto-merge. Bring it to ready and tell the operator."
         if rest[:1] == ["api"]:
             text = " ".join(rest)
             method = re.search(r"(?:-X|--method)[ =]?([A-Za-z]+)", text)
             verb = (method.group(1) if method else "").upper()
-            if rest[1:2] == ["graphql"] and re.search(r"\bmergePullRequest\b", text):
-                return "merging a pull request directly. Turn on auto-merge where the rules allow it."
-            if re.search(r"/pulls/\d+/merge\b", text) and verb == "PUT":
-                return "merging a pull request directly. Turn on auto-merge where the rules allow it."
+            if rest[1:2] == ["graphql"] and re.search(r"\b(?:mergePullRequest|enablePullRequestAutoMerge)\b", text):
+                return "merging a pull request or turning on auto-merge. Bring it to ready and tell the operator."
+            if re.search(r"/pulls/[^/\s]+/(?:merge|ccr/auto_merge)\b", text) and verb == "PUT":
+                return "merging a pull request or turning on auto-merge. Bring it to ready and tell the operator."
             if re.search(r"/git/refs/heads/(?:main|master|release/[0-9])", text) and verb in ("PATCH", "POST", "DELETE"):
                 return "moving main or a production branch through the API."
     return None
@@ -155,10 +163,10 @@ def split_commands(command):
             current.append(token)
     if current:
         commands.append(current)
-    # Leading VAR=value assignments and the usual wrappers don't change what runs.
+    # Leading VAR=value assignments, shell keywords and the usual wrappers don't change what runs.
     cleaned = []
     for words in commands:
-        while words and (re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]) or words[0] in ("env", "command", "time", "nohup", "sudo", "timeout")):
+        while words and (re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]) or words[0] in ("env", "command", "time", "nohup", "sudo", "timeout", "if", "elif", "while", "until", "do", "then", "else", "!", "{")):
             # timeout's first word after it is the duration.
             words = words[2:] if words[0] == "timeout" else words[1:]
         cleaned.append(words)
@@ -170,7 +178,11 @@ def check(event):
     tool_input = event.get("tool_input") or {}
     cwd = event.get("cwd") or os.getcwd()
     if re.search(r"merge_pull_request$", tool):
-        return "merging a pull request directly. Turn on auto-merge where the rules allow it."
+        return "merging a pull request or turning on auto-merge. Bring it to ready and tell the operator."
+    if re.search(r"auto_merge$", tool) and "disable" not in tool:
+        # A tool that sets auto-merge may still turn it off.
+        if not (isinstance(tool_input, dict) and tool_input.get("enabled") is False):
+            return "merging a pull request or turning on auto-merge. Bring it to ready and tell the operator."
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if not isinstance(command, str):
         return None
