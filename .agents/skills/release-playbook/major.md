@@ -41,11 +41,11 @@ Copy this checklist and keep it current:
 - **Release video:** 30 to 60 seconds on the best new features of both apps, made as familyfi-mobile's release skill describes. Recut the App Store previews only if a new feature changes what they show.
 - **Announcement drafts** for the places the project announces releases. The operator posts them.
 
-Open pull requests for the copy without auto-merge, and keep the wiki pages on a branch of the wiki repository.
+Open pull requests for the copy, and keep the wiki pages on a branch of the wiki repository.
 
 ## 4. Operator review
 
-Send one message linking the notes, every What's New, the website, wiki and README changes and the video. Include the test results, anything you couldn't check, and the list of tags, submissions and the promotion still to come. Revise and show it again until the operator approves. Then turn on auto-merge for the README and store-listing pull requests.
+Send one message linking the notes, every What's New, the website, wiki and README changes and the video. Include the test results, anything you couldn't check, and the full list the [rules](SKILL.md#rules-for-both) ask for: the tags, the demo deploy, the testing uploads, each store submission (Google Play and Amazon uploads by hand included), the promotion, the store releases, Home Assistant's version, and the video and preview uploads. Revise and show it again until the operator approves the copy and names what to ship. Then tell them the README and store-listing pull requests are ready to merge.
 
 ## 5. Cut, tag and submit
 

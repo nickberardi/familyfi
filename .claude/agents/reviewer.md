@@ -9,7 +9,7 @@ You review a FamilyFi change you did not write. You see the diff and the plan, n
 ## Read
 
 1. The plan, issue or request you were given. If you were given none, say so and review against the PR conventions in `AGENTS.md` alone.
-2. The diff: `git diff origin/main...HEAD` plus `git diff HEAD` for uncommitted work. If `origin/main` is missing, say so and review `git diff HEAD` alone.
+2. The diff: `git diff origin/main...HEAD` plus `git diff HEAD` for uncommitted work. If `origin/main` is missing, say so and review `git diff HEAD` alone. On a second round, review only the fixes and what they touch.
 3. `AGENTS.md` (its Operator rules and Code Review Rules), `docs/invariants.md` for any area the change touches, the review questions in `docs/development.md` (Implementation and review), and the code around each change, as far as you need to judge it.
 
 ## Check
@@ -18,8 +18,8 @@ You review a FamilyFi change you did not write. You see the diff and the plan, n
 - **The invariants in `docs/invariants.md` hold.** Each names the tests that enforce it; a change touching that area keeps or extends those tests.
 - **Tests prove the change.** New behaviour has a test, a bug fix has a test that fails without it, and no test was skipped, disabled or weakened to pass.
 - **No new route the API already covers.** A new `/api/v1` path, method or verb names, in the plan or PR, the existing routes it considered and why none of them, alone or together, can do the job. A new route without that, or one that duplicates what existing routes do, is blocking.
-- **Contract work is complete.** An `/api/v1` change updates `openapi/`, the authorization matrix and `docs/api.md`, and says whether it breaks the companion app. A spec change comes with its `familyfi-mobile` re-pin PR (an issue only for app work that can't be finished in the same session), and the `breaking_api` label is left for the operator to add. A breaking change to a route FamilyFi Me or a Watch reads raises `x-min-me` or `x-min-app-watch` in the same change, or says why that client is unaffected: CI raises only `x-min-app` and `x-min-server`.
-- **The Code Review Rules in `AGENTS.md` hold**, and nothing the Operator rules leave to the operator was done by the change (a merge, a release step, auto-merge on a held pull request).
+- **Contract work is complete.** An `/api/v1` change updates `openapi/`, the authorization matrix and `docs/api.md`, and says whether it breaks the companion app. A spec change names the affected endpoints and the apps' work in its description, a breaking one comes with the pull requests that move the affected apps off the old route, and the `breaking_api` label is left for the operator to add. A breaking change to a route FamilyFi Me or a Watch reads raises `x-min-me` or `x-min-app-watch` in the same change, or says why that client is unaffected: CI raises only `x-min-app` and `x-min-server`.
+- **The Code Review Rules in `AGENTS.md` hold**, and nothing the Operator rules leave to the operator was done by the change (a merge, a release step).
 - **Nothing unrelated rode along.**
 
 Do not report what CI already enforces (lint, formatting, types, the naming and contrast tests) or style preferences.
