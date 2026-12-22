@@ -16,19 +16,23 @@ Shared instructions for Codex, Claude Code and contributors. `CLAUDE.md` imports
 
 The operator owns FamilyFi and set these rules for every FamilyFi repository; [docs/agent-rules.md](docs/agent-rules.md) gives the reasons and the edge cases. They come first because breaking any of them costs the operator a release, a household's setup or a day of cleanup.
 
-- **You never merge.** Open a pull request and, once the reviewer reports nothing blocking, turn on auto-merge with the rebase method (squash only when a rebase can't be done). Leave auto-merge off, and tell the operator the PR is ready, for bug and crash hunt fixes and their re-pins, the release machinery (release and promote workflows, release scripts, the image build, how the Home Assistant app follows a release), changes to the agent rules or the agent guard, and anything the operator asked to review first. Never push to `main` or a production branch (`release/2.2`); `scripts/agent-guard.py` blocks direct merges and those pushes for Claude and Codex.
+- **You never merge, and you never turn on auto-merge.** The operator reviews and merges every pull request. Bring yours to ready (required checks green, nothing blocking from the reviewer, every review thread answered and resolved, no conflicts), then tell the operator. Never push to `main` or a production branch (`release/X.Y`); `scripts/agent-guard.py` blocks all three for Claude and Codex.
+- **Database and API changes wait for the operator.** Before coding one, have `db-reviewer` or `api-reviewer` review the proposal, and settle its findings with it. Bring any conflict the two of you can't settle to the operator for a decision before coding starts. Once it is built and that reviewer has passed the diff, show the operator the exact impact (each column, table, enum, endpoint, field or parameter added or removed) and open the pull request after they say yes. Any other change opens its pull request once its reviewers pass.
 - **Releases follow the minor version.** An odd minor (2.3.x) is a GitHub pre-release on `:next` and is never promoted. An even minor (2.4.x) is promoted to `:latest` only when the operator asks; publishing a release is not promoting it. `main` moves to the next production line (cutting `release/X.Y`), and a fix goes onto `release/X.Y`, only when the operator asks. One session carries out each release request, and no other session publishes, tags or promotes for it ([releases](docs/operations.md#releases)).
 - **Breaking the API is the operator's call.** Deprecate first (`x-removed-in`) and remove in a later odd minor, only after the operator adds the `breaking_api` label, which you never add ([OpenAPI consumer coordination](#openapi-consumer-coordination)).
 - **Mocks before building anything a family sees,** copy changes and visible bug fixes included. Build after the operator says yes; a fix nobody can see needs none.
-- **Nothing outside the repository without the operator's request:** live UniFi writes, publishing and deployment. A test or release checklist is not that request.
+- **Nothing outside the repository without the operator's request:** live UniFi writes, publishing and deployment. A test or release checklist is not that request. A promotion, store submission or public post needs a message from the operator that names that action and its target; asking for a pre-release version covers its tags, the GitHub pre-release and the automatic testing uploads only. When a reply could mean more than one thing, ask which and do nothing meanwhile.
 
-## Start here each session
+## How to work
 
-1. Read this file. Inspect `git status`, and establish the requested outcome and existing work.
-2. Read the [system map and key flows](docs/architecture.md#system-map) through the feature map before choosing where to change code. Follow the detailed sections relevant to the task.
-3. Use the task table below to read design, contract and validation guidance. Trace the relevant implementation, callers and tests; a previous session's summary is not a substitute for the current checkout.
+1. Inspect `git status`, and establish the requested outcome and any existing work. Preserve work that belongs to someone else.
+2. Find where the change belongs in the [system map and key flows](docs/architecture.md#system-map) and its feature map, then read what [Read for your task](#read-for-your-task) lists. Trace the implementation, its callers and tests in the current checkout; a previous session's summary is not a substitute.
+3. For changes spanning behaviour or module boundaries, state the intended outcome, affected areas and validation before implementation. Small, clear fixes can proceed directly. Keep a durable plan for work that spans sessions; record decisions and deviations.
+4. Make the smallest complete change that satisfies the request. Reuse existing behaviour and primitives. Avoid speculative abstractions, dependencies and configuration. Read [development conventions](docs/development.md#implementation-and-review) before code changes.
+5. Write a regression test for a bug and observe it fail for the reported reason. Run focused tests while iterating, and the checks the [validate-change skill](.agents/skills/validate-change/SKILL.md) selects once, when the change is finished; after a fix, rerun only what it affects. For a migration, an enforcement change or a bug that is hard to reproduce, check as much as you need to. Do not weaken tests, coverage, types or lint rules to make a change pass.
+6. Report what changed, the commands run and their results, and any remaining uncertainty. Never describe an unrun check as passed.
 
-### Product context
+## Product context
 
 FamilyFi lets a household manage internet access for people and groups of things through its
 UniFi gateway. Administrators use rules (all internet, categories, apps or websites, always or in named windows), pauses, allowances and device assignment,
@@ -55,14 +59,6 @@ A **Device** is a discovered network client; a **PairedDevice** is the app (on a
 call the API. A **ChangeResult** tracks an enforcement request; a **SyncRun** tracks a reconciliation
 pass. Keep these distinctions when naming features and choosing data owners.
 
-## Working agreement
-
-1. Inspect the working tree and read the relevant implementation, callers and tests before editing. Preserve work that belongs to someone else.
-2. For changes spanning behaviour or module boundaries, state the intended outcome, affected areas and validation before implementation. Small, clear fixes can proceed directly. Keep a durable plan for work that spans sessions; record decisions and deviations.
-3. Make the smallest complete change that satisfies the request. Reuse existing behaviour and primitives. Avoid speculative abstractions, dependencies and configuration. Read [development conventions](docs/development.md#implementation-and-review) before code changes.
-4. Write a regression test for a bug and observe it fail for the reported reason. Run focused checks while iterating, then the applicable checks in [testing.md](docs/testing.md). Do not weaken tests, coverage, types or lint rules to make a change pass.
-5. Review the final diff for correctness, unnecessary complexity, stale documentation and unintended changes. Report what changed, the commands run and their results, and any remaining uncertainty. Never describe an unrun check as passed.
-
 ## Read for your task
 
 | Task | Read before editing |
@@ -77,22 +73,22 @@ pass. Keep these distinctions when naming features and choosing data owners.
 | Database, environment or deployment | [Setup](docs/setup.md), [operations](docs/operations.md), [naming and migration rules](docs/development.md#naming) |
 | Tests, CI or scripts | [Testing](docs/testing.md), [scripts](scripts/README.md) |
 
-[docs/design.md](docs/design.md) is the source of truth for the design system; the claude.ai/design project **FamilyFi Design System** is a workspace for mocks, kept matched with the design-sync skill. Local `designs/` exports (`Web Design.dc.html`, `Sign In.dc.html`, the `_ds/` bundle) are optional references, never dependencies, and missing `designs/` does not block UI work. Repository rules, current components and tokens, and architecture take precedence over prototype behaviour and delivery mechanisms.
+[docs/design.md](docs/design.md) is the source of truth for the design system; the Claude artifact **FamilyFi Design System** is a workspace for mocks, kept matched with the design-sync skill. Local `designs/` exports (`Web Design.dc.html`, `Sign In.dc.html`, the `_ds/` bundle) are optional references, never dependencies, and missing `designs/` does not block UI work. Repository rules, current components and tokens, and architecture take precedence over prototype behaviour and delivery mechanisms.
 
 ## Pull requests
 
-The [pull request skill](.agents/skills/pull-request/SKILL.md) walks through it; [Operator rules](#operator-rules) say when auto-merge stays off.
+The [pull request skill](.agents/skills/pull-request/SKILL.md) walks through it.
 
 PRs include validation appropriate to the change. Behaviour changes include tests; API contract changes include an OpenAPI update in the same change. An internal refactor with unchanged HTTP behaviour does not require a spec edit or version bump. The PR description explicitly lists every issue or alert it closes; use `Closes #<number>` for GitHub issues and identify security alerts by their Dependabot alert number and advisory.
 
-**Before opening a PR, spawn the `reviewer` subagent** (`.claude/agents/reviewer.md` for Claude, `.codex/agents/reviewer.toml` for Codex) with the plan or issue the change was built from. Fix every blocking finding, then spawn a fresh reviewer again, until it reports none. The agent that wrote a change never reviews it. When the change touches UI (`src/ui`, `src/components`, a page or layout under `src/app`, `globals.css`, `public/brand`, or user-facing copy in `src/lib`), also spawn the **`design-reviewer`** subagent the same way, until it too reports none. When the change touches the schema (`prisma/`), also spawn **`db-reviewer`**, and when it touches the API (`openapi/` or `src/app/api/`), also spawn **`api-reviewer`**, each with the approved proposal, until it reports none; both also review a proposal before any code is written, against [docs/lean-rules.md](docs/lean-rules.md). Their blocking findings go to the operator as written; only the operator overrides one. A design decision the change makes on purpose goes into `docs/design.md` in the same PR, and into the design project through the design-sync skill. The reviewer is two files only because Claude and Codex define subagents in different formats; `tests/unit/reviewer-agents.test.ts` keeps their instructions identical, so edit both together rather than merging them into a skill.
+**Before opening a PR, spawn the `reviewer` subagent** (`.claude/agents/reviewer.md` for Claude, `.codex/agents/reviewer.toml` for Codex) with the plan or issue the change was built from. Check each blocking finding against the code: fix the ones that hold, and answer a wrong one with the evidence. Then have a fresh reviewer check the fixes. Stop after two rounds, and bring anything still disputed or blocking to the operator with your view. The agent that wrote a change never reviews it. When the change touches UI (`src/ui`, `src/components`, a page or layout under `src/app`, `globals.css`, `public/brand`, or user-facing copy in `src/lib`), also spawn the **`design-reviewer`** subagent the same way. When the change touches the schema (`prisma/`), also spawn **`db-reviewer`**, and when it touches the API (`openapi/` or `src/app/api/`), also spawn **`api-reviewer`**, each with the proposal, until it reports none; both also review the proposal before any code is written, against [docs/lean-rules.md](docs/lean-rules.md). Fix their findings or answer them with evidence; a conflict you can't settle with them goes to the operator ([Operator rules](#operator-rules)). A design decision the change makes on purpose goes into `docs/design.md` in the same PR, and into the design system artifact through the design-sync skill. The reviewer is two files only because Claude and Codex define subagents in different formats; `tests/unit/reviewer-agents.test.ts` keeps their instructions identical, so edit both together rather than merging them into a skill.
 
 Screenshots in a PR are never committed here. They are published to the private [familyfi-screens](https://github.com/nickberardi/familyfi-screens) repository only through familyfi-mobile's `scripts/publish-screens.sh` (the web on a desktop as `<screen>-desktop-<mode>.png`, on a phone as `<screen>-web-<mode>.png`), which prints the table for the PR body. That repository's `AGENTS.md` holds its rules: no folders or branches of your own there, and only the latest image of each screen.
 
 ## OpenAPI consumer coordination
 
 - Reuse the API before extending it. Before a plan adds an `/api/v1` path, method or verb, read `openapi/familyfi.v1.yaml` and `docs/api.md` for the routes that already act on the same resource (for a group: its rule verbs, pause, allow, unblock, resume and extend), and build the feature on them, with new fields if it needs any. Add a route only when no combination of existing ones can do the job, and say in the plan which routes you considered and why each falls short, so the operator approves the new route knowingly.
-- Whenever a change modifies the OpenAPI specification, the agent that made it also lands the apps' side in a re-pin PR in `familyfi-mobile` (and FamilyFi Me, if it reads a changed route). Open it beside the familyfi PR, pinned to the familyfi branch as familyfi-mobile's [paired-change steps](https://github.com/nickberardi/familyfi-mobile/blob/main/docs/development.md#paired-familyfi-changes) describe: run its schema regeneration, adopt the change, and turn on auto-merge, which its `changes` job holds until the pin is on familyfi `main`. Stay subscribed to both, and re-point the pin to familyfi `main` once the familyfi PR merges. Its description names the affected endpoints and schemas, the client work, and any rollout or compatibility considerations. Open an issue in `familyfi-mobile` only for app work that can't be finished in the same session, and link it from both PRs; the issue never replaces the re-pin PR for the regenerated types.
+- The apps adopt a contract change with their next real change, which re-pins `vendor/familyfi` to familyfi `main` ([re-pin skill](https://github.com/nickberardi/familyfi-mobile/blob/main/.agents/skills/re-pin/SKILL.md)); never open a pull request in an app only to re-pin it. A breaking change the operator approved is the exception: open the pull requests that move each affected app off the old route or field beside it, through the paired-change steps, so no app still needs it when it goes. The familyfi PR names the affected endpoints and schemas, the client work, and any rollout or compatibility considerations, so whoever makes that change finds them. Shared code an app needs now also goes through the [paired-change steps](https://github.com/nickberardi/familyfi-mobile/blob/main/docs/development.md#paired-familyfi-changes). Record app work that must not be forgotten in an existing `familyfi-mobile` issue.
 - Assess every requested contract change for compatibility. If the requested change would be breaking, call that out clearly before making the change. The human operator—not the agent—decides whether the breaking change is warranted or whether a compatible approach is needed; do not make that product decision on the operator's behalf. A break follows [Operator rules](#operator-rules); when it touches a route FamilyFi Me or a Watch reads, raise `x-min-me` or `x-min-app-watch` by hand in the same PR: CI raises only `x-min-app` and `x-min-server`.
 - Do not raise a breaking-change warning for additive or otherwise compatible contract changes. The agent's role is to identify a breaking impact when the requested work would cause one, not to speculate about or independently choose breaking changes.
 - The `OpenAPI` workflow enforces this on every pull request that changes `openapi/`: a breaking change against `main` fails it until the operator adds the `breaking_api` label. The label records the operator's decision.
@@ -102,10 +98,9 @@ Screenshots in a PR are never committed here. They are published to the private 
 Codex's GitHub review reads these; the `reviewer` subagent checks the same. Lint, formatting and types are CI's job.
 
 - A new `/api/v1` path, method or verb that doesn't say which existing routes it considered and why none fits.
-- A change under `openapi/` with no familyfi-mobile re-pin PR named, or a breaking change to a route FamilyFi Me or a Watch reads that leaves `x-min-me` or `x-min-app-watch` where it was.
+- A change under `openapi/` whose description doesn't name the affected endpoints and the apps' work, a breaking change with no pull requests moving the affected apps off the old route, or a breaking change to a route FamilyFi Me or a Watch reads that leaves `x-min-me` or `x-min-app-watch` where it was.
 - A change in an area an [invariant](docs/invariants.md) covers that drops or weakens the tests it names.
 - A test skipped, disabled or weakened, or a coverage floor or lint rule lowered, to make a change pass.
-- Auto-merge turned on for a pull request the [Operator rules](#operator-rules) leave for the operator.
 
 ## Plans in pull requests
 
@@ -126,8 +121,8 @@ stale the moment the second one lands, and a stale description is read as the tr
 - [Validate a change](.agents/skills/validate-change/SKILL.md): select and run checks before handoff or reproduce a CI failure.
 - [Release](.agents/skills/release/SKILL.md): prepare or publish a release when requested by the operator.
 - [Release playbook](.agents/skills/release-playbook/SKILL.md): carry out a major release (a new production line) or a minor release (a fix to a production line) across every repository and store, asking which when it isn't clear.
-- [Pull request](.agents/skills/pull-request/SKILL.md): review, open and hand over a pull request, with or without auto-merge.
-- [Design sync](.agents/skills/design-sync/SKILL.md): bring `docs/design.md` and the FamilyFi Design System project back into agreement, in either direction.
+- [Pull request](.agents/skills/pull-request/SKILL.md): review, open and hand over a pull request.
+- [Design sync](.agents/skills/design-sync/SKILL.md): bring `docs/design.md` and the FamilyFi Design System artifact back into agreement, in either direction.
 
 All repository skills live in `.agents/skills/`. `.claude/skills` is a directory symlink to it, so new skills are automatically shared with Claude Code. Add and edit skills only under `.agents/skills/`; maintain one definition per workflow. Skills reference the existing docs and scripts; they do not replace the rules in this file.
 
@@ -182,13 +177,3 @@ What must always hold, one line each. [docs/invariants.md](docs/invariants.md) h
 - Never delete another task's worktree, shared cache, Docker volume, simulator or model data. Remove a task-created worktree only when inactive and its status confirms no work will be lost; use the environment's managed-worktree tool when applicable, otherwise `git worktree remove`. Leave the current checkout in place.
 - Never run `scripts/ci/runner-cleanup.sh` on a development machine; it removes shared Docker and cache data.
 - Do not bypass checks with `--no-verify`, `--skip-ci`, `--allow-dirty`, `--force`, `--breaking-api` or `BREAKING_API_APPROVED` unless the operator explicitly authorized that exception. Report any exception and its missing evidence.
-
-## Cursor Cloud specific instructions
-
-Cloud agents boot with Node 26.12.0 and pnpm 10.15.1 on `/usr/local/bin`. The image also puts an older Node earlier on `PATH`. Prepend `/usr/local/bin` before `node`, `pnpm`, `make dev`, or `scripts/test.py`, or the process is Node 22 and does not match `.node-version`.
-
-`.cursor/start.sh` starts Docker (fuse-overlayfs), the development PostgreSQL from `docker/docker-compose.dev-db.yml`, and Next.js in the `familyfi-dev` tmux session on port 3000. Open the app at `http://localhost:3000`. Next.js dev blocks client hydration and hot reload when the page is opened as `127.0.0.1`. The first start writes a gitignored `.env` with `FAMILYFI_MODE=dev` and a generated `POSTGRES_PASSWORD`. The recovery admin password is `FAMILYFI_DEFAULT_PASSWORD` in that file and is printed in the `familyfi-dev` pane. Sign in as `admin` or `nick`. `KILL_PORT=1` lets that server restart without a prompt.
-
-`make lint`, `make typecheck`, and `make test-unit` do not need the dev server. Integration and browser tests start their own PostgreSQL containers and need the Docker daemon from the start script. `make test-api-breaking` and `make test-api-floors` download the pinned oasdiff release once (`scripts/ci/oasdiff.sh`).
-
-The native app in familyfi-mobile needs macOS. Do not run this repository's `make` targets from that checkout.

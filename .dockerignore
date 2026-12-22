@@ -3,7 +3,6 @@
 designs
 .git
 .github
-.cursor
 .env
 .env.*
 !.env.example
