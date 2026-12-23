@@ -27,7 +27,7 @@ Copy this checklist and keep it current:
 
 ## 3. Operator review
 
-Write the notes and each changed app's What's New in the [notes format](notes.md) for a patch. Update the website and wiki only where a fix changes what they describe. Send the operator the copy, the test results and the list of tags, the promotion and store submissions still to come. Ship once the copy is approved.
+Write the notes and each changed app's What's New in the [notes format](notes.md) for a patch. Update the website and wiki only where a fix changes what they describe. Send the operator the copy, the test results and the full list the [rules](SKILL.md#rules-for-both) ask for: the tags, the promotion, Home Assistant's version, the demo deploy, and each app's testing uploads, store submissions and store releases. Ship what the operator's reply names once the copy is approved.
 
 ## 4. Ship
 

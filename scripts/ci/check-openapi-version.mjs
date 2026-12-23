@@ -262,7 +262,7 @@ async function main() {
         "### OpenAPI version",
         "",
         `The companion app generates its API types from \`${SPEC}\`. ` +
-          `After this merges, re-pin \`${MOBILE_SUBMODULE}\` to the merged commit and follow ` +
+          `It adopts this change, by moving \`${MOBILE_SUBMODULE}\`, with its next real change: see ` +
           `familyfi-mobile's paired-changes steps (\`docs/development.md\`).`,
         "",
         "| | info.version |",
@@ -281,7 +281,7 @@ async function main() {
   }
   console.log(outcome.message);
   if (outcome.change !== "none") {
-    console.log(`The companion app generates its types from ${SPEC}: re-pin ${MOBILE_SUBMODULE} (${outcome.from} -> ${outcome.to}).`);
+    console.log(`The companion app generates its types from ${SPEC}; it adopts ${outcome.from} -> ${outcome.to} with its next real change to ${MOBILE_SUBMODULE}.`);
   }
   return 0;
 }

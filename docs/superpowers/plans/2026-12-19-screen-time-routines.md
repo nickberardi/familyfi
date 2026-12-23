@@ -1,5 +1,7 @@
 # Screen Time routines on a child's iPhone: implementation plan
 
+> **Where this plan and [AGENTS.md](../../../AGENTS.md) differ, AGENTS.md holds:** no pull request that only re-pins the apps (they adopt a server change with their next real change), and no auto-merge anywhere; the operator merges every pull request.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A child's iPhone or iPad follows their rules' Screen Time profiles every week on its own clock with FamilyFi Me closed. FamilyFi sends changes and sees them confirmed, and a parent's picker shows the child's apps.

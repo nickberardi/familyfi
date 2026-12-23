@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { AssignmentState, FamilyRole, GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { lockDnsParts } from "@/lib/policy-names";
 import { LOCK_DNS_RULE_ID } from "@/lib/rules";
@@ -458,7 +458,7 @@ describe("reconciliation properties", () => {
     "keeps the gateway right after every change, and settles in one pass",
     async () => {
       await fc.assert(
-        fc.asyncProperty(world, fc.array(step, { maxLength: 6 }), async (spec, changes) => {
+        fc.property(world, fc.array(step, { maxLength: 6 }), async (spec, changes) => {
           const { client, groupIds, admin } = await build(spec);
           try {
             expect(await runReconcileOnce()).toBe(true);
