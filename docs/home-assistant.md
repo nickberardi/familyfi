@@ -33,5 +33,5 @@ how a household installs them and what they add. This page is FamilyFi's side.
 
 When Promote moves `latest`, its `home-assistant` job sends familyfi-home-assistant the release's tag
 and image digest (`RELEASE_PR_TOKEN`, with contents: write on that repository). That repository
-builds the app's image from this exact image and raises the app's version, so Home Assistant offers
-the update. The integration has its own version and releases.
+builds the app's image from this exact image and opens a pull request raising the app's version. Home
+Assistant offers the update once the operator merges it. The integration has its own version and releases.
