@@ -67,7 +67,7 @@ Promoting raises the API floors (`x-min-*`) for every household on `:latest`, so
 
 1. Once every store where an app is already live has approved its new version, mark `vX.Y.0` as Latest. Check that `promote.yml` moved `:latest` and `:X.Y` to the digest in the notes, and that the demo still reports X.Y.0.
 2. Release the approved apps in every store.
-3. **Home Assistant:** promotion opens the app's version pull request. If that job fails, run the App workflow by hand with the tag and digest, and open the version change yourself as that repository's rules allow.
+3. **Home Assistant:** promotion opens the app's version pull request. Tell the operator when it is ready to merge; Home Assistant offers the update once they do. If that job fails, run the App workflow by hand with the tag and digest, and open the version change yourself as that repository's rules allow.
 4. Tell the operator the website pull requests and the wiki branch are ready to go live.
 5. Upload the approved video to the FamilyFi YouTube channel, labelled when the voice is synthetic, along with any recut App Store previews.
 6. Watch the new builds' crash issues for the first days.

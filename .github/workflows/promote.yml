@@ -95,8 +95,9 @@ jobs:
           echo "::notice::Moved ${tags[*]//--tag /} to $TAG (${{ steps.plan.outputs.digest }})."
 
   # The Home Assistant app follows :latest. familyfi-home-assistant builds its image from the same
-  # digest, tagged with the release's full version, and raises the app's version to it, so Home
-  # Assistant offers the update. Sending needs RELEASE_PR_TOKEN with contents: write on that repository.
+  # digest, tagged with the release's full version, and opens a pull request raising the app's
+  # version to it; Home Assistant offers the update once the operator merges it. Sending needs
+  # RELEASE_PR_TOKEN with contents: write on that repository.
   home-assistant:
     needs: promote
     if: needs.promote.outputs.latest == 'true' && needs.promote.outputs.digest != ''
