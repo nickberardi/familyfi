@@ -16,6 +16,10 @@ updates:
       # typescript-eslint supports TypeScript below 6.1 only; lift this when it supports 7.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # react-native-web 0.22 stops text shrinking in a row, so long names in src/ui run off their
+      # cards on the web; lift this when src/ui sets its own shrink.
+      - dependency-name: react-native-web
+        versions: [">=0.22.0"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
