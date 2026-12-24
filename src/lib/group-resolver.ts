@@ -16,25 +16,9 @@ export type GroupResolver = {
 };
 
 export const GROUP_RESOLVER_COPY = {
-  title: "DNS resolver",
-  fieldLabel: (groupName: string) => `DNS-over-HTTPS endpoint for ${groupName}`,
-  placeholder: "https://dns.example.com/dns-query/profile",
-  /** Not just "Save" — the group's Edit form already has one on the same screen. */
-  save: "Save endpoint",
-  cancel: "Cancel",
   overrideNote: (groupName: string) => `DNS-over-HTTPS override for ${groupName}. Category results here are measured through this endpoint.`,
-  replace: "Replace",
-  remove: "Remove override",
-  /** Removing an override asks first, as the household's does. */
-  removeConfirm: (groupName: string) => ({
-    title: `Remove ${groupName}’s DoH override?`,
-    message: `Checks for ${groupName} go back to the household’s DNS resolver.`,
-    confirm: "Remove override",
-  }),
-  override: "Override for this group",
   hostNote: "Checks run from the FamilyFi host. A device on another VLAN may get a different answer.",
   saveFailed: "Could not save the endpoint.",
-  removeFailed: "Could not remove the override.",
 } as const;
 
 /** Where a group without an override is measured, in a sentence. */
