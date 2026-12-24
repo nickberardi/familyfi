@@ -707,6 +707,29 @@ describe("asking for more time", () => {
       expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin", u: null }]);
     });
 
+    it("doesn't call a child unblocked while its group's Block button rule still blocks", async () => {
+      const gaming = await seedContentRule({ name: "Gaming", kind: "category", mode: RuleMode.always, targetIds: [5], groups: { create: { groupId: emma.id } } });
+      await prisma().group.update({ where: { id: emma.id }, data: { blockButtonRuleId: gaming.id } });
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+      expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(200);
+      expect(await told()).toEqual([[phone, { a: "yes", b: "Household admin" }]]);
+
+      // The card's Unblock lifts Gaming too, and Gaming is back when it ends.
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await ask(child, emma.id, { about: "pause", minutes: 30 });
+      const until = new Date(Date.now() + 30 * 60_000);
+      expect((await unblockRoute(post(`/api/v1/groups/${emma.id}/unblock`, admin, { until: until.toISOString() }), groupParams(emma.id))).status).toBe(200);
+      expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin", u: Math.floor(until.getTime() / 1000) }]);
+
+      // Time off another rule is still told by that rule's name: Gaming stays as it was.
+      await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: gaming.id, groupId: emma.id } }, data: { pauseActive: false, pauseUntil: null } });
+      const homework = await windowRule(emma.id, undefined, "Homework");
+      const off = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
+      expect((await verb(allowRoute, "allow", admin, emma.id, homework.id, { askId: off.id, until: until.toISOString() })).status).toBe(200);
+      expect((await told())[2]).toEqual([phone, { a: "yes", b: "Household admin", r: "Homework", u: Math.floor(until.getTime() / 1000) }]);
+    });
+
     it("says nothing of what a yes about a rule gave while a pause still blocks the child", async () => {
       const rule = await windowRule(emma.id, undefined, "Homework");
       const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }));
