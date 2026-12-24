@@ -218,8 +218,6 @@ export type SyncStatus = {
   checkupProblems: number;
 };
 
-export type MutationResult<T> = T & { change: { changeId: string; revision: number } };
-
 /** Non-secret release-check metadata returned by GET /api/v1/health. */
 export type UpdateCheck = {
   status: "pending" | "ok" | "error";

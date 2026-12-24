@@ -39,10 +39,6 @@ export function base64UrlDecode(value: string): Uint8Array | null {
   return Uint8Array.from(out);
 }
 
-export function utf8Encode(value: string): Uint8Array {
-  return new TextEncoder().encode(value);
-}
-
 export function utf8Decode(bytes: Uint8Array): string | null {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);

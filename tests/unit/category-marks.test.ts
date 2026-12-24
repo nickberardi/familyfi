@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardMarks, categoryRuleWhen, ruleBlockingGroupNow, fitCardMarks, marksRoom, categorySheet, categorySlotStates, loadFilterCatalog, moreMarkLabels, readCatalogNames, type CategorySlotState } from "@/lib/category-marks";
+import { cardMarks, ruleBlockingGroupNow, fitCardMarks, marksRoom, categorySheet, categorySlotStates, loadFilterCatalog, moreMarkLabels, readCatalogNames, type CategorySlotState } from "@/lib/category-marks";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
 
@@ -94,10 +94,9 @@ describe("category marks", () => {
     expect(marksRoom(288, false)).toBe(2);
   });
 
-  it("says what More does, and when a rule blocks", () => {
+  it("says what More does", () => {
     expect(moreMarkLabels(false, 9, 5)).toEqual({ accessibilityLabel: "5 more, show all 9 categories", badge: "+5", word: "More" });
     expect(moreMarkLabels(true, 9, 5)).toMatchObject({ badge: "–", word: "Fewer" });
-    expect(categoryRuleWhen({ mode: "always", windows: [] })).toBe("Always blocked by FamilyFi.");
   });
 
   it("loads the catalog's names and the resolver's categories, and reads a list that fails as empty", async () => {

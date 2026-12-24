@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AssignmentState, RuleKind, RuleMode, FamilyRole, GroupKind } from "@prisma/client";
+import { AssignmentState, RuleMode, FamilyRole, GroupKind } from "@prisma/client";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { GET as listCategories } from "@/app/api/v1/dpi/categories/route";
 import { GET as listApplications } from "@/app/api/v1/dpi/applications/route";

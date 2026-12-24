@@ -312,14 +312,6 @@ export function upstreamCategoryIcon(
   return UPSTREAM_SEED_CATEGORIES.find((category) => category.slug === slug)?.icon;
 }
 
-/** Domains probed per run — the cost of one scheduled pass. */
-export function upstreamProbeDomainCount(): number {
-  return UPSTREAM_CATEGORIES.reduce(
-    (total, category) => total + UPSTREAM_CATEGORY_DOMAINS[category].length,
-    0,
-  );
-}
-
 /** Queries the probe keeps in flight. */
 export const UPSTREAM_PROBE_CONCURRENCY = 4;
 

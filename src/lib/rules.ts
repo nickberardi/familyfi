@@ -3,7 +3,7 @@
 import { BLOCKED_WEBSITES, dpiItemId } from "./filter-items";
 import { countriesSummary } from "./countries";
 import type { IconName } from "./icons";
-import { isWindowActive, nextWindowStart, windowDayBands, windowEndsAt, type InternetWindow } from "./rule-windows";
+import { isWindowActive, nextWindowStart, windowEndsAt, type InternetWindow } from "./rule-windows";
 import type { Actor } from "./types";
 
 export type RuleKind = "internet" | "category" | "app" | "domain" | "filter";
@@ -221,15 +221,6 @@ export const CURATED_SLOT_ICONS: Record<CuratedSlot, IconName> = {
   messaging: "chat-circle",
 };
 
-/**
- * What a picked category or app is called in the rule editor: a category FamilyFi knows
- * by its familiar name ("Video"), otherwise the gateway catalog's name, otherwise its id.
- */
-export function catalogLabel(kind: "category" | "app", id: number, names: ReadonlyMap<number, string>): string {
-  const slot = kind === "category" ? CURATED_CATEGORY_SLOTS.find((item) => item.categoryId === id) : undefined;
-  return slot?.label ?? names.get(id) ?? `${kind === "category" ? "Category" : "App"} ${id}`;
-}
-
 /** The rules that block something for the group. Lock DNS, which blocks only the ways around its DNS, is not one. */
 export function groupScopedRules(rules: Rule[], groupId: string): Rule[] {
   return rules.filter((rule) => rule.scope === "group" && rule.builtIn !== "dns" && (rule.groupIds ?? []).includes(groupId));
@@ -402,12 +393,6 @@ export function ruleBlocksLabel(
     return slot?.label ?? catalogNames.get(`${rule.kind}:${id}`) ?? (rule.kind === "category" ? "Category" : "App");
   });
   return `${names.join(", ")} only · everything else stays on`;
-}
-
-/** A rule's bands on a day that is `weekday`, in minutes after midnight. */
-export function ruleDayBands(rule: Pick<Rule, "mode" | "windows">, weekday: number): { from: number; to: number; window: RuleWindow }[] {
-  if (rule.mode === "always") return [{ from: 0, to: 1440, window: { name: "Always", days: [0, 1, 2, 3, 4, 5, 6], start: "00:00", end: "00:00" } }];
-  return (rule.windows ?? []).flatMap((window) => windowDayBands(window, weekday).map((band) => ({ from: band.from, to: band.to, window })));
 }
 
 /** A window's shape on a 24-hour bar, whatever the day: one band, or two across midnight. */

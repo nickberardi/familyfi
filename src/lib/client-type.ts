@@ -55,10 +55,6 @@ export function isClientType(value: unknown): value is ClientType {
   return typeof value === "string" && (CLIENT_TYPES as readonly string[]).includes(value);
 }
 
-export function isClientScope(value: unknown): value is ClientScope {
-  return typeof value === "string" && (CLIENT_SCOPE_VALUES as readonly string[]).includes(value);
-}
-
 /** Whether a client type may hold a scope. */
 export function mayHoldScope(clientType: string, scope: string | null | undefined): boolean {
   return isClientType(clientType) && Boolean(scope) && CLIENT_SCOPES[clientType].includes(scope as ClientScope);

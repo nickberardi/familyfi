@@ -1,5 +1,4 @@
 export const UNIFI_PAGE_LIMIT = 200;
-export { FAMILYFI_POLICY_PREFIX } from "@/lib/policy-names";
 export const UNIFI_API_VERSION = "10.4.57";
 
 export type UnifiPage<T> = {
@@ -227,9 +226,6 @@ export type FirewallPolicyDestinationEndpoint = {
   zoneId: string;
   trafficFilter?: DestinationTrafficFilter;
 };
-
-/** @deprecated Prefer source/destination-specific endpoint types. */
-export type FirewallPolicyEndpoint = FirewallPolicySourceEndpoint | FirewallPolicyDestinationEndpoint;
 
 export type DpiCatalogItem = {
   id: number;

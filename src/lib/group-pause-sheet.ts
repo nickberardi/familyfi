@@ -84,16 +84,3 @@ export function groupSheet(
   }
   return { ...sheet, confirm, choices: withCustomChoices(sheet.options, recent && sheet.custom(recent)) };
 }
-
-/** A group's block or More time sheet (`groupSheet` with `{ kind: "block" }`). */
-export function groupPauseSheet(
-  group: Group,
-  rules: Rule[],
-  devices: Pick<Device, "groupId" | "hostname" | "name">[],
-  mode: PauseSheetMode,
-  timezone: string,
-  now: Date,
-  recent: CustomPause | null = null,
-) {
-  return groupSheet(group, rules, devices, { kind: "block", mode }, timezone, now, recent);
-}

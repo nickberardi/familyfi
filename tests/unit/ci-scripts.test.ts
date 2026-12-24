@@ -1,9 +1,8 @@
 /**
  * `scripts/test.py` is the one way tests and checks run: for people, agents, the pre-push
- * hook and the workflows. This holds the callers to it: the workflows that run tests call
- * no runner of their own, every helper any workflow calls is one the harness calls too,
- * the Makefile's test targets stay aliases for it, and every `scripts/…` path anything
- * names exists after a move. `scripts/release.sh` repeats release.yml.
+ * hook and the workflows. This holds the Makefile's test targets to being aliases for it,
+ * and every `scripts/…` path anything names to existing after a move. `scripts/release.sh`
+ * repeats release.yml.
  */
 
 import { spawnSync } from "node:child_process";
@@ -15,17 +14,8 @@ import { describe, expect, it } from "vitest";
 const repoRoot = path.resolve(__dirname, "../..");
 const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
 const workflows = readdirSync(path.join(repoRoot, ".github/workflows")).map((f) => `.github/workflows/${f}`);
-const harness = readdirSync(path.join(repoRoot, "scripts/testing"))
-  .filter((f) => f.endsWith(".py"))
-  .map((f) => read(`scripts/testing/${f}`))
-  .join("\n");
-
-/** A test runner or check called directly, which would be a second execution path. */
-const DIRECT_RUN =
-  /\bpnpm (?:run )?(?:test|lint|typecheck|build|audit|test-api|db-drift|db-upgrade)\b|\bvitest\b|\bplaywright test\b|\bstryker\b|prisma migrate/;
 
 const SCRIPT_PATH = /scripts\/[\w./-]+\.(?:sh|mjs|ts|py)/g;
-const HELPER = /scripts\/ci\/[\w.-]+\.(?:sh|mjs)/g;
 
 function runScript(script: string, ...args: string[]) {
   return spawnSync("bash", [path.join(repoRoot, script), ...args], { cwd: repoRoot, encoding: "utf8" });

@@ -8,7 +8,7 @@ import { withUpstreamLock } from "./transaction";
 import { currentHouseholdId } from "../household-context";
 
 /**
- * A group's own DNS-over-HTTPS endpoint — "Own endpoint" in the web's Edit sheet, "Override for this group" in the app.
+ * A group's own DNS-over-HTTPS endpoint, "Own endpoint" in the group's Edit form.
  *
  * Reporting only, like everything upstream: this changes which resolver FamilyFi
  * *asks about* this group, never what reaches its devices. Pointing the devices

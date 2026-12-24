@@ -36,11 +36,3 @@ export function rollUpVerdict(results: DomainProbe[]): VerdictRollup {
   if (blockedCount === 0) return { verdict: UpstreamVerdict.open, blockedCount, totalCount };
   return { verdict: UpstreamVerdict.partial, blockedCount, totalCount };
 }
-
-/** The line under the verdict chip. Mirrors the design prototype's wording. */
-export function verdictDetail(rollup: VerdictRollup, error: string | null): string {
-  if (rollup.verdict === UpstreamVerdict.unknown) {
-    return error ? `Last check couldn't determine a reliable answer — ${error}` : "Last check couldn't determine a reliable answer";
-  }
-  return `${rollup.blockedCount} of ${rollup.totalCount} test domains blocked`;
-}

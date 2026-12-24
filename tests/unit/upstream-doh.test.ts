@@ -15,7 +15,7 @@ import {
   probeDomains,
   type DomainProbe,
 } from "@/server/upstream/doh";
-import { rollUpVerdict, verdictDetail } from "@/server/upstream/verdict";
+import { rollUpVerdict } from "@/server/upstream/verdict";
 
 const TYPE_CNAME = 5;
 
@@ -441,15 +441,6 @@ describe("verdict rollup", () => {
       blockedCount: 0,
       totalCount: 0,
     });
-  });
-
-  it("describes itself the way the design does", () => {
-    expect(verdictDetail(rollUpVerdict([probe("a", true), probe("b", false)]), null)).toBe(
-      "1 of 2 test domains blocked",
-    );
-    expect(verdictDetail(rollUpVerdict([probe("a", null)]), null)).toBe(
-      "Last check couldn't determine a reliable answer",
-    );
   });
 });
 

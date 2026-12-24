@@ -35,8 +35,6 @@ const EDGE = "edgeCredentials";
 const SESSION = "bearerSession";
 const ANSWERED = "routesAnswered";
 
-export type SessionVault = ReturnType<typeof createSessionVault>;
-
 export function createSessionVault(storage: SecureStorage) {
   const read = async <T>(key: string): Promise<T | null> => {
     const value = await storage.get(key);
