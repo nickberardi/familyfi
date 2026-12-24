@@ -2,11 +2,12 @@ import { AskState, GroupKind, RuleMode, type Ask } from "@prisma/client";
 import { isGroupDevice } from "@/lib/client-type";
 import { z } from "zod";
 import { ASK_MINUTES } from "@/lib/child-day";
+import { isWindowActive } from "@/lib/rule-windows";
 import { recordAsk, recordAskAnswered } from "./alerts/producers";
 import type { SignedInSession } from "./auth";
 import { groupForChild, recoveryAccountIds, requireChildReads } from "./child-day";
 import { afterCommit, prisma } from "./db";
-import { groupInclude, type GroupWithRules, lifted, publicGroup, sessionActor } from "./groups";
+import { blockRuleOf, groupInclude, type GroupWithRules, internetWindows, lifted, pauseOf, publicGroup, sessionActor } from "./groups";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
 import { askableWindows, builtInRule, ruleInternetWindows } from "./rules";
@@ -100,7 +101,7 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
     // An ask to unblock is the group's Unblock: it may be asked while the group is paused, or while
     // its Block button rule blocks it (Video on TV), and it ends with the last of them.
     const end = unblockAskEnd(group, now, household.timezone);
-    if (end === undefined) throw new ApiError(409, "not_blocked", thing ? `${thing} isn't blocked right now.` : "You aren't paused right now.");
+    if (end === undefined) throw new ApiError(409, "not_blocked", thing ? `${thing} isn't blocked right now.` : "You aren't blocked right now.");
     blockEnd = end;
   } else {
     const link = group.rules.find((item) => item.ruleId === input.ruleId && item.rule.systemGroupId === null && !builtInRule(item.rule));
@@ -208,6 +209,35 @@ export async function claimAsk(session: Parameters<typeof sessionActor>[0], askI
   return ask;
 }
 
+/** The later of a rule's lifts now, its own and this group's: null when one has no end, undefined when neither is on. */
+function liftEnd(link: GroupWithRules["rules"][number] | undefined, now: Date): Date | null | undefined {
+  if (!link) return undefined;
+  const ends = [link.rule, link].filter((lift) => lifted(lift, now)).map((lift) => lift.pauseUntil);
+  if (!ends.length) return undefined;
+  return ends.some((end) => end === null) ? null : new Date(Math.max(...ends.map((end) => end!.getTime())));
+}
+
+/**
+ * What a yes gave, as the child's alert says it: the rule lifted and when the lift ends, or when an
+ * unblock ends (null: no end), read from the group as it is now, since a yes may give more or less
+ * than was asked. Nothing when that can't be told: the lift is over, or the group is blocked still or
+ * again.
+ */
+function yesGave(ask: Pick<Ask, "about" | "ruleId">, group: GroupWithRules, now: Date, timezone: string): { r?: string; u?: number | null } {
+  const seconds = (end: Date | null) => (end ? Math.floor(end.getTime() / 1000) : null);
+  if (ask.about === "rule") {
+    const link = group.rules.find((item) => item.ruleId === ask.ruleId);
+    const end = liftEnd(link, now);
+    return link && end !== undefined ? { r: link.rule.name, u: seconds(end) } : {};
+  }
+  if (unblockAskEnd(group, now, timezone) !== undefined || internetWindows(group, now).some((window) => isWindowActive(window, now, timezone))) return {};
+  // Blocked again at the first of the pause's break ending and, on a Thing, its Block button rule's lift ending.
+  const block = blockRuleOf(group);
+  const button = group.kind === GroupKind.things ? group.rules.find((item) => item.ruleId === group.blockButtonRuleId) : undefined;
+  const ends = [pauseOf(block, now).onBreak ? block!.pauseUntil : null, liftEnd(button, now)].filter((end): end is Date => Boolean(end));
+  return { u: ends.length ? seconds(new Date(Math.min(...ends.map((end) => end.getTime())))) : null };
+}
+
 /** An answer older than this is never told: the child has long seen it in the app. */
 const TELL_WITHIN_MS = 10 * 60_000;
 
@@ -222,11 +252,12 @@ export async function tellAnsweredAsks(taken?: string): Promise<void> {
     where: taken
       ? { id: taken, state: AskState.yes }
       : { answerToldAt: null, state: { in: [AskState.yes, AskState.no] }, answeredAt: { gte: new Date(now.getTime() - TELL_WITHIN_MS) } },
-    include: { device: { select: { clientType: true, parentDeviceId: true } } },
+    include: { device: { select: { clientType: true, parentDeviceId: true } }, group: { include: groupInclude } },
   });
   if (!asks.length) return;
   // Named as the child's day names them: never the recovery account.
   const recovery = await recoveryAccountIds();
+  const { timezone } = await loadHousehold();
   for (const ask of asks) {
     if (!ask.deviceId) continue;
     // An ask from FamilyFi Me's Watch is told on the phone that set the Watch up: the Watch has no alerts of its own.
@@ -237,6 +268,7 @@ export async function tellAnsweredAsks(taken?: string): Promise<void> {
       {
         a: ask.state === AskState.no ? "no" : "yes",
         ...(ask.answeredByName && !(ask.answeredByAccountId && recovery.has(ask.answeredByAccountId)) ? { b: ask.answeredByName } : {}),
+        ...(ask.state === AskState.yes ? { ...yesGave(ask, ask.group, now, timezone), ...(ask.groupId !== ask.fromGroupId ? { t: ask.group.name } : {}) } : {}),
       },
       now,
       // Marked told with its alert: a sweep running beside this one tells it no second time.

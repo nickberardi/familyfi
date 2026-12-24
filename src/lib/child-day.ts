@@ -561,7 +561,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
   const liftEnd = (candidate: DayWindow) => Math.min(candidate.allowed?.until ?? now, endOf(candidate, now));
   const blockingAlways = subject.always?.find((rule) => !rule.allowed || now >= rule.allowed.until);
   const lifted = subject.always?.filter((rule) => rule.allowed && now < rule.allowed.until).sort((a, b) => a.allowed!.until - b.allowed!.until)[0];
-  // A pause's break is the pause, in the voice's word: "Paused again", "Blocked again".
+  // A pause's break is the pause, in the voice's word: "Blocked again".
   const liftedAlways = lifted?.pause ? { ...lifted, label: voice.pauseWord, source: voice.pauseWord } : lifted;
   // Another lifted always-on rule, the next to come back after that one: told once it has.
   const comeBack = subject.always?.filter((rule) => rule !== lifted && rule.allowed && now < rule.allowed.until).sort((a, b) => a.allowed!.until - b.allowed!.until)[0];

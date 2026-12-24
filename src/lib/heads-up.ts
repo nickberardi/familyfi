@@ -231,7 +231,8 @@ export function headsUpTimeline(blocks: HeadsUpBlock[], now: Date, timeZone: str
   let at = now;
   for (const block of blocks) {
     if (block.from.getTime() > at.getTime()) {
-      entries.push({ from: at, blocked: false, title: block.name, line: `Starts at ${timeAt(block.from, timeZone)}`, until: block.from, name: block.name, ask: !block.pause && !block.afterExtraTime, pause: block.pause, unknown: false });
+      // A parent's block still to come is one on a break: "Blocked" alone would read as now.
+      entries.push({ from: at, blocked: false, title: block.pause ? `${block.name} again` : block.name, line: `Starts at ${timeAt(block.from, timeZone)}`, until: block.from, name: block.name, ask: !block.pause && !block.afterExtraTime, pause: block.pause, unknown: false });
     }
     const from = block.from.getTime() > at.getTime() ? block.from : at;
     const line = block.to ? `Ends at ${timeAt(block.to, timeZone)}` : NO_END_TIME;
@@ -256,7 +257,7 @@ export function headsUpTimeline(blocks: HeadsUpBlock[], now: Date, timeZone: str
 function withShort(entry: Omit<HeadsUpEntry, "short"> & { short?: string }): HeadsUpEntry {
   if (entry.short) return { ...entry, short: entry.short };
   if (!entry.until) return { ...entry, short: `${entry.title} · ${entry.line}` };
-  if (!entry.blocked) return { ...entry, short: `${entry.title} starts in` };
+  if (!entry.blocked) return { ...entry, short: entry.pause ? `${entry.title} in` : `${entry.title} starts in` };
   return { ...entry, short: entry.pause ? "Unblocked in" : `${entry.title} ends in` };
 }
 

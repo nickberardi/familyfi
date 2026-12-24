@@ -5,6 +5,11 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Opens one alert from the household's server: decrypts what the push relay passed on with this
@@ -77,7 +82,7 @@ object AlertOpener {
   }.getOrNull()
 
   /** familyfi `alertText`. */
-  fun text(kind: String, data: JSONObject, now: Long = System.currentTimeMillis()): Pair<String, String>? = when (kind) {
+  fun text(kind: String, data: JSONObject, now: Long = System.currentTimeMillis(), timeZone: TimeZone = TimeZone.getDefault()): Pair<String, String>? = when (kind) {
     "device.new" -> {
       val n = data.opt("n")
       val count = if (n is Int && n > 0) n else 1
@@ -158,11 +163,51 @@ object AlertOpener {
       // of several, for more or less than asked.
       val by = trimmed(data.opt("b"))
       if (data.opt("a") == "no") (if (by != null) "$by said not this time" else "Not this time") to "Open FamilyFi Me to see when you can ask again."
-      else (if (by != null) "$by said yes" else "You got a yes") to "Open FamilyFi Me to see how long."
+      else (if (by != null) "$by said yes" else "You got a yes") to (yesText(data, now, timeZone) ?: "Open FamilyFi Me to see how long.")
     }
     "sync.down" -> "Can't reach your gateway" to "Your rules may not apply until FamilyFi reaches it again."
     "sync.up" -> "Gateway reached" to "FamilyFi can reach your gateway again."
     else -> null
+  }
+
+  /**
+   * familyfi `yesText`: what a yes gave the child, or null when the push doesn't say (`u` missing: an
+   * older server, or one that couldn't tell), or its end is past or a week or more away. Android
+   * blocks no apps itself, so it never sends the child to the app to use them.
+   */
+  fun yesText(data: JSONObject, now: Long, timeZone: TimeZone): String? {
+    val end = data.opt("u")
+    // JSON's null is a yes with no end, not a missing one.
+    val until = if (end === JSONObject.NULL) null else untilText(((end as? Number) ?: return null).toLong() * 1000, now, timeZone) ?: return null
+    val whenText = if (until != null) " $until" else ""
+    val thing = trimmed(data.opt("t"))
+    val rule = trimmed(data.opt("r"))
+    if (rule != null) return "$rule is off${if (thing != null) " on $thing" else ""}${if (until == null) " for now" else whenText}."
+    return "${if (thing != null) "$thing is" else "You're"} unblocked$whenText."
+  }
+
+  /** familyfi `untilText`: "until 9:30 PM", "until tomorrow at 7:00 AM", "until Monday at 5:00 PM". */
+  fun untilText(until: Long, now: Long, timeZone: TimeZone): String? {
+    if (until <= now) return null
+    // The calendar day in the zone, counted in UTC so a clock change never shortens one.
+    fun day(at: Long): Long {
+      val local = Calendar.getInstance(timeZone, Locale.US).apply { timeInMillis = at }
+      return Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US).run {
+        clear()
+        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+        timeInMillis / 86_400_000L
+      }
+    }
+    fun format(pattern: String) = SimpleDateFormat(pattern, Locale.US).apply { this.timeZone = timeZone }.format(Date(until))
+    val ahead = day(until) - day(now)
+    if (ahead > 6) return null
+    // A plain space before AM or PM, whatever this Android's locale data puts there.
+    val time = format("h:mm a").replace('\u202F', ' ').replace('\u00A0', ' ')
+    return when (ahead) {
+      0L -> "until $time"
+      1L -> "until tomorrow at $time"
+      else -> "until ${format("EEEE")} at $time"
+    }
   }
 
   /** familyfi `minutesText`: "30 minutes", "1 hour", "1 hour 30 minutes". */
