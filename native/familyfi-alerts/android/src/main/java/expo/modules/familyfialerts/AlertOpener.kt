@@ -110,14 +110,19 @@ object AlertOpener {
         if (minutes == null) title to answer
         else {
           val length = minutesText(minutes)
-          "$title for $length" to (if (end == null || back < end) "Yes unblocks ${thing ?: them} for $length." else answer)
+          val whom = thing ?: them
+          "$title for $length" to (if (end == null || back < end) "Yes unblocks $whom for $length." else answer)
         }
       } else {
         val rule = trimmed(data.opt("r"))
         val asked = if (minutes != null) lengthText(minutes) else "more time"
         val title = if (thing != null) "$who asked for $asked on $thing" else "$who asked for $asked"
-        val covers = if (thing != null) "on $thing" else "for $them"
-        val body = if (minutes != null && rule != null && (end == null || back <= end)) "Yes lifts all of $rule $covers for ${minutesText(minutes)}." else answer
+        val length = minutesText(minutes ?: 0)
+        val body = when {
+          minutes == null || rule == null || (end != null && back > end) -> answer
+          thing != null -> "Yes lifts all of $rule on $thing for $length."
+          else -> "Yes lifts all of $rule for $them for $length."
+        }
         title to body
       }
     }
@@ -159,8 +164,7 @@ object AlertOpener {
       "FamilyFi updated" to (if (version != null) "FamilyFi is now on $version." else "FamilyFi installed its update.")
     }
     "ask.answered" -> {
-      // To the child who asked, in FamilyFi Me. Names no rule and no length: a yes may lift one rule
-      // of several, for more or less than asked.
+      // To the child who asked, in FamilyFi Me.
       val by = trimmed(data.opt("b"))
       if (data.opt("a") == "no") (if (by != null) "$by said not this time" else "Not this time") to "Open FamilyFi Me to see when you can ask again."
       else (if (by != null) "$by said yes" else "You got a yes") to (yesText(data, now, timeZone) ?: "Open FamilyFi Me to see how long.")

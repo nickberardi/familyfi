@@ -114,6 +114,50 @@
         "title": "Sam asked for 30 more minutes",
         "body": "Yes lifts all of Bedtime for Sam for 30 minutes."
       }
+    },
+    {
+      "name": "a child asks to be unblocked for a length",
+      "nonce": "48494a4b4c4d4e4f50515253",
+      "envelope": {
+        "v": 1,
+        "i": "u1i2o3",
+        "t": 1794787440,
+        "k": "ask.new",
+        "d": {
+          "g": "g1",
+          "n": "Sam",
+          "a": "pause",
+          "m": 60
+        }
+      },
+      "ciphertext": "AUhJSktMTU5PUFFSU7UP_UFP0DVtsWINXxsRQEBQiSx9HK-Wl8IDitPqq5eOL_GEv-dA-F9rw1OMQHwwNEoFL3KBJTVDGvq_vsRi6HyXA5rakE8KwEpfNkgX3OqLgAIVw39tn6SJ5CEDDGjMHDJGc0faEFbafNi9aVg",
+      "text": {
+        "title": "Sam asked to be unblocked for 1 hour",
+        "body": "Yes unblocks Sam for 1 hour."
+      }
+    },
+    {
+      "name": "a child asks for more time on a shared Thing",
+      "nonce": "5455565758595a5b5c5d5e5f",
+      "envelope": {
+        "v": 1,
+        "i": "p4a5s6",
+        "t": 1794787500,
+        "k": "ask.new",
+        "d": {
+          "g": "tv",
+          "n": "Sam",
+          "t": "Den TV",
+          "a": "rule",
+          "r": "Bedtime",
+          "m": 30
+        }
+      },
+      "ciphertext": "AVRVVldYWVpbXF1eXxXh6ZgqMVDOO8EdqGmx67Nb1mLY9GqNCyHSlBa-nL3KxHY7WJpPzzevSUYG4mgWZTtvpH8-jqlf2yhHrtHYMfp1fnW-eCQ2-OdYL3I1qE8J7r7IsMcABkq8Yd2NHByxnf_AwtbsYzJZ0QvCrg7D4VdORf1xxkm-hWieh2k7Jh1rg4llcWdmWQ",
+      "text": {
+        "title": "Sam asked for 30 more minutes on Den TV",
+        "body": "Yes lifts all of Bedtime on Den TV for 30 minutes."
+      }
     }
   ],
   "answers": {

@@ -98,6 +98,11 @@ describe("the heads-up before a block starts or ends", () => {
       ["start", "Your extra time ends in 5 minutes", "You're blocked again at 8:30 PM."],
       ["end", "You're unblocked in 5 minutes", "Your apps are back at 9 PM."],
     ]);
+    // The widget names the block still to come as coming back, never as one on now.
+    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).map(({ blocked, title, line, short }) => [blocked, title, line, short]).slice(0, 2)).toEqual([
+      [false, "Blocked again", "Starts at 8:30 PM", "Blocked again in"],
+      [true, "Blocked", "Ends at 9 PM", "Unblocked in"],
+    ]);
   });
 
   it("gives nothing for a start already passed, and only the end of a pause", () => {
