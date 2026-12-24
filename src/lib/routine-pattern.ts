@@ -185,16 +185,16 @@ const MAX_WAKES = 8;
  * One-time wakes for the moments an override changes things, which no daily slot covers: a pause on a
  * break coming back at its `from`, a lift (extra time or an allowance) running out at its `until`, and
  * a pause ending at its `until`. Each instant is rounded up to the next whole minute, never down, so a
- * wake never fires before its instant. Distinct instants strictly after `now`, soonest first, at most 8,
- * named `familyfi.once.<YYYYMMDDTHHMMZ>`. The wakes that tighten fill the 8 first and a pause's end
- * takes only a place left over: missing it leaves the phone blocked until its next wake, never open.
+ * wake never fires before its instant. Distinct instants strictly after `now`, at most 8, named
+ * `familyfi.once.<YYYYMMDDTHHMMZ>`. The wakes that tighten come first, soonest first, then a pause's
+ * end. The phone asks Screen Time for them in this order, so whether our cap or Apple's limit cuts the
+ * list, a pause's end goes first: missing it leaves the phone blocked until its next wake, never open.
  */
 export function scheduleWakes(pattern: RoutinePattern, now: number): ScheduleWake[] {
   const tightens = wakeTimes(pattern.overrides.map((override) => (override.kind === "pause" ? override.from : override.until)), now);
   const loosens = wakeTimes(pattern.overrides.map((override) => (override.kind === "pause" ? override.until : null)), now);
   return [...new Set([...tightens, ...loosens])]
     .slice(0, MAX_WAKES)
-    .sort((a, b) => a - b)
     .map((time) => {
       const at = new Date(time).toISOString();
       return { name: `familyfi.once.${at.slice(0, 16).replace(/[-:]/g, "")}Z`, at };
