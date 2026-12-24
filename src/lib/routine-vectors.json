@@ -1632,7 +1632,7 @@
         "on": [
           {
             "kind": "pause",
-            "name": "Paused",
+            "name": "Blocked",
             "until": "2027-01-04T23:00:00.000Z"
           },
           {
@@ -1841,7 +1841,7 @@
         "on": [
           {
             "kind": "pause",
-            "name": "Paused",
+            "name": "Blocked",
             "until": null
           }
         ],
@@ -2035,7 +2035,7 @@
         "on": [
           {
             "kind": "pause",
-            "name": "Paused",
+            "name": "Blocked",
             "until": "2027-01-09T23:00:00.000Z"
           }
         ],

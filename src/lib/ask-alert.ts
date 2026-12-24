@@ -1,6 +1,5 @@
-import { minutesText } from "@/lib/alert-copy";
+import { lengthText, minutesText, yesLifts } from "@/lib/alert-copy";
 import type { AskData } from "@/lib/alert-kinds";
-import { lengthText } from "@/lib/child-day";
 import { zonedFormat } from "@/lib/clock";
 import { formatHhmm } from "@/lib/display";
 
@@ -15,13 +14,13 @@ import { formatHhmm } from "@/lib/display";
 export type AskCard = {
   /** The block's sign: the pause, or the window's (the moon for Bedtime, the book for Homework time, else the clock). */
   sign: "pause" | "moon" | "book" | "clock";
-  /** "Bedtime starts at 9 PM", "Bedtime" once on, "Emma is paused", "TV is blocked". */
+  /** "Bedtime starts at 9 PM", "Bedtime" once on, "Emma is blocked", "TV is blocked". */
   line: string;
-  /** "Emma asked for", "Emma asked to be unpaused", "Cassie asked to unblock TV". */
+  /** "Emma asked for", "Emma asked to be unblocked", "Cassie asked to unblock TV". */
   title: string;
   /** What was asked, in the paused ink under the title: "30 more minutes", "for 2 hours"; null with no length. */
   asked: string | null;
-  /** What a yes gives: "Yes gives Emma until 9:30 PM.", or where to answer without a length. */
+  /** What a yes gives: "Yes lifts all of Bedtime for Emma until 9:30 PM.", or where to answer without a length. */
   body: string;
   /** The yes for the length asked, the alert's first button: "Allow 30 minutes"; null with no length, when only the app answers. */
   allow: string | null;
@@ -64,10 +63,10 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date): As
     const fits = minutes !== null && (end === null || now.getTime() + minutes * 60_000 < end);
     return {
       sign: "pause",
-      line: thing ? `${thing} is blocked` : name ? `${name} is paused` : "Paused",
-      title: thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unpaused`,
+      line: thing ? `${thing} is blocked` : name ? `${name} is blocked` : "Blocked",
+      title: thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unblocked`,
       asked: minutes ? `for ${minutesText(minutes)}` : null,
-      body: fits ? `Yes ${thing ? `unblocks ${thing}` : `unpauses ${them}`} for ${minutesText(minutes!)}.` : "Open FamilyFi to answer.",
+      body: fits ? `Yes unblocks ${thing ?? them} for ${minutesText(minutes!)}.` : "Open FamilyFi to answer.",
       allow: fits ? allow : null,
     };
   }
@@ -86,7 +85,7 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date): As
     line,
     title: thing ? `${who} asked for more time on ${thing}` : `${who} asked for`,
     asked: minutes ? lengthText(minutes) : thing ? null : "more time",
-    body: until ? (thing ? `Yes lifts ${rule} on ${thing} until ${until}.` : `Yes gives ${them} until ${until}.`) : "Open FamilyFi to answer.",
+    body: until ? `${yesLifts(rule, them, thing)} until ${until}.` : "Open FamilyFi to answer.",
     allow: until ? allow : null,
   };
 }

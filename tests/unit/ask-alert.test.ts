@@ -13,7 +13,7 @@ describe("a child's ask, held open on a parent's iPhone", () => {
   it("counts a yes from the window's start, before it starts too", () => {
     const start = Date.parse("2026-11-22T02:00:00Z");
     const before = askCard({ n: "Emma", a: "rule", r: "Bedtime", m: 30, w: start / 1000 }, "America/New_York", new Date(start - 3 * 60_000));
-    expect(before).toMatchObject({ line: "Bedtime starts at 9 PM", body: "Yes gives Emma until 9:30 PM.", allow: "Allow 30 minutes" });
+    expect(before).toMatchObject({ line: "Bedtime starts at 9 PM", body: "Yes lifts all of Bedtime for Emma until 9:30 PM.", allow: "Allow 30 minutes" });
   });
 
   it("leaves the yes to the app when it can't say what it gives", () => {

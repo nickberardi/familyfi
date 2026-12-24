@@ -186,7 +186,7 @@ export function answerAsk(
     return mutate((send) => send(`${internetRulePath(group)}/resume`, { method: "POST", body: { askId: ask.id } }), {
       groupId: group.id,
       optimistic: answered("yes"),
-      feedback: { notice: `${group.name} unpaused.` },
+      feedback: { notice: `${group.name} unblocked.` },
     });
   }
   const until =

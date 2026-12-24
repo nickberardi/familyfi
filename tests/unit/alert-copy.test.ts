@@ -17,20 +17,38 @@ describe("alert copy", () => {
     expect(alertText("sync.up", {})?.body).toBe("FamilyFi can reach your gateway again.");
   });
 
+  it("says what a yes gives only while the length asked fits before the block ends", () => {
+    const now = new Date("2026-11-22T02:00:00Z");
+    const clock = { timeZone: "UTC", now };
+    const at = (minutes: number) => now.getTime() / 1000 + minutes * 60;
+    const body = (data: Record<string, unknown>) => alertText("ask.new", { n: "Sam", m: 30, ...data }, clock)?.body;
+    const answer = "Open FamilyFi to answer.";
+    const bedtime = "Yes lifts all of Bedtime for Sam for 30 minutes.";
+    expect(body({ a: "rule", r: "Bedtime", e: at(30) })).toBe(bedtime);
+    expect(body({ a: "rule", r: "Bedtime", e: at(29) })).toBe(answer);
+    // Counted from the window's start for one still to come.
+    expect(body({ a: "rule", r: "Bedtime", w: at(5), e: at(34) })).toBe(answer);
+    expect(body({ a: "rule", r: "Bedtime", w: at(5), e: at(35) })).toBe(bedtime);
+    // A pause that ends with the length is only ended.
+    expect(body({ a: "pause", e: at(31) })).toBe("Yes unblocks Sam for 30 minutes.");
+    expect(body({ a: "pause", e: at(30) })).toBe(answer);
+    expect(alertText("ask.new", { a: "rule", r: "Bedtime", m: 30 })?.body).toBe("Yes lifts all of Bedtime for your child for 30 minutes.");
+  });
+
   it("says who asked for more time, and for what", () => {
-    expect(alertText("ask.new", { g: "g1", n: "Sam", a: "pause" })).toEqual({ title: "Sam asked to be unpaused", body: "Open FamilyFi to answer." });
+    expect(alertText("ask.new", { g: "g1", n: "Sam", a: "pause" })).toEqual({ title: "Sam asked to be unblocked", body: "Open FamilyFi to answer." });
     expect(alertText("ask.new", { g: "g1", n: "Sam", a: "rule", r: "Bedtime", m: 30 })).toEqual({
-      title: "Sam asked for more time",
-      body: "30 minutes off Bedtime.",
+      title: "Sam asked for 30 more minutes",
+      body: "Yes lifts all of Bedtime for Sam for 30 minutes.",
     });
-    expect(alertText("ask.new", { g: "g1", n: "Sam", a: "rule", r: "Homework", m: 90 })?.body).toBe("1 hour 30 minutes off Homework.");
-    expect(alertText("ask.new", { n: "Sam", a: "rule", r: "Bedtime" })?.body).toBe("Time off Bedtime.");
+    expect(alertText("ask.new", { g: "g1", n: "Sam", a: "rule", r: "Homework", m: 90 })).toEqual({ title: "Sam asked for 1 hour 30 minutes more", body: "Yes lifts all of Homework for Sam for 1 hour 30 minutes." });
+    expect(alertText("ask.new", { n: "Sam", a: "rule", r: "Bedtime" })?.body).toBe("Open FamilyFi to answer.");
     // On a shared Thing: the child, and the Thing they asked about.
     expect(alertText("ask.new", { g: "tv", n: "Cassie", t: "TV", a: "pause" })).toEqual({ title: "Cassie asked to unblock TV", body: "Open FamilyFi to answer." });
     // An ask to unblock for a length says how long.
-    expect(alertText("ask.new", { g: "tv", n: "Cassie", t: "TV", a: "pause", m: 120 })?.title).toBe("Cassie asked to unblock TV for 2 hours");
-    expect(alertText("ask.new", { g: "g1", n: "Sam", a: "pause", m: 30 })?.title).toBe("Sam asked to be unpaused for 30 minutes");
-    expect(alertText("ask.new", { g: "tv", n: "Cassie", t: "TV", a: "rule", r: "TV downtime", m: 30 })).toEqual({ title: "Cassie asked for more time on TV", body: "30 minutes off TV downtime." });
+    expect(alertText("ask.new", { g: "tv", n: "Cassie", t: "TV", a: "pause", m: 120 })).toEqual({ title: "Cassie asked to unblock TV for 2 hours", body: "Yes unblocks TV for 2 hours." });
+    expect(alertText("ask.new", { g: "g1", n: "Sam", a: "pause", m: 30 })).toEqual({ title: "Sam asked to be unblocked for 30 minutes", body: "Yes unblocks Sam for 30 minutes." });
+    expect(alertText("ask.new", { g: "tv", n: "Cassie", t: "TV", a: "rule", r: "TV downtime", m: 30 })).toEqual({ title: "Cassie asked for 30 more minutes on TV", body: "Yes lifts all of TV downtime on TV for 30 minutes." });
     // Data a reader cannot use still makes a sentence.
     expect(alertText("ask.new", { a: "rule", m: "lots" })).toEqual({ title: "Your child asked for more time", body: "Open FamilyFi to answer." });
   });

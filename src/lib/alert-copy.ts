@@ -31,6 +31,21 @@ export function minutesText(minutes: number): string {
   return [h, m].filter(Boolean).join(" ");
 }
 
+/** "15 more minutes", "1 more hour", "2 more hours", "1 hour 30 minutes more". */
+export function lengthText(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const restWord = rest === 1 ? "minute" : "minutes";
+  if (!hours) return `${rest} more ${restWord}`;
+  if (!rest) return hours === 1 ? "1 more hour" : `${hours} more hours`;
+  return `${hours} ${hours === 1 ? "hour" : "hours"} ${rest} ${restWord} more`;
+}
+
+/** What a yes does to the rule asked about, all of it and not one app: "Yes lifts all of Bedtime for Emma", "… on Den TV". */
+export function yesLifts(rule: string | null, them: string, thing: string | null): string {
+  return `Yes lifts ${rule ? `all of ${rule}` : "the rule"} ${thing ? `on ${thing}` : `for ${them}`}`;
+}
+
 function count(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 1;
 }
@@ -53,19 +68,30 @@ export function alertText(kind: string, data: Record<string, unknown>, phone?: A
       return { title: "New device", body: name ? `${name} is waiting in Unassigned.` : "A new device is waiting in Unassigned." };
     }
     case "ask.new": {
-      const { n, t, a, r, m } = data as Partial<AskData>;
+      const { n, t, a, r, m, w, e } = data as Partial<AskData>;
       const who = text(n) ?? "Your child";
+      // Inside a sentence.
+      const them = text(n) ?? "your child";
       // On a shared Thing: what the child asked to use.
       const thing = text(t);
-      const length = typeof m === "number" && Number.isInteger(m) && m > 0 ? minutesText(m) : null;
+      const minutes = typeof m === "number" && Number.isInteger(m) && m > 0 ? m : null;
+      const now = (phone?.now ?? new Date()).getTime();
+      // When the length asked would end, from the window's start for one still to come. A yes gives less
+      // once the block ends sooner, so the alert then leaves what it gives to the app.
+      const back = minutes ? Math.max(typeof w === "number" ? w * 1000 : now, now) + minutes * 60_000 : null;
+      const end = typeof e === "number" ? e * 1000 : null;
+      const answer = "Open FamilyFi to answer.";
       if (a === "pause") {
-        const title = thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unpaused`;
-        return { title: length ? `${title} for ${length}` : title, body: "Open FamilyFi to answer." };
+        const title = thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unblocked`;
+        if (!minutes) return { title, body: answer };
+        const length = minutesText(minutes);
+        return { title: `${title} for ${length}`, body: end === null || back! < end ? `Yes unblocks ${thing ?? them} for ${length}.` : answer };
       }
       const rule = text(r);
-      // Time off the rule's block, never "of" it: the child wants out of Bedtime, not more of it.
-      const body = length && rule ? `${length} off ${rule}.` : rule ? `Time off ${rule}.` : length ? `${length} more.` : "Open FamilyFi to answer.";
-      return { title: thing ? `${who} asked for more time on ${thing}` : `${who} asked for more time`, body };
+      return {
+        title: `${who} asked for ${minutes ? lengthText(minutes) : "more time"}${thing ? ` on ${thing}` : ""}`,
+        body: minutes && rule && (end === null || back! <= end) ? `${yesLifts(rule, them, thing)} for ${minutesText(minutes)}.` : answer,
+      };
     }
     case "me.protection": {
       const { p } = data as Partial<MePhoneData>;

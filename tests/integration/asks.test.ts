@@ -1,5 +1,5 @@
 /**
- * Asking for more time: FamilyFi Me on a child's phone asks on its own group, to be unpaused or for
+ * Asking for more time: FamilyFi Me on a child's phone asks on its own group, to be unblocked or for
  * minutes in a rule's window, and a parent answers. Yes is the verb that lifts it, with `askId`; no
  * is decline. Any other write that lifts what the ask is about answers it yes too, and an ask nobody
  * answers closes on its own.
@@ -112,7 +112,7 @@ describe("asking for more time", () => {
     child = bearer((await pairChildPhone(admin, emma.id)).token);
   });
 
-  it("asks to be unpaused, alerts the parents, and a parent's resume with its id says yes once", async () => {
+  it("asks to be unblocked, alerts the parents, and a parent's resume with its id says yes once", async () => {
     await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
     const phone = (await pairPhone(admin)).device.id;
     await registerPush({ deviceId: phone }, phone, { platform: "ios", channel: "release", token: "t", key: randomBytes(32).toString("base64"), format: 1, kinds: ["ask.new"] });
@@ -140,7 +140,7 @@ describe("asking for more time", () => {
     expect((await readGroup(child, emma.id)).ask).toMatchObject({ state: "yes", by: { name: "Household admin" } });
   });
 
-  it("asks to be unpaused for a length, and a parent's resume with its id and that time gives the pause a break", async () => {
+  it("asks to be unblocked for a length, and a parent's resume with its id and that time gives the pause a break", async () => {
     await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
     const phone = (await pairPhone(admin)).device.id;
     await registerPush({ deviceId: phone }, phone, { platform: "ios", channel: "release", token: "t", key: randomBytes(32).toString("base64"), format: 1, kinds: ["ask.new"] });
@@ -503,7 +503,7 @@ describe("asking for more time", () => {
     expect((await readGroup(admin, tv.id)).ask).toMatchObject({ id: waiting.id, state: "yes", by: { name: "Household admin" } });
   });
 
-  it("asks a family group to be unpaused only while it is paused, whatever its Block button default", async () => {
+  it("asks a family group to be unblocked only while it is paused, whatever its Block button default", async () => {
     const gaming = await seedContentRule({ name: "Gaming", kind: "category", mode: RuleMode.always, targetIds: [5], groups: { create: { groupId: emma.id } } });
     await prisma().group.update({ where: { id: emma.id }, data: { blockButtonRuleId: gaming.id } });
     expect(await errorCode(await ask(child, emma.id, { about: "pause" }))).toBe("not_blocked");
@@ -574,7 +574,7 @@ describe("asking for more time", () => {
     expect(group.access).not.toBe("allowed");
   });
 
-  it("answers an ask to be unpaused with the group's unblock, the card's Unblock while a window blocks it too", async () => {
+  it("answers an ask to be unblocked with the group's unblock, the card's Unblock while a window blocks it too", async () => {
     const homework = await windowRule(emma.id);
     await verb(pauseRoute, "pause", admin, emma.id, "internet");
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
