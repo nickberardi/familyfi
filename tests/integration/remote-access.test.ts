@@ -280,8 +280,9 @@ describe("remote access", () => {
     expect(cloudflaredRuns()).toBe("");
 
     // A quick tunnel's route waits for the tunnel, then is the only one on.
-    await put({ mode: "quick" });
+    const held = await heldQuickTunnel();
     expect(await publishedIds()).toEqual([]);
+    process.kill(held, "SIGUSR1");
     const quick = await waitFor((t) => t.status === "running", "the quick tunnel");
     expect(quick).toMatchObject({ mode: "quick", url: "https://fake-quick-tunnel-demo.trycloudflare.com" });
     const quickRoute = await prisma().connectionEndpoint.findUniqueOrThrow({ where: { id: quick.endpointId! } });

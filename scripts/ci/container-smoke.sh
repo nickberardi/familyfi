@@ -15,6 +15,7 @@ host_port="${SMOKE_PORT:-7011}"
 login_body="$(mktemp "${TMPDIR:-/tmp}/familyfi-smoke-login.XXXXXX")"
 
 cleanup() {
+  sh "$(dirname "$0")/docker-lock.sh" release "${pulling:-}"
   rm -f "$login_body"
   docker rm -f "$app" "$db" "$demo" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
@@ -22,11 +23,14 @@ cleanup() {
 trap cleanup EXIT
 
 docker network create "$network" >/dev/null
+# No other job on this machine deletes images while this one may be downloading PostgreSQL's.
+pulling=$(sh "$(dirname "$0")/docker-lock.sh" hold)
 docker run -d --name "$db" --network "$network" \
   -e POSTGRES_USER=familyfi \
   -e POSTGRES_PASSWORD="$password" \
   -e POSTGRES_DB=familyfi \
   postgres:18-alpine >/dev/null
+sh "$(dirname "$0")/docker-lock.sh" release "$pulling"
 
 i=0
 until docker exec "$db" pg_isready -U familyfi -d familyfi >/dev/null 2>&1; do

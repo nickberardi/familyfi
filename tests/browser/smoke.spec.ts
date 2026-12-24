@@ -140,8 +140,6 @@ test("reconciling from the collapsed notices keeps the row, and Escape returns f
   await page.keyboard.press("Escape");
   await expect(popover).toHaveCount(0);
   await expect(row).toBeFocused();
-  // The page keeps polling sync; a poll still being fetched when the test ends must not fail the next one.
-  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("a sidebar section collapses, stays collapsed, and opens when one of its pages is visited", { tag: "@desktop" }, async ({ page }) => {
@@ -1264,10 +1262,10 @@ test("a scheduled category rule on now makes the card's button Unblock, with Blo
   const made = await page.request.post("/api/v1/groups", { headers: await csrfHeaders(page), data: { name, kind: "family", familyRole: "child" } });
   expect(made.ok()).toBeTruthy();
   const { group } = (await made.json()) as { group: { id: string } };
-  // On every day but its last minute, so the rule is blocking whenever the test runs.
+  // Two windows that meet, so the rule is blocking whenever the test runs, the day's last minute included.
   const created = await page.request.post("/api/v1/rules", {
     headers: await csrfHeaders(page),
-    data: { name: `${name} video`, kind: "category", groupIds: [group.id], targetIds: [4], mode: "scheduled", windows: [{ name: "Day", days: [0, 1, 2, 3, 4, 5, 6], start: "00:00", end: "23:59" }] },
+    data: { name: `${name} video`, kind: "category", groupIds: [group.id], targetIds: [4], mode: "scheduled", windows: [{ name: "Morning", days: [0, 1, 2, 3, 4, 5, 6], start: "00:00", end: "12:00" }, { name: "Afternoon", days: [0, 1, 2, 3, 4, 5, 6], start: "12:00", end: "00:00" }] },
   });
   expect(created.ok()).toBeTruthy();
   const { rule } = (await created.json()) as { rule: { id: string } };

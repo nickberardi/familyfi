@@ -1,4 +1,6 @@
+import fcntl
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -11,8 +13,8 @@ from testing.resources import Resources, lock, new_run, release_port, reserve_po
 class Docker:
     """Records docker commands and answers `inspect` with a label per container."""
 
-    def __init__(self, labels):
-        self.labels, self.commands = labels, []
+    def __init__(self, labels, kill=(0, "")):
+        self.labels, self.kill, self.commands = labels, kill, []
 
     def __call__(self, command, **kwargs):
         command = list(map(str, command))
@@ -22,7 +24,7 @@ class Docker:
             if name not in self.labels:
                 return 1, f"Error: No such object: {name}"
             return 0, self.labels[name] + "\n"
-        return 0, ""
+        return self.kill if command[:2] == ["docker", "kill"] else (0, "")
 
 
 class ResourceTests(unittest.TestCase):
@@ -58,7 +60,8 @@ class ResourceTests(unittest.TestCase):
         owned = self.owned(containers=[{"name": mine, "platform": "host"}])
         with mock.patch.object(resources, "run", docker):
             owned.cleanup()
-        self.assertIn(["docker", "rm", "--force", "--volumes", mine], docker.commands)
+        # Stopped, and not waited on to be deleted: a busy disk must not fail a run that passed.
+        self.assertEqual(docker.commands[-1], ["docker", "kill", mine])
         self.assertEqual(json.loads((self.directory / "manifest.json").read_text())["containers"], [])
 
     def test_cleanup_refuses_a_container_labelled_for_another_run(self):
@@ -67,8 +70,43 @@ class ResourceTests(unittest.TestCase):
         owned = self.owned(containers=[{"name": mine, "platform": "host"}])
         with mock.patch.object(resources, "run", docker), self.assertRaisesRegex(RuntimeError, "ownership mismatch"):
             owned.cleanup()
-        self.assertFalse(any(c[:2] == ["docker", "rm"] for c in docker.commands))
+        self.assertFalse(any(c[1] in ("kill", "rm") for c in docker.commands))
         self.assertEqual(len(owned.manifest["containers"]), 1)
+
+    def test_cleanup_deletes_a_container_that_never_started(self):
+        mine = f"familyfi-test-{self.run_id}-host"
+        docker = Docker({mine: self.run_id}, kill=(1, f"Error: Container {mine} is not running"))
+        owned = self.owned(containers=[{"name": mine, "platform": "host"}])
+        with mock.patch.object(resources, "run", docker):
+            owned.cleanup()
+        self.assertEqual(docker.commands[-1], ["docker", "rm", "--force", "--volumes", mine])
+
+    def test_cleanup_that_cannot_stop_a_container_fails(self):
+        mine = f"familyfi-test-{self.run_id}-host"
+        owned = self.owned(containers=[{"name": mine, "platform": "host"}])
+        with mock.patch.object(resources, "run", Docker({mine: self.run_id}, kill=(1, "permission denied"))), \
+                self.assertRaisesRegex(RuntimeError, "permission denied"):
+            owned.cleanup()
+        self.assertEqual(len(owned.manifest["containers"]), 1)
+
+    def test_no_job_can_prune_docker_while_the_database_image_may_download(self):
+        lock_file, held = self.root / "docker-lock", []
+        owned = self.owned()
+
+        def docker(command, **kwargs):
+            if command[1] == "run":
+                with lock_file.open() as other:
+                    try:
+                        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        held.append(command[1])
+            return "127.0.0.1:5000" if command[1] == "port" else "healthy"
+        with mock.patch.dict(os.environ, {"FAMILYFI_DOCKER_LOCK": str(lock_file)}), \
+                mock.patch.object(owned, "command", docker):
+            env = owned.database("host", {"POSTGRES_USER": "u", "POSTGRES_DB": "d"})
+        self.assertEqual((held, env["POSTGRES_PORT"]), (["run"], "5000"))
+        with lock_file.open() as other:
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def test_cleanup_of_an_already_removed_container_succeeds(self):
         mine = f"familyfi-test-{self.run_id}-phone"

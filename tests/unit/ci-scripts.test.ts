@@ -191,6 +191,7 @@ describe("scripts/ paths", () => {
   const sources = [
     ...workflows,
     ".github/actions/runner-cleanup/action.yml",
+    ".github/actions/setup-buildx/action.yml",
     ".githooks/pre-push",
     "package.json",
     "Makefile",
@@ -215,7 +216,7 @@ describe("scripts/ paths", () => {
 
 describe("scripts/ci/runner-cleanup.sh", () => {
   /** The docker commands the cleanup runs while `workers` jobs share the daemon and `freeGiB` is free. */
-  function dockerCalls(workers: number, freeGiB: number) {
+  function dockerCalls(workers: number, freeGiB: number, lock?: string) {
     const bin = mkdtempSync(path.join(os.tmpdir(), "familyfi-cleanup-"));
     try {
       const fake = (name: string, body: string) => {
@@ -231,7 +232,7 @@ describe("scripts/ci/runner-cleanup.sh", () => {
         cwd: repoRoot,
         encoding: "utf8",
         // Only the fake directory: never this machine's caches, /tmp or Docker.
-        env: { NODE_ENV: "test", PATH: `${bin}:/usr/bin:/bin`, HOME: bin },
+        env: { NODE_ENV: "test", PATH: `${bin}:/usr/bin:/bin`, HOME: bin, FAMILYFI_DOCKER_LOCK: lock ?? path.join(bin, "lock") },
       });
       expect(result.status).toBe(0);
       return existsSync(path.join(bin, "calls")) ? readFileSync(path.join(bin, "calls"), "utf8").trim().split("\n") : [];
@@ -251,6 +252,29 @@ describe("scripts/ci/runner-cleanup.sh", () => {
 
   it("removes old tagged images anyway when the disk runs low", () => {
     expect(dockerCalls(2, 10)).toContain("image prune --all --force --filter until=24h");
+  });
+
+  // Every "lease does not exist" failure since that release had a sibling's prune running beside it.
+  it.runIf(process.platform === "linux")("prunes nothing while another job holds the lock to download an image", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "familyfi-lock-"));
+    const lock = path.join(dir, "lock");
+    const dockerLock = (...args: string[]) =>
+      spawnSync("sh", [path.join(repoRoot, "scripts/ci/docker-lock.sh"), ...args], {
+        encoding: "utf8",
+        env: { ...process.env, FAMILYFI_DOCKER_LOCK: lock },
+      }).stdout.trim();
+    const holder = dockerLock("hold");
+    try {
+      expect(holder).toMatch(/^\d+$/);
+      for (const workers of [1, 2]) expect(dockerCalls(workers, 10, lock)).toEqual([]);
+    } finally {
+      dockerLock("release", holder);
+    }
+    try {
+      expect(dockerCalls(1, 80, lock)).toContain("system prune --all --force --volumes");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("prunes everything when it is the only job", () => {

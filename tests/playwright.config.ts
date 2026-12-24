@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { quietChromium } from "./browser/quiet-chromium";
 import { CI_EXCLUDED_TAGS } from "./browser-ci-guard";
 
 const repoRoot = path.resolve(__dirname, "..");
@@ -51,6 +52,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "on-first-retry",
+    launchOptions: quietChromium(),
   },
   projects: [
     // A test tagged for one viewport never runs in the other, so it needs no run-time skip.

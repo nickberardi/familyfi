@@ -105,11 +105,9 @@ jobs:
           # Every file's time is clamped to this (rewrite-timestamp below), so a layer whose files
           # did not change has the digest it had, and an update does not download it again.
           echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct -- docker/Dockerfile pnpm-lock.yaml)" >> "$GITHUB_ENV"
-      - if: matrix.platform == 'linux/arm64' && runner.arch != 'ARM64'
-        uses: docker/setup-qemu-action@v4
-        with:
-          platforms: arm64
       - uses: ./.github/actions/setup-buildx
+        with:
+          qemu: ${{ matrix.platform == 'linux/arm64' && runner.arch != 'ARM64' && 'arm64' || '' }}
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io

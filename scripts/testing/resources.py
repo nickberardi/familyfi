@@ -22,6 +22,7 @@ POSTGRES_IMAGE = "postgres:18-alpine"
 MEMORY_LAUNCHER = "scripts/runtime/memory-database.mjs"
 TEST_DATABASE = "familyfi_test"
 LABEL = "familyfi.test-run"
+DOCKER_LOCK = "/tmp/ci-docker.lock"
 
 
 def identity(pid):
@@ -44,6 +45,25 @@ def lock(root):
             handle.seek(0)
             raise RuntimeError(f"Another invocation owns this worktree: {handle.read().strip()}") from error
         yield handle
+
+
+@contextmanager
+def docker_download():
+    """Keep a sibling job's runner cleanup from pruning Docker while this may download an image.
+
+    A prune during a pull fails it with "lease does not exist". scripts/ci/docker-lock.sh is the
+    other side; agents run as different users, so the file is only ever opened to read.
+    """
+    path = Path(os.environ.get("FAMILYFI_DOCKER_LOCK") or DOCKER_LOCK)
+    if not path.exists():
+        try:
+            path.touch()
+            path.chmod(0o666)
+        except OSError:
+            pass
+    with path.open() as handle:
+        fcntl.flock(handle, fcntl.LOCK_SH)
+        yield
 
 
 def preflight(root=ROOT, docker=False, browser=False):
@@ -159,13 +179,16 @@ class Resources:
         """Start this environment's PostgreSQL and point `env` at it."""
         name = f"familyfi-test-{self.directory.name}-{platform}"
         self.manifest["containers"].append({"name": name, "platform": platform}); self.save()
-        self.command(["docker", "run", "--detach", "--name", name, "--label", f"{LABEL}={self.directory.name}",
-                      "--publish", "127.0.0.1::5432", "--env", f"POSTGRES_USER={env['POSTGRES_USER']}",
-                      "--env", f"POSTGRES_DB={env['POSTGRES_DB']}", "--env", "POSTGRES_PASSWORD",
-                      # Over TCP: while the image initialises, a temporary server answers on the socket only, then restarts.
-                      "--health-cmd", f"pg_isready -h 127.0.0.1 -U {env['POSTGRES_USER']} -d {env['POSTGRES_DB']}",
-                      "--health-interval", "1s", "--health-timeout", "5s", "--health-retries", "60",
-                      POSTGRES_IMAGE], env=env, timeout=300, idle=0)
+        with docker_download():
+            # `--rm` has Docker delete the container and its data once it stops, on its own time
+            # (remove_container).
+            self.command(["docker", "run", "--detach", "--rm", "--name", name, "--label", f"{LABEL}={self.directory.name}",
+                          "--publish", "127.0.0.1::5432", "--env", f"POSTGRES_USER={env['POSTGRES_USER']}",
+                          "--env", f"POSTGRES_DB={env['POSTGRES_DB']}", "--env", "POSTGRES_PASSWORD",
+                          # Over TCP: while the image initialises, a temporary server answers on the socket only, then restarts.
+                          "--health-cmd", f"pg_isready -h 127.0.0.1 -U {env['POSTGRES_USER']} -d {env['POSTGRES_DB']}",
+                          "--health-interval", "1s", "--health-timeout", "5s", "--health-retries", "60",
+                          POSTGRES_IMAGE], env=env, timeout=300, idle=0)
         deadline = time.monotonic() + 90
         while True:
             status = self.command(["docker", "inspect", "--format", "{{.State.Health.Status}}", name],
@@ -242,7 +265,15 @@ class Resources:
             raise RuntimeError(f"Could not inspect {name}: {output.strip()}")
         if output.strip() != self.directory.name:
             raise RuntimeError(f"Container ownership mismatch: {name} is not labelled for this run")
-        self.command(["docker", "rm", "--force", "--volumes", name], timeout=120, idle=0)
+        # Stopping it is enough: it was started with `--rm`. Waiting for the deletion made a passing
+        # run fail whenever the machine's disk was busy for two minutes.
+        code, output = run(["docker", "kill", name], cwd=self.root, env=self.env, timeout=120, idle=0, check=False)
+        if code and "is not running" in output.lower():
+            # Created and never started, so nothing will delete it.
+            code, output = run(["docker", "rm", "--force", "--volumes", name], cwd=self.root, env=self.env,
+                               timeout=120, idle=0, check=False)
+        if code and not re.search("no such|already in progress", output, re.I):
+            raise RuntimeError(f"Could not stop {name}: {output.strip()}")
 
     def cleanup(self, platform=None):
         self.validate()
