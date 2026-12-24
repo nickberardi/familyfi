@@ -7,7 +7,7 @@ import { recordAsk, recordAskAnswered } from "./alerts/producers";
 import type { SignedInSession } from "./auth";
 import { groupForChild, recoveryAccountIds, requireChildReads } from "./child-day";
 import { afterCommit, prisma } from "./db";
-import { blockRuleOf, groupInclude, type GroupWithRules, internetWindows, lifted, pauseOf, publicGroup, sessionActor } from "./groups";
+import { blockRuleOf, groupInclude, type GroupWithRules, internetLinks, internetWindows, lifted, pauseOf, publicGroup, sessionActor } from "./groups";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
 import { askableWindows, builtInRule, ruleInternetWindows } from "./rules";
@@ -221,20 +221,26 @@ function liftEnd(link: GroupWithRules["rules"][number] | undefined, now: Date): 
  * What a yes gave, as the child's alert says it: the rule lifted and when the lift ends, or when an
  * unblock ends (null: no end), read from the group as it is now, since a yes may give more or less
  * than was asked. Nothing when that can't be told: the lift is over, or the group is blocked still or
- * again.
+ * again, when "until 9:30 PM" would promise time the child doesn't have.
  */
 function yesGave(ask: Pick<Ask, "about" | "ruleId">, group: GroupWithRules, now: Date, timezone: string): { r?: string; u?: number | null } {
   const seconds = (end: Date | null) => (end ? Math.floor(end.getTime() / 1000) : null);
+  const block = blockRuleOf(group);
+  const { blocking, onBreak } = pauseOf(block, now);
+  if (blocking || unblockAskEnd(group, now, timezone) !== undefined || internetWindows(group, now).some((window) => isWindowActive(window, now, timezone))) return {};
   if (ask.about === "rule") {
     const link = group.rules.find((item) => item.ruleId === ask.ruleId);
     const end = liftEnd(link, now);
     return link && end !== undefined ? { r: link.rule.name, u: seconds(end) } : {};
   }
-  if (unblockAskEnd(group, now, timezone) !== undefined || internetWindows(group, now).some((window) => isWindowActive(window, now, timezone))) return {};
-  // Blocked again at the first of the pause's break ending and, on a Thing, its Block button rule's lift ending.
-  const block = blockRuleOf(group);
+  // Blocked again at the first of the pause's break ending, a Thing's Block button rule's lift ending,
+  // and an internet rule's lift ending inside its window (one that lasts to the window's end brings nothing back).
   const button = group.kind === GroupKind.things ? group.rules.find((item) => item.ruleId === group.blockButtonRuleId) : undefined;
-  const ends = [pauseOf(block, now).onBreak ? block!.pauseUntil : null, liftEnd(button, now)].filter((end): end is Date => Boolean(end));
+  const internet = internetLinks(group)
+    .filter(({ rule }) => rule.enabled)
+    .map(({ rule, link }) => ({ rule, end: liftEnd(link, now) }))
+    .filter(({ rule, end }) => end && ruleInternetWindows(rule).some((window) => isWindowActive(window, end, timezone)));
+  const ends = [onBreak ? block!.pauseUntil : null, liftEnd(button, now), ...internet.map(({ end }) => end)].filter((end): end is Date => Boolean(end));
   return { u: ends.length ? seconds(new Date(Math.min(...ends.map((end) => end.getTime())))) : null };
 }
 

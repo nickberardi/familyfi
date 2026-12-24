@@ -106,7 +106,7 @@ export type UpdateData = { v?: string };
  * time (`no`). `b` the parent's name. A yes also says what it gave, which may be more or less than was
  * asked: `r` the rule it lifted (left out when the ask was to be unblocked), `t` the Thing's name when
  * the ask was on a shared one, and `u` when it ends, in seconds since the epoch, null for no end. `u`
- * is left out when the server can't tell (something else still blocks, or the lift is over), and then
+ * is left out when the server can't tell (the group is still blocked, or the lift is over), and then
  * so is `r`; older servers leave all three out.
  */
 export type AskAnsweredData = { a: "yes" | "no"; b?: string; r?: string; t?: string; u?: number | null };

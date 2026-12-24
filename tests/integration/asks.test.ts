@@ -691,6 +691,30 @@ describe("asking for more time", () => {
       expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin" }]);
     });
 
+    it("says when an unblock ends though it ended the pause outright, while a rule comes back then", async () => {
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      const rule = await windowRule(emma.id, undefined, "Homework");
+      await ask(child, emma.id, { about: "pause", minutes: 30 });
+      const until = new Date(Date.now() + 30 * 60_000);
+      expect((await unblockRoute(post(`/api/v1/groups/${emma.id}/unblock`, admin, { until: until.toISOString() }), groupParams(emma.id))).status).toBe(200);
+      expect(await told()).toEqual([[phone, { a: "yes", b: "Household admin", u: Math.floor(until.getTime() / 1000) }]]);
+
+      // With no time given, each rule is lifted to its window's own end: nothing comes back.
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: rule.id, groupId: emma.id } }, data: { pauseActive: false, pauseUntil: null } });
+      await ask(child, emma.id, { about: "pause" });
+      expect((await unblockRoute(post(`/api/v1/groups/${emma.id}/unblock`, admin, {}), groupParams(emma.id))).status).toBe(200);
+      expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin", u: null }]);
+    });
+
+    it("says nothing of what a yes about a rule gave while a pause still blocks the child", async () => {
+      const rule = await windowRule(emma.id, undefined, "Homework");
+      const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }));
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      expect((await verb(allowRoute, "allow", admin, emma.id, rule.id, { askId: waiting.id })).status).toBe(200);
+      expect(await told()).toEqual([[phone, { a: "yes", b: "Household admin" }]]);
+    });
+
     it("leaves out what a yes gave when it is over before the answer is told, or its names are too long to send", async () => {
       const rule = await windowRule(emma.id, undefined, "Homework");
       const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }));

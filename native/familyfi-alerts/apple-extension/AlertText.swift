@@ -34,14 +34,19 @@ enum AlertText {
         guard let minutes, let back else { return (title, answer) }
         let length = minutesText(minutes)
         let fits = end.map { back < $0 } ?? true
-        return ("\(title) for \(length)", fits ? "Yes unblocks \(thing ?? them) for \(length)." : answer)
+        let whom = thing ?? them
+        return ("\(title) for \(length)", fits ? "Yes unblocks \(whom) for \(length)." : answer)
       }
       let rule = trimmed(data["r"])
       let asked = minutes.map(lengthText) ?? "more time"
-      let title = thing.map { "\(who) asked for \(asked) on \($0)" } ?? "\(who) asked for \(asked)"
-      guard let length = minutes, let ends = back, let name = rule, end.map({ ends <= $0 }) ?? true else { return (title, answer) }
-      let covers = thing.map { "on \($0)" } ?? "for \(them)"
-      return (title, "Yes lifts all of \(name) \(covers) for \(minutesText(length)).")
+      var title = "\(who) asked for \(asked)"
+      if let thing { title = "\(who) asked for \(asked) on \(thing)" }
+      if let minutes, let back, let rule, end.map({ back <= $0 }) ?? true {
+        let length = minutesText(minutes)
+        if let thing { return (title, "Yes lifts all of \(rule) on \(thing) for \(length).") }
+        return (title, "Yes lifts all of \(rule) for \(them) for \(length).")
+      }
+      return (title, answer)
     case "me.protection":
       let body = "Allow FamilyFi Me in Screen Time on that phone so it can block apps."
       if let phone = trimmed(data["p"]) { return ("Screen Time is off on \(phone)", body) }
