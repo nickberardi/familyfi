@@ -231,7 +231,7 @@ describe("household rules", () => {
     await runReconcileOnce();
 
     // In test mode the server reaches the console through the shared mock, once a key is stored;
-    // each delete is held so overlap shows.
+    // the first delete is held until a second joins it, so overlap shows however slow the machine is.
     process.env.FAMILYFI_MODE = "test";
     await prisma().household.update({
       where: { id: "default" },
@@ -244,6 +244,8 @@ describe("household rules", () => {
     gateway.deletePolicy = async (_siteId: string, id: string) => {
       inFlight += 1;
       peak = Math.max(peak, inFlight);
+      // One after another, nobody ever joins: stop waiting, and the peak of 1 fails below.
+      for (let waited = 0; peak < 2 && waited < 1000; waited += 10) await new Promise((done) => setTimeout(done, 10));
       await new Promise((done) => setTimeout(done, 10));
       inFlight -= 1;
       deleted.push(id);

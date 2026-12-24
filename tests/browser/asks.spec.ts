@@ -11,12 +11,6 @@ const shots = process.env.ASKS_SCREENSHOT_DIR;
 // household's, so these run one at a time.
 test.describe.configure({ mode: "serial" });
 
-// A page's faked answers can still be in flight when a test ends; drop them rather than fail the
-// test that is next to run.
-test.afterEach(async ({ page }) => {
-  await page.unrouteAll({ behavior: "ignoreErrors" });
-});
-
 async function signIn(page: Page) {
   test.skip(!password, "FAMILYFI_DEFAULT_PASSWORD is required for browser tests");
   const login = await page.request.post("/api/v1/auth/login", { data: { username: "admin", password, client: "browser" } });
@@ -437,9 +431,16 @@ test("Pair a TV takes the TV's code, refuses a mistyped one and waits for the TV
   // Closing the check step is a No too.
   await sheet.getByLabel("Code on the TV").fill("r4t-9wn");
   await expect(sheet.getByLabel("Name")).toHaveValue("Den TV");
+  // Escape the moment the step appears, before anything else can run, still closes this step and not the sheet.
+  await page.evaluate(() => {
+    const appears = new MutationObserver(() => {
+      if (!document.querySelector("[role=dialog]")?.textContent?.includes("Does the TV show 1730?")) return;
+      appears.disconnect();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    appears.observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   await sheet.getByRole("button", { name: "Pair TV" }).click();
-  await expect(page.getByRole("dialog", { name: "Does the TV show 1730?" })).toBeVisible();
-  await page.keyboard.press("Escape");
   await expect(sheet.getByTestId("pair-tv-status")).toContainText("Nothing was sent to the TV.");
   expect(cancelled).toEqual(["K7M2XP", "R4T9WN"]);
   await sheet.getByRole("button", { name: "Enter new code" }).click();

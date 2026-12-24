@@ -47,26 +47,38 @@ remove_tree() {
 # for a day goes. Five agents share one disk and are rarely all idle, so without this the
 # full prune almost never ran and the disk filled.
 # Tagged images stay while another job runs: `until` counts from when an image was built, so
-# moby/buildkit and postgres always qualified, and deleting one while a sibling job pulled it
-# failed that pull with "lease does not exist". Only when the disk runs low do they go anyway.
+# moby/buildkit and postgres always qualified, and the sibling had to download them again.
+# Only when the disk runs low do they go anyway.
 free_kib() {
   df -kP / | awk 'NR > 1 { print $4 }'
 }
-if command -v docker >/dev/null 2>&1 && [ "$others" -ne 0 ]; then
-  docker container prune --force --filter until=6h >/dev/null 2>&1 || true
-  docker image prune --force --filter until=24h >/dev/null 2>&1 || true
-  docker builder prune --all --force --filter until=24h >/dev/null 2>&1 || true
-  if [ "$(free_kib)" -lt $((20 * 1024 * 1024)) ]; then
-    docker image prune --all --force --filter until=24h >/dev/null 2>&1 || true
+prune_docker() {
+  if [ "$others" -ne 0 ]; then
+    docker container prune --force --filter until=6h >/dev/null 2>&1 || true
+    docker image prune --force --filter until=24h >/dev/null 2>&1 || true
+    docker builder prune --all --force --filter until=24h >/dev/null 2>&1 || true
+    if [ "$(free_kib)" -lt $((20 * 1024 * 1024)) ]; then
+      docker image prune --all --force --filter until=24h >/dev/null 2>&1 || true
+    fi
+  else
+    # Test databases of a job killed before scripts/test.py could remove them; prune skips running containers.
+    ids=$(docker ps -aq --filter label=familyfi.test-run 2>/dev/null || true)
+    [ -z "$ids" ] || docker rm --force --volumes $ids >/dev/null 2>&1 || true
+    docker buildx rm --all-inactive --force >/dev/null 2>&1 || true
+    docker builder prune --all --force >/dev/null || true
+    docker system prune --all --force --volumes >/dev/null || true
   fi
-fi
-if command -v docker >/dev/null 2>&1 && [ "$others" -eq 0 ]; then
-  # Test databases of a job killed before scripts/test.py could remove them; prune skips running containers.
-  ids=$(docker ps -aq --filter label=familyfi.test-run 2>/dev/null || true)
-  [ -z "$ids" ] || docker rm --force --volumes $ids >/dev/null 2>&1 || true
-  docker buildx rm --all-inactive --force >/dev/null 2>&1 || true
-  docker builder prune --all --force >/dev/null || true
-  docker system prune --all --force --volumes >/dev/null || true
+}
+# Even a prune that spares the image being downloaded can drop the lease its pull holds, so
+# none runs during a download (docker-lock.sh). The next job to start prunes instead.
+if command -v docker >/dev/null 2>&1; then
+  if command -v flock >/dev/null 2>&1; then
+    (
+      if flock --exclusive --nonblock 9; then prune_docker; else echo "Docker: another job is downloading an image; not pruning."; fi
+    ) 9<"$(sh "$(dirname "$0")/docker-lock.sh" path)" || true
+  else
+    prune_docker
+  fi
 fi
 
 # pnpm's store only grows; pnpm/action-setup restores it from the Actions cache on every install.

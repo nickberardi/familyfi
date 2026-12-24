@@ -1,47 +1,41 @@
 /**
- * Browser specs navigate through `tests/browser/fixtures.ts`, whose page retries a navigation
- * once after Chromium reports the host's network changed (`tests/browser/network-change.ts`).
+ * Browser specs take `test` from `tests/browser/fixtures.ts`, and on Linux run in a Chromium that
+ * is never told the machine's network changed (`tests/browser/quiet-chromium.py`).
  */
 
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { NETWORK_CHANGED, retryOnNetworkChange } from "../browser/network-change";
-
 const browserDir = path.resolve(__dirname, "../browser");
 
-function fakePage(failures: Error[]) {
-  const calls: string[] = [];
-  const page = {
-    goto: async (url: string) => {
-      calls.push(url);
-      const failure = failures.shift();
-      if (failure) throw failure;
-      return null;
-    },
-  };
-  return { page: retryOnNetworkChange(page as never) as typeof page, calls };
-}
+describe.runIf(process.platform === "linux")("quiet-chromium.py", () => {
+  const launch = (args: string[]) =>
+    spawnSync(path.join(browserDir, "quiet-chromium.py"), args, {
+      encoding: "utf8",
+      // Python stands in for the browser it becomes.
+      env: { ...process.env, QUIET_CHROMIUM_HEADED: "/usr/bin/env", QUIET_CHROMIUM_HEADLESS: "/bin/echo" },
+    });
 
-describe("retryOnNetworkChange", () => {
-  it("loads the page again after the host's network changed", async () => {
-    const { page, calls } = fakePage([new Error(`page.goto: ${NETWORK_CHANGED} at http://127.0.0.1:20005/reference`)]);
-    await expect(page.goto("/reference")).resolves.toBeNull();
-    expect(calls).toEqual(["/reference", "/reference"]);
+  it("refuses the socket that watches the machine's network, and no other", () => {
+    const probe = [
+      "import socket",
+      "for family, kind in ((socket.AF_NETLINK, socket.SOCK_RAW), (socket.AF_INET, socket.SOCK_STREAM), (socket.AF_UNIX, socket.SOCK_STREAM)):",
+      "    try: socket.socket(family, kind).close(); print(family.name, 'opens')",
+      "    except OSError as error: print(family.name, error.strerror)",
+    ].join("\n");
+    const run = launch(["python3", "-c", probe]);
+    expect(run.stderr).toBe("");
+    expect(run.stdout.trim().split("\n")).toEqual([
+      "AF_NETLINK Address family not supported by protocol",
+      "AF_INET opens",
+      "AF_UNIX opens",
+    ]);
   });
 
-  it("fails on a second network change", async () => {
-    const changed = () => new Error(`page.goto: ${NETWORK_CHANGED}`);
-    const { page, calls } = fakePage([changed(), changed()]);
-    await expect(page.goto("/rules")).rejects.toThrow(NETWORK_CHANGED);
-    expect(calls).toHaveLength(2);
-  });
-
-  it("fails at once on any other error", async () => {
-    const { page, calls } = fakePage([new Error("page.goto: net::ERR_CONNECTION_REFUSED")]);
-    await expect(page.goto("/rules")).rejects.toThrow("ERR_CONNECTION_REFUSED");
-    expect(calls).toHaveLength(1);
+  it("becomes the headless browser when Playwright asks for one, with its arguments", () => {
+    expect(launch(["--headless", "--no-sandbox"]).stdout).toBe("--headless --no-sandbox\n");
   });
 });
 

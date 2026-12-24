@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -60,13 +60,15 @@ export function Modal({
   // Read while rendering: React applies a child's autoFocus before any effect runs, so by then
   // the focused element is already inside the dialog.
   const [opener] = useState(() => (typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null));
-  useEffect(() => {
+  // Both are layout effects, so they have run by the time the dialog, or its next step, can be
+  // seen: Escape pressed at once closes what is on the screen, not the step before it.
+  useLayoutEffect(() => {
     close.current = onClose;
   });
 
   // Runs again when the dialog moves onto the body after hydration, so the new frame takes focus;
   // focus goes back to the opener only once no frame of this dialog is left.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const self = {};
     open.push(self);
     const root = card.current;

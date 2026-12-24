@@ -9,10 +9,6 @@ const shots = process.env.SCREEN_TIME_SCREENSHOT_DIR;
 
 test.describe.configure({ mode: "serial" });
 
-test.afterEach(async ({ page }) => {
-  await page.unrouteAll({ behavior: "ignoreErrors" });
-});
-
 async function signIn(page: Page) {
   test.skip(!password, "FAMILYFI_DEFAULT_PASSWORD is required for browser tests");
   const login = await page.request.post("/api/v1/auth/login", { data: { username: "admin", password, client: "browser" } });
