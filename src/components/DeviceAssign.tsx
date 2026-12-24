@@ -2,7 +2,6 @@
 
 import type { Device, Group } from "@/lib/types";
 import { DeviceAssignControl } from "@/ui/DeviceAssignControl";
-export { networkLabel } from "@/lib/device-assign";
 import { useAppData } from "./AppDataProvider";
 
 export function DeviceAssignSelect({

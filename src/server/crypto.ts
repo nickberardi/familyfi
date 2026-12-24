@@ -45,8 +45,3 @@ export function decryptSecret(secret: EncryptedSecret): string {
   decipher.setAuthTag(secret.authTag);
   return Buffer.concat([decipher.update(secret.ciphertext), decipher.final()]).toString("utf8");
 }
-
-export function maskSecret(value: string): string {
-  const last = value.slice(-4);
-  return `••••••••••••••••${last}`;
-}

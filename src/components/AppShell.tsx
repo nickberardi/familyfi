@@ -8,7 +8,7 @@ import { AboutSheet } from "@/components/AboutSheet";
 import { DeviceDetailModal } from "@/components/DeviceDetailModal";
 import { Icon } from "@/components/ui/Icon";
 import { Shield, Tagline, Wordmark } from "@/components/ui/Logo";
-import { api, request } from "@/lib/api";
+import { api } from "@/lib/api";
 import { setupRows, setupStepsLeft } from "@/lib/setup-steps";
 import { NAV, NAV_FOOTER_COPY, SOURCE_URL, navBadge, navBadgeTone, navCounts, navGroupBadge, navItems } from "@/lib/nav";
 import { reconcileNow } from "@/lib/sync-writes";

@@ -37,7 +37,3 @@ export const CURATED_CATEGORY_CANDIDATES: readonly CuratedCategorySlot[] = [
   // Zero is a real DPI id, so nothing downstream may test a target id for truthiness.
   { slot: "messaging", label: "Messaging", categoryId: 0, catalogName: "Instant messengers" },
 ] as const;
-
-export function curatedCategoryIds(): number[] {
-  return CURATED_CATEGORY_CANDIDATES.map((item) => item.categoryId);
-}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  internetDayBands,
   internetState,
   isWindowActive,
   nextWindowStart,
@@ -123,39 +122,10 @@ describe("an always-on internet rule", () => {
   });
 
   it("fills the whole day on the timeline, and has no start or end to offer", () => {
-    expect(internetDayBands(group(), [grounded], at("2026-09-28T12:00:00"), TZ)).toEqual([
-      { kind: "window", from: 0, to: 1440, label: "Grounded", source: "Grounded rule", carried: false },
-    ]);
+    expect(windowDayBands(grounded, 1)).toEqual([{ from: 0, to: 1440, carried: false }]);
     expect(windowEndsAt(grounded, at("2026-09-28T12:00:00"), TZ)).toBeNull();
     expect(nextWindowStart(grounded, at("2026-09-28T12:00:00"), TZ)).toBeNull();
     expect(isWindowActive(grounded, at("2026-09-28T03:00:00"), TZ)).toBe(true);
-  });
-});
-
-describe("internetDayBands", () => {
-  it("shows every window with its source, including last night's bedtime", () => {
-    const bands = internetDayBands(group(), [bedtime, homework], at("2026-09-28T12:00:00"), TZ);
-    expect(bands).toEqual([
-      { kind: "window", from: 0, to: 360, label: "Bedtime", source: "Bedtime rule", carried: true },
-      { kind: "window", from: 1320, to: 1440, label: "Bedtime", source: "Bedtime rule", carried: false },
-      { kind: "window", from: 900, to: 1080, label: "Homework", source: "School days rule · Homework", carried: false },
-    ]);
-  });
-
-  it("adds a pause from now to its end, with who paused", () => {
-    const paused = group({ suspension: { active: true, until: at("2026-09-28T20:10:00").toISOString(), by: { accountId: "a1", name: "Nick" } } });
-    const bands = internetDayBands(paused, [], at("2026-09-28T19:40:00"), TZ);
-    expect(bands).toEqual([
-      { kind: "pause", from: 1180, to: 1210, label: "Blocked", source: "Blocked by Nick until 8:10 PM", carried: false },
-    ]);
-    const indefinite = group({ suspension: { active: true, until: null, by: null } });
-    expect(internetDayBands(indefinite, [], at("2026-09-28T19:40:00"), TZ)[0]).toMatchObject({ to: 1440, source: "Blocked by someone until unblocked" });
-  });
-
-  it("adds an allowance over the window it lifts", () => {
-    const allowed = group({ allowance: { active: true, until: at("2026-09-28T18:00:00").toISOString(), by: { accountId: "a1", name: "Nick" } } });
-    const bands = internetDayBands(allowed, [homework], at("2026-09-28T16:00:00"), TZ);
-    expect(bands.at(-1)).toEqual({ kind: "allowance", from: 960, to: 1080, label: "Unblocked", source: "Unblocked by Nick until 6:00 PM", carried: false });
   });
 });
 

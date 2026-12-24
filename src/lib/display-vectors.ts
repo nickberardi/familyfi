@@ -27,12 +27,9 @@ const at = (value: string) => new Date(value);
 const iso = (value: Date | null) => (value === null ? null : value.toISOString());
 
 export const RUNNERS: Record<string, (input: Input) => unknown> = {
-  accessLabel: (i) => display.accessLabel(i.access),
-  accessColor: (i) => display.accessColor(i.access),
   minutesFromHhmm: (i) => display.minutesFromHhmm(i.value),
   localNowPercent: (i) => display.localNowPercent(i.timeZone, at(i.now)),
   roleLabel: (i) => display.roleLabel(i.role),
-  roleTag: (i) => display.roleTag(i.group),
   initials: (i) => display.initials(i.name),
   deviceKindLabel: (i) => display.deviceKindLabel(i.hostname),
   deviceIcon: (i) => display.deviceIcon(i.hostname),
@@ -90,7 +87,6 @@ export const RUNNERS: Record<string, (input: Input) => unknown> = {
   windowDayBands: (i) => ruleWindows.windowDayBands(i.window, i.weekday),
   windowOverlaps: (i) => ruleWindows.windowOverlaps(i.windows),
   internetState: (i) => ruleWindows.internetState(i.group, i.windows, at(i.now), i.timeZone),
-  internetDayBands: (i) => ruleWindows.internetDayBands(i.group, i.windows, at(i.now), i.timeZone),
   localWeekday: (i) => ruleWindows.localWeekday(at(i.now), i.timeZone),
   // A child's ask, as a parent answers it: the card's line and the answer sheet.
   waitingAsk: (i) => groupAsk.waitingAsk(i.group, at(i.now)),

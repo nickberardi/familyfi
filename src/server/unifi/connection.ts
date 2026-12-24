@@ -1,4 +1,4 @@
-import { PolicyOwnerScope, type Household } from "@prisma/client";
+import type { Household } from "@prisma/client";
 import { decryptSecret } from "../crypto";
 import { unifiMockEnabled } from "../env";
 import { UnifiConfigError } from "./errors";
@@ -69,8 +69,6 @@ export function probeClient(input: {
     tlsInsecure: input.tlsInsecure,
   });
 }
-
-export { PolicyOwnerScope };
 
 /**
  * Whether a decrypt failed AES-GCM's check, as a changed FAMILYFI_ENCRYPTION_KEY makes it: "Unsupported

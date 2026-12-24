@@ -38,7 +38,3 @@ export function resolveIntegrationBase(input: { baseUrl?: string; consoleId?: st
   }
   return `${parsed.origin}${LOCAL_INTEGRATION_PATH}`;
 }
-
-export function localIntegrationUrlExample(consoleIp = "192.168.0.1"): string {
-  return `https://${consoleIp}${LOCAL_INTEGRATION_PATH}`;
-}

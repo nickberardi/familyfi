@@ -170,11 +170,6 @@ export function effectiveCheck(
   return checks.find((check) => check.groupId === null) ?? null;
 }
 
-/** Whether a card is reporting its own DoH endpoint rather than an inherited resolver. */
-export function usesOwnResolver(group?: UpstreamGroupContext | null): boolean {
-  return Boolean(group?.dohOverrideUrl);
-}
-
 /**
  * The line under the chip. `unknown` says we could not look rather than implying
  * anything about what is filtered — the whole point of having a fourth state.
