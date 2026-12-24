@@ -205,11 +205,11 @@ shield action extension; read by the monitor and shield extensions):
 - A **version** for each change received, and the last one applied.
 
 **What Screen Time is asked to watch:** one daily-repeating `DeviceActivitySchedule` per distinct
-window (start, end) time across the pattern, named deterministically from the times. Plus, for each
-override with an end, nothing: an override's end is honoured at the next wake (any window edge, app
-open or blocked-app tap), and the block screen reads the current state. *Builder's call, after device
-tests:* whether overrides that must end mid-window (extra time ending at 9:30 PM) need a one-off
-schedule at their end so the block returns on time; the existing heads-up already warns the child.
+window (start, end) time across the pattern, named deterministically from the times. Plus one-time
+wakes (`scheduleWakes`) for the moments an override changes things: a pause on a break coming back, a
+lift or extra time running out, and a pause ending, so apps open on time with FamilyFi Me closed
+(the operator's decision, 2026-12-24). At most 8, and the wakes that block fill them first: a pause's
+end that finds no place is honoured at the next wake (any window edge, app open or blocked-app tap).
 
 **On every wake** (monitor `intervalDidStart`/`intervalDidEnd`, app open, notification service
 extension after storing a change, shield action), the phone computes **the whole state for now** from
@@ -243,9 +243,9 @@ Apple's Screen Time.
 same stored state, in place of today's covered screen subtitle where a profile is what covers the app.
 Words per `docs/voice.md`; mocks first.
 
-**What goes away:** the one-shot wakes, `PLAN_DAYS`, `PLAN_MAX_WAKES` and the plan's horizon; "Not up
-to date / Open FamilyFi Me to update" in the Next change widget no longer means the plan ran out (the
-widget reads the stored pattern). The K5 test schedule stays only if still useful.
+**What goes away:** the week-ahead plan's one-shot wakes, `PLAN_DAYS`, `PLAN_MAX_WAKES` and the plan's
+horizon; "Not up to date / Open FamilyFi Me to update" in the Next change widget no longer means the
+plan ran out (the widget reads the stored pattern). The K5 test schedule stays only if still useful.
 
 ### Part 3: changes reach the phone and are confirmed (familyfi, getfamilyfi.com/push, familyfi-mobile-me)
 
