@@ -182,28 +182,32 @@ export function scheduleSlots(pattern: RoutinePattern): ScheduleSlot[] {
 const MAX_WAKES = 8;
 
 /**
- * One-time wakes for the moments an override tightens things, which no daily slot covers: a pause on
- * a break coming back at its `from`, and a lift (extra time or an allowance) running out at its
- * `until`. Each instant is rounded up to the next whole minute, never down, so a wake never fires before its
- * `from` and leaves the phone looser. Distinct instants strictly after `now`, soonest first, at most 8, named
- * `familyfi.once.<YYYYMMDDTHHMMZ>`. A pause's `until` and past instants are not wakes: a pause
- * ending loosens, and a late wake is safe.
+ * One-time wakes for the moments an override changes things, which no daily slot covers: a pause on a
+ * break coming back at its `from`, a lift (extra time or an allowance) running out at its `until`, and
+ * a pause ending at its `until`. Each instant is rounded up to the next whole minute, never down, so a
+ * wake never fires before its instant. Distinct instants strictly after `now`, soonest first, at most 8,
+ * named `familyfi.once.<YYYYMMDDTHHMMZ>`. The wakes that tighten fill the 8 first and a pause's end
+ * takes only a place left over: missing it leaves the phone blocked until its next wake, never open.
  */
 export function scheduleWakes(pattern: RoutinePattern, now: number): ScheduleWake[] {
-  const times = new Set<number>();
-  for (const override of pattern.overrides) {
-    const at = override.kind === "pause" ? override.from : override.until;
-    if (at === null) continue;
-    const time = Date.parse(at);
-    if (Number.isFinite(time) && time > now) times.add(Math.ceil(time / 60_000) * 60_000);
-  }
-  return [...times]
-    .sort((a, b) => a - b)
+  const tightens = wakeTimes(pattern.overrides.map((override) => (override.kind === "pause" ? override.from : override.until)), now);
+  const loosens = wakeTimes(pattern.overrides.map((override) => (override.kind === "pause" ? override.until : null)), now);
+  return [...new Set([...tightens, ...loosens])]
     .slice(0, MAX_WAKES)
+    .sort((a, b) => a - b)
     .map((time) => {
       const at = new Date(time).toISOString();
       return { name: `familyfi.once.${at.slice(0, 16).replace(/[-:]/g, "")}Z`, at };
     });
+}
+
+/** The instants after `now`, each rounded up to its whole minute, soonest first. */
+function wakeTimes(instants: (string | null)[], now: number): number[] {
+  return instants
+    .map((at) => (at === null ? NaN : Date.parse(at)))
+    .filter((time) => time > now)
+    .map((time) => Math.ceil(time / 60_000) * 60_000)
+    .sort((a, b) => a - b);
 }
 
 /**

@@ -254,9 +254,17 @@ describe("scheduleWakes", () => {
   const now = Date.parse("2027-01-09T12:00:00.000Z");
   const empty: RoutinePattern["routines"] = [];
 
-  it("a break gives one wake at from", () => {
+  it("a pause with an end gives a wake at its end", () => {
+    const wakes = scheduleWakes(patternOf(empty, [{ kind: "pause", from: null, until: "2027-01-09T18:00:00.000Z" }]), now);
+    expect(wakes).toEqual([{ name: "familyfi.once.20270109T1800Z", at: "2027-01-09T18:00:00.000Z" }]);
+  });
+
+  it("a break gives a wake at from and at the pause's end", () => {
     const wakes = scheduleWakes(patternOf(empty, [{ kind: "pause", from: "2027-01-09T16:00:00.000Z", until: "2027-01-10T16:00:00.000Z" }]), now);
-    expect(wakes).toEqual([{ name: "familyfi.once.20270109T1600Z", at: "2027-01-09T16:00:00.000Z" }]);
+    expect(wakes).toEqual([
+      { name: "familyfi.once.20270109T1600Z", at: "2027-01-09T16:00:00.000Z" },
+      { name: "familyfi.once.20270110T1600Z", at: "2027-01-10T16:00:00.000Z" },
+    ]);
   });
 
   it("rounds a wake up to the next whole minute, never down", () => {
@@ -269,10 +277,10 @@ describe("scheduleWakes", () => {
     expect(wakes).toEqual([{ name: "familyfi.once.20270109T1330Z", at: "2027-01-09T13:30:00.000Z" }]);
   });
 
-  it("past instants, null ends and a pause's until are not wakes", () => {
+  it("past instants and null ends are not wakes", () => {
     const wakes = scheduleWakes(
       patternOf(empty, [
-        { kind: "pause", from: null, until: "2027-01-09T18:00:00.000Z" },
+        { kind: "pause", from: null, until: "2027-01-09T12:00:00.000Z" },
         { kind: "pause", from: "2027-01-09T11:00:00.000Z", until: null },
         { kind: "lift", ruleId: "r", until: "2027-01-09T12:00:00.000Z" },
         { kind: "lift", ruleId: "s", until: null },
@@ -304,5 +312,18 @@ describe("scheduleWakes", () => {
     expect(wakes).toHaveLength(8);
     expect(wakes[0].at).toBe(new Date(now + 3_600_000).toISOString());
     expect(wakes[7].at).toBe(new Date(now + 8 * 3_600_000).toISOString());
+  });
+
+  it("at the cap a pause's end gives way to every wake that blocks, however soon it is", () => {
+    const pause: RoutinePattern["overrides"][number] = { kind: "pause", from: null, until: "2027-01-09T12:30:00.000Z" };
+    const lifts = Array.from({ length: 8 }, (_, index): RoutinePattern["overrides"][number] => ({
+      kind: "lift",
+      ruleId: `r${index}`,
+      until: new Date(now + (index + 1) * 3_600_000).toISOString(),
+    }));
+    const full = scheduleWakes(patternOf(empty, [pause, ...lifts]), now).map((wake) => wake.at);
+    expect(full).toEqual(lifts.map((lift) => lift.until));
+    const room = scheduleWakes(patternOf(empty, [pause, ...lifts.slice(0, 7)]), now).map((wake) => wake.at);
+    expect(room).toEqual([pause.until, ...lifts.slice(0, 7).map((lift) => lift.until)]);
   });
 });
