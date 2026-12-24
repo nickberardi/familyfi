@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   effectiveCheck,
-  usesOwnResolver,
   type UpstreamCheckRow,
   type UpstreamGroupContext,
 } from "@/lib/upstream";
@@ -54,13 +53,6 @@ describe("effective check", () => {
    */
   it("reports nothing rather than the household answer before the first sweep", () => {
     expect(effectiveCheck([HOUSEHOLD], BETSY)).toBeNull();
-  });
-
-  it("knows which cards are reporting their own endpoint", () => {
-    expect(usesOwnResolver(BETSY)).toBe(true);
-    expect(usesOwnResolver(NICK)).toBe(false);
-    expect(usesOwnResolver(null)).toBe(false);
-    expect(usesOwnResolver()).toBe(false);
   });
 
   it("returns null when nothing has been checked at all", () => {

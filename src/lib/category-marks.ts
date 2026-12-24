@@ -8,7 +8,6 @@
  * never the same thing.
  */
 import type { ApiRequest } from "./api-client";
-import { windowTimes } from "./display";
 import type { IconName } from "./icons";
 import {
   CURATED_CATEGORY_SLOTS,
@@ -197,22 +196,6 @@ export function moreMarkLabels(more: boolean, total: number, hidden: number) {
     badge: more ? "–" : `+${hidden}`,
     word: more ? "Fewer" : "More",
   };
-}
-
-/** What the resolver says about a category with no rule. */
-export const UPSTREAM_VERDICT_WORDS: Record<CategoryMarkState, string> = {
-  blocked: "blocked upstream",
-  partial: "partly blocked upstream",
-  open: "open upstream",
-  unknown: "not checked",
-  rule: "",
-};
-
-/** When a category rule blocks it, in a sentence. */
-export function categoryRuleWhen(rule: Pick<Rule, "mode" | "windows">): string {
-  return rule.mode === "always"
-    ? "Always blocked by FamilyFi."
-    : `Blocked ${(rule.windows ?? []).map((window) => windowTimes(window.start, window.end)).join(" and ")}.`;
 }
 
 /** The names UniFi gives its DPI categories and applications, keyed `category:<id>` and `app:<id>`. */

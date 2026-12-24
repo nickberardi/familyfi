@@ -44,8 +44,6 @@ export const ruleInclude = {
 
 export type RuleWithWindows = Prisma.RuleGetPayload<{ include: typeof ruleInclude }>;
 
-export type PublicRule = ReturnType<typeof publicRule>;
-
 type LiftColumns = {
   pauseActive: boolean;
   pauseUntil: Date | null;

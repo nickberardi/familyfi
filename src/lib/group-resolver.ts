@@ -50,23 +50,8 @@ export function groupResolverNetworkLine(network: GroupResolver["networks"][numb
   return `${network.name}: ${network.reason ?? network.servers.join(", ")}`;
 }
 
-/** Whether a typed endpoint is worth sending: longer than `https://`. */
-export function canSaveGroupResolver(url: string): boolean {
-  return url.trim().length > 8;
-}
-
 export function loadGroupResolver(request: ApiRequest, groupId: string): Promise<GroupResolver | null> {
   return request<{ resolver: GroupResolver }>(`/api/v1/groups/${groupId}/resolver`)
     .then((res) => res.resolver)
     .catch(() => null);
-}
-
-/** Sets this group's override; reporting only, so nothing reaches the gateway. */
-export function saveGroupResolver(request: ApiRequest, groupId: string, url: string) {
-  return request(`/api/v1/groups/${groupId}/resolver`, { method: "PUT", body: { url: url.trim() } });
-}
-
-/** Returns this group to the household resolver. */
-export function removeGroupResolver(request: ApiRequest, groupId: string) {
-  return request(`/api/v1/groups/${groupId}/resolver`, { method: "DELETE" });
 }

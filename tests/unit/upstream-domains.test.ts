@@ -4,7 +4,6 @@ import {
   UPSTREAM_CATEGORY_DOMAINS,
   UPSTREAM_SEED_CATEGORIES,
   UPSTREAM_SEED_DOMAIN_CEILING,
-  upstreamProbeDomainCount,
   type UpstreamCategory,
 } from "@/lib/upstream-domains";
 
@@ -38,18 +37,6 @@ describe("upstream canary domains", () => {
       expect(seed.label.length, seed.slug).toBeGreaterThan(0);
       expect(seed.monogram, seed.slug).toMatch(/^[A-Z0-9+]{1,3}$/);
     }
-  });
-
-  /** The helper is what the scheduler budgets against, so it must not drift. */
-  it("counts the domains a single run queries", () => {
-    const expected = UPSTREAM_CATEGORIES.reduce(
-      (total, category) => total + UPSTREAM_CATEGORY_DOMAINS[category].length,
-      0,
-    );
-    expect(upstreamProbeDomainCount()).toBe(expected);
-    expect(upstreamProbeDomainCount()).toBeLessThanOrEqual(
-      UPSTREAM_CATEGORIES.length * UPSTREAM_SEED_DOMAIN_CEILING,
-    );
   });
 
   it("stores bare lowercase hostnames — no scheme, port, path or wildcard", () => {

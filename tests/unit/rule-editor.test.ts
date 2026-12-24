@@ -495,7 +495,6 @@ describe("filter rules", () => {
   });
 
   it("the plan's entries read as writes, with the groups' and the items' names", () => {
-    const draft = { ...changeKind(blankDraft({ kind: "internet" }), "filter"), filterValues: { FAMILY: true, SAFE_SEARCH: true } };
     const plan: RulePlan = {
       offer: offer([family, safeSearch]),
       problems: [],

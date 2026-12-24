@@ -209,7 +209,3 @@ export function recoveryPassword(): string {
 export function encryptionKey(): Buffer {
   return parseEncryptionKey(env().FAMILYFI_ENCRYPTION_KEY);
 }
-
-export function isConfigurationError(error: unknown): error is ConfigurationError {
-  return error instanceof ConfigurationError;
-}

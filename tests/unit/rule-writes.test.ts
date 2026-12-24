@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { overlapNotices, ruleWritePlan, type RuleDraft } from "@/lib/rule-writes";
-import { catalogLabel, internetRulePresets, internetWindowsForGroup, ruleBlocksLabel, ruleDayBands, windowSegments, type Rule } from "@/lib/rules";
+import { internetRulePresets, internetWindowsForGroup, ruleBlocksLabel, windowSegments, type Rule } from "@/lib/rules";
 
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
@@ -154,18 +154,6 @@ describe("client rule helpers", () => {
     expect(internetWindowsForGroup([lifted], "g1", new Date("2026-09-14T14:00:00Z"))).toHaveLength(1);
   });
 
-  it("names a picked category or app from what FamilyFi knows, then the catalog, then its id", () => {
-    const names = new Map([
-      [4, "Media streaming"],
-      [9001, "Fixture Category Alpha"],
-    ]);
-    expect(catalogLabel("category", 4, names)).toBe("Video");
-    expect(catalogLabel("category", 9001, names)).toBe("Fixture Category Alpha");
-    expect(catalogLabel("category", 77, names)).toBe("Category 77");
-    expect(catalogLabel("app", 9001, names)).toBe("Fixture Category Alpha");
-    expect(catalogLabel("app", 12, new Map())).toBe("App 12");
-  });
-
   it("offers one-tap internet rules to children and teens only", () => {
     const names = (group: { kind: "family" | "things"; familyRole: string | null }) => internetRulePresets(group).map((preset) => preset.name);
     expect(names({ kind: "family", familyRole: "child" })).toEqual(["Bedtime", "Homework"]);
@@ -196,7 +184,5 @@ describe("client rule helpers", () => {
     expect(windowSegments({ start: "22:00", end: "06:00" })).toEqual([{ from: 1320, to: 1440 }, { from: 0, to: 360 }]);
     expect(windowSegments({ start: "15:00", end: "18:00" })).toEqual([{ from: 900, to: 1080 }]);
     expect(windowSegments({ start: "15:00", end: "15:00" })).toEqual([]);
-    expect(ruleDayBands(rule({ mode: "always", windows: [] }), 1)).toEqual([expect.objectContaining({ from: 0, to: 1440 })]);
-    expect(ruleDayBands(rule({}), 1).map((band) => [band.from, band.to])).toEqual([[0, 360], [1320, 1440]]);
   });
 });

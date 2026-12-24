@@ -2,7 +2,6 @@ import { resolveIntegrationBase } from "./base-url";
 import { UnifiConfigError, UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "./errors";
 import { collectPages } from "./paginate";
 import { recordUnifiRequest } from "./request-meter";
-import { UNIFI_PAGE_LIMIT } from "./types";
 import type {
   ApplicationInfo,
   ClientOverview,
@@ -327,8 +326,6 @@ export class HttpUnifiClient implements UnifiClient {
     }
   }
 }
-
-export const defaultPageLimit = UNIFI_PAGE_LIMIT;
 
 /**
  * The site's map location from the older API's site list (`{data: [{name, location_lat, location_lng,

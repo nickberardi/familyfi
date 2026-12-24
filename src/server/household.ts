@@ -168,12 +168,3 @@ export async function sessionHousehold(): Promise<{
     askAheadMinutes: household?.askAheadMinutes ?? 5,
   };
 }
-
-/** The household's time zone, which every caller may read, a Watch included, which may not read household settings. */
-export async function currentTimezone() {
-  const household = await prisma().household.findUnique({
-    where: { id: currentHouseholdId() },
-    select: { timezone: true },
-  });
-  return householdTimezone(household);
-}

@@ -208,9 +208,6 @@ export function askLengthChoices(): { value: AskLength; label: string }[] {
   return choices;
 }
 
-/** What the child's app says of a length FamilyFi would not take: "You can ask for 5 minutes to 4 hours." */
-export const ASK_LENGTH_REFUSAL = `You can ask for ${minutesText(ASK_MINUTES.min)} to ${minutesText(ASK_MINUTES.max)}.`;
-
 /** A child can ask again this long after a no, when FamilyFi does not say (`againAt`). */
 export const ASK_AGAIN_AFTER = 30;
 
@@ -251,9 +248,6 @@ const DAY_START = Date.UTC(2026, 10, 16);
 
 /** FamilyFi Me's sample household: one fixed Monday in UTC. */
 export const SAMPLE_CLOCK: DayClock = { timeZone: "UTC", midnight: new Date(DAY_START) };
-
-/** The sample day's `minutes` as a Date, for DayTimeline. */
-export const sampleDate = (minutes: Clock) => dayDate(SAMPLE_CLOCK, minutes);
 
 /** `minutes` on a day as a Date, for DayTimeline. */
 export function dayDate(day: DayClock, minutes: Clock): Date {

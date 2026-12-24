@@ -1,7 +1,5 @@
 import { clipName, FAMILYFI_POLICY_PREFIX, zoneLabel } from "@/lib/policy-names";
 
-export { isInternalZone, rulePolicyNames } from "@/lib/policy-names";
-
 export function quarantinePolicyName(zoneName: string): string {
   return clipName(`${FAMILYFI_POLICY_PREFIX}Quarantine ${zoneLabel(zoneName)} Devices`);
 }

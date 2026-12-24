@@ -14,19 +14,6 @@ export { bedtimeEndDays, formatClock, minutesFromHhmm, nextClockOnDays };
  * takes `now` and the household `timezone` from its caller.
  */
 
-export function accessLabel(access: string): string {
-  if (access === "paused") return "Paused · all internet off";
-  if (access === "blocked") return "No internet · scheduled";
-  if (access === "allowed") return "Online · allowed during a schedule";
-  return "Internet available";
-}
-
-export function accessColor(access: string): string {
-  if (access === "paused") return "var(--ff-paused)";
-  if (access === "blocked") return "var(--ff-accent)";
-  return "var(--ff-on)";
-}
-
 export function localNowPercent(timezone: string, now: Date): string {
   const parts = zonedParts(now, timezone);
   return `${(((parts.hour * 60 + parts.minute) / 1440) * 100).toFixed(3)}%`;
@@ -36,14 +23,6 @@ export function roleLabel(role: string | null): string {
   if (role === "child") return "Child";
   if (role === "teen") return "Teen";
   if (role === "adult") return "Adult";
-  return "";
-}
-
-export function roleTag(group: Pick<Group, "kind" | "familyRole">): string {
-  if (group.kind === "things") return "device group";
-  if (group.familyRole === "adult") return "adult";
-  if (group.familyRole === "teen") return "teen";
-  if (group.familyRole === "child") return "child";
   return "";
 }
 

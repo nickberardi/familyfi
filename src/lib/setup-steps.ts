@@ -6,7 +6,7 @@ import type { Account, Device, Group } from "./types";
 
 import { SETUP_STEP_IDS, type HouseholdSetup, type SetupStepId, type SetupStepState } from "./setup-step-ids";
 
-export { SETUP_STEP_IDS, type HouseholdSetup, type SetupStep, type SetupStepId, type SetupStepState } from "./setup-step-ids";
+export { SETUP_STEP_IDS, type HouseholdSetup, type SetupStepId, type SetupStepState } from "./setup-step-ids";
 
 /** The steps a household may skip. Without the time zone and devices in groups, rules don't work as set. */
 export const SKIPPABLE_SETUP_STEPS: readonly SetupStepId[] = ["privateAddresses", "protection", "logins", "phone"];

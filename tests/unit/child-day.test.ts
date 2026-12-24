@@ -6,7 +6,6 @@ import { bandTimes, timelineLegend } from "@/lib/day-timeline";
 import type { Rule } from "@/lib/rules";
 
 import {
-  ASK_LENGTH_REFUSAL,
   ASK_LENGTH_STEP,
   ASK_MINUTES,
   ASK_LENGTHS,
@@ -951,13 +950,12 @@ describe("a length of the child's own", () => {
     expect(choices.every((choice) => choice.value % ASK_LENGTH_STEP === 0 && askLengthAllowed(choice.value))).toBe(true);
   });
 
-  it("takes only what FamilyFi takes, and says so plainly otherwise", () => {
+  it("takes only what FamilyFi takes", () => {
     expect(askLengthAllowed(ASK_MINUTES.min)).toBe(true);
     expect(askLengthAllowed(ASK_MINUTES.max)).toBe(true);
     expect(askLengthAllowed(4)).toBe(false);
     expect(askLengthAllowed(241)).toBe(false);
     expect(askLengthAllowed(30.5)).toBe(false);
-    expect(ASK_LENGTH_REFUSAL).toBe("You can ask for 5 minutes to 4 hours.");
   });
 
   it("words the switch short enough for three parts on one line, and says the rest in full", () => {

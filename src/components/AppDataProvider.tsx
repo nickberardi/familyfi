@@ -9,8 +9,6 @@ import { createHouseholdStore, type HouseholdStore, type NoticeAction, type Visi
 import type { Rule } from "@/lib/rules";
 import type { Account, Device, Group, Session, SyncStatus, UnifiSettings } from "@/lib/types";
 
-export type { NoticeAction };
-
 type AppData = {
   session: Session | null;
   groups: Group[];

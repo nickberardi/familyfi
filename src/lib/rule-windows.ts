@@ -1,4 +1,4 @@
-import { bedtimeEndDays, formatClock, minutesFromHhmm, nextClockOnDays, zonedFormat } from "./clock";
+import { bedtimeEndDays, minutesFromHhmm, nextClockOnDays, zonedFormat } from "./clock";
 
 /*
  * Recurring rule windows, and a group's internet state and day timeline built from them.
@@ -29,19 +29,6 @@ export type InternetState =
   | { state: "allowed"; window: string | null; until: string | null; by: Actor }
   | { state: "online"; next: { window: string; at: string } | null }
   | { state: "no_rule" };
-
-/** A band on a 24-hour bar, in minutes after local midnight. */
-export type DayBand = {
-  kind: "window" | "pause" | "allowance";
-  from: number;
-  to: number;
-  /** What the band is: a window's name, "Blocked" (the group's block) or "Unblocked". */
-  label: string;
-  /** Where it comes from, for the band's details. */
-  source: string;
-  /** The part of a window that started the evening before. */
-  carried: boolean;
-};
 
 const DAY = 1440;
 
@@ -154,51 +141,6 @@ export function internetState(group: InternetGroup, windows: InternetWindow[], n
   return { state: "online", next: next ? { window: windowTitle(next.window), at: next.at.toISOString() } : null };
 }
 
-/**
- * Every band of no-internet time on today's 24-hour bar: each internet window (with a
- * bedtime that began last night), a pause from now to its end, and an allowance from now
- * to its end drawn over the windows it lifts.
- */
-export function internetDayBands(group: InternetGroup, windows: InternetWindow[], now: Date, timeZone: string): DayBand[] {
-  const weekday = localWeekday(now, timeZone);
-  const minutes = localMinutes(now, timeZone);
-  const bands: DayBand[] = windows.flatMap((window) =>
-    windowDayBands(window, weekday).map((band) => ({
-      kind: "window" as const,
-      ...band,
-      label: windowTitle(window),
-      source: window.name.trim() && window.name.trim() !== window.ruleName ? `${window.ruleName} rule · ${window.name.trim()}` : `${window.ruleName} rule`,
-    })),
-  );
-  const endToday = (until: string | null) => {
-    if (!until) return DAY;
-    const end = new Date(until);
-    if (localWeekday(end, timeZone) !== weekday || end.getTime() - now.getTime() >= DAY * 60_000) return DAY;
-    return Math.max(localMinutes(end, timeZone), minutes + 1);
-  };
-  const untilText = (until: string | null, open: string) => (until ? `until ${formatClock(new Date(until), timeZone)}` : open);
-  if (isActiveUntil(group.suspension, now)) {
-    bands.push({
-      kind: "pause",
-      from: minutes,
-      to: endToday(group.suspension.until),
-      label: "Blocked",
-      source: `Blocked by ${actorName(group.suspension.by)} ${untilText(group.suspension.until, "until unblocked")}`,
-      carried: false,
-    });
-  } else if (isActiveUntil(group.allowance, now)) {
-    bands.push({
-      kind: "allowance",
-      from: minutes,
-      to: endToday(group.allowance.until),
-      label: "Unblocked",
-      source: `Unblocked by ${actorName(group.allowance.by)} ${untilText(group.allowance.until, "until resumed")}`,
-      carried: false,
-    });
-  }
-  return bands;
-}
-
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const LOCAL_PARTS: Intl.DateTimeFormatOptions = { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
@@ -216,10 +158,6 @@ export function localWeekday(now: Date, timeZone: string): number {
 
 function localMinutes(now: Date, timeZone: string): number {
   return localParts(now, timeZone).minutes;
-}
-
-function actorName(actor: Actor | undefined): string {
-  return actor?.name || "someone";
 }
 
 function isActiveUntil(state: { active: boolean; until: string | null }, now: Date): boolean {

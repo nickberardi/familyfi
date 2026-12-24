@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TUNNEL_HEADER } from "@/lib/constants";
 import { agentPrompt } from "@/lib/agent-prompt";
 import { POST as createInvite } from "@/app/api/v1/paired/invites/route";
 import { POST as claimRoute } from "@/app/api/v1/paired/invites/[id]/claim/route";
