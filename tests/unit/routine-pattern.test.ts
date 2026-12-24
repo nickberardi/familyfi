@@ -314,16 +314,14 @@ describe("scheduleWakes", () => {
     expect(wakes[7].at).toBe(new Date(now + 8 * 3_600_000).toISOString());
   });
 
-  it("at the cap a pause's end gives way to every wake that blocks, however soon it is", () => {
+  it("a pause's end comes after every wake that blocks, however soon it is, and is the one the cap drops", () => {
     const pause: RoutinePattern["overrides"][number] = { kind: "pause", from: null, until: "2027-01-09T12:30:00.000Z" };
-    const lifts = Array.from({ length: 8 }, (_, index): RoutinePattern["overrides"][number] => ({
-      kind: "lift",
-      ruleId: `r${index}`,
-      until: new Date(now + (index + 1) * 3_600_000).toISOString(),
-    }));
-    const full = scheduleWakes(patternOf(empty, [pause, ...lifts]), now).map((wake) => wake.at);
-    expect(full).toEqual(lifts.map((lift) => lift.until));
-    const room = scheduleWakes(patternOf(empty, [pause, ...lifts.slice(0, 7)]), now).map((wake) => wake.at);
-    expect(room).toEqual([pause.until, ...lifts.slice(0, 7).map((lift) => lift.until)]);
+    const hours = Array.from({ length: 8 }, (_, index) => new Date(now + (index + 1) * 3_600_000).toISOString());
+    const back: RoutinePattern["overrides"][number] = { kind: "pause", from: hours[0], until: null };
+    const lifts = hours.slice(1).map((until, index): RoutinePattern["overrides"][number] => ({ kind: "lift", ruleId: `r${index}`, until }));
+    const full = scheduleWakes(patternOf(empty, [pause, back, ...lifts]), now).map((wake) => wake.at);
+    expect(full).toEqual(hours);
+    const room = scheduleWakes(patternOf(empty, [pause, back, ...lifts.slice(0, 6)]), now).map((wake) => wake.at);
+    expect(room).toEqual([...hours.slice(0, 7), pause.until]);
   });
 });

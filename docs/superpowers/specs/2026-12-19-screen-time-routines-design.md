@@ -208,7 +208,7 @@ shield action extension; read by the monitor and shield extensions):
 window (start, end) time across the pattern, named deterministically from the times. Plus one-time
 wakes (`scheduleWakes`) for the moments an override changes things: a pause on a break coming back, a
 lift or extra time running out, and a pause ending, so apps open on time with FamilyFi Me closed
-(the operator's decision, 2026-12-24). At most 8, and the wakes that block fill them first: a pause's
+(the operator's decision, 2026-12-24). At most 8, the wakes that block first: a pause's
 end that finds no place is honoured at the next wake (any window edge, app open or blocked-app tap).
 
 **On every wake** (monitor `intervalDidStart`/`intervalDidEnd`, app open, notification service
@@ -354,7 +354,6 @@ the build plan, and any that contradict a decision come back to Nick.
   refused rules), the stored pattern's format in the App Group.
 - How the server computes "what changed for this child's phone" and the version scheme.
 - (a) vs (b) delivery per kind, after tests 14–15.
-- Whether overrides ending mid-window need their own one-off schedule.
 - Copy for every new line (voice.md), all through mocks.
 - Splitting the work into pull requests across familyfi, familyfi-mobile, familyfi-mobile-me and
   getfamilyfi.com, in an order that keeps each shippable (likely: device tests; picker fix; on-phone
