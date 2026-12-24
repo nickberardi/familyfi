@@ -357,7 +357,8 @@ about (another change in UniFi, a newer release still), unless it is dismissed a
 grows or shrinks, or a leftover policy removed, is not told again. `gateway.changed` and
 `checkup.problem` reach a phone at most four times an hour each. FamilyFi Me on a child's phone hears
 two kinds, through its own app's push topic: since API 2.2.1, a parent's answer to its ask (`ask.answered`, yes or Not now, told once,
-naming the parent unless the recovery account answered, never for a yes whose write failed), sent to
+naming the parent unless the recovery account answered, and for a yes what it gave (since 2.5.0: the rule, a shared
+Thing's name and when it ends), never for a yes whose write failed), sent to
 the phone that asked; and a change to its Screen Time routine (`routine.changed`), sent by the sync
 pass's sweep to each FamilyFi Me phone that registered for it, which it does only with its main house,
 when its child's routine pattern (`src/lib/routine-pattern.ts`) differs from the one last sent it, less

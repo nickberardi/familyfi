@@ -207,9 +207,9 @@ test("a child's ask for time off a rule offers what they asked, the window's end
   try {
     await withWaitingAsk(page, group, { about: "rule", ruleId, minutes: 30 });
     await page.goto(`/family/${group.id}`);
-    await expect(page.getByTestId(`group-ask-line-${group.id}`)).toHaveText(/^Asked for 30 minutes off Browser bedtime · /);
+    await expect(page.getByTestId(`group-ask-line-${group.id}`)).toHaveText(/^Asked for 30 more minutes · /);
     await page.getByTestId(`group-ask-${group.id}`).click();
-    const sheet = page.getByRole("dialog", { name: "Cassie asked for 30 minutes off Browser bedtime" });
+    const sheet = page.getByRole("dialog", { name: "Cassie asked for 30 more minutes" });
     await expect(sheet.getByRole("button", { name: /^Allow 30 minutes/ })).toBeVisible();
     await expect(sheet.getByRole("button", { name: /^Until Browser bedtime ends/ })).toBeVisible();
     await expect(sheet.getByRole("button", { name: /^Not now/ })).toBeVisible();
@@ -227,7 +227,7 @@ test("a child's ask for time off a rule offers what they asked, the window's end
       await route.continue({ postData: JSON.stringify({ until: new Date(Date.now() + 30 * 60_000).toISOString() }) });
     });
     await page.getByTestId(`group-ask-${group.id}`).click();
-    await page.getByRole("dialog", { name: "Cassie asked for 30 minutes off Browser bedtime" }).getByRole("button", { name: /^Allow 30 minutes/ }).click();
+    await page.getByRole("dialog", { name: "Cassie asked for 30 more minutes" }).getByRole("button", { name: /^Allow 30 minutes/ }).click();
     await expect.poll(() => allowed).toEqual([{ askId: "ask-browser" }]);
     await expect(page.getByText(/^Browser bedtime is off for Cassie until/).filter({ visible: true })).toBeVisible();
   } finally {

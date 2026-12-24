@@ -18,7 +18,7 @@ import { picked, type ScreenTime, type ScreenTimeProfile, type ScreenTimeProfile
  * and a pause on a break (a yes to the child's ask for a length) starts covering again at its `from`.
  *
  * In a state, `on` lists what is on now in the pattern's order: a pause of the child's group first, as
- * `{ kind: "pause", name: "Paused" }` with the pause's end, then each routine on and not lifted
+ * `{ kind: "pause", name: "Blocked" }` with the pause's end, then each routine on and not lifted
  * (`kind: "rule"`), with the end of its window now (null for an always-on routine). A pause makes
  * `covered` true, as an internet routine with no profile does.
  */

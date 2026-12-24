@@ -1,7 +1,6 @@
 import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, MeRoutineData, NewDeviceData, RoutineChangedData, UpdateData } from "./alert-kinds";
 import { WEEKDAY_NAMES, formatClock, zonedParts } from "./clock";
 import type { RoutineOverride } from "./routine-pattern";
-import { relativeDayLabel } from "./display";
 
 /**
  * The words of phone alerts and of the Alerts card. A push carries only codes (src/lib/alert-kinds.ts);
@@ -50,13 +49,18 @@ function count(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 1;
 }
 
-/** What the phone knows beside an alert: its own time zone and now, and the overrides it held before this push. */
-export type AlertPhone = { timeZone: string; now: Date; previous?: RoutineOverride[] };
+/**
+ * What the phone knows beside an alert: its own time zone and now, the overrides it held before this
+ * push, and whether it blocks the child's apps itself (Screen Time on an iPhone or iPad), which it
+ * stops doing only once FamilyFi Me is opened.
+ */
+export type AlertPhone = { timeZone: string; now: Date; previous?: RoutineOverride[]; blocksApps?: boolean };
 
 /**
  * What a phone shows for an alert of `kind` with data `data`, or null for a kind it does not know
- * (which the server never sends it). `phone` is what the phone knows besides the push: only
- * `routine.changed` uses it, to say which rule was newly paused, or paused to a new end, and until when, and says less without it.
+ * (which the server never sends it). `phone` is what the phone knows besides the push:
+ * `ask.new` counts from its now, `ask.answered` says a yes's end on its clock, and `routine.changed`
+ * says which rule was newly paused, or paused to a new end, and until when. The last two say less without it.
  */
 export function alertText(kind: string, data: Record<string, unknown>, phone?: AlertPhone): AlertText | null {
   switch (kind) {
@@ -135,11 +139,10 @@ export function alertText(kind: string, data: Record<string, unknown>, phone?: A
     }
     case "ask.answered": {
       // To the child who asked, in FamilyFi Me.
-      // Names no rule and no length: a yes may lift one rule of several, for more or less than asked.
       const { a, b } = data as Partial<AskAnsweredData>;
       const by = text(b);
       if (a === "no") return { title: by ? `${by} said not this time` : "Not this time", body: "Open FamilyFi Me to see when you can ask again." };
-      return { title: by ? `${by} said yes` : "You got a yes", body: "Open FamilyFi Me to see how long." };
+      return { title: by ? `${by} said yes` : "You got a yes", body: yesText(data, phone) ?? "Open FamilyFi Me to see how long." };
     }
     case "routine.changed":
       // To the child, in FamilyFi Me: a quiet notice on the Lock Screen, never a sound.
@@ -154,7 +157,44 @@ export function alertText(kind: string, data: Record<string, unknown>, phone?: A
 }
 
 /** The most calendar days ahead a lift's end is named by its weekday: past that, "Monday" could be either. */
-const ROUTINE_CHANGE_DAYS = 6;
+const WEEKDAY_DAYS = 6;
+
+/**
+ * When a lift ends, on the phone's clock: "until 9:30 PM", "until tomorrow at 7:00 AM", "until Monday
+ * at 5:00 PM"; null for one already past, or a week or more away.
+ */
+function untilText(until: Date, phone: AlertPhone): string | null {
+  if (Number.isNaN(until.getTime()) || until.getTime() <= phone.now.getTime()) return null;
+  const day = (date: Date) => {
+    const parts = zonedParts(date, phone.timeZone);
+    return Date.UTC(parts.year, parts.month - 1, parts.day) / 86_400_000;
+  };
+  const ahead = day(until) - day(phone.now);
+  if (ahead > WEEKDAY_DAYS) return null;
+  const time = formatClock(until, phone.timeZone);
+  if (ahead === 0) return `until ${time}`;
+  return `until ${ahead === 1 ? "tomorrow" : WEEKDAY_NAMES[zonedParts(until, phone.timeZone).weekday]} at ${time}`;
+}
+
+/**
+ * What a yes gave the child: "Bedtime is off until 9:30 PM.", "Bedtime is off on Den TV until 9:30
+ * PM.", "You're unblocked until 9:30 PM."; on a phone that blocks the child's apps itself, what frees
+ * them, "Open FamilyFi Me to use your apps until 9:30 PM.". With no end, the same without a time
+ * ("Bedtime is off for now."). Null when the push doesn't say (an older server), or its end is past,
+ * a week or more away, or read without a clock, and the alert says less.
+ */
+function yesText(data: Record<string, unknown>, phone: AlertPhone | undefined): string | null {
+  const { r, t, u } = data as Partial<AskAnsweredData>;
+  if (u !== null && typeof u !== "number") return null;
+  const until = u === null ? "" : phone ? untilText(new Date(u * 1000), phone) : null;
+  if (until === null) return null;
+  const when = until && ` ${until}`;
+  const rule = text(r);
+  const thing = text(t);
+  if (phone?.blocksApps && !thing) return `Open FamilyFi Me to use your apps${when}.`;
+  if (rule) return `${rule} is off${thing ? ` on ${thing}` : ""}${when || " for now"}.`;
+  return `${thing ? `${thing} is` : "You're"} unblocked${when}.`;
+}
 
 /** Whether two overrides are the same: a push carries every override, so one the phone held comes again. */
 function sameOverride(a: RoutineOverride, b: RoutineOverride): boolean {
@@ -191,19 +231,8 @@ function routineChangeText(data: Partial<RoutineChangedData>, phone: AlertPhone 
   const gone = previous.filter((held) => !overrides.some((override) => sameOverride(held, override)) && !ended(held, phone.now));
   if (gone.some((held) => held.kind !== "lift" || held.ruleId !== lift.ruleId)) return null;
   const name = text(routines.find((routine) => routine?.ruleId === lift.ruleId)?.name);
-  const until = new Date(lift.until);
-  if (!name || Number.isNaN(until.getTime()) || until.getTime() <= phone.now.getTime()) return null;
-  const day = (date: Date) => {
-    const parts = zonedParts(date, phone.timeZone);
-    return Date.UTC(parts.year, parts.month - 1, parts.day) / 86_400_000;
-  };
-  const ahead = day(until) - day(phone.now);
-  if (ahead > ROUTINE_CHANGE_DAYS) return null;
-  const time = formatClock(until, phone.timeZone);
-  if (ahead === 0) return `${name} is paused until ${time}.`;
-  // "tomorrow", else the weekday in full.
-  const label = relativeDayLabel(until, phone.timeZone, phone.now);
-  return `${name} is paused until ${label === "tomorrow" ? label : WEEKDAY_NAMES[zonedParts(until, phone.timeZone).weekday]} at ${time}.`;
+  const until = untilText(new Date(lift.until), phone);
+  return name && until ? `${name} is paused ${until}.` : null;
 }
 
 /**

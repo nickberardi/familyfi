@@ -103,10 +103,13 @@ export type UpdateData = { v?: string };
 
 /**
  * `ask.answered`, to FamilyFi Me on the phone that asked: a parent said yes (`a` `yes`) or not this
- * time (`no`). `b` the parent's name. Nothing of what was asked or for how long: a yes may lift one
- * rule of several, for more or less than was asked, and the app shows it.
+ * time (`no`). `b` the parent's name. A yes also says what it gave, which may be more or less than was
+ * asked: `r` the rule it lifted (left out when the ask was to be unblocked), `t` the Thing's name when
+ * the ask was on a shared one, and `u` when it ends, in seconds since the epoch, null for no end. `u`
+ * is left out when the server can't tell (something else still blocks, or the lift is over), and then
+ * so is `r`; older servers leave all three out.
  */
-export type AskAnsweredData = { a: "yes" | "no"; b?: string };
+export type AskAnsweredData = { a: "yes" | "no"; b?: string; r?: string; t?: string; u?: number | null };
 
 /**
  * `routine.changed`, to FamilyFi Me on a child's phone that registered for it with its main house:

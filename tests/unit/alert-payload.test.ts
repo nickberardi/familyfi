@@ -56,4 +56,12 @@ describe("alert payload", () => {
       expect(alertText(opened.k, opened.d), vector.name).toEqual(vector.text);
     }
   });
+
+  it("says what a yes gave the child, as the shared vectors the apps' native ports check against", () => {
+    const { now, timeZone, cases } = vectors.answers;
+    for (const vector of cases) {
+      const phone = { now: new Date(now), timeZone, blocksApps: "blocksApps" in vector };
+      expect(alertText("ask.answered", vector.data, phone), vector.name).toEqual({ title: "Dad said yes", body: vector.body });
+    }
+  });
 });
