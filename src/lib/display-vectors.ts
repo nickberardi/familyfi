@@ -90,8 +90,8 @@ export const RUNNERS: Record<string, (input: Input) => unknown> = {
   localWeekday: (i) => ruleWindows.localWeekday(at(i.now), i.timeZone),
   // A child's ask, as a parent answers it: the card's line and the answer sheet.
   waitingAsk: (i) => groupAsk.waitingAsk(i.group, at(i.now)),
-  groupAskLine: (i) => groupAsk.groupAskLine(i.group, i.rules, at(i.now)),
-  askSheetTitle: (i) => groupAsk.askSheetTitle(i.group, i.ask, i.rules),
+  groupAskLine: (i) => groupAsk.groupAskLine(i.group, at(i.now)),
+  askSheetTitle: (i) => groupAsk.askSheetTitle(i.group, i.ask),
   askSheetBody: (i) => groupAsk.askSheetBody(i.ask, i.rules ?? [], i.timeZone, at(i.now)),
   askSheetOptions: (i) => groupAsk.askSheetOptions(i.ask, i.rules as Rule[], i.timeZone, at(i.now), i.group),
   askSheetCustom: (i) => groupAsk.askSheetCustom(i.custom, i.ask, i.rules as Rule[], i.timeZone, at(i.now)),

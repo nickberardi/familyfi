@@ -1,4 +1,4 @@
-import { minutesText } from "@/lib/alert-copy";
+import { lengthText, minutesText } from "@/lib/alert-copy";
 import { zonedFormat } from "@/lib/clock";
 import type { TimelineBand } from "@/lib/day-timeline";
 import { daysLabel, formatHhmm } from "@/lib/display";
@@ -99,16 +99,16 @@ export type DaySubject = {
 export type DayVoice = {
   /** What a pause stops: "your apps" on an iPhone (Screen Time), "your internet" on Android, "it" for a Thing. */
   whose: string;
-  /** "Paused" for the phone, "Blocked" for a Thing. */
+  /** What the day calls a pause: "Blocked", the word on the parent's Block button and badge. */
   pauseWord: string;
-  /** "Ask to unpause", "Ask to unblock". */
+  /** "Ask to unblock". */
   endAsk: string;
   endWaiting: (at: string) => string;
   /** The pause ended by a yes; `by` absent when FamilyFi has no person's name. */
   endDone: (by: string | undefined, at: string) => string;
-  /** The sentence for a pause FamilyFi has no person's name for: "Your apps are paused." */
+  /** The sentence for a pause FamilyFi has no person's name for: "Your apps are blocked." */
   pausedByNoOne: string;
-  /** The sentence for a pause ended with no person's name: "Your apps are unpaused." */
+  /** The sentence for a pause ended with no person's name: "Your apps are unblocked." */
   unpausedByNoOne: string;
 };
 
@@ -220,16 +220,6 @@ function againAt(ask: { answeredAt: Clock; againAt?: Clock }): Clock {
 export function clock(minutes: Clock): string {
   const whole = ((Math.round(minutes) % 1440) + 1440) % 1440;
   return formatHhmm(`${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`);
-}
-
-/** "15 more minutes", "1 more hour", "2 more hours", "1 hour 30 minutes more". */
-export function lengthText(minutes: AskLength): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  const restWord = rest === 1 ? "minute" : "minutes";
-  if (!hours) return `${rest} more ${restWord}`;
-  if (!rest) return hours === 1 ? "1 more hour" : `${hours} more hours`;
-  return `${hours} ${hours === 1 ? "hour" : "hours"} ${rest} ${restWord} more`;
 }
 
 /*
@@ -481,7 +471,7 @@ export function meDaySubject(me: GroupDay, now: Date): { subject: DaySubject; no
     // Blocked again until the pause's own end, when that is today.
     const end = me.pauseBreak.pauseUntil ? minutesOf(me.pauseBreak.pauseUntil) : 1440;
     always.push({
-      label: "Paused",
+      label: PHONE_VOICE.pauseWord,
       pause: true,
       allowed: { ...(me.pauseBreak.by ? { by: me.pauseBreak.by } : {}), until },
       ...(end < 1440 ? { to: end } : me.pauseBreak.pauseUntil ? { ends: end } : {}),
@@ -946,21 +936,21 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
 /** This phone's voice: its own apps. */
 export const PHONE_VOICE: DayVoice = {
   whose: "your apps",
-  pauseWord: "Paused",
-  endAsk: "Ask to unpause",
-  endWaiting: (at) => `You asked to be unpaused at ${at}. Waiting for an answer.`,
-  endDone: (by, at) => (by ? `${by} unpaused your apps at ${at}.` : `Your apps were unpaused at ${at}.`),
-  pausedByNoOne: "Your apps are paused.",
-  unpausedByNoOne: "Your apps are unpaused.",
+  pauseWord: "Blocked",
+  endAsk: "Ask to unblock",
+  endWaiting: (at) => `You asked to be unblocked at ${at}. Waiting for an answer.`,
+  endDone: (by, at) => (by ? `${by} unblocked your apps at ${at}.` : `Your apps were unblocked at ${at}.`),
+  pausedByNoOne: "Your apps are blocked.",
+  unpausedByNoOne: "Your apps are unblocked.",
 };
 
 /** An Android phone's voice: FamilyFi blocks its internet at home, not its apps (no Screen Time there). */
 export const INTERNET_VOICE: DayVoice = {
   ...PHONE_VOICE,
   whose: "your internet",
-  endDone: (by, at) => (by ? `${by} unpaused your internet at ${at}.` : `Your internet was unpaused at ${at}.`),
-  pausedByNoOne: "Your internet is paused.",
-  unpausedByNoOne: "Your internet is unpaused.",
+  endDone: (by, at) => (by ? `${by} unblocked your internet at ${at}.` : `Your internet was unblocked at ${at}.`),
+  pausedByNoOne: "Your internet is blocked.",
+  unpausedByNoOne: "Your internet is unblocked.",
 };
 
 /** A Thing's voice: it. */
@@ -996,7 +986,7 @@ export function topAnswer({ day, voice }: DayStory): TopAnswer {
         sign: "pause",
         tone: "paused",
         title: day.pause.open ? voice.pauseWord : `${voice.pauseWord} until ${clock(day.pause.to)}`,
-        sentence: day.pause.by ? `${day.pause.by} paused ${voice.whose}.` : voice.pausedByNoOne,
+        sentence: day.pause.by ? `${day.pause.by} blocked ${voice.whose}.` : voice.pausedByNoOne,
       };
     case "window":
       return {
@@ -1011,7 +1001,7 @@ export function topAnswer({ day, voice }: DayStory): TopAnswer {
         sign: "allowed",
         tone: "on",
         title: day.next ? `Not blocked until ${clock(day.next.from)}` : "Not blocked",
-        sentence: `${day.by ? `${day.by} unpaused ${voice.whose}.` : voice.unpausedByNoOne}${day.next ? ` ${day.next.label} starts at ${clock(day.next.from)}.` : ""}`,
+        sentence: `${day.by ? `${day.by} unblocked ${voice.whose}.` : voice.unpausedByNoOne}${day.next ? ` ${day.next.label} starts at ${clock(day.next.from)}.` : ""}`,
       };
     case "extended":
       return {

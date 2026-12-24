@@ -77,7 +77,7 @@ object AlertOpener {
   }.getOrNull()
 
   /** familyfi `alertText`. */
-  fun text(kind: String, data: JSONObject): Pair<String, String>? = when (kind) {
+  fun text(kind: String, data: JSONObject, now: Long = System.currentTimeMillis()): Pair<String, String>? = when (kind) {
     "device.new" -> {
       val n = data.opt("n")
       val count = if (n is Int && n > 0) n else 1
@@ -92,21 +92,28 @@ object AlertOpener {
       val who = trimmed(data.opt("n")) ?: "Your child"
       // On a shared Thing: what the child asked to use.
       val thing = trimmed(data.opt("t"))
-      val m = data.opt("m")
-      val length = if (m is Int && m > 0) minutesText(m) else null
+      val them = trimmed(data.opt("n")) ?: "your child"
+      val minutes = (data.opt("m") as? Int)?.takeIf { it > 0 }
+      // When the length asked would end, from the window's start for one still to come. A yes gives less
+      // once the block ends sooner, so the alert then leaves what it gives to the app.
+      val start = (data.opt("w") as? Number)?.let { it.toLong() * 1000 } ?: now
+      val back = maxOf(start, now) + (minutes ?: 0) * 60_000L
+      val end = (data.opt("e") as? Number)?.let { it.toLong() * 1000 }
+      val answer = "Open FamilyFi to answer."
       if (data.opt("a") == "pause") {
-        val title = if (thing != null) "$who asked to unblock $thing" else "$who asked to be unpaused"
-        (if (length != null) "$title for $length" else title) to "Open FamilyFi to answer."
+        val title = if (thing != null) "$who asked to unblock $thing" else "$who asked to be unblocked"
+        if (minutes == null) title to answer
+        else {
+          val length = minutesText(minutes)
+          "$title for $length" to (if (end == null || back < end) "Yes unblocks ${thing ?: them} for $length." else answer)
+        }
       } else {
         val rule = trimmed(data.opt("r"))
-        // Time off the rule's block, never "of" it: the child wants out of Bedtime, not more of it.
-        val body = when {
-          length != null && rule != null -> "$length off $rule."
-          rule != null -> "Time off $rule."
-          length != null -> "$length more."
-          else -> "Open FamilyFi to answer."
-        }
-        if (thing != null) "$who asked for more time on $thing" to body else "$who asked for more time" to body
+        val asked = if (minutes != null) lengthText(minutes) else "more time"
+        val title = if (thing != null) "$who asked for $asked on $thing" else "$who asked for $asked"
+        val covers = if (thing != null) "on $thing" else "for $them"
+        val body = if (minutes != null && rule != null && (end == null || back <= end)) "Yes lifts all of $rule $covers for ${minutesText(minutes)}." else answer
+        title to body
       }
     }
     "me.protection" -> {
@@ -166,6 +173,16 @@ object AlertOpener {
       if (hours > 0) "$hours ${if (hours == 1) "hour" else "hours"}" else null,
       if (rest > 0) "$rest ${if (rest == 1) "minute" else "minutes"}" else null,
     ).joinToString(" ")
+  }
+
+  /** familyfi `lengthText`: "30 more minutes", "1 more hour", "1 hour 30 minutes more". */
+  fun lengthText(minutes: Int): String {
+    val hours = minutes / 60
+    val rest = minutes % 60
+    val restWord = if (rest == 1) "minute" else "minutes"
+    if (hours == 0) return "$rest more $restWord"
+    if (rest == 0) return if (hours == 1) "1 more hour" else "$hours more hours"
+    return "$hours ${if (hours == 1) "hour" else "hours"} $rest $restWord more"
   }
 
   /** familyfi `alertDestination` as the app's route (`appHref`); FamilyFi Me's answer, like any kind FamilyFi does not show, opens the app's first screen: new devices in Unassigned, a child's ask and news of a child's phone on their group, gateway trouble on Sync, Checkup and Update under More. */

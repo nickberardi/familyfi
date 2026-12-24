@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { askSheetChoices, askSheetCustom, groupAskLine } from "@/lib/group-ask";
+import { askSheetChoices, askSheetCustom, askSheetTitle, groupAskLine } from "@/lib/group-ask";
 import { answerAsk, runGroupCardAction } from "@/lib/group-writes";
 import type { HouseholdLists } from "@/lib/household-state";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
@@ -67,11 +67,15 @@ describe("a child's ask, as a parent answers it", () => {
   it("shows the line while the ask waits, and opens the answer sheet from it", () => {
     const opened: unknown[] = [];
     const controls = groupCardControls(emma(ruleAsk), [bedtime], TZ, NOW, (tap) => runGroupCardAction((async () => undefined) as never, emma(ruleAsk), tap, (target) => opened.push(target)));
-    expect(controls.ask).toMatchObject({ label: "Asked for 30 minutes off Bedtime", at: "10:25 PM", testID: "group-ask-g1", lineTestID: "group-ask-line-g1" });
+    expect(controls.ask).toMatchObject({ label: "Asked for 30 more minutes", at: "10:25 PM", testID: "group-ask-g1", lineTestID: "group-ask-line-g1" });
     controls.ask!.onPress();
     expect(opened).toEqual([{ kind: "ask" }]);
     expect(groupCardControls(emma(undefined), [bedtime], TZ, NOW, () => undefined).ask).toBeNull();
-    expect(groupAskLine(emma({ ...ruleAsk, state: "no" }), [bedtime], NOW)).toBeNull();
+    expect(groupAskLine(emma({ ...ruleAsk, state: "no" }), NOW)).toBeNull();
+    // The sheet names a shared Thing: time off its rule is not the child's own.
+    const tvAsk = { ...ruleAsk, from: { groupId: "g1", name: "Emma" } };
+    expect(askSheetTitle({ name: "Den TV" }, tvAsk)).toBe("Emma asked for 30 more minutes on Den TV");
+    expect(groupAskLine(emma(tvAsk), NOW)).toBe("Emma asked for 30 more minutes");
   });
 
   it("says yes as asked with the rule's allow and the ask's id, and takes the line away at once", async () => {
@@ -81,7 +85,7 @@ describe("a child's ask, as a parent answers it", () => {
     expect(sent[0]).toMatchObject({ path: "/api/v1/groups/g1/rules/r1/allow", init: { method: "POST", body: { askId: "a1" } } });
     expect(sent[0]!.options.feedback?.notice).toBe("Bedtime is off for Emma until 11:00 PM.");
     expect(shown().groups[0]!.ask?.state).toBe("yes");
-    expect(groupAskLine(shown().groups[0]!, [bedtime], NOW)).toBeNull();
+    expect(groupAskLine(shown().groups[0]!, NOW)).toBeNull();
   });
 
   it("says yes for a time of the parent's own, as a time on the allow", async () => {
@@ -120,7 +124,7 @@ describe("a child's ask, as a parent answers it", () => {
     const timed: GroupAsk = { ...pauseAsk, minutes: 30 };
     // Blocked until 12:39 AM by a parent: a yes for 30 minutes blocks again at 11 PM.
     const paused = { ...emma(timed), suspension: { active: true, until: "2026-11-17T05:39:00Z", by: null } } as Group;
-    expect(groupAskLine(paused, [], NOW)).toBe("Asked to be unpaused for 30 minutes");
+    expect(groupAskLine(paused, NOW)).toBe("Asked to be unblocked for 30 minutes");
     const [allow, unblock] = askSheetChoices(timed, [], TZ, NOW, 30, paused);
     expect(allow).toMatchObject({ label: "Allow 30 minutes", note: "blocks again at 11:00 PM", request: { kind: "unblockFor", run: "unblockNow", minutes: 30 } });
     expect(unblock).toMatchObject({ label: "Unblock", note: "ends the block now" });
@@ -138,7 +142,7 @@ describe("a child's ask, as a parent answers it", () => {
     const video = { ...bedtime, id: "r-video", name: "Video", kind: "category", mode: "always", windows: [], groupIds: ["tv"] } as unknown as Rule;
     const timed: GroupAsk = { ...pauseAsk, minutes: 120, from: { groupId: "g1", name: "Cassie" } };
     const tv = { ...emma(timed), id: "tv", kind: "things", name: "TV", familyRole: null, blockButtonRuleId: "r-video" } as unknown as Group;
-    expect(groupAskLine(tv, [video], NOW)).toBe("Cassie asked to unblock it for 2 hours");
+    expect(groupAskLine(tv, NOW)).toBe("Cassie asked to unblock it for 2 hours");
     const [allow] = askSheetChoices(timed, [video], TZ, NOW, 30, tv);
     expect(allow).toMatchObject({ label: "Allow 2 hours", note: "lifts Video until 12:30 AM", request: { kind: "unblockFor", run: "pauseRule", ruleId: "r-video", minutes: 120 } });
     const { sent, mutate } = recorder({ groups: [tv], devices: [] });

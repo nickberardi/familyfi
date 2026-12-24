@@ -18,7 +18,7 @@
         "line": "Bedtime started at 9 PM",
         "title": "Emma asked for",
         "asked": "30 more minutes",
-        "body": "Yes gives Emma until 9:52 PM.",
+        "body": "Yes lifts all of Bedtime for Emma until 9:52 PM.",
         "allow": "Allow 30 minutes"
       }
     },
@@ -39,7 +39,7 @@
         "line": "Homework time starts at 9 PM",
         "title": "Sam asked for",
         "asked": "1 hour 30 minutes more",
-        "body": "Yes gives Sam until 10:30 PM.",
+        "body": "Yes lifts all of Homework time for Sam until 10:30 PM.",
         "allow": "Allow 1 hour 30 minutes"
       }
     },
@@ -59,7 +59,7 @@
         "line": "Late started at 9 PM",
         "title": "Your child asked for",
         "asked": "1 more hour",
-        "body": "Yes gives your child until 10:22 PM.",
+        "body": "Yes lifts all of Late for your child until 10:22 PM.",
         "allow": "Allow 1 hour"
       }
     },
@@ -81,12 +81,12 @@
         "line": "School nights started at 9 PM",
         "title": "Cassie asked for more time on TV",
         "asked": "15 more minutes",
-        "body": "Yes lifts School nights on TV until 9:37 PM.",
+        "body": "Yes lifts all of School nights on TV until 9:37 PM.",
         "allow": "Allow 15 minutes"
       }
     },
     {
-      "name": "to be unpaused for a length",
+      "name": "to be unblocked for a length",
       "data": {
         "g": "g1",
         "n": "Emma",
@@ -97,10 +97,10 @@
       "now": "2026-11-22T02:22:00Z",
       "card": {
         "sign": "pause",
-        "line": "Emma is paused",
-        "title": "Emma asked to be unpaused",
+        "line": "Emma is blocked",
+        "title": "Emma asked to be unblocked",
         "asked": "for 30 minutes",
-        "body": "Yes unpauses Emma for 30 minutes.",
+        "body": "Yes unblocks Emma for 30 minutes.",
         "allow": "Allow 30 minutes"
       }
     },
@@ -125,7 +125,7 @@
       }
     },
     {
-      "name": "to be unpaused for longer than the pause has left",
+      "name": "to be unblocked for longer than the pause has left",
       "data": {
         "g": "g1",
         "n": "Emma",
@@ -137,15 +137,15 @@
       "now": "2026-11-22T02:22:00Z",
       "card": {
         "sign": "pause",
-        "line": "Emma is paused",
-        "title": "Emma asked to be unpaused",
+        "line": "Emma is blocked",
+        "title": "Emma asked to be unblocked",
         "asked": "for 1 hour",
         "body": "Open FamilyFi to answer.",
         "allow": null
       }
     },
     {
-      "name": "to be unpaused, with no length",
+      "name": "to be unblocked, with no length",
       "data": {
         "g": "g1",
         "n": "Emma",
@@ -155,8 +155,8 @@
       "now": "2026-11-22T02:22:00Z",
       "card": {
         "sign": "pause",
-        "line": "Emma is paused",
-        "title": "Emma asked to be unpaused",
+        "line": "Emma is blocked",
+        "title": "Emma asked to be unblocked",
         "asked": null,
         "body": "Open FamilyFi to answer.",
         "allow": null
@@ -203,7 +203,7 @@
         "line": "Bedtime started at 9 PM",
         "title": "Emma asked for",
         "asked": "30 more minutes",
-        "body": "Yes gives Emma until 9:52 PM.",
+        "body": "Yes lifts all of Bedtime for Emma until 9:52 PM.",
         "allow": "Allow 30 minutes"
       }
     },
@@ -225,7 +225,7 @@
         "line": "Bedtime",
         "title": "Emma asked for",
         "asked": "30 more minutes",
-        "body": "Yes gives Emma until 9:52 PM.",
+        "body": "Yes lifts all of Bedtime for Emma until 9:52 PM.",
         "allow": "Allow 30 minutes"
       }
     },

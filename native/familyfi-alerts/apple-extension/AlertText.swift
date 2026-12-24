@@ -7,7 +7,7 @@ import Foundation
 /// through it, and each app's `alerts-contract` test holds it to `alertText`'s words.
 enum AlertText {
   /// familyfi `alertText`: an alert's words, or nil for a kind this build does not know.
-  static func text(kind: String, data: [String: Any]) -> (title: String, body: String)? {
+  static func text(kind: String, data: [String: Any], now: Date = Date()) -> (title: String, body: String)? {
     switch kind {
     case "device.new":
       let count = (data["n"] as? Int).flatMap { $0 > 0 ? $0 : nil } ?? 1
@@ -19,21 +19,28 @@ enum AlertText {
       let who = trimmed(data["n"]) ?? "Your child"
       // On a shared Thing: what the child asked to use.
       let thing = trimmed(data["t"])
-      let length = (data["m"] as? Int).flatMap { $0 > 0 ? minutesText($0) : nil }
+      let them = trimmed(data["n"]) ?? "your child"
+      let minutes = (data["m"] as? Int).flatMap { $0 > 0 ? $0 : nil }
+      // When the length asked would end, from the window's start for one still to come. A yes gives less
+      // once the block ends sooner, so the alert then leaves what it gives to the app.
+      let start = (data["w"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) } ?? now
+      let back = minutes.map { max(start, now).addingTimeInterval(Double($0) * 60) }
+      let end = (data["e"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }
+      let answer = "Open FamilyFi to answer."
       if data["a"] as? String == "pause" {
         let title: String
-        if let thing { title = "\(who) asked to unblock \(thing)" } else { title = "\(who) asked to be unpaused" }
-        return (length.map { "\(title) for \($0)" } ?? title, "Open FamilyFi to answer.")
+        if let thing { title = "\(who) asked to unblock \(thing)" } else { title = "\(who) asked to be unblocked" }
+        guard let minutes, let back else { return (title, answer) }
+        let length = minutesText(minutes)
+        let fits = end.map { back < $0 } ?? true
+        return ("\(title) for \(length)", fits ? "Yes unblocks \(thing ?? them) for \(length)." : answer)
       }
       let rule = trimmed(data["r"])
-      // Time off the rule's block, never "of" it: the child wants out of Bedtime, not more of it.
-      let body: String
-      if let length, let rule { body = "\(length) off \(rule)." }
-      else if let rule { body = "Time off \(rule)." }
-      else if let length { body = "\(length) more." }
-      else { body = "Open FamilyFi to answer." }
-      if let thing { return ("\(who) asked for more time on \(thing)", body) }
-      return ("\(who) asked for more time", body)
+      let asked = minutes.map(lengthText) ?? "more time"
+      let title = thing.map { "\(who) asked for \(asked) on \($0)" } ?? "\(who) asked for \(asked)"
+      guard let minutes, let back, let rule, end.map({ back <= $0 }) ?? true else { return (title, answer) }
+      let covers = thing.map { "on \($0)" } ?? "for \(them)"
+      return (title, "Yes lifts all of \(rule) \(covers) for \(minutesText(minutes)).")
     case "me.protection":
       let body = "Allow FamilyFi Me in Screen Time on that phone so it can block apps."
       if let phone = trimmed(data["p"]) { return ("Screen Time is off on \(phone)", body) }
@@ -92,6 +99,15 @@ enum AlertText {
     if hours > 0 { parts.append("\(hours) \(hours == 1 ? "hour" : "hours")") }
     if rest > 0 { parts.append("\(rest) \(rest == 1 ? "minute" : "minutes")") }
     return parts.joined(separator: " ")
+  }
+
+  /// familyfi `lengthText`: "30 more minutes", "1 more hour", "1 hour 30 minutes more".
+  static func lengthText(_ minutes: Int) -> String {
+    let hours = minutes / 60, rest = minutes % 60
+    let restWord = rest == 1 ? "minute" : "minutes"
+    if hours == 0 { return "\(rest) more \(restWord)" }
+    if rest == 0 { return hours == 1 ? "1 more hour" : "\(hours) more hours" }
+    return "\(hours) \(hours == 1 ? "hour" : "hours") \(rest) \(restWord) more"
   }
 
   private static func trimmed(_ value: Any?) -> String? {

@@ -1,4 +1,4 @@
-import { minutesText } from "./alert-copy";
+import { lengthText, minutesText } from "./alert-copy";
 import { formatClock } from "./display";
 import { groupHeaderActions, rulesToUnblock, type GroupRun } from "./group-actions";
 import { askSheetCustomOption, type CustomPause, type PauseSheetPicker } from "./pause-sheet";
@@ -46,36 +46,32 @@ function ruleOf<R extends Pick<Rule, "id">>(ask: GroupAsk, rules: R[]): R | unde
 }
 
 /**
- * What the child asked for: "to be unpaused", "for 30 minutes off Bedtime". On a shared Thing (`thing`
- * its name, or "it" on its own card): "to unblock TV".
+ * What the child asked for: "to be unblocked", "for 30 more minutes". On a shared Thing (`thing`
+ * its name, or "it" on its own card): "to unblock TV", "for 30 more minutes on TV".
  */
-function askedFor(ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], thing?: string): string {
-  const length = ask.minutes ? minutesText(ask.minutes) : null;
+function askedFor(ask: GroupAsk, thing?: string): string {
   if (ask.about === "pause") {
-    const what = thing ? `to unblock ${thing}` : "to be unpaused";
-    return length ? `${what} for ${length}` : what;
+    const what = thing ? `to unblock ${thing}` : "to be unblocked";
+    return ask.minutes ? `${what} for ${minutesText(ask.minutes)}` : what;
   }
-  const name = ruleOf(ask, rules)?.name;
-  // Time off the rule's block, never "of" it, as the alert says.
-  if (length && name) return `for ${length} off ${name}`;
-  if (name) return `for time off ${name}`;
-  return length ? `for ${length} more` : "for more time";
+  // More time, as the alert says; a Thing's own card already names it.
+  return `for ${ask.minutes ? lengthText(ask.minutes) : "more time"}${thing && thing !== "it" ? ` on ${thing}` : ""}`;
 }
 
 /**
  * The line on the group's card and page while an ask waits, which opens the answer sheet: "Asked
- * to be unpaused", "Asked for 30 minutes off Bedtime". On a shared Thing it names the child who
+ * to be unblocked", "Asked for 30 more minutes". On a shared Thing it names the child who
  * asked: "Cassie asked to unblock it". Null with nothing waiting.
  */
-export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" | "name">[], now: Date): string | null {
+export function groupAskLine(group: Pick<Group, "ask">, now: Date): string | null {
   const ask = waitingAsk(group, now);
   if (!ask) return null;
-  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, "it")}` : `Asked ${askedFor(ask, rules)}`;
+  return ask.from ? `${ask.from.name} asked ${askedFor(ask, "it")}` : `Asked ${askedFor(ask)}`;
 }
 
-/** The answer sheet's title: "Sam asked to be unpaused"; on a shared Thing "Cassie asked to unblock TV". */
-export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: Pick<Rule, "id" | "name">[]): string {
-  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, group.name)}` : `${group.name} asked ${askedFor(ask, rules)}`;
+/** The answer sheet's title: "Sam asked to be unblocked"; on a shared Thing "Cassie asked to unblock TV". */
+export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk): string {
+  return ask.from ? `${ask.from.name} asked ${askedFor(ask, group.name)}` : `${group.name} asked ${askedFor(ask)}`;
 }
 
 /**

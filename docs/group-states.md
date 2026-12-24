@@ -91,7 +91,7 @@ case 6).
 | **Button** | The one thing a parent most likely wants to do next: Block, Unblock or Resume. |
 | **More time** | Extends whatever is timed. The first choice in the dropdown, never on the card itself. |
 | **Dropdown** | Every other choice: More time, Block internet, Unblock <rule>, and Block <rule> again. |
-| **Ask strip** | A child's phone (FamilyFi Me) is waiting for an answer: "Asked to be unpaused · 9:40 PM", "Asked for 30 minutes off Bedtime · 9:40 PM". Its Answer opens the answer sheet. |
+| **Ask strip** | A child's phone (FamilyFi Me) is waiting for an answer: "Asked to be unblocked · 9:40 PM", "Asked for 30 more minutes · 9:40 PM". Its Answer opens the answer sheet. |
 
 ### How the button decides
 
@@ -241,9 +241,9 @@ the default included, by the rule's own name ("TV video"), as above.
 
 While the group's latest ask (`Group.ask`) is `waiting` and its `expiresAt` is ahead, the card,
 open or closed, and the group's page show a strip under the header (`AskStrip`; its words are
-`groupAskLine` in `src/lib/group-ask.ts`, then when it was asked): "Asked to be unpaused · 9:40 PM",
+`groupAskLine` in `src/lib/group-ask.ts`, then when it was asked): "Asked to be unblocked · 9:40 PM",
 "Cassie asked to unblock it for 2 hours · 9:40 PM" when the child chose a length,
-or "Asked for 30 minutes off Bedtime · 9:40 PM" (time off the rule, as the alert says). It never
+or "Asked for 30 more minutes · 9:40 PM" (as the alert says). It never
 changes the badge, the status line or the button, which still read Block, Unblock or Resume. Its
 Answer opens the answer sheet
 (`askSheetChoices`), titled "Cassie asked …" with when it was asked and when it closes:
