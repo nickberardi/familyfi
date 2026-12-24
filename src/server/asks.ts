@@ -7,7 +7,7 @@ import { recordAsk, recordAskAnswered } from "./alerts/producers";
 import type { SignedInSession } from "./auth";
 import { groupForChild, recoveryAccountIds, requireChildReads } from "./child-day";
 import { afterCommit, prisma } from "./db";
-import { blockRuleOf, groupInclude, type GroupWithRules, internetLinks, internetWindows, lifted, pauseOf, publicGroup, sessionActor } from "./groups";
+import { blockButtonRuleOf, blockRuleOf, groupInclude, type GroupWithRules, internetLinks, internetWindows, lifted, pauseOf, publicGroup, sessionActor } from "./groups";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
 import { askableWindows, builtInRule, ruleInternetWindows } from "./rules";
@@ -43,15 +43,21 @@ function open(now: Date) {
   return { state: AskState.waiting, expiresAt: { gt: now } };
 }
 
+/** When a group's Block button rule stops blocking it on its own: null when never, undefined while it doesn't block the group. */
+function buttonBlockEnd({ buttonRuleId, candidates, ends }: ReturnType<typeof unblockTargets>, now: Date): Date | null | undefined {
+  const button = candidates.find(({ rule, ...link }) => rule.id === buttonRuleId && !lifted(link, now));
+  return button && ends.get(button.rule.id);
+}
+
 /**
  * When what an ask to unblock is about ends on its own: the later of the group's pause and, on a
  * Thing, its Block button rule's window (a child's own phone shows only its pause, `groupDayOf`);
  * null when either has no end, undefined when neither blocks it now.
  */
 function unblockAskEnd(group: GroupWithRules, now: Date, timezone: string): Date | null | undefined {
-  const { block, blockedByPause, buttonRuleId, candidates, ends } = unblockTargets(group, now, timezone);
-  const button = group.kind === GroupKind.things ? candidates.find(({ rule, ...link }) => rule.id === buttonRuleId && !lifted(link, now)) : undefined;
-  const buttonEnd = button ? ends.get(button.rule.id) : undefined;
+  const targets = unblockTargets(group, now, timezone);
+  const { block, blockedByPause } = targets;
+  const buttonEnd = group.kind === GroupKind.things ? buttonBlockEnd(targets, now) : undefined;
   if (!blockedByPause && buttonEnd === undefined) return undefined;
   const lasts = [...(blockedByPause ? [block!.expiresAt] : []), ...(buttonEnd !== undefined ? [buttonEnd] : [])];
   return lasts.some((end) => end === null) ? null : new Date(Math.max(...lasts.map((end) => end!.getTime())));
@@ -62,10 +68,7 @@ function unblockAskEnd(group: GroupWithRules, now: Date, timezone: string): Date
  * pause alone, so it never answers the group's ask to unblock by its id (`liftForAsk`).
  */
 export function blockedBeyondPause(group: GroupWithRules, now: Date, timezone: string): boolean {
-  const { buttonRuleId, candidates, ends } = unblockTargets(group, now, timezone);
-  if (group.kind !== GroupKind.things) return false;
-  const button = candidates.find(({ rule, ...link }) => rule.id === buttonRuleId && !lifted(link, now));
-  return button !== undefined && ends.get(button.rule.id) !== undefined;
+  return group.kind === GroupKind.things && buttonBlockEnd(unblockTargets(group, now, timezone), now) !== undefined;
 }
 
 /** Refuses anyone but FamilyFi Me, on a child's phone, its Watch or a TV, which alone asks for more time. */
@@ -233,14 +236,16 @@ function yesGave(ask: Pick<Ask, "about" | "ruleId">, group: GroupWithRules, now:
     const end = liftEnd(link, now);
     return link && end !== undefined ? { r: link.rule.name, u: seconds(end) } : {};
   }
-  // Blocked again at the first of the pause's break ending, a Thing's Block button rule's lift ending,
-  // and an internet rule's lift ending inside its window (one that lasts to the window's end brings nothing back).
-  const button = group.kind === GroupKind.things ? group.rules.find((item) => item.ruleId === group.blockButtonRuleId) : undefined;
-  const internet = internetLinks(group)
+  // A child's ask to unblock is answered when its pause ends, though its group's Block button rule may block it still.
+  if (buttonBlockEnd(unblockTargets(group, now, timezone), now) !== undefined) return {};
+  // Blocked again at the first of the pause's break ending, and the lift of an internet rule or the
+  // Block button rule ending inside its window (one that lasts to the window's end brings nothing back).
+  const button = group.rules.filter((link) => link.ruleId === blockButtonRuleOf(group)?.id).map((link) => ({ rule: link.rule, link }));
+  const lifts = [...internetLinks(group), ...button]
     .filter(({ rule }) => rule.enabled)
     .map(({ rule, link }) => ({ rule, end: liftEnd(link, now) }))
     .filter(({ rule, end }) => end && ruleInternetWindows(rule).some((window) => isWindowActive(window, end, timezone)));
-  const ends = [onBreak ? block!.pauseUntil : null, liftEnd(button, now), ...internet.map(({ end }) => end)].filter((end): end is Date => Boolean(end));
+  const ends = [onBreak ? block!.pauseUntil : null, ...lifts.map(({ end }) => end)].filter((end): end is Date => Boolean(end));
   return { u: ends.length ? seconds(new Date(Math.min(...ends.map((end) => end.getTime())))) : null };
 }
 
