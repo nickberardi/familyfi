@@ -74,7 +74,7 @@ prune_docker() {
 if command -v docker >/dev/null 2>&1; then
   if command -v flock >/dev/null 2>&1; then
     (
-      if flock --exclusive --nonblock 9; then prune_docker; else echo "Docker: another job is downloading an image; not pruning."; fi
+      if flock --exclusive --nonblock 9; then prune_docker; else echo "Docker: another job is downloading an image or pruning; not pruning."; fi
     ) 9<"$(sh "$(dirname "$0")/docker-lock.sh" path)" || true
   else
     prune_docker

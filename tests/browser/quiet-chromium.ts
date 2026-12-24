@@ -18,7 +18,9 @@ export function quietChromium(): { executablePath?: string } {
 function headlessShell(): string {
   const test = createRequire(require.resolve("@playwright/test"));
   const core = createRequire(test.resolve("playwright/package.json"))("playwright-core/lib/coreBundle") as {
-    registry: { registry: { findExecutable(name: string): { executablePath(): string } } };
+    registry?: { registry?: { findExecutable(name: string): { executablePath(): string } | undefined } };
   };
-  return core.registry.registry.findExecutable("chromium-headless-shell").executablePath();
+  const shell = core.registry?.registry?.findExecutable("chromium-headless-shell")?.executablePath();
+  if (!shell) throw new Error("Playwright moved its browser registry; update tests/browser/quiet-chromium.ts to find its headless Chromium.");
+  return shell;
 }
