@@ -18,7 +18,9 @@ runs:
       id: hold
       if: runner.environment == 'self-hosted'
       shell: bash
-      run: echo "pid=$(sh scripts/ci/docker-lock.sh hold)" >> "$GITHUB_OUTPUT"
+      run: |
+        pid=$(sh scripts/ci/docker-lock.sh hold) || echo "::warning::Could not hold the Docker lock; another job's cleanup may break this download."
+        echo "pid=$pid" >> "$GITHUB_OUTPUT"
     - name: Set up QEMU
       if: inputs.qemu != ''
       uses: docker/setup-qemu-action@v4

@@ -14,7 +14,7 @@ describe.runIf(process.platform === "linux")("quiet-chromium.py", () => {
   const launch = (args: string[]) =>
     spawnSync(path.join(browserDir, "quiet-chromium.py"), args, {
       encoding: "utf8",
-      // Python stands in for the browser it becomes.
+      // Two commands stand in for the browsers it becomes.
       env: { ...process.env, QUIET_CHROMIUM_HEADED: "/usr/bin/env", QUIET_CHROMIUM_HEADLESS: "/bin/echo" },
     });
 
