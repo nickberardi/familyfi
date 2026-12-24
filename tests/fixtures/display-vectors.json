@@ -37040,5 +37040,2160 @@
         }
       ]
     }
+  ],
+  "devices": [
+    {
+      "fn": "deviceStatus",
+      "name": "not blocked",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Abby's iPad",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-abby",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true
+        },
+        "group": {
+          "id": "g-abby",
+          "kind": "family",
+          "name": "Abby",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-school"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-school",
+            "name": "School nights",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-school",
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "start": "22:30",
+                "end": "06:00"
+              }
+            ]
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "badge": null,
+        "detail": "School nights at 10:30 PM",
+        "change": "none",
+        "note": "Not blocked. Follows Abby’s rules"
+      }
+    },
+    {
+      "fn": "deviceHeaderActions",
+      "name": "not blocked",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Abby's iPad",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-abby",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true
+        },
+        "group": {
+          "id": "g-abby",
+          "kind": "family",
+          "name": "Abby",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-school"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-school",
+            "name": "School nights",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-school",
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "start": "22:30",
+                "end": "06:00"
+              }
+            ]
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Block",
+          "run": "block"
+        },
+        "more": null,
+        "menu": []
+      }
+    },
+    {
+      "fn": "deviceStatus",
+      "name": "blocked with its group",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Cassie's Kindle",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-cassie",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true
+        },
+        "group": {
+          "id": "g-cassie",
+          "kind": "family",
+          "name": "Cassie",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 2,
+          "suspension": {
+            "active": true,
+            "until": "2026-12-24T17:39:00.000Z",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "paused",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-kid",
+            "name": "Kid apps",
+            "kind": "app",
+            "scope": "group",
+            "groupIds": [
+              "g-cassie"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "badge": "blocked",
+        "detail": "Until 12:39 PM by Nick",
+        "change": "blocked",
+        "note": "Blocked with the rest of Cassie’s devices"
+      }
+    },
+    {
+      "fn": "deviceHeaderActions",
+      "name": "blocked with its group",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Cassie's Kindle",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-cassie",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true
+        },
+        "group": {
+          "id": "g-cassie",
+          "kind": "family",
+          "name": "Cassie",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 2,
+          "suspension": {
+            "active": true,
+            "until": "2026-12-24T17:39:00.000Z",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "paused",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-kid",
+            "name": "Kid apps",
+            "kind": "app",
+            "scope": "group",
+            "groupIds": [
+              "g-cassie"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Unblock",
+          "run": "unblock"
+        },
+        "more": null,
+        "menu": [
+          {
+            "label": "Unblock Kid apps",
+            "run": "pause",
+            "ruleIds": [
+              "r-kid"
+            ],
+            "name": "Kid apps"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "deviceStatus",
+      "name": "unblocked on its own",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Cassie's iPad",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-cassie",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true,
+          "overrides": [
+            {
+              "ruleId": "internet",
+              "kind": "allow",
+              "until": "2026-12-24T17:39:00.000Z",
+              "by": {
+                "accountId": "a1",
+                "name": "Nick"
+              }
+            }
+          ]
+        },
+        "group": {
+          "id": "g-cassie",
+          "kind": "family",
+          "name": "Cassie",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 2,
+          "suspension": {
+            "active": true,
+            "until": "2026-12-24T17:39:00.000Z",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "paused",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-kid",
+            "name": "Kid apps",
+            "kind": "app",
+            "scope": "group",
+            "groupIds": [
+              "g-cassie"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "badge": "unblocked",
+        "detail": "Unblocked until 12:39 PM by Nick",
+        "change": "unblocked",
+        "note": "The rest of Cassie’s devices are still blocked"
+      }
+    },
+    {
+      "fn": "deviceHeaderActions",
+      "name": "unblocked on its own",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Cassie's iPad",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-cassie",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true,
+          "overrides": [
+            {
+              "ruleId": "internet",
+              "kind": "allow",
+              "until": "2026-12-24T17:39:00.000Z",
+              "by": {
+                "accountId": "a1",
+                "name": "Nick"
+              }
+            }
+          ]
+        },
+        "group": {
+          "id": "g-cassie",
+          "kind": "family",
+          "name": "Cassie",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 2,
+          "suspension": {
+            "active": true,
+            "until": "2026-12-24T17:39:00.000Z",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "paused",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-kid",
+            "name": "Kid apps",
+            "kind": "app",
+            "scope": "group",
+            "groupIds": [
+              "g-cassie"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Resume",
+          "run": "resume"
+        },
+        "more": {
+          "label": "More time",
+          "run": "moreUnblock"
+        },
+        "menu": [
+          {
+            "label": "Block internet",
+            "run": "blockInternet",
+            "ruleIds": [],
+            "name": ""
+          },
+          {
+            "label": "Unblock Kid apps",
+            "run": "pause",
+            "ruleIds": [
+              "r-kid"
+            ],
+            "name": "Kid apps"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "deviceStatus",
+      "name": "Block button default lifted for it",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Apple TV",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-tv",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true,
+          "overrides": [
+            {
+              "ruleId": "r-tv",
+              "kind": "pause",
+              "until": "2026-12-24T16:46:00.000Z",
+              "by": {
+                "accountId": "a1",
+                "name": "Nick"
+              }
+            }
+          ]
+        },
+        "group": {
+          "id": "g-tv",
+          "kind": "things",
+          "name": "TV",
+          "monogram": null,
+          "familyRole": null,
+          "deviceCount": 5,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "available",
+          "dohOverrideUrl": null,
+          "blockButtonRuleId": "r-tv"
+        },
+        "rules": [
+          {
+            "id": "r-tv",
+            "name": "Streaming TV",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-tv"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "badge": "unblocked",
+        "detail": "Streaming TV unblocked until 11:46 AM by Nick",
+        "change": "unblocked",
+        "note": "The rest of TV’s devices are still blocked"
+      }
+    },
+    {
+      "fn": "deviceHeaderActions",
+      "name": "Block button default lifted for it",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Apple TV",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-tv",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true,
+          "overrides": [
+            {
+              "ruleId": "r-tv",
+              "kind": "pause",
+              "until": "2026-12-24T16:46:00.000Z",
+              "by": {
+                "accountId": "a1",
+                "name": "Nick"
+              }
+            }
+          ]
+        },
+        "group": {
+          "id": "g-tv",
+          "kind": "things",
+          "name": "TV",
+          "monogram": null,
+          "familyRole": null,
+          "deviceCount": 5,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "available",
+          "dohOverrideUrl": null,
+          "blockButtonRuleId": "r-tv"
+        },
+        "rules": [
+          {
+            "id": "r-tv",
+            "name": "Streaming TV",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-tv"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Block",
+          "run": "resumeRule",
+          "ruleId": "r-tv",
+          "name": "Streaming TV"
+        },
+        "more": {
+          "label": "More time",
+          "run": "moreRule",
+          "ruleId": "r-tv",
+          "name": "Streaming TV"
+        },
+        "menu": [
+          {
+            "label": "Block internet",
+            "run": "blockInternet",
+            "ruleIds": [],
+            "name": ""
+          }
+        ]
+      }
+    },
+    {
+      "fn": "deviceStatus",
+      "name": "blocked on its own",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Abby's iPad",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-abby",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true,
+          "overrides": [
+            {
+              "ruleId": "internet",
+              "kind": "block",
+              "until": "2026-12-24T16:51:00.000Z",
+              "by": {
+                "accountId": "a1",
+                "name": "Nick"
+              }
+            }
+          ]
+        },
+        "group": {
+          "id": "g-abby",
+          "kind": "family",
+          "name": "Abby",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-school"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-school",
+            "name": "School nights",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-school",
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "start": "22:30",
+                "end": "06:00"
+              }
+            ]
+          },
+          {
+            "id": "r-social",
+            "name": "Social",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "badge": "blocked",
+        "detail": "Until 11:51 AM by Nick",
+        "change": "blocked",
+        "note": "Only this device. The rest of Abby’s devices aren’t blocked"
+      }
+    },
+    {
+      "fn": "deviceHeaderActions",
+      "name": "blocked on its own",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Abby's iPad",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-abby",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true,
+          "overrides": [
+            {
+              "ruleId": "internet",
+              "kind": "block",
+              "until": "2026-12-24T16:51:00.000Z",
+              "by": {
+                "accountId": "a1",
+                "name": "Nick"
+              }
+            }
+          ]
+        },
+        "group": {
+          "id": "g-abby",
+          "kind": "family",
+          "name": "Abby",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-school"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-school",
+            "name": "School nights",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-school",
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "start": "22:30",
+                "end": "06:00"
+              }
+            ]
+          },
+          {
+            "id": "r-social",
+            "name": "Social",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Unblock",
+          "run": "unblockNow"
+        },
+        "more": {
+          "label": "More time",
+          "run": "moreBlock"
+        },
+        "menu": [
+          {
+            "label": "Unblock Social",
+            "run": "pause",
+            "ruleIds": [
+              "r-social"
+            ],
+            "name": "Social"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "deviceStatus",
+      "name": "its group unblocked",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Xbox",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-games",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true
+        },
+        "group": {
+          "id": "g-games",
+          "kind": "things",
+          "name": "Games",
+          "monogram": null,
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-gaming",
+            "name": "Gaming",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-games"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-gaming",
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "10:00",
+                "end": "13:00"
+              }
+            ],
+            "groupPauses": [
+              {
+                "groupId": "g-games",
+                "pause": {
+                  "active": true,
+                  "until": "2026-12-24T18:00:00.000Z",
+                  "kind": "allow",
+                  "by": {
+                    "accountId": "a1",
+                    "name": "Nick"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "r-gsocial",
+            "name": "Social",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-games"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-adult",
+            "name": "Adult content",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-games"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "groupPauses": [
+              {
+                "groupId": "g-games",
+                "pause": {
+                  "active": true,
+                  "until": "2026-12-24T18:00:00.000Z",
+                  "kind": "pause",
+                  "by": {
+                    "accountId": "a1",
+                    "name": "Nick"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "badge": "unblocked",
+        "detail": "Unblocked until 1:00 PM by Nick",
+        "change": "unblocked",
+        "note": "Unblocked with the rest of Games’ devices"
+      }
+    },
+    {
+      "fn": "deviceHeaderActions",
+      "name": "its group unblocked",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Xbox",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-games",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true
+        },
+        "group": {
+          "id": "g-games",
+          "kind": "things",
+          "name": "Games",
+          "monogram": null,
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-gaming",
+            "name": "Gaming",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-games"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-gaming",
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "10:00",
+                "end": "13:00"
+              }
+            ],
+            "groupPauses": [
+              {
+                "groupId": "g-games",
+                "pause": {
+                  "active": true,
+                  "until": "2026-12-24T18:00:00.000Z",
+                  "kind": "allow",
+                  "by": {
+                    "accountId": "a1",
+                    "name": "Nick"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "r-gsocial",
+            "name": "Social",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-games"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-adult",
+            "name": "Adult content",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-games"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "groupPauses": [
+              {
+                "groupId": "g-games",
+                "pause": {
+                  "active": true,
+                  "until": "2026-12-24T18:00:00.000Z",
+                  "kind": "pause",
+                  "by": {
+                    "accountId": "a1",
+                    "name": "Nick"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Block",
+          "run": "block"
+        },
+        "more": null,
+        "menu": [
+          {
+            "label": "Unblock Social",
+            "run": "pause",
+            "ruleIds": [
+              "r-gsocial"
+            ],
+            "name": "Social"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "deviceStatus",
+      "name": "a scheduled rule blocking",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Office PC",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-pcs",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true
+        },
+        "group": {
+          "id": "g-pcs",
+          "kind": "things",
+          "name": "Computers",
+          "monogram": null,
+          "familyRole": null,
+          "deviceCount": 2,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-focus",
+            "name": "Focus hours",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-pcs"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-focus",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "09:00",
+                "end": "17:00"
+              }
+            ]
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "badge": "limited",
+        "detail": "Focus hours blocked until 5:00 PM",
+        "change": "none",
+        "note": "Limited with the rest of Computers’ devices"
+      }
+    },
+    {
+      "fn": "deviceHeaderActions",
+      "name": "a scheduled rule blocking",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Office PC",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-pcs",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true
+        },
+        "group": {
+          "id": "g-pcs",
+          "kind": "things",
+          "name": "Computers",
+          "monogram": null,
+          "familyRole": null,
+          "deviceCount": 2,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-focus",
+            "name": "Focus hours",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-pcs"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-focus",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "09:00",
+                "end": "17:00"
+              }
+            ]
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Unblock",
+          "run": "unblock"
+        },
+        "more": null,
+        "menu": [
+          {
+            "label": "Block internet",
+            "run": "blockInternet",
+            "ruleIds": [],
+            "name": ""
+          }
+        ]
+      }
+    },
+    {
+      "fn": "deviceStatus",
+      "name": "one rule lifted for it, nothing blocking",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Abby's iPad",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-abby",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true,
+          "overrides": [
+            {
+              "ruleId": "r-social",
+              "kind": "pause",
+              "until": "2026-12-24T17:39:00.000Z",
+              "by": {
+                "accountId": "a1",
+                "name": "Nick"
+              }
+            }
+          ]
+        },
+        "group": {
+          "id": "g-abby",
+          "kind": "family",
+          "name": "Abby",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-school"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-school",
+            "name": "School nights",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-school",
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "start": "22:30",
+                "end": "06:00"
+              }
+            ]
+          },
+          {
+            "id": "r-social",
+            "name": "Social",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "badge": null,
+        "detail": "School nights at 10:30 PM",
+        "change": "none",
+        "note": "Only this device. The rest of Abby’s devices still follow every rule"
+      }
+    },
+    {
+      "fn": "deviceHeaderActions",
+      "name": "one rule lifted for it, nothing blocking",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Abby's iPad",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-abby",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true,
+          "overrides": [
+            {
+              "ruleId": "r-social",
+              "kind": "pause",
+              "until": "2026-12-24T17:39:00.000Z",
+              "by": {
+                "accountId": "a1",
+                "name": "Nick"
+              }
+            }
+          ]
+        },
+        "group": {
+          "id": "g-abby",
+          "kind": "family",
+          "name": "Abby",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-school"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-school",
+            "name": "School nights",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-school",
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "start": "22:30",
+                "end": "06:00"
+              }
+            ]
+          },
+          {
+            "id": "r-social",
+            "name": "Social",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Block",
+          "run": "block"
+        },
+        "more": null,
+        "menu": [
+          {
+            "label": "Block Social again",
+            "run": "resume",
+            "ruleIds": [
+              "r-social"
+            ],
+            "name": "Social"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "deviceStatus",
+      "name": "its group has one device",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Abby's iPad",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-abby",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true
+        },
+        "group": {
+          "id": "g-abby",
+          "kind": "family",
+          "name": "Abby",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 1,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-school"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-school",
+            "name": "School nights",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-school",
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "start": "22:30",
+                "end": "06:00"
+              }
+            ]
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "badge": null,
+        "detail": "School nights at 10:30 PM",
+        "change": "none",
+        "note": "Follows Abby’s rules"
+      }
+    },
+    {
+      "fn": "deviceHeaderActions",
+      "name": "its group has one device",
+      "input": {
+        "device": {
+          "mac": "02:00:00:00:00:01",
+          "manufacturer": null,
+          "hostname": "Abby's iPad",
+          "ip": null,
+          "networkId": "n1",
+          "zoneId": "z1",
+          "groupId": "g-abby",
+          "assignment": "assigned",
+          "presence": "online",
+          "connectedAt": null,
+          "connectionType": "wireless",
+          "accessPointName": null,
+          "unresolved": false,
+          "inScope": true
+        },
+        "group": {
+          "id": "g-abby",
+          "kind": "family",
+          "name": "Abby",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 1,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-school"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-school",
+            "name": "School nights",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-school",
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "start": "22:30",
+                "end": "06:00"
+              }
+            ]
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Block",
+          "run": "block"
+        },
+        "more": null,
+        "menu": []
+      }
+    },
+    {
+      "fn": "cardNoteLine",
+      "name": "a device unblocked from its group's pause",
+      "input": {
+        "group": {
+          "id": "g-cassie",
+          "kind": "family",
+          "name": "Cassie",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 2,
+          "suspension": {
+            "active": true,
+            "until": "2026-12-24T17:39:00.000Z",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "paused",
+          "dohOverrideUrl": null
+        },
+        "windows": [],
+        "devices": [
+          {
+            "mac": "02:00:00:00:00:01",
+            "manufacturer": null,
+            "hostname": "Cassie's iPad",
+            "ip": null,
+            "networkId": "n1",
+            "zoneId": "z1",
+            "groupId": "g-cassie",
+            "assignment": "assigned",
+            "presence": "online",
+            "connectedAt": null,
+            "connectionType": "wireless",
+            "accessPointName": null,
+            "unresolved": false,
+            "inScope": true,
+            "overrides": [
+              {
+                "ruleId": "internet",
+                "kind": "allow",
+                "until": "2026-12-24T17:39:00.000Z",
+                "by": {
+                  "accountId": "a1",
+                  "name": "Nick"
+                }
+              }
+            ]
+          }
+        ],
+        "rules": [
+          {
+            "id": "r-kid",
+            "name": "Kid apps",
+            "kind": "app",
+            "scope": "group",
+            "groupIds": [
+              "g-cassie"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": "2 devices, 1 unblocked"
+    },
+    {
+      "fn": "cardNoteLine",
+      "name": "a device unblocked from its group's pause, blocked again by a window that started since",
+      "input": {
+        "group": {
+          "id": "g-cassie",
+          "kind": "family",
+          "name": "Cassie",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 2,
+          "suspension": {
+            "active": true,
+            "until": "2026-12-24T17:39:00.000Z",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-home"
+          ],
+          "access": "paused",
+          "dohOverrideUrl": null
+        },
+        "windows": [
+          {
+            "name": "",
+            "days": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "start": "10:30",
+            "end": "15:00",
+            "ruleName": "Homework"
+          }
+        ],
+        "devices": [
+          {
+            "mac": "02:00:00:00:00:01",
+            "manufacturer": null,
+            "hostname": "Cassie's iPad",
+            "ip": null,
+            "networkId": "n1",
+            "zoneId": "z1",
+            "groupId": "g-cassie",
+            "assignment": "assigned",
+            "presence": "online",
+            "connectedAt": null,
+            "connectionType": "wireless",
+            "accessPointName": null,
+            "unresolved": false,
+            "inScope": true,
+            "overrides": [
+              {
+                "ruleId": "internet",
+                "kind": "allow",
+                "until": "2026-12-24T17:39:00.000Z",
+                "by": {
+                  "accountId": "a1",
+                  "name": "Nick"
+                }
+              }
+            ]
+          }
+        ],
+        "rules": [
+          {
+            "id": "r-kid",
+            "name": "Kid apps",
+            "kind": "app",
+            "scope": "group",
+            "groupIds": [
+              "g-cassie"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "always",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-home",
+            "name": "Homework",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g-cassie"
+            ],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "mode": "scheduled",
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "windows": [
+              {
+                "id": "w-r-home",
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "10:30",
+                "end": "15:00"
+              }
+            ]
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-12-24T16:00:00.000Z"
+      },
+      "expected": "2 devices · off 10:30 AM–3 PM, Homework"
+    }
   ]
 }

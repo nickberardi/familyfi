@@ -3,7 +3,7 @@
  * its groups' devices, kept by the ids the plugin records in PluginValue.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
+import { AssignmentState, FamilyRole, GroupKind, RuleLiftKind } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { deleteRule, liftRule } from "@/server/rule-lifts";
@@ -101,6 +101,35 @@ describe("filter rules sync", () => {
     expect(ours()).toHaveLength(1);
     expect(ours()[0]).toMatchObject({ enabled: false, client_macs: [FIRST] });
     expect((await syncStatus()).lastRun).toMatchObject({ status: "applied", error: null });
+  });
+
+  it.each(["unifi", "cybersecure"])("%s: a rule lifted for one device takes it alone out, for every device switches it off, and its end puts it back", async (plugin) => {
+    if (plugin !== "unifi") await prisma().household.updateMany({ data: { contentFilterPlugin: plugin } });
+    const one = await child("One", FIRST);
+    await seedDevice({ mac: SECOND, groupId: one.id, zoneId: INTERNAL_ZONE, assignment: AssignmentState.assigned });
+    const { rule } = await createRule(
+      RuleCreateBody.parse({ name: "Homework", kind: "filter", groupIds: [one.id], mode: "always", filterValues: { FAMILY: true, DPI_CATEGORY_4: true } }),
+    );
+    /** The devices the rule's content filter and its firewall policy name, and whether each is on. */
+    const both = async () => {
+      expect(await runReconcileOnce()).toBe(true);
+      const firewall = client.state.policies.filter((policy) => policy.name.startsWith("FamilyFi Homework"));
+      return [
+        ...ours().map((policy) => [policy.enabled, policy.client_macs]),
+        ...firewall.map((policy) => [policy.enabled, [...(policy.source?.trafficFilter?.macAddressFilter?.macAddresses ?? [])].sort()]),
+      ];
+    };
+    const lift = async (mac: string) => {
+      const device = await prisma().device.findUniqueOrThrow({ where: { mac } });
+      await prisma().ruleDevice.create({ data: { ruleId: rule.id, deviceId: device.id, kind: RuleLiftKind.pause, until: new Date(Date.now() + 3_600_000) } });
+    };
+    expect(await both()).toEqual([[true, [FIRST, SECOND]], [true, [FIRST, SECOND]]]);
+    await lift(FIRST);
+    expect(await both()).toEqual([[true, [SECOND]], [true, [SECOND]]]);
+    await lift(SECOND);
+    expect(await both()).toEqual([[false, [FIRST, SECOND]], [false, [FIRST, SECOND]]]);
+    await prisma().ruleDevice.deleteMany();
+    expect(await both()).toEqual([[true, [FIRST, SECOND]], [true, [FIRST, SECOND]]]);
   });
 
   it("a filter rule whose only device is unassigned loses its policy", async () => {

@@ -12,7 +12,7 @@ Every addition to the schema or the API must earn its place. These rules apply t
 
 ## Database
 
-- **Shared tables** describe the household and its people, devices and rules, whatever gateway or filter is behind them: `Household`, `Group`, `Device`, `Rule`, `RuleGroup`, `RuleWindow`, `Ask`, `Account`, `Session`, `PairedDevice`, `Pairing`, `ConnectionEndpoint`, `PushRegistration`, `AlertEvent`, `SyncRun`, `ChangeResult`, `CheckupFinding`, `Upstream*`.
+- **Shared tables** describe the household and its people, devices and rules, whatever gateway or filter is behind them: `Household`, `Group`, `Device`, `Rule`, `RuleGroup`, `RuleDevice`, `RuleWindow`, `Ask`, `Account`, `Session`, `PairedDevice`, `Pairing`, `ConnectionEndpoint`, `PushRegistration`, `AlertEvent`, `SyncRun`, `ChangeResult`, `CheckupFinding`, `Upstream*`.
 - No new provider-specific or UniFi-specific columns on shared tables. Provider data lives in the provider's own table or settings.
   - Known existing exceptions: `Household.unifi*`, `Household.console*`, `quarantineEnforced`, `Device.networkId`, `zoneId`, `connectionType` and `accessPointName`, and `Rule.networkIds`.
   - These are recorded, not to be copied.

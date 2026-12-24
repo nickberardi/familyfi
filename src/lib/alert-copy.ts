@@ -55,7 +55,7 @@ export function alertText(kind: string, data: Record<string, unknown>, phone?: A
     case "ask.new": {
       const { n, t, a, r, m } = data as Partial<AskData>;
       const who = text(n) ?? "Your child";
-      // On a shared Thing: what the child asked to use.
+      // On a shared Thing: what the child asked to use. When only the child's own device is blocked: that device.
       const thing = text(t);
       const length = typeof m === "number" && Number.isInteger(m) && m > 0 ? minutesText(m) : null;
       if (a === "pause") {

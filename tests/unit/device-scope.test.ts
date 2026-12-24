@@ -17,6 +17,10 @@ const RULE_VERBS: [string, string][] = [
   ["POST", "/api/v1/rules/r1/allow"],
   ["POST", "/api/v1/rules/r1/off"],
 ];
+/** Blocking and unblocking one device: only what has a device screen, or acts on rules for a person. */
+const DEVICE_BLOCK_VERBS: [string, string][] = ["unblock", "unblock/end", "unblock/extend", "rules/internet/pause", "rules/r1/resume", "rules/r1/extend"].map(
+  (verb): [string, string] => ["POST", `/api/v1/devices/02:00:00:00:00:01/${verb}`],
+);
 const NEVER_FOR_AGENTS: [string, string][] = [
   ["GET", "/api/v1/accounts"],
   ["PUT", "/api/v1/accounts/a1/password"],
@@ -148,6 +152,19 @@ describe("device scopes", () => {
     }
     for (const [method, path] of [...HOUSEHOLD_WRITES, ["DELETE", "/api/v1/rules/r1"], ["DELETE", "/api/v1/devices/02:00:00:00:00:01"], ["POST", "/api/v1/rules/quarantine/off"]]) {
       expect(allowed("agent", "agent:rulesOnly", method, path), `${method} ${path}`).toBe(false);
+    }
+  });
+
+  it("lets the app, an agent that acts on rules and Home Assistant block one device, never a Watch, the app's controls or a child's device", () => {
+    const holders = [["app", "app:full"], ["agent", "agent:full"], ["agent", "agent:rulesOnly"], ["home-assistant", "home-assistant:full"]];
+    const others = [["agent", "agent:readOnly"], ["app-watch", "app:rulesOnly"], ["app-controls", "app:rulesOnly"], ["me", "me:askOnly"], ["me-watch", "me:askOnly"], ["me-tv", "me:askOnly"]];
+    for (const [method, path] of DEVICE_BLOCK_VERBS) {
+      for (const [client, scope] of holders) expect(allowed(client!, scope!, method, path), `${client} ${scope} ${path}`).toBe(true);
+      for (const [client, scope] of others) expect(allowed(client!, scope!, method, path), `${client} ${scope} ${path}`).toBe(false);
+      expect(allowed("agent", "agent:rulesOnly", "GET", path), `GET ${path}`).toBe(false);
+    }
+    for (const path of ["rules/r1/allow", "rules/r1/disallow", "rules/r1/pause/now", "unblock/now", "rules/r1"]) {
+      expect(allowed("agent", "agent:full", "POST", `/api/v1/devices/02:00:00:00:00:01/${path}`), path).toBe(false);
     }
   });
 

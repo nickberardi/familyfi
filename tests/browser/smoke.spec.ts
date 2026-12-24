@@ -1106,7 +1106,8 @@ test("Block for a custom time, then offer it first next time", { tag: "@desktop"
   await setEnabled(false);
   try {
     await page.goto(`/things/${tv!.id}`);
-    await page.getByRole("button", { name: "Block", exact: true }).click();
+    // The group's own button: each of its devices has one too.
+    await page.getByRole("button", { name: "Block", exact: true }).and(page.locator('[data-testid^="group-action-"]')).click();
     const sheet = page.getByRole("dialog", { name: `Block all internet for ${tv!.name}?` });
     await sheet.getByRole("button", { name: /^For…/ }).click();
     await sheet.getByRole("spinbutton").first().fill("3");
@@ -1121,7 +1122,7 @@ test("Block for a custom time, then offer it first next time", { tag: "@desktop"
 
     await page.request.post(`/api/v1/groups/${tv!.id}/rules/internet/resume`, { headers: await csrfHeaders(page) });
     await page.reload();
-    await page.getByRole("button", { name: "Block", exact: true }).click();
+    await page.getByRole("button", { name: "Block", exact: true }).and(page.locator('[data-testid^="group-action-"]')).click();
     await expect(page.getByRole("dialog").getByRole("button").first()).toHaveText(/^For 3 hours/);
   } finally {
     await page.request.post(`/api/v1/groups/${tv!.id}/rules/internet/resume`, { headers: await csrfHeaders(page) });
@@ -1153,7 +1154,7 @@ test("Block names its scope and can be undone", { tag: "@desktop" }, async ({ pa
   try {
     await page.goto(`/things/${tv!.id}`);
     await expect(page.getByRole("heading", { name: "Today’s schedule" })).toBeVisible();
-    await page.getByRole("button", { name: "Block", exact: true }).click();
+    await page.getByRole("button", { name: "Block", exact: true }).and(page.locator('[data-testid^="group-action-"]')).click();
     const sheet = page.getByRole("dialog", { name: `Block all internet for ${tv!.name}?` });
     await expect(sheet).toBeVisible();
     // The confirmation names a device and says the other rules keep applying.
@@ -1168,12 +1169,12 @@ test("Block names its scope and can be undone", { tag: "@desktop" }, async ({ pa
     expect((await paused).ok()).toBeTruthy();
     // The badge, then the line saying who blocked it until when.
     await expect(page.getByRole("heading", { name: /^Blocked, Until / })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Unblock", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Unblock", exact: true }).and(page.locator('[data-testid^="group-action-"]'))).toBeVisible();
 
     const resumed = page.waitForResponse((response) => response.url().endsWith(`/groups/${tv!.id}/rules/internet/resume`));
     await page.locator('[aria-live="polite"]').getByRole("button", { name: "Undo" }).click();
     expect((await resumed).ok()).toBeTruthy();
-    await expect(page.getByRole("button", { name: "Block", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Block", exact: true }).and(page.locator('[data-testid^="group-action-"]'))).toBeVisible();
   } finally {
     // Leave the group as the seed had it, even when a step above failed.
     await page.request.post(`/api/v1/groups/${tv!.id}/rules/internet/resume`, { headers: await csrfHeaders(page) });

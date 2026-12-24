@@ -12,8 +12,10 @@ import { groupCardControls } from "@/ui/group-card-controls";
 import { AskStrip } from "@/ui/AskStrip";
 import { CardMenuButton } from "@/ui/CardActions";
 import { internetRulesForGroup, internetWindowsForGroup } from "@/lib/rules";
+import { deviceStatus } from "@/lib/device-actions";
 import { cardNoteLine } from "@/lib/display";
 import { useAppData } from "@/components/AppDataProvider";
+import { useDeviceBlock } from "@/components/DeviceBlockSheet";
 import { GroupFilterMarks } from "@/components/FilterMarks";
 import { PauseSheet } from "@/components/PauseSheet";
 import { useFilterCatalog } from "@/components/GroupGrid";
@@ -21,7 +23,8 @@ import { GROUP_SCHEDULE_COPY, GroupSchedule } from "@/ui/GroupSchedule";
 import { InternetPresets } from "@/ui/InternetPresets";
 import { GroupEditSheet } from "@/components/GroupEditSheet";
 import { PageHeader } from "@/components/PageHeader";
-import { GroupDevicesCard } from "@/ui/GroupDevicesCard";
+// Named by its file: TypeScript would check the app's card, which has no device buttons yet.
+import { GroupDevicesCard } from "@/ui/GroupDevicesCard.web";
 import { GroupChildPhones } from "@/components/GroupChildPhones";
 import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { BackLink } from "@/components/ui/BackLink";
@@ -35,6 +38,8 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
   // The Edit button that opened the sheet, kept from its click: Safari never focuses a clicked button.
   const [editing, setEditing] = useState<HTMLElement | null>(null);
   const { catalogNames, upstreamCategories } = useFilterCatalog();
+  const timezone = household?.timezone ?? "America/New_York";
+  const device = useDeviceBlock(timezone);
 
   if (!group) {
     if (loading) return null;
@@ -42,12 +47,11 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
     return <NotFound title={GROUP_DETAIL_COPY.notFoundTitle} line={GROUP_DETAIL_COPY.notFoundLine} back={section} />;
   }
   const members = devices.filter((device) => device.groupId === id);
-  const timezone = household?.timezone ?? "America/New_York";
   const now = new Date();
   const windows = internetWindowsForGroup(rules, group.id, now);
   const status = groupStatusParts(group, rules, timezone, now);
   const run = (tap: GroupCardRun) => runGroupCardAction(store.mutate, group, tap, setSheet);
-  const header = groupCardControls(group, rules, timezone, now, run, !busy);
+  const header = groupCardControls(group, rules, timezone, now, run, !busy, devices);
 
   return (
     <>
@@ -66,7 +70,7 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
                 <StatusBadge badge={status.badge} />
                 {status.detail ? <span style={{ color: groupDetailColor(status.change) }}>{status.detail}</span> : null}
               </h2>
-              <p className="mt-0.5 text-[14px] text-[var(--ff-ink-3)]">{cardNoteLine(group, windows)}</p>
+              <p className="mt-0.5 text-[14px] text-[var(--ff-ink-3)]">{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now).badge)}</p>
             </div>
             {header.pageMenu.length ? (
               // Its rules each have their own Pause below, so the dropdown holds only More time and Block internet.
@@ -112,10 +116,11 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
             showAppAdd
           />
         </section>
-        <GroupDevicesCard group={group} members={members} />
-        {group.kind === "family" && !demo ? <GroupChildPhones group={group} rules={rules} timezone={timezone} /> : null}
+        <GroupDevicesCard group={group} members={members} timezone={timezone} now={now} block={device.block} />
+        {group.kind === "family" && !demo ? <GroupChildPhones group={group} rules={rules} members={members} timezone={timezone} /> : null}
       </div>
       {sheet ? <PauseSheet group={group} target={sheet} timezone={timezone} onOpen={setSheet} onClose={() => setSheet(null)} /> : null}
+      {device.sheet}
       {editing ? (
         <GroupEditSheet
           key={group.id}

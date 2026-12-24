@@ -14,6 +14,7 @@ function stored(over: Partial<StoredFilterRule> = {}): StoredFilterRule {
     groupIds: ["g1", "g2"],
     networkIds: [],
     liftedGroupIds: [],
+    liftedMacs: [],
     mode: "always",
     windows: [],
     rows: {},
@@ -66,6 +67,23 @@ describe("pluginRules", () => {
     const [rule] = pluginRules({ plugin: "unifi", rules: [stored({ liftedGroupIds: ["g1"] })], devices: [] });
     expect(rule.impact).toEqual({ mode: "groups", groupIds: ["g2"] });
     expect(rule.enabled).toBe(true);
+  });
+
+  it.each<Record<string, FilterValue>>([{ FAMILY: true }, { DPI_CATEGORY_4: true }])("a device the rule is lifted for alone leaves %o, and the rest of its group stays", async (values) => {
+    const devices = [device("02:00:00:00:00:01", "g1"), device("02:00:00:00:00:02", "g1"), device("02:00:00:00:00:03", "g2")];
+    const [rule] = pluginRules({ plugin: "unifi", rules: [stored({ values, liftedMacs: ["02:00:00:00:00:01"] })], devices });
+    expect(rule).toMatchObject({ enabled: true, impact: { mode: "groups", groupIds: ["g1", "g2"] } });
+    expect(await rule.devicesImpacted()).toEqual(["02:00:00:00:00:02", "02:00:00:00:00:03"]);
+  });
+
+  it("a rule lifted for each device alone keeps them and is switched off", async () => {
+    const devices = [device("02:00:00:00:00:01", "g1"), device("02:00:00:00:00:02", "g2")];
+    const macs = devices.map((each) => each.mac!);
+    for (const over of [{ liftedMacs: macs }, { liftedGroupIds: ["g2"], liftedMacs: [macs[0]!] }]) {
+      const [rule] = pluginRules({ plugin: "unifi", rules: [stored(over)], devices });
+      expect(rule.enabled).toBe(false);
+      expect(await rule.devicesImpacted()).toEqual(macs);
+    }
   });
 
   it("a rule lifted for every group keeps its groups and is switched off", () => {

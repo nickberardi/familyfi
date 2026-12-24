@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { EXCLUDED, MODULES, RUNNERS, type VectorFile } from "@/lib/display-vectors";
+import { DEVICE_RUNNERS, EXCLUDED, MODULES, RUNNERS, type VectorFile } from "@/lib/display-vectors";
 
 const file = JSON.parse(readFileSync(path.resolve(__dirname, "../fixtures/display-vectors.json"), "utf8")) as VectorFile;
 
@@ -37,6 +37,20 @@ describe("display vectors", () => {
     const run = RUNNERS[vector.fn];
     expect(run, `no runner for ${vector.fn}`).toBeDefined();
     // A JSON round trip drops undefined fields, as the fixture and any other reader see them.
+    expect(JSON.parse(JSON.stringify(run!(vector.input)))).toEqual(vector.expected);
+  });
+
+  // What one device shows. The watches have no device screens, so these are apart from `vectors`,
+  // which they replay in full.
+  it("names each device vector once, and leaves no device function without one", () => {
+    const keys = file.devices!.map((vector) => `${vector.fn} / ${vector.name}`);
+    expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([]);
+    expect([...new Set(file.devices!.map((vector) => vector.fn))].sort()).toEqual(Object.keys(DEVICE_RUNNERS).sort());
+  });
+
+  it.each((file.devices ?? []).map((vector) => [`${vector.fn} / ${vector.name}`, vector] as const))("devices: %s", (_, vector) => {
+    const run = DEVICE_RUNNERS[vector.fn];
+    expect(run, `no runner for ${vector.fn}`).toBeDefined();
     expect(JSON.parse(JSON.stringify(run!(vector.input)))).toEqual(vector.expected);
   });
 });

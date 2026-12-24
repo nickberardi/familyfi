@@ -111,7 +111,8 @@ export type RoutineCardView = {
  */
 export function routineCardView(input: {
   child: string;
-  phones: { id: string; displayName: string; routineReport?: MeRoutineReport | null; routineSentAt?: string | null }[];
+  /** `pattern`, for a phone that does something apart from its group: the routine as that phone has it. */
+  phones: { id: string; displayName: string; routineReport?: MeRoutineReport | null; routineSentAt?: string | null; pattern?: RoutinePattern }[];
   pattern: RoutinePattern;
   now: Date;
   timeZone: string;
@@ -121,7 +122,7 @@ export function routineCardView(input: {
   const view: RoutineCardView = { alerts: [], lines: [], unmatched: [] };
   const nameOf = (ruleId: string) => pattern.routines.find((routine) => routine.ruleId === ruleId)?.name;
   for (const phone of input.phones) {
-    const statuses = routinePhoneStatus({ routineReport: phone.routineReport ?? null, routineSentAt: phone.routineSentAt ?? null }, pattern, now, timeZone);
+    const statuses = routinePhoneStatus({ routineReport: phone.routineReport ?? null, routineSentAt: phone.routineSentAt ?? null }, phone.pattern ?? pattern, now, timeZone);
     const id = phone.id;
     for (const status of statuses) {
       switch (status.kind) {

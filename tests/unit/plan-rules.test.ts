@@ -27,6 +27,8 @@ const rule = (patch: Partial<PlanRule>): PlanRule => ({
   paused: false,
   system: false,
   liftedGroupIds: [],
+  liftedMacs: [],
+  blockedMacs: [],
   mode: RuleMode.always,
   windows: [],
   ...patch,
@@ -191,6 +193,50 @@ describe("planRulePolicies", () => {
     expect(policies[0]?.networkIds).toEqual(["net-a"]);
     expect(policies[0]?.macAddresses).toEqual([]);
     expect(orphanRuleIds.has("rn-orphan")).toBe(true);
+  });
+});
+
+describe("one device apart from its group", () => {
+  const FIRST = "02:00:00:00:00:01";
+  const SECOND = "02:00:00:00:00:02";
+  const both = [device(FIRST, "g1"), device(SECOND, "g1")];
+  const pause = (patch: Partial<PlanRule> = {}) => rule({ id: "pause", kind: RuleKind.internet, targetIds: [], system: true, ...patch });
+  const planned = (item: PlanRule, devices = both) => plan([item], [group("g1")], devices);
+  const coverage = (item: PlanRule, devices = both) => planned(item, devices).policies.map((policy) => [policy.enabled, policy.macAddresses]);
+
+  it("leaves a lifted device out of a rule, and keeps the policy disabled when every device is lifted", () => {
+    expect(coverage(rule({ liftedMacs: [FIRST] }))).toEqual([[true, [SECOND]]]);
+    expect(coverage(rule({ liftedMacs: [FIRST, SECOND] }))).toEqual([[false, [FIRST, SECOND]]]);
+    expect(coverage(rule({ liftedMacs: [FIRST], paused: true }))).toEqual([[false, [SECOND]]]);
+    expect(coverage(rule({ liftedMacs: [FIRST], enabled: false }))).toEqual([[false, [SECOND]]]);
+  });
+
+  it("blocks only the devices blocked on their own while the group is not paused", () => {
+    expect(coverage(pause({ enabled: false, blockedMacs: [FIRST] }))).toEqual([[true, [FIRST]]]);
+    expect(coverage(pause({ enabled: false }))).toEqual([]);
+    expect(coverage(pause({ enabled: false, liftedMacs: [FIRST] }))).toEqual([]);
+  });
+
+  it("blocks a paused group without its lifted devices, and always a device blocked on its own", () => {
+    expect(coverage(pause({ liftedMacs: [FIRST] }))).toEqual([[true, [SECOND]]]);
+    expect(coverage(pause({ liftedMacs: [FIRST, SECOND] }))).toEqual([[false, [FIRST, SECOND]]]);
+    expect(coverage(pause({ blockedMacs: [FIRST] }))).toEqual([[true, [FIRST, SECOND]]]);
+    expect(coverage(pause({ paused: true, blockedMacs: [FIRST] }))).toEqual([[true, [FIRST]]]);
+  });
+
+  it("plans nothing where no blocked device is while the group is not paused, nor waits for the others' zones", () => {
+    const item = pause({ enabled: false, blockedMacs: [FIRST] });
+    const elsewhere = planned(item, [device(FIRST, "g1"), device(SECOND, "g1", "zone-2")]);
+    expect(elsewhere.policies.map((policy) => [policy.zoneId, policy.enabled, policy.macAddresses])).toEqual([["zone-1", true, [FIRST]]]);
+    const unzoned = planned(item, [device(FIRST, "g1"), { ...device(SECOND, "g1"), zoneId: null as unknown as string }]);
+    expect(unzoned.retainRuleIds.size).toBe(0);
+  });
+
+  it("never names the computer FamilyFi runs on, nor a device outside the rule's groups", () => {
+    const blocked = pause({ enabled: false, blockedMacs: [FIRST] });
+    const { policies } = planRulePolicies({ destinationZoneId: "ext", groups: [group("g1")], devices: both, rules: [blocked], familyfiMac: FIRST });
+    expect(policies).toEqual([]);
+    expect(coverage(blocked, [device(FIRST, "g2"), device(SECOND, "g1")])).toEqual([]);
   });
 });
 

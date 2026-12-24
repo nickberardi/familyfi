@@ -6,6 +6,7 @@
 import * as apiCompat from "./api-compat";
 import * as blockSwitchModule from "./block-switch";
 import * as groupActionsModule from "./group-actions";
+import * as deviceActions from "./device-actions";
 import * as display from "./display";
 import * as familyNext from "./family-next";
 import * as groupAsk from "./group-ask";
@@ -15,16 +16,23 @@ import * as ruleActions from "./rule-actions";
 import * as ruleWindows from "./rule-windows";
 import * as watchApp from "./watch-app-copy";
 import type { Rule } from "./rules";
-import type { Group } from "./types";
+import type { Device, Group } from "./types";
 
 export type Vector = { fn: string; name: string; input: Record<string, unknown>; expected: unknown };
-export type VectorFile = { version: number; vectors: Vector[] };
+/** `devices`: what one device shows, apart from `vectors` because the watches replay those and have no device screens. */
+export type VectorFile = { version: number; vectors: Vector[]; devices?: Vector[] };
 
 /* Every argument arrives as plain JSON, so each runner names its inputs and rebuilds instants. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each runner reads the fields its function takes
 type Input = Record<string, any>;
 const at = (value: string) => new Date(value);
 const iso = (value: Date | null) => (value === null ? null : value.toISOString());
+
+/** Among the `devices` vectors it also gets the household's devices, and each one's badge from the group's rules. */
+const cardNoteLine = (i: Input) =>
+  i.devices
+    ? display.cardNoteLine(i.group, i.windows, i.devices, at(i.now), (device) => deviceActions.deviceStatus(device, i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)).badge)
+    : display.cardNoteLine(i.group, i.windows);
 
 export const RUNNERS: Record<string, (input: Input) => unknown> = {
   minutesFromHhmm: (i) => display.minutesFromHhmm(i.value),
@@ -37,7 +45,7 @@ export const RUNNERS: Record<string, (input: Input) => unknown> = {
   formatClock: (i) => display.formatClock(at(i.date), i.timeZone),
   daysLabel: (i) => display.daysLabel(i.days),
   windowTimes: (i) => display.windowTimes(i.start, i.end),
-  cardNoteLine: (i) => display.cardNoteLine(i.group, i.windows),
+  cardNoteLine,
   cardStateLabel: (i) => display.cardStateLabel(i.group, i.windows, i.timeZone, at(i.now)),
   bedtimeEndDays: (i) => display.bedtimeEndDays(i.days, i.start, i.end),
   nextClockOnDays: (i) => iso(display.nextClockOnDays(i.timeZone, i.days, i.hhmm, at(i.now))),
@@ -115,6 +123,13 @@ export const RUNNERS: Record<string, (input: Input) => unknown> = {
   familyTimeline: (i) => familyNext.familyTimeline(i.groups as Group[], i.rules as Rule[], i.timeZone, at(i.now), i.hours),
 };
 
+/** One runner per function in the file's `devices`. */
+export const DEVICE_RUNNERS: Record<string, (input: Input) => unknown> = {
+  deviceStatus: (i) => deviceActions.deviceStatus(i.device as Device, i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
+  cardNoteLine,
+  deviceHeaderActions: (i) => deviceActions.deviceHeaderActions(i.device as Device, i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
+};
+
 /** The modules whose every exported function must have a vector, or a reason in `EXCLUDED`. */
 export const MODULES = { apiCompat, blockSwitch: blockSwitchModule, display, familyNext, groupActions: groupActionsModule, groupAsk, groupSchedule, pauseSheet, ruleActions, ruleWindows, watchApp };
 
@@ -126,6 +141,8 @@ export const EXCLUDED: Record<string, string> = {
   // The Watch lists a group's rules but draws no schedule bar.
   groupScheduleToday: "the schedule bar and today's list are phone and web only; tests/unit/group-schedule.test.ts",
   groupScheduleRules: "returns the rules themselves; the groupScheduleRuleRows vectors cover their titles and order",
+  noEndTime: "a yes or no, not display text; one device's sheets, which the watches lack, are tested in tests/unit/group-pause-sheet.test.ts",
+  timedLiftOptions: "the rulePauseSheetOptions and unblockSheetOptions vectors cover it; tests/unit/group-pause-sheet.test.ts covers one device's",
   // familyfi-mobile's parent watches replay these vectors, and never show FamilyFi Me's words.
   meWatchAppCopy: "FamilyFi Me's watch words; familyfi-mobile-me's tests check its Swift and Kotlin spell them; tests/unit/me-watch-app-copy.test.ts",
 };
@@ -143,7 +160,7 @@ export type Outcome =
 export function replay(vector: Vector, skip: (vector: Vector) => string | null = () => null): Outcome {
   const reason = skip(vector);
   if (reason) return { status: "skip", vector, reason };
-  const run = RUNNERS[vector.fn];
+  const run = RUNNERS[vector.fn] ?? DEVICE_RUNNERS[vector.fn];
   if (!run) return { status: "fail", vector, actual: `no runner for ${vector.fn}` };
   let actual: unknown;
   try {

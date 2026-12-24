@@ -109,6 +109,8 @@ async function householdBefore(rules: OldRule[]) {
       paused: created.pauseActive,
       system: false,
       liftedGroupIds: rule.liftedGroupIds ?? [],
+      liftedMacs: [],
+      blockedMacs: [],
       mode: created.mode,
       windows: created.windows.map(({ id, position, name, days, start, end }) => ({ id, position, name, days, start, end })),
     });

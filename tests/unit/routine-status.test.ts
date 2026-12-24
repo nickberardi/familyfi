@@ -152,6 +152,18 @@ describe("routineCardView", () => {
   });
 });
 
+describe("a phone apart from its group", () => {
+  it("is judged by its own routine, the others by the group's", () => {
+    const own: RoutinePattern = { ...pattern, overrides: pattern.routines.map((routine) => ({ kind: "lift", ruleId: routine.ruleId, until: null })) };
+    const phones = [
+      { id: "p1", displayName: "Sam’s iPhone", routineReport: report(), routineSentAt: null, pattern: own },
+      { id: "p2", displayName: "Sam’s iPad", routineReport: report(), routineSentAt: null },
+    ];
+    const { lines } = routineCardView({ child: "Sam", phones, pattern, now: NOW, timeZone: ZONE });
+    expect(lines.map((line) => line.testID)).toEqual(["routine-applied-p2"]);
+  });
+});
+
 describe("routineStillOnLine", () => {
   it('"Homework paused. Bedtime is still on." for a lift plus an on routine', () => {
     const lifted: RoutinePattern = { ...pattern, overrides: [{ kind: "lift", ruleId: "homework", until: "2027-01-05T04:00:00.000Z" }] };

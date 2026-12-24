@@ -1,7 +1,9 @@
 import { WEEKDAYS, addCalendarDays, bedtimeEndDays, formatClock, minutesFromHhmm, nextClockOnDays, zonedParts } from "./clock";
+import { ownBlock, ownLift, ownUnblock } from "./device-overrides";
+import type { DeviceStatus } from "./device-actions";
 import type { IconName } from "./icons";
 import { internetState, windowTitle, type InternetWindow } from "./rule-windows";
-import type { Group } from "./types";
+import type { Device, Group } from "./types";
 
 // The clock helpers live in ./clock; every client still finds them here.
 export { bedtimeEndDays, formatClock, minutesFromHhmm, nextClockOnDays };
@@ -121,19 +123,37 @@ export function windowTimes(start: string, end: string): string {
 /**
  * The line under a card's name: its devices, then its one internet window by its times and name
  * ("off 9 PM–7 AM, School nights"), or how many it has. The window's name is kept as typed, since
- * it may be a person's name.
+ * it may be a person's name. With the household's `devices` and `now`, it also counts the group's devices
+ * that differ from it ("5 devices, 1 blocked, 2 unblocked"); `badgeOf` is what each of them shows
+ * (`deviceStatus`), so one lifted from its group's pause but blocked by something since is not counted.
  */
-export function cardNoteLine(group: Group, windows: InternetWindow[]): string {
+export function cardNoteLine(group: Group, windows: InternetWindow[], devices?: Device[], now?: Date, badgeOf?: BadgeOf): string {
   if (group.deviceCount === 0 && (group.internetRuleIds.length > 0 || group.suspension.active)) {
     return "No devices · assign one so its rules apply";
   }
-  const devices = `${group.deviceCount} ${group.deviceCount === 1 ? "device" : "devices"}`;
+  const count = `${group.deviceCount} ${group.deviceCount === 1 ? "device" : "devices"}${devices && now ? devicesApart(group, devices, now, badgeOf) : ""}`;
   // The status line says when there is no internet rule, so the device line is just the count.
-  if (windows.length === 0) return devices;
-  if (windows.some((window) => window.always)) return `${devices} · internet off always`;
+  if (windows.length === 0) return count;
+  if (windows.some((window) => window.always)) return `${count} · internet off always`;
   const only = windows.length === 1 ? windows[0] : undefined;
-  if (only) return `${devices} · off ${windowTimes(only.start, only.end)}, ${windowTitle(only)}`;
-  return `${devices} · ${windows.length} internet windows`;
+  if (only) return `${count} · off ${windowTimes(only.start, only.end)}, ${windowTitle(only)}`;
+  return `${count} · ${windows.length} internet windows`;
+}
+
+/** The badge a device shows. */
+type BadgeOf = (device: Device) => DeviceStatus["badge"];
+
+/**
+ * ", 1 blocked, 2 unblocked": the group's devices blocked on their own, and those that read Unblocked
+ * by a lift of their own, of everything or of its Block button default. Another single rule lifted for
+ * a device is not counted. Without `badgeOf` every such lift counts.
+ */
+function devicesApart(group: Group, devices: Device[], now: Date, badgeOf?: BadgeOf): string {
+  const own = devices.filter((device) => device.groupId === group.id);
+  const blocked = own.filter((device) => ownBlock(device, now));
+  const lifted = own.filter((device) => !ownBlock(device, now) && (ownUnblock(device, now) || ownLift(device, group.blockButtonRuleId, now)));
+  const unblocked = badgeOf ? lifted.filter((device) => badgeOf(device) === "unblocked") : lifted;
+  return `${blocked.length ? `, ${blocked.length} blocked` : ""}${unblocked.length ? `, ${unblocked.length} unblocked` : ""}`;
 }
 
 /**

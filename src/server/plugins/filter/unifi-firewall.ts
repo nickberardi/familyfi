@@ -134,6 +134,8 @@ export async function firewallPolicies(
       paused: false,
       system: false,
       liftedGroupIds: [LIFTED],
+      liftedMacs: [],
+      blockedMacs: [],
       mode: entry.mode === "weekly" ? "scheduled" : "always",
       windows:
         entry.mode === "weekly"

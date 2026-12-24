@@ -30,7 +30,7 @@ const device = (n: number, groupId: string, zoneId: string | null = INTERNAL, in
 function planRule(over: Partial<PlanRule>): PlanRule {
   return {
     id: "rule-1", name: "Homework", useGeneratedName: false, kind: "category", scope: "group", groupIds: ["g1"], networkIds: [],
-    targetIds: [4], domains: [], enabled: true, paused: false, system: false, liftedGroupIds: [], mode: "always", windows: [],
+    targetIds: [4], domains: [], enabled: true, paused: false, system: false, liftedGroupIds: [], liftedMacs: [], blockedMacs: [], mode: "always", windows: [],
     ...over,
   };
 }
@@ -128,6 +128,14 @@ describe("a rule through the UniFi plugin makes the policies the core made", () 
     await same(input([planRule({ groupIds: ["g1", "g2"], liftedGroupIds: ["g2"] })]), 1);
     await same(input([planRule({ groupIds: ["g1", "g2"], liftedGroupIds: ["g2"] })], { devices: [device(1, "g1"), device(3, "g2", IOT)] }), 2);
     await same(input([planRule({ groupIds: ["g1", "g2"], liftedGroupIds: ["g1", "g2"] })]), 1);
+  });
+
+  it("one device lifted alone, one beside a lifted group, a zone left with none, and every device lifted", async () => {
+    const [first, second] = [device(1, "g1").mac, device(2, "g1").mac];
+    await same(input([planRule({ liftedMacs: [first] })]), 1);
+    await same(input([planRule({ groupIds: ["g1", "g2"], liftedGroupIds: ["g2"], liftedMacs: [first] })]), 1);
+    await same(input([planRule({ liftedMacs: [first] })], { devices: [device(1, "g1", IOT), device(2, "g1")] }), 2);
+    await same(input([planRule({ liftedMacs: [first, second] })]), 1);
   });
 
   it("a paused rule and a rule switched off", async () => {

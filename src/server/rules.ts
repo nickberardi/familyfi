@@ -24,7 +24,8 @@ import {
 import type { InternetWindow } from "@/lib/rule-windows";
 import { assertSchedule } from "@/lib/schedule";
 import { enqueueChange } from "./changes";
-import { prisma } from "./db";
+import { prisma, withTransaction } from "./db";
+import { clearDeviceOverrides } from "./device-overrides";
 import { ApiError } from "./http";
 import { quarantinePolicyName } from "./unifi/names";
 import { networkInScope, type NetworkScope } from "./unifi/scope";
@@ -624,7 +625,11 @@ export function assertManagedNetworkIds(
  * deleted on the next reconcile, and a new one is created.
  */
 export async function saveRule(input: RuleInput, existingId?: string): Promise<RuleWithWindows> {
-  return prisma().$transaction(async (tx) => {
+  return withTransaction(async () => {
+    const tx = prisma();
+    // Reads the plugin under the household's lock, taken before the rule's: a group's or device's verb
+    // takes the household, then its rules, so the two can't deadlock.
+    const plugin = input.kind === RuleKind.filter ? await lockedFilterPluginName(tx) : null;
     const data = {
       name: input.name,
       useGeneratedName: input.useGeneratedName,
@@ -639,10 +644,14 @@ export async function saveRule(input: RuleInput, existingId?: string): Promise<R
     const rule = existingId
       ? await tx.rule.update({ where: { id: existingId }, data })
       : await tx.rule.create({ data });
-    await tx.ruleGroup.deleteMany({ where: { ruleId: rule.id, groupId: { notIn: input.groupIds } } });
+    const dropped = await tx.ruleGroup.findMany({ where: { ruleId: rule.id, groupId: { notIn: input.groupIds } }, select: { groupId: true } });
     // A group the rule no longer covers goes back to all internet if its Block button stood for the
     // rule, in the same transaction, so the default doesn't come back if the group is added again.
+    // Before its cover goes: a device's verb locks its group, then the cover.
     if (existingId) await tx.group.updateMany({ where: { blockButtonRuleId: rule.id, id: { notIn: input.groupIds } }, data: { blockButtonRuleId: null } });
+    await tx.ruleGroup.deleteMany({ where: { ruleId: rule.id, groupId: { notIn: input.groupIds } } });
+    // After the delete, which waits for a verb holding the cover, so that verb's row goes too.
+    for (const { groupId } of dropped) await clearDeviceOverrides({ groupId, ruleId: rule.id });
     await tx.ruleGroup.createMany({
       data: input.groupIds.map((groupId) => ({ ruleId: rule.id, groupId })),
       skipDuplicates: true,
@@ -658,8 +667,8 @@ export async function saveRule(input: RuleInput, existingId?: string): Promise<R
         await tx.ruleWindow.create({ data: { ruleId: rule.id, ...fields } });
       }
     }
-    if (input.kind === RuleKind.filter) {
-      await saveRuleFilterValues(tx, await lockedFilterPluginName(tx), rule.id, input.filterValues);
+    if (plugin) {
+      await saveRuleFilterValues(tx, plugin, rule.id, input.filterValues);
       // A group's Block button stands for a rule that reads as one old kind, never a mixed one.
       if (legacyShape(input.filterValues).kind === "filter") await tx.group.updateMany({ where: { blockButtonRuleId: rule.id }, data: { blockButtonRuleId: null } });
     }

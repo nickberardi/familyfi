@@ -12,8 +12,11 @@ export type PauseSheetMode = "pause" | "extend";
  */
 export type PauseSheetRequest =
   | { kind: "pauseFor"; minutes: number }
-  /** An unblock's first choice: lift what blocks now until it ends, each rule its own end. */
-  | { kind: "current" }
+  /**
+   * An unblock's first choice: lift what blocks now until it ends, each rule its own end. On one
+   * device's sheet `ends` is the time the choice names, for its notice; it is never sent.
+   */
+  | { kind: "current"; ends?: string }
   | { kind: "pauseUntil"; until: string | null }
   | { kind: "extend"; minutes: number };
 
@@ -147,6 +150,16 @@ export function rulePauseSheetBody(rule: Pick<Rule, "groupIds" | "scope"> & Part
   return `The rule stops blocking for ${covered}. Other rules, and any pause on a group, stay as they are.`;
 }
 
+/** A lift for 30 minutes or an hour, or that much more time on one that lasts until `until`. */
+export function timedLiftOptions(until: string | null, extending: boolean, timezone: string, now: Date): PauseSheetOption[] {
+  const from = extendFrom(extending ? until : null, now);
+  return [30, 60].map((minutes) => ({
+    label: customPauseLabel({ kind: "for", minutes }),
+    note: `blocks again at ${formatClock(new Date(from + minutes * 60_000), timezone)}`,
+    request: extending ? { kind: "extend", minutes } : { kind: "pauseFor", minutes },
+  }));
+}
+
 export function rulePauseSheetOptions(
   rule: Pick<Rule, "pause">,
   windows: InternetWindow[],
@@ -156,12 +169,6 @@ export function rulePauseSheetOptions(
   wording?: "unblock",
 ): PauseSheetOption[] {
   const extending = mode === "extend" && rule.pause.active && Boolean(rule.pause.until);
-  const from = extendFrom(extending ? rule.pause.until : null, now);
-  const timed = (label: string, minutes: number): PauseSheetOption => ({
-    label,
-    note: `blocks again at ${formatClock(new Date(from + minutes * 60_000), timezone)}`,
-    request: extending ? { kind: "extend", minutes } : { kind: "pauseFor", minutes },
-  });
   // A window is blocking now: lift the rule until the last active one ends.
   const active = windows
     .filter((window) => isWindowActive(window, now, timezone))
@@ -170,8 +177,7 @@ export function rulePauseSheetOptions(
     ? null
     : active.reduce<(typeof active)[number] | null>((latest, item) => (!latest || item.end!.getTime() > latest.end!.getTime() ? item : latest), null);
   return [
-    timed("For 30 minutes", 30),
-    timed("For an hour", 60),
+    ...timedLiftOptions(rule.pause.until, extending, timezone, now),
     ...(last
       ? [
           {
@@ -217,14 +223,7 @@ export function unblockSheetOptions(
   timezone: string,
   now: Date,
 ): PauseSheetOption[] {
-  if (mode === "extend") {
-    const from = extendFrom(unblock?.until ?? null, now);
-    return [30, 60].map((minutes) => ({
-      label: minutes === 60 ? "For an hour" : `For ${minutes} minutes`,
-      note: `blocks again at ${formatClock(new Date(from + minutes * 60_000), timezone)}`,
-      request: { kind: "extend", minutes },
-    }));
-  }
+  if (mode === "extend") return timedLiftOptions(unblock?.until ?? null, true, timezone, now);
   if (blocking.length === 0) return [];
   const last = blocking.some((rule) => rule.until === null) ? null : blocking[0]!.until;
   return [
@@ -280,7 +279,8 @@ export function customPauseLabel(custom: CustomPause): string {
   return `For ${parts.join(" ")}`;
 }
 
-function noEndTime(option: PauseSheetOption): boolean {
+/** Whether a choice has no end time, as only a group's or a rule's can. */
+export function noEndTime(option: PauseSheetOption): boolean {
   return option.note === NO_END_TIME;
 }
 

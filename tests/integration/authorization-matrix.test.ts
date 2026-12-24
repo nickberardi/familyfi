@@ -138,6 +138,8 @@ const EVERY_DEVICE: readonly Device[] = [...READERS_AND_WATCH, "me", "me-watch",
 const CONTROLLERS: readonly Device[] = ["agent:full", "home-assistant"];
 /** What a group's card does: the rule verbs and a group's unblock. */
 const CONTROLLERS_AND_WATCH: readonly Device[] = ["agent:full", "agent:rulesOnly", "home-assistant", "app-watch", "app-controls"];
+/** The same for one device: not a Watch or the app's controls, which have no device screens. */
+const DEVICE_BLOCKERS: readonly Device[] = ["agent:full", "agent:rulesOnly", "home-assistant"];
 
 /**
  * Only administrators use FamilyFi: an adult without administrator access has no sign-in, session
@@ -184,6 +186,12 @@ const ACCESS: Record<string, Entry> = {
   "PATCH /api/v1/devices/{mac}": { access: "session", devices: CONTROLLERS },
   "DELETE /api/v1/devices/{mac}": { access: "session", devices: CONTROLLERS },
   "PUT /api/v1/devices/{mac}/assignment": { access: "session", devices: CONTROLLERS },
+  "POST /api/v1/devices/{mac}/unblock": { access: "session", devices: DEVICE_BLOCKERS },
+  "POST /api/v1/devices/{mac}/unblock/end": { access: "session", devices: DEVICE_BLOCKERS },
+  "POST /api/v1/devices/{mac}/unblock/extend": { access: "session", devices: DEVICE_BLOCKERS },
+  "POST /api/v1/devices/{mac}/rules/{ruleId}/pause": { access: "session", devices: DEVICE_BLOCKERS },
+  "POST /api/v1/devices/{mac}/rules/{ruleId}/resume": { access: "session", devices: DEVICE_BLOCKERS },
+  "POST /api/v1/devices/{mac}/rules/{ruleId}/extend": { access: "session", devices: DEVICE_BLOCKERS },
   "POST /api/v1/paired/invites": { access: "administrator" },
   "GET /api/v1/paired/codes/{code}": { access: "administrator" },
   "DELETE /api/v1/paired/codes/{code}": { access: "administrator" },

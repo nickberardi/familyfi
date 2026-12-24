@@ -7,22 +7,33 @@ import { deleteRulesFilterValues, ruleFilterValues } from "./plugin-values";
 import { activeFilterPluginName } from "./plugins/filter/active";
 import type { FilterValue } from "./plugins/filter/plugin";
 import { enqueueChange } from "./changes";
-import { prisma } from "./db";
+import { prisma, withTransaction } from "./db";
+import { clearDeviceOverrides } from "./device-overrides";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
 import { revokeGroupDevices } from "./connection";
 import { builtInRule, joinCountriesRule, legacyShape, lockHousehold, ruleInternetWindows } from "./rules";
+import { askedDeviceMac } from "./unblock-targets";
 import { clientForHousehold, connectionIdentity } from "./unifi/connection";
 import { GATEWAY_CONCURRENCY } from "./unifi/networks";
 import { currentHouseholdId } from "./household-context";
 
 export type GroupAccess = "available" | "blocked" | "paused" | "allowed";
 
-/** Everything `publicGroup` reads. */
+/** What says which device on the network a FamilyFi Me sign-in runs on (`askingMac`). */
+export const askingAppSelect = {
+  clientType: true,
+  groupId: true,
+  networkMac: true,
+  parentDevice: { select: { networkMac: true } },
+} satisfies Prisma.PairedDeviceSelect;
+
+/** Everything `publicGroup` reads, and what each of its devices does apart from it. */
 export const groupInclude = {
   _count: { select: { devices: true } },
   rules: { include: { rule: { include: { windows: true } } } },
-  asks: { orderBy: { createdAt: "desc" }, take: 1, include: { fromGroup: { select: { name: true } }, device: { select: { displayName: true, clientType: true } } } },
+  devices: { where: { rules: { some: {} } }, select: { mac: true, rules: { select: { ruleId: true, kind: true, until: true } } } },
+  asks: { orderBy: { createdAt: "desc" }, take: 1, include: { fromGroup: { select: { name: true } }, device: { select: { displayName: true, ...askingAppSelect } } } },
 } satisfies Prisma.GroupInclude;
 
 export type GroupWithRules = Prisma.GroupGetPayload<{ include: typeof groupInclude }>;
@@ -194,6 +205,7 @@ export function publicGroup(group: GroupWithRules, timezone: string, now = new D
   const internet = internetGroup(group, now, timezone);
   const blockButton = blockButtonRuleOf(group);
   const latestAsk = group.asks.find((ask) => now.getTime() - ask.createdAt.getTime() < ASK_SHOWN_MS);
+  const deviceMac = askedDeviceMac(group, now, timezone);
   return {
     id: group.id,
     kind: group.kind as GroupKind,
@@ -215,7 +227,8 @@ export function publicGroup(group: GroupWithRules, timezone: string, now = new D
     ...(blockButton ? { blockButtonRuleId: blockButton.id } : {}),
     /** A Things group only: whether children with FamilyFi Me see it and ask for more time on it. */
     ...(group.kind === GroupKind.things ? { kidsCanAsk: group.kidsCanAsk } : {}),
-    ...(latestAsk ? { ask: presentAsk(latestAsk, now) } : {}),
+    /** `deviceMac` is for parents: `groupForChild` leaves it out. */
+    ...(latestAsk ? { ask: { ...presentAsk(latestAsk, now), ...(deviceMac ? { deviceMac } : {}) } } : {}),
   };
 }
 
@@ -283,11 +296,19 @@ export async function updateGroup(
  * it, its gateway policies deleted here rather than left to the next sync pass.
  */
 export async function deleteGroup(id: string) {
+  // Taken after the group's row and in id order, before any row of theirs in RuleDevice, as a move takes them.
+  const lockDevices = () => prisma().$queryRaw`SELECT "id" FROM "Device" WHERE "groupId" = ${id} ORDER BY "id" FOR UPDATE`;
   const existing = await prisma().group.findUnique({ where: { id } });
   if (!existing) throw groupNotFound();
-  await prisma().device.updateMany({
-    where: { groupId: id },
-    data: { groupId: null, assignment: AssignmentState.quarantined },
+  await withTransaction(async () => {
+    // Group, then devices, the order a device's own verbs lock them in, so none writes a row meanwhile.
+    await prisma().$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${id} FOR UPDATE`;
+    await lockDevices();
+    await clearDeviceOverrides({ groupId: id });
+    await prisma().device.updateMany({
+      where: { groupId: id },
+      data: { groupId: null, assignment: AssignmentState.quarantined },
+    });
   });
   // A rule that covered only this group goes with it. Delete its recorded UniFi
   // policies before the Rule rows cascade (D3). Rules shared with other groups stay, and
@@ -319,17 +340,24 @@ export async function deleteGroup(id: string) {
     }
   }
   await prisma().rulePolicy.deleteMany({ where: { ruleId: { in: rules.map((r) => r.id) } } });
-  // A filter rule's selections go with the rule, in the same transaction.
-  await prisma().$transaction(async (tx) => {
-    await tx.rule.deleteMany({ where: { id: { in: rules.map((r) => r.id) } } });
-    await deleteRulesFilterValues(tx, rules.map((r) => r.id));
+  const ruleIds = rules.map((r) => r.id);
+  await withTransaction(async () => {
+    // Locked in id order first, as a device's verb takes them; the delete alone takes them as it finds them.
+    await prisma().$queryRaw`SELECT "id" FROM "Rule" WHERE "id" = ANY(${ruleIds}::text[]) ORDER BY "id" FOR UPDATE`;
+    await prisma().rule.deleteMany({ where: { id: { in: ruleIds } } });
+    // A filter rule's selections go with the rule, in the same transaction.
+    await deleteRulesFilterValues(prisma(), ruleIds);
   });
-  await prisma().$transaction(async (db) => {
+  await withTransaction(async () => {
+    const db = prisma();
     // A child's phone signs in for this group alone, so it is signed out with it. Revoked, not
     // deleted, so its record and history stay; the group link then clears. The row is locked first: a
     // claim in flight holds it FOR SHARE, so the revoke waits for its device; a later claim finds no group.
     await db.$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${id} FOR UPDATE`;
     await revokeGroupDevices(id, db as never);
+    // A device assigned to it since its devices left loses the group with it.
+    await lockDevices();
+    await clearDeviceOverrides({ groupId: id });
     await db.group.delete({ where: { id } });
   });
   // Block countries on with no group means every group, so it keeps going when the last group goes. While other

@@ -67,6 +67,7 @@ describe("openapi contract", () => {
       "Device.runsFamilyFi", // only on the computer FamilyFi runs on
       "Device.name", // only once a name is given in FamilyFi; older servers leave it out
       "Device.firstSeenAt", // always sent, but 2.2.2 pre-release servers built before it leave it out: required would raise x-min-server
+      "Device.overrides", // only on a device that is blocked, unblocked or has a rule lifted apart from its group
       "Device.pairedApp", // only on a device a paired app runs on
       "ConnectionUnifiStatus.lastReachedAt", // servers before 2.3.6 leave it out
       "Device.lastSeenAt", // only from GET /devices/{mac}; the list leaves it out
@@ -137,6 +138,7 @@ describe("openapi contract", () => {
       "GroupAsk.answeredAt", // only for yes and no
       "GroupAsk.by", // only for yes and no
       "GroupAsk.askAgainAt", // only for no
+      "GroupAsk.deviceMac", // only for parents, while the ask is about one device
       "Rule.groupIds", // only when scope is group, never on quarantine
       "Rule.groupPauses", // only when scope is group, never on quarantine
       "Rule.networkIds", // only when scope is network

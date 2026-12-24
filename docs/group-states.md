@@ -1,13 +1,15 @@
 # Group states
 
 What a group card shows and what its button does. Read this before changing a group's badge,
-status line, Block/Unblock button, dropdown (with More time) or ask strip on any client. It has three parts:
+status line, Block/Unblock button, dropdown (with More time) or ask strip on any client, or the same
+for one device. It has four parts:
 
 1. **User stories**: what a parent needs from the card.
 2. **Design**: the state a group can be in, what the card shows, and a diagram of how the button
    decides what to do.
 3. **Spec**: the exact rules, examples that have been checked against the code, and what each
    request does on the gateway.
+4. **[One device](#4-one-device)**: the same for a single device in a group.
 
 If the code and this file disagree, one of them is a bug. Fix it, or change both in the same commit.
 
@@ -90,7 +92,7 @@ case 6).
 | **Status line** | Why it is in that state, and until when. Red means someone blocked the group, green means someone unblocked it, and grey means the rules are running as set up. |
 | **Button** | The one thing a parent most likely wants to do next: Block, Unblock or Resume. |
 | **More time** | Extends whatever is timed. The first choice in the dropdown, never on the card itself. |
-| **Dropdown** | Every other choice: More time, Block internet, Unblock <rule>, and Block <rule> again. |
+| **Dropdown** | Every other choice: More time, Block internet, Unblock <rule>, Block <rule> again, and Unblock <device>. |
 | **Ask strip** | A child's phone (FamilyFi Me) is waiting for an answer: "Asked to be unpaused · 9:40 PM", "Asked for 30 minutes off Bedtime · 9:40 PM". Its Answer opens the answer sheet. |
 
 ### How the button decides
@@ -201,15 +203,16 @@ A rule the group has already unblocked stays a candidate, so its time is renewed
 - **With a time**, it lifts every candidate until then, including scheduled rules whose window has not
   started yet.
 
-It also ends the pause. It answers 409 `not_blocked` only when there is no candidate to lift and
-the group isn't paused.
+It also ends the pause, and what the group's devices do on their own ([One device](#4-one-device)).
+It answers 409 `not_blocked` only when there is no candidate to lift, the group isn't paused and none
+of its devices is blocked on its own.
 
 ### 3.4 Dropdown
 
 The dropdown appears while a timed block or unblock lasts (rows A, B2 and D with an end time),
-while the button acts on the default (rows B1 and B2), or while a category, app or website rule
-other than the button's is blocking or lifted for the group. Here "blocking" includes all-day
-rules. It lists:
+while the button acts on the default (rows B1 and B2), while a category, app or website rule
+other than the button's is blocking or lifted for the group, or, on the card, while one of its
+devices is blocked on its own. Here "blocking" includes all-day rules. It lists:
 
 0. **More time**, first, while what the button ends has an end time. It is never on the card itself.
 1. **Block internet**, unless the internet is already blocked, or the button is already Block for
@@ -219,6 +222,9 @@ rules. It lists:
    Two rules are left out: the button's own rule, and, when the button's Unblock (row C)
    would lift exactly one rule, that rule, since the button already does it.
 3. **Block <rule> again** for each rule with a rule lift, other than the button's rule.
+4. **Unblock <device>** for each device blocked on its own, by name. It is that device's own Unblock,
+   and never changes the group's button. Only the card has it: the group's page lists each device with
+   its own button.
 
 ### 3.5 Status line
 
@@ -251,6 +257,7 @@ Answer opens the answer sheet
 | Asked about | Choices, in order |
 | --- | --- |
 | A pause, or a Thing's Block button default | **Unblock**: the card's own Unblock button, as if the parent tapped it. With only the pause blocking it ends the pause at once ("ends the block now"); otherwise it opens the button's sheet, "Unblock Video for TV?" (B1) or the group's unblock sheet, and the time the parent picks there is the answer ("lifts Video, for as long as you choose"). The ask closes yes once nothing it is about blocks the group. When the child chose a length, **Allow 2 hours** comes first: with only the pause blocking, the pause's break ("blocks again at 11:00 PM"; `resume` on `internet` with `askId` and `until`), left out when the pause ends first; otherwise that sheet's own write for that length without opening it ("lifts Video until 11:41 PM"). **Not now** |
+| One device: the device the child asked from is blocked on its own, and its group isn't paused (on a Thing, isn't blocked by its Block button default) | **Unblock**: ends that device's own block ([One device](#4-one-device)), at once ("ends its block now"), with no length even when the child chose one (`POST /devices/{mac}/rules/internet/resume`). It lifts nothing else, so a rule that is on, such as Bedtime, still blocks the device. The strip and the sheet name the device: "Asked to unblock Cassie’s iPad". **Not now** |
 | A rule's window that is on | **Allow 30 minutes** (the rule's `allow` for the group with `askId`, as the child asked), **Until Bedtime ends** when that is longer, **For…** and **Until…**, **Not now** |
 | A rule's window no longer on | **Not now** |
 
@@ -285,9 +292,98 @@ The TV group from section 1.
 
 What the requests in 3.3 and 3.4 change in UniFi. Reconciliation writes it; the tests named by the pause invariant in [invariants](invariants.md) hold it.
 
-- **Pause** (`POST /groups/{id}/rules/internet/pause`) blocks all internet for every device in the group now, until a time or until resumed. `internet` is the group's built-in rule, "this group has internet": pausing it enables a hidden always-on internet rule (`Rule.systemGroupId`) whose one unscheduled BLOCK policy exists only while it is enabled; resume (or expiry) switches it off and the policy is deleted. It records who paused.
+- **Pause** (`POST /groups/{id}/rules/internet/pause`) blocks all internet for every device in the group now, until a time or until resumed. `internet` is the group's built-in rule, "this group has internet": pausing it enables a hidden always-on internet rule (`Rule.systemGroupId`) whose one unscheduled BLOCK policy exists only while it is enabled (or one of its devices is blocked on its own); resume (or expiry) switches it off and the policy is deleted. It records who paused.
 - **Internet rules** are optional, and apply to chosen people and things, never a whole network. Each window of an enabled internet rule is its own UniFi policy carrying that window's recurring `schedule`; UniFi starts and ends it, never a clock-driven `enabled` write. An always-on internet rule is one unscheduled policy that keeps the group offline until it is changed or an allowance lifts it. A group with no internet rule is not limited.
 - **An allowance** (`allow` on `internet`) is an allowance lift on each of the group's internet rules that is blocking now, until a time (by default when each rule's active windows end); a second allow gives the lifts a new time: its devices leave those rules' policies. A policy left with nobody keeps its devices and is disabled, so ending the allowance does not create it again. A pause replaces an allowance.
 - **A rule pause or allowance** lifts one rule, for every group it covers or for one group alone, until a time. For every group the rule's policies are disabled and keep their devices; for one group that group's devices leave the rule's policies (a policy left with nobody stays disabled with its devices). Pause, resume and extend act on a pause; allow and disallow on an allowance, at either scope.
 - **Unblock** (`POST /groups/{id}/unblock`) is an allowance for this group alone on each rule 3.3 lists under *What Unblock lifts*, until a time: the group's devices leave those rules' policies. Resume (`/unblock/end`) puts them all back; `/unblock/extend` gives them a new time.
 - **Category, app and website rules** are separate policies, and neither a pause nor an allowance changes them. While an internet window is active they are covered anyway.
+- **One device's requests** change which devices those same policies name: see [Architecture](architecture.md#one-device-apart-from-its-group).
+
+## 4. One device
+
+A device in a group can be blocked or unblocked on its own while the rest of the group carries on. It
+takes its rules from its group, and is shown as a group of one: the group's pause and rule lifts with
+the device's own block and lifts (`Device.overrides`) laid over them, passed through the functions of
+section 3.
+
+Code: `src/lib/device-overrides.ts` (`asOwnGroup`, `asShownGroup`, and
+`asPhoneGroup` for the phone on the device), `src/lib/device-actions.ts`
+(`deviceStatus`, `deviceHeaderActions`), `src/lib/device-block-writes.ts`, and on the server
+`src/server/device-lifts.ts`. The vectors `deviceStatus` and `deviceHeaderActions` hold it; the Watches skip them.
+
+### 4.1 What a device shows
+
+| The device is | Badge | Line | Button | Dropdown |
+| --- | --- | --- | --- | --- |
+| not blocked | none | none on its row; the next window on its page | Block | as the group's |
+| blocked with its group | as the group's | as the group's | Unblock | as the group's, without More time |
+| unblocked on its own | Unblocked | "Unblocked until 12:39 PM by Nick" | Resume | More time, then as the group's, Block internet included |
+| unblocked on its own from the group's Block button default | Unblocked | "Streaming TV unblocked until 11:46 AM by Nick" | Block, which puts that rule back | More time, then as the group's |
+| blocked on its own | Blocked | "Until 11:51 AM by Nick" | Unblock | More time, then as the group's |
+| in a group that is unblocked | Unblocked | the group's line | Block (all internet) | Unblock <rule> for each all-day rule still blocking |
+| partly blocked by a scheduled rule | Limited | as the group's | Unblock | as the group's |
+
+A device's own block or unblock always has an end time, so More time shows whenever that is what the device shows. A device differs from a group in three ways:
+
+- **No Online badge.** On a device, Online already means connected to the network.
+- **Unblocked during any unblock.** A group with no Block button default reads Online then.
+- **Block, not Resume, while the group's own unblock runs**, or while the group's default is lifted for
+  the whole group. Putting that back would act on every device, so the dropdown also leaves out
+  "Block <rule> again" for a rule the group lifted.
+
+**The longer one shows.** A device blocked both on its own and by its group's pause shows whichever
+lasts longer; with the same end time, its own. A rule lifted for both the device and its group counts as the group's: only the
+group can put it back.
+
+**The line about its group** (`note`) is on the device's page and pop-up, never on its row:
+
+| When | Line |
+| --- | --- |
+| It is the group's only device | "Follows Cassie’s rules" |
+| Blocked on its own, the group not blocked | "Only this device. The rest of Cassie’s devices aren’t blocked" |
+| Blocked otherwise | "Blocked with the rest of Cassie’s devices" |
+| Not blocked, the group blocked | "The rest of Cassie’s devices are still blocked" |
+| Unblocked, and so is the group | "Unblocked with the rest of Cassie’s devices" |
+| Limited | "Limited with the rest of Cassie’s devices" |
+| Unblocked on its own, or with one rule lifted, the group not blocked | "Only this device. The rest of Cassie’s devices still follow every rule" |
+| Otherwise | "Not blocked. Follows Cassie’s rules" |
+
+**On the group's card**, the count line says how many devices differ: "3 devices, 1 blocked, 1 unblocked".
+A device counts as unblocked while its badge is Unblocked by its own unblock or its lift of the default.
+One that something else blocks again, such as a window that started since, does not count. Neither does
+one with another single rule lifted. The group's badge, status line and button never change for a device; its dropdown does (3.4).
+
+### 4.2 What its button does
+
+- **Unblock** lifts for this device what the group's Unblock would lift (3.3), and the group's pause,
+  which goes on for the others. With no time each is lifted until its end as it is now, and what the
+  device is already unblocked from keeps its own end. When any of it has no end, a time is required (409
+  `indefinite`): the sheet then offers **For 30 minutes** and **For an hour** in place of its first choice.
+  It also ends the device's own block; when only that was blocking it, Unblock with no time does nothing
+  else, and the button reads Block again.
+- **Block** clears the device's lifts, then blocks all its internet until a time.
+- **Every choice has an end.** The sheets are the group's, without **Until I unblock**, **Until I resume**
+  and **Until I block it again**: only a group can be blocked or unblocked with no end.
+- **Resume** ends the device's unblock, so it follows its group again. **More time** extends its own
+  timed block or unblock.
+- **Lock DNS, Block countries and quarantine** are never lifted for one device, nor is a rule for whole
+  networks. A device in no group, and the computer FamilyFi runs on, have no button.
+
+### 4.3 When it ends
+
+A device's block or lift ends at its time. **Any change a person makes to its group ends it sooner**, whichever client
+sends it, and Undo on that action doesn't bring it back:
+
+| On the group | Effect on its devices |
+| --- | --- |
+| Block, Block internet, Unblock, Resume | every device's own block and lifts are cleared |
+| Unblock <rule>, Block <rule> again, or any verb on one of its rules for that group | the same, that rule's or not |
+| More time, on the block, the unblock or one rule | the same |
+| Allow and Disallow on the group's internet (agents and other API clients) | the same |
+| A yes to a child's ask | as the group action it performs |
+| A schedule starting or ending | none: it is not an action |
+
+A refused action clears nothing, and neither does a change to a rule for everyone: a pause, More time, an edit or switching it off. Moving
+the device to another group, or to none, ends its block and all its lifts; a lift also ends when its rule
+stops covering the group or is deleted. What happens to a child's waiting ask is in [Asking for more time](api.md#asking-for-more-time).

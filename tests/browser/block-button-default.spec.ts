@@ -49,8 +49,8 @@ test("a group's Block button default is saved and the card's Unblock lifts that 
     await sheet.getByRole("button", { name: "Save" }).click();
     await expect(sheet).toHaveCount(0);
 
-    // The button keeps its plain label and lifts the chosen rule for TV from the rule's sheet.
-    await page.getByRole("button", { name: "Unblock", exact: true }).click();
+    // The button keeps its plain label and lifts the chosen rule for TV from the rule's sheet. Each of its devices has its own Unblock too.
+    await page.getByRole("button", { name: "Unblock", exact: true }).and(page.locator('[data-testid^="group-action-"]')).click();
     const unblock = page.getByRole("dialog", { name: `Unblock ${label} for ${tv!.name}?` });
     await expect(unblock).toBeVisible();
     await unblock.getByRole("button", { name: "Cancel" }).click();

@@ -15,7 +15,7 @@ import { mayHoldScope, type ClientScope } from "@/lib/client-type";
  * - `agent:full`: household reads and controls; never accounts, UniFi settings, resolvers, household
  *   settings changes or connection management, including `GET /connection`, whose manifest carries
  *   Cloudflare Access tokens.
- * - `agent:rulesOnly`: household reads, the rule verbs and a group's unblock; nothing that makes,
+ * - `agent:rulesOnly`: household reads, the rule verbs, a group's unblock and the same for one device; nothing that makes,
  *   edits or deletes a group or rule, moves a device, or reaches what `agent:full` never does. With
  *   `agent:readOnly`, the one scope an agent may use through remote access (`agentMayUseRemoteAccess`),
  *   so an assistant at the MCP address acts from its own cloud.
@@ -49,6 +49,9 @@ const GROUP_SCREEN_TIME = /^\/api\/v1\/groups\/[^/]+\/screen-time$/;
 const GROUP_ASKS = /^\/api\/v1\/groups\/[^/]+\/asks$/;
 /** A group's unblock, which lifts whatever blocks it now, and its end and extend. */
 const GROUP_UNBLOCK = /^\/api\/v1\/groups\/[^/]+\/unblock(\/(end|extend))?$/;
+
+/** Blocking, unblocking and lifting one rule for a single device: the group's verbs, on the device. Not for a Watch or the app's controls, which have no device screens. */
+const DEVICE_BLOCK_VERBS = /^\/api\/v1\/devices\/[^/]+\/(unblock(\/(end|extend))?|rules\/[^/]+\/(pause|resume|extend))$/;
 
 /** The built-in quarantine rule's switch: PATCH, DELETE, on and off. Its other verbs are rule verbs. */
 const QUARANTINE_SWITCH = /^\/api\/v1\/rules\/quarantine(\/(on|off))?$/;
@@ -97,6 +100,7 @@ const AGENT_WRITES: Record<string, RegExp[]> = {
     RULE_VERBS,
     GROUP_RULE_VERBS,
     GROUP_UNBLOCK,
+    DEVICE_BLOCK_VERBS,
     /^\/api\/v1\/sync\/retry$/,
     /^\/api\/v1\/checkup\/run$/,
     /^\/api\/v1\/upstream\/categories$/,
@@ -119,7 +123,7 @@ function agentReadOnly({ method, path, deviceId }: ScopedCall): boolean {
 function agentRulesOnly(request: ScopedCall): boolean {
   if (changesQuarantineSetting(request)) return false;
   if (agentReadOnly(request)) return true;
-  return request.method === "POST" && (RULE_VERBS.test(request.path) || GROUP_RULE_VERBS.test(request.path) || GROUP_UNBLOCK.test(request.path));
+  return request.method === "POST" && [RULE_VERBS, GROUP_RULE_VERBS, GROUP_UNBLOCK, DEVICE_BLOCK_VERBS].some((pattern) => pattern.test(request.path));
 }
 
 function agentFull(request: ScopedCall): boolean {

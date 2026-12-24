@@ -1,4 +1,4 @@
-import { childGroupIds, rulesForChild } from "@/server/child-day";
+import { askingDevice, childGroupIds, rulesForChild } from "@/server/child-day";
 import { isGroupDevice } from "@/lib/client-type";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { ApiError, jsonWithETag } from "@/server/http";
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     const own = session.device.groupId;
     const reads = own ? await childGroupIds(own) : [];
     if (!own || (groupId !== undefined && !reads.includes(groupId))) throw new ApiError(404, "not_found", "Group not found.");
-    return jsonWithETag(request, { rules: await rulesForChild(await listRules(groupId), reads) });
+    return jsonWithETag(request, { rules: await rulesForChild(await listRules(groupId), reads, own, await askingDevice(session.device!.id, own)) });
   });
 }
 

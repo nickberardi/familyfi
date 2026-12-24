@@ -35,10 +35,14 @@ export type PlanRule = {
   enabled: boolean;
   /** A pause is active: the rule's policies stay, disabled, until it ends. */
   paused: boolean;
-  /** A group's built-in pause rule: it has policies only while it is enabled. */
+  /** A group's built-in pause rule: it has policies only while it is enabled or blocks a device on its own. */
   system: boolean;
   /** Groups the rule is lifted for alone: their devices leave its policies. */
   liftedGroupIds: string[];
+  /** Devices the rule is lifted for alone: they leave its policies while the rest of their group stays. */
+  liftedMacs: string[];
+  /** Devices a group's built-in pause rule blocks on their own, whether or not the group is paused. */
+  blockedMacs: string[];
   mode: RuleMode;
   windows: PlanRuleWindow[];
 };
@@ -97,10 +101,11 @@ export function plannedRuleKey(ruleId: string, windowKey: string, zoneId: string
 /**
  * Desired UniFi policies for every rule: one per window (or one for an always-on rule)
  * in each source zone its devices or networks are in. A rule covering several groups
- * puts all their devices in the same policy. A group the rule is lifted for alone is
- * left out of it; when that leaves no one, the policy stays with its devices but
+ * puts all their devices in the same policy. A group or device the rule is lifted for
+ * alone is left out of it; when that leaves no one, the policy stays with its devices but
  * disabled, so ending the lift does not create it again. A paused rule keeps every
- * policy the same way, disabled.
+ * policy the same way, disabled. A device blocked on its own is always in its group's
+ * built-in pause rule, and is all that rule names while the group is not paused.
  */
 export function planRulePolicies(input: {
   destinationZoneId: string;
@@ -127,7 +132,8 @@ export function planRulePolicies(input: {
   const lockDnsBlocks = lockDnsTargets(input.lockDnsExemptions);
 
   for (const rule of input.rules) {
-    if (rule.system && !rule.enabled) continue;
+    const ownBlocksOnly = rule.system && !rule.enabled;
+    if (ownBlocksOnly && rule.blockedMacs.length === 0) continue;
     const windows = ruleWindows(rule, lockDnsBlocks);
     if (windows.length === 0) continue;
     const buckets = new Map<string, { macs: string[]; live: string[]; networkIds: string[]; networkNames: string[] }>();
@@ -167,7 +173,8 @@ export function planRulePolicies(input: {
           covered.has(device.groupId) &&
           device.assignment === AssignmentState.assigned &&
           device.mac &&
-          device.mac !== input.familyfiMac,
+          device.mac !== input.familyfiMac &&
+          (!ownBlocksOnly || rule.blockedMacs.includes(device.mac)),
       );
       // No devices left: the policies go, rather than keep blocking MACs that moved on.
       for (const device of devices) {
@@ -177,7 +184,10 @@ export function planRulePolicies(input: {
         }
         const found = bucket(device.zoneId);
         found.macs.push(device.mac);
-        if (!rule.liftedGroupIds.includes(device.groupId!)) found.live.push(device.mac);
+        const lifted = rule.liftedGroupIds.includes(device.groupId!) || rule.liftedMacs.includes(device.mac);
+        // During a break in the group's pause, only the devices blocked on their own stay blocked.
+        const live = rule.system ? rule.blockedMacs.includes(device.mac) || (!rule.paused && !lifted) : !lifted;
+        if (live) found.live.push(device.mac);
       }
     }
 
@@ -205,7 +215,7 @@ export function planRulePolicies(input: {
           macAddresses: isNetwork ? [] : found.live.length ? found.live : found.macs,
           networkIds: isNetwork ? [...found.networkIds].sort() : [],
           sourceType: isNetwork ? "NETWORK" : "MAC_ADDRESS",
-          enabled: rule.enabled && !rule.paused && (isNetwork || found.live.length > 0),
+          enabled: rule.system ? found.live.length > 0 : rule.enabled && !rule.paused && (isNetwork || found.live.length > 0),
           schedule: window.schedule,
           name: names[index]!,
           ...(lockDns ? { lockDns: window.id as LockDnsPart, lockDnsTargets: lockDnsBlocks } : {}),

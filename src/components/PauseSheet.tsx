@@ -86,7 +86,7 @@ function GroupPauseSheet({
  * (`askSheetChoices`). An ask answered or closed while the sheet is open closes it.
  */
 function AskSheet({ group, timezone, onOpen, onClose }: { group: Group; timezone: string; onOpen: (target: GroupSheetTarget) => void; onClose: () => void }) {
-  const { store, rules, household } = useAppData();
+  const { store, rules, devices, household } = useAppData();
   const now = new Date();
   const ask = waitingAsk(group, now);
   const closed = ask === null;
@@ -99,7 +99,7 @@ function AskSheet({ group, timezone, onOpen, onClose }: { group: Group; timezone
   const ruleName = ask.about === "rule" ? rules.find((rule) => rule.id === ask.ruleId)?.name : undefined;
   return (
     <PauseSheetView
-      title={askSheetTitle(group, ask, rules)}
+      title={askSheetTitle(group, ask, rules, devices)}
       body={askSheetBody(ask, rules, timezone, now, household?.askAheadMinutes)}
       confirm="Allow"
       choices={askSheetChoices(ask, rules, timezone, now, household?.askWaitMinutes, group, household?.askAheadMinutes)}
@@ -168,7 +168,7 @@ export function RulePauseSheet({
  * The last custom choice made in this browser, offered first next time. Storage can be missing or
  * refused (a private window), so the sheet works without it.
  */
-function useRecentCustomPause(): [CustomPause | null, (choice: CustomPause) => void] {
+export function useRecentCustomPause(): [CustomPause | null, (choice: CustomPause) => void] {
   const [recent, setRecent] = useState<CustomPause | null>(() => {
     try {
       return parseCustomPause(window.localStorage.getItem(RECENT_CUSTOM_PAUSE_KEY));
@@ -194,7 +194,8 @@ function isPicker<R>(choice: SheetOption<R> | PauseSheetPicker): choice is Pause
   return "picker" in choice;
 }
 
-function PauseSheetView<R>({
+/** A sheet of choices with its times: a group's, a rule's, an ask's, or one device's (`DeviceBlockSheet`). */
+export function PauseSheetView<R>({
   title,
   body,
   confirm,

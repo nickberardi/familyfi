@@ -3,7 +3,7 @@ import { groupAskLine, waitingAsk } from "@/lib/group-ask";
 import { groupHeaderActions } from "@/lib/group-actions";
 import type { GroupCardRun } from "@/lib/group-writes";
 import { groupLift, type Rule } from "@/lib/rules";
-import type { Group } from "@/lib/types";
+import type { Device, Group } from "@/lib/types";
 
 import type { AskAction, ZoneAction } from "./CardActions";
 
@@ -15,7 +15,9 @@ import type { AskAction, ZoneAction } from "./CardActions";
  * tap goes to `onRun` (`runGroupCardAction`); `enabled` is false while the view is stale or a write
  * is in flight. The group's page lists each rule with its own Pause or Resume (`GroupSchedule`), so its
  * dropdown (`pageMenu`) holds only More time and Block internet. While an ask from FamilyFi Me waits,
- * its strip (`ask`: what was asked and when) has Answer, which opens the answer sheet.
+ * its strip (`ask`: what was asked and when) has Answer, which opens the answer sheet. With the
+ * household's `devices`, an ask about one of them names it, and with `onUnblockDevice` too the dropdown
+ * ends with Unblock for each device of the group blocked on its own.
  */
 export function groupCardControls(
   group: Group,
@@ -24,8 +26,10 @@ export function groupCardControls(
   now: Date,
   onRun: (tap: GroupCardRun) => void,
   enabled = true,
+  devices?: Device[],
+  onUnblockDevice?: (mac: string) => void,
 ): { action: ZoneAction; menu: ZoneAction[]; pageMenu: ZoneAction[]; ask: AskAction | null } {
-  const header = groupHeaderActions(group, rules, timezone, now);
+  const header = groupHeaderActions(group, rules, timezone, now, onUnblockDevice ? devices : undefined);
   const liftedUntil = (ruleIds: string[]) => {
     const rule = rules.find((candidate) => candidate.id === ruleIds[0]);
     return (rule && groupLift(rule, group.id, now)?.until) ?? null;
@@ -44,19 +48,23 @@ export function groupCardControls(
       }),
     testID: `group-action-${spec.run}-${group.id}`,
   });
-  const menu = header.menu.map(
-    (item): ZoneAction => ({
+  const menu = header.menu.map((item): ZoneAction => {
+    if (item.run === "unblockDevice") {
+      return { label: item.label, disabled: !enabled, onPress: () => onUnblockDevice?.(item.deviceMac), testID: `group-menu-unblock-device-${item.deviceMac}` };
+    }
+    const { run, ruleIds, name } = item;
+    return {
       label: item.label,
       disabled: !enabled,
       onPress: () =>
-        onRun(item.run === "blockInternet" ? { kind: "header", run: "block" } : { kind: "rule", run: item.run, ruleIds: item.ruleIds, name: item.name, wording: "unblock", ...(item.run === "resume" ? { liftedUntil: liftedUntil(item.ruleIds) } : {}) }),
-      testID: item.run === "blockInternet" ? `group-menu-block-${group.id}` : `group-menu-${item.run}-${item.ruleIds.join("-")}-${group.id}`,
-    }),
-  );
+        onRun(run === "blockInternet" ? { kind: "header", run: "block" } : { kind: "rule", run, ruleIds, name, wording: "unblock", ...(run === "resume" ? { liftedUntil: liftedUntil(ruleIds) } : {}) }),
+      testID: run === "blockInternet" ? `group-menu-block-${group.id}` : `group-menu-${run}-${ruleIds.join("-")}-${group.id}`,
+    };
+  });
   const pageMenu = menu.filter((_, index) => header.menu[index]!.run === "blockInternet");
   // More time leads the dropdown, so the header keeps one control.
   const more = header.more ? asHeader(header.more, false) : null;
-  const askLine = groupAskLine(group, rules, now);
+  const askLine = groupAskLine(group, rules, now, devices);
   const asked = waitingAsk(group, now);
   const ask: AskAction | null =
     askLine && asked

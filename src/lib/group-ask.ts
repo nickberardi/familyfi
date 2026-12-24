@@ -1,9 +1,10 @@
 import { minutesText } from "./alert-copy";
+import { deviceName } from "./device-assign";
 import { formatClock } from "./display";
 import { groupHeaderActions, rulesToUnblock, type GroupRun } from "./group-actions";
 import { askSheetCustomOption, type CustomPause, type PauseSheetPicker } from "./pause-sheet";
 import { ASK_AHEAD_MINUTES, activeWindowsEnd, askableWindows, ruleInternetWindows, type Rule } from "./rules";
-import type { Group, GroupAsk } from "./types";
+import type { Device, Group, GroupAsk } from "./types";
 
 /*
  * A child's ask for more time, as a parent sees and answers it on every client, on the child's own
@@ -21,12 +22,14 @@ import type { Group, GroupAsk } from "./types";
  * already passed); `decline` is Not now. `unblock` is the group card's own Unblock button
  * (`groupHeaderActions`), run as if the parent tapped it (`answerAsk`); `unblockFor` is that
  * button's answer for the length the child asked: a break in a pause that alone blocks, or the
- * button's sheet answered with that length.
+ * button's sheet answered with that length. `unblockDevice` ends the own block
+ * of the one device the ask is about.
  */
 export type AskSheetRequest =
   | { kind: "asked" }
   | { kind: "unblock"; run: GroupRun; ruleId?: string; name?: string }
   | { kind: "unblockFor"; run: "pauseRule" | "unblock" | "unblockNow"; ruleId?: string; name?: string; minutes: number }
+  | { kind: "unblockDevice"; mac: string }
   | { kind: "for"; minutes: number } | { kind: "until"; until: string } | { kind: "decline" };
 
 export type AskSheetOption = { label: string; note: string; request: AskSheetRequest };
@@ -45,11 +48,19 @@ function ruleOf<R extends Pick<Rule, "id">>(ask: GroupAsk, rules: R[]): R | unde
   return ask.about === "rule" ? rules.find((rule) => rule.id === ask.ruleId) : undefined;
 }
 
+/** What an ask needs of a device to name it. */
+type AskDevice = Pick<Device, "mac" | "name" | "hostname">;
+
 /**
  * What the child asked for: "to be unpaused", "for 30 minutes off Bedtime". On a shared Thing (`thing`
- * its name, or "it" on its own card): "to unblock TV".
+ * its name, or "it" on its own card): "to unblock TV". About one device (`deviceMac`), its name and no
+ * length, since a yes ends the device's block for good: "to unblock Cassie’s iPad".
  */
-function askedFor(ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], thing?: string): string {
+function askedFor(ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], devices: AskDevice[] = [], thing?: string): string {
+  if (ask.about === "pause" && ask.deviceMac) {
+    const device = devices.find((item) => item.mac === ask.deviceMac);
+    return `to unblock ${device ? deviceName(device) : "one device"}`;
+  }
   const length = ask.minutes ? minutesText(ask.minutes) : null;
   if (ask.about === "pause") {
     const what = thing ? `to unblock ${thing}` : "to be unpaused";
@@ -67,15 +78,15 @@ function askedFor(ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], thing?: str
  * to be unpaused", "Asked for 30 minutes off Bedtime". On a shared Thing it names the child who
  * asked: "Cassie asked to unblock it". Null with nothing waiting.
  */
-export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" | "name">[], now: Date): string | null {
+export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" | "name">[], now: Date, devices?: AskDevice[]): string | null {
   const ask = waitingAsk(group, now);
   if (!ask) return null;
-  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, "it")}` : `Asked ${askedFor(ask, rules)}`;
+  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, devices, "it")}` : `Asked ${askedFor(ask, rules, devices)}`;
 }
 
 /** The answer sheet's title: "Sam asked to be unpaused"; on a shared Thing "Cassie asked to unblock TV". */
-export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: Pick<Rule, "id" | "name">[]): string {
-  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, group.name)}` : `${group.name} asked ${askedFor(ask, rules)}`;
+export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], devices?: AskDevice[]): string {
+  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, devices, group.name)}` : `${group.name} asked ${askedFor(ask, rules, devices)}`;
 }
 
 /**
@@ -104,7 +115,8 @@ export function askSheetBody(ask: GroupAsk, rules: Rule[], timezone: string, now
  * group (`group`) it is the group's `resume` on `internet` with the ask's id. To time off a rule:
  * what the child asked for, and the rest of the window when that is longer, each never past the
  * window's end, as the server caps it; nothing while the rule's window is not on, since then there is
- * nothing to lift. A window starting within the household's `ahead` minutes counts as on (`askableWindows`): an ask from
+ * nothing to lift. About one device blocked on its own: ending that block alone, with no length,
+ * since it does not come back; a rule that is on still blocks the device. A window starting within the household's `ahead` minutes counts as on (`askableWindows`): an ask from
  * the heads-up's countdown, whose time counts from the window's start. Not now comes last (`askSheetChoices`).
  */
 export function askSheetOptions(
@@ -116,6 +128,7 @@ export function askSheetOptions(
   ahead: number = ASK_AHEAD_MINUTES,
 ): AskSheetOption[] {
   if (ask.about === "pause") {
+    if (ask.deviceMac) return [{ label: "Unblock", note: "ends its block now", request: { kind: "unblockDevice", mac: ask.deviceMac } }];
     if (!group) return [{ label: "Unblock", note: "ends the block now", request: { kind: "asked" } }];
     const { action } = groupHeaderActions(group, rules, timezone, now);
     if (action.label !== "Unblock") return [];

@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import { useAppData } from "@/components/AppDataProvider";
+import { useDeviceBlock } from "@/components/DeviceBlockSheet";
 import { PageHeader } from "@/components/PageHeader";
 import { BackLink, DETAIL_PAGE } from "@/components/ui/BackLink";
 import { NotFound } from "@/components/ui/NotFound";
@@ -45,6 +46,7 @@ export function DeviceDetailPage({
   const device = useDeviceReading(store, devices.find((item) => item.mac.toLowerCase() === requestedMac.toLowerCase()));
   const group = device?.groupId ? groups.find((item) => item.id === device.groupId) : null;
   const timezone = household?.timezone ?? "UTC";
+  const { block, sheet } = useDeviceBlock(timezone);
   // A group's device list links here with `?from=<group id>` so the way back returns to that group.
   const fromGroup = typeof from === "string" ? groups.find((item) => item.id === from) : undefined;
 
@@ -75,7 +77,10 @@ export function DeviceDetailPage({
               named={false}
               onRename={(name) => renameDevice(store.mutate, device, name)}
               disabled={busy}
+              // Its state depends on the time, which the first render does not have yet.
+              block={now.getTime() ? block : undefined}
             />
+            {sheet}
           </>
         )}
       </div>

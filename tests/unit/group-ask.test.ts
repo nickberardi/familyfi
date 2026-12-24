@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { askSheetChoices, askSheetCustom, groupAskLine } from "@/lib/group-ask";
+import { askSheetChoices, askSheetCustom, askSheetTitle, groupAskLine } from "@/lib/group-ask";
 import { answerAsk, runGroupCardAction } from "@/lib/group-writes";
 import type { HouseholdLists } from "@/lib/household-state";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
 import type { Rule } from "@/lib/rules";
 import { askWaitChoices, askWaitLabel } from "@/lib/settings-copy";
 import { setAskWait } from "@/lib/settings-writes";
-import type { Group, GroupAsk } from "@/lib/types";
+import type { Device, Group, GroupAsk } from "@/lib/types";
 import { groupCardControls } from "@/ui/group-card-controls";
 
 const TZ = "America/New_York";
@@ -172,5 +172,31 @@ describe("Settings' waits for asks", () => {
       { method: "PUT", body: { askTimeoutMinutes: 120 } },
       { method: "PUT", body: { askWaitMinutes: 0 } },
     ]);
+  });
+});
+
+describe("a child's ask about their own device, when only it is blocked", () => {
+  const ipad = { mac: "02:00:00:00:00:01", hostname: "ipad-7", name: "Cassie’s iPad" };
+  const deviceAsk: GroupAsk = { ...pauseAsk, deviceMac: ipad.mac };
+  const cassie = (ask: GroupAsk) => ({ ...emma(ask), name: "Cassie" });
+
+  it("names the device on the card's line and the sheet's title", () => {
+    expect(groupAskLine(cassie(deviceAsk), [], NOW, [ipad])).toBe("Asked to unblock Cassie’s iPad");
+    expect(askSheetTitle(cassie(deviceAsk), deviceAsk, [], [ipad])).toBe("Cassie asked to unblock Cassie’s iPad");
+    // The length is not said: a yes ends the device's block for good.
+    expect(groupAskLine(cassie({ ...deviceAsk, minutes: 30 }), [], NOW, [ipad])).toBe("Asked to unblock Cassie’s iPad");
+    // A list without the device still never says the group is what's blocked.
+    expect(groupAskLine(cassie(deviceAsk), [], NOW)).toBe("Asked to unblock one device");
+    expect(groupCardControls(cassie(deviceAsk), [], TZ, NOW, () => undefined, true, [ipad as unknown as Device]).ask?.label).toBe("Asked to unblock Cassie’s iPad");
+  });
+
+  it("offers Unblock and Not now, even when the child asked for a length", () => {
+    const unblock = { label: "Unblock", note: "ends its block now", request: { kind: "unblockDevice", mac: ipad.mac } };
+    for (const ask of [deviceAsk, { ...deviceAsk, minutes: 30 }]) {
+      for (const group of [undefined, cassie(ask)]) {
+        const choices = askSheetChoices(ask, [bedtime], TZ, NOW, 30, group);
+        expect(choices).toEqual([unblock, { label: "Not now", note: "they can ask again at 11:00 PM", request: { kind: "decline" } }]);
+      }
+    }
   });
 });
