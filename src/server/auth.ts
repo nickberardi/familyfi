@@ -133,14 +133,16 @@ export function csrfCookieOptions(maxAgeSeconds: number, secure: boolean) {
   };
 }
 
-export async function isThrottled(username: string, ip: string): Promise<boolean> {
+/** `except`: an attempt of the caller's own, which doesn't count against it. */
+export async function isThrottled(username: string, ip: string, except?: string): Promise<boolean> {
   const since = new Date(Date.now() - LOGIN_WINDOW_MS);
+  const other = except ? { id: { not: except } } : {};
   const [byUser, byIp] = await Promise.all([
     prisma().loginAttempt.count({
-      where: { username: username.toLowerCase(), success: false, createdAt: { gt: since } },
+      where: { username: username.toLowerCase(), success: false, createdAt: { gt: since }, ...other },
     }),
     prisma().loginAttempt.count({
-      where: { ip, success: false, createdAt: { gt: since } },
+      where: { ip, success: false, createdAt: { gt: since }, ...other },
     }),
   ]);
   // The demo shows its one login to every visitor, so a per-username limit would only let one visitor
@@ -148,20 +150,16 @@ export async function isThrottled(username: string, ip: string): Promise<boolean
   return (!demoModeEnabled() && byUser >= LOGIN_MAX_FAILURES) || byIp >= LOGIN_MAX_FAILURES;
 }
 
-async function recordAttempt(input: {
-  username: string;
-  ip: string;
-  success: boolean;
-  accountId?: string | null;
-}) {
-  await prisma().loginAttempt.create({
-    data: {
-      username: input.username.toLowerCase(),
-      ip: input.ip,
-      success: input.success,
-      accountId: input.accountId ?? undefined,
-    },
-  });
+/**
+ * Counts this attempt as a failure before the password is checked, then looks at the limit again: sign-ins
+ * sent together each see the others, so together they never test more passwords than the limit allows.
+ * Null when that makes too many; an attempt refused here tested nothing, so it leaves no record.
+ */
+async function startAttempt(username: string, ip: string): Promise<string | null> {
+  const { id } = await prisma().loginAttempt.create({ data: { username, ip, success: false }, select: { id: true } });
+  if (!(await isThrottled(username, ip, id))) return id;
+  await prisma().loginAttempt.deleteMany({ where: { id } });
+  return null;
 }
 
 /**
@@ -203,7 +201,8 @@ export async function authenticate(usernameRaw: string, password: string, ip: st
   if (!username || !password) {
     return { ok: false as const, status: 400 as const, code: "invalid_request", message: "Username and password are required." };
   }
-  if (await isThrottled(username, ip)) {
+  const attempt = (await isThrottled(username, ip)) ? null : await startAttempt(username, ip);
+  if (!attempt) {
     return {
       ok: false as const,
       status: 429 as const,
@@ -225,7 +224,7 @@ export async function authenticate(usernameRaw: string, password: string, ip: st
 
   // A non-administrator's right password still counts as a failure, so the refusal below cannot be
   // used to test passwords past the throttle.
-  await recordAttempt({ username, ip, success: valid && isAdministratorAccount(account), accountId: account?.id });
+  await prisma().loginAttempt.updateMany({ where: { id: attempt }, data: { success: valid && isAdministratorAccount(account), accountId: account?.id } });
   if (!valid || !account) {
     return { ok: false as const, status: 401 as const, code: "invalid_credentials", message: "Invalid username or password." };
   }
@@ -243,17 +242,17 @@ export async function createSession(input: {
   kind: SessionKind;
   userAgent?: string | null;
   deviceId?: string | null;
-}) {
+}, db: Pick<ReturnType<typeof prisma>, "session"> = prisma()) {
   if (input.kind === SessionKind.bearer) {
     const bearer = bearerSessionData();
-    await prisma().session.create({
+    await db.session.create({
       data: { ...bearer.data, kind: input.kind, accountId: input.accountId, username: input.username, userAgent: input.userAgent ?? undefined, deviceId: input.deviceId ?? undefined },
     });
     return { raw: bearer.token, expiresAt: bearer.expiresAt, refresh: bearer.refreshToken, refreshExpiresAt: bearer.refreshExpiresAt, csrf: randomToken(24) };
   }
   const raw = randomToken();
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-  await prisma().session.create({
+  await db.session.create({
     data: {
       tokenHash: sha256(raw),
       kind: input.kind,
@@ -265,6 +264,19 @@ export async function createSession(input: {
     },
   });
   return { raw, expiresAt, refresh: null, refreshExpiresAt: null, csrf: randomToken(24) };
+}
+
+/**
+ * Signs a browser in as an account whose password was just checked. Holding the account's row makes a new
+ * password, or the account's removal, wait and then end this session too; when either came first, the
+ * password checked is no longer the account's and this answers null.
+ */
+export async function createBrowserSession(account: Account, userAgent: string | null) {
+  return prisma().$transaction(async (db) => {
+    const [held] = await db.$queryRaw<{ passwordHash: string | null }[]>`SELECT "passwordHash" FROM "Account" WHERE "id" = ${account.id} FOR SHARE`;
+    if (!held || held.passwordHash !== account.passwordHash) return null;
+    return createSession({ accountId: account.id, username: account.username, kind: SessionKind.cookie, userAgent }, db);
+  });
 }
 
 /**
@@ -532,8 +544,8 @@ export async function revokeSession(request: Request) {
   await prisma().session.updateMany({ where: { tokenHash: sha256(presented.raw), revokedAt: null, ...kind }, data: { revokedAt: new Date() } });
 }
 
-export async function revokeAccountSessions(accountId: string) {
-  await prisma().session.updateMany({
+export async function revokeAccountSessions(accountId: string, db: Pick<ReturnType<typeof prisma>, "session"> = prisma()) {
+  await db.session.updateMany({
     where: { accountId, revokedAt: null },
     data: { revokedAt: new Date() },
   });

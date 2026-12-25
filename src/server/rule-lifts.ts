@@ -12,7 +12,7 @@ import { endDevicesOwn } from "./device-overrides";
 import { sessionActor } from "./groups";
 import { readJson } from "./guard";
 import { loadHousehold } from "./household";
-import { ApiError, jsonError, ResponseRefusal } from "./http";
+import { ApiError, bodyTooLarge, jsonError, readText, ResponseRefusal } from "./http";
 import {
   activeWindowsEnd,
   builtInRule,
@@ -268,7 +268,8 @@ export async function readLiftBody(
  * there but is not JSON, such as a truncated pause with its time, is refused before anything is written.
  */
 export async function readOptionalJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
-  const text = await request.text();
+  const text = await readText(request);
+  if (text === null) return { ok: false, response: bodyTooLarge() };
   if (text.trim() === "") return { ok: true, value: {} };
   try {
     return { ok: true, value: JSON.parse(text) };

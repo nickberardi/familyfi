@@ -33,8 +33,13 @@ export async function ensureConnectionIdentity() {
   const publicKey = JSON.stringify(keys.publicKey.export({ format: "jwk" }));
   const privateKey = JSON.stringify(keys.privateKey.export({ format: "jwk" }));
   const secret = encryptSecret(privateKey);
-  return prisma().household.update({
-    where: { id: currentHouseholdId() },
+  // Only while it still has none: two first requests each make a key, and a phone paired with the one
+  // the other replaced could never trust this household again.
+  await prisma().household.updateMany({
+    where: {
+      id: currentHouseholdId(),
+      OR: [{ instanceId: null }, { instancePublicKey: null }, { instancePrivateKeyCiphertext: null }, { instancePrivateKeyIv: null }, { instancePrivateKeyAuthTag: null }],
+    },
     data: {
       instanceId: `ff_${randomToken(12)}`,
       instancePublicKey: publicKey,
@@ -44,6 +49,7 @@ export async function ensureConnectionIdentity() {
       ...(household.routeLookupEnabled && !household.lookupId ? { lookupId: newLookupId() } : {}),
     },
   });
+  return prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
 }
 
 /** 128 random bits: only the household and its paired phones know it, so nobody can claim it first. */
@@ -236,6 +242,9 @@ export async function revokeDevice(id: string, db: Db = prisma() as unknown as D
  * reference cleared, so the Sync log still shows what changed, just not from which device.
  */
 export async function removeDevice(id: string, db: Db = prisma() as unknown as Db, now = new Date()): Promise<boolean> {
+  // Revoked first: an invite or a companion being made from it waits for this and is refused, rather than
+  // slipping in after its companions were revoked and outliving the record.
+  await db.pairedDevice.updateMany({ where: { id, revokedAt: null }, data: { revokedAt: now } });
   await db.session.updateMany({ where: { deviceId: id, revokedAt: null }, data: { revokedAt: now } });
   await revokeCompanions(id, db, now);
   await detachDevice(id, db);

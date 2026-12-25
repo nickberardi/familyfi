@@ -129,11 +129,15 @@ export async function deleteAccount(id: string) {
   if (existing.kind === AccountKind.recovery) {
     throw new ApiError(409, "recovery_account", "The recovery admin cannot be removed.");
   }
-  await revokeAccountSessions(id);
-  // Their phones, and everything those paired, go first, and invites they made are cancelled: the
-  // account's delete would only cascade the phones, leaving what they paired and their codes behind.
-  await prisma().$transaction((db) => removeAccountDevices(id, db as never));
-  await prisma().account.delete({ where: { id } });
+  await prisma().$transaction(async (db) => {
+    // Held first, so a sign-in or a pairing in flight is either finished, and goes with the rest, or finds no account.
+    await db.$queryRaw`SELECT "id" FROM "Account" WHERE "id" = ${id} FOR UPDATE`;
+    await revokeAccountSessions(id, db as never);
+    // Their phones, and everything those paired, go first, and invites they made are cancelled: the
+    // account's delete would only cascade the phones, leaving what they paired and their codes behind.
+    await removeAccountDevices(id, db as never);
+    await db.account.deleteMany({ where: { id } });
+  });
   return { change: await enqueueChange("account") };
 }
 
@@ -144,8 +148,13 @@ export async function setAccountPassword(id: string, password: string) {
   if (existing.kind === AccountKind.recovery) {
     throw new ApiError(409, "recovery_account", "Change FAMILYFI_DEFAULT_PASSWORD in .env for the recovery admin.");
   }
-  const account = await prisma().account.update({ where: { id }, data: { passwordHash: await hashPassword(password) } });
-  await revokeAccountSessions(id);
+  const passwordHash = await hashPassword(password);
+  // In one step, so the old password's sessions never outlive it.
+  const account = await prisma().$transaction(async (db) => {
+    const updated = await db.account.update({ where: { id }, data: { passwordHash } });
+    await revokeAccountSessions(id, db as never);
+    return updated;
+  });
   const change = await enqueueChange("account");
   return { account: publicAccount(account), change };
 }

@@ -1,4 +1,4 @@
-import { createServer, request, type Server } from "node:http";
+import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ASSISTANT_HEADER, HOME_HEADER, TUNNEL_HEADER } from "@/lib/constants";
@@ -173,6 +173,59 @@ describe("phone-only gateway", () => {
     expect((await get("/api/v1/x\\..\\..\\..\\login")).status).toBe(404);
     expect(seen.length).toBe(before);
   });
+});
+
+describe("an answer cut short at the gateway", () => {
+  /** An app that starts an answer and never finishes it, behind a gateway. */
+  async function unfinished() {
+    let answering!: (res: ServerResponse) => void;
+    const answer = new Promise<ServerResponse>((resolve) => (answering = resolve));
+    const app = createServer((_req, res) => {
+      res.write("partial");
+      answering(res);
+    });
+    await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
+    const gateway = await startPhoneGateway((app.address() as AddressInfo).port);
+    const caller = request({ host: "127.0.0.1", port: gateway.port, path: "/api/v1/groups" });
+    const received = new Promise<IncomingMessage>((resolve) => caller.on("response", resolve));
+    caller.end();
+    const stop = async () => {
+      caller.destroy();
+      app.closeAllConnections();
+      gateway.server.closeAllConnections();
+      await Promise.all([new Promise((resolve) => app.close(resolve)), new Promise((resolve) => gateway.server.close(resolve))]);
+    };
+    return { answer: await answer, caller, received: await received, stop };
+  }
+
+  it("stops the app's work when the caller goes away", async () => {
+    const { answer, caller, received, stop } = await unfinished();
+    try {
+      received.on("error", () => undefined);
+      caller.on("error", () => undefined);
+      const closed = new Promise<string>((resolve) => answer.on("close", () => resolve("closed")));
+      caller.destroy();
+      expect(await Promise.race([closed, wait(2_000)])).toBe("closed");
+    } finally {
+      await stop();
+    }
+  });
+
+  it("ends the caller's connection when the app stops partway, adding nothing to the answer", async () => {
+    const { answer, received, stop } = await unfinished();
+    try {
+      let body = "";
+      received.on("data", (chunk) => (body += chunk));
+      const failed = new Promise<string>((resolve) => received.on("error", () => resolve("cut short")));
+      answer.destroy();
+      expect(await Promise.race([failed, wait(2_000)])).toBe("cut short");
+      expect(body).toBe("partial");
+    } finally {
+      await stop();
+    }
+  });
+
+  const wait = (ms: number) => new Promise<string>((resolve) => setTimeout(() => resolve("still open"), ms));
 });
 
 describe("cloudflared log parsing", () => {

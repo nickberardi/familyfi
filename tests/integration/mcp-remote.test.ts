@@ -17,6 +17,7 @@ import { POST as tokenRoute } from "@/app/api/v1/oauth/token/route";
 import { POST as registerRoute } from "@/app/api/v1/oauth/register/route";
 import { GET as resourceMetadata } from "@/app/.well-known/oauth-protected-resource/api/v1/mcp/route";
 import { GET as serverMetadata } from "@/app/.well-known/oauth-authorization-server/api/v1/oauth/route";
+import { MAX_BODY_BYTES } from "@/server/http";
 import { tunnelHeaders } from "@/server/tunnel/phone-gateway";
 import { request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
@@ -138,6 +139,14 @@ describe("FamilyFi's MCP address", () => {
       const refused = await registerRoute(remote("/api/v1/oauth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ redirect_uris: uris }) }));
       expect(refused.status, String(uris)).toBe(400);
     }
+  });
+
+  it("reads no more of a body than it could need", async () => {
+    const large = "x".repeat(MAX_BODY_BYTES);
+    const registered = await registerRoute(request("/api/v1/oauth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ redirect_uris: [REDIRECT], client_name: large }) }));
+    expect(registered.status).toBe(400);
+    const token = await tokenRoute(request("/api/v1/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: `grant_type=refresh_token&refresh_token=${large}` }));
+    expect(await token.json()).toMatchObject({ error: "unsupported_grant_type" });
   });
 
   it("signs an assistant in with a rules-only pairing code, as a paired agent, through remote access", async () => {

@@ -104,6 +104,12 @@ export function ensureSecrets(options = {}) {
       }
       throw error;
     }
+    try {
+      // `mode` only applies to a file the write creates, and this one was usually copied from the example first.
+      fs.chmodSync(envPath, 0o600);
+    } catch {
+      // A mounted .env can belong to another user, who keeps its permissions.
+    }
   }
   return { created, written, envPath, defaultPassword: password };
 }
