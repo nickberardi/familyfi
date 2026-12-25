@@ -1,7 +1,7 @@
 /**
  * The closed set of Phosphor glyph names the product may draw.
  *
- * FamilyFi's own iconography is typographic — monograms inside `Mark`, chevrons — and
+ * FamilyFi's own iconography is typographic — monograms inside marks, chevrons — and
  * that covers everything the product invented. It does not cover the things the world
  * already named: a phone, a printer, a television, a settings gear, a category. Those come from Phosphor Regular, imported once in
  * `src/app/layout.tsx` and served from this deployment rather than a CDN.
