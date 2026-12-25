@@ -20,7 +20,8 @@ scripts/
 ├── i18n/render.mjs    write src/i18n's text as the Apple and Android string files native code reads
 │                      (`pnpm run i18n` for this repository's; `--check` fails when one is stale)
 ├── i18n/check.mjs     fail on a missing, stale or broken translation in src/i18n (`pnpm run i18n:check`);
-│                      `pnpm run i18n:accept <language>` records that its translations are current
+│                      `pnpm run i18n:accept <language> <key>...` records that those translations are
+│                      current (name the keys; with none it accepts them all)
 ├── doh-probe.mjs      ask a DNS-over-HTTPS endpoint which transports it actually serves
 ├── alert-sounds.py    make the alert sounds (asks, yes and no answers) for both apps; run to change one
 ├── update-mac-vendors.py  rebuild the committed IEEE MAC registrant database; run on request
