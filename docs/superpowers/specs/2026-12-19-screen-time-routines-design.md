@@ -40,10 +40,13 @@ in the FamilyFi app shows the parent's own apps, not the child's, so profiles ca
 - Routines that change as a child grows, or copying routines between children (follow-up).
 - Per-device differences: a child's picks follow their Apple Account across their iPhone and iPad.
 - Tying rules to house areas: dropped.
-- Following the house the phone is at: Screen Time on a phone paired with several houses follows the
-  **main (primary) house's rules only** (Nick). Today it follows the house the phone is in when
-  location is allowed and a House area is set (familyfi-mobile-me phase 6b, `src/houses/`); that
-  switching stops applying to Screen Time, and the pattern, versions and reports are the main house's.
+- Following the house the phone is at: for now, Screen Time on a phone paired with several houses
+  follows the **main (primary) house's rules only** (Nick, confirmed 2026-12-24), since tying a second
+  house's rules to the phone is more work. Today it follows the house the phone is in when location is
+  always allowed and a House area is set (familyfi-mobile-me phase 6b, `src/houses/`); that switching
+  stops for Screen Time, and the pattern, versions and reports are the main house's. FamilyFi Me
+  itself still shows the house the child is at, from location or Wi-Fi, so they can ask for that
+  house's things, such as its TV. The rest waits for the review below.
 - Limits and usage (661 stage 4), Android.
 
 ## Anti-goals (a failure even if it works)
@@ -358,3 +361,20 @@ the build plan, and any that contradict a decision come back to Nick.
 - Splitting the work into pull requests across familyfi, familyfi-mobile, familyfi-mobile-me and
   getfamilyfi.com, in an order that keeps each shippable (likely: device tests; picker fix; on-phone
   schedule; change delivery; settings).
+
+## To review: Screen Time at a second house
+
+Not part of these stages. Nick wants to see what this looks like before anything is built. Until then,
+a yes from a parent at the second house opens that house's Wi-Fi, but not apps that the main house's
+rules cover at that moment.
+
+- **Whose rules:** at the second house, do its rules replace the main house's on the phone, add to
+  them, or only its extra time and pauses count?
+- **A yes at the second house:** should it open apps the main house's rules cover?
+- **Profiles and picks:** each house has its own. Does a parent at the second house pick apps again?
+- **Telling where the child is:** location all the time, Wi-Fi, or a choice by hand; and what applies
+  between houses, or when the phone can't tell.
+- **Changes sent to the phone:** a push doesn't say which house sent it, and the phone has one alert
+  key for every house. A key for each house would tell them apart.
+- **What each parent sees:** what the second house's Screen Time card says while the child is at the
+  main house, and the other way round.

@@ -30,7 +30,7 @@ Changes reach the phone in a passive alert push, sealed like `ask.answered`. The
 - Reviewers per AGENTS.md: `reviewer` always; `design-reviewer` for UI; `db-reviewer` for `prisma/`; `api-reviewer` for `openapi/` and `src/app/api/`. Both of the last two also review the proposal before code.
 - Auto-merge is off for `G` (it deploys on merge; Nick merges). Otherwise follow each repository's operator rules.
 - Weekdays are 0 = Sunday, as in `src/lib/rule-windows.ts`. Window times are `"HH:MM"` local wall-clock. A window whose end is not after its start runs overnight and belongs to its start day (`isWindowActive`).
-- Screen Time follows the **main house's** rules only (spec, Non-goals).
+- Screen Time follows the **main house's** rules only, for now (spec, Non-goals and "To review: Screen Time at a second house"). Which house FamilyFi Me shows, and so where an ask goes, still follows where the child is.
 - Copy follows `docs/voice.md`, and new words live in the shared copy objects (`SCREEN_TIME_COPY`, `HEADS_UP_WORDS`, `ME_*`).
 - Node: prepend `/usr/local/bin` to `PATH`. Run familyfi tests through `make test-unit` / `scripts/test.py`, never `make` from `M` or `Me`.
 
@@ -425,7 +425,7 @@ appliedAt(): string | null;
 ### Task 13: Build the pattern from each read, main house only (Me) — **Here** — *after T12; parallel with T14, T15*
 
 **Files:**
-- Modify: `Me/src/child/ChildProvider.tsx` (the app-blocking effect), `Me/src/houses/house-areas.ts` / `useBlockingHouse` (Screen Time follows `mainId` only)
+- Modify: `Me/src/child/ChildProvider.tsx` (the app-blocking effect), `Me/src/houses/` / `useBlockingHouse` (Screen Time follows `mainId` only)
 - Test: `Me/tests/unit/routine-handover.test.ts`, `Me/tests/unit/house-areas.test.ts`
 
 **Interfaces:**
@@ -436,8 +436,11 @@ appliedAt(): string | null;
   - `a read with a new pattern hands it over with the read's Date header`;
   - `the same pattern is not handed again`;
   - `keeps last pattern without a push`: no read → nothing handed, and the stored pattern is unchanged;
-  - `Screen Time follows the main house even at another house`.
+  - `Screen Time follows the main house even at another house`;
+  - `at another house the app shows that house, and an ask for its TV goes there` (from location, and from Wi-Fi without it);
+  - `with a second house and location not asked yet, the location page is offered`.
 - [ ] **Step 2:** Run `pnpm test`; expected FAIL.
+- [ ] **Location stays.** The location page and its About row stay, so the app can tell which house the child is at and show it. Its words change, since apps no longer follow that house (shown to Nick 2026-12-24). It asks for location only while the app is open (Nick, 2026-12-24), because nothing uses it in the background any more; the background request, its wakes and `expo-task-manager` go. (An app without the background mode crashes at launch if `expo-task-manager` restores a location task an earlier version saved, so they go together.)
 - [ ] **Step 3:** Implement it, replacing the `shieldPlanOf` hand-over. Keep `withProfiles` and the heads-up as they are; the heads-up uses the phone's zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`) where it computes for this phone.
 - [ ] **Step 4:** Run `pnpm test`, `TZ=Pacific/Kiritimati pnpm test` and `pnpm run typecheck`; expected PASS.
 - [ ] **Step 5:** Commit.
