@@ -5,9 +5,15 @@
 # restored from the GitHub Actions cache or downloaded again by the step that needs it.
 set -u
 
-# Free space only: job logs are public, and device names and mounts describe the host.
+# Free space, and how busy the machine is: job logs are public, and device names and mounts describe
+# the host. Every agent shares the machine, so a slow job reads its load here.
 report() {
   df -hP / | awk 'NR > 1 { print "Disk: " $4 " free of " $2 }'
+  if [ -r /proc/loadavg ] && command -v nproc >/dev/null 2>&1; then
+    echo "CPUs: $(nproc); load over 1, 5 and 15 minutes: $(cut -d' ' -f1-3 /proc/loadavg)"
+  fi
+  [ -r /proc/meminfo ] && awk '/^MemTotal|^MemAvailable/ { kib[$1] = $2 } END { if (kib["MemTotal:"]) printf "Memory: %.1f GiB available of %.1f GiB\n", kib["MemAvailable:"] / 1048576, kib["MemTotal:"] / 1048576 }' /proc/meminfo
+  return 0
 }
 
 report
@@ -81,9 +87,13 @@ if command -v docker >/dev/null 2>&1; then
   fi
 fi
 
-# pnpm's store only grows; pnpm/action-setup restores it from the Actions cache on every install.
+# Each runner keeps its own pnpm store between jobs, so an install fetches only what changed: emptying
+# it here and restoring the 500 MB Actions cache into it took up to five minutes while the machine was
+# busy. The store only grows, so it starts over once it is a week old, and now when the disk runs low.
 if [ -n "${npm_config_store_dir:-}" ]; then
-  remove_tree "$npm_config_store_dir"
+  if [ "$(free_kib)" -lt $((20 * 1024 * 1024)) ] || [ -n "$(find "$npm_config_store_dir" -maxdepth 0 -mtime +7 2>/dev/null)" ]; then
+    remove_tree "$npm_config_store_dir"
+  fi
 else
   [ "$others" -eq 0 ] && rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/pnpm/store"
 fi
