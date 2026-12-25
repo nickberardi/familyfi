@@ -152,12 +152,15 @@ async function renewLease() {
   runtime.error = ANOTHER_PROCESS;
 }
 
+/** What the lease timer runs: a renewal that fails is tried again on the next tick. */
+function renewLeaseOnTimer(): Promise<void> {
+  return renewLease().catch(() => undefined);
+}
+
 /** Renews the lease while a tunnel is wanted; losing it stops this process's tunnel. */
 function keepLease() {
   if (runtime.leaseTimer) return;
-  runtime.leaseTimer = setInterval(() => {
-    void renewLease().catch(() => undefined);
-  }, LEASE_RENEW_MS);
+  runtime.leaseTimer = setInterval(renewLeaseOnTimer, LEASE_RENEW_MS);
 }
 
 const ANOTHER_PROCESS = "Another FamilyFi process using this database is running remote access. Only one may; this one will take over if that one stops.";
@@ -874,7 +877,7 @@ export function restartTunnelForTests(): Promise<void> | null {
 
 /** The lease renewal the timer runs every LEASE_RENEW_MS, now; null while no renewal is scheduled. */
 export function renewLeaseForTests(): Promise<void> | null {
-  return runtime.leaseTimer ? renewLease() : null;
+  return runtime.leaseTimer ? renewLeaseOnTimer() : null;
 }
 
 /**
