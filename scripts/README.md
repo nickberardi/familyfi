@@ -102,7 +102,10 @@ run ID, and fresh test-only secrets. The database settings and secrets never com
 though its other values still fill anything the harness leaves unset (`runtime/with-env.mjs`
 reads it), as they did for CI's local mirror. The
 browser platforms share one production build per invocation (`.next`) and each gets its own
-database and `next start` port. One invocation that starts things runs per worktree at a time;
+database and `next start` port. Ports come from a registry in the user's cache, and each machine
+user starts from its own block of 100, below the ports Linux and Docker hand out, so CI runners
+(one user each) on a shared machine start from different ports. One invocation that starts
+things runs per worktree at a time;
 `status` and `follow` work alongside it, and separate worktrees never share resources.
 
 Resources are recorded as they are made and removed when the run ends, fails or is interrupted.
