@@ -289,9 +289,9 @@ expect(appLocale([], true)).toBe("en");
 ```
 
 - [ ] **Step 2: Run** `pnpm exec vitest run tests/unit/app-words.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement**, wrapping the app in `WordsProvider`, with tags from `getLocales()` and development from `__DEV__`. `VectorsScreen` also replays `length-vectors.json` and counts it in its summary.
+- [ ] **Step 3: Implement**, wrapping the app in `WordsProvider`, with tags from `getLocales()` and development from `__DEV__`. `VectorsScreen` also replays `length-vectors.json`, and checks that the engine itself knows plurals: `new Intl.PluralRules("fr").select(0)` is `"one"`. i18next guesses when `Intl.PluralRules` is missing, and its guess is right for English and German but wrong for French, so the vectors alone can't show it. Both count in its summary.
 - [ ] **Step 4: Run** `pnpm test`, `pnpm run typecheck` and `pnpm run lint`. Expected: PASS.
-- [ ] **Step 5: Replay on an iPhone simulator and an Android emulator:** open `familyfi-dev://dev/vectors`. Expected: `0 failed` on both. If German or plural vectors fail because the engine lacks `Intl.PluralRules`, load `@formatjs/intl-pluralrules` with English and German data in `app-words.ts` before the first `createWords`, and replay. Record the result in the pull request.
+- [ ] **Step 5: Replay on an iPhone simulator and an Android emulator:** open `familyfi-dev://dev/vectors`. Expected: `0 failed` on both. If the plural check fails, load `@formatjs/intl-pluralrules` with English, German, French, Spanish and Italian data in `app-words.ts` before the first `createWords`, and replay. Record the result in the pull request.
 - [ ] **Step 6: Commit** "Read shared text in the app's language"
 
 ### Task 7: Apple Watch and iPhone alerts
@@ -307,11 +307,11 @@ expect(appLocale([], true)).toBe("en");
 - Produces: `scripts/test-watch.sh`, which renders with `--include-draft --out-root tests/watch/.words`, compiles with `xcrun xcstringstool compile`, then runs `swift test --package-path tests/watch`
 
 - [ ] **Step 1: Confirm the target list** with `git ls-files -s | grep ^120000`: the four that build `Display.swift` (watch, watch-widget, pause-activity, intents) and the one that builds `AlertText.swift` (notification-service). A target missing its catalog would show `lengths.hours` to a family.
-- [ ] **Step 2: Write the failing tests.** Swift: replay the `minutesText` vectors in both languages through `FFDisplay.minutesText` (made internal) and `AlertText.minutesText`, with `FFWords.bundle` set to that language's compiled folder. The existing vector tests set English first. Vitest: the committed catalogs match a fresh render and hold no `de`, and every folder in `targets` holding `FFWords.swift` also holds a catalog. Without compiled text, the Swift tests fail saying to run `scripts/test-watch.sh`.
+- [ ] **Step 2: Write the failing tests.** Swift: replay the `minutesText` vectors in both languages through `FFDisplay.minutesText` (made internal) and `AlertText.minutesText`, with `FFWords.bundle` set to that language's compiled folder and `FFWords.locale` to the language. The existing vector tests set English first. Vitest: the committed catalogs match a fresh render and hold no `de`, and every folder in `targets` holding `FFWords.swift` also holds a catalog. Without compiled text, the Swift tests fail saying to run `scripts/test-watch.sh`.
 - [ ] **Step 3: Run** `pnpm run test:watch`. Expected: FAIL.
 - [ ] **Step 4: Implement:** `Display.swift`'s `minutesText` reads `FFWords.text`, as `AlertText.swift`'s now does.
 - [ ] **Step 5: Run** `pnpm run test:watch` and `pnpm test`. Expected: PASS, with the existing English vectors unchanged.
-- [ ] **Step 6: Check on simulators.** Render with `--include-draft` without committing it, build, and set an iPhone and its paired Watch to German. On the Watch, a waiting ask reads "… for 30 Minuten off Bedtime": one German phrase in an English sentence, expected in this proof. Then restore the committed files, rebuild, and confirm it reads "30 minutes" on the same German Watch, and that `find <app> -name de.lproj` finds none of ours in the app, its Watch app or its extensions.
+- [ ] **Step 6: Check on simulators.** Render with `--include-draft` without committing it, build, and set an iPhone and its paired Watch to German. On the Watch, a waiting ask reads "… for 30 Minuten off Bedtime": one German phrase in an English sentence, expected in this proof. Then restore the committed files, rebuild, and confirm it reads "30 minutes" on the same German Watch, and that `find <app> -name '*.lproj'` finds none in the app, its Watch app or its extensions.
 - [ ] **Step 7: Commit** "Read lengths from a String Catalog on the Watch and in alerts"
 
 ### Task 8: Android alerts, and the mobile pull request
@@ -324,7 +324,7 @@ expect(appLocale([], true)).toBe("en");
 
 - [ ] **Step 1: Build the Android app** and run `pnpm test`. Expected: it compiles and passes.
 - [ ] **Step 2: Check German on an emulator.** Render familyfi's `native/i18n.json` with `--include-draft` without committing it, build, set the emulator to German, and deliver a test alert for a child's ask. Expected: the body reads "30 Minuten off Bedtime.". If no alert can be delivered to the emulator, check the text with a temporary call from the module and say so in the pull request.
-- [ ] **Step 3: Restore the committed files and rebuild.** Expected: the same alert reads "30 minutes off Bedtime.", and `aapt2 dump resources` lists `familyfi_lengths_hours` with no `de` entry.
+- [ ] **Step 3: Restore the committed files and rebuild.** Expected: the same alert reads "30 minutes off Bedtime.", and on an emulator set to Japanese an hour's ask reads "1 hour off Bedtime.", and `aapt2 dump resources` lists `familyfi_lengths_hours` with no `de` entry.
 - [ ] **Step 4: Run the full set** the validate-change skill selects, once, and both apps' smoke flows. Confirm English alerts, Watch and screens are unchanged.
 - [ ] **Step 5: Open the pull request** with the pull-request skill, linked to familyfi's. Move the pin to familyfi `release/2.4` once that merges.
 - [ ] **Step 6: Report** to Nick what the proof settled: plurals on Hermes, whether each Apple extension picks its own language, and anything stage 2 must do differently. Ask him to approve one wording change in `AGENTS.md` and the validate-change skill, which still name `swift test --package-path tests/watch`; agent instructions are never changed without his yes.
