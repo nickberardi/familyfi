@@ -32,9 +32,14 @@ src/components   web UI
 src/ui           components shared with the native app (React Native, rendered on the web by react-native-web)
 src/server       env, database, auth, schedule, UniFi, reconciliation
 src/lib          client-safe constants, types, and pure logic (schedule windows)
+src/proxy.ts     sends a page request with no session cookie to /login; every /api/ request passes through to its route's own guard
+src/instrumentation.ts  starts the server's background work once per process (src/server/boot.ts)
 native           Expo native modules both apps link: the pinned transport, the QR scanner, the countdown outside the app and phone alerts (push token, key and the extensions' decryption)
 prisma           PostgreSQL schema and migrations
 openapi          versioned HTTP contract
+mcp              the MCP server an agent runs on a computer at home (one file, served to agents by the web app)
+scripts          tooling: the test runner (scripts/test.py), CI and release scripts, and scripts/runtime, which the image runs at startup
+tests            unit, integration, contract and browser tests, and the UniFi mock's fixtures
 docker           Dockerfile and Compose files
 ```
 
@@ -60,6 +65,63 @@ once per request or background pass ([#374](https://github.com/nickberardi/famil
 | `ChangeResult` → `SyncRun` | A requested revision and its outcome versus a reconciliation pass that may settle multiple requests. Actor account/device links attribute the request. |
 | `RuleDevice` | What one device does apart from its group, one row per rule and device: that rule lifted for it, or on the group's hidden pause rule its own block or its lift of the group's pause. A row exists only while it applies; see [One device apart from its group](#one-device-apart-from-its-group). |
 | `UpstreamCategory` → `UpstreamDomain`, `UpstreamCheck` | Domain lists and observed DNS results, and each curated slot's domains switched on to Block (`UpstreamDomain.blocked`), which its rules block too. A check belongs to a category and resolver context; an optional group selects a group override. |
+
+### Data model
+
+The tables in [schema.prisma](../prisma/schema.prisma) and how they point at each other. An arrow
+reads "has many" (`o{`) or "has at most one" (`o|`); the label is the foreign key. Most of these
+foreign keys are optional on the child's side (a `Device` may have no group, a `Session` no account);
+the schema says which.
+
+```mermaid
+erDiagram
+  Household ||--o{ ConnectionEndpoint : householdId
+  Household ||--o{ Pairing : householdId
+  Household ||--o{ PluginValue : houseId
+  Account ||--o{ Session : accountId
+  Account ||--o{ PairedDevice : accountId
+  Account ||--o{ LoginAttempt : accountId
+  Group ||--o{ Account : groupId
+  Group ||--o{ PairedDevice : "groupId (FamilyFi Me)"
+  Group ||--o{ Device : groupId
+  Group ||--o{ AppPolicy : groupId
+  Group ||--o| Rule : "systemGroupId (its hidden pause rule)"
+  Group ||--o{ Ask : "groupId, fromGroupId"
+  PairedDevice ||--o{ PairedDevice : parentDeviceId
+  PairedDevice ||--o{ Session : deviceId
+  PairedDevice ||--o| PushRegistration : deviceId
+  PairedDevice ||--o{ AlertEvent : deviceId
+  PairedDevice ||--o{ DeviceEdgeToken : deviceId
+  PairedDevice ||--o| CloudflareAccessIdentity : deviceId
+  ConnectionEndpoint ||--o{ DeviceEdgeToken : endpointId
+  Rule ||--o{ RuleGroup : ruleId
+  Rule ||--o{ RuleDevice : ruleId
+  Rule ||--o{ RuleWindow : ruleId
+  Rule ||--o{ RulePolicy : ruleId
+  Group ||--o{ RuleGroup : groupId
+  Device ||--o{ RuleDevice : deviceId
+  SyncRun ||--o{ ChangeResult : syncRunId
+```
+
+```mermaid
+erDiagram
+  Group ||--o{ AppleScreenTimeProfile : groupId
+  Group ||--o| AppleScreenTimeAlwaysAllowed : groupId
+  AppleScreenTimeProfile ||--o{ AppleScreenTimeProfileRule : "profileId, groupId"
+  RuleGroup ||--o| AppleScreenTimeProfileRule : "ruleId, groupId"
+  UpstreamCategory ||--o{ UpstreamDomain : categoryId
+  UpstreamCategory ||--o{ UpstreamCheck : categoryId
+  Group ||--o{ UpstreamCheck : groupId
+```
+
+What the diagrams cannot show:
+
+- **Only three tables hold a foreign key to `Household`** (`ConnectionEndpoint`, `Pairing`, `PluginValue`). Every other table belongs to the one household by being in its database.
+- **Two rule references are plain columns with no foreign key:** `Group.blockButtonRuleId` and `Ask.ruleId`. The database does not keep them valid; code clears `Group.blockButtonRuleId` when its rule is deleted, stops covering the group or is saved as a mixed filter rule (`src/server/rule-lifts.ts`, `src/server/rules.ts`), and a deleted rule leaves its asks as they were.
+- **`CheckupFinding`, `PolicyOperation` and `ReconciliationLock` have no relation,** so they are in neither diagram. `ReconciliationLock` is the one row a reconciliation pass holds.
+- **`Pairing`, `ChangeResult` and `Ask` also point at accounts, groups and paired devices** (who an invite is for, who asked for a change, which phone asked), and `Pairing` at a `ConnectionEndpoint`; those arrows are left out to keep the diagram readable.
+- **A FamilyFi Me device signs in for a group and has no account** (the comment on `PairedDevice.groupId`).
+- **A `Device` with no group is unassigned** (`assignment` is `quarantined`); whether the gateway blocks it depends on the household's quarantine setting.
 
 ### Code boundaries
 
@@ -158,6 +220,45 @@ signed manifests, pins and revocation. Evidence lives in the
 | DNS unavailable or never checked | Report `unknown`; do not infer open access or successful blocking. |
 | Client request fails | Report the request failure. If the response was lost, the client cannot conclude from that alone whether the server saved the request. |
 
+## Where state lives
+
+One rule covers every client and the server: durable household state is in PostgreSQL, and everything else is a copy that can be thrown away and read again.
+
+### On the server
+
+| State | Where | Rule |
+| --- | --- | --- |
+| The household's desired configuration | PostgreSQL, through `prisma()` in `src/server/db.ts` | A write that changes enforcement calls `enqueueChange` (`src/server/changes.ts`), which raises `Household.revision`, records a `ChangeResult` and asks for a reconciliation pass after the transaction commits. |
+| Which household a request or pass is for | `AsyncLocalStorage` in `src/server/household-context.ts` (`withHousehold`, `currentHouseholdId`) | Never a literal id. |
+| The open database transaction | `AsyncLocalStorage` in `src/server/db.ts` (`withTransaction`, `afterCommit`) | `prisma()` returns the open transaction's client inside one. No gateway call runs inside a transaction. |
+| Who asked for a change | `AsyncLocalStorage` in `src/server/changes.ts` (`withChangeActor`) | Set by the route guard, read when the `ChangeResult` is written. |
+| What a filter plugin keeps (what a filter rule blocks, its gateway records) | `PluginValue`, through `src/server/plugin-values.ts` | The one other writer in the server is `src/server/plugins/filter/active.ts`, which moves the rows to the new plugin's name when the household switches plugins. |
+| Process-wide singletons: the database client, the reconcile queue, the app catalogue and network caches, the request meter, the mock gateway, the tunnel, the lookup publisher, the update check and the alert sender | `globalThis` in the file that owns each | Kept on `globalThis` because Next bundles instrumentation and the route handlers as separate copies of a module, so a module-level variable would exist more than once (the comment on the reconcile queue in `src/server/reconciliation.ts`). A new singleton does the same. |
+| Sessions | `Session` rows: a cookie for the web, a one-hour bearer and a rotating refresh token for a paired device | See [Pairing, sign-in and remote access](#pairing-sign-in-and-remote-access). |
+
+The server has no in-memory cache of the household. A route reads the database on each request, and polled reads answer `304` from an ETag hashed from the response body (`jsonWithETag` in `src/server/http.ts`), never from `Household.revision`.
+
+### On a client
+
+The web app and the FamilyFi app keep the household the same way: a plain TypeScript store with `getState` and `subscribe`, which React reads through `useSyncExternalStore`. FamilyFi Me uses the session and house stores below and reads its own, smaller day (its `docs/architecture.md`). None uses a state library.
+
+| Store | File | What it holds |
+| --- | --- | --- |
+| The household | `src/lib/household-store.ts` (`createHouseholdStore`) | Groups, devices, rules, sync status, settings and accounts as last read, and every write to them. |
+| A paired device's session | `src/lib/companion-session.ts` | The connection profile, edge credentials, bearer session and which routes last answered, in the phone's secure storage. |
+| The houses a phone is paired with | `src/lib/companion-houses.ts`, `src/lib/house-shell.ts` | One session per house, and which one the screens show. |
+
+How the household store behaves, which every screen relies on:
+
+- **It polls.** Groups, devices, rules and sync every 15 seconds (`REFRESH_MS`), and the rest every 5 minutes (`FULL_REFRESH_MS`), only while the household is on screen.
+- **A write shows at once, for groups and devices only.** `mutate` applies an optimistic change to those two lists; a rule change waits for the server's answer.
+- **One write per group at a time** (`busyGroupIds`); a second tap on a busy group does nothing.
+- **A read that began before a write is discarded** (`loadGen`), so an older answer never overwrites a newer change.
+- **A write follows its `ChangeResult`** until the gateway applied or failed it, then reads the household again. Saved and applied are different states: see [Saved, applied and observed](#saved-applied-and-observed).
+- **The FamilyFi app refuses a write from a view that may be out of date** (the offline guard) and to a server it is too old or too new for (`src/lib/api-compat.ts`). The web sets neither.
+
+On the web the store is created once in `src/components/AppDataProvider.tsx`. The FamilyFi app wraps the same store in its own providers; see familyfi-mobile's `docs/architecture.md`.
+
 ## Feature map
 
 Web pages live under [src/app/(app)](../src/app/\(app\)). Use this map to find the owning area,
@@ -210,7 +311,7 @@ Timed pause and allowance expiry are the only clock-driven writes; membership an
 
 Discovery and quarantine only include clients whose UniFi **network (VLAN)** is in the household allowlist (`manageAllNetworks` or `managedNetworkIds`). New devices on other VLANs are not ingested and are not added to quarantine policies. Assigned devices that roam off a managed network are left out of FamilyFi policies until they return. UniFi still applies a MAC policy to every VLAN that shares that **firewall zone**; pick networks whose zones match what you want to enforce.
 
-An unassigned device the gateway has not listed for 30 days is forgotten on the next pass, so phones that rotate their private address do not grow the device list (and every poll of it) forever; if it comes back it is discovered again, quarantined. A device in a group is never forgotten.
+An unassigned device the gateway has not listed for a day (`UNASSIGNED_DEVICE_MS` in `src/server/reconciliation.ts`) is forgotten on the next pass, so visitors and phones that rotate their private address do not grow the device list (and every poll of it) forever; if it comes back it is discovered again, quarantined. A device in a group, one given a name in FamilyFi, and the computer FamilyFi runs on are never forgotten.
 
 Days identify the local weekday a window starts. Windows are half-open. Evaluation uses the household IANA timezone and local wall time, including both occurrences of a repeated DST time. UniFi uses the console clock for native schedules; household timezone vs console timezone must be aligned or documented.
 
@@ -299,3 +400,21 @@ DNS wire format work is [DNS categories](dns-categories.md).
 ## Secrets
 
 Personal passwords are Argon2id hashes. The UniFi API key is AES-256-GCM encrypted with `FAMILYFI_ENCRYPTION_KEY`, and so is the refresh token of an agent linked to a Cloudflare identity at an assistant address (`CloudflareAccessIdentity`), which is never served or exported. The DoH endpoint is **not** encrypted and is returned in full. A resolver URL is configuration, not a credential: a profile id in its path lets someone spend that profile's quota and appear in its logs, but not read those logs or change a setting, and a single-household deployment has no lesser-privileged reader to hide it from. Encrypting it put DNS checking inside the blast radius of an encryption-key rotation and left a mistyped endpoint invisible behind an unknown verdict. Treat it like the rest of the household config — keep it out of pasted dumps. The recovery admin password is never stored in the database; it is compared to `FAMILYFI_DEFAULT_PASSWORD` and printed in the server log at startup so an operator can find it. It is never returned by the API. Until the household saves a gateway key, the first-time setup page hands it to whoever opens FamilyFi, so a new install signs in without reading the log; once a key is saved the page never carries it again.
+
+## Gotchas
+
+Things that look wrong, or look safe to change, and are not. Each names the file that holds the reason.
+
+- **The proxy does no API authentication.** `src/proxy.ts` only redirects pages; each `/api/` route authenticates itself, most with `withSession`, `withMutation` or `withAdmin` (`src/server/guard.ts`); a few check their own way (reading the session, logout, MCP and the OAuth routes) or are open by design (plain health, login, refresh, the public identity, claiming an invite). Every route declares its callers in `tests/integration/authorization-matrix.test.ts`. A route with no guard is open.
+- **The household import route skips the proxy on purpose.** Next buffers a request body the proxy sees and silently cuts it off past 10 MB; an import can be larger, so `api/v1/settings/import` is left out of the proxy's matcher.
+- **A file the server reads at run time needs its own `COPY`.** The image is Next's standalone output, which holds only what the build traced. `docker/Dockerfile` copies `openapi`, `mcp`, `scripts/runtime` and `src/server/mac-registrants.sqlite` by hand, and `next.config.ts` keeps `tests/fixtures` out of the trace.
+- **`native/` is never built or type-checked here.** `tsconfig.json` excludes it; only the apps compile it, so a change there is checked by re-pinning an app (a few unit tests here read its sources as text).
+- **`src/lib` and `src/ui` ship in the apps.** Both apps import them through their `vendor/familyfi` submodule, so outside a `.web.*` file neither imports from `src/server`, `src/components` or `next`. A `.web.*` file wins on the web (`resolveExtensions` in `next.config.ts`) and is the only place web-only code goes.
+- **`react-native` is `react-native-web` on the web** (the alias in `next.config.ts`), so a component in `src/ui` runs on two renderers.
+- **An ETag is never built from `Household.revision`.** The reconcile pass, the clock and several writes change what a read answers without raising it (`jsonWithETag` in `src/server/http.ts`).
+- **A DPI category id can be zero** (Messaging), so no code on that path tests an id for truthiness: see [Curated category slots](#curated-category-slots).
+- **`unknown` never means open.** A check that could not look reports `unknown`: see [Saved, applied and observed](#saved-applied-and-observed).
+- **A policy is FamilyFi's only by its recorded id,** never by its name: see [Reconciliation](#reconciliation).
+- **Boot logs the missing settings and returns when required ones are absent** (`src/server/boot.ts`). The process stays up with no background work, health answers `503`, and nothing starts until a restart with the settings present: boot runs once per process.
+- **`FAMILYFI_MODE` is the only switch for the kind of work a process does** (`src/server/env.ts`); `scripts/runtime/mode.mjs` is a second copy of its parsing for the startup scripts, which run before the app's code is available.
+- **The API version is the release version** (`API_VERSION` in `src/lib/api-compat.ts`), and the `x-min-*` floors beside it never fall.
