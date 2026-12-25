@@ -101,6 +101,7 @@ Codex's GitHub review reads these; the `reviewer` subagent checks the same. Lint
 - A change under `openapi/` whose description doesn't name the affected endpoints and the apps' work, a breaking change with no pull requests moving the affected apps off the old route, or a breaking change to a route FamilyFi Me or a Watch reads that leaves `x-min-me` or `x-min-app-watch` where it was.
 - A change in an area an [invariant](docs/invariants.md) covers that drops or weakens the tests it names.
 - A test skipped, disabled or weakened, or a coverage floor or lint rule lowered, to make a change pass.
+- A UI component, token or file removed or renamed while `docs/design.md` or a reference page under `docs/design/` still describes it. `tests/unit/design-docs.test.ts` catches the names and paths; the sentences around them are the reviewer's.
 
 ## Plans in pull requests
 
