@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { askSheetChoices, askSheetCustom, askSheetTitle, groupAskLine } from "@/lib/group-ask";
 import { answerAsk, runGroupCardAction } from "@/lib/group-writes";
 import type { HouseholdLists } from "@/lib/household-state";
-import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
+import type { ApiRequest } from "@/lib/api-client";
+import type { HouseholdStore, MutateOptions, NoticeAction } from "@/lib/household-store";
 import type { Rule } from "@/lib/rules";
 import { askWaitChoices, askWaitLabel } from "@/lib/settings-copy";
 import { setAskWait } from "@/lib/settings-writes";
@@ -147,6 +148,28 @@ describe("a child's ask, as a parent answers it", () => {
     const { sent, mutate } = recorder({ groups: [tv], devices: [] });
     await answerAsk(mutate, tv, timed, allow as never, undefined, NOW, undefined, TZ);
     expect(sent[0]).toMatchObject({ path: "/api/v1/groups/tv/asks/a2/answer", init: { method: "POST", body: { answer: "yes", until: "2026-11-17T05:30:00.000Z" } } });
+    // The sheet's own notice, whose Undo puts Video back.
+    const { notice, action } = sent[0]!.options.feedback as { notice: string; action: NoticeAction };
+    expect(notice).toBe("Video unblocked for TV until 12:30 AM.");
+    expect(action.label).toBe("Undo");
+    const undone: unknown[] = [];
+    await action.run((async (path: string, init: unknown) => undone.push([path, init])) as unknown as ApiRequest);
+    expect(undone).toEqual([["/api/v1/groups/tv/resume", { method: "POST", body: { ruleId: "r-video" } }]]);
+  });
+
+  it("offers Undo on a yes that lifts all a group's rules, but not once it ended the group's block too", async () => {
+    const timed: GroupAsk = { ...pauseAsk, minutes: 30 };
+    const allow = { label: "Allow 30 minutes", note: "", request: { kind: "unblockFor", run: "unblock", minutes: 30 } };
+    const answer = async (group: Group) => {
+      const { sent, mutate } = recorder({ groups: [group], devices: [] });
+      await answerAsk(mutate, group, timed, allow as never, undefined, NOW, undefined, TZ);
+      return sent[0]!.options.feedback as { action?: NoticeAction };
+    };
+    const undone: unknown[] = [];
+    const { action } = await answer(emma(timed));
+    await action!.run((async (path: string, init: unknown) => undone.push([path, init])) as unknown as ApiRequest);
+    expect(undone).toEqual([["/api/v1/groups/g1/resume", { method: "POST", body: { of: "unblock" } }]]);
+    expect((await answer({ ...emma(timed), suspension: { active: true, until: null, by: null } } as Group)).action).toBeUndefined();
   });
 
   it("says Not now with the ask's answer", async () => {

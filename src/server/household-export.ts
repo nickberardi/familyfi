@@ -529,7 +529,8 @@ export function readExport(upload: Buffer): { manifest: Manifest; config: Househ
 
 /** A rule as this version has it. An export from before 3.0 has a category, app or website rule as that kind, with its `targetIds` or `domains`. */
 function currentRule({ kind, targetIds, domains, ...rule }: StoredRule): HouseholdConfig["rules"][number] {
-  if (kind === "internet" || kind === "filter" || rule.id === COUNTRIES_RULE_ID) return { ...rule, kind: kind === "internet" || kind === "filter" ? kind : RuleKind.domain };
+  if (kind === "internet" || kind === "filter") return { ...rule, kind };
+  if (rule.id === COUNTRIES_RULE_ID) return { ...rule, kind: RuleKind.domain };
   const item = kind === "category" ? dpiCategoryItem : dpiAppItem;
   return { ...rule, kind: RuleKind.filter, filterValues: kind === "domain" ? { [BLOCKED_WEBSITES]: domains } : Object.fromEntries(targetIds.map((id) => [item(id), true])) };
 }

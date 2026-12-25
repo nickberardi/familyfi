@@ -645,10 +645,10 @@ A parent answers with `POST /groups/{id}/asks/{askId}/answer`. `{ "answer": "no"
 Leaving `until` out of a yes to an ask to unblock that named no length is 400, except about one device, and so is
 `until` with a no. A yes to a rule is 409 `not_in_window` once its window is neither on nor starting within
 `askAheadMinutes`. A yes answers as the write it makes: `{ group, rules, change }`, or `{ group, device, change }`
-about one device. While the block is on that break the group reads `suspension.active` false with `resumesAt`, and `allowance` active until
+about one device; once nothing blocks the group, 409 `not_blocked`. While the block is on that break the group reads `suspension.active` false with `resumesAt`, and `allowance` active until
 then; the group's `resume` with `of: unblock` ends the break at once.
 
-Only an administrator answers: in a browser, in their app, or through Home Assistant acting for them (403 `administrator_required` for a Watch, the app's controls or an agent). The ask is taken
+Only an administrator answers: in a browser, in their app, or through Home Assistant acting for them (403 `watch_scope` for a Watch, `app_scope` for the app's controls, `agent_scope` for an agent). The ask is taken
 before the write, so a second parent answering it gets 409 `ask_closed`. Taking it, the write and
 its change are one transaction: if any of it fails, the ask waits again with nothing lifted. Any other write that lifts what a
 waiting ask is about (the group's unblock or the end of its block, the rule lifted for the group or paused
@@ -888,7 +888,7 @@ An app and a server on different contract versions can each send something the o
 - **`x-min-app`**: the oldest client API version this server still serves. It rises to the new `info.version` whenever oasdiff's `breaking` check finds a change that breaks old clients, such as a response field removed or made optional. The `breaking_api` label approves such a change; the floor records which apps it leaves behind.
 - **`x-min-server`**: the oldest server an app built from this document can read. It rises to the new `info.version` whenever `oasdiff changelog` reports `response-required-property-added` or `response-property-became-required`. A new endpoint does not raise it: an old server answers it with 404, which a client already reports as an error.
 - **`x-min-app-watch`**: the oldest watch app API version this server still serves. The watches read only a few routes, so most breaking changes never reach them; until CI can tell which do, it is set by hand. It is 3.0.0, which renamed the block, unblock and pause routes they send.
-- **`x-min-me`**: the oldest FamilyFi Me API version this server still serves, set by hand like `x-min-app-watch`. It is 2.0.0: 3.0.0 changed no route FamilyFi Me reads.
+- **`x-min-me`**: the oldest FamilyFi Me API version this server still serves, set by hand like `x-min-app-watch`. It is 2.0.0: 3.0.0 changed the rules `GET /rules` sends, but released FamilyFi Me only tells an `internet` rule from any other, and reads none of the fields that went.
 
 Because CI raises neither of the hand-set floors, a breaking change to a route FamilyFi Me or a Watch reads raises `x-min-me` or `x-min-app-watch` to the new `info.version` in the same pull request, or its description says why that client is unaffected; the reviewer checks it. A break is deprecated first (`x-removed-in`) and removed in a later odd minor ([agent rules](agent-rules.md#the-api)).
 

@@ -152,7 +152,7 @@ const DEVICE_BLOCKERS: readonly Device[] = ["agent:full", "agent:rulesOnly", "ho
 
 /**
  * One rule narrows these per-route cells by id: the built-in quarantine rule's switch (`PATCH` and
- * `DELETE /rules/quarantine`, `POST /rules/quarantine/on|off`) is the household's quarantine setting,
+ * `DELETE /rules/quarantine`, `POST /rules/quarantine/enable`) is the household's quarantine setting,
  * so no Watch or agent may call it (device-scope.test.ts, agent-pairing.test.ts). Its other verbs are as listed.
  */
 const ACCESS: Record<string, Entry> = {

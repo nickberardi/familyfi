@@ -284,9 +284,9 @@ describe("Phase 2 DPI rules", () => {
   });
 
   /**
-   * Messaging's confirmed DPI category id is 0. Zod's `positive()` rejected it outright,
-   * and `normalizeTargetIds` filtered it out — so the slot could be picked in the UI and
-   * the request would come back "At least one target id is required". This walks the id
+   * Messaging's confirmed DPI category id is 0. Code that read ids as positive once
+   * filtered it out, so the slot could be picked in the UI and the rule saved with nothing to
+   * block. This walks the id
    * all the way to the policy body, which is the only place the mistake would show up on
    * a real gateway.
    */

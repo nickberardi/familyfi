@@ -620,6 +620,9 @@ export function createTools(connection, options = {}) {
         if (ends && Boolean(of) === Boolean(ruleId)) throw new FamilyFiError(`${action} needs of (block or unblock) or ruleId, and not both.`);
         if (action === "block" && ruleId) throw new FamilyFiError("block turns off all the group's internet and takes no ruleId. To put one rule back, use resume with ruleId.");
         if (action === "extend" && !minutes) throw new FamilyFiError("extend needs minutes.");
+        if (!ends && of) throw new FamilyFiError(`${action} takes no of; it is for resume and extend.`);
+        if (ends && until) throw new FamilyFiError(`${action} takes no until; it is for block and unblock.`);
+        if (action !== "extend" && minutes) throw new FamilyFiError(`${action} takes no minutes; it is for extend.`);
         await requireActions();
         const target = ruleId ? { ruleId } : ends ? { of } : {};
         const payload = { ...target, ...(action === "extend" ? { minutes } : {}), ...(!ends && until ? { until } : {}) };
@@ -652,6 +655,9 @@ export function createTools(connection, options = {}) {
         if (!RULE_ACTIONS.includes(action)) throw new FamilyFiError(`action must be one of ${RULE_ACTIONS.join(", ")}.`);
         if (action === "extend" && !minutes) throw new FamilyFiError("extend needs minutes.");
         if (action === "enable" && typeof enabled !== "boolean") throw new FamilyFiError("enable needs enabled, true or false.");
+        if (action !== "enable" && enabled !== undefined) throw new FamilyFiError(`${action} takes no enabled; it is for enable.`);
+        if (action !== "pause" && until) throw new FamilyFiError(`${action} takes no until; it is for pause.`);
+        if (action !== "extend" && minutes) throw new FamilyFiError(`${action} takes no minutes; it is for extend.`);
         await requireActions();
         const payload = action === "extend" ? { minutes } : action === "enable" ? { enabled } : action === "pause" && until ? { until } : {};
         return settled(await connection.request("POST", `/api/v1/rules/${segment(ruleId)}/${action}`, payload));

@@ -3,7 +3,7 @@ import { groupAddedNotice, groupEditBody, newGroupBody, type GroupEditDraft, typ
 import { groupPath, type GroupRuleRun, type GroupRun } from "./group-actions";
 import type { GroupPauseSheetTarget, GroupSheetTarget } from "./group-pause-sheet";
 import { TransportError, type ApiRequest } from "./api-client";
-import type { HouseholdStore } from "./household-store";
+import type { HouseholdStore, NoticeAction } from "./household-store";
 import type { AskSheetOption } from "./group-ask";
 import type { PauseSheetRequest } from "./pause-sheet";
 import type { InternetRulePreset, Rule } from "./rules";
@@ -181,11 +181,11 @@ export function answerAsk(
     const rule = request.ruleId ? { ruleId: request.ruleId, name: request.name ?? "" } : {};
     return Promise.resolve(runGroupCardAction(mutate, group, { kind: "header", run: request.run, ...rule }, openSheet));
   }
-  const send = (body: object, optimistic: (lists: HouseholdLists) => HouseholdLists, notice?: string) =>
+  const send = (body: object, optimistic: (lists: HouseholdLists) => HouseholdLists, notice?: string, action?: NoticeAction) =>
     mutate((request) => request(`${groupPath(group)}/asks/${ask.id}/answer`, { method: "POST", body }), {
       groupId: group.id,
       optimistic,
-      ...(notice ? { feedback: { notice } } : {}),
+      ...(notice ? { feedback: { notice, ...(action ? { action } : {}) } } : {}),
     });
   const after = (minutes: number) => new Date(now.getTime() + minutes * 60_000).toISOString();
   switch (request.kind) {
@@ -197,12 +197,12 @@ export function answerAsk(
     case "unblockFor": {
       // For the child's length: a break in the pause, or a lift of what blocks the group.
       const until = after(request.minutes);
+      if (request.run === "unblockNow") return send({ answer: "yes", until }, allowed, `${group.name} unblocked until ${formatClock(new Date(until), timezone)}, then blocked again.`);
       const what = request.run === "pauseRule" && request.name ? `${capitalised(request.name)} unblocked for ${group.name}` : `${group.name} unblocked`;
-      return send(
-        { answer: "yes", until },
-        allowed,
-        request.run === "unblockNow" ? `${group.name} unblocked until ${formatClock(new Date(until), timezone)}, then blocked again.` : `${what} ${untilWords(until, timezone)}.`,
-      );
+      // Undo puts back what the yes lifted, as its sheet's own write does, but not a block the unblock ended.
+      const lifted = request.run === "pauseRule" ? { ruleId: request.ruleId } : { of: "unblock" };
+      const undo: NoticeAction = { label: "Undo", run: (request) => request(`${groupPath(group)}/resume`, { method: "POST", body: lifted }) };
+      return send({ answer: "yes", until }, allowed, `${what} ${untilWords(until, timezone)}.`, request.run === "unblock" && group.suspension.active ? undefined : undo);
     }
     default: {
       if (ask.about === "pause") return send({ answer: "yes", until: null }, allowed, `${group.name} unblocked.`);

@@ -96,6 +96,27 @@ describe("MCP protocol", () => {
     expect(await names("agent:full", false)).toEqual(["connect", ...reads.slice(0, 6), "group_action", "rule_action", "assign_device", "api_get", "api_request", "disconnect"]);
   });
 
+  it("refuses an argument its action doesn't take, sending nothing", async () => {
+    const sent: unknown[] = [];
+    const connection = { describe: async () => ({ url: "https://x", deviceId: "d", deviceName: "n", scope: "agent:rulesOnly" }), request: async (...call: unknown[]) => (sent.push(call), {}) };
+    const server = createServer({ connection, tools: createTools(connection, { remote: true }) });
+    const until = "2099-01-01T00:00:00Z";
+    const calls: [string, object, RegExp][] = [
+      ["group_action", { groupId: "g", action: "resume", of: "block", until }, /resume takes no until/],
+      ["group_action", { groupId: "g", action: "unblock", of: "block" }, /unblock takes no of/],
+      ["group_action", { groupId: "g", action: "block", minutes: 30 }, /block takes no minutes/],
+      ["rule_action", { ruleId: "r", action: "resume", until }, /resume takes no until/],
+      ["rule_action", { ruleId: "r", action: "pause", minutes: 30 }, /pause takes no minutes/],
+      ["rule_action", { ruleId: "r", action: "pause", enabled: false }, /pause takes no enabled/],
+    ];
+    for (const [name, args, says] of calls) {
+      const answer = (await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })) as { result: { isError: boolean; content: { text: string }[] } };
+      expect(answer.result.isError).toBe(true);
+      expect(answer.result.content[0].text).toMatch(says);
+    }
+    expect(sent).toEqual([]);
+  });
+
   it("frames one JSON-RPC message per line on stdout", async () => {
     const { directory, server } = await unconnected();
     try {

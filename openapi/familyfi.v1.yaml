@@ -583,7 +583,7 @@ paths:
         Which content filtering plugin the household uses (`unifi` until it chooses another), and
         whether the gateway shows CyberSecure. Every console lists CyberSecure's categories, so
         `detected.cybersecure` comes from the gateway's threat signatures; null when FamilyFi can't tell.
-        Servers before API 2.5.0 answer 404.
+        Servers before API 3.0.0 answer 404.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }]
       responses:
@@ -1189,8 +1189,6 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/unblock:
     post:
       operationId: unblockGroup
@@ -1319,8 +1317,6 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
         "404":
-          $ref: "#/components/responses/Error"
-        "409":
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/extend:
     post:
@@ -1461,8 +1457,8 @@ paths:
       summary: Answer a child's ask
       description: |
         A parent's yes or no to the group's waiting ask (`GroupAsk`): an administrator in a browser or their
-        app, or Home Assistant for the parent it acts as (403 `administrator_required` for a Watch, the app's
-        controls or an agent). `no` closes it, and the child can ask again after the household's
+        app, or Home Assistant for the parent it acts as (403 `watch_scope` for a Watch, `app_scope` for the app's
+        controls, `agent_scope` for an agent). `no` closes it, and the child can ask again after the household's
         `askWaitMinutes`; it takes no `until`.
 
         `yes` gives what was asked, for the minutes asked for, until `until`, or for null with no end of its
@@ -1478,8 +1474,8 @@ paths:
         - One device, blocked on its own (`GroupAsk.deviceMac`): that device's block ends and the group never
           changes; a time is 400.
 
-        Without `until`, an ask to unblock that named no minutes is 400, unless it is about one device. 409
-        `ask_closed` when the ask is no longer waiting; 404 when the group has no such ask. A body with a field it does not know is 400 `invalid_request`.
+        Without `until`, an ask to unblock that named no minutes is 400, unless it is about one device; once
+        nothing blocks the group it is 409 `not_blocked`. 409 `ask_closed` when the ask is no longer waiting; 404 when the group has no such ask. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -2223,8 +2219,6 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
         "404":
-          $ref: "#/components/responses/Error"
-        "409":
           $ref: "#/components/responses/Error"
   /api/v1/rules/{id}/extend:
     post:
@@ -5128,7 +5122,7 @@ components:
         account's; for a yes also `r`, the name of the rule it lifted, left out for an ask to be unblocked, `t`, the
         shared Thing's name when the ask was on one, and `u`, when it ends in seconds since the epoch or null for no
         end, left out with `r` when the server can't tell); added in API 2.2.1 like those four, `r`, `t` and `u` in
-        2.5.0. `routine.changed`, sent only to FamilyFi Me on a
+        3.0.0. `routine.changed`, sent only to FamilyFi Me on a
         child's phone that registered for it, which it does with its main house alone: its child's Screen
         Time routine changed (data `overrides`, the pauses and lifts now; `profiles`, an opaque version of
         the profiles and the always-allowed pick, always sent, which the phone compares with the one it last
@@ -5525,7 +5519,7 @@ components:
           description: >-
             Present only when the draft has one: its selections the household's plugin doesn't offer but another does, kept on the
             rule and never sent to the gateway; `offer.items` leaves them out. Servers before API
-            2.5.0 leave it out.
+            3.0.0 leave it out.
           items: { $ref: "#/components/schemas/FilterItem" }
     FilterPluginOffer:
       type: object

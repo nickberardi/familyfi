@@ -85,6 +85,8 @@ async function allowUnblock(session: Session, group: GroupWithRules, ask: Ask, r
 
   const { blockedByPause, buttonRuleId, candidates, ends } = unblockTargets(group, now, timezone);
   const blocking = candidates.filter(({ rule, ...link }) => ends.get(rule.id) !== undefined && !lifted(link, now)).map(({ rule }) => rule.id);
+  // What it asked about is over, such as a rule since switched off: a yes must not lift rules still to come.
+  if (!blockedByPause && blocking.length === 0) throw new ApiError(409, "not_blocked", "Nothing is blocking this group now.");
   if (blockedByPause && blocking.length === 0) {
     return until ? breakGroupBlock(session, group.id, until, options) : resumeGroup(session, group.id, { of: "block" }, options);
   }

@@ -214,7 +214,6 @@ describe("device scopes", () => {
     const lifts: [string, string][] = [["POST", "/api/v1/rules/quarantine/pause"], ["POST", "/api/v1/rules/quarantine/extend"], ["POST", "/api/v1/rules/quarantine/resume"]];
     const switches: [string, string][] = [
       ["POST", "/api/v1/rules/quarantine/enable"],
-      ["POST", "/api/v1/rules/quarantine/enable"],
       ["PATCH", "/api/v1/rules/quarantine"],
       ["DELETE", "/api/v1/rules/quarantine"],
     ];

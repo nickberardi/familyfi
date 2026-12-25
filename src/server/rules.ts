@@ -190,8 +190,8 @@ export async function ensureQuarantineRule(): Promise<void> {
 /**
  * The household's built-in Lock DNS rule, created beside the household, off and covering no group.
  * Its policies are ordinary `RulePolicy` rows, one per part (`LOCK_DNS_PARTS`) in each zone, so
- * reconciliation, pauses and allowances treat it as any always-on rule. Its stored `kind` and
- * `domains` are never read: what it blocks is the encrypted DNS seed.
+ * reconciliation, pauses and allowances treat it as any always-on rule. What it
+ * blocks is the encrypted DNS seed; its kind only keeps it from the filter plugin.
  */
 export async function ensureLockDnsRule(): Promise<void> {
   await prisma().rule.upsert({
@@ -203,8 +203,8 @@ export async function ensureLockDnsRule(): Promise<void> {
 
 /**
  * The household's built-in Block countries rule, created off beside the household with the
- * recommended countries and no groups: it is a website-kind rule only so that no client meets an
- * unknown kind and nothing counts it as an internet rule; its policies block by region, not domain.
+ * recommended countries and no groups: its kind keeps it from the filter plugin, and from counting as an
+ * internet rule; its policies block by region, not domain.
  * Switching it on with no groups covers every group (`/rules/countries/enable`).
  */
 export async function ensureCountriesRule(db: Pick<Prisma.TransactionClient, "rule"> = prisma()): Promise<void> {

@@ -313,6 +313,18 @@ describe("asking for more time", () => {
     expect((await readGroup(admin, tv.id)).ask).toMatchObject({ id: waiting.id, state: "yes", minutes: 120 });
   });
 
+  it("lifts nothing for a yes to unblock once nothing blocks any more, and the ask keeps waiting", async () => {
+    const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
+    const video = await seedContentRule({ name: "Video", mode: RuleMode.always, filterValues: categories(4), groups: { create: { groupId: tv.id } } });
+    await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
+    const waiting = await askOf(await ask(child, tv.id, { about: "pause", minutes: 120 }));
+    await prisma().rule.update({ where: { id: video.id }, data: { enabled: false } });
+    const { rule: later } = await upcomingRule(tv.id, 30 * MINUTE);
+    await expect(answerAsk(await adminSession(), tv.id, waiting.id, { answer: "yes" })).rejects.toMatchObject({ status: 409, code: "not_blocked" });
+    expect((await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: later.id, groupId: tv.id } } })).pauseActive).toBe(false);
+    expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe("waiting");
+  });
+
   it("asks for minutes in a window, and a yes lifts the rule for the group that long, never past the window's end", async () => {
     const homework = await windowRule(emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
