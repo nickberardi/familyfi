@@ -1456,8 +1456,8 @@ paths:
       tags: [Groups]
       summary: Answer a child's ask
       description: |
-        A parent's yes or no to the group's waiting ask (`GroupAsk`): an administrator in a browser or their
-        app, or Home Assistant for the parent it acts as (403 `watch_scope` for a Watch, `app_scope` for the app's
+        A parent's yes or no to the group's waiting ask (`GroupAsk`): an administrator in a browser, their
+        app or its Watch, or Home Assistant for the parent it acts as (403 `app_scope` for the app's
         controls, `agent_scope` for an agent). `no` closes it, and the child can ask again after the household's
         `askWaitMinutes`; it takes no `until`.
 
@@ -4422,7 +4422,7 @@ components:
           description: >-
             How long before a block starts or ends FamilyFi Me gives its heads-up, which is also how early a
             child can ask for more time on a window about to start (`POST /groups/{id}/asks`); 0 turns both
-            off. 5 unless changed. A child's phone reads it here because it does not read household settings.
+            off. 5 unless changed. A child's phone, and a Watch a parent answers an ask on, read it here because they do not read household settings.
             Servers before API 2.1.0 leave it out.
     Account:
       type: object
@@ -4776,7 +4776,8 @@ components:
         not a ladder. It is separate from the device's `clientType`, which says who is talking. `app:full`, the app on a phone, tablet or
         Mac, may do whatever its account may. `app:rulesOnly`, held by a Watch and by an app's Siri,
         Shortcuts and system controls, reads its session, connection manifest, groups, rules and changes, pauses, resumes,
-        extends and enables rules, and blocks, unblocks, resumes and extends groups (403 `watch_scope` for a Watch beyond
+        extends and enables rules, and blocks, unblocks, resumes and extends groups; a Watch alone also answers a child's ask
+        (`POST /groups/{id}/asks/{askId}/answer`; 403 `watch_scope` for a Watch beyond
         that, 403 `app_scope` for the app's controls). `me:askOnly`, held by FamilyFi Me on a child's
         phone, its Watch and a TV, reads its session, connection manifest, its own group and the rules that cover it, asks
         for more time on its group, and un-pairs itself; the phone (`me`) also tells its own Screen Time

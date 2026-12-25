@@ -77,13 +77,13 @@ type Outcome = "allowed" | "401" | "403";
  *   without it.
  * - `child`: FamilyFi Me on a child's phone alone (asking for more time); an administrator's session
  *   is refused, 403.
- * - `administrator-or-home-assistant`: as `administrator`, and also the devices the entry names, which
+ * - `administrator-or-named-device`: as `administrator`, and also the devices the entry names, which
  *   pass the administrator's guard on this route alone (Home Assistant, acting for the administrator
- *   who connected it, answers a person's ask and installs an update).
+ *   who connected it, answers a person's ask and installs an update; the app's Watch answers an ask).
  * - `agent`: a paired agent's bearer alone (the MCP address); every person, a browser included, is
  *   401, which starts an MCP client's OAuth sign-in.
  */
-type Access = "public" | "home-network" | "session" | "administrator" | "csrf" | "pairing-token" | "refresh-token" | "child" | "agent" | "administrator-or-home-assistant";
+type Access = "public" | "home-network" | "session" | "administrator" | "csrf" | "pairing-token" | "refresh-token" | "child" | "agent" | "administrator-or-named-device";
 
 type Person = Exclude<Caller, Device>;
 
@@ -96,7 +96,7 @@ const EXPECTED: Record<Access, Record<Person, Outcome>> = {
   "home-network": { anonymous: "allowed", member: "allowed", administrator: "allowed", recovery: "allowed", tunnel: "403", "tunnel-bearer": "403" },
   session: { anonymous: "401", member: "401", administrator: "allowed", recovery: "allowed", tunnel: "401", "tunnel-bearer": "401" },
   administrator: { anonymous: "401", member: "401", administrator: "allowed", recovery: "allowed", tunnel: "401", "tunnel-bearer": "401" },
-  "administrator-or-home-assistant": { anonymous: "401", member: "401", administrator: "allowed", recovery: "allowed", tunnel: "401", "tunnel-bearer": "401" },
+  "administrator-or-named-device": { anonymous: "401", member: "401", administrator: "allowed", recovery: "allowed", tunnel: "401", "tunnel-bearer": "401" },
   // A bearer needs no CSRF token, so sign-out answers it; it signs out no browser session (auth-api.test.ts).
   csrf: { anonymous: "403", member: "allowed", administrator: "allowed", recovery: "allowed", tunnel: "403", "tunnel-bearer": "allowed" },
   "pairing-token": { anonymous: "403", member: "403", administrator: "403", recovery: "403", tunnel: "403", "tunnel-bearer": "403" },
@@ -112,7 +112,7 @@ const EXPECTED: Record<Access, Record<Person, Outcome>> = {
 function deviceOutcome(entry: Entry, device: Device): Outcome {
   if (entry.access === "public" || entry.access === "home-network" || entry.access === "csrf") return "allowed";
   if (entry.access === "pairing-token" || entry.access === "refresh-token") return "403";
-  if (entry.devices?.includes(device)) return entry.access === "session" || entry.access === "child" || entry.access === "agent" || entry.access === "administrator-or-home-assistant" ? "allowed" : "403";
+  if (entry.devices?.includes(device)) return entry.access === "session" || entry.access === "child" || entry.access === "agent" || entry.access === "administrator-or-named-device" ? "allowed" : "403";
   return "403";
 }
 
@@ -254,9 +254,9 @@ const ACCESS: Record<string, Entry> = {
   "POST /api/v1/groups/{id}/resume": { access: "session", devices: CONTROLLERS_AND_WATCH },
   "POST /api/v1/groups/{id}/extend": { access: "session", devices: CONTROLLERS_AND_WATCH },
   // A child asks for more time on its own group or a shared Thing; a parent's answer is the web's, the
-  // app's, or Home Assistant's acting for that parent, never a Watch's or an agent's.
+  // app's or its Watch's, or Home Assistant's acting for that parent, never the app's controls' or an agent's.
   "POST /api/v1/groups/{id}/asks": { access: "child", devices: ["me", "me-watch", "me-tv"] },
-  "POST /api/v1/groups/{id}/asks/{askId}/answer": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },
+  "POST /api/v1/groups/{id}/asks/{askId}/answer": { access: "administrator-or-named-device", devices: ["home-assistant", "app-watch"] },
   "GET /api/v1/settings/export": { access: "administrator" },
   "GET /api/v1/settings/household": { access: "session", devices: READERS },
   "PUT /api/v1/settings/household": { access: "session" },
@@ -270,9 +270,9 @@ const ACCESS: Record<string, Entry> = {
   "POST /api/v1/settings/unifi/test": { access: "session" },
   // Home Assistant reads whether the installer is set up and installs (its Install); no agent does,
   // and the schedule and Check now stay the administrator's.
-  "GET /api/v1/settings/update": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },
+  "GET /api/v1/settings/update": { access: "administrator-or-named-device", devices: ["home-assistant"] },
   "POST /api/v1/settings/update/check": { access: "administrator" },
-  "POST /api/v1/settings/update/install": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },
+  "POST /api/v1/settings/update/install": { access: "administrator-or-named-device", devices: ["home-assistant"] },
   "PUT /api/v1/settings/update/schedule": { access: "administrator" },
   "GET /api/v1/sync": { access: "session", devices: READERS },
   "POST /api/v1/sync/retry": { access: "session", devices: CONTROLLERS },

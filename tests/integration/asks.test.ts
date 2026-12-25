@@ -514,6 +514,54 @@ describe("asking for more time", () => {
     expect(await askOf(await decline(agent, emma.id, next.id))).toMatchObject({ state: "no", by: { name: "Household admin" } });
   });
 
+  it("takes a parent's answer from their Watch, which acts for the parent whose phone set it up", async () => {
+    const phone = bearer((await pairPhone(admin)).token);
+    const watch = bearer(((await (await claimWatchRequest(phone)).json()) as { token: string }).token);
+    // Yes to time off a rule, for what the child asked.
+    const homework = await windowRule(emma.id);
+    const first = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
+    expect(await askOf(await answer(watch, emma.id, first.id, { answer: "yes" }))).toMatchObject({ id: first.id, state: "yes", by: { name: "Household admin" } });
+    // Answered once: the second answer finds it closed.
+    const again = await answer(watch, emma.id, first.id, { answer: "yes" });
+    expect(again.status).toBe(409);
+    expect(await errorCode(again)).toBe("ask_closed");
+
+    // Not now, on the next ask.
+    await onGroup("block", admin, emma.id);
+    const next = await askOf(await ask(child, emma.id, { about: "pause" }));
+    expect(await askOf(await decline(watch, emma.id, next.id))).toMatchObject({ state: "no", by: { name: "Household admin" } });
+  });
+
+  it("takes a yes about one device from a parent's Watch, though the Watch has no other device route", async () => {
+    const den = await prisma().group.create({ data: { kind: GroupKind.things, name: "Den" } });
+    const mac = "02:00:00:00:00:04";
+    await seedDevice({ mac, groupId: den.id });
+    const tv = await pairChildPhone(admin, emma.id);
+    await prisma().pairedDevice.update({ where: { id: tv.device.id }, data: { clientType: "me-tv", groupId: den.id, networkMac: mac } });
+    const watch = bearer(((await (await claimWatchRequest(bearer((await pairPhone(admin)).token))).json()) as { token: string }).token);
+    await onDevice("block", admin, mac, { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
+    const waiting = await askOf(await ask(bearer(tv.token), den.id, { about: "pause" }));
+    // The Watch reads the list, which names the device to a parent.
+    const list = ((await (await allGroups(request("/api/v1/groups", { auth: watch }))).json()) as { groups: Group[] }).groups;
+    expect(list.find((group) => group.id === den.id)?.ask).toMatchObject({ id: waiting.id, deviceMac: mac });
+    expect((await answer(watch, den.id, waiting.id, { answer: "yes" })).status).toBe(200);
+    expect((await readGroup(admin, den.id)).ask).toMatchObject({ id: waiting.id, state: "yes" });
+  });
+
+  it("refuses an answer from the app's controls and from FamilyFi Me's Watch", async () => {
+    const phone = bearer((await pairPhone(admin)).token);
+    const controls = bearer(((await (await claimWatchRequest(phone, { clientType: "app-controls", clientId: "3b0e8f3e-0a52-4a5f-9a8e-2f4f7a6e1c11" })).json()) as { token: string }).token);
+    const childWatch = bearer(((await (await claimWatchRequest(child, { clientType: "me-watch", clientId: "0c3f7a52-8a4e-4c1b-9d55-7f1e2b6a9c10" })).json()) as { token: string }).token);
+    await onGroup("block", admin, emma.id);
+    const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
+    for (const [auth, code] of [[controls, "app_scope"], [childWatch, "me_scope"]] as const) {
+      const refused = await answer(auth, emma.id, waiting.id, { answer: "yes", until: null });
+      expect(refused.status).toBe(403);
+      expect(await errorCode(refused)).toBe(code);
+    }
+    expect((await readGroup(admin, emma.id)).ask).toMatchObject({ id: waiting.id, state: "waiting" });
+  });
+
   it("refuses a yes by the ask's id from an agent, even one with full access", async () => {
     const agent = bearer((await pairAgent(admin)).token);
     await onGroup("block", admin, emma.id);
