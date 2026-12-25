@@ -1,0 +1,205 @@
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { accept, literalText, problems } from "../../scripts/i18n/check.mjs";
+import moved from "../../scripts/i18n/moved.json";
+
+const repoRoot = path.resolve(__dirname, "../..");
+
+const folders: string[] = [];
+afterEach(() => folders.splice(0).forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
+
+/** A temporary folder with this repository's text, moved files and scripts, to break. */
+function copy(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "familyfi-i18n-"));
+  folders.push(dir);
+  for (const name of ["src/i18n", "scripts/i18n", ...moved]) fs.cpSync(path.join(repoRoot, name), path.join(dir, name), { recursive: true });
+  return dir;
+}
+
+type Entries = Record<string, string | undefined>;
+/** Changes a language file, making it if need be; `undefined` removes an entry. */
+function edit(root: string, name: string, changes: Entries) {
+  const file = path.join(root, "src/i18n", name);
+  const current = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ ...current, ...changes }));
+}
+
+function expectOne(root: string, ...parts: string[]) {
+  const found = problems(root);
+  expect(found).toHaveLength(1);
+  for (const part of parts) expect(found[0]).toContain(part);
+}
+
+describe("translation checks", () => {
+  it("finds nothing wrong in this repository", () => {
+    expect(problems(repoRoot)).toEqual([]);
+  });
+
+  it("finds an entry with no translation, which accepting does not hide", () => {
+    const root = copy();
+    edit(root, "en/waits.json", { later: "Later" });
+    expectOne(root, "de", "waits.later", "missing");
+    accept(root, "de");
+    expectOne(root, "de", "waits.later", "missing");
+    // A blank is not a translation.
+    edit(root, "de/waits.json", { later: " " });
+    accept(root, "de");
+    expectOne(root, "de", "waits.later", "missing");
+  });
+
+  it("finds a translation whose English has changed, until it is accepted", () => {
+    const root = copy();
+    edit(root, "en/waits.json", { off: "Switched off" });
+    expectOne(root, "de", "waits.off", "out of date", "Switched off", "i18n:accept de");
+    expect(accept(root, "de")).toEqual(["waits.off"]);
+    expect(problems(root)).toEqual([]);
+  });
+
+  it("counts a change to any plural form of the English", () => {
+    const root = copy();
+    edit(root, "en/lengths.json", { hours_one: "{{count}} full hour" });
+    expectOne(root, "de", "lengths.hours", "out of date");
+  });
+
+  it("finds a translation with no record of its English", () => {
+    const root = copy();
+    edit(root, "en/waits.json", { later: "Later" });
+    edit(root, "de/waits.json", { later: "Später" });
+    expectOne(root, "de", "waits.later", "no record", "i18n:accept de");
+  });
+
+  it("records what it accepts in order", () => {
+    const root = copy();
+    edit(root, "en/waits.json", { again: "Again" });
+    edit(root, "de/waits.json", { again: "Noch einmal" });
+    accept(root, "de");
+    const keys = Object.keys(JSON.parse(fs.readFileSync(path.join(root, "src/i18n/fingerprints/de.json"), "utf8")));
+    expect(keys).toContain("waits.again");
+    expect(keys).toEqual([...keys].sort());
+  });
+
+  it("finds a placeholder that is gone or made up", () => {
+    const root = copy();
+    edit(root, "de/waits.json", { before: "vorher" });
+    expectOne(root, "de", "waits.before", "placeholder", "{{length}}");
+    edit(root, "de/waits.json", { before: "{{length}} vor {{wem}}" });
+    expectOne(root, "de", "waits.before", "placeholder", "{{wem}}");
+  });
+
+  it("lets only a singular form leave out the count", () => {
+    const root = copy();
+    edit(root, "de/lengths.json", { hours_one: "eine Stunde" });
+    expect(problems(root)).toEqual([]);
+    edit(root, "de/lengths.json", { hours_other: "Stunden" });
+    expectOne(root, "de", "lengths.hours_other", "placeholder", "{{count}}");
+  });
+
+  it("finds a missing plural form, English's own included", () => {
+    const root = copy();
+    edit(root, "de/lengths.json", { hours_one: undefined });
+    expectOne(root, "de", "lengths.hours", "plural form", "one");
+    const english = copy();
+    edit(english, "en/waits.json", { times_other: "{{count}} times" });
+    edit(english, "de/waits.json", { times_one: "{{count}} Mal", times_other: "{{count}} Mal" });
+    accept(english, "de");
+    expectOne(english, "en", "waits.times", "plural form", "one");
+  });
+
+  it("finds a translation of nothing", () => {
+    const root = copy();
+    edit(root, "de/waits.json", { spaeter: "Später" });
+    expectOne(root, "de", "waits.spaeter", "not in English");
+    edit(root, "de/waits.json", { spaeter: undefined, off_one: "Aus" });
+    expectOne(root, "de", "waits.off_one", "not in English");
+  });
+
+  it("asks a language only for the plural forms of the numbers FamilyFi shows", () => {
+    const root = copy();
+    const languages = [{ tag: "fr", name: "Français", status: "draft" as const }];
+    edit(root, "en/a.json", { days_one: "{{count}} day", days_other: "{{count}} days" });
+    edit(root, "fr/a.json", { days_one: "{{count}} jour", days_other: "{{count}} jours" });
+    accept(root, "fr", languages);
+    // French has a form for millions, "many", which may be given but isn't needed.
+    expect(problems(root, languages)).toEqual([]);
+  });
+
+  it("asks a draft only for the areas it has begun, and a released language for all", () => {
+    const root = copy();
+    edit(root, "en/a.json", { off: "Off" });
+    expect(problems(root)).toEqual([]);
+    const released = [{ tag: "de", name: "Deutsch", status: "released" as const }];
+    expect(problems(root, released)).toEqual([expect.stringMatching(/de.*a\.off.*missing/)]);
+  });
+
+  it("lets a region hold only what differs, but checks what it holds", () => {
+    const root = copy();
+    edit(root, "de-AT/waits.json", { off: "Weg" });
+    expect(problems(root)).toEqual([]);
+    edit(root, "de-AT/waits.json", { before: "vorher" });
+    expectOne(root, "de-AT", "waits.before", "placeholder");
+    edit(root, "de-AT/waits.json", { before: undefined, spaeter: "Später" });
+    expectOne(root, "de-AT", "waits.spaeter", "not in English");
+  });
+
+  it("finds literal text in a moved file", () => {
+    const root = copy();
+    const file = path.join(root, "src/lib/lengths.ts");
+    const source = fs.readFileSync(file, "utf8");
+    fs.writeFileSync(file, `${source}export function later() {\n  return "Try again later";\n}\n`);
+    expectOne(root, `src/lib/lengths.ts:${source.split("\n").length + 1}`, "literal text", "Try again later");
+    fs.rmSync(file);
+    expectOne(root, "src/lib/lengths.ts", "moved.json");
+  });
+
+  it("reads and records from the command line, with nothing else in its output", () => {
+    const root = copy();
+    fs.symlinkSync(path.join(repoRoot, "node_modules"), path.join(root, "node_modules"));
+    const run = (...args: string[]) =>
+      spawnSync(process.execPath, [path.join(root, "scripts/i18n/check.mjs"), ...args], { encoding: "utf8" });
+    expect(run()).toMatchObject({ status: 0, stderr: "" });
+    edit(root, "en/waits.json", { off: "Switched off" });
+    const stale = run();
+    expect(stale.status).toBe(1);
+    expect(stale.stderr.trim().split("\n")).toEqual(problems(root));
+    const record = path.join(root, "src/i18n/fingerprints/de.json");
+    const before = fs.readFileSync(record, "utf8");
+    expect(run("--accept", "fr")).toMatchObject({ status: 2, stderr: expect.stringContaining("fr is not a translated language") });
+    for (const tag of ["en", "de-AT"]) expect(() => accept(root, tag)).toThrow(tag);
+    expect(fs.readFileSync(record, "utf8")).toBe(before);
+    expect(run("--accept", "de")).toMatchObject({ status: 0, stderr: "" });
+    expect(run()).toMatchObject({ status: 0, stderr: "" });
+  });
+});
+
+describe("literal text", () => {
+  const found = (source: string) => literalText("a.tsx", source).map(({ line, text }: { line: number; text: string }) => `${line} ${text}`);
+
+  it("is a string, template or JSX text with a letter and a space or a leading capital", () => {
+    expect(found('const a = "Off";')).toEqual(["1 Off"]);
+    expect(found("const a = `${n} minutes`;")).toEqual(["1 {…} minutes"]);
+    expect(found("const a = `for ${b ? `Sam` : c}`;")).toEqual(["1 for {…}", "1 Sam"]);
+    expect(found("const a = (\n  <b>\n    Try later\n  </b>\n);")).toEqual(["3 Try later"]);
+    expect(found('const a = <b title="Try later">{n} hours</b>;')).toEqual(["1 Try later", "1 hours"]);
+    expect(found('t("waits.for", { length: "An hour" });')).toEqual(["1 An hour"]);
+  });
+
+  it("is not punctuation, a key, a type, an import, a directive or a class name", () => {
+    const source = `"use client";
+import { a } from "Some Package";
+export { b } from "Some Package";
+type Kind = "Not text" | "Off";
+const c: "Not text" = d as "Not text";
+const e = { "Some key": "timeout", f: " · ", g: "—" }["Some key"];
+const h = \`\${i} \${j}\`;
+words.t("Some key");
+t(\`Some \${key}\`);
+const k = <b className={cn("flex gap-2", l && "mt-2 p-2")} data-testid="Row one"> · {m} </b>;
+`;
+    expect(found(source)).toEqual([]);
+  });
+});
