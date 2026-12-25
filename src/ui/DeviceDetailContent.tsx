@@ -16,6 +16,7 @@ import { ErrorNote } from "./ErrorNote";
 import { StatusBadge } from "./StatusBadge";
 import { tokenOf, useUI } from "./UIContext";
 import { useWide } from "./use-wide";
+import { useLargeText } from "./use-large-text";
 
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
 
@@ -136,6 +137,7 @@ function Internet({
   failed: ErrorNotice | null;
 }) {
   const ui = useUI();
+  const large = useLargeText();
   const status = deviceStatus(device, group, block.rules, timezone, now);
   return (
     <View
@@ -143,15 +145,15 @@ function Internet({
       aria-label="Internet"
       style={[styles.internet, compact ? null : [styles.internetCard, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]]}
     >
-      <View style={styles.internetRow}>
-        <View style={styles.internetWords}>
+      <View style={large ? styles.internetStacked : styles.internetRow}>
+        <View style={large ? styles.internetWordsStacked : styles.internetWords}>
           <View style={styles.internetState}>
             {status.badge ? <StatusBadge badge={status.badge} testID={`device-badge-${device.mac}`} /> : null}
             {status.detail ? <Text style={[styles.body, { fontFamily: ui.font, color: ui.color(tokenOf(groupDetailColor(status.change))) }]}>{status.detail}</Text> : null}
           </View>
           <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{status.note}</Text>
         </View>
-        <DeviceBlockButton device={device} group={group} block={block} timezone={timezone} now={now} />
+        <DeviceBlockButton device={device} group={group} block={block} timezone={timezone} now={now} align={large ? "left" : "right"} />
       </View>
       {failed ? <ErrorNote notice={failed} testID="device-block-error" /> : null}
     </View>
@@ -195,9 +197,12 @@ const styles = StyleSheet.create({
   // Over the cards below it, which its open dropdown hangs onto.
   internet: { gap: 8, zIndex: 1 },
   internetRow: { flexDirection: "row", alignItems: "center", gap: 12, zIndex: 1 },
+  // Under the words at large text, which beside the button would break mid-word.
+  internetWordsStacked: { gap: 2 },
+  internetStacked: { gap: 8, zIndex: 1 },
   internetCard: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 14 },
   internetWords: { flex: 1, minWidth: 0, gap: 2 },
-  internetState: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8 },
+  internetState: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2 },
   section: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, overflow: "hidden" },
   sectionTitle: { paddingVertical: 14, fontWeight: "600" },
   row: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 16, minHeight: 44, borderTopWidth: 1, paddingVertical: 11 },
