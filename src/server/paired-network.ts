@@ -36,8 +36,8 @@ type Linkable = Pick<PairedDevice, "id" | "clientType" | "networkMac" | "network
 /**
  * The address a device called from on the home network, or null when it came through a tunnel.
  * `direct` when it connected to FamilyFi itself, with no proxy forwarding for it: FamilyFi's own
- * server is then the only hop on `X-Forwarded-For` (`scripts/runtime/forwarded-for.mjs`; the home
- * port's gateway sets it the same way).
+ * server is then the only hop on `X-Forwarded-For` (`scripts/runtime/forwarded-for.mjs`). A call
+ * at the home port has two, its gateway's and FamilyFi's, so it is never direct.
  */
 export type HomeAddress = { ip: string; direct: boolean };
 
