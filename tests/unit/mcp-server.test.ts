@@ -108,6 +108,8 @@ describe("MCP protocol", () => {
       ["rule_action", { ruleId: "r", action: "resume", until }, /resume takes no until/],
       ["rule_action", { ruleId: "r", action: "pause", minutes: 30 }, /pause takes no minutes/],
       ["rule_action", { ruleId: "r", action: "pause", enabled: false }, /pause takes no enabled/],
+      // A client that kept 2.x's tools: this was for one group, and must not reach them all.
+      ["rule_action", { ruleId: "r", action: "pause", groupId: "g" }, /rule_action takes no groupId/],
     ];
     for (const [name, args, says] of calls) {
       const answer = (await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })) as { result: { isError: boolean; content: { text: string }[] } };

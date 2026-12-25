@@ -783,6 +783,10 @@ export function createServer({ connection, tools = createTools(/** @type {any} *
     const tool = tools.find((candidate) => candidate.name === name);
     if (!tool) return null;
     try {
+      // An argument the tool doesn't take is refused, never dropped: a client may still hold an older
+      // version's tools, and a rule_action meant for one group would reach every group without it.
+      const unknown = Object.keys(args ?? {}).filter((key) => !Object.hasOwn(tool.inputSchema.properties ?? {}, key));
+      if (unknown.length) throw new FamilyFiError(`${name} takes no ${unknown.join(" or ")}. Read the tools again, then retry.`);
       const result = await tool.run(args ?? {});
       if (name === "connect" || name === "disconnect") notify({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };

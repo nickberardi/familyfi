@@ -1475,7 +1475,7 @@ paths:
           changes; a time is 400.
 
         Without `until`, an ask to unblock that named no minutes is 400, unless it is about one device; once
-        nothing blocks the group it is 409 `not_blocked`. 409 `ask_closed` when the ask is no longer waiting; 404 when the group has no such ask. A body with a field it does not know is 400 `invalid_request`.
+        nothing blocks the group it is 409 `not_blocked`. 409 `ask_closed` when the ask is no longer waiting. A yes to a rule that is off is 409 `rule_off`. 404 when the group has no such ask, or no longer has the rule it is about. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -2316,8 +2316,6 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
         "404":
-          $ref: "#/components/responses/Error"
-        "409":
           $ref: "#/components/responses/Error"
   /api/v1/devices:
     get:
