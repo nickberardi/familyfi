@@ -21,7 +21,9 @@
 //     tag's), a change may keep that version: it is then held to the same rule against the
 //     latest release instead, so the changes between two releases share one increase. A tag
 //     whose GitHub release is a pre-release is not a release yet: a line is worked on through
-//     pre-releases until it is promoted.
+//     pre-releases until it is promoted. A major version already on the base branch was approved
+//     by the label on the pull request that raised it, so keeping it needs no label again; a new
+//     breaking change still does (check-openapi-breaking.sh).
 //
 // Usage: node scripts/ci/check-openapi-version.mjs [base-ref]
 // Without a ref it fetches origin/$BASE_REF (default main), the way CI runs it.
@@ -170,7 +172,9 @@ export function checkUnreleased({ baseSpec, releaseSpec, headSpec, breakingAppro
   const head = parseSemver(headSpec?.info?.version);
   if (!base || !release || !head) return null;
   if (compareSemver(base, release) <= 0 || compareSemver(head, base) !== 0) return null;
-  const outcome = checkVersion({ baseSpec: releaseSpec, headSpec, breakingApproved, overridden });
+  // The label was on the pull request that brought this major version to the base branch.
+  const majorApproved = base.major > release.major;
+  const outcome = checkVersion({ baseSpec: releaseSpec, headSpec, breakingApproved: breakingApproved || majorApproved, overridden });
   return { ...outcome, message: `${outcome.message} (${outcome.to} is not released yet, so it is measured from the latest release, ${outcome.from}.)` };
 }
 
