@@ -2,12 +2,13 @@
 
 import { StyleSheet, Text, View } from "react-native";
 
+import { deviceStatus } from "@/lib/device-actions";
 import { cardNoteLine } from "@/lib/display";
 import { groupDetailColor, groupStatusParts } from "@/lib/group-actions";
 import { groupMonogram, personMonogram } from "@/lib/internet-zone";
 import type { InternetWindow } from "@/lib/rule-windows";
 import type { Rule } from "@/lib/rules";
-import type { Group } from "@/lib/types";
+import type { Device, Group } from "@/lib/types";
 
 import { StatusBadge } from "./StatusBadge";
 import { tokenOf, useUI } from "./UIContext";
@@ -31,6 +32,7 @@ export function GroupCardHeader({
   now,
   note = true,
   mark = false,
+  devices,
 }: {
   group: Group;
   rules: Rule[];
@@ -41,6 +43,8 @@ export function GroupCardHeader({
   note?: boolean;
   /** A person's monogram as well as a things group's. */
   mark?: boolean;
+  /** The household's, to count the group's devices that differ from it in the note. */
+  devices?: Device[];
 }) {
   const ui = useUI();
   const status = groupStatusParts(group, rules, timezone, now);
@@ -69,7 +73,7 @@ export function GroupCardHeader({
           <StatusBadge badge={status.badge} testID={`group-badge-${group.id}`} />
         </View>
         {status.detail ? <Text style={[body, styles.detail, { color: ui.color(tokenOf(groupDetailColor(status.change))) }]}>{status.detail}</Text> : null}
-        {note ? <Text style={[body, { marginTop: 2, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows)}</Text> : null}
+        {note ? <Text style={[body, { marginTop: 2, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now).badge)}</Text> : null}
       </View>
     </View>
   );

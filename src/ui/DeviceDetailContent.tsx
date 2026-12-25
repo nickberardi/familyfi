@@ -2,13 +2,19 @@
 
 import { Platform, StyleSheet, Text, View } from "react-native";
 
+import type { ErrorNotice } from "@/lib/api-client";
 import { knownDeviceName } from "@/lib/device-assign";
+import { deviceStatus } from "@/lib/device-actions";
 import { deviceDetail, groupHref, presenceTone, type DeviceDetailRow } from "@/lib/device-detail";
+import { groupDetailColor } from "@/lib/group-actions";
 import type { Device, Group } from "@/lib/types";
 
+import { blockable, DeviceBlockButton, type DeviceBlock } from "./DeviceBlockButton";
 import { DeviceMark } from "./DeviceMark";
 import { DeviceNameCard } from "./DeviceNameCard";
-import { useUI } from "./UIContext";
+import { ErrorNote } from "./ErrorNote";
+import { StatusBadge } from "./StatusBadge";
+import { tokenOf, useUI } from "./UIContext";
 import { useWide } from "./use-wide";
 
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
@@ -27,6 +33,8 @@ export function DeviceDetailContent({
   named = true,
   onRename,
   disabled,
+  block,
+  blockFailed = null,
 }: {
   device: Device;
   group: Group | null | undefined;
@@ -40,6 +48,10 @@ export function DeviceDetailContent({
   onRename?: (name: string) => Promise<unknown>;
   /** While a write is under way. */
   disabled?: boolean;
+  /** Blocks and unblocks the device on its own; given, its state and button show under its presence. */
+  block?: DeviceBlock;
+  /** Why the last block or unblock failed, for a pop-up, whose scrim is over the toast that says it on a page. */
+  blockFailed?: ErrorNotice | null;
 }) {
   const ui = useUI();
   const wide = useWide();
@@ -78,6 +90,7 @@ export function DeviceDetailContent({
           </View>
         </View>
       )}
+      {block && blockable(device, group) ? <Internet device={device} group={group} block={block} timezone={timezone} now={now} compact={compact} failed={blockFailed} /> : null}
       {onRename ? <DeviceNameCard device={device} onRename={onRename} disabled={disabled} compact={compact} /> : null}
       <View style={wide ? (compact ? styles.compactColumns : styles.columns) : styles.stack}>
         {detail.sections.map((section) => (
@@ -100,6 +113,47 @@ export function DeviceDetailContent({
           </View>
         ))}
       </View>
+    </View>
+  );
+}
+
+/** What blocks the device now, how it compares with the rest of its group, and its button. Not blocked, the group's own line stands without a badge. */
+function Internet({
+  device,
+  group,
+  block,
+  timezone,
+  now,
+  compact,
+  failed,
+}: {
+  device: Device;
+  group: Group;
+  block: DeviceBlock;
+  timezone: string;
+  now: Date;
+  compact: boolean;
+  failed: ErrorNotice | null;
+}) {
+  const ui = useUI();
+  const status = deviceStatus(device, group, block.rules, timezone, now);
+  return (
+    <View
+      role="region"
+      aria-label="Internet"
+      style={[styles.internet, compact ? null : [styles.internetCard, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]]}
+    >
+      <View style={styles.internetRow}>
+        <View style={styles.internetWords}>
+          <View style={styles.internetState}>
+            {status.badge ? <StatusBadge badge={status.badge} testID={`device-badge-${device.mac}`} /> : null}
+            {status.detail ? <Text style={[styles.body, { fontFamily: ui.font, color: ui.color(tokenOf(groupDetailColor(status.change))) }]}>{status.detail}</Text> : null}
+          </View>
+          <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{status.note}</Text>
+        </View>
+        <DeviceBlockButton device={device} group={group} block={block} timezone={timezone} now={now} />
+      </View>
+      {failed ? <ErrorNote notice={failed} testID="device-block-error" /> : null}
     </View>
   );
 }
@@ -138,6 +192,12 @@ const styles = StyleSheet.create({
   pillText: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   body: { fontSize: 14, lineHeight: 20 },
   summary: { marginTop: 4 },
+  // Over the cards below it, which its open dropdown hangs onto.
+  internet: { gap: 8, zIndex: 1 },
+  internetRow: { flexDirection: "row", alignItems: "center", gap: 12, zIndex: 1 },
+  internetCard: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 14 },
+  internetWords: { flex: 1, minWidth: 0, gap: 2 },
+  internetState: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8 },
   section: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 18, overflow: "hidden" },
   sectionTitle: { paddingVertical: 14, fontWeight: "600" },
   row: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 16, minHeight: 44, borderTopWidth: 1, paddingVertical: 11 },

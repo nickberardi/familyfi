@@ -10,25 +10,40 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as fileAskRoute } from "@/app/api/v1/groups/[id]/asks/route";
 import { POST as declineRoute } from "@/app/api/v1/groups/[id]/asks/[askId]/decline/route";
 import { POST as allowRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/allow/route";
+import { POST as extendRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/extend/route";
 import { POST as pauseRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
 import { POST as resumeRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/resume/route";
 import { POST as rulePauseRoute } from "@/app/api/v1/rules/[id]/pause/route";
 import { GET as oneGroup } from "@/app/api/v1/groups/[id]/route";
+import { GET as allGroups } from "@/app/api/v1/groups/route";
 import { POST as unblockRoute } from "@/app/api/v1/groups/[id]/unblock/route";
+import { POST as extendUnblockRoute } from "@/app/api/v1/groups/[id]/unblock/extend/route";
+import { POST as endUnblockRoute } from "@/app/api/v1/groups/[id]/unblock/end/route";
+import { POST as disallowRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/disallow/route";
+import { POST as deviceExtendRoute } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/extend/route";
+import { POST as devicePauseRoute } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/pause/route";
+import { POST as deviceResumeRoute } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/resume/route";
+import { POST as deviceUnblockRoute } from "@/app/api/v1/devices/[mac]/unblock/route";
 import { PUT as putHousehold } from "@/app/api/v1/settings/household/route";
 import { DELETE as deletePush, PUT as putPush } from "@/app/api/v1/paired/devices/[id]/push/route";
 import { GET as sessionRoute } from "@/app/api/v1/auth/session/route";
+import { alertText } from "@/lib/alert-copy";
+import { askCard } from "@/lib/ask-alert";
+import { askSheetOptions } from "@/lib/group-ask";
+import { answerAsk } from "@/lib/group-writes";
+import type { HouseholdStore } from "@/lib/household-store";
 import type { Group, GroupAsk } from "@/lib/types";
 import { registerPush } from "@/server/alerts/registrations";
 import { ASKS_PER_HOUR, closeLapsedAsks, tellAnsweredAsks } from "@/server/asks";
 import { liftGroupRule } from "@/server/group-internet";
 import { prisma } from "@/server/db";
-import { setAutoReconcileForTests, setReconcileClientForTests } from "@/server/reconciliation";
-import { configureConnectedHousehold, resetDatabase, seedContentRule } from "../helpers/db";
+import { assignDevice } from "@/server/devices";
+import { runReconcileOnce, setAutoReconcileForTests, setReconcileClientForTests } from "@/server/reconciliation";
+import { configureConnectedHousehold, resetDatabase, seedContentRule, seedDevice } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
 import { bearer, claimWatchRequest, pairAgent, pairChildPhone, pairHomeAssistant, pairingAdminAuth, pairPhone } from "../helpers/pairing";
 import { adminSession } from "../helpers/session";
-import { fixtureUnifiClient } from "../helpers/unifi-world";
+import { fixtureUnifiClient, policyMacs } from "../helpers/unifi-world";
 import { MockUnifiClient } from "@/server/unifi/mock";
 
 const json = { "content-type": "application/json" };
@@ -960,5 +975,426 @@ describe("asking for more time", () => {
     expect(saved.status).toBe(200);
     expect(((await saved.json()) as { household: Record<string, unknown> }).household).toMatchObject({ askTimeoutMinutes: 15, askWaitMinutes: 0 });
     for (const body of [{ askTimeoutMinutes: 4 }, { askTimeoutMinutes: 1441 }, { askWaitMinutes: -1 }]) expect((await put(body)).status, JSON.stringify(body)).toBe(400);
+  });
+
+  describe("about the child's own device", () => {
+    const IPAD = "02:00:00:00:00:01";
+    const KINDLE = "02:00:00:00:00:02";
+    const inMinutes = (minutes: number) => new Date(Date.now() + minutes * MINUTE).toISOString();
+
+    /** Emma's phone runs on her iPad; her Kindle is beside it. */
+    beforeEach(async () => {
+      await seedDevice({ mac: IPAD, groupId: emma.id });
+      await prisma().device.update({ where: { mac: IPAD }, data: { name: "Emma's iPad" } });
+      await seedDevice({ mac: KINDLE, groupId: emma.id });
+      await prisma().pairedDevice.updateMany({ where: { clientType: "me" }, data: { networkMac: IPAD } });
+    });
+
+    /** A parent's verb on one device; `internet` is its own block. */
+    const onDevice = (route: typeof devicePauseRoute, name: string, mac: string, body: unknown = name === "pause" ? { until: inMinutes(180) } : {}, ruleId = "internet") =>
+      route(post(`/api/v1/devices/${mac}/rules/${ruleId}/${name}`, admin, body), { params: Promise.resolve({ mac, ruleId }) });
+    const block = async (mac: string, body: unknown = { until: inMinutes(180) }) => expect((await onDevice(devicePauseRoute, "pause", mac, body)).status).toBe(200);
+    const unblockOne = (mac: string, body: unknown = {}) => deviceUnblockRoute(post(`/api/v1/devices/${mac}/unblock`, admin, body), { params: Promise.resolve({ mac }) });
+    const onGroup = (route: typeof unblockRoute, path: string, body: unknown = {}) => route(post(`/api/v1/groups/${emma.id}/${path}`, admin, body), groupParams(emma.id));
+    const stored = (id: string) => prisma().ask.findUniqueOrThrow({ where: { id } });
+    const askUnblock = async (body: object = {}) => askOf(await ask(child, emma.id, { about: "pause", ...body }));
+    /** The group and its rules as stored, but for the ask. */
+    const groupRows = async () => ({
+      rules: await prisma().rule.findMany({ orderBy: { id: "asc" } }),
+      links: await prisma().ruleGroup.findMany({ orderBy: { ruleId: "asc" } }),
+    });
+
+    it("is taken while only that device is blocked, closes with its block, and names it to parents alone", async () => {
+      await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
+      const phone = (await pairPhone(admin)).device.id;
+      await registerPush({ deviceId: phone }, phone, { platform: "ios", channel: "release", token: "t", key: randomBytes(32).toString("base64"), format: 1, kinds: ["ask.new"] });
+      // Another device's block is not the child's.
+      await block(KINDLE);
+      expect(await errorCode(await ask(child, emma.id, { about: "pause" }))).toBe("not_blocked");
+      const until = inMinutes(20);
+      await block(IPAD, { until });
+
+      const filed = await ask(child, emma.id, { about: "pause", minutes: 10 });
+      expect(filed.status).toBe(200);
+      const answer = ((await filed.json()) as { group: Group }).group;
+      expect(answer.suspension).toMatchObject({ active: true, until });
+      expect(answer.ask).toMatchObject({ about: "pause", state: "waiting", expiresAt: until });
+      expect(await stored(answer.ask!.id)).toMatchObject({ endsWithBlock: true });
+
+      expect((await readGroup(admin, emma.id)).ask).toMatchObject({ id: answer.ask!.id, deviceMac: IPAD });
+      const all = (auth: SessionAuth) => allGroups(request("/api/v1/groups", { auth })).then(async (response) => ((await response.json()) as { groups: Group[] }).groups[0]!.ask);
+      expect(await all(admin)).toMatchObject({ deviceMac: IPAD });
+      for (const read of [answer.ask, (await readGroup(child, emma.id)).ask, await all(child)]) {
+        expect(read).toMatchObject({ id: answer.ask!.id });
+        expect(read).not.toHaveProperty("deviceMac");
+      }
+
+      // The alert names the device, and carries no length: a yes ends the block for good.
+      const [event] = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
+      const detail = event!.detail as { g: string };
+      expect(detail).toEqual({ g: emma.id, n: "Emma", t: "Emma's iPad", a: "pause", e: expect.any(Number), i: answer.ask!.id });
+      expect(alertText("ask.new", detail)).toEqual({ title: "Emma asked to unblock Emma's iPad", body: "Open FamilyFi to answer." });
+      expect(askCard(detail as never, "UTC", new Date())).toMatchObject({ line: "Emma's iPad is blocked", title: "Emma asked to unblock Emma's iPad", asked: null, allow: null });
+    });
+
+    it("is not filed for a device a parent unblocked while its group is paused", async () => {
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      expect((await unblockOne(IPAD, { until: inMinutes(60) })).status).toBe(200);
+      expect(await errorCode(await ask(child, emma.id, { about: "pause" }))).toBe("not_blocked");
+      const rule = await windowRule(emma.id);
+      expect((await onDevice(devicePauseRoute, "pause", IPAD, undefined, rule.id)).status).toBe(200);
+      expect(await errorCode(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }))).toBe("not_blocked");
+    });
+
+    it("is answered yes by that device's Unblock, which leaves its group and rules as they were", async () => {
+      await windowRule(emma.id, undefined, "Dinner");
+      await block(IPAD);
+      await block(KINDLE);
+      const before = await groupRows();
+      const waiting = await askUnblock();
+      // Another device's Unblock is no answer to it.
+      expect((await unblockOne(KINDLE)).status).toBe(200);
+      expect((await stored(waiting.id)).state).toBe("waiting");
+
+      expect((await unblockOne(IPAD)).status).toBe(200);
+      expect((await readGroup(admin, emma.id)).ask).toMatchObject({ id: waiting.id, state: "yes", by: { name: "Household admin" } });
+      expect((await readGroup(admin, emma.id)).ask).not.toHaveProperty("deviceMac");
+      expect(await groupRows()).toEqual(before);
+      const read = await readGroup(child, emma.id);
+      expect(read.suspension.active).toBe(false);
+      expect(read.ask).toMatchObject({ state: "yes" });
+    });
+
+    it.each<[string, () => Promise<Response>]>([
+      ["the device's Resume", () => onDevice(deviceResumeRoute, "resume", IPAD)],
+      ["the group's Unblock", () => onGroup(unblockRoute, "unblock")],
+      ["the end of the group's unblock", () => onGroup(endUnblockRoute, "unblock/end")],
+      ["the group's resume", () => verb(resumeRoute, "resume", admin, emma.id, "internet")],
+      ["the group's allowance", () => verb(allowRoute, "allow", admin, emma.id, "internet", { until: inMinutes(30) })],
+      ["the end of the group's allowance", () => verb(disallowRoute, "disallow", admin, emma.id, "internet")],
+    ])("is answered yes by %s, which ends the device's block too", async (_name, act) => {
+      await block(IPAD);
+      const waiting = await askUnblock();
+      expect((await act()).status).toBe(200);
+      expect(await stored(waiting.id)).toMatchObject({ state: "yes", answeredByName: "Household admin" });
+      expect(await prisma().ruleDevice.count()).toBe(0);
+    });
+
+    describe("when more time for the group, or a change to one of its rules, overrides the device", () => {
+      const group = { groupId: "", ruleId: "" };
+      const minutes = { minutes: 15 };
+      beforeEach(async () => {
+        const { id } = await seedContentRule({ name: "Social", kind: "category", targetIds: [24], groups: { create: { groupId: emma.id } } });
+        Object.assign(group, { groupId: emma.id, ruleId: id });
+      });
+      const onSocial = (route: typeof pauseRoute, name: string, body: unknown = {}) => verb(route, name, admin, emma.id, group.ruleId, body);
+
+      it.each<[string, () => Promise<Response>, () => Promise<unknown>]>([
+        ["More time on the group's unblock", () => onGroup(extendUnblockRoute, "unblock/extend", minutes), () => onSocial(allowRoute, "allow", { until: inMinutes(20) })],
+        ["More time on the group's pause during its break", () => verb(extendRoute, "extend", admin, emma.id, "internet", minutes), async () => {
+          await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(60) });
+          await prisma().rule.updateMany({ where: { systemGroupId: emma.id }, data: { pauseActive: true, pauseUntil: new Date(inMinutes(30)) } });
+        }],
+        ["a rule paused", () => onSocial(pauseRoute, "pause"), async () => undefined],
+        ["a rule put back", () => onSocial(resumeRoute, "resume"), async () => undefined],
+        ["a rule allowed", () => onSocial(allowRoute, "allow", { until: inMinutes(20) }), async () => undefined],
+        ["a rule's allowance ended", () => onSocial(disallowRoute, "disallow"), async () => undefined],
+        ["More time on a rule", () => onSocial(extendRoute, "extend", minutes), () => onSocial(pauseRoute, "pause", { until: inMinutes(20) })],
+      ])("is answered yes by %s", async (_name, act, first) => {
+        await first();
+        await block(IPAD);
+        const waiting = await askUnblock();
+        expect((await act()).status).toBe(200);
+        expect(await stored(waiting.id)).toMatchObject({ state: "yes", answeredByName: "Household admin" });
+        expect(await prisma().ruleDevice.count()).toBe(0);
+        expect((await readGroup(child, emma.id)).suspension.active).toBe(false);
+      });
+
+      it.each<[string, () => Promise<Response>, number]>([
+        ["More time on the pause", () => verb(extendRoute, "extend", admin, emma.id, "internet", minutes), 25],
+        ["one of its rules paused", () => onSocial(pauseRoute, "pause"), 10],
+      ])("keeps waiting while the group is still paused, and follows that pause, after %s", async (_name, act, closesAfter) => {
+        await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(10) });
+        await block(IPAD, { until: inMinutes(40) });
+        const waiting = await askUnblock();
+        expect((await act()).status).toBe(200);
+        const now = await stored(waiting.id);
+        expect(now.state).toBe("waiting");
+        expect(Math.round((now.expiresAt.getTime() - Date.parse(waiting.at)) / MINUTE)).toBe(closesAfter);
+        expect(await prisma().ruleDevice.count()).toBe(0);
+      });
+
+      it("is left as it was by a request that is refused", async () => {
+        await block(IPAD);
+        const waiting = await askUnblock();
+        const before = await stored(waiting.id);
+        for (const refused of [
+          await verb(extendRoute, "extend", admin, emma.id, "internet", minutes),
+          await onGroup(extendUnblockRoute, "unblock/extend", minutes),
+          await onSocial(extendRoute, "extend", minutes),
+          await onSocial(pauseRoute, "pause", { until: inMinutes(-5) }),
+        ]) expect(refused.status).toBeGreaterThanOrEqual(400);
+        expect(await stored(waiting.id)).toEqual(before);
+        expect(await prisma().ruleDevice.count()).toBe(1);
+      });
+
+      it.each<[string, () => Promise<Response>]>([
+        ["More time on the pause", () => verb(extendRoute, "extend", admin, emma.id, "internet", minutes)],
+        ["one of its rules paused", () => onSocial(pauseRoute, "pause")],
+      ])("ends an earlier yes whose unblock that overrides, after %s", async (_name, act) => {
+        await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(60) });
+        const answered = await askUnblock();
+        expect((await unblockOne(IPAD, { until: inMinutes(30) })).status).toBe(200);
+        expect((await stored(answered.id)).state).toBe("yes");
+        expect((await act()).status).toBe(200);
+        expect((await readGroup(child, emma.id)).suspension.active).toBe(true);
+        expect((await stored(answered.id)).state).toBe("ended");
+      });
+    });
+
+    it("is answered yes from its sheet by ending the device's own block alone, so a rule that is on still blocks it", async () => {
+      const client = fixtureUnifiClient();
+      setReconcileClientForTests(client);
+      try {
+        await configureConnectedHousehold();
+        await runReconcileOnce();
+        const bedtime = await windowRule(emma.id, undefined, "Bedtime");
+        await block(IPAD);
+        const waiting = await askUnblock();
+        const group = await readGroup(admin, emma.id);
+        const [option] = askSheetOptions(group.ask!, [], "UTC", new Date(), group);
+        expect(option).toMatchObject({ label: "Unblock", note: "ends its block now" });
+
+        // The sheet's own request, sent to whichever of the device's routes it names.
+        const send = async (path: string, init?: { method?: string; body?: unknown }) => {
+          const [, mac, verb] = /^\/api\/v1\/devices\/([^/]+)\/(.+)$/.exec(path)!;
+          const routes: Record<string, typeof deviceResumeRoute> = { unblock: deviceUnblockRoute, "rules/internet/resume": deviceResumeRoute };
+          const response = await routes[verb!]!(post(path, admin, init?.body), { params: Promise.resolve({ mac: mac!, ruleId: "internet" }) });
+          expect(response.status).toBe(200);
+          return response.json();
+        };
+        const mutate = ((run: (request: typeof send) => Promise<unknown>) => run(send)) as unknown as HouseholdStore["mutate"];
+        await answerAsk(mutate, group, group.ask!, option!, undefined);
+
+        expect(await stored(waiting.id)).toMatchObject({ state: "yes", answeredByName: "Household admin" });
+        // Its own block is gone, and nothing lifts the rule for it.
+        expect(await prisma().ruleDevice.findMany()).toEqual([]);
+        await runReconcileOnce();
+        const { unifiPolicyId } = await prisma().rulePolicy.findFirstOrThrow({ where: { ruleId: bedtime.id } });
+        const policy = client.state.policies.find((item) => item.id === unifiPolicyId)!;
+        expect(policy.enabled).toBe(true);
+        expect(policyMacs(policy)).toContain(IPAD);
+      } finally {
+        setReconcileClientForTests(undefined);
+      }
+    });
+
+    it("is never answered by the group's resume with its id, which changes nothing", async () => {
+      await block(IPAD);
+      await block(KINDLE);
+      const waiting = await askUnblock({ minutes: 30 });
+      const before = [await groupRows(), await prisma().ruleDevice.findMany(), await stored(waiting.id), await prisma().changeResult.count()];
+      for (const body of [{}, { until: inMinutes(30) }]) {
+        const refused = await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id, ...body });
+        expect(refused.status).toBe(409);
+        expect(await errorCode(refused)).toBe("still_blocked");
+      }
+      expect([await groupRows(), await prisma().ruleDevice.findMany(), await stored(waiting.id), await prisma().changeResult.count()]).toEqual(before);
+    });
+
+    it("is about the group while the group is paused too, whose Unblock answers it and clears its devices' rows", async () => {
+      await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(10) });
+      await block(IPAD, { until: inMinutes(20) });
+      const waiting = await askUnblock();
+      // The child is blocked until the later of the two.
+      expect(Date.parse(waiting.expiresAt!) - Date.now()).toBeGreaterThan(15 * MINUTE);
+      expect((await readGroup(admin, emma.id)).ask).not.toHaveProperty("deviceMac");
+      expect((await onGroup(unblockRoute, "unblock")).status).toBe(200);
+      expect((await stored(waiting.id)).state).toBe("yes");
+      expect(await prisma().ruleDevice.count()).toBe(0);
+    });
+
+    it("is answered by the device's Unblock from its group's pause, and time off a rule by that rule lifted for it", async () => {
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      const first = await askUnblock();
+      expect((await unblockOne(IPAD, { until: inMinutes(60) })).status).toBe(200);
+      expect((await stored(first.id)).state).toBe("yes");
+      expect((await readGroup(admin, emma.id)).suspension.active).toBe(true);
+
+      const rule = await windowRule(emma.id);
+      const second = await askOf(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }));
+      expect((await onDevice(devicePauseRoute, "pause", KINDLE, undefined, rule.id)).status).toBe(200);
+      expect((await stored(second.id)).state).toBe("waiting");
+      expect((await onDevice(devicePauseRoute, "pause", IPAD, undefined, rule.id)).status).toBe(200);
+      expect((await stored(second.id)).state).toBe("yes");
+    });
+
+    it("follows the device's block set again or extended, and a pause of the group", async () => {
+      await block(IPAD, { until: inMinutes(10) });
+      const waiting = await askUnblock();
+      const closes = async () => Math.round(((await stored(waiting.id)).expiresAt.getTime() - Date.parse(waiting.at)) / MINUTE);
+      expect(await closes()).toBe(10);
+      expect((await onDevice(deviceExtendRoute, "extend", IPAD, { minutes: 15 })).status).toBe(200);
+      expect(await closes()).toBe(25);
+      await block(IPAD, { until: inMinutes(5) });
+      expect(await closes()).toBe(5);
+      await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(40) });
+      expect(await closes()).toBe(40);
+      expect((await readGroup(admin, emma.id)).ask).toMatchObject({ state: "waiting" });
+      expect((await readGroup(admin, emma.id)).ask).not.toHaveProperty("deviceMac");
+    });
+
+    it.each<[string, () => Promise<Response>]>([
+      ["Resume", () => verb(resumeRoute, "resume", admin, emma.id, "internet")],
+      ["Allow", () => verb(allowRoute, "allow", admin, emma.id, "internet", { until: inMinutes(20) })],
+      ["Unblock", () => onGroup(unblockRoute, "unblock", { until: inMinutes(20) })],
+    ])("ends an earlier yes when %s on the group ends only the device's own unblock", async (_name, act) => {
+      await windowRule(emma.id);
+      await block(IPAD);
+      const answered = await askUnblock();
+      expect((await unblockOne(IPAD, { until: inMinutes(60) })).status).toBe(200);
+      expect((await stored(answered.id)).state).toBe("yes");
+      expect((await act()).status).toBe(200);
+      expect(await prisma().ruleDevice.count()).toBe(0);
+      expect((await stored(answered.id)).state).toBe("ended");
+    });
+
+    it("ends an earlier yes once the device is blocked again", async () => {
+      await block(IPAD);
+      const waiting = await askUnblock();
+      await unblockOne(IPAD);
+      await block(KINDLE);
+      expect((await stored(waiting.id)).state).toBe("yes");
+      await block(IPAD);
+      expect((await stored(waiting.id)).state).toBe("ended");
+    });
+
+    it("is not told to the child's other phone, which is not blocked", async () => {
+      const kindle = await pairChildPhone(admin, emma.id);
+      await prisma().pairedDevice.update({ where: { id: kindle.device.id }, data: { networkMac: KINDLE } });
+      await block(IPAD);
+      await askUnblock();
+      const read = await readGroup(bearer(kindle.token), emma.id);
+      expect(read).not.toHaveProperty("ask");
+      expect(read.suspension.active).toBe(false);
+      expect(await errorCode(await ask(bearer(kindle.token), emma.id, { about: "pause" }))).toBe("not_blocked");
+    });
+
+    it("tells the child what a yes for that device gave, and until when, and nothing of it while the device is still blocked", async () => {
+      await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
+      const { id: phone } = await prisma().pairedDevice.findFirstOrThrow({ where: { clientType: "me" } });
+      await registerPush({ deviceId: phone }, phone, { platform: "ios", channel: "release", token: "t", key: randomBytes(32).toString("base64"), format: 1, kinds: ["ask.answered"] });
+      const lastTold = async () => (await prisma().alertEvent.findFirstOrThrow({ where: { kind: "ask.answered" }, orderBy: { createdAt: "desc" } })).detail;
+      const yes = { a: "yes", b: "Household admin" };
+      const until = inMinutes(45);
+      const seconds = Math.floor(Date.parse(until) / 1000);
+
+      // Its own block ended: nothing comes back.
+      await block(IPAD);
+      await askUnblock();
+      expect((await onDevice(deviceResumeRoute, "resume", IPAD)).status).toBe(200);
+      expect(await lastTold()).toEqual({ ...yes, u: null });
+
+      // Unblocked alone from its group's pause, which is back when that ends.
+      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await askUnblock();
+      expect((await unblockOne(IPAD, { until })).status).toBe(200);
+      expect(await lastTold()).toEqual({ ...yes, u: seconds });
+
+      // The pause ends first, so nothing comes back.
+      await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(10) });
+      await askUnblock();
+      expect((await unblockOne(IPAD, { until })).status).toBe(200);
+      expect(await lastTold()).toEqual({ ...yes, u: null });
+      await verb(resumeRoute, "resume", admin, emma.id, "internet");
+
+      // A rule lifted for it alone, then again while its own block is on.
+      const rule = await windowRule(emma.id);
+      const liftRule = async () => {
+        await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 });
+        expect((await onDevice(devicePauseRoute, "pause", IPAD, { until }, rule.id)).status).toBe(200);
+      };
+      await liftRule();
+      expect(await lastTold()).toEqual({ ...yes, r: "Homework", u: seconds });
+      expect((await onDevice(deviceResumeRoute, "resume", IPAD, {}, rule.id)).status).toBe(200);
+      await block(IPAD);
+      await liftRule();
+      expect(await prisma().alertEvent.count({ where: { kind: "ask.answered" } })).toBe(5);
+      expect(await lastTold()).toEqual(yes);
+    });
+
+    describe("once a parent moves that device", () => {
+      const move = (groupId: string | null, mac = IPAD) => assignDevice(mac, groupId, { override: true });
+      const den = () => prisma().group.create({ data: { kind: GroupKind.things, name: "Den" } });
+
+      it.each<[string, () => Promise<string | null>]>([
+        ["an open group", async () => (await den()).id],
+        [
+          "a paused group",
+          async () => {
+            const { id } = await den();
+            await verb(pauseRoute, "pause", admin, id, "internet");
+            return id;
+          },
+        ],
+        ["no group", async () => null],
+      ])("to %s, closes unanswered, and the child can ask again at once", async (_name, to) => {
+        const target = await to();
+        await block(IPAD);
+        const waiting = await askUnblock();
+        await move(target);
+        expect(await stored(waiting.id)).toMatchObject({ state: "ended", answeredAt: null, answeredByName: null, askAgainAt: null });
+        for (const auth of [admin, child]) {
+          const { ask: read } = await readGroup(auth, emma.id);
+          expect(read).toMatchObject({ id: waiting.id, state: "ended" });
+          expect(read).not.toHaveProperty("by");
+          expect(read).not.toHaveProperty("deviceMac");
+        }
+        await verb(pauseRoute, "pause", admin, emma.id, "internet");
+        expect((await ask(child, emma.id, { about: "pause" })).status).toBe(200);
+      });
+
+      it("keeps waiting while the group it asked about is still paused, and closes with that pause", async () => {
+        const pausedUntil = inMinutes(10);
+        await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: pausedUntil });
+        await block(IPAD, { until: inMinutes(20) });
+        const waiting = await askUnblock();
+        await move(null);
+        expect(await stored(waiting.id)).toMatchObject({ state: "waiting", expiresAt: new Date(pausedUntil), endsWithBlock: true });
+      });
+
+      it("stays as it was when the move ends no block of the device's, is another device's, or it asks about a rule", async () => {
+        await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(10) });
+        await block(KINDLE);
+        const paused = await askUnblock();
+        const before = await stored(paused.id);
+        await move(null, KINDLE);
+        await move(null);
+        expect(await stored(paused.id)).toEqual(before);
+
+        await move(emma.id);
+        await verb(resumeRoute, "resume", admin, emma.id, "internet");
+        const rule = await windowRule(emma.id);
+        const timeOff = await askOf(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }));
+        await block(IPAD);
+        const asked = await stored(timeOff.id);
+        await move(null);
+        expect(await stored(timeOff.id)).toEqual(asked);
+      });
+    });
+  });
+
+  it("asks to unblock a TV that alone is blocked, by the TV's device, and its Unblock says yes", async () => {
+    const den = await prisma().group.create({ data: { kind: GroupKind.things, name: "Den" } });
+    await seedDevice({ mac: "02:00:00:00:00:04", groupId: den.id });
+    const tv = await pairChildPhone(admin, emma.id);
+    await prisma().pairedDevice.update({ where: { id: tv.device.id }, data: { clientType: "me-tv", groupId: den.id, networkMac: "02:00:00:00:00:04" } });
+    const params = { params: Promise.resolve({ mac: "02:00:00:00:00:04", ruleId: "internet" }) };
+    expect((await devicePauseRoute(post("/api/v1/devices/02:00:00:00:00:04/rules/internet/pause", admin, { until: new Date(Date.now() + 60 * MINUTE).toISOString() }), params)).status).toBe(200);
+    const waiting = await askOf(await ask(bearer(tv.token), den.id, { about: "pause" }));
+    expect((await readGroup(admin, den.id)).ask).toMatchObject({ id: waiting.id, deviceMac: "02:00:00:00:00:04" });
+    expect((await readGroup(bearer(tv.token), den.id)).ask).not.toHaveProperty("deviceMac");
+    expect((await deviceUnblockRoute(post("/api/v1/devices/02:00:00:00:00:04/unblock", admin, {}), params)).status).toBe(200);
+    expect((await readGroup(admin, den.id)).ask).toMatchObject({ id: waiting.id, state: "yes" });
   });
 });

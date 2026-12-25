@@ -7,6 +7,7 @@ import { recordQuietMePhones, recordRoutineChanges } from "./alerts/producers";
 import { closeLapsedAsks } from "./asks";
 import { randomToken } from "./crypto";
 import { prisma } from "./db";
+import { devicesApart, expireDeviceOverrides } from "./device-overrides";
 import { env } from "./env";
 import { deleteRuleFilterValues, ruleFilterRows } from "./plugin-values";
 import { filterObjects, filterPlugin, filterPluginName, filterPolicyClaims } from "./plugins/filter/active";
@@ -266,6 +267,7 @@ async function tick(owner: string): Promise<boolean> {
     where: { pauseActive: true, pauseUntil: { not: null, lte: now } },
     data: { pauseActive: false, pauseUntil: null, pausedByAccountId: null, pausedByName: null },
   });
+  await expireDeviceOverrides(now);
   // A child's ask nobody answered in time closes, a child's phone gone quiet is told once, and a
   // child's phone whose Screen Time routine changed is sent the change.
   await closeLapsedAsks(now);
@@ -537,7 +539,7 @@ async function tick(owner: string): Promise<boolean> {
     }
 
     // The built-in quarantine rule is enforced by the quarantine policies above, never its own.
-    const rules = await prisma().rule.findMany({ where: { id: { not: QUARANTINE_RULE_ID } }, include: { groups: true, windows: true } });
+    const rules = await prisma().rule.findMany({ where: { id: { not: QUARANTINE_RULE_ID } }, include: { groups: true, windows: true, devices: true } });
     const rulePolicies = await prisma().rulePolicy.findMany({
       where: { connectionIdentity: identity, siteId },
     });
@@ -565,15 +567,21 @@ async function tick(owner: string): Promise<boolean> {
     // Compared as values: JSONB keeps an object's keys in its own order.
     if (lockDnsRule && lockDnsOpen && !isDeepStrictEqual(lockDnsRule.openDns, lockDnsOpen))
       await prisma().rule.update({ where: { id: LOCK_DNS_RULE_ID }, data: { openDns: lockDnsOpen } });
-    const planRules = rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => ({
-      ...rule,
-      groupIds: rule.groups.map((link) => link.groupId),
-      paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
-      system: rule.systemGroupId !== null,
-      liftedGroupIds: rule.groups
-        .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
-        .map((link) => link.groupId),
-    }));
+    const deviceById = new Map(devices.map((device) => [device.id, device]));
+    const plannedRules = rules.filter((rule) => !(rule.id === LOCK_DNS_RULE_ID && lockDnsExempt === null)).map((rule) => {
+      const groupIds = rule.groups.map((link) => link.groupId);
+      const system = rule.systemGroupId !== null;
+      return {
+        ...rule,
+        groupIds,
+        paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
+        system,
+        liftedGroupIds: rule.groups
+          .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
+          .map((link) => link.groupId),
+        ...devicesApart({ rows: rule.devices, groupIds, system }, deviceById, now),
+      };
+    });
     const websites = await categoryWebsites();
     const rulePlan = planRulePolicies({
       destinationZoneId: external.id,
@@ -597,7 +605,7 @@ async function tick(owner: string): Promise<boolean> {
       categoryWebsites: websites,
       // A filter rule's policies are the filter plugin's to keep. What is left blocks all internet
       // or is built in, and names no targets or websites of its own.
-      rules: planRules.filter((rule) => rule.kind !== RuleKind.filter).map((rule) => ({ ...rule, targetIds: [], domains: [] })),
+      rules: plannedRules.filter((rule) => rule.kind !== RuleKind.filter).map((rule) => ({ ...rule, targetIds: [], domains: [] })),
     });
     const { policies: desiredRules, retainRuleIds, orphanRuleIds } = rulePlan;
     if (lockDnsExempt === null) {
@@ -607,6 +615,15 @@ async function tick(owner: string): Promise<boolean> {
       errors.push("Lock DNS kept as it was: a network's DNS settings could not be read.");
     }
     const desiredRuleKeys = new Set(desiredRules.map((item) => item.key));
+    // While a group is not paused, its pause rule's policy is never kept for a blocked device out of
+    // view if it still names another device: that one would stay blocked. Compared as `policyNamesMac`
+    // does, never parsed: a malformed address on the gateway must not stop the pass.
+    const ownBlocks = new Map(plannedRules.filter((rule) => rule.system && !rule.enabled).map((rule) => [rule.id, rule.blockedMacs]));
+    const blocksAnother = (row: { ruleId: string; unifiPolicyId: string | null }) => {
+      const own = ownBlocks.get(row.ruleId);
+      const macs = gatewayCopies.get(row.unifiPolicyId ?? "")?.source?.trafficFilter?.macAddressFilter?.macAddresses ?? [];
+      return own !== undefined && macs.some((mac) => !own.includes(mac.toLowerCase()));
+    };
 
     for (const planned of desiredRules) {
       stillHeld();
@@ -647,7 +664,12 @@ async function tick(owner: string): Promise<boolean> {
       stillHeld();
       const key = plannedRuleKey(row.ruleId, row.windowKey, row.zoneId);
       if (desiredRuleKeys.has(key)) continue;
-      if (retainRuleIds.has(row.ruleId) && !goneFromGateway(row.unifiPolicyId, onGateway) && !policyNamesMac(gatewayCopies.get(row.unifiPolicyId ?? ""), familyfiComputer)) continue;
+      if (
+        retainRuleIds.has(row.ruleId) &&
+        !goneFromGateway(row.unifiPolicyId, onGateway) &&
+        !policyNamesMac(gatewayCopies.get(row.unifiPolicyId ?? ""), familyfiComputer) &&
+        !blocksAnother(row)
+      ) continue;
       if (!row.unifiPolicyId) {
         await prisma().rulePolicy.delete({ where: { id: row.id } });
         continue;
@@ -668,7 +690,7 @@ async function tick(owner: string): Promise<boolean> {
 
     // Filter rules are enforced by the filter plugin: every rule that blocks categories, apps or
     // websites, or asks for content filtering.
-    const filterRules = planRules.filter((rule) => rule.kind === RuleKind.filter);
+    const filterRules = plannedRules.filter((rule) => rule.kind === RuleKind.filter);
     // The household's plugin, as the pass began: a switch waits for the pass, so it can't change meanwhile.
     const plugin = filterPluginName(household);
     const rows = await ruleFilterRows(plugin, filterRules.map((rule) => rule.id));

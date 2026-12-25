@@ -1,3 +1,5 @@
+import { byDeviceName, deviceName } from "./device-assign";
+import { ownBlock } from "./device-overrides";
 import { cardStateLabel, formatClock } from "./display";
 import { internetState, isWindowActive, nextWindowStart, windowEndsAt, windowTitle } from "./rule-windows";
 import {
@@ -10,7 +12,7 @@ import {
   type Rule,
   type RuleKind,
 } from "./rules";
-import type { Actor, Group } from "./types";
+import type { Actor, Device, Group } from "./types";
 
 /*
  * What a group card says and offers, as plain data: familyfi-mobile imports this module, its
@@ -70,9 +72,12 @@ export type GroupActionSpec = { label: string; run: GroupRun; ruleId?: string; n
 
 /**
  * A choice in the dropdown beside the card's button: block all internet (`blockInternet`, the Block
- * sheet), lift one rule for the card's group (`pause`, its sheet), or put one back (`resume`, at once).
+ * sheet), lift one rule for the card's group (`pause`, its sheet), put one back (`resume`, at once), or
+ * unblock one device blocked on its own (`unblockDevice`, the device's own Unblock).
  */
-export type GroupMenuItem = { label: string; run: "blockInternet" | "pause" | "resume"; ruleIds: string[]; name: string };
+export type GroupMenuItem =
+  | { label: string; run: "blockInternet" | "pause" | "resume"; ruleIds: string[]; name: string }
+  | { label: string; run: "unblockDevice"; ruleIds: string[]; name: string; deviceMac: string };
 
 /** What a tap on a rule area's button, or its More time link, does for the card's group. */
 export type GroupRuleRun = "pause" | "resume" | "extend";
@@ -372,15 +377,23 @@ function onBreak(group: Pick<Group, "suspension">, now: Date): boolean {
  * the group (putting it back at once). Otherwise the button is as without one: Resume for an
  * unblock, and Block for all internet. During a pause's break, given by a yes to a child's ask for a
  * length, the button is Resume, which ends the break (`/unblock/end`).
+ *
+ * With the household's `devices`, the dropdown ends with "Unblock <device>" for each of the group's
+ * devices blocked on its own. They never change the button.
  */
 export function groupHeaderActions(
   group: Group,
   rules: Rule[],
   timezone: string,
   now: Date,
+  devices: Device[] = [],
 ): { action: GroupActionSpec; more: GroupActionSpec | null; menu: GroupMenuItem[] } {
   const blocking = rulesToUnblock(group, rules, timezone, now);
-  const header = (action: GroupActionSpec, more: GroupActionSpec | null) => ({ action, more, menu: groupMenu(group, rules, action, timezone, now) });
+  const header = (action: GroupActionSpec, more: GroupActionSpec | null) => ({
+    action,
+    more,
+    menu: [...groupMenu(group, rules, action, timezone, now), ...blockedDevices(group, devices, now)],
+  });
   if (group.suspension.active) {
     return header({ label: "Unblock", run: blocking.length ? "unblock" : "unblockNow" }, group.suspension.until ? { label: "More time", run: "moreBlock" } : null);
   }
@@ -402,6 +415,14 @@ export function groupHeaderActions(
   const unblock = groupUnblock(group, rules, now);
   if (unblock) return header({ label: "Resume", run: "resume" }, unblock.until ? { label: "More time", run: "moreUnblock" } : null);
   return header({ label: "Block", run: "block" }, null);
+}
+
+/** "Unblock Nintendo Switch" for each of the group's devices blocked on its own, by name. */
+function blockedDevices(group: Group, devices: Device[], now: Date): GroupMenuItem[] {
+  return devices
+    .filter((device) => device.groupId === group.id && ownBlock(device, now))
+    .sort(byDeviceName)
+    .map((device) => ({ label: `Unblock ${deviceName(device)}`, run: "unblockDevice", ruleIds: [], name: deviceName(device), deviceMac: device.mac }));
 }
 
 /**

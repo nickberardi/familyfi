@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import type { InternetWindow } from "@/lib/rule-windows";
 import type { Rule } from "@/lib/rules";
-import type { Group } from "@/lib/types";
+import type { Device, Group } from "@/lib/types";
 
 import { AskStrip } from "./AskStrip";
 import { CardButton, CardMenuButton, type AskAction, type ZoneAction } from "./CardActions";
@@ -35,6 +35,7 @@ export function GroupCardFrame({
   action = null,
   ask = null,
   menu = [],
+  devices,
   testID,
   children,
 }: {
@@ -48,8 +49,10 @@ export function GroupCardFrame({
   action?: ZoneAction | null;
   /** A waiting ask from FamilyFi Me, open or closed: a strip under the header whose Answer opens the answer sheet. */
   ask?: AskAction | null;
-  /** More time, Block internet and single-rule choices for the group, in a dropdown beside `action`. */
+  /** More time, Block internet, single-rule choices for the group and Unblock for a device blocked on its own, in a dropdown beside `action`. */
   menu?: ZoneAction[];
+  /** The household's, to count the group's devices that differ from it. */
+  devices?: Device[];
   testID?: string;
   children?: ReactNode;
 }) {
@@ -80,7 +83,7 @@ export function GroupCardFrame({
         testID={testID ? `group-header-${testID}` : undefined}
         style={[styles.header, corner ? (menu.length ? styles.roomForMenu : styles.roomForAction) : null]}
       >
-        <GroupCardHeader group={group} rules={rules} windows={windows} timezone={timezone} now={now} />
+        <GroupCardHeader group={group} rules={rules} windows={windows} timezone={timezone} now={now} devices={devices} />
         {corner ? null : (
           <View aria-hidden style={styles.caret}>
             <ui.Icon name={open ? "caret-up" : "caret-down"} size={16} color={ui.color("ink-3")} />

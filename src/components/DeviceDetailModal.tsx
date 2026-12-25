@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAppData } from "@/components/AppDataProvider";
+import { useDeviceBlock } from "@/components/DeviceBlockSheet";
 import { deviceModalHistory } from "@/components/DeviceLink";
 import { PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 import { privateAddressDevices } from "@/lib/checkup";
@@ -80,28 +81,47 @@ function DeviceModal({ mac }: { mac: string }) {
   const device = useDeviceReading(store, devices.find((item) => item.mac.toLowerCase() === mac.toLowerCase()));
   const group = device?.groupId ? groups.find((item) => item.id === device.groupId) : null;
   const timezone = household?.timezone ?? "UTC";
+  const { block, sheet, failed } = useDeviceBlock(timezone);
   const networks = unifi?.networks ?? [];
   const title = device ? deviceDetail(device, group, networks, timezone, now).name : DEVICES_COPY.title;
 
   return (
-    <SheetFrame
-      title={title}
-      size="form"
-      onClose={close}
-      footer={
-        <button type="button" autoFocus onClick={close} className={PRIMARY_BUTTON}>
-          {DEVICES_COPY.detailDone}
-        </button>
-      }
-    >
-      {!device ? (
-        <p className="text-[14px]">{loading ? DEVICES_COPY.detailLoading : error ? DEVICES_COPY.detailUnavailable : DEVICES_COPY.detailNotFound}</p>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {privateAddressDevices([device]).length ? <PrivateAddressCard compact /> : null}
-          <DeviceDetailContent device={device} group={group} networks={networks} timezone={timezone} now={now} compact onRename={(name) => renameDevice(store.mutate, device, name)} disabled={busy} />
-        </div>
-      )}
-    </SheetFrame>
+    <>
+      <SheetFrame
+        title={title}
+        size="form"
+        onClose={() => {
+          // Escape closes the device's open dropdown (`CardMenuButton`), and only the next one the modal.
+          if (!document.querySelector(`[role="dialog"] [data-testid="device-block-${device?.mac}"] [aria-expanded="true"]`)) close();
+        }}
+        footer={
+          <button type="button" autoFocus onClick={close} className={PRIMARY_BUTTON}>
+            {DEVICES_COPY.detailDone}
+          </button>
+        }
+      >
+        {!device ? (
+          <p className="text-[14px]">{loading ? DEVICES_COPY.detailLoading : error ? DEVICES_COPY.detailUnavailable : DEVICES_COPY.detailNotFound}</p>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {privateAddressDevices([device]).length ? <PrivateAddressCard compact /> : null}
+            <DeviceDetailContent
+              device={device}
+              group={group}
+              networks={networks}
+              timezone={timezone}
+              now={now}
+              compact
+              onRename={(name) => renameDevice(store.mutate, device, name)}
+              disabled={busy}
+              // Its state depends on the time, which the first render does not have yet.
+              block={now.getTime() ? block : undefined}
+              blockFailed={failed}
+            />
+          </div>
+        )}
+      </SheetFrame>
+      {sheet}
+    </>
   );
 }

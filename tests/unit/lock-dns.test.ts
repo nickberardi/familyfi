@@ -30,6 +30,8 @@ const planRule = (patch: Partial<PlanRule> = {}): PlanRule => ({
   paused: false,
   system: false,
   liftedGroupIds: [],
+  liftedMacs: [],
+  blockedMacs: [],
   mode: RuleMode.always,
   windows: [],
   ...patch,

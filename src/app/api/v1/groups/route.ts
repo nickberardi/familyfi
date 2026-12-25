@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isGroupDevice } from "@/lib/client-type";
-import { childGroupIds, groupForChild } from "@/server/child-day";
+import { askingDevice, childGroupIds, groupForChild } from "@/server/child-day";
 import { withCardStatus, wantsCardStatus } from "@/server/group-card-status";
 import { createGroup, listGroups } from "@/server/groups";
 import { readBody, withMutation, withSession } from "@/server/guard";
@@ -22,9 +22,10 @@ export async function GET(request: Request) {
     // A child's phone (FamilyFi Me) reads its own group first, then the Things shared with children.
     const own = session.device.groupId;
     const reads = own ? await childGroupIds(own) : [];
+    const device = own ? await askingDevice(session.device!.id, own) : null;
     const groups = await listGroups();
     const read = reads.flatMap((id) => groups.filter((group) => group.id === id));
-    return jsonWithETag(request, { groups: await Promise.all(read.map((group) => groupForChild(group, own!))) });
+    return jsonWithETag(request, { groups: await Promise.all(read.map((group) => groupForChild(group, own!, device))) });
   });
 }
 

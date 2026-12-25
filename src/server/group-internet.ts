@@ -1,20 +1,45 @@
-import { RuleKind, RuleLiftKind, RuleMode, RuleScope, type Ask } from "@prisma/client";
+import { RuleKind, RuleLiftKind, RuleMode, RuleScope, type Ask, type Rule } from "@prisma/client";
 import { extendSuspensionUntil } from "@/lib/schedule";
-import { answerAsks, blockedBeyondPause, claimAsk, endEarlierUnblockYes, followPause, tellAnsweredAsks } from "./asks";
+import { answerAsks, blockedBeyondPause, claimAsk, endEarlierUnblockYes, followPause, settleEndedAlone, tellAnsweredAsks } from "./asks";
 import { isFullApp, isHomeAssistant } from "./device-scope";
 import { enqueueChange } from "./changes";
 import { afterCommit, prisma, withTransaction } from "./db";
-import { BREAK_CLEARED, blockRuleOf, groupInclude, internetLinks, lifted, pauseOf, publicGroup, sessionActor } from "./groups";
+import { type EndedAlone, endDevicesOwn } from "./device-overrides";
+import { BREAK_CLEARED, blockRuleOf, groupInclude, type GroupWithRules, internetLinks, lifted, pauseOf, publicGroup, sessionActor } from "./groups";
 import { ApiError } from "./http";
-import { CLEARED, liftRule, pauseChanged, type LiftAction, type LiftBody } from "./rule-lifts";
-import { activeWindowsEnd, askableWindows, lockHousehold, ruleInternetWindows } from "./rules";
+import { CLEARED, liftRule, lockGroup, pauseChanged, type LiftAction, type LiftBody } from "./rule-lifts";
+import { activeWindowsEnd, askableWindows, ruleInternetWindows } from "./rules";
 import { pauseRuleName } from "./unifi/names";
+import { askedDeviceMac } from "./unblock-targets";
 import { currentHouseholdId } from "./household-context";
 
 /** The reserved `ruleId` for a group's built-in rule: "this group has internet". */
 export const INTERNET_RULE_ID = "internet";
 
 const BLOCK_CLEARED = { enabled: false, expiresAt: null, blockedByAccountId: null, blockedByName: null, ...BREAK_CLEARED };
+
+/**
+ * Writes `pause` to the group's hidden pause rule, made switched off when the group was never paused,
+ * and returns its id. With no `pause` the rule stays as it is, but for its name.
+ */
+export async function savePauseRule(group: GroupWithRules, pause: Partial<Pick<Rule, keyof typeof BLOCK_CLEARED>> = {}): Promise<string> {
+  const data = { ...pause, name: pauseRuleName(group) };
+  const { id } = await prisma().rule.upsert({
+    where: { systemGroupId: group.id },
+    update: data,
+    create: {
+      enabled: false,
+      ...data,
+      kind: RuleKind.internet,
+      scope: RuleScope.group,
+      mode: RuleMode.always,
+      systemGroupId: group.id,
+      groups: { create: { groupId: group.id } },
+    },
+    select: { id: true },
+  });
+  return id;
+}
 
 /**
  * The five verbs on a group's built-in `internet` rule. They do to it what they do to any
@@ -24,7 +49,8 @@ const BLOCK_CLEARED = { enabled: false, expiresAt: null, blockedByAccountId: nul
  * overrides the group's own internet rules, one lift each. Pause and allow replace each
  * other. `body` is what `readLiftBody` read. Resume with `until`, only as a parent's yes to a
  * child's ask (`answering`), gives the pause a break: it stops blocking until then and blocks again
- * after, until its own end; at or past that end it simply ends.
+ * after, until its own end; at or past that end it simply ends. Each also ends what the group's
+ * devices do on their own.
  */
 export async function liftGroupInternet(
   session: Parameters<typeof sessionActor>[0],
@@ -33,8 +59,28 @@ export async function liftGroupInternet(
   body: LiftBody,
   answering?: string,
 ) {
-  const existing = await prisma().group.findUnique({ where: { id: groupId }, include: groupInclude });
+  const read = () => prisma().group.findUnique({ where: { id: groupId }, include: groupInclude });
+  const arrived = await read();
+  return withTransaction(async () => {
+    await lockGroup(groupId);
+    // Its devices' own go first, so an ask about one is judged without them; a refusal rolls this back.
+    const ended = await endDevicesOwn(groupId);
+    // An extend goes by the pause as it was when it arrived, and is refused if that changed.
+    return liftFoundInternet(session, action, action === "extend" ? arrived : await read(), body, ended, answering);
+  });
+}
+
+/** `ended`: what this ended for the group's devices. */
+async function liftFoundInternet(
+  session: Parameters<typeof sessionActor>[0],
+  action: LiftAction,
+  existing: GroupWithRules | null,
+  body: LiftBody,
+  ended: EndedAlone,
+  answering?: string,
+) {
   if (!existing) throw new ApiError(404, "not_found", "Group not found.");
+  const groupId = existing.id;
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
   const now = new Date();
   const actor = sessionActor(session);
@@ -54,23 +100,8 @@ export async function liftGroupInternet(
     const end = until(body.until);
     // A new pause has no break.
     const fields = { enabled: true, expiresAt: end, blockedByAccountId: actor.accountId, blockedByName: actor.name, ...BREAK_CLEARED };
-    await prisma().$transaction(async (tx) => {
-      const data = { ...fields, name: pauseRuleName(existing) };
-      // Upserted on the unique group id, so two first pauses at once do not collide.
-      await tx.rule.upsert({
-        where: { systemGroupId: groupId },
-        update: data,
-        create: {
-          ...data,
-          kind: RuleKind.internet,
-          scope: RuleScope.group,
-          mode: RuleMode.always,
-          systemGroupId: groupId,
-          groups: { create: { groupId } },
-        },
-      });
-      await tx.ruleGroup.updateMany({ where: { ...lifts, pauseActive: true, pauseKind: RuleLiftKind.allow }, data: CLEARED });
-    });
+    await savePauseRule(existing, fields);
+    await clearAllowances();
     await endEarlierUnblockYes(groupId);
     await followPause(groupId);
   } else if (action === "resume" && body.until) {
@@ -91,10 +122,8 @@ export async function liftGroupInternet(
     await answerAsks(session, groupId, { pause: true });
   } else if (action === "resume") {
     const resumed = await prisma().rule.updateMany({ where: { systemGroupId: groupId, enabled: true }, data: BLOCK_CLEARED });
-    if (resumed.count) {
-      await endEarlierUnblockYes(groupId, answering);
-      await answerAsks(session, groupId, { pause: true });
-    }
+    if (resumed.count || ended.blocked || ended.unblocked) await endEarlierUnblockYes(groupId, answering);
+    if (resumed.count || ended.blocked) await answerAsks(session, groupId, { pause: true });
   } else if (action === "extend") {
     if (!block || !set) throw new ApiError(409, "not_paused", "Extend requires an active pause.");
     if (!block.expiresAt) throw new ApiError(409, "indefinite", "An indefinite pause has no expiry to extend.");
@@ -102,7 +131,7 @@ export async function liftGroupInternet(
     // Only over the pause it read: another write that landed meanwhile refuses this one.
     const written = await prisma().rule.updateMany({ where: { id: block.id, enabled: true, expiresAt: block.expiresAt }, data: { expiresAt: extended } });
     if (written.count === 0) throw pauseChanged();
-    await followPause(groupId);
+    await settleEndedAlone(session, groupId, ended);
   } else if (action === "allow") {
     const requested = until(body.until);
     // A rule already paused, or paused for this group, is not blocking it. One this group is
@@ -116,26 +145,24 @@ export async function liftGroupInternet(
     // By default each rule is lifted until its own active windows end; only those blocking now.
     const targets = rules.filter(({ rule }) => body.until !== undefined || ends.get(rule.id) !== undefined);
     if (targets.length === 0 && body.until === undefined) throw new ApiError(409, "not_in_window", "No internet rule is blocking this group now.");
-    await prisma().$transaction(async (tx) => {
-      for (const { rule } of targets) {
-        await tx.ruleGroup.update({
-          where: { ruleId_groupId: { ruleId: rule.id, groupId } },
-          data: {
-            pauseActive: true,
-            pauseUntil: body.until === undefined ? (ends.get(rule.id) ?? null) : requested,
-            pauseKind: RuleLiftKind.allow,
-            pausedByAccountId: actor.accountId,
-            pausedByName: actor.name,
-          },
-        });
-      }
-      // Read and cleared here, so a pause that lands meanwhile is replaced, not left beside the allow.
-      await tx.rule.updateMany({ where: { systemGroupId: groupId, enabled: true }, data: BLOCK_CLEARED });
-    });
-    if (set) await endEarlierUnblockYes(groupId);
+    for (const { rule } of targets) {
+      await prisma().ruleGroup.update({
+        where: { ruleId_groupId: { ruleId: rule.id, groupId } },
+        data: {
+          pauseActive: true,
+          pauseUntil: body.until === undefined ? (ends.get(rule.id) ?? null) : requested,
+          pauseKind: RuleLiftKind.allow,
+          pausedByAccountId: actor.accountId,
+          pausedByName: actor.name,
+        },
+      });
+    }
+    await prisma().rule.updateMany({ where: { systemGroupId: groupId, enabled: true }, data: BLOCK_CLEARED });
+    if (set || ended.blocked || ended.unblocked) await endEarlierUnblockYes(groupId);
     await answerAsks(session, groupId, { pause: true, ruleIds: targets.map(({ rule }) => rule.id) });
   } else {
     await clearAllowances();
+    await settleEndedAlone(session, groupId, ended);
   }
 
   const fresh = await prisma().group.findUniqueOrThrow({ where: { id: groupId }, include: groupInclude });
@@ -181,12 +208,16 @@ async function liftForAsk(session: AnsweringSession, action: LiftAction, target:
   const administrator = (!device || isFullApp(device) || isHomeAssistant(device)) && (session.account?.kind === "recovery" || session.account?.isAdmin === true);
   if (!administrator) throw new ApiError(403, "administrator_required", "A FamilyFi administrator answers an ask for more time.");
   return withTransaction(async () => {
-    // Household first, as an import takes it: the yes's revision bump then never deadlocks against one.
-    await lockHousehold(prisma());
+    // All its lift will hold, before the ask is taken: deleting the group holds the group, then its asks.
+    await lockGroup(target.groupId);
     if (about === "pause") {
       // Resume ends the pause alone: while a Thing's Block button rule blocks it too, the yes is its Unblock.
       const group = await prisma().group.findUnique({ where: { id: target.groupId }, include: groupInclude });
       const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
+      // About one device, which alone is blocked: a yes ends that device's own block, and never changes the group.
+      if (group && group.asks[0]?.id === body.askId && askedDeviceMac(group, new Date(), household.timezone)) {
+        throw new ApiError(409, "still_blocked", "Only one device is blocked, and this ask is about that device. Answer with its Unblock.");
+      }
       if (group && blockedBeyondPause(group, new Date(), household.timezone)) {
         throw new ApiError(409, "still_blocked", "Resume ends only the pause, and another rule blocks this group too. Answer with its Unblock.");
       }

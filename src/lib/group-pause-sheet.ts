@@ -1,13 +1,15 @@
-import { groupRulePause, groupUnblock, rulesToUnblock } from "./group-actions";
+import { groupRulePause, groupUnblock, rulesToUnblock, type BlockingRule, type GroupLiftState } from "./group-actions";
 import {
   groupRuleSheetBody,
   groupRuleSheetTitle,
+  noEndTime,
   pauseSheetBody,
   pauseSheetCustom,
   pauseSheetOptions,
   pauseSheetTitle,
   rulePauseSheetCustom,
   rulePauseSheetOptions,
+  timedLiftOptions,
   unblockSheetBody,
   unblockSheetCustom,
   unblockSheetOptions,
@@ -36,10 +38,18 @@ export type GroupSheetTarget =
 export type GroupPauseSheetTarget = Exclude<GroupSheetTarget, { kind: "ask" }>;
 
 /**
+ * What one device's choices need besides its group's (`deviceSheet`, which also writes the body): its
+ * group's pause while its Unblock would lift that without ending it (`groupBlock`); and its own unblock,
+ * which More time extends.
+ */
+export type DeviceSheetParts = { groupBlock: Pick<BlockingRule, "name" | "until"> | null; unblock: GroupLiftState | null };
+
+/**
  * A group sheet as every client shows it: its title and body, the choices from the group's rules
  * now, and the picker's button (`confirm`). `choices` adds the device's last custom choice
  * (`recent`) and For… and Until…; `custom` turns a picked time into the option to apply, at the
  * moment of the tap (`at`) so a sheet left open never sends an end already passed.
+ * With `device`, `group` and `rules` are one device's, as a group of one, and every choice has an end.
  */
 export function groupSheet(
   group: Group,
@@ -49,6 +59,7 @@ export function groupSheet(
   timezone: string,
   now: Date,
   recent: CustomPause | null = null,
+  device?: DeviceSheetParts,
 ) {
   const { mode } = target;
   const unblocking = target.kind === "unblock" || (target.kind === "rule" && target.wording === "unblock");
@@ -63,12 +74,15 @@ export function groupSheet(
       custom: (custom, at = now) => pauseSheetCustom(group, custom, mode, timezone, at),
     };
   } else if (target.kind === "unblock") {
-    const unblock = groupUnblock(group, rules, now);
-    const blocking = rulesToUnblock(group, rules, timezone, now);
+    const unblock = device ? device.unblock : groupUnblock(group, rules, now);
+    const lifted = rulesToUnblock(group, rules, timezone, now);
+    const blocking = device?.groupBlock ? [...lifted, device.groupBlock].sort((a, b) => lasts(b.until) - lasts(a.until)) : lifted;
     sheet = {
       title: unblockSheetTitle(group, mode),
       body: unblockSheetBody(group, blocking, mode),
-      options: unblockSheetOptions(unblock, blocking, mode, timezone, now),
+      options: unblockSheetOptions(unblock, blocking, mode, timezone, now).map((option) =>
+        device && option.request.kind === "current" ? { ...option, request: { ...option.request, ends: blocking[0]!.until ?? undefined } } : option,
+      ),
       custom: (custom, at = now) => unblockSheetCustom(unblock, custom, mode, timezone, at),
     };
   } else {
@@ -82,5 +96,15 @@ export function groupSheet(
       custom: (custom, at = now) => rulePauseSheetCustom({ pause }, custom, mode, timezone, at),
     };
   }
+  if (device) {
+    sheet.options = sheet.options.filter((option) => !noEndTime(option));
+    // With no end to wait for, Unblock starts with the times every other sheet starts with.
+    if (target.kind === "unblock" && sheet.options.length === 0) sheet.options = timedLiftOptions(null, false, timezone, now);
+  }
   return { ...sheet, confirm, choices: withCustomChoices(sheet.options, recent && sheet.custom(recent)) };
+}
+
+/** An end as a number to sort by; none is the longest. */
+function lasts(until: string | null): number {
+  return until === null ? Number.MAX_SAFE_INTEGER : Date.parse(until);
 }

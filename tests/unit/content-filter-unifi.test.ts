@@ -434,7 +434,7 @@ describe("CyberSecure filter plugin", () => {
   it("a rule whose only selections aren't offered gives UniFi Network no content filter; a mixed one sends the rest", () => {
     const stored = (id: string, values: Record<string, FilterValue>): StoredFilterRule => ({
       id, name: id, useGeneratedName: false, enabled: true, paused: false, scope: "group", groupIds: ["group-1"], networkIds: [],
-      liftedGroupIds: [], mode: "always", windows: [], rows: {}, values,
+      liftedGroupIds: [], liftedMacs: [], mode: "always", windows: [], rows: {}, values,
     });
     const given = pluginRules({ plugin: "unifi", rules: [stored("only", { GAMBLING: true }), stored("mixed", { FAMILY: true, GAMBLING: true })], devices: [] });
     expect(given.map((each) => each.ruleId)).toEqual(["mixed"]);

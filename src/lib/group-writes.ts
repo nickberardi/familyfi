@@ -8,7 +8,7 @@ import type { AskSheetOption } from "./group-ask";
 import type { PauseSheetRequest } from "./pause-sheet";
 import type { InternetRulePreset, Rule } from "./rules";
 import { DEVICE_BULK_COPY } from "./device-list";
-import { assignDeviceLocally } from "./household-state";
+import { assignDeviceLocally, type HouseholdLists } from "./household-state";
 import { ruleToggleNotice } from "./rule-list";
 import type { Device, Group, GroupAsk } from "./types";
 
@@ -19,25 +19,45 @@ import type { Device, Group, GroupAsk } from "./types";
 
 type Mutate = HouseholdStore["mutate"];
 
-function pauseUntil(request: Exclude<PauseSheetRequest, { kind: "extend" } | { kind: "current" }>, now: Date): string | null {
+/** When a sheet's choice ends, from the tap (`now`); null for no end. */
+export function pauseUntil(request: Exclude<PauseSheetRequest, { kind: "extend" } | { kind: "current" }>, now: Date): string | null {
   return request.kind === "pauseFor" ? new Date(now.getTime() + request.minutes * 60_000).toISOString() : request.until;
 }
 
-const until = (iso: string | null, timezone: string) => (iso ? `until ${formatClock(new Date(iso), timezone)}` : "until you resume");
+/** A notice's end: "until 6:00 PM", or "until you resume" with none. */
+export const untilWords = (iso: string | null, timezone: string) => (iso ? `until ${formatClock(new Date(iso), timezone)}` : "until you resume");
+
+/** A rule's name where it starts a notice: "Kid apps" for a rule named "kid apps". */
+export const capitalised = (name: string) => `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+
+/**
+ * A change to a group overrides what was done to its devices one by one, and the server clears it, so it
+ * all goes from the store at once: with Block, Unblock and Resume, More time, and any of them on one rule.
+ */
+const dropDeviceOverrides = (groupId: string) => (lists: HouseholdLists): HouseholdLists => ({
+  ...lists,
+  devices: lists.devices.map((device) => {
+    if (device.groupId !== groupId || !device.overrides) return device;
+    const next = { ...device };
+    delete next.overrides;
+    return next;
+  }),
+});
 
 /** A group's block-sheet choice: give its block more time, or block all its internet until a time or until unblocked. */
 export function applyGroupPause(mutate: Mutate, group: Group, request: PauseSheetRequest, timezone: string, now: Date = new Date()) {
   const path = internetRulePath(group);
   if (request.kind === "extend") {
-    return mutate((send) => send(`${path}/extend`, { method: "POST", body: { minutes: request.minutes } }), { groupId: group.id });
+    return mutate((send) => send(`${path}/extend`, { method: "POST", body: { minutes: request.minutes } }), { groupId: group.id, optimistic: dropDeviceOverrides(group.id) });
   }
   if (request.kind === "current") return Promise.resolve(undefined);
   const to = pauseUntil(request, now);
   // Name the scope and who it hits, and offer the way back.
   return mutate((send) => send(`${path}/pause`, { method: "POST", body: to === null ? {} : { until: to } }), {
     groupId: group.id,
+    optimistic: dropDeviceOverrides(group.id),
     feedback: {
-      notice: `All internet blocked for ${group.name} ${to ? until(to, timezone) : "until you unblock"}.`,
+      notice: `All internet blocked for ${group.name} ${to ? untilWords(to, timezone) : "until you unblock"}.`,
       action: { label: "Undo", run: (send) => send(`${path}/resume`, { method: "POST" }) },
     },
   });
@@ -52,13 +72,14 @@ export function applyGroupSheet(mutate: Mutate, group: Group, target: GroupPause
   if (target.kind === "unblock") {
     const path = `/api/v1/groups/${group.id}/unblock`;
     if (request.kind === "extend") {
-      return mutate((send) => send(`${path}/extend`, { method: "POST", body: { minutes: request.minutes } }), { groupId: group.id });
+      return mutate((send) => send(`${path}/extend`, { method: "POST", body: { minutes: request.minutes } }), { groupId: group.id, optimistic: dropDeviceOverrides(group.id) });
     }
     const to = request.kind === "current" ? undefined : pauseUntil(request, now);
     return mutate((send) => send(path, { method: "POST", body: to === undefined ? {} : { until: to } }), {
       groupId: group.id,
+      optimistic: dropDeviceOverrides(group.id),
       feedback: {
-        notice: to === undefined ? `${group.name} unblocked until the block ends.` : `${group.name} unblocked ${until(to, timezone)}.`,
+        notice: to === undefined ? `${group.name} unblocked until the block ends.` : `${group.name} unblocked ${untilWords(to, timezone)}.`,
         // Undo can bring back its rules, but not a block the unblock ended.
         ...(group.suspension.active ? {} : { action: { label: "Undo", run: (send: ApiRequest) => send(`${path}/end`, { method: "POST" }) } }),
       },
@@ -67,13 +88,14 @@ export function applyGroupSheet(mutate: Mutate, group: Group, target: GroupPause
   if (request.kind === "current") return Promise.resolve(undefined);
   const paths = target.ruleIds.map((ruleId) => `/api/v1/groups/${group.id}/rules/${ruleId}`);
   if (request.kind === "extend") {
-    return mutate((send) => sendEach(send, paths, "extend", { minutes: request.minutes }), { groupId: group.id });
+    return mutate((send) => sendEach(send, paths, "extend", { minutes: request.minutes }), { groupId: group.id, optimistic: dropDeviceOverrides(group.id) });
   }
   const to = pauseUntil(request, now);
   return mutate((send) => sendEach(send, paths, "pause", to === null ? {} : { until: to }), {
     groupId: group.id,
+    optimistic: dropDeviceOverrides(group.id),
     feedback: {
-      notice: `${target.name.charAt(0).toUpperCase()}${target.name.slice(1)} ${target.wording === "unblock" ? "unblocked" : "paused"} for ${group.name} ${until(to, timezone)}.`,
+      notice: `${capitalised(target.name)} ${target.wording === "unblock" ? "unblocked" : "paused"} for ${group.name} ${untilWords(to, timezone)}.`,
       action: { label: "Undo", run: (send) => sendEach(send, paths, "resume") },
     },
   });
@@ -90,6 +112,7 @@ export function runGroupHeaderAction(mutate: Mutate, group: Group, run: "unblock
   const path = `/api/v1/groups/${group.id}/unblock`;
   return mutate((send) => send(run === "unblockNow" ? path : `${path}/end`, { method: "POST", body: run === "unblockNow" ? {} : undefined }), {
     groupId: group.id,
+    optimistic: dropDeviceOverrides(group.id),
   });
 }
 
@@ -99,12 +122,14 @@ export function runGroupHeaderAction(mutate: Mutate, group: Group, run: "unblock
  */
 export function resumeGroupRules(mutate: Mutate, group: Group, ruleIds: string[], blockedAgain?: { name: string; until: string | null }) {
   const paths = ruleIds.map((ruleId) => `/api/v1/groups/${group.id}/rules/${ruleId}`);
-  if (!blockedAgain) return mutate((send) => sendEach(send, paths, "resume"), { groupId: group.id });
+  const optimistic = dropDeviceOverrides(group.id);
+  if (!blockedAgain) return mutate((send) => sendEach(send, paths, "resume"), { groupId: group.id, optimistic });
   const { name, until: lifted } = blockedAgain;
   return mutate((send) => sendEach(send, paths, "resume"), {
     groupId: group.id,
+    optimistic,
     feedback: {
-      notice: `${name.charAt(0).toUpperCase()}${name.slice(1)} blocked again for ${group.name}.`,
+      notice: `${capitalised(name)} blocked again for ${group.name}.`,
       action: { label: "Undo", run: (send) => sendEach(send, paths, "pause", lifted === null ? {} : { until: lifted }) },
     },
   });
@@ -120,7 +145,7 @@ export function applyRulePause(mutate: Mutate, rule: Pick<Rule, "id" | "name">, 
   const to = pauseUntil(request, now);
   return mutate((send) => send(`${path}/pause`, { method: "POST", body: to === null ? {} : { until: to } }), {
     feedback: {
-      notice: `${rule.name} paused ${until(to, timezone)}.`,
+      notice: `${rule.name} paused ${untilWords(to, timezone)}.`,
       action: { label: "Undo", run: (send) => send(`${path}/resume`, { method: "POST" }) },
     },
   });
@@ -134,7 +159,9 @@ export function applyRulePause(mutate: Mutate, rule: Pick<Rule, "id" | "name">, 
  * the parent's own (`now` is the tap), with the ask's `askId`, so the ask closes as yes, by this
  * parent; Not now is the ask's `decline`. Yes for the length a child asked to be unblocked for
  * (`unblockFor`) is a break in a pause that alone blocks (`resume` on `internet` with `askId` and
- * `until`), or the card's Unblock sheet's own write for that length, without opening it.
+ * `until`), or the card's Unblock sheet's own write for that length, without opening it. Yes about one
+ * device (`unblockDevice`) ends that device's own block and lifts nothing, so a rule that is on still
+ * blocks it: `resume` on its `internet`, never the group's.
  */
 export function answerAsk(
   mutate: Mutate,
@@ -147,10 +174,12 @@ export function answerAsk(
   /** The household's, for the notice a yes for the child's length shows. */
   timezone = "UTC",
 ) {
-  const answered = (state: GroupAsk["state"]) => (lists: { groups: Group[]; devices: Device[] }) => ({
+  const answered = (state: GroupAsk["state"]) => (lists: HouseholdLists): HouseholdLists => ({
     ...lists,
     groups: lists.groups.map((item) => (item.id === group.id && item.ask?.id === ask.id ? { ...item, ask: { ...ask, state, answeredAt: now.toISOString() } } : item)),
   });
+  // A yes for the group overrides its devices' own state, as the group action it performs does.
+  const allowed = (lists: HouseholdLists) => dropDeviceOverrides(group.id)(answered("yes")(lists));
   const { request } = option;
   if (request.kind === "decline") {
     return mutate((send) => send(`/api/v1/groups/${group.id}/asks/${ask.id}/decline`, { method: "POST" }), {
@@ -159,12 +188,16 @@ export function answerAsk(
       feedback: { notice: `You said not now to ${ask.from?.name ?? group.name}.` },
     });
   }
+  if (request.kind === "unblockDevice") {
+    // The child's own device alone: the server answers the ask yes, and the group never changes.
+    return mutate((send) => send(`${devicePath(request.mac)}/rules/internet/resume`, { method: "POST" }), { groupId: group.id, optimistic: answered("yes") });
+  }
   if (request.kind === "unblockFor" && request.run === "unblockNow") {
     // A break in the pause for the child's length, by the ask's id: it blocks again after.
     const to = new Date(now.getTime() + request.minutes * 60_000).toISOString();
     return mutate((send) => send(`${internetRulePath(group)}/resume`, { method: "POST", body: { askId: ask.id, until: to } }), {
       groupId: group.id,
-      optimistic: answered("yes"),
+      optimistic: allowed,
       feedback: { notice: `${group.name} unblocked until ${formatClock(new Date(to), timezone)}, then blocked again.` },
     });
   }
@@ -185,7 +218,7 @@ export function answerAsk(
   if (ask.about === "pause") {
     return mutate((send) => send(`${internetRulePath(group)}/resume`, { method: "POST", body: { askId: ask.id } }), {
       groupId: group.id,
-      optimistic: answered("yes"),
+      optimistic: allowed,
       feedback: { notice: `${group.name} unblocked.` },
     });
   }
@@ -195,7 +228,7 @@ export function answerAsk(
     (send) => send(`/api/v1/groups/${group.id}/rules/${ask.ruleId}/allow`, { method: "POST", body: until === undefined ? { askId: ask.id } : { askId: ask.id, until } }),
     {
       groupId: group.id,
-      optimistic: answered("yes"),
+      optimistic: allowed,
       feedback: { notice: `${ruleName ?? "The rule"} is off for ${group.name} ${option.note}.` },
     },
   );
@@ -236,8 +269,13 @@ export function deleteGroup(mutate: Mutate, group: Pick<Group, "id">, onDeleted?
   }, { groupId: group.id });
 }
 
+/** One device's own address, the start of every write about it. */
+export function devicePath(mac: string): string {
+  return `/api/v1/devices/${encodeURIComponent(mac)}`;
+}
+
 export function assignDevicePath(mac: string): string {
-  return `/api/v1/devices/${encodeURIComponent(mac)}/assignment`;
+  return `${devicePath(mac)}/assignment`;
 }
 
 /**

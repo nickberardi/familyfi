@@ -130,10 +130,13 @@ Connect from the home network.
 | Add time to a timed pause | `POST …/extend` with `{ "minutes": 30 }` |
 | Let a group online despite its internet rules ("allow") | `POST /api/v1/groups/{id}/rules/internet/allow` with optional `{ "until": … }` |
 | End that allowance | `POST …/disallow` |
+| Block one device, apart from its group | `POST /api/v1/devices/{mac}/rules/internet/pause` with `{ "until": … }`, which is required; end it with `…/resume` |
+| Unblock one device, apart from its group | `POST /api/v1/devices/{mac}/unblock` with `{ "until": … }`, or `{}` until what blocks it ends (409 `indefinite` when that has no end); end it with `…/unblock/end` |
 | The same for one rule, for every group it covers | `POST /api/v1/rules/{id}/(pause\|resume\|extend\|allow\|disallow)` |
 
 Pause, resume and extend act on a pause; allow and disallow act on an allowance. They mean the same
-at every scope.
+at every scope. Any change to a group, more time or one of its rules included, clears
+what its devices do on their own.
 
 A write that changes the gateway answers with a `change` (`changeId`, `revision`). Saving is not
 enforcement: poll `GET /api/v1/changes/{changeId}` until it settles, and tell the person if it
@@ -153,7 +156,8 @@ Your scope is in `device.scope`:
 
 - `agent:readOnly`: you may only read household state.
 - `agent:rulesOnly`: you may also pause, resume, extend, allow, disallow and switch rules, and
-  unblock groups; you may not make, edit or delete groups or rules, or move devices.
+  block or unblock a group or one device; you may not make, edit or delete groups or rules, or
+  move devices.
 - `agent:full`: you may also manage groups, rules, pauses, allowances, devices and their
   assignment, sync, the network checkup and DNS categories.
 

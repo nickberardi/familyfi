@@ -3,6 +3,7 @@ import { AssignmentState, RuleKind, type Household } from "@prisma/client";
 import { MAX_RULE_NAME, MAX_RULE_WINDOWS, type RulePlan, type RulePolicyChange, type RulePolicyProblem } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
 import { prisma } from "./db";
+import { devicesApart } from "./device-overrides";
 import { deviceScope } from "./devices";
 import { familyfiMac } from "./familyfi-computer";
 import { loadHousehold } from "./household";
@@ -99,6 +100,7 @@ export async function planRule(body: z.infer<typeof RulePlanBody>): Promise<Rule
       groupIds: scope === "group" ? body.groupIds : [],
       networkIds,
       liftedGroupIds: saved?.liftedGroupIds ?? [],
+      liftedMacs: saved?.liftedMacs ?? [],
       mode: body.mode,
       windows: windows.map((window, position) => ({ id: window.id ?? `draft-${position}`, name: window.name ?? "", position, days: window.days, start: window.start, end: window.end })),
       rows: saved?.rows ?? {},
@@ -126,24 +128,27 @@ async function planStoredRules(
 ) {
   const { household, client, siteId } = input;
   const now = new Date();
-  const stored = await prisma().rule.findMany({ where: { kind: RuleKind.filter }, include: { groups: true, windows: true } });
+  const stored = await prisma().rule.findMany({ where: { kind: RuleKind.filter }, include: { groups: true, windows: true, devices: true } });
   const rows = await ruleFilterRows(input.records, stored.map((rule) => rule.id));
+  const devices = await prisma().device.findMany();
+  const deviceById = new Map(devices.map((device) => [device.id, device]));
   const mapped = stored.map((rule): StoredFilterRule => {
     const byKey = rows.get(rule.id) ?? {};
+    const groupIds = rule.groups.map((link) => link.groupId);
     return {
       ...rule,
-      groupIds: rule.groups.map((link) => link.groupId),
+      groupIds,
       paused: isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now),
       liftedGroupIds: rule.groups
         .filter((link) => isSuspended({ active: link.pauseActive, until: link.pauseUntil }, now))
         .map((link) => link.groupId),
+      liftedMacs: devicesApart({ rows: rule.devices, groupIds, system: false }, deviceById, now).liftedMacs,
       rows: byKey,
       values: Object.fromEntries(Object.entries(byKey).map(([key, row]) => [key, row.value])),
     };
   });
   const rules = edit(mapped);
   const managed = deviceScope(household);
-  const devices = await prisma().device.findMany();
   const computer = await familyfiMac();
   // The site as sync describes it to the plugin, from one read of the zones.
   const zones = await client.listZones(siteId);

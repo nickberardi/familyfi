@@ -7,6 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { POST as blockDevice } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/pause/route";
 import { POST as fileAskRoute } from "@/app/api/v1/groups/[id]/asks/route";
 import { POST as allowRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/allow/route";
 import { POST as pauseRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
@@ -31,7 +32,7 @@ import {
 import { createAlertSender, GIVE_UP_AFTER_MS } from "@/server/alerts/sender";
 import { prisma } from "@/server/db";
 import { setAutoReconcileForTests } from "@/server/reconciliation";
-import { resetDatabase } from "../helpers/db";
+import { resetDatabase, seedDevice } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
 import { bearer, pairChildPhone, pairingAdminAuth } from "../helpers/pairing";
 
@@ -258,6 +259,38 @@ describe("routine pushes to a child's phone", () => {
     expect((events[1].detail as unknown as RoutinePush).overrides).toEqual([
       { kind: "pause", from: null, until: expect.any(String) },
     ]);
+  });
+
+  it("sends what the phone's own device does apart from its group to that phone alone", async () => {
+    const homework = await windowRule(emma.id);
+    const mac = "02:00:00:00:00:71";
+    const device = await seedDevice({ mac, groupId: emma.id, assignment: "assigned" });
+    const other = await childPhone(emma.id);
+    await prisma().pairedDevice.update({ where: { id: phone.id }, data: { networkMac: mac } });
+    await recordRoutineChanges();
+    const until = new Date(Date.now() + 60 * MINUTE);
+    await prisma().ruleDevice.create({ data: { ruleId: homework.id, deviceId: device.id, kind: "pause", until } });
+    await recordRoutineChanges();
+    await recordRoutineChanges();
+    const events = await routineEvents(phone.id);
+    expect(events).toHaveLength(2);
+    expect((events[1].detail as unknown as RoutinePush).overrides).toEqual([{ kind: "lift", ruleId: homework.id, until: until.toISOString() }]);
+    expect(await routineEvents(other.id)).toHaveLength(1);
+
+    // Its own block, on the group's hidden pause rule, covers every app on it.
+    await prisma().ruleDevice.deleteMany();
+    expect((await blockDevice(send(admin, "POST", `/api/v1/devices/${mac}/rules/internet/pause`, { until }), { params: Promise.resolve({ mac, ruleId: "internet" }) })).status).toBe(200);
+    await recordRoutineChanges();
+    const blocked = await routineEvents(phone.id);
+    expect((blocked.at(-1)!.detail as unknown as RoutinePush).overrides).toEqual([{ kind: "pause", from: null, until: until.toISOString() }]);
+    expect(await routineEvents(other.id)).toHaveLength(1);
+
+    // Unblocked alone from its group's pause: told when that pause is back, so it needs no push then.
+    await prisma().ruleDevice.updateMany({ data: { kind: "allow" } });
+    await prisma().rule.updateMany({ where: { systemGroupId: emma.id }, data: { enabled: true } });
+    await recordRoutineChanges();
+    const lifted = await routineEvents(phone.id);
+    expect((lifted.at(-1)!.detail as unknown as RoutinePush).overrides).toEqual([{ kind: "pause", from: until.toISOString(), until: null }]);
   });
 
   it("sends one push for an answered ask", async () => {

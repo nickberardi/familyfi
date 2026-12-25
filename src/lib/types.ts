@@ -6,6 +6,9 @@ export type GroupAccess = "available" | "blocked" | "paused" | "allowed";
 /** Who paused a group or allowed it online, as they were named then. */
 export type Actor = { accountId: string | null; name: string } | null;
 
+/** What one device does apart from its group on a rule: unblocked from it, or it paused for this device. `block` is the device's own block. It always has an end. */
+export type DeviceOverride = { ruleId: string; kind: "allow" | "pause" | "block"; until: string; by: Actor };
+
 export type Group = {
   id: string;
   kind: "family" | "things";
@@ -63,6 +66,8 @@ export type GroupAsk = {
   by?: Actor;
   /** After a no: when the child can ask again. */
   askAgainAt?: string;
+  /** The one device an ask to unblock is about, when only it is blocked. A parent reads it, never a child. */
+  deviceMac?: string;
 };
 
 export type Device = {
@@ -97,6 +102,8 @@ export type Device = {
    * overrides it. Left out for every other device, and by older servers.
    */
   pairedApp?: { id: string; clientType: string; displayName: string; groupId?: string; person?: string };
+  /** What it does apart from its group, live rows only; on the group's hidden pause rule `ruleId` is "internet". Left out when none. */
+  overrides?: DeviceOverride[];
 };
 
 export type Change = {
@@ -307,6 +314,8 @@ export type PairedPhone = {
   /** A child's iPhone or iPad (`me`) only, once it has said: its Screen Time permission (src/lib/me-protection.ts), and when it changed. */
   protection?: string;
   protectionAt?: string | null;
+  /** The device on the network this app runs on, by MAC address; null while it is matched to none. */
+  networkMac?: string | null;
   /** A child's phone (`me`), administrators only: what it last said it applied of its Screen Time routine (null until it says), and when FamilyFi last sent it a change. */
   routineReport?: MeRoutineReport | null;
   routineSentAt?: string | null;

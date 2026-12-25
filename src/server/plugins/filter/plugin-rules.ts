@@ -15,6 +15,8 @@ export type StoredFilterRule = {
   networkIds: string[];
   /** Groups the rule is lifted for alone. */
   liftedGroupIds: string[];
+  /** Devices the rule is lifted for alone, by MAC address. */
+  liftedMacs: string[];
   mode: "always" | "scheduled";
   windows: { id: string; position: number; name: string; days: number[]; start: string; end: string }[];
   /** The stored rows, by item id. For a draft that isn't saved, a row is null. */
@@ -58,16 +60,17 @@ const isFirewallItem = (id: string, websitesInContent: boolean) => (id === BLOCK
 export function pluginRules(input: { plugin: FilterPluginName; rules: StoredFilterRule[]; devices: FilterDevice[]; familyfiMac?: string | null }): PluginRule[] {
   return input.rules.flatMap((rule) => {
     const lifted = new Set(rule.liftedGroupIds);
+    const liftedMacs = new Set(rule.liftedMacs);
     const counts = (device: FilterDevice) =>
       device.assignment === "assigned" && device.mac !== null && device.mac !== input.familyfiMac && device.inScope !== false;
-    const hasDevice = (ids: string[]) =>
-      input.devices.some((device) => counts(device) && device.groupId !== null && ids.includes(device.groupId));
-    const macsOf = (ids: Set<string>) => async () =>
+    const macsIn = (ids: string[]) =>
       input.devices
-        .filter((device) => counts(device) && device.groupId !== null && ids.has(device.groupId))
+        .filter((device) => counts(device) && device.groupId !== null && ids.includes(device.groupId))
         .map((device) => device.mac!)
         .sort();
     const unlifted = rule.groupIds.filter((id) => !lifted.has(id));
+    // The devices the rule filters now: those in a group it isn't lifted for, less those it is lifted for alone.
+    const filtered = () => macsIn(unlifted).filter((mac) => !liftedMacs.has(mac));
     const all = ruleValues(rule.values, rule.rows, input.plugin);
     // Every pick it has is one this plugin doesn't offer: it filters nothing until it is changed.
     const onlyKept = Object.keys(all).length === 0 && notOfferedIds(rule.values, input.plugin).some((id) => isOn(rule.values[id]));
@@ -83,7 +86,8 @@ export function pluginRules(input: { plugin: FilterPluginName; rules: StoredFilt
     if (Object.keys(content).length > 0 || (Object.keys(values).length === 0 && !onlyKept)) {
       // A lift that leaves no device to filter switches the rule off and keeps its policy, as a
       // lift for every group does: the policy still covers the groups, and comes back on unchanged.
-      const live = unlifted.length > 0 && lifted.size > 0 && !hasDevice(unlifted) && hasDevice(rule.groupIds) ? [] : unlifted;
+      const none = lifted.size + liftedMacs.size > 0 && filtered().length === 0 && macsIn(rule.groupIds).length > 0;
+      const live = none ? [] : unlifted;
       const groupIds = live.length > 0 ? live : [...rule.groupIds];
       const base = ruleBaseName(rule);
       const schedule: RuleSchedule[] =
@@ -100,7 +104,7 @@ export function pluginRules(input: { plugin: FilterPluginName; rules: StoredFilt
         impact: rule.scope === "network" ? { mode: "networks", networkIds: [...rule.networkIds] } : { mode: "groups", groupIds },
         schedule,
         values: content,
-        devicesImpacted: rule.scope === "network" ? async () => [] : macsOf(new Set(groupIds)),
+        devicesImpacted: rule.scope === "network" ? async () => [] : async () => (live.length > 0 ? filtered() : macsIn(groupIds)),
       });
     }
 
@@ -118,7 +122,7 @@ export function pluginRules(input: { plugin: FilterPluginName; rules: StoredFilt
           impact: rule.scope === "network" ? { mode: "networks", networkIds: [...rule.networkIds] } : { mode: "groups", groupIds: [...rule.groupIds] },
           schedule: [window ? { mode: "weekly", days: window.days, time: { start: window.start, end: window.end } } : { mode: "always" }],
           values: firewall,
-          devicesImpacted: rule.scope === "network" ? async () => [] : macsOf(new Set(unlifted)),
+          devicesImpacted: rule.scope === "network" ? async () => [] : async () => filtered(),
         });
       });
     }

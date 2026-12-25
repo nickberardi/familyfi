@@ -1,10 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import { ALERT_FORMAT, type AlertKind, type AskAnsweredData, type AskData, type CheckupProblemData, type GatewayChangedData, type MePhoneData, type MeRoutineData, type NewDeviceData, type UpdateData } from "@/lib/alert-kinds";
+import { asPhoneGroup } from "@/lib/device-overrides";
 import { ME_QUIET_AFTER_MS } from "@/lib/me-protection";
 import { routinePatternOf, type RoutinePattern } from "@/lib/routine-pattern";
 import { needsPush, routinePushOf, type RoutinePush } from "@/lib/routine-push";
+import type { Device } from "@/lib/types";
 import { privateId, randomToken } from "../crypto";
+import { askingDevice } from "../child-day";
 import { prisma } from "../db";
 import { listGroups } from "../groups";
 import { listRules } from "../rules";
@@ -397,12 +400,21 @@ const routineLists = async () => {
 
 /**
  * A child's routine pattern now, as their phone is sent it; null for a group that isn't a family
- * member's. `lists`, the household's groups and rules, when the caller has read them already.
+ * member's. `lists`, the household's groups and rules, when the caller has read them already. `device`
+ * is the one the phone runs on: what it does apart from its group (`Device.overrides`) is in its
+ * pattern, as it is in what the phone reads (child-day.ts).
  */
-export async function routinePatternFor(groupId: string, now: Date, lists?: Awaited<ReturnType<typeof routineLists>>): Promise<RoutinePattern | null> {
+export async function routinePatternFor(
+  groupId: string,
+  now: Date,
+  lists?: Awaited<ReturnType<typeof routineLists>>,
+  device: Pick<Device, "overrides"> | null = null,
+): Promise<RoutinePattern | null> {
   const { groups, rules } = lists ?? (await routineLists());
   const group = groups.find((item) => item.id === groupId && item.kind === "family");
-  return group ? routinePatternOf({ group, rules, screenTime: await readScreenTime(groupId, true), now }) : null;
+  if (!group) return null;
+  const own = device?.overrides ? asPhoneGroup(device, group, rules, now) : { group, rules };
+  return routinePatternOf({ ...own, screenTime: await readScreenTime(groupId, true), now });
 }
 
 /**
@@ -426,7 +438,9 @@ export async function recordRoutineChanges(now = new Date()): Promise<void> {
     if (!phones.length) return;
     const lists = await routineLists();
     const patterns = new Map<string, RoutinePattern | null>();
-    const patternOf = async (groupId: string): Promise<RoutinePattern | null> => {
+    const patternOf = async (phoneId: string, groupId: string): Promise<RoutinePattern | null> => {
+      const device = await askingDevice(phoneId, groupId);
+      if (device?.overrides) return routinePatternFor(groupId, now, lists, device);
       if (!patterns.has(groupId)) patterns.set(groupId, await routinePatternFor(groupId, now, lists));
       return patterns.get(groupId)!;
     };
@@ -436,7 +450,7 @@ export async function recordRoutineChanges(now = new Date()): Promise<void> {
     for (const phone of phones) {
       // One phone's failure leaves the others to be sent.
       try {
-        const pattern = await patternOf(phone.groupId!);
+        const pattern = await patternOf(phone.id, phone.groupId!);
         if (!pattern || !needsPush((phone.routineSent as RoutinePattern | null) ?? null, pattern, now)) continue;
         const push = routinePushOf(pattern, (candidate) => pushFits("routine.changed", candidate, sentAt));
         if (!push.routines && !pushFits("routine.changed", push, sentAt)) {

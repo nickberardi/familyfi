@@ -2,7 +2,7 @@ import { z } from "zod";
 import { isGroupDevice } from "@/lib/client-type";
 import { withCardStatus, wantsCardStatus } from "@/server/group-card-status";
 import { deleteGroup, getGroup, updateGroup } from "@/server/groups";
-import { groupForChild, requireChildReads } from "@/server/child-day";
+import { askingDevice, groupForChild, requireChildReads } from "@/server/child-day";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { ApiError, jsonWithETag } from "@/server/http";
 
@@ -29,7 +29,7 @@ export async function GET(request: Request, ctx: Ctx) {
     const own = session.device.groupId;
     if (!own) throw new ApiError(404, "not_found", "Group not found.");
     await requireChildReads(own, id);
-    return jsonWithETag(request, { group: await groupForChild(await getGroup(id), own) });
+    return jsonWithETag(request, { group: await groupForChild(await getGroup(id), own, await askingDevice(session.device!.id, own)) });
   });
 }
 

@@ -12,6 +12,7 @@ import { groupCardControls } from "@/ui/group-card-controls";
 import { GroupCardMarks } from "@/ui/GroupCardMarks";
 import { GROUP_SCHEDULE_COPY, GroupSchedule } from "@/ui/GroupSchedule";
 import { useAppData } from "./AppDataProvider";
+import { useDeviceBlock } from "./DeviceBlockSheet";
 import { FilterSheet, type FilterSheetState } from "./filters/FilterSheet";
 import { GroupCardFrame } from "@/ui/GroupCardFrame";
 import { GroupCardLinks } from "@/ui/ExpandingGroupCard";
@@ -24,7 +25,8 @@ import { GroupCardLinks } from "@/ui/ExpandingGroupCard";
  * it — the header, or any mark — puts the group's Block, Unblock or Resume in the header's
  * corner, and shows its schedule (every rule on one bar, and today's windows), its categories
  * and app rules. Pausing one rule for the group happens on its page, which the schedule links
- * to; the card's only button is the group's own. Show less closes it.
+ * to; the card's only button is the group's own, whose dropdown also unblocks a device blocked on its
+ * own. Show less closes it.
  */
 export function GroupCard({
   group,
@@ -47,13 +49,14 @@ export function GroupCard({
   const [open, setOpen] = useState(false);
   const [more, setMore] = useState(false);
   const [sheet, setSheet] = useState<FilterSheetState | null>(null);
-  const { store, busy } = useAppData();
+  const { devices, store, busy } = useAppData();
+  const device = useDeviceBlock(timezone);
 
   const now = new Date();
   const windows = internetWindowsForGroup(rules, group.id, now);
 
   const marks = cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone), { open, more });
-  const header = groupCardControls(group, rules, timezone, now, (tap) => runGroupCardAction(store.mutate, group, tap, onSheet), !busy);
+  const header = groupCardControls(group, rules, timezone, now, (tap) => runGroupCardAction(store.mutate, group, tap, onSheet), !busy, devices, device.unblock);
 
   return (
     <GroupCardFrame
@@ -67,6 +70,7 @@ export function GroupCard({
       action={header.action}
       ask={header.ask}
       menu={header.menu}
+      devices={devices}
     >
 
       {open ? (
@@ -109,6 +113,7 @@ export function GroupCard({
       {sheet ? (
         <FilterSheet group={group} state={sheet} onClose={() => setSheet(null)} />
       ) : null}
+      {device.sheet}
     </GroupCardFrame>
   );
 }

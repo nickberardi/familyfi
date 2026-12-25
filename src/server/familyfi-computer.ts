@@ -1,9 +1,11 @@
 import { isIP } from "node:net";
 import { AssignmentState, FamilyfiMacSource, type Household } from "@prisma/client";
-import { prisma } from "./db";
+import { prisma, withTransaction } from "./db";
+import { clearDeviceOverrides } from "./device-overrides";
 import { currentHouseholdId } from "./household-context";
 import { ApiError } from "./http";
 import { normalizeMac } from "./mac";
+import { lockHousehold } from "./rules";
 import type { FirewallPolicy } from "./unifi/types";
 
 /**
@@ -59,10 +61,12 @@ function ipOf(host: string | null | undefined): string | null {
  * changed, so a caller outside a sync pass knows to enqueue one.
  */
 async function adopt(mac: string, source: FamilyfiMacSource): Promise<boolean> {
-  return prisma().$transaction(async (tx) => {
-    // Found, never chosen: only while no administrator has chosen. The conditional write holds the
-    // household's row, so a choice saved meanwhile waits for this one and then replaces it, and a
-    // choice saved first stops it here.
+  return withTransaction(async () => {
+    const tx = prisma();
+    // Household, then device, the order a device's own verbs lock them in. A choice saved meanwhile
+    // waits for this one and then replaces it.
+    await lockHousehold(tx);
+    // Found, never chosen: only while no administrator has chosen. A choice saved first stops it here.
     if (source !== FamilyfiMacSource.chosen) {
       const open = await tx.household.updateMany({
         where: { id: currentHouseholdId(), OR: [{ familyfiMacSource: null }, { familyfiMacSource: { not: FamilyfiMacSource.chosen } }] },
@@ -70,12 +74,16 @@ async function adopt(mac: string, source: FamilyfiMacSource): Promise<boolean> {
       });
       if (open.count === 0) return false;
     }
-    const device = await tx.device.findUnique({ where: { mac }, select: { groupId: true } });
+    const device = await tx.device.findUnique({ where: { mac }, select: { id: true, groupId: true } });
     const before = await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() }, select: { familyfiMac: true, familyfiNotice: true, familyfiMovedFrom: true } });
     // The same computer, now known another way, was already announced: say nothing new.
     const known = before.familyfiMac === mac && !device?.groupId;
     const group = device?.groupId ? await tx.group.findUnique({ where: { id: device.groupId }, select: { name: true } }) : null;
-    if (device?.groupId) await tx.device.update({ where: { mac }, data: { groupId: null, assignment: AssignmentState.quarantined } });
+    if (device?.groupId) {
+      await tx.device.update({ where: { mac }, data: { groupId: null, assignment: AssignmentState.quarantined } });
+      // After the write that locks the device, so a row written for it meanwhile goes too.
+      await clearDeviceOverrides({ deviceIds: [device.id] });
+    }
     await tx.household.update({
       where: { id: currentHouseholdId() },
       data: {
@@ -158,7 +166,10 @@ export async function familyfiMac(): Promise<string | null> {
 
 /** Refuses to put the FamilyFi computer in a group. */
 export function refuseGroupForFamilyfi(mac: string, familyfi: string | null, groupId: string | null): void {
-  if (groupId && familyfi === mac) {
-    throw new ApiError(409, "familyfi_computer", "This computer runs FamilyFi, so it stays out of groups and is never blocked.");
-  }
+  if (groupId) refuseBlockOfFamilyfi(mac, familyfi);
+}
+
+/** Refuses to block or unblock the FamilyFi computer on its own. */
+export function refuseBlockOfFamilyfi(mac: string, familyfi: string | null): void {
+  if (familyfi === mac) throw new ApiError(409, "familyfi_computer", "This computer runs FamilyFi, so it stays out of groups and is never blocked.");
 }

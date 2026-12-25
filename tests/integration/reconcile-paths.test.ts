@@ -8,7 +8,7 @@ import { SYNC_FAILURE } from "@/lib/sync-copy";
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AssignmentState, ChangeStatus, FamilyRole, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
+import { AssignmentState, ChangeStatus, FamilyRole, GroupKind, RuleKind, RuleLiftKind, RuleMode, RuleScope } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { saveRuleFilterValues } from "@/server/plugin-values";
 import { UNIFI_PLUGIN as FILTER_PLUGIN } from "@/server/plugins/filter/unifi";
@@ -30,7 +30,7 @@ import {
   configureConnectedHousehold,
   createFamilyGroup,
   resetDatabase,
-  seedDevice, seedContentRule } from "../helpers/db";
+  seedDevice, seedContentRule, policyRecords } from "../helpers/db";
 import { fixtureUnifiClient, policyMacs } from "../helpers/unifi-world";
 
 const MAC = "02:00:00:00:00:01";
@@ -410,6 +410,132 @@ describe("reconciler paths", () => {
       expect(await prisma().rulePolicy.findUnique({ where: { id: policy.id } })).not.toBeNull();
       expect(client.state.policies.some((item) => item.id === policy.unifiPolicyId)).toBe(true);
       expect(client.calls.some((call) => call.method === "DELETE" && call.path.endsWith(policy.unifiPolicyId!))).toBe(false);
+    });
+  });
+
+  describe("one device apart from its group", () => {
+    const SECOND = "02:00:00:00:00:02";
+    const minutes = (count: number) => new Date(Date.now() + count * 60_000);
+
+    /** A group of two devices in one zone, its hidden pause rule as given, and the mock gateway. */
+    async function groupOfTwo(pause: { enabled: boolean; expiresAt?: Date }) {
+      const client = fixtureUnifiClient();
+      setReconcileClientForTests(client);
+      const network = client.state.clients.find((item) => item.macAddress === MAC)!;
+      client.state.clients = client.state.clients.map((item) => (item.macAddress === SECOND ? { ...network, id: item.id, macAddress: SECOND, name: item.name } : item));
+      await runReconcileOnce();
+      const group = await createFamilyGroup();
+      const block = await pauseGroup(group.id);
+      await prisma().rule.update({ where: { id: block.id }, data: pause });
+      await prisma().device.updateMany({ where: { mac: { in: [MAC, SECOND] } }, data: { groupId: group.id, assignment: AssignmentState.assigned } });
+      const first = await prisma().device.findUniqueOrThrow({ where: { mac: MAC } });
+      const second = await prisma().device.findUniqueOrThrow({ where: { mac: SECOND } });
+      expect(first.zoneId).toBe(second.zoneId);
+      const row = (ruleId: string, deviceId: string, kind: RuleLiftKind, until: Date = minutes(60)) =>
+        prisma().ruleDevice.create({ data: { ruleId, deviceId, kind, until } });
+      /** The rule's policies as the gateway holds them. */
+      const onGateway = async (ruleId: string) => {
+        const ids = (await policyRecords(ruleId)).map((item) => item.unifiPolicyId);
+        return client.state.policies.filter((item) => ids.includes(item.id)).map((item) => ({ id: item.id, enabled: item.enabled, macs: policyMacs(item) }));
+      };
+      const writes = () => client.calls.filter((call) => call.method !== "GET").map((call) => call.method);
+      return { client, group, block, first, second, row, onGateway, writes };
+    }
+
+    it("blocks one device of a group never blocked before, naming only it", async () => {
+      const { block, first, row, onGateway } = await groupOfTwo({ enabled: false });
+      await runReconcileOnce();
+      expect(await onGateway(block.id)).toEqual([]);
+
+      await row(block.id, first.id, RuleLiftKind.pause);
+      await runReconcileOnce();
+
+      expect(await onGateway(block.id)).toEqual([{ id: expect.any(String), enabled: true, macs: [MAC] }]);
+      expect((await lastRun()).status).toBe(ChangeStatus.applied);
+    });
+
+    it("keeps the policy for one device's own block when the group's pause ends first, and deletes it when that ends too", async () => {
+      const { client, block, first, row, onGateway, writes } = await groupOfTwo({ enabled: true, expiresAt: minutes(30) });
+      await row(block.id, first.id, RuleLiftKind.pause, minutes(60));
+      await runReconcileOnce();
+      const [paused] = await onGateway(block.id);
+      expect(paused).toMatchObject({ enabled: true });
+      expect([...paused!.macs].sort()).toEqual([MAC, SECOND]);
+
+      client.calls.length = 0;
+      await prisma().rule.update({ where: { id: block.id }, data: { expiresAt: minutes(-1) } });
+      await runReconcileOnce();
+      expect(await onGateway(block.id)).toEqual([{ id: paused!.id, enabled: true, macs: [MAC] }]);
+      expect(writes()).toEqual(["PUT"]);
+
+      client.calls.length = 0;
+      await prisma().ruleDevice.updateMany({ data: { until: minutes(-1) } });
+      await runReconcileOnce();
+      expect(writes()).toEqual(["DELETE"]);
+      expect(client.state.policies.some((item) => item.id === paused!.id)).toBe(false);
+      expect(await prisma().rulePolicy.count({ where: { ruleId: block.id } })).toBe(0);
+    });
+
+    it("leaves a device out of what is lifted for it alone, whichever kind lifts it", async () => {
+      const { group, block, first, second, row, onGateway } = await groupOfTwo({ enabled: true });
+      const video = await seedContentRule({ name: "Video", kind: "category", groups: { create: [{ groupId: group.id }] }, targetIds: [4] });
+      await row(block.id, first.id, RuleLiftKind.allow);
+      await row(video.id, first.id, RuleLiftKind.pause);
+      await runReconcileOnce();
+      expect(await onGateway(block.id)).toMatchObject([{ enabled: true, macs: [SECOND] }]);
+      expect(await onGateway(video.id)).toMatchObject([{ enabled: true, macs: [SECOND] }]);
+
+      await row(video.id, second.id, RuleLiftKind.allow);
+      await runReconcileOnce();
+      expect(await onGateway(video.id)).toMatchObject([{ enabled: false }]);
+    });
+
+    it("ignores a row whose device is not in a group the rule covers", async () => {
+      const { block, first, row, onGateway } = await groupOfTwo({ enabled: false });
+      const other = await prisma().group.create({ data: { kind: GroupKind.family, name: "Ava", familyRole: FamilyRole.child } });
+      await prisma().device.update({ where: { id: first.id }, data: { groupId: other.id } });
+      await row(block.id, first.id, RuleLiftKind.pause);
+      await runReconcileOnce();
+      expect(await onGateway(block.id)).toEqual([]);
+    });
+
+    it("never leaves the rest of a group blocked after its pause ends while the blocked device is out of view", async () => {
+      const { block, first, row, onGateway } = await groupOfTwo({ enabled: true, expiresAt: minutes(30) });
+      await row(block.id, first.id, RuleLiftKind.pause, minutes(60));
+      await runReconcileOnce();
+      expect((await onGateway(block.id))[0]!.macs).toContain(SECOND);
+
+      await configureConnectedHousehold({ manageAllNetworks: false, managedNetworkIds: [IOT_NETWORK] });
+      await prisma().rule.update({ where: { id: block.id }, data: { expiresAt: minutes(-1) } });
+      await runReconcileOnce();
+      expect(await onGateway(block.id)).toEqual([]);
+    });
+
+    it("keeps a policy that names only the blocked device while that device is out of view", async () => {
+      const { block, first, row, onGateway } = await groupOfTwo({ enabled: false });
+      await row(block.id, first.id, RuleLiftKind.pause);
+      await runReconcileOnce();
+      const before = await onGateway(block.id);
+      expect(before).toMatchObject([{ enabled: true, macs: [MAC] }]);
+
+      await configureConnectedHousehold({ manageAllNetworks: false, managedNetworkIds: [IOT_NETWORK] });
+      await runReconcileOnce();
+      expect(await onGateway(block.id)).toEqual(before);
+    });
+
+    it("finishes the pass when a policy it would keep names a malformed MAC address, and deletes that policy", async () => {
+      const { client, block, first, row, onGateway } = await groupOfTwo({ enabled: false });
+      await row(block.id, first.id, RuleLiftKind.pause);
+      await runReconcileOnce();
+      const [own] = await onGateway(block.id);
+      client.state.policies.find((item) => item.id === own!.id)!.source.trafficFilter!.macAddressFilter!.macAddresses = [MAC, "not-a-mac"];
+
+      await configureConnectedHousehold({ manageAllNetworks: false, managedNetworkIds: [IOT_NETWORK] });
+      await runReconcileOnce();
+
+      expect(await lastRun()).toMatchObject({ status: ChangeStatus.applied, error: null });
+      expect(client.state.policies.some((item) => item.id === own!.id)).toBe(false);
+      expect(await prisma().rulePolicy.count({ where: { ruleId: block.id } })).toBe(0);
     });
   });
 

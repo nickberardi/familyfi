@@ -1,7 +1,11 @@
-import { AssignmentState } from "@prisma/client";
+import { AssignmentState, Prisma, RuleLiftKind } from "@prisma/client";
+import type { DeviceOverride } from "@/lib/types";
+import { unblockAskAfterMove } from "./asks";
 import { enqueueChange } from "./changes";
-import { prisma } from "./db";
+import { prisma, withTransaction } from "./db";
+import { clearDeviceOverrides, hasOwnBlock, liveOverride } from "./device-overrides";
 import { loadHousehold } from "./household";
+import { INTERNET_RULE_ID } from "./group-internet";
 import { familyfiMac, findFamilyfiComputer, refuseGroupForFamilyfi } from "./familyfi-computer";
 import { ApiError } from "./http";
 import { normalizeMac } from "./mac";
@@ -16,6 +20,34 @@ export function deviceScope(household: {
     manageAllNetworks: household.unifiManageAllNetworks,
     managedNetworkIds: household.unifiManagedNetworkIds,
   };
+}
+
+/** Everything `publicDevice` reads: the device and what it does apart from its group. */
+export const deviceInclude = {
+  rules: { include: { rule: { select: { systemGroupId: true, groups: { select: { groupId: true } } } } }, orderBy: { ruleId: "asc" } },
+} satisfies Prisma.DeviceInclude;
+
+export type DeviceWithRules = Prisma.DeviceGetPayload<{ include: typeof deviceInclude }>;
+
+export type PublicDevice = ReturnType<typeof publicDevice>;
+
+/**
+ * What the device does apart from its group now, on the rules that cover that group, as sync applies
+ * them. On the group's hidden pause rule, named `internet` as
+ * the group's verbs name it, a `pause` is the device's own block and reads as `block`.
+ */
+function deviceOverrides(rows: DeviceWithRules["rules"], groupId: string | null, now: Date): DeviceOverride[] {
+  return rows
+    .filter((row) => liveOverride(row, now) && row.rule.groups.some((link) => link.groupId === groupId))
+    .map((row) => {
+      const hidden = row.rule.systemGroupId !== null;
+      return {
+        ruleId: hidden ? INTERNET_RULE_ID : row.ruleId,
+        kind: hidden && row.kind === RuleLiftKind.pause ? "block" : row.kind,
+        until: row.until.toISOString(),
+        by: row.byName ? { accountId: row.byAccountId, name: row.byName } : null,
+      };
+    });
 }
 
 export function publicDevice(
@@ -36,6 +68,7 @@ export function publicDevice(
     accessPointName: string | null;
     manufacturer: string | null;
     createdAt: Date;
+    rules?: DeviceWithRules["rules"];
   },
   scope?: NetworkScope,
   now = new Date(),
@@ -56,6 +89,7 @@ export function publicDevice(
     : device.presenceOnline
       ? stale ? "stale_online" : "online"
       : stale ? "stale_offline" : "offline";
+  const overrides = deviceOverrides(device.rules ?? [], device.groupId, now);
   return {
     mac: device.mac,
     manufacturer: device.manufacturer,
@@ -79,10 +113,12 @@ export function publicDevice(
     // Left out for every other device.
     ...(familyfi === device.mac ? { runsFamilyFi: true as const } : {}),
     ...(pairedApp ? { pairedApp } : {}),
+    // Left out for a device that only follows its group.
+    ...(overrides.length ? { overrides } : {}),
   };
 }
 
-function deviceNotFound() {
+export function deviceNotFound() {
   return new ApiError(404, "not_found", "Device not found.");
 }
 
@@ -95,7 +131,8 @@ export function deviceMac(raw: string): string {
   }
 }
 
-async function present(device: Parameters<typeof publicDevice>[0]) {
+/** One device as the API serves it after a write. */
+export async function presentDevice(device: DeviceWithRules): Promise<PublicDevice> {
   const household = await loadHousehold();
   const apps = await pairedAppsByMac([device.mac]);
   return publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac, apps.get(device.mac));
@@ -120,6 +157,7 @@ export async function publicDevices(assignment: string | null = null) {
         : assignment === "assigned"
           ? { assignment: AssignmentState.assigned }
           : {},
+    include: deviceInclude,
     orderBy: { mac: "asc" },
   });
   const apps = await pairedAppsByMac();
@@ -135,7 +173,7 @@ export async function publicDevices(assignment: string | null = null) {
 
 export async function getDevice(mac: string) {
   const household = await loadHousehold();
-  const device = await prisma().device.findUnique({ where: { mac } });
+  const device = await prisma().device.findUnique({ where: { mac }, include: deviceInclude });
   if (!device) throw deviceNotFound();
   const apps = await pairedAppsByMac([mac]);
   return publicDevice(device, deviceScope(household), new Date(), household.presenceCheckedAt, household.familyfiMac, apps.get(mac));
@@ -158,27 +196,48 @@ export async function renameDevice(mac: string, name: string | null) {
   const existing = await prisma().device.findUnique({ where: { mac } });
   if (!existing) throw deviceNotFound();
   const trimmed = name?.trim() || null;
-  const device = await prisma().device.update({ where: { mac }, data: { name: trimmed } });
-  return { device: await present(device) };
+  const device = await prisma().device.update({ where: { mac }, data: { name: trimmed }, include: deviceInclude });
+  return { device: await presentDevice(device) };
 }
 
 /**
  * Assigns a device to a group, or with null puts it back in quarantine. A device running a person's
- * paired app leaves that person's group only with `override`.
+ * paired app leaves that person's group only with `override`. A move that ends the device's own block
+ * is no parent's yes: a child's ask waiting on it is judged again, never answered (`unblockAskAfterMove`).
  */
 export async function assignDevice(mac: string, groupId: string | null, options: { override?: boolean } = {}) {
-  const existing = await prisma().device.findUnique({ where: { mac } });
-  if (!existing) throw deviceNotFound();
-  refuseGroupForFamilyfi(mac, await familyfiMac(), groupId);
-  await refuseMoveFromOwner(mac, existing.groupId, groupId, options.override ?? false);
-  if (groupId) {
-    const group = await prisma().group.findUnique({ where: { id: groupId } });
-    if (!group) throw new ApiError(404, "not_found", "Group not found.");
+  for (;;) {
+    const existing = await prisma().device.findUnique({ where: { mac } });
+    if (!existing) throw deviceNotFound();
+    refuseGroupForFamilyfi(mac, await familyfiMac(), groupId);
+    await refuseMoveFromOwner(mac, existing.groupId, groupId, options.override ?? false);
+    if (groupId) {
+      const group = await prisma().group.findUnique({ where: { id: groupId } });
+      if (!group) throw new ApiError(404, "not_found", "Group not found.");
+    }
+    const groupIds = [existing.groupId, groupId].filter((id) => id !== null);
+    const device = await withTransaction(async () => {
+      // Groups, then device, the order a device's own verbs lock them in. An ask being filed holds its
+      // group FOR UPDATE, so it waits for this, or this for it.
+      await prisma().$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ANY(${groupIds}::text[]) ORDER BY "id" FOR KEY SHARE`;
+      const [locked] = await prisma().$queryRaw<{ groupId: string | null }[]>`SELECT "groupId" FROM "Device" WHERE "id" = ${existing.id} FOR UPDATE`;
+      if (!locked) throw deviceNotFound();
+      // Moved while this waited: the group it is in now is not held, so start again.
+      if (locked.groupId !== existing.groupId) return null;
+      // A block or exception of its own ends when it leaves the group.
+      if (locked.groupId !== groupId) {
+        const blocked = await hasOwnBlock(existing.id);
+        await clearDeviceOverrides({ deviceIds: [existing.id] });
+        if (blocked && locked.groupId) await unblockAskAfterMove(mac, locked.groupId);
+      }
+      return prisma().device.update({
+        where: { mac },
+        data: { groupId, assignment: groupId ? AssignmentState.assigned : AssignmentState.quarantined },
+        include: deviceInclude,
+      });
+    });
+    if (!device) continue;
+    const change = await enqueueChange("assignment", mac);
+    return { device: await presentDevice(device), change };
   }
-  const device = await prisma().device.update({
-    where: { mac },
-    data: { groupId, assignment: groupId ? AssignmentState.assigned : AssignmentState.quarantined },
-  });
-  const change = await enqueueChange("assignment", mac);
-  return { device: await present(device), change };
 }

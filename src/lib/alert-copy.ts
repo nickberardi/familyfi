@@ -76,7 +76,7 @@ export function alertText(kind: string, data: Record<string, unknown>, phone?: A
       const who = text(n) ?? "Your child";
       // Inside a sentence.
       const them = text(n) ?? "your child";
-      // On a shared Thing: what the child asked to use.
+      // On a shared Thing: what the child asked to use. When only the child's own device is blocked: that device.
       const thing = text(t);
       const minutes = typeof m === "number" && Number.isInteger(m) && m > 0 ? m : null;
       const now = (phone?.now ?? new Date()).getTime();

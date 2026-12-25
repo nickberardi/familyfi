@@ -593,6 +593,7 @@ model Device {
   manufacturer String?
   createdAt  DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt  DateTime        @updatedAt @db.Timestamptz(3)
+  rules      RuleDevice[]
 }
 
 /// Something the network checkup saw that the household may want to change. FamilyFi only reads and
@@ -771,7 +772,7 @@ model Rule {
   pausedByName     String?
   /// Set on the one built-in rule a group's own pause uses: an always-on block that is
   /// enabled while the group is paused, until `expiresAt` or until resumed. Hidden from
-  /// the rule list; its policies exist only while it is enabled.
+  /// the rule list; its policies exist only while it is enabled or blocks a device on its own.
   systemGroupId    String?      @unique
   systemGroup      Group?       @relation("SystemRule", fields: [systemGroupId], references: [id], onDelete: Cascade)
   expiresAt        DateTime? @db.Timestamptz(3)
@@ -781,6 +782,7 @@ model Rule {
   createdAt        DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime     @updatedAt @db.Timestamptz(3)
   groups           RuleGroup[]
+  devices          RuleDevice[]
   windows          RuleWindow[]
   policies         RulePolicy[]
 
@@ -804,6 +806,25 @@ model RuleGroup {
 
   @@id([ruleId, groupId])
   @@index([groupId])
+}
+
+/// What one device does apart from its group. On an ordinary rule: the rule lifted for this device
+/// alone, `pause` for that rule or `allow` for an unblock. On its group's hidden pause rule, whose
+/// pause blocks: `pause` is the device's own block, `allow` leaves it out of the group's pause.
+model RuleDevice {
+  ruleId      String
+  rule        Rule         @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  deviceId    String
+  device      Device       @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  kind        RuleLiftKind
+  /// Always an end: only a group can be blocked or unblocked with none.
+  until       DateTime     @db.Timestamptz(3)
+  /// Who did it, as they were named then.
+  byAccountId String?
+  byName      String?
+
+  @@id([ruleId, deviceId])
+  @@index([deviceId])
 }
 
 /// One recurring window of a scheduled rule. Each window is its own UniFi policy.

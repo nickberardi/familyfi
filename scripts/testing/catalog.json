@@ -242,6 +242,12 @@
         "runtime"
       ]
     },
+    "tests/unit/device-actions.test.ts": {
+      "categories": [
+        "devices",
+        "display"
+      ]
+    },
     "tests/unit/device-presence.test.ts": {
       "categories": [
         "devices"
@@ -903,6 +909,19 @@
         "devices"
       ]
     },
+    "tests/integration/device-block.test.ts": {
+      "categories": [
+        "devices",
+        "rules"
+      ]
+    },
+    "tests/integration/device-overrides.test.ts": {
+      "categories": [
+        "devices",
+        "rules",
+        "sync"
+      ]
+    },
     "tests/integration/familyfi-computer.test.ts": {
       "categories": [
         "devices",
@@ -1038,6 +1057,12 @@
         "groups"
       ]
     },
+    "tests/integration/ask-races.test.ts": {
+      "categories": [
+        "pairing",
+        "groups"
+      ]
+    },
     "tests/integration/shared-things.test.ts": {
       "categories": [
         "pairing",
@@ -1140,6 +1165,12 @@
       "categories": [
         "groups",
         "rules"
+      ]
+    },
+    "tests/browser/device-block.spec.ts": {
+      "categories": [
+        "devices",
+        "groups"
       ]
     },
     "tests/browser/asks.spec.ts": {
@@ -1456,6 +1487,12 @@
     "tests/unit/device-list.test.ts": {
       "categories": [
         "devices"
+      ]
+    },
+    "tests/unit/device-block-writes.test.ts": {
+      "categories": [
+        "devices",
+        "groups"
       ]
     },
     "tests/unit/device-writes.test.ts": {

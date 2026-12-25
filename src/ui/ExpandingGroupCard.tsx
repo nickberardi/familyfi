@@ -4,12 +4,13 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { cardMarks, categorySlotStates, type CatalogNames } from "@/lib/category-marks";
+import { deviceStatus } from "@/lib/device-actions";
 import { cardNoteLine } from "@/lib/display";
 import { GROUP_CARD_COPY } from "@/lib/group-page";
 import type { GroupCardRun } from "@/lib/group-writes";
 import type { HouseholdStore } from "@/lib/household-store";
 import { internetRulesForGroup, internetWindowsForGroup, type Rule } from "@/lib/rules";
-import type { Group } from "@/lib/types";
+import type { Device, Group } from "@/lib/types";
 import type { UpstreamCategoryRow } from "@/lib/upstream";
 
 import { CardFoot } from "./CardFoot";
@@ -45,14 +46,16 @@ export function ExpandingGroupCard({
   onAddApp,
   defaultOpen = false,
   mutate,
+  devices,
+  onUnblockDevice,
 }: ExpandedGroupProps & {
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [more, setMore] = useState(false);
   const windows = internetWindowsForGroup(rules, group.id, now);
-  const shared = { group, rules, timezone, now, catalogNames, upstreamCategories, controlsEnabled, onRun, onFilter, onDetails, onAddApp, mutate };
-  const header = groupCardControls(group, rules, timezone, now, onRun, controlsEnabled);
+  const shared = { group, rules, timezone, now, catalogNames, upstreamCategories, controlsEnabled, onRun, onFilter, onDetails, onAddApp, mutate, devices };
+  const header = groupCardControls(group, rules, timezone, now, onRun, controlsEnabled, devices, onUnblockDevice);
 
   return (
     <GroupCardFrame
@@ -66,6 +69,7 @@ export function ExpandingGroupCard({
       action={header.action}
       ask={header.ask}
       menu={onDetails ? header.menu : header.pageMenu}
+      devices={devices}
       testID={group.id}
     >
       {open ? (
@@ -113,6 +117,10 @@ export type ExpandedGroupProps = {
   /** Blocks another app for the group; the detail offers it, as the web's member page does. */
   onAddApp?: () => void;
   mutate: HouseholdStore["mutate"];
+  /** The household's: the card counts and names those of the group that differ from it. */
+  devices?: Device[];
+  /** Unblock for one device blocked on its own, from the card's dropdown; left out, it offers none. */
+  onUnblockDevice?: (mac: string) => void;
 };
 
 /**
@@ -137,6 +145,7 @@ export function ExpandedGroupBody({
   mutate,
   more,
   onToggleMore,
+  devices,
   note = false,
 }: ExpandedGroupProps & {
   note?: boolean;
@@ -150,7 +159,7 @@ export function ExpandedGroupBody({
 
   return (
     <>
-      {note ? <Text style={[styles.note, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows)}</Text> : null}
+      {note ? <Text style={[styles.note, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now).badge)}</Text> : null}
       <View style={styles.schedule}>
         <GroupSchedule
           group={group}
