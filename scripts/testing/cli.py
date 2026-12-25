@@ -173,7 +173,10 @@ def main(argv=None):
         if args.command in ("list", "run"):
             if args.command == "run" and not any((args.selectors, args.category, args.layer, args.platform)):
                 tool.error("run requires a test, category, layer, or platform selection")
-            tests, categories = catalog.load(ROOT)
+            sources = catalog.SOURCES if args.command == "list" else catalog.sources_for(
+                args.selectors, args.category, args.layer, args.platform, args.exclude_host, args.coverage)
+            files = None if args.command == "list" or args.coverage else catalog.files_for(args.selectors, args.category)
+            tests, categories = catalog.load(ROOT, sources=sources, files=files)
             filters = dict(selectors=args.selectors, exclude_host=args.exclude_host, categories=args.category,
                            layers=args.layer, platforms=args.platform, known_categories=categories)
             if args.command == "list":

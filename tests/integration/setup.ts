@@ -1,8 +1,7 @@
-import { applyIntegrationEnv, ensureTestDatabase } from "../helpers/test-env";
+import { applyIntegrationEnv } from "../helpers/test-env";
 
+// The database and its migrations are made once per run, before any file (global-setup.ts).
 applyIntegrationEnv();
-// scripts/test.py lists tests (`vitest list`) without a database; it sets this only while listing.
-if (!process.env.FAMILYFI_TEST_DISCOVERY) await ensureTestDatabase();
 
 // No integration test runs the host's pg_dump: its version need not match the test server's, and
 // against the in-memory PGlite it clears the one shared session's search_path. The export tests set
