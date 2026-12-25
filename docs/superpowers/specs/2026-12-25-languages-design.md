@@ -23,6 +23,8 @@ The reason is Claude's reading of the request and issue 681; Nick was shown it a
    languages fails a check.
 4. Times read as the device or language expects, 24-hour included.
 5. Adding a language follows one written guide.
+6. A person who speaks a language can correct it, for their region too, with their own AI agent and
+   without knowing the code. Nick doesn't speak these languages and relies on FamilyFi's users for this.
 
 ## Non-goals
 
@@ -51,6 +53,8 @@ Nick's (2026-12-25):
 - **Scope:** the apps and the store text. Not screenshots, videos or the website.
 - **Informal address everywhere:** du, tu (French), tú, tu (Italian), for parents and children alike.
 - **One shared set of translations** in familyfi (approach 1 below).
+- **A small card in Settings' Household tab** tells people how to correct a language with their own
+  agent, against the familyfi repository.
 
 Claude's, shown to Nick in the conversation without objection:
 
@@ -79,8 +83,12 @@ Claude's, shown to Nick in the conversation without objection:
 
 - familyfi `src/i18n/<language>/<area>.json`, English included. English is the source. Keys are named
   for where the text is used (`group.status.pausedUntil`), never the English sentence itself.
-- Text that only one app shows lives in that app's repository in the same format and is checked by the
-  same script. Home Assistant keeps `translations/<language>.json` and `.yaml`, its own standard.
+- Text that only one phone app shows lives there too, in areas of its own. familyfi-mobile and
+  familyfi-mobile-me are private repositories, so text kept in them could never be corrected by a user.
+  The cost is that new app-only text needs a familyfi change and a re-pin. Home Assistant keeps `translations/<language>.json` and `.yaml`, its own standard, in its own
+  public repository.
+- A region has its own file only for text that differs (`de-AT`, `fr-CA`, `es-MX`). Anything missing
+  comes from the language, then English. The checks require completeness of languages, not regions.
 - Whole sentences only. No joining translated fragments: word order and gender differ, so code such
   as `cardNoteLine` that builds a line from pieces gets one entry per form it can take. Independent
   facts joined by "·" may stay separate entries.
@@ -171,7 +179,7 @@ users, so the group status line can't follow it. The app's option text gains fil
 ### Stores
 
 `store/` text gains one file per language and store. The store-listing tests check each store's length
-limits in every language. One neutral Spanish serves both Spain's and Latin America's listings.
+limits in every language. One neutral Spanish store text serves both Spain's and Latin America's listings.
 Uploading store text is a submission step and still needs Nick to name it.
 
 ## Wording
@@ -184,15 +192,57 @@ Uploading store text is a submission step and still needs Nick to name it.
 - Mocks: Nick approves each language's word list and screenshots of the main screens, rather than
   every sentence.
 
+## Corrections from speakers
+
+**The card.** "Help improve translations" is a settings card at the end of Settings' Household tab on
+the web. It isn't in the phone apps, since the prompt is for an agent on a computer, but it covers their text.
+
+```
+Help improve translations
+FamilyFi's translations are written with AI. If something reads wrong in your
+language or region, your own AI agent can send a correction.
+
+1. Copy this prompt into an agent such as Claude Code or Codex.
+2. Tell it what reads wrong and what it should say.
+3. Check the correction, then let it send it. You need a GitHub account.
+
+[ Help me correct FamilyFi's German (de-AT) text. Read …  ]  [Copy]
+
+No agent? Report it on GitHub
+```
+
+- The prompt names the language and region the browser asked for and links to one guide,
+  `docs/languages/README.md` on familyfi's `main`, so the steps can improve without a release. In
+  English it says "a language I speak".
+- The prompt holds nothing about the household, and the card needs no API and no FamilyFi access for the agent.
+- "Report it on GitHub" opens a new issue form that asks for the language, region, screen, what it says
+  and what it should say.
+- The card appears for everyone once a language other than English is released, or offered in a pre-release.
+
+**The guide** tells the agent to: find the text by what the person saw; ask whether the correction is
+for the whole language or one region; change only that language's files; keep placeholders and the word
+list, or propose a word list change; run the checks; include no household names, addresses or
+screenshots; show the person the change and the contributor terms in `CONTRIBUTING.md`, and open a pull
+request only after they agree. Home Assistant's own text goes to its repository.
+
+**Accepting one.** Nick can't judge the wording, so each correction's pull request shows the old and
+new text with a plain English translation of each and the reason. Claude's review, run when Nick asks,
+checks that independently: same meaning as the English, informal address, word list, no
+advertising, links or insults. CI checks placeholders. When two speakers disagree about one region, the
+pull request stays open for others to comment and Nick decides. Nick merges, as always.
+
+`AGENTS.md` asks for mocks and reviewer agents, which would stop a user's agent. A short exception for
+language corrections is needed there, and is a separate change for Nick to approve.
+
 ## Checks
 
-One script, run in CI in familyfi and both app repositories:
+One script, run in CI in familyfi:
 
 - every key is in every language, with the same placeholders and the plural forms that language needs;
 - a translation is out of date when its English changed after it was made (a fingerprint of the
   English is kept beside each translation);
 - no user-facing literal text in screens. Existing literals are listed and the list can only shrink;
-- generated native files match their source.
+- generated native files match their source, checked in each app repository.
 
 German and French run longer than English. Screens are checked in German at a phone's width and at
 large text, plus the watch, widgets, Live Activity, buttons and TV, where space is tightest.
@@ -205,7 +255,7 @@ Each stage is its own plan and pull requests. Stages 1 and 2 change nothing a fa
    small area on the web, an iPhone, an Android phone and a watch. This settles whether React Native's
    engine handles plurals (`Intl.PluralRules`) on both platforms or needs a polyfill; sources disagree.
 2. **Move the English** into the files, one area per pull request, to limit conflicts with other work.
-3. **German on the web and server,** with the API change.
+3. **German on the web and server,** with the API change, the corrections card, its guide and issue form.
 4. **German in both apps,** watches, widgets, alerts, Siri and TV.
 5. **German in Home Assistant.**
 6. **French, Spanish and Italian** everywhere.
@@ -219,7 +269,7 @@ stage 6, as Nick chooses. Nick chooses the releases.
 
 ## Adding a language later
 
-1. Add its word list and its files in familyfi, the two apps and Home Assistant.
+1. Add its word list and its files in familyfi and Home Assistant.
 2. Add it to the one list of languages in familyfi, not yet released, and to each app's declared languages.
 3. Run the script to write the native files, and fix what the checks report.
 4. Check screenshots of the main screens, then add its store text and mark it released.
