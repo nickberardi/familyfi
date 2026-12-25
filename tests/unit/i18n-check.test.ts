@@ -1,3 +1,4 @@
+import type { TOptionsBase } from "i18next";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -6,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { accept, literalText, problems } from "../../scripts/i18n/check.mjs";
 import moved from "../../scripts/i18n/moved.json";
+import { FILES } from "../../src/i18n/tables";
 
 const repoRoot = path.resolve(__dirname, "../..");
 
@@ -129,6 +131,38 @@ describe("translation checks", () => {
     expectOne(english, "en", "waits.off", "blank");
   });
 
+  // Every name i18next's `t` takes as an option; the type fails when an update adds one.
+  const options: Record<Exclude<keyof TOptionsBase, "count">, true> = {
+    context: true, defaultValue: true, fallbackLng: true, interpolation: true, joinArrays: true, keyPrefix: true,
+    keySeparator: true, lng: true, lngs: true, ns: true, nsSeparator: true, ordinal: true, postProcess: true,
+    replace: true, returnDetails: true, returnObjects: true, skipInterpolation: true,
+  };
+  it.each([...Object.keys(options), "defaultValue_other"])("refuses the placeholder name %s, an option of i18next", (name) => {
+    const root = copy();
+    edit(root, "en/waits.json", { off: `Off {{${name}}}` });
+    edit(root, "de/waits.json", { off: `Aus {{${name}}}` });
+    accept(root, "de");
+    expectOne(root, "en", "waits.off", "placeholder", `{{${name}}}`, "i18next");
+  });
+
+  it("names the regions with their own text for an entry whose English changed", () => {
+    const root = copy();
+    edit(root, "de-AT/waits.json", { off: "Weg" });
+    edit(root, "en/waits.json", { off: "Switched off", never: "Not ever" });
+    const [never, off] = problems(root).sort();
+    expect(never).toMatch(/waits\.never/);
+    expect(never).not.toContain("de-AT");
+    expect(off).toMatch(/de waits\.off.*de-AT/);
+  });
+
+  it("reads only JSON files, and names one it cannot read", () => {
+    const root = copy();
+    fs.writeFileSync(path.join(root, "src/i18n/de/.DS_Store"), "\0");
+    expect(problems(root)).toEqual([]);
+    fs.writeFileSync(path.join(root, "src/i18n/de/waits.json"), "{ off: ");
+    expect(() => problems(root)).toThrow(/de\/waits\.json/);
+  });
+
   it("finds a missing plural form, English's own included", () => {
     const root = copy();
     edit(root, "de/lengths.json", { hours_one: undefined });
@@ -202,8 +236,43 @@ describe("translation checks", () => {
     for (const tag of ["en", "de-AT"]) expect(() => accept(root, tag)).toThrow(tag);
     expect(fs.readFileSync(record, "utf8")).toBe(before);
     expect(run("waits.off").status).toBe(2);
-    expect(run("--accept", "de", "waits.off")).toMatchObject({ status: 0, stderr: "" });
+    edit(root, "de-AT/waits.json", { off: "Weg" });
+    const accepted = run("--accept", "de", "waits.off");
+    expect(accepted).toMatchObject({ status: 0, stderr: "" });
+    expect(accepted.stdout).toMatch(/waits\.off.*de-AT/);
     expect(run()).toMatchObject({ status: 0, stderr: "" });
+    fs.writeFileSync(path.join(root, "src/i18n/de/waits.json"), "{");
+    const malformed = run();
+    expect(malformed.status).toBe(2);
+    expect(malformed.stderr.trim().split("\n")).toEqual([expect.stringContaining("de/waits.json")]);
+  });
+});
+
+describe("the list of files the app loads", () => {
+  /** The areas each folder of text holds, as `tables.ts` should list them. */
+  const onDisk = (root: string) =>
+    Object.fromEntries(
+      fs
+        .readdirSync(path.join(root, "src/i18n"), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && entry.name !== "fingerprints")
+        .map(({ name }) => {
+          const files = fs.readdirSync(path.join(root, "src/i18n", name)).filter((file) => file.endsWith(".json"));
+          return [name, files.map((file) => path.basename(file, ".json")).sort()];
+        }),
+    );
+  const listed = Object.fromEntries(Object.entries(FILES).map(([tag, areas]) => [tag, Object.keys(areas).sort()]));
+
+  it("has every file in src/i18n, so none is translated but never shown", () => {
+    expect(listed).toEqual(onDisk(repoRoot));
+  });
+
+  it("differs for a new area or region it does not list", () => {
+    const area = copy();
+    edit(area, "de/extra.json", { off: "Aus" });
+    expect(listed).not.toEqual(onDisk(area));
+    const region = copy();
+    edit(region, "de-AT/waits.json", { off: "Weg" });
+    expect(listed).not.toEqual(onDisk(region));
   });
 });
 

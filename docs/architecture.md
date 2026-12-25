@@ -32,7 +32,8 @@ src/components   web UI
 src/ui           components shared with the native app (React Native, rendered on the web by react-native-web)
 src/server       env, database, auth, schedule, UniFi, reconciliation
 src/lib          client-safe constants, types, and pure logic (schedule windows)
-native           Expo native modules both apps link: the pinned transport, the QR scanner, the countdown outside the app and phone alerts (push token, key and the extensions' decryption)
+src/i18n         the text shown, by language and area, and reading it
+native           Expo native modules both apps link: the pinned transport, the QR scanner, the countdown outside the app, phone alerts (push token, key and the extensions' decryption), and the shared words native code reads
 prisma           PostgreSQL schema and migrations
 openapi          versioned HTTP contract
 docker           Dockerfile and Compose files

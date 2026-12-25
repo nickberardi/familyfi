@@ -18,15 +18,22 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import ts from "typescript";
 
-import { entriesOf, LANGUAGES, readTable, regionsOf, valueNames } from "./text.mjs";
+import { entriesOf, LANGUAGES, readJson, readTable, regionsOf, valueNames } from "./text.mjs";
+
+/** The names i18next's `t` reads as its own options (`TOptionsBase`); `count` is meant to be one. */
+const OPTIONS = new Set(
+  `context fallbackLng interpolation joinArrays keyPrefix keySeparator lng lngs ns nsSeparator ordinal postProcess
+  replace returnDetails returnObjects skipInterpolation`.split(/\s+/),
+);
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
-const MOVED = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "moved.json"), "utf8"));
+const MOVED = readJson(path.join(import.meta.dirname, "moved.json"));
 
 /** Every area's text in one language, as `[area.key, value]`, a plural form's suffix kept on its key. */
 function readText(text, language) {
   const folder = path.join(text, language);
-  return (fs.existsSync(folder) ? fs.readdirSync(folder).sort() : []).flatMap((file) => {
+  const files = fs.existsSync(folder) ? fs.readdirSync(folder).filter((file) => file.endsWith(".json")) : [];
+  return files.sort().flatMap((file) => {
     const area = path.basename(file, ".json");
     return Object.entries(readTable(text, language, area)).map(([key, value]) => [`${area}.${key}`, value]);
   });
@@ -64,7 +71,15 @@ const fingerprintFile = (text, language) => path.join(text, "fingerprints", `${l
 
 function readFingerprints(text, language) {
   const file = fingerprintFile(text, language);
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+  return fs.existsSync(file) ? readJson(file) : {};
+}
+
+/** The English entries whose placeholders `t` would take for its options and not show; the other languages follow them. */
+function optionProblems(english) {
+  return [...english].flatMap(([key, forms]) => {
+    const names = [...new Set(Object.values(forms).flatMap(valueNames))].filter((name) => OPTIONS.has(name) || name.startsWith("defaultValue"));
+    return names.length ? [`en ${key}: placeholder ${braced(names)} is an option of i18next's t(); give it another name in every language`] : [];
+  });
 }
 
 /** What is wrong with the entries a language or region has, whatever it lacks. */
@@ -102,13 +117,22 @@ function missingProblems({ tag, status }, entries, english) {
 
 const quoted = (forms) => Object.values(forms).map((value) => `"${value}"`).join(" / ");
 
+/** The regions of a language with their own text for each key, by key. No record is kept of theirs. */
+function overrides(tag, text) {
+  const regions = regionsOf(tag, text).map((region) => ({ region, entries: readEntries(text, region) }));
+  return (key) => regions.filter(({ entries }) => entries.has(key)).map(({ region }) => region).join(", ");
+}
+
 function staleProblems(tag, entries, english, text) {
   const recorded = readFingerprints(text, tag);
+  const regionsWith = overrides(tag, text);
   return [...entries.keys()].flatMap((key) => {
     const source = english.get(key);
     if (!source || recorded[key] === fingerprint(source)) return [];
     const why = recorded[key] ? "out of date; its English is now" : "no record of the English it was made from, which is now";
-    return [`${tag} ${key}: ${why} ${quoted(source)}. Update the translation if it needs it, then run pnpm run i18n:accept ${tag} ${key}`];
+    const regions = regionsWith(key);
+    const update = regions ? `Update the translation, and its own text in ${regions},` : "Update the translation";
+    return [`${tag} ${key}: ${why} ${quoted(source)}. ${update} if it needs it, then run pnpm run i18n:accept ${tag} ${key}`];
   });
 }
 
@@ -166,6 +190,7 @@ export function problems(root, languages = LANGUAGES) {
   const english = readEnglish(text);
   return [
     ...blankProblems(text, "en", "write its text"),
+    ...optionProblems(english),
     ...languages.flatMap((language) => {
       const { tag } = language;
       const entries = tag === "en" ? english : readEntries(text, tag);
@@ -211,23 +236,34 @@ export function accept(root, language, named = [], languages = LANGUAGES) {
   return keys.filter((key) => after[key] !== before[key]);
 }
 
+function run(language, keys) {
+  if (language === undefined) {
+    const found = problems(ROOT);
+    for (const line of found) console.error(line);
+    return found.length ? 1 : 0;
+  }
+  const changed = accept(ROOT, language, keys);
+  const regionsWith = overrides(language, path.join(ROOT, "src/i18n"));
+  const names = changed.map((key) => (regionsWith(key) ? `${key} (read ${regionsWith(key)} too)` : key));
+  console.log(names.length ? `${language}: accepted ${names.join(", ")}` : `${language}: nothing to accept`);
+  return 0;
+}
+
 function main(args) {
+  let parsed;
   try {
-    const { values, positionals } = parseArgs({ args, options: { accept: { type: "string" } }, allowPositionals: true });
-    const language = values.accept;
-    if (language === undefined && positionals.length) throw new Error("Keys go after --accept <language>");
-    if (language !== undefined) {
-      const changed = accept(ROOT, language, positionals);
-      console.log(changed.length ? `${language}: accepted ${changed.join(", ")}` : `${language}: nothing to accept`);
-      return 0;
-    }
+    parsed = parseArgs({ args, options: { accept: { type: "string" } }, allowPositionals: true });
+    if (parsed.values.accept === undefined && parsed.positionals.length) throw new Error("Keys go after --accept <language>");
   } catch (error) {
     console.error(`${error.message}\nusage: check.mjs [--accept <language> [<key>...]]`);
     return 2;
   }
-  const found = problems(ROOT);
-  for (const line of found) console.error(line);
-  return found.length ? 1 : 0;
+  try {
+    return run(parsed.values.accept, parsed.positionals);
+  } catch (error) {
+    console.error(error.message);
+    return 2;
+  }
 }
 
 if (import.meta.main) {

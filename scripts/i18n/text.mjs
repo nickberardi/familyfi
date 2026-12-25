@@ -21,10 +21,18 @@ export function regionsOf(tag, text) {
   return fs.readdirSync(text).filter((folder) => folder.startsWith(`${tag}-`)).sort();
 }
 
+export function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (error) {
+    throw new Error(`${file}: ${error.message}`, { cause: error });
+  }
+}
+
 /** One file's text, or null when the language or region has none for that area. */
 export function readTable(text, language, area) {
   const file = path.join(text, language, `${area}.json`);
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+  return fs.existsSync(file) ? readJson(file) : null;
 }
 
 /** A table's entries by key, each `{ text }` or, for a count, its plural forms: `{ one, other }`. */
