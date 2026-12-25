@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -17,6 +17,8 @@ describe("ensureSecrets", () => {
     const env: Record<string, string | undefined> = {};
     const result = ensureSecrets({ envPath, examplePath, env });
     expect(result.written).toEqual(["FAMILYFI_DEFAULT_PASSWORD", "FAMILYFI_ENCRYPTION_KEY"]);
+    // Copied from an example anyone can read, but only its owner may read the secrets in it.
+    expect(statSync(envPath).mode & 0o777).toBe(0o600);
     const file = readFileSync(envPath, "utf8");
     expect(isDefaultPasswordValid(env.FAMILYFI_DEFAULT_PASSWORD)).toBe(true);
     expect(isEncryptionKeyValid(env.FAMILYFI_ENCRYPTION_KEY)).toBe(true);

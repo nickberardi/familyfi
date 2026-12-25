@@ -1,4 +1,4 @@
-import { ConnectionTrustMode, GroupKind, SessionKind, type Account, type Pairing } from "@prisma/client";
+import { ConnectionTrustMode, GroupKind, SessionKind, type Account, type Pairing, type Prisma } from "@prisma/client";
 import { actsLikeAgent, homeNetworkRefusal, homeNetworkRefused, type ClientScope, type ClientType } from "@/lib/client-type";
 import { bearerSessionData, isAdministratorAccount, mayPairAs, meSessionUsername, toPublicSession, type SignedInSession } from "./auth";
 import { ensureConnectionIdentity, instanceFingerprint, publicEndpoint, removeDevice, signedEndpointManifest } from "./connection";
@@ -55,14 +55,45 @@ function inviteStatus(invite: { claimedAt: Date | null; expiresAt: Date }, now =
 }
 
 /**
+ * Holds a paired device until the transaction ends, so revoking or removing it waits for what is being
+ * made from it and then takes that too. False when it was already revoked.
+ */
+async function holdDevice(db: Db, id: string): Promise<boolean> {
+  const held = await db.$queryRaw<unknown[]>`SELECT "id" FROM "PairedDevice" WHERE "id" = ${id} AND "revokedAt" IS NULL FOR SHARE`;
+  return held.length > 0;
+}
+
+/** Holds the household a new invite belongs to, before anything else, as an import of its settings does. */
+const holdHousehold = (db: Db) => db.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR KEY SHARE`;
+
+const ACCOUNT_GONE = "The account to sign the phone in as no longer exists.";
+
+/**
+ * Makes an invite, unless whoever makes it, or the paired phone it is made from, lost access since the
+ * request was signed in. Removing either one waits for the invite and then cancels it.
+ */
+async function createInvite(data: Prisma.PairingUncheckedCreateInput, fromDeviceId: string | null | undefined) {
+  return prisma().$transaction(async (db) => {
+    await holdHousehold(db);
+    // The accounts before the phone, as deleting an account takes them.
+    const ids = [data.createdByAccountId, ...(data.accountId ? [data.accountId] : [])];
+    const held = await db.$queryRaw<{ id: string; isAdmin: boolean }[]>`SELECT "id", "isAdmin" FROM "Account" WHERE "id" = ANY(${ids}::text[]) ORDER BY "id" FOR SHARE`;
+    const madeByAdmin = held.some((account) => account.id === data.createdByAccountId && account.isAdmin);
+    if (!madeByAdmin || (fromDeviceId && !(await holdDevice(db, fromDeviceId)))) throw new ApiError(401, "unauthenticated", "Sign in required.");
+    if (data.accountId && !held.some((account) => account.id === data.accountId)) throw new ApiError(404, "not_found", ACCOUNT_GONE);
+    return db.pairing.create({ data, include: { endpoint: true } });
+  });
+}
+
+/**
  * A phone invite, over the route the phone pairs through: the app's, acting as an account, or a
  * child's (`me`), signing in for a family group; or a TV's (`me-tv`), signing in for a Things group.
  */
 async function invitePhone(input: { endpointId: string; displayName: string; createdByAccountId: string; parentDeviceId?: string | null; madeByDeviceId?: string | null; replacesDeviceId?: string | null } & ({ clientType: "app"; accountId: string } | { clientType: "me" | "me-tv"; groupId: string })) {
   const token = randomToken();
   const clientType = input.clientType;
-  const invite = await prisma().pairing.create({
-    data: {
+  const invite = await createInvite(
+    {
       clientType,
       scope: clientType === "app" ? "app:full" : "me:askOnly",
       endpointId: input.endpointId,
@@ -76,8 +107,8 @@ async function invitePhone(input: { endpointId: string; displayName: string; cre
       tokenHash: sha256(token),
       expiresAt: new Date(Date.now() + PHONE_INVITE_TTL_MS),
     },
-    include: { endpoint: true },
-  });
+    input.parentDeviceId ?? input.madeByDeviceId,
+  );
   const household = await ensureConnectionIdentity();
   const endpoint = invite.endpoint!;
   // A route behind Cloudflare Access is unreachable without its token, so the code carries it: a phone
@@ -106,8 +137,8 @@ export async function inviteHomeClient(input: { clientType?: "agent" | "home-ass
   const clientType = input.clientType ?? "agent";
   if (!isValidScope(clientType, input.scope)) throw new Error(`${clientType} cannot hold the ${input.scope} scope.`);
   const token = randomToken();
-  const invite = await prisma().pairing.create({
-    data: {
+  const invite = await createInvite(
+    {
       clientType,
       scope: input.scope,
       displayName: input.displayName,
@@ -117,7 +148,8 @@ export async function inviteHomeClient(input: { clientType?: "agent" | "home-ass
       tokenHash: sha256(token),
       expiresAt: new Date(Date.now() + AGENT_INVITE_TTL_MS),
     },
-  });
+    input.parentDeviceId,
+  );
   const household = await ensureConnectionIdentity();
   const code = encodePairingCode({ version: PAIRING_CODE_VERSION, clientType, url: input.url, code: `${invite.id}.${token}`, fingerprint: instanceFingerprint(household.instancePublicKey!) });
   return { invite, code };
@@ -138,6 +170,18 @@ class ClientIdInUseError extends Error {
 
 /** Who a device signs in as: an account, or for a child's phone (`me`) its family group, or for a TV (`me-tv`) its Things group. */
 type Signer = { account: Account; group?: undefined } | { account: null; group: { id: string; name: string } };
+
+/**
+ * Holds who a device signs in as until it is made, before anything else is locked, the order deleting a
+ * group and removing an account take them in. A deletion under way, or an account losing its administrator
+ * access, then waits and revokes the new device too; one that came first voids the invite.
+ */
+async function holdSigner(db: Db, signer: Signer) {
+  const held = signer.group
+    ? await db.$queryRaw<unknown[]>`SELECT "id" FROM "Group" WHERE "id" = ${signer.group.id} FOR SHARE`
+    : await db.$queryRaw<unknown[]>`SELECT "id" FROM "Account" WHERE "id" = ${signer.account.id} AND "isAdmin" FOR SHARE`;
+  if (!held.length) throw new VoidInvite();
+}
 
 type Joined = { invite: Pairing; device: { id: string; displayName: string; clientType: string; scope: string }; bearer: ReturnType<typeof bearerSessionData> } & Signer;
 
@@ -243,15 +287,11 @@ export async function claimInvite(input: { id: string; token: string; displayNam
   }
   const now = new Date();
   const joined = await prisma().$transaction(async (db) => {
+    await holdSigner(db, signer);
+    // And the phone it replaces, before the invite, as removing a phone takes them.
+    if (invite.replacesDeviceId) await db.$queryRaw`SELECT "id" FROM "PairedDevice" WHERE "id" = ${invite.replacesDeviceId} FOR UPDATE`;
     const claimed = await db.pairing.updateMany({ where: { id: invite.id, claimedAt: null, expiresAt: { gt: now } }, data: { claimedAt: now } });
     if (claimed.count !== 1) return null;
-    // A child's phone's group may have gone since the invite was read. Holding its row until the device is
-    // made makes deleteGroup, which locks it FOR UPDATE before revoking, wait and then revoke this device;
-    // a deletion that already happened voids the invite.
-    if (signer.group) {
-      const held = await db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Group" WHERE "id" = ${signer.group.id} FOR SHARE`;
-      if (!held.length) throw new VoidInvite();
-    }
     // A phone is called what the administrator named it when inviting it; what it calls itself is often just "iPhone".
     const displayName = invite.clientType === "app" || invite.clientType === "me" || invite.clientType === "me-tv" ? invite.displayName : input.displayName;
     return join(db, { invite, signer, displayName, userAgent: input.userAgent, appVersion: input.appVersion, now });
@@ -281,7 +321,13 @@ function isCompanion(clientType: string): boolean {
  */
 async function inviteAndClaimCompanion(input: { clientType: CompanionClient; parentDeviceId: string; account: Account; clientId: string; displayName: string; userAgent?: string | null; appVersion?: string | null }) {
   const now = new Date();
+  const signer: Signer = { account: input.account };
   const joined = await prisma().$transaction(async (db) => {
+    await holdHousehold(db);
+    await holdSigner(db, signer);
+    // Revoking the phone waits for this companion and then revokes it too; a phone revoked since its
+    // request was signed in sets up nothing.
+    if (!(await holdDevice(db, input.parentDeviceId))) throw new VoidInvite();
     const invite = await db.pairing.create({
       data: {
         clientType: input.clientType,
@@ -295,7 +341,7 @@ async function inviteAndClaimCompanion(input: { clientType: CompanionClient; par
         claimedAt: now,
       },
     });
-    return { invite, ...(await join(db, { invite, signer: { account: input.account }, displayName: input.displayName, clientId: input.clientId, userAgent: input.userAgent, appVersion: input.appVersion, now })) };
+    return { invite, ...(await join(db, { invite, signer, displayName: input.displayName, clientId: input.clientId, userAgent: input.userAgent, appVersion: input.appVersion, now })) };
   });
   return { invite: joined.invite, claim: await claimResponse({ ...joined, account: input.account }, null) };
 }
@@ -309,13 +355,10 @@ async function inviteAndClaimMeWatch(input: { parentDeviceId: string; createdByA
   const now = new Date();
   const signer: Signer = { account: null, group: input.group };
   const joined = await prisma().$transaction(async (db) => {
-    // As a phone's claim does: hold the group so a deletion waits and then revokes this Watch too.
-    const held = await db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Group" WHERE "id" = ${input.group.id} FOR SHARE`;
-    if (!held.length) throw new VoidInvite();
-    // And the phone: revoking it waits for this Watch, then finds it and revokes it too; a phone revoked
-    // since its request was signed in sets up nothing.
-    const parent = await db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "PairedDevice" WHERE "id" = ${input.parentDeviceId} AND "revokedAt" IS NULL FOR SHARE`;
-    if (!parent.length) throw new VoidInvite();
+    await holdHousehold(db);
+    await holdSigner(db, signer);
+    // As for an app's own Watch: revoking the phone revokes this one too, and a revoked phone sets up nothing.
+    if (!(await holdDevice(db, input.parentDeviceId))) throw new VoidInvite();
     const invite = await db.pairing.create({
       data: {
         clientType: "me-watch",
@@ -343,6 +386,8 @@ export async function cancelInvite(id: string): Promise<boolean> {
 
 /** What every refusal to pair as the recovery account says. */
 const RECOVERY_REFUSED = "No device signs in as the recovery admin. Choose a personal administrator, or sign in as one.";
+
+const COMPANION_HOST_REFUSED = "Only a signed-in paired phone can invite and claim its Watch or its Siri and shortcuts.";
 
 /** What a companion is called when its app names none. */
 const COMPANION_NAME = { "app-watch": "Apple Watch", "app-controls": "Shortcuts and controls", "me-watch": "Watch" } as const;
@@ -400,7 +445,7 @@ export async function inviteDevice(session: SignedInSession, input: InviteInput,
   }
   const accountId = input.accountId ?? session.accountId;
   const account = await prisma().account.findUnique({ where: { id: accountId } });
-  if (!account) throw new ApiError(404, "not_found", "The account to sign the phone in as no longer exists.");
+  if (!account) throw new ApiError(404, "not_found", ACCOUNT_GONE);
   // Only administrators have paired phones: a phone controls the household and its agents.
   if (!isAdministratorAccount(account)) {
     throw new ApiError(400, "administrator_account_required", "A phone signs in only as an administrator.");
@@ -487,7 +532,7 @@ async function inviteTv(createdByAccountId: string, input: { displayName: string
  */
 export function companionHost(session: SignedInSession) {
   if (session.kind !== SessionKind.bearer || !isFullApp(session.device) || !session.account) {
-    throw new ApiError(403, "paired_phone_required", "Only a signed-in paired phone can invite and claim its Watch or its Siri and shortcuts.");
+    throw new ApiError(403, "paired_phone_required", COMPANION_HOST_REFUSED);
   }
   if (!mayPairAs(session.account)) throw new ApiError(403, "personal_account_required", RECOVERY_REFUSED);
   // Its Watch and its Siri sign-in come with the app that sets them up, so they share its version.
@@ -545,6 +590,7 @@ export async function claimCompanion(
     });
   } catch (caught) {
     if (caught instanceof ClientIdInUseError) throw new ApiError(409, "client_id_in_use", caught.message);
+    if (caught instanceof VoidInvite) throw new ApiError(403, "paired_phone_required", COMPANION_HOST_REFUSED);
     throw caught;
   }
   const { invite, claim } = joined;

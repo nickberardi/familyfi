@@ -7,7 +7,7 @@ import { REMOTE_INSTRUCTIONS, createServer, createTools, decodePairingCode, Fami
 import { refreshSession, requestOrigin, requireSession } from "./auth";
 import { decryptSecret, encryptSecret, safeEqual, sha256 } from "./crypto";
 import { prisma } from "./db";
-import { jsonError } from "./http";
+import { jsonError, readText } from "./http";
 import { callOwnApi } from "./loopback";
 import { claimInviteFrom } from "./pairing";
 import { noteAssistantReached, refuseAssistantOutside } from "./assistant-access";
@@ -85,7 +85,7 @@ function unauthorized(origin: string, message: string) {
  * pastes is what grants access, and the page names where it sends them.
  */
 export async function register(request: Request) {
-  const body = (await request.json().catch(() => null)) as { redirect_uris?: unknown; client_name?: unknown } | null;
+  const body = (await jsonBody(request).catch(() => null)) as { redirect_uris?: unknown; client_name?: unknown } | null;
   const uris = Array.isArray(body?.redirect_uris) ? body.redirect_uris.filter((uri): uri is string => typeof uri === "string") : [];
   if (!uris.length || !uris.every(redirectAllowed)) return oauthError(400, "invalid_redirect_uri", "Give https redirect URIs, or http ones on this computer.");
   return Response.json(
@@ -171,10 +171,15 @@ export async function authorizeSubmit(request: Request) {
   return new Response(null, { status: 303, headers: { location: target.toString(), "cache-control": "no-store" } });
 }
 
+/** A JSON body; one that isn't, or is too large, throws. */
+async function jsonBody(request: Request): Promise<unknown> {
+  return JSON.parse((await readText(request)) ?? "");
+}
+
 /** An `application/x-www-form-urlencoded` body, as OAuth sends it; anything else reads as empty. */
 async function formFields(request: Request): Promise<URLSearchParams> {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/x-www-form-urlencoded")) return new URLSearchParams();
-  return new URLSearchParams(await request.text().catch(() => ""));
+  return new URLSearchParams((await readText(request).catch(() => null)) ?? "");
 }
 
 type Sealed = { inviteId: string; token: string; name: string; clientId: string; redirectUri: string; challenge: string; until: number };
@@ -279,7 +284,7 @@ export async function serveMcp(request: Request) {
 
 /** One JSON-RPC message from the body, or the error answer for a body that is none. */
 export async function readMessage(request: Request): Promise<unknown> {
-  const message = await request.json().catch(() => undefined);
+  const message = await jsonBody(request).catch(() => undefined);
   if (message === undefined) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 });
   if (Array.isArray(message)) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Batches are not supported" } }, { status: 400 });
   return message;

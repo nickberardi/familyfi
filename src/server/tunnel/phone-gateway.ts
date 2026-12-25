@@ -194,12 +194,19 @@ export function startPhoneGateway<Admitted = true>(
         // and nor is an assistant at its own hostname.
         if (admission === "devices" && !req.headers[ROUTE_CHECK_HEADER]) answered?.(admitted);
         res.writeHead(reply.statusCode ?? 502, headers);
+        // The app stopped partway: end the caller's connection too, so it isn't left waiting for the rest.
+        reply.on("error", () => res.destroy());
         reply.pipe(res);
       },
     );
     upstream.on("error", () => {
-      if (!res.headersSent) res.writeHead(502, { "content-type": "application/json" });
+      if (res.headersSent) return void res.destroy();
+      res.writeHead(502, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: { code: "unavailable", message: "FamilyFi is starting. Try again shortly." } }));
+    });
+    // The caller went away before its answer was finished: the app stops working on it.
+    res.on("close", () => {
+      if (!res.writableFinished) upstream.destroy();
     });
     req.pipe(upstream);
   };

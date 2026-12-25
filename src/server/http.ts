@@ -17,6 +17,33 @@ export type ApiErrorBody = {
   } & ApiErrorExtras;
 };
 
+/** The largest JSON or form body the API reads; its largest is a child's Screen Time profile, a few hundred kilobytes. */
+export const MAX_BODY_BYTES = 1024 * 1024;
+
+/** A request's body as text, or null once it passes `MAX_BODY_BYTES`: the rest is never read. */
+export async function readText(request: Request): Promise<string | null> {
+  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return new TextDecoder().decode(Buffer.concat(chunks));
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+}
+
+/** What a body past `MAX_BODY_BYTES` is answered with. */
+export function bodyTooLarge() {
+  return jsonError(400, "invalid_request", "Request body is too large.");
+}
+
 /**
  * A read that clients poll, answered with a weak ETag hashed from its body: a request whose
  * `If-None-Match` names it gets an empty 304. The hash is of the body itself, never of
