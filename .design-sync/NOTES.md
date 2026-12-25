@@ -33,7 +33,7 @@ FamilyFi is a Next.js app, not a component package, so this sync builds its own 
 ## Re-sync risks
 
 - A component removed from the product breaks the build at `.design-sync/entry.ts` ("Could not resolve"); delete its export and its preview.
-- Nothing has been published from this setup. On 2026-12-25 Nick said other processes keep the artifact updated and this sync must not write to it; ask before any publish.
+- Nothing has been published from this setup. A publish is work outside the repository, so it needs the operator's go-ahead for that run (AGENTS.md, Operator rules).
 - The artifact still has the layout the move from claude.ai/design left, with no `_ds_sync.json`; a first publish would ask to take that layout over.
 - A new component is not synced until it is added to `.design-sync/entry.ts`.
 - A component that starts to read an app provider will fail its render check; export a presentational part instead.
