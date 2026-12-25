@@ -32,7 +32,8 @@ to installing FamilyFi at home ("Set up your own"). Clients show the message, an
 under it; the household itself (groups, rules, pauses, devices) and pairing are unchanged.
 
 A JSON or form body over 1 MB is refused with 400 `invalid_request` before anything else about it is
-checked. The settings import has its own, larger limit.
+checked; the MCP address and its OAuth sign-in answer it as a body they can't read. The settings import
+has its own, larger limit.
 
 For a change to either shared artifact:
 

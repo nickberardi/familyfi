@@ -238,7 +238,36 @@ describe("signing in and pairing, arriving with what ends it", () => {
     expect((await both).map((result) => result.status)).toEqual(["fulfilled", "fulfilled"]);
     expect(await claimable()).toBe(0);
     // Once it is gone, a request still in hand makes nothing either.
-    await expect(inviteDevice(phone.session, { clientType: "agent", displayName: "Agent", scope: "agent:full" }, { tunnelled: false, origin: "http://192.0.2.10:3000" })).rejects.toMatchObject({ status: 404, code: "not_found" });
+    await expect(inviteDevice(phone.session, { clientType: "agent", displayName: "Agent", scope: "agent:full" }, { tunnelled: false, origin: "http://192.0.2.10:3000" })).rejects.toMatchObject({ status: 401, code: "unauthenticated" });
+  });
+
+  it("makes an invite and a Watch while an import holds the household and goes on to the account", async () => {
+    const phone = await pairedPhone();
+    const account = await pairingAdmin();
+    const endpointId = (await homeRoute()).id;
+    let made!: Promise<unknown>;
+    await holding(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = 'default' FOR UPDATE`;
+      made = Promise.all([
+        inviteDevice(phone.session, { clientType: "app", displayName: "Phone", endpointId }, { tunnelled: false, origin: "http://192.0.2.10:3000" }),
+        claimCompanion(companionHost(phone.session), WATCH, null),
+      ]);
+      made.catch(() => undefined);
+      await waitingOnLocks(2);
+      await tx.account.update({ where: { id: account.id }, data: { displayName: "Imported" } });
+    });
+    await made;
+    expect(await claimable()).toBe(1);
+    expect(await prisma().pairedDevice.count({ where: { clientType: "app-watch", revokedAt: null } })).toBe(1);
+  });
+
+  it("makes no invite for an adult removed since the request was signed in", async () => {
+    const browser = (await readSessionFromRequest(request("/api/v1/paired/devices", { auth: admin })))!;
+    const child = await prisma().group.create({ data: { kind: GroupKind.family, name: "Child" } });
+    const endpointId = (await homeRoute()).id;
+    await deleteAccount((await pairingAdmin()).id);
+    await expect(inviteDevice(browser, { clientType: "me", displayName: "Phone", endpointId, personId: child.id }, { tunnelled: false, origin: "http://192.0.2.10:3000" })).rejects.toMatchObject({ status: 401, code: "unauthenticated" });
+    expect(await claimable()).toBe(0);
   });
 
   it("gives a household one identity when two first requests make it together", async () => {
