@@ -55,9 +55,24 @@ describe("translation checks", () => {
   it("finds a translation whose English has changed, until it is accepted", () => {
     const root = copy();
     edit(root, "en/waits.json", { off: "Switched off" });
-    expectOne(root, "de", "waits.off", "out of date", "Switched off", "i18n:accept de");
+    expectOne(root, "de", "waits.off", "out of date", "Switched off", "i18n:accept de waits.off");
     expect(accept(root, "de")).toEqual(["waits.off"]);
     expect(problems(root)).toEqual([]);
+  });
+
+  it("accepts only the keys it is given", () => {
+    const root = copy();
+    edit(root, "en/waits.json", { off: "Switched off", never: "Not ever", later: "Later" });
+    expect(accept(root, "de", ["waits.off"])).toEqual(["waits.off"]);
+    expect(problems(root)).toEqual([
+      expect.stringMatching(/de waits\.later: missing/),
+      expect.stringMatching(/de waits\.never: out of date/),
+    ]);
+    const record = path.join(root, "src/i18n/fingerprints/de.json");
+    const before = fs.readFileSync(record, "utf8");
+    // One not in English and one not in German: neither they nor the good key are recorded.
+    for (const key of ["waits.spaeter", "waits.later"]) expect(() => accept(root, "de", ["waits.never", key])).toThrow(key);
+    expect(fs.readFileSync(record, "utf8")).toBe(before);
   });
 
   it("counts a change to any plural form of the English", () => {
@@ -70,7 +85,7 @@ describe("translation checks", () => {
     const root = copy();
     edit(root, "en/waits.json", { later: "Later" });
     edit(root, "de/waits.json", { later: "Später" });
-    expectOne(root, "de", "waits.later", "no record", "i18n:accept de");
+    expectOne(root, "de", "waits.later", "no record", "i18n:accept de waits.later");
   });
 
   it("records what it accepts in order", () => {
@@ -91,12 +106,27 @@ describe("translation checks", () => {
     expectOne(root, "de", "waits.before", "placeholder", "{{wem}}");
   });
 
-  it("lets only a singular form leave out the count", () => {
+  it("finds a count gone from any plural form, English's own included", () => {
     const root = copy();
-    edit(root, "de/lengths.json", { hours_one: "eine Stunde" });
-    expect(problems(root)).toEqual([]);
-    edit(root, "de/lengths.json", { hours_other: "Stunden" });
-    expectOne(root, "de", "lengths.hours_other", "placeholder", "{{count}}");
+    edit(root, "de/lengths.json", { hours_one: "Stunde" });
+    expectOne(root, "de", "lengths.hours_one", "placeholder", "{{count}}");
+    const english = copy();
+    edit(english, "en/lengths.json", { hours_one: "an hour" });
+    accept(english, "de");
+    expectOne(english, "en", "lengths.hours_one", "placeholder", "{{count}}");
+  });
+
+  it("finds a blank in English, and in a region, where it would replace the language's text", () => {
+    const root = copy();
+    edit(root, "de-AT/waits.json", { before: "", off: " " });
+    expect(problems(root)).toEqual([
+      expect.stringMatching(/^de-AT waits\.before: blank; remove it.* de /),
+      expect.stringMatching(/^de-AT waits\.off: blank; remove it.* de /),
+    ]);
+    const english = copy();
+    edit(english, "en/waits.json", { off: "" });
+    accept(english, "de");
+    expectOne(english, "en", "waits.off", "blank");
   });
 
   it("finds a missing plural form, English's own included", () => {
@@ -123,7 +153,7 @@ describe("translation checks", () => {
     const languages = [{ tag: "fr", name: "Français", status: "draft" as const }];
     edit(root, "en/a.json", { days_one: "{{count}} day", days_other: "{{count}} days" });
     edit(root, "fr/a.json", { days_one: "{{count}} jour", days_other: "{{count}} jours" });
-    accept(root, "fr", languages);
+    accept(root, "fr", [], languages);
     // French has a form for millions, "many", which may be given but isn't needed.
     expect(problems(root, languages)).toEqual([]);
   });
@@ -171,7 +201,8 @@ describe("translation checks", () => {
     expect(run("--accept", "fr")).toMatchObject({ status: 2, stderr: expect.stringContaining("fr is not a translated language") });
     for (const tag of ["en", "de-AT"]) expect(() => accept(root, tag)).toThrow(tag);
     expect(fs.readFileSync(record, "utf8")).toBe(before);
-    expect(run("--accept", "de")).toMatchObject({ status: 0, stderr: "" });
+    expect(run("waits.off").status).toBe(2);
+    expect(run("--accept", "de", "waits.off")).toMatchObject({ status: 0, stderr: "" });
     expect(run()).toMatchObject({ status: 0, stderr: "" });
   });
 });

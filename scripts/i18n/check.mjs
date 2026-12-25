@@ -3,9 +3,10 @@
  * Check that the translations in `src/i18n` are complete and current, and that a file whose text has
  * moved there holds none of its own.
  *
- *   node scripts/i18n/check.mjs                       print each problem and fail if there is one
- *   node scripts/i18n/check.mjs --accept <language>   record the current English as what that
- *                                                     language's text was made from
+ *   node scripts/i18n/check.mjs     print each problem and fail if there is one
+ *   node scripts/i18n/check.mjs --accept <language> [<key>...]
+ *                                   record the current English as what that language's text was made
+ *                                   from, for the keys named (`waits.off`) or, with none, for all
  *
  * `src/i18n/fingerprints/<language>.json` holds that record, a hash for each entry, so a change to
  * the English shows which translations need another look. A region's files have none: they hold only
@@ -22,16 +23,26 @@ import { entriesOf, LANGUAGES, readTable, regionsOf, valueNames } from "./text.m
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const MOVED = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "moved.json"), "utf8"));
 
-/** Every area's entries in one language, by `area.key`. A blank is no entry: nobody wrote it yet. */
-function readEntries(text, language) {
-  const entries = new Map();
+/** Every area's text in one language, as `[area.key, value]`, a plural form's suffix kept on its key. */
+function readText(text, language) {
   const folder = path.join(text, language);
-  for (const file of fs.existsSync(folder) ? fs.readdirSync(folder).sort() : []) {
+  return (fs.existsSync(folder) ? fs.readdirSync(folder).sort() : []).flatMap((file) => {
     const area = path.basename(file, ".json");
-    const written = Object.entries(readTable(text, language, area)).filter(([, value]) => value.trim());
-    for (const [key, forms] of entriesOf(Object.fromEntries(written))) entries.set(`${area}.${key}`, forms);
-  }
-  return entries;
+    return Object.entries(readTable(text, language, area)).map(([key, value]) => [`${area}.${key}`, value]);
+  });
+}
+
+const isBlank = ([, value]) => !value.trim();
+
+const readEnglish = (text) => entriesOf(Object.fromEntries(readText(text, "en")));
+
+/** A language's entries by `area.key`. A blank is no entry: nobody wrote it yet. */
+function readEntries(text, language) {
+  return entriesOf(Object.fromEntries(readText(text, language).filter((each) => !isBlank(each))));
+}
+
+function blankProblems(text, language, fix) {
+  return readText(text, language).filter(isBlank).map(([key]) => `${language} ${key}: blank; ${fix}`);
 }
 
 const areaOf = (key) => key.slice(0, key.indexOf("."));
@@ -61,14 +72,13 @@ function entryProblems(language, entries, english) {
   return [...entries].flatMap(([key, forms]) => {
     const source = english.get(key);
     const names = new Set(source && Object.values(source).flatMap(valueNames));
-    return Object.entries(forms).flatMap(([form, value]) => {
+    return Object.entries(forms).filter((each) => !isBlank(each)).flatMap(([form, value]) => {
       const where = `${language} ${formKey(key, form)}`;
       // An entry is either plain or a count in every language.
       if (!source || "text" in source !== (form === "text")) return [`${where}: not in English; remove it, or correct its key`];
       const used = valueNames(value);
       const unknown = used.filter((name) => !names.has(name));
-      // A singular can say "a day".
-      const lost = [...names].filter((name) => !used.includes(name) && !(form === "one" && name === "count"));
+      const lost = [...names].filter((name) => !used.includes(name));
       return [
         ...(lost.length ? [`${where}: placeholder ${braced(lost)} is missing from "${value}"`] : []),
         ...(unknown.length ? [`${where}: placeholder ${braced(unknown)} is not in the English`] : []),
@@ -98,7 +108,7 @@ function staleProblems(tag, entries, english, text) {
     const source = english.get(key);
     if (!source || recorded[key] === fingerprint(source)) return [];
     const why = recorded[key] ? "out of date; its English is now" : "no record of the English it was made from, which is now";
-    return [`${tag} ${key}: ${why} ${quoted(source)}. Update the translation if it needs it, then run pnpm run i18n:accept ${tag}`];
+    return [`${tag} ${key}: ${why} ${quoted(source)}. Update the translation if it needs it, then run pnpm run i18n:accept ${tag} ${key}`];
   });
 }
 
@@ -153,31 +163,48 @@ function literalProblems(root) {
 /** What is wrong with the text under `root`, a line each; empty when all is well. */
 export function problems(root, languages = LANGUAGES) {
   const text = path.join(root, "src/i18n");
-  const english = readEntries(text, "en");
+  const english = readEnglish(text);
   return [
+    ...blankProblems(text, "en", "write its text"),
     ...languages.flatMap((language) => {
       const { tag } = language;
-      const entries = readEntries(text, tag);
+      const entries = tag === "en" ? english : readEntries(text, tag);
       return [
         ...missingProblems(language, entries, english),
         ...entryProblems(tag, entries, english),
         ...(tag === "en" ? [] : staleProblems(tag, entries, english, text)),
-        ...regionsOf(tag, text).flatMap((region) => entryProblems(region, readEntries(text, region), english)),
+        ...regionsOf(tag, text).flatMap((region) => [
+          ...blankProblems(text, region, `remove it, so that the ${tag} text is used`),
+          ...entryProblems(region, readEntries(text, region), english),
+        ]),
       ];
     }),
     ...literalProblems(root),
   ];
 }
 
-/** Record the current English for every entry `language` has. Returns the keys whose record changed. */
-export function accept(root, language, languages = LANGUAGES) {
+/**
+ * Record the current English for the entries `language` has: those `named`, or all of them. Returns
+ * the keys whose record changed.
+ */
+export function accept(root, language, named = [], languages = LANGUAGES) {
   const translated = languages.map(({ tag }) => tag).filter((tag) => tag !== "en");
   if (!translated.includes(language)) throw new Error(`${language} is not a translated language; choose from: ${translated.join(", ")}`);
   const text = path.join(root, "src/i18n");
-  const english = readEntries(text, "en");
+  const english = readEnglish(text);
+  const entries = readEntries(text, language);
+  const refused = named.flatMap((key) => {
+    if (!english.has(key)) return [`${key} is not in English`];
+    return entries.has(key) ? [] : [`${key} has no ${language} translation`];
+  });
+  if (refused.length) throw new Error(`Nothing accepted: ${refused.join("; ")}`);
   const before = readFingerprints(text, language);
-  const keys = [...readEntries(text, language).keys()].filter((key) => english.has(key)).sort();
-  const after = Object.fromEntries(keys.map((key) => [key, fingerprint(english.get(key))]));
+  const accepted = named.length ? named : [...entries.keys()].filter((key) => english.has(key));
+  const current = Object.fromEntries(accepted.map((key) => [key, fingerprint(english.get(key))]));
+  // With no keys named, the record of an entry that is gone goes too.
+  const all = named.length ? { ...before, ...current } : current;
+  const keys = Object.keys(all).sort();
+  const after = Object.fromEntries(keys.map((key) => [key, all[key]]));
   const file = fingerprintFile(text, language);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(after, null, 2)}\n`);
@@ -185,16 +212,17 @@ export function accept(root, language, languages = LANGUAGES) {
 }
 
 function main(args) {
-  let language;
   try {
-    language = parseArgs({ args, options: { accept: { type: "string" } } }).values.accept;
+    const { values, positionals } = parseArgs({ args, options: { accept: { type: "string" } }, allowPositionals: true });
+    const language = values.accept;
+    if (language === undefined && positionals.length) throw new Error("Keys go after --accept <language>");
     if (language !== undefined) {
-      const changed = accept(ROOT, language);
+      const changed = accept(ROOT, language, positionals);
       console.log(changed.length ? `${language}: accepted ${changed.join(", ")}` : `${language}: nothing to accept`);
       return 0;
     }
   } catch (error) {
-    console.error(`${error.message}\nusage: check.mjs [--accept <language>]`);
+    console.error(`${error.message}\nusage: check.mjs [--accept <language> [<key>...]]`);
     return 2;
   }
   const found = problems(ROOT);
