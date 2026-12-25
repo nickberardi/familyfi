@@ -10,7 +10,7 @@ import { encryptSecret } from "@/server/crypto";
 import { prisma } from "@/server/db";
 import { remoteStatus } from "@/lib/connection-routes";
 import type { RemoteAccess } from "@/lib/types";
-import { changeRemoteAccess, householdRoutePublished, noteRouteReached, RemoteAccessBody, remoteAccessState, resetRouteCheckForTests, resumeRemoteAccess, setRemoteAccess, startRemoteAccessPort } from "@/server/tunnel/remote-access";
+import { changeRemoteAccess, householdRoutePublished, noteRouteReached, RemoteAccessBody, remoteAccessState, renewLeaseForTests, resetRouteCheckForTests, restartTunnelForTests, resumeRemoteAccess, setRemoteAccess, startRemoteAccessPort } from "@/server/tunnel/remote-access";
 import { answered } from "../helpers/answered";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
@@ -540,7 +540,11 @@ describe("remote access", () => {
     expect(stopped.error).toContain("stopped");
     // The route stays published: phones keep its address while the tunnel comes back.
     expect(stopped.endpointId).toBe(first.endpointId);
-    const back = await waitFor((t) => t.status === "running", "the restarted tunnel", 150);
+    // The restart its backoff schedules, run now rather than waited for.
+    const restart = restartTunnelForTests();
+    expect(restart).not.toBeNull();
+    await restart;
+    const back = await waitFor((t) => t.status === "running", "the restarted tunnel");
     expect(lastTunnelPid()).not.toBe(pid);
     expect(back).toMatchObject({ mode: "quick", endpointId: first.endpointId });
   });
@@ -630,11 +634,15 @@ describe("remote access", () => {
     await waitFor((t) => t.status === "running", "the quick tunnel");
     await prisma().reconciliationLock.update({ where: { id: "tunnel" }, data: { owner: "some-other-process", expiresAt: new Date(Date.now() + 60_000) } });
 
-    // The lease is renewed every 20 seconds; the renewal that finds it taken stops this tunnel.
-    const lost = await waitFor((t) => t.status === "error", "the lost lease", 260);
+    // The renewal the running tunnel keeps scheduled, run now rather than waited for: finding the lease taken stops this tunnel.
+    const renewal = renewLeaseForTests();
+    expect(renewal).not.toBeNull();
+    await renewal;
+    const lost = await state();
+    expect(lost.status).toBe("error");
     expect(lost.error).toContain("Another FamilyFi process");
     expect(lost.url).toBeNull();
-  }, 30_000);
+  });
 
   it("refuses a hostname another route already uses", async () => {
     const taken = await ownRoute("https://familyfi.example.com", "cloudflare", false);

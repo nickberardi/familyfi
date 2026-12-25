@@ -1,6 +1,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from support import DISCOVERED, ENTRIES, identity, load, write_catalog
 from testing import catalog
@@ -35,6 +36,50 @@ class CatalogTests(unittest.TestCase):
         self.assertTrue(catalog.matches("a.test.ts > b > c", "a.test.ts > b"))
         self.assertFalse(catalog.matches("a.test.ts > bc > c", "a.test.ts > b"))
         self.assertTrue(catalog.matches("tests/unit/a.test.ts > b", "tests/unit/"))
+
+
+    def test_a_run_lists_only_the_runners_its_selection_can_draw_from(self):
+        every = set(catalog.SOURCES)
+        self.assertEqual(catalog.sources_for(["tests/integration/asks.test.ts"]), {"integration"})
+        self.assertEqual(catalog.sources_for(["integration/asks.test.ts", "tests/unit/a.test.ts"]), {"integration", "unit"})
+        self.assertEqual(catalog.sources_for(layers=["ui"]), {"ui"})
+        self.assertEqual(catalog.sources_for(layers=["unit"], platforms=["host"]), {"python", "unit"})
+        self.assertEqual(catalog.sources_for(platforms=["host"], coverage=True), {"python", "unit", "integration"})
+        self.assertEqual(catalog.sources_for(platforms=["phone"], exclude_host=True), {"ui"})
+        # Host tests join a browser platform unless excluded, and a file name alone could be any runner's.
+        self.assertEqual(catalog.sources_for(platforms=["phone"]), every)
+        self.assertEqual(catalog.sources_for(["asks.test.ts"]), every)
+        self.assertEqual(catalog.sources_for(["tests/"]), every)
+        self.assertEqual(catalog.sources_for(["tests/unit/a.test.ts"], categories=["sync"]), every)
+        # Coverage can only refuse a partial selection when it sees the whole Vitest suite.
+        self.assertEqual(catalog.sources_for(layers=["unit"], coverage=True), {"python", "unit", "integration"})
+
+    def test_a_selection_of_files_lists_only_those_files(self):
+        self.assertEqual(catalog.files_for(["tests/integration/asks.test.ts > asks > answers", "integration/asks.test.ts",
+                                            "tests/browser/pair.spec.ts"]),
+                         ["tests/integration/asks.test.ts", "integration/asks.test.ts", "tests/browser/pair.spec.ts"])
+        self.assertIsNone(catalog.files_for([]))
+        self.assertIsNone(catalog.files_for(["tests/unit/"]))
+        self.assertIsNone(catalog.files_for(["asks.test.ts"]))
+        self.assertIsNone(catalog.files_for(["scripts/tests/test_x.py"]))
+        self.assertIsNone(catalog.files_for(["tests/unit/a.test.ts"], categories=["sync"]))
+        with mock.patch.object(catalog, "vitest_identities", return_value=[]) as vitest, \
+                mock.patch.object(catalog, "playwright_identities", return_value=[]) as playwright:
+            catalog.identities(Path("/repo"), {"integration", "ui"}, ["tests/integration/asks.test.ts", "tests/browser/pair.spec.ts"])
+        vitest.assert_called_once_with(Path("/repo"), "integration", ["tests/integration/asks.test.ts"])
+        playwright.assert_called_once_with(Path("/repo"), ["tests/browser/pair.spec.ts"])
+
+    def test_a_partial_listing_asks_only_its_runners_and_leaves_the_stale_check_to_a_full_one(self):
+        integration = [t for t in DISCOVERED if t["layer"] == "integration"]
+        with tempfile.TemporaryDirectory() as directory:
+            path = write_catalog(directory)
+            with mock.patch.object(catalog, "identities", return_value=integration) as listed:
+                tests, _ = catalog.load(Path(directory), path=path, sources={"integration"})
+            listed.assert_called_once_with(Path(directory), {"integration"}, None)
+            self.assertEqual(ids(tests), [t["id"] for t in integration])
+            with mock.patch.object(catalog, "identities", return_value=integration), \
+                    self.assertRaisesRegex(ValueError, "name no tests"):
+                catalog.load(Path(directory), path=path)
 
 
 class SelectionTests(unittest.TestCase):

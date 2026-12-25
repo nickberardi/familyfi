@@ -15,6 +15,13 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SEP = " > "
 LAYERS = ("unit", "integration", "ui")
+# What discovery asks: each runner's listing. The unit layer is Vitest's unit config and the Python harness tests.
+SOURCES = ("python", "unit", "integration", "ui")
+LAYER_SOURCES = {"unit": {"python", "unit"}, "integration": {"integration"}, "ui": {"ui"}}
+# A path selector names its runner by where it lives, written from the repository or from tests/.
+PATH_SOURCES = (("tests/unit/", "unit"), ("tests/contract/", "unit"), ("tests/integration/", "integration"),
+                ("tests/browser/", "ui"), ("scripts/tests/", "python"), ("unit/", "unit"), ("contract/", "unit"),
+                ("integration/", "integration"), ("browser/", "ui"))
 PLATFORMS = ("host", "desktop", "phone")
 VITEST = {"unit": "tests/vitest.config.ts", "integration": "tests/vitest.integration.config.ts"}
 PLAYWRIGHT = "tests/playwright.config.ts"
@@ -54,12 +61,14 @@ def runner_json(command, root, env, output_env=None):
         return json.loads(target.read_text())
 
 
-def vitest_identities(root, layer):
+def vitest_identities(root, layer, files=()):
     found = []
     config = VITEST[layer]
-    # Collected by running the files: a static parse leaves `.each` names unexpanded.
+    # Collected by running the files: a static parse leaves `.each` names unexpanded. Listing touches
+    # no database (FAMILYFI_TEST_DISCOVERY), so files are collected in parallel even where the config
+    # runs them one at a time: integration's one at a time took most of a minute.
     listed = runner_json([tool(root, "vitest"), "list", "--config", config, "--staticParse=false",
-                          "--includeTaskLocation", "--json"], root, listing_env())
+                          "--fileParallelism", "--includeTaskLocation", *files, "--json"], root, listing_env())
     for item in listed:
         path = Path(item["file"]).resolve().relative_to(Path(root).resolve()).as_posix()
         found.append({"id": path + SEP + item["name"], "adapter": "vitest", "layer": layer,
@@ -67,8 +76,8 @@ def vitest_identities(root, layer):
     return found
 
 
-def playwright_identities(root):
-    listed = runner_json([tool(root, "playwright"), "test", "--list", "--reporter=json", "--config", PLAYWRIGHT],
+def playwright_identities(root, files=()):
+    listed = runner_json([tool(root, "playwright"), "test", "--list", "--reporter=json", "--config", PLAYWRIGHT, *files],
                          root, listing_env(), output_env="PLAYWRIGHT_JSON_OUTPUT_FILE")
     tests = {}
     def walk(suite, titles, source):
@@ -117,11 +126,16 @@ def python_identities(root):
     return found
 
 
-def identities(root=ROOT):
+def identities(root=ROOT, sources=SOURCES, files=None):
+    """Every test the runners in `sources` collect, or with `files`, only those in the files they name."""
+    def named(source):
+        return [path for path in files if source_of(path) == source] if files else []
     with ThreadPoolExecutor() as pool:
-        listings = [pool.submit(vitest_identities, root, "unit"), pool.submit(vitest_identities, root, "integration"),
-                    pool.submit(playwright_identities, root)]
-        found = [*python_identities(root), *(item for listing in listings for item in listing.result())]
+        listings = [pool.submit(vitest_identities, root, layer, named(layer)) for layer in ("unit", "integration") if layer in sources]
+        if "ui" in sources:
+            listings.append(pool.submit(playwright_identities, root, named("ui")))
+        found = [*(python_identities(root) if "python" in sources else []),
+                 *(item for listing in listings for item in listing.result())]
     seen = set()
     for test in found:
         if test["id"] in seen:
@@ -135,11 +149,57 @@ def matches(identity, selector):
         selector.endswith("/") and identity.startswith(selector))
 
 
-def load(root=ROOT, path=None, discovered=None):
+def source_of(selector):
+    """The runner a path selector belongs to by where it lives, or None when that can't be told."""
+    return next((s for prefix, s in PATH_SOURCES if selector.startswith(prefix) and selector != prefix), None)
+
+
+def files_for(selectors=(), categories=()):
+    """The files a selection of paths names, for listing only those; None when it names anything else."""
+    if not selectors or values(categories):
+        return None
+    files = [selector.partition(SEP)[0] for selector in selectors]
+    if any(source_of(path) is None or not path.endswith(".ts") for path in files):
+        return None
+    return list(dict.fromkeys(files))
+
+
+def sources_for(selectors=(), categories=(), layers=(), platforms=(), exclude_host=False, coverage=False):
+    """The runners whose listing a selection can draw from, so a run lists only those.
+
+    Each listing collects every file it names, which is most of a run's start; a run of one
+    integration file has no use for the browser suite's. A selection this cannot place lists all.
+    """
+    needed = set(SOURCES)
+    layers, platforms = values(layers), values(platforms)
+    if layers and set(layers) <= set(LAYERS):
+        needed &= set().union(*(LAYER_SOURCES[layer] for layer in layers))
+    # Host tests join any platform unless excluded (select); browser tests run only on desktop and phone.
+    if platforms and set(platforms) <= {"host"}:
+        needed -= {"ui"}
+    elif platforms and exclude_host and "all" not in platforms and "host" not in platforms:
+        needed &= {"ui"}
+    if selectors and not values(categories):
+        placed = set()
+        for selector in selectors:
+            source = source_of(selector)
+            if source is None:
+                placed = set(SOURCES)
+                break
+            placed.add(source)
+        needed &= placed
+    if coverage:
+        # Coverage checks the selection is the whole Vitest suite, which it can only see listed.
+        needed |= {"unit", "integration"}
+    return needed or set(SOURCES)
+
+
+def load(root=ROOT, path=None, discovered=None, sources=SOURCES, files=None):
     raw = json.loads((path or Path(root) / "scripts/testing/catalog.json").read_text())
     declared = set(raw["categories"])
+    complete = discovered is not None or (set(sources) >= set(SOURCES) and not files)
     tests, used = [], set()
-    for index, identity in enumerate(discovered if discovered is not None else identities(root)):
+    for index, identity in enumerate(discovered if discovered is not None else identities(root, sources, files)):
         entry = dict(identity, categories=[], order=index)
         for selector, metadata in raw["entries"].items():
             if matches(identity["id"], selector):
@@ -155,7 +215,8 @@ def load(root=ROOT, path=None, discovered=None):
         if unknown:
             raise ValueError(f"Unknown categories for {entry['id']}: {sorted(unknown)}")
         tests.append(entry)
-    stale = set(raw["entries"]) - used
+    # Only a full listing can tell a selector that names no test; `check catalog` lists everything.
+    stale = set(raw["entries"]) - used if complete else set()
     if stale:
         raise ValueError(f"Catalog selectors name no tests: {sorted(stale)}")
     return tests, raw["categories"]

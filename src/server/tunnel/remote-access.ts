@@ -141,20 +141,22 @@ async function releaseLease() {
   await prisma().reconciliationLock.updateMany({ where: { id: LEASE_ID, owner: runtime.owner }, data: { expiresAt: new Date(0) } });
 }
 
+/** One renewal of the lease: finding it taken stops this process's tunnel. */
+async function renewLease() {
+  const held = await acquireLease();
+  if (held || !runtime.wanted) return;
+  runtime.child?.kill();
+  runtime.child = null;
+  runtime.url = null;
+  runtime.status = "error";
+  runtime.error = ANOTHER_PROCESS;
+}
+
 /** Renews the lease while a tunnel is wanted; losing it stops this process's tunnel. */
 function keepLease() {
   if (runtime.leaseTimer) return;
   runtime.leaseTimer = setInterval(() => {
-    void acquireLease()
-      .then((held) => {
-        if (held || !runtime.wanted) return;
-        runtime.child?.kill();
-        runtime.child = null;
-        runtime.url = null;
-        runtime.status = "error";
-        runtime.error = ANOTHER_PROCESS;
-      })
-      .catch(() => undefined);
+    void renewLease().catch(() => undefined);
   }, LEASE_RENEW_MS);
 }
 
@@ -860,6 +862,19 @@ export function resetRouteCheckForTests() {
 
 export function publishCheckForTests(): Promise<unknown> {
   return publishCheck;
+}
+
+/** The restart a stopped tunnel waits its backoff for, now; null while no restart is scheduled. */
+export function restartTunnelForTests(): Promise<void> | null {
+  if (!runtime.restartTimer) return null;
+  clearTimeout(runtime.restartTimer);
+  runtime.restartTimer = null;
+  return launch();
+}
+
+/** The lease renewal the timer runs every LEASE_RENEW_MS, now; null while no renewal is scheduled. */
+export function renewLeaseForTests(): Promise<void> | null {
+  return runtime.leaseTimer ? renewLease() : null;
 }
 
 /**

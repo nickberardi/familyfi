@@ -82,9 +82,12 @@ selections fail before anything starts. `list` and `--plan` start nothing.
 
 Every test belongs to at least one category. A new test file needs an entry in
 `testing/catalog.json`, keyed by its path; an entry keyed by `file > describe` or a whole identity
-adds categories to part of a file. Every run and `check catalog` fail on an uncategorized test
-or an entry that names none. Tests are discovered by the runners themselves (`vitest list`,
-`playwright test --list` under CI settings, and unittest), so what is listed is what runs.
+adds categories to part of a file. Every run fails on an uncategorized test, and `check catalog`
+also on an entry that names none. Tests are discovered by the runners themselves (`vitest list`,
+`playwright test --list` under CI settings, and unittest), so what is listed is what runs. A run
+asks only the runners its selection can draw from (`--layer ui` only Playwright, `--platform host`
+no Playwright), and a selection of test files lists only those files; anything it can't place, such
+as a category or a bare file name, lists everything.
 A browser file in serial mode (`pair.spec.ts`) is a chain: selecting a later test adds the
 earlier ones on that platform, reported as prerequisites, and a failed prerequisite blocks
 what follows.

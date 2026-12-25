@@ -18,9 +18,11 @@
  * and the restored database must then upgrade the same way.
  *
  * Releases whose prisma/migrations are identical build identical databases, so each
- * distinct set is upgraded once and the releases that share it are reported with it.
+ * distinct set is upgraded once and the releases that share it are reported with it. Up to
+ * CONCURRENT_UPGRADES sets upgrade at once, each in its own scratch databases, and the database at
+ * this checkout that each dump is restored over is built once and copied.
  */
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -42,6 +44,29 @@ export const OLDEST_SUPPORTED_RELEASE = "v0.22.3";
 export const SCRATCH_PREFIX = "familyfi_upgrade_";
 /** Rows per table: one bare (nulls and defaults), the rest with every column filled. */
 const ROWS_PER_TABLE = 3;
+/**
+ * Migration histories upgraded at once, each in its own scratch databases. Each upgrade is mostly
+ * waiting on the Prisma CLI and pg_dump, so a few side by side take the check from one long line
+ * of them to a fraction of it.
+ */
+const CONCURRENT_UPGRADES = 3;
+/** This checkout's migrations, applied once and copied for each restore (CREATE DATABASE … TEMPLATE). */
+const HEAD_TEMPLATE = `${SCRATCH_PREFIX}head`;
+
+/** A command's exit status and output, without holding up the upgrades running beside it. */
+function runAsync(command, args, { input, env, cwd } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => (stdout += chunk));
+    child.stderr.setEncoding("utf8").on("data", (chunk) => (stderr += chunk));
+    child.on("error", (error) => resolve({ status: 1, stdout, stderr: `${stderr}${command}: ${error.message}` }));
+    child.on("close", (status) => resolve({ status: status ?? 1, stdout, stderr }));
+    child.stdin.on("error", () => undefined);
+    child.stdin.end(input ?? "");
+  });
+}
 
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 
@@ -113,10 +138,7 @@ function prisma(work, url, name, schema, migrations, args) {
     config,
     `export default ${JSON.stringify({ schema, migrations: { path: migrations }, datasource: { url } })};\n`,
   );
-  return spawnSync(path.join(root, "node_modules/.bin/prisma"), [...args, "--config", config], {
-    cwd: root,
-    encoding: "utf8",
-  });
+  return runAsync(path.join(root, "node_modules/.bin/prisma"), [...args, "--config", config], { cwd: root });
 }
 
 /**
@@ -126,17 +148,14 @@ function prisma(work, url, name, schema, migrations, args) {
  */
 function postgresTool(command, url, args, { input, env = {} } = {}) {
   const container = process.env.FAMILYFI_TEST_POSTGRES_CONTAINER;
-  let run;
   if (container) {
     const inside = new URL(url);
     inside.hostname = "127.0.0.1";
     inside.port = "5432";
     const vars = Object.entries({ ...env, DATABASE_URL: inside.toString() }).flatMap(([key, value]) => ["--env", `${key}=${value}`]);
-    run = spawnSync("docker", ["exec", "--interactive", ...vars, container, command, ...args], { input, encoding: "utf8" });
-  } else {
-    run = spawnSync(command, args, { input, encoding: "utf8", env: { ...process.env, ...env, DATABASE_URL: url } });
+    return runAsync("docker", ["exec", "--interactive", ...vars, container, command, ...args], { input });
   }
-  return run.error ? { status: 1, stdout: "", stderr: `${command}: ${run.error.message}` } : run;
+  return runAsync(command, args, { input, env: { ...process.env, ...env, DATABASE_URL: url } });
 }
 
 /** A file path the tools in postgresTool can write and read. */
@@ -300,10 +319,18 @@ async function fillEveryTable(client) {
   return [...inserted.values()].reduce((sum, rows) => sum + rows.length, 0);
 }
 
-/** Creates a scratch database and returns its URL. */
-async function createScratch(server, base, name) {
-  await dropScratch(server, name);
-  await server.query(`CREATE DATABASE ${name}`);
+/**
+ * Creates a scratch database, empty or a copy of `template`, and returns its URL. PostgreSQL copies a
+ * template for one CREATE DATABASE at a time, so the upgrades running side by side take turns here.
+ */
+let creating = Promise.resolve();
+async function createScratch(server, base, name, template) {
+  const turn = creating.then(async () => {
+    await dropScratch(server, name);
+    await server.query(`CREATE DATABASE ${name}${template ? ` TEMPLATE ${template}` : ""}`);
+  });
+  creating = turn.catch(() => undefined);
+  await turn;
   const scratch = new URL(base);
   scratch.pathname = `/${name}`;
   return scratch.toString();
@@ -320,7 +347,7 @@ const step = (what, result) => {
 async function upgradeAndCheck(work, url, label, before) {
   const schema = path.join(root, "prisma/schema.prisma");
   const migrations = path.join(root, "prisma/migrations");
-  step("Applying the current migrations", prisma(work, url, `${label}-current`, schema, migrations, ["migrate", "deploy"]));
+  step("Applying the current migrations", await prisma(work, url, `${label}-current`, schema, migrations, ["migrate", "deploy"]));
 
   const upgraded = new pg.Client({ connectionString: url });
   await upgraded.connect();
@@ -334,7 +361,7 @@ async function upgradeAndCheck(work, url, label, before) {
     throw new Error(`Rows were lost: ${lost.join(", ") || `${total(before)} → ${total(after)} in all`}.`);
   }
 
-  const drift = prisma(work, url, `${label}-diff`, schema, migrations, [
+  const drift = await prisma(work, url, `${label}-diff`, schema, migrations, [
     "migrate", "diff", "--from-config-datasource", "--to-schema", schema, "--exit-code",
   ]);
   if (drift.status !== 0) {
@@ -359,7 +386,7 @@ async function upgradeFrom(release, server, base, work) {
     const url = await createScratch(server, base, name);
     step(
       `Building the ${release} database`,
-      prisma(work, url, `${release}-release`, path.join(releaseDir, "schema.prisma"), path.join(releaseDir, "migrations"), ["migrate", "deploy"]),
+      await prisma(work, url, `${release}-release`, path.join(releaseDir, "schema.prisma"), path.join(releaseDir, "migrations"), ["migrate", "deploy"]),
     );
 
     const client = new pg.Client({ connectionString: url });
@@ -379,16 +406,16 @@ async function upgradeFrom(release, server, base, work) {
     }
 
     const dump = toolPath(work, `${name}.dump`);
-    step(`Dumping the ${release} database`, postgresTool("sh", url, ["-c", 'pg_dump --format=custom --no-owner --file "$0" "$DATABASE_URL"', dump]));
+    step(`Dumping the ${release} database`, await postgresTool("sh", url, ["-c", 'pg_dump --format=custom --no-owner --file "$0" "$DATABASE_URL"', dump]));
 
     await upgradeAndCheck(work, url, release, before);
 
-    // A backup taken before an update, restored once the new release has already migrated.
-    const restored = await createScratch(server, base, restoredName);
-    step("Building the current database", prisma(work, restored, `${release}-head`, path.join(root, "prisma/schema.prisma"), path.join(root, "prisma/migrations"), ["migrate", "deploy"]));
+    // A backup taken before an update, restored once the new release has already migrated: a copy
+    // of the current database, built once for every release (HEAD_TEMPLATE).
+    const restored = await createScratch(server, base, restoredName, HEAD_TEMPLATE);
     step(
       `Restoring the ${release} dump over it`,
-      postgresTool("sh", restored, ["-s", "--", dump], { input: readFileSync(path.join(root, "scripts/runtime/restore-database.sh"), "utf8") }),
+      await postgresTool("sh", restored, ["-s", "--", dump], { input: readFileSync(path.join(root, "scripts/runtime/restore-database.sh"), "utf8") }),
     );
     try {
       await upgradeAndCheck(work, restored, `${release}-restored`, before);
@@ -441,18 +468,40 @@ async function main() {
   await server.connect();
   const started = Date.now();
   try {
-    for (const [release, ...same] of groups) {
+    const head = await createScratch(server, base, HEAD_TEMPLATE);
+    step("Building the current database", await prisma(work, head, "head", path.join(root, "prisma/schema.prisma"), path.join(root, "prisma/migrations"), ["migrate", "deploy"]));
+
+    // Up to CONCURRENT_UPGRADES histories at once. Once one fails no further one starts; those already
+    // running finish and clean up. Results print in release order.
+    const results = new Array(groups.length);
+    let next = 0;
+    let failed = false;
+    const upgrade = async ([release]) => {
       const at = Date.now();
       try {
-        const { filled, tables: count } = await upgradeFrom(release, server, base, work);
-        const seconds = ((Date.now() - at) / 1000).toFixed(1);
-        console.log(`✓ ${release}: ${filled} rows in ${count} tables upgraded, and restored over the current database, no rows lost, schema matches (${seconds}s).`);
-        for (const tag of same) console.log(`✓ ${tag}: same migrations as ${release}.`);
+        return { ...(await upgradeFrom(release, server, base, work)), seconds: ((Date.now() - at) / 1000).toFixed(1) };
       } catch (error) {
-        throw new Error(`✗ Upgrading from ${release} failed. ${error instanceof Error ? error.message : error}`);
+        failed = true;
+        return { error: `✗ Upgrading from ${release} failed. ${error instanceof Error ? error.message : error}` };
       }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENT_UPGRADES, groups.length) }, async () => {
+        while (next < groups.length && !failed) {
+          const index = next++;
+          results[index] = await upgrade(groups[index]);
+        }
+      }),
+    );
+    for (const [index, [release, ...same]] of groups.entries()) {
+      const result = results[index];
+      if (!result) continue;
+      if (result.error) throw new Error(result.error);
+      console.log(`✓ ${release}: ${result.filled} rows in ${result.tables} tables upgraded, and restored over the current database, no rows lost, schema matches (${result.seconds}s).`);
+      for (const tag of same) console.log(`✓ ${tag}: same migrations as ${release}.`);
     }
   } finally {
+    await dropScratch(server, HEAD_TEMPLATE);
     await server.end();
     rmSync(work, { recursive: true, force: true });
   }
