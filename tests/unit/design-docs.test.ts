@@ -11,11 +11,12 @@ import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(__dirname, "../..");
 
-/** Names the documents use for things that live outside this repository, and why. */
+/** Names the documents use for things that live outside this repository, and where. */
 const ELSEWHERE = new Map<string, string>([
   ["Pressable", "React Native"],
   ["Text", "React Native"],
   ["View", "React Native"],
+  ["Link", "Next.js"],
   ["Sheet", "familyfi-mobile"],
   ["ShortcutsLink", "Apple's Shortcuts button, in familyfi-mobile"],
   ["src/design/motion.ts", "familyfi-mobile"],
@@ -25,8 +26,9 @@ const ELSEWHERE = new Map<string, string>([
   ["ScheduleBar", "the design project's name for the day timeline"],
 ]);
 
-const SOURCE_ROOTS = ["src", "native", "mcp"];
-const SOURCE_FILE = /\.(ts|tsx|css|swift|kt)$/;
+/** Where a component or a type the documents name is declared. */
+const SOURCE_ROOTS = ["src/ui", "src/components", "src/app", "src/lib"];
+const SOURCE_FILE = /\.(ts|tsx)$/;
 const PATH = /^(src|tests|scripts|public|prisma|docs|native|mcp|openapi)\/[\w./@()[\]-]+$/;
 const COMPONENT = /^[A-Z][a-z]+(?:[A-Z][a-z0-9]*)+$|^[A-Z][a-z]{2,}$/;
 
@@ -66,7 +68,9 @@ describe.each(pages)("%s", (page) => {
   });
 
   it("links only pages that exist", () => {
-    const links = [...text.matchAll(/\]\((\.\.?\/[^)#\s]+)/g)].map((match) => match[1]);
+    const links = [...text.matchAll(/\]\(([^)\s]+)\)/g)]
+      .map((match) => match[1].replace(/#.*$/, ""))
+      .filter((link) => link !== "" && !/^[a-z]+:/i.test(link));
     const missing = links.filter((link) => !existsSync(path.resolve(repoRoot, path.dirname(page), link)));
     expect(missing).toEqual([]);
   });

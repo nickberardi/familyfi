@@ -61,7 +61,7 @@ The authorization matrix runs with the integration suite. When you add a route, 
 - **Display behaviour is shared with familyfi-mobile through `tests/fixtures/display-vectors.json`.** See [Display vectors](#display-vectors).
 - **Every test has a category.** A new test file needs an entry in `scripts/testing/catalog.json`, keyed by its path, so `--category` finds it; every run fails on an uncategorized test it lists, and `check catalog`, which lists everything, also on an entry that names none. Pick existing categories where they fit.
 - **Every invariant in docs/invariants.md names its tests.** A new invariant comes with them and a one-line summary in AGENTS.md; `tests/unit/invariants.test.ts` fails when one names none or a missing file, or when the two lists differ.
-- **The design documents name only what exists.** `tests/unit/design-docs.test.ts` fails when `docs/design.md` or a page under `docs/design/` names a file path, link or component the repository does not have; a name that lives in an app or the design project goes in the test's `ELSEWHERE` list with where it lives.
+- **The design documents name only what exists.** `tests/unit/design-docs.test.ts` fails when `docs/design.md` or a page under `docs/design/` names a file path, link or component the repository does not have; a name that lives outside this repository (a library, an app, the design project) goes in the test's `ELSEWHERE` list with where it lives.
 - **Household time never depends on the server's time zone.** CI runs the unit suite a second time at UTC+14 to catch this.
 
 ## Display vectors
