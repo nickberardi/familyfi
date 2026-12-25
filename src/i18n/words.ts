@@ -27,12 +27,14 @@ export function createWords(locale: string, table: Table): Words {
   const instance = createInstance();
   void instance.init({
     lng: locale,
-    resources: { [locale]: { translation: table } },
     fallbackLng: false,
     initAsync: false,
     // What is shown is text, not HTML.
     interpolation: { escapeValue: false },
   });
+  // Under i18next's own spelling of the tag (`de-at` is `de-AT`, `en-GB-oed` is `en-GB-oxendict`),
+  // which is where it looks.
+  instance.addResourceBundle(instance.languages[0], "translation", table);
   return { locale, t: (key, values) => instance.t(key, { ...values }) };
 }
 

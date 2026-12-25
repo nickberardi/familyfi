@@ -3,6 +3,7 @@ import deLengths from "@/i18n/de/lengths.json";
 import deWaits from "@/i18n/de/waits.json";
 import enLengths from "@/i18n/en/lengths.json";
 import enWaits from "@/i18n/en/waits.json";
+import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
 import { tableFor, wordsFor } from "@/i18n/tables";
 import { createWords, ENGLISH } from "@/i18n/words";
 
@@ -29,6 +30,29 @@ describe("words", () => {
       expect(wordsFor(locale).t("lengths.hours", { count: 0 })).toBe("0 hours");
       expect(wordsFor(locale).locale).toBe("en");
     }
+  });
+
+  it("says real words for any tag a browser sends", () => {
+    const tags = [
+      "de-u-nu-latn", "en-u-ca-gregory", "de-DE-u-co-phonebk", "de-t-en", "de-x-AB", "de-1", "de-12", "de-1996",
+      "de-AT-1996", "de-Latn-AT", "de-latn", "de-001", "de-ab-cd", "de-abc", "de-abcd-efgh", "en-a1b2c3d4", "en-a1b2c3d4e",
+      "de-12345678", "DE-AT-u", "en-GB-oed", "de-CH-1901", "iw-de", "en-en-en",
+      "de-1996-1996", "de-DD", "en-BU",
+    ];
+    for (const tag of tags)
+      for (const header of [tag, `${tag};q=0.9`]) {
+        const words = wordsFor(chooseLocale(parseAcceptLanguage(header), ["en", "de"]));
+        const german = words.locale.startsWith("de");
+        expect([tag, words.t("lengths.hours", { count: 1 })]).toEqual([tag, german ? "1 Stunde" : "1 hour"]);
+        expect([tag, words.t("lengths.hours", { count: 2 })]).toEqual([tag, german ? "2 Stunden" : "2 hours"]);
+        // The server may hand a tag straight to wordsFor, without choosing first.
+        expect([tag, wordsFor(tag).t("lengths.minutes", { count: 2 })]).toEqual([tag, expect.stringMatching(/^2 (minutes|Minuten)$/)]);
+      }
+  });
+
+  it("finds its table however the tag is spelled", () => {
+    for (const locale of ["de-at", "DE", "en-GB-oed", "de-u-nu-latn", "de_AT"])
+      expect([locale, createWords(locale, { waits: { off: "Weg" } }).t("waits.off")]).toEqual([locale, "Weg"]);
   });
 
   it("keeps what a family typed exactly as typed", () => {
@@ -74,6 +98,7 @@ describe("tables", () => {
       Object.entries(table).flatMap(([area, entries]) =>
         Object.entries(entries).map(([key, text]) => [`${area}.${key}`, (text.match(/\{\{\w+\}\}/g) ?? []).sort()]),
       );
-    expect(flat(german)).toEqual(flat(english));
+    // In any order.
+    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat(english)));
   });
 });
