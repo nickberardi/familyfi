@@ -1635,6 +1635,11 @@
         "display"
       ]
     },
+    "tests/unit/lengths.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/child-day.test.ts": {
       "categories": [
         "schedules",
