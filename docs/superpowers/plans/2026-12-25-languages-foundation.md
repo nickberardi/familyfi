@@ -71,7 +71,8 @@
   - `tableFor(locale: string): Table`: complete, region over language over English
   - `type WordKey`: from the English files, plural suffix removed (`"lengths.hours"`)
   - `type Words = { locale: string; t: (key: WordKey, values?: Record<string, string | number>) => string }`
-  - `createWords(locale: string, table?: Table): Words`; `ENGLISH: Words`
+  - `createWords(locale: string, table: Table): Words` and `ENGLISH: Words`, in `words.ts`, which imports no language but English, so the browser's code never carries the others
+  - `wordsFor(locale: string): Words`, in `tables.ts`: `createWords(locale, tableFor(locale))`
 
 - [ ] **Step 1: Write the text files**
 
@@ -101,11 +102,11 @@
 
 ```ts
 // i18n-words.test.ts
-const de = createWords("de");
+const de = wordsFor("de");
 expect(ENGLISH.t("lengths.hours", { count: 1 })).toBe("1 hour");
 expect(ENGLISH.t("lengths.hours", { count: 0 })).toBe("0 hours");
 expect(de.t("lengths.moreMinutes", { count: 30 })).toBe("30 weitere Minuten");
-expect(createWords("de-AT").t("lengths.minutes", { count: 1 })).toBe("1 Minute");
+expect(wordsFor("de-AT").t("lengths.minutes", { count: 1 })).toBe("1 Minute");
 // What a family typed is never read as a placeholder, a key or markup.
 for (const typed of ["{{count}}", "$t(waits.off)", "50% & <b>Sam</b>"])
   expect(ENGLISH.t("waits.before", { length: typed })).toBe(`${typed} before`);
@@ -121,7 +122,7 @@ for (const bad of [null, "", "*", ";;q=x", "<script>", "de;q=0"])
 ```
 
 - [ ] **Step 3: Run them:** `scripts/test.py run tests/unit/i18n-words.test.ts tests/unit/i18n-languages.test.ts`. Expected: FAIL, modules not found.
-- [ ] **Step 4: Implement the three modules.** One i18next instance per `createWords` (`createInstance`, synchronous init, HTML escaping off), never the global one. A given `table` is used as it is.
+- [ ] **Step 4: Implement the three modules.** One i18next instance per `createWords` (`createInstance`, synchronous init, HTML escaping off), never the global one.
 - [ ] **Step 5: Run the tests and `scripts/test.py check typecheck`.** Expected: PASS, and `ENGLISH.t("lengths.nope")` is a type error (pin it with `// @ts-expect-error` in the test).
 - [ ] **Step 6: Commit** "Add the language files and Words"
 
@@ -133,7 +134,7 @@ for (const bad of [null, "", "*", ";;q=x", "<script>", "de;q=0"])
 - Test: `tests/unit/lengths.test.ts`
 
 **Interfaces:**
-- Consumes: `Words`, `ENGLISH`, `createWords`
+- Consumes: `Words`, `ENGLISH`, `wordsFor`
 - Produces:
   - `minutesText(minutes: number, words?: Words): string`; `lengthText(minutes: number, words?: Words): string`
   - `askWaitLabel(minutes, kind, words?: Words): string`; `askWaitChoices(kind, current, words?: Words)`; both keep today's other parameters and return types
