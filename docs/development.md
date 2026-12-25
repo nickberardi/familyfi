@@ -63,7 +63,7 @@ CSS custom properties are the one place an abbreviation is right: `:root` is a g
 
 ## Design system and interactions
 
-The design system, its interaction rules and the web's styling conventions live in [design.md](design.md), the repository's copy of the FamilyFi Design System project. Read it before UI work, with its reference page under `docs/design/` for the surface, and record a new design decision there (and in the project, through the [design-sync skill](../.agents/skills/design-sync/SKILL.md)) when it is implemented.
+The design system, its interaction rules and the web's styling conventions live in [design.md](design.md), the source of truth for the FamilyFi design system. Read it before UI work, with its reference page under `docs/design/` for the surface, and record a new design decision there (and in the project, through the [design-sync skill](../.agents/skills/design-sync/SKILL.md)) when it is implemented.
 
 ## Commands
 

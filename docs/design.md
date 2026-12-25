@@ -6,7 +6,7 @@ This file is a framework: the rules a new page is built from, and the way to cho
 
 | Reference page | What it records |
 | --- | --- |
-| [shared-components.md](design/shared-components.md) | Which components the web and the apps share |
+| [shared-components.md](design/shared-components.md) | Which components the web and the apps share, and the parts map: which part to reach for before drawing a control |
 | [interaction.md](design/interaction.md) | The Devices list, devices that run a paired app, the Screen Time card and profiles |
 | [dialogs.md](design/dialogs.md) | Choice sheets on each platform, the category sheet, the pairing sheets |
 | [forms.md](design/forms.md) | Choosing a UniFi site, first-time setup's login step |
@@ -15,6 +15,7 @@ This file is a framework: the rules a new page is built from, and the way to cho
 | [copy.md](design/copy.md) | Alert wording, a child's day and asks, the heads-up, Pair FamilyFi Me, FamilyFi Me on a TV |
 | [brand.md](design/brand.md) | The SVG masters, the lockup, each app's icon, the apps' setup steps |
 | [phone-and-watch.md](design/phone-and-watch.md) | Both watch apps, Connection, the Block switch, Siri, countdowns, FamilyFi Me outside the app |
+| [states.md](design/states.md) | How blocked, open and a countdown look on every surface, for a parent and for a child |
 
 Read this file before any UI work, then the reference page for the surface you are changing. A rule that holds everywhere goes in this file; how one surface applies it goes in its reference page. [Voice and tone](voice.md) holds the voice, and [Group states](group-states.md) what a group card says and does.
 
@@ -83,15 +84,15 @@ When two designs both look right, choose in this order:
 2. **The one the shared code already draws.** A shared primitive, action or display function before a new one ([Shared components](#shared-components)).
 3. **The platform's own component**, where the surface is native: its navigation, sheets, menus, pickers, switches and symbols, at their default size and style unless a recorded decision says otherwise (2026-12-07, Nick).
 4. **The one with one primary action** a surface ([Buttons](#buttons)).
-5. **Neither, yet.** Where the code and the design project disagree on a look nobody has decided, list it under [Open differences](#open-differences) for the operator. Anything a family sees is shown to the operator as mocks before it is built ([agent rules](agent-rules.md#design)).
+5. **Neither, yet.** Where the code and this file disagree on a look nobody has decided, list it under [Open differences](#open-differences) for the operator. Anything a family sees is shown to the operator as mocks before it is built ([agent rules](agent-rules.md#design)).
 
 ## Source and sync
 
-The design system is the Claude artifact **FamilyFi Design System** (`fa9992dc-3b2c-4880-8b6b-75be3dad2d39`), called the project below; it replaced a claude.ai/design project in December 2026. Only Claude sessions with the operator's login can reach it, so **this file is the source of truth** for look, voice and component behaviour: every agent (Claude, Codex, Grok or any other), CI and contributor can read it, and each rule here is tied to the code that carries it out ([agent rules](agent-rules.md#design)). The project is the workspace where Claude draws mocks; it follows this file.
+**This file is the source of truth** for look, voice and component behaviour: every agent (Claude, Codex, Grok or any other), CI and contributor can read it, and each rule here is tied to the code that carries it out ([agent rules](agent-rules.md#design)). The Claude artifact **FamilyFi Design System** (`fa9992dc-3b2c-4880-8b6b-75be3dad2d39`), called the project below, is the workspace where Claude draws mocks; it follows this file, and only Claude sessions with the operator's login can reach it. It replaced a claude.ai/design project in December 2026.
 
-- **Last synced:** 2026-12-07, both ways: the operator settled the open differences listed then (2026-12-07, Nick), each recorded below where its rule lives, and the project took this file's rules, tokens and those decisions (its `README.md`, `tokens.json`, `tokens/`, component guides and `guidelines/app-controls.md`; its `github.md` lists them). The project keeps its own sync log there. Later that day the project took the code's group card and card foot (2026-12-07, Nick): its `GroupCard` draws what `src/components/GroupCard.tsx`, `src/ui/GroupCard*.tsx`, `src/ui/GroupSchedule.tsx` and `src/ui/ExpandingGroupCard.tsx` draw (the status badge, the line under the name, grey, or red or green for a block someone added or lifted, the corner button with its split dropdown, the ask strip, today's schedule, the card foot with Details and Show less), its new `CardFoot` is `src/ui/CardFoot.tsx`, and its `ActionRow` is retired to draw the card foot. The project draws its brand pictures from the SVG masters in `brand/` alone, and holds no PNG or JPEG copies.
+- **Last synced:** 2026-12-25, this file to the project: the parts under [the parts map](design/shared-components.md#the-parts-map), [state on every surface](design/states.md), the grey Limited badge, and the project's components, colours and samples that had fallen behind this file. The project keeps the log of each sync in its `github.md`. It draws its brand pictures from the SVG masters in `brand/` alone, and holds no PNG or JPEG copies.
 - **Keeping the two matched** is the [design-sync skill](../.agents/skills/design-sync/SKILL.md): it pulls the project into this file, and turns a design decision made in a pull request into a change for the project. A UI decision is not finished until both agree.
-- **Who wins.** The project decides how FamilyFi looks and reads. This repository decides how it is built: file locations, token names, font and icon delivery, tests, and the [invariants](../AGENTS.md#invariants). Where the code and the project disagree on a look and neither has been decided, it is listed under [Open differences](#open-differences) for the operator; never settle it silently in either direction.
+- **Who wins.** This file. A look the operator approves in the project counts once it is written here, in the pull request that builds it. Where the code and this file disagree on a look and the operator has not decided, it is listed under [Open differences](#open-differences); never settle it silently in either direction.
 - **Review.** Before a pull request that changes UI, the `design-reviewer` subagent (`.claude/agents/design-reviewer.md`, `.codex/agents/design-reviewer.toml`) checks the diff against this file. See [Pull requests](../AGENTS.md#pull-requests).
 - Local `designs/` exports (`Web Design.dc.html`, `Sign In.dc.html`, `_ds/`) are optional references and never committed. This file and the project take precedence over them.
 
@@ -118,7 +119,7 @@ Record deliberate web choices here and native choices there, with links rather t
 - **Everything sits on a card.** Hairlines do a shadow's job; only sheets, toasts, dropdowns and popovers (with `--ff-shadow-toast`), switch knobs, the phone's card stack and a row being dragged into order lift.
 - **14px is the floor** for anything a person reads. The exceptions are the 10 / 9 caption and state word under a `Mark`, the letters and glyphs inside a mark (monograms at 9 to 12px, the More mark's count and a checkbox's check at 10px; 2026-12-07, Nick), and the web navigation's footer line at 11px (see [Type](#type)); the logo tagline is artwork.
 - **Voice:** second person, sentence case, no exclamation, no emoji. Destructive copy states the consequence in one sentence before the button.
-- **Flat backgrounds.** No gradients, imagery or illustration; the only blur is the header wash (`--ff-blur-header`), on both Apple Watch apps the state tint described under [Phone and watch](#phone-and-watch), and the child drawing on the brand navy of FamilyFi Me's widget and countdown card, of a parent's ask alert held open (2026-12-03, Nick; under Alerts and FamilyFi Me outside the app), and of Pair a TV's check card (2026-12-19, Nick; under FamilyFi Me on a TV).
+- **Flat backgrounds.** No gradients, imagery or illustration; the only blur is the header wash (`--ff-blur-header`), on both Apple Watch apps the state tint described under [Phone and watch](#phone-and-watch), and the child drawing on the brand navy of FamilyFi Me's widget and countdown card, of a parent's ask alert held open (2026-12-03, Nick; under Alerts and FamilyFi Me outside the app), of Pair a TV's check card (2026-12-19, Nick; under FamilyFi Me on a TV), of FamilyFi Me's TV app and of its covered screen.
 - **Motion is near-instant.** Nothing bounces except the phone's card stack settle.
 
 ## Shared components
@@ -128,6 +129,7 @@ Record deliberate web choices here and native choices there, with links rather t
 - Colours come from `useUI().color("<token>")`, never a literal: the web's `DefaultUI.web.tsx` returns `var(--ff-<token>)`, and native clients supply the palette for their appearance through `UIProvider`. Glyphs come from `useUI().Icon` (Phosphor's `Icon` on the web), and form controls from `useUI().TextField` and `useUI().Segmented`: the web passes its own input and segmented control (`src/components/ui`), so a shared form's fields are the web's own elements, and native clients pass their platform controls.
 - react-native-web resets `line-height`, so every shared `Text` sets its own: 20px at 14px, as the web's `leading-5` (2026-12-07, Nick), and 1.5× its size elsewhere. Pressed controls use `PRESS_OPACITY`, the web's `--ff-press-opacity`.
 - A web-only concern (a Next `Link`, a DOM sheet) stays in the `src/components` wrapper around the shared component and reaches it through a prop or slot, such as the group schedule's `footer`.
+- Before drawing a control, look in the [parts map](design/shared-components.md#the-parts-map): each part the product draws in four or more places, its code and its rules.
 
 In full: [design/shared-components.md](design/shared-components.md).
 
@@ -183,6 +185,7 @@ A mark's state word renders even when blank (as a non-breaking space) so a row o
 - **Order:** Cancel left, primary right-most. Labels name the verb and its object, never "OK" or "Submit". While busy, both lock and the primary shows its progressive form ("Saving…").
 - **In-card single actions stay filled** (Unblock, Resume, Export household, Replace key, Save timezone).
 - The one exception to "Cancel is left-most": an edit dialog may carry one "Delete…" as red text on the far left of its footer. The rule editor's header "Delete rule…" is a red fill. In tight rows (the Devices list) remove is a red Phosphor `x` that always opens the confirm.
+- **The delete row** ends an edit page in the apps (a group, a rule, a watch, the phone's own connection), and the Screen Time profile form everywhere; a web dialog or editor uses the bullet above instead. It reads "Delete group…" in danger ink on `--ff-danger-fill`, full width, 44 tall, radius 9. It always opens a confirm, whose own button is the red `destructive` one.
 - Hover darkens the accent (`--ff-accent-hover`) or warms a row tint; press drops opacity to `--ff-press-opacity` (0.72). No scale transforms.
 
 ## Dialogs
@@ -216,6 +219,9 @@ In full: [design/dialogs.md](design/dialogs.md).
 - **DayPicker** (`src/components/ui/DayPicker.tsx`) is seven 32px day toggles with 14px letters, accent fill when selected; it wraps on very narrow screens (about 320px).
 - **TimeField** ("Offline", "Back on") has its 14px label inline to the left, in `--ff-muted` like a label over a field, and a 14px value. The pause sheet's inline "Until", "hr" and "min" are the same.
 - **Every switch is the On/Off pill** (14px). A control that turns something on or off is a real switch, never a button labelled with its state. Quarantine's pill reads Enforced / Off.
+- **Tick** (`src/ui/Tick.tsx`) is an 18px box for choosing several rows of a list, with a dash on the header's box while only some are chosen. The row is the checkbox. A setting is a switch, never a tick.
+- **CopyRow** (`src/components/ui/CopyRow.tsx`) is a labelled mono value on the field ground with a secondary **Copy**, which reads "Copied" for a moment. The value breaks anywhere, so it is never cut off.
+- **Disclosure** (`src/ui/Disclosure.tsx`) is a hairline box, closed until asked, titled with what is inside ("What leaves your home"), never "More". It never hides a consequence, an error or an action the page needs.
 - Disabled is 0.4, or 0.6 on filled buttons, and nothing else.
 
 In full: [design/forms.md](design/forms.md).
@@ -235,6 +241,8 @@ In full: [design/pages.md](design/pages.md).
 ## Cards
 
 - **Card** (`Card` in `src/components/ui/Controls.tsx`) is the white ground with a hairline border (`--ff-hairline-card`). Padding goes through `className`: card padding for content, none for flush row lists.
+- **CardHead** heads every settings-style card: a 14px/600 title in ink over one muted 14px line, 18px sides, a hairline (`--ff-hairline-card`) under it, and at most one thing at its right (a switch, a status, a small button or a count).
+- **ListRow** is a row in a card: a 32px circle with a 17px glyph (as `src/ui/ScreenTimeCard.tsx` draws it), a 14px/600 title with its tags beside it, 14px lines in `--ff-ink-2`, then what the row does. A row that opens a page is one target ending in a chevron; a row with its own button has none. The circle is grey (`--ff-field`), the accent tint for a step to do and the paused tint for something that needs attention, as on Setup and Checkup. A group or person leads with its `Mark`.
 - **CardFoot** (`src/ui/CardFoot.tsx`) is the one foot for the group card and the rule card: the state lines on their own row when the card has them, then a row of outlined buttons (white, hairline-card border, radius 9, 14px semibold, ink text). The strong action (Resume, Unblock) stays a filled primary. The item's own page (Details on a group card, Edit on a rule card) sits left on its own; the other actions sit right, the primary right-most. At large text (font scale 1.35 and up, `STACK_AT` in `src/ui/use-large-text.ts`, the one threshold for every shared stacking) the buttons stack. "More time" is a button here on the rule card; on a group card it leads the dropdown instead. `ActionRow` is retired.
 - **GroupCard** (`src/components/GroupCard.tsx`, with `src/ui/GroupCard*.tsx` and `ExpandingGroupCard.tsx`) opens and closes. Closed: identity, caret, Internet mark, divider, one fitted line of categories, and a waiting ask from FamilyFi Me as the ask strip under the header. Open: the group's one button (Block, Unblock or Resume) in the corner, today's schedule, categories, app rules, then a `CardFoot`. What its badge, line and button say and do is [Group states](group-states.md). A device in a group has the group's own badge, line, button and dropdown, never a style of its own.
 - **SectionLabel** (`SectionLabel` in `src/ui/CategoryMarks.tsx` for shared components, and a web copy in `src/components/FilterMarks.tsx`) is 14px, 600, `--ff-ink-2`, sentence case: group card sections, table headers, Sync stat tiles, release notes, Running / Newest, Checkup heads, "How to fix".
@@ -245,7 +253,7 @@ In full: [design/pages.md](design/pages.md).
 - **Editor pages** (the `EDITOR_PAGE` layout in `src/components/ui/BackLink.tsx`, sections from `src/ui/EditorSection.tsx`) are the long-form destination: 760 wide, Save in the page header, the write preview always visible, and leaving with unsaved changes asks first.
 - **Write preview.** NEW / CHANGE / DELETE / KEEP stay uppercase mono at 14px, each a tinted fill with coloured text (NEW in the on green, CHANGE in the accent, a named exception to it being interaction only, DELETE in the danger red, KEEP on the field fill in `--ff-ink-3`; 2026-12-07, Nick), in a fixed-width column. They are not Tags. Rows sit directly in the editor card.
 - **Settings cards** (Settings, Pair Device, Resolver, Updates, Diagnostics, Checkup) carry a 14px/600 panel header. The Alerts card and the Finding home card each hold one switch, one muted line and a closed **What leaves your home** disclosure that lists exactly what leaves, in plain words.
-- **Card stack** (phone Family, Things and Rules): closed cards tuck 8px under the one in front; tapping a head opens it, cards above fold to peeks and cards below follow. Close by tapping the head, dragging down (commit past 90px, or 12px faster than 800px/s), Back or Escape. Layout comes from `src/lib/card-stack.ts`; the native motion lives in familyfi-mobile. Spec: the project's `guidelines/card-stack-motion.md`.
+- **Card stack** (phone Family, Things and Rules): closed cards tuck 8px under the one in front; tapping a head opens it, cards above fold to peeks and cards below follow. Close by tapping the head, dragging down (commit past 90px, or 12px faster than 800px/s), Back or Escape. Layout comes from `src/lib/card-stack.ts`; the motion is familyfi-mobile's `src/design/motion.ts`.
 
 In full: [design/cards.md](design/cards.md).
 
@@ -272,7 +280,7 @@ In full: [design/copy.md](design/copy.md).
 The mark is **artwork, not geometry**. `src/components/ui/Logo.tsx` composes `public/brand/shield-family.png` (the shield with the family inside), `shield-check-light.png` / `-deep.png` (the small check shield that dots the **i** of Fi, cut once per ground so it never traps the wrong colour) and `app-icon.png` (the shield on its navy tile, also the favicon and the web manifest icon). Only the wordmark is live text, so it can invert; the outlined `brand/wordmark-*.svg` are for use outside the code. **Never redraw or approximate the shield** — place the file rendered from `brand/shield-family.svg`, never a separate cut. The check shield is never higher than the dot of Family's **i**: the top of its outline is level with it, its foot 0.329em above the baseline (2026-12-07, Nick). The wordmark keeps `WORDMARK_PAD` (`src/lib/logo.ts`) at its sides and below, so neither the check shield, which reaches past the ı, nor the y's tail below the line is ever clipped by a parent.
 
 - **Agents and people: use the SVGs, never a PNG (2026-12-07, Nick).** To place, crop, resize or recolour any brand picture (the shield, the parents, man, woman, each child with a phone or a book, the check shield, the wordmark, tagline or lockup), start from its SVG master in `brand/` and render it with `scripts/brand/render.mjs` through a manifest entry. Never edit, re-cut, trace or upscale a PNG, render one PNG from another, or redraw the mark in code: a PNG is only ever output. `tests/unit/brand-assets.test.ts` fails when a committed PNG differs from its render.
-The brand ground is a separate palette from the product UI: deep navy `--ff-brand-deep`, azure `--ff-brand-cyan`, declared under the brand-layer comment at the foot of `:root` in `globals.css`. It belongs to the mark, the app icon, the splash and marketing, and, with the icon's child, to FamilyFi Me's widget and countdown card, a parent's ask alert held open (2026-12-03, Nick) and Pair a TV's check card (2026-12-19, Nick). The accent blue stays the only interactive colour; nothing clickable may take the brand cyan.
+The brand ground is a separate palette from the product UI: deep navy `--ff-brand-deep`, azure `--ff-brand-cyan`, declared under the brand-layer comment at the foot of `:root` in `globals.css`. It belongs to the mark, the app icon, the splash and marketing, and, with the icon's child, to FamilyFi Me's widget and countdown card, its covered screen and its TV app, a parent's ask alert held open (2026-12-03, Nick) and Pair a TV's check card (2026-12-19, Nick). The accent blue stays the only interactive colour; nothing clickable may take the brand cyan.
 
 - **Each app has its own icon**, cut from the family artwork and never redrawn: the web keeps the shield on its navy tile, the FamilyFi app shows the two parents, and FamilyFi Me the child.
 - **The apps' setup steps are the one exception** to the product palette: they draw on the brand navy whatever the appearance, and their secondary actions take the brand cyan.
@@ -305,6 +313,7 @@ The native app keeps the shared meaning above and adapts the presentation to eac
 - **A watch never reads as open once what it holds is old.** The FamilyFi and FamilyFi Me watch apps, on Apple Watch and Wear OS, say "Not up to date" once their 24-hour plan or day runs out, and a parent's watch also once it has not read FamilyFi for two hours.
 - **A countdown outside the app** (a timed block, FamilyFi Me's heads-up before a block) is drawn by one shared module, `native/familyfi-countdown`, in both apps.
 - **FamilyFi Me outside the app** (its widget, its countdown's Lock Screen card, the screen over a covered app, a TV) wears the app icon's brand: the brand navy ground with the icon's child.
+- **A state reads the same everywhere**, the TV included: colour is never the only sign, an answer too old to trust never looks open, and red is a parent's colour, never FamilyFi Me's word for a block ([state on every surface](design/states.md)).
 
 In full: [design/phone-and-watch.md](design/phone-and-watch.md).
 
@@ -318,11 +327,19 @@ The `design-reviewer` subagent covers what the tests cannot: role, size, copy an
 
 ## Open differences
 
-Places where the code and the design project disagree and the operator has not yet decided. The table is a record of known drift, not a complete inventory: a review judges only the code a change adds or alters, by the project's rule, and never reports untouched code. The reviewer reports a change that widens one; the design-sync skill lists new ones here.
+Places where the code and a rule in this file disagree and the operator has not yet decided. The table is a record of known drift, not a complete inventory: a review judges only the code a change adds or alters, by the rule, and never reports untouched code. The reviewer reports a change that widens one; the design-sync skill lists new ones here.
 
-| Topic | Design project | Code today |
+| Topic | The rule | Code today |
 | --- | --- | --- |
 | Width tokens | `--ff-width-detail` (960), `--ff-width-editor` (760) | Literal `max-w-[1008px]` and `max-w-[808px]` (padding included); no tokens |
 | Shared section label | One `SectionLabel` | Two copies, `src/ui/CategoryMarks.tsx` and `src/components/FilterMarks.tsx` |
+| Card head | 14px/600, one shared component | Drawn by hand in each card; 16px in `CheckupContent.tsx`, 15px in `DiagnosticsCards.tsx` |
+| List row and delete row | One shared component each | Copies in `PairedDevices.tsx`, `ScreenTimeCard.tsx`, `CheckupContent.tsx`, `ConnectionCards.tsx` and `SettingsCards.tsx`; delete rows in `ScreenTimeProfileForm.tsx` and four familyfi-mobile screens |
+| Rule card title | 17px on the web, as a group card's | 16px in `RuleCard.tsx` |
+| Button corners | 9 on every button | 8 on the group card's button and split button (`CardActions.tsx`) and on the small buttons of Rules, Categories, Settings, Sync, Update, Quarantine and pairing |
+| Disabled filled button | 0.6 | 0.4 in `SettingsCards.tsx`, `QuarantineCard.tsx`, `PairingSheet.tsx` and `UpdateContent.tsx` |
+| 15px titles | The ramp gives 15 to the sidebar wordmark alone | 15px/600 on the choice row (`ChoiceRows.tsx`) and on the rows of Setup, Checkup and the private address steps |
+| Countdown's bar | One direction everywhere. The heads-up's Lock Screen bar "fills as the start comes" ([Copy](design/copy.md), The heads-up before a block); a timed block's empties ([Phone and watch](design/phone-and-watch.md)) | Both empty on the Lock Screen and in the Dynamic Island (`CountdownViews.swift`); so does the countdown the iPhone hands Apple Watch's Smart Stack. The watch apps' own bars and rings fill, on Apple Watch and Wear OS |
+| The TV out of reach | An answer too old to trust never looks open ([State on every surface](design/states.md)) | The TV keeps its last answer with no age limit, "isn't blocked" in the open green included, over "Can't reach FamilyFi right now…" (`src/tv/TvApp.tsx` in familyfi-mobile-me) |
 
 Deliberate differences, not open: token names are the repository's (the project's `--ff-radius-lg` and `--ff-radius-md` are `--ff-radius-button` and `--ff-radius-control` here, and its `--ff-disabled-opacity-button` is `--ff-disabled-opacity-filled`); fonts are self-hosted through `next/font` and Phosphor comes from the `@phosphor-icons/web` package, so a household gateway never reaches a third party at runtime. The project loads Inter and JetBrains Mono from Google Fonts for its previews and carries its own copy of Phosphor 2.1.2 for every preview and design canvas, which can't reach a CDN (2026-12-07, Nick); that changes nothing here.

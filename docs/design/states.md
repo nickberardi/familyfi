@@ -1,0 +1,21 @@
+# State on every surface
+
+How blocked, open and a countdown look and read on the web, both apps, the watches, widgets and the TV. This page is part of the [design system](../design.md): its rules decide, and this page records how each surface applies them. Record a decision here with its date and the code that carries it out.
+
+One question runs through the web, both apps, four watch apps, the widgets, the countdowns and the TV: is this person or thing blocked, and until when? The meaning, colour and words are shared; each platform draws its own glyph and controls. A **parent** sees the group's state, as its card does ([Group states](../group-states.md)). **FamilyFi Me** speaks to the person the rules are about, so in its app only a block someone made is coloured as a warning.
+
+| State | Parent | FamilyFi Me | Sign on a watch (SF Symbols; Wear OS draws the same shapes) |
+| --- | --- | --- | --- |
+| A person blocked it | "Blocked", `--ff-status-blocked-ink` | "Blocked", `--ff-paused` | `nosign`; FamilyFi Me `pause.fill` |
+| A window blocks it | "Blocked", `--ff-status-blocked-ink` | The window's name, `--ff-ink` | `nosign`; FamilyFi Me's app the moon, the book or a clock |
+| A block starts soon | The countdown, `--ff-paused` | The countdown, `--ff-paused` | `hourglass` |
+| Partly blocked | "Limited", `--ff-status-limited-ink` | Not shown | `minus.circle` |
+| Open | "Online" or "Unblocked", `--ff-status-online-ink` | "Not blocked", `--ff-on` | `checkmark` |
+| Can't say | "Not up to date", grey; in the watch app, the name over "Checking FamilyFi…" | "Not up to date", grey, on widgets and watch faces; the phone keeps the last answer in grey and says how old it is; the watch app says to open FamilyFi Me on the phone | `exclamationmark.arrow.circlepath`; none in the watch apps |
+
+- **Colour is never the only sign.** Every state has a word, and wherever a watch or a widget colours a state, a sign goes with it, so a tinted face reads the same. A surface with the word alone (a parent's card and its badge, the FamilyFi app's Wear OS tile, a rectangular Lock Screen widget) needs no sign. FamilyFi Me on a phone shows the day's own sign (`src/design/day-glyph.ts` in familyfi-mobile-me), before a start too.
+- **Fail closed.** An answer too old to trust says so, in grey where it still names a state, and never looks open.
+- **Red is a parent's colour.** On FamilyFi Me it means something is broken ("Protection is off"), never a block.
+- **Two levels:** the state's word, then small lines saying why and until when. The round `StatusBadge` is for a group's or a device's card, row and page. A parent's watch never draws it: a list row writes the word in its ink, and a group's screen colours the glyph beside a plain word.
+- **A countdown card or screen** is a mark, what changes and when, and the time left as its largest part, in tabular figures, with a bar where the platform can move one. The time left is in the paused ink before a start and while a person's block runs, and on FamilyFi Me's widget and countdown card for a window too; its Wear OS tile draws a window's in plain ink, and the TV draws time a parent allowed in the on colour. On a watch face or in the Smart Stack the time is plain text, and the glyph or the ring carries the colour. Past its end a countdown says what happened ("Block ended", "Started") or goes away, never 0:00. An Android phone's notification draws no bar, since nothing would move it.
+- **The navy scene** is `--ff-brand-deep` in light and dark, with the dark palette inside it and white words; its lines are `--ff-brand-on-deep-2`, except on the covered screen and the TV, whose lighter greys are in [Phone and watch](phone-and-watch.md) and [Copy](copy.md), FamilyFi Me on a TV. FamilyFi Me's widget, countdown card, covered screen and TV app wear it, and so do a parent's ask alert held open and Pair a TV's check card; nothing else puts the child on the navy. The icon's child is with the words, never over them, and cut off by the bottom edge: at the right, or in the middle of the covered screen, whose layout is Apple's. The child reads while a block is on and holds the phone otherwise, except on the ask alert, which always shows the child reading. On the check card the child steps aside at large text.
