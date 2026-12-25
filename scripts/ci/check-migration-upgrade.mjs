@@ -472,14 +472,19 @@ async function main() {
     step("Building the current database", await prisma(work, head, "head", path.join(root, "prisma/schema.prisma"), path.join(root, "prisma/migrations"), ["migrate", "deploy"]));
 
     // Up to CONCURRENT_UPGRADES histories at once. Once one fails no further one starts; those already
-    // running finish and clean up. Results print in release order.
+    // running finish and clean up. Each result prints as soon as its upgrade ends, so the run is never
+    // silent for long (scripts/test.py stops a check that prints nothing for 180 s).
     const results = new Array(groups.length);
     let next = 0;
     let failed = false;
-    const upgrade = async ([release]) => {
+    const upgrade = async ([release, ...same]) => {
       const at = Date.now();
       try {
-        return { ...(await upgradeFrom(release, server, base, work)), seconds: ((Date.now() - at) / 1000).toFixed(1) };
+        const result = await upgradeFrom(release, server, base, work);
+        const seconds = ((Date.now() - at) / 1000).toFixed(1);
+        console.log(`✓ ${release}: ${result.filled} rows in ${result.tables} tables upgraded, and restored over the current database, no rows lost, schema matches (${seconds}s).`);
+        for (const tag of same) console.log(`✓ ${tag}: same migrations as ${release}.`);
+        return {};
       } catch (error) {
         failed = true;
         return { error: `✗ Upgrading from ${release} failed. ${error instanceof Error ? error.message : error}` };
@@ -493,13 +498,8 @@ async function main() {
         }
       }),
     );
-    for (const [index, [release, ...same]] of groups.entries()) {
-      const result = results[index];
-      if (!result) continue;
-      if (result.error) throw new Error(result.error);
-      console.log(`✓ ${release}: ${result.filled} rows in ${result.tables} tables upgraded, and restored over the current database, no rows lost, schema matches (${result.seconds}s).`);
-      for (const tag of same) console.log(`✓ ${tag}: same migrations as ${release}.`);
-    }
+    const failure = results.find((result) => result?.error);
+    if (failure) throw new Error(failure.error);
   } finally {
     await dropScratch(server, HEAD_TEMPLATE);
     await server.end();
