@@ -198,6 +198,17 @@ describe("checkVersion", () => {
     expect(checkUnreleased({ baseSpec: spec("1.0.1"), releaseSpec: spec("1.0.0"), headSpec: withPath(spec("1.0.1")) })?.ok).toBe(false);
   });
 
+  it("takes a major version already on the base branch as approved, and no other", () => {
+    const onMain = { baseSpec: spec("3.0.0"), releaseSpec: spec("2.4.0") };
+    expect(checkUnreleased({ ...onMain, headSpec: reworded(spec("3.0.0")) })?.ok).toBe(true);
+    expect(checkUnreleased({ ...onMain, headSpec: withPath(spec("3.0.0")) })?.ok).toBe(true);
+    expect(checkUnreleased({ baseSpec: spec("3.1.0"), releaseSpec: spec("2.4.0"), headSpec: withPath(spec("3.1.0")) })?.ok).toBe(true);
+    // The pull request that first raises the major version, or raises it again, still needs the label.
+    expect(checkVersion({ baseSpec: spec("2.4.0"), headSpec: withPath(spec("3.0.0")) }).ok).toBe(false);
+    expect(checkVersion({ baseSpec: spec("3.0.0"), headSpec: withPath(spec("4.0.0")) }).ok).toBe(false);
+    expect(checkUnreleased({ ...onMain, headSpec: withPath(spec("4.0.0")) })).toBeNull();
+  });
+
   it("leaves the base branch to decide once its version is released, or when the version moves", () => {
     expect(checkUnreleased({ baseSpec: spec("1.1.0"), releaseSpec: spec("1.1.0"), headSpec: withPath(spec("1.1.0")) })).toBeNull();
     expect(checkUnreleased({ baseSpec: spec("1.1.0"), releaseSpec: spec("1.0.0"), headSpec: withPath(spec("1.0.5")) })).toBeNull();
