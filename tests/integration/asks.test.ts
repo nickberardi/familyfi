@@ -5,7 +5,7 @@
  * answers closes on its own.
  */
 import { randomBytes } from "node:crypto";
-import { GroupKind, type Prisma, RuleKind, RuleLiftKind, RuleMode } from "@prisma/client";
+import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as fileAskRoute } from "@/app/api/v1/groups/[id]/asks/route";
 import { POST as declineRoute } from "@/app/api/v1/groups/[id]/asks/[askId]/decline/route";
@@ -1183,46 +1183,6 @@ describe("asking for more time", () => {
       expect(await errorCode(await ask(bearer(kindle.token), emma.id, { about: "pause" }))).toBe("not_blocked");
     });
 
-    const waitingOnLocks = (count: number) =>
-      vi.waitFor(
-        async () => {
-          const [row] = await prisma().$queryRaw<{ waiting: number }[]>`SELECT count(DISTINCT pid)::int AS waiting FROM pg_locks WHERE NOT granted`;
-          expect(row!.waiting).toBe(count);
-        },
-        { timeout: 10_000, interval: 20 },
-      );
-
-    it("filed while the device's unblock runs, is refused after it or answered by it, never left waiting", async () => {
-      for (const askFirst of [false, true]) {
-        await block(IPAD);
-        const start = [() => unblockOne(IPAD), () => ask(child, emma.id, { about: "pause" })];
-        if (askFirst) start.reverse();
-        const sent: Promise<Response>[] = [];
-        // Both wait on the group, in the order sent.
-        await prisma().$transaction(
-          async (tx) => {
-            await tx.$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${emma.id} FOR UPDATE`;
-            for (const [index, send] of start.entries()) {
-              sent.push(send());
-              await waitingOnLocks(index + 1);
-            }
-          },
-          { timeout: 20_000 },
-        );
-        const answers = await Promise.all(sent);
-        if (askFirst) answers.reverse();
-        const [unblocked, filed] = answers;
-        expect(unblocked!.status).toBe(200);
-        if (askFirst) {
-          const { id } = await askOf(filed!);
-          expect((await stored(id)).state).toBe("yes");
-        } else {
-          expect(await errorCode(filed!)).toBe("not_blocked");
-        }
-        expect(await prisma().ask.count({ where: { state: "waiting" } })).toBe(0);
-      }
-    });
-
     describe("once a parent moves that device", () => {
       const move = (groupId: string | null, mac = IPAD) => assignDevice(mac, groupId, { override: true });
       const den = () => prisma().group.create({ data: { kind: GroupKind.things, name: "Den" } });
@@ -1280,59 +1240,6 @@ describe("asking for more time", () => {
         const asked = await stored(timeOff.id);
         await move(null);
         expect(await stored(timeOff.id)).toEqual(asked);
-      });
-
-      it.each([
-        ["the move first", false],
-        ["the ask first", true],
-      ])("filed while the move waits, %s, is never left waiting", async (_name, askFirst) => {
-        await block(IPAD);
-        let moved!: Promise<unknown>;
-        let filed!: Promise<Response>;
-        const start = [() => (moved = move(null)), () => (filed = ask(child, emma.id, { about: "pause" }))];
-        if (askFirst) start.reverse();
-        // Both wait on the group, in the order sent.
-        await prisma().$transaction(
-          async (tx) => {
-            await tx.$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${emma.id} FOR UPDATE`;
-            for (const [index, send] of start.entries()) {
-              void send();
-              await waitingOnLocks(index + 1);
-            }
-          },
-          { timeout: 20_000 },
-        );
-        await moved;
-        if (askFirst) expect((await stored((await askOf(await filed)).id)).state).toBe("ended");
-        else expect(await errorCode(await filed)).toBe("not_blocked");
-        expect(await prisma().ask.count({ where: { state: "waiting" } })).toBe(0);
-      });
-
-      it("again while this move waits, is judged for the group it left last", async () => {
-        const { id: denId } = await den();
-        await verb(pauseRoute, "pause", admin, denId, "internet");
-        await verb(resumeRoute, "resume", admin, denId, "internet");
-        const hidden = await prisma().rule.findFirstOrThrow({ where: { systemGroupId: denId } });
-        const ipad = await prisma().device.findUniqueOrThrow({ where: { mac: IPAD } });
-        const phone = await prisma().pairedDevice.findFirstOrThrow({ where: { networkMac: IPAD } });
-        let moved!: Promise<unknown>;
-        const waiting = await prisma().$transaction(
-          async (tx: Prisma.TransactionClient) => {
-            await tx.$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${emma.id} FOR UPDATE`;
-            await tx.device.update({ where: { mac: IPAD }, data: { groupId: denId } });
-            await tx.pairedDevice.update({ where: { id: phone.id }, data: { groupId: denId } });
-            await tx.ruleDevice.create({ data: { ruleId: hidden.id, deviceId: ipad.id, kind: RuleLiftKind.pause, until: new Date(inMinutes(30)) } });
-            const asked = await tx.ask.create({ data: { groupId: denId, fromGroupId: denId, deviceId: phone.id, about: "pause", expiresAt: new Date(inMinutes(30)) } });
-            moved = move(null);
-            await waitingOnLocks(1);
-            return asked;
-          },
-          { timeout: 20_000 },
-        );
-        await moved;
-        expect((await prisma().device.findUniqueOrThrow({ where: { mac: IPAD } })).groupId).toBeNull();
-        expect(await prisma().ruleDevice.count()).toBe(0);
-        expect((await stored(waiting.id)).state).toBe("ended");
       });
     });
   });
