@@ -20,42 +20,28 @@
  * An `android` output is a `res` folder, which gets a `familyfi_words.xml` for each language.
  */
 import fs from "node:fs";
-import { registerHooks } from "node:module";
 import path from "node:path";
 import { parseArgs } from "node:util";
+
+import { entriesOf, LANGUAGES, readTable, regionsOf, valueNames } from "./text.mjs";
 
 const TEXT = path.resolve(import.meta.dirname, "../../src/i18n");
 const ANDROID_FILE = "familyfi_words.xml";
 
-// package.json names no module type, so plain Node would guess languages.ts's and warn about it.
-const hooks = registerHooks({
-  resolve(specifier, context, next) {
-    const found = next(specifier, context);
-    return specifier.endsWith("/languages.ts") ? { ...found, format: "module-typescript" } : found;
-  },
-});
-const { LANGUAGES } = await import("../../src/i18n/languages.ts");
-hooks.deregister();
-
-/** The languages to write, each followed by its regions, which are the folders named for them. */
+/** The languages to write, each followed by its regions. */
 function languagesToWrite(includeDraft, text) {
-  const folders = fs.readdirSync(text).sort();
   return LANGUAGES.filter(({ status }) => includeDraft || status === "released").flatMap(({ tag }) => [
     tag,
-    ...folders.filter((folder) => folder.startsWith(`${tag}-`)),
+    ...regionsOf(tag, text),
   ]);
 }
 
 /** An area's text in one language: its region over its language over English, as `tableFor` layers it. */
 function readArea(area, language, text) {
   const layers = [...new Set(["en", language.split("-")[0], language])];
-  return Object.assign(
-    {},
-    ...layers.map((layer) => {
-      const file = path.join(text, layer, `${area}.json`);
-      return layer === "en" || fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
-    }),
-  );
+  const tables = layers.map((layer) => readTable(text, layer, area));
+  if (!tables[0]) throw new Error(`src/i18n/en has no ${area}.json`);
+  return Object.assign({}, ...tables);
 }
 
 /**
@@ -64,17 +50,9 @@ function readArea(area, language, text) {
  * the rest as the English has them.
  */
 function readEntries(area, language, text) {
-  const forms = (table) => {
-    const entries = new Map();
-    for (const [name, value] of Object.entries(table)) {
-      const [, key, form] = name.match(/^(.+)_(zero|one|two|few|many|other)$/) ?? [null, name, null];
-      entries.set(key, { ...entries.get(key), [form ?? "text"]: value });
-    }
-    return entries;
-  };
-  const translated = forms(readArea(area, language, text));
-  return [...forms(readArea(area, "en", text))].map(([key, english]) => {
-    const used = Object.values(english).flatMap((each) => [...each.matchAll(/\{\{(.+?)\}\}/g)].map((match) => match[1]));
+  const translated = entriesOf(readArea(area, language, text));
+  return [...entriesOf(readArea(area, "en", text))].map(([key, english]) => {
+    const used = Object.values(english).flatMap(valueNames);
     const counted = !("text" in english);
     const values = [...new Set(counted || used.includes("count") ? ["count", ...used] : used)];
     const { text: plain, ...plurals } = translated.get(key);

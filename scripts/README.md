@@ -2,7 +2,7 @@
 
 The top level of this folder holds the scripts you run: `test.py`, `release.sh`,
 `doh-probe.mjs` and the `update-…` scripts. `brand/` and `i18n/` write committed
-files for this repository and both apps, `testing/` is the implementation behind `test.py`, `ci/` holds the helpers
+files for this repository and both apps (`i18n/` also checks translations), `testing/` is the implementation behind `test.py`, `ci/` holds the helpers
 that the harness and the workflows both call, and `runtime/` the environment and database
 bootstrap that the dev server, the tests and the container start through. You normally don't
 call `ci/` or `runtime/` directly. `test.py` and `release.sh` print their full usage with
@@ -19,6 +19,8 @@ scripts/
 ├── release.sh         checks and tests, then build, push and publish a release from this machine
 ├── i18n/render.mjs    write src/i18n's text as the Apple and Android string files native code reads
 │                      (`pnpm run i18n` for this repository's; `--check` fails when one is stale)
+├── i18n/check.mjs     fail on a missing, stale or broken translation in src/i18n (`pnpm run i18n:check`);
+│                      `pnpm run i18n:accept <language>` records that its translations are current
 ├── doh-probe.mjs      ask a DNS-over-HTTPS endpoint which transports it actually serves
 ├── alert-sounds.py    make the alert sounds (asks, yes and no answers) for both apps; run to change one
 ├── update-mac-vendors.py  rebuild the committed IEEE MAC registrant database; run on request

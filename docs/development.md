@@ -60,6 +60,16 @@ CSS custom properties are the one place an abbreviation is right: `:root` is a g
 - **Every time is an instant.** A `DateTime` column is `@db.Timestamptz(3)`, and `createPrismaClient` runs each session in UTC, so neither the database's own time zone nor another reader's moves a stored time. `tests/integration/database-time-zone.test.ts` fails on a column without a time zone. Household clock times (rule windows, the probe schedule) are `HH:MM` strings read in `Household.timezone` through `src/lib/clock.ts`.
 - **Internal naming has no legacy carve-out.** Remove obsolete internal aliases when their callers have migrated. This does not authorize breaking an HTTP contract, discarding persisted data, editing applied migrations or regenerating deployment secrets; follow the migration and API compatibility rules. A policy is ours when its id and creation evidence are on record for this console and site — never because of its name, `FamilyFi ` or any other.
 
+## Text and languages
+
+Text that has moved out of the code lives in `src/i18n/<language>/<area>.json`, and code reads it with `t("area.key", values)` from `src/i18n/words.ts`. `src/i18n/languages.ts` lists the languages. German is a draft: it is offered only in development, and no built release shows it.
+
+- Add or change an entry in English and in every other language in the same change. Name a key for where its text is used, not for what it says. Keep placeholders such as `{{length}}` as they are, and give a count each plural form its language needs (`hours_one`, `hours_other`).
+- After you update the translations, run `pnpm run i18n:accept de`. It records the English they were made from in `src/i18n/fingerprints`, for every German entry at once, so read each one the check named first.
+- `pnpm run i18n:check` names each translation that is missing, out of date or broken. The unit suite runs it too.
+- When a file's text has moved, add the file to `scripts/i18n/moved.json`. The check then fails on text written in it. The list only grows.
+- Native code reads the same text from generated files. Run `pnpm run i18n` after changing text they hold.
+
 ## Design system and interactions
 
 The design system, its interaction rules and the web's styling conventions live in [design.md](design.md), the repository's copy of the FamilyFi Design System project. Read it before UI work, and record a new design decision there (and in the project, through the [design-sync skill](../.agents/skills/design-sync/SKILL.md)) when it is implemented.
