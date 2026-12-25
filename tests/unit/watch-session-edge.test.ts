@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { LAN_CONNECT_TIMEOUT_MS } from "@/lib/companion-request";
 import { isEdgeUnavailable } from "@/lib/companion-trust";
 
 /**
@@ -29,5 +30,15 @@ describe("the watch session's edge rule", () => {
     expect(isEdgeUnavailable({ status: 503, body: { error: { code: "unavailable", message: "FamilyFi is starting." } } })).toBe(false);
     expect(swift).toContain("contains(status) { return !isFamilyfiError(body) }");
     expect(kotlin).toContain("if (status in EDGE_ORIGIN_DOWN) return errorCode(body) == null");
+  });
+});
+
+describe("the watch session's wait on a home-network route", () => {
+  it("gives up as soon as the phone does when another route could answer", () => {
+    const seconds = LAN_CONNECT_TIMEOUT_MS / 1000;
+    expect(swift).toContain(`static let lanTimeout: TimeInterval = ${seconds}\n`);
+    expect(kotlin).toContain(`LAN_CONNECT_TIMEOUT_SECONDS = ${seconds}L\n`);
+    expect(swift).toContain('method == "GET" && another && route.transport == "lan"');
+    expect(kotlin).toContain('method == "GET" && another && route.transport == "lan"');
   });
 });
