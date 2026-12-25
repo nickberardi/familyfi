@@ -23,8 +23,7 @@ import { GROUP_SCHEDULE_COPY, GroupSchedule } from "@/ui/GroupSchedule";
 import { InternetPresets } from "@/ui/InternetPresets";
 import { GroupEditSheet } from "@/components/GroupEditSheet";
 import { PageHeader } from "@/components/PageHeader";
-// Named by its file: TypeScript would check the app's card, which has no device buttons yet.
-import { GroupDevicesCard } from "@/ui/GroupDevicesCard.web";
+import { GroupDevicesCard } from "@/ui/GroupDevicesCard";
 import { GroupChildPhones } from "@/components/GroupChildPhones";
 import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { BackLink } from "@/components/ui/BackLink";

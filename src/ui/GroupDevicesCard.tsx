@@ -2,23 +2,40 @@
 
 import { Platform, StyleSheet, Text, View } from "react-native";
 
+import { deviceStatus, type DeviceStatus } from "@/lib/device-actions";
 import { deviceName, knownDeviceName } from "@/lib/device-assign";
 import { deviceHref } from "@/lib/device-detail";
 import { deviceKindLabel } from "@/lib/display";
+import { groupBadge, groupDetailColor } from "@/lib/group-actions";
 import { GROUP_DETAIL_COPY, rulesNeedDevice } from "@/lib/group-form";
 import type { Device, Group } from "@/lib/types";
 
+import { blockable, DeviceBlockButton, type DeviceBlock } from "./DeviceBlockButton";
 import { DeviceMark } from "./DeviceMark";
-import { useUI } from "./UIContext";
+import { StatusBadge } from "./StatusBadge";
+import { tokenOf, useUI } from "./UIContext";
 import { useLargeText } from "./use-large-text";
 
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
 
 /**
  * The group's devices as the web lists them on a phone: type, name, then kind and MAC, each row
- * opening the device. The web's wide-screen Address and Hardware columns live in its `.web.tsx`.
+ * opening the device. With `block`, a row also says what blocks the device and has its button. The
+ * web's wide-screen Address and Hardware columns live in its `.web.tsx`.
  */
-export function GroupDevicesCard({ group, members }: { group: Group; members: Device[] }) {
+export function GroupDevicesCard({
+  group,
+  members,
+  timezone,
+  now,
+  block,
+}: {
+  group: Group;
+  members: Device[];
+  timezone: string;
+  now: Date;
+  block?: DeviceBlock;
+}) {
   const ui = useUI();
   // At large text the heading and "Assign devices" stack, and a row's MAC takes its own line.
   const large = useLargeText();
@@ -57,36 +74,66 @@ export function GroupDevicesCard({ group, members }: { group: Group; members: De
         members.map((device, index) => (
           // The heading row draws the first hairline.
           <View key={device.mac} style={index > 0 && [styles.rowEdge, { borderTopColor: ui.color("hairline") }]}>
-            <ui.Link href={deviceHref(device, group.id)} label={`View details for ${deviceName(device)}`} testID={`group-device-${device.mac}`}>
-              <View style={styles.row}>
-                <DeviceMark hostname={knownDeviceName(device)} />
-                <View style={styles.words}>
-                  {/* Both lines wrap rather than cut off, so a long name and the MAC stay whole at large text. */}
-                  <Text style={[text, { color: ui.color("ink") }]}>
-                    {deviceName(device)}
-                  </Text>
-                  {large ? (
-                    <>
-                      <Text style={[text, { color: ui.color("muted") }]}>{deviceKindLabel(knownDeviceName(device))}</Text>
-                      <Text style={[text, { color: ui.color("muted"), fontFamily: MONO }]}>{device.mac.toUpperCase()}</Text>
-                    </>
-                  ) : (
-                    <Text style={[text, { color: ui.color("muted") }]}>
-                      {deviceKindLabel(knownDeviceName(device))}
-                      <Text style={{ fontFamily: MONO }}> · {device.mac.toUpperCase()}</Text>
-                    </Text>
-                  )}
-                </View>
-                <View aria-hidden>
-                  <ui.Icon name="caret-right" size={14} color={ui.color("chevron")} />
-                </View>
-              </View>
-            </ui.Link>
+            <DeviceRow device={device} group={group} timezone={timezone} now={now} block={block} />
           </View>
         ))
       )}
     </View>
   );
+}
+
+/** One device: the link that opens it, and under its words its button, never inside that link. */
+function DeviceRow({ device, group, timezone, now, block }: { device: Device; group: Group; timezone: string; now: Date; block?: DeviceBlock }) {
+  const ui = useUI();
+  const large = useLargeText();
+  const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
+  const own = block && blockable(device, group) ? block : null;
+  const status = own ? deviceStatus(device, group, own.rules, timezone, now) : null;
+  return (
+    <>
+      <ui.Link href={deviceHref(device, group.id)} label={linkLabel(device, status)} testID={`group-device-${device.mac}`}>
+        <View style={[styles.row, own && styles.rowOverButton]}>
+          <View style={styles.mark}>
+            <DeviceMark hostname={knownDeviceName(device)} />
+          </View>
+          <View style={styles.words}>
+            {/* Every line wraps rather than cut off, so a long name and the MAC stay whole at large text. */}
+            <View style={styles.name}>
+              <Text style={[text, styles.nameText, { color: ui.color("ink") }]}>{deviceName(device)}</Text>
+              {status?.badge ? <StatusBadge badge={status.badge} testID={`device-badge-${device.mac}`} /> : null}
+            </View>
+            {/* Not blocked, a row says nothing: its group's line is above the list, and on the device's page. */}
+            {status?.badge && status.detail ? <Text style={[text, { color: ui.color(tokenOf(groupDetailColor(status.change))) }]}>{status.detail}</Text> : null}
+            {large ? (
+              <>
+                <Text style={[text, { color: ui.color("muted") }]}>{deviceKindLabel(knownDeviceName(device))}</Text>
+                <Text style={[text, { color: ui.color("muted"), fontFamily: MONO }]}>{device.mac.toUpperCase()}</Text>
+              </>
+            ) : (
+              <Text style={[text, { color: ui.color("muted") }]}>
+                {deviceKindLabel(knownDeviceName(device))}
+                <Text style={{ fontFamily: MONO }}> · {device.mac.toUpperCase()}</Text>
+              </Text>
+            )}
+          </View>
+          <View aria-hidden>
+            <ui.Icon name="caret-right" size={14} color={ui.color("chevron")} />
+          </View>
+        </View>
+      </ui.Link>
+      {own ? (
+        <View style={styles.button}>
+          <DeviceBlockButton device={device} group={group} block={own} timezone={timezone} now={now} align="left" />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/** The link's name covers the words inside it, so it says the badge and line too. */
+function linkLabel(device: Device, status: DeviceStatus | null): string {
+  const state = status?.badge ? [groupBadge(status.badge).label, status.detail].filter(Boolean).join(", ") : "";
+  return `View details for ${deviceName(device)}${state ? `. ${state}` : ""}`;
 }
 
 const styles = StyleSheet.create({
@@ -99,5 +146,12 @@ const styles = StyleSheet.create({
   touch: { minHeight: 44, justifyContent: "center" },
   rowEdge: { borderTopWidth: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, paddingHorizontal: 18, paddingVertical: 10 },
+  rowOverButton: { paddingBottom: 8 },
+  // Beside the name, as the web's stacked row, however many lines are under it.
+  mark: { alignSelf: "flex-start" },
   words: { flex: 1, minWidth: 0 },
+  name: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2 },
+  nameText: { flexShrink: 1 },
+  // Lined up with the name, past the 28px mark and its gap.
+  button: { alignItems: "flex-start", paddingLeft: 18 + 28 + 10, paddingRight: 18, paddingBottom: 12 },
 });
