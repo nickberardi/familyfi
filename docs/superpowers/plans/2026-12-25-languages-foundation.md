@@ -18,7 +18,6 @@
 
 - Built on 2.4 and shipped in an update to it. Two pull requests, each into `release/2.4`: Tasks 1 to 5 in familyfi, Tasks 6 to 8 in familyfi-mobile, whose `vendor/familyfi` ends on familyfi's `release/2.4`. Branches start from `origin/release/2.4`. Never merge; never push to `main` or `release/2.4`.
 - No version bump here: the update's release session sets the version.
-- `origin/device-block` is also headed for `release/2.4`. Rebase on it if it merges first.
 - English output stays byte for byte what it is today.
 - German is `draft`: no built release may show it, and no native file may contain it.
 - No API or database change.
