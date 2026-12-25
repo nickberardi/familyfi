@@ -707,6 +707,14 @@ describe("remote access", () => {
     const quick = await waitFor((t) => t.status === "running", "the quick tunnel");
     await put({ mode: "off" });
     await prisma().household.update({ where: { id: "default" }, data: { remoteEndpointId: quick.endpointId } });
+    // Away for the first read, it is resumed again later.
+    const unread = vi.spyOn(prisma().household, "findUnique").mockRejectedValueOnce(new Error("database away"));
+    await expect(resumeRemoteAccess()).rejects.toThrow("database away");
+    unread.mockRestore();
+    expect(internals().restartTimer).not.toBeNull();
+    clearTimeout(internals().restartTimer!);
+    internals().restartTimer = null;
+
     const away = vi.spyOn(prisma().reconciliationLock, "findUnique").mockRejectedValue(new Error("database away"));
     await resumeRemoteAccess();
     away.mockRestore();

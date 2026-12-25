@@ -63,17 +63,24 @@ async function holdDevice(db: Db, id: string): Promise<boolean> {
   return held.length > 0;
 }
 
+/** Holds the household a new invite belongs to, before anything else, as an import of its settings does. */
+const holdHousehold = (db: Db) => db.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR KEY SHARE`;
+
 const ACCOUNT_GONE = "The account to sign the phone in as no longer exists.";
 
-/** Makes an invite. The paired phone it is made from may have been revoked since its request was signed in: then it makes none. */
+/**
+ * Makes an invite, unless whoever makes it, or the paired phone it is made from, lost access since the
+ * request was signed in. Removing either one waits for the invite and then cancels it.
+ */
 async function createInvite(data: Prisma.PairingUncheckedCreateInput, fromDeviceId: string | null | undefined) {
   return prisma().$transaction(async (db) => {
-    // The account before the phone, as deleting the account takes them.
-    if (data.accountId) {
-      const held = await db.$queryRaw<unknown[]>`SELECT "id" FROM "Account" WHERE "id" = ${data.accountId} FOR SHARE`;
-      if (!held.length) throw new ApiError(404, "not_found", ACCOUNT_GONE);
-    }
-    if (fromDeviceId && !(await holdDevice(db, fromDeviceId))) throw new ApiError(401, "unauthenticated", "Sign in required.");
+    await holdHousehold(db);
+    // The accounts before the phone, as deleting an account takes them.
+    const ids = [data.createdByAccountId, ...(data.accountId ? [data.accountId] : [])];
+    const held = await db.$queryRaw<{ id: string; isAdmin: boolean }[]>`SELECT "id", "isAdmin" FROM "Account" WHERE "id" = ANY(${ids}::text[]) ORDER BY "id" FOR SHARE`;
+    const madeByAdmin = held.some((account) => account.id === data.createdByAccountId && account.isAdmin);
+    if (!madeByAdmin || (fromDeviceId && !(await holdDevice(db, fromDeviceId)))) throw new ApiError(401, "unauthenticated", "Sign in required.");
+    if (data.accountId && !held.some((account) => account.id === data.accountId)) throw new ApiError(404, "not_found", ACCOUNT_GONE);
     return db.pairing.create({ data, include: { endpoint: true } });
   });
 }
@@ -316,6 +323,7 @@ async function inviteAndClaimCompanion(input: { clientType: CompanionClient; par
   const now = new Date();
   const signer: Signer = { account: input.account };
   const joined = await prisma().$transaction(async (db) => {
+    await holdHousehold(db);
     await holdSigner(db, signer);
     // Revoking the phone waits for this companion and then revokes it too; a phone revoked since its
     // request was signed in sets up nothing.
@@ -347,6 +355,7 @@ async function inviteAndClaimMeWatch(input: { parentDeviceId: string; createdByA
   const now = new Date();
   const signer: Signer = { account: null, group: input.group };
   const joined = await prisma().$transaction(async (db) => {
+    await holdHousehold(db);
     await holdSigner(db, signer);
     // As for an app's own Watch: revoking the phone revokes this one too, and a revoked phone sets up nothing.
     if (!(await holdDevice(db, input.parentDeviceId))) throw new VoidInvite();

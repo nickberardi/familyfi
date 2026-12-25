@@ -734,7 +734,7 @@ export async function setRemoteAccess(change: RemoteAccessChange) {
     runtime.wanted = RouteKind.quick;
     const current = await routeOfKind(RouteKind.quick);
     await publishing((db) => publish(db, current?.id ?? null, false));
-    await launch();
+    await launchOrRetry();
     return;
   }
 
@@ -754,7 +754,7 @@ export async function setRemoteAccess(change: RemoteAccessChange) {
   if (target?.domain) {
     runtime.wanted = RouteKind.domain;
     await publishing((db) => publish(db, target.domain.id, false));
-    await launch();
+    await launchOrRetry();
     return;
   }
 
@@ -913,7 +913,13 @@ export async function startRemoteAccessPort(port: number) {
 /** Called once at boot: resumes the tunnel behind the route the household left published. */
 export async function resumeRemoteAccess() {
   const switches = runtime.switches;
-  const route = await publishedRoute();
+  let route: ConnectionEndpoint | null;
+  try {
+    route = await publishedRoute();
+  } catch (error) {
+    if (runtime.switches === switches) runtime.restartTimer = setTimeout(() => void resumeRemoteAccess().catch(() => undefined), LEASE_MS);
+    throw error;
+  }
   // Switched while this read the route: that switch started its own tunnel, or none.
   if (!route || route.kind === RouteKind.own || runtime.switches !== switches) return;
   runtime.wanted = route.kind;
