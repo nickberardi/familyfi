@@ -251,8 +251,14 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
     val refresh = path == "/api/v1/auth/refresh"
     val retryable = method == "GET" || refresh
     val now = System.currentTimeMillis()
-    val lanFirst = method == "GET" && FFTrust.tryLanFirst(session.endpoints, session.lastAnswered, session.lanTriedAt, now)
-    if (lanFirst) store.updateSession { it.copy(lanTriedAt = now) }
+    // Decided and noted in one step, so reads sent together try the home network first only once.
+    var lanFirst = false
+    if (method == "GET") {
+      store.updateSession {
+        lanFirst = FFTrust.tryLanFirst(it.endpoints, it.lastAnswered, it.lanTriedAt, now)
+        if (lanFirst) it.copy(lanTriedAt = now) else null
+      }
+    }
     val routes = FFTrust.candidates(session.endpoints, session.lastAnswered, lanFirst)
     for ((index, route) in routes.withIndex()) {
       // A pinned route with no pin fails closed.

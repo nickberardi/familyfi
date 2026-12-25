@@ -4,7 +4,7 @@
  * their group unless an administrator overrides it, and Devices marks it.
  */
 import { GroupKind } from "@prisma/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { GET as listDevices } from "@/app/api/v1/devices/route";
 import { PUT as assignRoute } from "@/app/api/v1/devices/[mac]/assignment/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
@@ -228,6 +228,11 @@ describe("a paired app's device on the network", () => {
       expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: ha.device.id } })).networkMac).toBeNull();
     });
 
+    it("never ties a Home Assistant elsewhere that reaches FamilyFi through a proxy on that computer", async () => {
+      const ha = await pairHomeAssistant(admin, { "x-forwarded-for": "198.51.100.7, 172.18.0.1" });
+      expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: ha.device.id } })).networkMac).toBeNull();
+    });
+
     it("never ties any other app to it", async () => {
       const claim = await pairMe(admin, emma.id, { "x-forwarded-for": "172.18.0.1" });
       expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: claim.device.id } })).networkMac).toBeNull();
@@ -235,6 +240,10 @@ describe("a paired app's device on the network", () => {
   });
 
   it("leaves Home Assistant untied outside the Home Assistant app when no device has its address", async () => {
+    await seedDevice({ mac: "02:00:00:00:02:09", ip: "192.0.2.9" });
+    await prisma().household.update({ where: { id: currentHouseholdId() }, data: { familyfiMac: "02:00:00:00:02:09", familyfiMacSource: "install" } });
+    setNetworkInterfacesForTests(() => ({ lan: [{ address: "192.0.2.9", netmask: "", family: "IPv4", mac: "02:00:00:00:00:00", internal: false, cidr: "192.0.2.9/24" }] }));
+    onTestFinished(() => setNetworkInterfacesForTests(null));
     const ha = await pairHomeAssistant(admin, { "x-forwarded-for": "172.30.32.1" });
     expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: ha.device.id } })).networkMac).toBeNull();
   });
