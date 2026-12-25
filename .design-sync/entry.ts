@@ -1,6 +1,5 @@
 // The design system's components, as the product ships them. The design-sync build bundles this file.
 export { Icon } from "@/components/ui/Icon";
-export { Mark } from "@/components/ui/Mark";
 export { Modal } from "@/components/ui/Modal";
 export { Segmented } from "@/components/ui/Segmented";
 export { DayPicker } from "@/components/ui/DayPicker";
