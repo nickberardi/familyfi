@@ -4,6 +4,11 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { etagMatches, jsonWithETag } from "@/server/http";
 
+// Parsed once here, outside a test's 5 seconds: the contract takes that long on a busy machine.
+const spec = parse(readFileSync(path.join(process.cwd(), "openapi/familyfi.v1.yaml"), "utf8")) as {
+  paths: Record<string, { get?: { responses?: Record<string, unknown> } }>;
+};
+
 const get = (headers: Record<string, string> = {}) => new Request("https://familyfi.test/api/v1/rules", { headers });
 
 describe("jsonWithETag", () => {
@@ -59,9 +64,6 @@ describe("etagMatches", () => {
 
 describe("conditional reads in the contract", () => {
   it("serves every GET the spec says can answer 304 through jsonWithETag", () => {
-    const spec = parse(readFileSync(path.join(process.cwd(), "openapi/familyfi.v1.yaml"), "utf8")) as {
-      paths: Record<string, { get?: { responses?: Record<string, unknown> } }>;
-    };
     const conditional = Object.entries(spec.paths)
       .filter(([, item]) => item.get?.responses?.["304"])
       .map(([route]) => route);

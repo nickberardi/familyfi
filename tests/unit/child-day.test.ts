@@ -33,6 +33,10 @@ import {
 } from "@/lib/child-day";
 import { categories } from "../helpers/filter-values";
 
+// Parsed once here, outside a test's 5 seconds: the contract takes that long on a busy machine.
+type Spec = { paths: Record<string, { post: { requestBody: { content: { "application/json": { schema: { oneOf: { properties: { minutes?: { minimum: number; maximum: number } } }[] } } } } } }> };
+const spec = YAML.parse(readFileSync(path.resolve(__dirname, "../../openapi/familyfi.v1.yaml"), "utf8")) as Spec;
+
 const BEDTIME = { label: "Bedtime", from: 21 * 60, to: 31 * 60 };
 const paused: DaySubject = {
   pause: { by: "Dad", from: 15 * 60 + 30, to: 17 * 60 },
@@ -971,8 +975,6 @@ describe("a length of the child's own", () => {
   });
 
   it("keeps the limits the HTTP contract states", () => {
-    type Spec = { paths: Record<string, { post: { requestBody: { content: { "application/json": { schema: { oneOf: { properties: { minutes?: { minimum: number; maximum: number } } }[] } } } } } }> };
-    const spec = YAML.parse(readFileSync(path.resolve(__dirname, "../../openapi/familyfi.v1.yaml"), "utf8")) as Spec;
     const bodies = spec.paths["/api/v1/groups/{id}/asks"].post.requestBody.content["application/json"].schema.oneOf;
     // Both asks take a length: a window's always, an ask to unblock when the child chose one.
     const minutes = bodies.map((body) => body.properties.minutes);
