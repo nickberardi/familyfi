@@ -81,9 +81,12 @@ selections fail before anything starts. `list` and `--plan` start nothing.
 
 Every test belongs to at least one category. A new test file needs an entry in
 `testing/catalog.json`, keyed by its path; an entry keyed by `file > describe` or a whole identity
-adds categories to part of a file. Every run and `check catalog` fail on an uncategorized test
-or an entry that names none. Tests are discovered by the runners themselves (`vitest list`,
-`playwright test --list` under CI settings, and unittest), so what is listed is what runs.
+adds categories to part of a file. Every run fails on an uncategorized test, and `check catalog`
+also on an entry that names none. Tests are discovered by the runners themselves (`vitest list`,
+`playwright test --list` under CI settings, and unittest), so what is listed is what runs. A run
+asks only the runners its selection can draw from (`--layer ui` only Playwright, `--platform host`
+no Playwright), and a selection of test files lists only those files; anything it can't place, such
+as a category or a bare file name, lists everything.
 A browser file in serial mode (`pair.spec.ts`) is a chain: selecting a later test adds the
 earlier ones on that platform, reported as prerequisites, and a failed prerequisite blocks
 what follows.
@@ -98,7 +101,10 @@ run ID, and fresh test-only secrets. The database settings and secrets never com
 though its other values still fill anything the harness leaves unset (`runtime/with-env.mjs`
 reads it), as they did for CI's local mirror. The
 browser platforms share one production build per invocation (`.next`) and each gets its own
-database and `next start` port. One invocation that starts things runs per worktree at a time;
+database and `next start` port. Ports come from a registry in the user's cache, and each machine
+user starts from its own block of 100, below the ports Linux and Docker hand out, so CI runners
+(one user each) on a shared machine start from different ports. One invocation that starts
+things runs per worktree at a time;
 `status` and `follow` work alongside it, and separate worktrees never share resources.
 
 Resources are recorded as they are made and removed when the run ends, fails or is interrupted.

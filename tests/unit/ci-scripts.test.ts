@@ -6,7 +6,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -269,6 +269,43 @@ describe("scripts/ci/runner-cleanup.sh", () => {
 
   it("prunes everything when it is the only job", () => {
     expect(dockerCalls(1, 80)).toContain("system prune --all --force --volumes");
+  });
+
+  /** Whether the runner's pnpm store survives a cleanup with `freeGiB` free, the store `ageDays` old. */
+  function storeKept(freeGiB: number, ageDays: number) {
+    const bin = mkdtempSync(path.join(os.tmpdir(), "familyfi-cleanup-"));
+    try {
+      const store = path.join(bin, "pnpm-store");
+      mkdirSync(path.join(store, "v10"), { recursive: true });
+      const then = new Date(Date.now() - ageDays * 86_400_000);
+      utimesSync(store, then, then);
+      const fake = (name: string, body: string) => {
+        writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`);
+        chmodSync(path.join(bin, name), 0o755);
+      };
+      fake("docker", "exit 0");
+      fake("pgrep", "echo 1");
+      fake("df", `echo "Filesystem 1024-blocks Used Available Capacity Mounted"; echo "/dev/root 128000000 1 ${freeGiB * 1024 * 1024} 1% /"`);
+      fake("sudo", "exit 1");
+      // Only the store's own age is looked up; never this machine's /tmp or tool caches.
+      fake("find", `case " $* " in *" -maxdepth 0 "*) exec /usr/bin/find "$@" ;; esac; exit 0`);
+      const result = spawnSync("sh", [path.join(repoRoot, "scripts/ci/runner-cleanup.sh")], {
+        cwd: repoRoot,
+        encoding: "utf8",
+        env: { NODE_ENV: "test", PATH: `${bin}:/usr/bin:/bin`, HOME: bin, FAMILYFI_DOCKER_LOCK: path.join(bin, "lock"), npm_config_store_dir: store },
+      });
+      expect(result.status).toBe(0);
+      return existsSync(store);
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
+  }
+
+  // Emptying the store and restoring the 500 MB Actions cache into it took up to five minutes a job.
+  it("keeps the runner's pnpm store between jobs, starting it over weekly or when the disk runs low", () => {
+    expect(storeKept(80, 1)).toBe(true);
+    expect(storeKept(80, 8)).toBe(false);
+    expect(storeKept(10, 1)).toBe(false);
   });
 });
 

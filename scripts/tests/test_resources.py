@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from testing import resources
-from testing.resources import Resources, lock, new_run, release_port, reserve_port
+from testing.resources import PORT_BLOCK, PORTS, Resources, lock, new_run, port_order, release_port, reserve_port
 
 
 class Docker:
@@ -128,6 +128,21 @@ class ResourceTests(unittest.TestCase):
         self.assertNotEqual(first, second)
         release_port("a/desktop", self.registry)
         self.assertEqual(reserve_port("c/desktop", self.registry), first)
+
+    def test_two_machine_users_start_from_different_ports(self):
+        # Each CI runner is its own user with its own registry, so nothing but the port order keeps
+        # two runners' servers apart until one of them is listening.
+        other = Path(self.directory) / "other-registry"
+        first = reserve_port("a/desktop", self.registry, uid=1001)
+        second = reserve_port("b/desktop", other, uid=1002)
+        self.assertNotEqual(first, second)
+        self.assertGreaterEqual(abs(first - second), PORT_BLOCK - 1)
+
+    def test_every_users_first_block_stays_below_the_ports_the_kernel_and_docker_hand_out(self):
+        for uid in range(len(PORTS) // PORT_BLOCK + 1):
+            order = port_order(uid)
+            self.assertEqual(sorted(order), list(PORTS))
+            self.assertLess(max(order[:PORT_BLOCK]), 32768)
 
     def test_a_second_invocation_in_one_worktree_is_refused_with_the_holder(self):
         with lock(self.root) as holder:

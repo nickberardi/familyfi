@@ -66,10 +66,30 @@ class FFTrustException(val reason: Reason) : Exception(reason.message) {
 data class FFVerifiedManifest(val endpoints: List<FFRoute>, val edgeCredentials: List<FFEndpointCredential>)
 
 object FFTrust {
-  /** Routes tried in order: enabled ones, the one that last answered first. */
-  fun candidates(routes: List<FFRoute>, lastAnswered: String?): List<FFRoute> {
+  /**
+   * Routes tried in order: enabled ones, the one that last answered first. With [lanFirst], the
+   * home-network routes go before even that one ([tryLanFirst]).
+   */
+  fun candidates(routes: List<FFRoute>, lastAnswered: String?, lanFirst: Boolean = false): List<FFRoute> {
     val enabled = routes.filter { it.enabled }
-    return enabled.filter { it.id == lastAnswered } + enabled.filter { it.id != lastAnswered }
+    val byAnswered = enabled.filter { it.id == lastAnswered } + enabled.filter { it.id != lastAnswered }
+    return if (lanFirst) byAnswered.filter { it.transport == "lan" } + byAnswered.filter { it.transport != "lan" } else byAnswered
+  }
+
+  /** How often a read tries the home-network routes first while another route answers (familyfi `LAN_RETRY_MS`). */
+  const val LAN_RETRY_MS = 15 * 60 * 1000L
+
+  /**
+   * Whether a read tries the home-network routes first: another route last answered and the last such
+   * try was [LAN_RETRY_MS] ago or more. A watch that last answered away from home otherwise keeps that
+   * route at home, and FamilyFi never sees which device on the network it is. Away from home it costs
+   * one home-network connect timeout at most.
+   */
+  fun tryLanFirst(routes: List<FFRoute>, lastAnswered: String?, lanTriedAt: Long?, now: Long): Boolean {
+    val enabled = routes.filter { it.enabled }
+    val active = enabled.firstOrNull { it.id == lastAnswered } ?: return false
+    if (active.transport == "lan" || enabled.none { it.transport == "lan" }) return false
+    return lanTriedAt == null || now < lanTriedAt || now - lanTriedAt >= LAN_RETRY_MS
   }
 
   /**

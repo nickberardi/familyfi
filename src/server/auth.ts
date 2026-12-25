@@ -1,4 +1,4 @@
-import { homeNetworkAddress, noteNetworkAddress } from "./paired-network";
+import { homeNetworkAddress, noteNetworkAddress, type HomeAddress } from "./paired-network";
 import { hash, verify } from "@node-rs/argon2";
 import { homeNetworkRefusal, homeNetworkRefused, isGroupDevice, signsInForGroup } from "@/lib/client-type";
 import { cookies } from "next/headers";
@@ -324,7 +324,7 @@ function awaitingUse(previousRefreshUntil: Date | null, now: Date) {
  */
 export async function refreshSession(
   refreshToken: string,
-  options: { tunnelled?: boolean; now?: Date; reread?: boolean; appVersion?: string | null; address?: string | null } = {},
+  options: { tunnelled?: boolean; now?: Date; reread?: boolean; appVersion?: string | null; address?: HomeAddress | null } = {},
 ): Promise<RefreshResult> {
   const now = options.now ?? new Date();
   const presented = sha256(refreshToken);
