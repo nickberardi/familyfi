@@ -9,7 +9,7 @@ Work from the repository root. Follow [AGENTS.md](../../../AGENTS.md). [docs/des
 
 `docs/design.md` is the source of truth, since every agent can read it ([agent rules](../../../docs/agent-rules.md#design)); the project follows it. The usual direction is repository → project, run by the Claude session whose pull request made a design decision, after it merges. Project → repository runs only for a look the operator approved in the project, in the pull request that builds it.
 
-This skill is the only thing that writes the project (2026-12-25, Nick). Do not run a converter that rebuilds the project from the compiled components, such as Claude Code's bundled `/design-sync`: it replaces every file this skill edited by hand, and the repository keeps no `.design-sync/` setup for it. A component, token or file the repository removed is removed from the project in the same repository → project pass.
+This skill is the only thing that carries the repository's rules, tokens and components into the project (2026-12-25, Nick). Do not run a converter that rebuilds the project from the compiled components, such as Claude Code's bundled `/design-sync`: it replaces every file this skill edited by hand, and the repository keeps no `.design-sync/` setup for it. A component, token or file the repository removed is removed from the project in the same repository → project pass.
 
 The project is reached through the Claude artifact tools (`list_files`, `read_file`, `publish_files`), under the operator's claude.ai login; its content is under `project/`. Without those tools (Codex, CI, a session without the login) stop and say so: do not reconstruct the project from memory or from local `designs/` exports.
 
