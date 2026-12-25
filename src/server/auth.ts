@@ -268,12 +268,12 @@ export async function createSession(input: {
 
 /**
  * Signs a browser in as an account whose password was just checked. Holding the account's row makes a new
- * password, or the account's removal, wait and then end this session too; when either came first, the
- * password checked is no longer the account's and this answers null.
+ * password, or the account's removal, wait and then end this session too. Null when one of those came
+ * first, or the account stopped being an administrator.
  */
 export async function createBrowserSession(account: Account, userAgent: string | null) {
   return prisma().$transaction(async (db) => {
-    const [held] = await db.$queryRaw<{ passwordHash: string | null }[]>`SELECT "passwordHash" FROM "Account" WHERE "id" = ${account.id} FOR SHARE`;
+    const [held] = await db.$queryRaw<{ passwordHash: string | null }[]>`SELECT "passwordHash" FROM "Account" WHERE "id" = ${account.id} AND "isAdmin" FOR SHARE`;
     if (!held || held.passwordHash !== account.passwordHash) return null;
     return createSession({ accountId: account.id, username: account.username, kind: SessionKind.cookie, userAgent }, db);
   });

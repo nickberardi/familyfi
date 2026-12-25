@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     if (!result.ok) return jsonError(result.status, result.code, result.message);
 
     const issued = await createBrowserSession(result.account, request.headers.get("user-agent"));
-    // The password changed, or the account went, while it was being checked.
+    // The password changed, or the account may no longer sign in, since it was checked.
     if (!issued) return jsonError(401, "invalid_credentials", "Invalid username or password.");
 
     const response = NextResponse.json({

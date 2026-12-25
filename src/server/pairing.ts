@@ -63,9 +63,16 @@ async function holdDevice(db: Db, id: string): Promise<boolean> {
   return held.length > 0;
 }
 
+const ACCOUNT_GONE = "The account to sign the phone in as no longer exists.";
+
 /** Makes an invite. The paired phone it is made from may have been revoked since its request was signed in: then it makes none. */
 async function createInvite(data: Prisma.PairingUncheckedCreateInput, fromDeviceId: string | null | undefined) {
   return prisma().$transaction(async (db) => {
+    // The account before the phone, as deleting the account takes them.
+    if (data.accountId) {
+      const held = await db.$queryRaw<unknown[]>`SELECT "id" FROM "Account" WHERE "id" = ${data.accountId} FOR SHARE`;
+      if (!held.length) throw new ApiError(404, "not_found", ACCOUNT_GONE);
+    }
     if (fromDeviceId && !(await holdDevice(db, fromDeviceId))) throw new ApiError(401, "unauthenticated", "Sign in required.");
     return db.pairing.create({ data, include: { endpoint: true } });
   });
@@ -429,7 +436,7 @@ export async function inviteDevice(session: SignedInSession, input: InviteInput,
   }
   const accountId = input.accountId ?? session.accountId;
   const account = await prisma().account.findUnique({ where: { id: accountId } });
-  if (!account) throw new ApiError(404, "not_found", "The account to sign the phone in as no longer exists.");
+  if (!account) throw new ApiError(404, "not_found", ACCOUNT_GONE);
   // Only administrators have paired phones: a phone controls the household and its agents.
   if (!isAdministratorAccount(account)) {
     throw new ApiError(400, "administrator_account_required", "A phone signs in only as an administrator.");

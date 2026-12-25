@@ -132,10 +132,11 @@ export async function deleteAccount(id: string) {
   await prisma().$transaction(async (db) => {
     // Held first, so a sign-in or a pairing in flight is either finished, and goes with the rest, or finds no account.
     await db.$queryRaw`SELECT "id" FROM "Account" WHERE "id" = ${id} FOR UPDATE`;
-    await revokeAccountSessions(id, db as never);
-    // Their phones, and everything those paired, go first, and invites they made are cancelled: the
-    // account's delete would only cascade the phones, leaving what they paired and their codes behind.
+    // Their phones, and everything those paired, go before the account, and invites they made are cancelled: the
+    // account's delete would only cascade the phones, leaving what they paired and their codes behind. Before
+    // its sessions too, as revoking one of the phones takes them.
     await removeAccountDevices(id, db as never);
+    await revokeAccountSessions(id, db as never);
     await db.account.deleteMany({ where: { id } });
   });
   return { change: await enqueueChange("account") };
