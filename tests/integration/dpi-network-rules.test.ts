@@ -3,7 +3,7 @@ import { GroupKind, RuleMode, RuleScope } from "@prisma/client";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { GET as listRules, POST as createRule } from "@/app/api/v1/rules/route";
 import { DELETE as deleteRule, PATCH as patchRule } from "@/app/api/v1/rules/[id]/route";
-import { POST as turnOnRule } from "@/app/api/v1/rules/[id]/on/route";
+import { POST as enableRule } from "@/app/api/v1/rules/[id]/enable/route";
 import { PUT as putUnifiSettings } from "@/app/api/v1/settings/unifi/route";
 import { prisma } from "@/server/db";
 import { pruneNetworkScopedRulesForScope } from "@/server/network-rules";
@@ -19,6 +19,7 @@ import {
   policyRecords,
 } from "../helpers/db";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
+import { apps, categories } from "../helpers/filter-values";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 
@@ -70,10 +71,10 @@ describe("Phase 3 network-scoped DPI", () => {
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
               name: "Video",
-              kind: "category",
+              kind: "filter",
               scope: "network",
               networkIds: [INTERNAL_NETWORK],
-              targetIds: [4],
+              filterValues: categories(4),
               mode: "always",
             }),
           }),
@@ -91,10 +92,10 @@ describe("Phase 3 network-scoped DPI", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: "Video",
-          kind: "category",
+          kind: "filter",
           scope: "network",
           networkIds: [IOT_NETWORK],
-          targetIds: [4],
+          filterValues: categories(4),
           mode: "always",
         }),
       }),
@@ -114,10 +115,10 @@ describe("Phase 3 network-scoped DPI", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: "Video",
-          kind: "category",
+          kind: "filter",
           scope: "network",
           networkIds: [INTERNAL_NETWORK],
-          targetIds: [4],
+          filterValues: categories(4),
           mode: "always",
         }),
       }),
@@ -138,10 +139,10 @@ describe("Phase 3 network-scoped DPI", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: "Video",
-          kind: "category",
+          kind: "filter",
           scope: "network",
           networkIds: [INTERNAL_NETWORK],
-          targetIds: [4],
+          filterValues: categories(4),
           mode: "always",
         }),
       }),
@@ -188,7 +189,7 @@ describe("Phase 3 network-scoped DPI", () => {
         method: "PATCH",
         auth,
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ targetIds: [24] }),
+        body: JSON.stringify({ filterValues: categories(24) }),
       }),
       { params: Promise.resolve({ id: createdBody.rule.id }) },
     );
@@ -216,19 +217,17 @@ describe("Phase 3 network-scoped DPI", () => {
 
     const rule = await seedContentRule({
         name: "Network rule",
-        kind: "category",
         scope: RuleScope.network,
         networkIds: [INTERNAL_NETWORK, IOT_NETWORK],
-        targetIds: [8],
+        filterValues: categories(8),
         enabled: true,
         mode: RuleMode.always,
       });
     const orphanOnly = await seedContentRule({
         name: "Network rule",
-        kind: "app",
         scope: RuleScope.network,
         networkIds: [IOT_NETWORK],
-        targetIds: [10001],
+        filterValues: apps(10001),
         enabled: true,
         mode: RuleMode.always,
       });
@@ -254,10 +253,9 @@ describe("Phase 3 network-scoped DPI", () => {
     const auth = await signedIn();
     await seedContentRule({
         name: "Network rule",
-        kind: "category",
         scope: RuleScope.network,
         networkIds: [INTERNAL_NETWORK],
-        targetIds: [4],
+        filterValues: categories(4),
         enabled: true,
         mode: RuleMode.always,
       });
@@ -277,10 +275,9 @@ describe("Phase 3 network-scoped DPI", () => {
     const auth = await signedIn();
     await seedContentRule({
         name: "Network rule",
-        kind: "category",
         scope: RuleScope.network,
         networkIds: [INTERNAL_NETWORK],
-        targetIds: [4],
+        filterValues: categories(4),
         enabled: true,
         mode: RuleMode.always,
       });
@@ -350,7 +347,7 @@ describe("Phase 3 network-scoped DPI", () => {
       }
       const auth = await signedIn();
       await patch(auth, "dns", { scope: "network", networkIds: [INTERNAL_NETWORK] });
-      const on = await turnOnRule(request("/api/v1/rules/dns/on", { method: "POST", auth }), { params: Promise.resolve({ id: "dns" }) });
+      const on = await enableRule(request("/api/v1/rules/dns/enable", { method: "POST", auth, headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled: true }) }), { params: Promise.resolve({ id: "dns" }) });
       const switchedOn = ((await on.json()) as Body).rule;
       expect(switchedOn).toMatchObject({ enabled: true, scope: "network", networkIds: [INTERNAL_NETWORK] });
       expect(switchedOn).not.toHaveProperty("groupIds");
@@ -373,10 +370,10 @@ describe("Phase 3 network-scoped DPI", () => {
 
     it("leave every other rule with the scope it was made with", async () => {
       const auth = await signedIn();
-      const rule = await seedContentRule({ name: "Network rule", kind: "category", scope: RuleScope.network, networkIds: [INTERNAL_NETWORK], targetIds: [4], enabled: true, mode: RuleMode.always });
+      const rule = await seedContentRule({ name: "Network rule", scope: RuleScope.network, networkIds: [INTERNAL_NETWORK], filterValues: categories(4), enabled: true, mode: RuleMode.always });
       const response = await patch(auth, rule.id, { scope: "group", groupIds: [] });
       expect([response.status, ((await response.json()) as Body).error?.code]).toEqual([400, "invalid_request"]);
-      expect((await patch(auth, rule.id, { scope: "network", targetIds: [8] })).status).toBe(200);
+      expect((await patch(auth, rule.id, { scope: "network", filterValues: categories(8) })).status).toBe(200);
     });
   });
 });

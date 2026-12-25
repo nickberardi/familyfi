@@ -1,21 +1,17 @@
 openapi: 3.1.0
 info:
   title: FamilyFi API
-  version: 2.5.0
+  version: 3.0.0
   # The oldest app API version this server still serves: raised to `version` when a change breaks
   # old apps (oasdiff `breaking`). GET /api/v1/health?clientType=app reports it as `minApiVersion`.
-  x-min-app: 2.5.0
-  # 1.4.0 until 2.3.0 for app 1.4 paired before a server's upgrade (familyfi#454); 2.0.0 from 2.3.0, as
-  # x-min-app-by promised and tests/unit/api-deprecations.test.ts holds.
-  x-min-app-by:
-    2.3.0: 2.0.0
+  x-min-app: 3.0.0
   # The oldest server API version an app built from this document can read: raised to `version`
   # when a response gains a required field. Apps compile it in; it never leaves the app.
-  x-min-server: 2.0.0
+  x-min-server: 3.0.0
   # The oldest watch app API version this server still serves. The watches read only a few routes,
   # so this is set by hand until CI can tell which changes reach them. GET /api/v1/health reports it
   # as `minApiVersion` to `?clientType=app-watch`.
-  x-min-app-watch: 0.34.0
+  x-min-app-watch: 3.0.0
   # The oldest FamilyFi Me API version this server still serves. Set by hand, like x-min-app-watch.
   # GET /api/v1/health?clientType=me reports it as `minApiVersion`.
   x-min-me: 2.0.0
@@ -60,7 +56,7 @@ tags:
   - name: DPI
     description: UniFi DPI category and application catalog (server-side proxy)
   - name: Rules
-    description: Internet, category, app and website rules, and their pauses and allowances for everyone or for one group
+    description: Internet, category, app and website rules, and their pauses for everyone
   - name: Upstream
     description: Domain-list categories checked against the household resolver (reporting only)
   - name: Checkup
@@ -1142,13 +1138,14 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
 
-  /api/v1/groups/{id}/unblock:
+  /api/v1/groups/{id}/block:
     post:
-      operationId: unblockGroup
+      operationId: blockGroup
       tags: [Groups]
-      summary: Unblock a group
+      summary: Block a group's internet
       description: |
-        Lifts whatever blocks the group now, for this group alone, whatever kind of rule it is, except an always-on category, app or website rule: that is how the group is set up rather than a block on it, so an unblock never lifts it (pause or allow it for the group from its rule instead), unless it is the group's Block button default (`Group.blockButtonRuleId`). The group's pause ends, and each rule blocking it now is allowed for the group until that rule's active windows end; an always-on rule until the unblock is ended. Given `until`, every other enabled rule the group has is allowed until then, including windows that start meanwhile. Each lift is the rule's allowance for this group, as `/groups/{id}/rules/{ruleId}/allow` makes: its devices leave the rule's policies and the rule is unchanged for everyone else. A rule paused for everyone or for this group is left as it is. Only rules that name the group are lifted: a rule for whole networks has no allowance per group and is paused for everyone instead. Its devices' own blocks and lifts (`Device.overrides`) are cleared, so each follows the group again. 409 `not_blocked` when nothing in the group is blocked, neither the group nor one device on its own, and, given `until`, it has no rule to lift either.
+        Blocks all internet for the group, from now until `until`, or until resumed without one. Replaces a
+        block it had, and ends its unblock's lifts of its internet rules. Its devices' own blocks and lifts (`Device.overrides`) are cleared, so each follows the group again. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -1167,6 +1164,7 @@ paths:
                 until:
                   type: [string, "null"]
                   format: date-time
+                  description: When the block ends. Left out or null, it lasts until someone ends it.
       responses:
         "200":
           description: Done
@@ -1179,8 +1177,8 @@ paths:
                 properties:
                   group: { $ref: "#/components/schemas/Group" }
                   rules:
-                    description: Every rule the group has, after the change, so a client can show each rule's lift for it.
                     type: array
+                    description: The rules this lifted or put back for the group, after the change. Empty when it changed none.
                     items: { $ref: "#/components/schemas/Rule" }
                   change: { $ref: "#/components/schemas/ChangeSummary" }
         "400":
@@ -1193,13 +1191,30 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-  /api/v1/groups/{id}/unblock/end:
+  /api/v1/groups/{id}/unblock:
     post:
-      operationId: endGroupUnblock
+      operationId: unblockGroup
       tags: [Groups]
-      summary: End a group's unblock
+      summary: Unblock a group, or one of its rules
       description: |
-        Ends every allowance the group has on its rules, so each applies to it again. A rule paused for this group stays paused; the group's own pause is `/groups/{id}/rules/internet/pause`. Its devices' own blocks and lifts (`Device.overrides`) are cleared too, whether or not the group had an unblock.
+        Lifts whatever blocks the group now, for this group alone, except an always-on category, app or
+        website rule: that is how the group is set up rather than a block on it, so it stays on unless it is
+        the group's Block button default (`Group.blockButtonRuleId`). The group's block ends, and each rule
+        blocking it now is lifted until that rule's active windows end; an always-on rule until the unblock
+        is ended. Given `until`, every other enabled rule the group has is lifted until then too, including
+        windows that start meanwhile; null lifts them until resumed. Lock DNS and Block countries are left
+        out: they never block the group. 409 `not_blocked` when nothing in the group is blocked, neither the
+        group nor one device on its own, and, given `until`, it has no rule to lift either.
+
+        With `ruleId`, only that rule is lifted, always-on or built in (Lock DNS, Block countries) or not,
+        and nothing else about the group changes: until the rule's active windows end without `until` (with
+        no end for an always-on rule), until `until`, or until resumed for null. 404 when the group does not
+        have the rule, 409 `rule_off` when it is off, and `not_in_window` when none of its windows is on and
+        no `until` is given.
+
+        Either way the group's devices leave the rule's policies and the rule is unchanged for everyone else;
+        a policy left with no other device stays disabled, so ending the lift does not recreate it. A rule
+        for whole networks has no lift per group: pause it for everyone instead. Its devices' own blocks and lifts (`Device.overrides`) are cleared, so each follows the group again. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -1207,6 +1222,19 @@ paths:
           required: true
           schema: { type: string }
         - { $ref: "#/components/parameters/CsrfToken" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                ruleId: { type: string, description: "Lift only this rule." }
+                until:
+                  type: [string, "null"]
+                  format: date-time
+                  description: When the lift ends; null for no end.
       responses:
         "200":
           description: Done
@@ -1219,8 +1247,8 @@ paths:
                 properties:
                   group: { $ref: "#/components/schemas/Group" }
                   rules:
-                    description: Every rule the group has, after the change, so a client can show each rule's lift for it.
                     type: array
+                    description: The rules this lifted or put back for the group, after the change. Empty when it changed none.
                     items: { $ref: "#/components/schemas/Rule" }
                   change: { $ref: "#/components/schemas/ChangeSummary" }
         "400":
@@ -1233,13 +1261,18 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-  /api/v1/groups/{id}/unblock/extend:
+  /api/v1/groups/{id}/resume:
     post:
-      operationId: extendGroupUnblock
+      operationId: resumeGroup
       tags: [Groups]
-      summary: Add time to a group's unblock
+      summary: End a group's block, its unblock, or one rule's lift
       description: |
-        Gives each timed allowance the group has on its rules one new end: the latest of them plus `minutes`, so the group's rules apply again together. 409 `not_unblocked` when it has none, `indefinite` when none has an end time, `pause_changed` when the unblock changed after the extend read it, so nothing was extended. Its devices' own blocks and lifts (`Device.overrides`) are cleared, so each follows the group again.
+        Takes exactly one of `of` and `ruleId`. `block` ends the group's block, on a break or not. `unblock`
+        ends the group's unblock: each rule it lifted applies again, and a block on a break
+        (`Suspension.resumesAt`) blocks again at once; a rule lifted by its own `ruleId`, and any lift of Lock
+        DNS or Block countries, stays. `ruleId` ends the group's lift of that rule, however it was lifted; a
+        rule paused for everyone stays paused. 404 when the group does not have the rule. With nothing to end
+        it still answers 200. Its devices' own blocks and lifts (`Device.overrides`) are cleared, so each follows the group again. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -1252,11 +1285,17 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              required: [minutes]
-              properties:
-                minutes: { type: integer, minimum: 1 }
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [of]
+                  properties:
+                    of: { type: string, enum: [block, unblock], description: "The block, or the unblock." }
+                - type: object
+                  additionalProperties: false
+                  required: [ruleId]
+                  properties:
+                    ruleId: { type: string, description: "One rule's lift for the group." }
       responses:
         "200":
           description: Done
@@ -1269,8 +1308,71 @@ paths:
                 properties:
                   group: { $ref: "#/components/schemas/Group" }
                   rules:
-                    description: Every rule the group has, after the change, so a client can show each rule's lift for it.
                     type: array
+                    description: The rules this lifted or put back for the group, after the change. Empty when it changed none.
+                    items: { $ref: "#/components/schemas/Rule" }
+                  change: { $ref: "#/components/schemas/ChangeSummary" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /api/v1/groups/{id}/extend:
+    post:
+      operationId: extendGroup
+      tags: [Groups]
+      summary: Add time to a group's block, its unblock, or one rule's lift
+      description: |
+        Adds `minutes` to the one thing `of` or `ruleId` names, as `/groups/{id}/resume` does. The unblock's
+        timed lifts all get one new end, the latest of them plus `minutes`, so the group's rules apply again
+        together; a break in its block is not extended. 409 `not_paused` when `block` is named and there is
+        none, `not_unblocked` when there is no unblock or no lift of the rule, `indefinite` when what it names
+        has no end, `rule_off` when the rule is off, and `pause_changed` when it changed after the extend read
+        it, so nothing was extended. 404 when the group does not have the rule. Its devices' own blocks and lifts (`Device.overrides`) are cleared, so each follows the group again. A body with a field it does not know is 400 `invalid_request`.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - { $ref: "#/components/parameters/CsrfToken" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [of, minutes]
+                  properties:
+                    of: { type: string, enum: [block, unblock], description: "The block, or the unblock." }
+                    minutes: { type: integer, minimum: 1 }
+                - type: object
+                  additionalProperties: false
+                  required: [ruleId, minutes]
+                  properties:
+                    ruleId: { type: string, description: "One rule's lift for the group." }
+                    minutes: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [group, rules, change]
+                properties:
+                  group: { $ref: "#/components/schemas/Group" }
+                  rules:
+                    type: array
+                    description: The rules this lifted or put back for the group, after the change. Empty when it changed none.
                     items: { $ref: "#/components/schemas/Rule" }
                   change: { $ref: "#/components/schemas/ChangeSummary" }
         "400":
@@ -1352,16 +1454,32 @@ paths:
           $ref: "#/components/responses/Error"
         "429":
           $ref: "#/components/responses/Error"
-  /api/v1/groups/{id}/asks/{askId}/decline:
+  /api/v1/groups/{id}/asks/{askId}/answer:
     post:
-      operationId: declineAsk
+      operationId: answerAsk
       tags: [Groups]
-      summary: Say not this time to a child's ask
+      summary: Answer a child's ask
       description: |
-        A parent's Not now to the group's waiting ask, or Home Assistant's for the parent it acts as: it closes as `no`, and the child can ask again
-        after the household's `askWaitMinutes`. A yes is not here: it is the write that lifts what
-        the ask is about (see `GroupAsk`). 409 `ask_closed` when the ask is no longer
-        waiting; 404 when the group has no such ask.
+        A parent's yes or no to the group's waiting ask (`GroupAsk`): an administrator in a browser or their
+        app, or Home Assistant for the parent it acts as (403 `administrator_required` for a Watch, the app's
+        controls or an agent). `no` closes it, and the child can ask again after the household's
+        `askWaitMinutes`; it takes no `until`.
+
+        `yes` gives what was asked, for the minutes asked for, until `until`, or for null with no end of its
+        own. To an ask about a rule, that rule is lifted for the group: the minutes count from the window's
+        start when it has not started yet, null is the rest of the window, and none runs past the window's
+        end; 409 `not_in_window` when the window is neither on nor starting within `askAheadMinutes`. To an
+        ask to unblock:
+
+        - Only the group's block is behind it: the block takes a break and blocks again after, until its own
+          end (`Suspension.resumesAt`). Null, or a time at or past that end, ends it.
+        - Only its Block button default (`Group.blockButtonRuleId`) is: that rule is lifted.
+        - Any more than one of these, or another rule: what `/groups/{id}/unblock` lifts for that time.
+        - One device, blocked on its own (`GroupAsk.deviceMac`): that device's block ends and the group never
+          changes; a time is 400.
+
+        Without `until`, an ask to unblock that named no minutes is 400, unless it is about one device. 409
+        `ask_closed` when the ask is no longer waiting; 404 when the group has no such ask. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -1373,17 +1491,60 @@ paths:
           required: true
           schema: { type: string }
         - { $ref: "#/components/parameters/CsrfToken" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [answer]
+                  properties:
+                    answer: { type: string, enum: ["yes"] }
+                    until:
+                      type: [string, "null"]
+                      format: date-time
+                      description: A time of the parent's own. Left out, the minutes the child asked for; null, no end of its own.
+                - type: object
+                  additionalProperties: false
+                  required: [answer]
+                  properties:
+                    answer: { type: string, enum: ["no"] }
       responses:
         "200":
-          description: Declined
+          description: Done
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                required: [group]
-                properties:
-                  group: { $ref: "#/components/schemas/Group" }
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [group, rules, change]
+                    description: Yes, to an ask about a rule or the group
+                    properties:
+                      group: { $ref: "#/components/schemas/Group" }
+                      rules:
+                        type: array
+                        description: The rules this lifted or put back for the group, after the change. Empty when it changed none.
+                        items: { $ref: "#/components/schemas/Rule" }
+                      change: { $ref: "#/components/schemas/ChangeSummary" }
+                  - type: object
+                    additionalProperties: false
+                    required: [group, device, change]
+                    description: Yes, to an ask about one device
+                    properties:
+                      group: { $ref: "#/components/schemas/Group" }
+                      device: { $ref: "#/components/schemas/Device" }
+                      change: { $ref: "#/components/schemas/ChangeSummary" }
+                  - type: object
+                    additionalProperties: false
+                    required: [group]
+                    description: No
+                    properties:
+                      group: { $ref: "#/components/schemas/Group" }
+        "400":
+          $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Error"
         "403":
@@ -1787,7 +1948,7 @@ paths:
       description: |
         A rule blocks all internet, DPI categories, apps or websites for one or more
         groups (or managed networks), always or in named recurring windows. Each window
-        is its own UniFi policy. Category and app rules store UniFi DPI integer ids.
+        is its own UniFi policy. What a filter rule blocks is its `filterValues`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/CsrfToken" }
@@ -1805,9 +1966,9 @@ paths:
                   mode: scheduled
                   windows: [{ name: "", days: [0, 1, 2, 3, 4], start: "21:00", end: "07:00" }]
               category:
-                value: { name: TV video evenings, kind: category, groupIds: [grp_tv], targetIds: [4], mode: scheduled, windows: [{ name: After school, days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }] }
+                value: { name: TV video evenings, kind: filter, groupIds: [grp_tv], filterValues: { DPI_CATEGORY_4: true }, mode: scheduled, windows: [{ name: After school, days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }] }
               website:
-                value: { name: No TikTok, kind: domain, groupIds: [grp_example], domains: [tiktok.com], mode: always }
+                value: { name: No TikTok, kind: filter, groupIds: [grp_example], filterValues: { BLOCKED_WEBSITES: [tiktok.com] }, mode: always }
       responses:
         "201":
           description: Created
@@ -1903,7 +2064,7 @@ paths:
         `invalid_request` for another). `windows` replaces the whole list:
         a window sent with its `id` keeps its UniFi policy (renamed or rescheduled in
         place), one without an id is new, and a stored window left out is removed with
-        its policy. The built-in quarantine rule takes `enabled` alone, as `/on` and `/off`;
+        its policy. The built-in quarantine rule takes `enabled` alone, as `/enable`;
         any other field answers 409 `rule_built_in`.
 
         The built-in Lock DNS and Block countries rules take `enabled` and what they apply to,
@@ -1980,15 +2141,13 @@ paths:
     post:
       operationId: pauseRule
       tags: [Rules]
-      summary: Pause a rule (lift it for a while)
+      summary: Pause a rule for everyone
       description: |
-        Suspends the rule for every group it covers, from now until `until` or until resumed;
-        omit `until` for an indefinite pause. The rule's policies stay on the gateway, disabled.
-        Records who paused it and replaces an earlier pause or allowance. A rule that is off
-        answers 409 `rule_off`; an `until` in the past answers 400. A group's own pause is
-        separate and unchanged. Pausing the built-in quarantine rule lets unassigned devices online
-        until it ends: its policies stay on the gateway, disabled. To suspend the rule for one group only, use
-        `/groups/{id}/rules/{ruleId}/pause`.
+        Lifts the rule for every group it covers, from now until `until`, or until resumed without one. The
+        rule's policies stay on the gateway, disabled. Records who paused it and replaces an earlier pause. A
+        rule that is off answers 409 `rule_off`; an `until` in the past answers 400. A group's own block and
+        lifts are separate and unchanged. Pausing the built-in quarantine rule lets unassigned devices online
+        until it ends. To lift the rule for one group only, use `/groups/{id}/unblock` with its `ruleId`. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -2007,6 +2166,7 @@ paths:
                 until:
                   type: [string, "null"]
                   format: date-time
+                  description: When the pause ends. Left out or null, it lasts until someone resumes the rule.
       responses:
         "200":
           description: Done
@@ -2033,10 +2193,10 @@ paths:
     post:
       operationId: resumeRule
       tags: [Rules]
-      summary: Resume a rule after a pause
+      summary: Resume a rule
       description: |
-        Ends a pause: the rule blocks again. An allowance is ended by `disallow`; resuming
-        while there is no pause, or an allowance, changes nothing and still returns 200.
+        Ends the rule's pause for everyone: it blocks again. A lift one group has of its own stays. With no
+        pause it changes nothing and still answers 200. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -2063,16 +2223,18 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
         "404":
+          $ref: "#/components/responses/Error"
+        "409":
           $ref: "#/components/responses/Error"
   /api/v1/rules/{id}/extend:
     post:
-      operationId: extendRulePause
+      operationId: extendRule
       tags: [Rules]
-      summary: Extend a timed rule pause
+      summary: Add time to a rule's pause
       description: |
-        Adds `minutes` to a timed pause. 409 `not_paused` when the rule is not paused (an allowance
-        is not extended), `indefinite` when the pause has no end, `rule_off` when the rule is off,
-        `pause_changed` when the pause changed after the extend read it, so nothing was extended.
+        Adds `minutes` to the rule's timed pause for everyone. 409 `not_paused` when the rule is not paused,
+        `indefinite` when the pause has no end, `rule_off` when the rule is off, `pause_changed` when the pause
+        changed after the extend read it, so nothing was extended. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
@@ -2112,326 +2274,23 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-  /api/v1/rules/{id}/allow:
+  /api/v1/rules/{id}/enable:
     post:
-      operationId: allowRule
+      operationId: enableRule
       tags: [Rules]
-      summary: Allow a rule while its window is blocking
+      summary: Turn a rule on or off
       description: |
-        Overrides the rule until `until`: its policies are disabled, like a pause, but the state is
-        an allowance. Omit `until` to allow until the windows active now end, or until disallowed for
-        an always-on rule (409 `not_in_window` when none is active); `null` allows until disallowed.
-        409 `rule_off` when the rule is off. Ends with `disallow`. The built-in quarantine rule is
-        paused, never allowed: 409 `rule_built_in`.
+        Sets whether the rule is switched on. Off, its policies stay on the gateway, disabled, and any pause of
+        it for everyone ends; a group's own block is unchanged. Lock DNS switched on while it applies to
+        nothing covers every family group, and Block countries every group. For the built-in quarantine rule
+        this is the household's quarantine switch (`quarantineEnforced` in `/settings/household`): demo mode
+        refuses it with 403 `demo_locked`, and a Watch, the app's controls, an agent and Home Assistant are
+        refused too. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - name: id
           in: path
           required: true
-          schema: { type: string }
-        - { $ref: "#/components/parameters/CsrfToken" }
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                until:
-                  type: [string, "null"]
-                  format: date-time
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [rule, change]
-                properties:
-                  rule: { $ref: "#/components/schemas/Rule" }
-                  change: { $ref: "#/components/schemas/ChangeSummary" }
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-  /api/v1/rules/{id}/disallow:
-    post:
-      operationId: disallowRule
-      tags: [Rules]
-      summary: End a rule allowance
-      description: |
-        Ends an allowance: the rule blocks again. A pause is ended by `resume`; disallowing while
-        there is no allowance, or a pause, changes nothing and still returns 200. The built-in
-        quarantine rule answers 409 `rule_built_in`.
-      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string }
-        - { $ref: "#/components/parameters/CsrfToken" }
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [rule, change]
-                properties:
-                  rule: { $ref: "#/components/schemas/Rule" }
-                  change: { $ref: "#/components/schemas/ChangeSummary" }
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-  /api/v1/rules/{id}/on:
-    post:
-      operationId: turnOnRule
-      tags: [Rules]
-      summary: Turn on a rule
-      description: |
-        Sets desired enabled true, the counterpart to `/off`. For the built-in quarantine rule
-        this is the household's quarantine switch (`quarantineEnforced` in
-        `/settings/household`), which demo mode refuses with 403 `demo_locked`.
-      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string }
-        - { $ref: "#/components/parameters/CsrfToken" }
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [rule, change]
-                properties:
-                  rule: { $ref: "#/components/schemas/Rule" }
-                  change: { $ref: "#/components/schemas/ChangeSummary" }
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-  /api/v1/rules/{id}/off:
-    post:
-      operationId: turnOffRule
-      tags: [Rules]
-      summary: Turn off a rule
-      description: |
-        Sets desired enabled false; the rule's policies stay on the gateway, disabled, and any pause on the rule ends. A group's pause is unchanged.
-        For the built-in quarantine rule this turns quarantine off (`quarantineEnforced` false).
-      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string }
-        - { $ref: "#/components/parameters/CsrfToken" }
-      responses:
-        "200":
-          description: Turned off
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [rule, change]
-                properties:
-                  rule: { $ref: "#/components/schemas/Rule" }
-                  change: { $ref: "#/components/schemas/ChangeSummary" }
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-  /api/v1/groups/{id}/rules/{ruleId}/pause:
-    post:
-      operationId: pauseGroupRule
-      tags: [Groups, Rules]
-      summary: Pause a rule for one group
-      description: |
-        Suspends the rule for one group alone. 404 when the group does not have the rule. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it. Same request, states and errors as `/rules/{id}/pause`. All its devices' own `overrides` are cleared, on every rule.
-      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string }
-        - name: ruleId
-          in: path
-          required: true
-          description: |
-            A rule the group has, or the reserved `internet`: the group's built-in rule "this
-            group has internet". The verbs mean the same to it. `pause` suspends it, so all
-            internet is blocked now (a hidden always-on block rule is enabled until `until` or
-            until resumed); `resume` ends that; `extend` adds time to it; `allow` overrides the
-            group's internet rules until `until` (default: each rule's active windows end; 409
-            `not_in_window` when none is blocking); `disallow` ends that. Pause and allow
-            replace each other. The response carries `group` instead of `rule`.
-          schema: { type: string }
-        - { $ref: "#/components/parameters/CsrfToken" }
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                until:
-                  type: [string, "null"]
-                  format: date-time
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - type: object
-                    additionalProperties: false
-                    required: [rule, change]
-                    description: A rule id
-                    properties:
-                      rule: { $ref: "#/components/schemas/Rule" }
-                      change: { $ref: "#/components/schemas/ChangeSummary" }
-                  - type: object
-                    additionalProperties: false
-                    required: [group, change]
-                    description: The reserved id `internet`
-                    properties:
-                      group: { $ref: "#/components/schemas/Group" }
-                      change: { $ref: "#/components/schemas/ChangeSummary" }
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-  /api/v1/groups/{id}/rules/{ruleId}/resume:
-    post:
-      operationId: resumeGroupRule
-      tags: [Groups, Rules]
-      summary: Resume a rule for one group
-      description: |
-        Ends a pause for one group alone. 404 when the group does not have the rule. On `internet`, `askId` answers yes to the group's waiting ask to be unblocked (`GroupAsk`, `about: pause`) while only its pause blocks it: an administrator alone, in a browser, their app, or Home Assistant acting for them (403 `administrator_required` for a Watch, the app's controls or an agent), 409 `ask_closed` when it is no longer waiting, 409 `still_blocked` while a Thing's Block button default blocks it too (the yes is then the card's Unblock), or while the ask is about one device alone (`GroupAsk.deviceMac`; the yes is then `/devices/{mac}/rules/internet/resume`). With `askId`, `until` answers it for the time the child asked: the pause takes a break, blocking nothing until then and blocking again after, until its own end (`Suspension.resumesAt`); at or past that end it simply ends. `until` without `askId`, or on any rule but `internet`, is 400 `invalid_request`: a parent's own resume always ends the pause. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it. All its devices' own `overrides` are cleared, on every rule, whether or not there was a pause to end.
-      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string }
-        - name: ruleId
-          in: path
-          required: true
-          description: |
-            A rule the group has, or the reserved `internet`: the group's built-in rule "this
-            group has internet". The verbs mean the same to it. `pause` suspends it, so all
-            internet is blocked now (a hidden always-on block rule is enabled until `until` or
-            until resumed); `resume` ends that; `extend` adds time to it; `allow` overrides the
-            group's internet rules until `until` (default: each rule's active windows end; 409
-            `not_in_window` when none is blocking); `disallow` ends that. Pause and allow
-            replace each other. The response carries `group` instead of `rule`.
-          schema: { type: string }
-        - { $ref: "#/components/parameters/CsrfToken" }
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                askId:
-                  type: string
-                  description: The child's ask this answers yes; only with the reserved `internet`.
-                until:
-                  type: string
-                  format: date-time
-                  description: With `askId` on `internet` only, the end of the pause's break.
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - type: object
-                    additionalProperties: false
-                    required: [rule, change]
-                    description: A rule id
-                    properties:
-                      rule: { $ref: "#/components/schemas/Rule" }
-                      change: { $ref: "#/components/schemas/ChangeSummary" }
-                  - type: object
-                    additionalProperties: false
-                    required: [group, change]
-                    description: The reserved id `internet`
-                    properties:
-                      group: { $ref: "#/components/schemas/Group" }
-                      change: { $ref: "#/components/schemas/ChangeSummary" }
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-  /api/v1/groups/{id}/rules/{ruleId}/extend:
-    post:
-      operationId: extendGroupRulePause
-      tags: [Groups, Rules]
-      summary: Extend a rule pause for one group
-      description: |
-        Adds `minutes` to a timed pause for one group alone. 404 when the group does not have the rule. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it. Errors as `/rules/{id}/extend`. Its devices' own blocks and lifts (`Device.overrides`) are cleared, so each follows the group again.
-      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string }
-        - name: ruleId
-          in: path
-          required: true
-          description: |
-            A rule the group has, or the reserved `internet`: the group's built-in rule "this
-            group has internet". The verbs mean the same to it. `pause` suspends it, so all
-            internet is blocked now (a hidden always-on block rule is enabled until `until` or
-            until resumed); `resume` ends that; `extend` adds time to it; `allow` overrides the
-            group's internet rules until `until` (default: each rule's active windows end; 409
-            `not_in_window` when none is blocking); `disallow` ends that. Pause and allow
-            replace each other. The response carries `group` instead of `rule`.
           schema: { type: string }
         - { $ref: "#/components/parameters/CsrfToken" }
       requestBody:
@@ -2441,30 +2300,21 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [minutes]
+              required: [enabled]
               properties:
-                minutes: { type: integer, minimum: 1 }
+                enabled: { type: boolean }
       responses:
         "200":
           description: Done
           content:
             application/json:
               schema:
-                oneOf:
-                  - type: object
-                    additionalProperties: false
-                    required: [rule, change]
-                    description: A rule id
-                    properties:
-                      rule: { $ref: "#/components/schemas/Rule" }
-                      change: { $ref: "#/components/schemas/ChangeSummary" }
-                  - type: object
-                    additionalProperties: false
-                    required: [group, change]
-                    description: The reserved id `internet`
-                    properties:
-                      group: { $ref: "#/components/schemas/Group" }
-                      change: { $ref: "#/components/schemas/ChangeSummary" }
+                type: object
+                additionalProperties: false
+                required: [rule, change]
+                properties:
+                  rule: { $ref: "#/components/schemas/Rule" }
+                  change: { $ref: "#/components/schemas/ChangeSummary" }
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -2474,130 +2324,6 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          $ref: "#/components/responses/Error"
-  /api/v1/groups/{id}/rules/{ruleId}/allow:
-    post:
-      operationId: allowGroupRule
-      tags: [Groups, Rules]
-      summary: Allow a rule for one group
-      description: |
-        Overrides the rule for one group alone. 404 when the group does not have the rule. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it. Same request and errors as `/rules/{id}/allow`, and `askId`: it answers yes to the group's waiting ask for minutes in this rule's window (`GroupAsk`), lifting the rule for the group for those minutes from now (from the window's start when it has not started yet: an ask from the minutes before it, `askAheadMinutes`), or until `until` when given, and never past the end of that window: an administrator alone, or Home Assistant acting for one (403 `administrator_required` otherwise), 409 `not_in_window` when the window is neither on nor starting within `askAheadMinutes`, 409 `ask_closed` when the ask is no longer waiting. All its devices' own `overrides` are cleared, on every rule.
-      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string }
-        - name: ruleId
-          in: path
-          required: true
-          description: |
-            A rule the group has, or the reserved `internet`: the group's built-in rule "this
-            group has internet". The verbs mean the same to it. `pause` suspends it, so all
-            internet is blocked now (a hidden always-on block rule is enabled until `until` or
-            until resumed); `resume` ends that; `extend` adds time to it; `allow` overrides the
-            group's internet rules until `until` (default: each rule's active windows end; 409
-            `not_in_window` when none is blocking); `disallow` ends that. Pause and allow
-            replace each other. The response carries `group` instead of `rule`.
-          schema: { type: string }
-        - { $ref: "#/components/parameters/CsrfToken" }
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                until:
-                  type: [string, "null"]
-                  format: date-time
-                askId:
-                  type: string
-                  description: The child's ask this answers yes; not with the reserved `internet`.
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - type: object
-                    additionalProperties: false
-                    required: [rule, change]
-                    description: A rule id
-                    properties:
-                      rule: { $ref: "#/components/schemas/Rule" }
-                      change: { $ref: "#/components/schemas/ChangeSummary" }
-                  - type: object
-                    additionalProperties: false
-                    required: [group, change]
-                    description: The reserved id `internet`
-                    properties:
-                      group: { $ref: "#/components/schemas/Group" }
-                      change: { $ref: "#/components/schemas/ChangeSummary" }
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-  /api/v1/groups/{id}/rules/{ruleId}/disallow:
-    post:
-      operationId: disallowGroupRule
-      tags: [Groups, Rules]
-      summary: End a rule allowance for one group
-      description: |
-        Ends an allowance for one group alone. 404 when the group does not have the rule. The same verb as the rule-wide route, with the same meaning: only whose devices are affected differs. Its devices leave the rule's policies; a policy left with no other device stays disabled with its devices so ending the lift does not recreate it. All its devices' own `overrides` are cleared, on every rule, whether or not there was an allowance to end.
-      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string }
-        - name: ruleId
-          in: path
-          required: true
-          description: |
-            A rule the group has, or the reserved `internet`: the group's built-in rule "this
-            group has internet". The verbs mean the same to it. `pause` suspends it, so all
-            internet is blocked now (a hidden always-on block rule is enabled until `until` or
-            until resumed); `resume` ends that; `extend` adds time to it; `allow` overrides the
-            group's internet rules until `until` (default: each rule's active windows end; 409
-            `not_in_window` when none is blocking); `disallow` ends that. Pause and allow
-            replace each other. The response carries `group` instead of `rule`.
-          schema: { type: string }
-        - { $ref: "#/components/parameters/CsrfToken" }
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - type: object
-                    additionalProperties: false
-                    required: [rule, change]
-                    description: A rule id
-                    properties:
-                      rule: { $ref: "#/components/schemas/Rule" }
-                      change: { $ref: "#/components/schemas/ChangeSummary" }
-                  - type: object
-                    additionalProperties: false
-                    required: [group, change]
-                    description: The reserved id `internet`
-                    properties:
-                      group: { $ref: "#/components/schemas/Group" }
-                      change: { $ref: "#/components/schemas/ChangeSummary" }
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
           $ref: "#/components/responses/Error"
   /api/v1/devices:
     get:
@@ -2786,143 +2512,18 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-  /api/v1/devices/{mac}/unblock:
+  /api/v1/devices/{mac}/block:
     post:
-      operationId: unblockDevice
+      operationId: blockDevice
       tags: [Devices]
-      summary: Unblock one device
+      summary: Block one device
       description: |
-        Ends the device's own block and leaves it out of whatever blocks its group now, for this device alone: the group, its rules and its other devices are unchanged. It lifts what the group's Unblock would (`/groups/{id}/unblock`), so never an always-on category, app or website rule unless it is the group's Block button default, nor Lock DNS or Block countries; a rule already lifted for this device alone keeps its own end. A child's waiting ask from this device is answered yes once nothing it asked about blocks the device. An unblock for one device always has an end. With no `until`, each rule blocking the device now is lifted until its active windows end, and the group's pause until the pause's end as it is now; whatever the device is already unblocked from keeps its own end. 409 `indefinite`, with nothing changed, when any of what it would lift has no end, such as an always-on rule or a pause until resumed: give an `until`. When only the device's own block was blocking it, that ends and nothing is lifted. Given `until`, every other enabled rule the group has is lifted until then, including windows that start meanwhile, and so is the group's pause. The lifts are the device's `overrides` of kind `allow`. A rule already paused for everyone or for the group is left as it is. 409 `not_blocked` when nothing is blocking the device and no `until` is given, or when there is nothing to lift. 409 `no_group` when the device is in no group, and `familyfi_computer` for the computer FamilyFi runs on. 400 `invalid_request` for an `until` that is null or in the past. A field it does not know, `askId` included, is 400 `invalid_request`.
+        Blocks all internet for this device alone until `until`, which is required: nothing one device does
+        alone is forever. Its group is not blocked, and every other override the device has is cleared. 400
+        `invalid_request` for an `until` that is missing, null or in the past. 409 `no_group` when the device is in no group, and `familyfi_computer` for the computer FamilyFi runs on. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/Mac" }
-        - { $ref: "#/components/parameters/CsrfToken" }
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                until:
-                  type: string
-                  format: date-time
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [device, change]
-                properties:
-                  device: { $ref: "#/components/schemas/Device" }
-                  change: { $ref: "#/components/schemas/ChangeSummary" }
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-  /api/v1/devices/{mac}/unblock/end:
-    post:
-      operationId: endDeviceUnblock
-      tags: [Devices]
-      summary: End one device's unblock
-      description: |
-        Removes the device's `overrides` of kind `allow`, so it follows its group again at once. Its own block, and a rule lifted for it alone, stay. With no unblock running it changes nothing and still answers 200. 409 `no_group` when the device is in no group, and `familyfi_computer` for the computer FamilyFi runs on. A field it does not know, `askId` included, is 400 `invalid_request`.
-      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters:
-        - { $ref: "#/components/parameters/Mac" }
-        - { $ref: "#/components/parameters/CsrfToken" }
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [device, change]
-                properties:
-                  device: { $ref: "#/components/schemas/Device" }
-                  change: { $ref: "#/components/schemas/ChangeSummary" }
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-  /api/v1/devices/{mac}/unblock/extend:
-    post:
-      operationId: extendDeviceUnblock
-      tags: [Devices]
-      summary: Add time to one device's unblock
-      description: |
-        Gives every `allow` the device has one new end: the latest of them plus `minutes`. 409 `not_unblocked` when it has none, `pause_changed` when the unblock changed while it was being extended, so nothing was extended. 409 `no_group` when the device is in no group, and `familyfi_computer` for the computer FamilyFi runs on. A field it does not know, `askId` included, is 400 `invalid_request`.
-      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters:
-        - { $ref: "#/components/parameters/Mac" }
-        - { $ref: "#/components/parameters/CsrfToken" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [minutes]
-              properties:
-                minutes: { type: integer, minimum: 1 }
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [device, change]
-                properties:
-                  device: { $ref: "#/components/schemas/Device" }
-                  change: { $ref: "#/components/schemas/ChangeSummary" }
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-  /api/v1/devices/{mac}/rules/{ruleId}/pause:
-    post:
-      operationId: pauseDeviceRule
-      tags: [Devices, Rules]
-      summary: Lift a rule for one device, or block the device
-      description: |
-        Lifts the rule for this device alone until `until`, which is required: only a group's pause can have no end. It leaves the rule's policies, and its group's other devices stay in them. On `internet` it instead blocks all internet for this device alone, first clearing every other override it has; the group is not paused. 404 when the device's group does not have the rule, and for a rule no single device can be left out of: Lock DNS, Block countries, quarantine and a rule for whole networks. 409 `rule_off` when the rule is off. 409 `no_group` when the device is in no group, and `familyfi_computer` for the computer FamilyFi runs on. 400 `invalid_request` for an `until` that is missing, null or in the past. A field it does not know, `askId` included, is 400 `invalid_request`.
-      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
-      parameters:
-        - { $ref: "#/components/parameters/Mac" }
-        - name: ruleId
-          in: path
-          required: true
-          description: |
-            A rule the device's group has, or the reserved `internet`, the group's built-in rule "this
-            group has internet", which for one device is that device's own block.
-          schema: { type: string }
         - { $ref: "#/components/parameters/CsrfToken" }
       requestBody:
         required: true
@@ -2936,6 +2537,7 @@ paths:
                 until:
                   type: string
                   format: date-time
+                  description: When the block ends.
       responses:
         "200":
           description: Done
@@ -2958,24 +2560,51 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-  /api/v1/devices/{mac}/rules/{ruleId}/resume:
+  /api/v1/devices/{mac}/unblock:
     post:
-      operationId: resumeDeviceRule
-      tags: [Devices, Rules]
-      summary: Put a rule back for one device, or end the device's block
+      operationId: unblockDevice
+      tags: [Devices]
+      summary: Unblock one device, or lift one rule for it
       description: |
-        Ends this device's own lift of the rule; on `internet`, its own block. What the device's unblock lifts is ended by `/devices/{mac}/unblock/end`; ending the other kind, or one that is not there, changes nothing and still answers 200. A lift or pause of its group stays. 404 when the device's group does not have the rule, and for a rule no single device can be left out of: Lock DNS, Block countries, quarantine and a rule for whole networks. 409 `no_group` when the device is in no group, and `familyfi_computer` for the computer FamilyFi runs on. A field it does not know, `askId` included, is 400 `invalid_request`.
+        Ends the device's own block and leaves it out of whatever blocks its group now, for this device
+        alone: the group, its rules and its other devices are unchanged. It lifts what the group's Unblock
+        would (`/groups/{id}/unblock`), so never an always-on category, app or website rule unless it is the
+        group's Block button default, nor Lock DNS or Block countries; a rule already lifted for this device
+        by its `ruleId` keeps its own end. A child's waiting ask from this device is answered yes once nothing
+        it asked about blocks the device. An unblock for one device always has an end. With no `until`, each
+        rule blocking the device now is lifted until its active windows end, and the group's block until its
+        end as it is now; whatever the device is already unblocked from keeps its own end. 409 `indefinite`,
+        with nothing changed, when any of what it would lift has no end, such as an always-on rule or a block
+        until resumed: give an `until`. When only the device's own block was blocking it, that ends and
+        nothing is lifted. Given `until`, every other enabled rule the group has is lifted until then,
+        including windows that start meanwhile, and so is the group's block. The lifts are the device's
+        `overrides` of kind `allow`. A rule already paused for everyone or lifted for the group is left as it
+        is. 409 `not_blocked` when nothing is blocking the device and no `until` is given, or when there is
+        nothing to lift.
+
+        With `ruleId`, only that rule is lifted for the device, until `until` or, without one, until the rule's
+        active windows end (an override of kind `pause`). 404 when the device's group does not have the rule, and for a rule no single device can be left out of: Lock DNS, Block countries, quarantine and a rule for whole networks. 409 `rule_off` when the rule is off,
+        `not_in_window` when none of its windows is on and no `until` is given, and `indefinite` for an
+        always-on rule without one.
+
+        400 `invalid_request` for an `until` that is null or in the past. 409 `no_group` when the device is in no group, and `familyfi_computer` for the computer FamilyFi runs on. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/Mac" }
-        - name: ruleId
-          in: path
-          required: true
-          description: |
-            A rule the device's group has, or the reserved `internet`, the group's built-in rule "this
-            group has internet", which for one device is that device's own block.
-          schema: { type: string }
         - { $ref: "#/components/parameters/CsrfToken" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                ruleId: { type: string, description: "Lift only this rule." }
+                until:
+                  type: string
+                  format: date-time
+                  description: When the lift ends.
       responses:
         "200":
           description: Done
@@ -2998,34 +2627,91 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-  /api/v1/devices/{mac}/rules/{ruleId}/extend:
+  /api/v1/devices/{mac}/resume:
     post:
-      operationId: extendDeviceRulePause
-      tags: [Devices, Rules]
-      summary: Add time to one device's lift of a rule, or to its block
+      operationId: resumeDevice
+      tags: [Devices]
+      summary: End one device's block, its unblock, or one rule's lift
       description: |
-        Adds `minutes` to this device's own lift of the rule; on `internet`, to its own block. 404 when the device's group does not have the rule, and for a rule no single device can be left out of: Lock DNS, Block countries, quarantine and a rule for whole networks. 409 `not_paused` when it has none, `rule_off` when the rule is off, `pause_changed` when it changed while it was being extended, so nothing was extended. 409 `no_group` when the device is in no group, and `familyfi_computer` for the computer FamilyFi runs on. A field it does not know, `askId` included, is 400 `invalid_request`.
+        Takes exactly one of `of` and `ruleId`. `block` ends the device's own block. `unblock` ends its unblock
+        (its `overrides` of kind `allow`), so it follows its group again. `ruleId` ends its lift of that rule,
+        however it was lifted. What its group does stays. With nothing to end it still answers 200. 404 when the device's group does not have the rule, and for a rule no single device can be left out of: Lock DNS, Block countries, quarantine and a rule for whole networks.
+        409 `no_group` when the device is in no group, and `familyfi_computer` for the computer FamilyFi runs on. A body with a field it does not know is 400 `invalid_request`.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/Mac" }
-        - name: ruleId
-          in: path
-          required: true
-          description: |
-            A rule the device's group has, or the reserved `internet`, the group's built-in rule "this
-            group has internet", which for one device is that device's own block.
-          schema: { type: string }
         - { $ref: "#/components/parameters/CsrfToken" }
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              required: [minutes]
-              properties:
-                minutes: { type: integer, minimum: 1 }
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [of]
+                  properties:
+                    of: { type: string, enum: [block, unblock], description: "The block, or the unblock." }
+                - type: object
+                  additionalProperties: false
+                  required: [ruleId]
+                  properties:
+                    ruleId: { type: string, description: "One rule's lift for the device." }
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [device, change]
+                properties:
+                  device: { $ref: "#/components/schemas/Device" }
+                  change: { $ref: "#/components/schemas/ChangeSummary" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /api/v1/devices/{mac}/extend:
+    post:
+      operationId: extendDevice
+      tags: [Devices]
+      summary: Add time to one device's block, its unblock, or one rule's lift
+      description: |
+        Adds `minutes` to the one thing `of` or `ruleId` names, as `/devices/{mac}/resume` does. Everything
+        its unblock lifts gets one new end: the latest of them plus `minutes`. 409 `not_paused` when `block` is
+        named and there is none, `not_unblocked` when there is no unblock or no lift of the rule, `rule_off`
+        when the rule is off, `pause_changed` when it changed while it was being extended, so nothing was
+        extended. 404 when the device's group does not have the rule, and for a rule no single device can be left out of: Lock DNS, Block countries, quarantine and a rule for whole networks. 409 `no_group` when the device is in no group, and `familyfi_computer` for the computer FamilyFi runs on. A body with a field it does not know is 400 `invalid_request`.
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Mac" }
+        - { $ref: "#/components/parameters/CsrfToken" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [of, minutes]
+                  properties:
+                    of: { type: string, enum: [block, unblock], description: "The block, or the unblock." }
+                    minutes: { type: integer, minimum: 1 }
+                - type: object
+                  additionalProperties: false
+                  required: [ruleId, minutes]
+                  properties:
+                    ruleId: { type: string, description: "One rule's lift for the device." }
+                    minutes: { type: integer, minimum: 1 }
       responses:
         "200":
           description: Done
@@ -4513,8 +4199,7 @@ components:
           description: |
             Only with `?clientType=`: the oldest API version this server serves that client type. A client
             whose API version is older must ask to be updated. Absent for a client type the server does
-            not know, and from servers before 2.0.0, which sent `minAppApiVersion` and `minWatchApiVersion`
-            to anyone instead (removed in 2.5.0); a client still reads those from such a server.
+            not know.
         revision:
           type: integer
           minimum: 0
@@ -5098,24 +4783,23 @@ components:
         What a paired device may call: one value, `group:scope`, and each is one explicit allowlist,
         not a ladder. It is separate from the device's `clientType`, which says who is talking. `app:full`, the app on a phone, tablet or
         Mac, may do whatever its account may. `app:rulesOnly`, held by a Watch and by an app's Siri,
-        Shortcuts and system controls, reads its session, connection manifest, groups, rules and changes, and pauses, resumes,
-        extends, allows, disallows and turns rules on and off (403 `watch_scope` for a Watch beyond
+        Shortcuts and system controls, reads its session, connection manifest, groups, rules and changes, pauses, resumes,
+        extends and enables rules, and blocks, unblocks, resumes and extends groups (403 `watch_scope` for a Watch beyond
         that, 403 `app_scope` for the app's controls). `me:askOnly`, held by FamilyFi Me on a child's
         phone, its Watch and a TV, reads its session, connection manifest, its own group and the rules that cover it, asks
         for more time on its group, and un-pairs itself; the phone (`me`) also tells its own Screen Time
         permission and sets up its own Watch (`me-watch`); beyond that 403 `me_scope`. New scopes may be added.
         `agent:readOnly` reads household state: groups, rules, devices, sync, changes, DNS categories
         and household settings (its timezone). `agent:rulesOnly` reads the same, and also pauses,
-        resumes, extends, allows, disallows and turns rules on and off, unblocks groups, and blocks
-        and unblocks one device.
+        resumes, extends and enables rules, and blocks, unblocks, resumes and extends groups and
+        devices.
         `agent:full` also changes groups, rules and their
         verbs, devices and their assignment, sync and DNS categories. No agent reaches accounts,
         UniFi settings or resolvers, changes household settings, or manages connections or paired
         devices; it may only revoke itself. Every agent may speak MCP at `POST /api/v1/mcp`. Beyond its scope an agent gets 403 `agent_scope`.
         `agent:rulesOnly` and `agent:readOnly` work through remote access too; `agent:full` gets
         403 `agent_remote` there. `home-assistant:full`, held by Home Assistant alone, may do what
-        `agent:full` does, and also answers a child's ask as the administrator who connected it (by
-        `askId`, and Not now), reads whether FamilyFi's installer is set up and installs an update; it
+        `agent:full` does, and also answers a child's ask as the administrator who connected it, reads whether FamilyFi's installer is set up and installs an update; it
         never speaks MCP, and beyond its scope gets 403 `home_assistant_scope`. It works on the home
         network only: through remote access it is 403 `home_assistant_remote`.
     PairedInviteCreate:
@@ -5756,15 +5440,12 @@ components:
         end: { type: string }
     RuleKind:
       type: string
-      enum: [internet, category, app, domain, filter]
+      enum: [internet, domain, filter]
       description: |
         internet = all internet on every covered device; filter = what `filterValues` holds, by
-        the filter plugin's item ids. Every rule that isn't all internet or built in is a filter
-        rule. Until 2.7.0 one that blocks only categories, only apps or only websites is shown as
-        category or app (UniFi DPI ids in `targetIds`) or domain (the websites in `domains` and
-        their subdomains, matched by the gateway from DNS lookups; encrypted DNS can get around
-        it), and can be created and changed that way. The built-in Lock DNS and Block countries
-        rules are domain.
+        the filter plugin's item ids: categories, apps, websites or its other settings. Every rule
+        that isn't all internet or built in is a filter rule. domain = the built-in Lock DNS and
+        Block countries rules only.
     FilterValue:
       oneOf:
         - type: boolean
@@ -5920,22 +5601,6 @@ components:
           type: array
           items: { type: string, format: uuid }
           description: Managed UniFi network ids. Only when scope=network
-        targetIds:
-          type: array
-          items: { type: integer }
-          maxItems: 100
-          deprecated: true
-          x-removed-in: 2.7.0
-          description: Deprecated, and removed in 2.7.0, read `filterValues`. DPI ids. Only on category and app rules
-        domains:
-          type: array
-          items: { type: string }
-          maxItems: 100
-          deprecated: true
-          x-removed-in: 2.7.0
-          description: |
-            Deprecated, and removed in 2.7.0: read `filterValues`. Website domains. Only on domain
-            rules (Lock DNS lists the encrypted DNS services it blocks); not on Block countries
         countries:
           type: array
           items: { type: string, pattern: "^[A-Z]{2}$" }
@@ -5959,14 +5624,14 @@ components:
         pause: { $ref: "#/components/schemas/RulePause" }
         groupPauses:
           type: array
-          description: The same lift for one group alone; only the active ones. Only when scope=group, and never on quarantine.
+          description: The groups the rule is lifted for alone; only the active lifts. Only when scope=group, and never on quarantine.
           items:
             type: object
             additionalProperties: false
             required: [groupId, pause]
             properties:
               groupId: { type: string }
-              pause: { $ref: "#/components/schemas/RulePause" }
+              pause: { $ref: "#/components/schemas/GroupRulePause" }
         mode:
           type: string
           enum: [always, scheduled]
@@ -5983,19 +5648,19 @@ components:
             Set on a rule FamilyFi provides; null on the household's own. `quarantine` (id
             `quarantine`) blocks all internet for unassigned devices on managed networks. It covers
             no group (no `groupIds`), cannot be edited or deleted (409 `rule_built_in`), and is
-            paused, extended and resumed like any rule, never allowed. Its `enabled` is the
+            paused, extended and resumed like any rule. Its `enabled` is the
             household's `quarantineEnforced`; its policies are the quarantine policies.
 
             `dns` (id `dns`) blocks the ways around the gateway's DNS for the groups it
             covers: DNS (TCP and UDP 53) and DNS over TLS (853) to the internet, and every port to
-            the addresses and host names of known encrypted DNS services, which `domains` lists.
+            the addresses and host names of known encrypted DNS services.
             The DNS servers the household's networks hand out and the resolvers set in FamilyFi
             stay reachable. It never blocks the internet, so a group's status, block and unblock leave it out.
             It is always on while `enabled` (`kind` is `domain`, `mode` `always`), starts off with
             no group, and covers every family group when switched on with none (unless the same
             request names its groups). Only `enabled`, what it applies to (`scope`, `groupIds`,
             `networkIds`, as for any rule) and `blockPrivateRelay` can change, and it cannot be deleted (409 `rule_built_in`);
-            it is paused and allowed, for everyone or one group, like any rule.
+            it is paused for everyone, or lifted for one group, like any rule.
 
             `countries` (id `countries`, "Block countries") blocks the covered groups' devices, or
             everything on its networks, from reaching servers in `countries`, through one always-on
@@ -6033,7 +5698,7 @@ components:
       required: [name, kind, mode]
       properties:
         name: { type: string, minLength: 1, maxLength: 60 }
-        kind: { $ref: "#/components/schemas/RuleKind" }
+        kind: { type: string, enum: [internet, filter] }
         scope:
           type: string
           enum: [group, network]
@@ -6049,24 +5714,6 @@ components:
           items: { type: string, format: uuid }
           minItems: 1
           description: Required when scope=network; must be Settings-managed (or any site network when manage-all)
-        targetIds:
-          type: array
-          items: { type: integer, minimum: 0 }
-          minItems: 1
-          maxItems: 100
-          deprecated: true
-          x-removed-in: 2.7.0
-          description: Deprecated, and removed in 2.7.0, send kind filter with `filterValues`. Required for category and app rules
-        domains:
-          type: array
-          items: { type: string }
-          minItems: 1
-          maxItems: 100
-          deprecated: true
-          x-removed-in: 2.7.0
-          description: |
-            Deprecated, and removed in 2.7.0: send kind filter with `filterValues`. Required for
-            domain rules. A pasted URL is reduced to its host.
         enabled: { type: boolean, default: true }
         mode: { type: string, enum: [always, scheduled] }
         windows:
@@ -6095,26 +5742,6 @@ components:
           items: { type: string, format: uuid }
           minItems: 1
           description: Only valid for network-scoped rules; managed ids only
-        targetIds:
-          type: array
-          items: { type: integer, minimum: 0 }
-          minItems: 1
-          maxItems: 100
-          deprecated: true
-          x-removed-in: 2.7.0
-          description: |
-            Deprecated, and removed in 2.7.0: send `filterValues`. Replaces a category or app
-            rule's DPI ids. Refused with `invalid_filter` on a rule whose kind reads filter.
-        domains:
-          type: array
-          items: { type: string }
-          minItems: 1
-          maxItems: 100
-          deprecated: true
-          x-removed-in: 2.7.0
-          description: |
-            Deprecated, and removed in 2.7.0: send `filterValues`. Replaces a domain rule's
-            websites. Refused with `invalid_filter` on a rule whose kind reads filter.
         countries:
           type: array
           items: { type: string }
@@ -6143,23 +5770,36 @@ components:
     RulePause:
       type: object
       additionalProperties: false
-      required: [active, until, kind, by]
+      required: [active, until, by]
       description: |
-        A pause suspends a rule and an allowance overrides it; either lifts the rule until
-        `until`, or until ended when null. On a rule it covers every group; in `groupPauses`
-        it covers one group. Never set through create or update.
+        A rule's pause for every group it covers, until `until`, or until resumed when null. Set only
+        by `/rules/{id}/pause`, `/resume` and `/extend`.
       properties:
         active: { type: boolean }
         until: { type: [string, "null"], format: date-time }
-        kind: { type: string, enum: [pause, allow] }
+        by: { $ref: "#/components/schemas/Actor" }
+    GroupRulePause:
+      type: object
+      additionalProperties: false
+      required: [active, until, kind, by]
+      description: |
+        A rule's lift for one group alone, until `until`, or until resumed when null. Set only by the
+        group's verbs and a yes to a child's ask.
+      properties:
+        active: { type: boolean }
+        until: { type: [string, "null"], format: date-time }
+        kind:
+          type: string
+          enum: [pause, allow]
+          description: "`pause`: this rule alone was lifted, by its `ruleId`. `allow`: the group's unblock lifted it, or a yes to an ask for time off it."
         by: { $ref: "#/components/schemas/Actor" }
     Suspension:
       type: object
       additionalProperties: false
       required: [active, until, by]
       description: |
-        Read-only, derived from the group's built-in `internet` rule. A pause blocks all internet for the group until `until`, or until resumed when null.
-        While a parent's yes to a child's ask gives it a break, `active` is false, `until` and `by` still name the pause, `resumesAt` is when it blocks again, and the group's `allowance` is active until then. FamilyFi Me reads its own group as on a break while the device it runs on is unblocked alone from that pause and the pause outlasts the unblock. `allowance` is not active while an internet rule still blocks.
+        Read-only. The group's block (`/groups/{id}/block`): all internet is blocked for the group until `until`, or until resumed when null.
+        While a parent's yes to a child's ask gives it a break, `active` is false, `until` and `by` still name the block, `resumesAt` is when it blocks again, and the group's `allowance` is active until then. FamilyFi Me reads its own group as on a break while the device it runs on is unblocked alone from that pause and the pause outlasts the unblock. `allowance` is not active while an internet rule still blocks.
       properties:
         active: { type: boolean }
         until: { type: [string, "null"], format: date-time }
@@ -6167,12 +5807,12 @@ components:
         resumesAt:
           type: string
           format: date-time
-          description: Only during a pause's break, when the pause blocks again. Ending the unblock (`/groups/{id}/unblock/end`) brings it back at once; resume ends the pause.
+          description: Only during a break in the block, when it blocks again. `/groups/{id}/resume` of `unblock` brings it back at once; of `block` ends it.
     Allowance:
       type: object
       additionalProperties: false
       required: [active, until, by]
-      description: Read-only, derived from the group's internet rules. An allowance is an allowance lift on any enabled internet rule of the group while no other internet rule is blocking it, until the earliest end, or until disallowed when null.
+      description: Read-only, derived from the group's internet rules. It is active while the group's unblock, or a yes to an ask, lifts any enabled internet rule of the group and no other internet rule is blocking it, until the earliest end, or until resumed when null.
       properties:
         active: { type: boolean }
         until: { type: [string, "null"], format: date-time }
@@ -6211,7 +5851,7 @@ components:
           description: |
             The group's Block button default: one of its own category, app or website rules,
             which its card's Block button (still labelled Block and Unblock) unblocks for the
-            group and puts back (`/groups/{id}/rules/{ruleId}/pause` and `/resume`) instead of
+            group and puts back (`/groups/{id}/unblock` and `/resume` with its `ruleId`) instead of
             blocking all internet. The group's unblock lifts it even when it is always on. Absent
             for all internet, and whenever the rule it named no longer covers the group or was
             deleted. Set with `PUT /groups/{id}`.
@@ -6231,7 +5871,7 @@ components:
       required: [badge, change, blocked]
       description: |
         With `?include=status` only: the group's card as FamilyFi draws it now, for a client that
-        does not draw it from FamilyFi's own code. A yes to a `pause` ask sends what `unblock` says.
+        does not draw it from FamilyFi's own code.
       properties:
         badge:
           type: string
@@ -6251,24 +5891,9 @@ components:
             paused, an internet rule blocks it, or its Block button default
             (`Group.blockButtonRuleId`) blocks it; Blocked never means only that all internet is off.
             Off is `/groups/{id}/unblock`, which lifts the default too. On, while the default has a
-            lift for the group, puts it back (its `/groups/{id}/rules/{ruleId}/resume`, or
-            `/groups/{id}/unblock/end` when the group's unblock lifted it, as during a pause's
-            break); otherwise it is `/groups/{id}/rules/internet/pause`. `block` says which.
-        unblock:
-          type: object
-          additionalProperties: false
-          required: [run]
-          description: Present only while the card's button is Unblock, saying what it sends.
-          properties:
-            run:
-              type: string
-              x-extensible-enum: [unblockNow, unblock, pauseRule]
-              description: |
-                `unblockNow`: only a pause blocks; `/groups/{id}/rules/internet/resume` ends it, or with
-                `askId` and `until` gives it a break. `unblock`: `/groups/{id}/unblock`. `pauseRule`: the
-                Block button default, `/groups/{id}/rules/{ruleId}/pause`.
-            ruleId: { type: string, description: "For `pauseRule`." }
-            name: { type: string, description: "For `pauseRule`: the rule's name." }
+            lift for the group, puts it back (`/groups/{id}/resume` with its `ruleId`, or of
+            `unblock` when the group's unblock lifted it, as during a break in its block); otherwise
+            it is `/groups/{id}/block`. `block` says which.
         block:
           type: object
           additionalProperties: false
@@ -6279,9 +5904,9 @@ components:
               type: string
               x-extensible-enum: [block, resume, resumeRule]
               description: |
-                `block`: `/groups/{id}/rules/internet/pause`. `resume`: `/groups/{id}/unblock/end`, which
-                puts back the default the group's unblock lifted, or ends a pause's break.
-                `resumeRule`: the Block button default, `/groups/{id}/rules/{ruleId}/resume`.
+                `block`: `/groups/{id}/block`. `resume`: `/groups/{id}/resume` of `unblock`, which puts
+                back the default the group's unblock lifted, or ends a break in its block.
+                `resumeRule`: `/groups/{id}/resume` with the Block button default's `ruleId`.
             ruleId: { type: string, description: "For `resumeRule`." }
             name: { type: string, description: "For `resumeRule`: the rule's name." }
         internet:
@@ -6308,7 +5933,7 @@ components:
         blocking:
           type: boolean
           description: |
-            Whether the rule blocks the group now: switched on, not paused or allowed for everyone,
+            Whether the rule blocks the group now: switched on, not paused for everyone,
             not lifted for this group, and in one of its windows (an always-on rule always is).
         until:
           type: string
@@ -6320,13 +5945,9 @@ components:
       required: [id, about, state, at]
       description: |
         The group's latest ask for more time from FamilyFi Me, filed in the last day, on the child's
-        own group or on a Things group shared with children; absent when there is none. A parent shows it while `waiting`, answering no with
-        `/groups/{id}/asks/{askId}/decline` or yes with what lifts what it asks about: for `pause`,
-        what the group card's Unblock button sends (`/groups/{id}/unblock`, or the Block button
-        default's `/groups/{id}/rules/{ruleId}/pause`), which answers it once nothing it is about
-        blocks the group (`/groups/{id}/rules/internet/resume` with `askId` answers it by id while
-        only a pause is behind it), or, when it is about one device (`deviceMac`),
-        `/devices/{mac}/rules/internet/resume`; for `rule`, `/groups/{id}/rules/{ruleId}/allow` with `askId`.
+        own group or on a Things group shared with children; absent when there is none. A parent shows it while
+        `waiting` and answers it with `/groups/{id}/asks/{askId}/answer`. Any other write that lifts what
+        it asks about, such as the group's unblock, answers it yes too.
       properties:
         id: { type: string }
         about:
@@ -6365,11 +5986,8 @@ components:
             For a `pause` ask while it waits: the device it is about, by MAC address, when the device
             the child asked from is blocked on its own and its group is not paused (on a Thing: not
             blocked by its Block button default). A scheduled rule may still be blocking the group. A
-            yes is then `/devices/{mac}/rules/internet/resume`, which ends only that device's own block:
-            a rule that is on still blocks it, and the group never changes. The group's `resume` with
-            `askId` is 409 `still_blocked`. An older FamilyFi app, which does not read this
-            field, offers only the group's Unblock, and only while a rule also blocks the group; that acts
-            on the whole group. Absent while the group is paused, or blocked
+            yes ends only that device's own block: a rule that is on still blocks it, and the group never
+            changes. Absent while the group is paused, or blocked
             by that default, which the ask is then about. Never sent to FamilyFi Me.
     GroupCreate:
       type: object
@@ -6488,8 +6106,8 @@ components:
       description: >-
         One rule, or its group's pause, that a device is apart from its group on. It ends by itself at
         `until`, when the device leaves the group, when the rule is deleted or no longer covers the group,
-        or when anyone changes its group: any verb on the group's `internet` or on one of its rules for that
-        group, `unblock`, `unblock/end` or `unblock/extend`. A verb on a rule for everyone does not end it.
+        or when anyone blocks, unblocks, resumes or extends its group. A verb on a rule for everyone does not
+        end it.
       properties:
         ruleId:
           type: string
@@ -6499,8 +6117,8 @@ components:
           enum: [allow, pause, block]
           description: |
             - `allow`: lifted by the device's unblock (`/devices/{mac}/unblock`)
-            - `pause`: this one rule lifted for the device (`/devices/{mac}/rules/{ruleId}/pause`)
-            - `block`: all internet blocked for the device alone (`/devices/{mac}/rules/internet/pause`)
+            - `pause`: this one rule lifted for the device (`/devices/{mac}/unblock` with its `ruleId`)
+            - `block`: all internet blocked for the device alone (`/devices/{mac}/block`)
         until:
           type: string
           format: date-time

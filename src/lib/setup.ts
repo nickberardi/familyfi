@@ -3,7 +3,8 @@
  * setup is a guided path over Settings and Rules, not a separate store.
  */
 import type { ApiRequest } from "./api-client";
-import { CURATED_CATEGORY_SLOTS } from "./rules";
+import { dpiCategoryItem } from "./filter-items";
+import { CURATED_CATEGORY_SLOTS, type FilterValue } from "./rules";
 import { daysLabel, windowTimes } from "./display";
 import { loginFormState } from "./settings-copy";
 import type { Account, Group, UnifiNetwork, UnifiSettings } from "./types";
@@ -33,8 +34,9 @@ export type ScheduleSuggestion = {
   id: string;
   name: string;
   what: string;
-  kind: "internet" | "category";
-  targetIds: number[];
+  kind: "internet" | "filter";
+  /** What it blocks when it isn't all internet, by the filter plugin's item ids. */
+  filterValues?: Record<string, FilterValue>;
   rules: SuggestedRule[];
   /** Turned on until the household says otherwise. */
   on: boolean;
@@ -43,12 +45,12 @@ export type ScheduleSuggestion = {
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const SCHOOL_DAYS = [1, 2, 3, 4, 5];
 
-function categoryIds(...slots: string[]): number[] {
-  return slots.map((slot) => {
+function categories(...slots: string[]): Record<string, FilterValue> {
+  return Object.fromEntries(slots.map((slot) => {
     const found = CURATED_CATEGORY_SLOTS.find((item) => item.slot === slot);
     if (!found) throw new Error(`Unknown category slot ${slot}`);
-    return found.categoryId;
-  });
+    return [dpiCategoryItem(found.categoryId), true];
+  }));
 }
 
 /** Common starting points for teens and children. Each becomes one rule per distinct window. */
@@ -58,7 +60,6 @@ export const SCHEDULE_SUGGESTIONS: readonly ScheduleSuggestion[] = [
     name: "Bedtime",
     what: "Internet off on their devices",
     kind: "internet",
-    targetIds: [],
     rules: [
       { name: "Children’s bedtime", roles: ["child"], window: { days: EVERY_DAY, start: "20:30", end: "07:00" } },
       { name: "Teens’ bedtime", roles: ["teen"], window: { days: EVERY_DAY, start: "22:00", end: "06:30" } },
@@ -69,8 +70,8 @@ export const SCHEDULE_SUGGESTIONS: readonly ScheduleSuggestion[] = [
     id: "homework",
     name: "Homework",
     what: "Games, video and social blocked",
-    kind: "category",
-    targetIds: categoryIds("gaming", "video", "social"),
+    kind: "filter",
+    filterValues: categories("gaming", "video", "social"),
     rules: [{ name: "Homework", roles: ["teen", "child"], window: { days: SCHOOL_DAYS, start: "16:00", end: "18:00" } }],
     on: true,
   },
@@ -79,7 +80,6 @@ export const SCHEDULE_SUGGESTIONS: readonly ScheduleSuggestion[] = [
     name: "Dinner",
     what: "Internet off on their devices",
     kind: "internet",
-    targetIds: [],
     rules: [{ name: "Dinner", roles: ["teen", "child"], window: { days: EVERY_DAY, start: "18:00", end: "19:00" } }],
     on: false,
   },
@@ -87,8 +87,8 @@ export const SCHEDULE_SUGGESTIONS: readonly ScheduleSuggestion[] = [
     id: "mornings",
     name: "School mornings",
     what: "Games and video blocked",
-    kind: "category",
-    targetIds: categoryIds("gaming", "video"),
+    kind: "filter",
+    filterValues: categories("gaming", "video"),
     rules: [{ name: "School mornings", roles: ["child"], window: { days: SCHOOL_DAYS, start: "07:00", end: "08:00" } }],
     on: false,
   },
@@ -124,10 +124,11 @@ export function suggestionApplies(suggestion: ScheduleSuggestion, members: reado
 
 export type RuleCreate = {
   name: string;
-  kind: "internet" | "category";
+  kind: "internet" | "filter";
   scope: "group";
   groupIds: string[];
-  targetIds: number[];
+  /** What it blocks when it isn't all internet, by the filter plugin's item ids. */
+  filterValues?: Record<string, FilterValue>;
   mode: "scheduled";
   windows: { name: string; days: number[]; start: string; end: string }[];
 };
@@ -146,7 +147,7 @@ export function suggestionRules(suggestion: ScheduleSuggestion, members: readonl
         kind: suggestion.kind,
         scope: "group" as const,
         groupIds,
-        targetIds: suggestion.targetIds,
+        ...(suggestion.filterValues ? { filterValues: suggestion.filterValues } : {}),
         mode: "scheduled" as const,
         windows: [{ name: "", ...rule.window }],
       },

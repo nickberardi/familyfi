@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind, RuleLiftKind } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
-import { deleteRule, liftRule } from "@/server/rule-lifts";
+import { resumeGroup, unblockGroup } from "@/server/group-lifts";
+import { deleteRule, pauseRule } from "@/server/rule-lifts";
 import { createRule, RuleCreateBody } from "@/server/rules";
 import { storedCoverage } from "@/server/policy-coverage";
 import { syncStatus } from "@/server/sync-status";
@@ -77,26 +78,26 @@ describe("filter rules sync", () => {
     expect(writes()).toBe(before);
   });
 
-  it("a rule allow for one group takes that group's devices out, and its end puts them back", async () => {
+  it("a rule unblocked for one group takes that group's devices out, and its end puts them back", async () => {
     const one = await child("One", FIRST);
     const two = await child("Two", SECOND);
     const rule = await filterRule([one.id, two.id]);
     await runReconcileOnce();
-    await liftRule(session, "allow", { ruleId: rule.id, groupId: one.id }, {});
+    await unblockGroup(session, one.id, { ruleId: rule.id });
     await runReconcileOnce();
     expect(ours()[0].client_macs).toEqual([SECOND]);
-    await liftRule(session, "disallow", { ruleId: rule.id, groupId: one.id }, {});
+    await resumeGroup(session, one.id, { ruleId: rule.id });
     await runReconcileOnce();
     expect(ours()[0].client_macs).toEqual([FIRST, SECOND]);
   });
 
-  it("a rule allow for the only group with devices switches the policy off, and the pass still applies", async () => {
+  it("a rule unblocked for the only group with devices switches the policy off, and the pass still applies", async () => {
     const one = await child("One", FIRST);
     const empty = await prisma().group.create({ data: { kind: GroupKind.family, name: "Empty", familyRole: FamilyRole.child } });
     const rule = await filterRule([one.id, empty.id]);
     await runReconcileOnce();
     expect(ours()[0]).toMatchObject({ enabled: true, client_macs: [FIRST] });
-    await liftRule(session, "allow", { ruleId: rule.id, groupId: one.id }, {});
+    await unblockGroup(session, one.id, { ruleId: rule.id });
     await runReconcileOnce();
     expect(ours()).toHaveLength(1);
     expect(ours()[0]).toMatchObject({ enabled: false, client_macs: [FIRST] });
@@ -147,7 +148,7 @@ describe("filter rules sync", () => {
     const rule = await filterRule([one.id]);
     await runReconcileOnce();
     const id = ours()[0]._id;
-    await liftRule(session, "pause", { ruleId: rule.id }, {});
+    await pauseRule(session, rule.id, {});
     await runReconcileOnce();
     expect(ours()).toHaveLength(1);
     expect(ours()[0]).toMatchObject({ _id: id, enabled: false });

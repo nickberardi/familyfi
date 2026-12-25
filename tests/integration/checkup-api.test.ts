@@ -10,7 +10,7 @@ import { POST as login } from "@/app/api/v1/auth/login/route";
 import { PATCH as patchRuleRoute } from "@/app/api/v1/rules/[id]/route";
 import { checkupState, dismissFinding } from "@/server/checkup";
 import { runCheckupNow } from "@/server/checkup-run";
-import { unblockGroup as unblockGroupFn } from "@/server/group-unblock";
+import { unblockGroup as unblockGroupFn } from "@/server/group-lifts";
 import { createGroup as createGroupFn, deleteGroup as deleteGroupFn } from "@/server/groups";
 import { deleteRule as deleteRuleFn, switchRule, updateRule } from "@/server/rule-lifts";
 import { listRules, RuleUpdateBody } from "@/server/rules";
@@ -508,7 +508,7 @@ describe("Block countries", () => {
     await prisma().device.update({ where: { mac: phone!.mac }, data: { groupId: kid.id, assignment: "assigned" } });
     await prisma().device.update({ where: { mac: tv!.mac }, data: { groupId: things.id, assignment: "assigned" } });
 
-    const on = await answered("POST /api/v1/rules/{id}/on", () => switchRule(session, "countries", true));
+    const on = await answered("POST /api/v1/rules/{id}/enable", () => switchRule(session, "countries", true));
     expect(on.status).toBe(200);
     expect(((await on.json()) as { rule: Rule }).rule.groupIds!.sort()).toEqual([kid.id, things.id].sort());
 
@@ -596,7 +596,7 @@ describe("Block countries", () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV" } });
     expect((await patchCountries({ enabled: true })).status).toBe(200);
     const unblock = (body: { until?: string }) =>
-      answered("POST /api/v1/groups/{id}/unblock", () => unblockGroupFn(session, "unblock", tv.id, body));
+      answered("POST /api/v1/groups/{id}/unblock", () => unblockGroupFn(session, tv.id, body));
     expect((await unblock({})).status).toBe(409);
     // Even given a time, Block countries is not one of the rules an unblock allows.
     await unblock({ until: new Date(Date.now() + 3_600_000).toISOString() });

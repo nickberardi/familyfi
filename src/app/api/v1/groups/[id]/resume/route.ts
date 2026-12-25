@@ -1,0 +1,15 @@
+import { resumeGroup } from "@/server/group-lifts";
+import { withMutation } from "@/server/guard";
+import { ResumeTargetBody, readVerbBody } from "@/server/lift-bodies";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+/** Ends the group's block, its unblock, or its lift of one rule. */
+export async function POST(request: Request, ctx: Ctx) {
+  return withMutation(request, async (session) => {
+    const { id } = await ctx.params;
+    const read = await readVerbBody(request, ResumeTargetBody);
+    if (!read.ok) return read.response;
+    return Response.json(await resumeGroup(session, id, read.body));
+  });
+}

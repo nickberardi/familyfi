@@ -1831,6 +1831,13 @@
         "sync"
       ]
     },
+    "tests/integration/upgrade-from-2-4.test.ts": {
+      "categories": [
+        "sync",
+        "rules",
+        "unifi"
+      ]
+    },
     "tests/integration/plugin-upgrade.test.ts": {
       "categories": [
         "sync",

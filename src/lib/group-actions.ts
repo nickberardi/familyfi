@@ -8,6 +8,7 @@ import {
   groupScopedRules,
   internetWindowsForGroup,
   ruleInternetWindows,
+  ruleBlocks,
   rulePaused,
   type Rule,
   type RuleKind,
@@ -49,9 +50,9 @@ function buttonRuleLift(rule: Rule, groupId: string, now: Date) {
   return rule.enabled && !rulePaused(rule, now) ? groupLift(rule, groupId, now) : undefined;
 }
 
-/** A rule a group's Block button can stand for: a category, app or website rule, not built in. */
-export function blockButtonChoice(rule: Pick<Rule, "kind" | "builtIn">): boolean {
-  return rule.kind !== "internet" && rule.kind !== "filter" && !rule.builtIn;
+/** A rule a group's Block button can stand for: one that blocks only categories, only apps or only websites, not built in. */
+export function blockButtonChoice(rule: Pick<Rule, "kind" | "builtIn" | "filterValues">): boolean {
+  return !rule.builtIn && ["categories", "apps", "websites"].includes(ruleBlocks(rule));
 }
 
 /** What a tap on the group's header button, or More time in its dropdown, does. */
@@ -200,7 +201,7 @@ type FullStatus = GroupStatus & GroupStatusParts;
 
 /**
  * What a card's status line says the group is doing now: blocked, which rule blocks it, an
- * unblock, its internet rule paused or allowed (for it, or for everyone), or (with nothing of the
+ * unblock, its internet rule paused (for it, or for everyone), or (with nothing of the
  * kind) its internet schedule.
  */
 export function groupStatus(group: Group, rules: Rule[], timezone: string, now: Date): GroupStatus {
@@ -288,8 +289,7 @@ function fullStatus(group: Group, rules: Rule[], timezone: string, now: Date): F
   const windows = internetWindowsForGroup(rules, group.id, now);
   const pausedForEveryone = internetRules.find((rule) => rule.enabled && rulePaused(rule, now));
   if (pausedForEveryone && windows.length === 0) {
-    const verb = pausedForEveryone.pause.kind === "allow" ? "allowed" : "paused";
-    const detail = `internet rule ${verb} for everyone ${until(pausedForEveryone.pause.until, "until you resume")}`;
+    const detail = `internet rule paused for everyone ${until(pausedForEveryone.pause.until, "until you resume")}`;
     return online("on", `Online · ${detail}`, detail, "unblocked");
   }
   // Nothing blocks or lifts a rule for the group: its internet schedule, as cardStateLabel names it.
@@ -376,7 +376,7 @@ function onBreak(group: Pick<Group, "suspension">, now: Date): boolean {
  * blocks (lifting it for the group from a sheet), and Block with More time while it is lifted for
  * the group (putting it back at once). Otherwise the button is as without one: Resume for an
  * unblock, and Block for all internet. During a pause's break, given by a yes to a child's ask for a
- * length, the button is Resume, which ends the break (`/unblock/end`).
+ * length, the button is Resume, which ends the break (`resume`).
  *
  * With the household's `devices`, the dropdown ends with "Unblock <device>" for each of the group's
  * devices blocked on its own. They never change the button.
@@ -491,7 +491,7 @@ export function groupRuleActions(
   return { action: { label: "Pause", run: "pause" }, more: null };
 }
 
-/** A group's built-in rule, "this group has internet": pausing it blocks all internet. */
-export function internetRulePath(group: Pick<Group, "id">): string {
-  return `/api/v1/groups/${group.id}/rules/internet`;
+/** A group's own address, the start of every write about it. */
+export function groupPath(group: Pick<Group, "id">): string {
+  return `/api/v1/groups/${group.id}`;
 }

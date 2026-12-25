@@ -12,6 +12,7 @@
 import type { ApiRequest } from "./api-client";
 import type { CategorySheetState } from "./category-marks";
 import { daysLabel, windowTimes } from "./display";
+import { dpiAppItem, dpiCategoryItem } from "./filter-items";
 import { CURATED_CATEGORY_SLOTS, groupLift, ruleCategoryIds, rulePaused } from "./rules";
 import type { Group } from "./types";
 import { checkedAgo } from "./upstream";
@@ -37,7 +38,7 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
   // A rule paused for everyone, or paused or unblocked for this group, is on but not blocking.
   const at = new Date(now);
   const everyone = Boolean(owned && state.rule?.pause && rulePaused(state.rule, at));
-  const lift = !owned || !state.rule ? null : everyone ? state.rule.pause : groupLift(state.rule, group.id, at);
+  const lift = !owned || !state.rule ? null : everyone ? { kind: "pause" as const } : groupLift(state.rule, group.id, at);
   const on = !lift && (state.kind === "category" ? state.activelyBlocking : (state.activelyBlocking ?? owned));
   const upstream = state.kind === "category" ? state.upstream : null;
   /** On but out of window: say so, rather than implying no policy exists. */
@@ -140,14 +141,14 @@ export async function applyFilterAction(
   action: Exclude<FilterSheetAction, "websites">,
 ) {
   const rule = state.rule;
-  if (action === "turnOff" && rule) return mutate((send) => send(`/api/v1/rules/${rule.id}/off`, { method: "POST", body: {} }));
-  if (action === "enable" && rule) return mutate((send) => send(`/api/v1/rules/${rule.id}`, { method: "PATCH", body: { enabled: true } }));
+  if (action === "turnOff" && rule) return mutate((send) => send(`/api/v1/rules/${rule.id}/enable`, { method: "POST", body: { enabled: false } }));
+  if (action === "enable" && rule) return mutate((send) => send(`/api/v1/rules/${rule.id}/enable`, { method: "POST", body: { enabled: true } }));
   if (action === "create" && state.kind === "category" && !rule && state.categoryId !== null) {
     const categoryId = state.categoryId;
     return mutate((send) =>
       send("/api/v1/rules", {
         method: "POST",
-        body: { name: filterRuleName(group, state), kind: "category", scope: "group", groupIds: [group.id], targetIds: [categoryId], mode: "always" },
+        body: { name: filterRuleName(group, state), kind: "filter", scope: "group", groupIds: [group.id], filterValues: { [dpiCategoryItem(categoryId)]: true }, mode: "always" },
       }),
     );
   }
@@ -158,13 +159,13 @@ export async function applyFilterAction(
 export function filterWebsitesHref(group: Pick<Group, "id" | "name">, state: CategorySheetState): string {
   if (state.kind !== "category") return "";
   const domains = state.domains.length ? `&domains=${encodeURIComponent(state.domains.join(","))}` : "";
-  return `/rules/new?kind=domain&group=${group.id}&name=${encodeURIComponent(filterRuleName(group, state))}${domains}`;
+  return `/rules/new?kind=filter&group=${group.id}&name=${encodeURIComponent(filterRuleName(group, state))}${domains}`;
 }
 
 /** "Edit rule and schedule": the rule's own page, or a new category rule for this group. */
 export function filterEditHref(group: Pick<Group, "id">, state: CategorySheetState): string {
   if (state.rule) return `/rules/${state.rule.id}`;
-  return `/rules/new?kind=category&target=${state.kind === "category" ? state.categoryId : ""}&group=${group.id}`;
+  return `/rules/new?kind=filter&target=${state.kind === "category" ? state.categoryId : ""}&group=${group.id}`;
 }
 
 /** Where a row goes: the rule editor for "edit", a new Websites rule for "Block its websites", or nowhere (it writes). */
@@ -210,10 +211,10 @@ export function createAppRule(
       method: "POST",
       body: {
         name: `${app?.name ?? "App"} for ${group.name}`.slice(0, 60),
-        kind: "app",
+        kind: "filter",
         scope: "group",
         groupIds: [group.id],
-        targetIds: [appId],
+        filterValues: { [dpiAppItem(appId)]: true },
         mode,
         ...(mode === "scheduled" ? { windows: [{ ...APP_NIGHT_WINDOW, days: [...APP_NIGHT_WINDOW.days] }] } : {}),
       },

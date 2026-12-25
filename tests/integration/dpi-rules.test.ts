@@ -5,7 +5,7 @@ import { GET as listCategories } from "@/app/api/v1/dpi/categories/route";
 import { GET as listApplications } from "@/app/api/v1/dpi/applications/route";
 import { GET as listRules, POST as createRule } from "@/app/api/v1/rules/route";
 import { DELETE as deleteRule, PATCH as patchRule } from "@/app/api/v1/rules/[id]/route";
-import { POST as offRule } from "@/app/api/v1/rules/[id]/off/route";
+import { POST as enableRule } from "@/app/api/v1/rules/[id]/enable/route";
 import { prisma } from "@/server/db";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { authFromLogin, request } from "../helpers/http";
@@ -23,6 +23,7 @@ import { fixtureUnifiClient, policyMacs } from "../helpers/unifi-world";
 import { CURATED_CATEGORY_CANDIDATES } from "@/server/unifi/curated-categories";
 import { getSharedDevMockClient } from "@/server/unifi/dev-mock";
 import { listDpi } from "@/server/unifi/dpi-catalog";
+import { apps, categories } from "../helpers/filter-values";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 
@@ -62,7 +63,7 @@ describe("Phase 2 DPI rules", () => {
           request("/api/v1/rules", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ name: "Video", kind: "category", groupIds: ["x"], targetIds: [4], mode: "always" }),
+            body: JSON.stringify({ name: "Video", kind: "filter", groupIds: ["x"], filterValues: categories(4), mode: "always" }),
           }),
         )
       ).status,
@@ -195,7 +196,7 @@ describe("Phase 2 DPI rules", () => {
         method: "POST",
         auth,
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "Video", kind: "category", groupIds: [adult.id], targetIds: [4], mode: "always" }),
+        body: JSON.stringify({ name: "Video", kind: "filter", groupIds: [adult.id], filterValues: categories(4), mode: "always" }),
       }),
     );
     expect(created.status).toBe(201);
@@ -219,9 +220,8 @@ describe("Phase 2 DPI rules", () => {
 
     const rule = await seedContentRule({
         name: "Video",
-        kind: "category",
         groups: { create: [{ groupId: group.id }] },
-        targetIds: [4],
+        filterValues: categories(4),
         enabled: true,
         mode: RuleMode.always,
       });
@@ -321,15 +321,15 @@ describe("Phase 2 DPI rules", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: "Messaging",
-          kind: "category",
+          kind: "filter",
           groupIds: [group.id],
-          targetIds: [messaging!.categoryId],
+          filterValues: categories(messaging!.categoryId),
           mode: "always",
         }),
       }),
     );
     expect(created.status).toBe(201);
-    expect(((await created.json()) as { rule: { targetIds: number[] } }).rule.targetIds).toEqual([0]);
+    expect(((await created.json()) as { rule: { filterValues: Record<string, unknown> } }).rule.filterValues).toEqual(categories(0));
 
     expect(await runReconcileOnce()).toBe(true);
     const createCall = client.calls.find(
@@ -373,7 +373,7 @@ describe("Phase 2 DPI rules", () => {
         method: "POST",
         auth,
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "Fixture apps", kind: "app", groupIds: [group.id], targetIds: [10001], mode: "always" }),
+        body: JSON.stringify({ name: "Fixture apps", kind: "filter", groupIds: [group.id], filterValues: apps(10001), mode: "always" }),
       }),
     );
     expect(created.status).toBe(201);
@@ -395,8 +395,8 @@ describe("Phase 2 DPI rules", () => {
     expect(policyMacs({ source: body.source } as never)).toContain("02:00:00:00:00:01");
     expect(body.destination.trafficFilter.applicationFilter.applicationIds).toEqual([10001]);
 
-    const off = await offRule(
-      request(`/api/v1/rules/${createdBody.rule.id}/off`, { method: "POST", auth, headers: { "content-type": "application/json" }, body: "{}" }),
+    const off = await enableRule(
+      request(`/api/v1/rules/${createdBody.rule.id}/enable`, { method: "POST", auth, headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled: false }) }),
       { params: Promise.resolve({ id: createdBody.rule.id }) },
     );
     expect(off.status).toBe(200);
@@ -407,7 +407,7 @@ describe("Phase 2 DPI rules", () => {
         method: "PATCH",
         auth,
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ targetIds: [10001, 10002] }),
+        body: JSON.stringify({ filterValues: apps(10001, 10002) }),
       }),
       { params: Promise.resolve({ id: createdBody.rule.id }) },
     );

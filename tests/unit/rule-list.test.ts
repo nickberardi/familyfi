@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addInternetPreset, runRuleAction, toggleRuleEnabled } from "@/lib/group-writes";
+import { addInternetPreset, resumeRule, toggleRuleEnabled } from "@/lib/group-writes";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
 import {
   noRulesFor,
@@ -19,6 +19,7 @@ import {
 } from "@/lib/rule-list";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
+import { apps, categories, websites } from "../helpers/filter-values";
 
 const group = (id: string, name: string, kind: Group["kind"] = "family") => ({ id, name, kind }) as Group;
 const groups = [group("g1", "A child"), group("g2", "Cameras", "things"), group("g3", "An adult")];
@@ -31,11 +32,9 @@ const rule = (over: Partial<Rule>) =>
     enabled: true,
     groupIds: ["g1"],
     networkIds: [],
-    targetIds: [],
-    domains: [],
     mode: "scheduled",
     windows: [{ id: "w1", name: "Bedtime", days: [0, 1, 2, 3, 4], start: "21:00", end: "07:00" }],
-    pause: { active: false, until: null, kind: "pause", by: null },
+    pause: { active: false, until: null, by: null },
     groupPauses: [],
     ...over,
   }) as Rule;
@@ -97,15 +96,15 @@ describe("the Rules list", () => {
     const now = new Date("2026-03-04T15:00:00Z");
     expect(ruleCardDimmed(rule({}), now)).toBe(false);
     expect(ruleCardDimmed(rule({ enabled: false }), now)).toBe(true);
-    expect(ruleCardDimmed(rule({ pause: { active: true, until: "2026-03-04T16:00:00Z", kind: "pause", by: null } as never }), now)).toBe(true);
+    expect(ruleCardDimmed(rule({ pause: { active: true, until: "2026-03-04T16:00:00Z", by: null } as never }), now)).toBe(true);
   });
 
   it("marks every rule with the glyph of what it blocks, and each built-in with its own", () => {
     expect(ruleMarkSpec(rule({}))).toEqual({ icon: "globe-simple" });
-    expect(ruleMarkSpec(rule({ kind: "app" }))).toEqual({ icon: "app-window" });
-    expect(ruleMarkSpec(rule({ kind: "domain" }))).toEqual({ icon: "link-simple" });
-    expect(ruleMarkSpec(rule({ kind: "category", targetIds: [24] }))).toEqual({ icon: "users-three" });
-    expect(ruleMarkSpec(rule({ kind: "category", targetIds: [-1] }))).toEqual({ icon: "prohibit" });
+    expect(ruleMarkSpec(rule({ kind: "filter", filterValues: apps(9) }))).toEqual({ icon: "app-window" });
+    expect(ruleMarkSpec(rule({ kind: "filter", filterValues: websites("one.example") }))).toEqual({ icon: "link-simple" });
+    expect(ruleMarkSpec(rule({ kind: "filter", filterValues: categories(24) }))).toEqual({ icon: "users-three" });
+    expect(ruleMarkSpec(rule({ kind: "filter", filterValues: categories(-1) }))).toEqual({ icon: "prohibit" });
     expect(ruleMarkSpec(rule({ builtIn: "quarantine" }))).toEqual({ icon: "shield-warning" });
     expect(ruleMarkSpec(rule({ builtIn: "countries" }))).toEqual({ icon: "globe-hemisphere-west" });
   });
@@ -149,21 +148,15 @@ describe("a rule card's writes", () => {
   it("turns a rule off or on and says so", async () => {
     const { mutate, sent, options } = recorder();
     await toggleRuleEnabled(mutate, { id: "r1", name: "School nights", enabled: true });
-    expect(sent).toEqual([{ path: "/api/v1/rules/r1", init: { method: "PATCH", body: { enabled: false } } }]);
+    expect(sent).toEqual([{ path: "/api/v1/rules/r1/enable", init: { method: "POST", body: { enabled: false } } }]);
     expect(options[0]?.feedback?.notice).toBe("School nights turned off. FamilyFi writes it to the gateway next.");
     expect(ruleToggleNotice({ name: "X", enabled: false })).toMatch(/^X turned on\./);
   });
 
-  it("resumes, allows and ends an allowance", async () => {
+  it("resumes a paused rule", async () => {
     const { mutate, sent } = recorder();
-    await runRuleAction(mutate, { id: "r1" }, "resume");
-    await runRuleAction(mutate, { id: "r1" }, "allow");
-    await runRuleAction(mutate, { id: "r1" }, "disallow");
-    expect(sent).toEqual([
-      { path: "/api/v1/rules/r1/resume", init: { method: "POST", body: undefined } },
-      { path: "/api/v1/rules/r1/allow", init: { method: "POST", body: {} } },
-      { path: "/api/v1/rules/r1/disallow", init: { method: "POST", body: undefined } },
-    ]);
+    await resumeRule(mutate, { id: "r1" });
+    expect(sent).toEqual([{ path: "/api/v1/rules/r1/resume", init: { method: "POST" } }]);
   });
 
   it("adds a common internet schedule for a group, named for it", async () => {
@@ -192,10 +185,10 @@ describe("a rule's status line", () => {
     expect(ruleStatus(rule({ enabled: false }), zone, night)).toEqual({ line: "Off · Not enforced", tone: "muted" });
   });
 
-  it("says a paused or allowed rule's pause, as the card's state line does", () => {
+  it("says a paused rule's pause, as the card's state line does", () => {
     const until = "2026-10-08T03:30:00Z";
-    expect(ruleStatus(rule({ pause: { active: true, until, kind: "pause", by: null } }), zone, night)).toEqual({ line: "Paused until 11:30 PM", tone: "paused" });
-    expect(ruleStatus(rule({ pause: { active: true, until, kind: "allow", by: null } }), zone, night).tone).toBe("paused");
+    expect(ruleStatus(rule({ pause: { active: true, until, by: null } }), zone, night)).toEqual({ line: "Paused until 11:30 PM", tone: "paused" });
+    expect(ruleStatus(rule({ pause: { active: true, until, by: null } }), zone, night).tone).toBe("paused");
   });
 
   it("says a rule lifted for every group it covers blocks no one, even inside a window", () => {

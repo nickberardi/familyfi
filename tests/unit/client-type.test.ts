@@ -59,13 +59,6 @@ describe("client types and scopes", () => {
     expect(parsePairingCode(encode(base)).clientType).toBeNull();
   });
 
-  it("checks a client against the floor the server named for its type, else the app's or the watches'", () => {
-    const client = { apiVersion: "1.6.0", minServerApi: "0.36.0" };
-    expect(apiCompatibility({ apiVersion: "1.7.0", minAppApiVersion: "1.0.0", minApiVersion: "1.7.0" }, client).status).toBe("update_app");
-    expect(apiCompatibility({ apiVersion: "1.7.0", minAppApiVersion: "1.7.0", minApiVersion: "1.0.0" }, client).status).toBe("ok");
-    expect(apiCompatibility({ apiVersion: "1.7.0", minAppApiVersion: "1.7.0" }, client).status).toBe("update_app");
-  });
-
   it("refuses Home Assistant and a full agent through any tunnel, the home port among them, and lets a TV through as a phone", () => {
     const cases: [{ clientType: string; scope: string }, [boolean, boolean]][] = [
       [{ clientType: "home-assistant", scope: "home-assistant:full" }, [false, true]],

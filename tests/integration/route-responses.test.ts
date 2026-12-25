@@ -11,21 +11,14 @@ import { POST as login } from "@/app/api/v1/auth/login/route";
 import { GET as listGroups, POST as createGroup } from "@/app/api/v1/groups/route";
 import { DELETE as deleteGroup, GET as getGroup, PUT as updateGroup } from "@/app/api/v1/groups/[id]/route";
 import { DELETE as clearResolver, GET as getResolver, PUT as setResolver } from "@/app/api/v1/groups/[id]/resolver/route";
-import { POST as groupRuleAllow } from "@/app/api/v1/groups/[id]/rules/[ruleId]/allow/route";
-import { POST as groupRuleDisallow } from "@/app/api/v1/groups/[id]/rules/[ruleId]/disallow/route";
-import { POST as groupRuleExtend } from "@/app/api/v1/groups/[id]/rules/[ruleId]/extend/route";
-import { POST as groupRulePause } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
-import { POST as groupRuleResume } from "@/app/api/v1/groups/[id]/rules/[ruleId]/resume/route";
+import { POST as groupExtend } from "@/app/api/v1/groups/[id]/extend/route";
+import { POST as groupBlock } from "@/app/api/v1/groups/[id]/block/route";
+import { POST as groupResume } from "@/app/api/v1/groups/[id]/resume/route";
 import { POST as unblock } from "@/app/api/v1/groups/[id]/unblock/route";
-import { POST as unblockEnd } from "@/app/api/v1/groups/[id]/unblock/end/route";
-import { POST as unblockExtend } from "@/app/api/v1/groups/[id]/unblock/extend/route";
 import { GET as listRulesRoute, POST as createRuleRoute } from "@/app/api/v1/rules/route";
 import { DELETE as deleteRuleRoute, GET as getRuleRoute, PATCH as patchRuleRoute } from "@/app/api/v1/rules/[id]/route";
-import { POST as ruleAllow } from "@/app/api/v1/rules/[id]/allow/route";
-import { POST as ruleDisallow } from "@/app/api/v1/rules/[id]/disallow/route";
 import { POST as ruleExtend } from "@/app/api/v1/rules/[id]/extend/route";
-import { POST as ruleOff } from "@/app/api/v1/rules/[id]/off/route";
-import { POST as ruleOn } from "@/app/api/v1/rules/[id]/on/route";
+import { POST as ruleEnable } from "@/app/api/v1/rules/[id]/enable/route";
 import { POST as rulePause } from "@/app/api/v1/rules/[id]/pause/route";
 import { POST as ruleResume } from "@/app/api/v1/rules/[id]/resume/route";
 import { GET as listCategoriesRoute, POST as createCategoryRoute } from "@/app/api/v1/upstream/categories/route";
@@ -52,6 +45,7 @@ import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { prisma } from "@/server/db";
 import { createRule, getRule, RuleCreateBody } from "@/server/rules";
 import { configureConnectedHousehold, createFamilyGroup, resetDatabase } from "../helpers/db";
+import { categories } from "../helpers/filter-values";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 const json = { "content-type": "application/json" };
@@ -79,7 +73,7 @@ describe("route responses match the contract", () => {
     expect((await getGroup(send(path), id(group.id))).status).toBe(200);
     expect((await updateGroup(send(path, "PUT", { name: "Elizabeth" }), id(group.id))).status).toBe(200);
     // With its Block button default set, the group carries the optional `blockButtonRuleId`.
-    const video = await createRule(RuleCreateBody.parse({ name: "Video", kind: "category", groupIds: [group.id], targetIds: [4], mode: "always" }));
+    const video = await createRule(RuleCreateBody.parse({ name: "Video", kind: "filter", groupIds: [group.id], filterValues: categories(4), mode: "always" }));
     expect((await updateGroup(send(path, "PUT", { blockButtonRuleId: video.rule.id }), id(group.id))).status).toBe(200);
     expect((await getGroup(send(path), id(group.id))).status).toBe(200);
     expect((await listGroups(send("/api/v1/groups"))).status).toBe(200);
@@ -107,29 +101,24 @@ describe("route responses match the contract", () => {
     expect((await listRulesRoute(send(`/api/v1/rules?groupId=${group.id}`))).status).toBe(200);
     expect((await getRuleRoute(send(path), rule)).status).toBe(200);
     expect((await patchRuleRoute(send(path, "PATCH", { name: "Quiet time" }), rule)).status).toBe(200);
-    expect((await ruleOff(send(`${path}/off`, "POST"), rule)).status).toBe(200);
-    expect((await ruleOn(send(`${path}/on`, "POST"), rule)).status).toBe(200);
+    expect((await ruleEnable(send(`${path}/enable`, "POST", { enabled: false }), rule)).status).toBe(200);
+    expect((await ruleEnable(send(`${path}/enable`, "POST", { enabled: true }), rule)).status).toBe(200);
     // A timed pause, so the rule answers with an expiry and can be extended.
     expect((await rulePause(send(`${path}/pause`, "POST", { until: soon() }), rule)).status).toBe(200);
     expect((await ruleExtend(send(`${path}/extend`, "POST", { minutes: 15 }), rule)).status).toBe(200);
     expect((await ruleResume(send(`${path}/resume`, "POST"), rule)).status).toBe(200);
-    expect((await ruleAllow(send(`${path}/allow`, "POST", { until: soon() }), rule)).status).toBe(200);
-    expect((await ruleDisallow(send(`${path}/disallow`, "POST"), rule)).status).toBe(200);
 
-    for (const ruleRef of [ruleId, "internet"]) {
-      const groupPath = `/api/v1/groups/${group.id}/rules/${ruleRef}`;
-      const target = { params: Promise.resolve({ id: group.id, ruleId: ruleRef }) };
-      expect((await groupRulePause(send(`${groupPath}/pause`, "POST", { until: soon() }), target)).status).toBe(200);
-      expect((await groupRuleExtend(send(`${groupPath}/extend`, "POST", { minutes: 15 }), target)).status).toBe(200);
-      expect((await groupRuleResume(send(`${groupPath}/resume`, "POST"), target)).status).toBe(200);
-      expect((await groupRuleAllow(send(`${groupPath}/allow`, "POST", { until: soon() }), target)).status).toBe(200);
-      expect((await groupRuleDisallow(send(`${groupPath}/disallow`, "POST"), target)).status).toBe(200);
+    const groupPath = `/api/v1/groups/${group.id}`;
+    const target = id(group.id);
+    expect((await groupBlock(send(`${groupPath}/block`, "POST", { until: soon() }), target)).status).toBe(200);
+    expect((await groupExtend(send(`${groupPath}/extend`, "POST", { of: "block", minutes: 15 }), target)).status).toBe(200);
+    expect((await groupResume(send(`${groupPath}/resume`, "POST", { of: "block" }), target)).status).toBe(200);
+    // All its rules, then the one alone.
+    for (const [scope, lift] of [[{}, { of: "unblock" }], [{ ruleId }, { ruleId }]] as const) {
+      expect((await unblock(send(`${groupPath}/unblock`, "POST", { ...scope, until: soon() }), target)).status).toBe(200);
+      expect((await groupExtend(send(`${groupPath}/extend`, "POST", { ...lift, minutes: 15 }), target)).status).toBe(200);
+      expect((await groupResume(send(`${groupPath}/resume`, "POST", lift), target)).status).toBe(200);
     }
-
-    const unblockPath = `/api/v1/groups/${group.id}/unblock`;
-    expect((await unblock(send(unblockPath, "POST", { until: soon() }), id(group.id))).status).toBe(200);
-    expect((await unblockExtend(send(`${unblockPath}/extend`, "POST", { minutes: 15 }), id(group.id))).status).toBe(200);
-    expect((await unblockEnd(send(`${unblockPath}/end`, "POST"), id(group.id))).status).toBe(200);
     expect((await deleteRuleRoute(send(path, "DELETE"), rule)).status).toBe(200);
   });
 
@@ -140,12 +129,11 @@ describe("route responses match the contract", () => {
     const created = await createRuleRoute(
       send("/api/v1/rules", "POST", {
         name: "Video evenings",
-        kind: "category",
+        kind: "filter",
         scope: "group",
         groupIds: [group.id],
         networkIds: [],
-        targetIds: [4],
-        domains: [],
+        filterValues: categories(4),
         enabled: false,
         mode: "scheduled",
         windows: [{ name: "Evenings", days: [1, 2, 3], start: "18:00", end: "20:00" }],
@@ -165,7 +153,7 @@ describe("route responses match the contract", () => {
       windows: [{ name: "Evenings", days: [1, 2, 3], start: "18:00", end: "20:00" }],
     });
     // What a category rule blocks is kept as the rule's filter values, which the API reads back.
-    expect(await getRule(ruleId)).toMatchObject({ kind: "category", targetIds: [4] });
+    expect(await getRule(ruleId)).toMatchObject({ kind: "filter", filterValues: categories(4) });
 
     const other = await createFamilyGroup("Abby");
     const window = (await stored()).windows[0];
@@ -173,7 +161,7 @@ describe("route responses match the contract", () => {
       send(`/api/v1/rules/${ruleId}`, "PATCH", {
         name: "Video nights",
         groupIds: [group.id, other.id],
-        targetIds: [4, 24],
+        filterValues: categories(4, 24),
         enabled: true,
         mode: "scheduled",
         windows: [{ id: window.id, name: "Nights", days: [0, 6], start: "21:00", end: "23:00" }],
@@ -188,7 +176,7 @@ describe("route responses match the contract", () => {
       enabled: true,
       windows: [{ id: window.id, name: "Nights", days: [0, 6], start: "21:00", end: "23:00" }],
     });
-    expect(await getRule(ruleId)).toMatchObject({ kind: "category", targetIds: [4, 24] });
+    expect(await getRule(ruleId)).toMatchObject({ kind: "filter", filterValues: categories(4, 24) });
     expect(after.groups.map((link) => link.groupId).sort()).toEqual([group.id, other.id].sort());
   });
 

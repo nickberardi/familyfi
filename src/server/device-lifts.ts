@@ -1,5 +1,4 @@
 import { GroupKind, Prisma, RuleLiftKind } from "@prisma/client";
-import { z } from "zod";
 import { COUNTRIES_RULE_ID } from "@/lib/rules";
 import { extendSuspensionUntil } from "@/lib/schedule";
 import { answerDeviceAsks } from "./asks";
@@ -8,24 +7,22 @@ import { prisma, withTransaction } from "./db";
 import { liveOverride } from "./device-overrides";
 import { deviceInclude, deviceNotFound, presentDevice, type DeviceWithRules, type PublicDevice } from "./devices";
 import { refuseBlockOfFamilyfi } from "./familyfi-computer";
-import { INTERNET_RULE_ID, savePauseRule } from "./group-internet";
-import type { UnblockAction } from "./group-unblock";
+import { ruleEnd, ruleOff, savePauseRule } from "./group-lifts";
 import { blockRuleOf, groupInclude, type GroupWithRules, lifted, pauseOf, sessionActor } from "./groups";
-import { readJson } from "./guard";
-import { ApiError, jsonError } from "./http";
+import { ApiError } from "./http";
 import { loadHousehold } from "./household";
-import { lockRules, pauseChanged, readOptionalJson, type LiftAction, type LiftBody } from "./rule-lifts";
+import type { LiftTarget } from "./lift-bodies";
+import { futureUntil, lockRules, pauseChanged } from "./rule-lifts";
 import { isLockDnsRule, lockHousehold } from "./rules";
 import { unblockTargets } from "./unblock-targets";
 
-/**
- * Blocks, unblocks and lifts one rule for a single device, apart from its group, which these never
- * change. Each is a row in `RuleDevice`: on an ordinary rule, `allow` (the device's unblock) or `pause`
- * (that rule lifted) leaves it out of the rule; on its group's hidden pause rule, `pause` is the
- * device's own block and `allow` leaves it out of the group's pause.
+/*
+ * A device's four verbs, its group's own, for it alone: the group never changes, and nothing a device
+ * does alone is forever. Each is a row in `RuleDevice`: on an ordinary rule, a lift that leaves it out of
+ * the rule (`allow` from an unblock, `pause` from one rule lifted); on its group's hidden pause rule,
+ * `pause` is the device's own block and `allow` leaves it out of the group's block.
  */
 
-export type DeviceRuleAction = Extract<LiftAction, "pause" | "resume" | "extend">;
 type Session = Parameters<typeof sessionActor>[0];
 type Row = DeviceWithRules["rules"][number];
 type Answer = { device: PublicDevice; change: Awaited<ReturnType<typeof enqueueChange>> };
@@ -39,8 +36,9 @@ type Held = { device: DeviceWithRules; group: GroupWithRules; rows: Row[]; seen:
  * order, with its cover of the group. A device that changed group while this waited is not written for
  * the group it left: the verb starts again, as if it had arrived after the move. `work` says whether it
  * blocked or unblocked the device; a child's ask from that device is then answered or followed, last.
+ * `answering`: the ask this answers, already taken as yes (`answerAsk`).
  */
-async function onDevice(session: Session, mac: string, scope: string, which: Prisma.RuleWhereInput, work: (held: Held) => Promise<boolean>): Promise<Answer> {
+async function onDevice(session: Session, mac: string, scope: string, which: Prisma.RuleWhereInput, work: (held: Held) => Promise<boolean>, answering?: string): Promise<Answer> {
   for (;;) {
     const arrived = await prisma().device.findUnique({ where: { mac }, include: deviceInclude });
     if (!arrived) throw deviceNotFound();
@@ -61,7 +59,7 @@ async function onDevice(session: Session, mac: string, scope: string, which: Pri
       const group = await db.group.findUniqueOrThrow({ where: { id: locked.groupId }, include: groupInclude });
       const live = (rows: Row[]) => rows.filter((row) => liveOverride(row, now));
       const anew = await work({ device, group, rows: live(device.rules), seen: live(arrived.rules), now, timezone: household.timezone });
-      await answerDeviceAsks(session, { id: device.id, mac, groupId: group.id }, anew);
+      await answerDeviceAsks(session, { id: device.id, mac, groupId: group.id }, anew, answering);
       const change = await enqueueChange(scope, mac);
       return { device: await presentDevice(await db.device.findUniqueOrThrow({ where: { mac }, include: deviceInclude })), change };
     });
@@ -74,12 +72,6 @@ async function writeRow(session: Session, deviceId: string, ruleId: string, kind
   const actor = sessionActor(session);
   const data = { kind, until, byAccountId: actor.accountId, byName: actor.name };
   await prisma().ruleDevice.upsert({ where: { ruleId_deviceId: { ruleId, deviceId } }, update: data, create: { ruleId, deviceId, ...data } });
-}
-
-function futureUntil(value: string, now: Date): Date {
-  const until = new Date(value);
-  if (until.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", "until must be in the future.");
-  return until;
 }
 
 /**
@@ -95,32 +87,31 @@ async function extendRows({ device, now }: Held, rows: Row[], seen: Row[], minut
   await prisma().ruleDevice.updateMany({ where: { deviceId: device.id, ruleId: { in: rows.map((row) => row.ruleId) } }, data: { until } });
 }
 
+/** Blocks all the device's internet until `until`, replacing every lift it had. */
+export async function blockDevice(session: Session, mac: string, body: { until: string }): Promise<Answer> {
+  return onDevice(session, mac, "block", {}, async ({ device, group, now }) => {
+    const until = futureUntil(body.until, now)!;
+    await prisma().ruleDevice.deleteMany({ where: { deviceId: device.id } });
+    await writeRow(session, device.id, await savePauseRule(group), RuleLiftKind.pause, until);
+    return true;
+  });
+}
+
 /**
  * Unblocks a device: its own block ends, and it is left out of what its group's Unblock would lift
- * (`unblockTargets`), but for a rule already lifted for it alone, and out of the group's pause. With no
+ * (`unblockTargets`), but for a rule already lifted for it alone, and out of the group's block. With no
  * time, only what blocks it now and it isn't already unblocked from, each until its own end as it is now,
- * refused when one has none; when that was only the device's own block, it follows its group again. `end`
- * drops the unblock, and `extend` gives its lifts one new end. `body` is what `readDeviceLiftBody` read.
+ * refused when one has none; when that was only the device's own block, it follows its group again. With
+ * `ruleId`, only that rule is lifted for it.
  */
-export async function unblockDevice(session: Session, action: UnblockAction, mac: string, body: LiftBody): Promise<Answer> {
-  const scope = action === "extend" ? "extend" : "unblock";
-  return onDevice(session, mac, scope, {}, async (held) => {
-    const { device, group, rows, seen, now, timezone } = held;
-    const allows = (list: Row[]) => list.filter((row) => row.kind === RuleLiftKind.allow);
-    if (action === "end") {
-      const { count } = await prisma().ruleDevice.deleteMany({ where: { deviceId: device.id, kind: RuleLiftKind.allow } });
-      return count > 0;
-    }
-    if (action === "extend") {
-      await extendRows(held, allows(rows), allows(seen), body.minutes!, () => new ApiError(409, "not_unblocked", "Extend requires an active unblock."));
-      return false;
-    }
-
-    const requested = body.until ? futureUntil(body.until, now) : undefined;
+export async function unblockDevice(session: Session, mac: string, body: { ruleId?: string; until?: string }): Promise<Answer> {
+  if (body.ruleId !== undefined) return liftDeviceRule(session, mac, body.ruleId, body.until);
+  return onDevice(session, mac, "unblock", {}, async ({ device, group, rows, now, timezone }) => {
+    const requested = futureUntil(body.until, now) ?? undefined;
     const { block, blockedByPause, candidates, ends } = unblockTargets(group, now, timezone);
     const liftedAlone = new Set(rows.filter((row) => row.kind === RuleLiftKind.pause).map((row) => row.ruleId));
     // With no time, what the device is already unblocked from keeps its own end.
-    const unblocked = new Set(requested ? [] : allows(rows).map((row) => row.ruleId));
+    const unblocked = new Set(requested ? [] : rows.filter((row) => row.kind === RuleLiftKind.allow).map((row) => row.ruleId));
     const targets = candidates.filter(
       // A rule the group's own unblock lifts is not blocking this device now.
       ({ rule, ...link }) => !liftedAlone.has(rule.id) && !unblocked.has(rule.id) && (requested || (ends.get(rule.id) !== undefined && !lifted(link, now))),
@@ -147,38 +138,54 @@ export async function unblockDevice(session: Session, action: UnblockAction, mac
   });
 }
 
-/**
- * A verb on one rule for a device alone: on `internet`, the device's own block; on a rule its group
- * has, that rule lifted. `body` is what `readDeviceLiftBody` read.
- */
-export async function liftDeviceRule(session: Session, action: DeviceRuleAction, target: { mac: string; ruleId: string }, body: LiftBody): Promise<Answer> {
-  const internet = target.ruleId === INTERNET_RULE_ID;
-  return onDevice(session, target.mac, action, internet ? { systemGroupId: { not: null } } : { id: target.ruleId, systemGroupId: null }, async (held) => {
-    const { device, group, rows, seen, now } = held;
-    const rule = internet ? blockRuleOf(group) : deviceRuleOf(group, target.ruleId);
-    // As for a group: its block, or on a Thing the Block button rule, blocks or unblocks it.
-    const blocks = internet || (group.kind === GroupKind.things && rule?.id === group.blockButtonRuleId);
-    const own = (list: Row[]) => list.filter((row) => row.ruleId === rule?.id && row.kind === RuleLiftKind.pause);
+/** Lifts one of the group's rules for the device alone: with no time, until the rule's active windows end. */
+async function liftDeviceRule(session: Session, mac: string, ruleId: string, requested: string | undefined): Promise<Answer> {
+  return onDevice(session, mac, "unblock", { id: ruleId, systemGroupId: null }, async ({ device, group, now, timezone }) => {
+    const rule = deviceRuleOf(group, ruleId);
+    if (!rule.enabled) throw ruleOff();
+    const until = futureUntil(requested, now) ?? ruleEnd(rule, now, timezone);
+    if (!until) throw new ApiError(409, "indefinite", "This rule is always on. Choose how long to unblock for.");
+    await writeRow(session, device.id, rule.id, RuleLiftKind.pause, until);
+    return isButtonRule(group, rule.id);
+  });
+}
 
-    if (action === "resume") {
-      if (!rule) return false;
-      const { count } = await prisma().ruleDevice.deleteMany({ where: { deviceId: device.id, ruleId: rule.id, kind: RuleLiftKind.pause } });
-      return blocks && count > 0;
-    }
-    if (!internet && !rule!.enabled) throw new ApiError(409, "rule_off", "This rule is off.");
-    if (action === "extend") {
-      await extendRows(held, own(rows), own(seen), body.minutes!, () => new ApiError(409, "not_paused", "Extend requires an active pause."));
-      return false;
-    }
-    const until = futureUntil(body.until!, now);
-    if (internet) {
-      // A block replaces every lift the device had.
-      await prisma().ruleDevice.deleteMany({ where: { deviceId: device.id } });
-      await writeRow(session, device.id, await savePauseRule(group), RuleLiftKind.pause, until);
-    } else {
-      await writeRow(session, device.id, rule!.id, RuleLiftKind.pause, until);
-    }
-    return blocks;
+/** Whether lifting this rule unblocks the device, as for its group: on a Thing, its Block button rule. */
+function isButtonRule(group: GroupWithRules, ruleId: string): boolean {
+  return group.kind === GroupKind.things && ruleId === group.blockButtonRuleId;
+}
+
+/** The device's rows a resume or extend acts on: its own block, its unblock, or its lift of one rule, whichever kind that is. */
+function rowsOf(group: GroupWithRules, target: LiftTarget): (row: Row) => boolean {
+  if (target.ruleId !== undefined) {
+    const { id } = deviceRuleOf(group, target.ruleId);
+    return (row) => row.ruleId === id;
+  }
+  const blockId = blockRuleOf(group)?.id;
+  if (target.of === "block") return (row) => row.ruleId === blockId && row.kind === RuleLiftKind.pause;
+  return (row) => row.kind === RuleLiftKind.allow;
+}
+
+/** Ends the device's own block, its unblock, or its lift of one rule. With nothing to end, nothing changes. */
+export async function resumeDevice(session: Session, mac: string, target: LiftTarget, answering?: string): Promise<Answer> {
+  const work = async ({ device, group }: Held) => {
+    const mine = device.rules.filter(rowsOf(group, target)).map((row) => row.ruleId);
+    const { count } = await prisma().ruleDevice.deleteMany({ where: { deviceId: device.id, ruleId: { in: mine } } });
+    return count > 0 && (target.ruleId === undefined || isButtonRule(group, target.ruleId));
+  };
+  return onDevice(session, mac, "resume", {}, work, answering);
+}
+
+/** Adds `minutes` to the device's own block, its unblock, or its lift of one rule. */
+export async function extendDevice(session: Session, mac: string, body: LiftTarget & { minutes: number }): Promise<Answer> {
+  return onDevice(session, mac, "extend", {}, async (held) => {
+    const { group, rows, seen } = held;
+    const mine = rowsOf(group, body);
+    if (body.ruleId !== undefined && !deviceRuleOf(group, body.ruleId).enabled) throw ruleOff();
+    const none = () =>
+      body.of === "block" ? new ApiError(409, "not_paused", "Extend requires an active block.") : new ApiError(409, "not_unblocked", "Extend requires an active unblock.");
+    await extendRows(held, rows.filter(mine), seen.filter(mine), body.minutes, none);
+    return false;
   });
 }
 
@@ -189,32 +196,4 @@ function deviceRuleOf(group: GroupWithRules, ruleId: string) {
     throw new ApiError(404, "not_found", "This device's group does not have a rule by that id that one device can be left out of.");
   }
   return rule;
-}
-
-const PauseBody = z.object({ until: z.string().datetime() }).strict();
-const UnblockBody = PauseBody.partial();
-const ExtendBody = z.object({ minutes: z.number().int().positive() }).strict();
-const EmptyBody = z.object({}).strict();
-
-/**
- * The request body a device's verb takes: `until` to block it or lift a rule, an optional `until` to
- * unblock it, `minutes` to extend, none to end. A time is never null, as nothing a device does alone is forever. Unlike the group's, a field it does not know is refused.
- */
-export async function readDeviceLiftBody(
-  request: Request,
-  action: DeviceRuleAction | UnblockAction,
-): Promise<{ ok: true; body: LiftBody } | { ok: false; response: Response }> {
-  const read = action === "extend" ? await readJson(request) : await readOptionalJson(request);
-  if (!read.ok) return read;
-  const [schema, message] =
-    action === "extend"
-      ? ([ExtendBody, "minutes, a positive integer, is all this takes."] as const)
-      : action === "pause"
-        ? ([PauseBody, "until, a time, is required, and is all this takes."] as const)
-        : action === "unblock"
-          ? ([UnblockBody, "until, a time, is all this takes."] as const)
-          : ([EmptyBody, "This takes no fields."] as const);
-  const parsed = schema.safeParse(read.value);
-  if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", message) };
-  return { ok: true, body: parsed.data };
 }

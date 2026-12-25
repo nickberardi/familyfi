@@ -8,7 +8,7 @@ import { GET as session } from "@/app/api/v1/auth/session/route";
 import { GET as household } from "@/app/api/v1/settings/household/route";
 import { GET as health } from "@/app/api/v1/health/route";
 import { GET as listGroups, POST as createGroup } from "@/app/api/v1/groups/route";
-import { POST as pauseGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
+import { POST as blockGroup } from "@/app/api/v1/groups/[id]/block/route";
 import { GET as getChange } from "@/app/api/v1/changes/[id]/route";
 import { PUT as assignDevice } from "@/app/api/v1/devices/[mac]/assignment/route";
 import { POST as mcp, GET as mcpStream } from "@/app/api/v1/mcp/route";
@@ -31,7 +31,7 @@ const ROUTES: [string, RegExp, string[], Handler][] = [
   ["GET", /^\/api\/v1\/settings\/household$/, [], household as Handler],
   ["GET", /^\/api\/v1\/health$/, [], health as Handler],
   ["GET", /^\/api\/v1\/groups$/, [], listGroups as Handler],
-  ["POST", /^\/api\/v1\/groups\/([^/]+)\/rules\/([^/]+)\/pause$/, ["id", "ruleId"], pauseGroupRule as Handler],
+  ["POST", /^\/api\/v1\/groups\/([^/]+)\/block$/, ["id"], blockGroup as Handler],
   ["GET", /^\/api\/v1\/changes\/([^/]+)$/, ["id"], getChange as Handler],
   ["PUT", /^\/api\/v1\/devices\/([^/]+)\/assignment$/, ["mac"], assignDevice as Handler],
 ];
@@ -195,9 +195,9 @@ describe("FamilyFi's MCP address", () => {
     expect(household.isError).toBe(false);
     expect(JSON.parse(household.text).connected).toMatchObject({ url: `https://${PUBLIC_HOST}`, scope: "agent:rulesOnly" });
 
-    const paused = await callTool(token, "group_action", { groupId, action: "pause" });
+    const paused = await callTool(token, "group_action", { groupId, action: "block" });
     expect(paused.isError, paused.text).toBe(false);
-    expect(ownApi.calls).toContain(`POST /api/v1/groups/${groupId}/rules/internet/pause tunnel`);
+    expect(ownApi.calls).toContain(`POST /api/v1/groups/${groupId}/block tunnel`);
 
     // A tool its scope does not list still meets the API's own guard.
     const assigned = await callTool(token, "assign_device", { mac: "02:00:00:00:00:01", groupId });

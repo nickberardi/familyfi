@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
-import { runRuleAction, toggleRuleEnabled } from "@/lib/group-writes";
+import { resumeRule, toggleRuleEnabled } from "@/lib/group-writes";
 import { RULES_COPY as COPY, rulesListView } from "@/lib/rule-list";
 import type { Rule } from "@/lib/rules";
 import { useAppData } from "@/components/AppDataProvider";
@@ -29,7 +29,7 @@ export function RulesList({ searchParams }: { searchParams: Promise<{ group?: st
 
   const run = (rule: Rule, action: RuleCardAction) => {
     if (action === "pause" || action === "extend") return setSheet({ rule, mode: action });
-    void runRuleAction(store.mutate, rule, action);
+    void resumeRule(store.mutate, rule);
   };
 
   return (

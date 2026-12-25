@@ -71,15 +71,15 @@ describe("one device's sheet", () => {
     scope: "group",
     groupIds: [group.id],
     enabled: true,
-    pause: { active: false, until: null, kind: "pause", by: null },
+    pause: { active: false, until: null, by: null },
     ...(hours ? { mode: "scheduled", windows: [{ id: "w", name: "", days: [0, 1, 2, 3, 4, 5, 6], start: hours[0], end: hours[1] }] } : { mode: "always" }),
     useGeneratedName: false,
     policyNames: [],
     builtIn: null,
   });
   const homework = rule("r-homework", "Homework", "internet", ["13:00", "17:30"]);
-  const gaming = rule("r-gaming", "Gaming", "category", ["13:00", "15:30"]);
-  const adult = rule("r-adult", "Adult content", "category");
+  const gaming = rule("r-gaming", "Gaming", "filter", ["13:00", "15:30"]);
+  const adult = rule("r-adult", "Adult content", "filter");
 
   const named = (name: string, kind: Group["kind"] = "family", until?: string | null): Group => ({ ...group, name, kind, ...(until === undefined ? {} : { suspension: { active: true, until, by } }) });
   const device = (name: string, ...overrides: DeviceOverride[]) => ({ mac: "02:00:00:00:00:01", hostname: "host", name, groupId: group.id, ...(overrides.length ? { overrides } : {}) }) as Device;

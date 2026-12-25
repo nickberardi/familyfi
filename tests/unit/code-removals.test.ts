@@ -26,16 +26,15 @@ function files(dir: string, found: string[] = []): string[] {
   return found;
 }
 
-const markers = ["src", "native", "mcp", "scripts"].flatMap((dir) =>
-  files(path.join(root, dir)).flatMap((file) =>
-    [...readFileSync(file, "utf8").matchAll(MARKER)].map((match) => ({ at: path.relative(root, file), due: match[1] })),
-  ),
-);
+const markersIn = (text: string) => [...text.matchAll(MARKER)].map((match) => match[1]!);
+const scanned = ["src", "native", "mcp", "scripts"].flatMap((dir) => files(path.join(root, dir)));
+const markers = scanned.flatMap((file) => markersIn(readFileSync(file, "utf8")).map((due) => ({ at: path.relative(root, file), due })));
 
 describe("compatibility code ends on time", () => {
-  it("finds the markers it guards", () => {
-    // While any marker stands, an empty scan means the scan broke, not that the code is clean.
-    expect(markers.length).toBeGreaterThan(0);
+  it("reads the code it guards, and knows a marker when it sees one", () => {
+    // With no marker left, an empty scan would pass for clean code.
+    for (const file of ["src/lib/api-compat.ts", "mcp/familyfi-mcp.mjs"]) expect(scanned.map((full) => path.relative(root, full))).toContain(file);
+    expect(markersIn("// @removeIn 9.1.0 drop the old field")).toEqual(["9.1.0"]);
   });
 
   it("names a version in every marker", () => {

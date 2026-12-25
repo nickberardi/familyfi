@@ -141,7 +141,7 @@ function delay(ms) {
  * renews, so Pair Agent names the version each agent runs (`tests/unit/version.test.ts` keeps it equal
  * to the release's).
  */
-export const MCP_VERSION = "2.5.0";
+export const MCP_VERSION = "3.0.0";
 
 /**
  * The signed-in connection to one household, kept in a state file. Several copies of this server
@@ -450,8 +450,11 @@ export function checkedApiPath(apiPath) {
   return normalized;
 }
 
-const GROUP_ACTIONS = ["pause", "resume", "extend", "unblock", "allow", "disallow"];
-const RULE_ACTIONS = ["pause", "resume", "extend", "allow", "disallow", "on", "off"];
+const GROUP_ACTIONS = ["block", "unblock", "resume", "extend"];
+const RULE_ACTIONS = ["pause", "resume", "extend", "enable"];
+
+/** The oldest FamilyFi whose block and rule actions these tools send. An older one ignores `ruleId` and would unblock the whole group. */
+const MIN_ACTIONS_API = "3.0.0";
 
 function segment(value) {
   return encodeURIComponent(String(value));
@@ -497,6 +500,16 @@ export function createTools(connection, options = {}) {
     return { ...result, change, enforcement: note };
   }
 
+  /** Refuses an action on a FamilyFi too old for it. FamilyFi serves the tools at its MCP addresses itself, so only a copy on a computer can meet one. */
+  async function requireActions() {
+    if (options.remote) return;
+    const health = await connection.request("GET", "/api/v1/health");
+    const version = health?.apiVersion ?? health?.version;
+    if (!version || compareVersions(version, MIN_ACTIONS_API) < 0) {
+      throw new FamilyFiError(`This FamilyFi is ${version ?? "too old"}, and this server's actions need ${MIN_ACTIONS_API} or later. Nothing was changed. Tell the person to update FamilyFi in its Settings.`);
+    }
+  }
+
   /**
    * `write` names the scopes beyond reading that may use a tool: `rules` for rules-only and full
    * access, `full` for full access alone.
@@ -539,7 +552,7 @@ export function createTools(connection, options = {}) {
     {
       name: "list_groups",
       title: "List groups",
-      description: "Every group: a person (kind family) or a collection of things (kind things), with whether each is blocked, paused or allowed now and why.",
+      description: "Every group: a person (kind family) or a collection of things (kind things), with whether each is blocked or unblocked now and why.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: { ...READ, title: "List groups" },
       run: () => connection.request("GET", "/api/v1/groups"),
@@ -556,7 +569,7 @@ export function createTools(connection, options = {}) {
       name: "list_rules",
       title: "List rules",
       description:
-        "Household rules: each blocks all internet, a category, apps or websites, or is a filter, for its groups, always or in named windows. Every group has a built-in rule with id internet. Built-in quarantine, dns (Lock DNS) and countries rules never block a group's internet. Give groupId for one group's rules.",
+        "Household rules: each blocks all internet, a category, apps or websites, or is a filter, for its groups, always or in named windows. Built-in quarantine, dns (Lock DNS) and countries rules never block a group's internet. Give groupId for one group's rules.",
       inputSchema: { type: "object", properties: { groupId: ID }, additionalProperties: false },
       annotations: { ...READ, title: "List rules" },
       run: ({ groupId }) => connection.request("GET", groupId ? `/api/v1/rules?groupId=${segment(groupId)}` : "/api/v1/rules"),
@@ -579,65 +592,69 @@ export function createTools(connection, options = {}) {
     },
     {
       name: "group_action",
-      title: "Block, unblock or allow a group",
+      title: "Block or unblock a group",
       description:
-        "Act on a group's internet, as its card does. pause BLOCKS all its internet now (the card's Block), until `until` or, without it, until resumed; resume ends that block; extend adds minutes to a timed block. " +
-        "unblock lifts whatever blocks it now, for it alone (the card's Unblock): its block ends and each rule blocking it is allowed for it; with `until`, every other rule it has is allowed until then too; an always-on category, app or website rule stays on. " +
-        "allow lets it online despite its internet rules (category, app and website rules still apply), until `until`; disallow ends that. " +
-        "For one of its category, app or website rules, use rule_action with groupId. Confirm with the person first: say who it affects and until when.",
+        "Act on one group, as its card does.\n" +
+        "- block turns off all its internet now, until `until` or, without it, until resumed.\n" +
+        "- unblock lifts whatever blocks it now, for it alone, each rule until its windows end; with `until`, every rule it has until then. An always-on category, app or website rule stays on. With ruleId, unblock lifts only that rule for the group.\n" +
+        "- resume ends, and extend adds minutes to, one thing: its block (of block), its unblock (of unblock), or one rule's lift (ruleId).\n" +
+        "Confirm with the person first: say who it affects and until when.",
       inputSchema: {
         type: "object",
         properties: {
           groupId: ID,
           action: { type: "string", enum: GROUP_ACTIONS },
-          until: { ...UNTIL, description: `${UNTIL.description} For pause, unblock and allow.` },
+          of: { type: "string", enum: ["block", "unblock"], description: "For resume and extend, unless ruleId is given: the group's block or its unblock." },
+          ruleId: { ...ID, description: "For unblock, resume and extend: act on this one rule for the group." },
+          until: { ...UNTIL, description: `${UNTIL.description} For block and unblock.` },
           minutes: { type: "integer", minimum: 1, description: "For extend: how many minutes to add." },
         },
         required: ["groupId", "action"],
         additionalProperties: false,
       },
-      annotations: { ...WRITE, title: "Block, unblock or allow a group" },
+      annotations: { ...WRITE, title: "Block or unblock a group" },
       write: "rules",
-      run: async ({ groupId, action, until, minutes }) => {
+      run: async ({ groupId, action, of, ruleId, until, minutes }) => {
         if (!GROUP_ACTIONS.includes(action)) throw new FamilyFiError(`action must be one of ${GROUP_ACTIONS.join(", ")}.`);
+        const ends = action === "resume" || action === "extend";
+        if (ends && Boolean(of) === Boolean(ruleId)) throw new FamilyFiError(`${action} needs of (block or unblock) or ruleId, and not both.`);
+        if (action === "block" && ruleId) throw new FamilyFiError("block turns off all the group's internet and takes no ruleId. To put one rule back, use resume with ruleId.");
         if (action === "extend" && !minutes) throw new FamilyFiError("extend needs minutes.");
-        // The group's verbs are its built-in internet rule's, and its unblock.
-        const path = action === "unblock" ? `/api/v1/groups/${segment(groupId)}/unblock` : `/api/v1/groups/${segment(groupId)}/rules/internet/${action}`;
-        const payload = action === "extend" ? { minutes } : (action === "pause" || action === "allow" || action === "unblock") && until ? { until } : {};
-        return settled(await connection.request("POST", path, payload));
+        await requireActions();
+        const target = ruleId ? { ruleId } : ends ? { of } : {};
+        const payload = { ...target, ...(action === "extend" ? { minutes } : {}), ...(!ends && until ? { until } : {}) };
+        return settled(await connection.request("POST", `/api/v1/groups/${segment(groupId)}/${action}`, payload));
       },
     },
     {
       name: "rule_action",
-      title: "Pause, allow or switch a rule",
+      title: "Pause or switch a rule",
       description:
-        "Act on a rule. With groupId it acts for that group alone; without, for every group the rule covers. To block or unblock a group's internet, use group_action.\n" +
-        "- pause LIFTS the rule (stops it blocking) until `until` or, without it, until resumed; allow also lifts it, until `until`, or without `until` until its windows active now end, or until disallowed for an always-on rule (409 not_in_window when no window is on). resume ends a pause; disallow ends an allowance; extend adds minutes to a timed pause.\n" +
-        "- The built-in quarantine rule is paused, never allowed or switched; pausing it lets every unassigned device online.\n" +
-        "- on and off switch the whole rule and take no groupId.\n" +
+        "Act on a rule for every group it covers. For one group alone, use group_action with ruleId.\n" +
+        "- pause LIFTS the rule (stops it blocking) until `until` or, without it, until resumed. resume ends the pause; extend adds minutes to a timed one.\n" +
+        "- enable switches the rule on or off, by `enabled`. The built-in quarantine rule can't be switched; pausing it lets every unassigned device online.\n" +
         "Confirm with the person first: say who it affects, that it lifts the rule, and until when.",
       inputSchema: {
         type: "object",
         properties: {
           ruleId: { ...ID, description: "The rule's id." },
           action: { type: "string", enum: RULE_ACTIONS },
-          groupId: { ...ID, description: "Act for this group alone." },
-          until: { ...UNTIL, description: `${UNTIL.description} For pause and allow only; see above for leaving it out.` },
+          until: { ...UNTIL, description: `${UNTIL.description} For pause.` },
           minutes: { type: "integer", minimum: 1, description: "For extend: how many minutes to add." },
+          enabled: { type: "boolean", description: "For enable: true for on, false for off." },
         },
         required: ["ruleId", "action"],
         additionalProperties: false,
       },
-      annotations: { ...WRITE, title: "Pause, allow or switch a rule" },
+      annotations: { ...WRITE, title: "Pause or switch a rule" },
       write: "rules",
-      run: async ({ ruleId, action, groupId, until, minutes }) => {
+      run: async ({ ruleId, action, until, minutes, enabled }) => {
         if (!RULE_ACTIONS.includes(action)) throw new FamilyFiError(`action must be one of ${RULE_ACTIONS.join(", ")}.`);
-        if (ruleId === "internet") throw new FamilyFiError("A group's internet is blocked and unblocked with group_action.");
-        if ((action === "on" || action === "off") && groupId) throw new FamilyFiError("on and off switch the whole rule; leave out groupId.");
         if (action === "extend" && !minutes) throw new FamilyFiError("extend needs minutes.");
-        const base = groupId ? `/api/v1/groups/${segment(groupId)}/rules/${segment(ruleId)}` : `/api/v1/rules/${segment(ruleId)}`;
-        const payload = action === "extend" ? { minutes } : (action === "pause" || action === "allow") && until ? { until } : action === "on" || action === "off" ? undefined : {};
-        return settled(await connection.request("POST", `${base}/${action}`, payload));
+        if (action === "enable" && typeof enabled !== "boolean") throw new FamilyFiError("enable needs enabled, true or false.");
+        await requireActions();
+        const payload = action === "extend" ? { minutes } : action === "enable" ? { enabled } : action === "pause" && until ? { until } : {};
+        return settled(await connection.request("POST", `/api/v1/rules/${segment(ruleId)}/${action}`, payload));
       },
     },
     {
@@ -707,7 +724,7 @@ export function createTools(connection, options = {}) {
 const INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
 Call household first: it says whether you are connected and gives the household time zone; use it for every time you read or write.
 If you are not connected, ask the person for a pairing code from Connect an agent on the Pair Agent page of the FamilyFi web app, then call connect with it.
-Confirm with the person before you pause someone's internet, unblock, assign a device, delete anything or change a rule: say who it affects and until when. Prefer the smallest change and offer to undo it.
+Confirm with the person before you block or unblock someone, pause a rule, assign a device, delete anything or change a rule: say who it affects and until when. Prefer the smallest change and offer to undo it.
 A change answers with its enforcement: if the gateway did not apply it, tell the person.
 DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.
 Errors: agent_scope means this connection may not do that, so the person does it in the web app; agent_remote means this computer is not on the home network.`;
@@ -715,7 +732,7 @@ Errors: agent_scope means this connection may not do that, so the person does it
 /** What an assistant at FamilyFi's MCP address is told: it is signed in already, by the person's pairing code. */
 export const REMOTE_INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
 Call household first: it says which adult you act for, your scope, and the household time zone; use it for every time you read or write.
-Confirm with the person before you block or unblock someone, pause or allow a rule, or switch one: say who it affects and until when. Prefer the smallest change and offer to undo it.
+Confirm with the person before you block or unblock someone, or pause or switch a rule: say who it affects and until when. Prefer the smallest change and offer to undo it.
 A change answers with its enforcement: if the gateway did not apply it, tell the person.
 DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.
 Errors: agent_scope means this connection may not do that, so the person does it in the FamilyFi app.`;
@@ -727,7 +744,7 @@ Errors: agent_scope means this connection may not do that, so the person does it
 export const CLOUDFLARE_ACCESS_INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
 Call household first: it says whether you are connected, which adult you act for, your scope, and the household time zone; use it for every time you read or write.
 If you are not connected, ask the person for a pairing code from Connect an agent in the FamilyFi web app, with Rules only or Read only, then call connect with it. You connect once; it lasts until the person disconnects or revokes it.
-Confirm with the person before you block or unblock someone, pause or allow a rule, or switch one: say who it affects and until when. Prefer the smallest change and offer to undo it.
+Confirm with the person before you block or unblock someone, or pause or switch a rule: say who it affects and until when. Prefer the smallest change and offer to undo it.
 A change answers with its enforcement: if the gateway did not apply it, tell the person.
 DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.
 Errors: agent_scope means this connection may not do that, so the person does it in the FamilyFi app.`;

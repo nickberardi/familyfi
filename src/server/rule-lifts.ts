@@ -1,20 +1,17 @@
-import { GroupKind, Prisma, RuleLiftKind, type RuleKind } from "@prisma/client";
+import { GroupKind, Prisma, RuleLiftKind } from "@prisma/client";
 import { z } from "zod";
 import { mapLimited } from "@/lib/concurrency";
 import { QUARANTINE_RULE_ID, type BuiltInRule } from "@/lib/rules";
 import { extendSuspensionUntil, isSuspended } from "@/lib/schedule";
-import { answerAsks, endEarlierUnblockYes, settleWaiting } from "./asks";
+import { answerAsks, endEarlierUnblockYes } from "./asks";
 import { enqueueChange } from "./changes";
 import { deviceScopeRefusal } from "./auth";
 import { prisma, withTransaction } from "./db";
 import { demoLocked } from "./demo";
-import { endDevicesOwn } from "./device-overrides";
 import { sessionActor } from "./groups";
-import { readJson } from "./guard";
 import { loadHousehold } from "./household";
-import { ApiError, jsonError, ResponseRefusal } from "./http";
+import { ApiError, ResponseRefusal } from "./http";
 import {
-  activeWindowsEnd,
   builtInRule,
   householdNetworkScope,
   isQuarantineRule,
@@ -22,7 +19,6 @@ import {
   presentRule,
   refusingRuleInput,
   ruleInclude,
-  ruleInternetWindows,
   ruleNotFound,
   type RuleUpdateBody,
   type RuleWithWindows,
@@ -37,19 +33,6 @@ import { currentHouseholdId } from "./household-context";
 
 import { deleteRuleFilterValues } from "./plugin-values";
 
-export type LiftAction = "pause" | "resume" | "extend" | "allow" | "disallow";
-
-/**
- * What a verb's request may carry: `minutes` for extend, an optional `until` for pause and allow,
- * and `askId` for a group's resume or allow that answers a child's ask yes (`liftGroupRule`).
- */
-export type LiftBody = { until?: string | null; minutes?: number; askId?: string };
-
-const UntilBody = z.object({ until: z.string().datetime().nullable().optional(), askId: z.string().min(1).optional() });
-// `until` gives a group's pause a break, answering a child's ask (`liftGroupInternet`).
-const ResumeBody = z.object({ askId: z.string().min(1).optional(), until: z.string().datetime().optional() });
-const ExtendBody = z.object({ minutes: z.number().int().positive() });
-
 /**
  * What an extend answers when its pause or unblock changed after the extend read it, such as a
  * second parent's extend or a pause made indefinite: nothing was extended (docs/api.md).
@@ -58,7 +41,19 @@ export function pauseChanged(): ApiError {
   return new ApiError(409, "pause_changed", "This changed while it was being extended. Check its time and try again.");
 }
 
-export const CLEARED = { pauseActive: false, pauseUntil: null, pauseKind: RuleLiftKind.pause, pausedByAccountId: null, pausedByName: null };
+/** What ends a rule's pause for everyone. */
+export const RULE_PAUSE_CLEARED = { pauseActive: false, pauseUntil: null, pausedByAccountId: null, pausedByName: null };
+
+/** What ends a rule's lift for one group. */
+export const GROUP_LIFT_CLEARED = { ...RULE_PAUSE_CLEARED, pauseKind: RuleLiftKind.pause };
+
+/** A verb's `until`: null for no end, and refused when it is already past. */
+export function futureUntil(value: string | null | undefined, now: Date): Date | null {
+  if (!value) return null;
+  const until = new Date(value);
+  if (until.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", "until must be in the future.");
+  return until;
+}
 
 /**
  * Holds what a group's verb writes, in the order a device's verbs take it: household, group, its
@@ -84,115 +79,66 @@ export async function lockRules(groupId: string, which: Prisma.RuleWhereInput): 
   }
 }
 
-/**
- * One rule's pause or allowance, for everyone the rule covers (`groupId` absent) or for one
- * group alone. Both scopes speak the same five verbs with the same meaning: pause, resume
- * and extend act on a pause; allow and disallow on an allowance. Ending the other kind does
- * nothing, as a group's resume and allowance cancel do. For one group, each also ends all its
- * devices do on their own, on every rule. `body` is what `readLiftBody` read.
- */
-export async function liftRule(
-  session: Parameters<typeof sessionActor>[0],
-  action: LiftAction,
-  target: { ruleId: string; groupId?: string },
-  body: LiftBody,
-) {
-  // An ask is answered on its group's own verbs (liftGroupRule), which take askId off first.
-  if (body.askId) throw new ApiError(400, "invalid_request", "askId answers an ask on its group's resume or allow.");
-  // A time on resume is a pause's break, given only to a group's own pause (liftGroupInternet).
-  if (action === "resume" && body.until !== undefined) throw new ApiError(400, "invalid_request", "Resume takes a time only on a group's internet, answering an ask from FamilyFi Me.");
-  const { ruleId, groupId } = target;
-  const read = () => prisma().rule.findUnique({ where: { id: ruleId }, include: ruleInclude });
-  const arrived = await read();
-  if (!groupId) return liftFoundRule(session, action, arrived, undefined, body);
-  return withTransaction(async () => {
-    await lockGroup(groupId);
-    // Its devices' own go first, so an ask about one is judged without them; a refusal rolls this back.
-    const ended = await endDevicesOwn(groupId);
-    // So is an earlier yes to unblock one, before this lift can answer the ask that waits now.
-    if (ended.blocked || ended.unblocked) await endEarlierUnblockYes(groupId);
-    // An extend goes by the pause as it was when it arrived, and is refused if that changed.
-    const answer = await liftFoundRule(session, action, action === "extend" ? arrived : await read(), groupId, body);
-    await settleWaiting(session, groupId, ended);
-    return answer;
+type Session = Parameters<typeof sessionActor>[0];
+
+/** Pauses a rule for everyone it covers, until `until` or until resumed. */
+export async function pauseRule(session: Session, ruleId: string, body: { until?: string | null }) {
+  return onRule(ruleId, "pause", async (rule) => {
+    await requireOn(rule);
+    const actor = sessionActor(session);
+    const data = { pauseActive: true, pauseUntil: futureUntil(body.until, new Date()), pausedByAccountId: actor.accountId, pausedByName: actor.name };
+    await prisma().rule.update({ where: { id: ruleId }, data });
+    await buttonRuleChanged(rule);
+    // A pause lifts the rule: a child's waiting ask about it is answered.
+    await answerAsks(session, null, { ruleIds: [ruleId] });
   });
 }
 
-async function liftFoundRule(
-  session: Parameters<typeof sessionActor>[0],
-  action: LiftAction,
-  rule: RuleWithWindows | null,
-  groupId: string | undefined,
-  body: LiftBody,
-) {
-  if (!rule || rule.systemGroupId) throw new ApiError(404, "not_found", "Rule not found.");
-  const quarantine = isQuarantineRule(rule);
-  // Quarantine blocks around the clock and covers no group: it is paused, never allowed.
-  if (quarantine && (action === "allow" || action === "disallow")) throw builtInError();
-  const link = groupId ? rule.groups.find((item) => item.groupId === groupId) : undefined;
-  if (groupId && !link) throw new ApiError(404, "not_found", "That group does not have this rule.");
-  const state = link ?? rule;
-  const now = new Date();
+/** Ends a rule's pause for everyone. A lift one group has of its own stays. */
+export async function resumeRule(ruleId: string) {
+  return onRule(ruleId, "resume", async (rule) => {
+    if (!rule.pauseActive) return;
+    await prisma().rule.update({ where: { id: ruleId }, data: RULE_PAUSE_CLEARED });
+    await buttonRuleChanged(rule);
+  });
+}
 
-  let data: Record<string, unknown> | null = null;
-  if (action === "resume" || action === "disallow") {
-    const kind = action === "resume" ? RuleLiftKind.pause : RuleLiftKind.allow;
-    if (state.pauseActive && state.pauseKind === kind) data = CLEARED;
-  } else {
-    const enabled = quarantine ? (await loadHousehold()).quarantineEnforced : rule.enabled;
-    if (!enabled) throw new ApiError(409, "rule_off", "This rule is off.");
-    if (action === "extend") {
-      // A pause that has ended is over, whether or not sync has cleared it yet.
-      const paused = state.pauseKind === RuleLiftKind.pause && isSuspended({ active: state.pauseActive, until: state.pauseUntil }, now);
-      if (!paused) throw new ApiError(409, "not_paused", "Extend requires an active pause.");
-      if (!state.pauseUntil) throw new ApiError(409, "indefinite", "An indefinite pause has no expiry to extend.");
-      data = { pauseUntil: extendSuspensionUntil(state.pauseUntil, now, body.minutes! * 60_000) };
-    } else {
-      const { until: requested } = body;
-      let until: Date | null;
-      if (action === "allow" && requested === undefined) {
-        // Until the windows active now end; an always-on rule never does, so until disallowed.
-        const ends = activeWindowsEnd(ruleInternetWindows(rule), now, (await loadHousehold()).timezone);
-        if (ends === undefined) throw new ApiError(409, "not_in_window", "This rule is not blocking now.");
-        until = ends;
-      } else {
-        until = requested ? new Date(requested) : null;
-      }
-      if (until && until.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", "until must be in the future.");
-      const actor = sessionActor(session);
-      data = {
-        pauseActive: true,
-        pauseUntil: until,
-        pauseKind: action === "pause" ? RuleLiftKind.pause : RuleLiftKind.allow,
-        pausedByAccountId: actor.accountId,
-        pausedByName: actor.name,
-      };
-    }
-  }
-
-  if (data && action === "extend") {
+/** Adds `minutes` to a rule's timed pause. */
+export async function extendRule(ruleId: string, minutes: number) {
+  return onRule(ruleId, "extend", async (rule) => {
+    await requireOn(rule);
+    const now = new Date();
+    // A pause that has ended is over, whether or not sync has cleared it yet.
+    if (!isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now)) throw new ApiError(409, "not_paused", "Extend requires an active pause.");
+    if (!rule.pauseUntil) throw new ApiError(409, "indefinite", "A pause with no end time has nothing to extend.");
     // Only over the pause it read: another write that landed meanwhile refuses this one.
-    const read = { pauseActive: true, pauseKind: RuleLiftKind.pause, pauseUntil: state.pauseUntil };
-    const written = link
-      ? await prisma().ruleGroup.updateMany({ where: { ruleId: rule.id, groupId: link.groupId, ...read }, data })
-      : await prisma().rule.updateMany({ where: { id: rule.id, ...read }, data });
+    const written = await prisma().rule.updateMany({
+      where: { id: ruleId, pauseActive: true, pauseUntil: rule.pauseUntil },
+      data: { pauseUntil: extendSuspensionUntil(rule.pauseUntil, now, minutes * 60_000) },
+    });
     if (written.count === 0) throw pauseChanged();
-  } else if (data) {
-    if (link) await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: rule.id, groupId: link.groupId } }, data });
-    else await prisma().rule.update({ where: { id: rule.id }, data });
-  }
-  // A Thing's Block button rule lifted or put back unblocks or blocks it anew: an earlier yes to
-  // unblock it is over.
-  if (data && action !== "extend") {
-    const groupIds = link ? [link.groupId] : rule.groups.map((item) => item.groupId);
-    const things = await prisma().group.findMany({ where: { id: { in: groupIds }, kind: GroupKind.things, blockButtonRuleId: rule.id }, select: { id: true } });
-    await endEarlierUnblockYes(things.map((group) => group.id));
-  }
-  // A pause or allowance lifts the rule: a child's waiting ask about it is answered.
-  if (data && (action === "pause" || action === "allow")) await answerAsks(session, groupId ?? null, { ruleIds: [rule.id] });
-  const fresh = await prisma().rule.findUniqueOrThrow({ where: { id: rule.id }, include: ruleInclude });
-  const change = await enqueueChange(action === "disallow" ? "allow" : action);
+  });
+}
+
+async function onRule(ruleId: string, scope: string, work: (rule: RuleWithWindows) => Promise<void>) {
+  const rule = await prisma().rule.findUnique({ where: { id: ruleId }, include: ruleInclude });
+  if (!rule || rule.systemGroupId) throw ruleNotFound();
+  await work(rule);
+  const fresh = await prisma().rule.findUniqueOrThrow({ where: { id: ruleId }, include: ruleInclude });
+  const change = await enqueueChange(scope);
   return { rule: await presentRule(fresh), change };
+}
+
+async function requireOn(rule: RuleWithWindows): Promise<void> {
+  const enabled = isQuarantineRule(rule) ? (await loadHousehold()).quarantineEnforced : rule.enabled;
+  if (!enabled) throw new ApiError(409, "rule_off", "This rule is off.");
+}
+
+/** A Thing's Block button rule paused or resumed unblocks or blocks it anew: an earlier yes to unblock it is over. */
+async function buttonRuleChanged(rule: RuleWithWindows): Promise<void> {
+  const groupIds = rule.groups.map((item) => item.groupId);
+  const things = await prisma().group.findMany({ where: { id: { in: groupIds }, kind: GroupKind.things, blockButtonRuleId: rule.id }, select: { id: true } });
+  await endEarlierUnblockYes(things.map((group) => group.id));
 }
 
 /** What editing or deleting a built-in rule answers, beyond what that rule lets change. */
@@ -201,10 +147,10 @@ function builtInError(which: BuiltInRule = "quarantine"): ApiError {
     409,
     "rule_built_in",
     which === "dns"
-      ? "Lock DNS is built in: it can be switched, paused and allowed, and what it applies to changed, but nothing else edited, and it cannot be deleted."
+      ? "Lock DNS is built in: it can be switched, paused and resumed, and what it applies to changed, but nothing else edited, and it cannot be deleted."
       : which === "countries"
-        ? "Block countries is built in: its countries and what it applies to can change, and it can be switched, paused and allowed, but it can't be renamed, rescheduled or deleted."
-        : "Quarantine is built in: it can be paused, extended and resumed, but not edited, deleted or allowed.",
+        ? "Block countries is built in: its countries and what it applies to can change, and it can be switched, paused and resumed, but it can't be renamed, rescheduled or deleted."
+        : "Quarantine is built in: it can be paused, extended and resumed, but not edited or deleted.",
   );
 }
 
@@ -213,7 +159,7 @@ function builtInError(which: BuiltInRule = "quarantine"): ApiError {
  * write as `PUT /settings/household` with `quarantineEnforced`, so demo mode refuses it too.
  * The guard checked the device's scope against the path as sent, where the id may be
  * percent-encoded; the scope is checked again here against the rule it names. `method` is the
- * request's: POST from the on and off verbs, PATCH from an update.
+ * request's: POST from `enable`, PATCH from an update.
  */
 async function switchQuarantineRule(
   session: Parameters<typeof sessionActor>[0] & { device: { id: string; clientType: string; scope: string } | null },
@@ -221,7 +167,7 @@ async function switchQuarantineRule(
   method: "POST" | "PATCH",
 ) {
   if (session.device) {
-    const verb = method === "POST" ? `/${enabled ? "on" : "off"}` : "";
+    const verb = method === "POST" ? "/enable" : "";
     const refused = deviceScopeRefusal(session.device, method, `/api/v1/rules/${QUARANTINE_RULE_ID}${verb}`);
     if (refused) throw new ResponseRefusal(refused);
   }
@@ -231,50 +177,6 @@ async function switchQuarantineRule(
   const change = await enqueueChange("quarantine");
   const rule = await prisma().rule.findUniqueOrThrow({ where: { id: QUARANTINE_RULE_ID }, include: ruleInclude });
   return { rule: await presentRule(rule), change };
-}
-
-/** The request body a verb takes: `minutes` for extend, an optional `until` for pause and allow. */
-export async function readLiftBody(
-  request: Request,
-  action: LiftAction,
-): Promise<{ ok: true; body: LiftBody } | { ok: false; response: Response }> {
-  if (action === "extend") {
-    const read = await readJson(request);
-    if (!read.ok) return read;
-    const parsed = ExtendBody.safeParse(read.value);
-    if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", "minutes must be a positive integer.") };
-    return { ok: true, body: parsed.data };
-  }
-  if (action === "pause" || action === "allow") {
-    const read = await readOptionalJson(request);
-    if (!read.ok) return read;
-    const parsed = UntilBody.safeParse(read.value);
-    if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", `Invalid ${action} request.`) };
-    return { ok: true, body: parsed.data };
-  }
-  if (action === "resume") {
-    // No body, or an askId (and the break's `until`) when a group's resume answers a child's ask.
-    const read = await readOptionalJson(request);
-    if (!read.ok) return read;
-    const parsed = ResumeBody.safeParse(read.value ?? {});
-    if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", "Invalid resume request.") };
-    return { ok: true, body: parsed.data };
-  }
-  return { ok: true, body: {} };
-}
-
-/**
- * A body that may be left out (docs/api.md): none, or only whitespace, reads as `{}`. One that is
- * there but is not JSON, such as a truncated pause with its time, is refused before anything is written.
- */
-export async function readOptionalJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
-  const text = await request.text();
-  if (text.trim() === "") return { ok: true, value: {} };
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch {
-    return { ok: false, response: jsonError(400, "invalid_json", "Request body must be JSON.") };
-  }
 }
 
 type SwitchSession = Parameters<typeof switchQuarantineRule>[0];
@@ -293,7 +195,7 @@ export async function switchRule(session: SwitchSession, id: string, enabled: bo
         ? await saveBuiltInRule(builtIn, { enabled: true })
         : await prisma().rule.update({ where: { id }, data: { enabled: true }, include: ruleInclude });
   } else {
-    rule = await prisma().rule.update({ where: { id }, data: { enabled: false, ...CLEARED }, include: ruleInclude });
+    rule = await prisma().rule.update({ where: { id }, data: { enabled: false, ...RULE_PAUSE_CLEARED }, include: ruleInclude });
   }
   const change = await enqueueChange("rule");
   return { rule: await presentRule(rule), change };
@@ -331,26 +233,19 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
     throw new ApiError(400, "invalid_request", "A rule's scope can't change. Make a new rule to cover something else.");
   }
   const current = await presentRule(existing);
-  const old = patch.targetIds !== undefined || patch.domains !== undefined;
-  if (old && patch.filterValues !== undefined) throw new ApiError(400, "invalid_filter", "Send filterValues, or targetIds and domains, not both.");
-  if (old && current.kind === "filter") throw new ApiError(400, "invalid_filter", "Change what this rule filters in FamilyFi on the web or in an updated app.");
-  const legacy = old && current.kind !== "internet";
   return refusingRuleInput(async () => {
     const input = await validateRule(
       {
         name: patch.name ?? current.name,
-        // A rule that reads as one old kind takes that kind's targets or websites from an older client.
-        kind: legacy ? (current.kind as RuleKind) : existing.kind,
+        kind: existing.kind,
         scope: existing.scope,
         groupIds: patch.groupIds ?? current.groupIds ?? [],
         networkIds: patch.networkIds ?? current.networkIds ?? [],
-        targetIds: patch.targetIds ?? current.targetIds ?? [],
-        domains: patch.domains ?? current.domains ?? [],
         enabled: patch.enabled ?? current.enabled,
         mode: patch.mode ?? current.mode,
         windows: (patch.windows ?? current.windows ?? []).map((window) => ({ ...window, name: window.name ?? "" })),
         useGeneratedName: patch.useGeneratedName ?? current.useGeneratedName,
-        filterValues: legacy ? {} : (patch.filterValues ?? current.filterValues ?? {}),
+        filterValues: patch.filterValues ?? current.filterValues ?? {},
       },
       // Unchanged networks were valid when saved; only a new list is checked against the site.
       patch.networkIds ? householdNetworkScope : async () => ({ scope: { manageAllNetworks: true, managedNetworkIds: [] } }),

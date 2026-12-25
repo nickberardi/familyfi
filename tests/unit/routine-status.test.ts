@@ -85,11 +85,11 @@ describe("routineCardView", () => {
     const homework: Rule = {
       id: "homework",
       name: "Homework",
-      kind: "category",
+      kind: "filter",
       scope: "group",
       groupIds: ["sam"],
       enabled: true,
-      pause: { active: false, until: null, kind: "pause", by: null },
+      pause: { active: false, until: null, by: null },
       mode: "scheduled",
       windows: [{ id: "w1", name: "", days: EVERY_DAY, start: "16:00", end: "23:00" }],
       useGeneratedName: false,

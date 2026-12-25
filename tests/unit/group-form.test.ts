@@ -19,6 +19,7 @@ import {
 } from "@/lib/group-form";
 import { GROUP_CARD_COPY } from "@/lib/group-page";
 import type { Group } from "@/lib/types";
+import { categories, websites } from "../helpers/filter-values";
 
 const group = (overrides: Partial<Group> = {}) =>
   ({ id: "g1", name: "Sam", kind: "family", familyRole: "child", monogram: null, ...overrides }) as Group;
@@ -85,13 +86,13 @@ describe("editing a group", () => {
 
   it("offers all internet, then each of the group's own category, app or website rules by its own name", () => {
     const rule = (id: string, name: string, kind: string, extra: object = {}) =>
-      ({ id, name, kind, scope: "group", groupIds: ["g1"], targetIds: [], domains: [], builtIn: null, ...extra }) as never;
+      ({ id, name, kind, scope: "group", groupIds: ["g1"], builtIn: null, ...extra }) as never;
     const rules = [
       rule("r-downtime", "Downtime", "internet"),
-      rule("r-video", "TV video", "category", { targetIds: [4] }),
-      rule("r-screens", "Screens", "category", { targetIds: [4, 9] }),
-      rule("r-tiktok", "No TikTok", "domain"),
-      rule("r-other", "Other", "category", { groupIds: ["g2"], targetIds: [4] }),
+      rule("r-video", "TV video", "filter", { filterValues: categories(4) }),
+      rule("r-screens", "Screens", "filter", { filterValues: categories(4, 9) }),
+      rule("r-tiktok", "No TikTok", "filter", { filterValues: websites("tiktok.com") }),
+      rule("r-other", "Other", "filter", { groupIds: ["g2"], filterValues: categories(4) }),
       rule("countries", "Block countries", "domain", { builtIn: "countries" }),
     ];
     expect(blockButtonChoices(group(), rules)).toEqual([

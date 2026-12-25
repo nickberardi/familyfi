@@ -1,41 +1,38 @@
 /**
  * Asking for more time: FamilyFi Me on a child's phone asks on its own group, to be unblocked or for
- * minutes in a rule's window, and a parent answers. Yes is the verb that lifts it, with `askId`; no
- * is decline. Any other write that lifts what the ask is about answers it yes too, and an ask nobody
- * answers closes on its own.
+ * minutes in a rule's window, and a parent answers it by its id. Yes lifts whatever blocks what the
+ * ask is about. Any other write that lifts it answers yes too, and an ask nobody answers closes on
+ * its own.
  */
 import { randomBytes } from "node:crypto";
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as fileAskRoute } from "@/app/api/v1/groups/[id]/asks/route";
-import { POST as declineRoute } from "@/app/api/v1/groups/[id]/asks/[askId]/decline/route";
-import { POST as allowRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/allow/route";
-import { POST as extendRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/extend/route";
-import { POST as pauseRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
-import { POST as resumeRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/resume/route";
-import { POST as rulePauseRoute } from "@/app/api/v1/rules/[id]/pause/route";
+import { POST as answerRoute } from "@/app/api/v1/groups/[id]/asks/[askId]/answer/route";
+import { POST as blockGroupRoute } from "@/app/api/v1/groups/[id]/block/route";
+import { POST as extendGroupRoute } from "@/app/api/v1/groups/[id]/extend/route";
+import { POST as resumeGroupRoute } from "@/app/api/v1/groups/[id]/resume/route";
+import { POST as unblockGroupRoute } from "@/app/api/v1/groups/[id]/unblock/route";
+import { POST as blockDeviceRoute } from "@/app/api/v1/devices/[mac]/block/route";
+import { POST as extendDeviceRoute } from "@/app/api/v1/devices/[mac]/extend/route";
+import { POST as resumeDeviceRoute } from "@/app/api/v1/devices/[mac]/resume/route";
+import { POST as unblockDeviceRoute } from "@/app/api/v1/devices/[mac]/unblock/route";
+import { POST as pauseRuleRoute } from "@/app/api/v1/rules/[id]/pause/route";
+import { POST as resumeRuleRoute } from "@/app/api/v1/rules/[id]/resume/route";
 import { GET as oneGroup } from "@/app/api/v1/groups/[id]/route";
 import { GET as allGroups } from "@/app/api/v1/groups/route";
-import { POST as unblockRoute } from "@/app/api/v1/groups/[id]/unblock/route";
-import { POST as extendUnblockRoute } from "@/app/api/v1/groups/[id]/unblock/extend/route";
-import { POST as endUnblockRoute } from "@/app/api/v1/groups/[id]/unblock/end/route";
-import { POST as disallowRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/disallow/route";
-import { POST as deviceExtendRoute } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/extend/route";
-import { POST as devicePauseRoute } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/pause/route";
-import { POST as deviceResumeRoute } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/resume/route";
-import { POST as deviceUnblockRoute } from "@/app/api/v1/devices/[mac]/unblock/route";
 import { PUT as putHousehold } from "@/app/api/v1/settings/household/route";
 import { DELETE as deletePush, PUT as putPush } from "@/app/api/v1/paired/devices/[id]/push/route";
 import { GET as sessionRoute } from "@/app/api/v1/auth/session/route";
 import { alertText } from "@/lib/alert-copy";
 import { askCard } from "@/lib/ask-alert";
 import { askSheetOptions } from "@/lib/group-ask";
-import { answerAsk } from "@/lib/group-writes";
+import { answerAsk as sendAnswer } from "@/lib/group-writes";
 import type { HouseholdStore } from "@/lib/household-store";
 import type { Group, GroupAsk } from "@/lib/types";
 import { registerPush } from "@/server/alerts/registrations";
 import { ASKS_PER_HOUR, closeLapsedAsks, tellAnsweredAsks } from "@/server/asks";
-import { liftGroupRule } from "@/server/group-internet";
+import { answerAsk } from "@/server/ask-answers";
 import { prisma } from "@/server/db";
 import { assignDevice } from "@/server/devices";
 import { runReconcileOnce, setAutoReconcileForTests, setReconcileClientForTests } from "@/server/reconciliation";
@@ -45,6 +42,7 @@ import { bearer, claimWatchRequest, pairAgent, pairChildPhone, pairHomeAssistant
 import { adminSession } from "../helpers/session";
 import { fixtureUnifiClient, policyMacs } from "../helpers/unifi-world";
 import { MockUnifiClient } from "@/server/unifi/mock";
+import { categories } from "../helpers/filter-values";
 
 const json = { "content-type": "application/json" };
 const MINUTE = 60_000;
@@ -58,18 +56,31 @@ async function errorCode(response: Response) {
 }
 
 const groupParams = (id: string) => ({ params: Promise.resolve({ id }) });
-const ruleParams = (id: string, ruleId: string) => ({ params: Promise.resolve({ id, ruleId }) });
 
 function ask(auth: SessionAuth, groupId: string, body: unknown) {
   return fileAskRoute(post(`/api/v1/groups/${groupId}/asks`, auth, body), groupParams(groupId));
 }
 
-function decline(auth: SessionAuth, groupId: string, askId: string) {
-  return declineRoute(post(`/api/v1/groups/${groupId}/asks/${askId}/decline`, auth), { params: Promise.resolve({ id: groupId, askId }) });
+function answer(auth: SessionAuth, groupId: string, askId: string, body: unknown) {
+  return answerRoute(post(`/api/v1/groups/${groupId}/asks/${askId}/answer`, auth, body), { params: Promise.resolve({ id: groupId, askId }) });
 }
 
-function verb(route: typeof pauseRoute, name: string, auth: SessionAuth, groupId: string, ruleId: string, body: unknown = {}) {
-  return route(post(`/api/v1/groups/${groupId}/rules/${ruleId}/${name}`, auth, body), ruleParams(groupId, ruleId));
+const decline = (auth: SessionAuth, groupId: string, askId: string) => answer(auth, groupId, askId, { answer: "no" });
+
+const groupRoutes = { block: blockGroupRoute, unblock: unblockGroupRoute, resume: resumeGroupRoute, extend: extendGroupRoute };
+const deviceRoutes = { block: blockDeviceRoute, unblock: unblockDeviceRoute, resume: resumeDeviceRoute, extend: extendDeviceRoute };
+const ruleRoutes = { pause: pauseRuleRoute, resume: resumeRuleRoute };
+
+function onGroup(verb: keyof typeof groupRoutes, auth: SessionAuth, groupId: string, body: unknown = {}) {
+  return groupRoutes[verb](post(`/api/v1/groups/${groupId}/${verb}`, auth, body), groupParams(groupId));
+}
+
+function onDevice(verb: keyof typeof deviceRoutes, auth: SessionAuth, mac: string, body: unknown = {}) {
+  return deviceRoutes[verb](post(`/api/v1/devices/${mac}/${verb}`, auth, body), { params: Promise.resolve({ mac }) });
+}
+
+function onRule(verb: keyof typeof ruleRoutes, auth: SessionAuth, ruleId: string, body: unknown = {}) {
+  return ruleRoutes[verb](post(`/api/v1/rules/${ruleId}/${verb}`, auth, body), groupParams(ruleId));
 }
 
 async function readGroup(auth: SessionAuth, groupId: string): Promise<Group> {
@@ -127,11 +138,11 @@ describe("asking for more time", () => {
     child = bearer((await pairChildPhone(admin, emma.id)).token);
   });
 
-  it("asks to be unblocked, alerts the parents, and a parent's resume with its id says yes once", async () => {
+  it("asks to be unblocked, alerts the parents, and a parent's yes by its id ends the block once", async () => {
     await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
     const phone = (await pairPhone(admin)).device.id;
     await registerPush({ deviceId: phone }, phone, { platform: "ios", channel: "release", token: "t", key: randomBytes(32).toString("base64"), format: 1, kinds: ["ask.new"] });
-    expect((await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 3 * 60 * MINUTE).toISOString() })).status).toBe(200);
+    expect((await onGroup("block", admin, emma.id, { until: new Date(Date.now() + 3 * 60 * MINUTE).toISOString() })).status).toBe(200);
 
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
     expect(waiting).toMatchObject({ about: "pause", state: "waiting" });
@@ -142,25 +153,25 @@ describe("asking for more time", () => {
     const alerts = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
     expect(alerts.map((alert) => [alert.deviceId, alert.detail])).toEqual([[phone, { g: emma.id, n: "Emma", a: "pause", e: expect.any(Number), i: waiting.id }]]);
 
-    const yes = await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id });
+    const yes = await answer(admin, emma.id, waiting.id, { answer: "yes", until: null });
     expect(yes.status).toBe(200);
     const group = ((await yes.json()) as { group: Group }).group;
     expect(group.suspension.active).toBe(false);
     expect(group.ask).toMatchObject({ id: waiting.id, state: "yes", by: { name: "Household admin" } });
     // A second parent answering the same ask is told it has closed.
-    const again = await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id });
+    const again = await answer(admin, emma.id, waiting.id, { answer: "yes", until: null });
     expect(again.status).toBe(409);
     expect(await errorCode(again)).toBe("ask_closed");
     // The child reads the answer on its own group.
     expect((await readGroup(child, emma.id)).ask).toMatchObject({ state: "yes", by: { name: "Household admin" } });
   });
 
-  it("asks to be unblocked for a length, and a parent's resume with its id and that time gives the pause a break", async () => {
+  it("asks to be unblocked for a length, and a parent's yes gives the pause a break that long", async () => {
     await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true } });
     const phone = (await pairPhone(admin)).device.id;
     await registerPush({ deviceId: phone }, phone, { platform: "ios", channel: "release", token: "t", key: randomBytes(32).toString("base64"), format: 1, kinds: ["ask.new"] });
     const pauseEnd = new Date(Date.now() + 3 * 60 * MINUTE);
-    expect((await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: pauseEnd.toISOString() })).status).toBe(200);
+    expect((await onGroup("block", admin, emma.id, { until: pauseEnd.toISOString() })).status).toBe(200);
     const waiting = await askOf(await ask(child, emma.id, { about: "pause", minutes: 30 }));
     expect(waiting).toMatchObject({ about: "pause", state: "waiting", minutes: 30 });
     const alerts = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
@@ -170,8 +181,8 @@ describe("asking for more time", () => {
 
     // A parent's own resume never takes a time: only a yes to an ask does.
     const breakEnd = new Date(Date.now() + 30 * MINUTE).toISOString();
-    expect(await errorCode(await verb(resumeRoute, "resume", admin, emma.id, "internet", { until: breakEnd }))).toBe("invalid_request");
-    const yes = await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id, until: breakEnd });
+    expect(await errorCode(await onGroup("resume", admin, emma.id, { of: "block", until: breakEnd }))).toBe("invalid_request");
+    const yes = await answer(admin, emma.id, waiting.id, { answer: "yes", until: breakEnd });
     expect(yes.status).toBe(200);
     const group = ((await yes.json()) as { group: Group }).group;
     // On a break: not paused, allowed until then, and the pause blocks again after until its own end.
@@ -185,8 +196,7 @@ describe("asking for more time", () => {
     expect((await readGroup(child, emma.id)).suspension).toMatchObject({ active: false, resumesAt: breakEnd });
 
     // The card's Resume (ending the unblock) puts the pause back at once.
-    const { POST: endRoute } = await import("@/app/api/v1/groups/[id]/unblock/end/route");
-    expect((await endRoute(post(`/api/v1/groups/${emma.id}/unblock/end`, admin), groupParams(emma.id))).status).toBe(200);
+    expect((await onGroup("resume", admin, emma.id, { of: "unblock" })).status).toBe(200);
     const back = await readGroup(admin, emma.id);
     expect(back.suspension).toMatchObject({ active: true, until: pauseEnd.toISOString() });
     expect(back.suspension.resumesAt).toBeUndefined();
@@ -194,41 +204,111 @@ describe("asking for more time", () => {
 
   it("ends the pause when the time asked runs past it, and keeps a break when the pause has no end", async () => {
     const pauseEnd = new Date(Date.now() + 20 * MINUTE);
-    expect((await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: pauseEnd.toISOString() })).status).toBe(200);
+    expect((await onGroup("block", admin, emma.id, { until: pauseEnd.toISOString() })).status).toBe(200);
     const first = await askOf(await ask(child, emma.id, { about: "pause", minutes: 60 }));
-    const past = await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: first.id, until: new Date(Date.now() + 60 * MINUTE).toISOString() });
+    const past = await answer(admin, emma.id, first.id, { answer: "yes", until: new Date(Date.now() + 60 * MINUTE).toISOString() });
     expect(past.status).toBe(200);
     expect(((await past.json()) as { group: Group }).group.suspension).toEqual({ active: false, until: null, by: null });
 
     // A pause with no end: the break ends and the pause blocks again, until a parent ends it.
     await prisma().ask.deleteMany();
-    expect((await verb(pauseRoute, "pause", admin, emma.id, "internet", {})).status).toBe(200);
+    expect((await onGroup("block", admin, emma.id)).status).toBe(200);
     const second = await askOf(await ask(child, emma.id, { about: "pause", minutes: 30 }));
     const breakEnd = new Date(Date.now() + 30 * MINUTE);
-    expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: second.id, until: breakEnd.toISOString() })).status).toBe(200);
+    expect((await answer(admin, emma.id, second.id, { answer: "yes", until: breakEnd.toISOString() })).status).toBe(200);
     expect((await readGroup(admin, emma.id)).suspension).toMatchObject({ active: false, until: null, resumesAt: breakEnd.toISOString() });
     // Past the break, the pause reads as blocking again.
     await prisma().rule.update({ where: { systemGroupId: emma.id }, data: { pauseUntil: new Date(Date.now() - MINUTE) } });
     expect((await readGroup(admin, emma.id)).suspension).toMatchObject({ active: true, until: null });
     // A new pause leaves no break behind.
     await prisma().rule.update({ where: { systemGroupId: emma.id }, data: { pauseUntil: breakEnd } });
-    expect((await verb(pauseRoute, "pause", admin, emma.id, "internet", {})).status).toBe(200);
+    expect((await onGroup("block", admin, emma.id)).status).toBe(200);
     expect(await prisma().rule.findUniqueOrThrow({ where: { systemGroupId: emma.id } })).toMatchObject({ enabled: true, pauseActive: false, pauseUntil: null });
   });
 
-  it("refuses a time on any resume but a group's internet", async () => {
-    const homework = await windowRule(emma.id);
+  it("takes only a whole answer: yes with a time, null or nothing, or no alone", async () => {
+    await onGroup("block", admin, emma.id);
+    const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
     const until = new Date(Date.now() + 30 * MINUTE).toISOString();
-    expect(await errorCode(await verb(resumeRoute, "resume", admin, emma.id, homework.id, { until }))).toBe("invalid_request");
+    for (const body of [{}, { answer: "maybe" }, { answer: true }, { answer: "no", until }, { answer: "yes", minutes: 30 }, { answer: "yes", ruleId: "a-rule" }, { answer: "yes", until: "later" }]) {
+      const refused = await answer(admin, emma.id, waiting.id, body);
+      expect([refused.status, await errorCode(refused)], JSON.stringify(body)).toEqual([400, "invalid_request"]);
+    }
+    const unread = await answerRoute(
+      request(`/api/v1/groups/${emma.id}/asks/${waiting.id}/answer`, { method: "POST", auth: admin, headers: json, body: '{"answer":"yes"' }),
+      { params: Promise.resolve({ id: emma.id, askId: waiting.id }) },
+    );
+    expect([unread.status, await errorCode(unread)]).toEqual([400, "invalid_json"]);
+    // It named no length, so a yes has to say one, or that there is none.
+    expect(await errorCode(await answer(admin, emma.id, waiting.id, { answer: "yes" }))).toBe("invalid_request");
+    expect(await errorCode(await answer(admin, emma.id, waiting.id, { answer: "yes", until: new Date(Date.now() - MINUTE).toISOString() }))).toBe("invalid_request");
+    expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe("waiting");
+    expect((await readGroup(admin, emma.id)).suspension.active).toBe(true);
+  });
+
+  describe("what a yes to unblock lifts", () => {
+    /** Always on, so it is how the group is set up and never what blocks it, unless it is the Block button default. */
+    const contentRule = (groupId: string) => seedContentRule({ name: "Video", mode: RuleMode.always, filterValues: categories(4), groups: { create: { groupId } } });
+    const linkOf = (ruleId: string, groupId: string) => prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId, groupId } } });
+    const thing = async () => {
+      const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
+      const video = await contentRule(tv.id);
+      await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
+      return { tv, video };
+    };
+
+    it("only the pause: a break for the minutes asked, and nothing of its rules", async () => {
+      const video = await contentRule(emma.id);
+      await onGroup("block", admin, emma.id);
+      const waiting = await askOf(await ask(child, emma.id, { about: "pause", minutes: 30 }));
+      const response = await answer(admin, emma.id, waiting.id, { answer: "yes" });
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { group: Group; rules: unknown[]; change: unknown };
+      expect(Object.keys(body).sort()).toEqual(["change", "group", "rules"]);
+      expect(body.rules).toEqual([]);
+      expect(Math.abs(Date.parse(body.group.suspension.resumesAt!) - (Date.now() + 30 * MINUTE))).toBeLessThan(5_000);
+      expect((await linkOf(video.id, emma.id)).pauseActive).toBe(false);
+    });
+
+    it.each([
+      ["for the minutes asked", undefined],
+      ["until resumed", null],
+    ])("only the Block button default: that rule, %s, as a parent's own lift", async (_name, until) => {
+      const { tv, video } = await thing();
+      const waiting = await askOf(await ask(child, tv.id, { about: "pause", minutes: 30 }));
+      const response = await answer(admin, tv.id, waiting.id, { answer: "yes", until });
+      expect(response.status).toBe(200);
+      const { group, rules } = (await response.json()) as { group: Group; rules: { id: string }[] };
+      expect(rules.map((rule) => rule.id)).toEqual([video.id]);
+      expect(group.ask).toMatchObject({ id: waiting.id, state: "yes" });
+      const link = await linkOf(video.id, tv.id);
+      expect(link).toMatchObject({ pauseActive: true, pauseKind: "pause" });
+      if (until === null) expect(link.pauseUntil).toBeNull();
+      else expect(Math.abs(link.pauseUntil!.getTime() - (Date.now() + 30 * MINUTE))).toBeLessThan(5_000);
+    });
+
+    it("more than one thing: the group's unblock, which ends the pause and lifts them all until then", async () => {
+      const { tv, video } = await thing();
+      const homework = await windowRule(tv.id);
+      await onGroup("block", admin, tv.id);
+      const waiting = await askOf(await ask(child, tv.id, { about: "pause", minutes: 30 }));
+      const until = new Date(Date.now() + 45 * MINUTE);
+      const response = await answer(admin, tv.id, waiting.id, { answer: "yes", until: until.toISOString() });
+      expect(response.status).toBe(200);
+      const { group, rules } = (await response.json()) as { group: Group; rules: { id: string }[] };
+      expect(group.suspension).toEqual({ active: false, until: null, by: null });
+      expect(rules.map((rule) => rule.id).sort()).toEqual([homework.id, video.id].sort());
+      for (const { id } of rules) expect(await linkOf(id, tv.id)).toMatchObject({ pauseActive: true, pauseKind: "allow", pauseUntil: until });
+    });
   });
 
   it("asks to unblock a Thing for a length, which the Thing's Unblock gives", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
-    const video = await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } });
+    const video = await seedContentRule({ name: "Video", mode: RuleMode.always, filterValues: categories(4), groups: { create: { groupId: tv.id } } });
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
     const waiting = await askOf(await ask(child, tv.id, { about: "pause", minutes: 120 }));
     expect(waiting).toMatchObject({ about: "pause", minutes: 120, from: { name: "Emma" } });
-    const yes = await verb(pauseRoute, "pause", admin, tv.id, video.id, { until: new Date(Date.now() + 120 * MINUTE).toISOString() });
+    const yes = await onGroup("unblock", admin, tv.id, { ruleId: video.id, until: new Date(Date.now() + 120 * MINUTE).toISOString() });
     expect(yes.status).toBe(200);
     expect((await readGroup(admin, tv.id)).ask).toMatchObject({ id: waiting.id, state: "yes", minutes: 120 });
   });
@@ -238,7 +318,7 @@ describe("asking for more time", () => {
     const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
     expect(waiting).toMatchObject({ about: "rule", ruleId: homework.id, minutes: 30, state: "waiting" });
     const before = Date.now();
-    const yes = await verb(allowRoute, "allow", admin, emma.id, homework.id, { askId: waiting.id });
+    const yes = await answer(admin, emma.id, waiting.id, { answer: "yes" });
     expect(yes.status).toBe(200);
     const link = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: homework.id, groupId: emma.id } } });
     expect(link).toMatchObject({ pauseActive: true, pauseKind: "allow" });
@@ -250,7 +330,7 @@ describe("asking for more time", () => {
     const short = await askOf(await ask(child, emma.id, { about: "rule", ruleId: reading.id, minutes: 60 }));
     const windowEnd = Date.parse(short.expiresAt!);
     expect(windowEnd - Date.now()).toBeLessThanOrEqual(20 * MINUTE);
-    expect((await verb(allowRoute, "allow", admin, emma.id, reading.id, { askId: short.id })).status).toBe(200);
+    expect((await answer(admin, emma.id, short.id, { answer: "yes" })).status).toBe(200);
     const capped = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: reading.id, groupId: emma.id } } });
     expect(capped.pauseUntil!.getTime()).toBe(windowEnd);
   });
@@ -273,16 +353,16 @@ describe("asking for more time", () => {
         const homework = await windowRule(emma.id);
         const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
         const lifted = async () => (await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: homework.id, groupId: emma.id } } })).pauseActive;
-        return { waiting, yes: async () => liftGroupRule(await adminSession(), "allow", { groupId: emma.id, ruleId: homework.id }, { askId: waiting.id }), lifted };
+        return { waiting, yes: async () => answerAsk(await adminSession(), emma.id, waiting.id, { answer: "yes" }), lifted };
       },
     },
     {
       name: "being unpaused",
       setUp: async () => {
-        expect((await verb(pauseRoute, "pause", admin, emma.id, "internet")).status).toBe(200);
+        expect((await onGroup("block", admin, emma.id)).status).toBe(200);
         const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
         const lifted = async () => !(await prisma().rule.findFirst({ where: { systemGroupId: emma.id, enabled: true } }));
-        return { waiting, yes: async () => liftGroupRule(await adminSession(), "resume", { groupId: emma.id, ruleId: "internet" }, { askId: waiting.id }), lifted };
+        return { waiting, yes: async () => answerAsk(await adminSession(), emma.id, waiting.id, { answer: "yes", until: null }), lifted };
       },
     },
   ])("keeps an ask about $name and what its yes lifts in step when the change record fails", async ({ setUp }) => {
@@ -324,7 +404,7 @@ describe("asking for more time", () => {
       const homework = await windowRule(emma.id);
       const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
       setAutoReconcileForTests(true);
-      const yes = await verb(allowRoute, "allow", admin, emma.id, homework.id, { askId: waiting.id });
+      const yes = await answer(admin, emma.id, waiting.id, { answer: "yes" });
       expect(yes.status).toBe(200);
       const { change } = (await yes.json()) as { change: { changeId: string } };
       await vi.waitFor(async () => expect((await prisma().changeResult.findUniqueOrThrow({ where: { id: change.changeId } })).status).toBe("applied"), { timeout: 10_000 });
@@ -351,7 +431,7 @@ describe("asking for more time", () => {
     // The parent's alert says until when a yes gives: from the window's start.
     const alerts = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
     expect(alerts.map((alert) => alert.detail)).toEqual([{ g: emma.id, n: "Emma", a: "rule", r: bedtime.name, m: 30, w: Math.floor(start.getTime() / 1000), e: Math.floor(start.getTime() / 1000) + 3600, i: waiting.id }]);
-    expect((await verb(allowRoute, "allow", admin, emma.id, bedtime.id, { askId: waiting.id })).status).toBe(200);
+    expect((await answer(admin, emma.id, waiting.id, { answer: "yes" })).status).toBe(200);
     const link = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: bedtime.id, groupId: emma.id } } });
     expect(link).toMatchObject({ pauseActive: true, pauseKind: "allow" });
     expect(link.pauseUntil!.getTime()).toBe(start.getTime() + 30 * MINUTE);
@@ -385,7 +465,7 @@ describe("asking for more time", () => {
 
   it("takes a parent's Not now, and the child asks again only after the household's wait", async () => {
     expect((await putHousehold(request("/api/v1/settings/household", { method: "PUT", auth: admin, headers: json, body: JSON.stringify({ askWaitMinutes: 10 }) }))).status).toBe(200);
-    await verb(pauseRoute, "pause", admin, emma.id, "internet");
+    await onGroup("block", admin, emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
     const no = await askOf(await decline(admin, emma.id, waiting.id));
     expect(no).toMatchObject({ state: "no", by: { name: "Household admin" } });
@@ -397,7 +477,7 @@ describe("asking for more time", () => {
     expect(twice.status).toBe(409);
     expect(await errorCode(twice)).toBe("ask_closed");
     // A yes by its id after a no is too late as well.
-    expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(409);
+    expect((await answer(admin, emma.id, waiting.id, { answer: "yes", until: null })).status).toBe(409);
     expect((await readGroup(admin, emma.id)).suspension.active).toBe(true);
 
     await prisma().ask.update({ where: { id: waiting.id }, data: { askAgainAt: new Date(Date.now() - MINUTE) } });
@@ -406,11 +486,11 @@ describe("asking for more time", () => {
 
   it("takes a parent's answer through Home Assistant, which acts for the parent who connected it", async () => {
     const agent = bearer((await pairHomeAssistant(admin)).token);
-    await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
+    await onGroup("block", admin, emma.id, { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
     // Yes by the ask's id, with the break a parent's yes gives: the pause is still there after it.
     const breakUntil = new Date(Date.now() + 30 * MINUTE).toISOString();
-    const yes = await verb(resumeRoute, "resume", agent, emma.id, "internet", { askId: waiting.id, until: breakUntil });
+    const yes = await answer(agent, emma.id, waiting.id, { answer: "yes", until: breakUntil });
     expect(yes.status).toBe(200);
     const group = await readGroup(admin, emma.id);
     expect(group.ask).toMatchObject({ id: waiting.id, state: "yes", by: { name: "Household admin" } });
@@ -424,16 +504,16 @@ describe("asking for more time", () => {
 
   it("refuses a yes by the ask's id from an agent, even one with full access", async () => {
     const agent = bearer((await pairAgent(admin)).token);
-    await verb(pauseRoute, "pause", admin, emma.id, "internet");
+    await onGroup("block", admin, emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
-    const yes = await verb(resumeRoute, "resume", agent, emma.id, "internet", { askId: waiting.id });
+    const yes = await answer(agent, emma.id, waiting.id, { answer: "yes", until: null });
     expect(yes.status).toBe(403);
-    expect(await errorCode(yes)).toBe("administrator_required");
+    expect(await errorCode(yes)).toBe("agent_scope");
     expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe("waiting");
   });
 
   it("refuses a parent's Not now from any agent, even one with full access", async () => {
-    await verb(pauseRoute, "pause", admin, emma.id, "internet");
+    await onGroup("block", admin, emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
     const full = await decline(bearer((await pairAgent(admin)).token), emma.id, waiting.id);
     expect(full.status).toBe(403);
@@ -467,16 +547,17 @@ describe("asking for more time", () => {
     const second = await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 15 });
     expect(second.status).toBe(409);
     expect(await errorCode(second)).toBe("ask_waiting");
-    // An askId on a verb that does not lift what the ask is about, or on a rule's own verb, is refused.
+    // An ask is answered by its id on its own group alone: no other verb takes the id.
     const waiting = (await readGroup(admin, emma.id)).ask!;
-    expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(400);
-    const ruleWide = await rulePauseRoute(post(`/api/v1/rules/${homework.id}/pause`, admin, { askId: waiting.id }), groupParams(homework.id));
-    expect(ruleWide.status).toBe(400);
+    for (const refused of [await onGroup("unblock", admin, emma.id, { askId: waiting.id }), await onRule("pause", admin, homework.id, { askId: waiting.id })]) {
+      expect([refused.status, await errorCode(refused)]).toEqual([400, "invalid_request"]);
+    }
+    expect((await answer(admin, sam.id, waiting.id, { answer: "yes" })).status).toBe(404);
     expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe("waiting");
   });
 
   it("limits asks to a few an hour", async () => {
-    await verb(pauseRoute, "pause", admin, emma.id, "internet");
+    await onGroup("block", admin, emma.id);
     await prisma().ask.createMany({
       data: Array.from({ length: ASKS_PER_HOUR }, () => ({ groupId: emma.id, fromGroupId: emma.id, about: "pause", state: "timedOut" as const, expiresAt: new Date() })),
     });
@@ -486,21 +567,21 @@ describe("asking for more time", () => {
   });
 
   it("is answered yes by any write that lifts what it asks about", async () => {
-    await verb(pauseRoute, "pause", admin, emma.id, "internet");
+    await onGroup("block", admin, emma.id);
     const paused = await askOf(await ask(child, emma.id, { about: "pause" }));
-    expect((await unblockRoute(post(`/api/v1/groups/${emma.id}/unblock`, admin, {}), groupParams(emma.id))).status).toBe(200);
+    expect((await onGroup("unblock", admin, emma.id)).status).toBe(200);
     expect((await readGroup(admin, emma.id)).ask).toMatchObject({ id: paused.id, state: "yes" });
 
     const homework = await windowRule(emma.id);
     const windowAsk = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
     // Pausing the rule for everyone lifts it for Emma as well.
-    expect((await rulePauseRoute(post(`/api/v1/rules/${homework.id}/pause`, admin, {}), groupParams(homework.id))).status).toBe(200);
+    expect((await onRule("pause", admin, homework.id)).status).toBe(200);
     expect((await readGroup(admin, emma.id)).ask).toMatchObject({ id: windowAsk.id, state: "yes" });
   });
 
   it("asks to unblock a Thing its Block button rule blocks, and what the card's Unblock sends says yes", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
-    const video = await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } });
+    const video = await seedContentRule({ name: "Video", mode: RuleMode.always, filterValues: categories(4), groups: { create: { groupId: tv.id } } });
     // Nothing blocks TV yet that its Unblock is for: always-on Video is how TV is set up.
     expect(await errorCode(await ask(child, tv.id, { about: "pause" }))).toBe("not_blocked");
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
@@ -509,50 +590,49 @@ describe("asking for more time", () => {
     expect(waiting).toMatchObject({ about: "pause", state: "waiting", from: { groupId: emma.id, name: "Emma" } });
     // Video has no end, so the ask waits for the household's timeout.
     expect(Date.parse(waiting.expiresAt!) - Date.parse(waiting.at)).toBe(60 * MINUTE);
-    // Resume ends a pause alone, so it never answers this ask by its id while Video blocks TV.
-    expect(await errorCode(await verb(resumeRoute, "resume", admin, tv.id, "internet", { askId: waiting.id }))).toBe("still_blocked");
+    // Resume ends a pause alone, so it never answers this ask while Video blocks TV.
+    expect((await onGroup("resume", admin, tv.id, { of: "block" })).status).toBe(200);
     expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe("waiting");
-    // The yes is what the card's Unblock sends here ("Unblock Video for TV?"): Video paused for TV.
-    const yes = await verb(pauseRoute, "pause", admin, tv.id, video.id, { until: new Date(Date.now() + 30 * MINUTE).toISOString() });
+    // The yes is what the card's Unblock sends here ("Unblock Video for TV?"): Video lifted for TV.
+    const yes = await onGroup("unblock", admin, tv.id, { ruleId: video.id, until: new Date(Date.now() + 30 * MINUTE).toISOString() });
     expect(yes.status).toBe(200);
     expect((await readGroup(admin, tv.id)).ask).toMatchObject({ id: waiting.id, state: "yes", by: { name: "Household admin" } });
   });
 
   it("asks a family group to be unblocked only while it is paused, whatever its Block button default", async () => {
-    const gaming = await seedContentRule({ name: "Gaming", kind: "category", mode: RuleMode.always, targetIds: [5], groups: { create: { groupId: emma.id } } });
+    const gaming = await seedContentRule({ name: "Gaming", mode: RuleMode.always, filterValues: categories(5), groups: { create: { groupId: emma.id } } });
     await prisma().group.update({ where: { id: emma.id }, data: { blockButtonRuleId: gaming.id } });
     expect(await errorCode(await ask(child, emma.id, { about: "pause" }))).toBe("not_blocked");
-    await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 10 * MINUTE).toISOString() });
+    await onGroup("block", admin, emma.id, { until: new Date(Date.now() + 10 * MINUTE).toISOString() });
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
     // It ends with the pause, not with Gaming, which never ends.
     expect(Date.parse(waiting.expiresAt!) - Date.parse(waiting.at)).toBeLessThanOrEqual(10 * MINUTE);
-    expect((await verb(resumeRoute, "resume", admin, emma.id, "internet")).status).toBe(200);
+    expect((await onGroup("resume", admin, emma.id, { of: "block" })).status).toBe(200);
     expect((await readGroup(admin, emma.id)).ask).toMatchObject({ id: waiting.id, state: "yes" });
   });
 
   it("keeps an ask to unblock a Thing waiting while its Block button rule blocks, and answers it when that rule is lifted any way", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
-    const video = await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } });
+    const video = await seedContentRule({ name: "Video", mode: RuleMode.always, filterValues: categories(4), groups: { create: { groupId: tv.id } } });
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
     const waiting = await askOf(await ask(child, tv.id, { about: "pause" }));
 
     // A ten-minute pause ends before Video does, which never does: the ask still waits for the timeout.
-    await verb(pauseRoute, "pause", admin, tv.id, "internet", { until: new Date(Date.now() + 10 * MINUTE).toISOString() });
+    await onGroup("block", admin, tv.id, { until: new Date(Date.now() + 10 * MINUTE).toISOString() });
     expect(await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ state: "waiting", endsWithBlock: false });
     expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).expiresAt.getTime() - Date.parse(waiting.at)).toBe(60 * MINUTE);
     // Resuming the pause leaves Video blocking TV, so the ask is not answered.
-    expect((await verb(resumeRoute, "resume", admin, tv.id, "internet")).status).toBe(200);
+    expect((await onGroup("resume", admin, tv.id, { of: "block" })).status).toBe(200);
     expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe("waiting");
 
     // Video allowed for TV alone answers it.
-    expect((await verb(allowRoute, "allow", admin, tv.id, video.id, { until: new Date(Date.now() + 30 * MINUTE).toISOString() })).status).toBe(200);
+    expect((await onGroup("unblock", admin, tv.id, { ruleId: video.id, until: new Date(Date.now() + 30 * MINUTE).toISOString() })).status).toBe(200);
     expect(await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ state: "yes", answeredByName: "Household admin" });
 
     // So does Video paused for everyone.
-    const disallowRoute = (await import("@/app/api/v1/groups/[id]/rules/[ruleId]/disallow/route")).POST;
-    expect((await verb(disallowRoute, "disallow", admin, tv.id, video.id)).status).toBe(200);
+    expect((await onGroup("resume", admin, tv.id, { ruleId: video.id })).status).toBe(200);
     const again = await askOf(await ask(child, tv.id, { about: "pause" }));
-    expect((await rulePauseRoute(post(`/api/v1/rules/${video.id}/pause`, admin, {}), groupParams(video.id))).status).toBe(200);
+    expect((await onRule("pause", admin, video.id)).status).toBe(200);
     expect((await prisma().ask.findUniqueOrThrow({ where: { id: again.id } })).state).toBe("yes");
   });
 
@@ -561,28 +641,27 @@ describe("asking for more time", () => {
     const now = Date.now();
     const video = await seedContentRule({
         name: "Video",
-        kind: "category",
         mode: RuleMode.scheduled,
-        targetIds: [4],
+        filterValues: categories(4),
         groups: { create: { groupId: tv.id } },
         windows: { create: [{ position: 0, name: "", days: [0, 1, 2, 3, 4, 5, 6], start: hhmm(new Date(now - 60 * MINUTE)), end: hhmm(new Date(now + 5 * MINUTE)) }] },
       });
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
-    await verb(pauseRoute, "pause", admin, tv.id, "internet");
+    await onGroup("block", admin, tv.id);
     const waiting = await askOf(await ask(child, tv.id, { about: "pause" }));
     expect(Date.parse(waiting.expiresAt!) - Date.parse(waiting.at)).toBe(60 * MINUTE);
-    expect((await verb(resumeRoute, "resume", admin, tv.id, "internet")).status).toBe(200);
+    expect((await onGroup("resume", admin, tv.id, { of: "block" })).status).toBe(200);
     const after = await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } });
     expect(after).toMatchObject({ state: "waiting", endsWithBlock: true });
     expect(after.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(5 * MINUTE);
   });
 
-  it("tells a window on during a pause's break as blocking, never as allowed", async () => {
-    await windowRule(emma.id);
-    await verb(pauseRoute, "pause", admin, emma.id, "internet");
+  it("tells a window that comes on during a pause's break as blocking, never as allowed", async () => {
+    await onGroup("block", admin, emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "pause", minutes: 30 }));
     const breakEnd = new Date(Date.now() + 30 * MINUTE).toISOString();
-    expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id, until: breakEnd })).status).toBe(200);
+    expect((await answer(admin, emma.id, waiting.id, { answer: "yes", until: breakEnd })).status).toBe(200);
+    await windowRule(emma.id);
     const group = await readGroup(admin, emma.id);
     expect(group.suspension).toMatchObject({ active: false, resumesAt: breakEnd });
     expect(group.allowance.active).toBe(false);
@@ -591,9 +670,9 @@ describe("asking for more time", () => {
 
   it("answers an ask to be unblocked with the group's unblock, the card's Unblock while a window blocks it too", async () => {
     const homework = await windowRule(emma.id);
-    await verb(pauseRoute, "pause", admin, emma.id, "internet");
+    await onGroup("block", admin, emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
-    const yes = await unblockRoute(post(`/api/v1/groups/${emma.id}/unblock`, admin, {}), groupParams(emma.id));
+    const yes = await onGroup("unblock", admin, emma.id);
     expect(yes.status).toBe(200);
     const group = ((await yes.json()) as { group: Group }).group;
     expect(group.suspension.active).toBe(false);
@@ -602,7 +681,7 @@ describe("asking for more time", () => {
   });
 
   it("closes an ask nobody answered: with its block when that ends first, else when the household's timeout passes", async () => {
-    await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 10 * MINUTE).toISOString() });
+    await onGroup("block", admin, emma.id, { until: new Date(Date.now() + 10 * MINUTE).toISOString() });
     const short = await askOf(await ask(child, emma.id, { about: "pause" }));
     const pauseEnd = await prisma().rule.findFirstOrThrow({ where: { systemGroupId: emma.id } });
     expect(short.expiresAt).toBe(pauseEnd.expiresAt!.toISOString());
@@ -611,7 +690,7 @@ describe("asking for more time", () => {
     expect((await readGroup(child, emma.id)).ask).toMatchObject({ id: short.id, state: "ended" });
     expect((await readGroup(child, emma.id)).ask!.expiresAt).toBeUndefined();
 
-    await verb(pauseRoute, "pause", admin, emma.id, "internet");
+    await onGroup("block", admin, emma.id);
     const open = await askOf(await ask(child, emma.id, { about: "pause" }));
     await prisma().ask.update({ where: { id: open.id }, data: { expiresAt: new Date(Date.now() - 1) } });
     expect((await readGroup(admin, emma.id)).ask).toMatchObject({ id: open.id, state: "timedOut" });
@@ -623,9 +702,9 @@ describe("asking for more time", () => {
   });
 
   it("names no one to the child when the recovery account answers", async () => {
-    await verb(pauseRoute, "pause", admin, emma.id, "internet");
+    await onGroup("block", admin, emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
-    await liftGroupRule(await adminSession(), "resume", { groupId: emma.id, ruleId: "internet" }, { askId: waiting.id });
+    await answerAsk(await adminSession(), emma.id, waiting.id, { answer: "yes", until: null });
     expect((await readGroup(admin, emma.id)).ask).toMatchObject({ state: "yes", by: { name: "Recovery admin" } });
     expect((await readGroup(child, emma.id)).ask).toMatchObject({ state: "yes", by: null });
   });
@@ -654,24 +733,24 @@ describe("asking for more time", () => {
     });
 
     it("tells a yes by the ask's id once, naming the parent", async () => {
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
-      expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(200);
+      expect((await answer(admin, emma.id, waiting.id, { answer: "yes", until: null })).status).toBe(200);
       expect(await told()).toEqual([[phone, { a: "yes", b: "Household admin", u: null }]]);
-      expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(409);
+      expect((await answer(admin, emma.id, waiting.id, { answer: "yes", until: null })).status).toBe(409);
       expect(await told()).toHaveLength(1);
     });
 
     it("tells a Not now, and a yes any write gives, even on a shared Thing", async () => {
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
       await decline(admin, emma.id, waiting.id);
       expect(await told()).toEqual([[phone, { a: "no", b: "Household admin" }]]);
 
       const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
-      await verb(pauseRoute, "pause", admin, tv.id, "internet");
+      await onGroup("block", admin, tv.id);
       await ask(child, tv.id, { about: "pause" });
-      expect((await unblockRoute(post(`/api/v1/groups/${tv.id}/unblock`, admin, {}), groupParams(tv.id))).status).toBe(200);
+      expect((await onGroup("unblock", admin, tv.id)).status).toBe(200);
       expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin", t: "TV", u: null }]);
     });
 
@@ -681,82 +760,83 @@ describe("asking for more time", () => {
       const seconds = Math.floor(until.getTime() / 1000);
       const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }));
       // A yes may give more than was asked: the alert tells what was given.
-      expect((await verb(allowRoute, "allow", admin, emma.id, rule.id, { askId: waiting.id, until: until.toISOString() })).status).toBe(200);
+      expect((await answer(admin, emma.id, waiting.id, { answer: "yes", until: until.toISOString() })).status).toBe(200);
       expect(await told()).toEqual([[phone, { a: "yes", b: "Household admin", r: "Homework", u: seconds }]]);
 
       // The same rule on a shared Thing, lifted without the ask's id.
       const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
       const tvRule = await windowRule(tv.id, undefined, "TV downtime");
       await ask(child, tv.id, { about: "rule", ruleId: tvRule.id, minutes: 30 });
-      expect((await verb(allowRoute, "allow", admin, tv.id, tvRule.id, { until: until.toISOString() })).status).toBe(200);
+      expect((await onGroup("unblock", admin, tv.id, { ruleId: tvRule.id, until: until.toISOString() })).status).toBe(200);
       expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin", r: "TV downtime", t: "TV", u: seconds }]);
     });
 
     it("says until when an unblock lasts, and nothing of it while something else still blocks", async () => {
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
-      let waiting = await askOf(await ask(child, emma.id, { about: "pause", minutes: 30 }));
+      await onGroup("block", admin, emma.id);
+      const waiting = await askOf(await ask(child, emma.id, { about: "pause", minutes: 30 }));
       const until = new Date(Date.now() + 30 * 60_000);
-      expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id, until: until.toISOString() })).status).toBe(200);
+      expect((await answer(admin, emma.id, waiting.id, { answer: "yes", until: until.toISOString() })).status).toBe(200);
       expect((await told())[0]).toEqual([phone, { a: "yes", b: "Household admin", u: Math.floor(until.getTime() / 1000) }]);
 
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       await windowRule(emma.id, undefined, "Homework");
-      waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
-      expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(200);
+      // A yes would lift Homework too; a parent's resume ends the block alone.
+      await ask(child, emma.id, { about: "pause" });
+      expect((await onGroup("resume", admin, emma.id, { of: "block" })).status).toBe(200);
       expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin" }]);
     });
 
     it("says when an unblock ends though it ended the pause outright, while a rule comes back then", async () => {
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       const rule = await windowRule(emma.id, undefined, "Homework");
       await ask(child, emma.id, { about: "pause", minutes: 30 });
       const until = new Date(Date.now() + 30 * 60_000);
-      expect((await unblockRoute(post(`/api/v1/groups/${emma.id}/unblock`, admin, { until: until.toISOString() }), groupParams(emma.id))).status).toBe(200);
+      expect((await onGroup("unblock", admin, emma.id, { until: until.toISOString() })).status).toBe(200);
       expect(await told()).toEqual([[phone, { a: "yes", b: "Household admin", u: Math.floor(until.getTime() / 1000) }]]);
 
       // With no time given, each rule is lifted to its window's own end: nothing comes back.
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: rule.id, groupId: emma.id } }, data: { pauseActive: false, pauseUntil: null } });
       await ask(child, emma.id, { about: "pause" });
-      expect((await unblockRoute(post(`/api/v1/groups/${emma.id}/unblock`, admin, {}), groupParams(emma.id))).status).toBe(200);
+      expect((await onGroup("unblock", admin, emma.id)).status).toBe(200);
       expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin", u: null }]);
     });
 
     it("doesn't call a child unblocked while its group's Block button rule still blocks", async () => {
-      const gaming = await seedContentRule({ name: "Gaming", kind: "category", mode: RuleMode.always, targetIds: [5], groups: { create: { groupId: emma.id } } });
+      const gaming = await seedContentRule({ name: "Gaming", mode: RuleMode.always, filterValues: categories(5), groups: { create: { groupId: emma.id } } });
       await prisma().group.update({ where: { id: emma.id }, data: { blockButtonRuleId: gaming.id } });
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
-      const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
-      expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(200);
+      await onGroup("block", admin, emma.id);
+      await ask(child, emma.id, { about: "pause" });
+      expect((await onGroup("resume", admin, emma.id, { of: "block" })).status).toBe(200);
       expect(await told()).toEqual([[phone, { a: "yes", b: "Household admin" }]]);
 
       // The card's Unblock lifts Gaming too, and Gaming is back when it ends.
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       await ask(child, emma.id, { about: "pause", minutes: 30 });
       const until = new Date(Date.now() + 30 * 60_000);
-      expect((await unblockRoute(post(`/api/v1/groups/${emma.id}/unblock`, admin, { until: until.toISOString() }), groupParams(emma.id))).status).toBe(200);
+      expect((await onGroup("unblock", admin, emma.id, { until: until.toISOString() })).status).toBe(200);
       expect((await told())[1]).toEqual([phone, { a: "yes", b: "Household admin", u: Math.floor(until.getTime() / 1000) }]);
 
       // Time off another rule is still told by that rule's name: Gaming stays as it was.
       await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: gaming.id, groupId: emma.id } }, data: { pauseActive: false, pauseUntil: null } });
       const homework = await windowRule(emma.id, undefined, "Homework");
       const off = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
-      expect((await verb(allowRoute, "allow", admin, emma.id, homework.id, { askId: off.id, until: until.toISOString() })).status).toBe(200);
+      expect((await answer(admin, emma.id, off.id, { answer: "yes", until: until.toISOString() })).status).toBe(200);
       expect((await told())[2]).toEqual([phone, { a: "yes", b: "Household admin", r: "Homework", u: Math.floor(until.getTime() / 1000) }]);
     });
 
     it("says nothing of what a yes about a rule gave while a pause still blocks the child", async () => {
       const rule = await windowRule(emma.id, undefined, "Homework");
       const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }));
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
-      expect((await verb(allowRoute, "allow", admin, emma.id, rule.id, { askId: waiting.id })).status).toBe(200);
+      await onGroup("block", admin, emma.id);
+      expect((await answer(admin, emma.id, waiting.id, { answer: "yes" })).status).toBe(200);
       expect(await told()).toEqual([[phone, { a: "yes", b: "Household admin" }]]);
     });
 
     it("leaves out what a yes gave when it is over before the answer is told, or its names are too long to send", async () => {
       const rule = await windowRule(emma.id, undefined, "Homework");
       const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }));
-      expect((await verb(allowRoute, "allow", admin, emma.id, rule.id, { askId: waiting.id })).status).toBe(200);
+      expect((await answer(admin, emma.id, waiting.id, { answer: "yes" })).status).toBe(200);
       await prisma().alertEvent.deleteMany({ where: { kind: "ask.answered" } });
       const again = () => prisma().ask.update({ where: { id: waiting.id }, data: { answerToldAt: null } });
 
@@ -773,13 +853,13 @@ describe("asking for more time", () => {
     });
 
     it("names no one for the recovery account, and tells nothing for a yes whose write failed", async () => {
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
       // The yes is taken, then its write is refused: the ask waits again, and the child hears nothing.
-      await expect(liftGroupRule(await adminSession(), "resume", { groupId: emma.id, ruleId: "internet" }, { askId: waiting.id, until: "not a time" })).rejects.toThrow();
+      await expect(answerAsk(await adminSession(), emma.id, waiting.id, { answer: "yes", until: "not a time" })).rejects.toThrow();
       expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe("waiting");
       expect(await told()).toEqual([]);
-      await liftGroupRule(await adminSession(), "resume", { groupId: emma.id, ruleId: "internet" }, { askId: waiting.id });
+      await answerAsk(await adminSession(), emma.id, waiting.id, { answer: "yes", until: null });
       expect(await told()).toEqual([[phone, { a: "yes", u: null }]]);
     });
 
@@ -802,10 +882,10 @@ describe("asking for more time", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
       try {
         // A yes by its id, marked told when it was taken, is unmarked.
-        await verb(pauseRoute, "pause", admin, emma.id, "internet");
+        await onGroup("block", admin, emma.id);
         const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
         let failing = failingAlerts();
-        expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(200);
+        expect((await answer(admin, emma.id, waiting.id, { answer: "yes", until: null })).status).toBe(200);
         failing.mockRestore();
         expect(await told()).toEqual([]);
         expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).answerToldAt).toBeNull();
@@ -813,7 +893,7 @@ describe("asking for more time", () => {
         expect(await told()).toEqual([[phone, { a: "yes", b: "Household admin", u: null }]]);
 
         // A Not now the sweep marks is left unmarked.
-        await verb(pauseRoute, "pause", admin, emma.id, "internet");
+        await onGroup("block", admin, emma.id);
         const declined = await askOf(await ask(child, emma.id, { about: "pause" }));
         failing = failingAlerts();
         await decline(admin, emma.id, declined.id);
@@ -838,7 +918,7 @@ describe("asking for more time", () => {
         groupParams(watch.device.id),
       );
       expect(refused.status).toBe(403);
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       const waiting = await askOf(await ask(watchAuth, emma.id, { about: "pause" }));
       await decline(admin, emma.id, waiting.id);
       expect(await told()).toEqual([[phone, { a: "no", b: "Household admin" }]]);
@@ -846,7 +926,7 @@ describe("asking for more time", () => {
 
     it("stops telling once the phone turns its alerts off", async () => {
       expect((await deletePush(request(`/api/v1/paired/devices/${phone}/push`, { method: "DELETE", auth: child }), groupParams(phone))).status).toBe(200);
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
       await decline(admin, emma.id, waiting.id);
       expect(await told()).toEqual([]);
@@ -862,25 +942,21 @@ describe("asking for more time", () => {
     });
   });
 
-  it("answers by id only for a parent, and only while the window it asks about is on", async () => {
+  it("is answered yes only while the window it asks about is on", async () => {
     const homework = await windowRule(emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "rule", ruleId: homework.id, minutes: 30 }));
     const parent = await adminSession();
-    for (const device of [{ clientType: "app-watch", scope: "app:rulesOnly" }, { clientType: "app-controls", scope: "app:rulesOnly" }, { clientType: "agent", scope: "agent:full" }, { clientType: "agent", scope: "agent:readOnly" }]) {
-      await expect(liftGroupRule({ ...parent, device }, "allow", { groupId: emma.id, ruleId: homework.id }, { askId: waiting.id })).rejects.toMatchObject({ status: 403 });
-    }
-    // The window was moved to later since the child asked: a yes by id would have no end, so it is refused and the ask left waiting.
+    // The window was moved to later since the child asked: a yes would have no end, so it is refused and the ask left waiting.
     await prisma().ruleWindow.updateMany({ where: { ruleId: homework.id }, data: { start: hhmm(new Date(Date.now() + 3 * 60 * MINUTE)), end: hhmm(new Date(Date.now() + 4 * 60 * MINUTE)) } });
-    await expect(liftGroupRule(parent, "allow", { groupId: emma.id, ruleId: homework.id }, { askId: waiting.id, until: null })).rejects.toMatchObject({ status: 409 });
+    await expect(answerAsk(parent, emma.id, waiting.id, { answer: "yes", until: null })).rejects.toMatchObject({ status: 409 });
     expect((await prisma().ask.findUniqueOrThrow({ where: { id: waiting.id } })).state).toBe("waiting");
   });
 
   it("follows a pause set again or extended, so a waiting ask is not closed while the child is still paused", async () => {
-    await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 10 * MINUTE).toISOString() });
+    await onGroup("block", admin, emma.id, { until: new Date(Date.now() + 10 * MINUTE).toISOString() });
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
     expect(Date.parse(waiting.expiresAt!) - Date.parse(waiting.at)).toBeLessThanOrEqual(10 * MINUTE);
-    const extendRoute = (await import("@/app/api/v1/groups/[id]/rules/[ruleId]/extend/route")).POST;
-    expect((await verb(extendRoute, "extend", admin, emma.id, "internet", { minutes: 120 })).status).toBe(200);
+    expect((await onGroup("extend", admin, emma.id, { of: "block", minutes: 120 })).status).toBe(200);
     const moved = (await readGroup(child, emma.id)).ask!;
     // Now the household's hour comes first.
     expect(Date.parse(moved.expiresAt!) - Date.parse(moved.at)).toBe(60 * MINUTE);
@@ -888,16 +964,16 @@ describe("asking for more time", () => {
   });
 
   it("ends a yes to unpause once the group is paused again, so the child's day never tells it after that pause (issue 436)", async () => {
-    await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
+    await onGroup("block", admin, emma.id, { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
-    expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(200);
+    expect((await answer(admin, emma.id, waiting.id, { answer: "yes", until: null })).status).toBe(200);
     expect((await readGroup(child, emma.id)).ask).toMatchObject({ id: waiting.id, state: "yes" });
 
     // Paused again later the same day: the earlier yes is over, before and after this pause.
-    expect((await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 60 * MINUTE).toISOString() })).status).toBe(200);
+    expect((await onGroup("block", admin, emma.id, { until: new Date(Date.now() + 60 * MINUTE).toISOString() })).status).toBe(200);
     expect((await readGroup(child, emma.id)).ask).toMatchObject({ id: waiting.id, state: "ended" });
     // Another parent ends the pause without an ask: nothing names the parent from before.
-    expect((await verb(resumeRoute, "resume", admin, emma.id, "internet")).status).toBe(200);
+    expect((await onGroup("resume", admin, emma.id, { of: "block" })).status).toBe(200);
     const after = (await readGroup(child, emma.id)).ask!;
     expect(after).toMatchObject({ id: waiting.id, state: "ended" });
     expect(after.by).toBeUndefined();
@@ -905,67 +981,65 @@ describe("asking for more time", () => {
 
   it("ends a yes to unblock a Thing once its Block button rule is put back, by the card's Block or the rule's resume", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
-    const video = await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } });
+    const video = await seedContentRule({ name: "Video", mode: RuleMode.always, filterValues: categories(4), groups: { create: { groupId: tv.id } } });
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
 
     // Yes through the card's Unblock, ended by the card's Block (the unblock's end).
     const first = await askOf(await ask(child, tv.id, { about: "pause" }));
-    expect((await unblockRoute(post(`/api/v1/groups/${tv.id}/unblock`, admin, {}), groupParams(tv.id))).status).toBe(200);
+    expect((await onGroup("unblock", admin, tv.id)).status).toBe(200);
     expect((await readGroup(admin, tv.id)).ask).toMatchObject({ id: first.id, state: "yes" });
-    const { POST: endRoute } = await import("@/app/api/v1/groups/[id]/unblock/end/route");
-    expect((await endRoute(post(`/api/v1/groups/${tv.id}/unblock/end`, admin), groupParams(tv.id))).status).toBe(200);
+    expect((await onGroup("resume", admin, tv.id, { of: "unblock" })).status).toBe(200);
     expect((await readGroup(child, tv.id)).ask).toMatchObject({ id: first.id, state: "ended" });
 
     // Yes through Video paused for TV, ended by Video's resume for TV.
     const second = await askOf(await ask(child, tv.id, { about: "pause" }));
-    expect((await verb(pauseRoute, "pause", admin, tv.id, video.id, { until: new Date(Date.now() + 30 * MINUTE).toISOString() })).status).toBe(200);
+    expect((await onGroup("unblock", admin, tv.id, { ruleId: video.id, until: new Date(Date.now() + 30 * MINUTE).toISOString() })).status).toBe(200);
     expect((await readGroup(admin, tv.id)).ask).toMatchObject({ id: second.id, state: "yes" });
-    expect((await verb(resumeRoute, "resume", admin, tv.id, video.id)).status).toBe(200);
+    expect((await onGroup("resume", admin, tv.id, { ruleId: video.id })).status).toBe(200);
     expect((await readGroup(child, tv.id)).ask).toMatchObject({ id: second.id, state: "ended" });
   });
 
   it("ends a Thing's earlier yes when a parent unblocks it again without an ask, or resumes its Block button rule for everyone", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
-    const video = await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: tv.id } } });
+    const video = await seedContentRule({ name: "Video", mode: RuleMode.always, filterValues: categories(4), groups: { create: { groupId: tv.id } } });
     await prisma().group.update({ where: { id: tv.id }, data: { blockButtonRuleId: video.id } });
 
     // Mom's yes unblocks TV for a while; Video blocks it again on its own when that ends.
     const first = await askOf(await ask(child, tv.id, { about: "pause" }));
-    expect((await unblockRoute(post(`/api/v1/groups/${tv.id}/unblock`, admin, { until: new Date(Date.now() + 30 * MINUTE).toISOString() }), groupParams(tv.id))).status).toBe(200);
+    expect((await onGroup("unblock", admin, tv.id, { until: new Date(Date.now() + 30 * MINUTE).toISOString() })).status).toBe(200);
     expect((await readGroup(admin, tv.id)).ask).toMatchObject({ id: first.id, state: "yes" });
     await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: video.id, groupId: tv.id } }, data: { pauseUntil: new Date(Date.now() - MINUTE) } });
     // Dad unblocks it again with no ask: Mom's yes is not told any more.
-    expect((await unblockRoute(post(`/api/v1/groups/${tv.id}/unblock`, admin, {}), groupParams(tv.id))).status).toBe(200);
+    expect((await onGroup("unblock", admin, tv.id)).status).toBe(200);
     expect((await readGroup(child, tv.id)).ask).toMatchObject({ id: first.id, state: "ended" });
 
     // A yes through Video paused for everyone, ended by Video's resume for everyone.
     await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: video.id, groupId: tv.id } }, data: { pauseActive: false, pauseUntil: null, pauseKind: "pause" } });
     const second = await askOf(await ask(child, tv.id, { about: "pause" }));
-    expect((await rulePauseRoute(post(`/api/v1/rules/${video.id}/pause`, admin, { until: new Date(Date.now() + 30 * MINUTE).toISOString() }), groupParams(video.id))).status).toBe(200);
+    expect((await onRule("pause", admin, video.id, { until: new Date(Date.now() + 30 * MINUTE).toISOString() })).status).toBe(200);
     expect((await readGroup(admin, tv.id)).ask).toMatchObject({ id: second.id, state: "yes" });
-    const { POST: ruleResumeRoute } = await import("@/app/api/v1/rules/[id]/resume/route");
-    expect((await ruleResumeRoute(post(`/api/v1/rules/${video.id}/resume`, admin), groupParams(video.id))).status).toBe(200);
+    expect((await onRule("resume", admin, video.id)).status).toBe(200);
     expect((await readGroup(child, tv.id)).ask).toMatchObject({ id: second.id, state: "ended" });
   });
 
-  it("keeps the yes a parent's resume gives by the ask's id", async () => {
-    await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
+  it("keeps the yes a parent gives by the ask's id", async () => {
+    await onGroup("block", admin, emma.id, { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
     const first = await askOf(await ask(child, emma.id, { about: "pause" }));
-    expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: first.id })).status).toBe(200);
-    await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
+    expect((await answer(admin, emma.id, first.id, { answer: "yes", until: null })).status).toBe(200);
+    await onGroup("block", admin, emma.id, { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
     const second = await askOf(await ask(child, emma.id, { about: "pause" }));
-    expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: second.id })).status).toBe(200);
+    expect((await answer(admin, emma.id, second.id, { answer: "yes", until: null })).status).toBe(200);
     expect((await readGroup(child, emma.id)).ask).toMatchObject({ id: second.id, state: "yes" });
     expect((await prisma().ask.findUniqueOrThrow({ where: { id: first.id } })).state).toBe("ended");
   });
 
   it("keeps a yes to unpause when another rule is resumed for the group", async () => {
     const homework = await windowRule(emma.id);
-    await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
+    await onGroup("block", admin, emma.id, { until: new Date(Date.now() + 60 * MINUTE).toISOString() });
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
-    expect((await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id })).status).toBe(200);
-    expect((await verb(pauseRoute, "pause", admin, emma.id, homework.id, { until: new Date(Date.now() + 30 * MINUTE).toISOString() })).status).toBe(200);
-    expect((await verb(resumeRoute, "resume", admin, emma.id, homework.id)).status).toBe(200);
+    expect((await answer(admin, emma.id, waiting.id, { answer: "yes", until: null })).status).toBe(200);
+    expect((await onGroup("unblock", admin, emma.id, { ruleId: homework.id, until: new Date(Date.now() + 30 * MINUTE).toISOString() })).status).toBe(200);
+    expect((await onGroup("resume", admin, emma.id, { ruleId: homework.id })).status).toBe(200);
     expect((await readGroup(child, emma.id)).ask).toMatchObject({ id: waiting.id, state: "yes" });
   });
 
@@ -990,12 +1064,8 @@ describe("asking for more time", () => {
       await prisma().pairedDevice.updateMany({ where: { clientType: "me" }, data: { networkMac: IPAD } });
     });
 
-    /** A parent's verb on one device; `internet` is its own block. */
-    const onDevice = (route: typeof devicePauseRoute, name: string, mac: string, body: unknown = name === "pause" ? { until: inMinutes(180) } : {}, ruleId = "internet") =>
-      route(post(`/api/v1/devices/${mac}/rules/${ruleId}/${name}`, admin, body), { params: Promise.resolve({ mac, ruleId }) });
-    const block = async (mac: string, body: unknown = { until: inMinutes(180) }) => expect((await onDevice(devicePauseRoute, "pause", mac, body)).status).toBe(200);
-    const unblockOne = (mac: string, body: unknown = {}) => deviceUnblockRoute(post(`/api/v1/devices/${mac}/unblock`, admin, body), { params: Promise.resolve({ mac }) });
-    const onGroup = (route: typeof unblockRoute, path: string, body: unknown = {}) => route(post(`/api/v1/groups/${emma.id}/${path}`, admin, body), groupParams(emma.id));
+    const block = async (mac: string, body: unknown = { until: inMinutes(180) }) => expect((await onDevice("block", admin, mac, body)).status).toBe(200);
+    const unblockOne = (mac: string, body: unknown = {}) => onDevice("unblock", admin, mac, body);
     const stored = (id: string) => prisma().ask.findUniqueOrThrow({ where: { id } });
     const askUnblock = async (body: object = {}) => askOf(await ask(child, emma.id, { about: "pause", ...body }));
     /** The group and its rules as stored, but for the ask. */
@@ -1038,11 +1108,11 @@ describe("asking for more time", () => {
     });
 
     it("is not filed for a device a parent unblocked while its group is paused", async () => {
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       expect((await unblockOne(IPAD, { until: inMinutes(60) })).status).toBe(200);
       expect(await errorCode(await ask(child, emma.id, { about: "pause" }))).toBe("not_blocked");
       const rule = await windowRule(emma.id);
-      expect((await onDevice(devicePauseRoute, "pause", IPAD, undefined, rule.id)).status).toBe(200);
+      expect((await onDevice("unblock", admin, IPAD, { ruleId: rule.id })).status).toBe(200);
       expect(await errorCode(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }))).toBe("not_blocked");
     });
 
@@ -1066,12 +1136,10 @@ describe("asking for more time", () => {
     });
 
     it.each<[string, () => Promise<Response>]>([
-      ["the device's Resume", () => onDevice(deviceResumeRoute, "resume", IPAD)],
-      ["the group's Unblock", () => onGroup(unblockRoute, "unblock")],
-      ["the end of the group's unblock", () => onGroup(endUnblockRoute, "unblock/end")],
-      ["the group's resume", () => verb(resumeRoute, "resume", admin, emma.id, "internet")],
-      ["the group's allowance", () => verb(allowRoute, "allow", admin, emma.id, "internet", { until: inMinutes(30) })],
-      ["the end of the group's allowance", () => verb(disallowRoute, "disallow", admin, emma.id, "internet")],
+      ["the device's Resume", () => onDevice("resume", admin, IPAD, { of: "block" })],
+      ["the group's Unblock", () => onGroup("unblock", admin, emma.id)],
+      ["the end of the group's unblock", () => onGroup("resume", admin, emma.id, { of: "unblock" })],
+      ["the group's resume", () => onGroup("resume", admin, emma.id, { of: "block" })],
     ])("is answered yes by %s, which ends the device's block too", async (_name, act) => {
       await block(IPAD);
       const waiting = await askUnblock();
@@ -1084,22 +1152,22 @@ describe("asking for more time", () => {
       const group = { groupId: "", ruleId: "" };
       const minutes = { minutes: 15 };
       beforeEach(async () => {
-        const { id } = await seedContentRule({ name: "Social", kind: "category", targetIds: [24], groups: { create: { groupId: emma.id } } });
+        const { id } = await seedContentRule({ name: "Social", filterValues: categories(24), groups: { create: { groupId: emma.id } } });
         Object.assign(group, { groupId: emma.id, ruleId: id });
       });
-      const onSocial = (route: typeof pauseRoute, name: string, body: unknown = {}) => verb(route, name, admin, emma.id, group.ruleId, body);
+      /** The rule lifted for the group: a parent's own lift, or time off given by a yes to an ask. */
+      const liftSocial = (body: object = {}) => onGroup("unblock", admin, emma.id, { ruleId: group.ruleId, ...body });
+      const allowSocial = () => prisma().ruleGroup.updateMany({ where: { ruleId: group.ruleId, groupId: emma.id }, data: { pauseActive: true, pauseKind: "allow", pauseUntil: new Date(inMinutes(20)) } });
 
       it.each<[string, () => Promise<Response>, () => Promise<unknown>]>([
-        ["More time on the group's unblock", () => onGroup(extendUnblockRoute, "unblock/extend", minutes), () => onSocial(allowRoute, "allow", { until: inMinutes(20) })],
-        ["More time on the group's pause during its break", () => verb(extendRoute, "extend", admin, emma.id, "internet", minutes), async () => {
-          await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(60) });
+        ["More time on the group's unblock", () => onGroup("extend", admin, emma.id, { of: "unblock", ...minutes }), allowSocial],
+        ["More time on the group's pause during its break", () => onGroup("extend", admin, emma.id, { of: "block", ...minutes }), async () => {
+          await onGroup("block", admin, emma.id, { until: inMinutes(60) });
           await prisma().rule.updateMany({ where: { systemGroupId: emma.id }, data: { pauseActive: true, pauseUntil: new Date(inMinutes(30)) } });
         }],
-        ["a rule paused", () => onSocial(pauseRoute, "pause"), async () => undefined],
-        ["a rule put back", () => onSocial(resumeRoute, "resume"), async () => undefined],
-        ["a rule allowed", () => onSocial(allowRoute, "allow", { until: inMinutes(20) }), async () => undefined],
-        ["a rule's allowance ended", () => onSocial(disallowRoute, "disallow"), async () => undefined],
-        ["More time on a rule", () => onSocial(extendRoute, "extend", minutes), () => onSocial(pauseRoute, "pause", { until: inMinutes(20) })],
+        ["a rule lifted", () => liftSocial(), async () => undefined],
+        ["a rule's lift ended", () => onGroup("resume", admin, emma.id, { ruleId: group.ruleId }), async () => undefined],
+        ["More time on a rule's lift", () => onGroup("extend", admin, emma.id, { ruleId: group.ruleId, ...minutes }), () => liftSocial({ until: inMinutes(20) })],
       ])("is answered yes by %s", async (_name, act, first) => {
         await first();
         await block(IPAD);
@@ -1111,10 +1179,10 @@ describe("asking for more time", () => {
       });
 
       it.each<[string, () => Promise<Response>, number]>([
-        ["More time on the pause", () => verb(extendRoute, "extend", admin, emma.id, "internet", minutes), 25],
-        ["one of its rules paused", () => onSocial(pauseRoute, "pause"), 10],
+        ["More time on the pause", () => onGroup("extend", admin, emma.id, { of: "block", ...minutes }), 25],
+        ["one of its rules lifted", () => liftSocial(), 10],
       ])("keeps waiting while the group is still paused, and follows that pause, after %s", async (_name, act, closesAfter) => {
-        await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(10) });
+        await onGroup("block", admin, emma.id, { until: inMinutes(10) });
         await block(IPAD, { until: inMinutes(40) });
         const waiting = await askUnblock();
         expect((await act()).status).toBe(200);
@@ -1129,20 +1197,20 @@ describe("asking for more time", () => {
         const waiting = await askUnblock();
         const before = await stored(waiting.id);
         for (const refused of [
-          await verb(extendRoute, "extend", admin, emma.id, "internet", minutes),
-          await onGroup(extendUnblockRoute, "unblock/extend", minutes),
-          await onSocial(extendRoute, "extend", minutes),
-          await onSocial(pauseRoute, "pause", { until: inMinutes(-5) }),
+          await onGroup("extend", admin, emma.id, { of: "block", ...minutes }),
+          await onGroup("extend", admin, emma.id, { of: "unblock", ...minutes }),
+          await onGroup("extend", admin, emma.id, { ruleId: group.ruleId, ...minutes }),
+          await liftSocial({ until: inMinutes(-5) }),
         ]) expect(refused.status).toBeGreaterThanOrEqual(400);
         expect(await stored(waiting.id)).toEqual(before);
         expect(await prisma().ruleDevice.count()).toBe(1);
       });
 
       it.each<[string, () => Promise<Response>]>([
-        ["More time on the pause", () => verb(extendRoute, "extend", admin, emma.id, "internet", minutes)],
-        ["one of its rules paused", () => onSocial(pauseRoute, "pause")],
+        ["More time on the pause", () => onGroup("extend", admin, emma.id, { of: "block", ...minutes })],
+        ["one of its rules lifted", () => liftSocial()],
       ])("ends an earlier yes whose unblock that overrides, after %s", async (_name, act) => {
-        await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(60) });
+        await onGroup("block", admin, emma.id, { until: inMinutes(60) });
         const answered = await askUnblock();
         expect((await unblockOne(IPAD, { until: inMinutes(30) })).status).toBe(200);
         expect((await stored(answered.id)).state).toBe("yes");
@@ -1165,16 +1233,15 @@ describe("asking for more time", () => {
         const [option] = askSheetOptions(group.ask!, [], "UTC", new Date(), group);
         expect(option).toMatchObject({ label: "Unblock", note: "ends its block now" });
 
-        // The sheet's own request, sent to whichever of the device's routes it names.
+        // The sheet's own request, to the ask's own answer route.
         const send = async (path: string, init?: { method?: string; body?: unknown }) => {
-          const [, mac, verb] = /^\/api\/v1\/devices\/([^/]+)\/(.+)$/.exec(path)!;
-          const routes: Record<string, typeof deviceResumeRoute> = { unblock: deviceUnblockRoute, "rules/internet/resume": deviceResumeRoute };
-          const response = await routes[verb!]!(post(path, admin, init?.body), { params: Promise.resolve({ mac: mac!, ruleId: "internet" }) });
+          expect(path).toBe(`/api/v1/groups/${emma.id}/asks/${waiting.id}/answer`);
+          const response = await answer(admin, emma.id, waiting.id, init?.body);
           expect(response.status).toBe(200);
           return response.json();
         };
         const mutate = ((run: (request: typeof send) => Promise<unknown>) => run(send)) as unknown as HouseholdStore["mutate"];
-        await answerAsk(mutate, group, group.ask!, option!, undefined);
+        await sendAnswer(mutate, group, group.ask!, option!, undefined);
 
         expect(await stored(waiting.id)).toMatchObject({ state: "yes", answeredByName: "Household admin" });
         // Its own block is gone, and nothing lifts the rule for it.
@@ -1189,33 +1256,40 @@ describe("asking for more time", () => {
       }
     });
 
-    it("is never answered by the group's resume with its id, which changes nothing", async () => {
+    it("ends that device's block with a yes, which takes no time and answers with the device", async () => {
       await block(IPAD);
       await block(KINDLE);
       const waiting = await askUnblock({ minutes: 30 });
       const before = [await groupRows(), await prisma().ruleDevice.findMany(), await stored(waiting.id), await prisma().changeResult.count()];
-      for (const body of [{}, { until: inMinutes(30) }]) {
-        const refused = await verb(resumeRoute, "resume", admin, emma.id, "internet", { askId: waiting.id, ...body });
-        expect(refused.status).toBe(409);
-        expect(await errorCode(refused)).toBe("still_blocked");
-      }
+      const refused = await answer(admin, emma.id, waiting.id, { answer: "yes", until: inMinutes(30) });
+      expect([refused.status, await errorCode(refused)]).toEqual([400, "invalid_request"]);
       expect([await groupRows(), await prisma().ruleDevice.findMany(), await stored(waiting.id), await prisma().changeResult.count()]).toEqual(before);
+
+      const response = await answer(admin, emma.id, waiting.id, { answer: "yes" });
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { group: Group; device: { mac: string } };
+      expect(Object.keys(body).sort()).toEqual(["change", "device", "group"]);
+      expect(body.device.mac).toBe(IPAD);
+      expect(body.group.ask).toMatchObject({ id: waiting.id, state: "yes", by: { name: "Household admin" } });
+      expect(await groupRows()).toEqual(before[0]);
+      const { id: kindle } = await prisma().device.findUniqueOrThrow({ where: { mac: KINDLE } });
+      expect((await prisma().ruleDevice.findMany()).map((row) => row.deviceId)).toEqual([kindle]);
     });
 
     it("is about the group while the group is paused too, whose Unblock answers it and clears its devices' rows", async () => {
-      await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(10) });
+      await onGroup("block", admin, emma.id, { until: inMinutes(10) });
       await block(IPAD, { until: inMinutes(20) });
       const waiting = await askUnblock();
       // The child is blocked until the later of the two.
       expect(Date.parse(waiting.expiresAt!) - Date.now()).toBeGreaterThan(15 * MINUTE);
       expect((await readGroup(admin, emma.id)).ask).not.toHaveProperty("deviceMac");
-      expect((await onGroup(unblockRoute, "unblock")).status).toBe(200);
+      expect((await onGroup("unblock", admin, emma.id)).status).toBe(200);
       expect((await stored(waiting.id)).state).toBe("yes");
       expect(await prisma().ruleDevice.count()).toBe(0);
     });
 
     it("is answered by the device's Unblock from its group's pause, and time off a rule by that rule lifted for it", async () => {
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       const first = await askUnblock();
       expect((await unblockOne(IPAD, { until: inMinutes(60) })).status).toBe(200);
       expect((await stored(first.id)).state).toBe("yes");
@@ -1223,9 +1297,9 @@ describe("asking for more time", () => {
 
       const rule = await windowRule(emma.id);
       const second = await askOf(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }));
-      expect((await onDevice(devicePauseRoute, "pause", KINDLE, undefined, rule.id)).status).toBe(200);
+      expect((await onDevice("unblock", admin, KINDLE, { ruleId: rule.id })).status).toBe(200);
       expect((await stored(second.id)).state).toBe("waiting");
-      expect((await onDevice(devicePauseRoute, "pause", IPAD, undefined, rule.id)).status).toBe(200);
+      expect((await onDevice("unblock", admin, IPAD, { ruleId: rule.id })).status).toBe(200);
       expect((await stored(second.id)).state).toBe("yes");
     });
 
@@ -1234,20 +1308,19 @@ describe("asking for more time", () => {
       const waiting = await askUnblock();
       const closes = async () => Math.round(((await stored(waiting.id)).expiresAt.getTime() - Date.parse(waiting.at)) / MINUTE);
       expect(await closes()).toBe(10);
-      expect((await onDevice(deviceExtendRoute, "extend", IPAD, { minutes: 15 })).status).toBe(200);
+      expect((await onDevice("extend", admin, IPAD, { of: "block", minutes: 15 })).status).toBe(200);
       expect(await closes()).toBe(25);
       await block(IPAD, { until: inMinutes(5) });
       expect(await closes()).toBe(5);
-      await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(40) });
+      await onGroup("block", admin, emma.id, { until: inMinutes(40) });
       expect(await closes()).toBe(40);
       expect((await readGroup(admin, emma.id)).ask).toMatchObject({ state: "waiting" });
       expect((await readGroup(admin, emma.id)).ask).not.toHaveProperty("deviceMac");
     });
 
     it.each<[string, () => Promise<Response>]>([
-      ["Resume", () => verb(resumeRoute, "resume", admin, emma.id, "internet")],
-      ["Allow", () => verb(allowRoute, "allow", admin, emma.id, "internet", { until: inMinutes(20) })],
-      ["Unblock", () => onGroup(unblockRoute, "unblock", { until: inMinutes(20) })],
+      ["Resume", () => onGroup("resume", admin, emma.id, { of: "block" })],
+      ["Unblock", () => onGroup("unblock", admin, emma.id, { until: inMinutes(20) })],
     ])("ends an earlier yes when %s on the group ends only the device's own unblock", async (_name, act) => {
       await windowRule(emma.id);
       await block(IPAD);
@@ -1292,31 +1365,31 @@ describe("asking for more time", () => {
       // Its own block ended: nothing comes back.
       await block(IPAD);
       await askUnblock();
-      expect((await onDevice(deviceResumeRoute, "resume", IPAD)).status).toBe(200);
+      expect((await onDevice("resume", admin, IPAD, { of: "block" })).status).toBe(200);
       expect(await lastTold()).toEqual({ ...yes, u: null });
 
       // Unblocked alone from its group's pause, which is back when that ends.
-      await verb(pauseRoute, "pause", admin, emma.id, "internet");
+      await onGroup("block", admin, emma.id);
       await askUnblock();
       expect((await unblockOne(IPAD, { until })).status).toBe(200);
       expect(await lastTold()).toEqual({ ...yes, u: seconds });
 
       // The pause ends first, so nothing comes back.
-      await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(10) });
+      await onGroup("block", admin, emma.id, { until: inMinutes(10) });
       await askUnblock();
       expect((await unblockOne(IPAD, { until })).status).toBe(200);
       expect(await lastTold()).toEqual({ ...yes, u: null });
-      await verb(resumeRoute, "resume", admin, emma.id, "internet");
+      await onGroup("resume", admin, emma.id, { of: "block" });
 
       // A rule lifted for it alone, then again while its own block is on.
       const rule = await windowRule(emma.id);
       const liftRule = async () => {
         await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 });
-        expect((await onDevice(devicePauseRoute, "pause", IPAD, { until }, rule.id)).status).toBe(200);
+        expect((await onDevice("unblock", admin, IPAD, { ruleId: rule.id, until })).status).toBe(200);
       };
       await liftRule();
       expect(await lastTold()).toEqual({ ...yes, r: "Homework", u: seconds });
-      expect((await onDevice(deviceResumeRoute, "resume", IPAD, {}, rule.id)).status).toBe(200);
+      expect((await onDevice("resume", admin, IPAD, { ruleId: rule.id })).status).toBe(200);
       await block(IPAD);
       await liftRule();
       expect(await prisma().alertEvent.count({ where: { kind: "ask.answered" } })).toBe(5);
@@ -1333,7 +1406,7 @@ describe("asking for more time", () => {
           "a paused group",
           async () => {
             const { id } = await den();
-            await verb(pauseRoute, "pause", admin, id, "internet");
+            await onGroup("block", admin, id);
             return id;
           },
         ],
@@ -1350,13 +1423,13 @@ describe("asking for more time", () => {
           expect(read).not.toHaveProperty("by");
           expect(read).not.toHaveProperty("deviceMac");
         }
-        await verb(pauseRoute, "pause", admin, emma.id, "internet");
+        await onGroup("block", admin, emma.id);
         expect((await ask(child, emma.id, { about: "pause" })).status).toBe(200);
       });
 
       it("keeps waiting while the group it asked about is still paused, and closes with that pause", async () => {
         const pausedUntil = inMinutes(10);
-        await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: pausedUntil });
+        await onGroup("block", admin, emma.id, { until: pausedUntil });
         await block(IPAD, { until: inMinutes(20) });
         const waiting = await askUnblock();
         await move(null);
@@ -1364,7 +1437,7 @@ describe("asking for more time", () => {
       });
 
       it("stays as it was when the move ends no block of the device's, is another device's, or it asks about a rule", async () => {
-        await verb(pauseRoute, "pause", admin, emma.id, "internet", { until: inMinutes(10) });
+        await onGroup("block", admin, emma.id, { until: inMinutes(10) });
         await block(KINDLE);
         const paused = await askUnblock();
         const before = await stored(paused.id);
@@ -1373,7 +1446,7 @@ describe("asking for more time", () => {
         expect(await stored(paused.id)).toEqual(before);
 
         await move(emma.id);
-        await verb(resumeRoute, "resume", admin, emma.id, "internet");
+        await onGroup("resume", admin, emma.id, { of: "block" });
         const rule = await windowRule(emma.id);
         const timeOff = await askOf(await ask(child, emma.id, { about: "rule", ruleId: rule.id, minutes: 30 }));
         await block(IPAD);
@@ -1389,12 +1462,11 @@ describe("asking for more time", () => {
     await seedDevice({ mac: "02:00:00:00:00:04", groupId: den.id });
     const tv = await pairChildPhone(admin, emma.id);
     await prisma().pairedDevice.update({ where: { id: tv.device.id }, data: { clientType: "me-tv", groupId: den.id, networkMac: "02:00:00:00:00:04" } });
-    const params = { params: Promise.resolve({ mac: "02:00:00:00:00:04", ruleId: "internet" }) };
-    expect((await devicePauseRoute(post("/api/v1/devices/02:00:00:00:00:04/rules/internet/pause", admin, { until: new Date(Date.now() + 60 * MINUTE).toISOString() }), params)).status).toBe(200);
+    expect((await onDevice("block", admin, "02:00:00:00:00:04", { until: new Date(Date.now() + 60 * MINUTE).toISOString() })).status).toBe(200);
     const waiting = await askOf(await ask(bearer(tv.token), den.id, { about: "pause" }));
     expect((await readGroup(admin, den.id)).ask).toMatchObject({ id: waiting.id, deviceMac: "02:00:00:00:00:04" });
     expect((await readGroup(bearer(tv.token), den.id)).ask).not.toHaveProperty("deviceMac");
-    expect((await deviceUnblockRoute(post("/api/v1/devices/02:00:00:00:00:04/unblock", admin, {}), params)).status).toBe(200);
+    expect((await onDevice("unblock", admin, "02:00:00:00:00:04")).status).toBe(200);
     expect((await readGroup(admin, den.id)).ask).toMatchObject({ id: waiting.id, state: "yes" });
   });
 });

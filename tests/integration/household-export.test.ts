@@ -22,6 +22,9 @@ import { answered } from "../helpers/answered";
 import { ADMIN_POLICY_ID, configureConnectedHousehold, createFamilyGroup, resetDatabase, seedDevice, seedContentRule } from "../helpers/db";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
+import { getGroup } from "@/server/groups";
+import { listRules } from "@/server/rules";
+import { categories, websites } from "../helpers/filter-values";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 const FILES = { allowed: ["manifest.json", "config.json", "database.dump"], maxFileBytes: 50 * 1024 * 1024, maxTotalBytes: 50 * 1024 * 1024 };
@@ -163,7 +166,7 @@ describe("household export", () => {
   it("carries the configuration without secrets, and imports back to the same household", async () => {
     const built = await buildHousehold();
     // The TVs' Block button stands for their video rule; Block countries never can, even on import.
-    const video = await seedContentRule({ name: "TV video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: built.things.id } } });
+    const video = await seedContentRule({ name: "TV video", mode: RuleMode.always, filterValues: categories(4), groups: { create: { groupId: built.things.id } } });
     await prisma().group.update({ where: { id: built.things.id }, data: { blockButtonRuleId: video.id, kidsCanAsk: true } });
     // Categories' Block switches go with it: the seeded Peacock off, one of the household's on.
     const videoCategory = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" }, include: { domains: true } });
@@ -383,6 +386,34 @@ describe("household export", () => {
     expect(seeded.domains.some((domain) => domain.domain === "ours.example.com")).toBe(false);
   });
 
+  it("imports an export from before 3.0, whose rules say what they block by kind", async () => {
+    const { things } = await buildHousehold();
+    const auth = await recoveryAuth();
+    const files = readArchive(await exportArchive(), FILES);
+    const config = JSON.parse(files.get("config.json")!.toString());
+    // Those exports gave every rule both lists, empty where its kind has none.
+    const old = (id: string, kind: string, blocks: { targetIds?: number[]; domains?: string[] }) => ({ ...bedtime(config), filterValues: undefined, id, name: id, kind, mode: "always", windows: [], groupIds: [things.id], targetIds: [], domains: [], ...blocks });
+    config.rules = config.rules.filter((rule: { kind: string }) => rule.kind === "internet").map((rule: object) => ({ ...rule, targetIds: [], domains: [] }));
+    config.rules.push(
+      old("Old categories", "category", { targetIds: [4, 24] }),
+      old("Old apps", "app", { targetIds: [20001] }),
+      old("Old websites", "domain", { domains: ["games.example.com"] }),
+      { ...old("Old filter", "filter", {}), filterValues: { SAFE_SEARCH: true, FAMILY: true } },
+    );
+    config.groups.find((group: { id: string }) => group.id === things.id).blockButtonRuleId = "Old categories";
+    await imported(auth, writeArchive([{ name: "manifest.json", data: files.get("manifest.json")! }, { name: "config.json", data: Buffer.from(JSON.stringify(config)) }]));
+
+    const rules = Object.fromEntries((await listRules()).filter((rule) => rule.name.startsWith("Old ")).map((rule) => [rule.name, [rule.kind, rule.filterValues]]));
+    expect(rules).toEqual({
+      "Old categories": ["filter", categories(4, 24)],
+      "Old apps": ["filter", { DPI_APP_20001: true }],
+      "Old websites": ["filter", websites("games.example.com")],
+      "Old filter": ["filter", { SAFE_SEARCH: true, FAMILY: true }],
+    });
+    expect((await prisma().rule.findUniqueOrThrow({ where: { id: "countries" } })).kind).toBe(RuleKind.domain);
+    expect((await getGroup(things.id)).blockButtonRuleId).toBe("Old categories");
+  });
+
   it("imports a schedule exported with no days as off, on Sunday, since cron needs a day", async () => {
     const auth = await recoveryAuth();
     const files = readArchive(await exportArchive(), FILES);
@@ -452,7 +483,7 @@ describe("household export", () => {
     for (const [archive, message] of [
       [edited((config) => (bedtime(config).windows[0].end = bedtime(config).windows[0].start)), /Bedtime.*cannot be imported/],
       [edited((config) => (bedtime(config).windows = [])), /needs at least one window/],
-      [edited((config) => config.rules.push({ ...bedtime(config), id: "website", name: "Sites", kind: "domain", mode: "always", domains: [], windows: [] })), /Add at least one website/],
+      [edited((config) => config.rules.push({ ...bedtime(config), id: "website", name: "Sites", kind: "domain", mode: "always", domains: [], windows: [] })), /Turn on at least one filter/],
       [edited((config) => (config.household.resolver.dohUrl = "http://dns.example.com/dns-query")), /must start with https/],
     ] as const) {
       const response = await importRequest(auth, "preview", archive);
@@ -532,7 +563,7 @@ describe("household export", () => {
     const network = edited((config) => {
       config.household.unifi.manageAllNetworks = false;
       config.household.unifi.managedNetworkIds = ["there"];
-      config.rules.push({ ...bedtime(config), id: "network-rule", name: "Guest Wi-Fi", kind: "domain", scope: "network", networkIds: ["there"], groupIds: [], mode: "always", windows: [], domains: ["games.example.com"] });
+      config.rules.push({ ...bedtime(config), id: "network-rule", name: "Guest Wi-Fi", kind: "filter", scope: "network", networkIds: ["there"], groupIds: [], mode: "always", windows: [], filterValues: websites("games.example.com") });
     });
     const kept = await importRequest(auth, "preview", network);
     expect(kept.status).toBe(400);

@@ -64,24 +64,23 @@ describe("dev UniFi mock household", () => {
     const lockDns = await prisma().rule.findUniqueOrThrow({ where: { id: "dns" }, include: { groups: true } });
     expect([lockDns.enabled, lockDns.groups.map((link) => byName.get(link.groupId)).sort()]).toEqual([true, ["Abby", "Betsy", "Cassie"]]);
     const rules = await prisma().rule.findMany({ where: { systemGroupId: null, id: { notIn: ["quarantine", "dns"] } }, include: ruleInclude, orderBy: { name: "asc" } });
-    // A category, app or website rule is stored as a filter rule: its kind is the one the API shows.
-    const kindOf = new Map((await presentRules(rules)).map((rule) => [rule.id, rule.kind]));
-    expect(rules.map((rule) => [rule.name, kindOf.get(rule.id), rule.groups.map((link) => byName.get(link.groupId)).sort(), rule.windows.length])).toEqual([
-      ["Adult content", "category", ["Computers"], 0],
+    const shown = new Map((await presentRules(rules)).map((rule) => [rule.id, rule]));
+    expect(rules.map((rule) => [rule.name, rule.kind, rule.groups.map((link) => byName.get(link.groupId)).sort(), rule.windows.length])).toEqual([
+      ["Adult content", "filter", ["Computers"], 0],
       ["Bedtime", "internet", ["Cassie"], 1],
       ["Block countries", "domain", [], 0],
-      ["Focus hours", "category", ["Computers"], 1],
+      ["Focus hours", "filter", ["Computers"], 1],
       ["Gaming hours", "internet", ["Games"], 2],
       ["Homework", "internet", ["Cassie"], 1],
-      ["Kid apps", "app", ["Cassie"], 0],
-      ["Late gaming", "category", ["Abby"], 1],
-      ["No TikTok", "domain", ["Abby", "Betsy"], 0],
+      ["Kid apps", "filter", ["Cassie"], 0],
+      ["Late gaming", "filter", ["Abby"], 1],
+      ["No TikTok", "filter", ["Abby", "Betsy"], 0],
       ["School nights", "internet", ["Abby", "Betsy"], 1],
       ["TV downtime", "internet", ["TV"], 2],
-      ["TV video evenings", "category", ["TV"], 2],
+      ["TV video evenings", "filter", ["TV"], 2],
     ]);
     // The browser specs edit Betsy and Abby and delete Betsy's category rules: she has none.
-    expect(rules.filter((rule) => kindOf.get(rule.id) === "category" && rule.groups.some((link) => link.groupId === idOf("Betsy")))).toEqual([]);
+    expect(rules.filter((rule) => rule.kind === "filter" && Object.keys(shown.get(rule.id)!.filterValues!).some((key) => key.startsWith("DPI_CATEGORY_")) && rule.groups.some((link) => link.groupId === idOf("Betsy")))).toEqual([]);
     // Adults have no rules, so the Rules page has a group to name as unfiltered.
     expect(rules.filter((rule) => rule.groups.some((link) => [idOf("Nick"), idOf("Melinda")].includes(link.groupId)))).toEqual([]);
 
@@ -96,7 +95,7 @@ describe("dev UniFi mock household", () => {
     const allowed = rules.find((rule) => rule.name === "Gaming hours")!.groups[0]!;
     expect([allowed.pauseActive, allowed.pauseKind, allowed.pausedByName]).toEqual([true, RuleLiftKind.allow, "Nick"]);
     const paused = rules.find((rule) => rule.name === "Focus hours")!;
-    expect([paused.pauseActive, paused.pauseKind, paused.enabled]).toEqual([true, RuleLiftKind.pause, true]);
+    expect([paused.pauseActive, paused.enabled]).toEqual([true, true]);
 
     // Categories report through Cloudflare for Families, measured for every category but
     // Video, at the household and for each group; the probe never replaces them.

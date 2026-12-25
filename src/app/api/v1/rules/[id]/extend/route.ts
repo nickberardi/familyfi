@@ -1,14 +1,15 @@
 import { withMutation } from "@/server/guard";
-import { liftRule, readLiftBody } from "@/server/rule-lifts";
+import { ExtendBody, readVerbBody } from "@/server/lift-bodies";
+import { extendRule } from "@/server/rule-lifts";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Adds time to a timed pause. For every group the rule covers. */
+/** Adds `minutes` to the rule's timed pause. */
 export async function POST(request: Request, ctx: Ctx) {
-  return withMutation(request, async (session) => {
+  return withMutation(request, async () => {
     const { id } = await ctx.params;
-    const read = await readLiftBody(request, "extend");
+    const read = await readVerbBody(request, ExtendBody);
     if (!read.ok) return read.response;
-    return Response.json(await liftRule(session, "extend", { ruleId: id }, read.body));
+    return Response.json(await extendRule(id, read.body.minutes));
   });
 }

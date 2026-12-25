@@ -7,6 +7,7 @@ import { createRule, RuleCreateBody } from "@/server/rules";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { createFamilyGroup, resetDatabase, seedDevice } from "../helpers/db";
 import { refusal } from "../helpers/refusal";
+import { categories } from "../helpers/filter-values";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 
@@ -101,7 +102,7 @@ describe("GET and PUT /api/v1/groups/{id}", () => {
 
   it("accepts every field a group update may carry, and both of the ones that can be cleared", async () => {
     const group = await createFamilyGroup("Betsy");
-    const video = await createRule(RuleCreateBody.parse({ name: "Video", kind: "category", groupIds: [group.id], targetIds: [4], mode: "always" }));
+    const video = await createRule(RuleCreateBody.parse({ name: "Video", kind: "filter", groupIds: [group.id], filterValues: categories(4), mode: "always" }));
     const set = await put(auth, group.id, { name: "Elizabeth", monogram: "EL", familyRole: "teen", blockButtonRuleId: video.rule.id });
     expect(set.status).toBe(200);
     expect(((await set.json()) as { group: { blockButtonRuleId?: string } }).group.blockButtonRuleId).toBe(video.rule.id);

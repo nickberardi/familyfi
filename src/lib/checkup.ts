@@ -18,7 +18,7 @@ import { ruleHref } from "./rule-list";
 import type { UpdateCheck } from "./types";
 import { versionLabel } from "./update-copy";
 import { knownUpdateTag } from "./update-track";
-import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID, type Rule } from "./rules";
+import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID, ruleWebsites, type FilterValue, type Rule } from "./rules";
 
 export const CHECKUP_CHECKS = [
   "leftover_policies",
@@ -669,11 +669,11 @@ export function outsideDnsNetworks(state: Pick<CheckupState, "findings"> | null 
  * FamilyFi never refuses the rule; it only says so.
  */
 export function outsideDnsNote(
-  rule: { kind: string; scope: string; groupIds: string[]; networkIds: string[] },
+  rule: { filterValues?: Record<string, FilterValue>; scope: string; groupIds: string[]; networkIds: string[] },
   devices: { groupId: string | null; networkId: string | null }[],
   state: Pick<CheckupState, "findings"> | null | undefined,
 ): string | null {
-  if (rule.kind !== "domain") return null;
+  if (!ruleWebsites(rule).length) return null;
   const outside = outsideDnsNetworks(state);
   if (!outside.size) return null;
   const covered =
@@ -1099,7 +1099,7 @@ export function turnOnRecommended(mutate: HouseholdStore["mutate"], rules: Rule[
   return mutate(
     async (send) => {
       const saved: Rule[] = [];
-      for (const rule of off) saved.push((await send<{ rule: Rule }>(`/api/v1/rules/${rule.id}/on`, { method: "POST", body: {} })).rule);
+      for (const rule of off) saved.push((await send<{ rule: Rule }>(`/api/v1/rules/${rule.id}/enable`, { method: "POST", body: { enabled: true } })).rule);
       return { rules: saved };
     },
     { feedback: { notice: "Recommended protection is on. FamilyFi writes it to the gateway next." } },

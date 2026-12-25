@@ -14,8 +14,8 @@ import { GET as health } from "@/app/api/v1/health/route";
 import { GET as listGroups, POST as createGroup } from "@/app/api/v1/groups/route";
 import { GET as getGroup } from "@/app/api/v1/groups/[id]/route";
 import { POST as unblockGroup } from "@/app/api/v1/groups/[id]/unblock/route";
-import { POST as pauseGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
-import { POST as resumeGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/resume/route";
+import { POST as blockGroup } from "@/app/api/v1/groups/[id]/block/route";
+import { POST as resumeGroup } from "@/app/api/v1/groups/[id]/resume/route";
 import { GET as listRules } from "@/app/api/v1/rules/route";
 import { GET as getChange } from "@/app/api/v1/changes/[id]/route";
 import { GET as syncStatus } from "@/app/api/v1/sync/route";
@@ -40,8 +40,8 @@ const ROUTES: [string, RegExp, string[], Handler][] = [
   ["POST", /^\/api\/v1\/groups$/, [], createGroup as Handler],
   ["GET", /^\/api\/v1\/groups\/([^/]+)$/, ["id"], getGroup as Handler],
   ["POST", /^\/api\/v1\/groups\/([^/]+)\/unblock$/, ["id"], unblockGroup as Handler],
-  ["POST", /^\/api\/v1\/groups\/([^/]+)\/rules\/([^/]+)\/pause$/, ["id", "ruleId"], pauseGroupRule as Handler],
-  ["POST", /^\/api\/v1\/groups\/([^/]+)\/rules\/([^/]+)\/resume$/, ["id", "ruleId"], resumeGroupRule as Handler],
+  ["POST", /^\/api\/v1\/groups\/([^/]+)\/block$/, ["id"], blockGroup as Handler],
+  ["POST", /^\/api\/v1\/groups\/([^/]+)\/resume$/, ["id"], resumeGroup as Handler],
   ["GET", /^\/api\/v1\/rules$/, [], listRules as Handler],
   ["GET", /^\/api\/v1\/changes\/([^/]+)$/, ["id"], getChange as Handler],
   ["GET", /^\/api\/v1\/sync$/, [], syncStatus as Handler],
@@ -156,26 +156,24 @@ describe("FamilyFi MCP server", () => {
     expect(made.isError).toBe(false);
     const groupId = made.json().group.id as string;
 
-    const paused = await callTool(mcp, "group_action", { groupId, action: "pause" });
+    const paused = await callTool(mcp, "group_action", { groupId, action: "block" });
     expect(paused.isError).toBe(false);
     const result = paused.json();
     expect(result.change).toMatchObject({ id: expect.any(String), status: expect.any(String) });
     expect(typeof result.enforcement).toBe("string");
-    expect(calls).toContain(`POST /api/v1/groups/${groupId}/rules/internet/pause`);
+    expect(calls).toContain(`POST /api/v1/groups/${groupId}/block`);
     const recorded = await prisma().changeResult.findUniqueOrThrow({ where: { id: result.change.id } });
     expect(recorded.actorDeviceId).toBe((await conn.describe())?.deviceId);
 
-    const resumed = await callTool(mcp, "group_action", { groupId, action: "resume" });
+    const resumed = await callTool(mcp, "group_action", { groupId, action: "resume", of: "block" });
     expect(resumed.isError).toBe(false);
-    expect(calls).toContain(`POST /api/v1/groups/${groupId}/rules/internet/resume`);
+    expect(calls).toContain(`POST /api/v1/groups/${groupId}/resume`);
 
     // Blocked again, then unblocked as the card's Unblock does.
-    expect((await callTool(mcp, "group_action", { groupId, action: "pause" })).isError).toBe(false);
+    expect((await callTool(mcp, "group_action", { groupId, action: "block" })).isError).toBe(false);
     const unblocked = await callTool(mcp, "group_action", { groupId, action: "unblock" });
     expect(unblocked.isError).toBe(false);
     expect(calls).toContain(`POST /api/v1/groups/${groupId}/unblock`);
-    // A group's internet goes through group_action only.
-    expect((await callTool(mcp, "rule_action", { ruleId: "internet", groupId, action: "pause" })).text).toMatch(/group_action/);
     const groups = await callTool(mcp, "list_groups");
     expect(groups.json().groups.map((group: { id: string }) => group.id)).toContain(groupId);
   });
@@ -192,7 +190,7 @@ describe("FamilyFi MCP server", () => {
     expect(names).toEqual(expect.arrayContaining(["list_groups", "api_get", "disconnect"]));
 
     // Called anyway, a write is still the server's to refuse.
-    const refused = await callTool(mcp, "group_action", { groupId: "nope", action: "pause" });
+    const refused = await callTool(mcp, "group_action", { groupId: "nope", action: "block" });
     expect(refused.isError).toBe(true);
     expect(refused.text).toMatch(/^403 agent_scope: /);
     const read = await callTool(mcp, "api_get", { path: "/api/v1/sync" });

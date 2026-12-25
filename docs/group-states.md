@@ -72,10 +72,10 @@ examples, the TV group has **Video** and **Social** blocked all day, and **Gamin
 | **All-day rule** | A category, app or website rule that is always on. It is how the group is set up. | Rules page | `kind` ≠ internet, `mode: "always"` (`standingRule`) |
 | **Block button default** | One of the group's own category, app or website rules, picked so the button controls it. Optional. | Group's Edit sheet | `Group.blockButtonRuleId`, read through `blockButtonRule()` |
 
-A category, app or website rule is stored as a filter rule. One that blocks only categories, only
-apps or only websites is read here as the category, app or website rule it was, and only such a
-rule can be a Block button default. One that mixes them, or turns on Basic filtering or Safe
-Search, is a filter rule: it is a scheduled or all-day rule like the others.
+A category, app or website rule is a filter rule (`kind: "filter"`): its `filterValues` say what it
+blocks. Only one that blocks categories alone, apps alone or websites alone, with nothing else
+switched on, can be a Block button default (`blockButtonChoice` in `src/lib/group-actions.ts`). One that
+mixes them, or turns on Basic filtering or Safe Search, is a scheduled or all-day rule like the others.
 | **Pause** | The group's own block of all internet. | Block | `Group.suspension` |
 | **Unblock** | Every rule that was blocking is lifted for this group, until a time. They are put back together. | Unblock | `groupPauses` entries of kind `allow` |
 | **Rule lift** | One rule is lifted for this group, until a time. | The dropdown's Unblock <rule>, or Unblock on the default | `groupPauses` entries of kind `pause` |
@@ -122,7 +122,7 @@ flowchart TD
 
 Code: `src/lib/group-actions.ts` (`rulesToUnblock`, `groupHeaderActions`, `groupMenu`,
 `groupStatusParts`), `src/lib/group-writes.ts` (`runGroupCardAction`), and on the server
-`src/server/group-unblock.ts` and `group-internet.ts`. These functions are
+`src/server/group-lifts.ts` and `unblock-targets.ts`. These functions are
 tested through the vectors in `tests/fixtures/display-vectors.json`, which the web, the app, the
 Apple Watch (`Display.swift`) and Wear OS (`Display.kt`) all replay. Add a case there, not a separate
 test. Change the spec, the code and the vectors together, then port
@@ -164,9 +164,9 @@ are `blockSwitchWrite`:
 | Turning it | When | Request |
 | --- | --- | --- |
 | Off | Always | `POST /groups/{id}/unblock` with no time: ends the pause and lifts each rule blocking now, the default included, until its window ends |
-| On | The default has a rule lift for the group | `POST /groups/{id}/rules/{default}/resume` (the card's B2) |
-| On | The group's unblock lifts the default, or a pause is on a break | `POST /groups/{id}/unblock/end` (the card's Resume) |
-| On | Otherwise | `POST /groups/{id}/rules/internet/pause` (the card's E) |
+| On | The default has a rule lift for the group | `POST /groups/{id}/resume` with the default's `ruleId` (the card's B2) |
+| On | The group's unblock lifts the default, or a pause is on a break | `POST /groups/{id}/resume` with `of: unblock` (the card's Resume) |
+| On | Otherwise | `POST /groups/{id}/block` (the card's E) |
 
 So turning it on always leaves the badge Blocked, unless the default's window is not active.
 
@@ -177,11 +177,14 @@ This is the diagram above, as a table. The first matching row wins.
 | # | When | Button | Request |
 | --- | --- | --- | --- |
 | A | Paused | Unblock (+ More time if timed) | Sheet, `POST /groups/{id}/unblock`. If nothing else is blocking, that request is sent at once. |
-| B1 | A default is set, nothing but the default is blocking, and the default is blocking | Unblock | Sheet "Unblock Video for TV?", `POST /groups/{id}/rules/{default}/pause` (a rule lift) |
-| B2 | A default is set, nothing is blocking, the default has a rule lift, and no unblock is running | Block (+ More time if timed) | At once, `POST /groups/{id}/rules/{default}/resume` |
+| B1 | A default is set, nothing but the default is blocking, and the default is blocking | Unblock | Sheet "Unblock Video for TV?", `POST /groups/{id}/unblock` with the default's `ruleId` (a rule lift) |
+| B2 | A default is set, nothing is blocking, the default has a rule lift, and no unblock is running | Block (+ More time if timed) | At once, `POST /groups/{id}/resume` with the default's `ruleId` |
 | C | Anything blocking | Unblock | Sheet, `POST /groups/{id}/unblock` |
-| D | An unblock is running | Resume (+ More time if timed) | At once, `POST /groups/{id}/unblock/end` |
-| E | Otherwise | Block | Sheet, `POST /groups/{id}/rules/internet/pause` |
+| D | An unblock is running | Resume (+ More time if timed) | At once, `POST /groups/{id}/resume` with `of: unblock` |
+| E | Otherwise | Block | Sheet, `POST /groups/{id}/block` |
+
+**More time** is `POST /groups/{id}/extend` with the same `of` or `ruleId` as what it extends: `of: block` in
+row A, the default's `ruleId` in B2 and `of: unblock` in D.
 
 With a default set, rows B1 and B2 are the only difference. Every other state falls through to C, D
 or E as if there were no default, so the card's Block button means all internet everywhere but B2.
@@ -237,7 +240,7 @@ The first matching case wins.
 | 3 | Anything is blocking | "Gaming blocked until 12:00 PM". Several rules are joined as "Video and Gaming blocked", with the latest end time, and with no time when one never ends. | grey |
 | 4 | An unblock is running | "Unblocked until 12:00 PM by Sam" | green |
 | 5 | The default has a rule lift | "Video unblocked until 10:00 AM by Sam" / "… until you block it again" | green |
-| 6 | Every internet rule that applies is paused for this group; or an internet rule is paused or allowed for everyone and no internet window is in effect | "Internet rule paused until …" / "Internet rule paused for everyone until …" / "Internet rule allowed for everyone until …" | green |
+| 6 | Every internet rule that applies is paused for this group; or an internet rule is paused for everyone and no internet window is in effect | "Internet rule paused until …" / "Internet rule paused for everyone until …" | green |
 | 7 | Otherwise: the internet schedule | The next internet window ("Dinner at 6:00 PM"), or empty if none. "Allowed until … by Sam" (green) while the schedule is allowed. "No internet rule", or "Internet rule off" when the group's internet rules are all off. With a default and no internet rule, it says when the default next blocks instead: "Video at 7:00 PM" if its next window starts within 24 hours, otherwise "Video not blocked". | grey |
 
 The Edit sheet's choices, the button's sheets, the status line and the dropdown name every rule,
@@ -256,19 +259,19 @@ Answer opens the answer sheet
 
 | Asked about | Choices, in order |
 | --- | --- |
-| A pause, or a Thing's Block button default | **Unblock**: the card's own Unblock button, as if the parent tapped it. With only the pause blocking it ends the pause at once ("ends the block now"); otherwise it opens the button's sheet, "Unblock Video for TV?" (B1) or the group's unblock sheet, and the time the parent picks there is the answer ("lifts Video, for as long as you choose"). The ask closes yes once nothing it is about blocks the group. When the child chose a length, **Allow 2 hours** comes first: with only the pause blocking, the pause's break ("blocks again at 11:00 PM"; `resume` on `internet` with `askId` and `until`), left out when the pause ends first; otherwise that sheet's own write for that length without opening it ("lifts Video until 11:41 PM"). **Not now** |
-| One device: the device the child asked from is blocked on its own, and its group isn't paused (on a Thing, isn't blocked by its Block button default) | **Unblock**: ends that device's own block ([One device](#4-one-device)), at once ("ends its block now"), with no length even when the child chose one (`POST /devices/{mac}/rules/internet/resume`). It lifts nothing else, so a rule that is on, such as Bedtime, still blocks the device. The strip and the sheet name the device: "Asked to unblock Cassie’s iPad". **Not now** |
-| A rule's window that is on | **Allow 30 minutes** (the rule's `allow` for the group with `askId`, as the child asked), **Until Bedtime ends** when that is longer, **For…** and **Until…**, **Not now** |
+| A pause, or a Thing's Block button default | **Unblock**: the card's own Unblock button, as if the parent tapped it. With only the pause blocking it ends the pause at once ("ends the block now"); otherwise it opens the button's sheet, "Unblock Video for TV?" (B1) or the group's unblock sheet, and the time the parent picks there is the answer ("lifts Video, for as long as you choose"). The ask closes yes once nothing it is about blocks the group. When the child chose a length, **Allow 2 hours** comes first: with only the pause blocking, the pause's break ("blocks again at 11:00 PM"; the ask's `answer`, yes), left out when the pause ends first; otherwise that sheet's own write for that length without opening it ("lifts Video until 11:41 PM"). **Not now** |
+| One device: the device the child asked from is blocked on its own, and its group isn't paused (on a Thing, isn't blocked by its Block button default) | **Unblock**: ends that device's own block ([One device](#4-one-device)), at once ("ends its block now"), with no length even when the child chose one (`POST /devices/{mac}/resume` with `of: block`). It lifts nothing else, so a rule that is on, such as Bedtime, still blocks the device. The strip and the sheet name the device: "Asked to unblock Cassie’s iPad". **Not now** |
+| A rule's window that is on | **Allow 30 minutes** (the ask's `answer`, yes, for the minutes the child asked), **Until Bedtime ends** when that is longer, **For…** and **Until…**, **Not now** |
 | A rule's window no longer on | **Not now** |
 
 During a pause's break the group reads not paused, with `suspension.resumesAt`, and its allowance
 is active until then: the badge says Unblocked and the line "Unblocked until 11:00 PM by Nick, then
-blocked again", and the button is **Resume**, which ends the unblock (`/unblock/end`) and so the
+blocked again", and the button is **Resume**, which ends the unblock (`resume` with `of: unblock`) and so the
 break: the pause blocks again at once. A break offers no **More time** (2026-11-22): its length is the
 one the person asked for, and the person asks again for more. A parent's own Unblock never gives a break; it ends the pause.
 
 A time past the window's end stops at the end, as the server caps it. **Not now** is the ask's
-`decline`, with when the child can ask again (the household's `askWaitMinutes`). An answer takes
+`answer`, no, with when the child can ask again (the household's `askWaitMinutes`). An answer takes
 the line away at once; one a second parent already gave is refused with 409 `ask_closed`.
 
 ### 3.6 Examples (checked against `groupCardControls` and `groupStatusParts`)
@@ -292,12 +295,12 @@ The TV group from section 1.
 
 What the requests in 3.3 and 3.4 change in UniFi. Reconciliation writes it; the tests named by the pause invariant in [invariants](invariants.md) hold it.
 
-- **Pause** (`POST /groups/{id}/rules/internet/pause`) blocks all internet for every device in the group now, until a time or until resumed. `internet` is the group's built-in rule, "this group has internet": pausing it enables a hidden always-on internet rule (`Rule.systemGroupId`) whose one unscheduled BLOCK policy exists only while it is enabled (or one of its devices is blocked on its own); resume (or expiry) switches it off and the policy is deleted. It records who paused.
-- **Internet rules** are optional, and apply to chosen people and things, never a whole network. Each window of an enabled internet rule is its own UniFi policy carrying that window's recurring `schedule`; UniFi starts and ends it, never a clock-driven `enabled` write. An always-on internet rule is one unscheduled policy that keeps the group offline until it is changed or an allowance lifts it. A group with no internet rule is not limited.
-- **An allowance** (`allow` on `internet`) is an allowance lift on each of the group's internet rules that is blocking now, until a time (by default when each rule's active windows end); a second allow gives the lifts a new time: its devices leave those rules' policies. A policy left with nobody keeps its devices and is disabled, so ending the allowance does not create it again. A pause replaces an allowance.
-- **A rule pause or allowance** lifts one rule, for every group it covers or for one group alone, until a time. For every group the rule's policies are disabled and keep their devices; for one group that group's devices leave the rule's policies (a policy left with nobody stays disabled with its devices). Pause, resume and extend act on a pause; allow and disallow on an allowance, at either scope.
-- **Unblock** (`POST /groups/{id}/unblock`) is an allowance for this group alone on each rule 3.3 lists under *What Unblock lifts*, until a time: the group's devices leave those rules' policies. Resume (`/unblock/end`) puts them all back; `/unblock/extend` gives them a new time.
-- **Category, app and website rules** are separate policies, and neither a pause nor an allowance changes them. While an internet window is active they are covered anyway.
+- **Block** (`POST /groups/{id}/block`) pauses all internet for every device in the group now, until a time or until resumed. It enables a hidden always-on internet rule (`Rule.systemGroupId`) whose one unscheduled BLOCK policy exists only while it is enabled (or one of its devices is blocked on its own); `resume` with `of: block` (or expiry) switches it off and the policy is deleted. It records who blocked the group, and it replaces an unblock of the group's internet rules.
+- **Internet rules** are optional, and apply to chosen people and things, never a whole network. Each window of an enabled internet rule is its own UniFi policy carrying that window's recurring `schedule`; UniFi starts and ends it, never a clock-driven `enabled` write. An always-on internet rule is one unscheduled policy that keeps the group offline until it is changed or an unblock lifts it. A group with no internet rule is not limited.
+- **Unblock** (`POST /groups/{id}/unblock`) ends the block and lifts, for this group alone, each rule 3.3 lists under *What Unblock lifts*, until a time: the group's devices leave those rules' policies. A policy left with nobody keeps its devices and is disabled, so ending the unblock does not create it again. `resume` with `of: unblock` puts them all back; `extend` with `of: unblock` gives them a new time.
+- **Unblock with a `ruleId`** lifts that one rule for the group, by default until its active windows end. `resume` and `extend` with the same `ruleId` act on whichever lift the rule has, its own or the group's unblock.
+- **A rule's pause** (`POST /rules/{id}/pause`) lifts the rule for every group it covers, until a time or until resumed: its policies are disabled and keep their devices.
+- **Category, app and website rules** are separate policies, and blocking all internet doesn't change them. While an internet window is active they are covered anyway.
 - **One device's requests** change which devices those same policies name: see [Architecture](architecture.md#one-device-apart-from-its-group).
 
 ## 4. One device
@@ -378,9 +381,8 @@ sends it, and Undo on that action doesn't bring it back:
 | On the group | Effect on its devices |
 | --- | --- |
 | Block, Block internet, Unblock, Resume | every device's own block and lifts are cleared |
-| Unblock <rule>, Block <rule> again, or any verb on one of its rules for that group | the same, that rule's or not |
+| Unblock <rule>, Block <rule> again | the same, that rule's or not |
 | More time, on the block, the unblock or one rule | the same |
-| Allow and Disallow on the group's internet (agents and other API clients) | the same |
 | A yes to a child's ask | as the group action it performs |
 | A schedule starting or ending | none: it is not an action |
 

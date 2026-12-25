@@ -9,7 +9,6 @@ import {
   GroupKind,
   RouteKind,
   RuleKind,
-  RuleLiftKind,
   RuleMode,
   RuleScope,
   UpstreamSource,
@@ -20,6 +19,7 @@ import {
 import { z } from "zod";
 import { RECOVERY_USERNAME } from "@/lib/constants";
 import { isCountryCode } from "@/lib/countries";
+import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem } from "@/lib/filter-items";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
 import { MAX_PROFILE_WEBSITES } from "@/lib/screen-time-profiles";
 import type { ImportSummary } from "@/lib/types";
@@ -29,11 +29,11 @@ import { assistantAddress, assistantData, assistantTeam, ownRouteHosts, type Ass
 import { AUD_TAG, assistantOrigin, cloudflareAccessTeamDomain } from "./edge-auth";
 import { assertEndpoint, endAssistantLinks, ensureConnectionIdentity, removeAccountDevices, revokeDevice } from "./connection";
 import { dumpDatabase } from "./database-dump";
-import { blockButtonCandidate, blockButtonValues } from "./groups";
+import { blockButtonCandidate } from "./groups";
 import { deleteRulesFilterValues, ruleFilterValues, saveRuleFilterValues } from "./plugin-values";
 import { activeFilterPluginName, filterPluginName, FILTER_PLUGINS, FilterSwitchCollision, lockedFilterPluginName, switchFilterPlugin } from "./plugins/filter/active";
 import { withReconcileLock } from "./reconciliation";
-import { assertManagedNetworkIds, ensureCountriesRule, legacyShape, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
+import { assertManagedNetworkIds, blockButtonValues, ensureCountriesRule, normalizeCountries, normalizeNetworkIds, RuleInputError, validateRuleShape } from "./rules";
 import { normalizeResolverUrl, ResolverConfigError } from "./upstream/resolver-settings";
 import { customSlugFor } from "./upstream-seed";
 import { categoryBlocksWebsites, domainBlock } from "./upstream-categories";
@@ -207,11 +207,12 @@ const Config = z
         id: Id,
         name: z.string().min(1),
         useGeneratedName: z.boolean(),
-        kind: z.enum(RuleKind),
+        // An export from before 3.0 has a rule that blocks one kind of thing as that kind, with its `targetIds` or `domains`.
+        kind: z.enum(["internet", "category", "app", "domain", "filter"]),
         scope: z.enum(RuleScope),
         networkIds: z.array(z.string()),
-        targetIds: z.array(z.number().int()),
-        domains: z.array(z.string()),
+        targetIds: z.array(z.number().int()).default([]),
+        domains: z.array(z.string()).default([]),
         // Only the built-in Block countries rule has countries; exports before it have none.
         countries: z.array(z.string()).default([]),
         enabled: z.boolean(),
@@ -302,7 +303,9 @@ const Config = z
       issue("The household's timezone is not an IANA name.");
     }
   });
-export type HouseholdConfig = z.infer<typeof Config>;
+type StoredRule = z.infer<typeof Config>["rules"][number];
+/** The configuration as this version holds it: `currentRule` has read an older export's rules. */
+export type HouseholdConfig = Omit<z.infer<typeof Config>, "rules"> & { rules: (Omit<StoredRule, "kind" | "targetIds" | "domains"> & { kind: RuleKind })[] };
 
 export class HouseholdImportError extends Error {
   constructor(
@@ -407,21 +410,14 @@ export async function householdConfig(): Promise<HouseholdConfig> {
       groupId: account.groupId,
     })),
     devices: devices.map((device) => ({ mac: device.mac, hostname: device.hostname, ...(device.name ? { name: device.name } : {}), groupId: device.groupId, assignment: device.assignment })),
-    rules: rules.map((rule) => {
-      // A rule that blocks one kind of thing is written as that old kind, which an older FamilyFi
-      // can import too. Any other filter rule is written with its selections.
-      const values = filterValues.get(rule.id) ?? {};
-      const shape = rule.kind === RuleKind.filter ? legacyShape(values) : { kind: rule.kind };
-      return {
+    rules: rules.map((rule) => ({
       id: rule.id,
-      filterValues: shape.kind === RuleKind.filter ? values : {},
+      filterValues: filterValues.get(rule.id) ?? {},
       name: rule.name,
       useGeneratedName: rule.useGeneratedName,
-      kind: shape.kind as RuleKind,
+      kind: rule.kind,
       scope: rule.scope,
       networkIds: rule.networkIds,
-      targetIds: "targetIds" in shape ? (shape.targetIds ?? []) : [],
-      domains: "domains" in shape ? (shape.domains ?? []) : [],
       countries: rule.countries,
       enabled: rule.enabled,
       mode: rule.mode,
@@ -434,8 +430,7 @@ export async function householdConfig(): Promise<HouseholdConfig> {
         start: window.start,
         end: window.end,
       })),
-      };
-    }),
+    })),
     categories: categories.map((category) => ({
       slug: category.slug,
       label: category.label,
@@ -532,6 +527,13 @@ export function readExport(upload: Buffer): { manifest: Manifest; config: Househ
   return { manifest, config: checkWrites(parseJson(Config, files.get("config.json"), "config.json")), hasDump: files.has("database.dump") };
 }
 
+/** A rule as this version has it. An export from before 3.0 has a category, app or website rule as that kind, with its `targetIds` or `domains`. */
+function currentRule({ kind, targetIds, domains, ...rule }: StoredRule): HouseholdConfig["rules"][number] {
+  if (kind === "internet" || kind === "filter" || rule.id === COUNTRIES_RULE_ID) return { ...rule, kind: kind === "internet" || kind === "filter" ? kind : RuleKind.domain };
+  const item = kind === "category" ? dpiCategoryItem : dpiAppItem;
+  return { ...rule, kind: RuleKind.filter, filterValues: kind === "domain" ? { [BLOCKED_WEBSITES]: domains } : Object.fromEntries(targetIds.map((id) => [item(id), true])) };
+}
+
 /**
  * The same checks the API makes on the way in, so an edited or damaged export cannot store a rule or
  * resolver the routes would refuse: rules through `validateRuleShape` (their groups are checked
@@ -539,8 +541,8 @@ export function readExport(upload: Buffer): { manifest: Manifest; config: Househ
  * `assertNetworkRules`), routes through `assertEndpoint`, resolvers through `normalizeResolverUrl`.
  * Returns the configuration as those checks normalise it.
  */
-function checkWrites(config: HouseholdConfig): HouseholdConfig {
-  const rules = config.rules.map((rule) => {
+function checkWrites(config: z.infer<typeof Config>): HouseholdConfig {
+  const rules = config.rules.map(currentRule).map((rule) => {
     try {
       // The built-in Block countries rule has only its switch, what it applies to and its countries to bring.
       if (rule.id === COUNTRIES_RULE_ID) {
@@ -551,8 +553,6 @@ function checkWrites(config: HouseholdConfig): HouseholdConfig {
           ...fixed,
           groupIds: network ? [] : rule.groupIds,
           networkIds: network ? normalizeNetworkIds(rule.networkIds) : [],
-          targetIds: [],
-          domains: [],
           windows: [],
           countries: normalizeCountries(rule.countries),
         };
@@ -564,8 +564,6 @@ function checkWrites(config: HouseholdConfig): HouseholdConfig {
         name: shaped.name,
         kind: shaped.kind,
         filterValues: shaped.filterValues,
-        targetIds: shaped.targetIds,
-        domains: shaped.domains,
         groupIds: shaped.groupIds,
         networkIds: shaped.networkIds,
         windows: shaped.windows.map((window, index) => ({
@@ -648,7 +646,7 @@ const NO_ASSISTANT = { assistantMode: AssistantMode.devices, assistantUrl: null,
  * before Pair Agent the first route that let assistants in through Cloudflare Access; null keeps the
  * household's.
  */
-function importedAssistant(config: HouseholdConfig): AssistantInput | null {
+function importedAssistant(config: Pick<HouseholdConfig, "household" | "endpoints">): AssistantInput | null {
   const own = config.household.assistant;
   if (own) return { mode: own.mode, url: own.url ?? undefined, teamDomain: own.teamDomain ?? undefined, aud: own.aud ?? undefined };
   const route = [...config.endpoints].sort((a, b) => a.priority - b.priority).find((endpoint) => endpoint.assistant);
@@ -667,7 +665,7 @@ function keptAssistant(input: AssistantInput) {
 }
 
 /** The hostnames of the routes the export runs itself, which an assistant address may not share. */
-function ownHosts(config: HouseholdConfig): string[] {
+function ownHosts(config: Pick<HouseholdConfig, "endpoints">): string[] {
   return config.endpoints.filter((endpoint) => endpoint.kind === RouteKind.own).map((endpoint) => new URL(endpoint.url).host);
 }
 
@@ -803,7 +801,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
       // Pauses are moments, not configuration: the quarantine rule starts the import unpaused.
       await tx.rule.update({
         where: { id: QUARANTINE_RULE_ID },
-        data: { pauseActive: false, pauseUntil: null, pauseKind: RuleLiftKind.pause, pausedByAccountId: null, pausedByName: null },
+        data: { pauseActive: false, pauseUntil: null, pausedByAccountId: null, pausedByName: null },
       });
 
       // Rules (system rules go with their groups), then groups; devices and accounts let go of them.
@@ -897,7 +895,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
 
       const filterPlugin = await lockedFilterPluginName(tx);
       for (const rule of config.rules) {
-        const { groupIds, windows, filterValues, targetIds: _targetIds, domains: _domains, ...fields } = rule;
+        const { groupIds, windows, filterValues, ...fields } = rule;
         await tx.rule.create({
           data: {
             ...fields,
@@ -938,7 +936,6 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
           openDns: [],
           pauseActive: false,
           pauseUntil: null,
-          pauseKind: RuleLiftKind.pause,
           pausedByAccountId: null,
           pausedByName: null,
         },

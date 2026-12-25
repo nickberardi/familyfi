@@ -9,19 +9,19 @@ import {
   normalizeDomain,
   type Rule,
 } from "@/lib/rules";
+import { apps, categories } from "../helpers/filter-values";
 
-function rule(partial: Partial<Rule> & Pick<Rule, "id" | "kind" | "targetIds">): Rule {
+function rule(partial: Partial<Rule> & Pick<Rule, "id" | "kind">): Rule {
   return {
     name: "Rule",
     scope: "group",
     groupIds: ["g1"],
     networkIds: [],
-    domains: [],
     countries: [],
     blockPrivateRelay: false,
     openDns: [],
     enabled: true,
-    pause: { active: false, until: null, kind: "pause", by: null },
+    pause: { active: false, until: null, by: null },
     groupPauses: [],
     mode: "always",
     windows: [],
@@ -49,18 +49,18 @@ describe("rules helpers", () => {
    * truthiness test anywhere on this path silently drops the whole slot.
    */
   it("resolves the Messaging slot even though its category id is zero", () => {
-    const rules = [rule({ id: "m", kind: "category", targetIds: [0], enabled: true })];
+    const rules = [rule({ id: "m", kind: "filter", filterValues: categories(0), enabled: true })];
     expect(categoryRuleForSlot(rules, "g1", 0)?.id).toBe("m");
     expect(parentFacingRuleLabel(rules[0], new Map())).toBe("Messaging");
   });
 
   it("resolves category and app rules for a group", () => {
     const rules = [
-      rule({ id: "c-off", kind: "category", targetIds: [4], enabled: false }),
-      rule({ id: "c", kind: "category", targetIds: [4], enabled: true }),
-      rule({ id: "a", kind: "app", targetIds: [100], enabled: false }),
-      rule({ id: "other", kind: "category", groupIds: ["g2"], targetIds: [24] }),
-      rule({ id: "shared", kind: "internet", groupIds: ["g2", "g1"], targetIds: [], mode: "scheduled" }),
+      rule({ id: "c-off", kind: "filter", filterValues: categories(4), enabled: false }),
+      rule({ id: "c", kind: "filter", filterValues: categories(4), enabled: true }),
+      rule({ id: "a", kind: "filter", filterValues: apps(100), enabled: false }),
+      rule({ id: "other", kind: "filter", groupIds: ["g2"], filterValues: categories(24) }),
+      rule({ id: "shared", kind: "internet", groupIds: ["g2", "g1"], mode: "scheduled" }),
     ];
     expect(categoryRuleForSlot(rules, "g1", 4)?.id).toBe("c");
     expect(categoryRuleForSlot(rules, "g1", 24)).toBeUndefined();
@@ -71,12 +71,12 @@ describe("rules helpers", () => {
 
   it("parent-facing labels never fall back to raw DPI ids", () => {
     const catalog = new Map([["app:99", "TikTok"]]);
-    expect(parentFacingRuleLabel(rule({ id: "1", kind: "category", targetIds: [4] }), catalog)).toBe("Video");
-    expect(parentFacingRuleLabel(rule({ id: "2", kind: "app", targetIds: [99] }), catalog)).toBe("TikTok");
+    expect(parentFacingRuleLabel(rule({ id: "1", kind: "filter", filterValues: categories(4) }), catalog)).toBe("Video");
+    expect(parentFacingRuleLabel(rule({ id: "2", kind: "filter", filterValues: apps(99) }), catalog)).toBe("TikTok");
     // An app the catalog hasn't named yet, and a rule blocking several, go by the rule's name.
-    expect(parentFacingRuleLabel(rule({ id: "3", kind: "app", name: "Chat app", targetIds: [12345] }), catalog)).toBe("Chat app");
-    expect(parentFacingRuleLabel(rule({ id: "4", kind: "app", name: "Kid apps", targetIds: [99, 100] }), catalog)).toBe("Kid apps");
-    expect(parentFacingRuleLabel(rule({ id: "5", kind: "app", name: "", targetIds: [12345] }), catalog)).toBe("App");
+    expect(parentFacingRuleLabel(rule({ id: "3", kind: "filter", name: "Chat app", filterValues: apps(12345) }), catalog)).toBe("Chat app");
+    expect(parentFacingRuleLabel(rule({ id: "4", kind: "filter", name: "Kid apps", filterValues: apps(99, 100) }), catalog)).toBe("Kid apps");
+    expect(parentFacingRuleLabel(rule({ id: "5", kind: "filter", name: "", filterValues: apps(12345) }), catalog)).toBe("App");
     expect(glyphForAppName("TikTok")).toBe("TI");
     expect(glyphForAppName("Kid apps")).toBe("KA");
     expect(glyphForAppName("")).toBe("AP");

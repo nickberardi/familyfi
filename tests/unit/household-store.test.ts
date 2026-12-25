@@ -112,7 +112,7 @@ describe("household store", () => {
     const paused = childGroup({ access: "paused", suspension: { active: true, until: null, by: { accountId: null, name: "An adult" } } });
     const { store, server, waitForChange } = setup({
       ...reads(() => current),
-      "POST /api/v1/groups/group-child/rules/internet/pause": (body) => {
+      "POST /api/v1/groups/group-child/block": (body) => {
         expect(body).toEqual({});
         current = paused;
         return { json: { group: paused, change: { changeId: "change-1", revision: 2 } } };
@@ -139,31 +139,29 @@ describe("household store", () => {
   it("pauses until a time from now, and Undo resumes", async () => {
     const { store, server } = setup({
       ...reads(() => childGroup()),
-      "POST /api/v1/groups/group-child/rules/internet/pause": () => ({ json: {} }),
-      "POST /api/v1/groups/group-child/rules/internet/resume": () => ({ json: {} }),
+      "POST /api/v1/groups/group-child/block": () => ({ json: {} }),
+      "POST /api/v1/groups/group-child/resume": () => ({ json: {} }),
     });
     await store.reload();
     await applyGroupPause(store.mutate, childGroup(), { kind: "pauseFor", minutes: 30 }, "America/New_York", new Date("2026-09-28T16:00:00Z"));
     expect(server.calls.at(-1)?.body).toEqual({ until: "2026-09-28T16:30:00.000Z" });
     expect(store.getState().notice).toMatch(/^All internet blocked for A child until 12:30/);
     await store.runNoticeAction(store.getState().noticeAction!);
-    expect(server.calls.at(-1)).toMatchObject({ method: "POST", path: "/api/v1/groups/group-child/rules/internet/resume" });
+    expect(server.calls.at(-1)).toMatchObject({ method: "POST", path: "/api/v1/groups/group-child/resume" });
   });
 
   it("blocks more, unblocks, ends an unblock and pauses a rule for the group with the requests the API expects", async () => {
     const paused = childGroup({ access: "paused", suspension: { active: true, until: null, by: null } });
-    const ok = () => ({ json: { group: paused } });
-    const rule = (id: string) => () => ({ json: { rule: { id }, change: { changeId: `c-${id}` } } });
+    // An action on one of the group's rules answers with that rule beside the group.
+    const answer = (body: unknown) => {
+      const { ruleId } = (body ?? {}) as { ruleId?: string };
+      return { json: { group: paused, rules: ruleId ? [{ id: ruleId }] : [], change: { changeId: `c-${ruleId ?? "group"}` } } };
+    };
     const { store, server } = setup({
       ...reads(() => paused),
-      "POST /api/v1/groups/group-child/rules/internet/extend": ok,
-      "POST /api/v1/groups/group-child/unblock": ok,
-      "POST /api/v1/groups/group-child/unblock/end": ok,
-      "POST /api/v1/groups/group-child/unblock/extend": ok,
-      "POST /api/v1/groups/group-child/rules/r1/pause": rule("r1"),
-      "POST /api/v1/groups/group-child/rules/r2/pause": rule("r2"),
-      "POST /api/v1/groups/group-child/rules/r1/resume": rule("r1"),
-      "POST /api/v1/groups/group-child/rules/r1/extend": rule("r1"),
+      "POST /api/v1/groups/group-child/unblock": answer,
+      "POST /api/v1/groups/group-child/resume": answer,
+      "POST /api/v1/groups/group-child/extend": answer,
     });
     await store.reload();
     const now = new Date("2026-09-28T16:00:00Z");
@@ -182,16 +180,16 @@ describe("household store", () => {
     await applyGroupSheet(store.mutate, paused, { ...zone, ruleIds: ["r1"], mode: "extend" }, { kind: "extend", minutes: 15 }, tz, now);
     await resumeGroupRules(store.mutate, paused, ["r1"]);
     expect(server.calls.filter((call) => call.method === "POST").map((call) => [call.path.replace("/api/v1/groups/group-child/", ""), call.body])).toEqual([
-      ["rules/internet/extend", { minutes: 30 }],
+      ["extend", { of: "block", minutes: 30 }],
       ["unblock", {}],
       ["unblock", { until: "2026-09-28T17:00:00.000Z" }],
-      ["unblock/extend", { minutes: 30 }],
-      ["unblock/end", undefined],
+      ["extend", { of: "unblock", minutes: 30 }],
+      ["resume", { of: "unblock" }],
       ["unblock", {}],
-      ["rules/r1/pause", {}],
-      ["rules/r2/pause", {}],
-      ["rules/r1/extend", { minutes: 15 }],
-      ["rules/r1/resume", undefined],
+      ["unblock", { ruleId: "r1", until: null }],
+      ["unblock", { ruleId: "r2", until: null }],
+      ["extend", { ruleId: "r1", minutes: 15 }],
+      ["resume", { ruleId: "r1" }],
     ]);
   });
 
@@ -262,7 +260,7 @@ describe("household store", () => {
 
   it("keeps the quarantine rule's switch and the household's quarantine setting in step", async () => {
     const quarantine = { ...bedtime, id: "quarantine", name: "Quarantine", groupIds: [], builtIn: "quarantine" as const, enabled: true };
-    const pausedQuarantine = { ...quarantine, pause: { active: true, until: null, kind: "pause" as const, by: null } };
+    const pausedQuarantine = { ...quarantine, pause: { active: true, until: null, by: null } };
     const household = { timezone: "America/New_York", revision: 1, displayName: "A household", quarantineEnforced: true };
     const { store } = setup({
       ...reads(() => childGroup()),
@@ -297,7 +295,7 @@ describe("household store", () => {
     let release: () => void = () => {};
     const { store, server } = setup({
       ...reads(() => childGroup()),
-      "POST /api/v1/groups/group-child/unblock/end": () =>
+      "POST /api/v1/groups/group-child/resume": () =>
         new Promise((resolve) => {
           release = () => resolve({ json: {} });
         }),
@@ -307,16 +305,16 @@ describe("household store", () => {
     await expect(runGroupHeaderAction(store.mutate, childGroup(), "unblockNow")).resolves.toBeUndefined();
     release();
     await first;
-    expect(server.calls.filter((call) => call.method === "POST").map((call) => call.path.split("/").pop())).toEqual(["end"]);
+    expect(server.calls.filter((call) => call.method === "POST").map((call) => call.path.split("/").pop())).toEqual(["resume"]);
   });
 
   it("rolls the optimistic change back and shows the server's error", async () => {
     const { store } = setup({
       ...reads(() => childGroup()),
-      "POST /api/v1/groups/group-child/rules/internet/allow": () => ({ status: 409, json: { error: { code: "not_in_window", message: "No internet window is blocking right now." } } }),
+      "POST /api/v1/groups/group-child/unblock": () => ({ status: 409, json: { error: { code: "not_in_window", message: "No internet window is blocking right now." } } }),
     });
     await store.reload();
-    await store.mutate((send) => send("/api/v1/groups/group-child/rules/internet/allow", { method: "POST", body: {} }), {
+    await store.mutate((send) => send("/api/v1/groups/group-child/unblock", { method: "POST", body: {} }), {
       optimistic: (lists) => ({ ...lists, groups: lists.groups.map((group) => ({ ...group, access: "allowed" as const })) }),
     });
     expect(store.getState().groups[0]?.access).toBe("available");
@@ -327,23 +325,23 @@ describe("household store", () => {
     const link = { label: "Set up your own", url: "https://github.com/nickberardi/familyfi#install" };
     const { store } = setup({
       ...reads(() => childGroup()),
-      "POST /api/v1/rules/quarantine/on": () => ({ status: 403, json: { error: { code: "demo_locked", message: "This is a shared demo.", link } } }),
-      "POST /api/v1/groups/group-child/rules/internet/allow": () => ({ status: 409, json: { error: { code: "not_in_window", message: "No internet window is blocking right now." } } }),
+      "POST /api/v1/rules/quarantine/enable": () => ({ status: 403, json: { error: { code: "demo_locked", message: "This is a shared demo.", link } } }),
+      "POST /api/v1/groups/group-child/unblock": () => ({ status: 409, json: { error: { code: "not_in_window", message: "No internet window is blocking right now." } } }),
     });
     await store.reload();
-    await store.mutate((send) => send("/api/v1/rules/quarantine/on", { method: "POST" }));
+    await store.mutate((send) => send("/api/v1/rules/quarantine/enable", { method: "POST", body: { enabled: true } }));
     expect(store.getState()).toMatchObject({ error: "This is a shared demo.", errorLink: link });
     // The next error has no link, so none is left over from the last.
-    await store.mutate((send) => send("/api/v1/groups/group-child/rules/internet/allow", { method: "POST", body: {} }));
+    await store.mutate((send) => send("/api/v1/groups/group-child/unblock", { method: "POST", body: {} }));
     expect(store.getState()).toMatchObject({ error: "No internet window is blocking right now.", errorLink: null });
-    await store.mutate((send) => send("/api/v1/rules/quarantine/on", { method: "POST" }));
+    await store.mutate((send) => send("/api/v1/rules/quarantine/enable", { method: "POST", body: { enabled: true } }));
     store.dismissFeedback();
     expect(store.getState()).toMatchObject({ error: "", errorLink: null });
   });
 
   it("reports a failed change from the gateway", async () => {
     const { store } = setup(
-      { ...reads(() => childGroup()), "POST /api/v1/groups/group-child/unblock/end": () => ({ json: { change: { changeId: "c" } } }) },
+      { ...reads(() => childGroup()), "POST /api/v1/groups/group-child/resume": () => ({ json: { change: { changeId: "c" } } }) },
       { outcome: { status: "failed", error: "The gateway refused the policy." } },
     );
     await store.reload();
@@ -356,16 +354,16 @@ describe("household store", () => {
     let releaseFirst: () => void = () => {};
     const { store } = setup({
       ...reads(() => childGroup()),
-      "POST /api/v1/groups/a/rules/internet/resume": () =>
+      "POST /api/v1/groups/a/resume": () =>
         new Promise((resolve) => {
           releaseFirst = () => resolve({ json: { group: childGroup({ access: "paused" }) } });
         }),
-      "POST /api/v1/groups/b/rules/internet/resume": () => ({ json: { group: childGroup({ access: "available" }) } }),
+      "POST /api/v1/groups/b/resume": () => ({ json: { group: childGroup({ access: "available" }) } }),
     });
     await store.reload();
-    const first = store.mutate((send) => send("/api/v1/groups/a/rules/internet/resume", { method: "POST" }));
+    const first = store.mutate((send) => send("/api/v1/groups/a/resume", { method: "POST" }));
     await flush();
-    await store.mutate((send) => send("/api/v1/groups/b/rules/internet/resume", { method: "POST" }));
+    await store.mutate((send) => send("/api/v1/groups/b/resume", { method: "POST" }));
     releaseFirst();
     await first;
     expect(store.getState().groups[0]?.access).toBe("available");
@@ -375,17 +373,17 @@ describe("household store", () => {
     let failFirst: () => void = () => {};
     const { store, server } = setup({
       ...reads(() => childGroup()),
-      "POST /api/v1/groups/a/rules/internet/pause": () =>
+      "POST /api/v1/groups/a/block": () =>
         new Promise((resolve) => {
           failFirst = () => resolve({ status: 409, json: { error: { message: "The first write was refused." } } });
         }),
-      "POST /api/v1/groups/b/rules/internet/pause": () => ({ json: {} }),
+      "POST /api/v1/groups/b/block": () => ({ json: {} }),
     });
     await store.reload();
     const paused = (lists: { groups: Group[]; devices: [] }) => ({ ...lists, groups: lists.groups.map((group) => ({ ...group, access: "paused" as const })) });
-    const first = store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }), { optimistic: paused as never });
+    const first = store.mutate((send) => send("/api/v1/groups/a/block", { method: "POST" }), { optimistic: paused as never });
     await flush();
-    await store.mutate((send) => send("/api/v1/groups/b/rules/internet/pause", { method: "POST" }));
+    await store.mutate((send) => send("/api/v1/groups/b/block", { method: "POST" }));
     const loadsBefore = server.calls.filter((call) => call.path === "/api/v1/auth/session").length;
     failFirst();
     await first;
@@ -401,19 +399,19 @@ describe("household store", () => {
     let releaseFirst: () => void = () => {};
     const { store, server } = setup({
       ...reads(() => current),
-      "POST /api/v1/groups/a/rules/internet/pause": () =>
+      "POST /api/v1/groups/a/block": () =>
         new Promise((resolve) => {
           releaseFirst = () => {
             current = childGroup({ access: "paused" });
             resolve({ json: {} });
           };
         }),
-      "POST /api/v1/groups/b/rules/internet/resume": () => ({ json: {} }),
+      "POST /api/v1/groups/b/resume": () => ({ json: {} }),
     });
     await store.reload();
-    const first = store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }));
+    const first = store.mutate((send) => send("/api/v1/groups/a/block", { method: "POST" }));
     await flush();
-    await store.mutate((send) => send("/api/v1/groups/b/rules/internet/resume", { method: "POST" }));
+    await store.mutate((send) => send("/api/v1/groups/b/resume", { method: "POST" }));
     const loadsBefore = server.calls.filter((call) => call.path === "/api/v1/auth/session").length;
     releaseFirst();
     await first;
@@ -427,8 +425,8 @@ describe("household store", () => {
     let refuse: (outcome: { status: string; error: string | null }) => void = () => {};
     const server = fakeServer({
       ...reads(() => childGroup()),
-      "POST /api/v1/groups/a/rules/internet/pause": () => ({ json: { change: { changeId: "change-a" } } }),
-      "POST /api/v1/groups/b/rules/internet/pause": () => ({ json: {} }),
+      "POST /api/v1/groups/a/block": () => ({ json: { change: { changeId: "change-a" } } }),
+      "POST /api/v1/groups/b/block": () => ({ json: {} }),
     });
     const waitForChange = vi.fn(
       (_send: ApiRequest, id: string) =>
@@ -436,8 +434,8 @@ describe("household store", () => {
     );
     const store = createHouseholdStore({ request: server.request, waitForChange: waitForChange as never });
     await store.reload();
-    await store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }));
-    await store.mutate((send) => send("/api/v1/groups/b/rules/internet/pause", { method: "POST" }));
+    await store.mutate((send) => send("/api/v1/groups/a/block", { method: "POST" }));
+    await store.mutate((send) => send("/api/v1/groups/b/block", { method: "POST" }));
     refuse({ status: "failed", error: "The gateway refused the first change." });
     await flush();
     expect(store.getState().error).toBe("The gateway refused the first change.");
@@ -448,17 +446,17 @@ describe("household store", () => {
     let answerA: () => void = () => {};
     const server = fakeServer({
       ...reads(() => childGroup()),
-      "POST /api/v1/groups/a/rules/internet/pause": () => new Promise((resolve) => (answerA = () => resolve({ json: { change: { changeId: "change-a" } } }))),
-      "POST /api/v1/groups/b/rules/internet/pause": () => ({ json: { change: { changeId: "change-b" } } }),
+      "POST /api/v1/groups/a/block": () => new Promise((resolve) => (answerA = () => resolve({ json: { change: { changeId: "change-a" } } }))),
+      "POST /api/v1/groups/b/block": () => ({ json: { change: { changeId: "change-b" } } }),
     });
     const waitForChange = vi.fn(async (_send: ApiRequest, id: string) =>
       id === "change-a" ? { status: "failed", error: "The gateway refused the first change." } : { status: "applied", error: null },
     );
     const store = createHouseholdStore({ request: server.request, waitForChange: waitForChange as never });
     await store.reload();
-    const first = store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }), { groupId: "a" });
+    const first = store.mutate((send) => send("/api/v1/groups/a/block", { method: "POST" }), { groupId: "a" });
     await flush();
-    await store.mutate((send) => send("/api/v1/groups/b/rules/internet/pause", { method: "POST" }), { groupId: "b" });
+    await store.mutate((send) => send("/api/v1/groups/b/block", { method: "POST" }), { groupId: "b" });
     await flush();
     answerA();
     await first;
@@ -474,14 +472,14 @@ describe("household store", () => {
     let applied: (outcome: { status: string; error: string | null }) => void = () => {};
     const server = fakeServer({
       ...reads(() => childGroup()),
-      "POST /api/v1/groups/a/rules/internet/pause": () => ({ json: { change: { changeId: "change-a" } } }),
-      "POST /api/v1/groups/b/rules/internet/pause": () => ({ status: 409, json: { error: { message: "The second change was refused." } } }),
+      "POST /api/v1/groups/a/block": () => ({ json: { change: { changeId: "change-a" } } }),
+      "POST /api/v1/groups/b/block": () => ({ status: 409, json: { error: { message: "The second change was refused." } } }),
     });
     const waitForChange = vi.fn(() => new Promise<{ status: string; error: string | null }>((resolve) => (applied = resolve)));
     const store = createHouseholdStore({ request: server.request, waitForChange: waitForChange as never });
     await store.reload();
-    await store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }), { feedback });
-    await store.mutate((send) => send("/api/v1/groups/b/rules/internet/pause", { method: "POST" }));
+    await store.mutate((send) => send("/api/v1/groups/a/block", { method: "POST" }), { feedback });
+    await store.mutate((send) => send("/api/v1/groups/b/block", { method: "POST" }));
     expect(store.getState().error).toBe("The second change was refused.");
     applied({ status: "applied", error: null });
     await flush();
@@ -501,13 +499,13 @@ describe("household store", () => {
               answerRefresh = () => resolve({ json: { groups: [childGroup()] } });
             })
           : routes["GET /api/v1/groups"]!(body),
-      "POST /api/v1/groups/group-child/rules/internet/pause": () => new Promise(() => {}),
+      "POST /api/v1/groups/group-child/block": () => new Promise(() => {}),
     });
     await store.reload();
     slow = true;
     const stop = store.startRefreshing(60_000, 60_000);
     await flush();
-    void store.mutate((send) => send("/api/v1/groups/group-child/rules/internet/pause", { method: "POST" }), {
+    void store.mutate((send) => send("/api/v1/groups/group-child/block", { method: "POST" }), {
       optimistic: (lists) => ({ ...lists, groups: lists.groups.map((group) => ({ ...group, access: "paused" as const })) }),
     });
     answerRefresh();
@@ -518,7 +516,7 @@ describe("household store", () => {
 
   it("dismisses a notice after 6 s, or 12 s with an Undo, and keeps an error", async () => {
     vi.useFakeTimers();
-    const { store } = setup({ ...reads(() => childGroup()), "POST /api/v1/groups/group-child/rules/internet/pause": () => ({ json: {} }) });
+    const { store } = setup({ ...reads(() => childGroup()), "POST /api/v1/groups/group-child/block": () => ({ json: {} }) });
     await store.reload();
     await store.mutate(async () => ({}));
     expect(store.getState().notice).toBe("Saved.");
@@ -829,7 +827,7 @@ describe("household store with an offline guard (a phone)", () => {
       {
         ...routes,
         "GET /api/v1/groups": () => (reachable ? routes["GET /api/v1/groups"]!(undefined) : offline()),
-        "POST /api/v1/groups/group-child/rules/internet/resume": () => ({ json: {} }),
+        "POST /api/v1/groups/group-child/resume": () => ({ json: {} }),
       },
       { offlineGuard: GUARD },
     );
@@ -860,12 +858,12 @@ describe("household store with an offline guard (a phone)", () => {
       {
         ...routes,
         "GET /api/v1/groups": () => (reachable ? routes["GET /api/v1/groups"]!(undefined) : offline()),
-        "POST /api/v1/rules/quarantine/on": () => ({ status: 403, json: { error: { code: "demo_locked", message: "This is a shared demo.", link } } }),
+        "POST /api/v1/rules/quarantine/enable": () => ({ status: 403, json: { error: { code: "demo_locked", message: "This is a shared demo.", link } } }),
       },
       { offlineGuard: GUARD },
     );
     await store.reload();
-    await store.mutate((send) => send("/api/v1/rules/quarantine/on", { method: "POST" }));
+    await store.mutate((send) => send("/api/v1/rules/quarantine/enable", { method: "POST", body: { enabled: true } }));
     await flush();
     reachable = false;
     await store.reload();
@@ -889,7 +887,7 @@ describe("household store with an offline guard (a phone)", () => {
       {
         ...routes,
         "GET /api/v1/auth/session": () => (reachable ? routes["GET /api/v1/auth/session"]!(undefined) : offline()),
-        "POST /api/v1/groups/group-child/unblock/end": offline,
+        "POST /api/v1/groups/group-child/resume": offline,
       },
       { offlineGuard: GUARD },
     );
@@ -933,7 +931,7 @@ describe("household store gateway reach", () => {
 
 describe("household store compatibility check", () => {
   const health = (json: Record<string, unknown>): Handler => () => ({ json });
-  const current = { version: API_VERSION, apiVersion: API_VERSION, minAppApiVersion: MIN_APP_API_VERSION };
+  const current = { version: API_VERSION, apiVersion: API_VERSION, minApiVersion: MIN_APP_API_VERSION };
 
   function checking(routes: Record<string, Handler>) {
     const server = fakeServer(routes);
@@ -973,7 +971,7 @@ describe("household store compatibility check", () => {
   it("asks for an app update when the server no longer serves this client", async () => {
     const { store } = checking({
       ...reads(() => childGroup()),
-      "GET /api/v1/health?clientType=app": health({ version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" }),
+      "GET /api/v1/health?clientType=app": health({ version: "99.0.0", apiVersion: "99.0.0", minApiVersion: "99.0.0" }),
     });
     await store.reload();
     expect(store.getState()).toMatchObject({ status: "incompatible", compatibility: { status: "update_app", serverApiVersion: "99.0.0" } });
@@ -1029,7 +1027,7 @@ describe("household store compatibility check", () => {
     await store.reload();
     expect(store.getState().status).toBe("ready");
     // The server updates past this app while it is in the background; it comes back and checks.
-    answer = { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" };
+    answer = { version: "99.0.0", apiVersion: "99.0.0", minApiVersion: "99.0.0" };
     await store.refresh();
     expect(store.getState().status).toBe("ready");
     store.checkServer();
@@ -1053,7 +1051,7 @@ describe("household store compatibility check", () => {
     down = true;
     await store.refresh();
     down = false;
-    answer = { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" };
+    answer = { version: "99.0.0", apiVersion: "99.0.0", minApiVersion: "99.0.0" };
     await store.refresh();
     expect(store.getState()).toMatchObject({ status: "incompatible", compatibility: { status: "update_app" } });
   });
@@ -1067,7 +1065,7 @@ describe("household store compatibility check", () => {
     });
     await store.reload();
     await store.mutate((request) => request("/api/v1/groups/group-child", { method: "PATCH", body: {} }));
-    answer = { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" };
+    answer = { version: "99.0.0", apiVersion: "99.0.0", minApiVersion: "99.0.0" };
     await store.refresh();
     expect(store.getState()).toMatchObject({ status: "incompatible", compatibility: { status: "update_app" } });
   });
@@ -1106,8 +1104,8 @@ describe("household store compatibility check", () => {
     const server = fakeServer({
       ...reads(() => childGroup()),
       "GET /api/v1/health?clientType=app": () =>
-        held ? new Promise<Reply>((resolve) => checks.push(() => resolve({ json: { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" } }))) : { json: current },
-      "POST /api/v1/groups/group-child/rules/internet/pause": () => new Promise<Reply>((resolve) => (answerWrite = () => resolve({ json: {} }))),
+        held ? new Promise<Reply>((resolve) => checks.push(() => resolve({ json: { version: "99.0.0", apiVersion: "99.0.0", minApiVersion: "99.0.0" } }))) : { json: current },
+      "POST /api/v1/groups/group-child/block": () => new Promise<Reply>((resolve) => (answerWrite = () => resolve({ json: {} }))),
     });
     const store = createHouseholdStore({ request: server.request, offlineGuard: GUARD, checkCompatibility: true });
     await store.reload();
@@ -1116,7 +1114,7 @@ describe("household store compatibility check", () => {
     store.checkServer();
     const reloading = store.reload();
     await flush();
-    const writing = store.mutate((send) => send("/api/v1/groups/group-child/rules/internet/pause", { method: "POST" }));
+    const writing = store.mutate((send) => send("/api/v1/groups/group-child/block", { method: "POST" }));
     await flush();
     if (checkFirst) {
       answerHealth();

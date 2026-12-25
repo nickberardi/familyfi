@@ -17,7 +17,7 @@ describe("countries", () => {
     expect(countriesSummary([...RECOMMENDED_BLOCKED_COUNTRIES])).toBe("North Korea, Iran, China and 3 more");
     expect(countriesSummary(["FR", "CU"])).toBe("Cuba and France");
     expect(countriesSummary([])).toBe("No countries");
-    expect(ruleBlocksLabel({ kind: "domain", targetIds: [], domains: [], builtIn: "countries", countries: ["KP"] }, new Map())).toBe("North Korea · everything else stays on");
+    expect(ruleBlocksLabel({ kind: "domain", builtIn: "countries", countries: ["KP"] }, new Map())).toBe("North Korea · everything else stays on");
   });
 
   it("edits a Block countries draft", () => {

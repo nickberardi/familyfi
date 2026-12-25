@@ -14,8 +14,8 @@ import { GET as listDevices } from "@/app/api/v1/devices/route";
 import { GET as groups } from "@/app/api/v1/groups/route";
 import { GET as oneGroup } from "@/app/api/v1/groups/[id]/route";
 import { POST as fileAsk } from "@/app/api/v1/groups/[id]/asks/route";
-import { POST as declineAsk } from "@/app/api/v1/groups/[id]/asks/[askId]/decline/route";
-import { POST as pauseGroup } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
+import { POST as answerAsk } from "@/app/api/v1/groups/[id]/asks/[askId]/answer/route";
+import { POST as blockGroup } from "@/app/api/v1/groups/[id]/block/route";
 import { POST as refresh } from "@/app/api/v1/auth/refresh/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
 import { GET as inviteStatus } from "@/app/api/v1/paired/invites/[id]/route";
@@ -312,7 +312,7 @@ describe("FamilyFi Me on a TV", () => {
     const claim = await pairTv();
     const until = new Date(Date.now() + 3 * 60 * MINUTE).toISOString();
     for (const group of [denTv.id, xbox.id]) {
-      const paused = await pauseGroup(request(`/api/v1/groups/${group}/rules/internet/pause`, { method: "POST", auth: admin, headers: json, body: JSON.stringify({ until }) }), { params: Promise.resolve({ id: group, ruleId: "internet" }) });
+      const paused = await blockGroup(request(`/api/v1/groups/${group}/block`, { method: "POST", auth: admin, headers: json, body: JSON.stringify({ until }) }), { params: Promise.resolve({ id: group }) });
       expect(paused.status).toBe(200);
     }
 
@@ -339,13 +339,13 @@ describe("FamilyFi Me on a TV", () => {
     const claim = await pairTv();
     const child = await pairChildPhone(admin, emma.id);
     const until = new Date(Date.now() + 3 * 60 * MINUTE).toISOString();
-    expect((await pauseGroup(request(`/api/v1/groups/${denTv.id}/rules/internet/pause`, { method: "POST", auth: admin, headers: json, body: JSON.stringify({ until }) }), { params: Promise.resolve({ id: denTv.id, ruleId: "internet" }) })).status).toBe(200);
+    expect((await blockGroup(request(`/api/v1/groups/${denTv.id}/block`, { method: "POST", auth: admin, headers: json, body: JSON.stringify({ until }) }), { params: Promise.resolve({ id: denTv.id }) })).status).toBe(200);
 
     // Emma asks about the TV from her phone, and a parent says Not now.
     const asked = await fileAsk(request(`/api/v1/groups/${denTv.id}/asks`, { method: "POST", auth: bearer(child.token), headers: json, body: JSON.stringify({ about: "pause" }) }), params(denTv.id));
     expect(asked.status).toBe(200);
     const emmasAsk = ((await asked.json()) as { group: Group }).group.ask!;
-    const declined = await declineAsk(request(`/api/v1/groups/${denTv.id}/asks/${emmasAsk.id}/decline`, { method: "POST", auth: admin }), { params: Promise.resolve({ id: denTv.id, askId: emmasAsk.id }) });
+    const declined = await answerAsk(request(`/api/v1/groups/${denTv.id}/asks/${emmasAsk.id}/answer`, { method: "POST", auth: admin, headers: json, body: JSON.stringify({ answer: "no" }) }), { params: Promise.resolve({ id: denTv.id, askId: emmasAsk.id }) });
     expect(declined.status).toBe(200);
 
     // The TV never reads Emma's Not now as its own, so it can still ask.

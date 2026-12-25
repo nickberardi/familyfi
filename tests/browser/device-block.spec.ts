@@ -83,8 +83,8 @@ for (const { groupName, name, other, body } of [
     const path = `/${group.kind}/${group.id}`;
     // The seed's own rules block at some hours, so they are off here: only this test's blocks show.
     const seeded = before.rules.filter((rule) => rule.enabled && rule.groupIds?.includes(group.id));
-    for (const rule of seeded) await send(page, `rules/${rule.id}/off`);
-    await send(page, `groups/${group.id}/rules/internet/resume`);
+    for (const rule of seeded) await send(page, `rules/${rule.id}/enable`, { enabled: false });
+    await send(page, `groups/${group.id}/resume`, { of: "block" });
     try {
       await open(page, path);
       const mine = row(page, device);
@@ -147,7 +147,7 @@ for (const { groupName, name, other, body } of [
       await expect(control(mine, name).getByRole("button", { name: "Block", exact: true })).toBeFocused();
 
       // The group card counts it, and its dropdown unblocks it.
-      await send(page, `devices/${mac}/rules/internet/pause`, { until: new Date(Date.now() + 60 * 60_000).toISOString() });
+      await send(page, `devices/${mac}/block`, { until: new Date(Date.now() + 60 * 60_000).toISOString() });
       await open(page, `/${group.kind}`);
       const card = page.getByRole("article").filter({ has: page.getByTestId(`group-badge-${group.id}`) });
       await expect(card).toContainText(`${group.deviceCount} devices, 1 blocked`);
@@ -159,7 +159,7 @@ for (const { groupName, name, other, body } of [
       expect((await read(page)).device(name).overrides).toBeUndefined();
 
       // Blocking the group replaces what the device did on its own.
-      await send(page, `devices/${mac}/rules/internet/pause`, { until: new Date(Date.now() + 30 * 60_000).toISOString() });
+      await send(page, `devices/${mac}/block`, { until: new Date(Date.now() + 30 * 60_000).toISOString() });
       await open(page, path);
       await expect(mine.getByText(/^Until \d/)).toBeVisible();
       await page.getByTestId(`group-action-block-${group.id}`).click();
@@ -169,9 +169,9 @@ for (const { groupName, name, other, body } of [
       await open(page, `/devices/${mac}`);
       await expect(internet).toContainText(`Blocked with the rest of ${groupName}’s devices`);
     } finally {
-      await send(page, `devices/${mac}/rules/internet/resume`);
-      await send(page, `groups/${group.id}/rules/internet/resume`);
-      for (const rule of seeded) await send(page, `rules/${rule.id}/on`);
+      await send(page, `devices/${mac}/resume`, { of: "block" });
+      await send(page, `groups/${group.id}/resume`, { of: "block" });
+      for (const rule of seeded) await send(page, `rules/${rule.id}/enable`, { enabled: true });
     }
   });
 }
@@ -334,7 +334,7 @@ test("a device's button waits while a write for its group is under way, and putt
   const sent: { path: string; body: unknown }[] = [];
   let answer = () => {};
   const held = new Promise<void>((resolve) => (answer = resolve));
-  await page.route(/\/api\/v1\/devices\/[^/]+\/rules\//, async (route) => {
+  await page.route(/\/api\/v1\/devices\/[^/]+\/(resume|unblock)$/, async (route) => {
     sent.push({ path: decodeURIComponent(new URL(route.request().url()).pathname), body: route.request().postDataJSON() });
     if (sent.length === 1) await held;
     if (sent.length === 1) delete ipad.overrides;
@@ -353,8 +353,9 @@ test("a device's button waits while a write for its group is under way, and putt
   await expect(toast(page)).toHaveText("Kid apps blocked again for Cassie's iPad.");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => sent.length).toBe(2);
-  expect(sent[1]!.path).toMatch(/\/pause$/);
-  expect(sent[1]!.body).toEqual({ until: at("15:30") });
+  const kidApps = expect.any(String);
+  expect(sent[0]).toMatchObject({ path: expect.stringMatching(/\/resume$/), body: { ruleId: kidApps } });
+  expect(sent[1]).toMatchObject({ path: expect.stringMatching(/\/unblock$/), body: { ruleId: (sent[0]!.body as { ruleId: string }).ruleId, until: at("15:30") } });
 });
 
 test("Unblock from a group's block names the end it showed", { tag: "@desktop" }, async ({ page }) => {
@@ -426,7 +427,7 @@ test("a write that fails says so in the pop-up until the next one, and on the de
   });
   const iphone = device("Abby's iPhone");
   let fails = true;
-  await page.route(/\/api\/v1\/devices\/[^/]+\/(unblock|rules)/, async (route) => {
+  await page.route(/\/api\/v1\/devices\/[^/]+\/(unblock|extend)$/, async (route) => {
     if (fails) return route.fulfill({ status: 500, json: { error: { code: "internal", message } } });
     await route.fulfill({ json: { device: iphone } });
   });
@@ -494,13 +495,13 @@ test("a child's ask about their own blocked device names it, and a yes unblocks 
   });
   const ipad = device("Abby's iPad");
   const abby = group("Abby");
-  const sent: string[] = [];
+  const sent: unknown[] = [];
   await page.route(/\/api\/v1\/(devices|groups)\/[^/]+\/.+/, async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    sent.push(decodeURIComponent(new URL(route.request().url()).pathname));
+    sent.push([decodeURIComponent(new URL(route.request().url()).pathname), route.request().postDataJSON()]);
     delete ipad.overrides;
     delete abby.ask;
-    await route.fulfill({ json: { device: ipad } });
+    await route.fulfill({ json: { group: abby, device: ipad } });
   });
   await open(page, "/family");
   await expect(page.getByTestId(`group-ask-line-${abby.id}`)).toHaveText("Asked to unblock Abby's iPad · 1:55 PM");
@@ -515,5 +516,5 @@ test("a child's ask about their own blocked device names it, and a yes unblocks 
   await expect(sheet).toHaveCount(0);
   await expect(page.getByTestId(`group-ask-${abby.id}`)).toHaveCount(0);
   await expect(row(page, ipad).getByText("Blocked", { exact: true })).toHaveCount(0);
-  expect(sent).toEqual([`/api/v1/devices/${ipad.mac}/rules/internet/resume`]);
+  expect(sent).toEqual([[`/api/v1/groups/${abby.id}/asks/ask-device/answer`, { answer: "yes" }]]);
 });

@@ -1,6 +1,6 @@
 /**
  * Filter rules (#571): a rule of kind `filter` keeps its selections as PluginValue rows, and the
- * filter plugin keeps what it makes. A category, app or website rule from an older app is one too.
+ * filter plugin keeps what it makes.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
@@ -10,12 +10,13 @@ import { ruleFilterValues } from "@/server/plugin-values";
 import { UNIFI_PLUGIN as FILTER_PLUGIN } from "@/server/plugins/filter/unifi";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { deleteRule, switchRule, updateRule } from "@/server/rule-lifts";
-import { createRule, getRule, RuleCreateBody } from "@/server/rules";
+import { createRule, getRule, RuleCreateBody, RuleUpdateBody } from "@/server/rules";
 import { planRule, RulePlanBody } from "@/server/rule-plan";
 import { INTERNAL_NETWORK, INTERNAL_ZONE, configureConnectedHousehold, resetDatabase, seedDevice } from "../helpers/db";
 import { refusal } from "../helpers/refusal";
 import { adminSession } from "../helpers/session";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
+import { apps, categories, websites } from "../helpers/filter-values";
 
 const MAC = "02:00:00:00:00:01";
 
@@ -48,7 +49,7 @@ describe("filter rules", () => {
     setReconcileClientForTests(undefined);
   });
 
-  it("a filter rule is created with its values, and reads them back with no targetIds", async () => {
+  it("a filter rule is created with its values, and reads them back and nothing else says what it blocks", async () => {
     const group = await child();
     const { rule } = await create(filterBody(group.id));
     const expected = { SAFE_SEARCH: true, FAMILY: true };
@@ -64,7 +65,7 @@ describe("filter rules", () => {
     const group = await child();
     const { rule } = await create({ name: "Bedtime", kind: "internet", groupIds: [group.id], mode: "always" });
     expect(rule).not.toHaveProperty("filterValues");
-    expect(await refusal(create({ name: "Video", kind: "category", targetIds: [4], groupIds: [group.id], mode: "always", filterValues: { SAFE_SEARCH: true } }))).toEqual([400, "invalid_filter"]);
+    expect(await refusal(create({ name: "Video", kind: "internet", groupIds: [group.id], mode: "always", filterValues: { SAFE_SEARCH: true } }))).toEqual([400, "invalid_filter"]);
     expect(await refusal(updateRule(session, rule.id, { filterValues: { SAFE_SEARCH: true } }))).toEqual([400, "invalid_filter"]);
   });
 
@@ -79,39 +80,30 @@ describe("filter rules", () => {
     expect(result.problems).toEqual([{ field: "impact", message: "UniFi Network can’t use basic filtering, Block ads or Safe Search on a whole network." }]);
   });
 
-  it("a 2.3 app creates a category rule and reads it back as one", async () => {
+  it("a rule of categories, apps or websites is a filter rule, its websites kept by name", async () => {
     const group = await child();
-    const { rule } = await create({ name: "Video", kind: "category", targetIds: [24, 4], groupIds: [group.id], mode: "always" });
-    expect(rule).toMatchObject({ kind: "category", targetIds: [4, 24], filterValues: { DPI_CATEGORY_4: true, DPI_CATEGORY_24: true } });
-    expect(rule).not.toHaveProperty("domains");
-    expect((await prisma().rule.findUniqueOrThrow({ where: { id: rule.id } })).kind).toBe("filter");
-    const { rule: apps } = await create({ name: "Apps", kind: "app", targetIds: [20001], groupIds: [group.id], mode: "always" });
-    expect(apps).toMatchObject({ kind: "app", targetIds: [20001], filterValues: { DPI_APP_20001: true } });
-    const { rule: sites } = await create({ name: "Sites", kind: "domain", domains: ["https://One.example/path"], groupIds: [group.id], mode: "always" });
-    expect(sites).toMatchObject({ kind: "domain", domains: ["one.example"], filterValues: { BLOCKED_WEBSITES: ["one.example"] } });
-    expect(sites).not.toHaveProperty("targetIds");
+    const made = async (name: string, filterValues: object) => (await create({ name, kind: "filter", filterValues, groupIds: [group.id], mode: "always" })).rule;
+    expect(await made("Video", categories(24, 4))).toMatchObject({ kind: "filter", filterValues: { DPI_CATEGORY_4: true, DPI_CATEGORY_24: true } });
+    expect(await made("Apps", apps(20001))).toMatchObject({ kind: "filter", filterValues: { DPI_APP_20001: true } });
+    expect(await made("Sites", websites("https://One.example/path"))).toMatchObject({ kind: "filter", filterValues: { BLOCKED_WEBSITES: ["one.example"] } });
   });
 
-  it("a 2.3 app changes a category rule's targetIds", async () => {
-    const group = await child();
-    const { rule } = await create({ name: "Video", kind: "category", targetIds: [4], groupIds: [group.id], mode: "always" });
-    const { rule: changed } = await updateRule(session, rule.id, { targetIds: [8, 24] });
-    expect(changed).toMatchObject({ kind: "category", targetIds: [8, 24], filterValues: { DPI_CATEGORY_8: true, DPI_CATEGORY_24: true } });
-    expect(changed.filterValues).not.toHaveProperty("DPI_CATEGORY_4");
-    const { rule: sites } = await create({ name: "Sites", kind: "domain", domains: ["one.example"], groupIds: [group.id], mode: "always" });
-    expect((await updateRule(session, sites.id, { domains: ["two.example"] })).rule).toMatchObject({ kind: "domain", domains: ["two.example"] });
+  it("takes no kind, target or domain from before 3.0", () => {
+    const body = { name: "Video", groupIds: ["g"], mode: "always" };
+    for (const kind of ["category", "app", "domain"]) expect(RuleCreateBody.safeParse({ ...body, kind }).success, kind).toBe(false);
+    for (const old of [{ targetIds: [4] }, { domains: ["one.example"] }]) {
+      expect(RuleCreateBody.safeParse({ ...body, kind: "filter", filterValues: categories(4), ...old }).success).toBe(false);
+      expect(RuleUpdateBody.safeParse(old).success).toBe(false);
+    }
   });
 
-  it("targetIds on a mixed rule is refused", async () => {
+  it("a change to a rule's values replaces them all, and can mix kinds", async () => {
     const group = await child();
-    const { rule } = await create({ name: "Video", kind: "category", targetIds: [4], groupIds: [group.id], mode: "always" });
-    const { rule: mixed } = await updateRule(session, rule.id, { filterValues: { DPI_CATEGORY_4: true, DPI_APP_20001: true, BLOCKED_WEBSITES: ["one.example"] } });
-    expect(mixed.kind).toBe("filter");
-    expect(mixed).not.toHaveProperty("targetIds");
-    expect(await refusal(updateRule(session, rule.id, { targetIds: [8] }))).toEqual([400, "invalid_filter"]);
-    expect(await refusal(updateRule(session, rule.id, { domains: ["two.example"] }))).toEqual([400, "invalid_filter"]);
-    // Back to one kind, it reads as that kind again.
-    expect((await updateRule(session, rule.id, { filterValues: { DPI_APP_20001: true } })).rule).toMatchObject({ kind: "app", targetIds: [20001] });
+    const { rule } = await create({ name: "Video", kind: "filter", filterValues: categories(4), groupIds: [group.id], mode: "always" });
+    expect((await updateRule(session, rule.id, { filterValues: categories(8, 24) })).rule.filterValues).toEqual(categories(8, 24));
+    const mixed = { DPI_CATEGORY_4: true, DPI_APP_20001: true, BLOCKED_WEBSITES: ["one.example"] };
+    expect((await updateRule(session, rule.id, { filterValues: mixed })).rule).toMatchObject({ kind: "filter", filterValues: mixed });
+    expect((await updateRule(session, rule.id, { filterValues: apps(20001) })).rule.filterValues).toEqual(apps(20001));
   });
 
   it("the plan's offer lists what a search finds, 30 at most, and always what the draft has on", async () => {
@@ -250,10 +242,10 @@ describe("filter rules", () => {
     ]);
   });
 
-  it("the content filtering switch left on with no websites keeps a category rule a category rule for older apps", async () => {
+  it("the content filtering switch left on with no websites is not kept beside a category", async () => {
     const group = await child();
     const { rule } = await create(filterBody(group.id, { name: "Video", filterValues: { DPI_CATEGORY_4: true, WEBSITES_CONTENT_FILTER: true } }));
-    expect(rule).toMatchObject({ kind: "category", targetIds: [4] });
+    expect(rule).toMatchObject({ kind: "filter", filterValues: categories(4) });
   });
 
   it("websites put in the content filter sync as its block list, with no firewall policy", async () => {

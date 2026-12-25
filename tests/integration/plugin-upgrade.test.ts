@@ -2,11 +2,10 @@
  * The migration that moves category, app and website rules into the filter plugin (#571) writes
  * nothing to the gateway: every policy a household had keeps its id, and the sync that follows the
  * upgrade finds nothing to change. Each test builds a household as the release before stored it,
- * with the two columns the migration drops put back, runs the migration's own SQL, and syncs.
+ * with the columns and rule kinds later migrations drop put back, runs the migrations' own SQL, and syncs.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Client } from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
 import { prisma } from "@/server/db";
@@ -20,10 +19,11 @@ import { policyFingerprint } from "@/server/unifi/fingerprint";
 import { selectExternalZone } from "@/server/unifi/mapping";
 import { planRulePolicies, rulePolicyWrite, type PlanRule } from "@/server/unifi/plan-rules";
 import { INTERNAL_NETWORK, INTERNAL_ZONE, IOT_NETWORK, IOT_ZONE, SITE_ID, configureConnectedHousehold, policyRecords, resetDatabase, seedDevice } from "../helpers/db";
+import { apps, categories, websites } from "../helpers/filter-values";
+import { runSql, toSchema24, toSchema30 } from "../helpers/schema-2-4";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
 
 const MIGRATION = readFileSync(join(process.cwd(), "prisma/migrations/20261211020000_rules_into_filter_plugin/migration.sql"), "utf8");
-const REVERSE = readFileSync(join(process.cwd(), "scripts/rules-out-of-plugin.sql"), "utf8");
 
 type OldRule = {
   name: string;
@@ -40,17 +40,6 @@ type OldRule = {
 };
 
 let client: ReturnType<typeof fixtureUnifiClient>;
-
-/** Runs a whole SQL file's text on one connection, as `prisma migrate` and `psql` do. */
-async function runSql(sql: string) {
-  const db = new Client({ connectionString: process.env.DATABASE_URL });
-  await db.connect();
-  try {
-    await db.query(sql);
-  } finally {
-    await db.end();
-  }
-}
 
 const addColumns = () =>
   runSql(`ALTER TABLE "Rule" ADD COLUMN IF NOT EXISTS "targetIds" INTEGER[] NOT NULL DEFAULT ARRAY[]::INTEGER[], ADD COLUMN IF NOT EXISTS "domains" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]`);
@@ -82,7 +71,7 @@ async function householdBefore(rules: OldRule[]) {
     const created = await prisma().rule.create({
       data: {
         name: rule.name,
-        kind: RuleKind[rule.kind],
+        kind: RuleKind.internet,
         scope,
         networkIds: rule.networkIds ?? [],
         useGeneratedName: rule.useGeneratedName ?? false,
@@ -94,7 +83,7 @@ async function householdBefore(rules: OldRule[]) {
       },
       include: { windows: { orderBy: { position: "asc" } } },
     });
-    await prisma().$executeRaw`UPDATE "Rule" SET "targetIds" = ${rule.targetIds ?? []}::int[], "domains" = ${rule.domains ?? []}::text[] WHERE "id" = ${created.id}`;
+    await prisma().$executeRaw`UPDATE "Rule" SET "kind" = ${rule.kind}::"RuleKind", "targetIds" = ${rule.targetIds ?? []}::int[], "domains" = ${rule.domains ?? []}::text[] WHERE "id" = ${created.id}`;
     planRules.push({
       id: created.id,
       name: created.name,
@@ -147,27 +136,22 @@ async function householdBefore(rules: OldRule[]) {
 const HOMEWORK = [{ name: "Homework", days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }];
 
 describe("upgrading a household's rules into the filter plugin", () => {
-  let migrationRow: unknown;
-
   beforeEach(async () => {
-    migrationRow ??= (await prisma().$queryRaw<unknown[]>`SELECT * FROM "_prisma_migrations" WHERE "migration_name" LIKE '%rules_into_filter_plugin'`)[0];
     // A run that died between the two could have left the columns behind.
     await dropColumns();
+    await toSchema30();
     await resetDatabase();
     await configureConnectedHousehold();
     client = fixtureUnifiClient();
     setReconcileClientForTests(client);
+    await toSchema24();
     await addColumns();
   });
 
   afterEach(async () => {
     setReconcileClientForTests(undefined);
     await dropColumns();
-    // The reverse script un-records the migration. Later test files must still find it applied.
-    const applied = await prisma().$queryRaw<unknown[]>`SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" LIKE '%rules_into_filter_plugin'`;
-    if (!applied.length && migrationRow) {
-      await prisma().$executeRaw`INSERT INTO "_prisma_migrations" SELECT * FROM json_populate_record(null::"_prisma_migrations", ${JSON.stringify(migrationRow)}::json)`;
-    }
+    await toSchema30();
   });
 
   it("keeps every policy and writes nothing to the gateway", async () => {
@@ -198,6 +182,7 @@ describe("upgrading a household's rules into the filter plugin", () => {
 
     await migrate();
     await dropColumns();
+    await toSchema30();
 
     // The core keeps the internet rule's records, and the plugin has every other one by the same id.
     const kept = await prisma().rulePolicy.findMany();
@@ -211,7 +196,7 @@ describe("upgrading a household's rules into the filter plugin", () => {
     const moved = recorded.filter((row) => row.ruleId !== internet.id).map((row) => row.unifiPolicyId!);
     expect(await prisma().policyOperation.count({ where: { unifiPolicyId: { in: moved } } })).toBe(0);
     expect(await prisma().policyOperation.count({ where: { unifiPolicyId: { in: kept.map((row) => row.unifiPolicyId!) } } })).toBe(kept.length);
-    expect(await prisma().rule.count({ where: { kind: { in: [RuleKind.category, RuleKind.app, RuleKind.domain] }, id: { notIn: ["dns", "countries", "quarantine"] } } })).toBe(0);
+    expect(await prisma().rule.count({ where: { kind: RuleKind.domain, id: { notIn: ["dns", "countries", "quarantine"] } } })).toBe(0);
 
     expect(await runReconcileOnce()).toBe(true);
     expect(client.calls.filter((call) => call.method !== "GET")).toEqual([]);
@@ -219,18 +204,17 @@ describe("upgrading a household's rules into the filter plugin", () => {
     expect(client.state.policies).toEqual(before.gateway);
     expect(byId(await policyRecords()).map((row) => row.unifiPolicyId)).toEqual(byId(recorded).map((row) => row.unifiPolicyId));
 
-    // An older app still reads each rule as the kind it was.
     const rules = (await listRules()).filter((rule) => !rule.builtIn);
-    expect(Object.fromEntries(rules.map((rule) => [rule.name, [rule.kind, rule.targetIds ?? rule.domains ?? null]]))).toEqual({
-      "Video and social": ["category", [4, 24]],
-      Evenings: ["category", [8]],
-      Apps: ["app", [20001, 20002]],
-      Sites: ["domain", ["one.example", "two.example"]],
-      Lifted: ["domain", ["three.example"]],
-      "Network sites": ["domain", ["four.example"]],
-      "Network apps": ["app", [20003]],
-      Paused: ["category", [11]],
-      Off: ["category", [0]],
+    expect(Object.fromEntries(rules.map((rule) => [rule.name, [rule.kind, rule.filterValues ?? null]]))).toEqual({
+      "Video and social": ["filter", categories(4, 24)],
+      Evenings: ["filter", categories(8)],
+      Apps: ["filter", apps(20001, 20002)],
+      Sites: ["filter", websites("one.example", "two.example")],
+      Lifted: ["filter", websites("three.example")],
+      "Network sites": ["filter", websites("four.example")],
+      "Network apps": ["filter", apps(20003)],
+      Paused: ["filter", categories(11)],
+      Off: ["filter", categories(0)],
       Bedtime: ["internet", null],
     });
   });
@@ -241,47 +225,9 @@ describe("upgrading a household's rules into the filter plugin", () => {
     const builtIn = await prisma().rule.findMany({ where: { id: { in: ["dns", "countries", "quarantine"] } }, select: { id: true, kind: true } });
     await migrate();
     await dropColumns();
+    await toSchema30();
     expect(await prisma().rule.findMany({ where: { id: { in: ["dns", "countries", "quarantine"] } }, select: { id: true, kind: true } })).toEqual(builtIn);
     expect(await prisma().rule.count({ where: { kind: RuleKind.filter } })).toBe(0);
     expect(await prisma().pluginValue.count()).toBe(0);
-  });
-
-  it("the reverse script puts the rules and their policy records back", async () => {
-    const one = await group("One", GroupKind.family, [["02:00:00:00:00:51", INTERNAL_ZONE], ["02:00:00:00:00:52", IOT_ZONE]]);
-    await householdBefore([
-      { name: "Video and social", kind: "category", targetIds: [24, 4], groupIds: [one.id] },
-      { name: "Apps", kind: "app", targetIds: [20001], groupIds: [one.id], windows: HOMEWORK },
-      { name: "Sites", kind: "domain", domains: ["one.example", "two.example"], groupIds: [one.id] },
-      { name: "Bedtime", kind: "internet", groupIds: [one.id], windows: HOMEWORK },
-    ]);
-    const rules = () => prisma().$queryRaw<{ id: string; kind: string; targetIds: number[]; domains: string[] }[]>`SELECT "id", "kind"::text AS "kind", "targetIds", "domains" FROM "Rule" ORDER BY "id"`;
-    const records = async () =>
-      (await prisma().rulePolicy.findMany({ orderBy: { unifiPolicyId: "asc" } })).map(({ ruleId, windowKey, connectionIdentity, siteId, zoneId, unifiPolicyId, desiredFingerprint, observedFingerprint, lastError }) => ({ ruleId, windowKey, connectionIdentity, siteId, zoneId, unifiPolicyId, desiredFingerprint, observedFingerprint, lastError }));
-    const created = async () => (await prisma().policyOperation.findMany({ where: { intent: "create", status: "applied" }, orderBy: { unifiPolicyId: "asc" } })).map((row) => row.unifiPolicyId);
-    const before = { rules: (await rules()).map((rule) => ({ ...rule, targetIds: [...rule.targetIds].sort((a, b) => a - b), domains: [...rule.domains].sort() })), records: await records(), created: await created() };
-
-    await migrate();
-    await dropColumns();
-    await runSql(REVERSE);
-
-    expect({ rules: await rules(), records: await records(), created: await created() }).toEqual(before);
-    expect(await prisma().pluginValue.count()).toBe(0);
-    // The migration is no longer recorded, so a later release runs it again.
-    const applied = await prisma().$queryRaw<{ count: bigint }[]>`SELECT count(*) FROM "_prisma_migrations" WHERE "migration_name" LIKE '%rules_into_filter_plugin'`;
-    expect(Number(applied[0]!.count)).toBe(0);
-  });
-
-  it("the reverse script stops at a rule that mixes kinds, and takes its first kind when forced", async () => {
-    const one = await group("One", GroupKind.family, [["02:00:00:00:00:51", INTERNAL_ZONE]]);
-    await householdBefore([{ name: "Mixed", kind: "category", targetIds: [4], groupIds: [one.id] }]);
-    await migrate();
-    await dropColumns();
-    const rule = await prisma().rule.findFirstOrThrow({ where: { name: "Mixed" } });
-    await prisma().pluginValue.create({ data: { houseId: "default", plugin: "unifi", scope: `rule:${rule.id}`, key: "DPI_APP_20001", value: true } });
-
-    await expect(runSql(REVERSE)).rejects.toThrow(/mix kinds/);
-    await dropColumns();
-    await runSql(`SET familyfi.force = 'on';\n${REVERSE}`);
-    expect(await prisma().$queryRaw`SELECT "kind"::text AS "kind", "targetIds" FROM "Rule" WHERE "id" = ${rule.id}`).toEqual([{ kind: "category", targetIds: [4] }]);
   });
 });

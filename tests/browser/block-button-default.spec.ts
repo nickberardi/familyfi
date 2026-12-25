@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
+import { categories } from "../helpers/filter-values";
 
 const username = process.env.FAMILYFI_RECOVERY_USERNAME ?? "admin";
 const password = process.env.FAMILYFI_DEFAULT_PASSWORD;
@@ -27,12 +28,12 @@ test("a group's Block button default is saved and the card's Unblock lifts that 
   const { rules } = (await (await page.request.get("/api/v1/rules")).json()) as { rules: { id: string; enabled: boolean; groupIds?: string[] }[] };
   const seeded = rules.filter((rule) => rule.enabled && rule.groupIds?.includes(tv!.id));
   for (const rule of seeded) {
-    expect((await page.request.post(`/api/v1/rules/${rule.id}/off`, { headers: await csrf(page) })).ok()).toBeTruthy();
+    expect((await page.request.post(`/api/v1/rules/${rule.id}/enable`, { headers: await csrf(page), data: { enabled: false } })).ok()).toBeTruthy();
   }
   // A rule of this test's own, always on, so the button reads "Unblock …" at once.
   const created = await page.request.post("/api/v1/rules", {
     headers: await csrf(page),
-    data: { name: "Browser TV shows", kind: "category", groupIds: [tv!.id], targetIds: [4], mode: "always" },
+    data: { name: "Browser TV shows", kind: "filter", groupIds: [tv!.id], filterValues: categories(4), mode: "always" },
   });
   expect(created.status()).toBe(201);
   const ruleId = ((await created.json()) as { rule: { id: string } }).rule.id;
@@ -60,7 +61,7 @@ test("a group's Block button default is saved and the card's Unblock lifts that 
     // Deleting the rule puts TV's button back on all internet, as the seed had it.
     await page.request.delete(`/api/v1/rules/${ruleId}`, { headers: await csrf(page) });
     for (const rule of seeded) {
-      await page.request.post(`/api/v1/rules/${rule.id}/on`, { headers: await csrf(page) });
+      await page.request.post(`/api/v1/rules/${rule.id}/enable`, { headers: await csrf(page), data: { enabled: true } });
     }
   }
 });

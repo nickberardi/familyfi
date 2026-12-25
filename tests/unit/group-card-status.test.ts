@@ -3,6 +3,7 @@ import { limitedGroupIds } from "@/lib/group-actions";
 import { groupCardStatus } from "@/lib/group-card-status";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
+import { categories } from "../helpers/filter-values";
 
 /* The card's words are pinned by tests/fixtures/display-vectors.json; this checks what `?include=status` carries. */
 
@@ -31,13 +32,11 @@ function rule(overrides: Partial<Rule>): Rule {
     scope: "group",
     groupIds: ["g1"],
     networkIds: [],
-    targetIds: [],
-    domains: [],
     countries: [],
     blockPrivateRelay: false,
     openDns: [],
     enabled: true,
-    pause: { active: false, until: null, kind: "pause", by: null },
+    pause: { active: false, until: null, by: null },
     groupPauses: [],
     mode: "scheduled",
     windows: [],
@@ -53,30 +52,20 @@ const TZ = "America/New_York";
 const NOW = new Date("2026-10-15T20:30:00Z");
 const EVENING = new Date("2026-10-15T22:30:00Z");
 const downtime = rule({ id: "r-downtime", name: "TV downtime", windows: [{ id: "w1", name: "Dinner", days: [0, 1, 2, 3, 4, 5, 6], start: "18:00", end: "20:00" }] });
-const video = rule({ id: "r-video", name: "Video", kind: "category", targetIds: [4], windows: [{ id: "w2", name: "", days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }] });
+const video = rule({ id: "r-video", name: "Video", kind: "filter", filterValues: categories(4), windows: [{ id: "w2", name: "", days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }] });
 const paused = { suspension: { active: true, until: null, by: null }, access: "paused" as const };
 
 describe("groupCardStatus", () => {
   it("says Online, with no Unblock, while nothing blocks the group", () => {
     const status = groupCardStatus(group(), [downtime], TZ, NOW);
     expect(status).toMatchObject({ badge: "online", change: "none", blocked: false });
-    expect(status).not.toHaveProperty("unblock");
   });
 
-  it("ends a pause alone with the pause's own Unblock", () => {
+  it("reads Blocked, with a line, while the group is paused", () => {
     const status = groupCardStatus(group(paused), [downtime], TZ, NOW);
-    expect(status).toMatchObject({ badge: "blocked", change: "blocked", blocked: true, unblock: { run: "unblockNow" } });
+    expect(status).toMatchObject({ badge: "blocked", change: "blocked", blocked: true });
     expect(status.line).toBeTruthy();
-  });
-
-  it("unblocks the group while a window blocks it too, so a yes to an ask does not leave it blocked", () => {
-    expect(groupCardStatus(group(paused), [downtime], TZ, EVENING).unblock).toEqual({ run: "unblock" });
-    expect(groupCardStatus(group({ access: "blocked" }), [downtime], TZ, EVENING)).toMatchObject({ blocked: true, unblock: { run: "unblock" } });
-  });
-
-  it("lifts the Block button default for the group while it alone blocks", () => {
-    const tv = group({ internetRuleIds: [], blockButtonRuleId: "r-video" });
-    expect(groupCardStatus(tv, [video], TZ, NOW).unblock).toEqual({ run: "pauseRule", ruleId: "r-video", name: "Video" });
+    expect(groupCardStatus(group({ access: "blocked" }), [downtime], TZ, EVENING).blocked).toBe(true);
   });
 
   it("reads Limited, with the Blocked switch off, while a rule other than the default blocks", () => {
@@ -109,10 +98,10 @@ describe("groupCardStatus", () => {
   });
 
   it("lists each category, app or website rule by its own name, all-day rules included", () => {
-    const streaming = rule({ id: "r-streaming", name: "Streaming TV", kind: "category", targetIds: [4], mode: "always" });
-    const social = rule({ id: "r-social", name: "Social", kind: "app", mode: "always", enabled: false });
+    const streaming = rule({ id: "r-streaming", name: "Streaming TV", kind: "filter", filterValues: categories(4), mode: "always" });
+    const social = rule({ id: "r-social", name: "Social", kind: "filter", mode: "always", enabled: false });
     const lock = rule({ id: "r-lock", name: "Lock DNS", kind: "domain", mode: "always", builtIn: "dns" });
-    const other = rule({ id: "r-other", name: "Other group", kind: "category", mode: "always", groupIds: ["g2"] });
+    const other = rule({ id: "r-other", name: "Other group", kind: "filter", mode: "always", groupIds: ["g2"] });
     const status = groupCardStatus(group(), [downtime, video, streaming, social, lock, other], TZ, NOW);
     expect(status.rules).toEqual([
       { id: "r-video", name: "Video", blocking: true, until: "2026-10-15T22:00:00.000Z" },
@@ -125,7 +114,7 @@ describe("groupCardStatus", () => {
   it("says a rule lifted for the group or paused for everyone is not blocking", () => {
     const lifted = rule({ ...video, groupPauses: [{ groupId: "g1", pause: { active: true, until: null, kind: "pause", by: null } }] });
     expect(groupCardStatus(group(), [lifted], TZ, NOW).rules).toEqual([{ id: "r-video", name: "Video", blocking: false }]);
-    const everyone = rule({ ...video, pause: { active: true, until: null, kind: "pause", by: null } });
+    const everyone = rule({ ...video, pause: { active: true, until: null, by: null } });
     expect(groupCardStatus(group(), [everyone], TZ, NOW).rules[0]?.blocking).toBe(false);
   });
 });

@@ -3,7 +3,7 @@
  * what it sends, and its copy. A draft keeps a removed window until it is saved, so the window can
  * come back.
  */
-import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem } from "./filter-items";
+import { BLOCKED_WEBSITES, dpiCategoryItem } from "./filter-items";
 import type { HouseholdStore } from "./household-store";
 import { appsPolicyName, rulePolicyNames, withWebsitesPolicyNames } from "./policy-names";
 import { overlapNotices, ruleWritePlan, type RuleDraft, type RuleWrite } from "./rule-writes";
@@ -71,28 +71,15 @@ export function fromRule(rule: Rule): EditorDraft {
     id: rule.id,
     name: rule.name,
     useGeneratedName: rule.useGeneratedName,
-    // A category, app or website rule is a filter rule with those picked.
     // A kind this editor doesn't know stays as it is, and draws nothing to pick.
-    kind: ["category", "app", "domain"].includes(rule.kind) ? "filter" : (rule.kind as EditorKind),
+    kind: rule.kind as EditorKind,
     scope: rule.scope,
-    targetIds: [],
-    domains: [],
     groupIds: [...(rule.groupIds ?? [])],
     networkIds: [...(rule.networkIds ?? [])],
     enabled: rule.enabled,
     mode: rule.mode,
     windows: (rule.windows ?? []).map(keyed),
-    filterValues: rule.filterValues ?? picksOf(rule),
-  };
-}
-
-/** The selections a rule's older fields stand for, when a server sends no `filterValues`. */
-function picksOf(rule: Pick<Rule, "kind" | "targetIds" | "domains">): Record<string, FilterValue> {
-  const websites = ruleWebsites(rule);
-  return {
-    ...Object.fromEntries(ruleCategoryIds(rule).map((id) => [dpiCategoryItem(id), true])),
-    ...Object.fromEntries(ruleAppIds(rule).map((id) => [dpiAppItem(id), true])),
-    ...(websites.length > 0 ? { [BLOCKED_WEBSITES]: websites } : {}),
+    filterValues: rule.filterValues ?? {},
   };
 }
 
@@ -103,11 +90,10 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 
 /**
  * A new rule's starting point from a link's query: `kind`, `group`, `target`, `name` and
- * comma-separated `domains`. An older link's `category`, `app` or `domain` starts a filter rule.
+ * comma-separated `domains`.
  */
 export function ruleEditorParams(search: Record<string, string | string[] | undefined>): RuleEditorParams {
-  const kindParam = one(search.kind);
-  const kind: EditorKind = kindParam && ["category", "app", "domain", "filter"].includes(kindParam) ? "filter" : "internet";
+  const kind: EditorKind = one(search.kind) === "filter" ? "filter" : "internet";
   const target = one(search.target) ? Number(one(search.target)) : undefined;
   return {
     kind,
@@ -135,8 +121,6 @@ export function blankDraft(params: RuleEditorParams): EditorDraft {
     useGeneratedName: false,
     kind,
     scope: "group",
-    targetIds: [],
-    domains: [],
     groupIds: params.group ? [params.group] : [],
     networkIds: [],
     enabled: true,
@@ -269,7 +253,7 @@ export function addWindow(draft: EditorDraft): EditorDraft {
 }
 
 /** The websites the draft's own list blocks. */
-export const draftWebsites = (draft: Pick<EditorDraft, "filterValues">): string[] => ruleWebsites({ kind: "filter", filterValues: draft.filterValues });
+export const draftWebsites = (draft: Pick<EditorDraft, "filterValues">): string[] => ruleWebsites(draft);
 
 function withWebsites(draft: EditorDraft, websites: string[]): EditorDraft {
   const { [BLOCKED_WEBSITES]: _old, ...rest } = draft.filterValues;

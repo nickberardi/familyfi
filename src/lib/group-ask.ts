@@ -10,9 +10,8 @@ import type { Device, Group, GroupAsk } from "./types";
  * A child's ask for more time, as a parent sees and answers it on every client, on the child's own
  * group or on a Thing shared with children, which names the child who asked. The group's card
  * and page show a waiting ask as one line, which opens the answer sheet: yes as the child asked,
- * yes for another time, or Not now. A yes to unblock is the group's own `unblock`, a yes
- * to time off a rule is the rule's `allow` for the group, each with the ask's `askId`; Not now is
- * the ask's `decline` (`answerAsk` in `group-writes.ts`). Plain data, so the Watch can port it and
+ * yes for another time, or Not now, each the ask's `answer` (`answerAsk` in `group-writes.ts`);
+ * Unblock for a time the parent picks is the group card's own. Plain data, so the Watch can port it and
  * `tests/fixtures/display-vectors.json` can pin it.
  */
 
@@ -109,7 +108,7 @@ export function askSheetBody(ask: GroupAsk, rules: Rule[], timezone: string, now
  * does what a tap on it does: ends a pause that alone blocks at once, or opens its sheet, which asks
  * how long, for the Block button rule alone ("Unblock Video for TV?") or for everything blocking the
  * group; nothing while the card's button is not Unblock. Its note says what it lifts. Without the
- * group (`group`) it is the group's `resume` on `internet` with the ask's id. To time off a rule:
+ * group (`group`) it is a yes with no end. To time off a rule:
  * what the child asked for, and the rest of the window when that is longer, each never past the
  * window's end, as the server caps it; nothing while the rule's window is not on, since then there is
  * nothing to lift. About one device blocked on its own: ending that block alone, with no length,

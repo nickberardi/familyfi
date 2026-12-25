@@ -1,4 +1,4 @@
-import { AskState, GroupKind, RuleMode, type Ask } from "@prisma/client";
+import { AskState, Prisma, RuleMode, type Ask } from "@prisma/client";
 import { isGroupDevice } from "@/lib/client-type";
 import { deviceName } from "@/lib/device-assign";
 import { z } from "zod";
@@ -19,12 +19,8 @@ import { askedDeviceMac, askingMac, asDeviceHasIt, buttonBlockEnd, deviceApart, 
  * Asking for more time (FamilyFi Me). A child's phone files an ask on its own group, or on a Things
  * group shared with children, to unblock it (while it is paused, a Thing's Block button rule blocks
  * it, or the asking device alone is blocked) or to lift one rule's window for a number of minutes. A
- * parent answers no with decline, or yes with what lifts it: for an ask to unblock, whatever the
- * group's own Unblock button sends (its unblock, or the Block button rule lifted for it), or the
- * end of that device's own block when the ask is about it alone (`askedDeviceMac`), for a window the rule's
- * `allow` for the group with the ask's `askId`. Any write that lifts what a waiting ask is about
- * answers it yes, however the parent gave it (`answerAsks`); `resume` on `internet` with `askId`
- * still answers an ask to unblock that only a pause is behind.
+ * parent answers by the ask's id, yes or no (`ask-answers.ts`). Any write that lifts what a waiting
+ * ask is about answers it yes too, however the parent gave it (`answerAsks`).
  */
 
 /** At most this many asks an hour from one child about one group. */
@@ -44,14 +40,6 @@ export type AskInput = z.infer<typeof AskBody>;
 /** A waiting ask, not yet past its end. */
 function open(now: Date) {
   return { state: AskState.waiting, expiresAt: { gt: now } };
-}
-
-/**
- * Whether a Thing's Block button rule blocks it now, besides any pause: then a resume ends the
- * pause alone, so it never answers the group's ask to unblock by its id (`liftForAsk`).
- */
-export function blockedBeyondPause(group: GroupWithRules, now: Date, timezone: string): boolean {
-  return group.kind === GroupKind.things && buttonBlockEnd(unblockTargets(group, now, timezone), now) !== undefined;
 }
 
 /** Refuses anyone but FamilyFi Me, on a child's phone, its Watch or a TV, which alone asks for more time. */
@@ -167,52 +155,36 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
 }
 
 /** A parent's Not now: the ask closes, and the child can ask again after the household's wait. */
-export async function declineAsk(session: SignedInSession, groupId: string, askId: string) {
-  const ask = await prisma().ask.findUnique({ where: { id: askId } });
-  if (!ask || ask.groupId !== groupId) throw new ApiError(404, "not_found", "Ask not found.");
-  const household = await loadHousehold();
+export async function declineAsk(session: Parameters<typeof sessionActor>[0], groupId: string, askId: string) {
+  const { askWaitMinutes, timezone } = await loadHousehold();
   const now = new Date();
-  const by = sessionActor(session);
-  const closed = await prisma().ask.updateMany({
-    where: { id: askId, ...open(now) },
-    data: {
-      state: AskState.no,
-      answeredAt: now,
-      answeredByAccountId: by.accountId,
-      answeredByName: by.name,
-      askAgainAt: new Date(now.getTime() + household.askWaitMinutes * 60_000),
-    },
-  });
-  if (!closed.count) throw askClosed();
+  await closeAsk(session, groupId, askId, now, { state: AskState.no, askAgainAt: new Date(now.getTime() + askWaitMinutes * 60_000) });
   await tellAnsweredAsks();
   const fresh = await prisma().group.findUniqueOrThrow({ where: { id: groupId }, include: groupInclude });
-  return { group: publicGroup(fresh, household.timezone, now) };
-}
-
-function askClosed() {
-  return new ApiError(409, "ask_closed", "This ask has already been answered or has closed.");
+  return { group: publicGroup(fresh, timezone, now) };
 }
 
 /**
- * Takes a waiting ask for the yes a parent is giving it with `askId`, before the write that gives
- * it, so two parents answering at once cannot both say yes. It is taken in the yes's transaction
- * (`liftForAsk`), so a write that fails puts it back. The ask must be on `groupId` and about what
- * the verb lifts.
+ * Takes a waiting ask for the yes a parent is giving it by its id, before the write that gives it, so
+ * two parents answering at once cannot both say yes. It is taken in the yes's transaction
+ * (`answerAsk`), so a write that fails puts it back.
  */
-export async function claimAsk(session: Parameters<typeof sessionActor>[0], askId: string, target: { groupId: string; about: "pause" | "rule"; ruleId?: string }): Promise<Ask> {
-  const ask = await prisma().ask.findUnique({ where: { id: askId } });
-  if (!ask || ask.groupId !== target.groupId) throw new ApiError(404, "not_found", "Ask not found.");
-  if (ask.about !== target.about || (target.about === "rule" && ask.ruleId !== target.ruleId)) {
-    throw new ApiError(400, "invalid_request", "This ask is about something else.");
-  }
+export async function claimAsk(session: Parameters<typeof sessionActor>[0], askId: string, groupId: string): Promise<Ask> {
   const now = new Date();
+  // Told only once the write that gives the yes succeeds (`tellAnsweredAsks` with its id).
+  return closeAsk(session, groupId, askId, now, { state: AskState.yes, answerToldAt: now });
+}
+
+/** Closes a waiting ask with a parent's answer; the ask as it was. */
+async function closeAsk(session: Parameters<typeof sessionActor>[0], groupId: string, askId: string, now: Date, data: Prisma.AskUpdateManyMutationInput): Promise<Ask> {
+  const ask = await prisma().ask.findUnique({ where: { id: askId } });
+  if (!ask || ask.groupId !== groupId) throw new ApiError(404, "not_found", "Ask not found.");
   const by = sessionActor(session);
-  const claimed = await prisma().ask.updateMany({
+  const closed = await prisma().ask.updateMany({
     where: { id: askId, ...open(now) },
-    // Told only once the write that gives the yes succeeds (`tellAnsweredAsks` with its id).
-    data: { state: AskState.yes, answeredAt: now, answeredByAccountId: by.accountId, answeredByName: by.name, answerToldAt: now },
+    data: { ...data, answeredAt: now, answeredByAccountId: by.accountId, answeredByName: by.name },
   });
-  if (!claimed.count) throw askClosed();
+  if (!closed.count) throw new ApiError(409, "ask_closed", "This ask has already been answered or has closed.");
   return ask;
 }
 
@@ -364,14 +336,14 @@ export async function unblockAskAfterMove(mac: string, groupId: string): Promise
  * A parent's write on one device alone (`device-lifts.ts`): what a waiting ask from the child's app on
  * that device is about is answered yes once it no longer blocks the device, and else followed, as
  * `answerAsks` does for a group. `anew`: the write blocked or unblocked the device, so an earlier yes
- * to unblock it is over (`endEarlierUnblockYes`).
+ * to unblock it is over (`endEarlierUnblockYes`), but for `keep`, the ask this write answers.
  */
-export async function answerDeviceAsks(session: Parameters<typeof sessionActor>[0], device: { id: string; mac: string; groupId: string }, anew: boolean): Promise<void> {
+export async function answerDeviceAsks(session: Parameters<typeof sessionActor>[0], device: { id: string; mac: string; groupId: string }, anew: boolean, keep?: string): Promise<void> {
   const now = new Date();
   const { groupId } = device;
   const deviceId = { in: await askingAppIds(device.mac, groupId) };
   if (!deviceId.in.length) return;
-  if (anew) await prisma().ask.updateMany({ where: { groupId, deviceId, about: "pause", state: AskState.yes }, data: { state: AskState.ended } });
+  if (anew) await prisma().ask.updateMany({ where: { groupId, deviceId, about: "pause", state: AskState.yes, ...(keep ? { id: { not: keep } } : {}) }, data: { state: AskState.ended } });
   const ask = await prisma().ask.findFirst({ where: { groupId, deviceId, ...open(now) } });
   if (!ask) return;
   if (ask.about === "pause") {
@@ -414,16 +386,6 @@ export async function endEarlierUnblockYes(groupIds: string | string[], keep?: s
     where: { groupId: { in: ids }, about: "pause", state: AskState.yes, ...(keep ? { id: { not: keep } } : {}) },
     data: { state: AskState.ended },
   });
-}
-
-/**
- * A change to a group ended what its devices did on their own (`endDevicesOwn`). One that had its own block
- * is unblocked anew, and one that had its own unblock may be blocked again, so an earlier yes to unblock is
- * over. What waits is settled after (`settleWaiting`).
- */
-export async function settleEndedAlone(session: Parameters<typeof sessionActor>[0], groupId: string, ended: EndedAlone): Promise<void> {
-  if (ended.blocked || ended.unblocked) await endEarlierUnblockYes(groupId);
-  await settleWaiting(session, groupId, ended);
 }
 
 /**

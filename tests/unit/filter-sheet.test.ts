@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CategorySheetState } from "@/lib/category-marks";
 import { applyFilterAction, filterChoiceHref, filterSheetCopy } from "@/lib/filter-sheet";
 import type { Rule } from "@/lib/rules";
+import { apps, categories } from "../helpers/filter-values";
 
 const group = { id: "g1", name: "A child" };
 const category = (over: Partial<Extract<CategorySheetState, { kind: "category" }>> = {}): CategorySheetState => ({
@@ -50,7 +51,7 @@ describe("filter sheet", () => {
   });
 
   it("says everything a rule over several categories blocks, since turning it off unblocks them all", () => {
-    const copy = filterSheetCopy(group, category({ name: "Social", rule: rule({ name: "Streaming TV", kind: "category", targetIds: [4, 24] } as Partial<Rule>), activelyBlocking: true }));
+    const copy = filterSheetCopy(group, category({ name: "Social", rule: rule({ name: "Streaming TV", kind: "filter", filterValues: categories(4, 24) } as Partial<Rule>), activelyBlocking: true }));
     expect(copy).toMatchObject({ choices: [{ label: "Turn off Streaming TV", note: "unblocks now" }, { id: "edit" }], body: "The “Streaming TV” rule blocks Video and Social." });
   });
 
@@ -67,8 +68,8 @@ describe("filter sheet", () => {
   it("says a rule paused for everyone, or unblocked for this group, is not blocking, never 'blocked'", () => {
     const now = Date.parse("2026-10-15T20:30:00Z");
     const until = "2026-10-15T22:00:00Z";
-    const app = (over: Partial<Rule>) => ({ kind: "app", name: "TikTok", rule: rule({ name: "Block TikTok", kind: "app", ...over } as Partial<Rule>) }) as CategorySheetState;
-    const paused = filterSheetCopy(group, app({ pause: { active: true, until, kind: "pause", by: null } } as Partial<Rule>), now);
+    const app = (over: Partial<Rule>) => ({ kind: "app", name: "TikTok", rule: rule({ name: "Block TikTok", kind: "filter", ...over } as Partial<Rule>) }) as CategorySheetState;
+    const paused = filterSheetCopy(group, app({ pause: { active: true, until, by: null } } as Partial<Rule>), now);
     expect(paused).toMatchObject({ heading: "Turn off Block TikTok?", body: "The “Block TikTok” rule is paused for everyone, so it isn't blocking TikTok now.", choices: [{ label: "Turn off Block TikTok", note: "turns it off" }, { id: "edit" }] });
     const lifted = filterSheetCopy(group, app({ groupPauses: [{ groupId: "g1", pause: { active: true, until, kind: "allow", by: null } }] } as Partial<Rule>), now);
     expect(lifted).toMatchObject({ heading: "Turn off Block TikTok?", body: "The “Block TikTok” rule is lifted for A child, so it isn't blocking TikTok now." });
@@ -95,12 +96,12 @@ describe("filter sheet", () => {
     await applyFilterAction(mutate as never, group, category(), "create");
     expect(send).toHaveBeenLastCalledWith("/api/v1/rules", {
       method: "POST",
-      body: { name: "Video for A child", kind: "category", scope: "group", groupIds: ["g1"], targetIds: [7], mode: "always" },
+      body: { name: "Video for A child", kind: "filter", scope: "group", groupIds: ["g1"], filterValues: categories(7), mode: "always" },
     });
     await applyFilterAction(mutate as never, group, category({ rule: rule() }), "turnOff");
-    expect(send).toHaveBeenLastCalledWith("/api/v1/rules/r1/off", { method: "POST", body: {} });
+    expect(send).toHaveBeenLastCalledWith("/api/v1/rules/r1/enable", { method: "POST", body: { enabled: false } });
     await applyFilterAction(mutate as never, group, category({ rule: rule({ enabled: false }) }), "enable");
-    expect(send).toHaveBeenLastCalledWith("/api/v1/rules/r1", { method: "PATCH", body: { enabled: true } });
+    expect(send).toHaveBeenLastCalledWith("/api/v1/rules/r1/enable", { method: "POST", body: { enabled: true } });
     await expect(applyFilterAction(mutate as never, group, category({ categoryId: null }), "create")).rejects.toThrow("Nothing to create.");
   });
 });
@@ -109,12 +110,12 @@ describe("filter sheet links and the Add app filter", () => {
   it("links to a Websites rule filled from the category, and to the rule or a new category rule", async () => {
     const { filterEditHref, filterWebsitesHref } = await import("@/lib/filter-sheet");
     expect(filterWebsitesHref(group, category({ domains: ["a.com", "b.com"] }))).toBe(
-      "/rules/new?kind=domain&group=g1&name=Video%20for%20A%20child&domains=a.com%2Cb.com",
+      "/rules/new?kind=filter&group=g1&name=Video%20for%20A%20child&domains=a.com%2Cb.com",
     );
-    expect(filterWebsitesHref(group, category())).toBe("/rules/new?kind=domain&group=g1&name=Video%20for%20A%20child");
+    expect(filterWebsitesHref(group, category())).toBe("/rules/new?kind=filter&group=g1&name=Video%20for%20A%20child");
     expect(filterWebsitesHref(group, { kind: "app", name: "Chat", rule: rule() })).toBe("");
     expect(filterEditHref(group, category({ rule: rule({ id: "r7" }) }))).toBe("/rules/r7");
-    expect(filterEditHref(group, category())).toBe("/rules/new?kind=category&target=7&group=g1");
+    expect(filterEditHref(group, category())).toBe("/rules/new?kind=filter&target=7&group=g1");
   });
 
   it("creates an app rule always on, or scheduled overnight", async () => {
@@ -128,16 +129,16 @@ describe("filter sheet links and the Add app filter", () => {
     await createAppRule(mutate, group, { id: 3, name: "Chat" }, 3, "always");
     await createAppRule(mutate, group, undefined, 4, "scheduled");
     expect(bodies).toEqual([
-      { path: "/api/v1/rules", method: "POST", body: { name: "Chat for A child", kind: "app", scope: "group", groupIds: ["g1"], targetIds: [3], mode: "always" } },
+      { path: "/api/v1/rules", method: "POST", body: { name: "Chat for A child", kind: "filter", scope: "group", groupIds: ["g1"], filterValues: apps(3), mode: "always" } },
       {
         path: "/api/v1/rules",
         method: "POST",
         body: {
           name: "App for A child",
-          kind: "app",
+          kind: "filter",
           scope: "group",
           groupIds: ["g1"],
-          targetIds: [4],
+          filterValues: apps(4),
           mode: "scheduled",
           windows: [{ name: "", days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00" }],
         },
@@ -152,8 +153,8 @@ describe("filter sheet links and the Add app filter", () => {
   it("sends each row where it goes: the editor, a Websites rule, or nowhere when it writes", () => {
     const state = category();
     expect(filterChoiceHref(group, state, "create", { id: "action" })).toBe("");
-    expect(filterChoiceHref(group, state, "create", { id: "edit" })).toBe("/rules/new?kind=category&target=7&group=g1");
+    expect(filterChoiceHref(group, state, "create", { id: "edit" })).toBe("/rules/new?kind=filter&target=7&group=g1");
     expect(filterChoiceHref(group, category({ rule: rule() }), "turnOff", { id: "edit" })).toBe("/rules/r1");
-    expect(filterChoiceHref(group, category({ categoryId: null }), "websites", { id: "action" })).toMatch(/^\/rules\/new\?kind=domain&group=g1/);
+    expect(filterChoiceHref(group, category({ categoryId: null }), "websites", { id: "action" })).toMatch(/^\/rules\/new\?kind=filter&group=g1/);
   });
 });

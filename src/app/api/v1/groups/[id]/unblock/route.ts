@@ -1,14 +1,15 @@
+import { unblockGroup } from "@/server/group-lifts";
 import { withMutation } from "@/server/guard";
-import { readUnblockBody, unblockGroup } from "@/server/group-unblock";
+import { UnblockBody, readVerbBody } from "@/server/lift-bodies";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Unblocks the group: its pause ends, and each rule blocking it now is allowed for it alone until that rule's windows end, or every rule until `until`. */
+/** Unblocks the group: its block ends, and each rule blocking it now is lifted for it alone until that rule's windows end, or every rule until `until`. With `ruleId`, only that rule is lifted. */
 export async function POST(request: Request, ctx: Ctx) {
   return withMutation(request, async (session) => {
     const { id } = await ctx.params;
-    const read = await readUnblockBody(request, "unblock");
+    const read = await readVerbBody(request, UnblockBody);
     if (!read.ok) return read.response;
-    return Response.json(await unblockGroup(session, "unblock", id, read.body));
+    return Response.json(await unblockGroup(session, id, read.body));
   });
 }

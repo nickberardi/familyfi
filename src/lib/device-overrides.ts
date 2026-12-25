@@ -135,7 +135,7 @@ export function asShownGroup(device: Overridden, group: Group, rules: Rule[], no
     scope: "group",
     groupIds: [group.id],
     enabled: true,
-    pause: { active: false, until: null, kind: "pause", by: null },
+    pause: { active: false, until: null, by: null },
     groupPauses: [asLift(lift, group)],
     mode: "always",
     useGeneratedName: false,

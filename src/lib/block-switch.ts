@@ -3,7 +3,7 @@ import {
   blockButtonRule,
   groupBadge,
   groupStatusParts,
-  internetRulePath,
+  groupPath,
   rulesBlockingGroup,
   rulesToUnblock,
 } from "./group-actions";
@@ -23,6 +23,9 @@ import type { Group } from "./types";
 /** How many Quick Settings tiles an Android phone offers: Android has one tile per service, so the number is fixed. */
 export const QUICK_SETTINGS_TILES = 3;
 
+/** One write from outside the app: the API path to POST, and its body. */
+export type SwitchWrite = { path: string; body: { of?: "block" | "unblock"; ruleId?: string } };
+
 /** Whether the switch is on, and the word under the group's name: Blocked or Online. */
 export function blockSwitch(
   group: Group,
@@ -35,7 +38,7 @@ export function blockSwitch(
 }
 
 /**
- * The write a tap sends, with an empty body. Turning the switch on makes the badge read Blocked
+ * The write a tap sends. Turning the switch on makes the badge read Blocked
  * again: while the group's Block button default is lifted for it, it puts that rule back by the
  * lift's own undo (the rule's resume for the group, or the end of the group's unblock), as the card's
  * Block and Resume do; during a pause's break it ends the break, so the pause blocks again; otherwise
@@ -50,16 +53,17 @@ export function blockSwitchWrite(
   rules: Rule[],
   now: Date,
   turnOn: boolean,
-): { path: string; needsUnlock: boolean } {
-  if (!turnOn) return { path: `/api/v1/groups/${group.id}/unblock`, needsUnlock: true };
+): SwitchWrite & { needsUnlock: boolean } {
+  const path = groupPath(group);
+  if (!turnOn) return { path: `${path}/unblock`, body: {}, needsUnlock: true };
   const button = blockButtonRule(group, rules);
   const lift = button && button.enabled && !rulePaused(button, now) ? groupLift(button, group.id, now) : null;
-  if (button && lift?.kind === "pause") return { path: `/api/v1/groups/${group.id}/rules/${button.id}/resume`, needsUnlock: false };
+  if (button && lift?.kind === "pause") return { path: `${path}/resume`, body: { ruleId: button.id }, needsUnlock: false };
   const { resumesAt } = group.suspension;
   if (lift?.kind === "allow" || (resumesAt !== undefined && Date.parse(resumesAt) > now.getTime())) {
-    return { path: `/api/v1/groups/${group.id}/unblock/end`, needsUnlock: false };
+    return { path: `${path}/resume`, body: { of: "unblock" }, needsUnlock: false };
   }
-  return { path: `${internetRulePath(group)}/pause`, needsUnlock: false };
+  return { path: `${path}/block`, body: {}, needsUnlock: false };
 }
 
 /**
@@ -129,7 +133,7 @@ export function unblockAnswer(
  * instead of stopping there: which rule to lift for the group (one: whether to), then for how long.
  * `declined` is the answer when the offer isn't taken (a no, or nobody to ask); `say` is for a client that
  * can't make the offer.
- * The rule is then paused for the group alone until that time (`/groups/{id}/rules/{ruleId}/pause`).
+ * The rule is then unblocked for the group alone until that time (`/groups/{id}/unblock` with its `ruleId`).
  */
 export type UnblockAnswer = {
   send: boolean;
@@ -158,12 +162,11 @@ export function ruleUnblockAnswer(
 /**
  * What Resume outside the app does, and what it answers: it puts back what someone lifted, as the
  * card's Resume button and its "Block <rule> again" items do. For a group alone it ends the group's
- * unblock (`/unblock/end`) and puts back each rule paused for that group. For a group and a rule it
- * puts back that rule for that group alone: a pause is resumed, an unblock's allowance on it is ended
- * (`disallow`); a rule paused for everyone stays so, and the answer says how to resume it. For a rule
+ * unblock (`resume` of `unblock`) and puts back each rule paused for that group. For a group and a rule it
+ * puts back that rule for that group alone (`resume` with its `ruleId`); a rule paused for everyone stays so, and the answer says how to resume it. For a rule
  * alone it is put back for everyone and for each group it was lifted for. A group's own block is not
- * a lift; built-in and switched-off rules are never touched, and the answer says why. `writes` are the API
- * paths to POST, with empty bodies, in order; none when nothing is lifted, and the answer says so.
+ * a lift; built-in and switched-off rules are never touched, and the answer says why. `writes` are what to
+ * POST, in order; none when nothing is lifted, and the answer says so.
  * The answer names the rules that block the group again now: an internet rule by its window.
  */
 export function resumeAnswer(
@@ -196,27 +199,16 @@ export function resumeAnswer(
   }
 
   // Each lift to put back, and the write that does it.
-  const writes: string[] = [];
+  const writes: SwitchWrite[] = [];
   const restored = new Set<string>();
-  const groupPath = (groupId: string, ruleId: string, verb: string) =>
-    `/api/v1/groups/${groupId}/rules/${ruleId}/${verb}`;
   const everyone = (item: Rule) => {
     if (!rulePaused(item, now)) return;
-    writes.push(
-      `/api/v1/rules/${item.id}/${item.pause.kind === "allow" ? "disallow" : "resume"}`,
-    );
+    writes.push({ path: `/api/v1/rules/${item.id}/resume`, body: {} });
     restored.add(item.id);
   };
   const forGroup = (item: Rule, groupId: string) => {
-    const lift = groupLift(item, groupId, now);
-    if (!lift) return;
-    writes.push(
-      groupPath(
-        groupId,
-        item.id,
-        lift.kind === "allow" ? "disallow" : "resume",
-      ),
-    );
+    if (!groupLift(item, groupId, now)) return;
+    writes.push({ path: `${groupPath({ id: groupId })}/resume`, body: { ruleId: item.id } });
     restored.add(item.id);
   };
 
@@ -228,7 +220,7 @@ export function resumeAnswer(
     if (
       scoped.some((item) => groupLift(item, group.id, now)?.kind === "allow")
     ) {
-      writes.push(`/api/v1/groups/${group.id}/unblock/end`);
+      writes.push({ path: `${groupPath(group)}/resume`, body: { of: "unblock" } });
       for (const item of scoped)
         if (groupLift(item, group.id, now)?.kind === "allow")
           restored.add(item.id);
@@ -316,8 +308,8 @@ export function resumeAnswer(
   };
 }
 
-/** Resume's writes (API paths, POSTed with empty bodies, in order) and what it answers. */
-export type ResumeAnswer = { writes: string[]; say: string };
+/** Resume's writes, POSTed in order, and what it answers. */
+export type ResumeAnswer = { writes: SwitchWrite[]; say: string };
 
 /** "Cassie's", and "Kids'" for a name ending in s, as it is said. */
 function possessive(name: string): string {

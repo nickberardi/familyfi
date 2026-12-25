@@ -61,7 +61,7 @@ describe("custom pause choices", () => {
   });
 
   it("says when a rule blocks again", () => {
-    const rule = { pause: { active: false, until: null, kind: null, by: null } } as unknown as Parameters<typeof rulePauseSheetCustom>[0];
+    const rule = { pause: { active: false, until: null, by: null } } as unknown as Parameters<typeof rulePauseSheetCustom>[0];
     expect(rulePauseSheetCustom(rule, { kind: "for", minutes: 30 }, "pause", tz, now)?.note).toBe("blocks again at 12:30 PM");
   });
 

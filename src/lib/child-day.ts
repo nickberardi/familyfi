@@ -3,7 +3,7 @@ import { zonedFormat } from "@/lib/clock";
 import type { TimelineBand } from "@/lib/day-timeline";
 import { daysLabel, formatHhmm } from "@/lib/display";
 import { rulesToUnblock } from "@/lib/group-actions";
-import { ASK_AHEAD_MINUTES, groupLift, rulePaused, type Rule, type RulePause } from "@/lib/rules";
+import { ASK_AHEAD_MINUTES, groupLift, ruleBlocks, rulePaused, type Rule, type RulePause } from "@/lib/rules";
 import type { Actor, Group, GroupAsk } from "@/lib/types";
 import {
   isWindowActive,
@@ -343,7 +343,7 @@ export type GroupDay = {
   /** `allowed`: the window's rule is lifted for this group until a time (an allowance, or a rule paused or allowed). */
   windows: { ruleId: string; ruleName: string; name: string; days: number[]; start: string; end: string; allowed: { by: string | null; until: string } | null }[];
   /** `button`: a Thing's Block button rule (Video on TV), which the child asks to unblock. */
-  alwaysOn: { ruleId: string; name: string; kind: "internet" | "category" | "app" | "domain"; allowed: { by: string | null; until: string } | null; button?: true }[];
+  alwaysOn: { ruleId: string; name: string; kind: "internet" | "filter"; allowed: { by: string | null; until: string } | null; button?: true }[];
   /** The group's latest ask for more time (`Group.ask`), with who answered by name. */
   ask?: (Omit<GroupAsk, "by"> & { by: string | null }) | null;
   /** The household's heads-up lead, also how early the child can ask (`askAheadMinutes`); absent from servers before API 2.1.0. */
@@ -397,12 +397,12 @@ export function groupDayOf(
         return (rule.windows ?? []).map((window) => ({ ruleId: rule.id, ruleName: rule.name, name: window.name, days: [...window.days].sort((a, b) => a - b), start: window.start, end: window.end, allowed }));
       }),
     alwaysOn: own
-      // A filter rule blocks nothing a child can see as a block, and FamilyFi Me doesn’t know its kind.
-      .filter((rule): rule is typeof rule & { kind: Exclude<typeof rule.kind, "filter"> } => rule.mode === "always" && rule.kind !== "filter")
+      // A rule of mixed or other filters blocks nothing a child can see as a block.
+      .filter((rule) => rule.mode === "always" && ruleBlocks(rule) !== "other")
       .map((rule) => ({
         ruleId: rule.id,
         name: rule.name,
-        kind: rule.kind,
+        kind: rule.kind === "internet" ? ("internet" as const) : ("filter" as const),
         allowed: allowedOf(liftOf(rule) ?? undefined),
         ...(group.kind === "things" && rule.id === group.blockButtonRuleId ? { button: true as const } : {}),
       })),

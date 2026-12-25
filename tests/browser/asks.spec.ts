@@ -55,7 +55,7 @@ async function withWaitingAsk(page: Page, group: Group, about: { about: "pause" 
   const at = new Date(Date.now() - 5 * 60_000).toISOString();
   const expiresAt = new Date(Date.now() + 55 * 60_000).toISOString();
   const ask = { id: "ask-browser", ...about, state: "waiting", at, expiresAt };
-  const declined: string[] = [];
+  const declined: unknown[] = [];
   await page.route(/\/api\/v1\/groups(\?.*)?$/, async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     const response = await route.fetch();
@@ -64,9 +64,9 @@ async function withWaitingAsk(page: Page, group: Group, about: { about: "pause" 
     body.groups = body.groups.map((item) => (item.id === group.id ? { ...item, ask: answered ? { ...ask, state: "no", answeredAt: new Date().toISOString() } : ask } : item));
     await route.fulfill({ response, json: body });
   });
-  await page.route(`**/api/v1/groups/${group.id}/asks/${ask.id}/decline`, async (route) => {
-    declined.push(route.request().method());
-    // The decline's answer is the group with its ask closed, as FamilyFi sends it.
+  await page.route(`**/api/v1/groups/${group.id}/asks/${ask.id}/answer`, async (route) => {
+    declined.push(route.request().postDataJSON());
+    // A no answers with the group with its ask closed, as FamilyFi sends it.
     await route.fulfill({ json: { group: { ...group, ask: { ...ask, state: "no", answeredAt: new Date().toISOString() } } } });
   });
   return declined;
@@ -76,7 +76,7 @@ test("a child's ask shows on their card and page, and Not now answers it", async
   await signIn(page);
   const group = await cassie(page);
   // Cassie is paused, so her card's button, and the yes, is Unblock.
-  expect((await page.request.post(`/api/v1/groups/${group.id}/rules/internet/pause`, { headers: await csrf(page), data: {} })).ok()).toBe(true);
+  expect((await page.request.post(`/api/v1/groups/${group.id}/block`, { headers: await csrf(page), data: {} })).ok()).toBe(true);
   const declined = await withWaitingAsk(page, group);
 
   await page.goto("/family");
@@ -97,9 +97,9 @@ test("a child's ask shows on their card and page, and Not now answers it", async
 
   await sheet.getByRole("button", { name: /^Not now/ }).click();
   await expect(sheet).toHaveCount(0);
-  expect(declined).toEqual(["POST"]);
+  expect(declined).toEqual([{ answer: "no" }]);
   await expect(page.getByTestId(`group-ask-${group.id}`)).toHaveCount(0);
-  expect((await page.request.post(`/api/v1/groups/${group.id}/rules/internet/resume`, { headers: await csrf(page) })).ok()).toBe(true);
+  expect((await page.request.post(`/api/v1/groups/${group.id}/resume`, { headers: await csrf(page), data: { of: "block" } })).ok()).toBe(true);
 });
 
 test("a child's ask to unblock opens the card's own Unblock sheet when there is a time to choose", async ({ page }) => {
@@ -113,7 +113,7 @@ test("a child's ask to unblock opens the card's own Unblock sheet when there is 
   });
   expect(rule.ok()).toBe(true);
   const ruleId = ((await rule.json()) as { rule: { id: string } }).rule.id;
-  expect((await page.request.post(`/api/v1/groups/${group.id}/rules/internet/pause`, { headers, data: {} })).ok()).toBe(true);
+  expect((await page.request.post(`/api/v1/groups/${group.id}/block`, { headers, data: {} })).ok()).toBe(true);
   try {
     await withWaitingAsk(page, group);
     await page.goto(`/family/${group.id}`);
@@ -124,7 +124,7 @@ test("a child's ask to unblock opens the card's own Unblock sheet when there is 
     await expect(page.getByRole("dialog", { name: "Unblock Cassie?" })).toBeVisible();
     await shot(page, "ask-unblock-sheet");
   } finally {
-    await page.request.post(`/api/v1/groups/${group.id}/rules/internet/resume`, { headers });
+    await page.request.post(`/api/v1/groups/${group.id}/resume`, { headers, data: { of: "block" } });
     await page.request.delete(`/api/v1/rules/${ruleId}`, { headers });
   }
 });
@@ -219,16 +219,16 @@ test("a child's ask for time off a rule offers what they asked, the window's end
     await shot(page, "rule-ask-sheet-for");
     await sheet.getByRole("button", { name: "Cancel" }).click();
 
-    // Allow as asked is the rule's own allow with the ask's id. The ask here is the test's, so the
-    // server gets the same allow for 30 minutes without it.
+    // Allow as asked is a yes that names no time. The ask here is the test's, so the server gets
+    // the rule lifted for 30 minutes instead.
     const allowed: unknown[] = [];
-    await page.route(`**/api/v1/groups/${group.id}/rules/${ruleId}/allow`, async (route) => {
+    await page.route(`**/api/v1/groups/${group.id}/asks/ask-browser/answer`, async (route) => {
       allowed.push(route.request().postDataJSON());
-      await route.continue({ postData: JSON.stringify({ until: new Date(Date.now() + 30 * 60_000).toISOString() }) });
+      await route.continue({ url: route.request().url().replace("/asks/ask-browser/answer", "/unblock"), postData: JSON.stringify({ ruleId, until: new Date(Date.now() + 30 * 60_000).toISOString() }) });
     });
     await page.getByTestId(`group-ask-${group.id}`).click();
     await page.getByRole("dialog", { name: "Cassie asked for 30 more minutes" }).getByRole("button", { name: /^Allow 30 minutes/ }).click();
-    await expect.poll(() => allowed).toEqual([{ askId: "ask-browser" }]);
+    await expect.poll(() => allowed).toEqual([{ answer: "yes" }]);
     await expect(page.getByText(/^Browser bedtime is off for Cassie until/).filter({ visible: true })).toBeVisible();
   } finally {
     await page.request.delete(`/api/v1/rules/${ruleId}`, { headers });

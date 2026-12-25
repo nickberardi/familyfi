@@ -12,6 +12,9 @@
  * group they pause.
  */
 
+import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem } from "@/lib/filter-items";
+import type { FilterValue } from "@/lib/rules";
+
 export type DevNetwork = "lan" | "iot";
 
 export type DevGroup =
@@ -123,11 +126,11 @@ const SCHOOL_NIGHTS = [0, 1, 2, 3, 4];
 
 export type DevRule = {
   name: string;
-  kind: "internet" | "category" | "app" | "domain";
+  kind: "internet" | "filter";
   groups: string[];
   windows?: { name: string; days: number[]; start: string; end: string }[];
-  targetIds?: number[];
-  domains?: string[];
+  /** What a filter rule blocks, by the filter plugin's item ids. */
+  filterValues?: Record<string, FilterValue>;
 };
 
 /**
@@ -141,10 +144,10 @@ export const DEV_LOCK_DNS_GROUPS: readonly string[] = ["Betsy", "Abby", "Cassie"
 export const DEV_RULES: readonly DevRule[] = [
   { name: "Bedtime", kind: "internet", groups: ["Cassie"], windows: [{ name: "Bedtime", days: EVERY_DAY, start: "20:00", end: "07:00" }] },
   { name: "Homework", kind: "internet", groups: ["Cassie"], windows: [{ name: "Homework", days: SCHOOL_DAYS, start: "15:30", end: "17:30" }] },
-  { name: "Kid apps", kind: "app", groups: ["Cassie"], targetIds: [20001, 20002, 20003] },
+  { name: "Kid apps", kind: "filter", groups: ["Cassie"], filterValues: { [dpiAppItem(20001)]: true, [dpiAppItem(20002)]: true, [dpiAppItem(20003)]: true } },
   { name: "School nights", kind: "internet", groups: ["Betsy", "Abby"], windows: [{ name: "", days: SCHOOL_NIGHTS, start: "22:30", end: "07:00" }] },
-  { name: "No TikTok", kind: "domain", groups: ["Betsy", "Abby"], domains: ["tiktok.com", "tiktokcdn.com"] },
-  { name: "Late gaming", kind: "category", groups: ["Abby"], targetIds: [8], windows: [{ name: "Late", days: EVERY_DAY, start: "21:00", end: "23:00" }] },
+  { name: "No TikTok", kind: "filter", groups: ["Betsy", "Abby"], filterValues: { [BLOCKED_WEBSITES]: ["tiktok.com", "tiktokcdn.com"] } },
+  { name: "Late gaming", kind: "filter", groups: ["Abby"], filterValues: { [dpiCategoryItem(8)]: true }, windows: [{ name: "Late", days: EVERY_DAY, start: "21:00", end: "23:00" }] },
   {
     name: "TV downtime",
     kind: "internet",
@@ -156,9 +159,9 @@ export const DEV_RULES: readonly DevRule[] = [
   },
   {
     name: "TV video evenings",
-    kind: "category",
+    kind: "filter",
     groups: ["TV"],
-    targetIds: [4],
+    filterValues: { [dpiCategoryItem(4)]: true },
     windows: [
       { name: "After school", days: SCHOOL_DAYS, start: "16:00", end: "18:00" },
       { name: "Late", days: EVERY_DAY, start: "21:00", end: "23:00" },
@@ -173,8 +176,8 @@ export const DEV_RULES: readonly DevRule[] = [
       { name: "Overnight", days: EVERY_DAY, start: "22:00", end: "07:00" },
     ],
   },
-  { name: "Adult content", kind: "category", groups: ["Computers"], targetIds: [22] },
-  { name: "Focus hours", kind: "category", groups: ["Computers"], targetIds: [24], windows: [{ name: "Work", days: SCHOOL_DAYS, start: "09:00", end: "17:00" }] },
+  { name: "Adult content", kind: "filter", groups: ["Computers"], filterValues: { [dpiCategoryItem(22)]: true } },
+  { name: "Focus hours", kind: "filter", groups: ["Computers"], filterValues: { [dpiCategoryItem(24)]: true }, windows: [{ name: "Work", days: SCHOOL_DAYS, start: "09:00", end: "17:00" }] },
 ];
 
 /**

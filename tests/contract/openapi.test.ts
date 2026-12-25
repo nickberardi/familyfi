@@ -121,9 +121,6 @@ describe("openapi contract", () => {
       "Group.ask", // only when a child's phone asked in the last day
       "Group.status", // only with ?include=status
       "GroupCardStatus.line", // only when the badge does not say it all
-      "GroupCardStatus.unblock", // only while the card's button is Unblock
-      "GroupCardStatus.unblock.ruleId", // only when Unblock pauses the group's Block button rule
-      "GroupCardStatus.unblock.name", // with ruleId
       "GroupCardStatus.block", // only while `blocked` is false
       "GroupCardStatus.block.ruleId", // only when turning the switch on puts the Block button rule back
       "GroupCardStatus.block.name", // with ruleId
@@ -142,8 +139,6 @@ describe("openapi contract", () => {
       "Rule.groupIds", // only when scope is group, never on quarantine
       "Rule.groupPauses", // only when scope is group, never on quarantine
       "Rule.networkIds", // only when scope is network
-      "Rule.targetIds", // only on category and app rules
-      "Rule.domains", // only on website rules other than Block countries
       "Rule.windows", // only when mode is scheduled
       "Rule.countries", // only on Block countries
       "Rule.blockPrivateRelay", // only on Lock DNS

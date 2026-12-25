@@ -72,7 +72,7 @@ const CREDENTIAL: EndpointCredential = {
   clientSecret: "secret",
 };
 
-const CURRENT_HEALTH: HealthVersions = { version: API_VERSION, apiVersion: API_VERSION, minAppApiVersion: MIN_APP_API_VERSION };
+const CURRENT_HEALTH: HealthVersions = { version: API_VERSION, apiVersion: API_VERSION, minApiVersion: MIN_APP_API_VERSION };
 
 function household({
   manifestEndpoints = [LAN, EDGE],
@@ -219,7 +219,7 @@ describe("pairing a phone", () => {
 
   it("stops before spending the code when this app and the server can't read each other", async () => {
     // The server no longer serves this app: it needs an update.
-    const newer = household({ health: { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" } });
+    const newer = household({ health: { version: "99.0.0", apiVersion: "99.0.0", minApiVersion: "99.0.0" } });
     await expect(verifyHousehold(newer.transport, newer.code)).rejects.toThrow(API_COMPAT_COPY.pairApp);
     // A server from before apiVersion, older than this app can read.
     const older = household({ health: { version: "0.34.0" } });
@@ -233,7 +233,7 @@ describe("pairing a phone", () => {
 
   it("tells FamilyFi Me that a server from before codes named their client needs an update", async () => {
     // A 1.4 server's code names no client type, and that server has no Pair FamilyFi Me.
-    const older = household({ health: { version: "1.4.0", apiVersion: "1.4.0", minAppApiVersion: "0.36.0" } });
+    const older = household({ health: { version: "1.4.0", apiVersion: "1.4.0", minApiVersion: "0.36.0" } });
     const code = encodePairingCode({ version: 1, url: LAN.url, code: "cm1.token-1", fingerprint: older.fingerprint, pin: LAN.spkiSha256! });
     await expect(verifyHousehold(older.transport, code, "me")).rejects.toThrow(API_COMPAT_COPY.pairServer);
     expect(older.calls.map((call) => new URL(call.url).pathname)).toEqual(["/api/v1/health"]);
@@ -311,7 +311,7 @@ describe("companion requests", () => {
       return unreachable();
     };
     const request = createCompanionRequest(transport, { routes: () => routes, edgeCredentials: () => [CREDENTIAL] });
-    await expect(request("/api/v1/groups/g/rules/internet/pause", { method: "POST", body: {} })).rejects.toBeInstanceOf(
+    await expect(request("/api/v1/groups/g/block", { method: "POST", body: {} })).rejects.toBeInstanceOf(
       TransportError,
     );
     expect(calls).toHaveLength(1);
@@ -332,7 +332,7 @@ describe("companion requests", () => {
     });
     await request("/api/v1/groups");
     calls.length = 0;
-    await expect(request("/api/v1/groups/g/rules/internet/pause", { method: "POST", body: {} })).resolves.toEqual({ ok: true });
+    await expect(request("/api/v1/groups/g/block", { method: "POST", body: {} })).resolves.toEqual({ ok: true });
     expect(calls.map((call) => new URL(call.url).origin)).toEqual([EDGE.url]);
   });
 
@@ -412,7 +412,7 @@ describe("companion requests", () => {
 
     // A write may have landed once it was sent, so it is never cut short to try another route.
     calls.length = 0;
-    await expect(over(routes)("/api/v1/groups/g/rules/internet/pause", { method: "POST", body: {} })).rejects.toBeInstanceOf(TransportError);
+    await expect(over(routes)("/api/v1/groups/g/block", { method: "POST", body: {} })).rejects.toBeInstanceOf(TransportError);
     expect(calls.map((call) => call.connectTimeoutMs)).toEqual([undefined]);
 
     // A lone home route, or one tried last, keeps the whole timeout.
@@ -457,7 +457,7 @@ describe("companion requests", () => {
 
     // Never a write, a refresh, or on cellular.
     now += 1;
-    await wifi("/api/v1/groups/g/rules/internet/pause", { method: "POST", body: {} });
+    await wifi("/api/v1/groups/g/block", { method: "POST", body: {} });
     await wifi("/api/v1/auth/refresh", { method: "POST", body: { refreshToken: "r" } });
     await over({ kind: "cellular" })("/api/v1/groups");
     expect(origins()).toEqual([EDGE.url, EDGE.url, EDGE.url]);

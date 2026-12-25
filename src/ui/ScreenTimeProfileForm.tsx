@@ -40,7 +40,7 @@ const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "
 
 /**
  * A Screen Time profile's page, shared by every client: its name, what it does, its apps, the
- * rules that turn it on, and the settings and websites that change with it (unless `withSettings` is false). Only an iPhone or iPad can open Apple's app picker (`pickApps`); the web
+ * rules that turn it on, and the settings and websites that change with it. Only an iPhone or iPad can open Apple's app picker (`pickApps`); the web
  * and Android show how much is picked and where to change it. Save belongs to the page around it.
  */
 export function ScreenTimeProfileForm({
@@ -55,7 +55,6 @@ export function ScreenTimeProfileForm({
   pickApps,
   onDelete,
   disabled = false,
-  withSettings = true,
 }: {
   draft: ProfileDraft;
   /** The saved profile, with its pick when the page can open Apple's picker; null for a new one. */
@@ -63,11 +62,6 @@ export function ScreenTimeProfileForm({
   childName: string;
   /** The names of the child's FamilyFi Me iPhones and iPads (`childPhonesOf`, with a Screen Time permission told), so the settings' note names the one. */
   phones?: readonly string[];
-  /**
-   * False hides the settings and websites, for a server too old to take them (the FamilyFi app gates on its API version); nothing is sent for them then.
-   * @removeIn 2.7.0 Remove `withSettings` and always show both cards (Nick, 2026-12-20). The apps drop their API 2.5.0 gate with it, and raise `x-min-server` to 2.5.0 in the same change.
-   */
-  withSettings?: boolean;
   /** The rules that cover the child (`profileRules`). */
   rules: Pick<Rule, "id" | "name" | "mode" | "windows">[];
   /** The child's other profiles, to say where a rule is now. */
@@ -170,48 +164,44 @@ export function ScreenTimeProfileForm({
         </View>
       </EditorSection>
 
-      {withSettings ? (
-        <>
-          <EditorSection title={COPY.settings.title} note={COPY.settings.note(settingsDevice(childName, phones), draft.name.trim())}>
-            <View>
-              {PROFILE_SETTINGS.map((setting, index) => (
-                <View key={setting} style={[styles.setting, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ui.color("hairline") }]}>
-                  <View style={styles.words}>
-                    <Text style={[text, styles.strong, { color: ui.color("ink") }]}>{COPY.settings[setting].label}</Text>
-                    <Text style={[text, { color: ui.color("ink-2") }]}>{COPY.settings[setting].note}</Text>
-                  </View>
-                  <ui.Toggle
-                    label={COPY.settings[setting].label}
-                    on={draft.settings[setting] === true}
-                    onToggle={() => edit((current) => toggleProfileSetting(current, setting))}
-                    onLabel={COPY.settings.blocked}
-                    offLabel={COPY.settings.allowed}
-                    showState
-                    disabled={disabled}
-                    testID={`profile-setting-${setting}`}
-                  />
-                </View>
-              ))}
+      <EditorSection title={COPY.settings.title} note={COPY.settings.note(settingsDevice(childName, phones), draft.name.trim())}>
+        <View>
+          {PROFILE_SETTINGS.map((setting, index) => (
+            <View key={setting} style={[styles.setting, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ui.color("hairline") }]}>
+              <View style={styles.words}>
+                <Text style={[text, styles.strong, { color: ui.color("ink") }]}>{COPY.settings[setting].label}</Text>
+                <Text style={[text, { color: ui.color("ink-2") }]}>{COPY.settings[setting].note}</Text>
+              </View>
+              <ui.Toggle
+                label={COPY.settings[setting].label}
+                on={draft.settings[setting] === true}
+                onToggle={() => edit((current) => toggleProfileSetting(current, setting))}
+                onLabel={COPY.settings.blocked}
+                offLabel={COPY.settings.allowed}
+                showState
+                disabled={disabled}
+                testID={`profile-setting-${setting}`}
+              />
             </View>
-          </EditorSection>
+          ))}
+        </View>
+      </EditorSection>
 
-          <EditorSection title={COPY.websites.title} note={COPY.websites.note(draft.name.trim())}>
-            <ui.Segmented
-              name={COPY.websites.title}
-              value={webFilterChoice(draft.settings)}
-              segments={[
-                { value: "off", label: COPY.websites.off },
-                { value: "adult", label: COPY.websites.adult },
-                { value: "only", label: COPY.websites.only },
-              ]}
-              onChange={(choice) => edit((current) => setProfileWebFilter(current, choice as WebFilterChoice))}
-              disabled={disabled}
-              testID="profile-web-filter"
-            />
-            {webFilterChoice(draft.settings) === "only" ? <ProfileWebsites draft={draft} edit={edit} disabled={disabled} /> : null}
-          </EditorSection>
-        </>
-      ) : null}
+      <EditorSection title={COPY.websites.title} note={COPY.websites.note(draft.name.trim())}>
+        <ui.Segmented
+          name={COPY.websites.title}
+          value={webFilterChoice(draft.settings)}
+          segments={[
+            { value: "off", label: COPY.websites.off },
+            { value: "adult", label: COPY.websites.adult },
+            { value: "only", label: COPY.websites.only },
+          ]}
+          onChange={(choice) => edit((current) => setProfileWebFilter(current, choice as WebFilterChoice))}
+          disabled={disabled}
+          testID="profile-web-filter"
+        />
+        {webFilterChoice(draft.settings) === "only" ? <ProfileWebsites draft={draft} edit={edit} disabled={disabled} /> : null}
+      </EditorSection>
 
       <Text style={[text, { color: ui.color("ink-3") }]}>{COPY.quiet(childName)}</Text>
       {onDelete ? (

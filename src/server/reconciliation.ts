@@ -605,7 +605,7 @@ async function tick(owner: string): Promise<boolean> {
       categoryWebsites: websites,
       // A filter rule's policies are the filter plugin's to keep. What is left blocks all internet
       // or is built in, and names no targets or websites of its own.
-      rules: plannedRules.filter((rule) => rule.kind !== RuleKind.filter).map((rule) => ({ ...rule, targetIds: [], domains: [] })),
+      rules: plannedRules.flatMap(({ kind, ...rule }) => (kind === RuleKind.filter ? [] : [{ ...rule, kind, targetIds: [], domains: [] }])),
     });
     const { policies: desiredRules, retainRuleIds, orphanRuleIds } = rulePlan;
     if (lockDnsExempt === null) {

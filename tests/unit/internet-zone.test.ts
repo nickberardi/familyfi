@@ -33,7 +33,7 @@ describe("internet mark", () => {
   it("says whether a group's internet rules are none, all switched off, or on but lifted", () => {
     const internet = (id: string, enabled: boolean, groupIds = ["g1"]): Rule => ({
       id, name: id, kind: "internet", scope: "group", groupIds, enabled,
-      pause: { active: false, until: null, kind: "pause", by: null }, groupPauses: [], mode: "always", windows: [],
+      pause: { active: false, until: null, by: null }, groupPauses: [], mode: "always", windows: [],
       useGeneratedName: false, policyNames: [], builtIn: null,
     });
     expect(internetRuleState([], "g1")).toBe("none");

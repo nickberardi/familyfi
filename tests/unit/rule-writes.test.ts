@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { overlapNotices, ruleWritePlan, type RuleDraft } from "@/lib/rule-writes";
 import { internetRulePresets, internetWindowsForGroup, ruleBlocksLabel, windowSegments, type Rule } from "@/lib/rules";
+import { apps, categories, websites } from "../helpers/filter-values";
 
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
@@ -9,8 +10,6 @@ const saved: RuleDraft = {
   name: "TV downtime",
   useGeneratedName: false,
   kind: "internet",
-  targetIds: [],
-  domains: [],
   groupIds: ["tv"],
   mode: "scheduled",
   windows: [
@@ -62,7 +61,7 @@ describe("ruleWritePlan", () => {
   });
 
   it("swaps between always and scheduled", () => {
-    const video = { ...saved, kind: "category" as const, name: "Video", targetIds: [4] };
+    const video = { ...saved, kind: "filter" as const, name: "Video", filterValues: categories(4) };
     const always = { ...video, mode: "always" as const, windows: [] };
     expect(ruleWritePlan(video, always)).toEqual([
       { verb: "NEW", name: "FamilyFi Video", detail: "Always on" },
@@ -70,12 +69,12 @@ describe("ruleWritePlan", () => {
       { verb: "DELETE", name: "FamilyFi Video – Overnight", detail: "Replaced by the always-on entry" },
     ]);
     expect(ruleWritePlan(always, video)[0]).toEqual({ verb: "DELETE", name: "FamilyFi Video", detail: "Replaced by scheduled windows" });
-    expect(ruleWritePlan(always, { ...always, targetIds: [24] })).toEqual([{ verb: "CHANGE", name: "FamilyFi Video", detail: "Blocks changed" }]);
+    expect(ruleWritePlan(always, { ...always, filterValues: categories(24) })).toEqual([{ verb: "CHANGE", name: "FamilyFi Video", detail: "Blocks changed" }]);
   });
 
   it("follows the category entries with the websites entries Categories adds", () => {
     const websites = { video: ["peacocktv.com"] };
-    const video = { ...saved, kind: "category" as const, name: "Video", targetIds: [4] };
+    const video = { ...saved, kind: "filter" as const, name: "Video", filterValues: categories(4) };
     const always = { ...video, mode: "always" as const, windows: [] };
     expect(ruleWritePlan(video, always, websites)).toEqual([
       { verb: "NEW", name: "FamilyFi Video", detail: "Always on" },
@@ -85,11 +84,11 @@ describe("ruleWritePlan", () => {
       { verb: "DELETE", name: "FamilyFi Video – Dinner (websites)", detail: "Replaced by the always-on entry" },
       { verb: "DELETE", name: "FamilyFi Video – Overnight (websites)", detail: "Replaced by the always-on entry" },
     ]);
-    expect(ruleWritePlan(always, { ...always, targetIds: [24] }, websites)).toEqual([
+    expect(ruleWritePlan(always, { ...always, filterValues: categories(24) }, websites)).toEqual([
       { verb: "CHANGE", name: "FamilyFi Video", detail: "Blocks changed" },
       { verb: "DELETE", name: "FamilyFi Video (websites)", detail: "Blocks changed" },
     ]);
-    expect(ruleWritePlan({ ...always, targetIds: [24] }, always, websites)).toEqual([
+    expect(ruleWritePlan({ ...always, filterValues: categories(24) }, always, websites)).toEqual([
       { verb: "CHANGE", name: "FamilyFi Video", detail: "Blocks changed" },
       { verb: "NEW", name: "FamilyFi Video (websites)", detail: "Always on" },
     ]);
@@ -113,13 +112,11 @@ describe("client rule helpers", () => {
     scope: "group",
     groupIds: ["g1"],
     networkIds: [],
-    targetIds: [],
-    domains: [],
     countries: [],
     blockPrivateRelay: false,
     openDns: [],
     enabled: true,
-    pause: { active: false, until: null, kind: "pause", by: null },
+    pause: { active: false, until: null, by: null },
     groupPauses: [],
     mode: "scheduled",
     windows: [{ id: "w", name: "", days: EVERY_DAY, start: "22:00", end: "06:00" }],
@@ -130,13 +127,13 @@ describe("client rule helpers", () => {
   });
 
   it("collects enabled internet windows for a group, with their rule", () => {
-    const rules = [rule({ name: "Bedtime" }), rule({ name: "Off", enabled: false }), rule({ name: "Other", groupIds: ["g2"] }), rule({ name: "Video", kind: "category" })];
+    const rules = [rule({ name: "Bedtime" }), rule({ name: "Off", enabled: false }), rule({ name: "Other", groupIds: ["g2"] }), rule({ name: "Video", kind: "filter" })];
     expect(internetWindowsForGroup(rules, "g1", new Date("2026-09-14T12:00:00Z"))).toEqual([{ id: "w", name: "", days: EVERY_DAY, start: "22:00", end: "06:00", ruleName: "Bedtime" }]);
   });
 
   it("leaves a paused rule's windows out until the pause ends", () => {
     const now = new Date("2026-09-14T12:00:00Z");
-    const paused = (until: string | null) => rule({ name: "Bedtime", pause: { active: true, until, kind: "pause", by: null } });
+    const paused = (until: string | null) => rule({ name: "Bedtime", pause: { active: true, until, by: null } });
     expect(internetWindowsForGroup([paused("2026-09-14T13:00:00Z")], "g1", now)).toEqual([]);
     expect(internetWindowsForGroup([paused(null)], "g1", now)).toEqual([]);
     expect(internetWindowsForGroup([paused("2026-09-14T11:00:00Z")], "g1", now)).toHaveLength(1);
@@ -168,10 +165,10 @@ describe("client rule helpers", () => {
     const names = new Map([["app:7", "TikTok"]]);
     expect(ruleBlocksLabel(rule({}), names)).toBe("All internet · every device");
     expect(ruleBlocksLabel(rule({ builtIn: "quarantine" }), names)).toBe("All internet · every unassigned device");
-    expect(ruleBlocksLabel(rule({ kind: "category", targetIds: [4] }), names)).toBe("Video only · everything else stays on");
-    expect(ruleBlocksLabel(rule({ kind: "app", targetIds: [7, 8] }), names)).toBe("TikTok, App only · everything else stays on");
-    expect(ruleBlocksLabel(rule({ kind: "domain", domains: ["a.com", "b.com", "c.com"] }), names)).toBe("3 websites · a.com, b.com…");
-    expect(ruleBlocksLabel(rule({ kind: "domain", domains: ["a.com"] }), names)).toBe("1 website · a.com");
+    expect(ruleBlocksLabel(rule({ kind: "filter", filterValues: categories(4) }), names)).toBe("Video only · everything else stays on");
+    expect(ruleBlocksLabel(rule({ kind: "filter", filterValues: apps(7, 8) }), names)).toBe("TikTok, App only · everything else stays on");
+    expect(ruleBlocksLabel(rule({ kind: "filter", filterValues: websites("a.com", "b.com", "c.com") }), names)).toBe("3 websites · a.com, b.com…");
+    expect(ruleBlocksLabel(rule({ kind: "filter", filterValues: websites("a.com") }), names)).toBe("1 website · a.com");
   });
 
   it("a filter rule reads Filter and how many settings it has", () => {

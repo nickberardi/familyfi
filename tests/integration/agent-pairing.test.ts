@@ -20,9 +20,9 @@ import { withAdmin } from "@/server/guard";
 import { GET as listGroups, POST as createGroup } from "@/app/api/v1/groups/route";
 import { GET as settingsUnifi } from "@/app/api/v1/settings/unifi/route";
 import { GET as household } from "@/app/api/v1/settings/household/route";
-import { POST as pauseGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
+import { POST as blockGroup } from "@/app/api/v1/groups/[id]/block/route";
 import { PATCH as patchRule } from "@/app/api/v1/rules/[id]/route";
-import { POST as turnOffRule } from "@/app/api/v1/rules/[id]/off/route";
+import { POST as enableRule } from "@/app/api/v1/rules/[id]/enable/route";
 import { POST as pauseRule } from "@/app/api/v1/rules/[id]/pause/route";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
@@ -180,9 +180,9 @@ describe("paired agents", () => {
     const created = await createGroup(request("/api/v1/groups", { method: "POST", auth: bearer(manager.token), headers: json, body: groupBody }));
     expect(created.status).toBe(201);
     const { group } = (await created.json()) as { group: { id: string } };
-    const paused = await pauseGroupRule(
-      request(`/api/v1/groups/${group.id}/rules/internet/pause`, { method: "POST", auth: bearer(manager.token), headers: json, body: "{}" }),
-      { params: Promise.resolve({ id: group.id, ruleId: "internet" }) },
+    const paused = await blockGroup(
+      request(`/api/v1/groups/${group.id}/block`, { method: "POST", auth: bearer(manager.token), headers: json, body: "{}" }),
+      { params: Promise.resolve({ id: group.id }) },
     );
     expect(paused.status).toBe(200);
     const { change } = (await paused.json()) as { change: { changeId: string } };
@@ -209,7 +209,7 @@ describe("paired agents", () => {
 
     // The guard reads the path as sent; the route reads the decoded id, so both spellings must be refused.
     for (const id of ["quarantine", "%71uarantine"]) {
-      const off = await turnOffRule(call(`/api/v1/rules/${id}/off`, "POST"), quarantine);
+      const off = await enableRule(call(`/api/v1/rules/${id}/enable`, "POST", JSON.stringify({ enabled: false })), quarantine);
       expect([off.status, await errorCode(off)], id).toEqual([403, "agent_scope"]);
       const patched = await patchRule(call(`/api/v1/rules/${id}`, "PATCH", JSON.stringify({ enabled: false })), quarantine);
       expect([patched.status, await errorCode(patched)], id).toEqual([403, "agent_scope"]);

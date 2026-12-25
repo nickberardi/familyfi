@@ -1,12 +1,13 @@
 /** Client-safe rule helpers + curated slots (mirrors server curated-categories). */
 
-import { BLOCKED_WEBSITES, dpiItemId } from "./filter-items";
+import { BLOCKED_WEBSITES, dpiItemId, WEBSITES_CONTENT_FILTER } from "./filter-items";
 import { countriesSummary } from "./countries";
 import type { IconName } from "./icons";
 import { isWindowActive, nextWindowStart, windowEndsAt, type InternetWindow } from "./rule-windows";
 import type { Actor } from "./types";
 
-export type RuleKind = "internet" | "category" | "app" | "domain" | "filter";
+/** `internet` blocks everything; `filter` blocks what its `filterValues` pick; `domain` is only the built-in Lock DNS and Block countries. */
+export type RuleKind = "internet" | "domain" | "filter";
 
 /** A filter rule's selection for one item: on or off, or a list entered. */
 export type FilterValue = boolean | string[];
@@ -42,8 +43,11 @@ export type RulePolicyChange = { name: string; change: "new" | "changed" | "remo
  *  never sent to the gateway; `offer.items` leaves them out. Absent when there are none. */
 export type RulePlan = { offer: FilterPluginOffer; problems: RulePolicyProblem[]; entries: RulePolicyChange[]; notOffered?: FilterPluginOffer["items"] };
 
-/** A pause suspends a rule; an allowance overrides it. Either lifts it until `until`, or until ended when null. */
-export type RulePause = { active: boolean; until: string | null; kind: "pause" | "allow"; by: Actor };
+/** A pause lifts a rule for every group it covers until `until`, or until resumed when null. */
+export type RulePause = { active: boolean; until: string | null; by: Actor };
+
+/** One group's own lift of a rule: `pause` for that rule alone, `allow` with the group's unblock or a yes to a child's ask. */
+export type GroupRulePause = RulePause & { kind: "pause" | "allow" };
 
 export type RuleWindow = { id?: string; name: string; days: number[]; start: string; end: string };
 
@@ -59,7 +63,7 @@ export const QUARANTINE_RULE_ID = "quarantine";
  * The id of the household's built-in Lock DNS rule: it blocks the ways around the gateway's DNS
  * (other DNS servers, and known encrypted DNS services) for the groups or whole networks it covers, so
  * website rules hold; category and app rules match traffic and never depended on DNS. Only what it applies to can be edited; it is always on while switched on, and is
- * paused and allowed like any rule. It never blocks the internet, so a group's status, block and
+ * paused like any rule. It never blocks the internet, so a group's status, block and
  * unblock leave it out.
  */
 export const LOCK_DNS_RULE_ID = "dns";
@@ -85,10 +89,6 @@ export type Rule = {
   groupIds?: string[];
   /** The managed networks it covers; only when scope is network. */
   networkIds?: string[];
-  /** DPI ids; only on category and app rules. */
-  targetIds?: number[];
-  /** Websites; only on website rules (Lock DNS lists the encrypted DNS services it blocks). */
-  domains?: string[];
   /** The Block countries rule's ISO 3166-1 alpha-2 codes; only on that rule. */
   countries?: string[];
   /** The Lock DNS rule also turns off iCloud Private Relay (experimental); only on that rule. */
@@ -96,10 +96,10 @@ export type Rule = {
   /** The DNS Lock DNS left open at its last sync; only on that rule. */
   openDns?: LockDnsOpen[];
   enabled: boolean;
-  /** A pause or allowance lifts the rule for every group it covers until `until`, or until ended. */
+  /** A pause lifts the rule for every group it covers until `until`, or until resumed. */
   pause: RulePause;
   /** The same lift for one group alone; only the active ones, and only when scope is group. */
-  groupPauses?: { groupId: string; pause: RulePause }[];
+  groupPauses?: { groupId: string; pause: GroupRulePause }[];
   mode: "always" | "scheduled";
   /** Only when mode is scheduled. */
   windows?: (RuleWindow & { id: string })[];
@@ -176,18 +176,16 @@ export function curatedSlotOfCategory(category: { slug: string; source: "seed" |
 /** Websites each curated slot blocks too, by slot; what `GET /upstream/categories` says, as the editor reads it. */
 export type CategoryWebsites = Partial<Record<CuratedSlot, readonly string[]>>;
 
-/** What a rule's categories, apps and websites are read from: its selections, or the older fields. */
-type RulePicks = { kind: RuleKind; targetIds?: readonly number[]; domains?: readonly string[]; filterValues?: Record<string, FilterValue> };
+/** What a rule's categories, apps and websites are read from: its selections. */
+type RulePicks = { filterValues?: Record<string, FilterValue> };
 
 const pickedIds = (rule: RulePicks, kind: "category" | "app"): number[] =>
-  rule.filterValues
-    ? Object.entries(rule.filterValues).flatMap(([id, value]) => {
-        const item = value === true ? dpiItemId(id) : null;
-        return item?.kind === kind ? [item.id] : [];
-      })
-    : rule.kind === kind
-      ? [...(rule.targetIds ?? [])]
-      : [];
+  Object.entries(rule.filterValues ?? {})
+    .flatMap(([id, value]) => {
+      const item = value === true ? dpiItemId(id) : null;
+      return item?.kind === kind ? [item.id] : [];
+    })
+    .sort((a, b) => a - b);
 
 /** The gateway categories a rule blocks, whatever else it blocks. */
 export const ruleCategoryIds = (rule: RulePicks): number[] => pickedIds(rule, "category");
@@ -196,8 +194,23 @@ export const ruleAppIds = (rule: RulePicks): number[] => pickedIds(rule, "app");
 /** The websites a rule's own list blocks. */
 export function ruleWebsites(rule: RulePicks): string[] {
   const value = rule.filterValues?.[BLOCKED_WEBSITES];
-  if (rule.filterValues) return Array.isArray(value) ? [...value] : [];
-  return rule.kind === "domain" ? [...(rule.domains ?? [])] : [];
+  return Array.isArray(value) ? [...value] : [];
+}
+
+/**
+ * What a rule blocks, in a word: all internet, or only categories, only apps or only websites. `other`
+ * mixes them, picks anything else its plugin offers, or is built in to protect. The content filtering
+ * switch counts only beside websites: with none, it does nothing.
+ */
+export type RuleBlocks = "internet" | "categories" | "apps" | "websites" | "other";
+export function ruleBlocks(rule: { kind: string } & RulePicks): RuleBlocks {
+  if (rule.kind === "internet") return "internet";
+  if (rule.kind !== "filter") return "other";
+  const websites = ruleWebsites(rule).length > 0;
+  const on = Object.entries(rule.filterValues ?? {}).filter(([, value]) => value === true || (Array.isArray(value) && value.length > 0));
+  if (on.some(([id]) => id !== BLOCKED_WEBSITES && dpiItemId(id) === null && !(id === WEBSITES_CONTENT_FILTER && !websites))) return "other";
+  const picked = [...(ruleCategoryIds(rule).length ? ["categories" as const] : []), ...(ruleAppIds(rule).length ? ["apps" as const] : []), ...(websites ? ["websites" as const] : [])];
+  return picked.length === 1 ? picked[0]! : "other";
 }
 
 /** The curated slots whose lists give a rule that blocks categories websites to block too, in slot order. */
@@ -243,7 +256,7 @@ export function categoryRulesForSlot(rules: Rule[], groupId: string, categoryId:
 }
 
 export function appRulesForGroup(rules: Rule[], groupId: string): Rule[] {
-  return groupScopedRules(rules, groupId).filter((rule) => rule.kind === "app");
+  return groupScopedRules(rules, groupId).filter((rule) => ruleBlocks(rule) === "apps");
 }
 
 /** Parent-facing label: curated slot name, else catalog name, else generic — never raw DPI ids. */
@@ -251,19 +264,22 @@ export function parentFacingRuleLabel(
   rule: Rule,
   catalogNames: Map<string, string>,
 ): string {
-  if (rule.kind === "category") {
-    const slot = CURATED_CATEGORY_SLOTS.find((s) => (rule.targetIds ?? []).includes(s.categoryId));
+  const blocks = ruleBlocks(rule);
+  const kind = blocks === "categories" ? "category" : blocks === "apps" ? "app" : null;
+  if (!kind) return rule.name;
+  const targets = kind === "category" ? ruleCategoryIds(rule) : ruleAppIds(rule);
+  if (kind === "category") {
+    const slot = CURATED_CATEGORY_SLOTS.find((s) => targets.includes(s.categoryId));
     if (slot) return slot.label;
   }
-  const targets = rule.targetIds ?? [];
   // One app is called by its name; a rule blocking several ("Kid apps") by its own name, as is
   // one whose app the catalog has not named yet, so a mark never reads a bare "App".
   if (targets.length === 1) {
-    const single = catalogNames.get(`${rule.kind}:${targets[0]}`);
+    const single = catalogNames.get(`${kind}:${targets[0]}`);
     if (single) return single;
   }
-  if (rule.kind === "app" && rule.name.trim()) return rule.name;
-  return rule.kind === "category" ? "Category" : rule.kind === "app" ? "App" : rule.name;
+  if (kind === "app") return rule.name.trim() ? rule.name : "App";
+  return "Category";
 }
 
 /** A mark's two letters: a name of several words by their initials ("Kid apps" → KA), one word by its first two (TikTok → TI). */
@@ -295,7 +311,7 @@ function lifting(pause: Pick<RulePause, "active" | "until">, now: Date): boolean
   return pause.active && (pause.until === null || now.getTime() < new Date(pause.until).getTime());
 }
 
-/** Whether the rule's pause or allowance is lifting it for every group at `now`. */
+/** Whether the rule's pause is lifting it for every group at `now`. */
 export function rulePaused(rule: Pick<Rule, "pause">, now: Date): boolean {
   return lifting(rule.pause, now);
 }
@@ -305,8 +321,8 @@ export function ruleLiftedForGroup(rule: Pick<Rule, "groupPauses">, groupId: str
   return (rule.groupPauses ?? []).some((item) => item.groupId === groupId && lifting(item.pause, now));
 }
 
-/** The rule's pause or allowance for this group alone, while it lifts the rule; null otherwise. */
-export function groupLift(rule: Pick<Rule, "groupPauses">, groupId: string, now: Date): RulePause | null {
+/** The rule's lift for this group alone, while it lifts the rule; null otherwise. */
+export function groupLift(rule: Pick<Rule, "groupPauses">, groupId: string, now: Date): GroupRulePause | null {
   return (rule.groupPauses ?? []).find((item) => item.groupId === groupId && lifting(item.pause, now))?.pause ?? null;
 }
 
@@ -373,25 +389,26 @@ export function alwaysWindow(ruleName: string): InternetWindow {
 
 /** What a rule blocks, in the words its card uses. */
 export function ruleBlocksLabel(
-  rule: Pick<Rule, "kind" | "targetIds" | "domains"> & Partial<Pick<Rule, "builtIn" | "countries" | "filterValues">>,
+  rule: Pick<Rule, "kind"> & Partial<Pick<Rule, "builtIn" | "countries" | "filterValues">>,
   catalogNames: Map<string, string>,
 ): string {
   if (rule.builtIn === "quarantine") return "All internet · every unassigned device";
   if (rule.builtIn === "dns") return "Other DNS servers · everything else stays on";
   if (rule.builtIn === "countries") return `${countriesSummary(rule.countries ?? [])} · everything else stays on`;
-  if (rule.kind === "filter") {
+  const blocks = ruleBlocks(rule);
+  if (blocks === "internet") return "All internet · every device";
+  if (blocks === "other") {
     const count = Object.keys(rule.filterValues ?? {}).length;
     return count === 1 ? "Filter · 1 setting" : `Filter · ${count} settings`;
   }
-  if (rule.kind === "internet") return "All internet · every device";
-  if (rule.kind === "domain") {
-    const shown = (rule.domains ?? []).slice(0, 2).join(", ") + ((rule.domains ?? []).length > 2 ? "…" : "");
-    return `${(rule.domains ?? []).length} ${(rule.domains ?? []).length === 1 ? "website" : "websites"} · ${shown}`;
+  if (blocks === "websites") {
+    const websites = ruleWebsites(rule);
+    return `${websites.length} ${websites.length === 1 ? "website" : "websites"} · ${websites.slice(0, 2).join(", ")}${websites.length > 2 ? "…" : ""}`;
   }
-  const names = (rule.targetIds ?? []).map((id) => {
-    const slot = rule.kind === "category" ? CURATED_CATEGORY_SLOTS.find((item) => item.categoryId === id) : undefined;
-    return slot?.label ?? catalogNames.get(`${rule.kind}:${id}`) ?? (rule.kind === "category" ? "Category" : "App");
-  });
+  const names =
+    blocks === "categories"
+      ? ruleCategoryIds(rule).map((id) => CURATED_CATEGORY_SLOTS.find((item) => item.categoryId === id)?.label ?? catalogNames.get(`category:${id}`) ?? "Category")
+      : ruleAppIds(rule).map((id) => catalogNames.get(`app:${id}`) ?? "App");
   return `${names.join(", ")} only · everything else stays on`;
 }
 

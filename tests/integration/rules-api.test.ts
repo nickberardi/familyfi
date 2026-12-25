@@ -1,10 +1,11 @@
 /**
  * Household rules: optional internet rules with several named windows covering several
  * groups, category schedules without an internet rule (US-5–US-7), website rules (#94),
- * policy names that follow the rule (#101), and the pause and allowance a parent uses on
- * top of them.
+ * policy names that follow the rule (#101), and the pauses, blocks and unblocks a
+ * parent uses on top of them.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { POST as createRuleRoute } from "@/app/api/v1/rules/route";
@@ -12,12 +13,12 @@ import { DELETE as deleteRuleRoute, GET as getRuleRoute, PATCH as patchRuleRoute
 import { prisma } from "@/server/db";
 import { updateUpstreamCategory } from "@/server/upstream/categories";
 import { ensureUpstreamCategories } from "@/server/upstream-seed";
-import { liftGroupRule } from "@/server/group-internet";
-import { readUnblockBody, unblockGroup as unblockGroupFn, type UnblockAction } from "@/server/group-unblock";
+import { blockGroup, extendGroup, resumeGroup, unblockGroup } from "@/server/group-lifts";
 import { deleteGroup as deleteGroupFn, getGroup as getGroupFn } from "@/server/groups";
 import { getHouseholdSettings, updateHouseholdSettings } from "@/server/household";
+import { EmptyBody, EnableBody, ExtendBody, ExtendTargetBody, OpenUntilBody, readVerbBody, ResumeTargetBody, UnblockBody } from "@/server/lift-bodies";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
-import { deleteRule as deleteRuleFn, liftRule, readLiftBody, switchRule, updateRule, type LiftAction } from "@/server/rule-lifts";
+import { deleteRule as deleteRuleFn, extendRule, pauseRule, resumeRule, switchRule, updateRule } from "@/server/rule-lifts";
 import { createRule, getRule as getRuleFn, listRules as listRulesFn, RuleCreateBody, RuleUpdateBody } from "@/server/rules";
 import type { Rule } from "@/lib/rules";
 import { getSharedDevMockClient, resetDevMockClientForTests } from "@/server/unifi/dev-mock";
@@ -28,6 +29,7 @@ import { authFromLogin, request } from "../helpers/http";
 import { adminSession } from "../helpers/session";
 import { INTERNAL_ZONE, configureConnectedHousehold, resetDatabase, seedDevice } from "../helpers/db";
 import { fixtureUnifiClient, policyMacs } from "../helpers/unifi-world";
+import { categories, websites } from "../helpers/filter-values";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 const MAC = "02:00:00:00:00:01";
@@ -38,12 +40,12 @@ type PublicRule = {
   name: string;
   kind: string;
   groupIds: string[];
-  domains: string[];
+  filterValues?: Record<string, boolean | string[]>;
   blockPrivateRelay: boolean;
   openDns: { source: string; name: string | null; host: string | null; addresses: string[] }[];
   mode: string;
   enabled: boolean;
-  pause: { active: boolean; until: string | null; kind: string; by: { name: string } | null };
+  pause: { active: boolean; until: string | null; by: { name: string } | null };
   groupPauses: { groupId: string; pause: { active: boolean; until: string | null; kind: string } }[];
   windows: { id: string; name: string; days: number[]; start: string; end: string }[];
   policyNames: string[];
@@ -88,49 +90,31 @@ async function patch(id: string, body: object) {
   });
 }
 
-/** A verb's body as its route reads it: `readLiftBody` is the server's own reader. */
-function sent(body: string | undefined) {
-  return request("/api/v1/x", { method: "POST", headers: json, body });
+type Operation = Parameters<typeof answered>[0];
+type Sent = object | string | null;
+
+/** One verb as its route runs it: the server's own reader, then its function. A string is sent as it is, null sends no body. */
+async function take<S extends z.ZodType>(operation: Operation, schema: S, body: Sent, work: (body: z.output<S>) => Promise<object>) {
+  const raw = body === null ? undefined : typeof body === "string" ? body : JSON.stringify(body);
+  const read = await readVerbBody(request("/api/v1/x", { method: "POST", headers: json, body: raw }), schema);
+  return read.ok ? answered(operation, () => work(read.body)) : documented(operation, read.response);
 }
 
-/** The group's built-in `internet` rule: pause blocks all internet, allow overrides its internet rules. */
-const pause = "pause";
-const resume = "resume";
-const allow = "allow";
-const disallow = "disallow";
-/** The same verbs under the names the cases use for a rule and for one group's rule, and the rule's switch. */
-const [pauseRule, resumeRule, extendRule, allowRule, disallowRule] = ["pause", "resume", "extend", "allow", "disallow"] as const;
-const [pauseGroupRule, resumeGroupRule, extendGroupRule, allowGroupRule, disallowGroupRule] = ["pause", "resume", "extend", "allow", "disallow"] as const;
-const [turnOnRule, turnOffRule] = ["on", "off"] as const;
-const [unblockGroup, endGroupUnblock, extendGroupUnblock] = ["unblock", "end", "extend"] as const;
+const onGroup = {
+  block: (id: string, body: Sent = null) => take("POST /api/v1/groups/{id}/block", OpenUntilBody, body, (read) => blockGroup(session, id, read)),
+  unblock: (id: string, body: Sent = null) => take("POST /api/v1/groups/{id}/unblock", UnblockBody, body, (read) => unblockGroup(session, id, read)),
+  resume: (id: string, body: Sent) => take("POST /api/v1/groups/{id}/resume", ResumeTargetBody, body, (read) => resumeGroup(session, id, read)),
+  extend: (id: string, body: Sent) => take("POST /api/v1/groups/{id}/extend", ExtendTargetBody, body, (read) => extendGroup(session, id, read)),
+};
 
-async function groupAction(action: LiftAction, id: string, body = "{}") {
-  return groupRuleBody(action, id, "internet", body);
-}
-
-async function groupRuleBody(action: LiftAction, groupId: string, ruleId: string, body: string | undefined) {
-  const read = await readLiftBody(sent(body), action);
-  if (!read.ok) return documented(`POST /api/v1/groups/{id}/rules/{ruleId}/${action}`, read.response);
-  return answered(`POST /api/v1/groups/{id}/rules/{ruleId}/${action}`, () => liftGroupRule(session, action, { groupId, ruleId }, read.body));
-}
-
-async function ruleAction(action: LiftAction | "on" | "off", id: string, body: object | null = {}) {
-  if (action === "on" || action === "off") return answered(`POST /api/v1/rules/{id}/${action}`, () => switchRule(session, id, action === "on"));
-  const read = await readLiftBody(sent(body === null ? undefined : JSON.stringify(body)), action);
-  if (!read.ok) return documented(`POST /api/v1/rules/{id}/${action}`, read.response);
-  return answered(`POST /api/v1/rules/{id}/${action}`, () => liftRule(session, action, { ruleId: id }, read.body));
-}
-
-async function groupRuleAction(action: LiftAction, groupId: string, ruleId: string, body: object | null = {}) {
-  return groupRuleBody(action, groupId, ruleId, body === null ? undefined : JSON.stringify(body));
-}
-
-async function unblockAction(action: UnblockAction, id: string, body: object | null = null) {
-  const read = await readUnblockBody(sent(body === null ? undefined : JSON.stringify(body)), action);
-  const operation = `POST /api/v1/groups/{id}/unblock${action === "unblock" ? "" : `/${action}`}` as const;
-  if (!read.ok) return documented(operation, read.response);
-  return answered(operation, () => unblockGroupFn(session, action, id, read.body));
-}
+const onRule = {
+  pause: (id: string, body: Sent = null) => take("POST /api/v1/rules/{id}/pause", OpenUntilBody, body, (read) => pauseRule(session, id, read)),
+  resume: (id: string, body: Sent = null) => take("POST /api/v1/rules/{id}/resume", EmptyBody, body, () => resumeRule(id)),
+  extend: (id: string, body: Sent) => take("POST /api/v1/rules/{id}/extend", ExtendBody, body, (read) => extendRule(id, read.minutes)),
+  enable: (id: string, body: Sent) => take("POST /api/v1/rules/{id}/enable", EnableBody, body, (read) => switchRule(session, id, read.enabled)),
+};
+const ON = { enabled: true };
+const OFF = { enabled: false };
 
 const listRules = (groupId?: string) => answered("GET /api/v1/rules", async () => ({ rules: await listRulesFn(groupId) }));
 const getRule = (id: string) => answered("GET /api/v1/rules/{id}", async () => ({ rule: await getRuleFn(id) }));
@@ -139,6 +123,13 @@ const deleteGroup = (id: string) => answered("DELETE /api/v1/groups/{id}", async
 
 async function ruleOf(response: Response): Promise<PublicRule> {
   return ((await response.json()) as { rule: PublicRule }).rule;
+}
+
+/** The one rule a group's verb answers with, when it was sent that rule's id. */
+async function onlyRuleOf(response: Response): Promise<PublicRule> {
+  const { rules } = (await response.json()) as { rules: PublicRule[] };
+  expect(rules).toHaveLength(1);
+  return rules[0]!;
 }
 
 async function errorCode(response: Response): Promise<[number, string]> {
@@ -210,8 +201,9 @@ describe("household rules", () => {
     expect(rule.policyNames).toEqual(["FamilyFi School days – Homework", "FamilyFi School days – Bedtime"]);
 
     await runReconcileOnce();
-    // One policy per window in each zone the groups' devices are in; Ava's tablet is on IoT.
-    const policies = policiesNamed(client, "FamilyFi School days");
+    // One policy per window in each zone the groups' devices are in; Ava's tablet is on IoT. The zones come
+    // in whichever order the database returns the devices, so they are put in the devices' order here.
+    const policies = policiesNamed(client, "FamilyFi School days").sort((a, b) => policyMacs(a).join().localeCompare(policyMacs(b).join()));
     expect(policies.map((policy) => [policy.name, policy.schedule?.timeFilter, policyMacs(policy)])).toEqual([
       ["FamilyFi School days – Homework", { startTime: "15:00", stopTime: "18:00" }, ["02:00:00:00:00:01"]],
       ["FamilyFi School days – Bedtime", { startTime: "22:00", stopTime: "06:00" }, ["02:00:00:00:00:01"]],
@@ -313,9 +305,9 @@ describe("household rules", () => {
     await seedDevice({ mac: MAC, groupId: tv.id, zoneId: INTERNAL_ZONE, assignment: AssignmentState.assigned });
     const created = await postRule({
       name: "Streaming TV",
-      kind: "category",
+      kind: "filter",
       groupIds: [tv.id],
-      targetIds: [4],
+      filterValues: categories(4),
       mode: "scheduled",
       windows: [{ name: "Evening", days: EVERY_DAY, start: "19:00", end: "22:00" }],
     });
@@ -349,9 +341,9 @@ describe("household rules", () => {
     await seedDevice({ mac: MAC, groupId: tv.id, zoneId: INTERNAL_ZONE, assignment: AssignmentState.assigned });
     const created = await postRule({
       name: "TV video evenings",
-      kind: "category",
+      kind: "filter",
       groupIds: [tv.id],
-      targetIds: [4],
+      filterValues: categories(4),
       mode: "scheduled",
       windows: [
         { name: "After school", days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" },
@@ -382,7 +374,7 @@ describe("household rules", () => {
     const { rule } = (await internet.json()) as { rule: PublicRule };
     await deleteRule(rule.id);
     await runReconcileOnce();
-    expect((await listRulesFn()).filter((listed) => listed.kind === "category")).toHaveLength(1);
+    expect((await listRulesFn()).filter((listed) => listed.kind === "filter")).toHaveLength(1);
     expect(client.state.policies.filter((policy) => policyMacs(policy).includes(MAC)).map((policy) => policy.name)).toEqual([
       "FamilyFi TV video evenings – After school",
       "FamilyFi TV video evenings – Late",
@@ -391,21 +383,21 @@ describe("household rules", () => {
 
   it("blocks websites and their subdomains for a group (#94)", async () => {
     const emma = await child();
-    const invalid = await postRule({ name: "No TikTok", kind: "domain", groupIds: [emma.id], domains: ["not a site"], mode: "always" });
+    const invalid = await postRule({ name: "No TikTok", kind: "filter", groupIds: [emma.id], filterValues: websites("not a site"), mode: "always" });
     expect(invalid.status).toBe(400);
 
     const created = await postRule({
       name: "No TikTok",
-      kind: "domain",
+      kind: "filter",
       groupIds: [emma.id],
-      domains: ["https://www.TikTok.com/foryou", "tiktokcdn.com", "tiktokcdn.com"],
+      filterValues: websites("https://www.TikTok.com/foryou", "tiktokcdn.com", "tiktokcdn.com"),
       mode: "always",
     });
     expect(created.status).toBe(201);
     const website = ((await created.json()) as { rule: PublicRule }).rule;
-    expect(website.domains).toEqual(["tiktokcdn.com", "www.tiktok.com"]);
-    // Only what describes a website rule, always on, for groups: no targetIds, windows or networkIds.
-    for (const field of ["targetIds", "windows", "networkIds", "countries", "blockPrivateRelay", "openDns"]) expect(website).not.toHaveProperty(field);
+    expect(website.filterValues).toEqual(websites("tiktokcdn.com", "www.tiktok.com"));
+    // Only what describes a website rule, always on, for groups: no windows or networkIds.
+    for (const field of ["windows", "networkIds", "countries", "blockPrivateRelay", "openDns"]) expect(website).not.toHaveProperty(field);
     await runReconcileOnce();
     const [policy] = policiesNamed(client, "FamilyFi No TikTok");
     expect(policy?.destination.trafficFilter).toEqual({
@@ -423,7 +415,7 @@ describe("household rules", () => {
       [{ name: " ", kind: "internet", groupIds: [emma.id], mode: "scheduled", windows: [window] }, 400, "invalid_name"],
       [{ name: "Nobody", kind: "internet", groupIds: [], mode: "scheduled", windows: [window] }, 400, "invalid_groups"],
       [{ name: "Same time", kind: "internet", groupIds: [emma.id], mode: "scheduled", windows: [{ ...window, end: "21:00" }] }, 400, "invalid_schedule"],
-      [{ name: "Video", kind: "category", groupIds: [emma.id], mode: "always" }, 400, "invalid_targets"],
+      [{ name: "Video", kind: "filter", groupIds: [emma.id], mode: "always" }, 400, "invalid_filter"],
       [{ name: "Networks", kind: "internet", scope: "network", networkIds: ["x"], mode: "scheduled", windows: [window] }, 400, "invalid_scope"],
     ];
     for (const [body, status, code] of cases) {
@@ -436,7 +428,7 @@ describe("household rules", () => {
 
   it("pauses all internet with its own unscheduled policy, and removes it on resume", async () => {
     const emma = await child();
-    const paused = await groupAction(pause, emma.id);
+    const paused = await onGroup.block(emma.id);
     expect(paused.status).toBe(200);
     const body = ((await paused.json()) as { group: PublicGroup }).group;
     expect(body.access).toBe("paused");
@@ -449,16 +441,16 @@ describe("household rules", () => {
     expect(policy?.destination.trafficFilter).toBeUndefined();
     expect(policyMacs(policy!)).toEqual([MAC]);
 
-    await groupAction(resume, emma.id);
+    await onGroup.resume(emma.id, { of: "block" });
     await runReconcileOnce();
     expect(client.state.policies.some((item) => item.id === policy!.id)).toBe(false);
     expect((await readGroup(emma.id)).suspension).toEqual({ active: false, until: null, by: null });
   });
 
-  it("allows a group online until the active window ends, keeping its category rules", async () => {
+  it("unblocks a group until the active window ends, keeping its category rules", async () => {
     const emma = await child();
-    // Nothing is blocking yet, so there is nothing to allow.
-    expect((await groupAction(allow, emma.id)).status).toBe(409);
+    // Nothing is blocking yet, so there is nothing to unblock.
+    expect(await errorCode(await onGroup.unblock(emma.id))).toEqual([409, "not_blocked"]);
 
     await postRule({
       name: "Homework",
@@ -467,13 +459,13 @@ describe("household rules", () => {
       mode: "scheduled",
       windows: [{ days: EVERY_DAY, start: utcClock(-60), end: utcClock(60) }],
     });
-    await postRule({ name: "Video", kind: "category", groupIds: [emma.id], targetIds: [4], mode: "always" });
+    await postRule({ name: "Video", kind: "filter", groupIds: [emma.id], filterValues: categories(4), mode: "always" });
     await runReconcileOnce();
     expect((await readGroup(emma.id)).access).toBe("blocked");
     const [homework] = policiesNamed(client, "FamilyFi Homework");
     expect(homework?.enabled).toBe(true);
 
-    const allowed = await groupAction(allow, emma.id);
+    const allowed = await onGroup.unblock(emma.id);
     expect(allowed.status).toBe(200);
     const group = ((await allowed.json()) as { group: PublicGroup }).group;
     expect(group.access).toBe("allowed");
@@ -485,13 +477,13 @@ describe("household rules", () => {
     expect(client.state.policies.find((policy) => policy.id === homework!.id)?.enabled).toBe(false);
     expect(policiesNamed(client, "FamilyFi Video")[0]?.enabled).toBe(true);
 
-    await groupAction(disallow, emma.id);
+    await onGroup.resume(emma.id, { of: "unblock" });
     await runReconcileOnce();
     expect(client.state.policies.find((policy) => policy.id === homework!.id)?.enabled).toBe(true);
     expect((await readGroup(emma.id)).access).toBe("blocked");
   });
 
-  it("blocks all internet always for chosen groups, never a whole network, and an allowance lifts it until resumed", async () => {
+  it("blocks all internet always for chosen groups, never a whole network, and an unblock lifts it until resumed", async () => {
     const emma = await child();
     // All internet for a whole network would take every device offline.
     const network = await postRule({ name: "Everyone", kind: "internet", scope: "network", networkIds: ["x"], mode: "always" });
@@ -502,7 +494,7 @@ describe("household rules", () => {
     const grounded = ((await created.json()) as { rule: PublicRule }).rule;
     expect(grounded.policyNames).toEqual(["FamilyFi Grounded"]);
     expect(grounded).toMatchObject({ groupIds: [emma.id], groupPauses: [] });
-    for (const field of ["targetIds", "domains", "windows", "networkIds"]) expect(grounded).not.toHaveProperty(field);
+    for (const field of ["filterValues", "windows", "networkIds"]) expect(grounded).not.toHaveProperty(field);
     await runReconcileOnce();
     const [policy] = policiesNamed(client, "FamilyFi Grounded");
     expect(policy?.enabled).toBe(true);
@@ -512,36 +504,36 @@ describe("household rules", () => {
     expect(blocked.access).toBe("blocked");
     expect(blocked.internetRuleIds).toHaveLength(1);
 
-    // The rule never ends, so by default the allowance lasts until someone resumes the schedule.
-    const allowed = await groupAction(allow, emma.id);
+    // The rule never ends, so by default the unblock lasts until someone resumes it.
+    const allowed = await onGroup.unblock(emma.id);
     expect(allowed.status).toBe(200);
     const group = ((await allowed.json()) as { group: PublicGroup }).group;
     expect([group.access, group.allowance.active, group.allowance.until]).toEqual(["allowed", true, null]);
     await runReconcileOnce();
     expect(client.state.policies.find((item) => item.id === policy!.id)?.enabled).toBe(false);
 
-    await groupAction(disallow, emma.id);
+    await onGroup.resume(emma.id, { of: "unblock" });
     await runReconcileOnce();
     expect(client.state.policies.find((item) => item.id === policy!.id)?.enabled).toBe(true);
   });
 
-  it("lets a pause replace an allowance", async () => {
+  it("lets a block replace an unblock", async () => {
     const emma = await child();
     await postRule({ name: "Grounded", kind: "internet", groupIds: [emma.id], mode: "always" });
-    await groupAction(allow, emma.id, JSON.stringify({ until: null }));
-    const paused = await groupAction(pause, emma.id);
+    await onGroup.unblock(emma.id, { until: null });
+    const paused = await onGroup.block(emma.id);
     const group = ((await paused.json()) as { group: PublicGroup }).group;
     expect(group.allowance).toEqual({ active: false, until: null, by: null });
     expect(group.access).toBe("paused");
   });
 
-  describe("rule pause, resume, extend and allow", () => {
+  describe("rule pause, resume, extend and enable", () => {
     const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 
     /** A Video rule and a bedtime rule for one child, reconciled onto the gateway. */
     async function videoAndBedtime() {
       const emma = await child();
-      const video = await ruleOf(await postRule({ name: "TV Video", kind: "category", groupIds: [emma.id], targetIds: [4], mode: "always" }));
+      const video = await ruleOf(await postRule({ name: "TV Video", kind: "filter", groupIds: [emma.id], filterValues: categories(4), mode: "always" }));
       const bedtime = await ruleOf(
         await postRule({
           name: "Homework",
@@ -561,18 +553,18 @@ describe("household rules", () => {
       expect(policy?.enabled).toBe(true);
 
       const until = inMinutes(30);
-      const paused = await ruleOf(await ruleAction(pauseRule, video.id, { until: until.toISOString() }));
-      expect(paused.pause).toEqual({ active: true, until: until.toISOString(), kind: "pause", by: { accountId: expect.anything(), name: "Recovery admin" } });
+      const paused = await ruleOf(await onRule.pause(video.id, { until: until.toISOString() }));
+      expect(paused.pause).toEqual({ active: true, until: until.toISOString(), by: { accountId: expect.anything(), name: "Recovery admin" } });
       expect(paused.enabled).toBe(true);
       await runReconcileOnce();
       const lifted = client.state.policies.find((item) => item.id === policy!.id);
       expect([lifted?.enabled, policyMacs(lifted!)]).toEqual([false, [MAC]]);
 
-      const extended = await ruleOf(await ruleAction(extendRule, video.id, { minutes: 15 }));
+      const extended = await ruleOf(await onRule.extend(video.id, { minutes: 15 }));
       expect(new Date(extended.pause.until!).getTime()).toBe(until.getTime() + 15 * 60_000);
 
-      const resumed = await ruleOf(await ruleAction(resumeRule, video.id, null));
-      expect(resumed.pause).toEqual({ active: false, until: null, kind: "pause", by: null });
+      const resumed = await ruleOf(await onRule.resume(video.id));
+      expect(resumed.pause).toEqual({ active: false, until: null, by: null });
       await runReconcileOnce();
       expect(client.state.policies.find((item) => item.id === policy!.id)?.enabled).toBe(true);
       expect(policiesNamed(client, "FamilyFi TV Video")).toHaveLength(1);
@@ -580,110 +572,96 @@ describe("household rules", () => {
 
     it("lets an indefinite pause run until resumed", async () => {
       const { video } = await videoAndBedtime();
-      const paused = await ruleOf(await ruleAction(pauseRule, video.id));
+      const paused = await ruleOf(await onRule.pause(video.id));
       expect([paused.pause.active, paused.pause.until]).toEqual([true, null]);
-      expect(await errorCode(await ruleAction(extendRule, video.id, { minutes: 15 }))).toEqual([409, "indefinite"]);
+      expect(await errorCode(await onRule.extend(video.id, { minutes: 15 }))).toEqual([409, "indefinite"]);
     });
 
     it("refuses an extend once the pause has ended, before sync clears it", async () => {
       const { emma, video } = await videoAndBedtime();
-      await ruleAction(pauseRule, video.id, { until: inMinutes(30).toISOString() });
-      await groupRuleAction(pauseGroupRule, emma.id, video.id, { until: inMinutes(30).toISOString() });
+      await onRule.pause(video.id, { until: inMinutes(30).toISOString() });
+      await onGroup.unblock(emma.id, { ruleId: video.id, until: inMinutes(30).toISOString() });
       // Both pauses ended a minute ago; no sync pass has run since.
       await prisma().rule.update({ where: { id: video.id }, data: { pauseUntil: inMinutes(-1) } });
       await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: video.id, groupId: emma.id } }, data: { pauseUntil: inMinutes(-1) } });
-      expect(await errorCode(await ruleAction(extendRule, video.id, { minutes: 15 }))).toEqual([409, "not_paused"]);
-      expect(await errorCode(await groupRuleAction(extendGroupRule, emma.id, video.id, { minutes: 15 }))).toEqual([409, "not_paused"]);
+      expect(await errorCode(await onRule.extend(video.id, { minutes: 15 }))).toEqual([409, "not_paused"]);
+      expect(await errorCode(await onGroup.extend(emma.id, { ruleId: video.id, minutes: 15 }))).toEqual([409, "not_unblocked"]);
       expect((await prisma().rule.findUniqueOrThrow({ where: { id: video.id } })).pauseUntil!.getTime()).toBeLessThan(Date.now());
     });
 
     it("refuses a body that is there but is not JSON, and writes nothing, while an empty body still works", async () => {
       const { emma, video } = await videoAndBedtime();
       const truncated = '{"until":"2030-01-01T00:00:00Z"';
-      for (const action of [pauseRule, allowRule, resumeRule] as const) {
-        const read = await readLiftBody(sent(truncated), action);
-        expect(read.ok, action).toBe(false);
-        if (!read.ok) expect(await errorCode(await documented(`POST /api/v1/rules/{id}/${action}`, read.response)), action).toEqual([400, "invalid_json"]);
+      for (const verb of [() => onRule.pause(video.id, truncated), () => onRule.resume(video.id, truncated), () => onRule.enable(video.id, truncated), () => onGroup.unblock(emma.id, truncated)]) {
+        expect(await errorCode(await verb())).toEqual([400, "invalid_json"]);
       }
-      for (const action of [unblockGroup, endGroupUnblock] as const) {
-        const read = await readUnblockBody(sent(truncated), action);
-        expect(read.ok, action).toBe(false);
-        if (!read.ok) expect(await errorCode(read.response), action).toEqual([400, "invalid_json"]);
+      // A truncated lift of one rule, or block with its time, is never an indefinite one.
+      expect(await errorCode(await onGroup.unblock(emma.id, `{"ruleId":"${video.id}","until":"2030-01-01T00:00:00Z"`))).toEqual([400, "invalid_json"]);
+      expect(await errorCode(await onGroup.block(emma.id, truncated))).toEqual([400, "invalid_json"]);
+      const rule = await ruleOf(await getRule(video.id));
+      expect([rule.pause.active, rule.groupPauses]).toEqual([false, []]);
+      expect((await readGroup(emma.id)).suspension.active).toBe(false);
+      // No body at all, or whitespace, is still no body: until someone resumes it.
+      for (const body of [null, "", "  "]) {
+        expect((await ruleOf(await onRule.pause(video.id, body))).pause, JSON.stringify(body)).toMatchObject({ active: true, until: null });
+        expect((await ruleOf(await onRule.resume(video.id, body))).pause.active, JSON.stringify(body)).toBe(false);
       }
-      // A truncated timed pause is never an indefinite one.
-      expect(await errorCode(await groupRuleBody(pauseGroupRule, emma.id, video.id, truncated))).toEqual([400, "invalid_json"]);
-      expect((await ruleOf(await getRule(video.id))).groupPauses.find((item) => item.groupId === emma.id)?.pause.active ?? false).toBe(false);
-      // A truncated yes to an ask, with its break, never becomes a resume that ends the pause.
-      await groupAction(pause, emma.id);
-      expect(await errorCode(await groupRuleBody(resume, emma.id, "internet", '{"askId":"an-ask","until":"2030-01-01T00:00:00Z"'))).toEqual([400, "invalid_json"]);
-      expect((await readGroup(emma.id)).suspension.active).toBe(true);
-      // No body at all, or whitespace, is still no body: pause until resumed, and resume.
-      for (const body of [undefined, "", "  "]) {
-        expect(await readLiftBody(sent(body), pauseRule), JSON.stringify(body)).toEqual({ ok: true, body: {} });
-        expect(await readLiftBody(sent(body), resumeRule), JSON.stringify(body)).toEqual({ ok: true, body: {} });
-      }
-      expect(await readLiftBody(sent("null"), resumeRule)).toEqual({ ok: true, body: {} });
     });
 
-    it("allows a rule until its active window ends, and an always-on rule until resumed", async () => {
-      const { emma, video, bedtime } = await videoAndBedtime();
-      const allowed = await ruleOf(await ruleAction(allowRule, bedtime.id));
-      expect(Math.abs(new Date(allowed.pause.until!).getTime() - inMinutes(60).getTime())).toBeLessThan(2 * 60_000);
-      await runReconcileOnce();
-      expect(policiesNamed(client, "FamilyFi Homework")[0]?.enabled).toBe(false);
-      // The group's own state no longer counts the lifted bedtime as blocking.
-      expect((await readGroup(emma.id)).access).toBe("available");
-
-      const always = await ruleOf(await ruleAction(allowRule, video.id));
-      expect([always.pause.active, always.pause.until]).toEqual([true, null]);
-    });
-
-    it("refuses to allow a rule that is not blocking, unless given a time", async () => {
-      const emma = await child();
-      const later = await ruleOf(
-        await postRule({
-          name: "Later",
-          kind: "internet",
-          groupIds: [emma.id],
-          mode: "scheduled",
-          windows: [{ days: EVERY_DAY, start: utcClock(120), end: utcClock(180) }],
-        }),
-      );
-      expect(await errorCode(await ruleAction(allowRule, later.id))).toEqual([409, "not_in_window"]);
-      const explicit = await ruleAction(allowRule, later.id, { until: inMinutes(30).toISOString() });
-      expect(explicit.status).toBe(200);
+    it("refuses any field its verb doesn't take, and a body without one it needs", async () => {
+      const { emma, video } = await videoAndBedtime();
+      const minutes = 15;
+      const until = inMinutes(30).toISOString();
+      const refused: [string, () => Promise<Response>][] = [
+        ["a rule's pause for one group", () => onRule.pause(video.id, { groupId: emma.id })],
+        ["a pause given minutes", () => onRule.pause(video.id, { minutes })],
+        ["a resume given a time", () => onRule.resume(video.id, { until })],
+        ["an extend with no minutes", () => onRule.extend(video.id, {})],
+        ["an extend that takes time off", () => onRule.extend(video.id, { minutes: -15 })],
+        ["an enable that doesn't say which", () => onRule.enable(video.id, {})],
+        ["a block of one rule", () => onGroup.block(emma.id, { ruleId: video.id })],
+        ["an unblock by an ask's id", () => onGroup.unblock(emma.id, { askId: "an-ask" })],
+        ["an unblock whose time is no time", () => onGroup.unblock(emma.id, { until: "later" })],
+        ["a resume that doesn't say of what", () => onGroup.resume(emma.id, {})],
+        ["a resume of two things", () => onGroup.resume(emma.id, { of: "block", ruleId: video.id })],
+        ["a resume of something else", () => onGroup.resume(emma.id, { of: "pause" })],
+        ["a group's extend that doesn't say of what", () => onGroup.extend(emma.id, { minutes })],
+        ["a group's extend with no minutes", () => onGroup.extend(emma.id, { of: "block" })],
+      ];
+      for (const [name, verb] of refused) expect(await errorCode(await verb()), name).toEqual([400, "invalid_request"]);
+      const rule = await ruleOf(await getRule(video.id));
+      expect([rule.enabled, rule.pause.active, rule.groupPauses]).toEqual([true, false, []]);
+      expect((await readGroup(emma.id)).suspension.active).toBe(false);
     });
 
     it("answers 409 for a rule that is off, or a pause that is not there to extend", async () => {
       const { video } = await videoAndBedtime();
-      expect(await errorCode(await ruleAction(extendRule, video.id, { minutes: 15 }))).toEqual([409, "not_paused"]);
+      expect(await errorCode(await onRule.extend(video.id, { minutes: 15 }))).toEqual([409, "not_paused"]);
 
-      await ruleAction(pauseRule, video.id);
-      const off = await ruleOf(await ruleAction(turnOffRule, video.id, null));
+      await onRule.pause(video.id);
+      const off = await ruleOf(await onRule.enable(video.id, OFF));
       // Off and paused never overlap: turning a rule off ends its pause.
       expect([off.enabled, off.pause.active]).toEqual([false, false]);
-      for (const handler of [pauseRule, allowRule]) {
-        expect(await errorCode(await ruleAction(handler, video.id))).toEqual([409, "rule_off"]);
-      }
-      expect(await errorCode(await ruleAction(extendRule, video.id, { minutes: 15 }))).toEqual([409, "rule_off"]);
+      expect(await errorCode(await onRule.pause(video.id))).toEqual([409, "rule_off"]);
+      expect(await errorCode(await onRule.extend(video.id, { minutes: 15 }))).toEqual([409, "rule_off"]);
       // Resume always succeeds.
-      expect((await ruleAction(resumeRule, video.id, null)).status).toBe(200);
+      expect((await onRule.resume(video.id)).status).toBe(200);
 
-      const on = await ruleOf(await ruleAction(turnOnRule, video.id, null));
+      const on = await ruleOf(await onRule.enable(video.id, ON));
       expect(on.enabled).toBe(true);
     });
 
     it("rejects a pause that ends in the past, and unknown rules", async () => {
       const { video } = await videoAndBedtime();
-      expect(await errorCode(await ruleAction(pauseRule, video.id, { until: inMinutes(-5).toISOString() }))).toEqual([400, "invalid_request"]);
-      expect((await ruleAction(pauseRule, "missing")).status).toBe(404);
+      expect(await errorCode(await onRule.pause(video.id, { until: inMinutes(-5).toISOString() }))).toEqual([400, "invalid_request"]);
+      expect((await onRule.pause("missing")).status).toBe(404);
     });
 
     it("cannot be set by editing a rule, and turning a rule off through an edit ends the pause", async () => {
       const { video } = await videoAndBedtime();
       const rejected = await patch(video.id, { pause: { active: true, until: null, by: null } });
       expect(rejected.status).toBe(400);
-      await ruleAction(pauseRule, video.id);
+      await onRule.pause(video.id);
       const edited = await ruleOf(await patch(video.id, { name: "TV Video 2" }));
       expect(edited.pause.active).toBe(true);
       const off = await ruleOf(await patch(video.id, { enabled: false }));
@@ -692,7 +670,7 @@ describe("household rules", () => {
 
     it("clears an expired pause on the next tick", async () => {
       const { video } = await videoAndBedtime();
-      await ruleAction(pauseRule, video.id, { until: inMinutes(30).toISOString() });
+      await onRule.pause(video.id, { until: inMinutes(30).toISOString() });
       await prisma().rule.update({ where: { id: video.id }, data: { pauseUntil: inMinutes(-1) } });
       await runReconcileOnce();
       const stored = await prisma().rule.findUniqueOrThrow({ where: { id: video.id } });
@@ -700,20 +678,20 @@ describe("household rules", () => {
       expect(policiesNamed(client, "FamilyFi TV Video")[0]?.enabled).toBe(true);
     });
 
-    it("makes a paused internet rule not blocking, so allowing the group is refused", async () => {
+    it("makes a paused internet rule not blocking, so unblocking the group is refused", async () => {
       const { emma, bedtime } = await videoAndBedtime();
       expect((await readGroup(emma.id)).access).toBe("blocked");
-      await ruleAction(pauseRule, bedtime.id);
+      await onRule.pause(bedtime.id);
       const group = await readGroup(emma.id);
       expect([group.access, group.internetRuleIds]).toEqual(["available", [bedtime.id]]);
-      expect((await groupAction(allow, emma.id)).status).toBe(409);
+      expect(await errorCode(await onGroup.unblock(emma.id))).toEqual([409, "not_blocked"]);
       // A group's own pause still blocks while its rule is paused.
-      await groupAction(pause, emma.id);
+      await onGroup.block(emma.id);
       expect((await readGroup(emma.id)).access).toBe("paused");
     });
   });
 
-  describe("pause and allowance are told apart, and either can apply to one group", () => {
+  describe("one rule lifted for one group", () => {
     const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 
     /** Two children in one Video rule, one device each, reconciled onto the gateway. */
@@ -721,26 +699,30 @@ describe("household rules", () => {
       const emma = await child();
       const ava = await prisma().group.create({ data: { kind: GroupKind.family, name: "Ava", familyRole: FamilyRole.child } });
       await seedDevice({ mac: "02:00:00:00:00:02", groupId: ava.id, zoneId: INTERNAL_ZONE, assignment: AssignmentState.assigned });
-      const video = await ruleOf(await postRule({ name: "TV Video", kind: "category", groupIds: [emma.id, ava.id], targetIds: [4], mode: "always" }));
+      const video = await ruleOf(await postRule({ name: "TV Video", kind: "filter", groupIds: [emma.id, ava.id], filterValues: categories(4), mode: "always" }));
       await runReconcileOnce();
       return { emma, ava, video };
     }
 
-    it("ends only the kind it names: resume a pause, disallow an allowance", async () => {
-      const { video } = await twoChildren();
-
-      const allowed = await ruleOf(await ruleAction(allowRule, video.id));
-      expect([allowed.pause.active, allowed.pause.kind]).toEqual([true, "allow"]);
-      expect((await ruleOf(await ruleAction(resumeRule, video.id, null))).pause.active).toBe(true);
-      expect(await errorCode(await ruleAction(extendRule, video.id, { minutes: 15 }))).toEqual([409, "not_paused"]);
-      expect((await ruleOf(await ruleAction(disallowRule, video.id, null))).pause).toMatchObject({ active: false, until: null, kind: "pause" });
-
-      const paused = await ruleOf(await ruleAction(pauseRule, video.id));
-      expect([paused.pause.active, paused.pause.kind]).toEqual([true, "pause"]);
-      expect((await ruleOf(await ruleAction(disallowRule, video.id, null))).pause.active).toBe(true);
-      expect((await ruleOf(await ruleAction(resumeRule, video.id, null))).pause.active).toBe(false);
-      // Ending what is not there still succeeds.
-      expect((await ruleAction(disallowRule, video.id, null)).status).toBe(200);
+    it("resumes a rule's lift for the group whichever kind it is, and never the rule's pause for everyone", async () => {
+      const { emma, ava, video } = await twoChildren();
+      const kindOf = async (groupId: string) => {
+        const link = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: video.id, groupId } } });
+        return link.pauseActive ? link.pauseKind : null;
+      };
+      await onRule.pause(video.id);
+      for (const kind of ["pause", "allow"] as const) {
+        await onGroup.unblock(emma.id, { ruleId: video.id });
+        await onGroup.unblock(ava.id, { ruleId: video.id });
+        // A yes to a child's ask writes the other kind.
+        await prisma().ruleGroup.updateMany({ where: { ruleId: video.id }, data: { pauseKind: kind } });
+        const resumed = await onlyRuleOf(await onGroup.resume(emma.id, { ruleId: video.id }));
+        expect([resumed.pause.active, resumed.groupPauses.map((item) => item.groupId)]).toEqual([true, [ava.id]]);
+        expect([await kindOf(emma.id), await kindOf(ava.id)]).toEqual([null, kind]);
+      }
+      // Ending what is not there still succeeds, and changes no rule.
+      const again = await onGroup.resume(emma.id, { ruleId: video.id });
+      expect([again.status, ((await again.json()) as { rules: unknown[] }).rules]).toEqual([200, []]);
     });
 
     it("lifts a rule for one group: its devices leave the policy and the others stay", async () => {
@@ -748,7 +730,7 @@ describe("household rules", () => {
       expect(macsNamed(client, "FamilyFi TV Video")).toEqual([MAC, "02:00:00:00:00:02"]);
 
       const until = inMinutes(30);
-      const paused = await ruleOf(await groupRuleAction(pauseGroupRule, emma.id, video.id, { until: until.toISOString() }));
+      const paused = await onlyRuleOf(await onGroup.unblock(emma.id, { ruleId: video.id, until: until.toISOString() }));
       expect(paused.pause.active).toBe(false);
       expect(paused.groupPauses).toEqual([{ groupId: emma.id, pause: expect.objectContaining({ active: true, kind: "pause", until: until.toISOString() }) }]);
       await runReconcileOnce();
@@ -757,28 +739,28 @@ describe("household rules", () => {
       expect(live.flatMap((item) => policyMacs(item))).toEqual(["02:00:00:00:00:02"]);
       expect(macsNamed(client, "FamilyFi TV Video")).toEqual([MAC, "02:00:00:00:00:02"]);
 
-      const extended = await ruleOf(await groupRuleAction(extendGroupRule, emma.id, video.id, { minutes: 15 }));
+      const extended = await onlyRuleOf(await onGroup.extend(emma.id, { ruleId: video.id, minutes: 15 }));
       expect(new Date(extended.groupPauses[0]!.pause.until!).getTime()).toBe(until.getTime() + 15 * 60_000);
 
-      const resumed = await ruleOf(await groupRuleAction(resumeGroupRule, emma.id, video.id, null));
+      const resumed = await onlyRuleOf(await onGroup.resume(emma.id, { ruleId: video.id }));
       expect(resumed.groupPauses).toEqual([]);
       await runReconcileOnce();
       expect(macsNamed(client, "FamilyFi TV Video")).toEqual([MAC, "02:00:00:00:00:02"]);
     });
 
-    it("disables a policy that has no one left, keeping its devices, and re-enables it on disallow", async () => {
+    it("disables a policy that has no one left, keeping its devices, and re-enables it on resume", async () => {
       const emma = await child();
-      const video = await ruleOf(await postRule({ name: "TV Video", kind: "category", groupIds: [emma.id], targetIds: [4], mode: "always" }));
+      const video = await ruleOf(await postRule({ name: "TV Video", kind: "filter", groupIds: [emma.id], filterValues: categories(4), mode: "always" }));
       await runReconcileOnce();
       const [policy] = policiesNamed(client, "FamilyFi TV Video");
 
-      const allowed = await ruleOf(await groupRuleAction(allowGroupRule, emma.id, video.id));
-      expect(allowed.groupPauses[0]?.pause).toMatchObject({ active: true, kind: "allow", until: null });
+      const allowed = await onlyRuleOf(await onGroup.unblock(emma.id, { ruleId: video.id }));
+      expect(allowed.groupPauses[0]?.pause).toMatchObject({ active: true, kind: "pause", until: null });
       await runReconcileOnce();
       const off = client.state.policies.find((item) => item.id === policy!.id);
       expect([off?.enabled, policyMacs(off!)]).toEqual([false, [MAC]]);
 
-      await groupRuleAction(disallowGroupRule, emma.id, video.id, null);
+      await onGroup.resume(emma.id, { ruleId: video.id });
       await runReconcileOnce();
       expect(client.state.policies.find((item) => item.id === policy!.id)?.enabled).toBe(true);
       expect(policiesNamed(client, "FamilyFi TV Video")).toHaveLength(1);
@@ -797,21 +779,21 @@ describe("household rules", () => {
         }),
       );
       expect([(await readGroup(emma.id)).access, (await readGroup(ava.id)).access]).toEqual(["blocked", "blocked"]);
-      const allowed = await ruleOf(await groupRuleAction(allowGroupRule, emma.id, homework.id));
+      const allowed = await onlyRuleOf(await onGroup.unblock(emma.id, { ruleId: homework.id }));
       expect(Math.abs(new Date(allowed.groupPauses[0]!.pause.until!).getTime() - inMinutes(60).getTime())).toBeLessThan(2 * 60_000);
-      expect([(await readGroup(emma.id)).access, (await readGroup(ava.id)).access]).toEqual(["allowed", "blocked"]);
+      expect([(await readGroup(emma.id)).access, (await readGroup(ava.id)).access]).toEqual(["available", "blocked"]);
     });
 
     it("answers 404 for a group that does not have the rule, 409 for a rule that is off, and 409 without a window", async () => {
       const { emma, video } = await twoChildren();
       const stranger = await prisma().group.create({ data: { kind: GroupKind.family, name: "Stranger", familyRole: FamilyRole.child } });
-      expect(await errorCode(await groupRuleAction(pauseGroupRule, stranger.id, video.id))).toEqual([404, "not_found"]);
-      expect(await errorCode(await groupRuleAction(pauseGroupRule, emma.id, "missing"))).toEqual([404, "not_found"]);
-      expect(await errorCode(await groupRuleAction(extendGroupRule, emma.id, video.id, { minutes: 15 }))).toEqual([409, "not_paused"]);
+      expect(await errorCode(await onGroup.unblock(stranger.id, { ruleId: video.id }))).toEqual([404, "not_found"]);
+      expect(await errorCode(await onGroup.unblock(emma.id, { ruleId: "missing" }))).toEqual([404, "not_found"]);
+      expect(await errorCode(await onGroup.extend(emma.id, { ruleId: video.id, minutes: 15 }))).toEqual([409, "not_unblocked"]);
 
-      await ruleAction(turnOffRule, video.id, null);
-      expect(await errorCode(await groupRuleAction(pauseGroupRule, emma.id, video.id))).toEqual([409, "rule_off"]);
-      await ruleAction(turnOnRule, video.id, null);
+      await onRule.enable(video.id, OFF);
+      expect(await errorCode(await onGroup.unblock(emma.id, { ruleId: video.id }))).toEqual([409, "rule_off"]);
+      await onRule.enable(video.id, ON);
 
       const later = await ruleOf(
         await postRule({
@@ -822,12 +804,12 @@ describe("household rules", () => {
           windows: [{ days: EVERY_DAY, start: utcClock(120), end: utcClock(180) }],
         }),
       );
-      expect(await errorCode(await groupRuleAction(allowGroupRule, emma.id, later.id))).toEqual([409, "not_in_window"]);
+      expect(await errorCode(await onGroup.unblock(emma.id, { ruleId: later.id }))).toEqual([409, "not_in_window"]);
     });
 
     it("clears an expired group lift on the next tick, and keeps a lift through an edit", async () => {
       const { emma, video } = await twoChildren();
-      await groupRuleAction(pauseGroupRule, emma.id, video.id, { until: inMinutes(30).toISOString() });
+      await onGroup.unblock(emma.id, { ruleId: video.id, until: inMinutes(30).toISOString() });
       const edited = await ruleOf(await patch(video.id, { name: "TV Video 2" }));
       expect(edited.groupPauses).toHaveLength(1);
       await prisma().ruleGroup.update({ where: { ruleId_groupId: { ruleId: video.id, groupId: emma.id } }, data: { pauseUntil: inMinutes(-1) } });
@@ -854,7 +836,7 @@ describe("household rules", () => {
       const emma = await child();
       const noah = await prisma().group.create({ data: { kind: GroupKind.family, name: "Noah", familyRole: FamilyRole.child } });
       await seedDevice({ mac: OTHER_MAC, groupId: noah.id, zoneId: INTERNAL_ZONE, assignment: AssignmentState.assigned });
-      expect(await errorCode(await unblockAction(unblockGroup, emma.id))).toEqual([409, "not_blocked"]);
+      expect(await errorCode(await onGroup.unblock(emma.id))).toEqual([409, "not_blocked"]);
 
       const homework = await ruleOf(await postRule({
         name: "Homework",
@@ -865,29 +847,29 @@ describe("household rules", () => {
       }));
       const video = await ruleOf(await postRule({
         name: "Video",
-        kind: "category",
+        kind: "filter",
         groupIds: [emma.id, noah.id],
-        targetIds: [4],
+        filterValues: categories(4),
         mode: "scheduled",
         windows: [{ days: EVERY_DAY, start: utcClock(-30), end: utcClock(30) }],
       }));
       const later = await ruleOf(await postRule({
         name: "Gaming",
-        kind: "category",
+        kind: "filter",
         groupIds: [emma.id],
-        targetIds: [8],
+        filterValues: categories(8),
         mode: "scheduled",
         windows: [{ days: EVERY_DAY, start: utcClock(120), end: utcClock(180) }],
       }));
       await runReconcileOnce();
       expect(blockedMacs("FamilyFi Video")).toEqual([MAC, OTHER_MAC].sort());
 
-      const unblocked = await unblockAction(unblockGroup, emma.id);
+      const unblocked = await onGroup.unblock(emma.id);
       expect(unblocked.status).toBe(200);
       const body = (await unblocked.json()) as { group: PublicGroup; rules: Rule[] };
       expect(body.group.access).toBe("allowed");
-      // Each of the group's rules comes back with its lift for the group, so a client can show it.
-      expect(body.rules.map((rule) => rule.name).sort()).toEqual(["Gaming", "Homework", "Video"]);
+      // Each rule it lifted comes back with its lift for the group, so a client can show it.
+      expect(body.rules.map((rule) => rule.name).sort()).toEqual(["Homework", "Video"]);
       expect(body.rules.find((rule) => rule.id === video.id)!.groupPauses).toEqual([
         expect.objectContaining({ groupId: emma.id, pause: expect.objectContaining({ active: true, kind: "allow" }) }),
       ]);
@@ -904,14 +886,14 @@ describe("household rules", () => {
       await runReconcileOnce();
       expect(blockedMacs("FamilyFi Video")).toEqual([OTHER_MAC]);
 
-      // More time counts from the unblock's end, the latest allowance, and every allowance ends then.
-      const extended = await unblockAction(extendGroupUnblock, emma.id, { minutes: 15 });
+      // More time counts from the unblock's end, the latest of its lifts, and every lift ends then.
+      const extended = await onGroup.extend(emma.id, { of: "unblock", minutes: 15 });
       expect(extended.status).toBe(200);
       const target = homeworkLift.pauseUntil!.getTime() + 15 * 60_000;
       expect((await liftOf(homework.id, emma.id)).pauseUntil!.getTime()).toBe(target);
       expect((await liftOf(video.id, emma.id)).pauseUntil!.getTime()).toBe(target);
 
-      const ended = await unblockAction(endGroupUnblock, emma.id);
+      const ended = await onGroup.resume(emma.id, { of: "unblock" });
       expect(ended.status).toBe(200);
       expect(((await ended.json()) as { group: PublicGroup }).group.access).toBe("blocked");
       await runReconcileOnce();
@@ -922,51 +904,51 @@ describe("household rules", () => {
       const emma = await child();
       const later = await ruleOf(await postRule({
         name: "Gaming",
-        kind: "category",
+        kind: "filter",
         groupIds: [emma.id],
-        targetIds: [8],
+        filterValues: categories(8),
         mode: "scheduled",
         windows: [{ days: EVERY_DAY, start: utcClock(120), end: utcClock(180) }],
       }));
-      const extend = (minutes: number) => unblockAction(extendGroupUnblock, emma.id, { minutes });
+      const extend = (minutes: number) => onGroup.extend(emma.id, { of: "unblock", minutes });
       expect(await errorCode(await extend(15))).toEqual([409, "not_unblocked"]);
-      await groupAction(pause, emma.id);
+      await onGroup.block(emma.id);
 
       const until = inMinutes(240);
-      const unblocked = await unblockAction(unblockGroup, emma.id, { until: until.toISOString() });
+      const unblocked = await onGroup.unblock(emma.id, { until: until.toISOString() });
       expect(unblocked.status).toBe(200);
       expect(((await unblocked.json()) as { group: PublicGroup }).group.suspension.active).toBe(false);
       expect((await liftOf(later.id, emma.id)).pauseUntil?.getTime()).toBe(until.getTime());
 
       expect((await extend(15)).status).toBe(200);
       expect((await liftOf(later.id, emma.id)).pauseUntil?.getTime()).toBe(until.getTime() + 15 * 60_000);
-      expect(await errorCode(await unblockAction(unblockGroup, emma.id, { until: inMinutes(-5).toISOString() }))).toEqual([400, "invalid_request"]);
+      expect(await errorCode(await onGroup.unblock(emma.id, { until: inMinutes(-5).toISOString() }))).toEqual([400, "invalid_request"]);
     });
 
     it("leaves an always-on category, app or website rule on, but lifts an always-on internet rule", async () => {
       const emma = await child();
-      const tiktok = await ruleOf(await postRule({ name: "No TikTok", kind: "domain", groupIds: [emma.id], domains: ["tiktok.com"], mode: "always" }));
+      const tiktok = await ruleOf(await postRule({ name: "No TikTok", kind: "filter", groupIds: [emma.id], filterValues: websites("tiktok.com"), mode: "always" }));
       // How the group is set up is not a block on it: alone, there is nothing to unblock.
-      expect(await errorCode(await unblockAction(unblockGroup, emma.id))).toEqual([409, "not_blocked"]);
+      expect(await errorCode(await onGroup.unblock(emma.id))).toEqual([409, "not_blocked"]);
 
       const grounded = await ruleOf(await postRule({ name: "Grounded", kind: "internet", groupIds: [emma.id], mode: "always" }));
-      expect((await unblockAction(unblockGroup, emma.id)).status).toBe(200);
+      expect((await onGroup.unblock(emma.id)).status).toBe(200);
       expect((await liftOf(grounded.id, emma.id)).pauseKind).toBe("allow");
       expect((await liftOf(tiktok.id, emma.id)).pauseActive).toBe(false);
 
       // Given a time, every other rule is lifted, but not this one.
-      await groupAction(pause, emma.id);
-      expect((await unblockAction(unblockGroup, emma.id, { until: inMinutes(60).toISOString() })).status).toBe(200);
+      await onGroup.block(emma.id);
+      expect((await onGroup.unblock(emma.id, { until: inMinutes(60).toISOString() })).status).toBe(200);
       expect((await liftOf(tiktok.id, emma.id)).pauseActive).toBe(false);
     });
 
     it("ends the group's own pause even when no rule blocks it", async () => {
       const emma = await child();
-      await groupAction(pause, emma.id);
-      const unblocked = await unblockAction(unblockGroup, emma.id);
+      await onGroup.block(emma.id);
+      const unblocked = await onGroup.unblock(emma.id);
       expect(unblocked.status).toBe(200);
       expect(((await unblocked.json()) as { group: PublicGroup }).group.access).toBe("available");
-      expect(await errorCode(await unblockAction(unblockGroup, "missing"))).toEqual([404, "not_found"]);
+      expect(await errorCode(await onGroup.unblock("missing"))).toEqual([404, "not_found"]);
     });
   });
 
@@ -976,7 +958,7 @@ describe("household rules", () => {
     it("blocks with a hidden rule that exists on the gateway only while paused, and no rule is needed", async () => {
       const auth = await signedIn();
       const emma = await child();
-      const paused = await groupAction(pause, emma.id);
+      const paused = await onGroup.block(emma.id);
       expect(paused.status).toBe(200);
       const group = ((await paused.json()) as { group: PublicGroup }).group;
       expect([group.access, group.internetRuleIds]).toEqual(["paused", []]);
@@ -993,13 +975,13 @@ describe("household rules", () => {
         });
         expect(response.status, method).toBe(404);
       }
-      expect(await errorCode(await ruleAction(pauseRule, block.id))).toEqual([404, "not_found"]);
+      expect(await errorCode(await onRule.pause(block.id))).toEqual([404, "not_found"]);
 
       await runReconcileOnce();
       const [policy] = policiesNamed(client, "FamilyFi Emma's Internet Pause");
       expect([policy?.enabled, policyMacs(policy!)]).toEqual([true, [MAC]]);
 
-      await groupAction(resume, emma.id);
+      await onGroup.resume(emma.id, { of: "block" });
       await runReconcileOnce();
       expect(client.state.policies.some((item) => item.id === policy!.id)).toBe(false);
       expect((await readGroup(emma.id)).suspension).toEqual({ active: false, until: null, by: null });
@@ -1007,15 +989,15 @@ describe("household rules", () => {
 
     it("ends a timed pause by itself on the next tick, and extends one that has an end", async () => {
       const emma = await child();
-      expect(await errorCode(await groupRuleAction(extendGroupRule, emma.id, "internet", { minutes: 15 }))).toEqual([409, "not_paused"]);
-      await groupAction(pause, emma.id);
-      expect(await errorCode(await groupRuleAction(extendGroupRule, emma.id, "internet", { minutes: 15 }))).toEqual([409, "indefinite"]);
+      expect(await errorCode(await onGroup.extend(emma.id, { of: "block", minutes: 15 }))).toEqual([409, "not_paused"]);
+      await onGroup.block(emma.id);
+      expect(await errorCode(await onGroup.extend(emma.id, { of: "block", minutes: 15 }))).toEqual([409, "indefinite"]);
 
       const until = inMinutes(30);
-      await groupAction(pause, emma.id, JSON.stringify({ until: until.toISOString() }));
-      const extended = (await (await groupRuleAction(extendGroupRule, emma.id, "internet", { minutes: 15 })).json()) as { group: PublicGroup };
+      await onGroup.block(emma.id, { until: until.toISOString() });
+      const extended = (await (await onGroup.extend(emma.id, { of: "block", minutes: 15 })).json()) as { group: PublicGroup };
       expect(new Date(extended.group.suspension.until!).getTime()).toBe(until.getTime() + 15 * 60_000);
-      expect(await errorCode(await groupAction(pause, emma.id, JSON.stringify({ until: inMinutes(-5).toISOString() })))).toEqual([400, "invalid_request"]);
+      expect(await errorCode(await onGroup.block(emma.id, { until: inMinutes(-5).toISOString() }))).toEqual([400, "invalid_request"]);
 
       await prisma().rule.updateMany({ where: { systemGroupId: emma.id }, data: { expiresAt: inMinutes(-1) } });
       await runReconcileOnce();
@@ -1023,11 +1005,11 @@ describe("household rules", () => {
       expect(policiesNamed(client, "FamilyFi Emma's Internet Pause")).toEqual([]);
     });
 
-    it("overrides the group's internet rules with allow, and lets a pause and an allow replace each other", async () => {
+    it("lifts the group's internet rules with unblock, and lets a block and an unblock replace each other", async () => {
       const emma = await child();
       // Nothing limits the group, so there is nothing to override.
-      expect(await errorCode(await groupAction(allow, emma.id))).toEqual([409, "not_in_window"]);
-      expect((await groupAction(disallow, emma.id)).status).toBe(200);
+      expect(await errorCode(await onGroup.unblock(emma.id))).toEqual([409, "not_blocked"]);
+      expect((await onGroup.resume(emma.id, { of: "unblock" })).status).toBe(200);
 
       const homework = await ruleOf(
         await postRule({
@@ -1039,29 +1021,29 @@ describe("household rules", () => {
         }),
       );
       await runReconcileOnce();
-      const allowed = ((await (await groupAction(allow, emma.id)).json()) as { group: PublicGroup }).group;
+      const allowed = ((await (await onGroup.unblock(emma.id)).json()) as { group: PublicGroup }).group;
       expect(allowed.access).toBe("allowed");
       expect(Math.abs(new Date(allowed.allowance.until!).getTime() - inMinutes(60).getTime())).toBeLessThan(2 * 60_000);
       const link = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: homework.id, groupId: emma.id } } });
       expect([link.pauseActive, link.pauseKind]).toEqual([true, "allow"]);
 
-      const paused = ((await (await groupAction(pause, emma.id)).json()) as { group: PublicGroup }).group;
+      const paused = ((await (await onGroup.block(emma.id)).json()) as { group: PublicGroup }).group;
       expect([paused.access, paused.allowance.active]).toEqual(["paused", false]);
-      const again = ((await (await groupAction(allow, emma.id, "{}")).json()) as { group: PublicGroup }).group;
-      // The pause is over and the rule is lifted again; the rule is not blocking now, so allow is refused only when none is.
+      const again = ((await (await onGroup.unblock(emma.id)).json()) as { group: PublicGroup }).group;
+      // The block is over and the rule is lifted again.
       expect([again.access, again.suspension.active]).toEqual(["allowed", false]);
 
-      const ended = ((await (await groupAction(disallow, emma.id)).json()) as { group: PublicGroup }).group;
+      const ended = ((await (await onGroup.resume(emma.id, { of: "unblock" })).json()) as { group: PublicGroup }).group;
       expect(ended.access).toBe("blocked");
-      // Resume ends a pause only, and disallow an allowance only.
-      await groupAction(pause, emma.id);
-      await groupAction(disallow, emma.id);
+      // Resuming the unblock never ends the block.
+      await onGroup.block(emma.id);
+      await onGroup.resume(emma.id, { of: "unblock" });
       expect((await readGroup(emma.id)).access).toBe("paused");
     });
 
     it("leaves no block policy on the gateway once a paused group is deleted", async () => {
       const emma = await child();
-      await groupAction(pause, emma.id);
+      await onGroup.block(emma.id);
       await runReconcileOnce();
       expect(policiesNamed(client, "FamilyFi Emma's Internet Pause")).toHaveLength(1);
 
@@ -1073,12 +1055,12 @@ describe("household rules", () => {
       expect(await prisma().rule.count({ where: { systemGroupId: { not: null } } })).toBe(0);
     });
 
-    it("gives an allowance a new time when allowed again", async () => {
+    it("gives an unblock a new time when unblocked again", async () => {
       const emma = await child();
       await postRule({ name: "Grounded", kind: "internet", groupIds: [emma.id], mode: "always" });
-      await groupAction(allow, emma.id, JSON.stringify({ until: inMinutes(30).toISOString() }));
+      await onGroup.unblock(emma.id, { until: inMinutes(30).toISOString() });
       const later = inMinutes(90);
-      const again = ((await (await groupAction(allow, emma.id, JSON.stringify({ until: later.toISOString() }))).json()) as { group: PublicGroup }).group;
+      const again = ((await (await onGroup.unblock(emma.id, { until: later.toISOString() })).json()) as { group: PublicGroup }).group;
       expect(again.allowance.until).toBe(later.toISOString());
     });
   });
@@ -1093,7 +1075,7 @@ describe("household rules", () => {
 
     async function timedRule() {
       const emma = await child();
-      const video = await ruleOf(await postRule({ name: "Video", kind: "category", groupIds: [emma.id], targetIds: [4], mode: "always" }));
+      const video = await ruleOf(await postRule({ name: "Video", kind: "filter", groupIds: [emma.id], filterValues: categories(4), mode: "always" }));
       return { emma, video };
     }
 
@@ -1101,11 +1083,11 @@ describe("household rules", () => {
       "a rule's pause": {
         async setUp() {
           const { video } = await timedRule();
-          await ruleAction(pauseRule, video.id, { until: inMinutes(30).toISOString() });
+          await onRule.pause(video.id, { until: inMinutes(30).toISOString() });
           return {
             lock: (tx) => tx.$queryRaw`SELECT "id" FROM "Rule" WHERE "id" = ${video.id} FOR UPDATE`,
             land: (tx, end) => tx.rule.update({ where: { id: video.id }, data: { pauseUntil: end } }),
-            extend: () => ruleAction(extendRule, video.id, { minutes: 15 }),
+            extend: () => onRule.extend(video.id, { minutes: 15 }),
             end: async () => (await prisma().rule.findUniqueOrThrow({ where: { id: video.id } })).pauseUntil,
           };
         },
@@ -1113,12 +1095,12 @@ describe("household rules", () => {
       "a rule's pause for one group": {
         async setUp() {
           const { emma, video } = await timedRule();
-          await groupRuleAction(pauseGroupRule, emma.id, video.id, { until: inMinutes(30).toISOString() });
+          await onGroup.unblock(emma.id, { ruleId: video.id, until: inMinutes(30).toISOString() });
           const where = { ruleId_groupId: { ruleId: video.id, groupId: emma.id } };
           return {
             lock: (tx) => tx.$queryRaw`SELECT "ruleId" FROM "RuleGroup" WHERE "ruleId" = ${video.id} AND "groupId" = ${emma.id} FOR UPDATE`,
             land: (tx, end) => tx.ruleGroup.update({ where, data: { pauseUntil: end } }),
-            extend: () => groupRuleAction(extendGroupRule, emma.id, video.id, { minutes: 15 }),
+            extend: () => onGroup.extend(emma.id, { ruleId: video.id, minutes: 15 }),
             end: async () => (await prisma().ruleGroup.findUniqueOrThrow({ where })).pauseUntil,
           };
         },
@@ -1126,12 +1108,12 @@ describe("household rules", () => {
       "a group's internet pause": {
         async setUp() {
           const emma = await child();
-          await groupAction(pause, emma.id, JSON.stringify({ until: inMinutes(30).toISOString() }));
+          await onGroup.block(emma.id, { until: inMinutes(30).toISOString() });
           const block = await prisma().rule.findFirstOrThrow({ where: { systemGroupId: emma.id } });
           return {
             lock: (tx) => tx.$queryRaw`SELECT "id" FROM "Rule" WHERE "id" = ${block.id} FOR UPDATE`,
             land: (tx, end) => tx.rule.update({ where: { id: block.id }, data: { expiresAt: end } }),
-            extend: () => groupAction("extend", emma.id, JSON.stringify({ minutes: 15 })),
+            extend: () => onGroup.extend(emma.id, { of: "block", minutes: 15 }),
             end: async () => (await prisma().rule.findUniqueOrThrow({ where: { id: block.id } })).expiresAt,
           };
         },
@@ -1140,13 +1122,13 @@ describe("household rules", () => {
         async setUp() {
           const emma = await child();
           await postRule({ name: "Homework", kind: "internet", groupIds: [emma.id], mode: "scheduled", windows: [{ days: EVERY_DAY, start: utcClock(-60), end: utcClock(60) }] });
-          await postRule({ name: "Video", kind: "category", groupIds: [emma.id], targetIds: [4], mode: "scheduled", windows: [{ days: EVERY_DAY, start: utcClock(-60), end: utcClock(60) }] });
-          expect((await unblockAction(unblockGroup, emma.id, { until: inMinutes(30).toISOString() })).status).toBe(200);
+          await postRule({ name: "Video", kind: "filter", groupIds: [emma.id], filterValues: categories(4), mode: "scheduled", windows: [{ days: EVERY_DAY, start: utcClock(-60), end: utcClock(60) }] });
+          expect((await onGroup.unblock(emma.id, { until: inMinutes(30).toISOString() })).status).toBe(200);
           const links = { groupId: emma.id, pauseActive: true, rule: { systemGroupId: null } };
           return {
             lock: (tx) => tx.$queryRaw`SELECT "ruleId" FROM "RuleGroup" WHERE "groupId" = ${emma.id} FOR UPDATE`,
             land: (tx, end) => tx.ruleGroup.updateMany({ where: links, data: { pauseUntil: end } }),
-            extend: () => unblockAction(extendGroupUnblock, emma.id, { minutes: 15 }),
+            extend: () => onGroup.extend(emma.id, { of: "unblock", minutes: 15 }),
             end: async () => {
               const ends = [...new Set((await prisma().ruleGroup.findMany({ where: links })).map((link) => link.pauseUntil?.getTime() ?? null))];
               expect(ends).toHaveLength(1);
@@ -1217,12 +1199,11 @@ describe("household rules", () => {
       const listed = (await (await listRules()).json()) as { rules: PublicRule[] };
       const lockDns = listed.rules.find((rule) => rule.id === "dns")!;
       expect(lockDns).toMatchObject({ builtIn: "dns", kind: "domain", mode: "always", enabled: false, groupIds: [] });
-      expect(lockDns.domains).toContain("cloudflare-dns.com");
       expect(lockDns.policyNames).toEqual(["FamilyFi Lock DNS", "FamilyFi Lock DNS services", "FamilyFi Lock DNS services IPv6", "FamilyFi Lock DNS names"]);
       await runReconcileOnce();
       expect(lockDnsPolicies()).toEqual([]);
 
-      const on = await ruleOf(await ruleAction(turnOnRule, "dns", null));
+      const on = await ruleOf(await onRule.enable("dns", ON));
       expect([on.enabled, on.groupIds]).toEqual([true, [emma.id]]);
       expect(on.groupIds).not.toContain(tv.id);
       await runReconcileOnce();
@@ -1232,7 +1213,7 @@ describe("household rules", () => {
       expect(ports.destination.trafficFilter).toMatchObject({ type: "PORT", portFilter: { items: [{ value: 53 }, { value: 853 }] } });
 
       // Off keeps the policies, disabled; on again keeps the groups it had.
-      await ruleAction(turnOffRule, "dns", null);
+      await onRule.enable("dns", OFF);
       await runReconcileOnce();
       expect(lockDnsPolicies().every((policy) => !policy.enabled)).toBe(true);
       const again = await ruleOf(await patch("dns", { enabled: true }));
@@ -1255,14 +1236,14 @@ describe("household rules", () => {
       expect(picked.groupIds).toEqual([emma.id, tv.id].sort());
       expect(picked.enabled).toBe(false);
       // Switched on with groups already picked, it keeps them.
-      expect((await ruleOf(await ruleAction(turnOnRule, "dns", null))).groupIds).toEqual([emma.id, tv.id].sort());
+      expect((await ruleOf(await onRule.enable("dns", ON))).groupIds).toEqual([emma.id, tv.id].sort());
       expect((await ruleOf(await patch("dns", { groupIds: [emma.id], enabled: true }))).groupIds).toEqual([emma.id]);
       // Groups named with the switch are the ones it covers, even none.
       expect((await ruleOf(await patch("dns", { groupIds: [], enabled: true }))).groupIds).toEqual([]);
       await patch("dns", { groupIds: [emma.id] });
 
       expect(await errorCode(await patch("dns", { name: "Loose" }))).toEqual([409, "rule_built_in"]);
-      expect(await errorCode(await patch("dns", { groupIds: [emma.id], domains: ["example.com"] }))).toEqual([409, "rule_built_in"]);
+      expect(await errorCode(await patch("dns", { groupIds: [emma.id], filterValues: websites("example.com") }))).toEqual([409, "rule_built_in"]);
       expect(await errorCode(await patch("dns", {}))).toEqual([409, "rule_built_in"]);
       expect(await errorCode(await patch("dns", { groupIds: ["missing"] }))).toEqual([404, "not_found"]);
       const deleted = await deleteRule("dns");
@@ -1271,31 +1252,31 @@ describe("household rules", () => {
       expect([stored.name, stored.groups.map((link) => link.groupId)]).toEqual(["Lock DNS", [emma.id]]);
     });
 
-    it("pauses for everyone and allows one group like any rule, but a group's unblock leaves it on", async () => {
+    it("pauses for everyone and lifts for one group like any rule, but a group's unblock leaves it on", async () => {
       const emma = await child();
-      await ruleAction(turnOnRule, "dns", null);
+      await onRule.enable("dns", ON);
       await runReconcileOnce();
 
-      await ruleAction(pauseRule, "dns", { until: new Date(Date.now() + 30 * 60_000).toISOString() });
+      await onRule.pause("dns", { until: new Date(Date.now() + 30 * 60_000).toISOString() });
       await runReconcileOnce();
       expect(lockDnsPolicies().every((policy) => !policy.enabled)).toBe(true);
-      await ruleAction(resumeRule, "dns", null);
+      await onRule.resume("dns");
       await runReconcileOnce();
       expect(lockDnsPolicies().every((policy) => policy.enabled)).toBe(true);
 
       // A group's unblock lifts what blocks it, which Lock DNS never does.
       await postRule({ name: "Grounded", kind: "internet", groupIds: [emma.id], mode: "always" });
-      const unblocked = await unblockAction(unblockGroup, emma.id, { until: new Date(Date.now() + 30 * 60_000).toISOString() });
+      const unblocked = await onGroup.unblock(emma.id, { until: new Date(Date.now() + 30 * 60_000).toISOString() });
       expect(unblocked.status).toBe(200);
       const link = await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: "dns", groupId: emma.id } } });
       expect(link.pauseActive).toBe(false);
       await runReconcileOnce();
       expect(lockDnsPolicies().every((policy) => policy.enabled && policyMacs(policy).join() === MAC)).toBe(true);
 
-      // An allowance for the group takes its devices out; ending the group's unblock keeps it.
-      const allowed = await ruleOf(await groupRuleAction(allowGroupRule, emma.id, "dns", { until: null }));
-      expect(allowed.groupPauses).toMatchObject([{ groupId: emma.id, pause: { active: true, kind: "allow" } }]);
-      await unblockAction(endGroupUnblock, emma.id);
+      // A lift for the group takes its devices out; ending the group's unblock keeps it.
+      const allowed = await onlyRuleOf(await onGroup.unblock(emma.id, { ruleId: "dns", until: null }));
+      expect(allowed.groupPauses).toMatchObject([{ groupId: emma.id, pause: { active: true, kind: "pause" } }]);
+      await onGroup.resume(emma.id, { of: "unblock" });
       expect((await prisma().ruleGroup.findUniqueOrThrow({ where: { ruleId_groupId: { ruleId: "dns", groupId: emma.id } } })).pauseActive).toBe(true);
       await runReconcileOnce();
       expect(lockDnsPolicies().every((policy) => !policy.enabled && policyMacs(policy).join() === MAC)).toBe(true);
@@ -1303,7 +1284,7 @@ describe("household rules", () => {
 
     it("turns off iCloud Private Relay with one more policy while its switch is on", async () => {
       await child();
-      await ruleAction(turnOnRule, "dns", null);
+      await onRule.enable("dns", ON);
       const on = await ruleOf(await patch("dns", { blockPrivateRelay: true }));
       expect(on.blockPrivateRelay).toBe(true);
       expect(on.policyNames.at(-1)).toBe("FamilyFi Lock DNS Private Relay");
@@ -1320,7 +1301,7 @@ describe("household rules", () => {
       expect(lockDnsPolicies().map((policy) => policy.id).sort()).toEqual(others);
 
       // Only Lock DNS has the switch.
-      const rule = await ruleOf(await postRule({ name: "Videos", kind: "domain", groupIds: [(await prisma().group.findFirstOrThrow()).id], mode: "always", domains: ["example.com"] }));
+      const rule = await ruleOf(await postRule({ name: "Videos", kind: "filter", groupIds: [(await prisma().group.findFirstOrThrow()).id], mode: "always", filterValues: websites("example.com") }));
       expect(await errorCode(await patch(rule.id, { blockPrivateRelay: true }))).toEqual([400, "invalid_request"]);
       expect(await errorCode(await patch("countries", { blockPrivateRelay: true }))).toEqual([409, "rule_built_in"]);
     });
@@ -1333,7 +1314,7 @@ describe("household rules", () => {
       await prisma().household.update({ where: { id: "default" }, data: { dohUrl: "https://dns11.quad9.net/dns-query" } });
       setLockDnsResolverForTests(async () => ["9.9.9.11", "149.112.112.11"]);
       try {
-        await ruleAction(turnOnRule, "dns", null);
+        await onRule.enable("dns", ON);
         await runReconcileOnce();
         const policy = (name: string) => lockDnsPolicies().find((item) => item.name === name)!;
         expect(policy("FamilyFi Lock DNS").destination.trafficFilter).toMatchObject({
@@ -1372,7 +1353,7 @@ describe("household rules", () => {
       for (const network of client.state.networks) {
         network.ipv4Configuration!.dhcpConfiguration = { mode: "SERVER", dnsServerIpAddressesOverride: ["1.1.1.3"] };
       }
-      await ruleAction(turnOnRule, "dns", null);
+      await onRule.enable("dns", ON);
       await runReconcileOnce();
       const before = JSON.stringify(lockDnsPolicies());
       expect(before).toContain('"matchOpposite":true');
@@ -1383,7 +1364,7 @@ describe("household rules", () => {
         throw new Error("gateway busy");
       };
       try {
-        await ruleAction(turnOffRule, "dns", null);
+        await onRule.enable("dns", OFF);
         await runReconcileOnce();
         expect(JSON.stringify(lockDnsPolicies())).toBe(before);
         // Not applied: the pass says so, and the next one tries again.
@@ -1398,7 +1379,7 @@ describe("household rules", () => {
 
     it("stays when the only group it covers is deleted, and its policies go", async () => {
       const emma = await child();
-      await ruleAction(turnOnRule, "dns", null);
+      await onRule.enable("dns", ON);
       await runReconcileOnce();
       expect(lockDnsPolicies()).toHaveLength(4);
 
@@ -1419,7 +1400,7 @@ describe("household rules", () => {
 
     /** Quarantine on, holding the fixture gateway's unassigned client. */
     async function quarantining() {
-      const on = await ruleOf(await ruleAction(turnOnRule, "quarantine", null));
+      const on = await ruleOf(await onRule.enable("quarantine", ON));
       await runReconcileOnce();
       return on;
     }
@@ -1458,15 +1439,12 @@ describe("household rules", () => {
       expect(quarantinePolicy()?.enabled).toBe(false);
     });
 
-    it("cannot be edited, deleted or allowed", async () => {
+    it("cannot be edited or deleted", async () => {
       await quarantining();
       expect(await errorCode(await patch("quarantine", { name: "Loose" }))).toEqual([409, "rule_built_in"]);
       expect(await errorCode(await patch("quarantine", { enabled: true, name: "Loose" }))).toEqual([409, "rule_built_in"]);
       const deleted = await deleteRule("quarantine");
       expect(await errorCode(deleted)).toEqual([409, "rule_built_in"]);
-      for (const handler of [allowRule, disallowRule]) {
-        expect(await errorCode(await ruleAction(handler, "quarantine"))).toEqual([409, "rule_built_in"]);
-      }
       const stored = await prisma().rule.findUniqueOrThrow({ where: { id: "quarantine" } });
       expect([stored.name, stored.pauseActive]).toEqual(["Quarantine", false]);
     });
@@ -1482,18 +1460,18 @@ describe("household rules", () => {
       expect(state()).toEqual(policies.map((policy) => [true, policyMacs(policy)]));
 
       const until = inMinutes(30);
-      const paused = await ruleOf(await ruleAction(pauseRule, "quarantine", { until: until.toISOString() }));
-      expect(paused.pause).toMatchObject({ active: true, until: until.toISOString(), kind: "pause", by: { name: "Recovery admin" } });
+      const paused = await ruleOf(await onRule.pause("quarantine", { until: until.toISOString() }));
+      expect(paused.pause).toMatchObject({ active: true, until: until.toISOString(), by: { name: "Recovery admin" } });
       expect(paused.enabled).toBe(true);
       await runReconcileOnce();
       // Disabled in place, keeping their devices; quarantine itself stays on.
       expect(state()).toEqual(policies.map((policy) => [false, policyMacs(policy)]));
       expect(await enforced()).toBe(true);
 
-      const extended = await ruleOf(await ruleAction(extendRule, "quarantine", { minutes: 15 }));
+      const extended = await ruleOf(await onRule.extend("quarantine", { minutes: 15 }));
       expect(new Date(extended.pause.until!).getTime()).toBe(until.getTime() + 15 * 60_000);
 
-      const resumed = await ruleOf(await ruleAction(resumeRule, "quarantine", null));
+      const resumed = await ruleOf(await onRule.resume("quarantine"));
       expect(resumed.pause.active).toBe(false);
       await runReconcileOnce();
       expect(state()).toEqual(policies.map((policy) => [true, policyMacs(policy)]));
@@ -1502,7 +1480,7 @@ describe("household rules", () => {
 
     it("blocks again when its pause expires", async () => {
       await quarantining();
-      await ruleAction(pauseRule, "quarantine", { until: inMinutes(30).toISOString() });
+      await onRule.pause("quarantine", { until: inMinutes(30).toISOString() });
       await runReconcileOnce();
       expect(quarantinePolicy()?.enabled).toBe(false);
       await prisma().rule.update({ where: { id: "quarantine" }, data: { pauseUntil: inMinutes(-1) } });
@@ -1513,24 +1491,24 @@ describe("household rules", () => {
 
     it("never brings back a pause that raced turning it off, and keeps one when saved on again", async () => {
       await quarantining();
-      await ruleOf(await ruleAction(turnOffRule, "quarantine", null));
+      await ruleOf(await onRule.enable("quarantine", OFF));
       // A pause that read quarantine as on just before it went off lands afterwards.
       await prisma().rule.update({ where: { id: "quarantine" }, data: { pauseActive: true, pauseUntil: null } });
-      const on = await ruleOf(await ruleAction(turnOnRule, "quarantine", null));
+      const on = await ruleOf(await onRule.enable("quarantine", ON));
       expect([on.enabled, on.pause.active]).toEqual([true, false]);
       await runReconcileOnce();
       expect(quarantinePolicy()?.enabled).toBe(true);
 
-      await ruleAction(pauseRule, "quarantine");
+      await onRule.pause("quarantine");
       const saved = await answered("PUT /api/v1/settings/household", () => updateHouseholdSettings({ quarantineEnforced: true, displayName: "Home" }));
       expect(saved.status).toBe(200);
       expect((await prisma().rule.findUniqueOrThrow({ where: { id: "quarantine" } })).pauseActive).toBe(true);
     });
 
     it("refuses a pause while quarantine is off, and turning it off in Settings ends a pause", async () => {
-      expect(await errorCode(await ruleAction(pauseRule, "quarantine"))).toEqual([409, "rule_off"]);
+      expect(await errorCode(await onRule.pause("quarantine"))).toEqual([409, "rule_off"]);
       await quarantining();
-      await ruleAction(pauseRule, "quarantine");
+      await onRule.pause("quarantine");
       const put = await answered("PUT /api/v1/settings/household", () => updateHouseholdSettings({ quarantineEnforced: false }));
       expect(put.status).toBe(200);
       const rule = await ruleOf(await getRule("quarantine"));

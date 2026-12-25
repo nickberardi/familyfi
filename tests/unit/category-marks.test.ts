@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardMarks, ruleBlockingGroupNow, fitCardMarks, marksRoom, categorySheet, categorySlotStates, loadFilterCatalog, moreMarkLabels, readCatalogNames, type CategorySlotState } from "@/lib/category-marks";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
+import { apps, categories } from "../helpers/filter-values";
 
 const slot = (key: string, enabled?: boolean) => ({ key, label: key, rule: enabled === undefined ? undefined : ({ enabled } as Rule) }) as CategorySlotState;
 const group = { id: "g1", name: "A child", kind: "family", dohOverrideUrl: null } as unknown as Group;
@@ -16,13 +17,12 @@ describe("category marks", () => {
 
   it("marks every category a rule over several blocks, though another rule for one of them is off now", () => {
     const base = {
-      kind: "category",
+      kind: "filter",
       scope: "group",
       groupIds: ["g1"],
       networkIds: [],
-      domains: [],
       enabled: true,
-      pause: { active: false, until: null, kind: "pause", by: null },
+      pause: { active: false, until: null, by: null },
       groupPauses: [],
       mode: "scheduled",
       useGeneratedName: false,
@@ -32,8 +32,8 @@ describe("category marks", () => {
     const every = [0, 1, 2, 3, 4, 5, 6];
     // Thursday 4:30 PM in New York: Homework (Video and Social) blocks, the evening Video rule does not.
     const now = new Date("2026-10-15T20:30:00Z");
-    const video = { ...base, id: "r-video", name: "Video", targetIds: [4], windows: [{ id: "v", name: "", days: every, start: "20:00", end: "22:00" }] } as unknown as Rule;
-    const homework = { ...base, id: "r-homework", name: "Homework", targetIds: [4, 24], windows: [{ id: "h", name: "", days: every, start: "16:00", end: "18:00" }] } as unknown as Rule;
+    const video = { ...base, id: "r-video", name: "Video", filterValues: categories(4), windows: [{ id: "v", name: "", days: every, start: "20:00", end: "22:00" }] } as unknown as Rule;
+    const homework = { ...base, id: "r-homework", name: "Homework", filterValues: categories(4, 24), windows: [{ id: "h", name: "", days: every, start: "16:00", end: "18:00" }] } as unknown as Rule;
     const slots = categorySlotStates(group, [video, homework], [], "America/New_York", now);
     expect(slots.filter((item) => item.blocking).map((item) => [item.key, item.rule?.id])).toEqual([
       ["video", "r-homework"],
@@ -44,9 +44,9 @@ describe("category marks", () => {
   it("says an app rule paused for everyone, or lifted for this group, is not blocking it", () => {
     const now = new Date("2026-10-15T20:30:00Z");
     const later = "2026-10-15T22:00:00Z";
-    const tiktok = { id: "r-tiktok", name: "Block TikTok", kind: "app", enabled: true, mode: "always", windows: [], targetIds: [9], groupIds: ["g1", "g2"], pause: { active: false, until: null, kind: "pause", by: null }, groupPauses: [] } as unknown as Rule;
+    const tiktok = { id: "r-tiktok", name: "Block TikTok", kind: "filter", enabled: true, mode: "always", windows: [], filterValues: apps(9), groupIds: ["g1", "g2"], pause: { active: false, until: null, by: null }, groupPauses: [] } as unknown as Rule;
     expect(ruleBlockingGroupNow(tiktok, "g1", "America/New_York", now)).toBe(true);
-    const pausedForEveryone = { ...tiktok, pause: { active: true, until: later, kind: "pause", by: null } } as Rule;
+    const pausedForEveryone = { ...tiktok, pause: { active: true, until: later, by: null } } as Rule;
     expect(ruleBlockingGroupNow(pausedForEveryone, "g1", "America/New_York", now)).toBe(false);
     const liftedForOne = { ...tiktok, groupPauses: [{ groupId: "g1", pause: { active: true, until: later, kind: "allow", by: null } }] } as Rule;
     expect(ruleBlockingGroupNow(liftedForOne, "g1", "America/New_York", now)).toBe(false);
