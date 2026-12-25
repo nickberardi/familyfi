@@ -22,12 +22,17 @@ export function offeredLanguages(development: boolean): string[] {
   return LANGUAGES.filter((language) => development || language.status === "released").map((language) => language.tag);
 }
 
-/** A language tag with its usual casing (`de-AT`, `zh-Hant`), or null when it isn't one. */
+/**
+ * A language tag with its usual casing (`de-AT`, `zh-Hant`), or null when it isn't one. Extensions
+ * (`-u-co-phonebk`) are dropped: they say nothing about wording.
+ */
 export function canonicalTag(tag: string): string | null {
   if (!/^[a-z]{2,3}(-[a-z0-9]{1,8})*$/i.test(tag)) return null;
-  return tag
-    .toLowerCase()
-    .split("-")
+  const parts = tag.toLowerCase().split("-");
+  // A single character starts an extension or private use.
+  const extension = parts.findIndex((part) => part.length === 1);
+  return parts
+    .slice(0, extension === -1 ? parts.length : extension)
     .map((part, index) => {
       if (index === 0) return part;
       if (part.length === 2) return part.toUpperCase();

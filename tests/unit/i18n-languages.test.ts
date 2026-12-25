@@ -19,6 +19,10 @@ describe("languages", () => {
     expect(chooseLocale(["*", "", "de_AT"], ["en", "de"])).toBe("en");
   });
 
+  it("drops a tag's extensions, which say nothing about wording", () => {
+    expect(parseAcceptLanguage("de-DE-u-co-phonebk, de-t-en;q=0.9, de-x-AB;q=0.8")).toEqual(["de-DE", "de", "de"]);
+  });
+
   it("reads Accept-Language by weight", () => {
     expect(parseAcceptLanguage("en;q=0.5, de-AT, fr;q=0.8")).toEqual(["de-AT", "fr", "en"]);
     expect(parseAcceptLanguage("DE-at;Q=1.0,en-gb;q=0.9")).toEqual(["de-AT", "en-GB"]);

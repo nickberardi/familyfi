@@ -27,7 +27,7 @@ export function tableFor(locale: string, files: Record<string, Table> = FILES): 
 }
 
 export function wordsFor(locale: string): Words {
-  // i18next finds text and plural rules by the tag's usual casing, and English text needs English rules.
+  // English text needs English plural rules.
   const tag = canonicalTag(locale);
   return createWords(tag && FILES[tag.split("-")[0]] ? tag : "en", tableFor(locale));
 }
