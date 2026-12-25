@@ -115,6 +115,15 @@ describe("FamilyFi Me on a child's phone", () => {
     expect(((await listed.json()) as { device: { person: unknown; actsAs: unknown } }).device).toMatchObject({ person: { id: group.id, name: "Emma" }, actsAs: null });
   });
 
+  it("reads its group without the address of the group's own DNS resolver", async () => {
+    const group = await childGroup();
+    await prisma().group.update({ where: { id: group.id }, data: { dohOverrideUrl: "https://dns.example.com/dns-query/household" } });
+    const claim = await pairMe(admin, group.id);
+    const one = (await (await meDay(bearer(claim.token), group.id)).json()) as { group: Group };
+    const list = (await (await groups(request("/api/v1/groups", { auth: bearer(claim.token) }))).json()) as { groups: Group[] };
+    expect([one.group.dohOverrideUrl, ...list.groups.map((read) => read.dohOverrideUrl)]).toEqual([null, null]);
+  });
+
   it("refuses a group of things, or one that does not exist", async () => {
     const things = await prisma().group.create({ data: { kind: GroupKind.things, name: "TVs" } });
     const endpointId = (await homeRoute()).id;

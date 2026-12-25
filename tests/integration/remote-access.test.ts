@@ -1,3 +1,4 @@
+import type { ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -530,6 +531,64 @@ describe("remote access", () => {
     await resumeRemoteAccess();
     expect(await waitFor((t) => t.status === "running", "the resumed quick tunnel")).toMatchObject({ mode: "quick", endpointId: quick.endpointId });
   });
+  /** What of the tunnel's own state these tests hold still or hurry along. */
+  const internals = () => (globalThis as { familyfiRemoteAccess?: { child: ChildProcess | null; restartTimer: NodeJS.Timeout | null; attempts: number } }).familyfiRemoteAccess!;
+
+  it("starts no tunnel once it was turned off while the tunnel was being launched", async () => {
+    const lock = prisma().reconciliationLock;
+    const find = lock.findUnique.bind(lock);
+    let reached!: () => void;
+    let release!: () => void;
+    const launching = new Promise<void>((resolve) => (reached = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const spy = vi.spyOn(lock, "findUnique").mockImplementationOnce(((args: Parameters<typeof find>[0]) => {
+      reached();
+      return gate.then(() => find(args));
+    }) as unknown as typeof lock.findUnique);
+    try {
+      const starting = put({ mode: "quick" });
+      await launching;
+      await put({ mode: "off" });
+      release();
+      await starting;
+    } finally {
+      release();
+      spy.mockRestore();
+    }
+    expect(internals().child).toBeNull();
+    expect(cloudflaredRuns()).toBe("");
+    await never((t) => t.status !== "off");
+  });
+
+  it("keeps one tunnel when it is chosen twice at once", async () => {
+    await Promise.all([put({ mode: "quick" }), put({ mode: "quick" })]);
+    await waitFor((t) => t.status === "running", "the quick tunnel");
+    const pids = readFileSync(log, "utf8").split("\n").filter((line) => line.startsWith("pid: ")).map((line) => Number(line.slice(5)));
+    const alive = () => pids.filter((pid) => { try { return process.kill(pid, 0); } catch { return false; } });
+    await expect.poll(alive).toEqual([internals().child!.pid]);
+  });
+
+  it("retries a tunnel that could not be started at all, and one whose restart failed", async () => {
+    const working = process.env.CLOUDFLARED_BIN!;
+    await put({ mode: "quick" });
+    await waitFor((t) => t.status === "running", "the quick tunnel");
+    const child = internals().child!;
+    child.emit("error", new Error("spawn EACCES"));
+    child.kill();
+    expect(await state()).toMatchObject({ status: "error", error: "The tunnel stopped. Retrying." });
+
+    // The database is away when the retry comes, five seconds later.
+    const away = vi.spyOn(prisma().reconciliationLock, "findUnique").mockRejectedValue(new Error("database away"));
+    const retried = internals().restartTimer;
+    try {
+      await waitFor((t) => t.error === "database away", "the failed retry");
+    } finally {
+      away.mockRestore();
+    }
+    expect(process.env.CLOUDFLARED_BIN).toBe(working);
+    expect(internals().restartTimer).not.toBe(retried);
+  }, 20_000);
+
   it("restarts a tunnel that stops while it is still wanted", async () => {
     await put({ mode: "quick" });
     const first = await waitFor((t) => t.status === "running", "the quick tunnel");

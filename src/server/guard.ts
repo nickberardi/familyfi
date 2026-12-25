@@ -4,11 +4,13 @@ import { isAdministrator } from "./connection";
 import { withChangeActor } from "./changes";
 import { demoLocked } from "./demo";
 import { isHomeAssistant } from "./device-scope";
-import { jsonCaughtError, jsonError } from "./http";
+import { bodyTooLarge, jsonCaughtError, jsonError, readText } from "./http";
 
 export async function readJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
   try {
-    return { ok: true, value: await request.json() };
+    const text = await readText(request);
+    if (text === null) return { ok: false, response: bodyTooLarge() };
+    return { ok: true, value: JSON.parse(text) };
   } catch {
     return { ok: false, response: jsonError(400, "invalid_json", "Request body must be JSON.") };
   }

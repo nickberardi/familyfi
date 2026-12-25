@@ -297,6 +297,8 @@ function goLive(url: string, adopt: () => Promise<boolean>) {
 
 /** Watches a running tunnel process and restarts it with backoff if it stops while still wanted. */
 function supervise(child: ChildProcess, onChunk: (text: string) => void) {
+  // Two switches to the same tunnel can both get here; only the last one's stays.
+  runtime.child?.kill();
   runtime.child = child;
   const read = (data: Buffer) => {
     // A stopped or replaced tunnel can still flush output; only the current one speaks for remote access.
@@ -308,35 +310,57 @@ function supervise(child: ChildProcess, onChunk: (text: string) => void) {
   };
   child.stdout?.on("data", read);
   child.stderr?.on("data", read);
-  child.on("exit", () => {
+  const stopped = () => {
     if (runtime.child !== child) return;
     runtime.child = null;
     runtime.url = null;
     if (!runtime.wanted) return;
     runtime.status = "error";
     runtime.error ??= "The tunnel stopped. Retrying.";
-    const delay = Math.min(60_000, 5_000 * 2 ** runtime.attempts++);
-    runtime.restartTimer = setTimeout(() => void launch(), delay);
-  });
+    relaunch(Math.min(60_000, 5_000 * 2 ** runtime.attempts++));
+  };
+  child.on("exit", stopped);
+  // It never started, so it never exits either.
+  child.on("error", stopped);
 }
 
+/** Launches again after `delay`, and again after a launch that failed (the database was away, say), until a switch. */
+function relaunch(delay: number) {
+  runtime.restartTimer = setTimeout(() => {
+    const switches = runtime.switches;
+    launch().catch((error: unknown) => {
+      if (runtime.switches !== switches) return;
+      runtime.status = "error";
+      runtime.error = error instanceof Error ? error.message : String(error);
+      relaunch(LEASE_MS);
+    });
+  }, delay);
+}
+
+/** Starts the wanted tunnel, unless Remote access was switched meanwhile: that switch starts its own, or none. */
 async function launch() {
+  const switches = runtime.switches;
+  const switched = () => runtime.switches !== switches || !runtime.wanted;
+  if (switched()) return;
   const binary = findCloudflared();
   if (!binary) {
     runtime.status = "unavailable";
     runtime.error = "cloudflared is not installed on this server.";
     return;
   }
-  if (!(await acquireLease())) {
+  const leased = await acquireLease();
+  if (switched()) return;
+  if (!leased) {
     runtime.status = "error";
     runtime.error = ANOTHER_PROCESS;
     // Try again later: the other process may stop, and its lease then expires.
-    runtime.restartTimer = setTimeout(() => void launch(), LEASE_MS);
+    relaunch(LEASE_MS);
     return;
   }
   keepLease();
   killChildOnExit();
   runtime.gateway ??= await startPhoneGateway(appPort());
+  if (switched()) return;
   const origin = `http://127.0.0.1:${runtime.gateway.port}`;
   runtime.status = "starting";
   runtime.error = null;
@@ -353,6 +377,7 @@ async function launch() {
   }
 
   const route = await routeOfKind(RouteKind.domain);
+  if (switched()) return;
   const credential = route ? storedCredential(route) : null;
   if (!route || !credential) {
     runtime.status = "error";
