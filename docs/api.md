@@ -201,7 +201,10 @@ FamilyFi Me runs on, and a Things group's rules and asks the TV that asks for it
 is heard from, calls from the home network: straight to FamilyFi, or at the home port, whose gateway passes on
 the address that connected (`x-familyfi-home`). Through a tunnel the address is the internet's, so
 nothing is seen. Inside the Home Assistant app, Home Assistant calls from that app's internal network,
-which no device holds: when no device has the address, it is the computer FamilyFi runs on. The one device holding that address is recorded as `networkMac` (`seen`); an
+which no device holds: when no device has the address, it is the computer FamilyFi runs on. So is a
+Home Assistant elsewhere that calls from that computer itself (loopback) or from a container network on
+it, such as Docker's bridge: one of FamilyFi's own networks on which no device FamilyFi sees has
+FamilyFi's address. The one device holding that address is recorded as `networkMac` (`seen`); an
 administrator can choose it instead with `PATCH /api/v1/paired/devices/{id}` `networkMac`
 (`chosen`, never replaced; `null` says it runs on no device FamilyFi sees, and FamilyFi stops looking
 until an administrator chooses one), or say a device isn't it with `notThisMac`. Only an IPv4

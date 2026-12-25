@@ -1,3 +1,5 @@
+import { BlockList, isIPv4 } from "node:net";
+import { networkInterfaces } from "node:os";
 import { AssignmentState, NetworkMacSource, type PairedDevice } from "@prisma/client";
 import { HOME_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 import { NETWORK_LINKED_CLIENTS, isNetworkLinked } from "@/lib/paired-app";
@@ -18,7 +20,9 @@ import { normalizeMac } from "./mac";
  * port, whose gateway passes on the address that connected (`HOME_HEADER`). Through a tunnel the
  * address is the internet's, which no device on the network has. Home Assistant calling FamilyFi
  * inside the Home Assistant app comes from that app's internal network instead, and runs on the
- * computer FamilyFi runs on. An administrator can choose the
+ * computer FamilyFi runs on; so does a Home Assistant that calls from that computer itself, or from a
+ * container network on it (Docker's), whose address no device on the household's network has
+ * (`fromFamilyfiComputer`). An administrator can choose the
  * device instead (`chosen`), which FamilyFi never replaces, or say a device isn't this one.
  *
  * A device seen for a person's app (FamilyFi Me and its Watch, or the app of an administrator whose
@@ -57,6 +61,39 @@ async function adoptIntoOwnerGroup(mac: string, device: Linkable): Promise<void>
   if (moved.count) await enqueueChange("assignment", mac);
 }
 
+let readInterfaces: typeof networkInterfaces = networkInterfaces;
+
+/** Stands in for this computer's network interfaces. For tests. */
+export function setNetworkInterfacesForTests(read: typeof networkInterfaces | null): void {
+  readInterfaces = read ?? networkInterfaces;
+}
+
+/**
+ * Whether an address no device on the household's network has is the computer FamilyFi runs on: its
+ * loopback, or an address on one of its own networks that isn't the household's (a container
+ * network, such as Docker's bridge, that a program beside FamilyFi calls from). A network is the
+ * household's when a device FamilyFi sees has this computer's address on it, as it does when FamilyFi
+ * runs on the host's own network.
+ */
+async function fromFamilyfiComputer(address: string): Promise<boolean> {
+  const loopback = new BlockList();
+  loopback.addSubnet("127.0.0.0", 8, "ipv4");
+  loopback.addAddress("::1", "ipv6");
+  if (loopback.check(address, isIPv4(address) ? "ipv4" : "ipv6")) return true;
+  if (!isIPv4(address)) return false;
+  const own = Object.values(readInterfaces())
+    .flat()
+    .filter((entry) => entry && !entry.internal && entry.family === "IPv4" && entry.cidr);
+  const containing = own.filter((entry) => {
+    const list = new BlockList();
+    list.addSubnet(entry!.address, Number(entry!.cidr!.split("/")[1]), "ipv4");
+    return list.check(address, "ipv4");
+  });
+  if (!containing.length) return false;
+  const household = await prisma().device.count({ where: { ip: { in: containing.map((entry) => entry!.address) } } });
+  return household === 0;
+}
+
 /**
  * Notes the device a paired app called from, when it called from the home network. Returns the MAC
  * address it is linked to now. Never throws: a sign-in or claim doesn't fail over this.
@@ -70,7 +107,7 @@ export async function noteNetworkAddress(device: Linkable, address: string | nul
     const seen = online.length === 1 ? online[0]!.mac : matches.length === 1 && matches[0]!.presenceOnline !== false ? matches[0]!.mac : null;
     // Inside the Home Assistant app, Home Assistant calls from the app's own internal network, which no
     // device on the household's network has: it runs on the computer FamilyFi runs on.
-    const mac = seen ?? (!matches.length && device.clientType === "home-assistant" && runsAsHomeAssistantApp() ? await familyfiMac() : null);
+    const mac = seen ?? (!matches.length && device.clientType === "home-assistant" && (runsAsHomeAssistantApp() || (await fromFamilyfiComputer(address))) ? await familyfiMac() : null);
     if (!mac || mac === device.notThisMac) return device.networkMac;
     // Already linked: nothing new, and an administrator who moved it out of the person's group keeps that.
     if (mac === device.networkMac) return mac;

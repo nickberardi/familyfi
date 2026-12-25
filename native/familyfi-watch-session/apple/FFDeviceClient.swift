@@ -187,7 +187,13 @@ actor FFDeviceClient {
         precondition(path.hasPrefix("/api/v1/"), "Only the household API")
         guard let session = store.session else { throw FFWatchAPIError.signedOut }
         let retryable = method == "GET" || path == "/api/v1/auth/refresh"
-        let routes = FFTrust.candidates(session.trust.endpoints, lastAnswered: session.lastAnswered)
+        let now = Date()
+        let lanFirst = method == "GET" && FFTrust.tryLanFirst(session.trust.endpoints, lastAnswered: session.lastAnswered, lanTriedAt: session.lanTriedAt, now: now)
+        if lanFirst, var current = store.session {
+            current.lanTriedAt = now
+            store.saveSession(current)
+        }
+        let routes = FFTrust.candidates(session.trust.endpoints, lastAnswered: session.lastAnswered, lanFirst: lanFirst)
         for (index, route) in routes.enumerated() {
             guard let url = URL(string: route.url + path) else { continue }
             var request = URLRequest(url: url, timeoutInterval: FFTrust.timeout(route, path: path, method: method, another: index < routes.count - 1))
