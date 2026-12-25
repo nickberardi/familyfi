@@ -51,6 +51,11 @@
         "sessions"
       ]
     },
+    "tests/unit/design-docs.test.ts": {
+      "categories": [
+        "repository"
+      ]
+    },
     "tests/unit/me-routine-report.test.ts": {
       "categories": [
         "pairing",

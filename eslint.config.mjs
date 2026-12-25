@@ -20,10 +20,6 @@ const eslintConfig = defineConfig([
     "prisma/migrations/**",
     // Expo native modules for the apps, which lint and typecheck them (familyfi has no Expo).
     "native/**",
-    // design-sync scratch: staged scripts, build output and machine state (all gitignored).
-    ".ds-sync/**",
-    "ds-bundle/**",
-    ".design-sync/.cache/**",
   ]),
 ]);
 
