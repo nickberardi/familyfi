@@ -3,7 +3,7 @@
 How FamilyFi reads, in every place a household reads it: the web app and the apps, alerts, the
 [user guide](https://github.com/nickberardi/familyfi/wiki), the README, release notes,
 getfamilyfi.com, store listings and replies on GitHub. The [design system's Copy rules](design.md#copy)
-hold the exact wording of screens. This page is the voice behind them, and the house style for the
+and [their record](design/copy.md) hold the exact wording of screens. This page is the voice behind them, and the house style for the
 wiki. When the two differ, [design.md](design.md) decides what a screen says.
 
 ## Who reads it
