@@ -311,7 +311,7 @@ expect(appLocale([], true)).toBe("en");
 - [ ] **Step 3: Run** `pnpm run test:watch`. Expected: FAIL.
 - [ ] **Step 4: Implement:** `Display.swift`'s `minutesText` reads `FFWords.text`, as `AlertText.swift`'s now does.
 - [ ] **Step 5: Run** `pnpm run test:watch` and `pnpm test`. Expected: PASS, with the existing English vectors unchanged.
-- [ ] **Step 6: Check on simulators.** Render with `--include-draft` without committing it, build, and set an iPhone and its paired Watch to German. On the Watch, a waiting ask reads "… for 30 Minuten off Bedtime": one German phrase in an English sentence, expected in this proof. Then restore the committed files, rebuild, and confirm it reads "30 minutes" on the same German Watch, and that `find <app> -name '*.lproj'` finds none in the app, its Watch app or its extensions.
+- [ ] **Step 6: Check on simulators.** Render with `--include-draft` without committing it, build, and set an iPhone and its paired Watch to German. On the Watch, a waiting ask reads "… for 30 Minuten off Bedtime": one German phrase in an English sentence, expected in this proof. Then restore the committed files, rebuild, and confirm it reads "30 minutes" on the same German Watch, and that `find <app> -name '*.lproj'` finds only `en` and `Base` folders in the app, its Watch app and its extensions.
 - [ ] **Step 7: Commit** "Read lengths from a String Catalog on the Watch and in alerts"
 
 ### Task 8: Android alerts, and the mobile pull request
