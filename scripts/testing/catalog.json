@@ -1625,6 +1625,16 @@
         "display"
       ]
     },
+    "tests/unit/i18n-languages.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/i18n-words.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/child-day.test.ts": {
       "categories": [
         "schedules",

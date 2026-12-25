@@ -1,0 +1,39 @@
+/**
+ * A key and its values to text, in one language.
+ *
+ * English is the only language imported here, so the browser's code never carries the others;
+ * `tables.ts` loads them.
+ */
+import { createInstance } from "i18next";
+import lengths from "./en/lengths.json";
+import waits from "./en/waits.json";
+
+/** Text by area, then key. */
+export type Table = Record<string, Record<string, string>>;
+
+type English = { lengths: typeof lengths; waits: typeof waits };
+/** A count's forms (`hours_one`, `hours_other`) are one key, `hours`. */
+type Singular<Key extends string> = Key extends `${infer Stem}_${"zero" | "one" | "two" | "few" | "many" | "other"}` ? Stem : Key;
+
+export type WordKey = { [Area in keyof English]: `${Area}.${Singular<keyof English[Area] & string>}` }[keyof English];
+
+export type Words = {
+  locale: string;
+  t: (key: WordKey, values?: Record<string, string | number>) => string;
+};
+
+export function createWords(locale: string, table: Table): Words {
+  // Its own instance, never i18next's global one: the server draws pages in several languages at once.
+  const instance = createInstance();
+  void instance.init({
+    lng: locale,
+    resources: { [locale]: { translation: table } },
+    fallbackLng: false,
+    initAsync: false,
+    // What is shown is text, not HTML.
+    interpolation: { escapeValue: false },
+  });
+  return { locale, t: (key, values) => instance.t(key, { ...values }) };
+}
+
+export const ENGLISH: Words = createWords("en", { lengths, waits });
