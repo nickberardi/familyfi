@@ -176,6 +176,22 @@ describe("phone-only gateway", () => {
 });
 
 describe("an answer cut short at the gateway", () => {
+  it("says FamilyFi is starting while the app isn't listening yet", async () => {
+    const app = createServer();
+    await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
+    const { port } = app.address() as AddressInfo;
+    await new Promise((resolve) => app.close(resolve));
+    const gateway = await startPhoneGateway(port);
+    try {
+      const answer = await fetch(`http://127.0.0.1:${gateway.port}/api/v1/groups`);
+      expect(answer.status).toBe(502);
+      expect(await answer.json()).toMatchObject({ error: { code: "unavailable" } });
+    } finally {
+      gateway.server.closeAllConnections();
+      await new Promise((resolve) => gateway.server.close(resolve));
+    }
+  });
+
   /** An app that starts an answer and never finishes it, behind a gateway. */
   async function unfinished() {
     let answering!: (res: ServerResponse) => void;
