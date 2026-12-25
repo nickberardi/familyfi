@@ -24,9 +24,11 @@ export function offeredLanguages(development: boolean): string[] {
 
 /**
  * A language tag with its usual casing (`de-AT`, `zh-Hant`), or null when it isn't one. Extensions
- * (`-u-co-phonebk`) are dropped: they say nothing about wording.
+ * (`-u-co-phonebk`) are dropped: they say nothing about wording. A tag over 35 characters, the usual
+ * allowance, isn't one: i18next fails on a very long tag, and a browser can send any length.
  */
 export function canonicalTag(tag: string): string | null {
+  if (tag.length > 35) return null;
   if (!/^[a-z]{2,3}(-[a-z0-9]{1,8})*$/i.test(tag)) return null;
   const parts = tag.toLowerCase().split("-");
   // A single character starts an extension or private use.
