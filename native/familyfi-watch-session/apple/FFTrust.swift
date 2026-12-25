@@ -121,6 +121,16 @@ enum FFTrust {
     static let refreshTimeout: TimeInterval = 5
     /// Every other request's wait per route.
     static let requestTimeout: TimeInterval = 15
+    /// A read's wait on a home-network route when another route could answer instead (familyfi
+    /// `LAN_CONNECT_TIMEOUT_MS`): away from home its address reaches nothing. Apple offers no
+    /// timeout for the connection alone, so this is how long the route may stay silent.
+    static let lanTimeout: TimeInterval = 3
+
+    /// How long a request waits on `route`, with another route left to try or not.
+    static func timeout(_ route: FFRoute, path: String, method: String, another: Bool) -> TimeInterval {
+        if path == "/api/v1/auth/refresh" { return refreshTimeout }
+        return method == "GET" && another && route.transport == "lan" ? lanTimeout : requestTimeout
+    }
 
     /// The household refused a call outside the device's scope: 403 `watch_scope` for a Watch
     /// (`app-watch`, `app:rulesOnly`), 403 `app_scope` for the app's Siri, Shortcuts and controls

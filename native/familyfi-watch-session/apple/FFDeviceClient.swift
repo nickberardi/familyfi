@@ -39,8 +39,33 @@ struct FFAnswer: Sendable {
 actor FFDeviceClient {
     private let store: any FFSessionStore
     private var renewing: Task<Void, Error>?
+    /// What the reads on a route share, by its address and pin, and when one last used it.
+    private var reading: [String: (connection: FFRouteConnection, used: Date)] = [:]
+    /// Reads this close together share a connection; a later one makes its own, since the watch may
+    /// have slept or changed networks and left the old one dead.
+    private static let reuseFor: TimeInterval = 10
 
     init(store: any FFSessionStore) { self.store = store }
+
+    /// The connection for a request on `route`. Reads made together share one, so opening the app
+    /// needn't make a TLS handshake for every request. Anything else gets its own: a write never goes
+    /// out on a connection that may have died, which would leave its fate unknown.
+    private func connection(_ route: FFRoute, shared: Bool) -> FFRouteConnection {
+        let pin = route.trustMode == .pinned ? route.spkiSha256 : nil
+        guard shared else { return FFRouteConnection(pin: pin) }
+        let key = Self.key(route)
+        let held = reading[key].flatMap { Date().timeIntervalSince($0.used) < Self.reuseFor ? $0.connection : nil }
+        let connection = held ?? FFRouteConnection(pin: pin)
+        reading[key] = (connection, Date())
+        return connection
+    }
+
+    /// The next read on the route makes a new connection, unless one took this one's place already.
+    private func forget(_ route: FFRoute, _ connection: FFRouteConnection) {
+        if reading[Self.key(route)]?.connection === connection { reading[Self.key(route)] = nil }
+    }
+
+    private static func key(_ route: FFRoute) -> String { "\(route.url) \(route.trustMode.rawValue) \(route.spkiSha256 ?? "")" }
 
     /// `/health`'s answer, asked without the bearer (the server answers it to anyone), or nil when it
     /// could not be asked.
@@ -162,9 +187,10 @@ actor FFDeviceClient {
         precondition(path.hasPrefix("/api/v1/"), "Only the household API")
         guard let session = store.session else { throw FFWatchAPIError.signedOut }
         let retryable = method == "GET" || path == "/api/v1/auth/refresh"
-        for route in FFTrust.candidates(session.trust.endpoints, lastAnswered: session.lastAnswered) {
+        let routes = FFTrust.candidates(session.trust.endpoints, lastAnswered: session.lastAnswered)
+        for (index, route) in routes.enumerated() {
             guard let url = URL(string: route.url + path) else { continue }
-            var request = URLRequest(url: url, timeoutInterval: path == "/api/v1/auth/refresh" ? FFTrust.refreshTimeout : FFTrust.requestTimeout)
+            var request = URLRequest(url: url, timeoutInterval: FFTrust.timeout(route, path: path, method: method, another: index < routes.count - 1))
             request.httpMethod = method
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             for (name, value) in FFTrust.edgeHeaders(route, credentials: session.edgeCredentials) { request.setValue(value, forHTTPHeaderField: name) }
@@ -180,16 +206,18 @@ actor FFDeviceClient {
             }
             // A pinned route with no pin fails closed.
             if route.trustMode == .pinned && route.spkiSha256 == nil { continue }
-            let delegate = FFRouteDelegate(pin: route.trustMode == .pinned ? route.spkiSha256 : nil)
-            let urlSession = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
-            defer { urlSession.finishTasksAndInvalidate() }
+            let shared = method == "GET"
+            let connection = self.connection(route, shared: shared)
+            // Held until the answer is in: letting go of it ends its URLSession.
+            defer { withExtendedLifetime(connection) {} }
             let data: Data
             let response: HTTPURLResponse
             do {
-                let (body, answer) = try await urlSession.data(for: request)
+                let (body, answer) = try await connection.session.data(for: request)
                 guard let http = answer as? HTTPURLResponse else { throw FFWatchAPIError.unreachable }
                 (data, response) = (body, http)
             } catch {
+                if shared { forget(route, connection) }
                 if retryable { continue }
                 throw FFWatchAPIError.unreachable
             }
@@ -216,6 +244,22 @@ actor FFDeviceClient {
         }
         throw FFWatchAPIError.unreachable
     }
+}
+
+/// A URLSession for one route's TLS, ended once nothing holds it: a URLSession keeps its delegate until
+/// it is ended, and starting a request on one already ended crashes, so no request ends another's.
+final class FFRouteConnection: Sendable {
+    let session: URLSession
+
+    init(pin: String?) {
+        let configuration = URLSessionConfiguration.ephemeral
+        // Requests share nothing but the connection: no answer or cookie of one reaches the next.
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        session = URLSession(configuration: configuration, delegate: FFRouteDelegate(pin: pin), delegateQueue: nil)
+    }
+
+    deinit { session.finishTasksAndInvalidate() }
 }
 
 /// One route's TLS: a pinned route trusts only the leaf whose SubjectPublicKeyInfo hashes to its pin,

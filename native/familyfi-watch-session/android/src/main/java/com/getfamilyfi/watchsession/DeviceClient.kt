@@ -5,6 +5,7 @@ import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.time.Instant
 import java.time.OffsetDateTime
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -131,6 +133,9 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
   private var renewing: CompletableDeferred<Unit>? = null
   private val base = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
 
+  /** The client the reads on pinned routes share, by pin: OkHttp keeps a connection only for the client setup that made it. */
+  private val reading = ConcurrentHashMap<String, OkHttpClient>()
+
   /** A write under `/api/v1`, resolving to its answer's body. */
   suspend fun post(path: String, body: JSONObject = JSONObject()): String = send(path, "POST", body)
 
@@ -174,7 +179,7 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
     if (expires != null && expires.isBefore(Instant.now().plusSeconds(60))) {
       // Unreachable, or the server failed to answer: left to the request itself.
       try {
-        renew()
+        renew(session.token)
       } catch (_: FFDeviceException.Unreachable) {
       } catch (_: FFDeviceException.Server) {
       }
@@ -185,19 +190,19 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
     } catch (error: FFDeviceException.Server) {
       if (error.status != 401) throw error
       // Another request may have renewed meanwhile: then resend with its bearer, without renewing again.
-      if (store.session?.token == sentWith) renew()
+      if (sentWith != null && store.session?.token == sentWith) renew(sentWith)
       exchange(path, method, body, store.session?.token, ifNoneMatch)
     }
   }
 
-  /** One renewal at a time, so a refresh token is never spent twice. */
-  private suspend fun renew() {
+  /** One renewal at a time, so a refresh token is never spent twice. [token] is the bearer to replace. */
+  private suspend fun renew(token: String) {
     val (pending, mine) = renewLock.withLock {
       renewing?.let { it to false } ?: CompletableDeferred<Unit>().also { renewing = it }.let { it to true }
     }
     if (!mine) return pending.await()
     try {
-      renewNow()
+      renewNow(token)
       pending.complete(Unit)
     } catch (error: Throwable) {
       pending.completeExceptionally(error)
@@ -207,8 +212,10 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
     }
   }
 
-  private suspend fun renewNow() {
+  private suspend fun renewNow(token: String) {
     val held = store.session ?: throw FFDeviceException.SignedOut(words.signedOut)
+    // A request sent beside this one renewed first: its bearer is the one to use.
+    if (held.token != token) return
     val data = try {
       val body = JSONObject().put("refreshToken", held.refreshToken)
       appVersion?.let { body.put("appVersion", it) }
@@ -243,7 +250,8 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
     val session = store.session ?: throw FFDeviceException.SignedOut(words.signedOut)
     val refresh = path == "/api/v1/auth/refresh"
     val retryable = method == "GET" || refresh
-    for (route in FFTrust.candidates(session.endpoints, session.lastAnswered)) {
+    val routes = FFTrust.candidates(session.endpoints, session.lastAnswered)
+    for ((index, route) in routes.withIndex()) {
       // A pinned route with no pin fails closed.
       if (route.trustMode == "pinned" && route.spkiSha256 == null) continue
       val request = Request.Builder().url(route.url + path).apply {
@@ -255,7 +263,9 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
       }.build()
       val timeout = if (refresh) FFTrust.REFRESH_TIMEOUT_SECONDS else FFTrust.REQUEST_TIMEOUT_SECONDS
       val (status, location, text, etag) = try {
-        client(route).newBuilder().callTimeout(timeout, TimeUnit.SECONDS).build().newCall(request).execute().use {
+        client(route, shared = method == "GET").newBuilder().callTimeout(timeout, TimeUnit.SECONDS).apply {
+          FFTrust.connectTimeoutSeconds(route, method, another = index < routes.lastIndex)?.let { connectTimeout(it, TimeUnit.SECONDS) }
+        }.build().newCall(request).execute().use {
           Reply(it.code, it.header("Location"), it.body?.string().orEmpty(), it.header("ETag"))
         }
       } catch (_: IOException) {
@@ -285,9 +295,16 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
    * One route's TLS: a pinned route trusts only the leaf whose SubjectPublicKeyInfo hashes to its
    * pin, and never falls back to system trust; a system route uses the platform's own checks.
    * Redirects are never followed, so a Cloudflare Access sign-in reads as the route being unavailable.
+   * Reads made together on a pinned route share its connections ([shared]), so opening the app needn't
+   * make a handshake for every request; a write there still makes its own.
    */
-  private fun client(route: FFRoute): OkHttpClient {
+  private fun client(route: FFRoute, shared: Boolean): OkHttpClient {
     val pin = route.spkiSha256.takeIf { route.trustMode == "pinned" } ?: return base
+    return if (shared) reading.computeIfAbsent(pin) { pinned(it).newBuilder().connectionPool(ConnectionPool(5, REUSE_SECONDS, TimeUnit.SECONDS)).build() } else pinned(pin)
+  }
+
+  /** A client that trusts only the leaf with this pin. */
+  private fun pinned(pin: String): OkHttpClient {
     val trustManager = object : X509TrustManager {
       override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = throw CertificateException("Client certificates are not used.")
 
@@ -300,5 +317,10 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
     val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trustManager), null) }
     // The hostname check passes only because the pin already matched.
     return base.newBuilder().sslSocketFactory(context.socketFactory, trustManager).hostnameVerifier { _, _ -> true }.build()
+  }
+
+  private companion object {
+    /** How long a pinned route's connection waits for another read: later, the watch may have changed networks and left it dead. */
+    const val REUSE_SECONDS = 10L
   }
 }

@@ -72,6 +72,14 @@ object FFTrust {
     return enabled.filter { it.id == lastAnswered } + enabled.filter { it.id != lastAnswered }
   }
 
+  /**
+   * How long a request waits to connect to [route] (familyfi `LAN_CONNECT_TIMEOUT_MS`), or null to wait
+   * out the request's own timeout: away from home a home-network address reaches nothing, so a read
+   * with [another] route left to try soon moves on to it.
+   */
+  fun connectTimeoutSeconds(route: FFRoute, method: String, another: Boolean): Long? =
+    if (method == "GET" && another && route.transport == "lan") LAN_CONNECT_TIMEOUT_SECONDS else null
+
   /** `verifyManifest`: the signed payload, checked against the household's key, names this household. */
   fun verifyManifest(signedPayload: String, signature: String, publicKeyX: String, instanceId: String): FFVerifiedManifest {
     val payload = base64UrlData(signedPayload)
@@ -151,6 +159,7 @@ object FFTrust {
 
   /** Every other request's wait per route. */
   const val REQUEST_TIMEOUT_SECONDS = 15L
+  private const val LAN_CONNECT_TIMEOUT_SECONDS = 3L
 
   /**
    * The household refused a call outside the device's scope: 403 `watch_scope` for a watch

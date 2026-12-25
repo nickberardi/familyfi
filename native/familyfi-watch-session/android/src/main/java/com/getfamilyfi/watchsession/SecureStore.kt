@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -20,6 +21,13 @@ import org.json.JSONObject
 open class FFSecureStore(context: Context, prefsName: String, private val keyAlias: String) : FFSessionStore {
   protected val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
   protected val lock = Any()
+
+  /**
+   * Each value as last decrypted, beside the stored text it came from: every decryption is a call
+   * out to Android Keystore, and opening the app reads the session many times. Used only while the
+   * stored text is the same, so a changed or removed value is never answered from here.
+   */
+  private val opened = ConcurrentHashMap<String, Pair<String, String>>()
 
   /** This watch's own id, made once; the phone sets the watch up under it. */
   val watchId: String
@@ -49,12 +57,13 @@ open class FFSecureStore(context: Context, prefsName: String, private val keyAli
 
   protected fun read(name: String): String? {
     val stored = prefs.getString(name, null) ?: return null
+    opened[name]?.let { (from, value) -> if (from == stored) return value }
     return runCatching {
       val bytes = Base64.decode(stored, Base64.NO_WRAP)
       val cipher = Cipher.getInstance(TRANSFORMATION)
       cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV_LENGTH))
       String(cipher.doFinal(bytes, IV_LENGTH, bytes.size - IV_LENGTH), Charsets.UTF_8)
-    }.getOrNull()
+    }.getOrNull()?.also { opened[name] = stored to it }
   }
 
   protected fun write(name: String, value: String) {
