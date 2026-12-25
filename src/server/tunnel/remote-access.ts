@@ -147,12 +147,13 @@ function keepLease() {
   runtime.leaseTimer = setInterval(() => {
     void acquireLease()
       .then((held) => {
-        if (held || !runtime.wanted) return;
-        runtime.child?.kill();
+        if (held || !runtime.wanted || !runtime.child) return;
+        runtime.child.kill();
         runtime.child = null;
         runtime.url = null;
         runtime.status = "error";
         runtime.error = ANOTHER_PROCESS;
+        relaunch(LEASE_MS);
       })
       .catch(() => undefined);
   }, LEASE_RENEW_MS);
@@ -326,15 +327,19 @@ function supervise(child: ChildProcess, onChunk: (text: string) => void) {
 
 /** Launches again after `delay`, and again after a launch that failed (the database was away, say), until a switch. */
 function relaunch(delay: number) {
-  runtime.restartTimer = setTimeout(() => {
-    const switches = runtime.switches;
-    launch().catch((error: unknown) => {
-      if (runtime.switches !== switches) return;
-      runtime.status = "error";
-      runtime.error = error instanceof Error ? error.message : String(error);
-      relaunch(LEASE_MS);
-    });
-  }, delay);
+  runtime.restartTimer = setTimeout(() => void launchOrRetry(), delay);
+}
+
+async function launchOrRetry() {
+  const switches = runtime.switches;
+  try {
+    await launch();
+  } catch (error) {
+    if (runtime.switches !== switches) return;
+    runtime.status = "error";
+    runtime.error = error instanceof Error ? error.message : String(error);
+    relaunch(LEASE_MS);
+  }
 }
 
 /** Starts the wanted tunnel, unless Remote access was switched meanwhile: that switch starts its own, or none. */
@@ -907,10 +912,12 @@ export async function startRemoteAccessPort(port: number) {
 
 /** Called once at boot: resumes the tunnel behind the route the household left published. */
 export async function resumeRemoteAccess() {
+  const switches = runtime.switches;
   const route = await publishedRoute();
-  if (!route || route.kind === RouteKind.own) return;
+  // Switched while this read the route: that switch started its own tunnel, or none.
+  if (!route || route.kind === RouteKind.own || runtime.switches !== switches) return;
   runtime.wanted = route.kind;
-  if (!runtime.child) await launch();
+  if (!runtime.child) await launchOrRetry();
 }
 
 /** Switches remote access and answers with its state as it now stands. */

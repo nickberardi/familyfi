@@ -693,7 +693,30 @@ describe("remote access", () => {
     const lost = await waitFor((t) => t.status === "error", "the lost lease", 260);
     expect(lost.error).toContain("Another FamilyFi process");
     expect(lost.url).toBeNull();
-  }, 30_000);
+
+    // That process stops; this one is already set to try again, and takes over.
+    await prisma().reconciliationLock.update({ where: { id: "tunnel" }, data: { expiresAt: new Date(0) } });
+    const { _onTimeout: retry } = internals().restartTimer as unknown as { _onTimeout: () => void };
+    clearTimeout(internals().restartTimer!);
+    retry();
+    await waitFor((t) => t.status === "running", "the tunnel again");
+  }, 45_000);
+
+  it("keeps trying when the tunnel can't be resumed at boot, and leaves a switch made meanwhile alone", async () => {
+    await put({ mode: "quick" });
+    const quick = await waitFor((t) => t.status === "running", "the quick tunnel");
+    await put({ mode: "off" });
+    await prisma().household.update({ where: { id: "default" }, data: { remoteEndpointId: quick.endpointId } });
+    const away = vi.spyOn(prisma().reconciliationLock, "findUnique").mockRejectedValue(new Error("database away"));
+    await resumeRemoteAccess();
+    away.mockRestore();
+    expect(await state()).toMatchObject({ status: "error", error: "database away" });
+    expect(internals().restartTimer).not.toBeNull();
+
+    const resuming = resumeRemoteAccess();
+    await Promise.all([resuming, put({ mode: "off" })]);
+    await never((t) => t.status !== "off");
+  });
 
   it("refuses a hostname another route already uses", async () => {
     const taken = await ownRoute("https://familyfi.example.com", "cloudflare", false);

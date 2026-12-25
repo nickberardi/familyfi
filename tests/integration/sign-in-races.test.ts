@@ -9,7 +9,7 @@ import { POST as login } from "@/app/api/v1/auth/login/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
 import { LOGIN_MAX_FAILURES } from "@/lib/constants";
 import { deleteAccount, setAccountPassword } from "@/server/accounts";
-import { readSessionFromRequest } from "@/server/auth";
+import { createBrowserSession, readSessionFromRequest } from "@/server/auth";
 import { ensureConnectionIdentity, removeAccountDevices, revokeDevice } from "@/server/connection";
 import { prisma } from "@/server/db";
 import { deleteGroup } from "@/server/groups";
@@ -65,6 +65,12 @@ describe("signing in and pairing, arriving with what ends it", () => {
     });
     expect((await answer).status).toBe(401);
     expect(await prisma().session.count({ where: { accountId: account.id, revokedAt: null } })).toBe(0);
+  });
+
+  it("starts no session for an adult who stopped being an administrator since the password was checked", async () => {
+    const account = await pairingAdmin();
+    await prisma().account.update({ where: { id: account.id }, data: { isAdmin: false } });
+    expect(await createBrowserSession(account, null)).toBeNull();
   });
 
   it("changes a password and ends its sessions together, or neither", async () => {
@@ -194,6 +200,45 @@ describe("signing in and pairing, arriving with what ends it", () => {
     expect(await prisma().account.count({ where: { id: other.id } })).toBe(0);
     expect(await prisma().pairedDevice.count({ where: { revokedAt: null } })).toBe(0);
     expect(await removeAccountDevices(account.id)).toBe(0);
+  });
+
+  it("deletes an account while one of its phones is revoked", async () => {
+    const phone = await pairedPhone();
+    const account = await pairingAdmin();
+    const other = await prisma().account.create({ data: { username: "other-admin", displayName: "Other", isAdmin: true, kind: "personal" } });
+    const browser = { ...phone.session, accountId: other.id, deviceId: null, device: null, account: other } as unknown as Parameters<typeof revokePairedDevice>[0];
+    let both!: Promise<PromiseSettledResult<unknown>[]>;
+    await holding(async (tx) => {
+      // The phone's own session: revoking the phone gets to it after the phone, so deleting the account must too.
+      await tx.$queryRaw`SELECT "id" FROM "Session" WHERE "deviceId" = ${phone.id} FOR UPDATE`;
+      const deleted = deleteAccount(account.id);
+      await waitingOnLocks(1);
+      both = Promise.allSettled([deleted, revokePairedDevice(browser, phone.id, false)]);
+      await waitingOnLocks(2);
+    });
+    // The phone went with the account, so there is none left to revoke.
+    expect(await both).toMatchObject([{ status: "fulfilled" }, { status: "rejected", reason: { status: 404 } }]);
+    expect(await prisma().account.count({ where: { id: account.id } })).toBe(0);
+    expect(await prisma().pairedDevice.count()).toBe(0);
+  });
+
+  it("deletes an account while its phone makes an invite, leaving none to claim", async () => {
+    const phone = await pairedPhone();
+    const account = await pairingAdmin();
+    const endpointId = (await homeRoute()).id;
+    let both!: Promise<PromiseSettledResult<unknown>[]>;
+    await holding(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "PairedDevice" WHERE "id" = ${phone.id} FOR UPDATE`;
+      const made = inviteDevice(phone.session, { clientType: "app", displayName: "Phone", endpointId }, { tunnelled: false, origin: "http://192.0.2.10:3000" });
+      made.catch(() => undefined);
+      await waitingOnLocks(1);
+      both = Promise.allSettled([made, deleteAccount(account.id)]);
+      await waitingOnLocks(2);
+    });
+    expect((await both).map((result) => result.status)).toEqual(["fulfilled", "fulfilled"]);
+    expect(await claimable()).toBe(0);
+    // Once it is gone, a request still in hand makes nothing either.
+    await expect(inviteDevice(phone.session, { clientType: "agent", displayName: "Agent", scope: "agent:full" }, { tunnelled: false, origin: "http://192.0.2.10:3000" })).rejects.toMatchObject({ status: 404, code: "not_found" });
   });
 
   it("gives a household one identity when two first requests make it together", async () => {

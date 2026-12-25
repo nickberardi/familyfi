@@ -31,6 +31,9 @@ registration and choices (`PUT`/`DELETE /paired/devices/{id}/push`, `PUT /paired
 to installing FamilyFi at home ("Set up your own"). Clients show the message, and an error's `link` (https only) as a link
 under it; the household itself (groups, rules, pauses, devices) and pairing are unchanged.
 
+A JSON or form body over 1 MB is refused with 400 `invalid_request` before anything else about it is
+checked. The settings import has its own, larger limit.
+
 For a change to either shared artifact:
 
 1. Identify the affected consumers and intended behaviour before editing. Follow the [root compatibility rules](../AGENTS.md#openapi-consumer-coordination) and [version policy](#versioning-the-contract) for HTTP changes.
