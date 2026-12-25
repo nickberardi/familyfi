@@ -29,5 +29,5 @@ export function tableFor(locale: string, files: Record<string, Table> = FILES): 
 export function wordsFor(locale: string): Words {
   // English text needs English plural rules.
   const tag = canonicalTag(locale);
-  return createWords(tag && FILES[tag.split("-")[0]] ? tag : "en", tableFor(locale));
+  return createWords(tag && FILES[tag.split("-")[0]!] ? tag : "en", tableFor(locale));
 }

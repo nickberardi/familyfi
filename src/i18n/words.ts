@@ -34,7 +34,7 @@ export function createWords(locale: string, table: Table): Words {
   });
   // Under i18next's own spelling of the tag (`de-at` is `de-AT`, `en-GB-oed` is `en-GB-oxendict`),
   // which is where it looks.
-  instance.addResourceBundle(instance.languages[0], "translation", table);
+  instance.addResourceBundle(instance.languages[0]!, "translation", table);
   return { locale, t: (key, values) => instance.t(key, { ...values }) };
 }
 
