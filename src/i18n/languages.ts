@@ -38,7 +38,7 @@ export function canonicalTag(tag: string): string | null {
     .map((part, index) => {
       if (index === 0) return part;
       if (part.length === 2) return part.toUpperCase();
-      return part.length === 4 ? part[0].toUpperCase() + part.slice(1) : part;
+      return part.length === 4 ? part[0]!.toUpperCase() + part.slice(1) : part;
     })
     .join("-");
 }
@@ -47,7 +47,7 @@ export function canonicalTag(tag: string): string | null {
 export function chooseLocale(preferred: readonly string[], offered: readonly string[]): string {
   for (const each of preferred) {
     const tag = canonicalTag(each);
-    if (tag && offered.includes(tag.split("-")[0])) return tag;
+    if (tag && offered.includes(tag.split("-")[0]!)) return tag;
   }
   return "en";
 }
@@ -57,7 +57,7 @@ export function parseAcceptLanguage(header: string | null): string[] {
   const wanted: { tag: string; weight: number }[] = [];
   for (const entry of (header ?? "").split(",")) {
     const [name, ...parameters] = entry.split(";").map((part) => part.trim());
-    const tag = canonicalTag(name);
+    const tag = canonicalTag(name!);
     const q = parameters.find((parameter) => /^q=/i.test(parameter))?.slice(2);
     if (!tag || (q !== undefined && !/^(0(\.\d{0,3})?|1(\.0{0,3})?)$/.test(q))) continue;
     const weight = q === undefined ? 1 : Number(q);
