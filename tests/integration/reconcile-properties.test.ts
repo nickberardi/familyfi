@@ -22,6 +22,7 @@ import { toUnifiSchedule } from "@/server/unifi/schedule-map";
 import type { FirewallPolicy } from "@/server/unifi/types";
 import { INTERNAL_NETWORK, IOT_NETWORK, configureConnectedHousehold, policyRecords, resetDatabase, seedContentRule } from "../helpers/db";
 import { policyMacs } from "../helpers/unifi-world";
+import { categories } from "../helpers/filter-values";
 
 const MACS = [1, 2, 3, 4, 5].map((n) => `02:00:00:00:01:0${n}`);
 const GROUP_COUNT = 3;
@@ -215,7 +216,7 @@ async function build(spec: World): Promise<{ client: Client; groupIds: string[];
       windows: { create: always ? [] : rule.windows.map((window, position) => ({ ...window, position })) },
     };
     if (rule.kind === "internet") await prisma().rule.create({ data: { ...data, kind: RuleKind.internet } });
-    else await seedContentRule({ ...data, kind: "category", targetIds: [4] });
+    else await seedContentRule({ ...data, filterValues: categories(4) });
   }
   await prisma().rule.update({
     where: { id: LOCK_DNS_RULE_ID },

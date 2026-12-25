@@ -34,7 +34,7 @@ describe("API compatibility", () => {
   });
 
   it("asks for an app update when the app is older than the server's oldest client", () => {
-    expect(apiCompatibility({ version: "0.45.0", apiVersion: "0.45.0", minAppApiVersion: "0.43.0" }, client)).toEqual({
+    expect(apiCompatibility({ version: "0.45.0", apiVersion: "0.45.0", minApiVersion: "0.43.0" }, client)).toEqual({
       status: "update_app",
       appApiVersion: "0.41.0",
       serverApiVersion: "0.45.0",
@@ -42,7 +42,7 @@ describe("API compatibility", () => {
   });
 
   it("asks for a server update when the server is older than the app's oldest server", () => {
-    expect(apiCompatibility({ version: "0.35.0", apiVersion: "0.35.0", minAppApiVersion: "0.30.0" }, client)).toEqual({
+    expect(apiCompatibility({ version: "0.35.0", apiVersion: "0.35.0", minApiVersion: "0.30.0" }, client)).toEqual({
       status: "update_server",
       appApiVersion: "0.41.0",
       serverApiVersion: "0.35.0",
@@ -50,9 +50,9 @@ describe("API compatibility", () => {
   });
 
   it("is compatible otherwise, older or newer, at either floor", () => {
-    expect(apiCompatibility({ version: "0.41.0", apiVersion: "0.41.0", minAppApiVersion: "0.36.0" }, client).status).toBe("ok");
-    expect(apiCompatibility({ version: "0.45.0", apiVersion: "0.45.0", minAppApiVersion: "0.41.0" }, client).status).toBe("ok");
-    expect(apiCompatibility({ version: "0.36.0", apiVersion: "0.36.0", minAppApiVersion: "0.36.0" }, client).status).toBe("ok");
+    expect(apiCompatibility({ version: "0.41.0", apiVersion: "0.41.0", minApiVersion: "0.36.0" }, client).status).toBe("ok");
+    expect(apiCompatibility({ version: "0.45.0", apiVersion: "0.45.0", minApiVersion: "0.41.0" }, client).status).toBe("ok");
+    expect(apiCompatibility({ version: "0.36.0", apiVersion: "0.36.0", minApiVersion: "0.36.0" }, client).status).toBe("ok");
   });
 
   it("reads a server from before apiVersion by its release version", () => {
@@ -67,26 +67,18 @@ describe("API compatibility", () => {
 
   it("orders versions by semver, not as text", () => {
     expect(apiCompatibility({ version: "0.9.0" }, { apiVersion: "0.41.0", minServerApi: "0.10.0" }).status).toBe("update_server");
-    expect(apiCompatibility({ version: "0.100.0", minAppApiVersion: "0.100.0" }, { apiVersion: "0.99.0", minServerApi: "0.1.0" }).status).toBe(
+    expect(apiCompatibility({ version: "0.100.0", minApiVersion: "0.100.0" }, { apiVersion: "0.99.0", minServerApi: "0.1.0" }).status).toBe(
       "update_app",
     );
-  });
-
-  it("serves a watch app from the server's watch floor, not the app's", () => {
-    const watch = { ...client, watch: true };
-    const health = { version: "0.45.0", apiVersion: "0.45.0", minAppApiVersion: "0.45.0", minWatchApiVersion: "0.30.0" };
-    expect(apiCompatibility(health, client).status).toBe("update_app");
-    expect(apiCompatibility(health, watch).status).toBe("ok");
-    expect(apiCompatibility({ ...health, minWatchApiVersion: "0.43.0" }, watch).status).toBe("update_app");
   });
 
   it("decides nothing from a version it can't read", () => {
     expect(apiCompatibility({}, client).status).toBe("ok");
     expect(apiCompatibility({ version: "dev" }, client).status).toBe("ok");
-    expect(apiCompatibility({ version: "0.41.0", minAppApiVersion: "soon" }, client).status).toBe("ok");
+    expect(apiCompatibility({ version: "0.41.0", minApiVersion: "soon" }, client).status).toBe("ok");
   });
 
   it("compares against this build's contract by default", () => {
-    expect(apiCompatibility({ version: API_VERSION, apiVersion: API_VERSION, minAppApiVersion: MIN_APP_API_VERSION }).status).toBe("ok");
+    expect(apiCompatibility({ version: API_VERSION, apiVersion: API_VERSION, minApiVersion: MIN_APP_API_VERSION }).status).toBe("ok");
   });
 });

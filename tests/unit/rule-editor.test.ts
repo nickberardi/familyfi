@@ -40,6 +40,7 @@ import {
 } from "@/lib/rule-editor";
 import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem } from "@/lib/filter-items";
 import { MAX_RULE_WINDOWS, type FilterItem, type Rule, type RulePlan } from "@/lib/rules";
+import { apps, categories, websites } from "../helpers/filter-values";
 
 const saved = (over: Partial<Rule> = {}) =>
   ({
@@ -51,8 +52,6 @@ const saved = (over: Partial<Rule> = {}) =>
     enabled: true,
     groupIds: ["g1"],
     networkIds: [],
-    targetIds: [],
-    domains: [],
     mode: "scheduled",
     windows: [{ id: "w1", name: "Bedtime", days: [0, 1, 2, 3, 4], start: "21:00", end: "07:00" }],
     policyNames: ["FamilyFi School nights"],
@@ -64,7 +63,7 @@ const named = (draft: EditorDraft, over: Partial<EditorDraft> = {}): EditorDraft
 describe("starting a rule", () => {
   it("reads a link's query, ignoring an unknown kind or a target that is not a number", () => {
     expect(ruleEditorParams({})).toEqual({ kind: "internet" });
-    expect(ruleEditorParams({ kind: ["domain", "app"], group: "g1", target: "7", name: "AI for A child", domains: "a.com,b.com" })).toEqual({
+    expect(ruleEditorParams({ kind: ["filter", "internet"], group: "g1", target: "7", name: "AI for A child", domains: "a.com,b.com" })).toEqual({
       kind: "filter",
       group: "g1",
       target: 7,
@@ -74,12 +73,12 @@ describe("starting a rule", () => {
     expect(ruleEditorParams({ kind: "nonsense", target: "x" })).toEqual({ kind: "internet" });
   });
 
-  it("starts a filter rule from a link of any older kind, or of Filter itself", () => {
-    for (const kind of ["category", "app", "domain", "filter"]) expect(ruleEditorParams({ kind }).kind).toBe("filter");
+  it("starts a filter rule from a link that names a category or websites", () => {
+    expect(ruleEditorParams({ kind: "filter" }).kind).toBe("filter");
     expect(ruleEditorParams({ kind: "internet" }).kind).toBe("internet");
-    // kind=category&target=n picks that category; kind=domain&domains=… lists those websites.
-    expect(blankDraft(ruleEditorParams({ kind: "category", target: "7" }))).toMatchObject({ kind: "filter", filterValues: { [dpiCategoryItem(7)]: true } });
-    expect(blankDraft(ruleEditorParams({ kind: "domain", domains: "a.com,b.org" }))).toMatchObject({ kind: "filter", filterValues: { [BLOCKED_WEBSITES]: ["a.com", "b.org"] } });
+    // target=n picks that category; domains=… lists those websites.
+    expect(blankDraft(ruleEditorParams({ kind: "filter", target: "7" }))).toMatchObject({ kind: "filter", filterValues: { [dpiCategoryItem(7)]: true } });
+    expect(blankDraft(ruleEditorParams({ kind: "filter", domains: "a.com,b.org" }))).toMatchObject({ kind: "filter", filterValues: { [BLOCKED_WEBSITES]: ["a.com", "b.org"] } });
   });
 
   it("starts all internet scheduled overnight, and anything narrower always on", () => {
@@ -93,8 +92,6 @@ describe("starting a rule", () => {
   it("picks a link's category and lists its websites, normalised and without repeats", () => {
     const category = blankDraft({ kind: "filter", target: 7 });
     expect(category.filterValues).toEqual({ [dpiCategoryItem(7)]: true });
-    // The picks are the draft's filter values: the older fields stay empty.
-    expect([category.targetIds, category.domains]).toEqual([[], []]);
     const websites = blankDraft({ kind: "filter", domains: "https://A.com/x,a.com,not a domain,b.org" });
     expect(websites.filterValues).toEqual({ [BLOCKED_WEBSITES]: ["a.com", "b.org"] });
     expect(draftWebsites(websites)).toEqual(["a.com", "b.org"]);
@@ -103,21 +100,12 @@ describe("starting a rule", () => {
     expect(blankDraft({ kind: "filter", name: "x".repeat(80) }).name).toHaveLength(60);
   });
 
-  it("opens a saved category, app or website rule as a filter draft holding its picks", () => {
-    const always: Partial<Rule> = { mode: "always", windows: [] };
-    // A server that sends filterValues: the draft takes them as they are.
-    expect(fromRule(saved({ ...always, kind: "category", targetIds: [4, 24], filterValues: { [dpiCategoryItem(4)]: true, [dpiCategoryItem(24)]: true } }))).toMatchObject({
-      kind: "filter",
-      targetIds: [],
-      domains: [],
-      filterValues: { [dpiCategoryItem(4)]: true, [dpiCategoryItem(24)]: true },
-    });
-    // An older server sends only the kind's own fields: the picks are read from them.
-    expect(fromRule(saved({ ...always, kind: "category", targetIds: [4, 24] })).filterValues).toEqual({ [dpiCategoryItem(4)]: true, [dpiCategoryItem(24)]: true });
-    expect(fromRule(saved({ ...always, kind: "app", targetIds: [10001] }))).toMatchObject({ kind: "filter", filterValues: { [dpiAppItem(10001)]: true } });
-    expect(fromRule(saved({ ...always, kind: "app", targetIds: [10001] })).filterValues).toEqual({ [dpiAppItem(10001)]: true });
-    expect(fromRule(saved({ ...always, kind: "domain", domains: ["a.com", "b.org"] }))).toMatchObject({ kind: "filter", targetIds: [], domains: [] });
-    expect(fromRule(saved({ ...always, kind: "domain", domains: ["a.com", "b.org"] })).filterValues).toEqual({ [BLOCKED_WEBSITES]: ["a.com", "b.org"] });
+  it("opens a saved filter rule as a draft holding its picks", () => {
+    for (const filterValues of [categories(4, 24), apps(10001), websites("a.com", "b.org")]) {
+      const draft = fromRule(saved({ mode: "always", windows: [], kind: "filter", filterValues }));
+      expect(draft.kind).toBe("filter");
+      expect(draft.filterValues).toEqual(filterValues);
+    }
     // All internet stays all internet, with nothing picked.
     expect(fromRule(saved())).toMatchObject({ kind: "internet", filterValues: {} });
   });
@@ -178,7 +166,6 @@ describe("editing a draft", () => {
     const draft = { ...blankDraft({ kind: "filter" }), filterValues: { FAMILY: true } };
     const once = addDomain(draft, " Example.COM ").draft;
     expect(once.filterValues).toEqual({ FAMILY: true, [BLOCKED_WEBSITES]: ["example.com"] });
-    expect(once.domains).toEqual([]);
     expect(addDomain(once, "example.com").draft).toBe(once);
     expect(addDomain(once, " not a domain ")).toEqual({ draft: once, error: "“not a domain” is not a website domain." });
     const two = addDomain(once, "b.org").draft;
@@ -214,8 +201,6 @@ describe("checking a draft before it saves", () => {
     expect(validateRuleDraft({ ...internet, name: "x", scope: "network" })).toBe("Pick at least one network.");
     const filter = named(blankDraft({ kind: "filter" }));
     expect(validateRuleDraft(filter)).toBe("Pick at least one thing to filter.");
-    // The older fields are not picks.
-    expect(validateRuleDraft({ ...filter, targetIds: [3], domains: ["a.com"] })).toBe("Pick at least one thing to filter.");
     const window = internet.windows[0]!;
     expect(validateRuleDraft(named(internet, { windows: [{ ...window, removed: true }] }))).toBe("Add at least one window.");
     expect(validateRuleDraft(named(internet, { windows: [{ ...window, days: [] }] }))).toBe("Each window needs at least one day.");
@@ -242,34 +227,22 @@ describe("saving a draft", () => {
       scope: "group",
       enabled: true,
     });
-    expect(body).not.toHaveProperty("targetIds");
-    expect(body).not.toHaveProperty("domains");
     // All internet sends no picks of any kind.
     const internet = ruleSaveBody(named(blankDraft({ kind: "internet" })), null);
     expect(internet).toMatchObject({ kind: "internet", scope: "group" });
-    for (const field of ["filterValues", "targetIds", "domains"]) expect(internet).not.toHaveProperty(field);
+    expect(internet).not.toHaveProperty("filterValues");
   });
 
-  it("saves a rule opened from each older kind with filterValues, never targetIds or domains", () => {
-    const always: Partial<Rule> = { mode: "always", windows: [] };
-    const opened: [Rule, Record<string, unknown>][] = [
-      [saved({ ...always, kind: "category", targetIds: [4] }), { [dpiCategoryItem(4)]: true }],
-      [saved({ ...always, kind: "app", targetIds: [10001] }), { [dpiAppItem(10001)]: true }],
-      [saved({ ...always, kind: "domain", domains: ["a.com"] }), { [BLOCKED_WEBSITES]: ["a.com"] }],
-    ];
-    for (const [rule, filterValues] of opened) {
-      for (const body of [ruleSaveBody(fromRule(rule), rule), ruleSaveBody(fromRule(rule), null)]) {
-        expect(body).toMatchObject({ filterValues });
-        expect(body).not.toHaveProperty("targetIds");
-        expect(body).not.toHaveProperty("domains");
-      }
-      expect(ruleSaveBody(fromRule(rule), rule)).not.toHaveProperty("kind");
-      expect(ruleSaveBody(fromRule(rule), null)).toMatchObject({ kind: "filter" });
-    }
+  it("saves an opened filter rule with its filterValues, and its kind only to make a new one", () => {
+    const filterValues = { ...categories(4), ...websites("a.com") };
+    const rule = saved({ mode: "always", windows: [], kind: "filter", filterValues });
+    expect(ruleSaveBody(fromRule(rule), rule)).toMatchObject({ filterValues });
+    expect(ruleSaveBody(fromRule(rule), rule)).not.toHaveProperty("kind");
+    expect(ruleSaveBody(fromRule(rule), null)).toMatchObject({ kind: "filter", filterValues });
   });
 
   it("patches a saved rule without its kind, and sends networks for a network rule", () => {
-    const rule = saved({ kind: "domain", scope: "network", groupIds: [], networkIds: ["n1"], domains: ["a.com"], mode: "always", windows: [] });
+    const rule = saved({ kind: "filter", scope: "network", groupIds: [], networkIds: ["n1"], filterValues: websites("a.com"), mode: "always", windows: [] });
     const body = ruleSaveBody(fromRule(rule), rule);
     expect(body).toEqual({
       name: "School nights",
@@ -356,7 +329,7 @@ describe("what the editor shows", () => {
     expect(windowTitle({ name: "" }, 1)).toBe("Window 2");
     expect(windowTitle({ name: "Bedtime" }, 1)).toBe("Bedtime");
     expect(windowTimeLabels("internet")).toEqual({ start: "Offline", end: "Back on" });
-    expect(windowTimeLabels("app")).toEqual({ start: "Blocked", end: "Until" });
+    expect(windowTimeLabels("filter")).toEqual({ start: "Blocked", end: "Until" });
   });
 
   it("says deleting a rule takes it off the gateway and discards unsaved edits", () => {
@@ -368,19 +341,19 @@ describe("what the editor shows", () => {
 describe("websites entries from the domains switched on to Block on Categories", () => {
   const websites = { video: ["peacocktv.com"] };
   it("lists them on the gateway after the category's, and says what they are", () => {
-    const video = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null, websites);
+    const video = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "filter", filterValues: categories(4), mode: "always", windows: [] })), null, websites);
     expect(video.websites).toBe(true);
     expect(video.websiteDomains).toEqual(["peacocktv.com"]);
     expect(video.policyNames).toEqual(["FamilyFi Streaming TV", "FamilyFi Streaming TV (websites)"]);
     expect(RULE_EDITOR_COPY.policyNames.websitesNote(video.websiteCategories, video.websiteDomains)).toContain("Your gateway’s Video category misses peacocktv.com, so FamilyFi blocks it");
     // Without a list, and for a category with none, there are none.
-    expect(ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null).websites).toBe(false);
-    const social = ruleEditorState(fromRule(saved({ name: "No social", kind: "category", targetIds: [24], mode: "always", windows: [] })), null, websites);
+    expect(ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "filter", filterValues: categories(4), mode: "always", windows: [] })), null).websites).toBe(false);
+    const social = ruleEditorState(fromRule(saved({ name: "No social", kind: "filter", filterValues: categories(24), mode: "always", windows: [] })), null, websites);
     expect(social.policyNames).toEqual(["FamilyFi No social"]);
   });
 
   it("counts the rule's categories for this or these, and names the ones that miss the websites", () => {
-    const both = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4, 24], mode: "always", windows: [] })), null, websites);
+    const both = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "filter", filterValues: categories(4, 24), mode: "always", windows: [] })), null, websites);
     expect(both.ruleCategoryCount).toBe(2);
     expect(categoryWithWebsitesNote(both.websiteDomains, both.ruleCategoryCount, both.websiteCategories)).toBe(
       "Only these categories, and peacocktv.com, which Video misses. Everything else stays on.",
@@ -390,7 +363,7 @@ describe("websites entries from the domains switched on to Block on Categories",
 
   it("keeps the websites mark when a long name is clipped", () => {
     const long = "x".repeat(120);
-    const names = ruleEditorState(fromRule(saved({ name: long, kind: "category", targetIds: [4], mode: "always", windows: [] })), null, websites).policyNames;
+    const names = ruleEditorState(fromRule(saved({ name: long, kind: "filter", filterValues: categories(4), mode: "always", windows: [] })), null, websites).policyNames;
     expect(names[1]!.endsWith("… (websites)")).toBe(true);
     expect(names[1]!.length).toBeLessThanOrEqual(100);
     expect(names[0]).not.toBe(names[1]);
@@ -415,7 +388,7 @@ describe("filter rules", () => {
   it("choosing Filter starts with nothing picked, keeping its mode and windows", () => {
     const internet = blankDraft({ kind: "internet" });
     const filter = changeKind(internet, "filter");
-    expect(filter).toMatchObject({ kind: "filter", scope: "group", mode: "scheduled", targetIds: [], domains: [], filterValues: {} });
+    expect(filter).toMatchObject({ kind: "filter", scope: "group", mode: "scheduled", filterValues: {} });
     expect(filter.windows).toBe(internet.windows);
   });
 
@@ -433,12 +406,10 @@ describe("filter rules", () => {
     expect(validateRuleDraft({ ...draft, filterValues: { LIST: ["example.com"] } })).toBeNull();
   });
 
-  it("a filter rule saves its kind and values, and no targetIds", () => {
+  it("a filter rule saves its kind and values", () => {
     const draft = { ...named(changeKind(blankDraft({ kind: "internet" }), "filter")), filterValues: { FAMILY: true } };
     const body = ruleSaveBody(draft, null);
     expect(body).toMatchObject({ kind: "filter", scope: "group", filterValues: { FAMILY: true } });
-    expect(body).not.toHaveProperty("targetIds");
-    expect(body).not.toHaveProperty("domains");
     expect(ruleSaveBody(named(blankDraft({ kind: "internet" })), null)).not.toHaveProperty("filterValues");
   });
 

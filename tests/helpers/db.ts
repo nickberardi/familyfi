@@ -2,7 +2,7 @@ import { AssignmentState, GroupKind, FamilyRole, RuleKind, RuleMode, type Prisma
 import { prisma } from "@/server/db";
 import { saveRuleFilterValues } from "@/server/plugin-values";
 import { UNIFI_PLUGIN as FILTER_PLUGIN } from "@/server/plugins/filter/unifi";
-import { legacyFilterValues } from "@/server/rules";
+import type { FilterValue } from "@/lib/rules";
 import { ensureHousehold, ensureRecoveryAccount } from "@/server/auth";
 import { setAutoReconcileForTests, setReconcileClientForTests } from "@/server/reconciliation";
 import { resetDevMockClientForTests } from "@/server/unifi/dev-mock";
@@ -138,17 +138,10 @@ export async function seedDevice(input: {
   });
 }
 
-/**
- * Stores a category, app or website rule as the server stores one: a filter rule whose picks are
- * in the filter plugin's values. Takes what `prisma().rule.create` takes, with the old kind and
- * its `targetIds` or `domains`.
- */
-export async function seedContentRule(
-  data: Omit<Prisma.RuleCreateInput, "kind"> & { kind: "category" | "app" | "domain"; targetIds?: number[]; domains?: string[] },
-) {
-  const { kind, targetIds, domains, ...rest } = data;
-  const rule = await prisma().rule.create({ data: { ...rest, kind: RuleKind.filter }, include: { groups: true, windows: true } });
-  await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, legacyFilterValues(kind, targetIds ?? [], domains ?? [])));
+/** Stores a filter rule as the server does: what it blocks is in the filter plugin's values. Takes what `prisma().rule.create` takes, with its `filterValues`. */
+export async function seedContentRule({ filterValues, ...data }: Omit<Prisma.RuleCreateInput, "kind"> & { filterValues: Record<string, FilterValue> }) {
+  const rule = await prisma().rule.create({ data: { ...data, kind: RuleKind.filter }, include: { groups: true, windows: true } });
+  await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, filterValues));
   return rule;
 }
 

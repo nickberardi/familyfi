@@ -12,7 +12,7 @@ import { useUI } from "./UIContext";
  * what it blocks and the card's switch says whether it is on. 34 pt in a list; a stacked card's head
  * is 44 (`size`).
  */
-export function RuleMark({ rule, size = 34 }: { rule: Pick<Rule, "kind" | "targetIds"> & Partial<Pick<Rule, "builtIn">>; size?: number }) {
+export function RuleMark({ rule, size = 34 }: { rule: Pick<Rule, "kind"> & Partial<Pick<Rule, "builtIn" | "filterValues">>; size?: number }) {
   const ui = useUI();
   const mark = ruleMarkSpec(rule);
   const scale = size / 34;

@@ -9,8 +9,6 @@ export type RuleDraft = {
   name: string;
   useGeneratedName: boolean;
   kind: RuleKind;
-  targetIds: number[];
-  domains: string[];
   /** A filter rule's selections, by the filter plugin's item ids. */
   filterValues?: Record<string, FilterValue>;
   groupIds: string[];
@@ -22,6 +20,12 @@ export type RuleWrite = { verb: "NEW" | "CHANGE" | "DELETE" | "KEEP"; name: stri
 
 const sameList = (a: readonly (string | number)[], b: readonly (string | number)[]) =>
   [...a].sort().join() === [...b].sort().join();
+
+/** A rule's selections in one order, whichever order they were picked in. */
+const sortedValues = (values: Record<string, FilterValue> = {}) =>
+  Object.entries(values)
+    .map(([id, value]) => [id, Array.isArray(value) ? [...value].sort() : value] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
 
 /**
  * What saving the draft will write to UniFi, policy by policy, against the rule as it
@@ -47,7 +51,7 @@ export function ruleWritePlan(saved: RuleDraft | null, draft: RuleDraft, categor
 function windowWrites(saved: RuleDraft | null, draft: RuleDraft, names: string[], savedNames: string[]): RuleWrite[] {
   const blocksChanged =
     saved !== null &&
-    (saved.kind !== draft.kind || !sameList(saved.targetIds, draft.targetIds) || !sameList(saved.domains, draft.domains));
+    (saved.kind !== draft.kind || JSON.stringify(sortedValues(saved.filterValues)) !== JSON.stringify(sortedValues(draft.filterValues)));
   const groupsChanged = saved !== null && !sameList(saved.groupIds, draft.groupIds);
   const shared = [...(blocksChanged ? ["Blocks changed"] : []), ...(groupsChanged ? ["Groups changed"] : [])];
   const change = (name: string, before: string, reasons: string[]): RuleWrite => {

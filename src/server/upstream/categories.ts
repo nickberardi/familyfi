@@ -107,7 +107,7 @@ export async function createUpstreamCategory(input: { label: string; monogram?: 
 
 /**
  * `domains` is the whole *active* list, replaced wholesale — the same shape as a rule's
- * `targetIds`. Including a struck-through seeded domain restores it; leaving one
+ * `filterValues`. Including a struck-through seeded domain restores it; leaving one
  * out strikes it. Deliberately not add/remove sub-routes, so the client never has
  * to know which case a given edit is.
  */

@@ -5,7 +5,7 @@ import { enqueueChange } from "./changes";
 import { prisma, withTransaction } from "./db";
 import { clearDeviceOverrides, hasOwnBlock, liveOverride } from "./device-overrides";
 import { loadHousehold } from "./household";
-import { INTERNET_RULE_ID } from "./group-internet";
+import { INTERNET_RULE_ID } from "./group-lifts";
 import { familyfiMac, findFamilyfiComputer, refuseGroupForFamilyfi } from "./familyfi-computer";
 import { ApiError } from "./http";
 import { normalizeMac } from "./mac";

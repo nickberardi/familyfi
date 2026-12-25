@@ -13,7 +13,7 @@ const rule = (patch: Partial<PlanRule>): PlanRule => ({
   id: "r1",
   name: "Rule",
   useGeneratedName: false,
-  kind: RuleKind.internet,
+  kind: "internet",
   scope: RuleScope.group,
   groupIds: ["g1"],
   networkIds: [],
@@ -64,7 +64,7 @@ describe("the computer FamilyFi runs on", () => {
       destinationZoneId: "ext",
       groups: [{ id: "g1", kind: GroupKind.things }],
       devices: [FAMILYFI, OTHER].map((mac) => ({ mac, assignment: AssignmentState.assigned, groupId: "g1", zoneId: "zone-1", inScope: true })),
-      rules: [rule({}), rule({ id: "r2", kind: RuleKind.category, targetIds: [4], mode: RuleMode.scheduled, windows: [{ id: "w1", position: 0, name: "Bedtime", days: [1], start: "21:00", end: "07:00" }] })],
+      rules: [rule({}), rule({ id: "r2", kind: "category", targetIds: [4], mode: RuleMode.scheduled, windows: [{ id: "w1", position: 0, name: "Bedtime", days: [1], start: "21:00", end: "07:00" }] })],
       familyfiMac: FAMILYFI,
     });
     expect(policies.length).toBe(2);
@@ -88,7 +88,7 @@ describe("the computer FamilyFi runs on", () => {
       groups: [],
       devices: [],
       networks: [{ id: "net-1", name: "Home", zoneId: "zone-1" }],
-      rules: [rule({ kind: RuleKind.category, targetIds: [4], scope: RuleScope.network, groupIds: [], networkIds: ["net-1"] })],
+      rules: [rule({ kind: "category", targetIds: [4], scope: RuleScope.network, groupIds: [], networkIds: ["net-1"] })],
       familyfiMac: FAMILYFI,
     });
     expect(policies.map((policy) => policy.networkIds)).toEqual([["net-1"]]);

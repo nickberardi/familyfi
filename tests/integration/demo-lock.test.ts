@@ -13,14 +13,13 @@ import { PUT as setAssistant } from "@/app/api/v1/connection/assistant/route";
 import { GET as tunnelState, PUT as setTunnel } from "@/app/api/v1/connection/tunnel/route";
 import { POST as createGroup } from "@/app/api/v1/groups/route";
 import { DELETE as clearGroupResolver, PUT as setGroupResolver } from "@/app/api/v1/groups/[id]/resolver/route";
-import { POST as pauseGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
+import { POST as blockGroup } from "@/app/api/v1/groups/[id]/block/route";
 import { POST as unblockGroup } from "@/app/api/v1/groups/[id]/unblock/route";
-import { POST as endUnblock } from "@/app/api/v1/groups/[id]/unblock/end/route";
-import { POST as extendUnblock } from "@/app/api/v1/groups/[id]/unblock/extend/route";
+import { POST as resumeGroup } from "@/app/api/v1/groups/[id]/resume/route";
+import { POST as extendGroup } from "@/app/api/v1/groups/[id]/extend/route";
 import { POST as createInvite } from "@/app/api/v1/paired/invites/route";
 import { PATCH as patchRule } from "@/app/api/v1/rules/[id]/route";
-import { POST as turnOffRule } from "@/app/api/v1/rules/[id]/off/route";
-import { POST as turnOnRule } from "@/app/api/v1/rules/[id]/on/route";
+import { POST as enableRule } from "@/app/api/v1/rules/[id]/enable/route";
 import { POST as pauseRule } from "@/app/api/v1/rules/[id]/pause/route";
 import { PUT as setHousehold } from "@/app/api/v1/settings/household/route";
 import { DELETE as removePush, PUT as registerPush } from "@/app/api/v1/paired/devices/[id]/push/route";
@@ -113,8 +112,8 @@ describe("demo mode", () => {
       await importHousehold(write(auth, "/api/v1/settings/import?mode=apply", "POST")),
       await removeLeftovers(write(auth, "/api/v1/checkup/leftover-policies/remove", "POST", { policyIds: [DEV_MOCK_ROGUE_POLICY_ID] })),
       // The built-in quarantine rule's switch is the household's quarantine setting.
-      await turnOnRule(write(auth, "/api/v1/rules/quarantine/on", "POST"), params({ id: "quarantine" })),
-      await turnOffRule(write(auth, "/api/v1/rules/quarantine/off", "POST"), params({ id: "quarantine" })),
+      await enableRule(write(auth, "/api/v1/rules/quarantine/enable", "POST", { enabled: true }), params({ id: "quarantine" })),
+      await enableRule(write(auth, "/api/v1/rules/quarantine/enable", "POST", { enabled: false }), params({ id: "quarantine" })),
       await patchRule(write(auth, "/api/v1/rules/quarantine", "PATCH", { enabled: true }), params({ id: "quarantine" })),
     ];
     for (const response of responses) {
@@ -132,13 +131,13 @@ describe("demo mode", () => {
     const created = await createGroup(write(auth, "/api/v1/groups", "POST", { name: "Kids", kind: "family", familyRole: "child" }));
     expect(created.status).toBe(201);
     const { group } = (await created.json()) as { group: { id: string } };
-    const paused = await pauseGroupRule(write(auth, `/api/v1/groups/${group.id}/rules/internet/pause`, "POST"), params({ id: group.id, ruleId: "internet" }));
+    const paused = await blockGroup(write(auth, `/api/v1/groups/${group.id}/block`, "POST"), params({ id: group.id }));
     expect(paused.status).toBe(200);
     // Unblock and its end and extend are household controls, not configuration.
     expect((await unblockGroup(write(auth, `/api/v1/groups/${group.id}/unblock`, "POST"), params({ id: group.id }))).status).toBe(200);
-    const extended = await extendUnblock(write(auth, `/api/v1/groups/${group.id}/unblock/extend`, "POST", { minutes: 15 }), params({ id: group.id }));
+    const extended = await extendGroup(write(auth, `/api/v1/groups/${group.id}/extend`, "POST", { of: "unblock", minutes: 15 }), params({ id: group.id }));
     expect(((await extended.json()) as { error: { code: string } }).error.code).toBe("not_unblocked");
-    expect((await endUnblock(write(auth, `/api/v1/groups/${group.id}/unblock/end`, "POST"), params({ id: group.id }))).status).toBe(200);
+    expect((await resumeGroup(write(auth, `/api/v1/groups/${group.id}/resume`, "POST", { of: "unblock" }), params({ id: group.id }))).status).toBe(200);
     // Quarantine is paused like any rule; only its switch is configuration.
     await prisma().household.update({ where: { id: "default" }, data: { quarantineEnforced: true } });
     expect((await pauseRule(write(auth, "/api/v1/rules/quarantine/pause", "POST"), params({ id: "quarantine" }))).status).toBe(200);

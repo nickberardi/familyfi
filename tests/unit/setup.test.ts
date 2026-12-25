@@ -18,6 +18,7 @@ import {
   suggestionTimes,
   type SetupMember,
 } from "@/lib/setup";
+import { categories } from "../helpers/filter-values";
 
 const suggestion = (id: string) => {
   const found = SCHEDULE_SUGGESTIONS.find((item) => item.id === id);
@@ -109,7 +110,6 @@ describe("suggested schedules", () => {
         kind: "internet",
         scope: "group",
         groupIds: ["g-leo", "g-mia"],
-        targetIds: [],
         mode: "scheduled",
         windows: [{ name: "", days: [0, 1, 2, 3, 4, 5, 6], start: "20:30", end: "07:00" }],
       },
@@ -118,7 +118,6 @@ describe("suggested schedules", () => {
         kind: "internet",
         scope: "group",
         groupIds: ["g-ava"],
-        targetIds: [],
         mode: "scheduled",
         windows: [{ name: "", days: [0, 1, 2, 3, 4, 5, 6], start: "22:00", end: "06:30" }],
       },
@@ -127,7 +126,7 @@ describe("suggested schedules", () => {
 
   it("blocks games, video and social on school days for homework", () => {
     const [rule] = suggestionRules(suggestion("homework"), household);
-    expect(rule).toMatchObject({ kind: "category", targetIds: [8, 4, 24], groupIds: ["g-ava", "g-leo", "g-mia"] });
+    expect(rule).toMatchObject({ kind: "filter", filterValues: categories(8, 4, 24), groupIds: ["g-ava", "g-leo", "g-mia"] });
     expect(rule.windows).toEqual([{ name: "", days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }]);
   });
 

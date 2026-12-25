@@ -4,6 +4,7 @@ import { runGroupCardAction } from "@/lib/group-writes";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
 import { groupCardControls } from "@/ui/group-card-controls";
+import { categories } from "../helpers/filter-values";
 
 /* The labels and states are pinned by tests/fixtures/display-vectors.json; this checks the wiring. */
 
@@ -32,13 +33,11 @@ function rule(overrides: Partial<Rule>): Rule {
     scope: "group",
     groupIds: ["g1"],
     networkIds: [],
-    targetIds: [],
-    domains: [],
     countries: [],
     blockPrivateRelay: false,
     openDns: [],
     enabled: true,
-    pause: { active: false, until: null, kind: "pause", by: null },
+    pause: { active: false, until: null, by: null },
     groupPauses: [],
     mode: "scheduled",
     windows: [],
@@ -53,7 +52,7 @@ const TZ = "America/New_York";
 // Thursday 4:30 PM in New York: Video blocks until 6, Dinner starts at 6.
 const NOW = new Date("2026-10-15T20:30:00Z");
 const downtime = rule({ id: "r-downtime", name: "TV downtime", windows: [{ id: "w1", name: "Dinner", days: [0, 1, 2, 3, 4, 5, 6], start: "18:00", end: "20:00" }] });
-const video = rule({ id: "r-video", name: "TV video evenings", kind: "category", targetIds: [4], windows: [{ id: "w2", name: "", days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }] });
+const video = rule({ id: "r-video", name: "TV video evenings", kind: "filter", filterValues: categories(4), windows: [{ id: "w2", name: "", days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }] });
 describe("groupCardControls", () => {
   it("gives the group one button, its tap naming what it is for", () => {
     const onRun = vi.fn();
@@ -76,7 +75,7 @@ describe("groupCardControls", () => {
 
   it("unblocks one rule from its sheet, and blocks a lifted one again at once, from the dropdown", () => {
     const onRun = vi.fn();
-    const social = rule({ id: "r-social", name: "No social", kind: "category", targetIds: [5], windows: [{ id: "w3", name: "", days: [1, 2, 3, 4, 5], start: "16:00", end: "19:00" }] });
+    const social = rule({ id: "r-social", name: "No social", kind: "filter", filterValues: categories(5), windows: [{ id: "w3", name: "", days: [1, 2, 3, 4, 5], start: "16:00", end: "19:00" }] });
     const pausedVideo = { ...video, groupPauses: [{ groupId: "g1", pause: { active: true, until: null, kind: "pause" as const, by: null } }] };
     const controls = groupCardControls(group(), [downtime, pausedVideo, social, rule({ id: "r-tiktok", name: "No TikTok", kind: "domain", mode: "always" })], TZ, NOW, onRun);
     expect(controls.action).toMatchObject({ label: "Unblock" });
@@ -156,9 +155,9 @@ describe("Block <rule> again from the card", () => {
     const options = mutate.mock.calls[0]![1] as { feedback: { notice: string; action: { label: string; run: (send: unknown) => Promise<unknown> } } };
     expect(options).toMatchObject({ groupId: "g1", feedback: { notice: "Video blocked again for TV.", action: { label: "Undo" } } });
     // Undo lifts the rule for the group again, until it was lifted before.
-    const send = vi.fn(() => Promise.resolve({ rule: {}, change: { changeId: "c" } }));
+    const send = vi.fn(() => Promise.resolve({ group: {}, rules: [{}], change: { changeId: "c" } }));
     void options.feedback.action.run(send);
-    expect(send).toHaveBeenCalledWith("/api/v1/groups/g1/rules/r-video/pause", { method: "POST", body: { until: "2026-10-15T22:00:00.000Z" } });
+    expect(send).toHaveBeenCalledWith("/api/v1/groups/g1/unblock", { method: "POST", body: { ruleId: "r-video", until: "2026-10-15T22:00:00.000Z" } });
     runGroupCardAction(mutate, group(), { kind: "rule", run: "resume", ruleIds: ["r-g"], name: "gaming", wording: "unblock" }, vi.fn());
     expect(mutate.mock.calls[1]![1]).toMatchObject({ feedback: { notice: "Gaming blocked again for TV." } });
   });
@@ -174,7 +173,7 @@ describe("the Block button rule's runs", () => {
     expect(groupHeaderActions(onBreak, [], TZ, NOW).action).toEqual({ label: "Resume", run: "resume" });
     expect(groupStatusParts(onBreak, [], TZ, NOW)).toEqual({ badge: "unblocked", detail: "Unblocked until 5:00 PM by Nick, then blocked again", change: "unblocked" });
     // A blocking internet window during the break is told, and unblocked, first.
-    const bedtime = { id: "r-bed", name: "Bedtime", kind: "internet", scope: "group", groupIds: [onBreak.id], enabled: true, builtIn: null, mode: "always", windows: [], targetIds: [], pause: { active: false, until: null, kind: "pause", by: null }, groupPauses: [] } as unknown as Rule;
+    const bedtime = { id: "r-bed", name: "Bedtime", kind: "internet", scope: "group", groupIds: [onBreak.id], enabled: true, builtIn: null, mode: "always", windows: [], pause: { active: false, until: null, by: null }, groupPauses: [] } as unknown as Rule;
     const windowed = group({ ...onBreak, allowance: { active: false, until: null, by: null } });
     expect(groupHeaderActions(windowed, [bedtime], TZ, NOW).action.label).toBe("Unblock");
     expect(groupStatusParts(windowed, [bedtime], TZ, NOW).badge).toBe("blocked");
@@ -196,15 +195,15 @@ describe("the Block button rule's runs", () => {
 
   it("puts the rule back at once with Block", async () => {
     const mutate = vi.fn((..._args: unknown[]) => Promise.resolve(undefined));
-    const send = vi.fn((..._args: unknown[]) => Promise.resolve({ rule: {}, group: {}, change: { changeId: "c" } }));
+    const send = vi.fn((..._args: unknown[]) => Promise.resolve({ group: {}, rules: [{}], change: { changeId: "c" } }));
     runGroupCardAction(mutate, tv(), tap("resumeRule"), vi.fn());
     await (mutate.mock.calls[0]![0] as (send: unknown) => Promise<unknown>)(send);
-    expect(send).toHaveBeenCalledWith("/api/v1/groups/g1/rules/r-video/resume", { method: "POST" });
+    expect(send).toHaveBeenCalledWith("/api/v1/groups/g1/resume", { method: "POST", body: { ruleId: "r-video" } });
     expect(mutate.mock.calls[0]![1]).toMatchObject({ feedback: { notice: "Video blocked again for TV." } });
   });
 
   it("sends the button's tap after an unblock of the Block button rule as a resume that can go back to when the lift ended", () => {
-    const video = rule({ id: "r-video", name: "TV video", kind: "category", targetIds: [4], mode: "always", groupPauses: [{ groupId: "g1", pause: { active: true, until: "2026-10-15T22:00:00.000Z", kind: "pause", by: null } }] });
+    const video = rule({ id: "r-video", name: "TV video", kind: "filter", filterValues: categories(4), mode: "always", groupPauses: [{ groupId: "g1", pause: { active: true, until: "2026-10-15T22:00:00.000Z", kind: "pause", by: null } }] });
     const onTap = vi.fn();
     const controls = groupCardControls(tv(), [video], TZ, NOW, onTap);
     controls.action.onPress();

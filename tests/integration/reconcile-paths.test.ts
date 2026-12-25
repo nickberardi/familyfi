@@ -12,7 +12,6 @@ import { AssignmentState, ChangeStatus, FamilyRole, GroupKind, RuleKind, RuleLif
 import { prisma } from "@/server/db";
 import { saveRuleFilterValues } from "@/server/plugin-values";
 import { UNIFI_PLUGIN as FILTER_PLUGIN } from "@/server/plugins/filter/unifi";
-import { legacyFilterValues } from "@/server/rules";
 import {
   requestReconcile,
   runReconcileOnce,
@@ -23,6 +22,7 @@ import {
 } from "@/server/reconciliation";
 import { UnifiHttpError } from "@/server/unifi/errors";
 import type { MockUnifiClient } from "@/server/unifi/mock";
+import { apps, categories } from "../helpers/filter-values";
 import {
   ADMIN_POLICY_ID,
   INTERNAL_NETWORK,
@@ -106,7 +106,7 @@ async function forgetObserved(id: string) {
 /** As `groupWithPolicy`, plus an app-category rule on the group and its live UniFi policy. */
 async function groupWithRule(client: MockUnifiClient) {
   const { group } = await groupWithPolicy(client);
-  const rule = await seedContentRule({ name: "Video", kind: "category", groups: { create: [{ groupId: group.id }] }, targetIds: [4] });
+  const rule = await seedContentRule({ name: "Video", groups: { create: [{ groupId: group.id }] }, filterValues: categories(4) });
   await runReconcileOnce();
   const rulePolicy = await contentPolicy(rule.id);
   return { group, rule, rulePolicy };
@@ -478,7 +478,7 @@ describe("reconciler paths", () => {
 
     it("leaves a device out of what is lifted for it alone, whichever kind lifts it", async () => {
       const { group, block, first, second, row, onGateway } = await groupOfTwo({ enabled: true });
-      const video = await seedContentRule({ name: "Video", kind: "category", groups: { create: [{ groupId: group.id }] }, targetIds: [4] });
+      const video = await seedContentRule({ name: "Video", groups: { create: [{ groupId: group.id }] }, filterValues: categories(4) });
       await row(block.id, first.id, RuleLiftKind.allow);
       await row(video.id, first.id, RuleLiftKind.pause);
       await runReconcileOnce();
@@ -762,7 +762,7 @@ describe("reconciler paths", () => {
     it("records a failed create on a new rule policy, then creates it on the next pass", async () => {
       const client = fixtureUnifiClient();
       const { group } = await groupWithPolicy(client);
-      const rule = await seedContentRule({ name: "Video", kind: "category", groups: { create: [{ groupId: group.id }] }, targetIds: [4] });
+      const rule = await seedContentRule({ name: "Video", groups: { create: [{ groupId: group.id }] }, filterValues: categories(4) });
       client.createError = gatewayError(500, "POST");
       await runReconcileOnce();
 
@@ -784,7 +784,7 @@ describe("reconciler paths", () => {
       const client = fixtureUnifiClient();
       const { rule, rulePolicy } = await groupWithRule(client);
 
-      await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, legacyFilterValues("category", [4, 5], [])));
+      await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, categories(4, 5)));
       vi.spyOn(client, "updatePolicy").mockRejectedValueOnce(gatewayError(500, "PUT"));
       await runReconcileOnce();
 
@@ -805,7 +805,7 @@ describe("reconciler paths", () => {
       expect(recreated.unifiPolicyId).not.toBe(rulePolicy.unifiPolicyId);
       expect(client.state.policies.some((item) => item.id === recreated.unifiPolicyId)).toBe(true);
 
-      await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, legacyFilterValues("category", [4, 5], [])));
+      await prisma().$transaction((tx) => saveRuleFilterValues(tx, FILTER_PLUGIN, rule.id, categories(4, 5)));
       vi.spyOn(client, "getPolicy").mockRejectedValueOnce(gatewayError(404, "GET"));
       await runReconcileOnce();
       const replaced = await contentPolicyById(rulePolicy.id, true);
@@ -833,7 +833,7 @@ describe("reconciler paths", () => {
     it("drops a rule policy that never reached the gateway once its group leaves the rule", async () => {
       const client = fixtureUnifiClient();
       const { group } = await groupWithPolicy(client);
-      const rule = await seedContentRule({ name: "Video", kind: "category", groups: { create: [{ groupId: group.id }] }, targetIds: [4] });
+      const rule = await seedContentRule({ name: "Video", groups: { create: [{ groupId: group.id }] }, filterValues: categories(4) });
       client.createError = gatewayError(500, "POST");
       await runReconcileOnce();
       const failed = await contentPolicy(rule.id);
@@ -892,7 +892,7 @@ describe("reconciler paths", () => {
       const client = fixtureUnifiClient();
       setReconcileClientForTests(client);
       const appId = client.state.dpiApplications[0]!.id;
-      const rule = await seedContentRule({ name: "Apps", kind: "app", scope: RuleScope.network, networkIds: [IOT_NETWORK], targetIds: [appId] });
+      const rule = await seedContentRule({ name: "Apps", scope: RuleScope.network, networkIds: [IOT_NETWORK], filterValues: apps(appId) });
 
       await runReconcileOnce();
 
@@ -906,7 +906,7 @@ describe("reconciler paths", () => {
     it("deletes a network rule left with only unmanaged networks once its policies are gone", async () => {
       const client = fixtureUnifiClient();
       setReconcileClientForTests(client);
-      const rule = await seedContentRule({ name: "Video", kind: "category", scope: RuleScope.network, networkIds: [IOT_NETWORK], targetIds: [4] });
+      const rule = await seedContentRule({ name: "Video", scope: RuleScope.network, networkIds: [IOT_NETWORK], filterValues: categories(4) });
       await runReconcileOnce();
       const rulePolicy = await contentPolicy(rule.id);
       expect(client.state.policies.some((item) => item.id === rulePolicy.unifiPolicyId)).toBe(true);

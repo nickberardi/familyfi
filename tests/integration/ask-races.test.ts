@@ -5,11 +5,11 @@
  */
 import { GroupKind, type Prisma, RuleLiftKind } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { POST as devicePauseRoute } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/pause/route";
+import { POST as deviceBlockRoute } from "@/app/api/v1/devices/[mac]/block/route";
 import { POST as deviceUnblockRoute } from "@/app/api/v1/devices/[mac]/unblock/route";
 import { POST as fileAskRoute } from "@/app/api/v1/groups/[id]/asks/route";
-import { POST as pauseRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
-import { POST as resumeRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/resume/route";
+import { POST as blockRoute } from "@/app/api/v1/groups/[id]/block/route";
+import { POST as resumeRoute } from "@/app/api/v1/groups/[id]/resume/route";
 import type { Group, GroupAsk } from "@/lib/types";
 import { prisma } from "@/server/db";
 import { assignDevice } from "@/server/devices";
@@ -45,8 +45,8 @@ describe("a child's ask about its own device, arriving with something else", () 
   const errorCode = async (response: Response) => ((await response.json()) as { error: { code: string } }).error.code;
   const stored = (id: string) => prisma().ask.findUniqueOrThrow({ where: { id } });
   const block = async (mac: string) => {
-    const params = { params: Promise.resolve({ mac, ruleId: "internet" }) };
-    expect((await devicePauseRoute(post(`devices/${mac}/rules/internet/pause`, admin, { until: inMinutes(180) }), params)).status).toBe(200);
+    const params = { params: Promise.resolve({ mac }) };
+    expect((await deviceBlockRoute(post(`devices/${mac}/block`, admin, { until: inMinutes(180) }), params)).status).toBe(200);
   };
   const unblockOne = (mac: string) => deviceUnblockRoute(post(`devices/${mac}/unblock`, admin, {}), { params: Promise.resolve({ mac }) });
   const move = (groupId: string | null) => assignDevice(IPAD, groupId, { override: true });
@@ -119,8 +119,8 @@ describe("a child's ask about its own device, arriving with something else", () 
 
   it("again while this move waits, is judged for the group it left last", async () => {
     const { id: denId } = await prisma().group.create({ data: { kind: GroupKind.things, name: "Den" } });
-    await pauseRoute(post(`groups/${denId}/rules/internet/pause`, admin, {}), { params: Promise.resolve({ id: denId, ruleId: "internet" }) });
-    await resumeRoute(post(`groups/${denId}/rules/internet/resume`, admin, {}), { params: Promise.resolve({ id: denId, ruleId: "internet" }) });
+    await blockRoute(post(`groups/${denId}/block`, admin, {}), { params: Promise.resolve({ id: denId }) });
+    await resumeRoute(post(`groups/${denId}/resume`, admin, { of: "block" }), { params: Promise.resolve({ id: denId }) });
     const hidden = await prisma().rule.findFirstOrThrow({ where: { systemGroupId: denId } });
     const ipad = await prisma().device.findUniqueOrThrow({ where: { mac: IPAD } });
     const phone = await prisma().pairedDevice.findFirstOrThrow({ where: { networkMac: IPAD } });

@@ -31,6 +31,7 @@ import {
 } from "@/lib/checkup";
 import type { HouseholdStore } from "@/lib/household-store";
 import type { Rule } from "@/lib/rules";
+import { apps, categories, websites } from "../helpers/filter-values";
 
 const message = { key: "checkup.dns_override", text: "" };
 
@@ -398,10 +399,11 @@ describe("network checkup", () => {
   it("notes in the website rule editor when covered devices use a network's own DNS", () => {
     const state = { findings: [{ id: "dns_override:lan", check: "dns_override" as const, kind: "note" as const, details: { networks: [{ id: LAN, name: "LAN", dnsServers: ["192.0.2.53"] }] }, message, firstSeenAt: "", lastSeenAt: "", dismissed: false }] };
     const devices = [{ groupId: "g1", networkId: LAN }];
-    const rule = { kind: "domain", scope: "group", groupIds: ["g1"], networkIds: [] };
+    const rule = { filterValues: websites("one.example"), scope: "group", groupIds: ["g1"], networkIds: [] };
     expect(outsideDnsNote(rule, devices, state)).toContain("LAN, which uses its own DNS server (192.0.2.53)");
     // Category and app rules match traffic, not lookups.
-    for (const kind of ["internet", "category", "app"]) expect(outsideDnsNote({ ...rule, kind }, devices, state)).toBeNull();
+    for (const filterValues of [{}, categories(4), apps(7)]) expect(outsideDnsNote({ ...rule, filterValues }, devices, state)).toBeNull();
+    expect(outsideDnsNote({ ...rule, filterValues: { ...categories(4), ...websites("one.example") } }, devices, state)).not.toBeNull();
     expect(outsideDnsNote({ ...rule, groupIds: ["g2"] }, devices, state)).toBeNull();
     expect(outsideDnsNote({ ...rule, scope: "network", groupIds: [], networkIds: [LAN] }, [], state)).not.toBeNull();
     expect(outsideDnsNote(rule, devices, null)).toBeNull();
@@ -423,7 +425,7 @@ describe("network checkup", () => {
       { id: "bedtime", enabled: false },
     ] as Rule[];
     await turnOnRecommended(mutate, rules);
-    expect(sent).toEqual(["/api/v1/rules/dns/on", "/api/v1/rules/countries/on"]);
+    expect(sent).toEqual(["/api/v1/rules/dns/enable", "/api/v1/rules/countries/enable"]);
   });
 
   it("lists quarantine, Lock DNS and Block countries, and says who each covers", () => {

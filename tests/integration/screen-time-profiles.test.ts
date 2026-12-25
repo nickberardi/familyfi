@@ -144,7 +144,7 @@ describe("Screen Time profiles", () => {
     const id = await created(admin, child.id, { name: "Homework", mode: "block" });
     expect(await errorCode(await patch(admin, child.id, id, { ruleIds: ["no-such-rule"] }))).toBe("rule_not_on_group");
     // A built-in rule is not one a profile follows, even when it names the child.
-    await prisma().rule.upsert({ where: { id: LOCK_DNS_RULE_ID }, update: { groups: { create: [{ groupId: child.id }] } }, create: { id: LOCK_DNS_RULE_ID, name: "Lock DNS", kind: RuleKind.category, mode: RuleMode.always, groups: { create: [{ groupId: child.id }] } } });
+    await prisma().rule.upsert({ where: { id: LOCK_DNS_RULE_ID }, update: { groups: { create: [{ groupId: child.id }] } }, create: { id: LOCK_DNS_RULE_ID, name: "Lock DNS", kind: RuleKind.domain, mode: RuleMode.always, groups: { create: [{ groupId: child.id }] } } });
     expect(await errorCode(await patch(admin, child.id, id, { ruleIds: [LOCK_DNS_RULE_ID] }))).toBe("rule_not_on_group");
   });
 

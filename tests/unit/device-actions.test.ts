@@ -3,9 +3,10 @@ import { deviceHeaderActions, deviceStatus } from "@/lib/device-actions";
 import { asOwnGroup, asPhoneGroup, asShownGroup, ownBlock, ownUnblock } from "@/lib/device-overrides";
 import { cardNoteLine } from "@/lib/display";
 import { groupHeaderActions, groupUnblock } from "@/lib/group-actions";
-import type { Rule, RulePause } from "@/lib/rules";
+import type { GroupRulePause, Rule } from "@/lib/rules";
 import type { Device, DeviceOverride, Group } from "@/lib/types";
 import { groupCardControls } from "@/ui/group-card-controls";
+import { categories } from "../helpers/filter-values";
 
 /* Each state's exact words and buttons are the `devices` vectors in tests/fixtures/display-vectors.json; this holds the rest. */
 
@@ -41,11 +42,11 @@ function rule(overrides: Partial<Rule>): Rule {
   return {
     id: "r",
     name: "Rule",
-    kind: "category",
+    kind: "filter",
     scope: "group",
     groupIds: ["g1"],
     enabled: true,
-    pause: { active: false, until: null, kind: "pause", by: null },
+    pause: { active: false, until: null, by: null },
     mode: "always",
     useGeneratedName: false,
     policyNames: [],
@@ -54,11 +55,11 @@ function rule(overrides: Partial<Rule>): Rule {
   };
 }
 
-const lifted = (kind: RulePause["kind"], until: string | null): Pick<Rule, "groupPauses"> => ({ groupPauses: [{ groupId: "g1", pause: { active: true, until, kind, by: sam } }] });
+const lifted = (kind: GroupRulePause["kind"], until: string | null): Pick<Rule, "groupPauses"> => ({ groupPauses: [{ groupId: "g1", pause: { active: true, until, kind, by: sam } }] });
 const hours = (start: string, end: string) => ({ mode: "scheduled" as const, windows: [{ id: "w", name: "", days: [0, 1, 2, 3, 4, 5, 6], start, end }] });
-const social = rule({ id: "r-social", name: "Social" });
-const video = rule({ id: "r-video", name: "Video" });
-const gaming = rule({ id: "r-gaming", name: "Gaming", ...hours("10:00", "13:00") });
+const social = rule({ id: "r-social", name: "Social", filterValues: categories(8) });
+const video = rule({ id: "r-video", name: "Video", filterValues: categories(4) });
+const gaming = rule({ id: "r-gaming", name: "Gaming", filterValues: categories(10), ...hours("10:00", "13:00") });
 const homework = rule({ id: "r-homework", name: "Homework", kind: "internet", ...hours("10:00", "13:00") });
 
 function device(name: string, ...overrides: DeviceOverride[]): Device {

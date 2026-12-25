@@ -24,6 +24,7 @@ import type { FirewallPolicy } from "@/server/unifi/types";
 import { INTERNAL_ZONE, SITE_ID, configureConnectedHousehold, resetDatabase, seedContentRule } from "../helpers/db";
 import { authFromLogin, request } from "../helpers/http";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
+import { categories } from "../helpers/filter-values";
 
 const EXTERNAL_ZONE = "33333333-3333-4333-8333-333333333399";
 
@@ -72,7 +73,7 @@ describe("policy ownership guard", () => {
       data: { ...onRecord, unifiPolicyId: ours.id, ownerScope: PolicyOwnerScope.quarantine, ipVersion: "dual" },
     });
     const forRule = await guarded.createPolicy(SITE_ID, blockPolicy());
-    const rule = await seedContentRule({ name: "Rule", kind: "category", targetIds: [1] });
+    const rule = await seedContentRule({ name: "Rule", filterValues: categories(1) });
     await prisma().rulePolicy.create({ data: { ...onRecord, ruleId: rule.id, unifiPolicyId: forRule.id } });
     const justCreated = await guarded.createPolicy(SITE_ID, blockPolicy());
     await prisma().policyOperation.create({
@@ -126,7 +127,7 @@ describe("policy ownership guard", () => {
     const guarded = withPolicyOwnership(client, scope);
     const forRule = await client.createPolicy(SITE_ID, blockPolicy());
     const elsewhere = await client.createPolicy(SITE_ID, blockPolicy());
-    const rule = await seedContentRule({ name: "Rule", kind: "category", targetIds: [1] });
+    const rule = await seedContentRule({ name: "Rule", filterValues: categories(1) });
     const record = (externalId: string) => ({ ruleId: rule.id, externalId, fingerprint: "test", observed: "test", error: null, drift: null, driftSeenAt: null });
     await prisma().pluginValue.createMany({
       data: [
@@ -143,7 +144,7 @@ describe("policy ownership guard", () => {
     const scope = ownershipScope(await household());
     const guarded = withPolicyOwnership(client, scope);
     const forRule = await guarded.createPolicy(SITE_ID, blockPolicy());
-    const rule = await seedContentRule({ name: "Rule", kind: "category", targetIds: [1] });
+    const rule = await seedContentRule({ name: "Rule", filterValues: categories(1) });
     await prisma().rulePolicy.create({
       data: {
         ruleId: rule.id,

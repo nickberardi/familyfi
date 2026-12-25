@@ -13,12 +13,12 @@ const HOUSEHOLD_WRITES: [string, string][] = [
   ["POST", "/api/v1/sync/retry"],
 ];
 const RULE_VERBS: [string, string][] = [
-  ["POST", "/api/v1/groups/g1/rules/internet/pause"],
-  ["POST", "/api/v1/rules/r1/allow"],
-  ["POST", "/api/v1/rules/r1/off"],
+  ["POST", "/api/v1/groups/g1/block"],
+  ["POST", "/api/v1/rules/r1/pause"],
+  ["POST", "/api/v1/rules/r1/enable"],
 ];
 /** Blocking and unblocking one device: only what has a device screen, or acts on rules for a person. */
-const DEVICE_BLOCK_VERBS: [string, string][] = ["unblock", "unblock/end", "unblock/extend", "rules/internet/pause", "rules/r1/resume", "rules/r1/extend"].map(
+const DEVICE_BLOCK_VERBS: [string, string][] = ["block", "unblock", "resume", "extend"].map(
   (verb): [string, string] => ["POST", `/api/v1/devices/02:00:00:00:00:01/${verb}`],
 );
 const NEVER_FOR_AGENTS: [string, string][] = [
@@ -43,7 +43,7 @@ const NEVER_FOR_AGENTS: [string, string][] = [
 ];
 /** A parent's Not now, and installing an update: Home Assistant alone, acting for the parent who connected it. */
 const PARENT_FOR_HOME_ASSISTANT: [string, string][] = [
-  ["POST", "/api/v1/groups/g1/asks/a1/decline"],
+  ["POST", "/api/v1/groups/g1/asks/a1/answer"],
   ["GET", "/api/v1/settings/update"],
   ["POST", "/api/v1/settings/update/install"],
 ];
@@ -68,7 +68,7 @@ describe("device scopes", () => {
     // Only the phone applies Screen Time profiles: its Watch and a TV never read them.
     expect(allowed("me-watch", "me:askOnly", "GET", "/api/v1/groups/g1/screen-time")).toBe(false);
     expect(allowed("me-tv", "me:askOnly", "GET", "/api/v1/groups/g1/screen-time")).toBe(false);
-    const household: [string, string][] = [["GET", "/api/v1/rules/r1"], ["GET", "/api/v1/changes/c1"], ["GET", "/api/v1/paired/devices"], ["DELETE", "/api/v1/paired/devices/someone-else"], ["PATCH", "/api/v1/paired/devices/someone-else"], ["PUT", "/api/v1/groups/g1"], ["DELETE", "/api/v1/groups/g1"], ["GET", "/api/v1/groups/g1/devices"], ["POST", "/api/v1/groups/g1/asks/a1/decline"], ["GET", "/api/v1/groups/g1/asks"], ["PUT", "/api/v1/paired/devices/someone-else/push"], ["DELETE", "/api/v1/paired/devices/someone-else/push"]];
+    const household: [string, string][] = [["GET", "/api/v1/rules/r1"], ["GET", "/api/v1/changes/c1"], ["GET", "/api/v1/paired/devices"], ["DELETE", "/api/v1/paired/devices/someone-else"], ["PATCH", "/api/v1/paired/devices/someone-else"], ["PUT", "/api/v1/groups/g1"], ["DELETE", "/api/v1/groups/g1"], ["GET", "/api/v1/groups/g1/devices"], ["POST", "/api/v1/groups/g1/asks/a1/answer"], ["GET", "/api/v1/groups/g1/asks"], ["PUT", "/api/v1/paired/devices/someone-else/push"], ["DELETE", "/api/v1/paired/devices/someone-else/push"]];
     // `GET /connection` is the one call it shares with the agents' never-list: it needs the manifest away from home.
     // It also sets up its Watch (`POST /paired/invites`, which takes only `?claim=true` and `me-watch` from it),
     // and registers its own alerts (`/push`, which takes only `ask.answered` from it).
@@ -119,7 +119,7 @@ describe("device scopes", () => {
       ...HOUSEHOLD_WRITES,
       ...NEVER_FOR_AGENTS,
       ["DELETE", "/api/v1/paired/devices/device-1"],
-      ["POST", "/api/v1/rules/quarantine/off"],
+      ["POST", "/api/v1/rules/quarantine/enable"],
     ];
     for (const [method, path] of calls) {
       expect(allowed("app-controls", "app:rulesOnly", method, path), `${method} ${path}`).toBe(allowed("app-watch", "app:rulesOnly", method, path));
@@ -150,7 +150,7 @@ describe("device scopes", () => {
     for (const [method, path] of [...RULE_VERBS, ["POST", "/api/v1/groups/g1/unblock"], ["POST", "/api/v1/rules/quarantine/pause"]]) {
       expect(allowed("agent", "agent:rulesOnly", method, path), `${method} ${path}`).toBe(true);
     }
-    for (const [method, path] of [...HOUSEHOLD_WRITES, ["DELETE", "/api/v1/rules/r1"], ["DELETE", "/api/v1/devices/02:00:00:00:00:01"], ["POST", "/api/v1/rules/quarantine/off"]]) {
+    for (const [method, path] of [...HOUSEHOLD_WRITES, ["DELETE", "/api/v1/rules/r1"], ["DELETE", "/api/v1/devices/02:00:00:00:00:01"], ["POST", "/api/v1/rules/quarantine/enable"]]) {
       expect(allowed("agent", "agent:rulesOnly", method, path), `${method} ${path}`).toBe(false);
     }
   });
@@ -163,7 +163,7 @@ describe("device scopes", () => {
       for (const [client, scope] of others) expect(allowed(client!, scope!, method, path), `${client} ${scope} ${path}`).toBe(false);
       expect(allowed("agent", "agent:rulesOnly", "GET", path), `GET ${path}`).toBe(false);
     }
-    for (const path of ["rules/r1/allow", "rules/r1/disallow", "rules/r1/pause/now", "unblock/now", "rules/r1"]) {
+    for (const path of ["rules/internet/pause", "rules/r1/resume", "unblock/end", "unblock/extend", "unblock/now", "rules/r1"]) {
       expect(allowed("agent", "agent:full", "POST", `/api/v1/devices/02:00:00:00:00:01/${path}`), path).toBe(false);
     }
   });
@@ -190,7 +190,7 @@ describe("device scopes", () => {
     }
     expect(allowed("home-assistant", "home-assistant:full", "GET", "/api/v1/groups")).toBe(true);
     expect(allowed("home-assistant", "home-assistant:full", "POST", "/api/v1/mcp")).toBe(false);
-    expect(allowed("home-assistant", "home-assistant:full", "POST", "/api/v1/rules/quarantine/off")).toBe(false);
+    expect(allowed("home-assistant", "home-assistant:full", "POST", "/api/v1/rules/quarantine/enable")).toBe(false);
     expect(allowed("home-assistant", "home-assistant:full", "GET", "/api/v1/accounts")).toBe(false);
     // Only Home Assistant holds it.
     expect(allowed("agent", "home-assistant:full", "GET", "/api/v1/groups")).toBe(false);
@@ -213,8 +213,7 @@ describe("device scopes", () => {
   it("lets a Watch or an agent pause quarantine, never switch, edit or delete it", () => {
     const lifts: [string, string][] = [["POST", "/api/v1/rules/quarantine/pause"], ["POST", "/api/v1/rules/quarantine/extend"], ["POST", "/api/v1/rules/quarantine/resume"]];
     const switches: [string, string][] = [
-      ["POST", "/api/v1/rules/quarantine/on"],
-      ["POST", "/api/v1/rules/quarantine/off"],
+      ["POST", "/api/v1/rules/quarantine/enable"],
       ["PATCH", "/api/v1/rules/quarantine"],
       ["DELETE", "/api/v1/rules/quarantine"],
     ];

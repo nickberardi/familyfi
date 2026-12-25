@@ -1,12 +1,12 @@
 /**
- * What a rule blocks is read from its selections, and from the older `targetIds` and `domains`
- * only when a server sends no selections.
+ * What a rule blocks is read from its selections (`filterValues`).
  */
 import { describe, expect, it } from "vitest";
 import { categoryRulesForSlot, ruleAppIds, ruleCategoryIds, ruleCategoryWebsites, ruleWebsites, type Rule } from "@/lib/rules";
+import { apps, categories, websites } from "../helpers/filter-values";
 
 const rule = (over: Partial<Rule>): Rule =>
-  ({ id: "rule-1", name: "Rule", kind: "filter", scope: "group", groupIds: ["g1"], enabled: true, mode: "always", useGeneratedName: false, policyNames: [], builtIn: null, pause: { active: false, until: null, kind: "pause", by: null }, ...over }) as Rule;
+  ({ id: "rule-1", name: "Rule", kind: "filter", scope: "group", groupIds: ["g1"], enabled: true, mode: "always", useGeneratedName: false, policyNames: [], builtIn: null, pause: { active: false, until: null, by: null }, ...over }) as Rule;
 
 describe("what a rule blocks", () => {
   it("a rule that mixes kinds gives its categories, apps and websites apart", () => {
@@ -21,12 +21,12 @@ describe("what a rule blocks", () => {
     expect([ruleCategoryIds(off), ruleAppIds(off), ruleWebsites(off)]).toEqual([[], [], []]);
   });
 
-  it("a rule with no selections is read from its older fields, by its kind", () => {
-    expect(ruleCategoryIds(rule({ kind: "category", targetIds: [8] }))).toEqual([8]);
-    expect(ruleAppIds(rule({ kind: "category", targetIds: [8] }))).toEqual([]);
-    expect(ruleAppIds(rule({ kind: "app", targetIds: [20002] }))).toEqual([20002]);
-    expect(ruleWebsites(rule({ kind: "domain", domains: ["two.example"] }))).toEqual(["two.example"]);
-    expect(ruleWebsites(rule({ kind: "app", targetIds: [1] }))).toEqual([]);
+  it("each kind of selection counts only for its own", () => {
+    expect(ruleCategoryIds(rule({ kind: "filter", filterValues: categories(8) }))).toEqual([8]);
+    expect(ruleAppIds(rule({ kind: "filter", filterValues: categories(8) }))).toEqual([]);
+    expect(ruleAppIds(rule({ kind: "filter", filterValues: apps(20002) }))).toEqual([20002]);
+    expect(ruleWebsites(rule({ kind: "filter", filterValues: websites("two.example") }))).toEqual(["two.example"]);
+    expect(ruleWebsites(rule({ kind: "filter", filterValues: apps(1) }))).toEqual([]);
   });
 
   it("a mixed rule counts for the category it blocks, and brings that category's websites", () => {

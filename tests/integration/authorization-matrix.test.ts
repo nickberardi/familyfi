@@ -152,7 +152,7 @@ const DEVICE_BLOCKERS: readonly Device[] = ["agent:full", "agent:rulesOnly", "ho
 
 /**
  * One rule narrows these per-route cells by id: the built-in quarantine rule's switch (`PATCH` and
- * `DELETE /rules/quarantine`, `POST /rules/quarantine/on|off`) is the household's quarantine setting,
+ * `DELETE /rules/quarantine`, `POST /rules/quarantine/enable`) is the household's quarantine setting,
  * so no Watch or agent may call it (device-scope.test.ts, agent-pairing.test.ts). Its other verbs are as listed.
  */
 const ACCESS: Record<string, Entry> = {
@@ -186,12 +186,10 @@ const ACCESS: Record<string, Entry> = {
   "PATCH /api/v1/devices/{mac}": { access: "session", devices: CONTROLLERS },
   "DELETE /api/v1/devices/{mac}": { access: "session", devices: CONTROLLERS },
   "PUT /api/v1/devices/{mac}/assignment": { access: "session", devices: CONTROLLERS },
+  "POST /api/v1/devices/{mac}/block": { access: "session", devices: DEVICE_BLOCKERS },
   "POST /api/v1/devices/{mac}/unblock": { access: "session", devices: DEVICE_BLOCKERS },
-  "POST /api/v1/devices/{mac}/unblock/end": { access: "session", devices: DEVICE_BLOCKERS },
-  "POST /api/v1/devices/{mac}/unblock/extend": { access: "session", devices: DEVICE_BLOCKERS },
-  "POST /api/v1/devices/{mac}/rules/{ruleId}/pause": { access: "session", devices: DEVICE_BLOCKERS },
-  "POST /api/v1/devices/{mac}/rules/{ruleId}/resume": { access: "session", devices: DEVICE_BLOCKERS },
-  "POST /api/v1/devices/{mac}/rules/{ruleId}/extend": { access: "session", devices: DEVICE_BLOCKERS },
+  "POST /api/v1/devices/{mac}/resume": { access: "session", devices: DEVICE_BLOCKERS },
+  "POST /api/v1/devices/{mac}/extend": { access: "session", devices: DEVICE_BLOCKERS },
   "POST /api/v1/paired/invites": { access: "administrator" },
   "GET /api/v1/paired/codes/{code}": { access: "administrator" },
   "DELETE /api/v1/paired/codes/{code}": { access: "administrator" },
@@ -247,25 +245,18 @@ const ACCESS: Record<string, Entry> = {
   "GET /api/v1/rules/{id}": { access: "session", devices: READERS },
   "PATCH /api/v1/rules/{id}": { access: "session", devices: CONTROLLERS },
   "DELETE /api/v1/rules/{id}": { access: "session", devices: CONTROLLERS },
-  "POST /api/v1/rules/{id}/allow": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  "POST /api/v1/rules/{id}/disallow": { access: "session", devices: CONTROLLERS_AND_WATCH },
+  "POST /api/v1/rules/{id}/enable": { access: "session", devices: CONTROLLERS_AND_WATCH },
   "POST /api/v1/rules/{id}/extend": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  "POST /api/v1/rules/{id}/off": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  "POST /api/v1/rules/{id}/on": { access: "session", devices: CONTROLLERS_AND_WATCH },
   "POST /api/v1/rules/{id}/pause": { access: "session", devices: CONTROLLERS_AND_WATCH },
   "POST /api/v1/rules/{id}/resume": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  "POST /api/v1/groups/{id}/rules/{ruleId}/allow": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  "POST /api/v1/groups/{id}/rules/{ruleId}/disallow": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  "POST /api/v1/groups/{id}/rules/{ruleId}/extend": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  "POST /api/v1/groups/{id}/rules/{ruleId}/pause": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  "POST /api/v1/groups/{id}/rules/{ruleId}/resume": { access: "session", devices: CONTROLLERS_AND_WATCH },
+  "POST /api/v1/groups/{id}/block": { access: "session", devices: CONTROLLERS_AND_WATCH },
   "POST /api/v1/groups/{id}/unblock": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  "POST /api/v1/groups/{id}/unblock/end": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  "POST /api/v1/groups/{id}/unblock/extend": { access: "session", devices: CONTROLLERS_AND_WATCH },
-  // A child asks for more time on its own group or a shared Thing; a parent's Not now is the web's, the
+  "POST /api/v1/groups/{id}/resume": { access: "session", devices: CONTROLLERS_AND_WATCH },
+  "POST /api/v1/groups/{id}/extend": { access: "session", devices: CONTROLLERS_AND_WATCH },
+  // A child asks for more time on its own group or a shared Thing; a parent's answer is the web's, the
   // app's, or Home Assistant's acting for that parent, never a Watch's or an agent's.
   "POST /api/v1/groups/{id}/asks": { access: "child", devices: ["me", "me-watch", "me-tv"] },
-  "POST /api/v1/groups/{id}/asks/{askId}/decline": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },
+  "POST /api/v1/groups/{id}/asks/{askId}/answer": { access: "administrator-or-home-assistant", devices: ["home-assistant"] },
   "GET /api/v1/settings/export": { access: "administrator" },
   "GET /api/v1/settings/household": { access: "session", devices: READERS },
   "PUT /api/v1/settings/household": { access: "session" },

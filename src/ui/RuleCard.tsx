@@ -13,7 +13,7 @@ import { CardFoot } from "./CardFoot";
 import { Tag } from "./Tag";
 import { useUI } from "./UIContext";
 
-export type RuleCardAction = "pause" | "resume" | "extend" | "allow" | "disallow";
+export type RuleCardAction = "pause" | "resume" | "extend";
 
 /**
  * A rule in the Rules list: what it blocks, when, for whom, and what can be done about it now. The

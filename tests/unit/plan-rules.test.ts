@@ -1,4 +1,4 @@
-import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
+import { AssignmentState, GroupKind, RuleMode, RuleScope } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { planRulePolicies, plannedRuleKey, rulePolicyWrite, type PlanRule } from "@/server/unifi/plan-rules";
 import type { CategoryWebsites } from "@/lib/rules";
@@ -17,7 +17,7 @@ const rule = (patch: Partial<PlanRule>): PlanRule => ({
   id: "r1",
   name: "Rule",
   useGeneratedName: false,
-  kind: RuleKind.category,
+  kind: "category",
   scope: RuleScope.group,
   groupIds: ["g1"],
   networkIds: [],
@@ -46,7 +46,7 @@ const plan = (rules: PlanRule[], groups = [group("g1")], devices = [device("02:0
 const tvDowntime = rule({
   id: "tv",
   name: "TV downtime",
-  kind: RuleKind.internet,
+  kind: "internet",
   mode: RuleMode.scheduled,
   targetIds: [],
   windows: [
@@ -79,7 +79,7 @@ describe("planRulePolicies", () => {
   });
 
   it("plans a group's built-in pause rule only while it is enabled, as an unscheduled block", () => {
-    const block = rule({ id: "block", name: "Betsy's Internet Pause", kind: RuleKind.internet, targetIds: [], system: true, enabled: true });
+    const block = rule({ id: "block", name: "Betsy's Internet Pause", kind: "internet", targetIds: [], system: true, enabled: true });
     const [policy, ...rest] = plan([block]).policies;
     expect(rest).toEqual([]);
     expect(policy).toMatchObject({ enabled: true, name: "FamilyFi Betsy's Internet Pause", macAddresses: ["02:00:00:00:00:01"] });
@@ -185,7 +185,7 @@ describe("planRulePolicies", () => {
       networkScope: { manageAllNetworks: false, managedNetworkIds: ["net-a"] },
       rules: [
         rule({ id: "rn1", scope: RuleScope.network, groupIds: [], networkIds: ["net-a", "net-unmanaged"], targetIds: [24] }),
-        rule({ id: "rn-orphan", kind: RuleKind.app, scope: RuleScope.network, groupIds: [], networkIds: ["net-unmanaged"], targetIds: [10001] }),
+        rule({ id: "rn-orphan", kind: "app", scope: RuleScope.network, groupIds: [], networkIds: ["net-unmanaged"], targetIds: [10001] }),
       ],
     });
     expect(policies).toHaveLength(1);
@@ -200,7 +200,7 @@ describe("one device apart from its group", () => {
   const FIRST = "02:00:00:00:00:01";
   const SECOND = "02:00:00:00:00:02";
   const both = [device(FIRST, "g1"), device(SECOND, "g1")];
-  const pause = (patch: Partial<PlanRule> = {}) => rule({ id: "pause", kind: RuleKind.internet, targetIds: [], system: true, ...patch });
+  const pause = (patch: Partial<PlanRule> = {}) => rule({ id: "pause", kind: "internet", targetIds: [], system: true, ...patch });
   const planned = (item: PlanRule, devices = both) => plan([item], [group("g1")], devices);
   const coverage = (item: PlanRule, devices = both) => planned(item, devices).policies.map((policy) => [policy.enabled, policy.macAddresses]);
 
@@ -255,7 +255,7 @@ describe("network-scoped rules", () => {
     });
 
   it("blocks websites for a whole network", () => {
-    const { policies } = plan(rule({ kind: RuleKind.domain, scope: RuleScope.network, groupIds: [], networkIds: ["net-a"], targetIds: [], domains: ["example.com"] }));
+    const { policies } = plan(rule({ kind: "domain", scope: RuleScope.network, groupIds: [], networkIds: ["net-a"], targetIds: [], domains: ["example.com"] }));
     const write = rulePolicyWrite(policies[0]!);
     expect(write.source.trafficFilter).toEqual({ type: "NETWORK", networkFilter: { matchOpposite: false, networkIds: ["net-a"] } });
     expect(write.destination.trafficFilter).toEqual({ type: "DOMAIN", domainFilter: { type: "DOMAINS", domains: ["example.com"] } });
@@ -272,7 +272,7 @@ describe("rulePolicyWrite", () => {
   it("blocks all traffic for an internet rule and matches domains for a website rule", () => {
     const [internet] = plan([tvDowntime]).policies;
     expect(rulePolicyWrite(internet!).destination).toEqual({ zoneId: "ext" });
-    const [website] = plan([rule({ kind: RuleKind.domain, targetIds: [], domains: ["tiktokcdn.com", "tiktok.com"] })]).policies;
+    const [website] = plan([rule({ kind: "domain", targetIds: [], domains: ["tiktokcdn.com", "tiktok.com"] })]).policies;
     const write = rulePolicyWrite(website!);
     expect(write.destination).toEqual({
       zoneId: "ext",
@@ -287,7 +287,7 @@ describe("rulePolicyWrite", () => {
       type: "APPLICATION_CATEGORY",
       applicationCategoryFilter: { applicationCategoryIds: [4] },
     });
-    const [app] = plan([rule({ kind: RuleKind.app, targetIds: [10001] })]).policies;
+    const [app] = plan([rule({ kind: "app", targetIds: [10001] })]).policies;
     expect(rulePolicyWrite(app!).destination.trafficFilter).toEqual({
       type: "APPLICATION",
       applicationFilter: { applicationIds: [10001] },
@@ -306,8 +306,8 @@ describe("rulePolicyWrite", () => {
       planRulePolicies({ destinationZoneId: "ext", zoneNames: { "zone-1": "Internal" }, groups: [group("g1")], devices: [device("02:00:00:00:00:01", "g1")], rules, categoryWebsites });
     const { policies } = withWebsites([streaming]);
     expect(policies.map((policy) => [policy.key, policy.kind, policy.name])).toEqual([
-      [plannedRuleKey("streaming", "w-evening", "zone-1"), RuleKind.category, "FamilyFi Streaming TV"],
-      [plannedRuleKey("streaming", "w-evening+websites", "zone-1"), RuleKind.domain, "FamilyFi Streaming TV (websites)"],
+      [plannedRuleKey("streaming", "w-evening", "zone-1"), "category", "FamilyFi Streaming TV"],
+      [plannedRuleKey("streaming", "w-evening+websites", "zone-1"), "domain", "FamilyFi Streaming TV (websites)"],
     ]);
     const [category, websites] = policies.map((policy) => rulePolicyWrite(policy));
     expect(websites!.destination.trafficFilter).toEqual({ type: "DOMAIN", domainFilter: { type: "DOMAINS", domains: ["peacocktv.com"] } });
@@ -319,11 +319,11 @@ describe("rulePolicyWrite", () => {
     expect(plan([streaming]).policies).toHaveLength(1);
     expect(withWebsites([streaming], { social: ["example.com"] }).policies.at(-1)!.domains).toEqual(["example.com"]);
     expect(withWebsites([rule({ targetIds: [8] })]).policies).toHaveLength(1);
-    expect(withWebsites([rule({ kind: RuleKind.app, targetIds: [4] })]).policies).toHaveLength(1);
+    expect(withWebsites([rule({ kind: "app", targetIds: [4] })]).policies).toHaveLength(1);
   });
 
   it("blocks Block countries' regions for its groups' devices, whatever its kind", () => {
-    const countries = rule({ id: "countries", name: "Block countries", kind: RuleKind.domain, targetIds: [], countries: ["RU", "KP", "RU"] });
+    const countries = rule({ id: "countries", name: "Block countries", kind: "domain", targetIds: [], countries: ["RU", "KP", "RU"] });
     const [policy] = plan([countries]).policies;
     const write = rulePolicyWrite(policy!);
     expect(write.destination).toEqual({ zoneId: "ext", trafficFilter: { type: "REGION", regionFilter: { regions: ["KP", "RU"] } } });
@@ -332,7 +332,7 @@ describe("rulePolicyWrite", () => {
   });
 
   it("keeps Block countries' policy disabled while paused, and leaves out a group it is allowed for", () => {
-    const countries = rule({ id: "countries", name: "Block countries", kind: RuleKind.domain, targetIds: [], groupIds: ["g1", "g2"], countries: ["KP"] });
+    const countries = rule({ id: "countries", name: "Block countries", kind: "domain", targetIds: [], groupIds: ["g1", "g2"], countries: ["KP"] });
     const devices = [device("02:00:00:00:00:01", "g1"), device("02:00:00:00:00:02", "g2")];
     const [paused] = plan([{ ...countries, paused: true }], [group("g1"), group("g2")], devices).policies;
     expect([paused!.enabled, paused!.macAddresses]).toEqual([false, ["02:00:00:00:00:01", "02:00:00:00:00:02"]]);

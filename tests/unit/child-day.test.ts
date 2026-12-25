@@ -31,6 +31,7 @@ import {
   type DaySubject,
   type GroupDay,
 } from "@/lib/child-day";
+import { categories } from "../helpers/filter-values";
 
 const BEDTIME = { label: "Bedtime", from: 21 * 60, to: 31 * 60 };
 const paused: DaySubject = {
@@ -526,7 +527,7 @@ describe("a child's day on the household's clock", () => {
   });
 
   it("tells a rule that blocks all internet all the time, never \"Nothing is blocked\"", () => {
-    const blocked = me({ windows: [bedtime([1])], alwaysOn: [{ ruleId: "r2", name: "No internet", kind: "internet", allowed: null }, { ruleId: "r3", name: "Games", kind: "category", allowed: null }] });
+    const blocked = me({ windows: [bedtime([1])], alwaysOn: [{ ruleId: "r2", name: "No internet", kind: "internet", allowed: null }, { ruleId: "r3", name: "Games", kind: "filter", allowed: null }] });
     const { subject, now, clock: day } = meDaySubject(blocked, MONDAY_NIGHT);
     expect(subject.always).toEqual([{ label: "No internet" }]);
     const story = tellDay(subject, now, PHONE_VOICE, day);
@@ -593,7 +594,7 @@ describe("a child's day on the household's clock", () => {
       ["10 PM", "Grounded"],
     ]);
     // A category rule alone leaves the internet on.
-    const games = meDaySubject(me({ alwaysOn: [{ ruleId: "r3", name: "Games", kind: "category", allowed: null }] }), MONDAY_NIGHT);
+    const games = meDaySubject(me({ alwaysOn: [{ ruleId: "r3", name: "Games", kind: "filter", allowed: null }] }), MONDAY_NIGHT);
     expect(games.subject.always).toBeUndefined();
   });
 
@@ -702,15 +703,15 @@ describe("a child's day on the household's clock", () => {
     const video = {
       id: "r3",
       name: "Video",
-      kind: "category",
+      kind: "filter",
       scope: "group",
       groupIds: ["t1"],
       enabled: true,
       builtIn: null,
       mode: "always",
       windows: [],
-      targetIds: [],
-      pause: { active: false, until: null, kind: "pause", by: null },
+      filterValues: categories(4),
+      pause: { active: false, until: null, by: null },
       groupPauses: [],
     } as unknown as Rule;
     const tv = { id: "t1", name: "TV", kind: "things" as const, blockButtonRuleId: "r3", suspension: { active: false, until: null, by: null }, allowance: { active: false, until: null, by: null } };
@@ -732,15 +733,15 @@ describe("a child's day on the household's clock", () => {
     const video = {
       id: "r3",
       name: "Video",
-      kind: "category",
+      kind: "filter",
       scope: "group",
       groupIds: ["t1"],
       enabled: true,
       builtIn: null,
       mode: "always",
       windows: [],
-      targetIds: [],
-      pause: { active: false, until: null, kind: "pause", by: null },
+      filterValues: categories(4),
+      pause: { active: false, until: null, by: null },
       groupPauses: [],
     } as unknown as Rule;
     const tv = { id: "t1", name: "TV", kind: "things" as const, blockButtonRuleId: "r3", suspension: { active: false, until: null, by: null }, allowance: { active: false, until: null, by: null } };

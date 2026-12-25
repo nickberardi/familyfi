@@ -14,18 +14,17 @@ import { GET as oneGroup } from "@/app/api/v1/groups/[id]/route";
 import { GET as listRules } from "@/app/api/v1/rules/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
 import { POST as fileAsk } from "@/app/api/v1/groups/[id]/asks/route";
-import { POST as extendGroup } from "@/app/api/v1/groups/[id]/rules/[ruleId]/extend/route";
-import { POST as pauseGroup } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
-import { POST as resumeGroup } from "@/app/api/v1/groups/[id]/rules/[ruleId]/resume/route";
+import { POST as extendGroup } from "@/app/api/v1/groups/[id]/extend/route";
+import { POST as blockGroup } from "@/app/api/v1/groups/[id]/block/route";
+import { POST as unblockGroup } from "@/app/api/v1/groups/[id]/unblock/route";
+import { POST as resumeGroup } from "@/app/api/v1/groups/[id]/resume/route";
 import { GET as listDevices } from "@/app/api/v1/devices/route";
 import { DELETE as forgetDevice, GET as readDevice, PATCH as nameDevice } from "@/app/api/v1/devices/[mac]/route";
 import { PUT as assignDevice } from "@/app/api/v1/devices/[mac]/assignment/route";
-import { POST as extendDeviceRule } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/extend/route";
-import { POST as pauseDeviceRule } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/pause/route";
-import { POST as resumeDeviceRule } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/resume/route";
+import { POST as extendDevice } from "@/app/api/v1/devices/[mac]/extend/route";
+import { POST as blockDevice } from "@/app/api/v1/devices/[mac]/block/route";
+import { POST as resumeDevice } from "@/app/api/v1/devices/[mac]/resume/route";
 import { POST as unblockDevice } from "@/app/api/v1/devices/[mac]/unblock/route";
-import { POST as endDeviceUnblock } from "@/app/api/v1/devices/[mac]/unblock/end/route";
-import { POST as extendDeviceUnblock } from "@/app/api/v1/devices/[mac]/unblock/extend/route";
 import { DELETE as unpair, GET as pairedDevice, PATCH as updateDevice } from "@/app/api/v1/paired/devices/[id]/route";
 import { groupDayOf, meDaySubject, tellDay, PHONE_VOICE, type GroupDay } from "@/lib/child-day";
 import type { Rule } from "@/lib/rules";
@@ -42,6 +41,7 @@ import { claimMeWatch, meWatchHost } from "@/server/pairing";
 import { resetDatabase, seedContentRule, seedDevice } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
 import { bearer, claimInvite, claimWatchRequest, homeRoute, issuedInvite, pairingAdmin, pairingAdminAuth, pairPhone, type Claim } from "../helpers/pairing";
+import { apps, categories } from "../helpers/filter-values";
 
 const json = { "content-type": "application/json" };
 
@@ -180,15 +180,15 @@ describe("FamilyFi Me on a child's phone", () => {
         windows: { create: [{ position: 0, name: "", days: [5, 0, 1], start: "21:00", end: "07:00" }] },
       },
     });
-    await seedContentRule({ name: "Games", kind: "category", mode: RuleMode.always, targetIds: [8], groups: { create: { groupId: group.id } } });
-    await seedContentRule({ name: "Paused rule", kind: "app", mode: RuleMode.always, targetIds: [1], pauseActive: true, groups: { create: { groupId: group.id } } });
+    await seedContentRule({ name: "Games", mode: RuleMode.always, filterValues: categories(8), groups: { create: { groupId: group.id } } });
+    await seedContentRule({ name: "Paused rule", mode: RuleMode.always, filterValues: apps(1), pauseActive: true, groups: { create: { groupId: group.id } } });
     await prisma().rule.create({ data: { name: "Sam only", kind: RuleKind.internet, mode: RuleMode.always, groups: { create: { groupId: sam.id } } } });
     const until = new Date(Date.now() + 60 * 60_000);
     await prisma().rule.create({
       data: { name: "Emma paused", kind: RuleKind.internet, mode: RuleMode.always, systemGroupId: group.id, enabled: true, expiresAt: until, blockedByAccountId: mom.id, blockedByName: "Dad", groups: { create: { groupId: group.id } } },
     });
     // A rule-wide lift by the same account, on a rule the group has.
-    await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [5], pauseActive: true, pauseUntil: until, pauseKind: "allow", pausedByAccountId: mom.id, pausedByName: "Mom", groups: { create: { groupId: group.id } } });
+    await seedContentRule({ name: "Video", mode: RuleMode.always, filterValues: categories(5), pauseActive: true, pauseUntil: until, pausedByAccountId: mom.id, pausedByName: "Mom", groups: { create: { groupId: group.id } } });
     const claim = await pairMe(admin, group.id);
     const read = ((await (await meDay(bearer(claim.token), group.id)).json()) as { group: Group }).group;
     expect(read.suspension.by).toEqual({ accountId: mom.id, name: "Dad" });
@@ -201,7 +201,7 @@ describe("FamilyFi Me on a child's phone", () => {
     expect(day.pause).toMatchObject({ by: "Dad", until: until.toISOString() });
     expect(day.allowance).toBeNull();
     expect(day.windows).toEqual([expect.objectContaining({ ruleName: "Bedtime", name: "", days: [0, 1, 5], start: "21:00", end: "07:00" })]);
-    expect(day.alwaysOn).toEqual([expect.objectContaining({ name: "Games", kind: "category" }), expect.objectContaining({ name: "Video", allowed: { by: "Mom", until: until.toISOString() } })]);
+    expect(day.alwaysOn).toEqual([expect.objectContaining({ name: "Games", kind: "filter" }), expect.objectContaining({ name: "Video", allowed: { by: "Mom", until: until.toISOString() } })]);
     // FamilyFi Me tells it with the shared day: paused now, by Dad.
     const { subject, now, clock } = meDaySubject(day, new Date());
     expect(tellDay(subject, now, PHONE_VOICE, clock).day.kind).toBe("paused");
@@ -212,9 +212,9 @@ describe("FamilyFi Me on a child's phone", () => {
     const later = new Date(Date.now() + 60 * 60_000);
     const window = { create: [{ position: 0, name: "", days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00" }] };
     await prisma().rule.create({
-      data: { name: "Bedtime", kind: RuleKind.internet, mode: RuleMode.scheduled, pauseActive: true, pauseUntil: later, pauseKind: "allow", groups: { create: { groupId: group.id } }, windows: window },
+      data: { name: "Bedtime", kind: RuleKind.internet, mode: RuleMode.scheduled, pauseActive: true, pauseUntil: later, groups: { create: { groupId: group.id } }, windows: window },
     });
-    await seedContentRule({ name: "Games", kind: "category", mode: RuleMode.always, targetIds: [8], groups: { create: { groupId: group.id, pauseActive: true, pauseUntil: later, pauseKind: "allow" } } });
+    await seedContentRule({ name: "Games", mode: RuleMode.always, filterValues: categories(8), groups: { create: { groupId: group.id, pauseActive: true, pauseUntil: later, pauseKind: "allow" } } });
     await prisma().rule.create({ data: { name: "Homework", kind: RuleKind.internet, mode: RuleMode.scheduled, groups: { create: { groupId: group.id } }, windows: window } });
     await prisma().rule.create({
       data: { name: "Reading", kind: RuleKind.internet, mode: RuleMode.scheduled, groups: { create: { groupId: group.id, pauseActive: true, pauseUntil: null, pauseKind: "allow" } }, windows: window },
@@ -522,7 +522,7 @@ describe("FamilyFi Me's Watch", () => {
     const listed = await groups(request("/api/v1/groups", { auth: bearer(watch.token) }));
     expect(((await listed.json()) as { groups: Group[] }).groups.map((item) => item.id)).toEqual([emma.id]);
     const until = new Date(Date.now() + 3 * 60 * 60_000).toISOString();
-    const paused = await pauseGroup(request(`/api/v1/groups/${emma.id}/rules/internet/pause`, { method: "POST", auth: admin, headers: json, body: JSON.stringify({ until }) }), { params: Promise.resolve({ id: emma.id, ruleId: "internet" }) });
+    const paused = await blockGroup(request(`/api/v1/groups/${emma.id}/block`, { method: "POST", auth: admin, headers: json, body: JSON.stringify({ until }) }), { params: Promise.resolve({ id: emma.id }) });
     expect(paused.status).toBe(200);
     const asked = await fileAsk(request(`/api/v1/groups/${emma.id}/asks`, { method: "POST", auth: bearer(watch.token), headers: json, body: JSON.stringify({ about: "pause" }) }), params(emma.id));
     expect(asked.status).toBe(200);
@@ -597,14 +597,7 @@ describe("what FamilyFi Me is told of its own device", () => {
   const KINDLE = "02:00:00:00:00:02";
   const TV = "02:00:00:00:00:03";
   const HOUR = 60 * 60_000;
-  const verbs = {
-    unblock: unblockDevice,
-    "unblock/end": endDeviceUnblock,
-    "unblock/extend": extendDeviceUnblock,
-    "rules/internet/pause": pauseDeviceRule,
-    "rules/internet/resume": resumeDeviceRule,
-    "rules/internet/extend": extendDeviceRule,
-  };
+  const verbs = { block: blockDevice, unblock: unblockDevice, resume: resumeDevice, extend: extendDevice };
 
   let admin: SessionAuth;
   let emma: { id: string };
@@ -615,18 +608,16 @@ describe("what FamilyFi Me is told of its own device", () => {
   const runsOn = (id: string, networkMac: string | null) => prisma().pairedDevice.update({ where: { id }, data: { networkMac } });
 
   /** A parent's verb on one device. */
-  async function onDevice(verb: keyof typeof verbs, mac: string, body: object | undefined = verb.endsWith("/pause") ? { until: inHours(1) } : undefined, ruleId = "internet", auth = admin) {
-    return verbs[verb](request(`/api/v1/devices/${mac}/${verb.replace("internet", ruleId)}`, { method: "POST", auth, headers: json, ...(body ? { body: JSON.stringify(body) } : {}) }), {
-      params: Promise.resolve({ mac, ruleId }),
-    });
+  async function onDevice(verb: keyof typeof verbs, mac: string, body: object = verb === "block" ? { until: inHours(1) } : {}, auth = admin) {
+    return verbs[verb](request(`/api/v1/devices/${mac}/${verb}`, { method: "POST", auth, headers: json, body: JSON.stringify(body) }), { params: Promise.resolve({ mac }) });
   }
   async function done(response: Promise<Response>) {
     expect((await response).status).toBe(200);
   }
   /** A parent's verb on a whole group. */
-  const onGroup = (route: typeof pauseGroup, verb: string, groupId: string, body: object = {}, ruleId = "internet") =>
-    done(route(request(`/api/v1/groups/${groupId}/rules/${ruleId}/${verb}`, { method: "POST", auth: admin, headers: json, body: JSON.stringify(body) }), { params: Promise.resolve({ id: groupId, ruleId }) }));
-  const pause = (groupId: string, body: object = {}) => onGroup(pauseGroup, "pause", groupId, body);
+  const onGroup = (route: typeof blockGroup, verb: string, groupId: string, body: object = {}) =>
+    done(route(request(`/api/v1/groups/${groupId}/${verb}`, { method: "POST", auth: admin, headers: json, body: JSON.stringify(body) }), { params: Promise.resolve({ id: groupId }) }));
+  const pause = (groupId: string, body: object = {}) => onGroup(blockGroup, "block", groupId, body);
 
   /** FamilyFi Me may read no device, and act on none. */
   async function refusedOnEveryDevice(token: string, macs: string[]) {
@@ -643,7 +634,7 @@ describe("what FamilyFi Me is told of its own device", () => {
       await refuses(await forgetDevice(send("DELETE"), one), "forget");
       await refuses(await assignDevice(send("PUT", "/assignment", { groupId: null }), one), "assign");
       for (const verb of Object.keys(verbs) as (keyof typeof verbs)[]) {
-        await refuses(await onDevice(verb, mac, verb.endsWith("extend") ? { minutes: 15 } : undefined, "internet", bearer(token)), verb);
+        await refuses(await onDevice(verb, mac, { block: { until: inHours(1) }, unblock: {}, resume: { of: "block" }, extend: { of: "block", minutes: 15 } }[verb], bearer(token)), verb);
       }
     }
     expect(await prisma().ruleDevice.count()).toBe(0);
@@ -667,7 +658,7 @@ describe("what FamilyFi Me is told of its own device", () => {
     await seedDevice({ mac: KINDLE, groupId: emma.id });
     phone = await pairMe(admin, emma.id);
     await runsOn(phone.device.id, IPAD);
-    social = await seedContentRule({ name: "Social", kind: "category", mode: RuleMode.always, targetIds: [24], groups: { create: { groupId: emma.id } } });
+    social = await seedContentRule({ name: "Social", mode: RuleMode.always, filterValues: categories(24), groups: { create: { groupId: emma.id } } });
   });
 
   it("reads as not paused when unblocked from its group's pause, which a parent and a shared Thing still read", async () => {
@@ -702,7 +693,7 @@ describe("what FamilyFi Me is told of its own device", () => {
 
   it("reads as paused while only it is blocked, with the block's end and who made it, and its group stays open for a parent", async () => {
     const until = inHours(1);
-    await done(onDevice("rules/internet/pause", IPAD, { until }));
+    await done(onDevice("block", IPAD, { until }));
     const own = await reads(bearer(phone.token));
     expect(own.suspension).toMatchObject({ active: true, until, by: { name: "Household admin" } });
     expect(own.access).toBe("paused");
@@ -719,7 +710,7 @@ describe("what FamilyFi Me is told of its own device", () => {
     await prisma().rule.updateMany({ where: { systemGroupId: emma.id }, data: { pauseActive: true, pauseUntil: new Date(inHours(1)), pausedByName: "Household admin" } });
     expect((await reads(bearer(phone.token))).allowance.active).toBe(true);
     const until = inHours(2);
-    await done(onDevice("rules/internet/pause", IPAD, { until }));
+    await done(onDevice("block", IPAD, { until }));
     const own = await reads(bearer(phone.token));
     // The pause is back before its own block ends, and has no end.
     expect(own.suspension).toMatchObject({ active: true, until: null });
@@ -729,13 +720,13 @@ describe("what FamilyFi Me is told of its own device", () => {
 
   it("reads its own rule lifts, and nothing of another device's", async () => {
     const until = inHours(1);
-    await done(onDevice("rules/internet/pause", KINDLE));
-    await done(onDevice("rules/internet/pause", KINDLE, { until }, social.id));
+    await done(onDevice("block", KINDLE));
+    await done(onDevice("unblock", KINDLE, { ruleId: social.id, until }));
     const group = await reads(bearer(phone.token));
     expect(group.suspension.active).toBe(false);
     expect((await childRules(phone.token))[0]!.groupPauses ?? []).toEqual([]);
 
-    await done(onDevice("rules/internet/pause", IPAD, { until }, social.id));
+    await done(onDevice("unblock", IPAD, { ruleId: social.id, until }));
     const [rule] = await childRules(phone.token);
     expect(rule!.groupPauses).toEqual([{ groupId: emma.id, pause: { active: true, until, kind: "pause", by: expect.objectContaining({ name: "Household admin" }) } }]);
     for (const body of [await reads(bearer(phone.token)), await childRules(phone.token)]) {
@@ -750,8 +741,8 @@ describe("what FamilyFi Me is told of its own device", () => {
   it("reads its group's own state when it is matched to no device, or to one outside its group", async () => {
     const tv = await prisma().group.create({ data: { kind: GroupKind.things, name: "TV", kidsCanAsk: true } });
     await seedDevice({ mac: TV, groupId: tv.id });
-    await done(onDevice("rules/internet/pause", TV));
-    await done(onDevice("rules/internet/pause", IPAD));
+    await done(onDevice("block", TV));
+    await done(onDevice("block", IPAD));
     for (const mac of [null, TV, "02:00:00:00:00:09"]) {
       await runsOn(phone.device.id, mac);
       expect((await reads(bearer(phone.token))).suspension.active, String(mac)).toBe(false);
@@ -764,23 +755,23 @@ describe("what FamilyFi Me is told of its own device", () => {
     const response = await claimWatchRequest(bearer(phone.token), { clientType: "me-watch", clientId: "0c3f7a52-8a4e-4c1b-9d55-7f1e2b6a9c10" });
     const watch = (await response.json()) as Claim;
     await runsOn(watch.device.id, KINDLE);
-    await done(onDevice("rules/internet/pause", IPAD));
+    await done(onDevice("block", IPAD));
     expect((await reads(bearer(watch.token))).suspension.active).toBe(true);
-    await done(onDevice("rules/internet/resume", IPAD));
-    await done(onDevice("rules/internet/pause", KINDLE));
+    await done(onDevice("resume", IPAD, { of: "block" }));
+    await done(onDevice("block", KINDLE));
     expect((await reads(bearer(watch.token))).suspension.active).toBe(false);
 
     // A change to the group overrides its device's own: the iPad's block, then its unblock and a rule lifted for it.
-    await done(onDevice("rules/internet/pause", IPAD));
-    await onGroup(resumeGroup, "resume", emma.id);
+    await done(onDevice("block", IPAD));
+    await onGroup(resumeGroup, "resume", emma.id, { of: "block" });
     expect((await reads(bearer(watch.token))).suspension.active).toBe(false);
     const until = inHours(1);
     await pause(emma.id, { until });
     await done(onDevice("unblock", IPAD, { until }));
-    await done(onDevice("rules/internet/pause", IPAD, { until }, social.id));
+    await done(onDevice("unblock", IPAD, { ruleId: social.id, until }));
     expect((await reads(bearer(watch.token))).suspension.active).toBe(false);
     expect((await childRules(watch.token))[0]!.groupPauses).toMatchObject([{ groupId: emma.id, pause: { until } }]);
-    await onGroup(extendGroup, "extend", emma.id, { minutes: 30 });
+    await onGroup(extendGroup, "extend", emma.id, { of: "block", minutes: 30 });
     expect((await reads(bearer(watch.token))).suspension).toMatchObject({ active: true, until: new Date(Date.parse(until) + 30 * 60_000).toISOString() });
     expect((await childRules(watch.token))[0]!.groupPauses ?? []).toEqual([]);
   });
@@ -794,7 +785,7 @@ describe("what FamilyFi Me is told of its own device", () => {
     /** The Den's two TVs, with Video as its Block button default; FamilyFi Me runs on the first. */
     beforeEach(async () => {
       den = await prisma().group.create({ data: { kind: GroupKind.things, name: "Den" } });
-      video = await seedContentRule({ name: "Video", kind: "category", mode: RuleMode.always, targetIds: [4], groups: { create: { groupId: den.id } } });
+      video = await seedContentRule({ name: "Video", mode: RuleMode.always, filterValues: categories(4), groups: { create: { groupId: den.id } } });
       await prisma().group.update({ where: { id: den.id }, data: { blockButtonRuleId: video.id } });
       await seedDevice({ mac: TV, groupId: den.id });
       await seedDevice({ mac: OTHER_TV, groupId: den.id });
@@ -815,45 +806,45 @@ describe("what FamilyFi Me is told of its own device", () => {
 
     it("reads its own block, unblock and rule lift, each with its end", async () => {
       const until = inHours(1);
-      await done(onDevice("rules/internet/pause", TV, { until }));
+      await done(onDevice("block", TV, { until }));
       expect(await told()).toMatchObject({ suspension: { active: true, until }, access: "paused", lift: [] });
 
       await pause(den.id);
       await done(onDevice("unblock", TV, { until }));
       expect(await told()).toMatchObject({ suspension: { active: false, until: null, resumesAt: until }, access: "allowed", lift: [["allow", until]] });
-      await done(onDevice("unblock/end", TV));
+      await done(onDevice("resume", TV, { of: "unblock" }));
       expect(await told()).toMatchObject({ suspension: { active: true, until: null }, lift: [] });
 
-      await done(onDevice("rules/internet/pause", TV, { until }, video.id));
+      await done(onDevice("unblock", TV, { ruleId: video.id, until }));
       expect(await told()).toMatchObject({ suspension: { active: true, until: null }, lift: [["pause", until]] });
     });
 
     it("reads its group's own state once a change to the group overrides it", async () => {
       const until = inHours(1);
       const later = new Date(Date.parse(until) + 30 * 60_000).toISOString();
-      await done(onDevice("rules/internet/pause", TV, { until }));
-      await onGroup(resumeGroup, "resume", den.id);
+      await done(onDevice("block", TV, { until }));
+      await onGroup(resumeGroup, "resume", den.id, { of: "block" });
       expect(await told()).toMatchObject({ suspension: { active: false }, lift: [] });
 
       await pause(den.id, { until });
       await done(onDevice("unblock", TV, { until: inHours(3) }));
-      await onGroup(extendGroup, "extend", den.id, { minutes: 30 });
+      await onGroup(extendGroup, "extend", den.id, { of: "block", minutes: 30 });
       expect(await told()).toMatchObject({ suspension: { active: true, until: later }, access: "paused", lift: [] });
 
       // One rule given to the whole group, over the TV's own block and its own lift of that rule.
-      await onGroup(resumeGroup, "resume", den.id);
-      await done(onDevice("rules/internet/pause", TV, { until: inHours(3) }, video.id));
-      await done(onDevice("rules/internet/pause", TV, { until: inHours(3) }));
-      await onGroup(pauseGroup, "pause", den.id, { until }, video.id);
+      await onGroup(resumeGroup, "resume", den.id, { of: "block" });
+      await done(onDevice("unblock", TV, { ruleId: video.id, until: inHours(3) }));
+      await done(onDevice("block", TV, { until: inHours(3) }));
+      await onGroup(unblockGroup, "unblock", den.id, { ruleId: video.id, until });
       expect(await told()).toMatchObject({ suspension: { active: false }, lift: [["pause", until]] });
     });
 
     it("never reads what another TV in its group does on its own", async () => {
       const before = await told();
       const until = inHours(1);
-      await done(onDevice("rules/internet/pause", OTHER_TV, { until }, video.id));
+      await done(onDevice("unblock", OTHER_TV, { ruleId: video.id, until }));
       expect(await told()).toEqual(before);
-      await done(onDevice("rules/internet/pause", OTHER_TV, { until }));
+      await done(onDevice("block", OTHER_TV, { until }));
       expect(await told()).toEqual(before);
       await done(onDevice("unblock", OTHER_TV, { until }));
       expect(await told()).toEqual(before);
@@ -874,11 +865,11 @@ describe("what FamilyFi Me is told of its own device", () => {
       await change();
       return [(await read(groups, "/api/v1/groups", group.etag)).status, (await read(listRules, "/api/v1/rules", rules.etag)).status];
     };
-    expect(await news(() => onDevice("rules/internet/pause", KINDLE))).toEqual([304, 304]);
-    expect(await news(() => onDevice("rules/internet/pause", KINDLE, undefined, social.id))).toEqual([304, 304]);
+    expect(await news(() => onDevice("block", KINDLE))).toEqual([304, 304]);
+    expect(await news(() => onDevice("unblock", KINDLE, { ruleId: social.id, until: inHours(1) }))).toEqual([304, 304]);
     expect(await news(() => pause(emma.id))).toEqual([200, 304]);
     expect(await news(() => onDevice("unblock", IPAD, { until: inHours(1) }))).toEqual([200, 304]);
-    expect(await news(() => onDevice("rules/internet/pause", IPAD, undefined, social.id))).toEqual([304, 200]);
+    expect(await news(() => onDevice("unblock", IPAD, { ruleId: social.id, until: inHours(1) }))).toEqual([304, 200]);
   });
 
   it("may not block, unblock or lift a rule for any device, its own included", async () => {

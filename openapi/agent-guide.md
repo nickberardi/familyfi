@@ -104,18 +104,17 @@ Connect from the home network.
   (`kind: things`). `GET /api/v1/groups`.
 - A **device** is a network client. A device in no group is **quarantined**. Assign one with
   `PUT /api/v1/devices/{mac}/assignment` and `{ "groupId": "…" }`.
-- A **rule** blocks all internet (`kind: internet`), a category, apps or websites for one or more
-  groups, always or in named **windows**. `GET /api/v1/rules?groupId=…`.
-- Every group has a built-in rule whose id is `internet`.
+- A **rule** blocks all internet (`kind: internet`), or the categories, apps and websites in its
+  `filterValues` (`kind: filter`), for one or more groups, always or in named **windows**. `GET /api/v1/rules?groupId=…`.
 - The household has a built-in rule whose id is `quarantine` (`builtIn: "quarantine"`, no groups):
   it blocks every quarantined device. You may pause, extend and resume it, which lets every
   unassigned device online meanwhile, so say so first. You cannot switch, edit or delete it.
 - The household has a built-in rule whose id is `dns` (`builtIn: "dns"`): it stops the
-  groups it covers from using DNS servers on the internet, including the encrypted DNS services its
-  `domains` list, so their website rules can't be gotten around. The DNS servers the household's
+  groups it covers from using DNS servers on the internet, including known encrypted DNS services, so
+  their website rules can't be gotten around. The DNS servers the household's
   networks hand out and the resolvers set in FamilyFi still work. It
   never blocks the internet, so never call it a website block or offer to unblock a group for it.
-  Pausing or allowing it lets those devices around website rules meanwhile, so say so first.
+  Pausing it lets those devices around website rules meanwhile, so say so first.
 - The household has a built-in rule whose id is `countries` (`builtIn: "countries"`, "Block
   countries"): it stops the groups it covers from reaching servers in the countries its `countries`
   lists. It never blocks a group's internet, so never offer to unblock a group for it. You cannot
@@ -125,18 +124,18 @@ Connect from the home network.
 
 | To | Call |
 | --- | --- |
-| Block a group's internet now ("pause") | `POST /api/v1/groups/{id}/rules/internet/pause` with `{ "until": "<ISO time>" }` or `{}` for until resumed |
-| End that pause | `POST /api/v1/groups/{id}/rules/internet/resume` |
-| Add time to a timed pause | `POST …/extend` with `{ "minutes": 30 }` |
-| Let a group online despite its internet rules ("allow") | `POST /api/v1/groups/{id}/rules/internet/allow` with optional `{ "until": … }` |
-| End that allowance | `POST …/disallow` |
-| Block one device, apart from its group | `POST /api/v1/devices/{mac}/rules/internet/pause` with `{ "until": … }`, which is required; end it with `…/resume` |
-| Unblock one device, apart from its group | `POST /api/v1/devices/{mac}/unblock` with `{ "until": … }`, or `{}` until what blocks it ends (409 `indefinite` when that has no end); end it with `…/unblock/end` |
-| The same for one rule, for every group it covers | `POST /api/v1/rules/{id}/(pause\|resume\|extend\|allow\|disallow)` |
+| Block all a group's internet | `POST /api/v1/groups/{id}/block` with `{ "until": "<ISO time>" }`, or `{}` for until resumed |
+| Unblock a group | `POST /api/v1/groups/{id}/unblock` with `{ "until": … }`, or `{}` until what blocks it ends |
+| Lift one rule for a group alone | `POST /api/v1/groups/{id}/unblock` with `{ "ruleId": "…" }`, and optional `until` |
+| End a group's block, its unblock, or one rule's lift | `POST /api/v1/groups/{id}/resume` with `{ "of": "block" }`, `{ "of": "unblock" }` or `{ "ruleId": "…" }` |
+| Add time to one of them | `POST /api/v1/groups/{id}/extend`, the same with `"minutes": 30` |
+| The same for one device, apart from its group | `POST /api/v1/devices/{mac}/(block\|unblock\|resume\|extend)`; `block` needs `until`, and an unblock always has an end (409 `indefinite` when what blocks it has none: send `until`) |
+| Lift a rule for every group it covers | `POST /api/v1/rules/{id}/pause` with optional `until`; end it with `…/resume`, add time with `…/extend` |
+| Switch a rule on or off | `POST /api/v1/rules/{id}/enable` with `{ "enabled": true }` or `false` |
 
-Pause, resume and extend act on a pause; allow and disallow act on an allowance. They mean the same
-at every scope. Any change to a group, more time or one of its rules included, clears
-what its devices do on their own.
+A group and a device are blocked and unblocked; a rule is paused and resumed. A body with a field a
+call does not know is refused (400). Any change to a group, more time or one of its rules included,
+clears what its devices do on their own.
 
 A write that changes the gateway answers with a `change` (`changeId`, `revision`). Saving is not
 enforcement: poll `GET /api/v1/changes/{changeId}` until it settles, and tell the person if it
@@ -144,7 +143,7 @@ failed. A successful household sync is not proof that your change applied.
 
 ## 5. Behave like a good household guest
 
-- **Confirm with the person before you pause someone's internet, delete anything, or change a rule.**
+- **Confirm with the person before you block someone's internet, delete anything, or change a rule.**
   Say who it affects and until when, in the household timezone.
 - Prefer the smallest change that does what was asked, and offer to undo it.
 - DNS categories (`/api/v1/upstream/…`) report what an upstream resolver filters. They never
@@ -155,10 +154,10 @@ failed. A successful household sync is not proof that your change applied.
 Your scope is in `device.scope`:
 
 - `agent:readOnly`: you may only read household state.
-- `agent:rulesOnly`: you may also pause, resume, extend, allow, disallow and switch rules, and
-  block or unblock a group or one device; you may not make, edit or delete groups or rules, or
+- `agent:rulesOnly`: you may also pause, resume, extend and switch rules, and block, unblock,
+  resume and extend a group or one device; you may not make, edit or delete groups or rules, or
   move devices.
-- `agent:full`: you may also manage groups, rules, pauses, allowances, devices and their
+- `agent:full`: you may also manage groups, rules, devices and their
   assignment, sync, the network checkup and DNS categories.
 
 Under any scope, you cannot reach accounts, gateway settings or resolvers, change household settings,

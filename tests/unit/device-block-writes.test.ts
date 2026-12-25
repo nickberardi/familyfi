@@ -76,15 +76,15 @@ async function choose(target: GroupPauseSheetTarget, request: PauseSheetRequest,
 
 describe("a choice on one device's sheet", () => {
   const cases: [string, GroupPauseSheetTarget, PauseSheetRequest, Sent, string | undefined][] = [
-    ["blocks for a while", block, { kind: "pauseFor", minutes: 60 }, { path: `${AT}/rules/internet/pause`, method: "POST", body: { until: THREE } }, "All internet blocked for Cassie’s iPad until 3:00 PM."],
-    ["blocks until a time", block, { kind: "pauseUntil", until: FOUR }, { path: `${AT}/rules/internet/pause`, method: "POST", body: { until: FOUR } }, "All internet blocked for Cassie’s iPad until 4:00 PM."],
-    ["keeps it blocked longer", { ...block, mode: "extend" }, { kind: "extend", minutes: 30 }, { path: `${AT}/rules/internet/extend`, method: "POST", body: { minutes: 30 } }, undefined],
+    ["blocks for a while", block, { kind: "pauseFor", minutes: 60 }, { path: `${AT}/block`, method: "POST", body: { until: THREE } }, "All internet blocked for Cassie’s iPad until 3:00 PM."],
+    ["blocks until a time", block, { kind: "pauseUntil", until: FOUR }, { path: `${AT}/block`, method: "POST", body: { until: FOUR } }, "All internet blocked for Cassie’s iPad until 4:00 PM."],
+    ["keeps it blocked longer", { ...block, mode: "extend" }, { kind: "extend", minutes: 30 }, { path: `${AT}/extend`, method: "POST", body: { of: "block", minutes: 30 } }, undefined],
     ["unblocks until what blocks it ends", unblock, { kind: "current" }, { path: `${AT}/unblock`, method: "POST", body: {} }, "Cassie’s iPad unblocked until the block ends."],
     ["unblocks until the time the choice named", unblock, { kind: "current", ends: THREE }, { path: `${AT}/unblock`, method: "POST", body: {} }, "Cassie’s iPad unblocked until 3:00 PM."],
     ["unblocks for a while", unblock, { kind: "pauseFor", minutes: 60 }, { path: `${AT}/unblock`, method: "POST", body: { until: THREE } }, "Cassie’s iPad unblocked until 3:00 PM."],
-    ["keeps it unblocked longer", { ...unblock, mode: "extend" }, { kind: "extend", minutes: 60 }, { path: `${AT}/unblock/extend`, method: "POST", body: { minutes: 60 } }, undefined],
-    ["unblocks one rule", social, { kind: "pauseFor", minutes: 60 }, { path: `${AT}/rules/r-social/pause`, method: "POST", body: { until: THREE } }, "Social unblocked for Cassie’s iPad until 3:00 PM."],
-    ["keeps one rule unblocked longer", { ...social, mode: "extend" }, { kind: "extend", minutes: 30 }, { path: `${AT}/rules/r-social/extend`, method: "POST", body: { minutes: 30 } }, undefined],
+    ["keeps it unblocked longer", { ...unblock, mode: "extend" }, { kind: "extend", minutes: 60 }, { path: `${AT}/extend`, method: "POST", body: { of: "unblock", minutes: 60 } }, undefined],
+    ["unblocks one rule", social, { kind: "pauseFor", minutes: 60 }, { path: `${AT}/unblock`, method: "POST", body: { ruleId: "r-social", until: THREE } }, "Social unblocked for Cassie’s iPad until 3:00 PM."],
+    ["keeps one rule unblocked longer", { ...social, mode: "extend" }, { kind: "extend", minutes: 30 }, { path: `${AT}/extend`, method: "POST", body: { ruleId: "r-social", minutes: 30 } }, undefined],
   ];
 
   it.each(cases)("%s with one request to that device", async (_, target, request, expected, notice) => {
@@ -134,13 +134,13 @@ describe("a choice on one device's sheet", () => {
 
   it("undoes a block, an unblock and one rule's unblock on that device alone", async () => {
     const until = { kind: "pauseUntil", until: FOUR } as const;
-    expect(await (await choose(block, until)).undo()).toEqual([{ path: `${AT}/rules/internet/resume`, method: "POST" }]);
-    expect(await (await choose(social, until)).undo()).toEqual([{ path: `${AT}/rules/r-social/resume`, method: "POST" }]);
+    expect(await (await choose(block, until)).undo()).toEqual([{ path: `${AT}/resume`, method: "POST", body: { of: "block" } }]);
+    expect(await (await choose(social, until)).undo()).toEqual([{ path: `${AT}/resume`, method: "POST", body: { ruleId: "r-social" } }]);
     // Blocked with its group: the group's block is still there to go back to.
     for (const request of [until, { kind: "current" } as const]) {
       const store = await choose(unblock, request, ipad(), paused);
       expect(store.options[0]!.feedback!.action!.label).toBe("Undo");
-      expect(await store.undo()).toEqual([{ path: `${AT}/unblock/end`, method: "POST" }]);
+      expect(await store.undo()).toEqual([{ path: `${AT}/resume`, method: "POST", body: { of: "unblock" } }]);
     }
   });
 
@@ -162,8 +162,8 @@ describe("one device's button, at once", () => {
     await runDeviceHeaderAction(store.mutate, ipad(), "resumeRule", "r-social");
     expect(store.sent).toEqual([
       { path: `${AT}/unblock`, method: "POST", body: {} },
-      { path: `${AT}/unblock/end`, method: "POST" },
-      { path: `${AT}/rules/r-social/resume`, method: "POST" },
+      { path: `${AT}/resume`, method: "POST", body: { of: "unblock" } },
+      { path: `${AT}/resume`, method: "POST", body: { ruleId: "r-social" } },
     ]);
     expect(store.options.map((item) => item.groupId)).toEqual(["g1", "g1", "g1"]);
   });
@@ -178,7 +178,7 @@ describe("one device's button, at once", () => {
     const store = recorder();
     await runDeviceHeaderAction(store.mutate, ipad(row("r-social", "pause", FOUR)), "resumeRule", "r-social", "Social", NOW);
     expect(store.notice()).toBe("Social blocked again for Cassie’s iPad.");
-    expect(await store.undo()).toEqual([{ path: `${AT}/rules/r-social/pause`, method: "POST", body: { until: FOUR } }]);
+    expect(await store.undo()).toEqual([{ path: `${AT}/unblock`, method: "POST", body: { ruleId: "r-social", until: FOUR } }]);
   });
 });
 
@@ -186,13 +186,12 @@ describe("a yes to a child's ask about one device", () => {
   const ask: GroupAsk = { id: "ask-1", about: "pause", deviceMac: MAC, state: "waiting", at: NOW.toISOString(), expiresAt: FOUR };
   const option: AskSheetOption = { label: "Unblock", note: "ends its block now", request: { kind: "unblockDevice", mac: MAC } };
 
-  it("ends that device's own block alone, and sends nothing to the group", async () => {
+  it("answers the ask alone, and leaves every device of the group as it shows", async () => {
     const asking = { ...cassie, ask };
     const kindle = { ...ipad(row("internet", "block")), mac: "02:00:00:00:00:02" };
     const store = recorder({ groups: [asking], devices: [kindle] });
     await answerAsk(store.mutate, asking, ask, option, undefined, NOW);
-    expect(store.sent).toEqual([{ path: `${AT}/rules/internet/resume`, method: "POST" }]);
-    expect(store.sent.filter((item) => item.path.includes("/groups/"))).toEqual([]);
+    expect(store.sent).toEqual([{ path: "/api/v1/groups/g1/asks/ask-1/answer", method: "POST", body: { answer: "yes" } }]);
     // The line goes at once, and the group's other devices keep what they have.
     expect(store.shown().groups[0]!.ask?.state).toBe("yes");
     expect(store.shown().devices).toEqual([kindle]);

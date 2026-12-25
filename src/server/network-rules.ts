@@ -1,4 +1,4 @@
-import { RuleLiftKind, RuleScope } from "@prisma/client";
+import { RuleScope } from "@prisma/client";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { prisma } from "./db";
 import { clientForHousehold, connectionIdentity } from "./unifi/connection";
@@ -27,7 +27,7 @@ export async function pruneNetworkScopedRulesForScope(scope: NetworkScope): Prom
     if (kept.length === 0 && (rule.id === LOCK_DNS_RULE_ID || rule.id === COUNTRIES_RULE_ID)) {
       await prisma().rule.update({
         where: { id: rule.id },
-        data: { scope: RuleScope.group, networkIds: [], enabled: false, pauseActive: false, pauseUntil: null, pauseKind: RuleLiftKind.pause, pausedByAccountId: null, pausedByName: null },
+        data: { scope: RuleScope.group, networkIds: [], enabled: false, pauseActive: false, pauseUntil: null, pausedByAccountId: null, pausedByName: null },
       });
       pruned += 1;
       continue;

@@ -454,7 +454,7 @@ export function createHouseholdStore(deps: {
       if (result.household) {
         const enforced = result.household.quarantineEnforced;
         rules = rules.map((rule) =>
-          rule.builtIn !== "quarantine" ? rule : { ...rule, enabled: enforced, pause: enforced ? rule.pause : { active: false, until: null, kind: "pause", by: null } },
+          rule.builtIn !== "quarantine" ? rule : { ...rule, enabled: enforced, pause: enforced ? rule.pause : { active: false, until: null, by: null } },
         );
       }
       set({

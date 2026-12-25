@@ -1,9 +1,8 @@
 /**
- * What 2.0 keeps only for apps before it, and the version that ends each (docs/api.md, "Deprecated
- * in 2.0"). The operator set 2.3.0 for all of it. Every `deprecated: true` in the contract names its
- * `x-removed-in`; every optional field that becomes required names its `x-required-in`; and
- * `info.x-min-app-by` names how far `x-min-app` must have risen by each version. Once `info.version`
- * reaches one of those, this fails until the promise is kept.
+ * What the contract keeps only for older apps, and the version that ends each (docs/api.md,
+ * "Versioning the contract"). Every `deprecated: true` names its `x-removed-in`, and every optional
+ * field that becomes required its `x-required-in`. Once `info.version` reaches one of those, this
+ * fails until the promise is kept.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -12,7 +11,7 @@ import YAML from "yaml";
 import { compareSemver, parseSemver } from "../../scripts/ci/check-openapi-version.mjs";
 
 const spec = YAML.parse(readFileSync(path.resolve(__dirname, "../../openapi/familyfi.v1.yaml"), "utf8")) as {
-  info: { version: string; "x-min-app": string; "x-min-app-by"?: Record<string, string> };
+  info: { version: string };
 };
 const version = parseSemver(spec.info.version)!;
 
@@ -31,9 +30,8 @@ function objects(node: unknown, at = "", found: Found[] = []): Found[] {
 const all = objects(spec);
 const reached = (due: unknown) => compareSemver(version, parseSemver(String(due))!) >= 0;
 
-describe("what 2.0 deprecates ends on time", () => {
+describe("what the contract deprecates ends on time", () => {
   it("names the version that removes everything deprecated", () => {
-    // None is left after 2.3.0; anything deprecated later is held to the same promise.
     const deprecated = all.filter(({ node }) => node.deprecated === true);
     for (const { at, node } of deprecated) {
       expect(parseSemver(String(node["x-removed-in"])), `${at} is deprecated but names no x-removed-in`).not.toBeNull();
@@ -48,14 +46,5 @@ describe("what 2.0 deprecates ends on time", () => {
   it("has made required everything due by this version", () => {
     const due = all.filter(({ node }) => node["x-required-in"] !== undefined && reached(node["x-required-in"]));
     expect(due.map(({ at, node }) => `${at} (promised for ${node["x-required-in"]})`)).toEqual([]);
-  });
-
-  it("has raised x-min-app as far as promised by this version", () => {
-    const steps = Object.entries(spec.info["x-min-app-by"] ?? {});
-    expect(steps.length).toBeGreaterThan(0);
-    for (const [by, floor] of steps) {
-      if (!reached(by)) continue;
-      expect(compareSemver(parseSemver(spec.info["x-min-app"])!, parseSemver(floor)!), `x-min-app must be ${floor} or later from ${by}`).toBeGreaterThanOrEqual(0);
-    }
   });
 });

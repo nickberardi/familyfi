@@ -6,7 +6,7 @@ import { privateAddressDevices } from "@/lib/checkup";
 import { groupNeedingDevices } from "@/lib/device-assign";
 import { DEVICE_FILTERS, DEVICES_COPY, deviceRemoveCopy, deviceSuggestions, filterDevices, quarantineTurnOnCopy, type DeviceFilterId } from "@/lib/device-list";
 import { deleteDevice, setQuarantineEnforced } from "@/lib/device-writes";
-import { assignDevices, runRuleAction } from "@/lib/group-writes";
+import { assignDevices, resumeRule } from "@/lib/group-writes";
 import type { HouseholdPublic } from "@/lib/household-state";
 import type { HouseholdStore } from "@/lib/household-store";
 import { ruleStateLine } from "@/lib/rule-actions";
@@ -170,7 +170,7 @@ export function useDeviceList({
               if (ask && !(await ui.confirm(ask))) return;
               await setQuarantineEnforced(mutate, !enforced);
             })(),
-          resume: quarantineRule ? () => void runRuleAction(mutate, quarantineRule, "resume") : undefined,
+          resume: quarantineRule ? () => void resumeRule(mutate, quarantineRule) : undefined,
         }
       : null,
     /** Asks first, saying what removing it does while quarantine keeps unassigned devices offline. */

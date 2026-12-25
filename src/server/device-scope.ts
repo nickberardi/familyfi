@@ -10,12 +10,12 @@ import { mayHoldScope, type ClientScope } from "@/lib/client-type";
  * - `app:full`: the app (`app`) on a phone, tablet or Mac: everything its account may do.
  * - `app:rulesOnly`: the app's Watch (`app-watch`), and its Siri, Shortcuts and system controls
  *   (`app-controls`), which run outside the app and so sign in as their own device, never with the
- *   app's tokens: lists, the rule verbs, a group's unblock, and `GET /connection` for the manifest
+ *   app's tokens: lists, a rule's and a group's verbs, and `GET /connection` for the manifest
  *   they need away from home.
  * - `agent:full`: household reads and controls; never accounts, UniFi settings, resolvers, household
  *   settings changes or connection management, including `GET /connection`, whose manifest carries
  *   Cloudflare Access tokens.
- * - `agent:rulesOnly`: household reads, the rule verbs, a group's unblock and the same for one device; nothing that makes,
+ * - `agent:rulesOnly`: household reads, and a rule's, a group's and a device's verbs; nothing that makes,
  *   edits or deletes a group or rule, moves a device, or reaches what `agent:full` never does. With
  *   `agent:readOnly`, the one scope an agent may use through remote access (`agentMayUseRemoteAccess`),
  *   so an assistant at the MCP address acts from its own cloud.
@@ -30,31 +30,28 @@ import { mayHoldScope, type ClientScope } from "@/lib/client-type";
  *   Its Watch (`me-watch`) holds the same scope for the same person, without the Screen Time report
  *   and without setting up a Watch of its own. It reads nothing else in the household.
  * - `home-assistant:full`: Home Assistant (`home-assistant`): what `agent:full` may do, and also
- *   answering a person's ask as a parent does (yes by its id, and Not now), reading whether FamilyFi's
+ *   answering a person's ask as a parent does, reading whether FamilyFi's
  *   installer is set up, and installing a FamilyFi update.
  *
  * The built-in quarantine rule's switch is the household's quarantine setting, so an `app:rulesOnly` device or an
  * agent may pause, extend and resume it, never switch, edit or delete it.
  */
 
-/** Pause, resume, extend, allow, disallow, on and off on one rule, for every group it covers. */
-const RULE_VERBS = /^\/api\/v1\/rules\/[^/]+\/(pause|resume|extend|allow|disallow|on|off)$/;
-/** The same verbs for one group alone, including its built-in `internet` rule. */
-const GROUP_RULE_VERBS = /^\/api\/v1\/groups\/[^/]+\/rules\/[^/]+\/(pause|resume|extend|allow|disallow)$/;
+/** Pause, resume, extend and enable on one rule, for every group it covers. */
+const RULE_VERBS = /^\/api\/v1\/rules\/[^/]+\/(pause|resume|extend|enable)$/;
+/** Block, unblock, resume and extend on one group. */
+const GROUP_VERBS = /^\/api\/v1\/groups\/[^/]+\/(block|unblock|resume|extend)$/;
 /** One group (the route answers a child's phone for its own group and shared Things only). */
 const ONE_GROUP = /^\/api\/v1\/groups\/[^/]+$/;
 /** A group's Screen Time profiles and always-allowed apps (the route answers a child's phone for its own group only). */
 const GROUP_SCREEN_TIME = /^\/api\/v1\/groups\/[^/]+\/screen-time$/;
 /** A child's ask for more time, on a group (`POST /groups/{id}/asks`). */
 const GROUP_ASKS = /^\/api\/v1\/groups\/[^/]+\/asks$/;
-/** A group's unblock, which lifts whatever blocks it now, and its end and extend. */
-const GROUP_UNBLOCK = /^\/api\/v1\/groups\/[^/]+\/unblock(\/(end|extend))?$/;
+/** The same on one device. Not for a Watch or the app's controls, which have no device screens. */
+const DEVICE_VERBS = /^\/api\/v1\/devices\/[^/]+\/(block|unblock|resume|extend)$/;
 
-/** Blocking, unblocking and lifting one rule for a single device: the group's verbs, on the device. Not for a Watch or the app's controls, which have no device screens. */
-const DEVICE_BLOCK_VERBS = /^\/api\/v1\/devices\/[^/]+\/(unblock(\/(end|extend))?|rules\/[^/]+\/(pause|resume|extend))$/;
-
-/** The built-in quarantine rule's switch: PATCH, DELETE, on and off. Its other verbs are rule verbs. */
-const QUARANTINE_SWITCH = /^\/api\/v1\/rules\/quarantine(\/(on|off))?$/;
+/** The built-in quarantine rule's switch: PATCH, DELETE and enable. Its other verbs are rule verbs. */
+const QUARANTINE_SWITCH = /^\/api\/v1\/rules\/quarantine(\/enable)?$/;
 
 type ScopedCall = { method: string; path: string; deviceId: string; clientType?: string };
 
@@ -74,7 +71,7 @@ function rulesOnly({ method, path }: ScopedCall): boolean {
   // The route itself lets one of these revoke only itself.
   if (method === "DELETE" && /^\/api\/v1\/paired\/devices\/[^/]+$/.test(path)) return true;
   if (changesQuarantineSetting({ method, path, deviceId: "" })) return false;
-  return method === "POST" && (RULE_VERBS.test(path) || GROUP_RULE_VERBS.test(path) || GROUP_UNBLOCK.test(path));
+  return method === "POST" && (RULE_VERBS.test(path) || GROUP_VERBS.test(path));
 }
 
 const AGENT_READS: RegExp[] = [
@@ -98,9 +95,8 @@ const AGENT_WRITES: Record<string, RegExp[]> = {
     /^\/api\/v1\/rules$/,
     /^\/api\/v1\/rules\/plan$/,
     RULE_VERBS,
-    GROUP_RULE_VERBS,
-    GROUP_UNBLOCK,
-    DEVICE_BLOCK_VERBS,
+    GROUP_VERBS,
+    DEVICE_VERBS,
     /^\/api\/v1\/sync\/retry$/,
     /^\/api\/v1\/checkup\/run$/,
     /^\/api\/v1\/upstream\/categories$/,
@@ -123,7 +119,7 @@ function agentReadOnly({ method, path, deviceId }: ScopedCall): boolean {
 function agentRulesOnly(request: ScopedCall): boolean {
   if (changesQuarantineSetting(request)) return false;
   if (agentReadOnly(request)) return true;
-  return request.method === "POST" && [RULE_VERBS, GROUP_RULE_VERBS, GROUP_UNBLOCK, DEVICE_BLOCK_VERBS].some((pattern) => pattern.test(request.path));
+  return request.method === "POST" && [RULE_VERBS, GROUP_VERBS, DEVICE_VERBS].some((pattern) => pattern.test(request.path));
 }
 
 function agentFull(request: ScopedCall): boolean {
@@ -132,14 +128,12 @@ function agentFull(request: ScopedCall): boolean {
 }
 
 /**
- * What Home Assistant may do beyond `agent:full`: a parent's Not now to an ask, whether FamilyFi's
- * installer is set up (read with the install it is for), and installing a FamilyFi update. Its yes to
- * an ask is a group's `resume` with the ask's id, a rule verb `agent:full` already covers; the route
- * takes the id only from a parent (`group-internet.ts`).
+ * What Home Assistant may do beyond `agent:full`: a parent's answer to an ask, whether FamilyFi's
+ * installer is set up (read with the install it is for), and installing a FamilyFi update.
  */
 const HOME_ASSISTANT_EXTRA: Record<string, RegExp[]> = {
   GET: [/^\/api\/v1\/settings\/update$/],
-  POST: [/^\/api\/v1\/groups\/[^/]+\/asks\/[^/]+\/decline$/, /^\/api\/v1\/settings\/update\/install$/],
+  POST: [/^\/api\/v1\/groups\/[^/]+\/asks\/[^/]+\/answer$/, /^\/api\/v1\/settings\/update\/install$/],
 };
 
 function homeAssistantFull(request: ScopedCall): boolean {
@@ -195,7 +189,7 @@ export function isFullApp<T extends Held>(device: T | null | undefined): device 
 
 /**
  * Whether a device is Home Assistant: beside a person in a browser and their app, the one device that
- * answers a person's ask by its id or with Not now, and installs a FamilyFi update. It is never an
+ * answers a person's ask, and installs a FamilyFi update. It is never an
  * administrator otherwise.
  */
 export function isHomeAssistant<T extends Held>(device: T | null | undefined): device is T {

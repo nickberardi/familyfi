@@ -11,12 +11,12 @@ how a household installs them and what they add. This page is FamilyFi's side.
   `home-assistant:full`, from **Pair Device → Connect Home Assistant** (the dropdown beside Pair a
   device), which shows the code with links to install the integration and open Home Assistant. A
   link straight to it is `/pair?connect=home-assistant`. It may do what an agent with full access
-  does, and also answers a person's ask by its `askId` and says Not now, reads whether FamilyFi's
+  does, and also answers a child's ask, yes or no, reads whether FamilyFi's
   installer is set up, and installs an update ([API](api.md)). It is not an agent: it never speaks
   MCP, and it works on the home network only.
 - **The group card's status.** `GET /api/v1/groups?include=status` gives each group its card as
   FamilyFi draws it ([group states](group-states.md)): badge, status line, the Blocked switch,
-  what Unblock does, whether all internet is off, and each category, app or website rule covering
+  whether all internet is off, and each category, app or website rule covering
   the group by its own name with whether it blocks now, so Home Assistant shows "Internet blocked"
   apart from "Streaming TV blocked". The integration shows these as they are, so it carries no copy of FamilyFi's
   display rules. It needs API 2.2.0; it shows the internet and rule sensors only when the card

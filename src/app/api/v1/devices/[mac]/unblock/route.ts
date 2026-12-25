@@ -1,15 +1,16 @@
-import { readDeviceLiftBody, unblockDevice } from "@/server/device-lifts";
+import { unblockDevice } from "@/server/device-lifts";
 import { deviceMac } from "@/server/devices";
 import { withMutation } from "@/server/guard";
+import { DeviceUnblockBody, readVerbBody } from "@/server/lift-bodies";
 
 type Ctx = { params: Promise<{ mac: string }> };
 
-/** Unblocks the device alone: its own block ends, and what blocks it with its group leaves it out until that ends, or every rule until `until`. */
+/** Unblocks the device alone: its own block ends, and what blocks it with its group leaves it out until that ends, or every rule until `until`. With `ruleId`, only that rule is lifted. */
 export async function POST(request: Request, ctx: Ctx) {
   return withMutation(request, async (session) => {
     const mac = deviceMac((await ctx.params).mac);
-    const read = await readDeviceLiftBody(request, "unblock");
+    const read = await readVerbBody(request, DeviceUnblockBody);
     if (!read.ok) return read.response;
-    return Response.json(await unblockDevice(session, "unblock", mac, read.body));
+    return Response.json(await unblockDevice(session, mac, read.body));
   });
 }

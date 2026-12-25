@@ -11,22 +11,19 @@ import { GET as listGroups } from "@/app/api/v1/groups/route";
 import { GET as household } from "@/app/api/v1/settings/household/route";
 import { GET as listRules, POST as createRule } from "@/app/api/v1/rules/route";
 import { DELETE as deleteRule, PATCH as patchRule } from "@/app/api/v1/rules/[id]/route";
-import { POST as allowRule } from "@/app/api/v1/rules/[id]/allow/route";
-import { POST as disallowRule } from "@/app/api/v1/rules/[id]/disallow/route";
 import { POST as extendRule } from "@/app/api/v1/rules/[id]/extend/route";
-import { POST as pauseGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
-import { POST as resumeGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/resume/route";
-import { POST as extendGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/extend/route";
-import { POST as allowGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/allow/route";
-import { POST as disallowGroupRule } from "@/app/api/v1/groups/[id]/rules/[ruleId]/disallow/route";
-import { POST as turnOffRule } from "@/app/api/v1/rules/[id]/off/route";
-import { POST as turnOnRule } from "@/app/api/v1/rules/[id]/on/route";
+import { POST as blockGroup } from "@/app/api/v1/groups/[id]/block/route";
+import { POST as resumeGroup } from "@/app/api/v1/groups/[id]/resume/route";
+import { POST as extendGroup } from "@/app/api/v1/groups/[id]/extend/route";
+import { POST as unblockGroup } from "@/app/api/v1/groups/[id]/unblock/route";
+import { POST as enableRule } from "@/app/api/v1/rules/[id]/enable/route";
 import { POST as pauseRule } from "@/app/api/v1/rules/[id]/pause/route";
 import { POST as resumeRule } from "@/app/api/v1/rules/[id]/resume/route";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { authFromLogin, request } from "../helpers/http";
 import { resetDatabase, seedContentRule } from "../helpers/db";
 import { pairingAdmin } from "../helpers/pairing";
+import { categories } from "../helpers/filter-values";
 
 const watchId = "f626e8d1-57bc-4c88-9068-7c9ce6d4d0d1";
 type Auth = { cookie: string; csrf: string; token?: string };
@@ -190,7 +187,7 @@ describe("independent Watch device", () => {
     expect(await isRevoked(watch.deviceId)).toBe(false);
   });
 
-  it("lets a Watch pause, resume, extend and allow adult, child and things groups alike", async () => {
+  it("lets a Watch block, extend, resume and unblock adult, child and things groups alike", async () => {
     const phone = await pairedPhone();
     const auth = bearer((await enrolledWatch(phone.auth)).token);
     const groups = [
@@ -200,17 +197,15 @@ describe("independent Watch device", () => {
     ];
     const until = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     const json = { "content-type": "application/json" };
-    // A group's own pause and allowance are the verbs on its built-in `internet` rule.
-    const ctx = (id: string) => ({ params: Promise.resolve({ id, ruleId: "internet" }) });
     for (const group of groups) {
-      const path = (action: string) => `/api/v1/groups/${group.id}/rules/internet/${action}`;
-      const send = (handler: typeof pauseGroupRule, action: string, body?: object) =>
-        handler(request(path(action), { method: "POST", auth, headers: json, body: body ? JSON.stringify(body) : undefined }), ctx(group.id));
-      expect((await send(pauseGroupRule, "pause", { until })).status).toBe(200);
-      expect((await send(extendGroupRule, "extend", { minutes: 30 })).status).toBe(200);
-      expect((await send(resumeGroupRule, "resume")).status).toBe(200);
-      expect((await send(allowGroupRule, "allow", { until })).status).toBe(200);
-      expect((await send(disallowGroupRule, "disallow")).status).toBe(200);
+      const send = (handler: typeof blockGroup, action: string, body: object) =>
+        handler(request(`/api/v1/groups/${group.id}/${action}`, { method: "POST", auth, headers: json, body: JSON.stringify(body) }), { params: Promise.resolve({ id: group.id }) });
+      expect((await send(blockGroup, "block", { until })).status).toBe(200);
+      expect((await send(extendGroup, "extend", { of: "block", minutes: 30 })).status).toBe(200);
+      expect((await send(resumeGroup, "resume", { of: "block" })).status).toBe(200);
+      expect((await send(blockGroup, "block", {})).status).toBe(200);
+      expect((await send(unblockGroup, "unblock", { until })).status).toBe(200);
+      expect((await send(resumeGroup, "resume", { of: "unblock" })).status).toBe(200);
     }
   });
 
@@ -218,7 +213,7 @@ describe("independent Watch device", () => {
     const phone = await pairedPhone();
     const auth = bearer((await enrolledWatch(phone.auth)).token);
     const group = await prisma().group.create({ data: { kind: GroupKind.family, name: "Child", familyRole: FamilyRole.child } });
-    const created = await seedContentRule({ name: "TV Video", kind: "category", targetIds: [4], groups: { create: { groupId: group.id } } });
+    const created = await seedContentRule({ name: "TV Video", filterValues: categories(4), groups: { create: { groupId: group.id } } });
     const ctx = { params: Promise.resolve({ id: created.id }) };
     const json = { "content-type": "application/json" };
     const path = (action: string) => `/api/v1/rules/${created.id}/${action}`;
@@ -228,14 +223,13 @@ describe("independent Watch device", () => {
     expect((await pauseRule(request(path("pause"), { method: "POST", auth, headers: json, body: JSON.stringify({ until }) }), ctx)).status).toBe(200);
     expect((await extendRule(request(path("extend"), { method: "POST", auth, headers: json, body: JSON.stringify({ minutes: 30 }) }), ctx)).status).toBe(200);
     expect((await resumeRule(request(path("resume"), { method: "POST", auth }), ctx)).status).toBe(200);
-    expect((await allowRule(request(path("allow"), { method: "POST", auth, headers: json, body: JSON.stringify({ until }) }), ctx)).status).toBe(200);
-    expect((await disallowRule(request(path("disallow"), { method: "POST", auth }), ctx)).status).toBe(200);
-    const nested = { params: Promise.resolve({ id: group.id, ruleId: created.id }) };
-    const nestedPath = (action: string) => `/api/v1/groups/${group.id}/rules/${created.id}/${action}`;
-    expect((await pauseGroupRule(request(nestedPath("pause"), { method: "POST", auth, headers: json, body: JSON.stringify({ until }) }), nested)).status).toBe(200);
-    expect((await allowGroupRule(request(nestedPath("allow"), { method: "POST", auth, headers: json, body: JSON.stringify({ until }) }), nested)).status).toBe(200);
-    expect((await turnOffRule(request(path("off"), { method: "POST", auth }), ctx)).status).toBe(200);
-    expect((await turnOnRule(request(path("on"), { method: "POST", auth }), ctx)).status).toBe(200);
+    const onGroup = (handler: typeof blockGroup, action: string, body: object) =>
+      handler(request(`/api/v1/groups/${group.id}/${action}`, { method: "POST", auth, headers: json, body: JSON.stringify(body) }), { params: Promise.resolve({ id: group.id }) });
+    expect((await onGroup(unblockGroup, "unblock", { ruleId: created.id, until })).status).toBe(200);
+    expect((await onGroup(resumeGroup, "resume", { ruleId: created.id })).status).toBe(200);
+    for (const enabled of [false, true]) {
+      expect((await enableRule(request(path("enable"), { method: "POST", auth, headers: json, body: JSON.stringify({ enabled }) }), ctx)).status).toBe(200);
+    }
 
     const scope = async (response: Response) => {
       expect(response.status).toBe(403);

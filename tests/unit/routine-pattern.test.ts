@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import vectorFile from "@/lib/routine-vectors.json";
 import { anySetting, routinePatternOf, routineStateAt, routineVersion, scheduleSlots, scheduleWakes, withoutExpired, type RoutinePattern, type RoutineSettings, type RoutineState } from "@/lib/routine-pattern";
-import type { Rule, RulePause } from "@/lib/rules";
+import type { Rule, GroupRulePause, RulePause } from "@/lib/rules";
 import type { ScreenTime, ScreenTimeProfile } from "@/lib/screen-time-profiles";
 
 type Vector = { name: string; about: string; pattern: RoutinePattern; now: string; timeZone: string; expect: RoutineState };
@@ -28,13 +28,13 @@ describe("routine vectors", () => {
 
 const NOW = new Date("2027-01-04T15:00:00.000Z");
 const LATER = "2027-01-04T23:00:00.000Z";
-const notLifted: RulePause = { active: false, until: null, kind: "pause", by: null };
+const notLifted: RulePause = { active: false, until: null, by: null };
 
 function rule(overrides: Partial<Rule>): Rule {
   return {
     id: "bedtime",
     name: "Bedtime",
-    kind: "category",
+    kind: "filter",
     scope: "group",
     groupIds: ["abby"],
     enabled: true,
@@ -151,13 +151,14 @@ describe("routinePatternOf", () => {
   });
 
   it("makes a rule lifted for this group, or for everyone, a lift override with its end", () => {
-    const lift = (until: string | null): RulePause => ({ active: true, until, kind: "allow", by: null });
+    const lift = (until: string | null): GroupRulePause => ({ active: true, until, kind: "allow", by: null });
+    const pause = (until: string | null): RulePause => ({ active: true, until, by: null });
     const rules = [
       rule({ id: "a", kind: "internet", groupPauses: [{ groupId: "abby", pause: lift(LATER) }] }),
-      rule({ id: "b", kind: "internet", pause: lift(null) }),
+      rule({ id: "b", kind: "internet", pause: pause(null) }),
       rule({ id: "c", kind: "internet", groupPauses: [{ groupId: "betsy", pause: lift(LATER) }] }),
       rule({ id: "d", kind: "internet", groupPauses: [{ groupId: "abby", pause: lift("2027-01-04T14:00:00.000Z") }] }),
-      rule({ id: "e", kind: "internet", pause: lift("2027-01-04T20:00:00.000Z"), groupPauses: [{ groupId: "abby", pause: lift(LATER) }] }),
+      rule({ id: "e", kind: "internet", pause: pause("2027-01-04T20:00:00.000Z"), groupPauses: [{ groupId: "abby", pause: lift(LATER) }] }),
     ];
     expect(routinePatternOf({ group: group(), rules, screenTime: screenTime([]), now: NOW }).overrides).toEqual([
       { kind: "lift", ruleId: "a", until: LATER },

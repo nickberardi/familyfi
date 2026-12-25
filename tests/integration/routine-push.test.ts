@@ -7,10 +7,10 @@
 import { randomBytes } from "node:crypto";
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { POST as blockDevice } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/pause/route";
+import { POST as blockDevice } from "@/app/api/v1/devices/[mac]/block/route";
 import { POST as fileAskRoute } from "@/app/api/v1/groups/[id]/asks/route";
-import { POST as allowRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/allow/route";
-import { POST as pauseRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
+import { POST as answerRoute } from "@/app/api/v1/groups/[id]/asks/[askId]/answer/route";
+import { POST as blockRoute } from "@/app/api/v1/groups/[id]/block/route";
 import { PATCH as patchProfileRoute } from "@/app/api/v1/groups/[id]/screen-time/profiles/[profileId]/route";
 import { POST as addProfileRoute } from "@/app/api/v1/groups/[id]/screen-time/profiles/route";
 import {
@@ -58,9 +58,6 @@ const REPORT = {
 
 const hhmm = (date: Date) => date.toISOString().slice(11, 16);
 const groupParams = (id: string) => ({ params: Promise.resolve({ id }) });
-const ruleParams = (id: string, ruleId: string) => ({
-  params: Promise.resolve({ id, ruleId }),
-});
 
 function send(auth: SessionAuth, method: string, path: string, body?: unknown) {
   return request(path, {
@@ -241,14 +238,14 @@ describe("routine pushes to a child's phone", () => {
     const until = new Date(Date.now() + 3 * 60 * MINUTE).toISOString();
     expect(
       (
-        await pauseRoute(
+        await blockRoute(
           send(
             admin,
             "POST",
-            `/api/v1/groups/${emma.id}/rules/internet/pause`,
+            `/api/v1/groups/${emma.id}/block`,
             { until },
           ),
-          ruleParams(emma.id, "internet"),
+          groupParams(emma.id),
         )
       ).status,
     ).toBe(200);
@@ -279,7 +276,7 @@ describe("routine pushes to a child's phone", () => {
 
     // Its own block, on the group's hidden pause rule, covers every app on it.
     await prisma().ruleDevice.deleteMany();
-    expect((await blockDevice(send(admin, "POST", `/api/v1/devices/${mac}/rules/internet/pause`, { until }), { params: Promise.resolve({ mac, ruleId: "internet" }) })).status).toBe(200);
+    expect((await blockDevice(send(admin, "POST", `/api/v1/devices/${mac}/block`, { until }), { params: Promise.resolve({ mac }) })).status).toBe(200);
     await recordRoutineChanges();
     const blocked = await routineEvents(phone.id);
     expect((blocked.at(-1)!.detail as unknown as RoutinePush).overrides).toEqual([{ kind: "pause", from: null, until: until.toISOString() }]);
@@ -312,14 +309,14 @@ describe("routine pushes to a child's phone", () => {
     expect(await routineEvents(phone.id)).toHaveLength(1);
     expect(
       (
-        await allowRoute(
+        await answerRoute(
           send(
             admin,
             "POST",
-            `/api/v1/groups/${emma.id}/rules/${homework.id}/allow`,
-            { askId: waiting.id },
+            `/api/v1/groups/${emma.id}/asks/${waiting.id}/answer`,
+            { answer: "yes" },
           ),
-          ruleParams(emma.id, homework.id),
+          { params: Promise.resolve({ id: emma.id, askId: waiting.id }) },
         )
       ).status,
     ).toBe(200);

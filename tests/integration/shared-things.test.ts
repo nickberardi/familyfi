@@ -7,11 +7,10 @@ import { randomBytes } from "node:crypto";
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { beforeEach, describe, expect, it } from "vitest";
 import { POST as fileAskRoute } from "@/app/api/v1/groups/[id]/asks/route";
-import { POST as declineRoute } from "@/app/api/v1/groups/[id]/asks/[askId]/decline/route";
-import { POST as allowRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/allow/route";
-import { POST as pauseRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
-import { POST as resumeRoute } from "@/app/api/v1/groups/[id]/rules/[ruleId]/resume/route";
-import { POST as devicePauseRoute } from "@/app/api/v1/devices/[mac]/rules/[ruleId]/pause/route";
+import { POST as answerRoute } from "@/app/api/v1/groups/[id]/asks/[askId]/answer/route";
+import { POST as blockRoute } from "@/app/api/v1/groups/[id]/block/route";
+import { POST as resumeRoute } from "@/app/api/v1/groups/[id]/resume/route";
+import { POST as deviceBlockRoute } from "@/app/api/v1/devices/[mac]/block/route";
 import { GET as oneGroup, PUT as putGroup } from "@/app/api/v1/groups/[id]/route";
 import { GET as listGroupsRoute } from "@/app/api/v1/groups/route";
 import { GET as listRulesRoute } from "@/app/api/v1/rules/route";
@@ -35,7 +34,6 @@ async function errorOf(response: Response) {
 }
 
 const groupParams = (id: string) => ({ params: Promise.resolve({ id }) });
-const ruleParams = (id: string, ruleId: string) => ({ params: Promise.resolve({ id, ruleId }) });
 
 function share(auth: SessionAuth, groupId: string, kidsCanAsk: boolean) {
   return putGroup(send("PUT", `/api/v1/groups/${groupId}`, auth, { kidsCanAsk }), groupParams(groupId));
@@ -45,8 +43,12 @@ function ask(auth: SessionAuth, groupId: string, body: unknown) {
   return fileAskRoute(send("POST", `/api/v1/groups/${groupId}/asks`, auth, body), groupParams(groupId));
 }
 
-function verb(route: typeof pauseRoute, name: string, auth: SessionAuth, groupId: string, ruleId: string, body: unknown = {}) {
-  return route(send("POST", `/api/v1/groups/${groupId}/rules/${ruleId}/${name}`, auth, body), ruleParams(groupId, ruleId));
+function block(auth: SessionAuth, groupId: string, body: unknown = {}) {
+  return blockRoute(send("POST", `/api/v1/groups/${groupId}/block`, auth, body), groupParams(groupId));
+}
+
+function answer(auth: SessionAuth, groupId: string, askId: string, body: unknown) {
+  return answerRoute(send("POST", `/api/v1/groups/${groupId}/asks/${askId}/answer`, auth, body), { params: Promise.resolve({ id: groupId, askId }) });
 }
 
 function oneGroupOf(auth: SessionAuth, groupId: string) {
@@ -172,7 +174,7 @@ describe("shared Things", () => {
     expect(notPaused.status).toBe(409);
     expect(await errorOf(notPaused)).toEqual({ code: "not_blocked", message: "TV isn't blocked right now." });
 
-    expect((await verb(pauseRoute, "pause", admin, tv.id, "internet")).status).toBe(200);
+    expect((await block(admin, tv.id)).status).toBe(200);
     const waiting = await askOf(await ask(cassie, tv.id, { about: "pause" }));
     expect(waiting).toMatchObject({ about: "pause", state: "waiting", from: { groupId: cassieGroup.id, name: "Cassie" } });
     const alerts = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
@@ -182,12 +184,12 @@ describe("shared Things", () => {
     // Cassie's own group has no ask.
     expect((await readGroup(cassie, cassieGroup.id)).ask).toBeUndefined();
 
-    const yes = await verb(resumeRoute, "resume", admin, tv.id, "internet", { askId: waiting.id });
+    const yes = await answer(admin, tv.id, waiting.id, { answer: "yes", until: null });
     expect(yes.status).toBe(200);
     expect((await readGroup(cassie, tv.id)).ask).toMatchObject({ id: waiting.id, state: "yes" });
   });
 
-  it("asks for minutes off a shared Thing's rule, and the rule's allow for the Thing says yes", async () => {
+  it("asks for minutes off a shared Thing's rule, and the answer lifts the rule for the Thing", async () => {
     await share(admin, tv.id, true);
     const downtime = await windowRule([tv.id], "TV downtime");
     const notTv = await windowRule([servers.id], "Backups");
@@ -197,21 +199,21 @@ describe("shared Things", () => {
 
     const waiting = await askOf(await ask(cassie, tv.id, { about: "rule", ruleId: downtime.id, minutes: 30 }));
     expect(waiting).toMatchObject({ about: "rule", ruleId: downtime.id, minutes: 30, from: { name: "Cassie" } });
-    expect((await verb(allowRoute, "allow", admin, tv.id, downtime.id, { askId: waiting.id })).status).toBe(200);
+    expect((await answer(admin, tv.id, waiting.id, { answer: "yes" })).status).toBe(200);
     expect((await readGroup(admin, tv.id)).ask).toMatchObject({ state: "yes" });
   });
 
   it("refuses an ask on a Thing not shared, or on another child's group", async () => {
-    await verb(pauseRoute, "pause", admin, servers.id, "internet");
+    await block(admin, servers.id);
     expect((await ask(cassie, servers.id, { about: "pause" })).status).toBe(404);
-    await verb(pauseRoute, "pause", admin, abbyGroup.id, "internet");
+    await block(admin, abbyGroup.id);
     expect((await ask(cassie, abbyGroup.id, { about: "pause" })).status).toBe(404);
     expect(await prisma().ask.count()).toBe(0);
   });
 
   it("has one waiting ask on a Thing, which each child reads only as their own, and a no makes only that child wait", async () => {
     await share(admin, tv.id, true);
-    await verb(pauseRoute, "pause", admin, tv.id, "internet", { until: new Date(Date.now() + 3 * 60 * MINUTE).toISOString() });
+    await block(admin, tv.id, { until: new Date(Date.now() + 3 * 60 * MINUTE).toISOString() });
     const first = await askOf(await ask(cassie, tv.id, { about: "pause" }));
 
     // Abby's phone does not tell Cassie's ask as Abby's, and Abby is told someone asked.
@@ -222,7 +224,7 @@ describe("shared Things", () => {
     const again = await ask(cassie, tv.id, { about: "pause" });
     expect(await errorOf(again)).toEqual({ code: "ask_waiting", message: "You already asked. Waiting for an answer." });
 
-    const no = await declineRoute(send("POST", `/api/v1/groups/${tv.id}/asks/${first.id}/decline`, admin), { params: Promise.resolve({ id: tv.id, askId: first.id }) });
+    const no = await answer(admin, tv.id, first.id, { answer: "no" });
     expect(no.status).toBe(200);
     expect((await readGroup(cassie, tv.id)).ask).toMatchObject({ state: "no" });
     // Cassie waits the household's wait; Abby may ask now.
@@ -239,17 +241,17 @@ describe("shared Things", () => {
   it("keeps a child's own answer on a Thing whose TV, blocked alone, asks after it", async () => {
     const TV_MAC = "02:00:00:00:00:04";
     expect((await share(admin, tv.id, true)).status).toBe(200);
-    await verb(pauseRoute, "pause", admin, tv.id, "internet");
+    await block(admin, tv.id);
     const asked = await askOf(await ask(cassie, tv.id, { about: "pause" }));
-    expect((await declineRoute(send("POST", `/api/v1/groups/${tv.id}/asks/${asked.id}/decline`, admin), { params: Promise.resolve({ id: tv.id, askId: asked.id }) })).status).toBe(200);
-    await verb(resumeRoute, "resume", admin, tv.id, "internet");
+    expect((await answer(admin, tv.id, asked.id, { answer: "no" })).status).toBe(200);
+    await resumeRoute(send("POST", `/api/v1/groups/${tv.id}/resume`, admin, { of: "block" }), groupParams(tv.id));
     const no = (await readGroup(cassie, tv.id)).ask;
     expect(no).toMatchObject({ id: asked.id, state: "no", askAgainAt: expect.any(String) });
 
     await seedDevice({ mac: TV_MAC, groupId: tv.id });
     const screen = await pairChildPhone(admin, cassieGroup.id);
     await prisma().pairedDevice.update({ where: { id: screen.device.id }, data: { clientType: "me-tv", groupId: tv.id, networkMac: TV_MAC } });
-    expect((await devicePauseRoute(send("POST", `/api/v1/devices/${TV_MAC}/rules/internet/pause`, admin, { until: new Date(Date.now() + 60 * 60_000).toISOString() }), { params: Promise.resolve({ mac: TV_MAC, ruleId: "internet" }) })).status).toBe(200);
+    expect((await deviceBlockRoute(send("POST", `/api/v1/devices/${TV_MAC}/block`, admin, { until: new Date(Date.now() + 60 * 60_000).toISOString() }), { params: Promise.resolve({ mac: TV_MAC }) })).status).toBe(200);
     const waiting = await askOf(await ask(bearer(screen.token), tv.id, { about: "pause" }));
     expect((await readGroup(admin, tv.id)).ask).toMatchObject({ id: waiting.id, deviceMac: TV_MAC });
 
@@ -259,7 +261,7 @@ describe("shared Things", () => {
 
   it("goes with the child's group", async () => {
     await share(admin, tv.id, true);
-    await verb(pauseRoute, "pause", admin, tv.id, "internet");
+    await block(admin, tv.id);
     await askOf(await ask(cassie, tv.id, { about: "pause" }));
     await prisma().group.delete({ where: { id: cassieGroup.id } });
     expect(await prisma().ask.count()).toBe(0);

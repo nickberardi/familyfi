@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AssignmentState, GroupKind } from "@prisma/client";
 import { prisma } from "@/server/db";
-import { unblockGroup } from "@/server/group-unblock";
+import { unblockGroup } from "@/server/group-lifts";
 import { getGroup, updateGroup } from "@/server/groups";
 import { deleteRule, updateRule } from "@/server/rule-lifts";
 import { createRule, RuleCreateBody } from "@/server/rules";
@@ -15,6 +15,7 @@ import { INTERNAL_ZONE, configureConnectedHousehold, resetDatabase, seedDevice }
 import { refusal } from "../helpers/refusal";
 import { adminSession } from "../helpers/session";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
+import { categories } from "../helpers/filter-values";
 
 const MAC = "02:00:00:00:00:01";
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -45,9 +46,9 @@ describe("a group's Block button default", () => {
     const clock = (h: number) => `${String(h).padStart(2, "0")}:00`;
     video = await rule({
       name: "TV video",
-      kind: "category",
+      kind: "filter",
       groupIds: [tv.id],
-      targetIds: [4],
+      filterValues: categories(4),
       mode: "scheduled",
       windows: [{ name: "Evenings", days: EVERY_DAY, start: clock(hour), end: clock((hour + 1) % 24) }],
     });
@@ -61,7 +62,7 @@ describe("a group's Block button default", () => {
     expect((await getGroup(tv.id)).blockButtonRuleId).toBeUndefined();
     const downtime = await rule({ name: "Downtime", kind: "internet", groupIds: [tv.id], mode: "always" });
     const other = await prisma().group.create({ data: { kind: GroupKind.things, name: "PC" } });
-    const elsewhere = await rule({ name: "PC video", kind: "category", groupIds: [other.id], targetIds: [4], mode: "always" });
+    const elsewhere = await rule({ name: "PC video", kind: "filter", groupIds: [other.id], filterValues: categories(4), mode: "always" });
     for (const id of [downtime, elsewhere, "countries", "missing"]) {
       expect(await refusal(edit(tv.id, { blockButtonRuleId: id })), id).toEqual([400, "invalid_block_button_rule"]);
     }
@@ -91,10 +92,10 @@ describe("a group's Block button default", () => {
   });
 
   it("is lifted by the group's unblock even when always on, while other always-on rules stay on", async () => {
-    const always = await rule({ name: "Video", kind: "category", groupIds: [tv.id], targetIds: [4], mode: "always" });
-    const social = await rule({ name: "Social", kind: "category", groupIds: [tv.id], targetIds: [24], mode: "always" });
+    const always = await rule({ name: "Video", kind: "filter", groupIds: [tv.id], filterValues: categories(4), mode: "always" });
+    const social = await rule({ name: "Social", kind: "filter", groupIds: [tv.id], filterValues: categories(24), mode: "always" });
     await edit(tv.id, { blockButtonRuleId: always });
-    await unblockGroup(session, "unblock", tv.id, {});
+    await unblockGroup(session, tv.id, {});
     const links = await prisma().ruleGroup.findMany({ where: { groupId: tv.id, ruleId: { in: [always, social] } } });
     const lifted = Object.fromEntries(links.map((link) => [link.ruleId === always ? "video" : "social", link.pauseActive]));
     // Social is how the TV is set up and stays on; Video is what its button is for.

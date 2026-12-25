@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "./fixtures";
 import type { UpdateCheck, UpdateRun, UpdateSettings } from "@/lib/types";
 
 import { answerConfirm } from "./confirm-dialog";
+import { categories } from "../helpers/filter-values";
 
 const password = process.env.FAMILYFI_DEFAULT_PASSWORD;
 const username = "admin";
@@ -962,7 +963,7 @@ test("Rules: pause a rule from its card and resume it", { tag: "@desktop" }, asy
   const ruleName = `QA pause ${test.info().project.name} ${Date.now() % 100000}`;
   const created = await page.request.post("/api/v1/rules", {
     headers: await csrfHeaders(page),
-    data: { name: ruleName, kind: "category", groupIds: [child!.id], targetIds: [4], mode: "always" },
+    data: { name: ruleName, kind: "filter", groupIds: [child!.id], filterValues: categories(4), mode: "always" },
   });
   expect(created.ok()).toBeTruthy();
   const { rule } = (await created.json()) as { rule: { id: string } };
@@ -1020,7 +1021,7 @@ test("Rules: quarantine is a built-in rule that pauses from its card and resumes
     await expect(quarantine.getByTestId("quarantine-paused")).toHaveCount(0);
   } finally {
     await page.request.post("/api/v1/rules/quarantine/resume", { headers: await csrfHeaders(page) });
-    await page.request.post("/api/v1/rules/quarantine/on", { headers: await csrfHeaders(page) });
+    await page.request.post("/api/v1/rules/quarantine/enable", { headers: await csrfHeaders(page), data: { enabled: true } });
   }
 });
 
@@ -1112,7 +1113,7 @@ test("Block for a custom time, then offer it first next time", { tag: "@desktop"
     await sheet.getByRole("button", { name: /^For…/ }).click();
     await sheet.getByRole("spinbutton").first().fill("3");
     await sheet.getByRole("spinbutton").nth(1).fill("0");
-    const paused = page.waitForResponse((response) => response.url().endsWith(`/groups/${tv!.id}/rules/internet/pause`));
+    const paused = page.waitForResponse((response) => response.url().endsWith(`/groups/${tv!.id}/block`));
     await sheet.getByRole("button", { name: "Block", exact: true }).click();
     const response = await paused;
     expect(response.ok()).toBeTruthy();
@@ -1120,12 +1121,12 @@ test("Block for a custom time, then offer it first next time", { tag: "@desktop"
     // Three hours from the tap, give or take the time the test took.
     expect(Math.abs(Date.parse(until) - Date.now() - 3 * 3_600_000)).toBeLessThan(60_000);
 
-    await page.request.post(`/api/v1/groups/${tv!.id}/rules/internet/resume`, { headers: await csrfHeaders(page) });
+    await page.request.post(`/api/v1/groups/${tv!.id}/resume`, { headers: await csrfHeaders(page), data: { of: "block" } });
     await page.reload();
     await page.getByRole("button", { name: "Block", exact: true }).and(page.locator('[data-testid^="group-action-"]')).click();
     await expect(page.getByRole("dialog").getByRole("button").first()).toHaveText(/^For 3 hours/);
   } finally {
-    await page.request.post(`/api/v1/groups/${tv!.id}/rules/internet/resume`, { headers: await csrfHeaders(page) });
+    await page.request.post(`/api/v1/groups/${tv!.id}/resume`, { headers: await csrfHeaders(page), data: { of: "block" } });
     await setEnabled(true);
   }
 });
@@ -1164,20 +1165,20 @@ test("Block names its scope and can be undone", { tag: "@desktop" }, async ({ pa
     expect(named, "The mock seed must name a TV device").toBeTruthy();
     await expect(sheet.getByText(named!.hostname!.trim(), { exact: false })).toBeVisible();
     await expect(sheet.getByText(/Category, app and website rules stay as they are/)).toBeVisible();
-    const paused = page.waitForResponse((response) => response.url().endsWith(`/groups/${tv!.id}/rules/internet/pause`));
+    const paused = page.waitForResponse((response) => response.url().endsWith(`/groups/${tv!.id}/block`));
     await sheet.getByRole("button", { name: /For 30 minutes/ }).click();
     expect((await paused).ok()).toBeTruthy();
     // The badge, then the line saying who blocked it until when.
     await expect(page.getByRole("heading", { name: /^Blocked, Until / })).toBeVisible();
     await expect(page.getByRole("button", { name: "Unblock", exact: true }).and(page.locator('[data-testid^="group-action-"]'))).toBeVisible();
 
-    const resumed = page.waitForResponse((response) => response.url().endsWith(`/groups/${tv!.id}/rules/internet/resume`));
+    const resumed = page.waitForResponse((response) => response.url().endsWith(`/groups/${tv!.id}/resume`));
     await page.locator('[aria-live="polite"]').getByRole("button", { name: "Undo" }).click();
     expect((await resumed).ok()).toBeTruthy();
     await expect(page.getByRole("button", { name: "Block", exact: true }).and(page.locator('[data-testid^="group-action-"]'))).toBeVisible();
   } finally {
     // Leave the group as the seed had it, even when a step above failed.
-    await page.request.post(`/api/v1/groups/${tv!.id}/rules/internet/resume`, { headers: await csrfHeaders(page) });
+    await page.request.post(`/api/v1/groups/${tv!.id}/resume`, { headers: await csrfHeaders(page), data: { of: "block" } });
     await setEnabled(true);
   }
 });
@@ -1190,7 +1191,7 @@ test("a group card's one button and its rule dropdown, its schedule link, Show l
   const { group } = (await made.json()) as { group: { id: string } };
   const created = await page.request.post("/api/v1/rules", {
     headers: await csrfHeaders(page),
-    data: { name: `${name} video`, kind: "category", groupIds: [group.id], targetIds: [4], mode: "always" },
+    data: { name: `${name} video`, kind: "filter", groupIds: [group.id], filterValues: categories(4), mode: "always" },
   });
   expect(created.ok()).toBeTruthy();
   const { rule } = (await created.json()) as { rule: { id: string } };
@@ -1216,21 +1217,21 @@ test("a group card's one button and its rule dropdown, its schedule link, Show l
     await choice.click();
     // The dropdown's choice opens the rule's own sheet, for this group alone, worded as an unblock.
     const fromCard = page.getByRole("dialog", { name: `Unblock ${name} video for ${name}?` });
-    const pausedFromCard = page.waitForResponse((response) => response.url().endsWith(`/groups/${group.id}/rules/${rule.id}/pause`));
+    const pausedFromCard = page.waitForResponse((response) => response.url().endsWith(`/groups/${group.id}/unblock`));
     await fromCard.getByRole("button", { name: /For 30 minutes/ }).click();
     expect((await pausedFromCard).ok()).toBeTruthy();
     // The paused rule can be blocked again from the same dropdown, at once.
     await card.getByRole("button", { name: `More choices for ${name}` }).click();
     const again = card.getByTestId(`group-menu-resume-${rule.id}-${group.id}`);
     await expect(again).toHaveText(`Block ${name} video again`);
-    const resumedFromCard = page.waitForResponse((response) => response.url().endsWith(`/groups/${group.id}/rules/${rule.id}/resume`));
+    const resumedFromCard = page.waitForResponse((response) => response.url().endsWith(`/groups/${group.id}/resume`));
     await again.click();
     expect((await resumedFromCard).ok()).toBeTruthy();
     await expect(card.getByTestId(`group-action-block-${group.id}`)).toBeVisible();
     await card.getByRole("button", { name: `More choices for ${name}` }).click();
     await expect(card.getByTestId(`group-menu-pause-${rule.id}-${group.id}`)).toBeVisible();
     await card.getByTestId(`group-menu-pause-${rule.id}-${group.id}`).click();
-    const pausedAgain = page.waitForResponse((response) => response.url().endsWith(`/groups/${group.id}/rules/${rule.id}/pause`));
+    const pausedAgain = page.waitForResponse((response) => response.url().endsWith(`/groups/${group.id}/unblock`));
     await page.getByRole("dialog", { name: `Unblock ${name} video for ${name}?` }).getByRole("button", { name: /For 30 minutes/ }).click();
     expect((await pausedAgain).ok()).toBeTruthy();
     await card.getByTestId(`group-show-less-${group.id}`).click();
@@ -1245,7 +1246,7 @@ test("a group card's one button and its rule dropdown, its schedule link, Show l
     await page.getByTestId(`schedule-resume-${rule.id}-${group.id}`).click();
     await page.getByTestId(`schedule-pause-${rule.id}-${group.id}`).click();
     const sheet = page.getByRole("dialog", { name: new RegExp(`^Pause .* for ${name}\\?$`) });
-    const paused = page.waitForResponse((response) => response.url().endsWith(`/groups/${group.id}/rules/${rule.id}/pause`));
+    const paused = page.waitForResponse((response) => response.url().endsWith(`/groups/${group.id}/unblock`));
     await sheet.getByRole("button", { name: /For 30 minutes/ }).click();
     expect((await paused).ok()).toBeTruthy();
     await expect(page.getByTestId(`schedule-${group.id}`).getByText(/Paused until /)).toBeVisible();
@@ -1266,7 +1267,7 @@ test("a scheduled category rule on now makes the card's button Unblock, with Blo
   // Two windows that meet, so the rule is blocking whenever the test runs, the day's last minute included.
   const created = await page.request.post("/api/v1/rules", {
     headers: await csrfHeaders(page),
-    data: { name: `${name} video`, kind: "category", groupIds: [group.id], targetIds: [4], mode: "scheduled", windows: [{ name: "Morning", days: [0, 1, 2, 3, 4, 5, 6], start: "00:00", end: "12:00" }, { name: "Afternoon", days: [0, 1, 2, 3, 4, 5, 6], start: "12:00", end: "00:00" }] },
+    data: { name: `${name} video`, kind: "filter", groupIds: [group.id], filterValues: categories(4), mode: "scheduled", windows: [{ name: "Morning", days: [0, 1, 2, 3, 4, 5, 6], start: "00:00", end: "12:00" }, { name: "Afternoon", days: [0, 1, 2, 3, 4, 5, 6], start: "12:00", end: "00:00" }] },
   });
   expect(created.ok()).toBeTruthy();
   const { rule } = (await created.json()) as { rule: { id: string } };
@@ -1293,7 +1294,7 @@ test("a scheduled category rule on now makes the card's button Unblock, with Blo
     await card.getByRole("button", { name: `More choices for ${name}` }).click();
     await card.getByTestId(`group-menu-block-${group.id}`).click();
     const sheet = page.getByRole("dialog", { name: new RegExp(`^Block .*${name}`) });
-    const blocked = page.waitForResponse((response) => response.url().endsWith(`/groups/${group.id}/rules/internet/pause`));
+    const blocked = page.waitForResponse((response) => response.url().endsWith(`/groups/${group.id}/block`));
     await sheet.getByRole("button", { name: /For 30 minutes/ }).click();
     expect((await blocked).ok()).toBeTruthy();
     await expect(card.getByTestId(`group-action-unblock-${group.id}`)).toBeVisible();
@@ -1324,8 +1325,8 @@ test("Websites rule blocks named domains, with the encrypted DNS caveat", { tag:
   await page.getByRole("button", { name: "Create rule" }).last().click();
   const res = await created;
   expect(res.ok()).toBeTruthy();
-  const { rule } = (await res.json()) as { rule: { id: string; domains: string[]; mode: string } };
-  expect([rule.domains, rule.mode]).toEqual([["www.example.com"], "always"]);
+  const { rule } = (await res.json()) as { rule: { id: string; filterValues: Record<string, unknown>; mode: string } };
+  expect([rule.filterValues, rule.mode]).toEqual([{ BLOCKED_WEBSITES: ["www.example.com"] }, "always"]);
   await page.request.delete(`/api/v1/rules/${rule.id}`, { headers: await csrfHeaders(page) });
 });
 
@@ -1352,14 +1353,14 @@ test("cards show every household category; one UniFi cannot block offers a Websi
   await expect(sheet.getByText(/Your gateway has no AI category/)).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Block AI" })).toHaveCount(0);
   await sheet.getByRole("link", { name: "Block its websites" }).click();
-  await expect(page).toHaveURL(/\/rules\/new\?kind=domain/);
+  await expect(page).toHaveURL(/\/rules\/new\?kind=filter/);
   // A named draft titles the page with its name.
   await expect(page.getByRole("heading", { name: `AI for ${kid!.name}`, level: 1 })).toBeVisible();
   await expect(page.getByLabel("Rule name")).toHaveValue(`AI for ${kid!.name}`);
   await expect(page.getByRole("button", { name: "Remove openai.com" })).toBeVisible();
 
   // One Filter rule holds a category chip, an app and a category found by search, and a website.
-  await page.goto(`/rules/new?kind=category&group=${kid!.id}`);
+  await page.goto(`/rules/new?kind=filter&group=${kid!.id}`);
   const filterName = `QA filter picks ${test.info().project.name} ${Date.now() % 100000}`;
   await page.getByLabel("Rule name").fill(filterName);
   const categories = page.getByRole("group", { name: "Categories" });
@@ -1402,26 +1403,24 @@ test("cards show every household category; one UniFi cannot block offers a Websi
     await page.request.delete(`/api/v1/rules/${rule.id}`, { headers: await csrfHeaders(page) });
   }
 
-  // A category rule from an older app opens as a Filter rule with its category picked, and nothing to set up.
-  const old = await page.request.post("/api/v1/rules", {
+  // Another category rule opens with its category picked and nothing to set up, and saves as it is.
+  const made = await page.request.post("/api/v1/rules", {
     headers: await csrfHeaders(page),
-    data: { name: `QA old kind ${test.info().project.name} ${Date.now() % 100000}`, kind: "category", groupIds: [kid!.id], targetIds: [8], mode: "always" },
+    data: { name: `QA category ${test.info().project.name} ${Date.now() % 100000}`, kind: "filter", groupIds: [kid!.id], filterValues: { DPI_CATEGORY_8: true }, mode: "always" },
   });
-  expect(old.ok()).toBeTruthy();
-  const { rule: oldRule } = (await old.json()) as { rule: { id: string; kind: string; targetIds: number[] } };
+  expect(made.ok()).toBeTruthy();
+  const { rule: category } = (await made.json()) as { rule: { id: string } };
   try {
-    expect([oldRule.kind, oldRule.targetIds]).toEqual(["category", [8]]);
-    await page.goto(`/rules/${oldRule.id}`);
+    await page.goto(`/rules/${category.id}`);
     await expect(page.getByRole("group", { name: "Categories" }).getByRole("button", { name: "Gaming" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText("Nothing changes in UniFi Network.")).toBeVisible();
     await expect(page.getByText("Unsaved changes")).toHaveCount(0);
-    // Saved as it is, it still reads as the category rule it was.
-    const saved = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith(`/api/v1/rules/${oldRule.id}`));
+    const saved = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith(`/api/v1/rules/${category.id}`));
     await page.getByRole("button", { name: "Save" }).last().click();
-    const { rule: again } = (await (await saved).json()) as { rule: { kind: string; targetIds: number[] } };
-    expect([again.kind, again.targetIds]).toEqual(["category", [8]]);
+    const { rule: again } = (await (await saved).json()) as { rule: { filterValues: object } };
+    expect(again.filterValues).toEqual({ DPI_CATEGORY_8: true });
   } finally {
-    await page.request.delete(`/api/v1/rules/${oldRule.id}`, { headers: await csrfHeaders(page) });
+    await page.request.delete(`/api/v1/rules/${category.id}`, { headers: await csrfHeaders(page) });
   }
 });
 
@@ -1451,11 +1450,11 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   const rulesRes = await page.request.get("/api/v1/rules");
   expect(rulesRes.ok()).toBeTruthy();
   const { rules } = (await rulesRes.json()) as {
-    rules: { id: string; kind: string; enabled: boolean; groupIds?: string[]; targetIds?: number[] }[];
+    rules: { id: string; kind: string; enabled: boolean; groupIds?: string[]; filterValues?: Record<string, unknown> }[];
   };
   for (const rule of rules) {
-    if (rule.kind === "category" && rule.enabled && rule.groupIds?.includes(child!.id) && rule.targetIds?.includes(4)) {
-      const off = await page.request.post(`/api/v1/rules/${rule.id}/off`, { headers: await csrfHeaders(page) });
+    if (rule.enabled && rule.groupIds?.includes(child!.id) && rule.filterValues?.DPI_CATEGORY_4) {
+      const off = await page.request.post(`/api/v1/rules/${rule.id}/enable`, { headers: await csrfHeaders(page), data: { enabled: false } });
       expect(off.ok()).toBeTruthy();
     }
   }
@@ -1500,7 +1499,7 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
     const method = response.request().method();
     const url = response.url();
     return (
-      (method === "POST" && url.includes("/api/v1/rules") && !url.includes("/off")) ||
+      (method === "POST" && url.includes("/api/v1/rules") && !url.includes("/enable")) ||
       (method === "PATCH" && /\/api\/v1\/rules\/[^/]+$/.test(url))
     );
   });
@@ -1542,7 +1541,7 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   await expect(onSheet.getByRole("heading", { name: `Turn off ${ruleName}?` })).toBeVisible();
   await expect(onSheet.getByRole("button", { name: `Turn off ${ruleName}` })).toBeVisible();
   // A change the server refuses leaves the sheet open, saying why.
-  await page.route("**/api/v1/rules/*/off", (route) =>
+  await page.route("**/api/v1/rules/*/enable", (route) =>
     route.fulfill({
       status: 409,
       contentType: "application/json",
@@ -1552,9 +1551,9 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   await onSheet.getByRole("button", { name: `Turn off ${ruleName}` }).click();
   await expect(onSheet.getByText("The rule changed elsewhere.")).toBeVisible();
   await expect(onSheet.getByRole("button", { name: `Turn off ${ruleName}` })).toBeEnabled();
-  await page.unroute("**/api/v1/rules/*/off");
+  await page.unroute("**/api/v1/rules/*/enable");
   const off = page.waitForResponse(
-    (response) => response.request().method() === "POST" && /\/api\/v1\/rules\/[^/]+\/off/.test(response.url()),
+    (response) => response.request().method() === "POST" && /\/api\/v1\/rules\/[^/]+\/enable/.test(response.url()),
   );
   await onSheet.getByRole("button", { name: `Turn off ${ruleName}` }).click();
   expect((await off).ok()).toBeTruthy();
@@ -1585,7 +1584,7 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
   await expect(page.getByRole("button", { name: "Add category filter" })).toHaveCount(0);
 
   // The rule editor names categories, never raw DPI ids: Video, though the gateway calls it "Media streaming".
-  await page.goto("/rules/new?kind=category");
+  await page.goto("/rules/new?kind=filter");
   const curated = page.getByRole("group", { name: "Categories" });
   await expect(curated.getByRole("button", { name: /Video/i })).toBeVisible();
   await expect(curated.getByText(/\(\s*4\s*\)/)).toHaveCount(0);
@@ -1606,7 +1605,7 @@ test("Phase 4: card marks, filter sheets, soft polish, no upstream claim without
       });
       expect(put.ok()).toBeTruthy();
       // With no managed networks, a rule can only cover people and things.
-      await page.goto("/rules/new?kind=category");
+      await page.goto("/rules/new?kind=filter");
       await expect(page.getByRole("button", { name: "Whole networks" })).toHaveCount(0);
     } finally {
       await page.request.put("/api/v1/settings/unifi", {

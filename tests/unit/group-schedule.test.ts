@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { groupScheduleRuleRows, groupScheduleRules, groupScheduleToday } from "@/lib/group-schedule";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
+import { apps, categories } from "../helpers/filter-values";
 
 function group(overrides: Partial<Group> = {}): Group {
   return {
@@ -24,17 +25,15 @@ function rule(overrides: Partial<Rule>): Rule {
   return {
     id: "r",
     name: "Rule",
-    kind: "category",
+    kind: "filter",
     scope: "group",
     groupIds: ["g1"],
     networkIds: [],
-    targetIds: [],
-    domains: [],
     countries: [],
     blockPrivateRelay: false,
     openDns: [],
     enabled: true,
-    pause: { active: false, until: null, kind: "pause", by: null },
+    pause: { active: false, until: null, by: null },
     groupPauses: [],
     mode: "scheduled",
     windows: [],
@@ -49,9 +48,9 @@ const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const TZ = "America/New_York";
 // Thursday 4:30 PM in New York: Homework is blocking.
 const NOW = new Date("2026-10-15T20:30:00Z");
-const video = rule({ id: "r-video", name: "Streaming TV", targetIds: [4], windows: [{ id: "v1", name: "", days: EVERY_DAY, start: "07:00", end: "08:00" }, { id: "v2", name: "", days: EVERY_DAY, start: "20:00", end: "22:00" }] });
-const social = rule({ id: "r-social", name: "School day", targetIds: [24], windows: [{ id: "s1", name: "", days: [1, 2, 3, 4, 5], start: "08:00", end: "15:00" }] });
-const homework = rule({ id: "r-homework", name: "Homework", targetIds: [4, 24], windows: [{ id: "h1", name: "", days: EVERY_DAY, start: "16:00", end: "18:00" }] });
+const video = rule({ id: "r-video", name: "Streaming TV", filterValues: categories(4), windows: [{ id: "v1", name: "", days: EVERY_DAY, start: "07:00", end: "08:00" }, { id: "v2", name: "", days: EVERY_DAY, start: "20:00", end: "22:00" }] });
+const social = rule({ id: "r-social", name: "School day", filterValues: categories(24), windows: [{ id: "s1", name: "", days: [1, 2, 3, 4, 5], start: "08:00", end: "15:00" }] });
+const homework = rule({ id: "r-homework", name: "Homework", filterValues: categories(4, 24), windows: [{ id: "h1", name: "", days: EVERY_DAY, start: "16:00", end: "18:00" }] });
 const night = rule({ id: "r-night", name: "Overnight", kind: "internet", windows: [{ id: "n1", name: "Overnight", days: EVERY_DAY, start: "22:00", end: "07:00" }] });
 const all = [video, social, homework, night];
 
@@ -81,7 +80,7 @@ describe("group schedule", () => {
   });
 
   it("lists rules that block always but leaves them off the bar", () => {
-    const tiktok = rule({ id: "r-tiktok", name: "No TikTok", kind: "app", targetIds: [9], mode: "always", windows: [] });
+    const tiktok = rule({ id: "r-tiktok", name: "No TikTok", kind: "filter", filterValues: apps(9), mode: "always", windows: [] });
     const grounded = rule({ id: "r-grounded", name: "Grounded", kind: "internet", mode: "always", windows: [] });
     const { rows, bands } = groupScheduleToday(group(), [tiktok, grounded, night], TZ, NOW);
     expect(rows.map((row) => [row.ruleId, row.detail, row.state])).toEqual([

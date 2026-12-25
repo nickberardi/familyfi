@@ -1,14 +1,15 @@
 import { withMutation } from "@/server/guard";
-import { liftRule, readLiftBody } from "@/server/rule-lifts";
+import { EmptyBody, readVerbBody } from "@/server/lift-bodies";
+import { resumeRule } from "@/server/rule-lifts";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Ends a pause. An allowance is ended by `disallow`. For every group the rule covers. */
+/** Ends the rule's pause for everyone it covers. */
 export async function POST(request: Request, ctx: Ctx) {
-  return withMutation(request, async (session) => {
+  return withMutation(request, async () => {
     const { id } = await ctx.params;
-    const read = await readLiftBody(request, "resume");
+    const read = await readVerbBody(request, EmptyBody);
     if (!read.ok) return read.response;
-    return Response.json(await liftRule(session, "resume", { ruleId: id }, read.body));
+    return Response.json(await resumeRule(id));
   });
 }

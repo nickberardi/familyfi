@@ -264,7 +264,7 @@ export type DomainDiff = {
 
 /**
  * Resolve a whole-array replacement of the *active* domain list against what is
- * stored, mirroring how rule `targetIds` are replaced wholesale.
+ * stored, mirroring how a rule's `filterValues` are replaced wholesale.
  *
  * The asymmetry is the product decision: a seeded domain that drops out of the list
  * is struck through and kept, so it can be restored by including it again, while a

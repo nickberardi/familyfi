@@ -11,6 +11,7 @@ import { prisma } from "@/server/db";
 import { presentRules, ruleInclude } from "@/server/rules";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
+import { categories } from "../helpers/filter-values";
 
 /**
  * First-time setup's writes, sent through the real group and rule routes: the methods and bodies
@@ -96,22 +97,21 @@ describe("setup writes", () => {
     const result = await saveSchedules(api, [bedtime, homework], saved.members, {});
     expect(result.error).toBeNull();
     const rules = await prisma().rule.findMany({ where: { id: { notIn: ["quarantine", "dns", "countries"] } }, include: ruleInclude, orderBy: { name: "asc" } });
-    // A category rule is stored as a filter rule: its kind and categories are the ones the API shows.
     const shown = new Map((await presentRules(rules)).map((rule) => [rule.id, rule]));
     const byId = new Map(groups.map((group) => [group.id, group.name]));
     expect(
       rules.map((rule) => ({
         name: rule.name,
-        kind: shown.get(rule.id)!.kind,
+        kind: rule.kind,
         mode: rule.mode,
-        targetIds: [...(shown.get(rule.id)!.targetIds ?? [])].sort((a, b) => a - b),
+        ...(rule.kind === "filter" ? { filterValues: shown.get(rule.id)!.filterValues } : {}),
         groups: rule.groups.map((link) => byId.get(link.groupId)).sort(),
         windows: rule.windows.map(({ days, start, end }) => ({ days, start, end })),
       })),
     ).toEqual([
-      { name: "Children’s bedtime", kind: "internet", mode: "scheduled", targetIds: [], groups: ["Leo"], windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: "20:30", end: "07:00" }] },
-      { name: "Homework", kind: "category", mode: "scheduled", targetIds: [4, 8, 24], groups: ["Ava", "Leo"], windows: [{ days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }] },
-      { name: "Teens’ bedtime", kind: "internet", mode: "scheduled", targetIds: [], groups: ["Ava"], windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: "22:00", end: "06:30" }] },
+      { name: "Children’s bedtime", kind: "internet", mode: "scheduled", groups: ["Leo"], windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: "20:30", end: "07:00" }] },
+      { name: "Homework", kind: "filter", mode: "scheduled", filterValues: categories(4, 8, 24), groups: ["Ava", "Leo"], windows: [{ days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }] },
+      { name: "Teens’ bedtime", kind: "internet", mode: "scheduled", groups: ["Ava"], windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: "22:00", end: "06:30" }] },
     ]);
   });
 

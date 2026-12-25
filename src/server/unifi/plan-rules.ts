@@ -1,4 +1,5 @@
-import { AssignmentState, type GroupKind, type RuleKind, type RuleMode, type RuleScope } from "@prisma/client";
+import { AssignmentState, type GroupKind, type RuleMode, type RuleScope } from "@prisma/client";
+import { dpiCategoryItem } from "@/lib/filter-items";
 import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, websitesPolicyName, type LockDnsPart } from "@/lib/policy-names";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, ruleCategoryWebsites, type CategoryWebsites } from "@/lib/rules";
 import { lockDnsTargets, type LockDnsExemptions, type LockDnsTargets } from "./lock-dns";
@@ -18,11 +19,14 @@ import type { FirewallPolicyWrite, UnifiFirewallSchedule } from "./types";
 
 export type PlanRuleWindow = { id: string; position: number; name: string; days: number[]; start: string; end: string };
 
+/** What one policy matches: everything, gateway categories, gateway apps, or websites. */
+export type PolicyKind = "internet" | "category" | "app" | "domain";
+
 export type PlanRule = {
   id: string;
   name: string;
   useGeneratedName: boolean;
-  kind: RuleKind;
+  kind: PolicyKind;
   scope: RuleScope;
   groupIds: string[];
   networkIds: string[];
@@ -75,7 +79,7 @@ export type PlannedRulePolicy = {
   windowKey: string;
   zoneId: string;
   destinationZoneId: string;
-  kind: RuleKind;
+  kind: PolicyKind;
   targetIds: number[];
   domains: string[];
   countries: string[];
@@ -222,7 +226,7 @@ export function planRulePolicies(input: {
         });
       });
       // The websites the gateway's categories miss go with the rule: same devices, windows, pause and lifts.
-      const websites = lockDns || rule.countries?.length ? [] : ruleCategoryWebsites(rule, input.categoryWebsites ?? {});
+      const websites = lockDns || rule.countries?.length || rule.kind !== "category" ? [] : ruleCategoryWebsites({ filterValues: Object.fromEntries(rule.targetIds.map((id) => [dpiCategoryItem(id), true])) }, input.categoryWebsites ?? {});
       if (websites.length === 0) continue;
       for (const planned of policies.filter((item) => item.ruleId === rule.id && item.zoneId === zoneId && item.kind === "category")) {
         const windowKey = `${planned.windowKey}${WEBSITES_WINDOW_SUFFIX}`;
@@ -302,7 +306,5 @@ export function rulePolicyWrite(planned: PlannedRulePolicy): FirewallPolicyWrite
       return network
         ? dpiAppNetworkBlockPolicy({ ...common, networkIds: planned.networkIds, applicationIds: planned.targetIds })
         : dpiAppBlockPolicy({ ...common, macAddresses: planned.macAddresses, applicationIds: planned.targetIds });
-    case "filter":
-      throw new Error("A filter rule has no firewall policy."); // coverage-exempt: the filter plugin plans filter rules, so none reaches here
   }
 }

@@ -11,6 +11,8 @@ import { ruleActivelyBlocking } from "./upstream";
 import {
   CURATED_CATEGORY_SLOTS,
   CURATED_SLOT_ICONS,
+  ruleBlocks,
+  ruleCategoryIds,
   ruleLiftedForGroup,
   rulePaused,
   windowSegments,
@@ -129,14 +131,15 @@ export function ruleToggleLabels(rule: Partial<Pick<Rule, "builtIn">>): { onLabe
 }
 
 /** The rule's glyph on its mark, which is one shape for every rule: what it blocks, or its built-in's own glyph. */
-export function ruleMarkSpec(rule: Pick<Rule, "kind" | "targetIds"> & Partial<Pick<Rule, "builtIn">>): { icon: IconName } {
+export function ruleMarkSpec(rule: Pick<Rule, "kind"> & Partial<Pick<Rule, "builtIn" | "filterValues">>): { icon: IconName } {
   if (rule.builtIn === "quarantine") return { icon: "shield-warning" };
   if (rule.builtIn === "dns") return { icon: "shield-check" };
   if (rule.builtIn === "countries") return { icon: "globe-hemisphere-west" };
-  if (rule.kind === "internet") return { icon: "globe-simple" };
-  if (rule.kind === "app") return { icon: "app-window" };
-  if (rule.kind === "domain") return { icon: "link-simple" };
-  const slot = CURATED_CATEGORY_SLOTS.find((item) => (rule.targetIds ?? []).includes(item.categoryId));
+  const blocks = ruleBlocks(rule);
+  if (blocks === "internet") return { icon: "globe-simple" };
+  if (blocks === "apps") return { icon: "app-window" };
+  if (blocks === "websites") return { icon: "link-simple" };
+  const slot = blocks === "categories" ? CURATED_CATEGORY_SLOTS.find((item) => ruleCategoryIds(rule).includes(item.categoryId)) : undefined;
   return { icon: slot ? CURATED_SLOT_ICONS[slot.slot] : "prohibit" };
 }
 

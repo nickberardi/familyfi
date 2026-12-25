@@ -91,7 +91,7 @@ export function applyDeviceSheet(
   const groupId = group.id;
 
   if (target.kind === "unblock") {
-    if (request.kind === "extend") return mutate((send) => post(send, `${path}/unblock/extend`, { minutes: request.minutes }), { groupId });
+    if (request.kind === "extend") return mutate((send) => post(send, `${path}/extend`, { of: "unblock", minutes: request.minutes }), { groupId });
     const to = request.kind === "current" ? undefined : pauseUntil(request, now);
     // The first choice sends no time, but its notice names the one it showed.
     const ends = request.kind === "current" ? request.ends : to;
@@ -100,23 +100,23 @@ export function applyDeviceSheet(
       feedback: {
         notice: `${name} unblocked ${ends === undefined ? "until the block ends" : untilWords(ends, timezone)}.`,
         // Undo can bring back its group's block and rules, but not a block of its own the unblock ended.
-        ...(ownBlock(device, now) ? {} : { action: { label: "Undo", run: (send: ApiRequest) => post(send, `${path}/unblock/end`) } }),
+        ...(ownBlock(device, now) ? {} : { action: { label: "Undo", run: (send: ApiRequest) => post(send, `${path}/resume`, { of: "unblock" }) } }),
       },
     });
   }
 
-  // The device's own block is a pause of its group's built-in `internet` rule, for it alone.
-  const paths = (target.kind === "block" ? ["internet"] : target.ruleIds).map((ruleId) => `${path}/rules/${ruleId}`);
+  // Its own block, or each rule the sheet lifts for it.
+  const targets = target.kind === "block" ? [{ of: "block" }] : target.ruleIds.map((ruleId) => ({ ruleId }));
   if (request.kind === "current") return Promise.resolve(undefined);
-  if (request.kind === "extend") return mutate((send) => postEach(send, paths, "extend", { minutes: request.minutes }), { groupId });
+  if (request.kind === "extend") return mutate((send) => postEach(send, `${path}/extend`, targets.map((of) => ({ ...of, minutes: request.minutes }))), { groupId });
   const to = pauseUntil(request, now);
   const notice =
     target.kind === "block"
       ? `All internet blocked for ${name} ${untilWords(to, timezone)}.`
       : `${capitalised(target.name)} unblocked for ${name} ${untilWords(to, timezone)}.`;
-  return mutate((send) => postEach(send, paths, "pause", { until: to }), {
+  return mutate((send) => (target.kind === "block" ? post(send, `${path}/block`, { until: to }) : postEach(send, `${path}/unblock`, target.ruleIds.map((ruleId) => ({ ruleId, until: to })))), {
     groupId,
-    feedback: { notice, action: { label: "Undo", run: (send) => postEach(send, paths, "resume") } },
+    feedback: { notice, action: { label: "Undo", run: (send) => postEach(send, `${path}/resume`, targets) } },
   });
 }
 
@@ -136,17 +136,16 @@ export function runDeviceHeaderAction(
   const path = devicePath(device.mac);
   const groupId = device.groupId ?? undefined;
   if (run === "unblockNow") return mutate((send) => post(send, `${path}/unblock`, {}), { groupId });
-  if (run === "resume") return mutate((send) => post(send, `${path}/unblock/end`), { groupId });
+  if (run === "resume") return mutate((send) => post(send, `${path}/resume`, { of: "unblock" }), { groupId });
   if (!ruleId) return Promise.resolve(undefined);
-  const rule = `${path}/rules/${ruleId}`;
   const lift = ownLift(device, ruleId, now);
-  return mutate((send) => post(send, `${rule}/resume`), {
+  return mutate((send) => post(send, `${path}/resume`, { ruleId }), {
     groupId,
     ...(ruleName && lift
       ? {
           feedback: {
             notice: `${capitalised(ruleName)} blocked again for ${deviceName(device)}.`,
-            action: { label: "Undo", run: (send: ApiRequest) => post(send, `${rule}/pause`, { until: lift.until }) },
+            action: { label: "Undo", run: (send: ApiRequest) => post(send, `${path}/unblock`, { ruleId, until: lift.until }) },
           },
         }
       : {}),
@@ -154,13 +153,13 @@ export function runDeviceHeaderAction(
 }
 
 /** Each answers with the changed device and the change. */
-function post(send: ApiRequest, path: string, body?: object) {
-  return send<{ device: Device; change: { changeId: string } }>(path, { method: "POST", ...(body ? { body } : {}) });
+function post(send: ApiRequest, path: string, body: object) {
+  return send<{ device: Device; change: { changeId: string } }>(path, { method: "POST", body });
 }
 
-/** One verb to each path, one after the other: a device's dropdown names one rule, and each answer is the whole device. */
-async function postEach(send: ApiRequest, paths: string[], verb: string, body?: object) {
+/** One verb with each body, one after the other: a device's dropdown names one rule, and each answer is the whole device. */
+async function postEach(send: ApiRequest, path: string, bodies: object[]) {
   let last: unknown;
-  for (const path of paths) last = await post(send, `${path}/${verb}`, body);
+  for (const body of bodies) last = await post(send, path, body);
   return last;
 }

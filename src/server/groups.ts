@@ -1,18 +1,17 @@
-import { AskState, AssignmentState, FamilyRole, GroupKind, Prisma, RuleLiftKind, type Ask } from "@prisma/client";
+import { AskState, AssignmentState, FamilyRole, GroupKind, Prisma, type Ask } from "@prisma/client";
 import { mapLimited } from "@/lib/concurrency";
 import { internetState, isWindowActive, type InternetWindow } from "@/lib/rule-windows";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
 import { deleteRulesFilterValues, ruleFilterValues } from "./plugin-values";
 import { activeFilterPluginName } from "./plugins/filter/active";
-import type { FilterValue } from "./plugins/filter/plugin";
 import { enqueueChange } from "./changes";
 import { prisma, withTransaction } from "./db";
 import { clearDeviceOverrides } from "./device-overrides";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
 import { revokeGroupDevices } from "./connection";
-import { builtInRule, joinCountriesRule, legacyShape, lockHousehold, ruleInternetWindows } from "./rules";
+import { blockButtonValues, builtInRule, joinCountriesRule, lockHousehold, ruleInternetWindows } from "./rules";
 import { askedDeviceMac } from "./unblock-targets";
 import { clientForHousehold, connectionIdentity } from "./unifi/connection";
 import { GATEWAY_CONCURRENCY } from "./unifi/networks";
@@ -163,11 +162,6 @@ export function blockButtonRuleOf(group: Pick<GroupWithRules, "rules" | "blockBu
  */
 export function blockButtonCandidate(rule: Pick<GroupWithRules["rules"][number]["rule"], "id" | "kind" | "systemGroupId">): boolean {
   return rule.kind !== "internet" && rule.systemGroupId === null && builtInRule(rule) === null;
-}
-
-/** Whether a rule with these selections can be a Block button default: it blocks categories, apps or websites, one kind only. */
-export function blockButtonValues(values: Record<string, FilterValue>): boolean {
-  return legacyShape(values).kind !== "filter";
 }
 
 /** How long a group shows its latest ask for more time. */
@@ -365,7 +359,7 @@ export async function deleteGroup(id: string) {
   if (await prisma().group.count()) {
     await prisma().rule.updateMany({
       where: { id: COUNTRIES_RULE_ID, scope: "group", groups: { none: {} } },
-      data: { enabled: false, pauseActive: false, pauseUntil: null, pauseKind: RuleLiftKind.pause, pausedByAccountId: null, pausedByName: null },
+      data: { enabled: false, pauseActive: false, pauseUntil: null, pausedByAccountId: null, pausedByName: null },
     });
   }
   return { change: await enqueueChange("group") };

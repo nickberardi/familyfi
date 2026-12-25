@@ -18,7 +18,6 @@ import {
 import { prisma } from "./db";
 import { saveRuleFilterValues } from "./plugin-values";
 import { lockedFilterPluginName } from "./plugins/filter/active";
-import { legacyFilterValues } from "./rules";
 import { recoveryPassword, unifiMockEnabled } from "./env";
 import { pauseRuleName } from "./unifi/names";
 import { refreshResolverContexts } from "./upstream/discovery";
@@ -107,17 +106,14 @@ async function ensureDummyHouseholdMembers() {
     const created = await prisma().rule.create({
       data: {
         name: rule.name,
-        // A category, app or website rule is stored as a filter rule with those picks.
-        kind: rule.kind === "internet" ? RuleKind.internet : RuleKind.filter,
+        kind: rule.kind,
         mode: rule.windows ? RuleMode.scheduled : RuleMode.always,
         groups: { create: rule.groups.map((name) => ({ groupId: idOf(name) })) },
         windows: { create: (rule.windows ?? []).map((window, position) => ({ ...window, position })) },
       },
     });
-    if (rule.kind !== "internet") {
-      const values = legacyFilterValues(rule.kind, rule.targetIds ?? [], rule.domains ?? []);
-      await prisma().$transaction(async (tx) => saveRuleFilterValues(tx, await lockedFilterPluginName(tx), created.id, values));
-    }
+    const { filterValues } = rule;
+    if (filterValues) await prisma().$transaction(async (tx) => saveRuleFilterValues(tx, await lockedFilterPluginName(tx), created.id, filterValues));
     ruleIds.set(rule.name, created.id);
   }
 
@@ -150,7 +146,7 @@ async function ensureDummyHouseholdMembers() {
   // A rule pause lifts it for every group it covers.
   await prisma().rule.update({
     where: { id: ruleIds.get(pausedRule.rule)! },
-    data: { pauseActive: true, pauseUntil: new Date(now + pausedRule.forMs), pauseKind: RuleLiftKind.pause, ...actor },
+    data: { pauseActive: true, pauseUntil: new Date(now + pausedRule.forMs), ...actor },
   });
 
   await prisma().device.createMany({

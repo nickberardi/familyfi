@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readJson } from "@/server/guard";
 import { MAX_BODY_BYTES, readText } from "@/server/http";
-import { readOptionalJson } from "@/server/rule-lifts";
+import { readOptionalJson } from "@/server/lift-bodies";
 
 const post = (body: BodyInit, headers?: HeadersInit) => new Request("http://familyfi.test/api/v1/x", { method: "POST", body, headers, duplex: "half" } as RequestInit);
 

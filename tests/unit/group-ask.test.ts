@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import { askSheetChoices, askSheetCustom, askSheetTitle, groupAskLine } from "@/lib/group-ask";
 import { answerAsk, runGroupCardAction } from "@/lib/group-writes";
 import type { HouseholdLists } from "@/lib/household-state";
-import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
+import type { ApiRequest } from "@/lib/api-client";
+import type { HouseholdStore, MutateOptions, NoticeAction } from "@/lib/household-store";
 import type { Rule } from "@/lib/rules";
 import { askWaitChoices, askWaitLabel } from "@/lib/settings-copy";
 import { setAskWait } from "@/lib/settings-writes";
 import type { Device, Group, GroupAsk } from "@/lib/types";
 import { groupCardControls } from "@/ui/group-card-controls";
+import { categories } from "../helpers/filter-values";
 
 const TZ = "America/New_York";
 // Monday 16 November 2026, 10:30 PM in New York.
@@ -21,10 +23,8 @@ const bedtime = {
   scope: "group",
   groupIds: ["g1"],
   networkIds: [],
-  targetIds: [],
-  domains: [],
   enabled: true,
-  pause: { active: false, until: null, kind: "pause", by: null },
+  pause: { active: false, until: null, by: null },
   groupPauses: [],
   mode: "scheduled",
   windows: [{ name: "", days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00" }],
@@ -78,24 +78,24 @@ describe("a child's ask, as a parent answers it", () => {
     expect(groupAskLine(emma(tvAsk), NOW)).toBe("Emma asked for 30 more minutes");
   });
 
-  it("says yes as asked with the rule's allow and the ask's id, and takes the line away at once", async () => {
+  it("says yes as asked with the ask's answer, and takes the line away at once", async () => {
     const { sent, mutate, shown } = recorder({ groups: [emma(ruleAsk)], devices: [] });
     const [asked] = askSheetChoices(ruleAsk, [bedtime], TZ, NOW, 30);
     await answerAsk(mutate, emma(ruleAsk), ruleAsk, asked as never, "Bedtime", NOW);
-    expect(sent[0]).toMatchObject({ path: "/api/v1/groups/g1/rules/r1/allow", init: { method: "POST", body: { askId: "a1" } } });
+    expect(sent[0]).toMatchObject({ path: "/api/v1/groups/g1/asks/a1/answer", init: { method: "POST", body: { answer: "yes" } } });
     expect(sent[0]!.options.feedback?.notice).toBe("Bedtime is off for Emma until 11:00 PM.");
     expect(shown().groups[0]!.ask?.state).toBe("yes");
     expect(groupAskLine(shown().groups[0]!, NOW)).toBeNull();
   });
 
-  it("says yes for a time of the parent's own, as a time on the allow", async () => {
+  it("says yes for a time of the parent's own, as a time on the answer", async () => {
     const { sent, mutate } = recorder({ groups: [emma(ruleAsk)], devices: [] });
     const option = askSheetCustom({ kind: "for", minutes: 15 }, ruleAsk, [bedtime], TZ, NOW)!;
     await answerAsk(mutate, emma(ruleAsk), ruleAsk, option, "Bedtime", NOW);
-    expect(sent[0]!.init).toEqual({ method: "POST", body: { askId: "a1", until: "2026-11-17T03:45:00.000Z" } });
+    expect(sent[0]!.init).toEqual({ method: "POST", body: { answer: "yes", until: "2026-11-17T03:45:00.000Z" } });
     const ends = askSheetChoices(ruleAsk, [bedtime], TZ, NOW, 30).find((choice) => choice.label === "Until Bedtime ends")!;
     await answerAsk(mutate, emma(ruleAsk), ruleAsk, ends as never, "Bedtime", NOW);
-    expect(sent[1]!.init).toEqual({ method: "POST", body: { askId: "a1", until: "2026-11-17T12:00:00.000Z" } });
+    expect(sent[1]!.init).toEqual({ method: "POST", body: { answer: "yes", until: "2026-11-17T12:00:00.000Z" } });
   });
 
   it("runs the card's own Unblock: a pause that alone blocks ends at once, and the ask closes on the server", async () => {
@@ -130,7 +130,7 @@ describe("a child's ask, as a parent answers it", () => {
     expect(unblock).toMatchObject({ label: "Unblock", note: "ends the block now" });
     const { sent, mutate, shown } = recorder({ groups: [paused], devices: [] });
     await answerAsk(mutate, paused, timed, allow as never, undefined, NOW, undefined, TZ);
-    expect(sent[0]).toMatchObject({ path: "/api/v1/groups/g1/rules/internet/resume", init: { method: "POST", body: { askId: "a2", until: "2026-11-17T04:00:00.000Z" } } });
+    expect(sent[0]).toMatchObject({ path: "/api/v1/groups/g1/asks/a2/answer", init: { method: "POST", body: { answer: "yes", until: "2026-11-17T04:00:00.000Z" } } });
     expect(sent[0]!.options.feedback).toMatchObject({ notice: "Emma unblocked until 11:00 PM, then blocked again." });
     expect(shown().groups[0]!.ask?.state).toBe("yes");
     // A block that ends first: Unblock alone, as it ends the block anyway.
@@ -139,7 +139,7 @@ describe("a child's ask, as a parent answers it", () => {
   });
 
   it("offers the length a child asked to unblock a Thing for, as its Unblock sheet would give it", async () => {
-    const video = { ...bedtime, id: "r-video", name: "Video", kind: "category", mode: "always", windows: [], groupIds: ["tv"] } as unknown as Rule;
+    const video = { ...bedtime, id: "r-video", name: "Video", kind: "filter", filterValues: categories(4), mode: "always", windows: [], groupIds: ["tv"] } as unknown as Rule;
     const timed: GroupAsk = { ...pauseAsk, minutes: 120, from: { groupId: "g1", name: "Cassie" } };
     const tv = { ...emma(timed), id: "tv", kind: "things", name: "TV", familyRole: null, blockButtonRuleId: "r-video" } as unknown as Group;
     expect(groupAskLine(tv, NOW)).toBe("Cassie asked to unblock it for 2 hours");
@@ -147,15 +147,37 @@ describe("a child's ask, as a parent answers it", () => {
     expect(allow).toMatchObject({ label: "Allow 2 hours", note: "lifts Video until 12:30 AM", request: { kind: "unblockFor", run: "pauseRule", ruleId: "r-video", minutes: 120 } });
     const { sent, mutate } = recorder({ groups: [tv], devices: [] });
     await answerAsk(mutate, tv, timed, allow as never, undefined, NOW, undefined, TZ);
-    expect(sent[0]).toMatchObject({ path: "/api/v1/groups/tv/rules/r-video/pause", init: { method: "POST", body: { until: "2026-11-17T05:30:00.000Z" } } });
+    expect(sent[0]).toMatchObject({ path: "/api/v1/groups/tv/asks/a2/answer", init: { method: "POST", body: { answer: "yes", until: "2026-11-17T05:30:00.000Z" } } });
+    // The sheet's own notice, whose Undo puts Video back.
+    const { notice, action } = sent[0]!.options.feedback as { notice: string; action: NoticeAction };
+    expect(notice).toBe("Video unblocked for TV until 12:30 AM.");
+    expect(action.label).toBe("Undo");
+    const undone: unknown[] = [];
+    await action.run((async (path: string, init: unknown) => undone.push([path, init])) as unknown as ApiRequest);
+    expect(undone).toEqual([["/api/v1/groups/tv/resume", { method: "POST", body: { ruleId: "r-video" } }]]);
   });
 
-  it("says Not now with the ask's decline", async () => {
+  it("offers Undo on a yes that lifts all a group's rules, but not once it ended the group's block too", async () => {
+    const timed: GroupAsk = { ...pauseAsk, minutes: 30 };
+    const allow = { label: "Allow 30 minutes", note: "", request: { kind: "unblockFor", run: "unblock", minutes: 30 } };
+    const answer = async (group: Group) => {
+      const { sent, mutate } = recorder({ groups: [group], devices: [] });
+      await answerAsk(mutate, group, timed, allow as never, undefined, NOW, undefined, TZ);
+      return sent[0]!.options.feedback as { action?: NoticeAction };
+    };
+    const undone: unknown[] = [];
+    const { action } = await answer(emma(timed));
+    await action!.run((async (path: string, init: unknown) => undone.push([path, init])) as unknown as ApiRequest);
+    expect(undone).toEqual([["/api/v1/groups/g1/resume", { method: "POST", body: { of: "unblock" } }]]);
+    expect((await answer({ ...emma(timed), suspension: { active: true, until: null, by: null } } as Group)).action).toBeUndefined();
+  });
+
+  it("says Not now with the ask's answer", async () => {
     const { sent, mutate, shown } = recorder({ groups: [emma(pauseAsk)], devices: [] });
     const notNow = askSheetChoices(pauseAsk, [], TZ, NOW, 30).at(-1)!;
     expect(notNow.label).toBe("Not now");
     await answerAsk(mutate, emma(pauseAsk), pauseAsk, notNow as never, undefined, NOW);
-    expect(sent[0]).toMatchObject({ path: "/api/v1/groups/g1/asks/a2/decline", init: { method: "POST" } });
+    expect(sent[0]).toMatchObject({ path: "/api/v1/groups/g1/asks/a2/answer", init: { method: "POST", body: { answer: "no" } } });
     expect(shown().groups[0]!.ask?.state).toBe("no");
   });
 });

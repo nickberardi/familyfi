@@ -404,7 +404,7 @@ Allow outbound HTTPS from the app container to `api.github.com`, and to `ghcr.io
 Settings' **Phone alerts** card turns on alerts to the administrators' paired phones: a new device
 waiting in Unassigned, and FamilyFi unable to reach the gateway for ten minutes (then once that it is
 back). It is off in every household until an administrator turns it on, and never on in demo mode.
-Each phone turns alerts on for itself in the FamilyFi app; reminders that a pause or allowance is
+Each phone turns alerts on for itself in the FamilyFi app; reminders that a block or unblock is
 ending are scheduled on the phone and need none of this.
 
 A self-hosted server cannot hold Apple's and Google's push credentials, so alerts go through the
