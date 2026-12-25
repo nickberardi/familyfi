@@ -14,11 +14,14 @@
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import ts from "typescript";
 
 import { entriesOf, LANGUAGES, readJson, readTable, regionsOf, valueNames } from "./text.mjs";
+
+/** TypeScript, loaded by `literalText`: most of a run's time, and accepting a translation needs none of it. */
+let ts;
 
 /** The names i18next's `t` reads as its own options (`TOptionsBase`); `count` is meant to be one. */
 const OPTIONS = new Set(
@@ -159,6 +162,7 @@ function textOf(node) {
 
 /** The text a source file writes itself, as `{ line, text }`: a letter, and a space or a leading capital. */
 export function literalText(file, source) {
+  ts ??= createRequire(import.meta.url)("typescript");
   const found = [];
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const visit = (node) => {
@@ -236,20 +240,21 @@ export function accept(root, language, named = [], languages = LANGUAGES) {
   return keys.filter((key) => after[key] !== before[key]);
 }
 
-function run(language, keys) {
+function run(language, keys, root) {
   if (language === undefined) {
-    const found = problems(ROOT);
+    const found = problems(root);
     for (const line of found) console.error(line);
     return found.length ? 1 : 0;
   }
-  const changed = accept(ROOT, language, keys);
-  const regionsWith = overrides(language, path.join(ROOT, "src/i18n"));
+  const changed = accept(root, language, keys);
+  const regionsWith = overrides(language, path.join(root, "src/i18n"));
   const names = changed.map((key) => (regionsWith(key) ? `${key} (read ${regionsWith(key)} too)` : key));
   console.log(names.length ? `${language}: accepted ${names.join(", ")}` : `${language}: nothing to accept`);
   return 0;
 }
 
-function main(args) {
+/** The command line, on the text under `root`. Returns the exit code. */
+export function main(args, root = ROOT) {
   let parsed;
   try {
     parsed = parseArgs({ args, options: { accept: { type: "string" } }, allowPositionals: true });
@@ -259,7 +264,7 @@ function main(args) {
     return 2;
   }
   try {
-    return run(parsed.values.accept, parsed.positionals);
+    return run(parsed.values.accept, parsed.positionals, root);
   } catch (error) {
     console.error(error.message);
     return 2;

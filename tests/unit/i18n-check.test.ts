@@ -3,9 +3,9 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { accept, literalText, problems } from "../../scripts/i18n/check.mjs";
+import { accept, literalText, main, problems } from "../../scripts/i18n/check.mjs";
 import moved from "../../scripts/i18n/moved.json";
 import { FILES } from "../../src/i18n/tables";
 
@@ -223,11 +223,22 @@ describe("translation checks", () => {
   it("reads and records from the command line, with nothing else in its output", () => {
     const root = copy();
     fs.symlinkSync(path.join(repoRoot, "node_modules"), path.join(root, "node_modules"));
-    const run = (...args: string[]) =>
+    // A real process shows the exit code and that nothing else is printed. Each start is slow in CI, so
+    // the rest calls the same code here.
+    const start = (...args: string[]) =>
       spawnSync(process.execPath, [path.join(root, "scripts/i18n/check.mjs"), ...args], { encoding: "utf8" });
+    const run = (...args: string[]) => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const status = main(args, root);
+        return { status, stderr: error.mock.calls.map(([line]) => `${line}\n`).join("") };
+      } finally {
+        error.mockRestore();
+      }
+    };
     expect(run()).toMatchObject({ status: 0, stderr: "" });
     edit(root, "en/waits.json", { off: "Switched off" });
-    const stale = run();
+    const stale = start();
     expect(stale.status).toBe(1);
     expect(stale.stderr.trim().split("\n")).toEqual(problems(root));
     const record = path.join(root, "src/i18n/fingerprints/de.json");
@@ -237,15 +248,15 @@ describe("translation checks", () => {
     expect(fs.readFileSync(record, "utf8")).toBe(before);
     expect(run("waits.off").status).toBe(2);
     edit(root, "de-AT/waits.json", { off: "Weg" });
-    const accepted = run("--accept", "de", "waits.off");
+    const accepted = start("--accept", "de", "waits.off");
     expect(accepted).toMatchObject({ status: 0, stderr: "" });
     expect(accepted.stdout).toMatch(/waits\.off.*de-AT/);
-    expect(run()).toMatchObject({ status: 0, stderr: "" });
+    expect(start()).toMatchObject({ status: 0, stderr: "" });
     fs.writeFileSync(path.join(root, "src/i18n/de/waits.json"), "{");
     const malformed = run();
     expect(malformed.status).toBe(2);
     expect(malformed.stderr.trim().split("\n")).toEqual([expect.stringContaining("de/waits.json")]);
-  });
+  }, 60_000);
 });
 
 describe("the list of files the app loads", () => {
