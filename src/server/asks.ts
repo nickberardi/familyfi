@@ -3,16 +3,17 @@ import { isGroupDevice } from "@/lib/client-type";
 import { deviceName } from "@/lib/device-assign";
 import { z } from "zod";
 import { ASK_MINUTES } from "@/lib/child-day";
+import { isWindowActive } from "@/lib/rule-windows";
 import { recordAsk, recordAskAnswered } from "./alerts/producers";
 import type { SignedInSession } from "./auth";
 import { askingDevice, groupForChild, recoveryAccountIds, requireChildReads } from "./child-day";
 import { afterCommit, prisma, withTransaction } from "./db";
 import { type EndedAlone, liveOverride } from "./device-overrides";
-import { askingAppSelect, groupInclude, type GroupWithRules, lifted, publicGroup, sessionActor } from "./groups";
+import { askingAppSelect, blockButtonRuleOf, blockRuleOf, groupInclude, type GroupWithRules, internetLinks, internetWindows, lifted, pauseOf, publicGroup, sessionActor } from "./groups";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
 import { askableWindows, builtInRule, ruleInternetWindows } from "./rules";
-import { askedDeviceMac, askingMac, deviceApart, unblockAskEnd, unblockTargets } from "./unblock-targets";
+import { askedDeviceMac, askingMac, asDeviceHasIt, buttonBlockEnd, deviceApart, unblockAskEnd, unblockTargets } from "./unblock-targets";
 
 /*
  * Asking for more time (FamilyFi Me). A child's phone files an ask on its own group, or on a Things
@@ -50,10 +51,7 @@ function open(now: Date) {
  * pause alone, so it never answers the group's ask to unblock by its id (`liftForAsk`).
  */
 export function blockedBeyondPause(group: GroupWithRules, now: Date, timezone: string): boolean {
-  const { buttonRuleId, candidates, ends } = unblockTargets(group, now, timezone);
-  if (group.kind !== GroupKind.things) return false;
-  const button = candidates.find(({ rule, ...link }) => rule.id === buttonRuleId && !lifted(link, now));
-  return button !== undefined && ends.get(button.rule.id) !== undefined;
+  return group.kind === GroupKind.things && buttonBlockEnd(unblockTargets(group, now, timezone), now) !== undefined;
 }
 
 /** Refuses anyone but FamilyFi Me, on a child's phone, its Watch or a TV, which alone asks for more time. */
@@ -97,7 +95,7 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
       // paused, its Block button rule blocks it (Video on TV) or the device has a block of its own, and
       // it ends with the last of them.
       const end = unblockAskEnd(group, now, household.timezone, mac);
-      if (end === undefined) throw new ApiError(409, "not_blocked", thing ? `${thing} isn't blocked right now.` : "You aren't paused right now.");
+      if (end === undefined) throw new ApiError(409, "not_blocked", thing ? `${thing} isn't blocked right now.` : "You aren't blocked right now.");
       blockEnd = end;
     } else {
       const link = group.rules.find((item) => item.ruleId === input.ruleId && item.rule.systemGroupId === null && !builtInRule(item.rule));
@@ -218,6 +216,45 @@ export async function claimAsk(session: Parameters<typeof sessionActor>[0], askI
   return ask;
 }
 
+/** The later of a rule's lifts now, its own and this group's: null when one has no end, undefined when neither is on. */
+function liftEnd(link: GroupWithRules["rules"][number] | undefined, now: Date): Date | null | undefined {
+  if (!link) return undefined;
+  const ends = [link.rule, link].filter((lift) => lifted(lift, now)).map((lift) => lift.pauseUntil);
+  if (!ends.length) return undefined;
+  return ends.some((end) => end === null) ? null : new Date(Math.max(...ends.map((end) => end!.getTime())));
+}
+
+/**
+ * What a yes gave, as the child's alert says it: the rule lifted and when the lift ends, or when an
+ * unblock ends (null: no end), read from the group as it is now, since a yes may give more or less
+ * than was asked. Nothing when that can't be told: the lift is over, or the group is blocked still or
+ * again, when "until 9:30 PM" would promise time the child doesn't have. `mac` is the device the child
+ * asked from on its own group, whose own block, unblock and lifts count as the group's do.
+ */
+function yesGave(ask: Pick<Ask, "about" | "ruleId">, stored: GroupWithRules, mac: string | null, now: Date, timezone: string): { r?: string; u?: number | null } {
+  const group = asDeviceHasIt(stored, mac, now);
+  const seconds = (end: Date | null) => (end ? Math.floor(end.getTime() / 1000) : null);
+  const block = blockRuleOf(group);
+  const { blocking, onBreak } = pauseOf(block, now);
+  if (blocking || unblockAskEnd(group, now, timezone, mac) !== undefined || internetWindows(group, now).some((window) => isWindowActive(window, now, timezone))) return {};
+  if (ask.about === "rule") {
+    const link = group.rules.find((item) => item.ruleId === ask.ruleId);
+    const end = liftEnd(link, now);
+    return link && end !== undefined ? { r: link.rule.name, u: seconds(end) } : {};
+  }
+  // A child's ask to unblock is answered when its pause ends, though its group's Block button rule may block it still.
+  if (buttonBlockEnd(unblockTargets(group, now, timezone), now) !== undefined) return {};
+  // Blocked again at the first of the pause's break ending, and the lift of an internet rule or the
+  // Block button rule ending inside its window (one that lasts to the window's end brings nothing back).
+  const button = group.rules.filter((link) => link.ruleId === blockButtonRuleOf(group)?.id).map((link) => ({ rule: link.rule, link }));
+  const lifts = [...internetLinks(group), ...button]
+    .filter(({ rule }) => rule.enabled)
+    .map(({ rule, link }) => ({ rule, end: liftEnd(link, now) }))
+    .filter(({ rule, end }) => end && ruleInternetWindows(rule).some((window) => isWindowActive(window, end, timezone)));
+  const ends = [onBreak ? block!.pauseUntil : null, ...lifts.map(({ end }) => end)].filter((end): end is Date => Boolean(end));
+  return { u: ends.length ? seconds(new Date(Math.min(...ends.map((end) => end.getTime())))) : null };
+}
+
 /** An answer older than this is never told: the child has long seen it in the app. */
 const TELL_WITHIN_MS = 10 * 60_000;
 
@@ -232,11 +269,12 @@ export async function tellAnsweredAsks(taken?: string): Promise<void> {
     where: taken
       ? { id: taken, state: AskState.yes }
       : { answerToldAt: null, state: { in: [AskState.yes, AskState.no] }, answeredAt: { gte: new Date(now.getTime() - TELL_WITHIN_MS) } },
-    include: { device: { select: { clientType: true, parentDeviceId: true } } },
+    include: { device: { select: { ...askingAppSelect, parentDeviceId: true } }, group: { include: groupInclude } },
   });
   if (!asks.length) return;
   // Named as the child's day names them: never the recovery account.
   const recovery = await recoveryAccountIds();
+  const { timezone } = await loadHousehold();
   for (const ask of asks) {
     if (!ask.deviceId) continue;
     // An ask from FamilyFi Me's Watch is told on the phone that set the Watch up: the Watch has no alerts of its own.
@@ -247,6 +285,7 @@ export async function tellAnsweredAsks(taken?: string): Promise<void> {
       {
         a: ask.state === AskState.no ? "no" : "yes",
         ...(ask.answeredByName && !(ask.answeredByAccountId && recovery.has(ask.answeredByAccountId)) ? { b: ask.answeredByName } : {}),
+        ...(ask.state === AskState.yes ? { ...yesGave(ask, ask.group, askingMac(ask.device, ask.groupId), now, timezone), ...(ask.groupId !== ask.fromGroupId ? { t: ask.group.name } : {}) } : {}),
       },
       now,
       // Marked told with its alert: a sweep running beside this one tells it no second time.

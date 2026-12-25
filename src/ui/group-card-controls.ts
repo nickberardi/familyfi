@@ -64,7 +64,7 @@ export function groupCardControls(
   const pageMenu = menu.filter((_, index) => header.menu[index]!.run === "blockInternet");
   // More time leads the dropdown, so the header keeps one control.
   const more = header.more ? asHeader(header.more, false) : null;
-  const askLine = groupAskLine(group, rules, now, devices);
+  const askLine = groupAskLine(group, now, devices);
   const asked = waitingAsk(group, now);
   const ask: AskAction | null =
     askLine && asked

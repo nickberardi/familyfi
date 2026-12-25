@@ -5,6 +5,11 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Opens one alert from the household's server: decrypts what the push relay passed on with this
@@ -77,7 +82,7 @@ object AlertOpener {
   }.getOrNull()
 
   /** familyfi `alertText`. */
-  fun text(kind: String, data: JSONObject): Pair<String, String>? = when (kind) {
+  fun text(kind: String, data: JSONObject, now: Long = System.currentTimeMillis(), timeZone: TimeZone = TimeZone.getDefault()): Pair<String, String>? = when (kind) {
     "device.new" -> {
       val n = data.opt("n")
       val count = if (n is Int && n > 0) n else 1
@@ -92,21 +97,33 @@ object AlertOpener {
       val who = trimmed(data.opt("n")) ?: "Your child"
       // On a shared Thing: what the child asked to use.
       val thing = trimmed(data.opt("t"))
-      val m = data.opt("m")
-      val length = if (m is Int && m > 0) minutesText(m) else null
+      val them = trimmed(data.opt("n")) ?: "your child"
+      val minutes = (data.opt("m") as? Int)?.takeIf { it > 0 }
+      // When the length asked would end, from the window's start for one still to come. A yes gives less
+      // once the block ends sooner, so the alert then leaves what it gives to the app.
+      val start = (data.opt("w") as? Number)?.let { it.toLong() * 1000 } ?: now
+      val back = maxOf(start, now) + (minutes ?: 0) * 60_000L
+      val end = (data.opt("e") as? Number)?.let { it.toLong() * 1000 }
+      val answer = "Open FamilyFi to answer."
       if (data.opt("a") == "pause") {
-        val title = if (thing != null) "$who asked to unblock $thing" else "$who asked to be unpaused"
-        (if (length != null) "$title for $length" else title) to "Open FamilyFi to answer."
+        val title = if (thing != null) "$who asked to unblock $thing" else "$who asked to be unblocked"
+        if (minutes == null) title to answer
+        else {
+          val length = minutesText(minutes)
+          val whom = thing ?: them
+          "$title for $length" to (if (end == null || back < end) "Yes unblocks $whom for $length." else answer)
+        }
       } else {
         val rule = trimmed(data.opt("r"))
-        // Time off the rule's block, never "of" it: the child wants out of Bedtime, not more of it.
+        val asked = if (minutes != null) lengthText(minutes) else "more time"
+        val title = if (thing != null) "$who asked for $asked on $thing" else "$who asked for $asked"
+        val length = minutesText(minutes ?: 0)
         val body = when {
-          length != null && rule != null -> "$length off $rule."
-          rule != null -> "Time off $rule."
-          length != null -> "$length more."
-          else -> "Open FamilyFi to answer."
+          minutes == null || rule == null || (end != null && back > end) -> answer
+          thing != null -> "Yes lifts all of $rule on $thing for $length."
+          else -> "Yes lifts all of $rule for $them for $length."
         }
-        if (thing != null) "$who asked for more time on $thing" to body else "$who asked for more time" to body
+        title to body
       }
     }
     "me.protection" -> {
@@ -147,15 +164,54 @@ object AlertOpener {
       "FamilyFi updated" to (if (version != null) "FamilyFi is now on $version." else "FamilyFi installed its update.")
     }
     "ask.answered" -> {
-      // To the child who asked, in FamilyFi Me. Names no rule and no length: a yes may lift one rule
-      // of several, for more or less than asked.
+      // To the child who asked, in FamilyFi Me.
       val by = trimmed(data.opt("b"))
       if (data.opt("a") == "no") (if (by != null) "$by said not this time" else "Not this time") to "Open FamilyFi Me to see when you can ask again."
-      else (if (by != null) "$by said yes" else "You got a yes") to "Open FamilyFi Me to see how long."
+      else (if (by != null) "$by said yes" else "You got a yes") to (yesText(data, now, timeZone) ?: "Open FamilyFi Me to see how long.")
     }
     "sync.down" -> "Can't reach your gateway" to "Your rules may not apply until FamilyFi reaches it again."
     "sync.up" -> "Gateway reached" to "FamilyFi can reach your gateway again."
     else -> null
+  }
+
+  /**
+   * familyfi `yesText`: what a yes gave the child, or null when the push doesn't say (`u` missing: an
+   * older server, or one that couldn't tell), or its end is past or a week or more away. Android
+   * blocks no apps itself, so it never sends the child to the app to use them.
+   */
+  fun yesText(data: JSONObject, now: Long, timeZone: TimeZone): String? {
+    val end = data.opt("u")
+    // JSON's null is a yes with no end, not a missing one.
+    val until = if (end === JSONObject.NULL) null else untilText(((end as? Number) ?: return null).toLong() * 1000, now, timeZone) ?: return null
+    val whenText = if (until != null) " $until" else ""
+    val thing = trimmed(data.opt("t"))
+    val rule = trimmed(data.opt("r"))
+    if (rule != null) return "$rule is off${if (thing != null) " on $thing" else ""}${if (until == null) " for now" else whenText}."
+    return "${if (thing != null) "$thing is" else "You're"} unblocked$whenText."
+  }
+
+  /** familyfi `untilText`: "until 9:30 PM", "until tomorrow at 7:00 AM", "until Monday at 5:00 PM". */
+  fun untilText(until: Long, now: Long, timeZone: TimeZone): String? {
+    if (until <= now) return null
+    // The calendar day in the zone, counted in UTC so a clock change never shortens one.
+    fun day(at: Long): Long {
+      val local = Calendar.getInstance(timeZone, Locale.US).apply { timeInMillis = at }
+      return Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US).run {
+        clear()
+        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+        timeInMillis / 86_400_000L
+      }
+    }
+    fun format(pattern: String) = SimpleDateFormat(pattern, Locale.US).apply { this.timeZone = timeZone }.format(Date(until))
+    val ahead = day(until) - day(now)
+    if (ahead > 6) return null
+    // A plain space before AM or PM, whatever this Android's locale data puts there.
+    val time = format("h:mm a").replace('\u202F', ' ').replace('\u00A0', ' ')
+    return when (ahead) {
+      0L -> "until $time"
+      1L -> "until tomorrow at $time"
+      else -> "until ${format("EEEE")} at $time"
+    }
   }
 
   /** familyfi `minutesText`: "30 minutes", "1 hour", "1 hour 30 minutes". */
@@ -166,6 +222,16 @@ object AlertOpener {
       if (hours > 0) "$hours ${if (hours == 1) "hour" else "hours"}" else null,
       if (rest > 0) "$rest ${if (rest == 1) "minute" else "minutes"}" else null,
     ).joinToString(" ")
+  }
+
+  /** familyfi `lengthText`: "30 more minutes", "1 more hour", "1 hour 30 minutes more". */
+  fun lengthText(minutes: Int): String {
+    val hours = minutes / 60
+    val rest = minutes % 60
+    val restWord = if (rest == 1) "minute" else "minutes"
+    if (hours == 0) return "$rest more $restWord"
+    if (rest == 0) return if (hours == 1) "1 more hour" else "$hours more hours"
+    return "$hours ${if (hours == 1) "hour" else "hours"} $rest $restWord more"
   }
 
   /** familyfi `alertDestination` as the app's route (`appHref`); FamilyFi Me's answer, like any kind FamilyFi does not show, opens the app's first screen: new devices in Unassigned, a child's ask and news of a child's phone on their group, gateway trouble on Sync, Checkup and Update under More. */

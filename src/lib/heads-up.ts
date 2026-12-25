@@ -50,7 +50,7 @@ export const HEADS_UP_WORDS = {
 
 /** One block on the phone's plan. */
 export type HeadsUpBlock = {
-  /** "Bedtime", the window's name; "Paused" for the group's pause; an always-on rule's name. */
+  /** "Bedtime", the window's name; "Blocked" for the group's pause; an always-on rule's name. */
   name: string;
   /** Whether it is the group's pause, which a parent set, not a schedule. */
   pause: boolean;
@@ -120,8 +120,8 @@ export function headsUpBlocks(day: GroupDay, now: Date, days: number = HEADS_UP_
   }));
 }
 
-/** A pause is named as the day names it (docs/design.md): "Paused". */
-const PAUSE_NAME = "Paused";
+/** A pause is named as the day names it (docs/design.md): "Blocked". */
+const PAUSE_NAME = "Blocked";
 
 /** What the heads-up says is stopping: "your apps" with Screen Time on, "your internet" otherwise. */
 export type HeadsUpVoice = "apps" | "internet";
@@ -170,11 +170,11 @@ type NoticeWords = { title: string; lateTitle: string; body: string };
 function startWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, minutes: number): NoticeWords {
   const lead = minutesText(minutes);
   const at = timeAt(block.from, timeZone);
-  const stops = voice === "apps" ? `Your apps pause at ${at}.` : `Your internet pauses at ${at}.`;
+  const stops = voice === "apps" ? `Your apps are blocked at ${at}.` : `Your internet is blocked at ${at}.`;
   if (block.afterExtraTime) {
-    // A pause's break ends as the pause: "Your pause is back on."
-    const back = block.pause ? "Your pause" : block.name;
-    return { title: `Your extra time ends in ${lead}`, lateTitle: `Your extra time ends at ${at}`, body: `${back} is back on. ${stops}` };
+    // A pause's break ends as the parent's block, which has no name of its own.
+    const back = block.pause ? `You're blocked again at ${at}.` : `${block.name} is back on. ${stops}`;
+    return { title: `Your extra time ends in ${lead}`, lateTitle: `Your extra time ends at ${at}`, body: back };
   }
   return { title: `${block.name} starts in ${lead}`, lateTitle: `${block.name} starts at ${at}`, body: `Save your game and finish your messages. ${stops}` };
 }
@@ -183,7 +183,7 @@ function endWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, mi
   const lead = minutesText(minutes);
   const at = timeAt(block.to!, timeZone);
   const back = voice === "apps" ? `Your apps are back at ${at}.` : `Your internet is back at ${at}.`;
-  if (block.endPause) return { title: `Your pause ends in ${lead}`, lateTitle: `Your pause ends at ${at}`, body: back };
+  if (block.endPause) return { title: `You're unblocked in ${lead}`, lateTitle: `You're unblocked at ${at}`, body: back };
   return { title: `${block.endName} ends in ${lead}`, lateTitle: `${block.endName} ends at ${at}`, body: back };
 }
 
@@ -196,7 +196,7 @@ function endWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, mi
 export type HeadsUpEntry = {
   from: Date;
   blocked: boolean;
-  /** "Bedtime", "Paused", or "Not blocked" when nothing blocks (the day's own words). */
+  /** "Bedtime", "Blocked", or "Not blocked" when nothing blocks (the day's own words). */
   title: string;
   /** "Starts at 9 PM", "Ends at 7 AM", "No end time", "Nothing planned". */
   line: string;
@@ -212,7 +212,7 @@ export type HeadsUpEntry = {
   ask: boolean;
   /**
    * The one-line widget's words before its relative time: "Bedtime starts in", "Bedtime ends in",
-   * "Your pause ends in"; with no `until` the whole line: "Paused · No end time", "Not blocked · Nothing planned".
+   * "Unblocked in"; with no `until` the whole line: "Blocked · No end time", "Not blocked · Nothing planned".
    */
   short: string;
   /** Whether the block named is the group's pause, which the widget draws with the pause sign rather than the block sign. */
@@ -231,14 +231,15 @@ export function headsUpTimeline(blocks: HeadsUpBlock[], now: Date, timeZone: str
   let at = now;
   for (const block of blocks) {
     if (block.from.getTime() > at.getTime()) {
-      entries.push({ from: at, blocked: false, title: block.name, line: `Starts at ${timeAt(block.from, timeZone)}`, until: block.from, name: block.name, ask: !block.pause && !block.afterExtraTime, pause: block.pause, unknown: false });
+      // A parent's block still to come is one on a break: "Blocked" alone would read as now.
+      entries.push({ from: at, blocked: false, title: block.pause ? `${block.name} again` : block.name, line: `Starts at ${timeAt(block.from, timeZone)}`, until: block.from, name: block.name, ask: !block.pause && !block.afterExtraTime, pause: block.pause, unknown: false });
     }
     const from = block.from.getTime() > at.getTime() ? block.from : at;
     const line = block.to ? `Ends at ${timeAt(block.to, timeZone)}` : NO_END_TIME;
     // A pause that ran into Bedtime is told as the pause until it is over, then as Bedtime.
     const switchAt = block.switchAt && block.switchAt.getTime() > from.getTime() ? block.switchAt : null;
-    // Its one line names what ends it: the pause is over before then, so "Your pause ends in 11 hr" would be wrong.
-    if (switchAt) entries.push({ from, blocked: true, title: block.name, line, until: block.to, name: block.name, ask: false, pause: block.pause, unknown: false, short: block.endPause ? "Your pause ends in" : `${block.endName} ends in` });
+    // Its one line names what ends it: the pause is over before then, so "Unblocked in 11 hr" would be wrong.
+    if (switchAt) entries.push({ from, blocked: true, title: block.name, line, until: block.to, name: block.name, ask: false, pause: block.pause, unknown: false, short: block.endPause ? "Unblocked in" : `${block.endName} ends in` });
     const title = block.switchAt ? block.endName : block.name;
     entries.push({ from: switchAt ?? from, blocked: true, title, line, until: block.to, name: title, ask: false, pause: block.switchAt ? block.endPause : block.pause, unknown: false });
     if (!block.to) return entries.map(withShort);
@@ -256,8 +257,8 @@ export function headsUpTimeline(blocks: HeadsUpBlock[], now: Date, timeZone: str
 function withShort(entry: Omit<HeadsUpEntry, "short"> & { short?: string }): HeadsUpEntry {
   if (entry.short) return { ...entry, short: entry.short };
   if (!entry.until) return { ...entry, short: `${entry.title} · ${entry.line}` };
-  if (!entry.blocked) return { ...entry, short: `${entry.title} starts in` };
-  return { ...entry, short: entry.pause ? "Your pause ends in" : `${entry.title} ends in` };
+  if (!entry.blocked) return { ...entry, short: entry.pause ? `${entry.title} in` : `${entry.title} starts in` };
+  return { ...entry, short: entry.pause ? "Unblocked in" : `${entry.title} ends in` };
 }
 
 /** Nothing blocks: the words FamilyFi Me's day uses, never "Open", which a child reads as nothing. */

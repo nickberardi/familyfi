@@ -348,6 +348,7 @@ export async function recordUpdateInstalled(version: string, now = new Date()): 
 /**
  * A parent answered a child's ask: the phone that asked hears it (`ask.answered`), if it registered
  * for it and is still signed in. Made by the parent's own write; reads and writes nothing on the gateway.
+ * Names too long to send leave only the answer and who gave it.
  */
 export async function recordAskAnswered(
   deviceId: string,
@@ -355,6 +356,7 @@ export async function recordAskAnswered(
   now = new Date(),
   claim?: (tx: Db) => Promise<boolean>,
 ): Promise<boolean> {
+  const data: AskAnsweredData = pushFits("ask.answered", detail, now) ? detail : { a: detail.a, ...(detail.b ? { b: detail.b } : {}) };
   try {
     // The answer is marked told with its alert in one transaction, so a failure to record the alert
     // leaves it to be told by the next sweep.
@@ -362,7 +364,7 @@ export async function recordAskAnswered(
       if (claim && !(await claim(tx))) return 0;
       if (!(await relayEnabled(tx))) return 0;
       const takes = await recipients("ask.answered", now, tx);
-      return takes.includes(deviceId) ? writeEvents("ask.answered", [deviceId], detail, now, tx) : 0;
+      return takes.includes(deviceId) ? writeEvents("ask.answered", [deviceId], data, now, tx) : 0;
     });
     if (written) wakeAlertSender();
     return true;
@@ -373,17 +375,17 @@ export async function recordAskAnswered(
 }
 
 /**
- * Whether a `routine.changed` push with this data, sealed as the sender seals it, is short enough to
+ * Whether a push of this kind with this data, sealed as the sender seals it, is short enough to
  * send: the same envelope with an id and time as long as a real one's, under a throwaway key.
  */
-function routinePushFits(push: RoutinePush, now: Date): boolean {
+function pushFits(kind: AlertKind, data: Record<string, unknown>, now: Date): boolean {
   try {
     encryptAlert(randomBytes(ALERT_KEY_BYTES), {
       v: ALERT_FORMAT,
       i: randomToken(EVENT_ID_BYTES),
       t: Math.floor(now.getTime() / 1000),
-      k: "routine.changed",
-      d: push as unknown as Record<string, unknown>,
+      k: kind,
+      d: data,
     });
     return true;
   } catch {
@@ -450,8 +452,8 @@ export async function recordRoutineChanges(now = new Date()): Promise<void> {
       try {
         const pattern = await patternOf(phone.id, phone.groupId!);
         if (!pattern || !needsPush((phone.routineSent as RoutinePattern | null) ?? null, pattern, now)) continue;
-        const push = routinePushOf(pattern, (candidate) => routinePushFits(candidate, sentAt));
-        if (!push.routines && !routinePushFits(push, sentAt)) {
+        const push = routinePushOf(pattern, (candidate) => pushFits("routine.changed", candidate, sentAt));
+        if (!push.routines && !pushFits("routine.changed", push, sentAt)) {
           console.warn("Phone alerts: a routine change is too large to send; the phone reads it when it opens.");
           continue;
         }

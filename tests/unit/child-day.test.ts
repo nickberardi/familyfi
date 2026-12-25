@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import YAML from "yaml";
+import { lengthText } from "@/lib/alert-copy";
 import { bandTimes, timelineLegend } from "@/lib/day-timeline";
 import type { Rule } from "@/lib/rules";
 
@@ -27,7 +28,6 @@ import {
   householdDay,
   meDaySubject,
   groupDayOf,
-  lengthText,
   type DaySubject,
   type GroupDay,
 } from "@/lib/child-day";
@@ -67,12 +67,12 @@ describe("a child's day", () => {
     expect(story.day.kind).toBe("paused");
     expect(story.items[0]).toMatchObject({
       now: true,
-      title: "Paused by Dad",
-      ask: { withLength: true, label: "Ask to unpause" },
+      title: "Blocked by Dad",
+      ask: { withLength: true, label: "Ask to unblock" },
     });
     expect(topAnswer(story)).toMatchObject({
-      title: "Paused until 5 PM",
-      sentence: "Dad paused your apps.",
+      title: "Blocked until 5 PM",
+      sentence: "Dad blocked your apps.",
     });
   });
 
@@ -107,7 +107,7 @@ describe("a child's day", () => {
 
   it("names the parent who answered, not the one who paused", () => {
     const story = tellDay({ ...paused, ask: { state: "yes", at: NOW - 5, answeredAt: NOW - 2, by: "Mom" } }, NOW, PHONE_VOICE);
-    expect(topAnswer(story).sentence).toMatch(/^Mom unpaused your apps\./);
+    expect(topAnswer(story).sentence).toMatch(/^Mom unblocked your apps\./);
   });
 
   it("asks for a length during a window, and allows that long before the window carries on", () => {
@@ -217,7 +217,7 @@ describe("a child's day", () => {
     expect(declined.items[0]?.ask).toBeUndefined();
     const lapsed = tellDay({ ...paused, ask: { state: "timedOut", at: NOW - 60 } }, NOW, PHONE_VOICE);
     expect(lapsed.items[0]?.status?.text).toBe("No one answered in time. You can ask again.");
-    expect(lapsed.items[0]?.ask).toMatchObject({ withLength: true, label: "Ask to unpause" });
+    expect(lapsed.items[0]?.ask).toMatchObject({ withLength: true, label: "Ask to unblock" });
     const ended = tellDay({ ...paused, ask: { state: "ended", at: NOW - 60 } }, NOW, PHONE_VOICE);
     expect(ended.ask).toBeUndefined();
     expect(ended.items[0]?.status).toBeUndefined();
@@ -291,7 +291,7 @@ describe("a child's day", () => {
     const later = tellDay(subject, NOW + 30, PHONE_VOICE);
     expect(later.ask).toBeUndefined();
     expect(later.items[0]).toMatchObject({
-      ask: { withLength: true, label: "Ask to unpause" },
+      ask: { withLength: true, label: "Ask to unblock" },
     });
   });
 
@@ -302,7 +302,7 @@ describe("a child's day", () => {
       PHONE_VOICE,
     );
     expect(story.items.map((item) => [item.time, item.title])).toEqual([
-      ["Now", "Paused by Dad"],
+      ["Now", "Blocked by Dad"],
       ["10 PM", "Bedtime"],
       ["7 AM", "Not blocked"],
     ]);
@@ -310,7 +310,7 @@ describe("a child's day", () => {
   });
 
   it("names the internet on Android, where FamilyFi blocks no apps", () => {
-    expect(topAnswer(tellDay(paused, NOW, INTERNET_VOICE)).sentence).toBe("Dad paused your internet.");
+    expect(topAnswer(tellDay(paused, NOW, INTERNET_VOICE)).sentence).toBe("Dad blocked your internet.");
   });
 
   it("ends a pause on a yes even when a window has started since", () => {
@@ -358,7 +358,7 @@ describe("a child's day", () => {
     };
     const paused = tellDay(pauseInWindow, 21 * 60 + 30, PHONE_VOICE);
     expect(paused.day.kind).toBe("paused");
-    expect(paused.items[0]?.ask).toMatchObject({ withLength: true, label: "Ask to unpause" });
+    expect(paused.items[0]?.ask).toMatchObject({ withLength: true, label: "Ask to unblock" });
 
     const waitingToUnpause = tellDay(
       {
@@ -382,11 +382,11 @@ describe("a child's day", () => {
     const yes = { state: "yes" as const, at: NOW, answeredAt: NOW + 5, by: "Dad" };
     const unpaused = tellDay({ ...paused, windows: [], ask: yes }, NOW + 10, THING_VOICE);
     expect(unpaused.day.kind).toBe("unpaused");
-    expect(topAnswer(unpaused)).toMatchObject({ title: "Not blocked", sentence: "Dad unpaused it." });
+    expect(topAnswer(unpaused)).toMatchObject({ title: "Not blocked", sentence: "Dad unblocked it." });
     expect(thingTile(unpaused)).toEqual({ word: "Not blocked", line: "For the rest of today", tone: "on" });
     expect(unpaused.items[0]?.status?.text).toBe("Dad unblocked it at 3:50 PM.");
     expect(tellDay({ ...paused, ask: yes }, NOW + 10, INTERNET_VOICE).items[0]?.status?.text).toBe(
-      "Dad unpaused your internet at 3:50 PM.",
+      "Dad unblocked your internet at 3:50 PM.",
     );
 
     const extended = tellDay(
@@ -481,7 +481,7 @@ describe("a child's day on the household's clock", () => {
     const story = tellDay(subject, now, PHONE_VOICE, day);
     expect(story.day.kind).toBe("paused");
     // No end time is told: not "until 12 AM", and nothing later today.
-    expect(topAnswer(story)).toMatchObject({ title: "Paused", sentence: "Dad paused your apps." });
+    expect(topAnswer(story)).toMatchObject({ title: "Blocked", sentence: "Dad blocked your apps." });
     expect(story.items).toHaveLength(1);
     expect(story.items[0].detail).toBe("No end time");
     const band = story.bands.find((entry) => entry.kind === "pause")!;
@@ -583,13 +583,13 @@ describe("a child's day on the household's clock", () => {
     // A pause over a rule still on: after the pause, the rule, never "Not blocked".
     const paused = meDaySubject(me({ pause: { by: "Dad", since: "2026-11-16T20:00:00Z", until: "2026-11-16T21:00:00Z" }, alwaysOn: [{ ruleId: "r2", name: "Grounded", kind: "internet", allowed: null }] }), new Date("2026-11-16T20:30:00Z"));
     expect(tellDay(paused.subject, paused.now, PHONE_VOICE, paused.clock).items.map((item) => [item.time, item.title])).toEqual([
-      ["Now", "Paused by Dad"],
+      ["Now", "Blocked by Dad"],
       ["4 PM", "Grounded"],
     ]);
     // The same with Bedtime on when the pause ends: the rule, never "7 AM Not blocked".
     const overnight = meDaySubject(me({ windows: [bedtime([1])], pause: { by: "Dad", since: "2026-11-17T00:00:00Z", until: "2026-11-17T03:00:00Z" }, alwaysOn: [{ ruleId: "r2", name: "Grounded", kind: "internet", allowed: null }] }), new Date("2026-11-17T02:00:00Z"));
     expect(tellDay(overnight.subject, overnight.now, PHONE_VOICE, overnight.clock).items.map((item) => [item.time, item.title])).toEqual([
-      ["Now", "Paused by Dad"],
+      ["Now", "Blocked by Dad"],
       ["10 PM", "Grounded"],
     ]);
     // A category rule alone leaves the internet on.
@@ -601,10 +601,10 @@ describe("a child's day on the household's clock", () => {
     const pause = { by: "Dad", since: "2026-11-17T00:00:00Z", until: "2026-11-17T02:00:00Z" }; // 7 PM until 9 PM
     const all = meDaySubject(me({ pause, windows: [{ ...bedtime([1]), allowed: { by: "Dad", until: "2026-11-17T14:00:00Z" } }] }), new Date("2026-11-17T01:00:00Z"));
     const skipped = tellDay(all.subject, all.now, PHONE_VOICE, all.clock);
-    expect(skipped.items.map((item) => [item.time, item.title])).toEqual([["Now", "Paused by Dad"], ["9 PM", "Not blocked"]]);
+    expect(skipped.items.map((item) => [item.time, item.title])).toEqual([["Now", "Blocked by Dad"], ["9 PM", "Not blocked"]]);
     const part = meDaySubject(me({ pause, windows: [{ ...bedtime([1]), allowed: { by: "Dad", until: "2026-11-17T03:00:00Z" } }] }), new Date("2026-11-17T01:00:00Z"));
     const resumed = tellDay(part.subject, part.now, PHONE_VOICE, part.clock);
-    expect(resumed.items.map((item) => [item.time, item.title])).toEqual([["Now", "Paused by Dad"], ["9 PM", "Not blocked"], ["10 PM", "Bedtime"], ["7 AM", "Not blocked"]]);
+    expect(resumed.items.map((item) => [item.time, item.title])).toEqual([["Now", "Blocked by Dad"], ["9 PM", "Not blocked"], ["10 PM", "Bedtime"], ["7 AM", "Not blocked"]]);
   });
 
   it("after a pause, tells a window coming back after midnight when its lift ends then", () => {
@@ -612,7 +612,7 @@ describe("a child's day on the household's clock", () => {
     const part = meDaySubject(me({ pause, windows: [{ ...bedtime([1]), allowed: { by: "Dad", until: "2026-11-17T05:30:00Z" } }] }), new Date("2026-11-17T01:00:00Z"));
     const told = tellDay(part.subject, part.now, PHONE_VOICE, part.clock);
     expect(told.items.map((item) => [item.time, item.title, item.detail])).toEqual([
-      ["Now", "Paused by Dad", "Until 10 PM"],
+      ["Now", "Blocked by Dad", "Until 10 PM"],
       ["10 PM", "Not blocked", "Until Bedtime"],
       ["12:30 AM", "Bedtime", "Until 7 AM"],
       ["7 AM", "Not blocked", "Tomorrow morning"],
@@ -625,7 +625,7 @@ describe("a child's day on the household's clock", () => {
     const part = meDaySubject(me({ pause, windows: [{ ...bedtime([1]), allowed: { by: "Dad", until: "2026-11-17T05:30:00Z" } }, late] }), new Date("2026-11-17T01:00:00Z"));
     const told = tellDay(part.subject, part.now, PHONE_VOICE, part.clock);
     expect(told.items.map((item) => [item.time, item.title])).toEqual([
-      ["Now", "Paused by Dad"],
+      ["Now", "Blocked by Dad"],
       ["10 PM", "Not blocked"],
       ["11 PM", "Late"],
       ["12 AM", "Not blocked"],
@@ -763,19 +763,19 @@ describe("a child's day on the household's clock", () => {
   it("tells a break in a pause ending today around the windows of the day, in the voice's words", () => {
     const tell = (subject: unknown, voice = PHONE_VOICE) => tellDay(subject as never, 19 * 60, voice).items.map((item) => [item.time, item.title, item.detail]);
     // A break until 9 PM in a pause until 10 PM, on a family member's phone.
-    const pauseBreak = { label: "Paused", pause: true, allowed: { by: "Nick", until: 21 * 60 }, to: 22 * 60 };
+    const pauseBreak = { label: "Blocked", pause: true, allowed: { by: "Nick", until: 21 * 60 }, to: 22 * 60 };
     // A window during the break: told, then the break's rest, then the pause again until its end.
     expect(tell({ windows: [{ label: "Homework", from: 20 * 60, to: 20 * 60 + 30 }], always: [pauseBreak] })).toEqual([
       ["Now", "Allowed until 8 PM", "Nick said yes"],
       ["8 PM", "Homework", "Until 8:30 PM"],
       ["8:30 PM", "Not blocked", "Until 9 PM"],
-      ["9 PM", "Paused again", "Until 10 PM"],
+      ["9 PM", "Blocked again", "Until 10 PM"],
       ["10 PM", "Not blocked", "For the rest of today"],
     ]);
     // A window already on when the pause ends carries on.
     expect(tell({ windows: [{ label: "Bedtime", from: 21 * 60 + 30, to: 23 * 60 }], always: [pauseBreak] })).toEqual([
       ["Now", "Allowed until 9 PM", "Nick said yes"],
-      ["9 PM", "Paused again", "Until 10 PM"],
+      ["9 PM", "Blocked again", "Until 10 PM"],
       ["10 PM", "Bedtime", "Until 11 PM"],
       ["11 PM", "Not blocked", "For the rest of today"],
     ]);
@@ -783,14 +783,14 @@ describe("a child's day on the household's clock", () => {
     const video = { label: "Video", allowed: { by: "Nick", until: 21 * 60 + 30 } };
     expect(tell({ windows: [], always: [pauseBreak, video] })).toEqual([
       ["Now", "Allowed until 9 PM", "Nick said yes"],
-      ["9 PM", "Paused again", "Until 10 PM"],
+      ["9 PM", "Blocked again", "Until 10 PM"],
       ["10 PM", "Video", "For the rest of today"],
     ]);
     // One that comes back after the pause has ended: not blocked until then.
     const later = { ...video, allowed: { by: "Nick", until: 22 * 60 + 30 } };
     expect(tell({ windows: [], always: [pauseBreak, later] })).toEqual([
       ["Now", "Allowed until 9 PM", "Nick said yes"],
-      ["9 PM", "Paused again", "Until 10 PM"],
+      ["9 PM", "Blocked again", "Until 10 PM"],
       ["10 PM", "Not blocked", "Until 10:30 PM"],
       ["10:30 PM", "Video again", "For the rest of today"],
     ]);
@@ -817,7 +817,7 @@ describe("a child's day on the household's clock", () => {
     // The pause comes back in the paused ink on the timeline, as the list's row does.
     expect(tellDay({ windows: [], always: [pauseBreak] } as never, 19 * 60, PHONE_VOICE).bands).toContainEqual(expect.objectContaining({ kind: "pause", from: 21 * 60, to: 22 * 60 }));
     // A Thing's pause with no end, answered by no one named.
-    const story = tellDay({ windows: [], always: [{ label: "Paused", pause: true, open: true, allowed: { until: 21 * 60 } }] } as never, 19 * 60, THING_VOICE);
+    const story = tellDay({ windows: [], always: [{ label: "Blocked", pause: true, open: true, allowed: { until: 21 * 60 } }] } as never, 19 * 60, THING_VOICE);
     expect(story.items.map((item) => [item.time, item.title, item.detail])).toEqual([
       ["Now", "Allowed until 9 PM", "It is unblocked"],
       ["9 PM", "Blocked again", "No end time"],
@@ -859,7 +859,7 @@ describe("a child's day on the household's clock", () => {
     // A yes for 2 hours with no pause left and no break: the parent ended the pause outright, and the day says so.
     const ended = { ...late, suspension: { active: false, until: null, by: null }, allowance: { active: false, until: null, by: null } };
     const outright = meDaySubject(groupDayOf(ended as never, [], ZONE, MONDAY_NIGHT), MONDAY_NIGHT);
-    expect(tellDay(outright.subject, outright.now, PHONE_VOICE, outright.clock).items[0]?.status?.text).toBe("Nick unpaused your apps at 10:30 PM.");
+    expect(tellDay(outright.subject, outright.now, PHONE_VOICE, outright.clock).items[0]?.status?.text).toBe("Nick unblocked your apps at 10:30 PM.");
     // Once a break's time is over and the pause has ended too, the yes is not told as the pause ended.
     const over = { ...ended, ask: { ...ended.ask, minutes: 60, at: "2026-11-17T00:55:00Z", answeredAt: "2026-11-17T01:00:00Z" } };
     const done = meDaySubject(groupDayOf(over as never, [], ZONE, MONDAY_NIGHT), MONDAY_NIGHT);
@@ -893,8 +893,8 @@ describe("a child's day on the household's clock", () => {
     const unpaused = meDaySubject(me({ ask: pauseYes }), new Date("2026-11-17T03:20:00Z"));
     const told = tellDay(unpaused.subject, unpaused.now, PHONE_VOICE, unpaused.clock);
     expect(told.day.kind).toBe("unpaused");
-    expect(told.items[0]?.status?.text).toBe("Mom unpaused your apps at 10:05 PM.");
-    expect(topAnswer(told).sentence).toMatch(/^Mom unpaused your apps\./);
+    expect(told.items[0]?.status?.text).toBe("Mom unblocked your apps at 10:05 PM.");
+    expect(topAnswer(told).sentence).toMatch(/^Mom unblocked your apps\./);
     // A shared Thing tells the same yes in its own voice.
     const thing = tellDay(unpaused.subject, unpaused.now, THING_VOICE, unpaused.clock);
     expect(thing.items[0]?.status?.text).toBe("Mom unblocked it at 10:05 PM.");
@@ -935,9 +935,9 @@ describe("a child's day on the household's clock", () => {
     expect(subject.windows[0].label).toBe("School night");
     expect(subject.pause).toEqual({ from: 22 * 60, to: 23 * 60 });
     const story = tellDay(subject, 22 * 60 + 30, PHONE_VOICE, householdDay(MONDAY_NIGHT, ZONE).clock);
-    expect(story.items[0].title).toBe("Paused");
-    expect(story.bands.find((band) => band.kind === "pause")?.source).toBe("Paused");
-    expect(topAnswer(story).sentence).toBe("Your apps are paused.");
+    expect(story.items[0].title).toBe("Blocked");
+    expect(story.bands.find((band) => band.kind === "pause")?.source).toBe("Blocked");
+    expect(topAnswer(story).sentence).toBe("Your apps are blocked.");
   });
 });
 

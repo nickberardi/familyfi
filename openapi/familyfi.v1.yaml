@@ -5441,7 +5441,10 @@ components:
         (data `v`, its version). `update.installed`: FamilyFi installed the update it was asked to (data `v`, the
         version it runs now). These four were added in API 2.2.1, and `x-extensible-enum` lists them from 2.3.0. `ask.answered`, sent only to FamilyFi Me on the phone that
         asked: a parent answered its ask (data `a` `yes` or `no`, `b` the parent's name, never the recovery
-        account's); added in API 2.2.1 like those four. `routine.changed`, sent only to FamilyFi Me on a
+        account's; for a yes also `r`, the name of the rule it lifted, left out for an ask to be unblocked, `t`, the
+        shared Thing's name when the ask was on one, and `u`, when it ends in seconds since the epoch or null for no
+        end, left out with `r` when the server can't tell); added in API 2.2.1 like those four, `r`, `t` and `u` in
+        2.5.0. `routine.changed`, sent only to FamilyFi Me on a
         child's phone that registered for it, which it does with its main house alone: its child's Screen
         Time routine changed (data `overrides`, the pauses and lifts now; `profiles`, an opaque version of
         the profiles and the always-allowed pick, always sent, which the phone compares with the one it last

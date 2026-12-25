@@ -3,7 +3,7 @@ import { readBody, withMutation } from "@/server/guard";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** A child's ask for more time, from FamilyFi Me on its own group: to be unpaused, or minutes in a rule's window. */
+/** A child's ask for more time, from FamilyFi Me on its own group: to be unblocked, or minutes in a rule's window. */
 export async function POST(request: Request, ctx: Ctx) {
   return withMutation(request, async (session) => {
     const { id } = await ctx.params;

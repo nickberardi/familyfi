@@ -46,7 +46,38 @@ export function deviceApart(group: GroupWithRules, mac: string | null, now: Date
   const pauseRuleId = blockRuleOf(group)?.id;
   const rows = group.devices.find((device) => device.mac === mac)?.rules.filter((row) => liveOverride(row, now)) ?? [];
   const ownBlock = rows.find((row) => row.ruleId === pauseRuleId && row.kind === RuleLiftKind.pause);
-  return { ownBlock, liftedRuleIds: new Set(rows.filter((row) => row !== ownBlock).map((row) => row.ruleId)) };
+  const lifts = rows.filter((row) => row !== ownBlock);
+  return { ownBlock, lifts, liftedRuleIds: new Set(lifts.map((row) => row.ruleId)) };
+}
+
+/**
+ * When a group's Block button rule stops blocking it on its own: null when never, undefined while it
+ * doesn't block the group, or its rule is one of `leftOut`, those a device is lifted from alone.
+ */
+export function buttonBlockEnd({ buttonRuleId, candidates, ends }: ReturnType<typeof unblockTargets>, now: Date, leftOut?: ReadonlySet<string>): Date | null | undefined {
+  const button = candidates.find(({ rule, ...link }) => rule.id === buttonRuleId && !lifted(link, now) && !leftOut?.has(rule.id));
+  return button && ends.get(button.rule.id);
+}
+
+/**
+ * The group with what one of its devices (`mac`) is lifted from alone read as lifted for the group: a
+ * rule until the later of the two lifts, and the group's pause on a break, or over when it ends first.
+ * The device's own block is not in it (`unblockAskEnd`, `deviceApart`).
+ */
+export function asDeviceHasIt(group: GroupWithRules, mac: string | null, now: Date): GroupWithRules {
+  const { lifts } = deviceApart(group, mac, now);
+  const later = <T extends { pauseActive: boolean; pauseUntil: Date | null }>(state: T, until: Date): T =>
+    lifted(state, now) && (state.pauseUntil === null || state.pauseUntil >= until) ? state : { ...state, pauseActive: true, pauseUntil: until };
+  return {
+    ...group,
+    rules: group.rules.map((link) => {
+      const row = lifts.find((item) => item.ruleId === link.ruleId);
+      if (!row) return link;
+      if (link.rule.systemGroupId === null) return later(link, row.until);
+      const over = link.rule.expiresAt !== null && link.rule.expiresAt <= row.until;
+      return { ...link, rule: over ? { ...link.rule, enabled: false } : later(link.rule, row.until) };
+    }),
+  };
 }
 
 /**
@@ -56,13 +87,10 @@ export function deviceApart(group: GroupWithRules, mac: string | null, now: Date
  * no end, undefined when none blocks it now.
  */
 export function unblockAskEnd(group: GroupWithRules, now: Date, timezone: string, mac: string | null = null): Date | null | undefined {
-  const { block, blockedByPause, buttonRuleId, candidates, ends } = unblockTargets(group, now, timezone);
+  const targets = unblockTargets(group, now, timezone);
+  const { block, blockedByPause } = targets;
   const { ownBlock, liftedRuleIds } = deviceApart(group, mac, now);
-  const button =
-    group.kind === GroupKind.things
-      ? candidates.find(({ rule, ...link }) => rule.id === buttonRuleId && !lifted(link, now) && !liftedRuleIds.has(rule.id))
-      : undefined;
-  const buttonEnd = button ? ends.get(button.rule.id) : undefined;
+  const buttonEnd = group.kind === GroupKind.things ? buttonBlockEnd(targets, now, liftedRuleIds) : undefined;
   const lasts = [
     ...(blockedByPause && !liftedRuleIds.has(block!.id) ? [block!.expiresAt] : []),
     ...(buttonEnd !== undefined ? [buttonEnd] : []),

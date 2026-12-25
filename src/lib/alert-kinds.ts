@@ -67,7 +67,7 @@ export type NewDeviceData = { n: number; h?: string };
  * `ask.new`: a child asked for more time in FamilyFi Me. `g` the id of the group asked about and `n`
  * the child's name; `t` the Thing's name when the ask is on a Things group shared with children
  * (then `g` is that Thing's), or the device's when only the device the child asked from is blocked
- * (then without `m`); `a` `pause` (to be unpaused) or `rule` (more time in a rule's window),
+ * (then without `m`); `a` `pause` (to be unblocked) or `rule` (more time in a rule's window),
  * with `r` the rule's name and `m` the minutes asked for. `w`, on an ask about a rule's window still
  * to start, is when it starts, in seconds since the epoch: a yes for the length asked counts from it
  * (from the answer once the window is on), so the parent's alert can say until when, and `e` when the block asked about ends (the window, or a pause with an end), past which nothing is allowed. `i` is the ask's id, so an answer from the alert answers
@@ -104,10 +104,13 @@ export type UpdateData = { v?: string };
 
 /**
  * `ask.answered`, to FamilyFi Me on the phone that asked: a parent said yes (`a` `yes`) or not this
- * time (`no`). `b` the parent's name. Nothing of what was asked or for how long: a yes may lift one
- * rule of several, for more or less than was asked, and the app shows it.
+ * time (`no`). `b` the parent's name. A yes also says what it gave, which may be more or less than was
+ * asked: `r` the rule it lifted (left out when the ask was to be unblocked), `t` the Thing's name when
+ * the ask was on a shared one, and `u` when it ends, in seconds since the epoch, null for no end. `u`
+ * is left out when the server can't tell (the group is still blocked, or the lift is over), and then
+ * so is `r`; older servers leave all three out.
  */
-export type AskAnsweredData = { a: "yes" | "no"; b?: string };
+export type AskAnsweredData = { a: "yes" | "no"; b?: string; r?: string; t?: string; u?: number | null };
 
 /**
  * `routine.changed`, to FamilyFi Me on a child's phone that registered for it with its main house:

@@ -74,7 +74,7 @@
       }
     },
     {
-      "name": "a child asks to be unpaused",
+      "name": "a child asks to be unblocked",
       "nonce": "303132333435363738393a3b",
       "envelope": {
         "v": 1,
@@ -89,7 +89,7 @@
       },
       "ciphertext": "ATAxMjM0NTY3ODk6O8gXR-LTXmYhQxG0zmOuSVD5Hm174UpmPxaJaHjfi0kNcVAgRkfioYXPV3lnFKOkD4JuOWsRyudAj3pDM3FqfdY-RIStx8haHdw5-HRcTQyhSapVIf64PleBDk-fD2LIVfOs__zrAA",
       "text": {
-        "title": "Sam asked to be unpaused",
+        "title": "Sam asked to be unblocked",
         "body": "Open FamilyFi to answer."
       }
     },
@@ -111,9 +111,229 @@
       },
       "ciphertext": "ATw9Pj9AQUJDREVGRwz8T9LOfvmVxYBVDlx-CBTcKrlZAPkCcxMxnfIfwSdj2xgNpxP5fp417wmEKoYcRIXG3uJ3MQ9Zr4HB-W5KvdsCsFbGJlHdIJGL3usMdRHg19vaC5kqbLvKnAm7bFLPAJbxhhSKSO8J7YEzqFk5NagtUbCMs8RVaMM8",
       "text": {
-        "title": "Sam asked for more time",
-        "body": "30 minutes off Bedtime."
+        "title": "Sam asked for 30 more minutes",
+        "body": "Yes lifts all of Bedtime for Sam for 30 minutes."
+      }
+    },
+    {
+      "name": "a child asks to be unblocked for a length",
+      "nonce": "48494a4b4c4d4e4f50515253",
+      "envelope": {
+        "v": 1,
+        "i": "u1i2o3",
+        "t": 1794787440,
+        "k": "ask.new",
+        "d": {
+          "g": "g1",
+          "n": "Sam",
+          "a": "pause",
+          "m": 60
+        }
+      },
+      "ciphertext": "AUhJSktMTU5PUFFSU7UP_UFP0DVtsWINXxsRQEBQiSx9HK-Wl8IDitPqq5eOL_GEv-dA-F9rw1OMQHwwNEoFL3KBJTVDGvq_vsRi6HyXA5rakE8KwEpfNkgX3OqLgAIVw39tn6SJ5CEDDGjMHDJGc0faEFbafNi9aVg",
+      "text": {
+        "title": "Sam asked to be unblocked for 1 hour",
+        "body": "Yes unblocks Sam for 1 hour."
+      }
+    },
+    {
+      "name": "a child asks for more time on a shared Thing",
+      "nonce": "5455565758595a5b5c5d5e5f",
+      "envelope": {
+        "v": 1,
+        "i": "p4a5s6",
+        "t": 1794787500,
+        "k": "ask.new",
+        "d": {
+          "g": "tv",
+          "n": "Sam",
+          "t": "Den TV",
+          "a": "rule",
+          "r": "Bedtime",
+          "m": 30
+        }
+      },
+      "ciphertext": "AVRVVldYWVpbXF1eXxXh6ZgqMVDOO8EdqGmx67Nb1mLY9GqNCyHSlBa-nL3KxHY7WJpPzzevSUYG4mgWZTtvpH8-jqlf2yhHrtHYMfp1fnW-eCQ2-OdYL3I1qE8J7r7IsMcABkq8Yd2NHByxnf_AwtbsYzJZ0QvCrg7D4VdORf1xxkm-hWieh2k7Jh1rg4llcWdmWQ",
+      "text": {
+        "title": "Sam asked for 30 more minutes on Den TV",
+        "body": "Yes lifts all of Bedtime on Den TV for 30 minutes."
       }
     }
-  ]
+  ],
+  "answers": {
+    "now": "2027-01-04T20:00:00.000Z",
+    "timeZone": "America/New_York",
+    "cases": [
+      {
+        "name": "a rule on the child's own phone",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "u": 1799116200
+        },
+        "body": "Bedtime is off until 9:30 PM."
+      },
+      {
+        "name": "a rule on a shared Thing",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "t": "Den TV",
+          "u": 1799116200
+        },
+        "body": "Bedtime is off on Den TV until 9:30 PM."
+      },
+      {
+        "name": "a rule, on a phone that blocks the apps itself",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "u": 1799116200
+        },
+        "blocksApps": true,
+        "body": "Open FamilyFi Me to use your apps until 9:30 PM."
+      },
+      {
+        "name": "a shared Thing, on a phone that blocks the apps itself",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "t": "Den TV",
+          "u": 1799116200
+        },
+        "blocksApps": true,
+        "body": "Bedtime is off on Den TV until 9:30 PM."
+      },
+      {
+        "name": "an unblock with an end",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "u": 1799116200
+        },
+        "body": "You're unblocked until 9:30 PM."
+      },
+      {
+        "name": "a shared Thing's unblock with an end",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "t": "Den TV",
+          "u": 1799116200
+        },
+        "body": "Den TV is unblocked until 9:30 PM."
+      },
+      {
+        "name": "a rule with no end",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "u": null
+        },
+        "body": "Bedtime is off for now."
+      },
+      {
+        "name": "a shared Thing's rule with no end",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "t": "Den TV",
+          "u": null
+        },
+        "body": "Bedtime is off on Den TV for now."
+      },
+      {
+        "name": "an unblock with no end",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "u": null
+        },
+        "body": "You're unblocked."
+      },
+      {
+        "name": "a shared Thing's unblock with no end",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "t": "Den TV",
+          "u": null
+        },
+        "body": "Den TV is unblocked."
+      },
+      {
+        "name": "no end, on a phone that blocks the apps itself",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "u": null
+        },
+        "blocksApps": true,
+        "body": "Open FamilyFi Me to use your apps."
+      },
+      {
+        "name": "an end tomorrow",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "u": 1799150400
+        },
+        "body": "Bedtime is off until tomorrow at 7:00 AM."
+      },
+      {
+        "name": "an end later in the week",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "u": 1799445600
+        },
+        "body": "Bedtime is off until Friday at 5:00 PM."
+      },
+      {
+        "name": "an end a week away",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "u": 1799704800
+        },
+        "body": "Open FamilyFi Me to see how long."
+      },
+      {
+        "name": "an end already past",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "u": 1799089200
+        },
+        "body": "Open FamilyFi Me to see how long."
+      },
+      {
+        "name": "an older server, which says nothing more",
+        "data": {
+          "a": "yes",
+          "b": "Dad"
+        },
+        "body": "Open FamilyFi Me to see how long."
+      },
+      {
+        "name": "a yes the server can't tell the end of, on a shared Thing",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "t": "Den TV"
+        },
+        "body": "Open FamilyFi Me to see how long."
+      }
+    ]
+  }
 }

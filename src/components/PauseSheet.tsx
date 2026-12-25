@@ -99,7 +99,7 @@ function AskSheet({ group, timezone, onOpen, onClose }: { group: Group; timezone
   const ruleName = ask.about === "rule" ? rules.find((rule) => rule.id === ask.ruleId)?.name : undefined;
   return (
     <PauseSheetView
-      title={askSheetTitle(group, ask, rules, devices)}
+      title={askSheetTitle(group, ask, devices)}
       body={askSheetBody(ask, rules, timezone, now, household?.askAheadMinutes)}
       confirm="Allow"
       choices={askSheetChoices(ask, rules, timezone, now, household?.askWaitMinutes, group, household?.askAheadMinutes)}

@@ -48,7 +48,7 @@ async function cassie(page: Page): Promise<Group> {
 }
 
 /**
- * Cassie's phone asked to be unpaused a few minutes ago. A child's phone can't pair in a browser
+ * Cassie's phone asked to be unblocked a few minutes ago. A child's phone can't pair in a browser
  * test, so the household's answer carries the ask as FamilyFi sends it (`Group.ask`).
  */
 async function withWaitingAsk(page: Page, group: Group, about: { about: "pause" } | { about: "rule"; ruleId: string; minutes: number } = { about: "pause" }) {
@@ -81,14 +81,14 @@ test("a child's ask shows on their card and page, and Not now answers it", async
 
   await page.goto("/family");
   // A strip under the card's header: what was asked and when, and Answer.
-  await expect(page.getByTestId(`group-ask-line-${group.id}`)).toHaveText(/^Asked to be unpaused · \d{1,2}:\d\d [AP]M$/);
+  await expect(page.getByTestId(`group-ask-line-${group.id}`)).toHaveText(/^Asked to be unblocked · \d{1,2}:\d\d [AP]M$/);
   await expect(page.getByTestId(`group-ask-${group.id}`)).toHaveText("Answer");
   await shot(page, "family-ask-line");
   await expectAccessible(page, "the family card with an ask");
 
   await page.goto(`/family/${group.id}`);
   await page.getByTestId(`group-ask-${group.id}`).click();
-  const sheet = page.getByRole("dialog", { name: "Cassie asked to be unpaused" });
+  const sheet = page.getByRole("dialog", { name: "Cassie asked to be unblocked" });
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText(/Asked at \d{1,2}:\d\d [AP]M\. It closes at \d{1,2}:\d\d [AP]M if no one answers\./);
   await expect(sheet.getByRole("button", { name: /^Unblock/ })).toBeVisible();
@@ -118,7 +118,7 @@ test("a child's ask to unblock opens the card's own Unblock sheet when there is 
     await withWaitingAsk(page, group);
     await page.goto(`/family/${group.id}`);
     await page.getByTestId(`group-ask-${group.id}`).click();
-    const ask = page.getByRole("dialog", { name: "Cassie asked to be unpaused" });
+    const ask = page.getByRole("dialog", { name: "Cassie asked to be unblocked" });
     await ask.getByRole("button", { name: /^Unblock/ }).click();
     await expect(ask).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: "Unblock Cassie?" })).toBeVisible();
@@ -207,9 +207,9 @@ test("a child's ask for time off a rule offers what they asked, the window's end
   try {
     await withWaitingAsk(page, group, { about: "rule", ruleId, minutes: 30 });
     await page.goto(`/family/${group.id}`);
-    await expect(page.getByTestId(`group-ask-line-${group.id}`)).toHaveText(/^Asked for 30 minutes off Browser bedtime · /);
+    await expect(page.getByTestId(`group-ask-line-${group.id}`)).toHaveText(/^Asked for 30 more minutes · /);
     await page.getByTestId(`group-ask-${group.id}`).click();
-    const sheet = page.getByRole("dialog", { name: "Cassie asked for 30 minutes off Browser bedtime" });
+    const sheet = page.getByRole("dialog", { name: "Cassie asked for 30 more minutes" });
     await expect(sheet.getByRole("button", { name: /^Allow 30 minutes/ })).toBeVisible();
     await expect(sheet.getByRole("button", { name: /^Until Browser bedtime ends/ })).toBeVisible();
     await expect(sheet.getByRole("button", { name: /^Not now/ })).toBeVisible();
@@ -227,7 +227,7 @@ test("a child's ask for time off a rule offers what they asked, the window's end
       await route.continue({ postData: JSON.stringify({ until: new Date(Date.now() + 30 * 60_000).toISOString() }) });
     });
     await page.getByTestId(`group-ask-${group.id}`).click();
-    await page.getByRole("dialog", { name: "Cassie asked for 30 minutes off Browser bedtime" }).getByRole("button", { name: /^Allow 30 minutes/ }).click();
+    await page.getByRole("dialog", { name: "Cassie asked for 30 more minutes" }).getByRole("button", { name: /^Allow 30 minutes/ }).click();
     await expect.poll(() => allowed).toEqual([{ askId: "ask-browser" }]);
     await expect(page.getByText(/^Browser bedtime is off for Cassie until/).filter({ visible: true })).toBeVisible();
   } finally {
