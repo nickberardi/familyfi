@@ -10,15 +10,17 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-25-languages-design.md`
 
-**Text covered:** lengths of time ("1 hour 30 minutes", "30 more minutes"), because the web, React Native, Swift and Kotlin each write them and they need plurals; and the waits in the web's "Asking for more time" card ("5 minutes before", "For an hour"), a complete piece of one screen.
+**Text covered:** lengths of time ("1 hour 30 minutes", "30 more minutes"), because they need plurals and the web, React Native, Swift and Kotlin each write the first kind; and the waits in the web's "Asking for more time" card ("5 minutes before", "For an hour"), a complete piece of one screen.
 
-**Not in this plan:** all other text, clock formats, `Accept-Language` on the API, FamilyFi Me, Wear OS, Home Assistant, the corrections card. They are stages 2 to 7.
+**Not in this plan:** all other text, clock formats, `Accept-Language` on the API, FamilyFi Me, Wear OS, Home Assistant, the corrections card. They are stages 2 to 7. Also the port of this stage to `main` (3.0), whose alerts and Watch write more of these words natively; it gets its own short plan once these pull requests merge.
 
 ## Global Constraints
 
-- Two pull requests: Tasks 1 to 5 in familyfi, Tasks 6 to 8 in familyfi-mobile, following its paired-change steps. Never merge; never push to `main`.
+- Built on 2.4 and shipped in an update to it. Two pull requests, each into `release/2.4`: Tasks 1 to 5 in familyfi, Tasks 6 to 8 in familyfi-mobile, whose `vendor/familyfi` ends on familyfi's `release/2.4`. Branches start from `origin/release/2.4`. Never merge; never push to `main` or `release/2.4`.
+- No version bump here: the update's release session sets the version.
+- `origin/device-block` is also headed for `release/2.4`. Rebase on it if it merges first.
 - English output stays byte for byte what it is today.
-- German is `draft`: no pre-release or public build may show or contain it natively.
+- German is `draft`: no built release may show it, and no native file may contain it.
 - No API or database change.
 - Keys are named for where text is used, never the English sentence. No joining translated fragments except through an entry that sets their order.
 - Placeholders are named: `{{count}}`, `{{length}}`.
@@ -31,7 +33,7 @@
 1. A family's name for something contains `{{count}}`, `$t(x)`, `%` or `&`: it is shown exactly as typed. (Tasks 1, 4)
 2. The browser sends no language, `*`, or nonsense: the page is English and never fails. (Tasks 1, 3)
 3. A German and an English browser load a page at the same moment: neither gets the other's words. (Task 3)
-4. A German phone runs a public or pre-release build: every word is English, native ones included. (Tasks 1, 4, 7)
+4. A German phone runs a released build: every word is English, native ones included. (Tasks 1, 4, 7)
 5. The server and browser draw different words on first load, so the page flickers or logs an error. (Task 3)
 
 ## Files
@@ -45,7 +47,7 @@
 | `src/i18n/words.ts` | `Words`: a key and values to text |
 | `src/i18n/WordsProvider.tsx` | The React context |
 | `src/server/language.ts` | The language of a web request |
-| `src/lib/lengths.ts` | `minutesText`, `lengthText`, moved from `alert-copy.ts` |
+| `src/lib/lengths.ts` | `minutesText`, moved from `alert-copy.ts`, and `lengthText`, from `child-day.ts` |
 | `src/lib/wait-copy.ts` | `askWaitLabel`, `askWaitChoices` and their choice lists, moved from `settings-copy.ts` |
 | `scripts/i18n/check.mjs`, `render.mjs`, `moved.json` | The checks, the native files, the moved files |
 | `native/familyfi-words/apple/FFWords.swift` | Reading a String Catalog, shared by Apple targets |
@@ -62,10 +64,8 @@
 
 **Interfaces:**
 - Produces:
-  - `type Channel = "development" | "prerelease" | "public"`
-  - `LANGUAGES: readonly { tag: string; name: string; status: "draft" | "prerelease" | "released" }[]`: `en` / English / released, `de` / Deutsch / draft
-  - `channelOf(version: string, development: boolean): Channel`: development wins; an odd minor is `prerelease`; an even minor, or anything unreadable, is `public`
-  - `offeredLanguages(channel: Channel): string[]`
+  - `LANGUAGES: readonly { tag: string; name: string; status: "draft" | "released" }[]`: `en` / English / released, `de` / Deutsch / draft
+  - `offeredLanguages(development: boolean): string[]`: drafts only in development
   - `chooseLocale(preferred: readonly string[], offered: readonly string[]): string`: the first preferred tag whose language is offered, keeping its region (`de-AT`); otherwise `"en"`
   - `parseAcceptLanguage(header: string | null): string[]`: valid tags by weight; `[]` for none
   - `type Table = Record<string, Record<string, string>>` (area, then key)
@@ -112,13 +112,8 @@ for (const typed of ["{{count}}", "$t(waits.off)", "50% & <b>Sam</b>"])
   expect(ENGLISH.t("waits.before", { length: typed })).toBe(`${typed} before`);
 
 // i18n-languages.test.ts
-expect(offeredLanguages("development")).toEqual(["en", "de"]);
-expect(offeredLanguages("prerelease")).toEqual(["en"]);
-expect(offeredLanguages("public")).toEqual(["en"]);
-expect(channelOf("3.1.0", false)).toBe("prerelease");
-expect(channelOf("3.0.0", false)).toBe("public");
-expect(channelOf("junk", false)).toBe("public");
-expect(channelOf("3.0.0", true)).toBe("development");
+expect(offeredLanguages(true)).toEqual(["en", "de"]);
+expect(offeredLanguages(false)).toEqual(["en"]);
 expect(chooseLocale(["nl", "de-AT", "en"], ["en", "de"])).toBe("de-AT");
 expect(chooseLocale(["de-DE"], ["en"])).toBe("en");
 expect(parseAcceptLanguage("en;q=0.5, de-AT, fr;q=0.8")).toEqual(["de-AT", "fr", "en"]);
@@ -135,7 +130,7 @@ for (const bad of [null, "", "*", ";;q=x", "<script>", "de;q=0"])
 
 **Files:**
 - Create: `src/lib/lengths.ts`, `src/lib/wait-copy.ts`, `tests/fixtures/length-vectors.json`
-- Modify: `src/lib/alert-copy.ts`, `src/lib/settings-copy.ts` (re-export the moved names, so no caller or app changes)
+- Modify: `src/lib/alert-copy.ts`, `src/lib/child-day.ts`, `src/lib/settings-copy.ts` (re-export the moved names, so no caller or app changes)
 - Test: `tests/unit/lengths.test.ts`
 
 **Interfaces:**
@@ -182,9 +177,9 @@ expect(askWaitLabel(1440, "timeout", de)).toBe("Für einen Tag");
 - Test: `tests/unit/request-language.test.ts`, `tests/browser/language.spec.ts`
 
 **Interfaces:**
-- Consumes: Task 1's functions, `familyfiMode()` (`src/server/env.ts`), `APP_VERSION`
+- Consumes: Task 1's functions, `familyfiMode()` (`src/server/env.ts`)
 - Produces:
-  - `localeFor(acceptLanguage: string | null, source?: Record<string, string | undefined>): string`; modes `dev` and `test` are development, all others go by version
+  - `localeFor(acceptLanguage: string | null, source?: Record<string, string | undefined>): string`; modes `dev` and `test` are development, all others are not
   - `<WordsProvider locale={string} table={Table}>`; `useWords(): Words`, which is `ENGLISH` outside a provider
 
 - [ ] **Step 1: Write the failing unit test**
@@ -222,7 +217,7 @@ expect(localeFor(null, { FAMILYFI_MODE: "dev" })).toBe("en");
   - Functions `xcstrings(areas, languages): string` and `androidStrings(areas, language): string`
   - Apple keys are `lengths.hours`; Android names are `familyfi_lengths_hours`
   - `enum FFWords { static var bundle: Bundle; static var locale: Locale; static func text(_ key: String, _ values: CVarArg...) -> String }`; `bundle` is `.main` and `locale` the bundle's chosen language unless set. It reads the table `FamilyFiWords`, not the default `Localizable`, which the app target already has (`plugins/with-alert-strings.js`)
-  - Kotlin: `AlertOpener.open(resources: Resources, ciphertext, key, me)`, `text(resources: Resources, …)`, `minutesText(resources: Resources, minutes: Int)`, `lengthText(resources: Resources, minutes: Int)`
+  - Kotlin: `AlertOpener.open(resources: Resources, ciphertext, key, me)`, `text(resources: Resources, …)`, `minutesText(resources: Resources, minutes: Int)`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -239,7 +234,7 @@ expect(androidStrings(["lengths"], "de")).toContain('<item quantity="other">%1$d
 
 - [ ] **Step 2: Run it.** Expected: FAIL.
 - [ ] **Step 3: Implement the script** and run `pnpm run i18n`. It uses only Node's own modules, reading `languages.ts` through Node's type stripping, so CI can run it without an install. A literal `%` is doubled only in entries that take values, since only those are formatted.
-- [ ] **Step 4: Replace the literals** in Swift's and Kotlin's `minutesText` and `lengthText` with `FFWords.text` and `getQuantityString`/`getString`, keeping their arithmetic. `AlertMessagingService` passes its `resources`. No other alert sentence changes.
+- [ ] **Step 4: Replace the literals** in Swift's and Kotlin's `minutesText` (2.4 has no native `lengthText` in these files) with `FFWords.text` and `getQuantityString`/`getString`, keeping their arithmetic. `AlertMessagingService` passes its `resources`. No other alert sentence changes.
 - [ ] **Step 5: Run the test.** Expected: PASS. Swift and Kotlin are compiled in Tasks 7 and 8.
 - [ ] **Step 6: Commit** "Write native string files from the language files"
 
@@ -269,12 +264,12 @@ expect(androidStrings(["lengths"], "de")).toContain('<item quantity="other">%1$d
 - [ ] **Step 4: Run the tests.** Expected: PASS. They run in CI with the unit suite, so no workflow changes.
 - [ ] **Step 5: Commit** "Check translations are complete and current"
 - [ ] **Step 6: Run the full set** the validate-change skill selects, once.
-- [ ] **Step 7: Compare English screens:** screenshot `/pair-me` in English from `origin/main` and this branch, desktop and phone. Expected: identical (check 9).
-- [ ] **Step 8: Open the pull request** with the pull-request skill. It says: no visible change; the apps must add `i18next` when they next re-pin; and FamilyFi Me links `AlertText.swift`, so its next re-pin must also link `FFWords.swift` and generate `FamilyFiWords.xcstrings` for its alerts extension.
+- [ ] **Step 7: Compare English screens:** screenshot `/pair-me` in English from `origin/release/2.4` and this branch, desktop and phone. Expected: identical (check 9).
+- [ ] **Step 8: Open the pull request** with the pull-request skill. It says: no visible change; each app must add `i18next` when it next re-pins; and FamilyFi Me links `AlertText.swift`, so its next re-pin must also link `FFWords.swift` and generate `FamilyFiWords.xcstrings` for its alerts extension.
 
 ### Task 6: The FamilyFi app reads the shared text
 
-**Repository:** familyfi-mobile, new worktree from `origin/main`, `vendor/familyfi` on the familyfi branch until it merges.
+**Repository:** familyfi-mobile, new worktree from `origin/release/2.4`, `vendor/familyfi` on the familyfi branch until it merges into `release/2.4`.
 
 **Files:**
 - Create: `src/i18n/app-words.ts`
@@ -282,16 +277,15 @@ expect(androidStrings(["lengths"], "de")).toContain('<item quantity="other">%1$d
 - Test: `tests/unit/app-words.test.ts`
 
 **Interfaces:**
-- Consumes: `chooseLocale`, `offeredLanguages`, `channelOf`, `tableFor`, `WordsProvider`, `length-vectors.json`
-- Produces: `appLocale(tags: readonly string[], version: string | null, development: boolean): string`
+- Consumes: `chooseLocale`, `offeredLanguages`, `tableFor`, `WordsProvider`, `length-vectors.json`
+- Produces: `appLocale(tags: readonly string[], development: boolean): string`
 
 - [ ] **Step 1: Write the failing test**
 
 ```ts
-expect(appLocale(["de-AT", "en"], "3.0", true)).toBe("de-AT");
-expect(appLocale(["de-AT", "en"], "3.0", false)).toBe("en");
-expect(appLocale(["de-AT"], "3.1", false)).toBe("en"); // still a draft
-expect(appLocale([], null, false)).toBe("en");
+expect(appLocale(["de-AT", "en"], true)).toBe("de-AT");
+expect(appLocale(["de-AT", "en"], false)).toBe("en");
+expect(appLocale([], true)).toBe("en");
 ```
 
 - [ ] **Step 2: Run** `pnpm exec vitest run tests/unit/app-words.test.ts`. Expected: FAIL.
@@ -313,11 +307,11 @@ expect(appLocale([], null, false)).toBe("en");
 - Produces: `scripts/test-watch.sh`, which renders with `--include-draft --out-root tests/watch/.words`, compiles with `xcrun xcstringstool compile`, then runs `swift test --package-path tests/watch`
 
 - [ ] **Step 1: Confirm the target list** with `git ls-files -s | grep ^120000`: the four that build `Display.swift` (watch, watch-widget, pause-activity, intents) and the one that builds `AlertText.swift` (notification-service). A target missing its catalog would show `lengths.hours` to a family.
-- [ ] **Step 2: Write the failing tests.** Swift: replay the vectors in both languages through `FFDisplay.minutesText` and `lengthText` (made internal), with `FFWords.bundle` set to that language's compiled folder. The existing vector tests set English first. Vitest: the committed catalogs match a fresh render and hold no `de`, and every folder in `targets` holding `FFWords.swift` also holds a catalog. Without compiled text, the Swift tests fail saying to run `scripts/test-watch.sh`.
+- [ ] **Step 2: Write the failing tests.** Swift: replay the `minutesText` vectors in both languages through `FFDisplay.minutesText` (made internal) and `AlertText.minutesText`, with `FFWords.bundle` set to that language's compiled folder. The existing vector tests set English first. Vitest: the committed catalogs match a fresh render and hold no `de`, and every folder in `targets` holding `FFWords.swift` also holds a catalog. Without compiled text, the Swift tests fail saying to run `scripts/test-watch.sh`.
 - [ ] **Step 3: Run** `pnpm run test:watch`. Expected: FAIL.
-- [ ] **Step 4: Implement:** `Display.swift`'s two functions read `FFWords.text`, as `AlertText.swift`'s now do.
+- [ ] **Step 4: Implement:** `Display.swift`'s `minutesText` reads `FFWords.text`, as `AlertText.swift`'s now does.
 - [ ] **Step 5: Run** `pnpm run test:watch` and `pnpm test`. Expected: PASS, with the existing English vectors unchanged.
-- [ ] **Step 6: Check on simulators.** Render with `--include-draft` without committing it, build, and set an iPhone and its paired Watch to German. On the Watch, a waiting ask reads "… for 30 weitere Minuten": one German phrase in an English sentence, expected in this proof. Then restore the committed files, rebuild, and confirm it reads "30 more minutes" on the same German Watch, and that `find <app> -name de.lproj` finds none of ours in the app, its Watch app or its extensions.
+- [ ] **Step 6: Check on simulators.** Render with `--include-draft` without committing it, build, and set an iPhone and its paired Watch to German. On the Watch, a waiting ask reads "… for 30 Minuten off Bedtime": one German phrase in an English sentence, expected in this proof. Then restore the committed files, rebuild, and confirm it reads "30 minutes" on the same German Watch, and that `find <app> -name de.lproj` finds none of ours in the app, its Watch app or its extensions.
 - [ ] **Step 7: Commit** "Read lengths from a String Catalog on the Watch and in alerts"
 
 ### Task 8: Android alerts, and the mobile pull request
@@ -329,10 +323,10 @@ expect(appLocale([], null, false)).toBe("en");
 - Consumes: Task 4's Kotlin and resources, which arrive with `vendor/familyfi`
 
 - [ ] **Step 1: Build the Android app** and run `pnpm test`. Expected: it compiles and passes.
-- [ ] **Step 2: Check German on an emulator.** Render familyfi's `native/i18n.json` with `--include-draft` without committing it, build, set the emulator to German, and deliver a test alert for a child's ask. Expected: the title holds "30 weitere Minuten". If no alert can be delivered to the emulator, check the text with a temporary call from the module and say so in the pull request.
-- [ ] **Step 3: Restore the committed files and rebuild.** Expected: the same alert reads "30 more minutes", and `aapt2 dump resources` lists `familyfi_lengths_hours` with no `de` entry.
+- [ ] **Step 2: Check German on an emulator.** Render familyfi's `native/i18n.json` with `--include-draft` without committing it, build, set the emulator to German, and deliver a test alert for a child's ask. Expected: the body reads "30 Minuten off Bedtime.". If no alert can be delivered to the emulator, check the text with a temporary call from the module and say so in the pull request.
+- [ ] **Step 3: Restore the committed files and rebuild.** Expected: the same alert reads "30 minutes off Bedtime.", and `aapt2 dump resources` lists `familyfi_lengths_hours` with no `de` entry.
 - [ ] **Step 4: Run the full set** the validate-change skill selects, once, and both apps' smoke flows. Confirm English alerts, Watch and screens are unchanged.
-- [ ] **Step 5: Open the pull request** with the pull-request skill, linked to familyfi's. Move the pin to familyfi `main` once that merges.
+- [ ] **Step 5: Open the pull request** with the pull-request skill, linked to familyfi's. Move the pin to familyfi `release/2.4` once that merges.
 - [ ] **Step 6: Report** to Nick what the proof settled: plurals on Hermes, whether each Apple extension picks its own language, and anything stage 2 must do differently. Ask him to approve one wording change in `AGENTS.md` and the validate-change skill, which still name `swift test --package-path tests/watch`; agent instructions are never changed without his yes.
 
 ## Which checks this stage passes
