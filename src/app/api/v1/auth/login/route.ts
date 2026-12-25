@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { SessionKind } from "@prisma/client";
 import {
   CSRF_COOKIE,
   SESSION_COOKIE,
   authenticate,
-  createSession,
+  createBrowserSession,
   csrfCookieOptions,
   originAllowed,
   requestIsHttps,
@@ -39,12 +38,9 @@ export async function POST(request: Request) {
     const result = await authenticate(parsed.data.username, parsed.data.password, clientIp(request));
     if (!result.ok) return jsonError(result.status, result.code, result.message);
 
-    const issued = await createSession({
-      accountId: result.account.id,
-      username: result.account.username,
-      kind: SessionKind.cookie,
-      userAgent: request.headers.get("user-agent"),
-    });
+    const issued = await createBrowserSession(result.account, request.headers.get("user-agent"));
+    // The password changed, or the account may no longer sign in, since it was checked.
+    if (!issued) return jsonError(401, "invalid_credentials", "Invalid username or password.");
 
     const response = NextResponse.json({
       session: toPublicSession({ username: result.account.username, expiresAt: issued.expiresAt, account: result.account }),

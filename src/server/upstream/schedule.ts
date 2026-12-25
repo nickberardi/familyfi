@@ -8,6 +8,9 @@ import { currentHouseholdId } from "../household-context";
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running = false;
+/** Counts each start of the loop, so one overtaken by another arms nothing. */
+let generation = 0;
+export const RETRY_MS = 15 * 60 * 1000;
 
 async function sweep(): Promise<void> {
   if (running) return;
@@ -72,35 +75,39 @@ async function claimAndSweepIfDue(): Promise<boolean> {
   return claimed;
 }
 
-async function arm(): Promise<void> {
+/** Arms the timer for the next occurrence, unless the loop was restarted meanwhile: that one arms its own. */
+async function arm(mine: number): Promise<void> {
   const household = await prisma().household.findUnique({
     where: { id: currentHouseholdId() },
     select: { timezone: true, dohProbeTime: true, dohProbeDays: true, dohProbeEnabled: true },
   });
-  if (!household?.dohProbeEnabled || household.dohProbeDays.length === 0) return;
+  if (mine !== generation || !household?.dohProbeEnabled || household.dohProbeDays.length === 0) return;
   const next = nextWeeklyRunAt(
     new Date(),
     household?.timezone ?? "America/New_York",
     household?.dohProbeTime ?? DEFAULT_WEEKLY_TIME,
     household?.dohProbeDays ?? DEFAULT_WEEKLY_DAYS,
   );
-  const delay = Math.max(0, next.getTime() - Date.now());
-  timer = setTimeout(() => {
-    void claimAndSweepIfDue().finally(() => void arm());
-  }, delay);
+  wake(Math.max(0, next.getTime() - Date.now()));
+}
+
+function wake(delay: number): void {
+  timer = setTimeout(catchUpThenArm, delay);
   unrefTimer(timer);
 }
 
-/** Claims a missed run if one is due, then arms the timer for the next occurrence. */
+/**
+ * Claims a run if one is due, then arms the timer for the next occurrence. A database that is away for
+ * either is tried again shortly: nothing else would start the loop again before the next restart.
+ */
 function catchUpThenArm(): void {
-  void claimAndSweepIfDue()
-    .catch(() => {
-      // Database may not be up yet; the caller's next attempt tries again.
-    })
-    .finally(() => {
-      void arm().catch(() => {
-        // Database may not be up yet; the caller's next attempt arms the loop.
-      });
+  const mine = ++generation;
+  claimAndSweepIfDue()
+    .then(() => arm(mine))
+    .catch((error: unknown) => {
+      if (mine !== generation) return;
+      console.error("upstream probe schedule failed; trying again", error);
+      wake(RETRY_MS);
     });
 }
 
@@ -130,6 +137,7 @@ export function rescheduleUpstreamProbe(): void {
 export function stopUpstreamProbeForTests(): void {
   if (timer) clearTimeout(timer);
   timer = undefined;
+  generation += 1;
   running = false;
 }
 

@@ -5838,7 +5838,8 @@ components:
           type: [string, "null"]
           description: |
             This group's own DoH endpoint, or null to read the household default. A card
-            uses it to resolve its own upstream verdict rather than the household's.
+            uses it to resolve its own upstream verdict rather than the household's. Always null
+            for FamilyFi Me, whether or not the group has one.
         blockButtonRuleId:
           type: string
           description: |
