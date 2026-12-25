@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UpstreamSource } from "@prisma/client";
 import { prisma } from "@/server/db";
-import { runProbeCatchUpForTests, stopUpstreamProbeForTests } from "@/server/upstream/schedule";
+import { rescheduleUpstreamProbe, RETRY_MS, runProbeCatchUpForTests, startUpstreamProbe, stopUpstreamProbeForTests } from "@/server/upstream/schedule";
 import { dueWeeklyRunAt } from "@/server/weekly-schedule";
 import { resetDatabase } from "../helpers/db";
 
@@ -102,6 +102,48 @@ describe("upstream probe schedule", () => {
       expect(await first).toBe(true);
     } finally {
       vi.unstubAllGlobals();
+      stopUpstreamProbeForTests();
+    }
+  });
+
+  it("tries again shortly when the database is away, and still runs what was due", async () => {
+    await seedCategory();
+    await setHousehold({ dohProbeEnabled: true, dohProbeTime: "00:00", dohProbeDays: [0, 1, 2, 3, 4, 5, 6], dohProbeLastRunAt: null });
+    const lastRun = async () => (await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).dohProbeLastRunAt;
+    const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const away = vi.spyOn(prisma().household, "findUnique").mockRejectedValue(new Error("database away"));
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("resolver offline"); }));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      startUpstreamProbe();
+      await expect.poll(() => vi.getTimerCount(), { timeout: 5_000 }).toBe(1);
+      expect(said).toHaveBeenCalledOnce();
+      away.mockRestore();
+      expect(await lastRun()).toBeNull();
+      vi.advanceTimersByTime(RETRY_MS);
+      vi.useRealTimers();
+      await expect.poll(lastRun, { timeout: 5_000 }).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+      away.mockRestore();
+      said.mockRestore();
+      vi.unstubAllGlobals();
+      stopUpstreamProbeForTests();
+    }
+  });
+
+  it("keeps one timer when settings change twice at once", async () => {
+    await setHousehold({ dohProbeEnabled: true, dohProbeTime: "00:00", dohProbeDays: [0, 1, 2, 3, 4, 5, 6], dohProbeLastRunAt: new Date() });
+    const armed = vi.spyOn(globalThis, "setTimeout");
+    const long = () => armed.mock.calls.filter(([, delay]) => (delay ?? 0) > 60_000).length;
+    try {
+      rescheduleUpstreamProbe();
+      rescheduleUpstreamProbe();
+      await expect.poll(long).toBe(1);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(long()).toBe(1);
+    } finally {
+      armed.mockRestore();
       stopUpstreamProbeForTests();
     }
   });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { jsonError } from "./http";
+import { bodyTooLarge, jsonError, readText } from "./http";
 import { readJson } from "./guard";
 
 /*
@@ -61,8 +61,9 @@ export async function readVerbBody<S extends z.ZodType>(request: Request, schema
  * A body that may be left out: none, or only whitespace, reads as `{}`. One that is there but is not
  * JSON, such as a truncated pause with its time, is refused before anything is written.
  */
-async function readOptionalJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
-  const text = await request.text();
+export async function readOptionalJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
+  const text = await readText(request);
+  if (text === null) return { ok: false, response: bodyTooLarge() };
   if (text.trim() === "") return { ok: true, value: {} };
   try {
     return { ok: true, value: JSON.parse(text) };

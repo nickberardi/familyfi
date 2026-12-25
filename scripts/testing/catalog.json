@@ -269,6 +269,11 @@
         "unifi"
       ]
     },
+    "tests/unit/request-body.test.ts": {
+      "categories": [
+        "trust"
+      ]
+    },
     "tests/unit/ensure-secrets.test.ts": {
       "categories": [
         "runtime"
@@ -1056,6 +1061,13 @@
         "pairing",
         "groups"
       ]
+    },
+    "tests/integration/sign-in-races.test.ts": {
+      "categories": [
+        "sessions",
+        "pairing"
+      ],
+      "postgres": "each test holds two requests on a row lock at once, and PGlite serves one transaction at a time"
     },
     "tests/integration/ask-races.test.ts": {
       "categories": [

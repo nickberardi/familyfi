@@ -107,6 +107,8 @@ export async function groupForChild(read: Group, ownGroupId: string = read.id, d
   delete told?.deviceMac;
   return {
     ...rest,
+    // The group's own resolver address can name the household's account at a DNS service; no child's phone or TV uses it.
+    dohOverrideUrl: null,
     suspension: { ...group.suspension, by: actor(group.suspension.by) },
     allowance: { ...group.allowance, by: actor(group.allowance.by) },
     ...(told ? { ask: { ...told, ...(told.by !== undefined ? { by: actor(told.by) } : {}) } } : {}),

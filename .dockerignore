@@ -6,6 +6,7 @@ designs
 .env
 .env.*
 !.env.example
+.release.env
 node_modules
 .next
 out

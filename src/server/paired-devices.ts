@@ -225,7 +225,7 @@ export async function revokePairedDevice(session: Viewer, id: string, remove: bo
   if (!administrator && !own && !parent) throw new ApiError(403, "administrator_required", "An administrator, this paired device or its phone is required.");
   if (remove) {
     if (!administrator) throw new ApiError(403, "administrator_required", "Only an administrator can remove a device record.");
-    if (!(await removeDevice(id))) throw deviceNotFound();
+    if (!(await prisma().$transaction((db) => removeDevice(id, db as never)))) throw deviceNotFound();
     return;
   }
   const revoked = await prisma().$transaction((db) => revokeDevice(id, db as never));
