@@ -38,6 +38,8 @@ describe("words", () => {
       "de-AT-1996", "de-Latn-AT", "de-latn", "de-001", "de-ab-cd", "de-abc", "de-abcd-efgh", "en-a1b2c3d4", "en-a1b2c3d4e",
       "de-12345678", "DE-AT-u", "en-GB-oed", "de-CH-1901", "iw-de", "en-en-en",
       "de-1996-1996", "de-DD", "en-BU",
+      // Over the 128 characters i18next takes.
+      `en${"-abcdefgh".repeat(20)}`, `de${"-abcdefgh".repeat(20)}`,
     ];
     for (const tag of tags)
       for (const header of [tag, `${tag};q=0.9`]) {
