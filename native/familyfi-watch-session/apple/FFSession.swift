@@ -30,6 +30,8 @@ struct FFWatchSession: Codable, Equatable, Sendable {
     var trust: FFTrustProfile
     var edgeCredentials: [FFEndpointCredential]
     var lastAnswered: String?
+    /// When a read last tried the home-network routes first (`FFTrust.tryLanFirst`).
+    var lanTriedAt: Date? = nil
 }
 
 extension FFWatchProvisioning {

@@ -61,6 +61,8 @@ data class FFDeviceSession(
   val endpoints: List<FFRoute>,
   val edgeCredentials: List<FFEndpointCredential>,
   val lastAnswered: String?,
+  /** When a read last tried the home-network routes first ([FFTrust.tryLanFirst]), in epoch milliseconds. */
+  val lanTriedAt: Long? = null,
 ) {
   fun toJson(): JSONObject = JSONObject()
     .put("deviceId", deviceId).put("token", token).put("expiresAt", expiresAt).put("refreshToken", refreshToken)
@@ -68,6 +70,7 @@ data class FFDeviceSession(
     .put("endpoints", JSONArray(endpoints.map { it.toJson() }))
     .put("edgeCredentials", JSONArray(edgeCredentials.map { it.toJson() }))
     .put("lastAnswered", lastAnswered ?: JSONObject.NULL)
+    .put("lanTriedAt", lanTriedAt ?: JSONObject.NULL)
 
   companion object {
     fun from(json: JSONObject) = FFDeviceSession(
@@ -76,6 +79,7 @@ data class FFDeviceSession(
       json.getJSONArray("endpoints").objects().map(FFRoute::from),
       json.getJSONArray("edgeCredentials").objects().map(FFEndpointCredential::from),
       json.stringOrNull("lastAnswered"),
+      if (json.has("lanTriedAt") && !json.isNull("lanTriedAt")) json.getLong("lanTriedAt") else null,
     )
 
     /**
@@ -246,7 +250,16 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
     val session = store.session ?: throw FFDeviceException.SignedOut(words.signedOut)
     val refresh = path == "/api/v1/auth/refresh"
     val retryable = method == "GET" || refresh
-    val routes = FFTrust.candidates(session.endpoints, session.lastAnswered)
+    val now = System.currentTimeMillis()
+    // Decided and noted in one step, so reads sent together try the home network first only once.
+    var lanFirst = false
+    if (method == "GET") {
+      store.updateSession {
+        lanFirst = FFTrust.tryLanFirst(it.endpoints, it.lastAnswered, it.lanTriedAt, now)
+        if (lanFirst) it.copy(lanTriedAt = now) else null
+      }
+    }
+    val routes = FFTrust.candidates(session.endpoints, session.lastAnswered, lanFirst)
     for ((index, route) in routes.withIndex()) {
       // A pinned route with no pin fails closed.
       if (route.trustMode == "pinned" && route.spkiSha256 == null) continue

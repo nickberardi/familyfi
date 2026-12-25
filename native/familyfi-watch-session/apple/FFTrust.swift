@@ -49,10 +49,29 @@ enum FFTrustError: Error, LocalizedError {
 }
 
 enum FFTrust {
-    /// Routes tried in order: enabled ones, the one that last answered first.
-    static func candidates(_ routes: [FFRoute], lastAnswered: String?) -> [FFRoute] {
+    /// Routes tried in order: enabled ones, the one that last answered first. With `lanFirst`, the
+    /// home-network routes go before even that one (`tryLanFirst`).
+    static func candidates(_ routes: [FFRoute], lastAnswered: String?, lanFirst: Bool = false) -> [FFRoute] {
         let enabled = routes.filter(\.enabled)
-        return enabled.filter { $0.id == lastAnswered } + enabled.filter { $0.id != lastAnswered }
+        let byAnswered = enabled.filter { $0.id == lastAnswered } + enabled.filter { $0.id != lastAnswered }
+        return lanFirst ? byAnswered.filter { $0.transport == "lan" } + byAnswered.filter { $0.transport != "lan" } : byAnswered
+    }
+
+    /// How often a read tries the home-network routes first while another route is the one that
+    /// answers (familyfi `LAN_RETRY_MS`).
+    static let lanRetry: TimeInterval = 15 * 60
+
+    /// Whether a read tries the home-network routes first: another route last answered and the last
+    /// such try was `lanRetry` ago or more. A watch that last answered away from home otherwise keeps
+    /// that route at home, and FamilyFi never sees which device on the network it is. Away from home
+    /// it costs one `lanTimeout` at most. At home, a home answer slower than `lanTimeout` falls
+    /// through to the next route, which stays the one used until the next try.
+    static func tryLanFirst(_ routes: [FFRoute], lastAnswered: String?, lanTriedAt: Date?, now: Date) -> Bool {
+        let enabled = routes.filter(\.enabled)
+        guard let active = enabled.first(where: { $0.id == lastAnswered }), active.transport != "lan",
+              enabled.contains(where: { $0.transport == "lan" }) else { return false }
+        guard let lanTriedAt else { return true }
+        return now < lanTriedAt || now.timeIntervalSince(lanTriedAt) >= lanRetry
     }
 
     /// `verifyManifest`: the signed payload, checked against the household's key, names this household.

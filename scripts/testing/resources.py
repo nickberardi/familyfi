@@ -96,7 +96,23 @@ def registry(directory=None):
     return Path(directory or base / "familyfi-test-ports")
 
 
-def reserve_port(owner, registry_dir=None):
+#: Below 32768, where Linux and Docker start handing out ports of their own (ip_local_port_range).
+PORTS = range(20000, 32768)
+#: Ports each machine user tries first. The registry lives in each user's home, so it keeps one user's
+#: runs apart but not two users': on a CI machine every runner is its own user, and two jobs that both
+#: probed from the bottom of the range took the same free port before either server was listening.
+#: Starting each user in its own block keeps them apart without any state shared between users.
+PORT_BLOCK = 100
+
+
+def port_order(uid=None):
+    """Every port in PORTS, starting at this user's own block and wrapping round."""
+    uid = os.getuid() if uid is None else uid
+    start = (uid % (len(PORTS) // PORT_BLOCK)) * PORT_BLOCK
+    return [*PORTS[start:], *PORTS[:start]]
+
+
+def reserve_port(owner, registry_dir=None, uid=None):
     directory = registry(registry_dir)
     directory.mkdir(parents=True, exist_ok=True)
     with (directory / "lock").open("a+") as handle:
@@ -104,7 +120,7 @@ def reserve_port(owner, registry_dir=None):
         path = directory / "ports.json"
         entries = json.loads(path.read_text()) if path.exists() else {}
         used = set(entries.values())
-        for port in range(20000, 50000):
+        for port in port_order(uid):
             if port in used:
                 continue
             try:

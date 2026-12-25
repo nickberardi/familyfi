@@ -123,10 +123,12 @@ export async function seedDevice(input: {
   zoneId?: string | null;
   networkId?: string | null;
   assignment?: AssignmentState;
+  ip?: string | null;
 }) {
   return prisma().device.create({
     data: {
       mac: input.mac,
+      ip: input.ip ?? null,
       groupId: input.groupId ?? null,
       // `null` is a device with no firewall zone, not a request for the default.
       zoneId: input.zoneId === undefined ? INTERNAL_ZONE : input.zoneId,

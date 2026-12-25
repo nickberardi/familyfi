@@ -40,7 +40,9 @@ jobs:
         uses: pnpm/action-setup@v6
         with:
           version: 10.15.1
-          cache: true
+          # A self-hosted runner keeps its own store between jobs (scripts/ci/runner-cleanup.sh), so it
+          # skips the Actions cache: restoring it meant unpacking 500 MB on every job.
+          cache: ${{ runner.environment != 'self-hosted' }}
       - if: steps.changed.outputs.run == 'true'
         uses: actions/setup-python@v7
         with:
