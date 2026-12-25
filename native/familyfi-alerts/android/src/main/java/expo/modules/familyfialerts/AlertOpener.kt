@@ -73,7 +73,7 @@ object AlertOpener {
     JSONObject(String(cipher.doFinal(sealed, 13, sealed.size - 13), Charsets.UTF_8))
   }.getOrNull()
 
-  /** familyfi `alertText`. */
+  /** familyfi `alertText`. `resources` must be set to the text's language, as `wordResources` does, or plurals follow the phone's. */
   fun text(resources: Resources, kind: String, data: JSONObject): Pair<String, String>? = when (kind) {
     "device.new" -> {
       val n = data.opt("n")

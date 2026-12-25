@@ -65,6 +65,7 @@ CSS custom properties are the one place an abbreviation is right: `:root` is a g
 Text that has moved out of the code lives in `src/i18n/<language>/<area>.json`, and code reads it with `t("area.key", values)` from `src/i18n/words.ts`. `src/i18n/languages.ts` lists the languages. German is a draft: it is offered only in development, and no built release shows it.
 
 - Add or change an entry in English and in every other language in the same change. Name a key for where its text is used, not for what it says. Use the same placeholders, such as `{{length}}`, in every language and plural form, and give a count each plural form its language needs (`hours_one`, `hours_other`).
+- To add an area, import its English file in `src/i18n/words.ts` and list every language's file in `src/i18n/tables.ts`; list a new region there too.
 - After you update a translation, run `pnpm run i18n:accept de waits.off` with the keys you updated. It records the English they were made from in `src/i18n/fingerprints`. With no keys it accepts every German entry at once, so name them unless you have read them all.
 - `pnpm run i18n:check` names each translation that is missing, out of date or broken. The unit suite runs it too.
 - When a file's text has moved, add the file to `scripts/i18n/moved.json`. The check then fails on text written in it. The list only grows.

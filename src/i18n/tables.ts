@@ -10,7 +10,7 @@ import { createWords, type Table, type Words } from "./words";
  * Every language's files. A region (`de-AT`) gets an entry only for the text that differs from its
  * language's.
  */
-const FILES: Record<string, Table> = {
+export const FILES: Record<string, Table> = {
   en: { lengths: enLengths, waits: enWaits },
   de: { lengths: deLengths, waits: deWaits },
 };

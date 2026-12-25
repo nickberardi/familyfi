@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import deLengths from "@/i18n/de/lengths.json";
 import deWaits from "@/i18n/de/waits.json";
 import enLengths from "@/i18n/en/lengths.json";
@@ -6,6 +8,7 @@ import enWaits from "@/i18n/en/waits.json";
 import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
 import { tableFor, wordsFor } from "@/i18n/tables";
 import { createWords, ENGLISH } from "@/i18n/words";
+import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
 const english = { lengths: enLengths, waits: enWaits };
 const german = { lengths: deLengths, waits: deWaits };
@@ -102,5 +105,20 @@ describe("tables", () => {
       );
     // In any order.
     expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat(english)));
+  });
+});
+
+describe("the words provider", () => {
+  it("draws each language's words on the server, without a console error", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const Wait = () => createElement("p", null, useWords().t("waits.forHour"));
+    const draw = (locale: string) => {
+      const props = { locale, table: tableFor(locale), children: createElement(Wait) };
+      return renderToString(createElement(WordsProvider, props));
+    };
+    expect([draw("de"), draw("en"), draw("de")]).toEqual(["<p>Für eine Stunde</p>", "<p>For an hour</p>", "<p>Für eine Stunde</p>"]);
+    expect(renderToString(createElement(Wait))).toBe("<p>For an hour</p>");
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 });
