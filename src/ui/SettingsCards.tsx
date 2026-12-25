@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
 import { ASKS_CARD_COPY, HOUSE_AREA_COPY, ROUTE_LOOKUP_COPY, HOUSE_RADIUS_DEFAULT_METERS, houseAreaChanged, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm, consoleTimezoneHint } from "@/lib/settings-copy";
@@ -358,6 +359,7 @@ export function AsksCard({
 }) {
   const ui = useUI();
   const text = useText();
+  const words = useWords();
   const COPY = ASKS_CARD_COPY;
   return (
     <Card title={COPY.title} sub={COPY.sub} testID="settings-asks">
@@ -366,7 +368,7 @@ export function AsksCard({
           <ui.Select
             label={COPY.timeout}
             value={String(timeout)}
-            options={askWaitChoices("timeout", timeout).map((choice) => ({ value: String(choice.value), label: choice.label }))}
+            options={askWaitChoices("timeout", timeout, words).map((choice) => ({ value: String(choice.value), label: choice.label }))}
             onChange={(next) => void setAskWait(mutate, { askTimeoutMinutes: Number(next) })}
             disabled={disabled}
             variant="field"
@@ -378,7 +380,7 @@ export function AsksCard({
           <ui.Select
             label={COPY.wait}
             value={String(wait)}
-            options={askWaitChoices("wait", wait).map((choice) => ({ value: String(choice.value), label: choice.label }))}
+            options={askWaitChoices("wait", wait, words).map((choice) => ({ value: String(choice.value), label: choice.label }))}
             onChange={(next) => void setAskWait(mutate, { askWaitMinutes: Number(next) })}
             disabled={disabled}
             variant="field"
@@ -391,7 +393,7 @@ export function AsksCard({
               <ui.Select
                 label={COPY.ahead}
                 value={String(ahead)}
-                options={askWaitChoices("ahead", ahead).map((choice) => ({ value: String(choice.value), label: choice.label }))}
+                options={askWaitChoices("ahead", ahead, words).map((choice) => ({ value: String(choice.value), label: choice.label }))}
                 onChange={(next) => void setAskWait(mutate, { askAheadMinutes: Number(next) })}
                 disabled={disabled}
                 variant="field"

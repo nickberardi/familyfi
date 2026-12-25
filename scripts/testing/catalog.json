@@ -1078,6 +1078,11 @@
         "settings"
       ]
     },
+    "tests/browser/language.spec.ts": {
+      "categories": [
+        "settings"
+      ]
+    },
     "tests/browser/dialogs.spec.ts": {
       "categories": [
         "categories",
@@ -1631,6 +1636,11 @@
       ]
     },
     "tests/unit/i18n-words.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/request-language.test.ts": {
       "categories": [
         "display"
       ]
