@@ -1,5 +1,6 @@
 package expo.modules.familyfialerts
 
+import android.content.res.Resources
 import android.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -12,6 +13,7 @@ import org.json.JSONObject
  * `src/server/alerts/payload.ts` (reading side), `alertText` in `src/lib/alert-copy.ts` and
  * `alertDestination` in `src/lib/alert-registration.ts`, the same as the iOS extension's
  * AlertOpener.swift; tests/unit/alerts-contract.test.ts checks its words against familyfi's.
+ * Lengths of time come from familyfi_words.xml, which familyfi's scripts/i18n/render.mjs writes.
  * FamilyFi Me's one kind (`ME_KINDS`, `ask.answered`) is checked by FamilyFi Me's own
  * tests/unit/alerts-contract.test.ts.
  */
@@ -35,7 +37,7 @@ object AlertOpener {
   data class Opened(val id: String, val kind: String, val title: String, val body: String, val path: String, val sound: String? = null)
 
   /** The alert, or null when it is not for this key, was changed on the way, or is a version or kind this app does not show (`me`: FamilyFi Me's kinds). */
-  fun open(ciphertext: String, key: ByteArray, me: Boolean = false): Opened? {
+  fun open(resources: Resources, ciphertext: String, key: ByteArray, me: Boolean = false): Opened? {
     val envelope = decrypt(ciphertext, key) ?: return null
     val version = envelope.optInt("v", 0)
     if (version < 1 || version > FORMAT) return null
@@ -43,7 +45,7 @@ object AlertOpener {
     val kind = envelope.optString("k")
     if (kind !in (if (me) ME_KINDS else KINDS)) return null
     val data = envelope.optJSONObject("d") ?: JSONObject()
-    val (title, body) = text(kind, data) ?: return null
+    val (title, body) = text(resources, kind, data) ?: return null
     return Opened(id, kind, title, body, destination(kind, data), sound(kind, data))
   }
 
@@ -72,7 +74,7 @@ object AlertOpener {
   }.getOrNull()
 
   /** familyfi `alertText`. */
-  fun text(kind: String, data: JSONObject): Pair<String, String>? = when (kind) {
+  fun text(resources: Resources, kind: String, data: JSONObject): Pair<String, String>? = when (kind) {
     "device.new" -> {
       val n = data.opt("n")
       val count = if (n is Int && n > 0) n else 1
@@ -88,7 +90,7 @@ object AlertOpener {
       // On a shared Thing: what the child asked to use.
       val thing = trimmed(data.opt("t"))
       val m = data.opt("m")
-      val length = if (m is Int && m > 0) minutesText(m) else null
+      val length = if (m is Int && m > 0) minutesText(resources, m) else null
       if (data.opt("a") == "pause") {
         val title = if (thing != null) "$who asked to unblock $thing" else "$who asked to be unpaused"
         (if (length != null) "$title for $length" else title) to "Open FamilyFi to answer."
@@ -145,13 +147,12 @@ object AlertOpener {
   }
 
   /** familyfi `minutesText`: "30 minutes", "1 hour", "1 hour 30 minutes". */
-  fun minutesText(minutes: Int): String {
+  fun minutesText(resources: Resources, minutes: Int): String {
     val hours = minutes / 60
     val rest = minutes % 60
-    return listOfNotNull(
-      if (hours > 0) "$hours ${if (hours == 1) "hour" else "hours"}" else null,
-      if (rest > 0) "$rest ${if (rest == 1) "minute" else "minutes"}" else null,
-    ).joinToString(" ")
+    val h = if (hours > 0) resources.getQuantityString(R.plurals.familyfi_lengths_hours, hours, hours) else ""
+    val m = if (rest > 0) resources.getQuantityString(R.plurals.familyfi_lengths_minutes, rest, rest) else ""
+    return if (h.isEmpty() || m.isEmpty()) h + m else resources.getString(R.string.familyfi_lengths_hoursAndMinutes, h, m)
   }
 
   /** familyfi `alertDestination` as the app's route (`appHref`); FamilyFi Me's answer, like any kind FamilyFi does not show, opens the app's first screen: new devices in Unassigned, a child's ask and news of a child's phone on their group, gateway trouble on Sync, Checkup and Update under More. */

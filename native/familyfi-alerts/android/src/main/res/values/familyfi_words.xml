@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by familyfi's scripts/i18n/render.mjs from src/i18n. Change the text there. -->
+<resources>
+  <!-- The language of this file, whose plurals its text needs; a phone's own can differ. -->
+  <string name="familyfi_language">en</string>
+  <plurals name="familyfi_lengths_hours">
+    <item quantity="one">%1$d hour</item>
+    <item quantity="other">%1$d hours</item>
+  </plurals>
+  <plurals name="familyfi_lengths_minutes">
+    <item quantity="one">%1$d minute</item>
+    <item quantity="other">%1$d minutes</item>
+  </plurals>
+  <string name="familyfi_lengths_hoursAndMinutes">%1$s %2$s</string>
+  <plurals name="familyfi_lengths_moreHours">
+    <item quantity="one">%1$d more hour</item>
+    <item quantity="other">%1$d more hours</item>
+  </plurals>
+  <plurals name="familyfi_lengths_moreMinutes">
+    <item quantity="one">%1$d more minute</item>
+    <item quantity="other">%1$d more minutes</item>
+  </plurals>
+  <string name="familyfi_lengths_moreHoursAndMinutes">%1$s %2$s more</string>
+</resources>
