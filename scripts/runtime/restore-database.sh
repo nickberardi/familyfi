@@ -47,9 +47,10 @@ if [ -z "${DATABASE_URL:-}" ]; then
   DATABASE_URL="$(node -e 'const url = new URL(process.argv[1]); url.password = ""; process.stdout.write(url.toString())' "$DATABASE_URL")" || fail "could not read the database settings"
 fi
 
-# A running FamilyFi would keep writing to the database it is about to lose.
+# A running FamilyFi would keep writing to the database it is about to lose. Only clients count:
+# PostgreSQL's own autovacuum visits every database now and then, and gives way to the restore.
 others="$(psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align --command \
-  "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()")" \
+  "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'")" \
   || fail "could not connect to the database"
 [ "$others" = "0" ] || fail "$others other connection(s) to the database; stop FamilyFi first"
 
