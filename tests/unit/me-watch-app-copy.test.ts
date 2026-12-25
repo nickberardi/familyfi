@@ -30,6 +30,7 @@ describe("meWatchAppCopy", () => {
       "Whether you or a shared Thing is blocked.",
       "Me",
     ]);
+    expect([copy.startsIn, copy.timeLeft]).toEqual(["Starts in", "Time left"]);
   });
 
   it("says the same words on both watches where the platforms don't differ", () => {

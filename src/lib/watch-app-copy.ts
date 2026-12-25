@@ -112,5 +112,8 @@ export function meWatchAppCopy(platform: WatchPlatform) {
     spotAbout: "Whether you or a shared Thing is blocked.",
     /** That complication's name for the person's own day, beside the Things' names. */
     spotMe: "Me",
+    /** On Apple Watch, beside the time to a block, and beside the time left on what a parent changed. */
+    startsIn: "Starts in",
+    timeLeft: "Time left",
   };
 }
