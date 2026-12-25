@@ -1635,6 +1635,11 @@
         "display"
       ]
     },
+    "tests/unit/i18n-render.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/i18n-words.test.ts": {
       "categories": [
         "display"

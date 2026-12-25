@@ -18,6 +18,7 @@
     "test:coverage": "vitest run --config tests/vitest.coverage.config.ts --coverage",
     "test:browser": "playwright test --config tests/playwright.config.ts",
     "test:mutation": "stryker run tests/stryker.config.mjs",
+    "i18n": "node scripts/i18n/render.mjs native/i18n.json",
     "test-api": "node scripts/ci/check-openapi.mjs",
     "db-upgrade": "node scripts/runtime/with-env.mjs node scripts/ci/check-migration-upgrade.mjs",
     "db-drift": "node scripts/runtime/with-env.mjs prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
