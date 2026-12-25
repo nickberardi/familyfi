@@ -1,4 +1,4 @@
-import { CardButton, CardMenuButton, CardTextButton } from "familyfi-design-system";
+import { CardButton, CardTextButton } from "familyfi-design-system";
 const row = { display: "flex", gap: 12, alignItems: "center" };
 export const BlockAndResume = () => (
   <div style={row}>
