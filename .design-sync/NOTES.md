@@ -37,5 +37,5 @@ FamilyFi is a Next.js app, not a component package, so this sync builds its own 
 - The artifact still has the layout the move from claude.ai/design left, with no `_ds_sync.json`; a first publish would ask to take that layout over.
 - A new component is not synced until it is added to `.design-sync/entry.ts`.
 - A component that starts to read an app provider will fail its render check; export a presentational part instead.
-- A change to `Group`, `Rule` or `ScreenTime` types can break `.design-sync/demo.ts`; the types step of the build fails and says where.
+- A change to `Group`, `Rule` or `ScreenTime` types can break `.design-sync/demo.ts`; the types step prints the first lines of the error and the build still exits 0, so read its output. `make typecheck` does not cover `.design-sync/`.
 - If react-native-web renames its stylesheet id, the build stops with a message.
