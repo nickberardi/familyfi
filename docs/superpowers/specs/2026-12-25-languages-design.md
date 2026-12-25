@@ -53,6 +53,8 @@ Nick's (2026-12-25):
 - **Scope:** the apps and the store text. Not screenshots, videos or the website.
 - **Informal address everywhere:** du, tu (French), tú, tu (Italian), for parents and children alike.
 - **One shared set of translations** in familyfi (approach 1 below).
+- **Built on the 2.4 release and shipped as an update to it.** Work goes into `release/2.4` in familyfi
+  and familyfi-mobile, and `release/1.4` in familyfi-mobile-me.
 - **A small card in Settings' Household tab** tells people how to correct a language with their own
   agent, against the familyfi repository.
 
@@ -221,7 +223,7 @@ No agent? Report it on GitHub
 - The prompt holds nothing about the household, and the card needs no API and no FamilyFi access for the agent.
 - "Report it on GitHub" opens a new issue form that asks for the language, region, screen, what it says
   and what it should say.
-- The card appears for everyone once a language other than English is released, or offered in a pre-release.
+- The card appears for everyone once a language other than English is released, and in development before that.
 
 **The guide** tells the agent to: find the text by what the person saw; ask whether the correction is
 for the whole language or one region; change only that language's files; keep placeholders and the word
@@ -266,13 +268,20 @@ Each stage is its own plan and pull requests. Stages 1 and 2 change nothing a fa
 6. **French, Spanish and Italian** everywhere.
 7. **Store text,** and the guide for adding a language, tested by following it for a throwaway language.
 
-The one list of languages marks each as **draft**, **pre-release** or **released**. A draft language is
-offered only in development, a pre-release one also in odd minor versions, and a released one
-everywhere; anything else is answered in English, by the server too. The version decides, since an even
-minor is promoted without being rebuilt. German is a draft through stages 1 and 2. Native files hold no
-draft language, so a phone can't pick one by itself. The missing-text check covers released languages in full, and an unreleased one for the areas
+The one list of languages marks each as **draft** or **released**. A draft language is offered only in
+development; every built release, a GitHub pre-release included, answers it in English, by the server
+too. So a 2.4 update can ship while a language is unfinished. Native files hold no draft language, so a
+phone can't pick one by itself. Once marked released, a language reaches households on `:next` and
+TestFlight first, before Nick promotes that update to everyone.
+The missing-text check covers released languages in full, and an unreleased one for the areas
 already translated. German is marked released once stages 3 to 5 are done, or with the other three in
 stage 6, as Nick chooses. Nick chooses the releases.
+
+### Reaching main
+
+`main` is already on 3.0, and its wording and native code differ from 2.4. After each stage merges into
+2.4, the same work is ported to `main` in its own pull requests, with `main`'s own new text translated.
+Otherwise a household moving from 2.4 to 3.0 would lose its language.
 
 ## Adding a language later
 
