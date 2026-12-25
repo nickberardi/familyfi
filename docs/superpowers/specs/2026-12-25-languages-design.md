@@ -101,10 +101,14 @@ Claude's, shown to Nick in the conversation without objection:
   English files, so a wrong key fails the type check.
 - Modules in `src/lib` read text when a function is called, never when the module loads. Today's
   constant tables of words (device kinds, `HEADS_UP_WORDS`, the navigation) become functions or hold keys.
-- Shared code asks one small module for the current language. A phone or browser sets it once at start;
-  the server sets it per request (`AsyncLocalStorage`), so two requests never share a language.
-- The web page is drawn on the server in the browser's language, and `<html lang>` carries it to the
-  browser code so the two agree on first draw.
+- Shared functions are given their language as an argument, a `Words` object, the way they are given
+  `now` and the time zone today. There is no "current language" to read: the server draws pages for
+  several people at once, and Next.js offers no safe way to set one around a page's rendering, so one
+  person's language could reach another's page. Screens get their `Words` from a React context.
+- While stage 2 moves the English, the argument defaults to English. The default is removed at the end
+  of stage 2, so the type check finds any caller that forgot it.
+- The web page is drawn on the server in the browser's language. The server sends that language's text
+  with the page, so the browser draws the same words and loads no other language.
 - Logic that reads English labels is changed first to read a code. Known today: `NOT_A_COMPUTER` in
   `device-list.ts`, the device-kind test in `checkup.ts`, `action.label !== "Unblock"` in
   `group-ask.ts`, the "Household" tests in `nav.ts` and `SetupHousehold.tsx`, `PHONE_KINDS` in
@@ -124,7 +128,7 @@ Claude's, shown to Nick in the conversation without objection:
 ### Dates, times and numbers
 
 - `formatClock`, `formatHhmm`, `daysLabel` and `zonedFormat` take their language and 12- or 24-hour
-  choice from the same module. Household time zones work as they do now.
+  choice from the same argument. Household time zones work as they do now.
 - English output stays byte for byte what it is today on a 12-hour device.
 - Sorting and searching names use the current language. Country names come from a file per language,
   generated from Unicode's CLDR data, because not every platform can supply them.
@@ -241,7 +245,8 @@ One script, run in CI in familyfi:
 - every key is in every language, with the same placeholders and the plural forms that language needs;
 - a translation is out of date when its English changed after it was made (a fingerprint of the
   English is kept beside each translation);
-- no user-facing literal text in screens. Existing literals are listed and the list can only shrink;
+- no user-facing literal text in a file whose text has moved. Moved files are listed, the list only
+  grows, and it holds every screen by the end of stage 2. Other work isn't held up before its file moves;
 - generated native files match their source, checked in each app repository.
 
 German and French run longer than English. Screens are checked in German at a phone's width and at
@@ -261,9 +266,11 @@ Each stage is its own plan and pull requests. Stages 1 and 2 change nothing a fa
 6. **French, Spanish and Italian** everywhere.
 7. **Store text,** and the guide for adding a language, tested by following it for a throwaway language.
 
-The one list of languages marks each as **released** or not. Development and pre-release builds offer
-every language; a public build, the server's included, offers only released ones and answers the rest in
-English. The missing-text check covers released languages in full, and an unreleased one for the areas
+The one list of languages marks each as **draft**, **pre-release** or **released**. A draft language is
+offered only in development, a pre-release one also in odd minor versions, and a released one
+everywhere; anything else is answered in English, by the server too. The version decides, since an even
+minor is promoted without being rebuilt. German is a draft through stages 1 and 2. Native files hold no
+draft language, so a phone can't pick one by itself. The missing-text check covers released languages in full, and an unreleased one for the areas
 already translated. German is marked released once stages 3 to 5 are done, or with the other three in
 stage 6, as Nick chooses. Nick chooses the releases.
 
@@ -278,3 +285,40 @@ stage 6, as Nick chooses. Nick chooses the releases.
 
 The split into areas, key names, how i18next is wired into React, where the fingerprints are kept,
 the layout fix for each long label, and the order of areas in stage 2.
+
+## Definition of done
+
+Claude runs these against the development server's sample family, simulators and emulators. Each
+stage's plan names the ones it must pass.
+
+What a family sees:
+
+1. Every web page, with the browser in each language, shows no English but names the family typed and
+   the exceptions under Non-goals. The Block button and status line are translated.
+2. A German and an English browser open on one household each stay in their language, after a refresh too.
+3. Both apps, widgets, watches and TV are translated in every language, with nothing cut off, German at
+   large text included.
+4. Switching a phone between 12- and 24-hour time changes 8:00 PM to 20:00 everywhere in the app.
+5. One alert for a child's request arrives in German on a German phone and English on an English one.
+6. A failed sync reads in German to a German reader and English to an English one.
+7. Home Assistant in German shows German entities, messages and group status lines.
+8. Dutch shows English. Austrian German shows its own wording where there is some, German elsewhere.
+
+What must not change:
+
+9. English screens and text are the same before and after, but for the new card.
+10. The released apps work with the new server and the new apps with the released server. An older
+    iPhone app may show a translated error.
+11. A public build made while German is unfinished shows English to a German browser and phone.
+
+What keeps it working:
+
+12. Adding English without translations, editing English, and removing a placeholder each fail the
+    check, which names the text and language.
+13. A made-up fifth language, added with only the guide, appears in every app with no screen or feature
+    code changed.
+14. A fresh agent given only the card's prompt and one wrong German word changes only that word, shows
+    the translation and the terms, and stops for a yes before sending.
+
+Not covered: whether wording sounds natural, which only speakers can judge; and Siri's understanding of
+spoken phrases, Screen Time's block screen and alerts through Apple and Google, which need Nick's devices.
