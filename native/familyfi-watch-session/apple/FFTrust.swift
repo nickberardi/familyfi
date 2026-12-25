@@ -64,7 +64,8 @@ enum FFTrust {
     /// Whether a read tries the home-network routes first: another route last answered and the last
     /// such try was `lanRetry` ago or more. A watch that last answered away from home otherwise keeps
     /// that route at home, and FamilyFi never sees which device on the network it is. Away from home
-    /// it costs one `lanTimeout` at most.
+    /// it costs one `lanTimeout` at most. At home, a home answer slower than `lanTimeout` falls
+    /// through to the next route, which stays the one used until the next try.
     static func tryLanFirst(_ routes: [FFRoute], lastAnswered: String?, lanTriedAt: Date?, now: Date) -> Bool {
         let enabled = routes.filter(\.enabled)
         guard let active = enabled.first(where: { $0.id == lastAnswered }), active.transport != "lan",

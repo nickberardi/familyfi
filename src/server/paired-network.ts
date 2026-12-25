@@ -33,11 +33,20 @@ import { normalizeMac } from "./mac";
 
 type Linkable = Pick<PairedDevice, "id" | "clientType" | "networkMac" | "networkMacSource" | "notThisMac" | "groupId" | "accountId" | "revokedAt">;
 
-/** The address a device called from on the home network, or null when it came through a tunnel. */
-export function homeNetworkAddress(request: Request): string | null {
+/**
+ * The address a device called from on the home network, or null when it came through a tunnel.
+ * `direct` when it connected to FamilyFi itself, with no proxy forwarding for it: FamilyFi's own
+ * server is then the only hop on `X-Forwarded-For` (`scripts/runtime/forwarded-for.mjs`; the home
+ * port's gateway sets it the same way).
+ */
+export type HomeAddress = { ip: string; direct: boolean };
+
+export function homeNetworkAddress(request: Request): HomeAddress | null {
   if (request.headers.get(TUNNEL_HEADER) === "tunnel" && request.headers.get(HOME_HEADER) !== "1") return null;
-  const address = clientIp(request);
-  return address === "unknown" ? null : address;
+  const ip = clientIp(request);
+  if (ip === "unknown") return null;
+  const hops = (request.headers.get("x-forwarded-for") ?? "").split(",").filter((hop) => hop.trim());
+  return { ip, direct: hops.length === 1 };
 }
 
 /** The group a paired app belongs to: FamilyFi Me's or a TV's, or its administrator's when their account is a family member. */
@@ -69,11 +78,11 @@ export function setNetworkInterfacesForTests(read: typeof networkInterfaces | nu
 }
 
 /**
- * Whether an address no device on the household's network has is the computer FamilyFi runs on: its
- * loopback, or an address on one of its own networks that isn't the household's (a container
- * network, such as Docker's bridge, that a program beside FamilyFi calls from). A network is the
- * household's when a device FamilyFi sees has this computer's address on it, as it does when FamilyFi
- * runs on the host's own network.
+ * Whether an address no device on the household's network has, that connected to FamilyFi directly,
+ * is the computer FamilyFi runs on: its loopback, or an address on one of its own networks that isn't
+ * the household's (a container network, such as Docker's bridge, that a program beside FamilyFi calls
+ * from). A network is the household's when any device FamilyFi sees has an address on it. A proxy
+ * forwarding for another computer is never direct, so it is never taken for this one.
  */
 async function fromFamilyfiComputer(address: string): Promise<boolean> {
   const loopback = new BlockList();
@@ -84,22 +93,27 @@ async function fromFamilyfiComputer(address: string): Promise<boolean> {
   const own = Object.values(readInterfaces())
     .flat()
     .filter((entry) => entry && !entry.internal && entry.family === "IPv4" && entry.cidr);
-  const containing = own.filter((entry) => {
-    const list = new BlockList();
-    list.addSubnet(entry!.address, Number(entry!.cidr!.split("/")[1]), "ipv4");
-    return list.check(address, "ipv4");
-  });
-  if (!containing.length) return false;
-  const household = await prisma().device.count({ where: { ip: { in: containing.map((entry) => entry!.address) } } });
-  return household === 0;
+  // Only the networks of FamilyFi's that hold the address.
+  const containing = new BlockList();
+  for (const entry of own) {
+    const prefix = Number(entry!.cidr!.split("/")[1]);
+    const network = new BlockList();
+    network.addSubnet(entry!.address, prefix, "ipv4");
+    if (network.check(address, "ipv4")) containing.addSubnet(entry!.address, prefix, "ipv4");
+  }
+  if (!containing.rules.length) return false;
+  // The household's network (FamilyFi on the host's network, or on macvlan): a device FamilyFi sees is on it.
+  const known = await prisma().device.findMany({ where: { ip: { not: null } }, select: { ip: true } });
+  return !known.some((device) => isIPv4(device.ip!) && containing.check(device.ip!, "ipv4"));
 }
 
 /**
  * Notes the device a paired app called from, when it called from the home network. Returns the MAC
  * address it is linked to now. Never throws: a sign-in or claim doesn't fail over this.
  */
-export async function noteNetworkAddress(device: Linkable, address: string | null): Promise<string | null> {
+export async function noteNetworkAddress(device: Linkable, home: HomeAddress | null): Promise<string | null> {
   try {
+    const address = home?.ip;
     if (!address || device.revokedAt || !isNetworkLinked(device.clientType) || device.networkMacSource === NetworkMacSource.chosen) return device.networkMac;
     const matches = await prisma().device.findMany({ where: { ip: address }, select: { mac: true, presenceOnline: true } });
     // An offline device can keep an old address: one online now wins, and one known offline never does. Two still holding it: not sure which.
@@ -107,7 +121,7 @@ export async function noteNetworkAddress(device: Linkable, address: string | nul
     const seen = online.length === 1 ? online[0]!.mac : matches.length === 1 && matches[0]!.presenceOnline !== false ? matches[0]!.mac : null;
     // Inside the Home Assistant app, Home Assistant calls from the app's own internal network, which no
     // device on the household's network has: it runs on the computer FamilyFi runs on.
-    const mac = seen ?? (!matches.length && device.clientType === "home-assistant" && (runsAsHomeAssistantApp() || (await fromFamilyfiComputer(address))) ? await familyfiMac() : null);
+    const mac = seen ?? (!matches.length && device.clientType === "home-assistant" && (runsAsHomeAssistantApp() || (home!.direct && (await fromFamilyfiComputer(address)))) ? await familyfiMac() : null);
     if (!mac || mac === device.notThisMac) return device.networkMac;
     // Already linked: nothing new, and an administrator who moved it out of the person's group keeps that.
     if (mac === device.networkMac) return mac;
@@ -143,7 +157,7 @@ async function heldByPhone(mac: string, exceptId: string): Promise<boolean> {
 }
 
 /** Notes the device a just-paired app claimed its code from. Never throws: the code is already spent. */
-export async function noteClaimAddress(id: string, address: string | null): Promise<void> {
+export async function noteClaimAddress(id: string, address: HomeAddress | null): Promise<void> {
   if (!address) return;
   try {
     const device = await prisma().pairedDevice.findUnique({ where: { id } });

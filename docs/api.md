@@ -203,8 +203,9 @@ the address that connected (`x-familyfi-home`). Through a tunnel the address is 
 nothing is seen. Inside the Home Assistant app, Home Assistant calls from that app's internal network,
 which no device holds: when no device has the address, it is the computer FamilyFi runs on. So is a
 Home Assistant elsewhere that calls from that computer itself (loopback) or from a container network on
-it, such as Docker's bridge: one of FamilyFi's own networks on which no device FamilyFi sees has
-FamilyFi's address. The one device holding that address is recorded as `networkMac` (`seen`); an
+it, such as Docker's bridge (one of FamilyFi's own networks on which no device FamilyFi sees has an
+address), when it connects to FamilyFi directly: a proxy forwarding for another computer is never
+taken for it. The one device holding that address is recorded as `networkMac` (`seen`); an
 administrator can choose it instead with `PATCH /api/v1/paired/devices/{id}` `networkMac`
 (`chosen`, never replaced; `null` says it runs on no device FamilyFi sees, and FamilyFi stops looking
 until an administrator chooses one), or say a device isn't it with `notThisMac`. Only an IPv4
