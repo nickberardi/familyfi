@@ -101,11 +101,16 @@ export function meWatchAppCopy(platform: WatchPlatform) {
     updatesLine: `This ${watch} updates from there.`,
     /** An ask the watch can't send yet, because the phone hasn't set it up. */
     notOpen: `Open FamilyFi Me on your ${phone} to send this.`,
-    /** Over the Things a parent shares, under the person's own day. */
+    /** Over the Things a parent shares, under the person's own day, on Wear OS; Apple Watch gives each a page. */
     things: "Things",
     /** The complication's (and on Apple Watch the Smart Stack card's) name in the face's gallery. */
     nextChange: "Next change",
     /** Its line under that name, on Apple Watch; Wear OS's gallery shows a name only. */
     nextChangeAbout: "When your next block starts or ends.",
+    /** Apple Watch's complication for the person's own day or one shared Thing: its name and line in the gallery. */
+    spot: "You or a Thing",
+    spotAbout: "Whether you or a shared Thing is blocked.",
+    /** That complication's name for the person's own day, beside the Things' names. */
+    spotMe: "Me",
   };
 }

@@ -25,6 +25,11 @@ describe("meWatchAppCopy", () => {
     expect(copy.things).toBe("Things");
     expect(copy.nextChange).toBe("Next change");
     expect(copy.nextChangeAbout).toBe("When your next block starts or ends.");
+    expect([copy.spot, copy.spotAbout, copy.spotMe]).toEqual([
+      "You or a Thing",
+      "Whether you or a shared Thing is blocked.",
+      "Me",
+    ]);
   });
 
   it("says the same words on both watches where the platforms don't differ", () => {
