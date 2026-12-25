@@ -225,8 +225,8 @@ describe("a child's day", () => {
   });
 
   it("says any length a child asked for", () => {
-    expect([15, 30, 60, 90, 120].map(lengthText)).toEqual(["15 more minutes", "30 more minutes", "1 more hour", "1 hour 30 minutes more", "2 more hours"]);
-    expect([1, 61].map(lengthText)).toEqual(["1 more minute", "1 hour 1 minute more"]);
+    expect([15, 30, 60, 90, 120].map((minutes) => lengthText(minutes))).toEqual(["15 more minutes", "30 more minutes", "1 more hour", "1 hour 30 minutes more", "2 more hours"]);
+    expect([1, 61].map((minutes) => lengthText(minutes))).toEqual(["1 more minute", "1 hour 1 minute more"]);
   });
 
   it("tells a Thing's day in its own words", () => {
