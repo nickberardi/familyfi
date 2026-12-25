@@ -33150,6 +33150,63 @@
       ]
     },
     {
+      "fn": "askSheetOptions",
+      "name": "a window about to start isn't on yet where asking ahead is off",
+      "input": {
+        "ask": {
+          "id": "a1",
+          "about": "rule",
+          "ruleId": "r1",
+          "minutes": 30,
+          "state": "waiting",
+          "at": "2026-11-17T01:56:00Z",
+          "expiresAt": "2026-11-17T02:56:00Z"
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "23:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T01:57:00Z",
+        "ahead": 0
+      },
+      "expected": []
+    },
+    {
       "fn": "askSheetCustom",
       "name": "for a time inside the window",
       "input": {
@@ -33929,6 +33986,55 @@
         {
           "label": "Not now",
           "note": "they can ask again later",
+          "request": {
+            "kind": "decline"
+          }
+        }
+      ]
+    },
+    {
+      "fn": "askSheetChoices",
+      "name": "about one device: its own block ends, whatever length was asked",
+      "input": {
+        "ask": {
+          "id": "a2",
+          "about": "pause",
+          "state": "waiting",
+          "at": "2026-11-17T03:25:00Z",
+          "expiresAt": "2026-11-17T04:25:00Z",
+          "from": {
+            "groupId": "g1",
+            "name": "Cassie"
+          },
+          "deviceMac": "02:00:00:00:00:04",
+          "minutes": 30
+        },
+        "rules": [],
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T03:30:00Z",
+        "waitMinutes": 30,
+        "group": {
+          "id": "g2",
+          "blockButtonRuleId": null,
+          "suspension": {
+            "active": true,
+            "until": null,
+            "by": null
+          }
+        }
+      },
+      "expected": [
+        {
+          "label": "Unblock",
+          "note": "ends its block now",
+          "request": {
+            "kind": "unblockDevice",
+            "mac": "02:00:00:00:00:04"
+          }
+        },
+        {
+          "label": "Not now",
+          "note": "they can ask again at 11:00 PM",
           "request": {
             "kind": "decline"
           }

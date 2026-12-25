@@ -554,9 +554,10 @@ describe("asking for more time", () => {
     const childWatch = bearer(((await (await claimWatchRequest(child, { clientType: "me-watch", clientId: "0c3f7a52-8a4e-4c1b-9d55-7f1e2b6a9c10" })).json()) as { token: string }).token);
     await onGroup("block", admin, emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
-    for (const auth of [controls, childWatch]) {
+    for (const [auth, code] of [[controls, "app_scope"], [childWatch, "me_scope"]] as const) {
       const refused = await answer(auth, emma.id, waiting.id, { answer: "yes", until: null });
       expect(refused.status).toBe(403);
+      expect(await errorCode(refused)).toBe(code);
     }
     expect((await readGroup(admin, emma.id)).ask).toMatchObject({ id: waiting.id, state: "waiting" });
   });
