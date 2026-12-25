@@ -1,4 +1,5 @@
 import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "./alert-kinds";
+import { minutesText } from "./lengths";
 
 /**
  * The words of phone alerts and of the Alerts card. A push carries only codes (src/lib/alert-kinds.ts);
@@ -9,6 +10,8 @@ import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, 
 
 export type AlertText = { title: string; body: string };
 
+export { minutesText };
+
 /** The line iOS shows when it cannot decrypt an alert (the relay sends only the code `A0` for it). */
 export const ALERT_FALLBACK_TEXT = "Something in FamilyFi needs your attention.";
 
@@ -17,15 +20,6 @@ export const ME_ALERT_FALLBACK_TEXT = "There's news in FamilyFi Me.";
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-/** "30 minutes", "1 hour", "1 hour 30 minutes". */
-export function minutesText(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  const h = hours ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "";
-  const m = rest ? `${rest} ${rest === 1 ? "minute" : "minutes"}` : "";
-  return [h, m].filter(Boolean).join(" ");
 }
 
 function count(value: unknown): number {

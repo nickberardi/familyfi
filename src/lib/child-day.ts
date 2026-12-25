@@ -1,8 +1,8 @@
-import { minutesText } from "@/lib/alert-copy";
 import { zonedFormat } from "@/lib/clock";
 import type { TimelineBand } from "@/lib/day-timeline";
 import { daysLabel, formatHhmm } from "@/lib/display";
 import { rulesToUnblock } from "@/lib/group-actions";
+import { lengthText, minutesText } from "@/lib/lengths";
 import { ASK_AHEAD_MINUTES, groupLift, rulePaused, type Rule, type RulePause } from "@/lib/rules";
 import type { Actor, Group, GroupAsk } from "@/lib/types";
 import {
@@ -26,6 +26,8 @@ import {
  * starts on), every day when it names none, and is read on the household's own day (`DayClock`).
  */
 export type Clock = number;
+
+export { lengthText };
 
 /**
  * `allowed`: a parent has lifted the window's rule for now, until `until` (today's minutes, later
@@ -223,16 +225,6 @@ function againAt(ask: { answeredAt: Clock; againAt?: Clock }): Clock {
 export function clock(minutes: Clock): string {
   const whole = ((Math.round(minutes) % 1440) + 1440) % 1440;
   return formatHhmm(`${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`);
-}
-
-/** "15 more minutes", "1 more hour", "2 more hours", "1 hour 30 minutes more". */
-export function lengthText(minutes: AskLength): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  const restWord = rest === 1 ? "minute" : "minutes";
-  if (!hours) return `${rest} more ${restWord}`;
-  if (!rest) return hours === 1 ? "1 more hour" : `${hours} more hours`;
-  return `${hours} ${hours === 1 ? "hour" : "hours"} ${rest} ${restWord} more`;
 }
 
 /*
