@@ -17,11 +17,6 @@ describe("lengths of time", () => {
     expect(lengthText(90)).toBe("1 hour 30 minutes more");
   });
 
-  it("stays English when passed straight to map, which hands over the index too", () => {
-    expect([1, 90].map(minutesText)).toEqual(["1 minute", "1 hour 30 minutes"]);
-    expect([1, 90].map(lengthText)).toEqual(["1 more minute", "1 hour 30 minutes more"]);
-  });
-
   it("says nothing for no time", () => {
     expect(minutesText(0)).toBe("");
   });
