@@ -31992,6 +31992,24 @@
       "expected": "Cassie asked to unblock it for 2 hours"
     },
     {
+      "fn": "groupAskLine",
+      "name": "about one device whose name the client does not know",
+      "input": {
+        "group": {
+          "ask": {
+            "id": "a3",
+            "about": "pause",
+            "deviceMac": "02:00:00:00:00:04",
+            "state": "waiting",
+            "at": "2026-11-17T03:25:00Z",
+            "expiresAt": "2026-11-17T04:25:00Z"
+          }
+        },
+        "now": "2026-11-17T03:30:00Z"
+      },
+      "expected": "Asked to unblock one device"
+    },
+    {
       "fn": "askSheetTitle",
       "name": "time off a rule",
       "input": {
@@ -32087,6 +32105,25 @@
         "rules": []
       },
       "expected": "Cassie asked to unblock TV"
+    },
+    {
+      "fn": "askSheetTitle",
+      "name": "about one device whose name the client does not know",
+      "input": {
+        "group": {
+          "name": "Emma"
+        },
+        "ask": {
+          "id": "a3",
+          "about": "pause",
+          "deviceMac": "02:00:00:00:00:04",
+          "state": "waiting",
+          "at": "2026-11-17T03:25:00Z",
+          "expiresAt": "2026-11-17T04:25:00Z"
+        },
+        "rules": []
+      },
+      "expected": "Emma asked to unblock one device"
     },
     {
       "fn": "askSheetBody",
@@ -32293,6 +32330,119 @@
         "now": "2026-11-17T03:30:00Z"
       },
       "expected": "Asked at 10:25 PM. It closes at 11:00 PM if no one answers. Bedtime is always on, so there's nothing to allow."
+    },
+    {
+      "fn": "askSheetBody",
+      "name": "before a window, in a household that lets a child ask 30 minutes ahead",
+      "input": {
+        "ask": {
+          "id": "a1",
+          "about": "rule",
+          "ruleId": "r1",
+          "minutes": 30,
+          "state": "waiting",
+          "at": "2026-11-17T01:44:00Z",
+          "expiresAt": "2026-11-17T04:00:00Z"
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "23:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T01:45:00Z",
+        "ahead": 30
+      },
+      "expected": "Asked at 8:44 PM. It closes at 11:00 PM if no one answers."
+    },
+    {
+      "fn": "askSheetBody",
+      "name": "before the household's five minutes ahead",
+      "input": {
+        "ask": {
+          "id": "a1",
+          "about": "rule",
+          "ruleId": "r1",
+          "minutes": 30,
+          "state": "waiting",
+          "at": "2026-11-17T01:44:00Z",
+          "expiresAt": "2026-11-17T04:00:00Z"
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "23:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T01:45:00Z"
+      },
+      "expected": "Asked at 8:44 PM. It closes at 11:00 PM if no one answers. Bedtime isn't on now, so there's nothing to allow."
     },
     {
       "fn": "askSheetOptions",
@@ -32927,6 +33077,79 @@
       "expected": []
     },
     {
+      "fn": "askSheetOptions",
+      "name": "before a window, in a household that lets a child ask 30 minutes ahead",
+      "input": {
+        "ask": {
+          "id": "a1",
+          "about": "rule",
+          "ruleId": "r1",
+          "minutes": 30,
+          "state": "waiting",
+          "at": "2026-11-17T01:44:00Z",
+          "expiresAt": "2026-11-17T04:00:00Z"
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "23:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T01:45:00Z",
+        "ahead": 30
+      },
+      "expected": [
+        {
+          "label": "Allow 30 minutes",
+          "note": "until 9:30 PM",
+          "request": {
+            "kind": "asked"
+          }
+        },
+        {
+          "label": "Until Bedtime ends",
+          "note": "until 11:00 PM",
+          "request": {
+            "kind": "until",
+            "until": "2026-11-17T04:00:00.000Z"
+          }
+        }
+      ]
+    },
+    {
       "fn": "askSheetCustom",
       "name": "for a time inside the window",
       "input": {
@@ -33186,6 +33409,74 @@
         "now": "2026-11-17T04:10:00Z"
       },
       "expected": null
+    },
+    {
+      "fn": "askSheetCustom",
+      "name": "before a window, in a household that lets a child ask 30 minutes ahead",
+      "input": {
+        "custom": {
+          "kind": "for",
+          "minutes": 45
+        },
+        "ask": {
+          "id": "a1",
+          "about": "rule",
+          "ruleId": "r1",
+          "minutes": 30,
+          "state": "waiting",
+          "at": "2026-11-17T01:44:00Z",
+          "expiresAt": "2026-11-17T04:00:00Z"
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "23:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T01:45:00Z",
+        "ahead": 30
+      },
+      "expected": {
+        "label": "For 45 minutes",
+        "note": "until 9:45 PM",
+        "request": {
+          "kind": "until",
+          "until": "2026-11-17T02:45:00.000Z"
+        }
+      }
     },
     {
       "fn": "askDeclineOption",
@@ -33548,6 +33839,96 @@
         {
           "label": "Not now",
           "note": "they can ask again at 11:00 PM",
+          "request": {
+            "kind": "decline"
+          }
+        }
+      ]
+    },
+    {
+      "fn": "askSheetChoices",
+      "name": "before a window, in a household that lets a child ask 30 minutes ahead",
+      "input": {
+        "ask": {
+          "id": "a1",
+          "about": "rule",
+          "ruleId": "r1",
+          "minutes": 30,
+          "state": "waiting",
+          "at": "2026-11-17T01:44:00Z",
+          "expiresAt": "2026-11-17T04:00:00Z"
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "23:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T01:45:00Z",
+        "ahead": 30
+      },
+      "expected": [
+        {
+          "label": "Allow 30 minutes",
+          "note": "until 9:30 PM",
+          "request": {
+            "kind": "asked"
+          }
+        },
+        {
+          "label": "Until Bedtime ends",
+          "note": "until 11:00 PM",
+          "request": {
+            "kind": "until",
+            "until": "2026-11-17T04:00:00.000Z"
+          }
+        },
+        {
+          "label": "For…",
+          "note": "choose how long",
+          "picker": "for"
+        },
+        {
+          "label": "Until…",
+          "note": "choose a time",
+          "picker": "until"
+        },
+        {
+          "label": "Not now",
+          "note": "they can ask again later",
           "request": {
             "kind": "decline"
           }

@@ -492,8 +492,8 @@ without an administrator: the Watch makes no network call to join, the phone han
 refresh token and manifest, and the phone is recorded as its parent. The Watch acts as the phone's
 account, appears as a separate device in Pairing → Pair Device, and can be revoked there, by itself
 or by its phone. Its scope is `app:rulesOnly`: its sessions may only read session,
-connection, group, rule and change state, block, unblock, resume and extend any group, and pause,
-resume, extend, turn on and turn off any rule; role never limits a control. They cannot
+connection, group, rule and change state, block, unblock, resume and extend any group, pause,
+resume, extend, turn on and turn off any rule, and answer a child's ask; role never limits a control. They cannot
 create, edit or delete rules. A phone may set up several Watches. Revoking or removing the phone
 revokes its Watches too; signing the phone out does not. It renews its own bearer with its own
 refresh token.
@@ -648,7 +648,7 @@ Leaving `until` out of a yes to an ask to unblock that named no length is 400, e
 about one device; once nothing blocks the group, 409 `not_blocked`. While the block is on that break the group reads `suspension.active` false with `resumesAt`, and `allowance` active until
 then; the group's `resume` with `of: unblock` ends the break at once.
 
-Only an administrator answers: in a browser, in their app, or through Home Assistant acting for them (403 `watch_scope` for a Watch, `app_scope` for the app's controls, `agent_scope` for an agent). The ask is taken
+Only an administrator answers: in a browser, in their app, on its Watch, or through Home Assistant acting for them (403 `app_scope` for the app's controls, `agent_scope` for an agent). The ask is taken
 before the write, so a second parent answering it gets 409 `ask_closed`. Taking it, the write and
 its change are one transaction: if any of it fails, the ask waits again with nothing lifted. Any other write that lifts what a
 waiting ask is about (the group's unblock or the end of its block, the rule lifted for the group or paused
@@ -663,7 +663,7 @@ They never use the app's own tokens: two holders of one rotating refresh token e
 (403 `refresh_reused`). The app instead sets up a second sign-in for them with the same call
 (`clientType: app-controls` and a `clientId` the app makes once and keeps), and stores the
 answer where its native code reads it. That is its own paired device, `app:rulesOnly`, with the
-Watch's list and the app as its parent, listed in Pairing → Pair Device in its platform's words ("Siri and Shortcuts on" an
+Watch's list, except answering an ask, and the app as its parent, listed in Pairing → Pair Device in its platform's words ("Siri and Shortcuts on" an
 iPhone, "Quick Settings and shortcuts on" an Android phone). Setting it up again with the same `clientId` replaces the earlier record, so an app has
 one. It works over remote access as a Watch does, and revoking or removing the app revokes it. Only
 an `app:full` device administers, sets up a Watch or this sign-in, or is re-paired: the server asks
@@ -840,7 +840,7 @@ allowlist in [`src/server/device-scope.ts`](../src/server/device-scope.ts), not 
 | Scope | May call |
 | --- | --- |
 | `app:full` | Whatever its account may |
-| `app:rulesOnly` | Its session, connection manifest, groups, rules and changes; a group's and a rule's verbs; revoking itself (403 `watch_scope` for a Watch, `app_scope` for the app's controls, beyond that) |
+| `app:rulesOnly` | Its session, connection manifest, groups, rules and changes; a group's and a rule's verbs; on a Watch alone, a parent's answer to an ask (`POST /groups/{id}/asks/{askId}/answer`); revoking itself (403 `watch_scope` for a Watch, `app_scope` for the app's controls, beyond that) |
 | `agent:full` | Household reads and controls; never accounts, UniFi settings, resolvers, household-settings changes or connection management |
 | `agent:rulesOnly` | Household reads; a group's, a rule's and one device's verbs; works through remote access |
 | `agent:readOnly` | Household reads; works through remote access |

@@ -3,7 +3,7 @@ import { requireCsrf, requireSession, type SignedInSession } from "./auth";
 import { isAdministrator } from "./connection";
 import { withChangeActor } from "./changes";
 import { demoLocked } from "./demo";
-import { isHomeAssistant } from "./device-scope";
+import { isAppWatch, isHomeAssistant } from "./device-scope";
 import { jsonCaughtError, jsonError } from "./http";
 
 export async function readJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
@@ -31,9 +31,10 @@ type Checks = { csrf: "never" | "always" | "writes"; administrator: boolean };
 /**
  * `demoLock` refuses the request in the shared demo, once the caller has passed the guard's own checks.
  * `homeAssistant` lets Home Assistant through an administrator's guard, acting as the administrator
- * who connected it, on the few routes that name it (answering asks, installing updates).
+ * who connected it, on the few routes that name it (answering asks, installing updates). `watch` lets
+ * the app's Watch through it in the same way, on the one route that names it (answering asks).
  */
-type Options = { demoLock?: boolean; homeAssistant?: boolean };
+type Options = { demoLock?: boolean; homeAssistant?: boolean; watch?: boolean };
 
 async function guarded(request: Request, checks: Checks & Options, handler: Handler): Promise<Response> {
   try {
@@ -43,7 +44,7 @@ async function guarded(request: Request, checks: Checks & Options, handler: Hand
     const safe = request.method === "GET" || request.method === "HEAD";
     const csrf = checks.csrf === "never" || (checks.csrf === "writes" && safe) ? null : await requireCsrf(request);
     if (csrf) return csrf;
-    if (checks.administrator && !isAdministrator(session) && !(checks.homeAssistant && isHomeAssistantSession(session))) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
+    if (checks.administrator && !isAdministrator(session) && !namedDevice(session, checks)) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
     const locked = checks.demoLock ? demoLocked() : null;
     if (locked) return locked;
     return await withChangeActor({ accountId: session.accountId, deviceId: session.deviceId }, () => handler(session));
@@ -52,9 +53,10 @@ async function guarded(request: Request, checks: Checks & Options, handler: Hand
   }
 }
 
-/** Home Assistant, acting as the administrator who connected it (it pairs as no one else). */
-function isHomeAssistantSession(session: SignedInSession): boolean {
-  return isHomeAssistant(session.device) && session.account?.isAdmin === true;
+/** A device the route names, acting as the administrator it is signed in for: Home Assistant (`homeAssistant`) or the app's Watch (`watch`). */
+function namedDevice(session: SignedInSession, named: Options): boolean {
+  if (session.account?.isAdmin !== true) return false;
+  return (named.homeAssistant === true && isHomeAssistant(session.device)) || (named.watch === true && isAppWatch(session.device));
 }
 
 export function withSession(request: Request, handler: Handler, options: Options = {}): Promise<Response> {

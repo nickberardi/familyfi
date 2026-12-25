@@ -11,7 +11,7 @@ import { mayHoldScope, type ClientScope } from "@/lib/client-type";
  * - `app:rulesOnly`: the app's Watch (`app-watch`), and its Siri, Shortcuts and system controls
  *   (`app-controls`), which run outside the app and so sign in as their own device, never with the
  *   app's tokens: lists, a rule's and a group's verbs, and `GET /connection` for the manifest
- *   they need away from home.
+ *   they need away from home. The Watch alone also answers a child's ask, which its parent reads on it.
  * - `agent:full`: household reads and controls; never accounts, UniFi settings, resolvers, household
  *   settings changes or connection management, including `GET /connection`, whose manifest carries
  *   Cloudflare Access tokens.
@@ -47,6 +47,8 @@ const ONE_GROUP = /^\/api\/v1\/groups\/[^/]+$/;
 const GROUP_SCREEN_TIME = /^\/api\/v1\/groups\/[^/]+\/screen-time$/;
 /** A child's ask for more time, on a group (`POST /groups/{id}/asks`). */
 const GROUP_ASKS = /^\/api\/v1\/groups\/[^/]+\/asks$/;
+/** A parent's answer to one (`POST /groups/{id}/asks/{askId}/answer`). */
+const ASK_ANSWER = /^\/api\/v1\/groups\/[^/]+\/asks\/[^/]+\/answer$/;
 /** The same on one device. Not for a Watch or the app's controls, which have no device screens. */
 const DEVICE_VERBS = /^\/api\/v1\/devices\/[^/]+\/(block|unblock|resume|extend)$/;
 
@@ -59,8 +61,8 @@ function changesQuarantineSetting({ method, path }: ScopedCall): boolean {
   return method !== "GET" && method !== "HEAD" && QUARANTINE_SWITCH.test(path);
 }
 
-/** `app:rulesOnly`: the one list a Watch and an app's Siri, Shortcuts and controls share. */
-function rulesOnly({ method, path }: ScopedCall): boolean {
+/** `app:rulesOnly`: the list a Watch and an app's Siri, Shortcuts and controls share, and the Watch's answer to an ask. */
+function rulesOnly({ method, path, clientType }: ScopedCall): boolean {
   if (method === "GET") {
     return path === "/api/v1/auth/session"
       || path === "/api/v1/connection"
@@ -71,7 +73,7 @@ function rulesOnly({ method, path }: ScopedCall): boolean {
   // The route itself lets one of these revoke only itself.
   if (method === "DELETE" && /^\/api\/v1\/paired\/devices\/[^/]+$/.test(path)) return true;
   if (changesQuarantineSetting({ method, path, deviceId: "" })) return false;
-  return method === "POST" && (RULE_VERBS.test(path) || GROUP_VERBS.test(path));
+  return method === "POST" && (RULE_VERBS.test(path) || GROUP_VERBS.test(path) || (clientType === "app-watch" && ASK_ANSWER.test(path)));
 }
 
 const AGENT_READS: RegExp[] = [
@@ -133,7 +135,7 @@ function agentFull(request: ScopedCall): boolean {
  */
 const HOME_ASSISTANT_EXTRA: Record<string, RegExp[]> = {
   GET: [/^\/api\/v1\/settings\/update$/],
-  POST: [/^\/api\/v1\/groups\/[^/]+\/asks\/[^/]+\/answer$/, /^\/api\/v1\/settings\/update\/install$/],
+  POST: [ASK_ANSWER, /^\/api\/v1\/settings\/update\/install$/],
 };
 
 function homeAssistantFull(request: ScopedCall): boolean {
@@ -188,12 +190,16 @@ export function isFullApp<T extends Held>(device: T | null | undefined): device 
 }
 
 /**
- * Whether a device is Home Assistant: beside a person in a browser and their app, the one device that
- * answers a person's ask, and installs a FamilyFi update. It is never an
- * administrator otherwise.
+ * Whether a device is Home Assistant, which beside a person in a browser and their app answers a
+ * person's ask, and installs a FamilyFi update. It is never an administrator otherwise.
  */
 export function isHomeAssistant<T extends Held>(device: T | null | undefined): device is T {
   return device?.clientType === "home-assistant" && device.scope === "home-assistant:full";
+}
+
+/** Whether a device is the app's Watch, on which a parent answers a child's ask. It is never an administrator otherwise. */
+export function isAppWatch<T extends Held>(device: T | null | undefined): device is T {
+  return device?.clientType === "app-watch" && device.scope === "app:rulesOnly";
 }
 
 export function deviceRouteAllowed(input: Held & ScopedCall): boolean {

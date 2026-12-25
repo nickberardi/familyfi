@@ -41,9 +41,11 @@ const NEVER_FOR_AGENTS: [string, string][] = [
   ["PUT", "/api/v1/settings/update/schedule"],
   ["POST", "/api/v1/settings/update/check"],
 ];
-/** A parent's Not now, and installing an update: Home Assistant alone, acting for the parent who connected it. */
+/** A parent's answer to a child's ask: from Home Assistant, acting for the parent who connected it, and from the app's Watch. */
+const ANSWER: [string, string] = ["POST", "/api/v1/groups/g1/asks/a1/answer"];
+/** A parent's answer, and installing an update: what Home Assistant does for the parent who connected it. */
 const PARENT_FOR_HOME_ASSISTANT: [string, string][] = [
-  ["POST", "/api/v1/groups/g1/asks/a1/answer"],
+  ANSWER,
   ["GET", "/api/v1/settings/update"],
   ["POST", "/api/v1/settings/update/install"],
 ];
@@ -100,11 +102,13 @@ describe("device scopes", () => {
     for (const [method, path] of [...HOUSEHOLD_WRITES, ...NEVER_FOR_AGENTS]) expect(allowed("app", "app:full", method, path)).toBe(true);
   });
 
-  it("watch:rulesOnly is the Watch's list: lists, the rule verbs, its manifest, nothing else", () => {
+  it("app:rulesOnly on a Watch is lists, the rule verbs, its manifest and a parent's answer to an ask, nothing else", () => {
     for (const path of ["/api/v1/auth/session", "/api/v1/connection", "/api/v1/groups", "/api/v1/rules", "/api/v1/changes/c1"]) {
       expect(allowed("app-watch", "app:rulesOnly", "GET", path), path).toBe(true);
     }
-    for (const [method, path] of RULE_VERBS) expect(allowed("app-watch", "app:rulesOnly", method, path), path).toBe(true);
+    for (const [method, path] of [...RULE_VERBS, ANSWER]) expect(allowed("app-watch", "app:rulesOnly", method, path), path).toBe(true);
+    // It answers an ask; it never files one.
+    expect(allowed("app-watch", "app:rulesOnly", "POST", "/api/v1/groups/g1/asks")).toBe(false);
     expect(allowed("app-watch", "app:rulesOnly", "DELETE", "/api/v1/paired/devices/device-1")).toBe(true);
     for (const path of ["/api/v1/groups/g1", "/api/v1/rules/r1", "/api/v1/devices", "/api/v1/settings/household", "/api/v1/sync", "/openapi"]) {
       expect(allowed("app-watch", "app:rulesOnly", "GET", path), path).toBe(false);
@@ -112,7 +116,7 @@ describe("device scopes", () => {
     for (const [method, path] of HOUSEHOLD_WRITES) expect(allowed("app-watch", "app:rulesOnly", method, path), `${method} ${path}`).toBe(false);
   });
 
-  it("app:rulesOnly is the Watch's list, call for call, and nothing more of app:full's", () => {
+  it("app:rulesOnly on the app's controls is the Watch's list, call for call, without answering an ask", () => {
     const calls: [string, string][] = [
       ...["/api/v1/auth/session", "/api/v1/connection", "/api/v1/groups", "/api/v1/rules", "/api/v1/changes/c1", "/api/v1/groups/g1", "/api/v1/devices", "/api/v1/paired/devices"].map((path): [string, string] => ["GET", path]),
       ...RULE_VERBS,
@@ -124,6 +128,7 @@ describe("device scopes", () => {
     for (const [method, path] of calls) {
       expect(allowed("app-controls", "app:rulesOnly", method, path), `${method} ${path}`).toBe(allowed("app-watch", "app:rulesOnly", method, path));
     }
+    expect(allowed("app-controls", "app:rulesOnly", ...ANSWER)).toBe(false);
     expect(allowed("app-controls", "app:rulesOnly", "POST", "/api/v1/groups/g1/unblock")).toBe(true);
     expect(allowed("app-controls", "app:rulesOnly", "POST", "/api/v1/paired/invites")).toBe(false);
   });
