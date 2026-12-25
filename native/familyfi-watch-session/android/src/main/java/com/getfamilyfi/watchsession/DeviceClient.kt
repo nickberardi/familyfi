@@ -9,10 +9,11 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
@@ -129,8 +130,8 @@ private data class Reply(val status: Int, val location: String?, val text: Strin
  * of the app that set the watch up.
  */
 class FFDeviceClient(private val store: FFSessionStore, private val words: FFDeviceWords, private val appVersion: String? = null) {
-  private val renewLock = Mutex()
-  private var renewing: CompletableDeferred<Unit>? = null
+  private val renewals = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  private var renewing: Deferred<Unit>? = null
   private val base = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
 
   /** The client the reads on pinned routes share, by pin: OkHttp keeps a connection only for the client setup that made it. */
@@ -195,21 +196,16 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
     }
   }
 
-  /** One renewal at a time, so a refresh token is never spent twice. [token] is the bearer to replace. */
+  /**
+   * One renewal at a time, so a refresh token is never spent twice. [token] is the bearer to replace.
+   * It runs on its own, as Swift's does: a request cancelled while it waits (the app closed, or a read
+   * sent beside it failed) never ends the renewal the others wait for.
+   */
   private suspend fun renew(token: String) {
-    val (pending, mine) = renewLock.withLock {
-      renewing?.let { it to false } ?: CompletableDeferred<Unit>().also { renewing = it }.let { it to true }
+    val pending = synchronized(renewals) {
+      renewing?.takeIf { it.isActive } ?: renewals.async { renewNow(token) }.also { renewing = it }
     }
-    if (!mine) return pending.await()
-    try {
-      renewNow(token)
-      pending.complete(Unit)
-    } catch (error: Throwable) {
-      pending.completeExceptionally(error)
-      throw error
-    } finally {
-      renewLock.withLock { renewing = null }
-    }
+    pending.await()
   }
 
   private suspend fun renewNow(token: String) {
