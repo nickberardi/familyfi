@@ -3,9 +3,9 @@
  * checks before saving, what it sends, and its copy. The rule's name, kind and schedule are
  * FamilyFi's; only its switch, countries and what it applies to change, picked as for any rule.
  */
-import { compareNames } from "@/i18n/format";
+import { compareNames, dateLocale } from "@/i18n/format";
 import { ENGLISH, type Words } from "@/i18n/words";
-import { COUNTRIES, RECOMMENDED_BLOCKED_COUNTRIES, countriesSummary, countryName, type Country } from "./countries";
+import { COUNTRY_CODES, RECOMMENDED_BLOCKED_COUNTRIES, countriesSummary, countryName, type Country } from "./countries";
 import type { HouseholdStore } from "./household-store";
 import { rulePolicyNames } from "./policy-names";
 import { appliesToBody, sameAppliesTo, type AppliesTo } from "./rule-editor";
@@ -39,20 +39,22 @@ export function resetRecommendedCountries(draft: CountriesDraft): CountriesDraft
 }
 
 /** Countries not yet picked whose name or code starts a word of the query, at most `limit`. */
-export function searchCountries(query: string, picked: readonly string[], limit = 8): Country[] {
-  const needle = query.trim().toLocaleLowerCase("en");
+export function searchCountries(query: string, picked: readonly string[], limit = 8, words: Words): Country[] {
+  const lower = (text: string) => text.toLocaleLowerCase(dateLocale(words));
+  const needle = lower(query.trim());
   if (!needle) return [];
-  return COUNTRIES.filter(
-    (country) =>
-      !picked.includes(country.code) &&
-      (country.code.toLowerCase() === needle || country.name.toLocaleLowerCase("en").split(/[\s&-]+/).some((word) => word.startsWith(needle)) || country.name.toLocaleLowerCase("en").startsWith(needle)),
-  ).slice(0, limit);
+  const byName = compareNames(words);
+  return COUNTRY_CODES.filter((code) => !picked.includes(code))
+    .map((code) => ({ code, name: countryName(code, words) }))
+    .filter(({ code, name }) => code.toLowerCase() === query.trim().toLowerCase() || lower(name).startsWith(needle) || lower(name).split(/[\s&-]+/).some((word) => word.startsWith(needle)))
+    .sort((a, b) => byName(a.name, b.name))
+    .slice(0, limit);
 }
 
 /** The picked countries by name, the order the summary uses. */
 export function pickedCountries(draft: Pick<CountriesDraft, "countries">, words: Words): Country[] {
   const byName = compareNames(words);
-  return draft.countries.map((code) => ({ code, name: countryName(code) })).sort((a, b) => byName(a.name, b.name));
+  return draft.countries.map((code) => ({ code, name: countryName(code, words) })).sort((a, b) => byName(a.name, b.name));
 }
 
 /** Why the draft cannot be saved, or null. */

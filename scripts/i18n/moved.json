@@ -21,6 +21,7 @@
   "src/lib/block-switch.ts",
   "src/lib/card-menu.ts",
   "src/lib/clock.ts",
+  "src/lib/countries.ts",
   "src/lib/day-timeline.ts",
   "src/lib/device-assign.ts",
   "src/lib/device-detail.ts",
