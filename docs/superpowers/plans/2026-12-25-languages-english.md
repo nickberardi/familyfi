@@ -309,6 +309,8 @@ One pull request.
 
 **Files:** `vendor/familyfi` (pinned to PR 8's branch, then `release/2.4`), every file in `src` with text, `src/navigation/pages.ts`, `src/components/MoreList.tsx`, `scripts/i18n/moved.json` (new), `package.json`, CI
 
+The navigation groups now have ids: in `src/app/(tabs)/_layout.tsx`, `navGroupBadge("Network", …)` and `navGroupBadge("System", …)` become `"network"` and `"system"`, or both tab badges read 0.
+
 - [ ] **Step 1:** Add `scripts/i18n/moved.json` with every file in `src` that has text, and `"i18n:check": "node vendor/familyfi/scripts/i18n/check.mjs --root . --moved scripts/i18n/moved.json"`, run in CI. Expected: FAIL, listing the text.
 - [ ] **Step 2:** Make `SECTIONS` in `pages.ts` codes (`"network"`, `"pairing"`, `"device"`, `"system"`), with `sectionTitle(section, words)` writing each title, and change the tests against `"Device"` there and `"System"` in `MoreList.tsx` (about 53). Test: each section holds the pages it holds today.
 - [ ] **Step 3:** Move the text to `phone` keys and pass `words` to every shared function. The app's `Words` are made once, from `appLocale`, with `hour12` true.
