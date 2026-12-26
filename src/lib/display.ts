@@ -1,8 +1,8 @@
 import { weekdayName } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH, type WordKey, type Words } from "@/i18n/words";
 import { addCalendarDays, bedtimeEndDays, formatClock, formatHhmm, isSameDay, minutesFromHhmm, nextClockOnDays, zonedParts } from "./clock";
 import type { IconName } from "./icons";
-import { internetState, windowTitle, type InternetWindow } from "./rule-windows";
+import { internetState, windowTitle, type InternetState, type InternetWindow } from "./rule-windows";
 import type { Group } from "./types";
 
 // The clock helpers live in ./clock; every client still finds them here.
@@ -16,11 +16,11 @@ export { bedtimeEndDays, formatClock, formatHhmm, minutesFromHhmm, nextClockOnDa
  * takes `now` and the household `timezone` from its caller.
  */
 
-export function accessLabel(access: string): string {
-  if (access === "paused") return "Paused · all internet off";
-  if (access === "blocked") return "No internet · scheduled";
-  if (access === "allowed") return "Online · allowed during a schedule";
-  return "Internet available";
+export function accessLabel(access: string, words: Words = ENGLISH): string {
+  if (access === "paused") return words.t("groups.accessPaused");
+  if (access === "blocked") return words.t("groups.accessBlocked");
+  if (access === "allowed") return words.t("groups.accessAllowed");
+  return words.t("groups.accessOpen");
 }
 
 export function accessColor(access: string): string {
@@ -34,18 +34,18 @@ export function localNowPercent(timezone: string, now: Date): string {
   return `${(((parts.hour * 60 + parts.minute) / 1440) * 100).toFixed(3)}%`;
 }
 
-export function roleLabel(role: string | null): string {
-  if (role === "child") return "Child";
-  if (role === "teen") return "Teen";
-  if (role === "adult") return "Adult";
+export function roleLabel(role: string | null, words: Words = ENGLISH): string {
+  if (role === "child") return words.t("groups.roleChild");
+  if (role === "teen") return words.t("groups.roleTeen");
+  if (role === "adult") return words.t("groups.roleAdult");
   return "";
 }
 
-export function roleTag(group: Pick<Group, "kind" | "familyRole">): string {
-  if (group.kind === "things") return "device group";
-  if (group.familyRole === "adult") return "adult";
-  if (group.familyRole === "teen") return "teen";
-  if (group.familyRole === "child") return "child";
+export function roleTag(group: Pick<Group, "kind" | "familyRole">, words: Words = ENGLISH): string {
+  if (group.kind === "things") return words.t("groups.roleTagThings");
+  if (group.familyRole === "adult") return words.t("groups.roleTagAdult");
+  if (group.familyRole === "teen") return words.t("groups.roleTagTeen");
+  if (group.familyRole === "child") return words.t("groups.roleTagChild");
   return "";
 }
 
@@ -70,40 +70,40 @@ export function initials(name: string): string {
  */
 export type DeviceKind = "tv" | "phone" | "tablet" | "watch" | "computer" | "speaker" | "printer" | "console" | "network" | "unknown";
 
-const DEVICE_KINDS: readonly { match: RegExp; kind: DeviceKind; label: string; icon: IconName }[] = [
-  { match: /\bapple ?tv\b|\btv\b|roku|chromecast|firestick|\bvizio\b/, kind: "tv", label: "TV", icon: "television" },
-  { match: /iphone|pixel|galaxy|\bphone\b/, kind: "phone", label: "Phone", icon: "device-mobile" },
-  { match: /ipad|tablet|kindle|\bfire hd\b/, kind: "tablet", label: "Tablet", icon: "device-tablet" },
-  { match: /watch/, kind: "watch", label: "Watch", icon: "watch" },
+const DEVICE_KINDS: readonly { match: RegExp; kind: DeviceKind; label: WordKey; icon: IconName }[] = [
+  { match: /\bapple ?tv\b|\btv\b|roku|chromecast|firestick|\bvizio\b/, kind: "tv", label: "devices.kindTv", icon: "television" },
+  { match: /iphone|pixel|galaxy|\bphone\b/, kind: "phone", label: "devices.kindPhone", icon: "device-mobile" },
+  { match: /ipad|tablet|kindle|\bfire hd\b/, kind: "tablet", label: "devices.kindTablet", icon: "device-tablet" },
+  { match: /watch/, kind: "watch", label: "devices.kindWatch", icon: "watch" },
   {
     match: /macbook|imac|\bmac\b|laptop|chromebook|thinkpad|surface|desktop|\bpc\b/,
-    kind: "computer", label: "Computer",
+    kind: "computer", label: "devices.kindComputer",
     icon: "laptop",
   },
   {
     match: /echo|homepod|sonos|speaker|airpods|\bhifi\b/,
-    kind: "speaker", label: "Speaker",
+    kind: "speaker", label: "devices.kindSpeaker",
     icon: "speaker-high",
   },
-  { match: /printer|epson|officejet|laserjet|\bbrother\b/, kind: "printer", label: "Printer", icon: "printer" },
+  { match: /printer|epson|officejet|laserjet|\bbrother\b/, kind: "printer", label: "devices.kindPrinter", icon: "printer" },
   {
     match: /playstation|\bps[45]\b|xbox|nintendo/,
-    kind: "console", label: "Console",
+    kind: "console", label: "devices.kindConsole",
     icon: "game-controller",
   },
   {
     match: /router|gateway|firewalla|access point|\bap\b|unifi|\budm\b/,
-    kind: "network", label: "Network",
+    kind: "network", label: "devices.kindNetwork",
     icon: "network",
   },
 ];
 
-function matchDevice(hostname: string | null): { kind: DeviceKind; label: string; icon: IconName } {
+function matchDevice(hostname: string | null): { kind: DeviceKind; label: WordKey; icon: IconName } {
   const name = (hostname ?? "").toLowerCase();
   return (
     DEVICE_KINDS.find((entry) => entry.match.test(name)) ?? {
       kind: "unknown",
-      label: "Device",
+      label: "devices.kindUnknown",
       icon: "question" as const,
     }
   );
@@ -114,8 +114,8 @@ export function deviceKind(hostname: string | null): DeviceKind {
   return matchDevice(hostname).kind;
 }
 
-export function deviceKindLabel(hostname: string | null): string {
-  return matchDevice(hostname).label;
+export function deviceKindLabel(hostname: string | null, words: Words = ENGLISH): string {
+  return words.t(matchDevice(hostname).label);
 }
 
 export function deviceIcon(hostname: string | null): IconName {
@@ -147,16 +147,15 @@ export function windowTimes(start: string, end: string, words: Words = ENGLISH):
  * it may be a person's name.
  */
 export function cardNoteLine(group: Group, windows: InternetWindow[], words: Words = ENGLISH): string {
-  if (group.deviceCount === 0 && (group.internetRuleIds.length > 0 || group.suspension.active)) {
-    return "No devices · assign one so its rules apply";
-  }
-  const devices = `${group.deviceCount} ${group.deviceCount === 1 ? "device" : "devices"}`;
+  const { t } = words;
+  if (group.deviceCount === 0 && (group.internetRuleIds.length > 0 || group.suspension.active)) return t("groups.noteNoDevices");
+  const devices = t("devices.count", { count: group.deviceCount });
   // The status line says when there is no internet rule, so the device line is just the count.
   if (windows.length === 0) return devices;
-  if (windows.some((window) => window.always)) return `${devices} · internet off always`;
+  if (windows.some((window) => window.always)) return `${devices} · ${t("groups.noteOffAlways")}`;
   const only = windows.length === 1 ? windows[0] : undefined;
-  if (only) return `${devices} · off ${windowTimes(only.start, only.end, words)}, ${windowTitle(only)}`;
-  return `${devices} · ${windows.length} internet windows`;
+  if (only) return `${devices} · ${t("groups.noteOffWindow", { times: windowTimes(only.start, only.end, words), window: windowTitle(only) })}`;
+  return `${devices} · ${t("groups.noteWindows", { count: windows.length })}`;
 }
 
 /**
@@ -164,24 +163,67 @@ export function cardNoteLine(group: Group, windows: InternetWindow[], words: Wor
  * (and who paused), the window blocking it, an allowance, or the next window.
  */
 export function cardStateLabel(group: Group, windows: InternetWindow[], timezone: string, now: Date, words: Words = ENGLISH): string {
-  const state = internetState(group, windows, now, timezone);
-  const by = (actor: { name: string } | null) => (actor ? ` by ${actor.name}` : "");
-  const until = (at: string | null, open: string) => (at ? `until ${formatClock(new Date(at), timezone, words)}` : open);
-  switch (state.state) {
-    case "paused":
-      return `All internet paused ${until(state.until, "until resumed")}${by(state.by)}`;
-    case "blocked":
-      return `No internet · ${state.window} ${until(state.until, "· always")}`;
-    case "allowed":
-      return `Online · allowed ${until(state.until, "until you resume the schedule")}${by(state.by)}`;
+  return cardState(group, windows, timezone, now, words).label;
+}
+
+/**
+ * `cardStateLabel`, with the state it names and the fact in it, which a card's line shows without
+ * the state's words before it: "allowed until 9:00 PM". The fact is "" when the state says it all.
+ */
+export function cardState(
+  group: Group,
+  windows: InternetWindow[],
+  timezone: string,
+  now: Date,
+  words: Words = ENGLISH,
+): { state: InternetState["state"]; label: string; fact: string } {
+  const { t } = words;
+  const internet = internetState(group, windows, now, timezone);
+  const { state } = internet;
+  const clock = (at: string) => formatClock(new Date(at), timezone, words);
+  const online = (fact: string) => ({ state, label: onlineLabel(fact, words), fact });
+  switch (internet.state) {
+    case "paused": {
+      const { until, by } = internet;
+      if (until) {
+        const time = clock(until);
+        return { state, label: by ? t("groups.statePausedUntilBy", { time, name: by.name }) : t("groups.statePausedUntil", { time }), fact: "" };
+      }
+      return { state, label: by ? t("groups.statePausedBy", { name: by.name }) : t("groups.statePaused"), fact: "" };
+    }
+    case "blocked": {
+      const fact = windowFact(internet.window, internet.until, timezone, words);
+      return { state, label: `${t("groups.stateNoInternet")} · ${fact}`, fact };
+    }
+    case "allowed": {
+      const { until, by } = internet;
+      if (until) {
+        const time = clock(until);
+        return online(by ? t("groups.factAllowedUntilBy", { time, name: by.name }) : t("groups.factAllowedUntil", { time }));
+      }
+      return online(by ? t("groups.factAllowedBy", { name: by.name }) : t("groups.factAllowed"));
+    }
     case "online":
-      return state.next ? `Online · ${state.next.window} at ${formatClock(new Date(state.next.at), timezone, words)}` : "Online";
+      return online(internet.next ? t("groups.factNextAt", { window: internet.next.window, time: clock(internet.next.at) }) : "");
     case "no_rule":
       // The same words for every kind of group; a rule that exists but is off is not "no rule".
-      return group.internetRuleIds.length === 0 ? "Online · no internet rule" : "Online · internet rule off";
+      return online(group.internetRuleIds.length === 0 ? t("groups.factNoRule") : t("groups.factRuleOff"));
     default:
-      return "Online";
+      return online("");
   }
+}
+
+/** "Online · no internet rule", or "Online" with no fact to add. */
+export function onlineLabel(fact: string, words: Words = ENGLISH): string {
+  const state = words.t("groups.stateOnline");
+  return fact ? `${state} · ${fact}` : state;
+}
+
+/** "Bedtime until 7:00 AM", or "Bedtime · always" for a window with no end. */
+export function windowFact(window: string, until: string | null, timezone: string, words: Words = ENGLISH): string {
+  return until
+    ? words.t("groups.factWindowUntil", { window, time: formatClock(new Date(until), timezone, words) })
+    : words.t("groups.factWindowAlways", { window });
 }
 
 /**

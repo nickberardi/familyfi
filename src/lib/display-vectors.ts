@@ -28,14 +28,14 @@ const at = (value: string) => new Date(value);
 const iso = (value: Date | null) => (value === null ? null : value.toISOString());
 
 export const RUNNERS: Record<string, (input: Input, words: Words) => unknown> = {
-  accessLabel: (i) => display.accessLabel(i.access),
+  accessLabel: (i, words) => display.accessLabel(i.access, words),
   accessColor: (i) => display.accessColor(i.access),
   minutesFromHhmm: (i) => display.minutesFromHhmm(i.value),
   localNowPercent: (i) => display.localNowPercent(i.timeZone, at(i.now)),
-  roleLabel: (i) => display.roleLabel(i.role),
-  roleTag: (i) => display.roleTag(i.group),
+  roleLabel: (i, words) => display.roleLabel(i.role, words),
+  roleTag: (i, words) => display.roleTag(i.group, words),
   initials: (i) => display.initials(i.name),
-  deviceKindLabel: (i) => display.deviceKindLabel(i.hostname),
+  deviceKindLabel: (i, words) => display.deviceKindLabel(i.hostname, words),
   deviceIcon: (i) => display.deviceIcon(i.hostname),
   formatHhmm: (i, words) => display.formatHhmm(i.value, words),
   formatClock: (i, words) => display.formatClock(at(i.date), i.timeZone, words),
@@ -126,6 +126,9 @@ export const MODULES = { apiCompat, blockSwitch: blockSwitchModule, display, fam
 /** Exported functions with no vector, each with the reason. */
 export const EXCLUDED: Record<string, string> = {
   ApiMismatchError: "the error pairing throws, which only the phone shows; tests/unit/companion-pairing.test.ts",
+  cardState: "cardStateLabel's words with the fact in them, for groupStatus; both have vectors",
+  onlineLabel: "how cardStateLabel and groupStatus join a fact to Online; both have vectors",
+  windowFact: "a blocking window's fact in cardStateLabel and groupStatus; both have vectors",
   internetRulePath: "an API path, not display text",
   deviceKind: "a code, never shown; deviceKindLabel and deviceIcon carry the same matching, with vectors; tests/unit/label-free-logic.test.ts",
   unblocks: "reads an action's run and shows nothing; the groupHeaderActions vectors pin each run; tests/unit/label-free-logic.test.ts",

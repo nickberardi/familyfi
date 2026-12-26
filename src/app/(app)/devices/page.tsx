@@ -1,20 +1,21 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { DeviceLink } from "@/components/DeviceLink";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { DeviceAssignSelect } from "@/components/DeviceAssign";
 import { deviceName, knownDeviceName } from "@/lib/device-assign";
 import {
-  DEVICE_BULK_COPY as BULK,
   DEVICE_FILTERS,
-  DEVICES_COPY as COPY,
   deviceAddressSuffix,
+  deviceBulkCopy,
   deviceFilterLabel,
   deviceGroupOptions,
   deviceJoinedLine,
   deviceRemoveCopy,
-  FAMILYFI_COMPUTER_COPY,
+  devicesCopy,
+  familyfiComputerCopy,
 } from "@/lib/device-list";
 import { dismissFamilyfiNotice } from "@/lib/device-writes";
 import { FamilyfiComputerDialog } from "@/components/FamilyfiComputerDialog";
@@ -43,14 +44,19 @@ import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 const NOTICE_READ_MS = 1000;
 
 export default function DevicesPage() {
+  const words = useWords();
   return (
-    <Suspense fallback={<p className="px-6 py-4 text-[14px] text-[var(--ff-muted)]">{COPY.loading}</p>}>
+    <Suspense fallback={<p className="px-6 py-4 text-[14px] text-[var(--ff-muted)]">{devicesCopy(words).loading}</p>}>
       <DevicesBody />
     </Suspense>
   );
 }
 
 function DevicesBody() {
+  const words = useWords();
+  const copy = devicesCopy(words);
+  const bulk = deviceBulkCopy(words);
+  const computerCopy = familyfiComputerCopy(words);
   const { devices, groups, rules, unifi, household, store, busy } = useAppData();
   const searchParams = useSearchParams();
   const [now, setNow] = useState(() => new Date(0));
@@ -118,10 +124,10 @@ function DevicesBody() {
 
   return (
     <>
-      <PageHeader title={COPY.title} sub={COPY.subtitle} />
+      <PageHeader title={copy.title} sub={copy.subtitle} />
       <div className="flex flex-col gap-4 p-4 md:p-6">
         {notice && computer ? (
-          <FamilyfiComputerNotice name={deviceName(computer)} movedFromGroup={notice.movedFromGroup} onCheck={() => setAsking(true)} />
+          <FamilyfiComputerNotice name={deviceName(computer, words)} movedFromGroup={notice.movedFromGroup} onCheck={() => setAsking(true)} />
         ) : null}
         <DevicesHeader
           list={list}
@@ -144,7 +150,7 @@ function DevicesBody() {
                         boxShadow: on ? "var(--ff-shadow-knob)" : "none",
                       }}
                     >
-                      {deviceFilterLabel(item, devices)}
+                      {deviceFilterLabel(item, devices, words)}
                     </button>
                   );
                 })}
@@ -152,7 +158,7 @@ function DevicesBody() {
               <div className="flex-1" />
               <input
                 className="w-full max-w-[260px] rounded-[7px] border border-[var(--ff-input-line)] px-2.5 py-2 text-[16px] md:text-[14px]"
-                placeholder={COPY.search}
+                placeholder={copy.search}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -185,7 +191,7 @@ function DevicesBody() {
                     type="button"
                     role="checkbox"
                     aria-checked={allTicked ? true : selection.devices.length ? "mixed" : false}
-                    aria-label={BULK.selectAll}
+                    aria-label={bulk.selectAll}
                     onClick={() => (selection.devices.length ? selection.clear() : selection.selectAll())}
                     className="flex"
                     data-testid="device-select-all"
@@ -193,16 +199,16 @@ function DevicesBody() {
                     <Tick on={allTicked} mixed={!allTicked && selection.devices.length > 0} />
                   </button>
                 ) : null}
-                <div>Device</div>
-                <div className="hidden xl:block">Address</div>
-                <div className="hidden lg:block">Hardware</div>
-                <div className={ticking ? "hidden md:block" : undefined}>Belongs to</div>
+                <div>{words.t("devices.columnDevice")}</div>
+                <div className="hidden xl:block">{words.t("devices.columnAddress")}</div>
+                <div className="hidden lg:block">{words.t("devices.columnHardware")}</div>
+                <div className={ticking ? "hidden md:block" : undefined}>{words.t("devices.columnBelongsTo")}</div>
                 <div aria-hidden="true" />
               </div>
               {rows.map((device) => {
-                const name = deviceName(device);
+                const name = deviceName(device, words);
                 const ticked = selection.isSelected(device);
-                const joined = selection.enabled ? deviceJoinedLine(device, now) : null;
+                const joined = selection.enabled ? deviceJoinedLine(device, now, words) : null;
                 return (
                   <div
                     key={device.mac}
@@ -216,7 +222,7 @@ function DevicesBody() {
                           type="button"
                           role="checkbox"
                           aria-checked={ticked}
-                          aria-label={BULK.checkLabel(name)}
+                          aria-label={bulk.checkLabel(name)}
                           onClick={() => selection.toggle(device)}
                           className="-m-2 flex p-2"
                           data-testid={`device-select-${device.mac}`}
@@ -237,7 +243,7 @@ function DevicesBody() {
                         below={
                           device.runsFamilyFi ? (
                             <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
-                              <span className="hidden text-[14px] text-[var(--ff-muted)] lg:inline">{deviceKindLabel(knownDeviceName(device))}</span>
+                              <span className="hidden text-[14px] text-[var(--ff-muted)] lg:inline">{deviceKindLabel(knownDeviceName(device), words)}</span>
                               <FamilyfiComputerMark />
                               {device.pairedApp ? <PairedAppMark app={device.pairedApp} /> : null}
                             </div>
@@ -255,7 +261,7 @@ function DevicesBody() {
                               {joined}
                             </div>
                           ) : (
-                            <div className="mt-0.5 hidden truncate text-[14px] text-[var(--ff-muted)] lg:block">{deviceKindLabel(knownDeviceName(device))}</div>
+                            <div className="mt-0.5 hidden truncate text-[14px] text-[var(--ff-muted)] lg:block">{deviceKindLabel(knownDeviceName(device), words)}</div>
                           )
                         }
                       />
@@ -273,8 +279,8 @@ function DevicesBody() {
                       <button
                         type="button"
                         onClick={() => setAsking(true)}
-                        aria-label={FAMILYFI_COMPUTER_COPY.ask}
-                        title={FAMILYFI_COMPUTER_COPY.ask}
+                        aria-label={computerCopy.ask}
+                        title={computerCopy.ask}
                         className="-m-1.5 flex h-8 w-8 items-center justify-center rounded-md"
                         style={{ color: "var(--ff-accent)" }}
                         data-testid="familyfi-computer-ask-button"
@@ -299,7 +305,7 @@ function DevicesBody() {
                         type="button"
                         disabled={busy}
                         onClick={() => void list.remove(device)}
-                        aria-label={deviceRemoveCopy(device).label}
+                        aria-label={deviceRemoveCopy(device, false, words).label}
                         className="flex h-5 w-5 items-center justify-center rounded-md text-[14px] leading-none disabled:opacity-40"
                         style={{ color: "var(--ff-danger)" }}
                       >
@@ -314,23 +320,23 @@ function DevicesBody() {
               <div
                 className="sticky bottom-0 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--ff-hairline-card)] bg-[var(--ff-card)] px-[18px] py-3 text-[14px]"
                 role="region"
-                aria-label={BULK.selected(selection.devices.length)}
+                aria-label={bulk.selected(selection.devices.length)}
                 data-testid="device-selection-bar"
               >
-                <span className="font-semibold text-[var(--ff-ink)]">{BULK.selected(selection.devices.length)}</span>
+                <span className="font-semibold text-[var(--ff-ink)]">{bulk.selected(selection.devices.length)}</span>
                 <button type="button" className="font-semibold text-[var(--ff-accent)] hover:underline" onClick={selection.clear} data-testid="device-selection-clear">
-                  {BULK.clear}
+                  {bulk.clear}
                 </button>
                 {/* The group and the button stay together, right-most, and wrap as one onto their own line. */}
                 <div className="ml-auto flex min-w-0 items-center gap-2">
                   <span className="whitespace-nowrap text-[var(--ff-muted)]" aria-hidden="true">
-                    {BULK.putPrompt}
+                    {bulk.putPrompt}
                   </span>
                   <ui.Select
-                    label={BULK.menuTitle(selection.devices.length)}
+                    label={bulk.menuTitle(selection.devices.length)}
                     value={selection.target?.id ?? ""}
-                    placeholder={BULK.choose}
-                    options={deviceGroupOptions(groups).filter((option) => option.value)}
+                    placeholder={bulk.choose}
+                    options={deviceGroupOptions(groups, words).filter((option) => option.value)}
                     onChange={(next) => selection.setTarget(next || null)}
                     testID="device-selection-group"
                   />
@@ -341,7 +347,7 @@ function DevicesBody() {
                   onClick={() => void selection.put()}
                   data-testid="device-selection-put"
                 >
-                  {BULK.put(selection.devices.length, selection.target)}
+                  {bulk.put(selection.devices.length, selection.target)}
                 </button>
                 </div>
               </div>
@@ -350,9 +356,9 @@ function DevicesBody() {
         )}
         {devices.length > 0 && !computer ? (
           <p className="text-[14px] leading-[20px] text-[var(--ff-muted)]" data-testid="familyfi-computer-unknown">
-            {FAMILYFI_COMPUTER_COPY.unknown}{" "}
+            {computerCopy.unknown}{" "}
             <button type="button" className="font-semibold text-[var(--ff-accent)] hover:underline" onClick={() => setAsking(true)} data-testid="familyfi-computer-choose-button">
-              {FAMILYFI_COMPUTER_COPY.chooseIt}
+              {computerCopy.chooseIt}
             </button>
           </p>
         ) : null}

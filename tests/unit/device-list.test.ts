@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEVICE_BULK_COPY,
+  deviceBulkCopy,
   DEVICE_FILTERS,
   deviceJoinedLabel,
   deviceJoinedLine,
@@ -159,10 +159,10 @@ describe("putting many devices in a group", () => {
   });
 
   it("words a suggestion for a person and for things", () => {
-    expect(DEVICE_BULK_COPY.suggestionTitle({ name: "Emma", kind: "family" }, 3)).toBe("Looks like Emma’s · 3 devices");
-    expect(DEVICE_BULK_COPY.suggestionTitle({ name: "TV", kind: "things" }, 1)).toBe("Looks like the TV group · 1 device");
-    expect(DEVICE_BULK_COPY.suggestionBody({ name: "TV" }, 1)).toBe("Its name has “TV” in it.");
-    expect(DEVICE_BULK_COPY.put(2, { name: "Leo" })).toBe("Put 2 in Leo");
-    expect(DEVICE_BULK_COPY.put(2, null)).toBe("Put 2 in a group");
+    expect(deviceBulkCopy().suggestionTitle({ name: "Emma", kind: "family" }, 3)).toBe("Looks like Emma’s · 3 devices");
+    expect(deviceBulkCopy().suggestionTitle({ name: "TV", kind: "things" }, 1)).toBe("Looks like the TV group · 1 device");
+    expect(deviceBulkCopy().suggestionBody({ name: "TV" }, 1)).toBe("Its name has “TV” in it.");
+    expect(deviceBulkCopy().put(2, { name: "Leo" })).toBe("Put 2 in Leo");
+    expect(deviceBulkCopy().put(2, null)).toBe("Put 2 in a group");
   });
 });

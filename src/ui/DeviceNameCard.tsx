@@ -1,10 +1,11 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { deviceName } from "@/lib/device-assign";
-import { DEVICES_COPY as COPY } from "@/lib/device-list";
+import { devicesCopy } from "@/lib/device-list";
 import type { Device } from "@/lib/types";
 
 import { Button } from "./Button";
@@ -31,6 +32,8 @@ export function DeviceNameCard({
   /** The web's device modal: no card of its own. */
   compact?: boolean;
 }) {
+  const words = useWords();
+  const copy = devicesCopy(words);
   const ui = useUI();
   const current = device.name ?? device.hostname ?? "";
   const [draft, setDraft] = useState(current);
@@ -66,7 +69,7 @@ export function DeviceNameCard({
   return (
     <View
       role="region"
-      aria-label={COPY.nameLabel}
+      aria-label={copy.nameLabel}
       style={[
         compact
           ? styles.compact
@@ -85,15 +88,15 @@ export function DeviceNameCard({
         aria-level={3}
         style={[text, styles.title, { color: ui.color("ink") }]}
       >
-        {COPY.nameLabel}
+        {copy.nameLabel}
       </Text>
       <View style={styles.row}>
         <View style={styles.field}>
           <ui.TextField
-            label={`${COPY.nameLabel} for ${deviceName(device)}`}
+            label={words.t("devices.nameFor", { device: deviceName(device, words) })}
             value={draft}
             onChange={setDraft}
-            placeholder={device.hostname ?? deviceName({ hostname: null })}
+            placeholder={device.hostname ?? deviceName({ hostname: null }, words)}
             maxLength={MAX}
             onSubmit={() => void save()}
             disabled={disabled || saving}
@@ -101,7 +104,7 @@ export function DeviceNameCard({
           />
         </View>
         <Button
-          label={saving ? COPY.nameSaving : COPY.nameSave}
+          label={saving ? copy.nameSaving : copy.nameSave}
           size={Platform.OS === "web" ? "md" : "lg"}
           disabled={disabled || !changed}
           busy={saving}
@@ -111,13 +114,13 @@ export function DeviceNameCard({
       </View>
       {failed ? (
         <ErrorNote
-          notice={{ text: COPY.nameFailed }}
+          notice={{ text: copy.nameFailed }}
           style={styles.note}
           testID="device-name-error"
         />
       ) : null}
       <Text style={[text, styles.note, { color: ui.color("muted") }]}>
-        {COPY.nameNote(device.hostname)}
+        {copy.nameNote(device.hostname)}
       </Text>
     </View>
   );

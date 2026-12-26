@@ -2,11 +2,14 @@
   "am": "{{time}} AM",
   "pm": "{{time}} PM",
   "range": "{{from}}–{{to}}",
+  "noon": "Noon",
   "today": "today",
   "tomorrow": "tomorrow",
   "everyDay": "Every day",
   "daily": "Daily",
   "weekdays": "Weekdays",
   "weekends": "Weekends",
-  "listAnd": "{{items}} and {{last}}"
+  "listAnd": "{{items}} and {{last}}",
+  "listMore_one": "{{count}} more",
+  "listMore_other": "{{count}} more"
 }

@@ -16,35 +16,36 @@ export function effectivePresence(device: Pick<Device, "presence" | "presenceChe
   return "stale_offline";
 }
 
-export function presenceLabel(presence: Presence): string {
-  if (presence === "online") return "Online";
-  if (presence === "offline") return "Offline";
-  if (presence === "stale_online") return "Last known online";
-  if (presence === "stale_offline") return "Last known offline";
-  return "Status unknown";
+export function presenceLabel(presence: Presence, { t }: Words = ENGLISH): string {
+  if (presence === "online") return t("devices.presenceOnline");
+  if (presence === "offline") return t("devices.presenceOffline");
+  if (presence === "stale_online") return t("devices.presenceStaleOnline");
+  if (presence === "stale_offline") return t("devices.presenceStaleOffline");
+  return t("devices.presenceUnknown");
 }
 
-export function connectionLabel(type: Device["connectionType"]): string | null {
-  if (type === "wired") return "Wired";
-  if (type === "wireless") return "Wireless";
-  if (type === "vpn") return "VPN";
-  if (type === "teleport") return "Teleport";
+export function connectionLabel(type: Device["connectionType"], { t }: Words = ENGLISH): string | null {
+  if (type === "wired") return t("devices.connectionWired");
+  if (type === "wireless") return t("devices.connectionWireless");
+  if (type === "vpn") return t("devices.connectionVpn");
+  if (type === "teleport") return t("devices.connectionTeleport");
   return null;
 }
 
 export function presenceSummary(device: Device, timezone: string, now: Date, words: Words = ENGLISH): string {
+  const { t } = words;
   const presence = effectivePresence(device, now);
-  const where = device.accessPointName ?? connectionLabel(device.connectionType);
-  if (presence === "unknown") return "Status unknown";
-  if (presence === "offline") {
-    return device.lastSeenAt ? `Offline · last seen ${formatLogWhen(device.lastSeenAt, timezone, words)}` : "Offline";
-  }
-  if (presence === "stale_offline") {
-    return device.presenceCheckedAt ? `Last known offline · checked ${formatLogWhen(device.presenceCheckedAt, timezone, words)}` : "Last known offline";
-  }
-  if (presence === "stale_online") {
-    const checked = device.presenceCheckedAt ? ` · checked ${formatLogWhen(device.presenceCheckedAt, timezone, words)}` : "";
-    return `Last known online${where ? ` · ${where}` : ""}${checked}`;
-  }
-  return `Online${where ? ` · ${where}` : ""}${device.connectedAt ? ` · since ${formatLogWhen(device.connectedAt, timezone, words)}` : ""}`;
+  const when = (iso: string) => ({ time: formatLogWhen(iso, timezone, words) });
+  const where = device.accessPointName ?? connectionLabel(device.connectionType, words);
+  const lastSeen = device.lastSeenAt ? t("devices.presenceLastSeen", when(device.lastSeenAt)) : null;
+  const checked = device.presenceCheckedAt ? t("devices.presenceChecked", when(device.presenceCheckedAt)) : null;
+  const since = device.connectedAt ? t("devices.presenceSince", when(device.connectedAt)) : null;
+  const facts: Record<Presence, (string | null)[]> = {
+    unknown: [],
+    offline: [lastSeen],
+    stale_offline: [checked],
+    stale_online: [where, checked],
+    online: [where, since],
+  };
+  return [presenceLabel(presence, words), ...facts[presence]].filter(Boolean).join(" · ");
 }

@@ -1,19 +1,21 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
-import { FAMILYFI_COMPUTER_COPY as COPY } from "@/lib/device-list";
+import { familyfiComputerCopy } from "@/lib/device-list";
 
 import { Alert } from "./Alert";
 import { useUI } from "./UIContext";
 
 /** On the computer FamilyFi runs on, under its name: it runs FamilyFi. A mark like "Private", not a control. */
 export function FamilyfiComputerMark() {
+  const copy = familyfiComputerCopy(useWords());
   const ui = useUI();
   return (
     <View style={styles.mark} testID="familyfi-computer-mark">
       <ui.Icon name="shield-check" size={14} color={ui.color("ink-2")} />
-      <Text style={[styles.markLabel, { fontFamily: ui.font, color: ui.color("ink-2") }]}>{COPY.tag}</Text>
+      <Text style={[styles.markLabel, { fontFamily: ui.font, color: ui.color("ink-2") }]}>{copy.tag}</Text>
     </View>
   );
 }
@@ -23,9 +25,10 @@ export function FamilyfiComputerMark() {
  * it took it out of, and why it stays online. Its one action asks whether it is the right one.
  */
 export function FamilyfiComputerNotice({ name, movedFromGroup, onCheck }: { name: string; movedFromGroup?: string; onCheck: () => void }) {
+  const copy = familyfiComputerCopy(useWords());
   return (
-    <Alert tone="info" role="status" title={COPY.noticeTitle} action={{ label: COPY.check, onPress: onCheck, testID: "familyfi-computer-check" }} testID="familyfi-computer-notice">
-      {COPY.noticeBody(name, movedFromGroup)}
+    <Alert tone="info" role="status" title={copy.noticeTitle} action={{ label: copy.check, onPress: onCheck, testID: "familyfi-computer-check" }} testID="familyfi-computer-notice">
+      {copy.noticeBody(name, movedFromGroup)}
     </Alert>
   );
 }

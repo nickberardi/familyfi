@@ -8,7 +8,7 @@ import type { HouseholdStore } from "./household-store";
 import type { AskSheetOption } from "./group-ask";
 import type { PauseSheetRequest } from "./pause-sheet";
 import type { InternetRulePreset, Rule } from "./rules";
-import { DEVICE_BULK_COPY } from "./device-list";
+import { deviceBulkCopy } from "./device-list";
 import { assignDeviceLocally } from "./household-state";
 import { ruleToggleNotice } from "./rule-list";
 import type { Device, Group, GroupAsk } from "./types";
@@ -258,8 +258,9 @@ export function assignDevice(mutate: Mutate, device: Pick<Device, "mac">, groupI
  * one sync pass that follows applies them all. They move at once. When one fails part way, the
  * store reports it and reads the household again, since the ones before it did move.
  */
-export async function assignDevices(store: Pick<HouseholdStore, "mutate" | "reload">, devices: Pick<Device, "mac">[], group: Pick<Group, "id" | "name">) {
+export async function assignDevices(store: Pick<HouseholdStore, "mutate" | "reload">, devices: Pick<Device, "mac">[], group: Pick<Group, "id" | "name">, words: Words = ENGLISH) {
   if (!devices.length) return undefined;
+  const copy = deviceBulkCopy(words);
   let done = 0;
   const result = await store.mutate(
     async (send) => {
@@ -270,7 +271,7 @@ export async function assignDevices(store: Pick<HouseholdStore, "mutate" | "relo
         } catch (error) {
           // A lost connection keeps its own error, so the store says it may not have been sent.
           if (done === 0 || error instanceof TransportError) throw error;
-          throw new Error(DEVICE_BULK_COPY.failed(done, devices.length, group));
+          throw new Error(copy.failed(done, devices.length, group));
         }
         done += 1;
       }
@@ -278,7 +279,7 @@ export async function assignDevices(store: Pick<HouseholdStore, "mutate" | "relo
     },
     {
       optimistic: (state) => devices.reduce((next, device) => assignDeviceLocally(next, device.mac, group.id), state),
-      feedback: { notice: DEVICE_BULK_COPY.notice(devices.length, group) },
+      feedback: { notice: copy.notice(devices.length, group) },
     },
   );
   if (!result && done > 0) await store.reload();
