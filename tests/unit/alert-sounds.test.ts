@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ALERT_SOUND_COPY } from "@/lib/alert-copy";
+import { ENGLISH } from "@/i18n/words";
+import { alertSoundCopy } from "@/lib/alert-copy";
 import { ALERT_KINDS } from "@/lib/alert-kinds";
 import { ALERT_SOUND_FILES, ALERT_SOUND_SETTING, alertSound } from "@/lib/alert-sounds";
 
@@ -40,7 +41,7 @@ describe("alert sounds", () => {
   });
 
   it("words the switches as the mocks do", () => {
-    const copy = ALERT_SOUND_COPY;
+    const copy = alertSoundCopy(ENGLISH);
     expect([copy.section, copy.askSwitch, copy.meTitle, copy.answerSwitch, copy.on, copy.off]).toEqual(["Sound", "Play a sound for asks", "Alerts", "Play a sound for answers", "On", "Off"]);
     expect(copy.askNote).toBe("A short sound plays when your child asks for more time. On silent, the alert still shows, without the sound.");
     expect(copy.answerNote).toBe("A happy sound for a yes, and a soft one for a no. On silent, the alert still shows, without the sound.");
@@ -89,7 +90,7 @@ describe("alert sounds", () => {
     // An answer the phone can't read plays nothing: never the default sound of the old channel.
     expect(kotlin).toContain('if (alert?.kind == "ask.answered") "answers-quiet" else CHANNEL');
     // Android's settings show the channels in the shared words.
-    for (const [id, words] of Object.entries(ALERT_SOUND_COPY.androidChannels)) {
+    for (const [id, words] of Object.entries(alertSoundCopy(ENGLISH).androidChannels)) {
       expect(kotlin).toContain(`"${id}" -> "${words.name}" to "${words.description}"`);
     }
     expect(kotlin).toContain("more/alerts");

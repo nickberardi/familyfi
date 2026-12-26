@@ -123,7 +123,7 @@ class AlertMessagingService : FirebaseMessagingService() {
       val manager = context.getSystemService(NotificationManager::class.java)
       if (manager.getNotificationChannel(id) != null) return
       val me = isMe(context)
-      // familyfi's ALERT_SOUND_COPY.androidChannels, which tests/unit/alert-sounds.test.ts checks.
+      // familyfi's alertSoundCopy.androidChannels, which tests/unit/alert-sounds.test.ts checks.
       val (name, description) = when (id) {
         "asks" -> "Asks for more time" to "When your child asks for more time, with a short sound."
         "asks-quiet" -> "Asks for more time, no sound" to "While “Play a sound for asks” is off in FamilyFi."

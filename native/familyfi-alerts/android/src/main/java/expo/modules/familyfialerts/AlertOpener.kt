@@ -24,7 +24,7 @@ object AlertOpener {
   val KINDS = setOf("device.new", "sync.down", "sync.up", "ask.new", "me.protection", "me.quiet", "gateway.changed", "checkup.problem", "update.ready", "update.installed")
   /** FamilyFi Me's one kind, a parent's answer to the child's ask (familyfi's `ME_ALERT_KINDS`). */
   val ME_KINDS = setOf("ask.answered")
-  /** The button an alert of a kind carries (familyfi's `ALERT_ACTIONS`): it opens the alert's link, as a tap does. */
+  /** The button an alert of a kind carries (familyfi's `alertActions`): it opens the alert's link, as a tap does. */
   val ACTIONS = mapOf("device.new" to "Assign")
   /** What is shown when an alert cannot be opened. */
   const val FALLBACK = "Something in FamilyFi needs your attention."

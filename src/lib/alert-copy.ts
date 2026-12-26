@@ -1,4 +1,4 @@
-import { ENGLISH } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "./alert-kinds";
 import { minutesText } from "./lengths";
 
@@ -14,10 +14,14 @@ export type AlertText = { title: string; body: string };
 export { minutesText };
 
 /** The line iOS shows when it cannot decrypt an alert (the relay sends only the code `A0` for it). */
-export const ALERT_FALLBACK_TEXT = "Something in FamilyFi needs your attention.";
+export function alertFallbackText({ t }: Words): string {
+  return t("alerts.fallback");
+}
 
 /** FamilyFi Me's line for the same: a child has nothing to look after. */
-export const ME_ALERT_FALLBACK_TEXT = "There's news in FamilyFi Me.";
+export function meAlertFallbackText({ t }: Words): string {
+  return t("alerts.fallbackMe");
+}
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -27,77 +31,93 @@ function count(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 1;
 }
 
+/** "Emma asked to unblock TV for 2 hours", "Emma asked to be unpaused": `thing` is a shared Thing's name, null for the child's own internet. */
+export function askedToUnblock(name: string | null, thing: string | null, length: string | null, { t }: Words): string {
+  if (thing) {
+    if (name) return length ? t("alerts.askUnblockFor", { name, thing, length }) : t("alerts.askUnblock", { name, thing });
+    return length ? t("alerts.askUnblockUnnamedFor", { thing, length }) : t("alerts.askUnblockUnnamed", { thing });
+  }
+  if (name) return length ? t("alerts.askUnpauseFor", { name, length }) : t("alerts.askUnpause", { name });
+  return length ? t("alerts.askUnpauseUnnamedFor", { length }) : t("alerts.askUnpauseUnnamed");
+}
+
+/** "Emma asked for more time on TV". */
+export function askedForMoreOn(name: string | null, thing: string, { t }: Words): string {
+  return name ? t("alerts.askMoreOn", { name, thing }) : t("alerts.askMoreUnnamedOn", { thing });
+}
+
 /**
  * What a phone shows for an alert of `kind` with data `data`, or null for a kind it does not know
  * (which the server never sends it).
  */
-export function alertText(kind: string, data: Record<string, unknown>): AlertText | null {
+export function alertText(kind: string, data: Record<string, unknown>, words: Words): AlertText | null {
+  const { t } = words;
   switch (kind) {
     case "device.new": {
       const { n, h } = data as Partial<NewDeviceData>;
       const many = count(n);
-      if (many > 1) return { title: "New devices", body: `${many} new devices are waiting in Unassigned.` };
-      const name = typeof h === "string" && h.trim() ? h.trim() : null;
-      return { title: "New device", body: name ? `${name} is waiting in Unassigned.` : "A new device is waiting in Unassigned." };
+      if (many > 1) return { title: t("alerts.newDevices"), body: t("alerts.newDevicesBody", { count: many }) };
+      const name = text(h);
+      return { title: t("alerts.newDevice"), body: name ? t("alerts.newDeviceNamed", { name }) : t("alerts.newDeviceUnnamed") };
     }
     case "ask.new": {
-      const { n, t, a, r, m } = data as Partial<AskData>;
-      const who = text(n) ?? "Your child";
+      const { n, t: on, a, r, m } = data as Partial<AskData>;
+      const name = text(n);
       // On a shared Thing: what the child asked to use.
-      const thing = text(t);
-      const length = typeof m === "number" && Number.isInteger(m) && m > 0 ? minutesText(m, ENGLISH) : null;
-      if (a === "pause") {
-        const title = thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unpaused`;
-        return { title: length ? `${title} for ${length}` : title, body: "Open FamilyFi to answer." };
-      }
+      const thing = text(on);
+      const length = typeof m === "number" && Number.isInteger(m) && m > 0 ? minutesText(m, words) : null;
+      if (a === "pause") return { title: askedToUnblock(name, thing, length, words), body: t("alerts.openToAnswer") };
       const rule = text(r);
       // Time off the rule's block, never "of" it: the child wants out of Bedtime, not more of it.
-      const body = length && rule ? `${length} off ${rule}.` : rule ? `Time off ${rule}.` : length ? `${length} more.` : "Open FamilyFi to answer.";
-      return { title: thing ? `${who} asked for more time on ${thing}` : `${who} asked for more time`, body };
+      const body =
+        length && rule
+          ? t("alerts.askLengthOffRule", { length, rule })
+          : rule
+            ? t("alerts.askTimeOffRule", { rule })
+            : length
+              ? t("alerts.askLengthMore", { length })
+              : t("alerts.openToAnswer");
+      const title = thing ? askedForMoreOn(name, thing, words) : name ? t("alerts.askMore", { name }) : t("alerts.askMoreUnnamed");
+      return { title, body };
     }
     case "me.protection": {
-      const { p } = data as Partial<MePhoneData>;
-      const phone = text(p) ?? "a FamilyFi Me phone";
-      return { title: `Screen Time is off on ${phone}`, body: "Allow FamilyFi Me in Screen Time on that phone so it can block apps." };
+      const phone = text((data as Partial<MePhoneData>).p);
+      return { title: phone ? t("alerts.screenTimeOff", { phone }) : t("alerts.screenTimeOffUnnamed"), body: t("alerts.screenTimeOffBody") };
     }
     case "me.quiet": {
-      const { p } = data as Partial<MePhoneData>;
-      const phone = text(p) ?? "A FamilyFi Me phone";
-      return { title: `${phone} isn't checking in`, body: "It hasn't reached FamilyFi for a day. It may be off or offline." };
+      const phone = text((data as Partial<MePhoneData>).p);
+      return { title: phone ? t("alerts.phoneQuiet", { phone }) : t("alerts.phoneQuietUnnamed"), body: t("alerts.phoneQuietBody") };
     }
     case "gateway.changed": {
       const rule = text((data as GatewayChangedData).r);
-      return {
-        title: "Rule changed in UniFi",
-        body: rule ? `Checkup shows what someone changed in ${rule}.` : "Checkup shows what someone changed in one of your rules.",
-      };
+      return { title: t("alerts.ruleChanged"), body: rule ? t("alerts.ruleChangedBody", { rule }) : t("alerts.ruleChangedUnnamedBody") };
     }
     case "checkup.problem": {
       const many = count((data as Partial<CheckupProblemData>).n);
       return many > 1
-        ? { title: `Checkup found ${many} problems`, body: "Open Checkup to fix them." }
-        : { title: "Checkup found a problem", body: "Open Checkup to fix it." };
+        ? { title: t("alerts.checkupProblems", { count: many }), body: t("alerts.checkupProblemsBody") }
+        : { title: t("alerts.checkupProblem"), body: t("alerts.checkupProblemBody") };
     }
     case "update.ready": {
       const version = text((data as UpdateData).v);
-      return { title: "FamilyFi update ready", body: version ? `FamilyFi ${version} is ready to install.` : "A FamilyFi update is ready to install." };
+      return { title: t("alerts.updateReady"), body: version ? t("alerts.updateReadyBody", { version }) : t("alerts.updateReadyUnnamedBody") };
     }
     case "update.installed": {
       const version = text((data as UpdateData).v);
-      return { title: "FamilyFi updated", body: version ? `FamilyFi is now on ${version}.` : "FamilyFi installed its update." };
+      return { title: t("alerts.updateInstalled"), body: version ? t("alerts.updateInstalledBody", { version }) : t("alerts.updateInstalledUnnamedBody") };
     }
     case "ask.answered": {
       // To the child who asked, in FamilyFi Me.
       // Names no rule and no length: a yes may lift one rule of several, for more or less than asked.
       const { a, b } = data as Partial<AskAnsweredData>;
-      const by = text(b);
-      if (a === "no") return { title: by ? `${by} said not this time` : "Not this time", body: "Open FamilyFi Me to see when you can ask again." };
-      return { title: by ? `${by} said yes` : "You got a yes", body: "Open FamilyFi Me to see how long." };
+      const name = text(b);
+      if (a === "no") return { title: name ? t("alerts.answeredNo", { name }) : t("alerts.answeredNoUnnamed"), body: t("alerts.answeredNoBody") };
+      return { title: name ? t("alerts.answeredYes", { name }) : t("alerts.answeredYesUnnamed"), body: t("alerts.answeredYesBody") };
     }
     case "sync.down":
-      return { title: "Can't reach your gateway", body: "Your rules may not apply until FamilyFi reaches it again." };
+      return { title: t("alerts.gatewayDown"), body: t("alerts.gatewayDownBody") };
     case "sync.up":
-      return { title: "Gateway reached", body: "FamilyFi can reach your gateway again." };
+      return { title: t("alerts.gatewayBack"), body: t("alerts.gatewayBackBody") };
     default:
       return null;
   }
@@ -107,63 +127,64 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
  * The button an alert of a kind carries beside a tap, by kind. Each opens the app where the tap does,
  * so nothing changes the household from outside the app: Assign opens Unassigned.
  */
-export const ALERT_ACTIONS: Partial<Record<string, string>> = {
-  "device.new": "Assign",
-};
+export function alertActions({ t }: Words): Partial<Record<string, string>> {
+  return { "device.new": t("alerts.actionAssign") };
+}
 
 /** The name of each kind on an Alerts screen or card, where a parent, or a child in FamilyFi Me, turns it on or off. */
-export const ALERT_KIND_LABELS: Record<string, string> = {
-  "device.new": "New devices",
-  "sync.down": "Can't reach your gateway",
-  "sync.up": "Gateway back",
-  "ask.new": "Asks for more time",
-  "me.protection": "Screen Time off on a FamilyFi Me phone",
-  "me.quiet": "FamilyFi Me phone not checking in",
-  "gateway.changed": "Rules changed in UniFi",
-  "checkup.problem": "Checkup problems",
-  "update.ready": "FamilyFi update ready",
-  "update.installed": "FamilyFi update installed",
-  "ask.answered": "When a parent answers",
-};
+export function alertKindLabels({ t }: Words): Record<string, string> {
+  return {
+    "device.new": t("alerts.kindNewDevices"),
+    "sync.down": t("alerts.kindGatewayDown"),
+    "sync.up": t("alerts.kindGatewayBack"),
+    "ask.new": t("alerts.kindAsks"),
+    "me.protection": t("alerts.kindScreenTimeOff"),
+    "me.quiet": t("alerts.kindPhoneQuiet"),
+    "gateway.changed": t("alerts.kindRulesChanged"),
+    "checkup.problem": t("alerts.kindCheckup"),
+    "update.ready": t("alerts.kindUpdateReady"),
+    "update.installed": t("alerts.kindUpdateInstalled"),
+    "ask.answered": t("alerts.kindAnswered"),
+  };
+}
 
 /** The Alerts card in Settings. */
-export const ALERTS_CARD_COPY = {
-  title: "Alerts",
-  switchLabel: "Send alerts to the FamilyFi app",
-  description:
-    "Tells the FamilyFi app on your devices about asks for more time, FamilyFi Me phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.",
-  disclosureTitle: "What leaves your home",
-  disclosure: [
-    "Alerts go through FamilyFi's push relay, which hands them to Apple or Google.",
-    "Each alert is locked with a key that only that device and your FamilyFi hold. The relay sees an address for the device, whether it is an Apple or Android device, the locked alert, a random number for your FamilyFi and the time. It can't read the alert, and it keeps nothing.",
-    "Apple or Google see that a device got an alert and when, not what it says or what kind it is.",
-  ],
-  /** Each paired app's own choice, as its tag on Pair Device. */
-  accessOn: "Alerts on",
-  accessOff: "Alerts off",
-} as const;
+export function alertsCardCopy({ t }: Words) {
+  return {
+    title: t("alerts.settingsTitle"),
+    switchLabel: t("alerts.settingsSwitch"),
+    description: t("alerts.settingsDescription"),
+    disclosureTitle: t("alerts.settingsDisclosure"),
+    disclosure: [t("alerts.settingsDisclosureRelay"), t("alerts.settingsDisclosureLocked"), t("alerts.settingsDisclosureApple")],
+    /** Each paired app's own choice, as its tag on Pair Device. */
+    accessOn: t("alerts.accessOn"),
+    accessOff: t("alerts.accessOff"),
+  } as const;
+}
 
 /** The sound switches: the FamilyFi app's Alerts screen, and FamilyFi Me's (`device` is FamilyFi Me's `THIS_DEVICE`: "this iPhone", "this iPad" or "this phone"). */
-export const ALERT_SOUND_COPY = {
-  section: "Sound",
-  askSwitch: "Play a sound for asks",
-  askNote: "A short sound plays when your child asks for more time. On silent, the alert still shows, without the sound.",
-  meTitle: "Alerts",
-  meIntro: (device: string) => `Get an alert on ${device} when a parent answers your ask.`,
-  meSwitch: (device: string) => `Alerts on ${device}`,
-  answerSwitch: "Play a sound for answers",
-  answerNote: "A happy sound for a yes, and a soft one for a no. On silent, the alert still shows, without the sound.",
-  on: "On",
-  off: "Off",
-  /**
-   * Android's notification settings list each channel an alert with a sound posts to (familyfi-alerts'
-   * AlertMessagingService, which restates these): asks in the FamilyFi app, answers in FamilyFi Me.
-   */
-  androidChannels: {
-    asks: { name: "Asks for more time", description: "When your child asks for more time, with a short sound." },
-    "asks-quiet": { name: "Asks for more time, no sound", description: "While “Play a sound for asks” is off in FamilyFi." },
-    "answers-yes": { name: "When a parent says yes", description: "With a happy sound." },
-    "answers-no": { name: "When a parent says not this time", description: "With a soft sound." },
-    "answers-quiet": { name: "When a parent answers, no sound", description: "While “Play a sound for answers” is off in FamilyFi Me." },
-  },
-};
+export function alertSoundCopy({ t }: Words) {
+  return {
+    section: t("alerts.sound"),
+    askSwitch: t("alerts.soundAsks"),
+    askNote: t("alerts.soundAsksNote"),
+    meTitle: t("alerts.meTitle"),
+    meIntro: (device: string) => t("alerts.meIntro", { device }),
+    meSwitch: (device: string) => t("alerts.meSwitch", { device }),
+    answerSwitch: t("alerts.soundAnswers"),
+    answerNote: t("alerts.soundAnswersNote"),
+    on: t("alerts.on"),
+    off: t("alerts.off"),
+    /**
+     * Android's notification settings list each channel an alert with a sound posts to (familyfi-alerts'
+     * AlertMessagingService, which restates these): asks in the FamilyFi app, answers in FamilyFi Me.
+     */
+    androidChannels: {
+      asks: { name: t("alerts.channelAsks"), description: t("alerts.channelAsksNote") },
+      "asks-quiet": { name: t("alerts.channelAsksQuiet"), description: t("alerts.channelAsksQuietNote") },
+      "answers-yes": { name: t("alerts.channelYes"), description: t("alerts.channelYesNote") },
+      "answers-no": { name: t("alerts.channelNo"), description: t("alerts.channelNoNote") },
+      "answers-quiet": { name: t("alerts.channelAnswersQuiet"), description: t("alerts.channelAnswersQuietNote") },
+    },
+  };
+}

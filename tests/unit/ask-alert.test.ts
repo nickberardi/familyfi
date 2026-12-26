@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ENGLISH } from "@/i18n/words";
 import { askCard } from "@/lib/ask-alert";
 
 import vectors from "../fixtures/ask-card-vectors.json";
@@ -7,18 +8,18 @@ import vectors from "../fixtures/ask-card-vectors.json";
 describe("a child's ask, held open on a parent's iPhone", () => {
   // The app restates askCard in Swift and replays these (familyfi-mobile tests/watch).
   it.each(vectors.cards)("$name", ({ data, timeZone, now, card }) => {
-    expect(askCard(data as Parameters<typeof askCard>[0], timeZone, new Date(now))).toEqual(card);
+    expect(askCard(data as Parameters<typeof askCard>[0], timeZone, new Date(now), ENGLISH)).toEqual(card);
   });
 
   it("counts a yes from the window's start, before it starts too", () => {
     const start = Date.parse("2026-11-22T02:00:00Z");
-    const before = askCard({ n: "Emma", a: "rule", r: "Bedtime", m: 30, w: start / 1000 }, "America/New_York", new Date(start - 3 * 60_000));
+    const before = askCard({ n: "Emma", a: "rule", r: "Bedtime", m: 30, w: start / 1000 }, "America/New_York", new Date(start - 3 * 60_000), ENGLISH);
     expect(before).toMatchObject({ line: "Bedtime starts at 9 PM", body: "Yes gives Emma until 9:30 PM.", allow: "Allow 30 minutes" });
   });
 
   it("leaves the yes to the app when it can't say what it gives", () => {
     // An older server sends no window start; an older FamilyFi Me sends no length.
-    expect(askCard({ n: "Emma", a: "rule", r: "Bedtime", m: 30 }, "UTC", new Date())).toMatchObject({ line: "Bedtime", allow: null, body: "Open FamilyFi to answer." });
-    expect(askCard({ n: "Emma", a: "pause" }, "UTC", new Date())).toMatchObject({ asked: null, allow: null });
+    expect(askCard({ n: "Emma", a: "rule", r: "Bedtime", m: 30 }, "UTC", new Date(), ENGLISH)).toMatchObject({ line: "Bedtime", allow: null, body: "Open FamilyFi to answer." });
+    expect(askCard({ n: "Emma", a: "pause" }, "UTC", new Date(), ENGLISH)).toMatchObject({ asked: null, allow: null });
   });
 });
