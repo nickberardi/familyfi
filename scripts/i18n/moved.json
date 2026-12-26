@@ -1,4 +1,8 @@
 [
+  "native/familyfi-alerts/android/src/main/java/expo/modules/familyfialerts/AlertMessagingService.kt",
+  "native/familyfi-alerts/android/src/main/java/expo/modules/familyfialerts/AlertOpener.kt",
+  "native/familyfi-alerts/apple-extension/AlertText.swift",
+  "native/familyfi-watch-session/apple/FFDeviceClient.swift",
   "src/app/(app)/categories/[id]/page.tsx",
   "src/app/(app)/categories/page.tsx",
   "src/app/(app)/checkup/page.tsx",

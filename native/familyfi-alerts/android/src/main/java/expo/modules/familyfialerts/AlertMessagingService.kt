@@ -5,16 +5,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
-import android.content.res.Resources
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.getfamilyfi.words.FFWords
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import java.util.Locale
 
 /**
  * Shows each alert from the household's server. The push relay passes on only the ciphertext (`c`);
@@ -29,7 +27,7 @@ class AlertMessagingService : FirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
     val ciphertext = message.data["c"] ?: return
     val key = AlertKeyStore.read(this) ?: return
-    val alert = AlertOpener.open(wordResources(this), ciphertext, key, isMe(this))
+    val alert = AlertOpener.open(this, ciphertext, key, isMe(this))
     post(this, alert)
   }
 
@@ -71,8 +69,8 @@ class AlertMessagingService : FirebaseMessagingService() {
       val channel = channelFor(alert, soundOn(context))
       ensureChannel(context, channel)
       val me = isMe(context)
-      val title = alert?.title ?: if (me) "FamilyFi Me" else "FamilyFi"
-      val body = alert?.body ?: if (me) AlertOpener.ME_FALLBACK else AlertOpener.FALLBACK
+      val title = alert?.title ?: if (me) "FamilyFi Me" else "FamilyFi" // not shown: product names, the same in every language
+      val body = alert?.body ?: AlertOpener.fallback(context, me)
       val builder = NotificationCompat.Builder(context, channel)
         .setSmallIcon(android.R.drawable.stat_notify_more)
         .setContentTitle(title)
@@ -83,8 +81,8 @@ class AlertMessagingService : FirebaseMessagingService() {
         .setOnlyAlertOnce(true)
         .setContentIntent(link(context, alert?.path ?: "/", (alert?.id ?: "alert").hashCode()))
       // Its button opens the app where a tap does (Assign opens Unassigned); nothing acts from outside the app.
-      AlertOpener.ACTIONS[alert?.kind]?.let { label ->
-        builder.addAction(0, label, link(context, alert!!.path, alert.id.hashCode() + 1))
+      AlertOpener.ACTIONS[alert?.kind]?.let { key ->
+        builder.addAction(0, FFWords.text(context, key), link(context, alert!!.path, alert.id.hashCode() + 1))
       }
       try {
         // One notification per alert id, so one that comes twice shows once.
@@ -92,16 +90,6 @@ class AlertMessagingService : FirebaseMessagingService() {
       } catch (_: SecurityException) {
         // The person turned notifications off since the check: nothing to show.
       }
-    }
-
-    /**
-     * This app's resources, set to the language its words are in. Android picks a plural by the
-     * phone's language even when the text is English: a Japanese phone would read "1 hours".
-     */
-    private fun wordResources(context: Context): Resources {
-      val language = Configuration(context.resources.configuration)
-      language.setLocale(Locale.forLanguageTag(context.getString(R.string.familyfi_language)))
-      return context.createConfigurationContext(language).resources
     }
 
     /** FamilyFi Me (`com.getfamilyfi.me`, `.dev` for development builds) rather than FamilyFi. */
@@ -125,15 +113,15 @@ class AlertMessagingService : FirebaseMessagingService() {
       val me = isMe(context)
       // familyfi's alertSoundCopy.androidChannels, which tests/unit/alert-sounds.test.ts checks.
       val (name, description) = when (id) {
-        "asks" -> "Asks for more time" to "When your child asks for more time, with a short sound."
-        "asks-quiet" -> "Asks for more time, no sound" to "While “Play a sound for asks” is off in FamilyFi."
-        "answers-yes" -> "When a parent says yes" to "With a happy sound."
-        "answers-no" -> "When a parent says not this time" to "With a soft sound."
-        "answers-quiet" -> "When a parent answers, no sound" to "While “Play a sound for answers” is off in FamilyFi Me."
-        else -> "Alerts" to (if (me) "When a parent answers your ask for more time." else "New devices waiting in Unassigned, and when FamilyFi can't reach your gateway.")
+        "asks" -> "alerts.channelAsks" to "alerts.channelAsksNote"
+        "asks-quiet" -> "alerts.channelAsksQuiet" to "alerts.channelAsksQuietNote"
+        "answers-yes" -> "alerts.channelYes" to "alerts.channelYesNote"
+        "answers-no" -> "alerts.channelNo" to "alerts.channelNoNote"
+        "answers-quiet" -> "alerts.channelAnswersQuiet" to "alerts.channelAnswersQuietNote"
+        else -> if (me) "alerts.meTitle" to "alerts.channelAlertsMeNote" else "alerts.settingsTitle" to "alerts.channelAlertsNote"
       }
-      manager.createNotificationChannel(NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
-        this.description = description
+      manager.createNotificationChannel(NotificationChannel(id, FFWords.text(context, name), NotificationManager.IMPORTANCE_HIGH).apply {
+        this.description = FFWords.text(context, description)
         val sound = when (id) {
           "asks" -> "familyfi_ask"
           "answers-yes" -> "familyfi_me_yes"

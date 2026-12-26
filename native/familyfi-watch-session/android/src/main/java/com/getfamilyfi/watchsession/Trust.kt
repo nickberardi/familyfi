@@ -57,9 +57,9 @@ data class FFEndpointCredential(val endpointId: String, val version: Int, val cl
 
 class FFTrustException(val reason: Reason) : Exception(reason.message) {
   enum class Reason(val message: String) {
-    SIGNATURE("FamilyFi's connection details are not signed by this household."),
-    WRONG_HOUSEHOLD("FamilyFi's connection details are for another household."),
-    INVALID("FamilyFi returned invalid connection details."),
+    SIGNATURE("FamilyFi's connection details are not signed by this household."), // not shown: the app keeps its routes as they were
+    WRONG_HOUSEHOLD("FamilyFi's connection details are for another household."), // not shown: the app keeps its routes as they were
+    INVALID("FamilyFi returned invalid connection details."), // not shown: the app keeps its routes as they were
   }
 }
 

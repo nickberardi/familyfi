@@ -2,74 +2,96 @@ import Foundation
 
 /// The words of an alert from the household's server: a Swift port of `alertText` in familyfi's
 /// `src/lib/alert-copy.ts`, shared by each app's notification service extension (linked beside its
-/// AlertOpener, as AlertEnvelope.swift is), which picks the kinds it shows. Lengths of time come from
-/// FFWords, linked beside it with its String Catalog. Pure: no UserNotifications. familyfi-mobile's
-/// `tests/watch` replays `tests/fixtures/alert-vectors.json` through it, and each app's
+/// AlertOpener, as AlertEnvelope.swift is), which picks the kinds it shows. Its text comes from
+/// FFWords, linked beside it with a String Catalog of the `alerts` and `lengths` areas. Pure: no
+/// UserNotifications. familyfi-mobile's `tests/watch` replays `tests/fixtures/alert-vectors.json` through it, and each app's
 /// `alerts-contract` test holds it to `alertText`'s words.
 enum AlertText {
   /// familyfi `alertText`: an alert's words, or nil for a kind this build does not know.
   static func text(kind: String, data: [String: Any]) -> (title: String, body: String)? {
     switch kind {
     case "device.new":
-      let count = (data["n"] as? Int).flatMap { $0 > 0 ? $0 : nil } ?? 1
-      if count > 1 { return ("New devices", "\(count) new devices are waiting in Unassigned.") }
-      let name = (data["h"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-      if let name, !name.isEmpty { return ("New device", "\(name) is waiting in Unassigned.") }
-      return ("New device", "A new device is waiting in Unassigned.")
+      let count = positive(data["n"]) ?? 1
+      if count > 1 { return (FFWords.text("alerts.newDevices"), FFWords.text("alerts.newDevicesBody", count)) }
+      let body = trimmed(data["h"]).map { FFWords.text("alerts.newDeviceNamed", $0) } ?? FFWords.text("alerts.newDeviceUnnamed")
+      return (FFWords.text("alerts.newDevice"), body)
     case "ask.new":
-      let who = trimmed(data["n"]) ?? "Your child"
+      let name = trimmed(data["n"])
       // On a shared Thing: what the child asked to use.
       let thing = trimmed(data["t"])
-      let length = (data["m"] as? Int).flatMap { $0 > 0 ? minutesText($0) : nil }
+      let length = positive(data["m"]).map { minutesText($0) }
       if data["a"] as? String == "pause" {
-        let title: String
-        if let thing { title = "\(who) asked to unblock \(thing)" } else { title = "\(who) asked to be unpaused" }
-        return (length.map { "\(title) for \($0)" } ?? title, "Open FamilyFi to answer.")
+        return (unpauseTitle(name: name, thing: thing, length: length), FFWords.text("alerts.openToAnswer"))
       }
-      let rule = trimmed(data["r"])
-      // Time off the rule's block, never "of" it: the child wants out of Bedtime, not more of it.
-      let body: String
-      if let length, let rule { body = "\(length) off \(rule)." }
-      else if let rule { body = "Time off \(rule)." }
-      else if let length { body = "\(length) more." }
-      else { body = "Open FamilyFi to answer." }
-      if let thing { return ("\(who) asked for more time on \(thing)", body) }
-      return ("\(who) asked for more time", body)
+      return (moreTimeTitle(name: name, thing: thing), moreTimeBody(rule: trimmed(data["r"]), length: length))
     case "me.protection":
-      let body = "Allow FamilyFi Me in Screen Time on that phone so it can block apps."
-      if let phone = trimmed(data["p"]) { return ("Screen Time is off on \(phone)", body) }
-      return ("Screen Time is off on a FamilyFi Me phone", body)
+      let title = trimmed(data["p"]).map { FFWords.text("alerts.screenTimeOff", $0) } ?? FFWords.text("alerts.screenTimeOffUnnamed")
+      return (title, FFWords.text("alerts.screenTimeOffBody"))
     case "me.quiet":
-      let body = "It hasn't reached FamilyFi for a day. It may be off or offline."
-      if let phone = trimmed(data["p"]) { return ("\(phone) isn't checking in", body) }
-      return ("A FamilyFi Me phone isn't checking in", body)
+      let title = trimmed(data["p"]).map { FFWords.text("alerts.phoneQuiet", $0) } ?? FFWords.text("alerts.phoneQuietUnnamed")
+      return (title, FFWords.text("alerts.phoneQuietBody"))
     case "gateway.changed":
-      if let rule = trimmed(data["r"]) { return ("Rule changed in UniFi", "Checkup shows what someone changed in \(rule).") }
-      return ("Rule changed in UniFi", "Checkup shows what someone changed in one of your rules.")
+      let body = trimmed(data["r"]).map { FFWords.text("alerts.ruleChangedBody", $0) } ?? FFWords.text("alerts.ruleChangedUnnamedBody")
+      return (FFWords.text("alerts.ruleChanged"), body)
     case "checkup.problem":
-      let count = (data["n"] as? Int).flatMap { $0 > 0 ? $0 : nil } ?? 1
-      if count > 1 { return ("Checkup found \(count) problems", "Open Checkup to fix them.") }
-      return ("Checkup found a problem", "Open Checkup to fix it.")
+      let count = positive(data["n"]) ?? 1
+      if count > 1 { return (FFWords.text("alerts.checkupProblems", count), FFWords.text("alerts.checkupProblemsBody")) }
+      return (FFWords.text("alerts.checkupProblem"), FFWords.text("alerts.checkupProblemBody"))
     case "update.ready":
-      if let version = trimmed(data["v"]) { return ("FamilyFi update ready", "FamilyFi \(version) is ready to install.") }
-      return ("FamilyFi update ready", "A FamilyFi update is ready to install.")
+      let body = trimmed(data["v"]).map { FFWords.text("alerts.updateReadyBody", $0) } ?? FFWords.text("alerts.updateReadyUnnamedBody")
+      return (FFWords.text("alerts.updateReady"), body)
     case "update.installed":
-      if let version = trimmed(data["v"]) { return ("FamilyFi updated", "FamilyFi is now on \(version).") }
-      return ("FamilyFi updated", "FamilyFi installed its update.")
+      let body = trimmed(data["v"]).map { FFWords.text("alerts.updateInstalledBody", $0) } ?? FFWords.text("alerts.updateInstalledUnnamedBody")
+      return (FFWords.text("alerts.updateInstalled"), body)
     case "ask.answered":
       // To the child who asked, in FamilyFi Me. Names no rule and no length: a yes may lift one rule
       // of several, for more or less than asked.
       let by = trimmed(data["b"])
       if data["a"] as? String == "no" {
-        return (by.map { "\($0) said not this time" } ?? "Not this time", "Open FamilyFi Me to see when you can ask again.")
+        let title = by.map { FFWords.text("alerts.answeredNo", $0) } ?? FFWords.text("alerts.answeredNoUnnamed")
+        return (title, FFWords.text("alerts.answeredNoBody"))
       }
-      return (by.map { "\($0) said yes" } ?? "You got a yes", "Open FamilyFi Me to see how long.")
+      let title = by.map { FFWords.text("alerts.answeredYes", $0) } ?? FFWords.text("alerts.answeredYesUnnamed")
+      return (title, FFWords.text("alerts.answeredYesBody"))
     case "sync.down":
-      return ("Can't reach your gateway", "Your rules may not apply until FamilyFi reaches it again.")
+      return (FFWords.text("alerts.gatewayDown"), FFWords.text("alerts.gatewayDownBody"))
     case "sync.up":
-      return ("Gateway reached", "FamilyFi can reach your gateway again.")
+      return (FFWords.text("alerts.gatewayBack"), FFWords.text("alerts.gatewayBackBody"))
     default:
       return nil
+    }
+  }
+
+  /// "Emma asked to unblock the TV for 1 hour", or to be unpaused with no Thing named.
+  private static func unpauseTitle(name: String?, thing: String?, length: String?) -> String {
+    switch (name, thing, length) {
+    case let (name?, thing?, length?): return FFWords.text("alerts.askUnblockFor", name, thing, length)
+    case let (name?, thing?, nil): return FFWords.text("alerts.askUnblock", name, thing)
+    case let (nil, thing?, length?): return FFWords.text("alerts.askUnblockUnnamedFor", thing, length)
+    case let (nil, thing?, nil): return FFWords.text("alerts.askUnblockUnnamed", thing)
+    case let (name?, nil, length?): return FFWords.text("alerts.askUnpauseFor", name, length)
+    case let (name?, nil, nil): return FFWords.text("alerts.askUnpause", name)
+    case let (nil, nil, length?): return FFWords.text("alerts.askUnpauseUnnamedFor", length)
+    case (nil, nil, nil): return FFWords.text("alerts.askUnpauseUnnamed")
+    }
+  }
+
+  private static func moreTimeTitle(name: String?, thing: String?) -> String {
+    switch (name, thing) {
+    case let (name?, thing?): return FFWords.text("alerts.askMoreOn", name, thing)
+    case let (name?, nil): return FFWords.text("alerts.askMore", name)
+    case let (nil, thing?): return FFWords.text("alerts.askMoreUnnamedOn", thing)
+    case (nil, nil): return FFWords.text("alerts.askMoreUnnamed")
+    }
+  }
+
+  /// Time off the rule's block, never "of" it: the child wants out of Bedtime, not more of it.
+  private static func moreTimeBody(rule: String?, length: String?) -> String {
+    switch (length, rule) {
+    case let (length?, rule?): return FFWords.text("alerts.askLengthOffRule", length, rule)
+    case let (nil, rule?): return FFWords.text("alerts.askTimeOffRule", rule)
+    case let (length?, nil): return FFWords.text("alerts.askLengthMore", length)
+    case (nil, nil): return FFWords.text("alerts.openToAnswer")
     }
   }
 
@@ -80,6 +102,8 @@ enum AlertText {
     let m = rest > 0 ? FFWords.text("lengths.minutes", rest) : ""
     return h.isEmpty || m.isEmpty ? h + m : FFWords.text("lengths.hoursAndMinutes", h, m)
   }
+
+  private static func positive(_ value: Any?) -> Int? { (value as? Int).flatMap { $0 > 0 ? $0 : nil } }
 
   private static func trimmed(_ value: Any?) -> String? {
     guard let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
