@@ -50,7 +50,7 @@ Changes reach the phone in a passive alert push, sealed like `ask.answered`. The
 Lane 0 (start now, in parallel):  T1 device tests [Nick]   T2 mocks [Nick approves]   T3 shared routine module
 Lane 1 (after T3, in parallel):   T4 schedule slots   T5 device report API   T9 Swift twin   (T6 dropped)
 Lane 2 (after T5):            T7 routine push producer      T8 parent status [mock-gated]
-Lane 3 (after T1:1-4):            T10 picker fix (M)    T11 chosen-apps list (M) [mock-gated, test-gated: 4]
+Lane 3 (after T1:1-4):            T10 picker fix (M)    (T11 dropped)
 Lane 4 (after T3, T4, T9):        T12 native pattern store + monitor (Me)
 Lane 5 (after T12):               T13 provider builds/stores pattern (Me)   T14 report back (Me)   T15 NSE takes pushes (Me) [test-gated: 14]
 Lane 6 (after T13):               T16 block screen [mock-gated, test-gated: 13]
@@ -372,21 +372,9 @@ export function routinePhoneStatus(device: { routineSentAt: string | null; routi
 - [ ] **Step 4:** Run `pnpm test` and `pnpm run typecheck`; expected PASS. On Nick's phone, the picker lists the children's apps (test 1 again).
 - [ ] **Step 5:** Commit. This is a bug fix, so leave auto-merge off and tell Nick it's ready.
 
-### Task 11: Chosen apps as rows with Add apps (M, Me) — **[mock-gated, test-gated: 4]** — *after T10*
+### Task 11: Dropped (Nick, 2026-12-25)
 
-**Files:**
-- Modify: `M/modules/familyfi-app-picker/ios/FamilyfiAppPickerModule.swift` (a native view `ChosenApps` rendering `Label(token)` rows with a remove control, returning the reduced selection), `M/src/components/ScreenTimeScreens.tsx`
-- Reuse: `Me/modules/familyfi-screen-time/ios/AlwaysWorkView.swift` shows the same rows. If both apps need it, move it to a familyfi native module per the shared-native rule.
-- Test: `M/tests/unit/screen-time-screens.test.ts`
-
-**Interfaces:**
-- Produces: `ChosenApps: ComponentType<{ selection: string; rowHeight: number; onRemove(selection: string, counts: ScreenTimeCounts): void }>`.
-
-- [ ] **Step 1: Write the failing test.** `removing a row saves the smaller pick`: `onRemove` yields a draft whose `pick.counts.apps` dropped by 1.
-- [ ] **Step 2:** Run it; expected FAIL.
-- [ ] **Step 3:** Implement it to Task 2's layout.
-- [ ] **Step 4:** Run it (PASS). Take iPhone and iPad screenshots and publish them.
-- [ ] **Step 5:** The design-reviewer reviews, then commit.
+A list of the chosen apps with Remove buttons in the parent's app. Only Apple can draw a child's app names and icons, and in device test 4 the parent's iPhone drew one of two apps as a blank icon and a bundle id. A parent keeps the counts and Apple's picker, which adds and removes apps.
 
 ### Task 12: Store the pattern and run it from Screen Time (Me) — **Mac, Phones** — *after T3, T4, T9*
 
@@ -500,11 +488,11 @@ appliedAt(): string | null;
 
 **Interfaces:**
 - Consumes: `RoutineState.on[0]`, the earliest `until`.
-- Produces: subtitle "Off during Bedtime · until 7:00 AM", in Task 2's exact words and in the phone's time format.
+- Produces: subtitle "Bedtime. Ends at 7 AM." over "Your family set this in FamilyFi.", the covered screen's approved form (design/phone-and-watch.md), in place of the "Off during Bedtime · until 7:00 AM" first planned. The notification extension applies a pushed change itself (Task 15), so neither shield extension applies one first.
 
 - [ ] **Step 1: Write the failing test.** `shield names the on rule and its end` uses the `bedtime-before-midnight` vector.
 - [ ] **Step 2:** Run it; expected FAIL.
-- [ ] **Step 3:** Implement it. The shield configuration applies a pending stored pattern before it draws (next use).
+- [ ] **Step 3:** Implement it.
 - [ ] **Step 4:** Run it (PASS), take device screenshots, and publish them.
 - [ ] **Step 5:** The design-reviewer reviews, then commit.
 

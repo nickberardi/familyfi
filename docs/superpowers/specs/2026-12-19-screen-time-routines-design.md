@@ -185,11 +185,10 @@ on that phone (`Label(token)` renders, or an equivalent check found in device te
 "works on this phone" or "doesn't match this phone's apps". The parent's profile page says so. Picks
 made before this fix are flagged the same way, so the parent picks again.
 
-**Showing the chosen apps in FamilyFi's design.** On the iPhone and iPad app, a profile's Apps and
-websites section and the Always allowed page list the chosen apps with their real icons and names
-(Apple draws them via `Label(token)`), each row with a remove button, and an **Add apps** row that
-opens Apple's picker with our title and a line of our words. The web and Android keep counts. Mocks
-come first (the design system's Screen Time canvas) and need Nick's yes before build.
+**Showing the chosen apps in FamilyFi's design: dropped (Nick, 2026-12-25).** Listing the chosen apps
+with their icons, names and a remove button needs Apple to draw them on the parent's phone, and in
+device test 4 it drew one of two as a blank icon and a bundle id. Every app keeps counts, and Apple's
+picker on an iPhone or iPad adds and removes apps.
 
 ### Part 2: the phone runs the weekly schedule (familyfi-mobile-me, familyfi `src/lib`)
 
@@ -242,9 +241,9 @@ travelling child shows the child's local time, labelled).
 time-zone changes is unknown (device test 12); if not, the setup note tells parents to lock time zone in
 Apple's Screen Time.
 
-**The block screen** names the rule and its schedule ("Off during Bedtime · until 7:00 AM"), from the
-same stored state, in place of today's covered screen subtitle where a profile is what covers the app.
-Words per `docs/voice.md`; mocks first.
+**The block screen** names the rule and its end ("Bedtime. Ends at 7 AM."), from the same stored state,
+where a profile is what covers the app too. It names no rule when more than one could be what covers
+the app, or when something else still blocks some apps once it ends.
 
 **What goes away:** the week-ahead plan's one-shot wakes, `PLAN_DAYS`, `PLAN_MAX_WAKES` and the plan's
 horizon; "Not up to date / Open FamilyFi Me to update" in the Next change widget no longer means the
