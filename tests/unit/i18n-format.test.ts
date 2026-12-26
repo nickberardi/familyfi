@@ -137,12 +137,12 @@ describe("days", () => {
   });
 
   it("draws the day picker in the page's language", () => {
-    const labels = (words: Words | null) => {
+    const labels = (words: Words) => {
       const picker = createElement(DayPicker, { days: [1], onToggle: () => {} });
-      const html = renderToString(words ? inWords(words, picker) : picker);
+      const html = renderToString(inWords(words, picker));
       return [...html.matchAll(/<button[^>]*aria-label="(\w+)"[^>]*>(\w)</g)].map((match) => `${match[1]} ${match[2]}`);
     };
-    expect(labels(null)).toEqual(["Sunday S", "Monday M", "Tuesday T", "Wednesday W", "Thursday T", "Friday F", "Saturday S"]);
+    expect(labels(ENGLISH)).toEqual(["Sunday S", "Monday M", "Tuesday T", "Wednesday W", "Thursday T", "Friday F", "Saturday S"]);
     expect(labels(german)).toEqual(["Sonntag S", "Montag M", "Dienstag D", "Mittwoch M", "Donnerstag D", "Freitag F", "Samstag S"]);
   });
 

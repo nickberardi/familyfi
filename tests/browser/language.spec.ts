@@ -1,5 +1,6 @@
 import { SESSION_COOKIE } from "@/lib/constants";
 import { ENGLISH } from "@/i18n/english";
+import { WEB_AREAS } from "@/i18n/areas";
 import { asksCardCopy } from "@/lib/settings-copy";
 
 import { expect, test, type Page } from "./fixtures";
@@ -33,6 +34,27 @@ function errorsOf(page: Page): string[] {
   return errors;
 }
 
+/** An entry's key drawn in place of its text, which is what a missing entry shows. */
+const KEY = new RegExp(`\\b(${[...WEB_AREAS, "phone", "watch", "siri", "me", "tv"].join("|")})\\.[a-z]\\w+`);
+
+for (const locale of ["en-US", "de-DE"])
+  test.describe(`a ${locale} browser`, { tag: "@desktop" }, () => {
+    test.use({ locale });
+
+    test("draws Family, Rules, Settings and Setup as the server did, with no key in place of text", async ({ page }) => {
+      const errors = errorsOf(page);
+      await signIn(page);
+      for (const [path, heading] of [["/family", "Family"], ["/rules", "Rules"], ["/settings", "Settings"], ["/setup", /./]] as const) {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        expect(await page.locator("body").innerText()).not.toMatch(KEY);
+        expect([path, errors]).toEqual([path, []]);
+      }
+    });
+  });
+
 test.describe("a German browser", { tag: "@desktop" }, () => {
   test.use({ locale: "de-DE" });
 
@@ -64,18 +86,19 @@ test.describe("a German browser", { tag: "@desktop" }, () => {
 test.describe("an English browser", { tag: "@desktop" }, () => {
   test.use({ locale: "en-US" });
 
-  test("gets the page in English, and downloads no German", async ({ page }) => {
+  test("gets the page in English, and downloads no German or app text", async ({ page }) => {
     const scripts: Promise<string>[] = [];
     page.on("response", (response) => {
       if (response.request().resourceType() === "script") scripts.push(response.text());
     });
     await signIn(page);
-    await page.goto("/pair-me");
+    const html = await (await page.goto("/pair-me"))!.text();
     await expectLanguage(page, "en-US", "5 minutes before");
     const code = (await Promise.all(scripts)).join("\n");
-    // The English entry shows this is the code that holds the text.
-    expect(code.includes(ENGLISH_ENTRY)).toBe(true);
-    expect(code.includes(GERMAN_ENTRY)).toBe(false);
+    expect(code.length).toBeGreaterThan(0);
+    // The page's HTML carries its text, once, and the code carries none.
+    expect([html.split(ENGLISH_ENTRY).length - 1, code.includes(ENGLISH_ENTRY)]).toEqual([1, false]);
+    expect([html, code].filter((text) => text.includes(GERMAN_ENTRY) || text.includes(ENGLISH.t("phone.menuNewPerson")))).toEqual([]);
   });
 });
 
