@@ -74,6 +74,8 @@
   "src/lib/rules.ts",
   "src/lib/schedule.ts",
   "src/lib/wait-copy.ts",
+  "src/lib/watch-app-copy.ts",
+  "src/lib/watch.ts",
   "src/ui/AddAppForm.tsx",
   "src/ui/AskStrip.tsx",
   "src/ui/AssignNeededBanner.tsx",
