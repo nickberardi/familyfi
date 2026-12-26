@@ -27,7 +27,13 @@ export const SETUP_LEDES = [
 export type SetupMember = { id?: string; name: string; role: FamilyRole; savedRole?: FamilyRole };
 
 type Window = { days: number[]; start: string; end: string };
-type SuggestedRule = { name: string; roles: FamilyRole[]; window: Window };
+type SuggestedRule = {
+  /** What code knows the rule by; its name is what a family reads. */
+  id: "childrensBedtime" | "teensBedtime" | "homework" | "dinner" | "schoolMornings";
+  name: string;
+  roles: FamilyRole[];
+  window: Window;
+};
 
 export type ScheduleSuggestion = {
   id: string;
@@ -60,8 +66,8 @@ export const SCHEDULE_SUGGESTIONS: readonly ScheduleSuggestion[] = [
     kind: "internet",
     targetIds: [],
     rules: [
-      { name: "Children’s bedtime", roles: ["child"], window: { days: EVERY_DAY, start: "20:30", end: "07:00" } },
-      { name: "Teens’ bedtime", roles: ["teen"], window: { days: EVERY_DAY, start: "22:00", end: "06:30" } },
+      { id: "childrensBedtime", name: "Children’s bedtime", roles: ["child"], window: { days: EVERY_DAY, start: "20:30", end: "07:00" } },
+      { id: "teensBedtime", name: "Teens’ bedtime", roles: ["teen"], window: { days: EVERY_DAY, start: "22:00", end: "06:30" } },
     ],
     on: true,
   },
@@ -71,7 +77,7 @@ export const SCHEDULE_SUGGESTIONS: readonly ScheduleSuggestion[] = [
     what: "Games, video and social blocked",
     kind: "category",
     targetIds: categoryIds("gaming", "video", "social"),
-    rules: [{ name: "Homework", roles: ["teen", "child"], window: { days: SCHOOL_DAYS, start: "16:00", end: "18:00" } }],
+    rules: [{ id: "homework", name: "Homework", roles: ["teen", "child"], window: { days: SCHOOL_DAYS, start: "16:00", end: "18:00" } }],
     on: true,
   },
   {
@@ -80,7 +86,7 @@ export const SCHEDULE_SUGGESTIONS: readonly ScheduleSuggestion[] = [
     what: "Internet off on their devices",
     kind: "internet",
     targetIds: [],
-    rules: [{ name: "Dinner", roles: ["teen", "child"], window: { days: EVERY_DAY, start: "18:00", end: "19:00" } }],
+    rules: [{ id: "dinner", name: "Dinner", roles: ["teen", "child"], window: { days: EVERY_DAY, start: "18:00", end: "19:00" } }],
     on: false,
   },
   {
@@ -89,7 +95,7 @@ export const SCHEDULE_SUGGESTIONS: readonly ScheduleSuggestion[] = [
     what: "Games and video blocked",
     kind: "category",
     targetIds: categoryIds("gaming", "video"),
-    rules: [{ name: "School mornings", roles: ["child"], window: { days: SCHOOL_DAYS, start: "07:00", end: "08:00" } }],
+    rules: [{ id: "schoolMornings", name: "School mornings", roles: ["child"], window: { days: SCHOOL_DAYS, start: "07:00", end: "08:00" } }],
     on: false,
   },
 ];
@@ -298,8 +304,15 @@ export async function saveMembers(request: ApiRequest, members: readonly SetupMe
   }
 }
 
-/** A rule setup made, by name, and who it covered. */
-export type CreatedRules = Readonly<Record<string, { id: string; groupIds: readonly string[] }>>;
+/** The suggested rule of this name, or null when no suggestion has it. */
+export function suggestedRuleId(name: string): SuggestedRule["id"] | null {
+  return SCHEDULE_SUGGESTIONS.flatMap((suggestion) => suggestion.rules).find((rule) => rule.name === name)?.id ?? null;
+}
+
+type CreatedRule = { id: string; groupIds: readonly string[] };
+
+/** The rules setup made, by the suggested rule each is, and who each covered. */
+export type CreatedRules = Readonly<Partial<Record<SuggestedRule["id"], CreatedRule>>>;
 
 /**
  * Creates the rules for the suggestions that are on. A rule made on an earlier try is not made
@@ -312,19 +325,22 @@ export async function saveSchedules(
   members: readonly SetupMember[],
   created: CreatedRules,
 ): Promise<{ created: CreatedRules; error: string | null }> {
-  const next: Record<string, { id: string; groupIds: readonly string[] }> = { ...created };
+  const next: Partial<Record<SuggestedRule["id"], CreatedRule>> = { ...created };
   try {
     for (const suggestion of suggestions) {
-      for (const body of suggestionRules(suggestion, members)) {
-        const made = next[body.name];
-        if (!made) {
-          const result = await request<{ rule: { id: string } }>("/api/v1/rules", { method: "POST", body });
-          next[body.name] = { id: result.rule.id, groupIds: body.groupIds };
-        } else if (body.groupIds.some((id) => !made.groupIds.includes(id))) {
-          // Adds whoever is missing and keeps everyone the rule already covers, such as a group added in Rules.
-          const groupIds = [...made.groupIds, ...body.groupIds.filter((id) => !made.groupIds.includes(id))];
-          await request(`/api/v1/rules/${made.id}`, { method: "PATCH", body: { groupIds } });
-          next[body.name] = { id: made.id, groupIds };
+      for (const rule of suggestion.rules) {
+        // None when no one has the roles this rule covers.
+        for (const body of suggestionRules({ ...suggestion, rules: [rule] }, members)) {
+          const made = next[rule.id];
+          if (!made) {
+            const result = await request<{ rule: { id: string } }>("/api/v1/rules", { method: "POST", body });
+            next[rule.id] = { id: result.rule.id, groupIds: body.groupIds };
+          } else if (body.groupIds.some((id) => !made.groupIds.includes(id))) {
+            // Adds whoever is missing and keeps everyone the rule already covers, such as a group added in Rules.
+            const groupIds = [...made.groupIds, ...body.groupIds.filter((id) => !made.groupIds.includes(id))];
+            await request(`/api/v1/rules/${made.id}`, { method: "PATCH", body: { groupIds } });
+            next[rule.id] = { id: made.id, groupIds };
+          }
         }
       }
     }
@@ -335,12 +351,16 @@ export async function saveSchedules(
 }
 
 /**
- * The suggested rules the household already has, by name, so running setup again brings them up to
- * date rather than making a second rule of the same name.
+ * The suggested rules the household already has, found by name, so running setup again brings them
+ * up to date rather than making a second rule of the same name.
  */
 export function existingSuggestedRules(rules: readonly { id: string; name: string; groupIds?: readonly string[] }[]): CreatedRules {
-  const names = new Set(SCHEDULE_SUGGESTIONS.flatMap((suggestion) => suggestion.rules.map((rule) => rule.name)));
-  return Object.fromEntries(rules.filter((rule) => names.has(rule.name)).map((rule) => [rule.name, { id: rule.id, groupIds: rule.groupIds ?? [] }]));
+  return Object.fromEntries(
+    rules.flatMap((rule) => {
+      const suggested = suggestedRuleId(rule.name);
+      return suggested ? [[suggested, { id: rule.id, groupIds: rule.groupIds ?? [] }]] : [];
+    }),
+  );
 }
 
 /** Where `/setup` sends a visitor, or null to show setup. */

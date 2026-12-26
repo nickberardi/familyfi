@@ -10,7 +10,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Shield, Tagline, Wordmark } from "@/components/ui/Logo";
 import { api, request } from "@/lib/api";
 import { setupRows, setupStepsLeft } from "@/lib/setup-steps";
-import { NAV, NAV_FOOTER_COPY, SOURCE_URL, navBadge, navBadgeTone, navCounts, navGroupBadge, navItems } from "@/lib/nav";
+import { NAV, NAV_FOOTER_COPY, SOURCE_URL, collapsedNavGroups, navBadge, navBadgeTone, navCounts, navGroupBadge, navItems } from "@/lib/nav";
 import { reconcileNow } from "@/lib/sync-writes";
 import { AccountCard } from "@/ui/StatusCards";
 import { SidebarStatus } from "@/components/SidebarStatus";
@@ -80,16 +80,6 @@ function readCollapsed(): string {
   }
 }
 
-function parseCollapsed(raw: string): string[] {
-  try {
-    const ids: unknown = JSON.parse(raw);
-    // Browsers that stored the titles ("Household") read as the ids, which are the titles in lower case.
-    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string").map((id) => id.toLowerCase()) : [];
-  } catch {
-    return [];
-  }
-}
-
 function writeCollapsed(ids: readonly string[]) {
   const raw = JSON.stringify(ids);
   try {
@@ -113,7 +103,7 @@ function subscribeCollapsed(listener: () => void) {
 
 function useCollapsedSections(): [ReadonlySet<string>, (ids: readonly string[]) => void] {
   const raw = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => "[]");
-  const collapsed = useMemo(() => new Set(parseCollapsed(raw)), [raw]);
+  const collapsed = useMemo(() => new Set(collapsedNavGroups(raw)), [raw]);
   return [collapsed, writeCollapsed];
 }
 
@@ -167,7 +157,7 @@ function NavGroups({
   useEffect(() => {
     // Setup counted as shown, so being on it opens Household even once its last step is done.
     const current = NAV.find((group) => navItems(group.id, { setupSteps: 1 }).some((item) => isActive(pathname, item.href)));
-    const ids = parseCollapsed(readCollapsed());
+    const ids = collapsedNavGroups(readCollapsed());
     if (current && ids.includes(current.id)) {
       writeCollapsed(ids.filter((id) => id !== current.id));
     }

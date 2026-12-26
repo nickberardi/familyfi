@@ -68,6 +68,11 @@ export type GroupRun =
 
 export type GroupActionSpec = { label: string; run: GroupRun; ruleId?: string; name?: string };
 
+/** Whether the header button unblocks, read from what it runs rather than the words on it. */
+export function unblocks(action: GroupActionSpec): action is GroupActionSpec & { run: "unblock" | "unblockNow" | "pauseRule" } {
+  return action.run === "unblock" || action.run === "unblockNow" || action.run === "pauseRule";
+}
+
 /**
  * A choice in the dropdown beside the card's button: block all internet (`blockInternet`, the Block
  * sheet), lift one rule for the card's group (`pause`, its sheet), or put one back (`resume`, at once).

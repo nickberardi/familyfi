@@ -1,5 +1,5 @@
 import { blockSwitch, blockSwitchWrite } from "./block-switch";
-import { blockButtonRule, groupHeaderActions, groupStatus, groupStatusParts, rulesBlockingGroup, type GroupStatusParts } from "./group-actions";
+import { blockButtonRule, groupHeaderActions, groupStatus, groupStatusParts, rulesBlockingGroup, unblocks, type GroupStatusParts } from "./group-actions";
 import { groupScopedRules, type Rule } from "./rules";
 import type { Group } from "./types";
 
@@ -42,10 +42,7 @@ export type GroupRuleStatus = { id: string; name: string; blocking: boolean; unt
 export function groupCardStatus(group: Group, rules: Rule[], timezone: string, now: Date): GroupCardStatus {
   const { badge, detail, change } = groupStatusParts(group, rules, timezone, now);
   const { action } = groupHeaderActions(group, rules, timezone, now);
-  const unblock =
-    action.label === "Unblock" && (action.run === "unblockNow" || action.run === "unblock" || action.run === "pauseRule")
-      ? { run: action.run, ...(action.ruleId ? { ruleId: action.ruleId, name: action.name ?? "" } : {}) }
-      : null;
+  const unblock = unblocks(action) ? { run: action.run, ...(action.ruleId ? { ruleId: action.ruleId, name: action.name ?? "" } : {}) } : null;
   const blocked = blockSwitch(group, rules, timezone, now).on;
   return {
     badge,

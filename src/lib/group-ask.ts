@@ -1,6 +1,6 @@
 import { minutesText } from "./alert-copy";
 import { formatClock } from "./display";
-import { groupHeaderActions, rulesToUnblock, type GroupRun } from "./group-actions";
+import { groupHeaderActions, rulesToUnblock, unblocks, type GroupRun } from "./group-actions";
 import { askSheetCustomOption, type CustomPause, type PauseSheetPicker } from "./pause-sheet";
 import { ASK_AHEAD_MINUTES, activeWindowsEnd, askableWindows, ruleInternetWindows, type Rule } from "./rules";
 import type { Group, GroupAsk } from "./types";
@@ -118,7 +118,7 @@ export function askSheetOptions(
   if (ask.about === "pause") {
     if (!group) return [{ label: "Unblock", note: "ends the block now", request: { kind: "asked" } }];
     const { action } = groupHeaderActions(group, rules, timezone, now);
-    if (action.label !== "Unblock") return [];
+    if (!unblocks(action)) return [];
     const request: AskSheetRequest = { kind: "unblock", run: action.run, ...(action.ruleId ? { ruleId: action.ruleId, name: action.name ?? "" } : {}) };
     if (action.run === "unblockNow") {
       const endsNow: AskSheetOption = { label: "Unblock", note: "ends the block now", request };
