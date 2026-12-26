@@ -42,5 +42,19 @@
   "addTimeDoneHour": "Added an hour for {{name}}.",
   "statusTitle": "Get status",
   "statusAbout": "Says whether a group is online or blocked, and until when.",
-  "statusSaid": "{{name}}: {{status}}."
+  "statusSaid": "{{name}}: {{status}}.",
+  "summaryBlock": "Block {{group}}",
+  "summaryUnblock": "Unblock {{group}}",
+  "summaryPause": "Pause internet for {{group}} for {{duration}}",
+  "summaryResume": "Resume {{group}}",
+  "summaryResumeRule": "Resume {{rule}}",
+  "summaryAddTime": "Add {{duration}} for {{group}}",
+  "summaryStatus": "Get {{group}}'s status",
+  "phrasesBlock": "Block internet for {{group}} in {{app}}\nBlock {{group}}'s internet in {{app}}\nBlock {{group}} in {{app}}\nBlock a group in {{app}}",
+  "phrasesUnblock": "Unblock {{group}} in {{app}}\nUnblock internet for {{group}} in {{app}}\nUnblock {{group}}'s internet in {{app}}\nTurn on {{group}}'s internet in {{app}}\nUnblock a group in {{app}}",
+  "phrasesPause": "Pause {{group}} in {{app}}\nPause {{group}}'s internet in {{app}}\nPause internet for {{group}} in {{app}}\nBlock {{group}} for a while in {{app}}\nBlock internet for {{group}} for a while in {{app}}\nPause a group in {{app}}",
+  "phrasesResume": "Resume {{group}} in {{app}}\nResume {{group}}'s rules in {{app}}\nResume a group in {{app}}",
+  "phrasesResumeRule": "Resume blocking {{rule}} in {{app}}\nResume the {{rule}} rule in {{app}}\nTurn {{rule}} back on in {{app}}\nBlock {{rule}} again in {{app}}\nResume a rule in {{app}}",
+  "phrasesAddTime": "Give {{group}} more time in {{app}}\nAdd more time for {{group}} in {{app}}\nGive a group more time in {{app}}",
+  "phrasesStatus": "Is {{group}} blocked in {{app}}\nIs {{group}}'s internet blocked in {{app}}\nGet {{group}}'s status in {{app}}\nGet a group's status in {{app}}"
 }

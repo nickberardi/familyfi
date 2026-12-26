@@ -16,6 +16,11 @@ import deSetup from "@/i18n/de/setup.json";
 import deShell from "@/i18n/de/shell.json";
 import deTime from "@/i18n/de/time.json";
 import deWaits from "@/i18n/de/waits.json";
+import deMe from "@/i18n/de/me.json";
+import dePhone from "@/i18n/de/phone.json";
+import deSiri from "@/i18n/de/siri.json";
+import deTv from "@/i18n/de/tv.json";
+import deWatch from "@/i18n/de/watch.json";
 import enAlerts from "@/i18n/en/alerts.json";
 import enChild from "@/i18n/en/child.json";
 import enConnect from "@/i18n/en/connect.json";
@@ -43,7 +48,7 @@ import { createWords, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
 const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, errors: enErrors, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, siri: enSiri, tv: enTv, watch: enWatch };
-const german = { alerts: deAlerts, child: deChild, connect: deConnect, countries: deCountries, devices: deDevices, errors: deErrors, groups: deGroups, lengths: deLengths, rules: deRules, settings: deSettings, setup: deSetup, shell: deShell, time: deTime, waits: deWaits };
+const german = { alerts: deAlerts, child: deChild, connect: deConnect, countries: deCountries, devices: deDevices, errors: deErrors, groups: deGroups, lengths: deLengths, rules: deRules, settings: deSettings, setup: deSetup, shell: deShell, time: deTime, waits: deWaits, me: deMe, phone: dePhone, siri: deSiri, tv: deTv, watch: deWatch };
 
 /** `t` as a caller without types has it. */
 const loose = (words: Words) => words.t as (key: string, values?: Record<string, unknown>) => string;
@@ -165,15 +170,16 @@ describe("tables", () => {
   it("answers English for a language it does not have or cannot read", () => {
     for (const locale of ["en", "nl", "fr-CA", "", "*", "de_AT", "<script>", "constructor", "__proto__"])
       expect(tableFor(locale)).toEqual(english);
-    // Areas the draft has not begun stay English.
-    expect(tableFor("de")).toEqual({ ...english, ...german });
+    expect(tableFor("de")).toEqual(german);
+    // Areas a draft has not begun stay English.
+    expect(tableFor("de", undefined, { en: english, de: { waits: deWaits } })).toEqual({ ...english, waits: deWaits });
     // A region with no text of its own, whichever regions have some by now.
-    expect(tableFor("de-AT", undefined, { en: english, de: german })).toEqual({ ...english, ...german });
+    expect(tableFor("de-AT", undefined, { en: english, de: german })).toEqual(german);
   });
 
   it("holds only the areas asked for", () => {
     expect(tableFor("en", ["time"])).toEqual({ time: enTime });
-    expect(tableFor("de", ["waits", "time", "phone"])).toEqual({ waits: deWaits, time: deTime, phone: enPhone });
+    expect(tableFor("de", ["waits", "time", "phone"])).toEqual({ waits: deWaits, time: deTime, phone: dePhone });
     expect(tableFor("en", [])).toEqual({});
   });
 
@@ -197,14 +203,13 @@ describe("tables", () => {
     expect(fs.readFileSync("src/i18n/layers.ts", "utf8").match(/from "[^"]+"/g)).toEqual(['from "./languages"', 'from "./words"']);
   });
 
-  it("has every English entry in German in the areas it has begun, with the same placeholders", () => {
+  it("has every English entry in German, with the same placeholders", () => {
     const flat = (table: Record<string, Record<string, string>>) =>
       Object.entries(table).flatMap(([area, entries]) =>
-        Object.entries(entries).map(([key, text]) => [`${area}.${key}`, (text.match(/\{\{\w+\}\}/g) ?? []).sort()]),
+        Object.entries(entries).map(([key, text]) => [`${area}.${key}`, [...new Set(text.match(/\{\{\w+\}\}/g))].sort()]),
       );
-    const begun = Object.fromEntries(Object.entries(english).filter(([area]) => area in german));
-    // In any order.
-    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat(begun)));
+    // In any order, and as often as the sentence needs: German has more ways to ask Siri.
+    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat(english)));
   });
 });
 

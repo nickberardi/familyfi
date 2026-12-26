@@ -21,8 +21,18 @@ enum FFWords {
     if values.isEmpty { return text }
     // A count is written as 64 bits (`%lld`), and an Int on an Apple Watch can be 32.
     let sized = values.map { value in (value as? Int).map { Int64($0) as CVarArg } ?? value }
-    // Plain English would write 1000 as "1,000", which familyfi doesn't.
-    let english = locale.language.languageCode == .english
-    return String(format: text, locale: english ? Locale(identifier: "en_US_POSIX") : locale, arguments: sized)
+    func format(_ values: [CVarArg]) -> String { String(format: text, locale: locale, arguments: values) }
+    // Foundation writes 1000 as "1,000" or "1.000", which familyfi doesn't. The plural needs the number
+    // itself and the language, so the marks are taken out after, with the other values held out of the
+    // way: a name can have the same digits.
+    guard let count = sized.first as? Int64 else { return format(sized) }
+    let marked = String(format: "%lld", locale: locale, count)
+    guard marked != String(count) else { return format(sized) }
+    let held = sized.enumerated().map { index, value in value is String ? "\u{E000}\(index)\u{E001}" as CVarArg : value }
+    var shown = format(held).replacingOccurrences(of: marked, with: String(count))
+    for case let (index, value as String) in sized.enumerated() {
+      shown = shown.replacingOccurrences(of: "\u{E000}\(index)\u{E001}", with: value)
+    }
+    return shown
   }
 }

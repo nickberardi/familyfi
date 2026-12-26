@@ -83,6 +83,10 @@ depend on its gender, its number or its last letter.
 | Not this time | Diesmal nicht | "Mama sagt: diesmal nicht" (Mum says not this time) | |
 | Heads-up | die Erinnerung | "Erinnerung vor einer Blockierung" (heads-up before a block) | Not die Vorwarnung, which sounds like a threat. Not der Hinweis, which is a note in Checkup. |
 
+To Siri people say "mit FamilyFi" (with FamilyFi), and "in FamilyFi" only in a question. A group's phrases
+name the internet or its rules, and a rule's name the rule alone, so a group and a rule of the same name
+never share one.
+
 ## Rules
 
 | English | German | Example | Not, and why |
@@ -182,6 +186,8 @@ been checked on a console set to German. Apple's and Google's menus use the name
 | Alert | die Mitteilung | "Mitteilungen" (alerts) | Not der Alarm, which frightens. Apple's word is Mitteilungen. |
 | Screen Time | die Bildschirmzeit | "Bildschirmzeit" | Apple's own word. |
 | Shortcuts, Control Center | Kurzbefehle, Kontrollzentrum | | Apple's own words. |
+| Passcode, Precise Location | der Code, Genauer Standort | "Lege einen Code für dieses iPhone fest." (Set a passcode for this iPhone.) | Apple's own words. |
+| Nearby devices (Android) | Geräte in der Nähe | "FamilyFi Me braucht „Geräte in der Nähe“" (needs Nearby devices) | Google's own words. |
 | Quick Settings, Home screen (Android) | Schnelleinstellungen, Startbildschirm | | |
 | Backup, export | die Sicherung, der Export | "Haushalt exportieren" (export household) | |
 | Lock, unlock (a phone) | sperren, entsperren | "Zum Freigeben Handy entsperren" (unlock the phone to unblock) | Only for a phone's screen. |

@@ -6,8 +6,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
 import type { Table } from "@/i18n/words";
 import { FILES } from "@/i18n/tables";
+import KNOWN_NAMES from "@/i18n/known-names.json";
+import { windowSign } from "@/lib/ask-alert";
 
-import { androidStrings, render, xcstrings } from "../../scripts/i18n/render.mjs";
+import { androidStrings, appShortcuts, knownNameSigns, render, summaries, xcstrings } from "../../scripts/i18n/render.mjs";
 
 const root = path.resolve(__dirname, "../..");
 const script = path.join(root, "scripts/i18n/render.mjs");
@@ -138,6 +140,20 @@ describe("native string files", () => {
     expect(androidStrings(["lengths"], "de")).toContain('<string name="familyfi_language">de</string>');
   });
 
+  it("fills in the strings an Android manifest reads, which can't pass a value", () => {
+    const text = folder({
+      "en/a.json": { tile: "Sam's tile {{number}}", plain: "Tile" },
+      "de/a.json": { tile: "Kachel {{number}}", plain: "Kachel" },
+    });
+    const manifest = (filled: object) => path.join(folder({ "i18n.json": { outputs: [{ out: "res", format: "android", areas: ["a"], filled }] } }), "i18n.json");
+    const file = (language: string) =>
+      render(manifest({ tile_2: ["a.tile", 2] }), { includeDraft: true, text }).find((each: { file: string }) => each.file.includes(language))!.content;
+    expect(file("values/")).toContain(String.raw`<string name="tile_2">Sam\'s tile 2</string>`);
+    expect(file("values-de/")).toContain('<string name="tile_2">Kachel 2</string>');
+    for (const filled of [{ tile_2: ["a.tile"] }, { tile_2: ["a.plain", 2] }, { tile_2: ["a.gone", 2] }])
+      expect(() => render(manifest(filled), { text })).toThrow(/^tile_2: a\.\w+ does not take/);
+  });
+
   it("keeps a percent sign, quotes and an ampersand as written", () => {
     const text = folder({
       "en/a.json": { valued: `Sam's 50% & "more" {{length}}`, plain: "50% of <all>, 20% off", odd: "?  \\ two\n" },
@@ -212,6 +228,85 @@ describe("native string files", () => {
     // Every language, and any region a speaker has corrected.
     expect(Object.keys(FILES)).toEqual(expect.arrayContaining(["en", "de"]));
     expect(languages(true)).toEqual([new Set(Object.keys(FILES)), Object.keys(FILES).length]);
+  });
+
+  it("holds every entry in German, in both formats", () => {
+    const areas = Object.keys(FILES.en!);
+    const strings: Record<string, { localizations: Record<string, unknown> }> = JSON.parse(xcstrings(areas, ["en", "de"])).strings;
+    expect(Object.keys(strings).sort()).toEqual([...entries.keys()].sort());
+    expect(Object.entries(strings).filter(([, { localizations }]) => !localizations.de).map(([key]) => key)).toEqual([]);
+    // What German lacks would be written in English, so its own files are compared too.
+    expect(Object.fromEntries(areas.map((area) => [area, Object.keys(FILES.de![area] ?? {})]))).toEqual(
+      Object.fromEntries(areas.map((area) => [area, Object.keys(FILES.en![area]!)])),
+    );
+  });
+
+  it("gives a rule the same sign whatever language it was saved in", () => {
+    const dir = folder({
+      "i18n.json": { outputs: [{ out: "FFKnownNames.swift", format: "known-names" }, { out: "FFKnownNames.kt", format: "known-names" }] },
+    });
+    const files = render(path.join(dir, "i18n.json")).map(({ content }: { content: string }) => content);
+    /** Each `"moon" for these names` of the written code, as name to sign. */
+    const signs = files.map((source: string) =>
+      Object.fromEntries(
+        [...source.matchAll(/^ +(?:case )?("[^\n]*?")(?:: return| ->) "(\w+)"$/gm)].flatMap(([, names, sign]) =>
+          (JSON.parse(`[${names}]`) as string[]).map((name) => [name, sign]),
+        ),
+      ),
+    );
+    const expected = Object.fromEntries(Object.values(KNOWN_NAMES).flat().map((name) => [name, windowSign(name)]).filter(([, sign]) => sign));
+    expect(expected).toMatchObject({ Bedtime: "moon", Schlafenszeit: "moon", "Homework time": "book" });
+    expect(signs).toEqual([expected, expected]);
+    expect(files[0]).toContain("static func sign(_ name: String) -> String?");
+    expect(files[1]).toContain("fun sign(name: String): String?");
+  });
+
+  it("writes a dollar sign in a rule's name for Kotlin as a letter, not a value", () => {
+    const text = folder({ "known-names.json": { bedtime: ["Bed $time"], homeworkTime: [] } });
+    expect(knownNameSigns("kotlin", text)).toContain(String.raw`"Bed \$time" -> "moon"`);
+    expect(knownNameSigns("swift", text)).toContain('case "Bed $time": return "moon"');
+  });
+
+  it("writes Siri's phrases as people would ask, each with the app's name", () => {
+    const strings: Record<string, { localizations: Record<string, { stringSet: { values: string[] } }> }> = JSON.parse(appShortcuts(["en", "de"])).strings;
+    expect(Object.keys(strings)).toHaveLength(7);
+    for (const [key, { localizations }] of Object.entries(strings)) {
+      const english = localizations.en!.stringSet.values;
+      // Xcode finds an action's phrases by the first one in Swift.
+      expect(english[0]).toBe(key);
+      for (const { stringSet } of Object.values(localizations)) {
+        expect(stringSet.values.length, key).toBeGreaterThan(2);
+        for (const phrase of stringSet.values) {
+          expect(phrase.split("${applicationName}"), phrase).toHaveLength(2);
+          // Apple allows one value besides the app's name, and one phrase asks for it instead.
+          expect((phrase.match(/\$\{(group|rule)\}/g) ?? []).length, phrase).toBeLessThan(2);
+          expect(phrase).not.toContain("{{");
+        }
+        expect(stringSet.values.filter((phrase) => !/\$\{(group|rule)\}/.test(phrase)), key).toHaveLength(1);
+      }
+    }
+    // A phrase belongs to one action.
+    for (const language of ["en", "de"]) {
+      const all = Object.values(strings).flatMap(({ localizations }) => localizations[language]!.stringSet.values.map((phrase) => phrase.replace("${rule}", "${group}")));
+      expect(new Set(all).size, language).toBe(all.length);
+    }
+    expect(Object.keys(JSON.parse(appShortcuts(["en"])).strings["Unblock ${group} in ${applicationName}"].localizations)).toEqual(["en"]);
+  });
+
+  it("offers the German phrases FamilyFi's own pages tell people to say", () => {
+    const phrases = Object.values(JSON.parse(appShortcuts(["de"])).strings as Record<string, { localizations: { de: { stringSet: { values: string[] } } } }>)
+      .flatMap(({ localizations }) => localizations.de.stringSet.values)
+      .map((phrase) => phrase.replace(/\$\{(group|rule)\}/, "Sam").replace("${applicationName}", "FamilyFi"));
+    const quoted = Object.entries(FILES.de!.rules!).filter(([key]) => /^siri(Block|Pause|Unblock|Resume|MoreTime|IsBlocked)$/.test(key)).map(([, text]) => text);
+    const told = quoted.map((text) => text.replace(/\{\{\w+\}\}/, "Sam").replace(/[„“?]/g, ""));
+    expect(told).toHaveLength(6);
+    expect(told.filter((phrase) => !phrases.includes(phrase))).toEqual([]);
+  });
+
+  it("writes the shortcuts' sentences under their English, as Swift names them", () => {
+    const { strings } = JSON.parse(summaries(["en", "de"]));
+    expect(strings["Pause internet for ${group} for ${duration}"].localizations.de.stringUnit.value).toBe("Internet für ${group} für ${duration} pausieren");
+    expect(Object.keys(strings)).toHaveLength(7);
   });
 
   it("matches the committed files", () => {

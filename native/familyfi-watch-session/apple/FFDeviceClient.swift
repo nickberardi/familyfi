@@ -40,7 +40,14 @@ actor FFDeviceClient {
     private let store: any FFSessionStore
     private var renewing: Task<Void, Error>?
 
-    init(store: any FFSessionStore) { self.store = store }
+    /// The language FamilyFi answers in, asked at each request: the one on screen, unless the app
+    /// shows text the phone wrote, whose language it then gives.
+    private let language: @Sendable () -> String
+
+    init(store: any FFSessionStore, language: @escaping @Sendable () -> String = { FFWords.locale.identifier(.bcp47) }) {
+        self.store = store
+        self.language = language
+    }
 
     /// `/health`'s answer, asked without the bearer (the server answers it to anyone), or nil when it
     /// could not be asked.
@@ -167,6 +174,8 @@ actor FFDeviceClient {
             var request = URLRequest(url: url, timeoutInterval: path == "/api/v1/auth/refresh" ? FFTrust.refreshTimeout : FFTrust.requestTimeout)
             request.httpMethod = method
             request.setValue("application/json", forHTTPHeaderField: "Accept")
+            // URLSession would send the device's own list.
+            request.setValue(language(), forHTTPHeaderField: "Accept-Language")
             for (name, value) in FFTrust.edgeHeaders(route, credentials: session.edgeCredentials) { request.setValue(value, forHTTPHeaderField: name) }
             if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
             if let ifNoneMatch {

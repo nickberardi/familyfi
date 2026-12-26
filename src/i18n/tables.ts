@@ -8,12 +8,17 @@ import deDevices from "./de/devices.json";
 import deErrors from "./de/errors.json";
 import deGroups from "./de/groups.json";
 import deLengths from "./de/lengths.json";
+import deMe from "./de/me.json";
+import dePhone from "./de/phone.json";
 import deRules from "./de/rules.json";
 import deSettings from "./de/settings.json";
 import deSetup from "./de/setup.json";
 import deShell from "./de/shell.json";
+import deSiri from "./de/siri.json";
 import deTime from "./de/time.json";
+import deTv from "./de/tv.json";
 import deWaits from "./de/waits.json";
+import deWatch from "./de/watch.json";
 import { ENGLISH_TABLE } from "./english";
 import { layered } from "./layers";
 import { createWords, type Area, type Table, type Words } from "./words";
@@ -33,12 +38,17 @@ export const FILES: Record<string, Table> = {
     errors: deErrors,
     groups: deGroups,
     lengths: deLengths,
+    me: deMe,
+    phone: dePhone,
     rules: deRules,
     settings: deSettings,
     setup: deSetup,
     shell: deShell,
+    siri: deSiri,
     time: deTime,
+    tv: deTv,
     waits: deWaits,
+    watch: deWatch,
   },
 };
 

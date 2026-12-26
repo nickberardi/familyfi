@@ -125,8 +125,16 @@ private data class Reply(val status: Int, val location: String?, val text: Strin
  * `appVersion` is the watch app's own version (its `versionName`), sent when it renews, as every
  * device does from API 2.3.0. Null only from a caller not yet updated: FamilyFi then keeps the version
  * of the app that set the watch up.
+ *
+ * `language` is the language on screen ("de"), asked as each request is sent, so FamilyFi answers in
+ * it. It has no default: a watch that sends none would show English beside its own text.
  */
-class FFDeviceClient(private val store: FFSessionStore, private val words: FFDeviceWords, private val appVersion: String? = null) {
+class FFDeviceClient(
+  private val store: FFSessionStore,
+  private val words: FFDeviceWords,
+  private val appVersion: String? = null,
+  private val language: () -> String,
+) {
   private val renewLock = Mutex()
   private var renewing: CompletableDeferred<Unit>? = null
   private val base = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
@@ -248,6 +256,7 @@ class FFDeviceClient(private val store: FFSessionStore, private val words: FFDev
       if (route.trustMode == "pinned" && route.spkiSha256 == null) continue
       val request = Request.Builder().url(route.url + path).apply {
         header("Accept", "application/json")
+        header("Accept-Language", language())
         FFTrust.edgeHeaders(route, session.edgeCredentials).forEach { (name, value) -> header(name, value) }
         if (bearer != null) header("Authorization", "Bearer $bearer")
         if (ifNoneMatch != null) header("If-None-Match", ifNoneMatch)

@@ -104,6 +104,7 @@
   "shieldOk": "OK",
   "shieldAsk": "Ask for time",
   "shieldOff": "Off for now",
+  "shieldOffNamed": "{{name}} is off for now",
   "shieldSetByFamily": "Your family set this in FamilyFi.",
   "shieldAskNotice": "Tap to open FamilyFi Me.",
   "headsUpSampleBlock": "Bedtime"
