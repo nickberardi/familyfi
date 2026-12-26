@@ -300,6 +300,15 @@ describe("the MCP address behind Cloudflare Access", () => {
     expect(await prisma().cloudflareAccessIdentity.count()).toBe(0);
     expect((await prisma().pairedDevice.findUniqueOrThrow({ where: { id: link.deviceId } })).revokedAt).not.toBeNull();
     expect(await toolNames()).toContain("connect");
+
+    // The agent's sign-in ended while its device was still linked: there is only the link to forget.
+    expect((await connect(admin)).isError).toBe(false);
+    const again = await prisma().cloudflareAccessIdentity.findFirstOrThrow();
+    await prisma().session.updateMany({ where: { deviceId: again.deviceId }, data: { revokedAt: new Date() } });
+    forgetCloudflareAccessBearersForTests();
+    expect(await toolNames()).toContain("disconnect");
+    expect(await callTool("disconnect")).toEqual({ isError: false, text: expect.stringContaining('"disconnected": true') });
+    expect(await prisma().cloudflareAccessIdentity.count()).toBe(0);
   });
 
   it("refuses a second connect for a linked identity", async () => {
