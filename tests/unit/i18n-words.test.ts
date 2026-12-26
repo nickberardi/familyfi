@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import deLengths from "@/i18n/de/lengths.json";
 import deWaits from "@/i18n/de/waits.json";
+import enChild from "@/i18n/en/child.json";
 import enCountries from "@/i18n/en/countries.json";
 import enDevices from "@/i18n/en/devices.json";
 import enGroups from "@/i18n/en/groups.json";
@@ -15,7 +16,7 @@ import { tableFor, wordsFor } from "@/i18n/tables";
 import { createWords, ENGLISH, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
-const english = { countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, time: enTime, waits: enWaits };
+const english = { child: enChild, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, time: enTime, waits: enWaits };
 const german = { lengths: deLengths, waits: deWaits };
 
 /** `t` as a caller without types has it. */

@@ -2,9 +2,10 @@
 
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useWords } from "@/i18n/WordsProvider";
 import type { RoutineCardView } from "@/lib/routine-status";
 import type { Rule } from "@/lib/rules";
-import { SCREEN_TIME_COPY as COPY, picked, profileSummary, profileWhen, type ScreenTime, type ScreenTimeDevice, type ScreenTimeProfile } from "@/lib/screen-time-profiles";
+import { picked, profileSummary, profileWhen, screenTimeCopy, type ScreenTime, type ScreenTimeDevice, type ScreenTimeProfile } from "@/lib/screen-time-profiles";
 import type { Group } from "@/lib/types";
 
 import { Alert } from "./Alert";
@@ -46,6 +47,8 @@ export function ScreenTimeCard({
   disabled?: boolean;
   routine?: RoutineCardView | null;
 }) {
+  const words = useWords();
+  const copy = screenTimeCopy(words);
   const ui = useUI();
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const large = useLargeText();
@@ -55,7 +58,7 @@ export function ScreenTimeCard({
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="screen-time">
       <View style={[styles.head, large && styles.headStacked]}>
         <Text role="heading" aria-level={2} style={[text, styles.title, !large && styles.titleBeside, { color: ui.color("ink") }]}>
-          {COPY.title}
+          {copy.title}
         </Text>
         {paired ? (
           <Pressable
@@ -66,27 +69,27 @@ export function ScreenTimeCard({
             testID="screen-time-new"
             style={({ pressed }) => [styles.touch, off && { opacity: 0.4 }, pressed && !off && { opacity: PRESS_OPACITY }]}
           >
-            <Text style={[text, styles.title, { color: ui.color("accent") }]}>{COPY.newProfile}</Text>
+            <Text style={[text, styles.title, { color: ui.color("accent") }]}>{copy.newProfile}</Text>
           </Pressable>
         ) : (
           <View style={styles.touch} />
         )}
       </View>
-      <Text style={[text, styles.line, { color: ui.color("muted") }]}>{paired ? COPY.line(group.name) : COPY.notPaired(group.name)}</Text>
+      <Text style={[text, styles.line, { color: ui.color("muted") }]}>{paired ? copy.line(group.name) : copy.notPaired(group.name)}</Text>
       {!paired ? null : status === "failed" ? (
         <View style={styles.block}>
-          <Alert tone="danger" action={{ label: COPY.tryAgain, onPress: onRetry, testID: "screen-time-retry" }}>
-            {COPY.loadFailed}
+          <Alert tone="danger" action={{ label: copy.tryAgain, onPress: onRetry, testID: "screen-time-retry" }}>
+            {copy.loadFailed}
           </Alert>
         </View>
       ) : !screenTime ? (
-        <Text style={[text, styles.block, { color: ui.color("muted") }]}>{COPY.loading}</Text>
+        <Text style={[text, styles.block, { color: ui.color("muted") }]}>{copy.loading}</Text>
       ) : (
         <>
           {device === "off" ? (
             <View style={styles.block}>
-              <Alert tone="warning" title={COPY.offTitle(group.name)} role="status" testID="screen-time-off">
-                {COPY.offBody}
+              <Alert tone="warning" title={copy.offTitle(group.name)} role="status" testID="screen-time-off">
+                {copy.offBody}
               </Alert>
             </View>
           ) : null}
@@ -108,25 +111,25 @@ export function ScreenTimeCard({
             : null}
           <Row
             icon="check-circle"
-            title={COPY.alwaysAllowed.title}
-            lines={[{ text: COPY.alwaysAllowed.summary(screenTime.alwaysAllowed?.counts ?? null) }]}
+            title={copy.alwaysAllowed.title}
+            lines={[{ text: copy.alwaysAllowed.summary(screenTime.alwaysAllowed?.counts ?? null) }]}
             onPress={onOpenAlwaysAllowed}
             disabled={disabled}
             testID="screen-time-always-allowed"
           />
           <Text role="heading" aria-level={3} style={[text, styles.label, { color: ui.color("ink-2"), borderTopColor: ui.color("hairline") }]}>
-            {COPY.profiles}
+            {copy.profiles}
           </Text>
-          {screenTime.profiles.length === 0 ? <Text style={[text, styles.empty, { color: ui.color("muted") }]}>{COPY.empty}</Text> : null}
+          {screenTime.profiles.length === 0 ? <Text style={[text, styles.empty, { color: ui.color("muted") }]}>{copy.empty}</Text> : null}
           {screenTime.profiles.map((profile) => (
             <Row
               key={profile.id}
               icon="app-window"
               title={profile.name}
               lines={[
-                { text: profileSummary(profile), warning: !picked(profile.counts) },
-                { text: profileWhen(profile, rules) },
-                ...(device === "on" && routine?.unmatched.includes(profile.id) ? [{ text: COPY.routine.unmatched(group.name), warning: true }] : []),
+                { text: profileSummary(profile, words), warning: !picked(profile.counts) },
+                { text: profileWhen(profile, rules, words) },
+                ...(device === "on" && routine?.unmatched.includes(profile.id) ? [{ text: copy.routine.unmatched(group.name), warning: true }] : []),
               ]}
               onPress={() => onOpenProfile(profile)}
               disabled={disabled}

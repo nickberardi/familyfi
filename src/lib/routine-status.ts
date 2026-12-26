@@ -1,10 +1,10 @@
 import { weekdayName } from "@/i18n/format";
-import { ENGLISH } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { formatClock, nextClockOnDays, zonedFormat, zonedParts } from "./clock";
 import type { MeRoutineReport } from "./me-protection";
 import { routineStateAt, withoutExpired, type Routine, type RoutineOn, type RoutinePattern } from "./routine-pattern";
 import { isWindowActive } from "./rule-windows";
-import { SCREEN_TIME_COPY } from "./screen-time-profiles";
+import { screenTimeCopy } from "./screen-time-profiles";
 
 /*
  * What reached a child's phone of their Screen Time routine, as a parent sees it on the child's
@@ -98,12 +98,12 @@ function latestStart(pattern: RoutinePattern, on: RoutineOn[], now: Date, timeZo
  * "Homework paused. Bedtime is still on.": a routine lifted now while another stays on, which the
  * child's phone keeps on. Null when nothing is lifted or nothing else is on.
  */
-export function routineStillOnLine(pattern: RoutinePattern, now: Date, timeZone: string): string | null {
+export function routineStillOnLine(pattern: RoutinePattern, now: Date, timeZone: string, words: Words): string | null {
   const current = withoutExpired(pattern, now).overrides;
   const lifted = pattern.routines.filter((routine) => current.some((override) => override.kind === "lift" && override.ruleId === routine.ruleId)).map((routine) => routine.name);
   const on = routineStateAt(pattern, now, timeZone).on.flatMap((item) => (item.kind === "rule" ? [item.name] : []));
   if (!lifted.length || !on.length) return null;
-  return SCREEN_TIME_COPY.routine.stillOn(listNames(lifted), listNames(on), new Set(on).size > 1);
+  return screenTimeCopy(words).routine.stillOn(listNames(lifted), listNames(on), new Set(on).size > 1);
 }
 
 /** What the Screen Time card shows of the routine: warnings, quiet lines, and the profiles whose pick doesn't match. */
@@ -126,9 +126,10 @@ export function routineCardView(input: {
   timeZone: string;
   /** The household's Alerts are off in Settings, so FamilyFi tells no phone of a change. */
   alertsOff: boolean;
+  words: Words;
 }): RoutineCardView {
-  const { child, pattern, now, timeZone, alertsOff } = input;
-  const words = SCREEN_TIME_COPY.routine;
+  const { child, pattern, now, timeZone, alertsOff, words } = input;
+  const copy = screenTimeCopy(words).routine;
   const view: RoutineCardView = { alerts: [], lines: [], unmatched: [] };
   const nameOf = (ruleId: string) => pattern.routines.find((routine) => routine.ruleId === ruleId)?.name;
   let told = false;
@@ -138,38 +139,38 @@ export function routineCardView(input: {
     for (const status of statuses) {
       switch (status.kind) {
         case "ownDevice":
-          view.alerts.push({ title: words.ownDeviceTitle(phone.displayName), body: words.ownDeviceBody(child), testID: `routine-own-device-${id}` });
+          view.alerts.push({ title: copy.ownDeviceTitle(phone.displayName), body: copy.ownDeviceBody(child), testID: `routine-own-device-${id}` });
           break;
         case "refused":
           // One warning a rule, each in the approved words.
           for (const ruleId of status.ruleIds) {
-            view.alerts.push({ title: words.refusedTitle(nameOf(ruleId)!, phone.displayName), body: words.refusedBody, testID: `routine-refused-${id}-${ruleId}` });
+            view.alerts.push({ title: copy.refusedTitle(nameOf(ruleId)!, phone.displayName), body: copy.refusedBody, testID: `routine-refused-${id}-${ruleId}` });
           }
           break;
         case "unmatched":
           for (const profileId of status.profileIds) if (!view.unmatched.includes(profileId)) view.unmatched.push(profileId);
           break;
         case "noNotices":
-          view.lines.push({ text: words.noNotices(phone.displayName, lastGot(status.since, now, timeZone), child), testID: `routine-no-notices-${id}` });
+          view.lines.push({ text: copy.noNotices(phone.displayName, lastGot(status.since, now, timeZone, words), child), testID: `routine-no-notices-${id}` });
           break;
         case "alertsOff":
-          view.lines.push({ text: words.alertsOff(phone.displayName, lastGot(status.since, now, timeZone), child), testID: `routine-alerts-off-${id}` });
+          view.lines.push({ text: copy.alertsOff(phone.displayName, lastGot(status.since, now, timeZone, words), child), testID: `routine-alerts-off-${id}` });
           break;
         case "pending":
           told = true;
-          view.lines.push({ text: words.pending(phone.displayName, formatClock(new Date(status.since), timeZone, ENGLISH), child), testID: `routine-pending-${id}` });
+          view.lines.push({ text: copy.pending(phone.displayName, formatClock(new Date(status.since), timeZone, words), child), testID: `routine-pending-${id}` });
           break;
         case "applied": {
           told = true;
           // The rules on, by name; a pause is the group's own and its card says so. Nothing on, no line.
           const names = status.on.flatMap((item) => (item.kind === "rule" ? [item.name] : []));
-          if (names.length) view.lines.push({ text: words.applied(phone.displayName, listNames(names), formatClock(new Date(status.since), timeZone, ENGLISH)), testID: `routine-applied-${id}` });
+          if (names.length) view.lines.push({ text: copy.applied(phone.displayName, listNames(names), formatClock(new Date(status.since), timeZone, words)), testID: `routine-applied-${id}` });
           break;
         }
       }
     }
   }
-  const stillOn = told ? routineStillOnLine(pattern, now, timeZone) : null;
+  const stillOn = told ? routineStillOnLine(pattern, now, timeZone, words) : null;
   if (stillOn) view.lines.push({ text: stillOn, testID: "routine-still-on" });
   return view;
 }
@@ -177,17 +178,17 @@ export function routineCardView(input: {
 const MONTH_DAY: Intl.DateTimeFormatOptions = { month: "long", day: "numeric" };
 
 /** "at 4:29 PM" today, "yesterday at 4:29 PM", "on Monday at 4:29 PM" within the week, then "on December 12 at 4:29 PM". */
-function lastGot(iso: string, now: Date, timeZone: string): string {
+function lastGot(iso: string, now: Date, timeZone: string, words: Words): string {
   const then = new Date(iso);
   const day = (date: Date) => {
     const parts = zonedParts(date, timeZone);
     return Date.UTC(parts.year, parts.month - 1, parts.day) / DAY_MS;
   };
   const ago = day(now) - day(then);
-  const at = `at ${formatClock(then, timeZone, ENGLISH)}`;
+  const at = `at ${formatClock(then, timeZone, words)}`;
   if (ago <= 0) return at;
   if (ago === 1) return `yesterday ${at}`;
-  return `on ${ago < 7 ? weekdayName(zonedParts(then, timeZone).weekday, "long", ENGLISH) : zonedFormat(MONTH_DAY, timeZone, ENGLISH).format(then)} ${at}`;
+  return `on ${ago < 7 ? weekdayName(zonedParts(then, timeZone).weekday, "long", words) : zonedFormat(MONTH_DAY, timeZone, words).format(then)} ${at}`;
 }
 
 function listNames(items: string[]): string {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import type { MeRoutineReport } from "@/lib/me-protection";
 import { routinePatternOf, type RoutinePattern } from "@/lib/routine-pattern";
 import type { Rule } from "@/lib/rules";
@@ -26,7 +27,7 @@ function report(overrides: Partial<MeRoutineReport> = {}): MeRoutineReport {
 const phone = { id: "p1", displayName: "Sam’s iPhone" };
 
 function view(device: { routineReport: MeRoutineReport | null; routineSentAt: string | null }, using: RoutinePattern = pattern) {
-  return routineCardView({ child: "Sam", phones: [{ ...phone, ...device }], pattern: using, now: NOW, timeZone: ZONE, alertsOff: false });
+  return routineCardView({ child: "Sam", phones: [{ ...phone, ...device }], pattern: using, now: NOW, timeZone: ZONE, alertsOff: false, words: ENGLISH });
 }
 
 describe("routinePhoneStatus", () => {
@@ -146,7 +147,7 @@ describe("routineCardView", () => {
 
   describe("a phone FamilyFi can't tell of a change", () => {
     const seen = (appliedAt: string, notices: MeRoutineReport["notices"] = "denied") => ({ ...phone, routineReport: report({ appliedAt, notices }), routineSentAt: "2027-01-01T00:00:00.000Z" });
-    const lines = (device: ReturnType<typeof seen>, alertsOff = false, using = pattern) => routineCardView({ child: "Sam", phones: [device], pattern: using, now: NOW, timeZone: ZONE, alertsOff }).lines;
+    const lines = (device: ReturnType<typeof seen>, alertsOff = false, using = pattern) => routineCardView({ child: "Sam", phones: [device], pattern: using, now: NOW, timeZone: ZONE, alertsOff, words: ENGLISH }).lines;
 
     it("with its notifications off, says when it last got the rules and never that one is on", () => {
       expect(lines(seen("2027-01-04T21:29:00.000Z"))).toEqual([
@@ -177,7 +178,7 @@ describe("routineCardView", () => {
       const lifted: RoutinePattern = { ...pattern, overrides: [{ kind: "lift", ruleId: "homework", until: null }] };
       expect(lines(seen("2027-01-04T21:29:00.000Z"), false, lifted).map((line) => line.testID)).toEqual(["routine-no-notices-p1"]);
       const both = [seen("2027-01-04T21:29:00.000Z"), { id: "p2", displayName: "Sam’s iPad", routineReport: report(), routineSentAt: null }];
-      expect(routineCardView({ child: "Sam", phones: both, pattern: lifted, now: NOW, timeZone: ZONE, alertsOff: false }).lines.map((line) => line.testID)).toEqual(["routine-no-notices-p1", "routine-applied-p2", "routine-still-on"]);
+      expect(routineCardView({ child: "Sam", phones: both, pattern: lifted, now: NOW, timeZone: ZONE, alertsOff: false, words: ENGLISH }).lines.map((line) => line.testID)).toEqual(["routine-no-notices-p1", "routine-applied-p2", "routine-still-on"]);
       expect(view({ routineReport: null, routineSentAt: null }, lifted).lines).toEqual([]);
     });
   });
@@ -190,7 +191,7 @@ describe("a phone apart from its group", () => {
       { id: "p1", displayName: "Sam’s iPhone", routineReport: report(), routineSentAt: null, pattern: own },
       { id: "p2", displayName: "Sam’s iPad", routineReport: report(), routineSentAt: null },
     ];
-    const { lines } = routineCardView({ child: "Sam", phones, pattern, now: NOW, timeZone: ZONE, alertsOff: false });
+    const { lines } = routineCardView({ child: "Sam", phones, pattern, now: NOW, timeZone: ZONE, alertsOff: false, words: ENGLISH });
     expect(lines.map((line) => line.testID)).toEqual(["routine-applied-p2"]);
   });
 });
@@ -198,13 +199,13 @@ describe("a phone apart from its group", () => {
 describe("routineStillOnLine", () => {
   it('"Homework paused. Bedtime is still on." for a lift plus an on routine', () => {
     const lifted: RoutinePattern = { ...pattern, overrides: [{ kind: "lift", ruleId: "homework", until: "2027-01-05T04:00:00.000Z" }] };
-    expect(routineStillOnLine(lifted, NOW, ZONE)).toBe("Homework paused. Bedtime is still on.");
+    expect(routineStillOnLine(lifted, NOW, ZONE, ENGLISH)).toBe("Homework paused. Bedtime is still on.");
     expect(view({ routineReport: report(), routineSentAt: null }, lifted).lines.at(-1)).toEqual({ text: "Homework paused. Bedtime is still on.", testID: "routine-still-on" });
   });
 
   it("says nothing with no lift, a lift that ended, or nothing else on", () => {
-    expect(routineStillOnLine(pattern, NOW, ZONE)).toBeNull();
-    expect(routineStillOnLine({ ...pattern, overrides: [{ kind: "lift", ruleId: "homework", until: "2027-01-05T02:00:00.000Z" }] }, NOW, ZONE)).toBeNull();
+    expect(routineStillOnLine(pattern, NOW, ZONE, ENGLISH)).toBeNull();
+    expect(routineStillOnLine({ ...pattern, overrides: [{ kind: "lift", ruleId: "homework", until: "2027-01-05T02:00:00.000Z" }] }, NOW, ZONE, ENGLISH)).toBeNull();
     expect(
       routineStillOnLine(
         {
@@ -216,6 +217,7 @@ describe("routineStillOnLine", () => {
         },
         NOW,
         ZONE,
+        ENGLISH,
       ),
     ).toBeNull();
   });

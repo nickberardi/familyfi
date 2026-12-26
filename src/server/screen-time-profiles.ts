@@ -1,5 +1,6 @@
 import { AppleScreenTimeWebFilter, GroupKind, type AppleScreenTimeProfile } from "@prisma/client";
 import { z } from "zod";
+import { ENGLISH } from "@/i18n/words";
 import type { RoutineSettings } from "@/lib/routine-pattern";
 import { MAX_RULE_DOMAINS, normalizeDomain } from "@/lib/rules";
 import {
@@ -8,7 +9,7 @@ import {
   MAX_PROFILE_WEBSITES,
   MAX_PROFILES_PER_GROUP,
   MAX_SELECTION_CHARS,
-  SCREEN_TIME_COPY,
+  screenTimeCopy,
   type ScreenTime,
   type ScreenTimeCounts,
 } from "@/lib/screen-time-profiles";
@@ -82,8 +83,8 @@ function settingsColumns(settings: z.infer<typeof Settings>): SettingsRow {
     if (!domain) throw new ApiError(400, "invalid_domains", `“${value}” is not a website domain.`);
     if (!domains.includes(domain)) domains.push(domain);
   }
-  if (webFilter?.kind === "only" && domains.length === 0) throw new ApiError(400, "invalid_domains", SCREEN_TIME_COPY.profile.websites.needed);
-  if (domains.length > MAX_PROFILE_WEBSITES) throw new ApiError(400, "invalid_domains", SCREEN_TIME_COPY.profile.websites.tooMany);
+  if (webFilter?.kind === "only" && domains.length === 0) throw new ApiError(400, "invalid_domains", screenTimeCopy(ENGLISH).profile.websites.needed);
+  if (domains.length > MAX_PROFILE_WEBSITES) throw new ApiError(400, "invalid_domains", screenTimeCopy(ENGLISH).profile.websites.tooMany);
   return {
     denyAppInstallation: settings.denyAppInstallation === true,
     denyMultiplayerGaming: settings.denyMultiplayerGaming === true,
