@@ -6,7 +6,7 @@ import type { Words } from "@/i18n/words";
 import type { ErrorLink } from "@/lib/api-client";
 import { ConfigurationError } from "./env";
 import { answersInEnglish, wordsForRequest } from "./language";
-import { MessageError } from "./message-error";
+import { MessageError, errorText } from "./message-error";
 
 /** What an error may carry beside its message: where to go next, or the UniFi sites to choose from. */
 export type ApiErrorExtras = {
@@ -97,7 +97,7 @@ export function jsonCaughtError(request: Request, error: unknown): NextResponse<
   // The setting and what is wrong with it stay as the server's log has them.
   if (error instanceof ConfigurationError) return jsonError(request, 503, "misconfigured", say("errors.misconfigured", { problem: error.message }));
   const name = error && typeof error === "object" && "name" in error ? error.name : undefined;
-  if (name === "SchemaMismatchError") return jsonError(request, 500, "schema_mismatch", error instanceof MessageError ? error.text : say("errors.oldDatabaseClient"));
+  if (name === "SchemaMismatchError") return jsonError(request, 500, "schema_mismatch", error instanceof Error ? errorText(error) : say("errors.oldDatabaseClient"));
   if (name === "PrismaClientValidationError") return jsonError(request, 500, "schema_mismatch", say("errors.oldDatabaseClient"));
   return jsonError(request, 500, "internal", say("errors.internal"));
 }
