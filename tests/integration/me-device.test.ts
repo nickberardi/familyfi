@@ -5,6 +5,7 @@
  */
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { beforeEach, describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { POST as refresh } from "@/app/api/v1/auth/refresh/route";
 import { GET as currentSession } from "@/app/api/v1/auth/session/route";
 import { GET as connection } from "@/app/api/v1/connection/route";
@@ -15,7 +16,7 @@ import { POST as invite } from "@/app/api/v1/paired/invites/route";
 import { POST as fileAsk } from "@/app/api/v1/groups/[id]/asks/route";
 import { POST as pauseGroup } from "@/app/api/v1/groups/[id]/rules/[ruleId]/pause/route";
 import { DELETE as unpair, GET as pairedDevice, PATCH as updateDevice } from "@/app/api/v1/paired/devices/[id]/route";
-import { groupDayOf, meDaySubject, tellDay, PHONE_VOICE, type GroupDay } from "@/lib/child-day";
+import { groupDayOf, meDaySubject, tellDay, phoneVoice, type GroupDay } from "@/lib/child-day";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
 import { prisma } from "@/server/db";
@@ -29,6 +30,8 @@ import { claimMeWatch, meWatchHost } from "@/server/pairing";
 import { resetDatabase } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
 import { bearer, claimInvite, claimWatchRequest, homeRoute, issuedInvite, pairingAdmin, pairingAdminAuth, pairPhone, type Claim } from "../helpers/pairing";
+
+const PHONE_VOICE = phoneVoice(ENGLISH);
 
 const json = { "content-type": "application/json" };
 
@@ -182,7 +185,7 @@ describe("FamilyFi Me on a child's phone", () => {
     expect(day.alwaysOn).toEqual([expect.objectContaining({ name: "Games", kind: "category" }), expect.objectContaining({ name: "Video", allowed: { by: "Mom", until: until.toISOString() } })]);
     // FamilyFi Me tells it with the shared day: paused now, by Dad.
     const { subject, now, clock } = meDaySubject(day, new Date());
-    expect(tellDay(subject, now, PHONE_VOICE, clock).day.kind).toBe("paused");
+    expect(tellDay(subject, now, PHONE_VOICE, clock, ENGLISH).day.kind).toBe("paused");
   });
 
   it("marks a window or always-on rule lifted until a time, and leaves out a rule lifted with no end", async () => {
