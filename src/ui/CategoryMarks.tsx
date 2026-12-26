@@ -4,6 +4,7 @@
  * sheet; Pause, Resume and Allow stay with all internet alone, in the zone above, so a category
  * control never reads as a device-wide one.
  */
+import { isEnglish } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -62,7 +63,7 @@ export function MarkButton({
   const word = categoryMarkWord(state, words);
   const small = { fontFamily: ui.font, color: ui.color("ink-2"), textAlign: "center" as const };
   return (
-    <Pressable role="button" aria-label={categoryMarkLabel(label, state, words)} onPress={onPress} testID={testID} style={styles.mark}>
+    <Pressable role="button" aria-label={categoryMarkLabel(label, state, words)} onPress={onPress} testID={testID} style={[styles.mark, Platform.OS === "web" && !isEnglish(words) && styles.markWide]}>
       <View style={[styles.circle, { backgroundColor: fill }]}>{children}</View>
       {/* Wraps across words in the 52px column, at most two lines; a longer rule name ends in an
           ellipsis, and the button's name keeps it whole. */}
@@ -142,11 +143,13 @@ export function AddAppMark({ onPress, disabled = false }: { onPress: () => void;
 
 const styles = StyleSheet.create({
   mark: { width: MARK_WIDTH, alignItems: "center", gap: 4 },
+  // Takes in half the gap on either side, so a longer language's word ("Glücksspiel") stays inside the button; nothing moves.
+  markWide: { width: MARK_WIDTH + MARK_ROW_GAP, marginHorizontal: -MARK_ROW_GAP / 2 },
   circle: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   dashed: { borderWidth: 1, borderStyle: "dashed" },
   addDashed: { borderWidth: 1.5, borderStyle: "dashed" },
-  // A word a little longer than the column ("Glücksspiel") runs into the gap beside it on the web, up to the next mark's.
-  label: { fontSize: 10, lineHeight: 15, ...(Platform.OS === "web" ? ({ minWidth: "min-content", maxWidth: MARK_WIDTH + MARK_ROW_GAP } as object) : null) },
+  // Lines wrap at the column; on the web a single word a little longer runs into the gap beside it.
+  label: { fontSize: 10, lineHeight: 15, ...(Platform.OS === "web" ? ({ minWidth: "min-content", maxWidth: MARK_WIDTH } as object) : null) },
   word: { fontSize: 9, lineHeight: 13.5, marginTop: "auto" },
   break: { fontSize: 0, lineHeight: 0 },
 });

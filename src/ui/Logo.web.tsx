@@ -27,6 +27,7 @@
 
 import Image from "next/image";
 
+import { isEnglish } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import { CHECK_SHIELD, LOGO_SIZES, WEB_LINE, WORDMARK_PAD, type LogoSize } from "@/lib/logo";
 import shieldCheckDeep from "../../public/brand/shield-check-deep.png";
@@ -126,7 +127,9 @@ export function Tagline({
   onDeep?: boolean;
   rules?: boolean;
 }) {
-  const { t } = useWords();
+  const words = useWords();
+  // A longer language's words take two centred lines, since one would fill the rail to its edges.
+  const oneLine = isEnglish(words);
   const rule = (
     <span
       className="block"
@@ -142,12 +145,14 @@ export function Tagline({
         gap: "0.82em",
         fontSize: size,
         letterSpacing: "0.18em",
-        whiteSpace: "nowrap",
+        whiteSpace: oneLine ? "nowrap" : "normal",
         color: onDeep ? "var(--ff-brand-on-deep-2)" : "var(--ff-muted)",
       }}
     >
       {rules ? rule : null}
-      <span>{t("shell.tagline")}</span>
+      <span className={oneLine ? undefined : "text-center text-balance"} style={oneLine ? undefined : { maxWidth: "14em", lineHeight: 1.5 }}>
+        {words.t("shell.tagline")}
+      </span>
       {rules ? rule : null}
     </div>
   );

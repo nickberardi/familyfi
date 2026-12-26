@@ -6,6 +6,7 @@ import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from
 import { Button } from "./Button";
 import type { AskAction } from "./CardActions";
 import { useUI } from "./UIContext";
+import { Unbroken } from "./Unbroken";
 import { useLargeText } from "./use-large-text";
 
 /**
@@ -26,7 +27,10 @@ export function AskStrip({ ask, style }: { ask: AskAction; style?: StyleProp<Vie
         </View>
         <Text testID={ask.lineTestID} style={[text, styles.stripText, largeText && styles.stripLineStacked, { color: ui.color("ink") }]}>
           <Text style={{ fontWeight: "600" }}>{ask.label}</Text>
-          <Text style={{ color: ui.color("ink-2") }}>{` · ${ask.at}`}</Text>
+          <Text style={{ color: ui.color("ink-2") }}>
+            {" "}
+            <Unbroken whole>{`· ${ask.at}`}</Unbroken>
+          </Text>
         </Text>
       </View>
       <Button label={t("groups.askAnswer")} size="md" onPress={ask.onPress} disabled={ask.disabled} accessibilityLabel={t("groups.askAnswerTo", { ask: ask.label })} testID={ask.testID} style={TOUCH} />

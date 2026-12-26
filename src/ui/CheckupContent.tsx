@@ -1,5 +1,6 @@
 "use client";
 
+import { isEnglish } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -58,7 +59,12 @@ export function ProtectionCard({
   const on = rules.filter((rule) => rule.enabled).length;
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="checkup-protection">
-      <CardHead title={page.protection.title} trailing={<Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{page.protection.on(on, rules.length)}</Text>} />
+      {/* A longer language's count goes under the title, which it would break beside. */}
+      {isEnglish(words) ? (
+        <CardHead title={page.protection.title} trailing={<Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{page.protection.on(on, rules.length)}</Text>} />
+      ) : (
+        <CardHead title={page.protection.title} sub={page.protection.on(on, rules.length)} />
+      )}
       {rules.map((rule) => (
         <Row
           key={rule.id}
