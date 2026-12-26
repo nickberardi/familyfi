@@ -35,9 +35,10 @@ export function kindNote(kind: RuleKind, { t }: Words): string {
 /** What it blocks, for a category rule whose categories have websites to block too. */
 export function categoryWithWebsitesNote(domains: string[], ruleCategories: number, websiteCategories: string[], words: Words): string {
   const websites = listText(domains, words);
+  const one = domains.length === 1;
   return ruleCategories === 1
-    ? words.t("rules.categoryAndWebsites", { websites })
-    : words.t("rules.categoriesAndWebsites", { websites, categories: listText(websiteCategories, words), count: websiteCategories.length });
+    ? words.t(one ? "rules.categoryAndWebsite" : "rules.categoryAndWebsites", { websites })
+    : words.t(one ? "rules.categoriesAndWebsite" : "rules.categoriesAndWebsites", { websites, categories: listText(websiteCategories, words), count: websiteCategories.length });
 }
 
 /** A new rule's first window: overnight, every day. */

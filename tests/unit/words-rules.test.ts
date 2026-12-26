@@ -159,11 +159,18 @@ describe("counts and lists", () => {
   });
 
   it("lets a language's verb agree with how many names it follows", () => {
-    const french = wordsWith({ unruled_one: "{{names}} reste", unruled_other: "{{names}} restent", categoriesAndWebsites_one: "{{categories}} manque", categoriesAndWebsites_other: "{{categories}} manquent" }, "fr");
+    const french = wordsWith({ unruled_one: "{{names}} reste", unruled_other: "{{names}} restent", categoriesAndWebsite_one: "{{categories}} manque", categoriesAndWebsite_other: "{{categories}} manquent" }, "fr");
     expect(unruledLine(["Ann"], french)).toBe("Ann reste");
     expect(unruledLine(["Ann", "Ben"], french)).toBe("Ann, Ben restent");
     expect(categoryWithWebsitesNote(["a.com"], 2, ["Video"], french)).toBe("Video manque");
     expect(categoryWithWebsitesNote(["a.com"], 2, ["Video", "Social"], french)).toBe("Video and Social manquent");
+  });
+
+  it("lets a language say one website and several apart in a category rule's note", () => {
+    const german = wordsWith({ categoryAndWebsite: "die {{websites}}", categoryAndWebsites: "{{websites}}, die", categoriesAndWebsite_other: "eine {{websites}}", categoriesAndWebsites_other: "mehrere {{websites}}" });
+    const note = (domains: string[], categories: number) => categoryWithWebsitesNote(domains, categories, ["Video", "Social"], german);
+    expect([note(["a.com"], 1), note(["a.com", "b.com"], 1)]).toEqual(["die a.com", "a.com and b.com, die"]);
+    expect([note(["a.com"], 2), note(["a.com", "b.com"], 2)]).toEqual(["eine a.com", "mehrere a.com and b.com"]);
   });
 });
 

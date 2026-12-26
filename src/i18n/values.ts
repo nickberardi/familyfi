@@ -1246,7 +1246,9 @@ export type EntryValues = {
   "rules.kindCategoryNote": Nothing;
   "rules.kindAppNote": Nothing;
   "rules.kindDomainNote": Nothing;
+  "rules.categoryAndWebsite": { websites: Shown };
   "rules.categoryAndWebsites": { websites: Shown };
+  "rules.categoriesAndWebsite": { count: number; websites: Shown; categories: Shown };
   "rules.categoriesAndWebsites": { count: number; websites: Shown; categories: Shown };
   "rules.needName": Nothing;
   "rules.needGroup": Nothing;
