@@ -1,3 +1,5 @@
+import type { Words } from "@/i18n/words";
+
 export const LOCAL_INTEGRATION_PATH = "/proxy/network/integration";
 
 export function consoleHostFromBaseUrl(baseUrl: string | null | undefined): string {
@@ -19,17 +21,17 @@ function formatHostForUrl(host: string): string {
 }
 
 /** Build the official local integration base from a console IP, hostname, or accidental full URL. */
-export function localIntegrationBaseFromHost(raw: string): string {
+export function localIntegrationBaseFromHost(raw: string, { t }: Words): string {
   const trimmed = raw.trim();
   if (!trimmed) {
-    throw new Error("Enter the UniFi console IP address.");
+    throw new Error(t("settings.gatewayEnterIp"));
   }
   if (/^https?:\/\//i.test(trimmed)) {
     const url = new URL(trimmed);
-    if (url.protocol !== "https:") throw new Error("The UniFi console must be reached over https.");
+    if (url.protocol !== "https:") throw new Error(t("settings.gatewayNeedsHttps"));
     return `https://${url.host}${LOCAL_INTEGRATION_PATH}`;
   }
   const host = trimmed.split("/")[0]?.trim() ?? "";
-  if (!host) throw new Error("Enter the UniFi console IP address.");
+  if (!host) throw new Error(t("settings.gatewayEnterIp"));
   return `https://${formatHostForUrl(host)}${LOCAL_INTEGRATION_PATH}`;
 }

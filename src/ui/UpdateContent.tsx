@@ -3,10 +3,11 @@
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { errorNotice, type ApiRequest, type ErrorNotice } from "@/lib/api-client";
 import { collapseReleaseNotes, parseReleaseNotes } from "@/lib/release-notes";
 import type { UpdateCheck, UpdateSettings } from "@/lib/types";
-import { UPDATE_COPY as COPY, checkedLine, installCopy, installing, latestRelease, updateRunLine, versionLabel } from "@/lib/update-copy";
+import { checkedLine, installCopy, installing, latestRelease, updateCopy, updateRunLine, versionLabel } from "@/lib/update-copy";
 import { checkForUpdate, installUpdate } from "@/lib/update-writes";
 
 import { ExternalLink } from "./ExternalLink";
@@ -29,7 +30,8 @@ const SIDE_BY_SIDE_MIN = 440;
  * Enter, middle-click and copy-link work; on a phone a press hands the address to the system browser.
  */
 function noteLinkProps(href: string) {
-  return Platform.OS === "web" ? ({ href, hrefAttrs: { target: "_blank", rel: "noopener noreferrer" } } as object) : { onPress: () => void Linking.openURL(href) };
+  if (Platform.OS !== "web") return { onPress: () => void Linking.openURL(href) };
+  return { href, hrefAttrs: { target: "_blank", rel: "noopener noreferrer" } } as object; // not shown: how a browser opens the link
 }
 
 /** The newer of the polled check and the one Check now answered, by when the server asked. */
@@ -49,6 +51,8 @@ function newerCheck(polled: UpdateCheck | null, asked: UpdateCheck | null): Upda
  * FamilyFi reports the new release.
  */
 export function UpdateContent({ update: polled, install, children }: { update: UpdateCheck | null; install?: UpdateInstall; children?: ReactNode }) {
+  const words = useWords();
+  const COPY = updateCopy(words);
   const ui = useUI();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorNotice | null>(null);
@@ -61,11 +65,11 @@ export function UpdateContent({ update: polled, install, children }: { update: U
   const update = newerCheck(polled, asked);
   const latest = latestRelease(update);
   const lastRun = install?.settings?.lastRun;
-  const runLine = updateRunLine(lastRun, update?.currentVersion);
+  const runLine = updateRunLine(lastRun, update?.currentVersion, words);
   const progress = useInstallProgress(install?.settings ?? null, install?.request, (version) => (install?.onInstalled ? install.onInstalled(version) : install?.onChanged()));
   const configured = Boolean(install?.settings?.updater.configured);
   // Until the updater's state has loaded, the button does not claim it is missing.
-  const copy = latest ? installCopy(latest, configured || (install !== undefined && install.settings === null)) : null;
+  const copy = latest ? installCopy(latest, configured || (install !== undefined && install.settings === null), words) : null;
   const canInstall = Boolean(install) && configured && !installing(install?.settings) && !busy;
   const canCheck = Boolean(install) && !checking && update?.status !== "pending";
   // An earlier install's success says nothing about the release on offer; one of that release still does.
@@ -107,7 +111,7 @@ export function UpdateContent({ update: polled, install, children }: { update: U
       <View style={[StyleSheet.absoluteFill, styles.scrim, { backgroundColor: ui.color("card") }]} />
       <ActivityIndicator size="large" color={ui.color("accent")} style={styles.spinner} />
       <Text role="heading" aria-level={2} style={[text(17, 24, "ink"), styles.bold, styles.center]}>
-        {`Installing ${versionLabel(progress.target)}`}
+        {COPY.installing(progress.target)}
       </Text>
       <Text role="timer" style={[text(22, 28, "ink"), styles.bold, styles.center, styles.tabular]}>
         {progress.countdown}
@@ -151,7 +155,7 @@ export function UpdateContent({ update: polled, install, children }: { update: U
       </View>
       <View style={styles.checkedRow}>
         <Text style={[text(14, 20, "muted"), styles.grow]} testID="update-checked">
-          {checkedLine(update)}
+          {checkedLine(update, undefined, words)}
         </Text>
         {install ? (
           <Button kind="secondary" size="md" label={checkLabel} onPress={() => void checkNow()} disabled={!canCheck} testID="update-check" />
@@ -170,7 +174,7 @@ export function UpdateContent({ update: polled, install, children }: { update: U
         ) : null}
       </View>
       <Text style={[text(14, 20, update?.status === "error" ? "danger" : "muted"), styles.checkedRow]} testID="update-checked">
-        {checkedLine(update)}
+        {checkedLine(update, undefined, words)}
       </Text>
     </>
   );

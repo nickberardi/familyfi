@@ -1,12 +1,14 @@
 "use client";
 
-import { SETTINGS_COPY as COPY, TIMEZONES } from "@/lib/settings-copy";
+import { useWords } from "@/i18n/WordsProvider";
+import { TIMEZONES, settingsCopy } from "@/lib/settings-copy";
 
 /** The web's timezone field: type any zone, with the common ones suggested. */
 export function TimezoneField({ value, onChange }: { value: string; onChange: (next: string) => void; disabled?: boolean }) {
+  const { timezone } = settingsCopy(useWords());
   return (
     <label className="min-w-[220px] flex-1 text-[14px] font-semibold text-[var(--ff-muted)]">
-      {COPY.timezone}
+      {timezone}
       <input
         list="ff-tz"
         className="ff-input mt-1 font-normal"

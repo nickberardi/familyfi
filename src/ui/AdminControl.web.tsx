@@ -1,13 +1,16 @@
 "use client";
 
-import { SETTINGS_COPY as COPY } from "@/lib/settings-copy";
+import { useWords } from "@/i18n/WordsProvider";
+import { settingsCopy } from "@/lib/settings-copy";
 
 /** The web's Admin chip: a checkbox and its word, accented while on. */
 export function AdminControl({ name, on, onPress, disabled, testID }: { name: string; on: boolean; onPress: () => void; disabled?: boolean; testID?: string }) {
+  const words = useWords();
+  const { admin } = settingsCopy(words);
   return (
     <button
       type="button"
-      aria-label={`${name} ${COPY.admin.toLowerCase()}`}
+      aria-label={words.t("settings.adminFor", { name })}
       aria-pressed={on}
       disabled={disabled}
       data-testid={testID}
@@ -28,7 +31,7 @@ export function AdminControl({ name, on, onPress, disabled, testID }: { name: st
       >
         {on ? "✓" : ""}
       </span>
-      {COPY.admin}
+      {admin}
     </button>
   );
 }

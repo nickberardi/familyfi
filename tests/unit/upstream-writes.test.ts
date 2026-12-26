@@ -81,7 +81,7 @@ describe("category and resolver writes", () => {
   });
 
   it("asks before deleting a custom category, where a client asks", () => {
-    expect(deleteCategoryCopy({ label: "Gambling" }).title).toBe("Delete Gambling?");
+    expect(deleteCategoryCopy({ label: "Gambling" }, ENGLISH).title).toBe("Delete Gambling?");
   });
 });
 
@@ -90,10 +90,10 @@ describe("category lines", () => {
   const now = new Date("2026-03-04T15:00:00Z");
 
   it("says when checks run, and when they run next", () => {
-    expect(resolverScheduleLine({ ...resolver, probeEnabled: false }, "UTC", now)).toBe("Paused — earlier results cleared");
-    expect(resolverScheduleLine({ ...resolver, probeDays: [] }, "UTC", now)).toBe("No days selected — checking won't run");
-    expect(resolverScheduleLine(resolver, "UTC", now)).toBe(`Weekdays at ${formatHhmm("03:00", ENGLISH)}`);
-    expect(resolverScheduleLine({ ...resolver, nextRunAt: "2026-03-05T03:00:00Z" }, "UTC", now)).toBe(
+    expect(resolverScheduleLine({ ...resolver, probeEnabled: false }, "UTC", now, ENGLISH)).toBe("Paused — earlier results cleared");
+    expect(resolverScheduleLine({ ...resolver, probeDays: [] }, "UTC", now, ENGLISH)).toBe("No days selected — checking won't run");
+    expect(resolverScheduleLine(resolver, "UTC", now, ENGLISH)).toBe(`Weekdays at ${formatHhmm("03:00", ENGLISH)}`);
+    expect(resolverScheduleLine({ ...resolver, nextRunAt: "2026-03-05T03:00:00Z" }, "UTC", now, ENGLISH)).toBe(
       `${probeScheduleWhen(resolver.probeDays, ENGLISH)} at ${formatHhmm("03:00", ENGLISH)} · next tomorrow`,
     );
   });
@@ -105,9 +105,9 @@ describe("category lines", () => {
 
   it("says where a check was measured, what it found and how long ago", () => {
     const check = { verdict: "blocked", blockedCount: 3, totalCount: 3, checkedAt: "2026-03-04T14:55:00Z", source: "doh" } as UpstreamCheckRow;
-    expect(categoryCheckLine(check, now.getTime())).toBe("DoH override · 3 of 3 test domains blocked · checked 5m ago");
-    expect(categoryCheckLine({ ...check, source: "dhcp" }, now.getTime())).toMatch(/^UniFi DHCP · /);
-    expect(categoryCheckLine(null)).toBe("Not checked yet");
+    expect(categoryCheckLine(check, now.getTime(), ENGLISH)).toBe("DoH override · 3 of 3 test domains blocked · checked 5m ago");
+    expect(categoryCheckLine({ ...check, source: "dhcp" }, now.getTime(), ENGLISH)).toMatch(/^UniFi DHCP · /);
+    expect(categoryCheckLine(null, undefined, ENGLISH)).toBe("Not checked yet");
   });
 
   it("restores a removed domain or removes an active one from the list it sends", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { checkedAgo, formatLoad, formatPercent, formatUptime, loadTone, requestFigures, requestWindow, splitDevices } from "@/lib/diagnostics-copy";
 import type { GatewayDeviceHealth } from "@/lib/types";
 
@@ -20,18 +21,18 @@ const device: GatewayDeviceHealth = {
 
 describe("diagnostics copy", () => {
   it("shows a device's readings, and what the console did not report as unknown, never zero", () => {
-    expect(formatPercent(device.cpuUtilizationPct)).toBe("18%");
-    expect(formatPercent(device.memoryUtilizationPct)).toBe("62%");
-    expect(formatLoad(device)).toBe("0.62 / 0.50 / —");
-    expect(formatUptime(device.uptimeSec)).toBe("14 d 2 h");
-    expect(formatPercent(null)).toBe("—");
-    expect(formatLoad({ ...device, loadAverage1Min: null, loadAverage5Min: null })).toBe("—");
+    expect(formatPercent(device.cpuUtilizationPct, ENGLISH)).toBe("18%");
+    expect(formatPercent(device.memoryUtilizationPct, ENGLISH)).toBe("62%");
+    expect(formatLoad(device, ENGLISH)).toBe("0.62 / 0.50 / —");
+    expect(formatUptime(device.uptimeSec, ENGLISH)).toBe("14 d 2 h");
+    expect(formatPercent(null, ENGLISH)).toBe("—");
+    expect(formatLoad({ ...device, loadAverage1Min: null, loadAverage5Min: null }, ENGLISH)).toBe("—");
   });
 
   it("names uptime at the scale that reads", () => {
-    expect(formatUptime(59)).toBe("0 min");
-    expect(formatUptime(3 * 3600 + 5 * 60)).toBe("3 h 5 min");
-    expect(formatUptime(null)).toBe("—");
+    expect(formatUptime(59, ENGLISH)).toBe("0 min");
+    expect(formatUptime(3 * 3600 + 5 * 60, ENGLISH)).toBe("3 h 5 min");
+    expect(formatUptime(null, ENGLISH)).toBe("—");
   });
 
   it("colours a reading by how close to full it is, and an unknown one as calm", () => {
@@ -49,19 +50,19 @@ describe("diagnostics copy", () => {
 
   it("says when the readings were taken", () => {
     const now = new Date("2026-10-30T12:00:00Z");
-    expect(checkedAgo("2026-10-30T11:59:40Z", now)).toBe("checked just now");
-    expect(checkedAgo("2026-10-30T11:55:00Z", now)).toBe("checked 5 min ago");
-    expect(checkedAgo("2026-10-30T09:30:00Z", now)).toBe("checked 2 h ago");
+    expect(checkedAgo("2026-10-30T11:59:40Z", now, ENGLISH)).toBe("checked just now");
+    expect(checkedAgo("2026-10-30T11:55:00Z", now, ENGLISH)).toBe("checked 5 min ago");
+    expect(checkedAgo("2026-10-30T09:30:00Z", now, ENGLISH)).toBe("checked 2 h ago");
   });
 
   it("says how many requests FamilyFi sent the console lately", () => {
     const requests = { windowSec: 300, total: 62, errors: 1, endpoints: [] };
-    expect(requestFigures(requests)).toEqual([
+    expect(requestFigures(requests, ENGLISH)).toEqual([
       { value: "62", label: "requests" },
       { value: "12.4", label: "a minute" },
       { value: "1", label: "failed" },
     ]);
-    expect(requestFigures({ ...requests, total: 1 })[0]).toEqual({ value: "1", label: "request" });
-    expect(requestWindow(requests)).toBe("Last 5 min");
+    expect(requestFigures({ ...requests, total: 1 }, ENGLISH)[0]).toEqual({ value: "1", label: "request" });
+    expect(requestWindow(requests, ENGLISH)).toBe("Last 5 min");
   });
 });

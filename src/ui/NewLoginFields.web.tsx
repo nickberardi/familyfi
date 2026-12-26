@@ -1,6 +1,7 @@
 "use client";
 
-import { SETTINGS_COPY as COPY, loginFormState } from "@/lib/settings-copy";
+import { useWords } from "@/i18n/WordsProvider";
+import { loginFormState, settingsCopy } from "@/lib/settings-copy";
 
 const FIELD = "ff-input mt-1 font-normal";
 const LABEL = "text-[14px] font-semibold text-[var(--ff-muted)]";
@@ -17,7 +18,9 @@ export function NewLoginFields({
   confirm: string;
   onChange: (field: "username" | "password" | "confirm", value: string) => void;
 }) {
-  const state = loginFormState(username, password, confirm);
+  const words = useWords();
+  const COPY = settingsCopy(words);
+  const state = loginFormState(username, password, confirm, words);
   return (
     <div className="flex flex-col gap-3">
       <label className={LABEL}>

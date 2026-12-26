@@ -1,6 +1,8 @@
 "use client";
 
-import { FAMILY_ROLE_CHOICES } from "@/lib/settings-copy";
+import { useWords } from "@/i18n/WordsProvider";
+import { familyRoles } from "@/lib/group-form";
+import type { FAMILY_ROLE_CHOICES } from "@/lib/settings-copy";
 import type { Group } from "@/lib/types";
 
 type Role = (typeof FAMILY_ROLE_CHOICES)[number];
@@ -16,9 +18,10 @@ export function FamilyRolePicker({
   onChange: (role: Role) => void;
   disabled?: boolean;
 }) {
+  const words = useWords();
   return (
-    <div className="flex flex-none gap-0.5 rounded-lg bg-[var(--ff-field)] p-0.5" role="radiogroup" aria-label={`${group.name} role`}>
-      {FAMILY_ROLE_CHOICES.map((role) => {
+    <div className="flex flex-none gap-0.5 rounded-lg bg-[var(--ff-field)] p-0.5" role="radiogroup" aria-label={words.t("settings.householdRole", { name: group.name })}>
+      {familyRoles(words).map(({ value: role, label }) => {
         const on = group.familyRole === role;
         const disabled = locked && role !== "adult";
         return (
@@ -28,7 +31,7 @@ export function FamilyRolePicker({
             role="radio"
             aria-checked={on}
             disabled={disabled}
-            className="rounded-md px-2.5 py-1 text-[14px] capitalize disabled:opacity-40"
+            className="rounded-md px-2.5 py-1 text-[14px] disabled:opacity-40"
             style={{
               fontWeight: on ? 600 : 500,
               background: on ? "var(--ff-ink-on-fill)" : "transparent",
@@ -40,7 +43,7 @@ export function FamilyRolePicker({
               onChange(role);
             }}
           >
-            {role}
+            {label}
           </button>
         );
       })}

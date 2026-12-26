@@ -1,6 +1,8 @@
 "use client";
 
-import { FAMILY_ROLE_CHOICES } from "@/lib/settings-copy";
+import { useWords } from "@/i18n/WordsProvider";
+import { familyRoles } from "@/lib/group-form";
+import type { FAMILY_ROLE_CHOICES } from "@/lib/settings-copy";
 import type { Group } from "@/lib/types";
 
 import { useUI } from "./UIContext";
@@ -21,11 +23,12 @@ export function FamilyRolePicker({
   disabled?: boolean;
 }) {
   const ui = useUI();
+  const words = useWords();
   return (
     <ui.Segmented
-      name={`${group.name} role`}
+      name={words.t("settings.householdRole", { name: group.name })}
       value={group.familyRole ?? ""}
-      segments={FAMILY_ROLE_CHOICES.map((role) => ({ value: role, label: role[0]!.toUpperCase() + role.slice(1), disabled: locked && role !== "adult" }))}
+      segments={familyRoles(words).map(({ value, label }) => ({ value, label, disabled: locked && value !== "adult" }))}
       onChange={(next) => next !== group.familyRole && onChange(next as Role)}
       disabled={disabled}
       fit

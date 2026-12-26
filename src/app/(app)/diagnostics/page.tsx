@@ -1,9 +1,10 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { request } from "@/lib/api";
 import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
-import { DIAGNOSTICS_COPY } from "@/lib/diagnostics-copy";
+import { diagnosticsCopy } from "@/lib/diagnostics-copy";
 import { ConsoleRequestsCard, GatewayLoadCard, OtherDevicesCard } from "@/ui/DiagnosticsCards";
 import { useGatewayHealth } from "@/ui/use-gateway-health";
 
@@ -12,14 +13,15 @@ import { useGatewayHealth } from "@/ui/use-gateway-health";
  * The page asks the console when it opens and on Check now, never on its own.
  */
 export default function DiagnosticsPage() {
+  const COPY = diagnosticsCopy(useWords());
   const { unifi } = useAppData();
   const gateway = useGatewayHealth(request, unifi);
   return (
     <>
-      <PageHeader title={DIAGNOSTICS_COPY.title} sub={DIAGNOSTICS_COPY.sub} />
+      <PageHeader title={COPY.title} sub={COPY.sub} />
       <div className="p-4 md:p-6">
         {gateway.target === null ? (
-          <p className="text-[14px] text-[var(--ff-muted)]">{DIAGNOSTICS_COPY.noGateway}</p>
+          <p className="text-[14px] text-[var(--ff-muted)]">{COPY.noGateway}</p>
         ) : (
           <div className="grid max-w-[1180px] grid-cols-1 items-start gap-[18px] xl:grid-cols-[3fr_2fr]">
             <div className="flex min-w-0 flex-col gap-[18px]">

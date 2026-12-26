@@ -2,6 +2,7 @@
 
 import { FormEvent, Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useWords } from "@/i18n/WordsProvider";
 import { ApiError, api, request } from "@/lib/api";
 import { errorNotice, type ErrorNotice, type SiteChoice } from "@/lib/api-client";
 import { ErrorNote } from "@/ui/ErrorNote";
@@ -10,7 +11,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
 import { BackupCard } from "@/components/BackupCard";
 import { HomeAccessCard } from "@/components/pair/HomeAccessCard";
-import { SETTINGS_COPY, createLoginLede, createLoginTitle, loginFormState, settingsTab, usernameFromName, type SettingsTab } from "@/lib/settings-copy";
+import { createLoginLede, createLoginTitle, gatewayFormCopy, loginFormState, pastedKeyLine, settingsCopy, settingsTab, usernameFromName, type SettingsTab } from "@/lib/settings-copy";
 import { createLogin } from "@/lib/settings-writes";
 import type { Group } from "@/lib/types";
 import { installedVersion } from "@/lib/update-copy";
@@ -29,7 +30,6 @@ import { ContentFilteringCard } from "@/components/ContentFiltering";
 
 const FIELD = "ff-input mt-1 font-normal";
 
-
 export default function SettingsPage() {
   return (
     <Suspense fallback={null}>
@@ -40,6 +40,9 @@ export default function SettingsPage() {
 
 function Settings() {
   const { unifi, household, accounts, groups, mutate, store } = useAppData();
+  const words = useWords();
+  const COPY = settingsCopy(words);
+  const FORM = gatewayFormCopy(words);
   const router = useRouter();
   const tab = settingsTab(useSearchParams().get("tab"));
   const showTab = (next: SettingsTab) => router.replace(next === "household" ? "/settings" : `/settings?tab=${next}`, { scroll: false });
@@ -95,7 +98,7 @@ function Settings() {
 
   function targetBody() {
     return mode === "local"
-      ? { baseUrl: localIntegrationBaseFromHost(consoleHost), siteId: siteId || undefined, tlsInsecure }
+      ? { baseUrl: localIntegrationBaseFromHost(consoleHost, words), siteId: siteId || undefined, tlsInsecure }
       : { consoleId, siteId: siteId || undefined, tlsInsecure };
   }
 
@@ -111,7 +114,7 @@ function Settings() {
       );
       setSiteChoices(result.sites ?? null);
       setProbe(
-        `Reachable · Network ${result.applicationVersion} · site ${result.site.name} · ${result.networks.length} networks`,
+        words.t("settings.gatewayReachable", { version: result.applicationVersion, site: result.site.name, count: result.networks.length }),
       );
     } catch (error) {
       if (error instanceof ApiError && error.sites) {
@@ -119,7 +122,7 @@ function Settings() {
         setSiteChoices(error.sites);
         setEditingGateway(true);
       }
-      setProbeError(errorNotice(error, "The test didn't finish. Try again in a minute."));
+      setProbeError(errorNotice(error, FORM.testFailed));
     }
   }
 
@@ -159,15 +162,15 @@ function Settings() {
         }
       });
     } catch (error) {
-      setProbe(error instanceof Error ? error.message : "Could not save UniFi settings.");
+      setProbe(error instanceof Error ? error.message : FORM.saveFailed);
     }
   }
 
-  const login = loginFormState(loginUser, pw1, pw2);
+  const login = loginFormState(loginUser, pw1, pw2, words);
 
   return (
     <>
-      <PageHeader title={SETTINGS_COPY.title} sub={SETTINGS_COPY.sub} />
+      <PageHeader title={COPY.title} sub={COPY.sub} />
       <div className="flex flex-col gap-4 p-4 md:p-6">
         <div className="w-full max-w-[520px]">
           <SettingsTabs value={tab} onChange={showTab} />
@@ -207,16 +210,16 @@ function Settings() {
                   <div className="flex gap-3 text-[14px]">
                     <label className="flex items-center gap-2">
                       <input type="radio" checked={mode === "local"} onChange={() => setMode("local")} />
-                      Local console
+                      {FORM.local}
                     </label>
                     <label className="flex items-center gap-2">
                       <input type="radio" checked={mode === "cloud"} onChange={() => setMode("cloud")} />
-                      Cloud console ID
+                      {FORM.cloud}
                     </label>
                   </div>
                   {mode === "local" ? (
                     <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
-                      Console IP
+                      {FORM.ip}
                       <input
                         className={FIELD}
                         value={consoleHost}
@@ -229,12 +232,12 @@ function Settings() {
                         placeholder="10.1.2.1"
                       />
                       <span className="mt-1 block font-normal">
-                        FamilyFi talks to https://{consoleHost.trim() || "…"}/proxy/network/integration
+                        {FORM.talksTo(consoleHost)}
                       </span>
                     </label>
                   ) : (
                     <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
-                      Console ID
+                      {FORM.consoleId}
                       <input
                         className={FIELD}
                         value={consoleId}
@@ -247,7 +250,7 @@ function Settings() {
                   )}
                   {siteChoices ? (
                     <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
-                      Site
+                      {FORM.site}
                       <select
                         className={FIELD}
                         value={siteId}
@@ -257,7 +260,7 @@ function Settings() {
                           if (e.target.value !== (unifi?.siteId ?? "")) setPasting(true);
                         }}
                       >
-                        {siteChoices.some((site) => site.id === siteId) ? null : <option value="">Choose a site</option>}
+                        {siteChoices.some((site) => site.id === siteId) ? null : <option value="">{FORM.chooseSite}</option>}
                         {siteChoices.map((site) => (
                           <option key={site.id} value={site.id}>
                             {site.name}
@@ -266,25 +269,24 @@ function Settings() {
                       </select>
                       {siteId !== (unifi?.siteId ?? "") ? (
                         <span className="mt-1 block font-normal">
-                          FamilyFi switches sites when you paste your API key under UniFi API key and select Save and test.
+                          {FORM.switchSite}
                         </span>
                       ) : null}
                     </label>
                   ) : null}
                   <label className="flex items-center gap-2 text-[14px] font-normal text-[var(--ff-ink)]">
                     <input type="checkbox" checked={tlsInsecure} onChange={(e) => setTlsInsecure(e.target.checked)} />
-                    Allow self-signed TLS (local consoles)
+                    {FORM.selfSigned}
                   </label>
                   <p className="text-[14px] text-[var(--ff-muted)]">
-                    Discovery and quarantine only watch selected UniFi networks. Host and TLS are stored when you save an
-                    API key.
+                    {FORM.watchNote}
                   </p>
                   <label className="flex items-center gap-2 text-[14px]">
                     <input type="checkbox" checked={manageAll} onChange={(e) => setManageAll(e.target.checked)} />
-                    Watch every network on the site
+                    {FORM.watchAll}
                   </label>
                   {(unifi?.networks ?? []).length === 0 ? (
-                    <p className="text-[14px] text-[var(--ff-muted)]">Save a working UniFi connection to list VLANs.</p>
+                    <p className="text-[14px] text-[var(--ff-muted)]">{FORM.noVlans}</p>
                   ) : (
                     unifi?.networks.map((network) => (
                       <label key={network.id} className="flex items-center gap-2 text-[14px]">
@@ -298,7 +300,7 @@ function Settings() {
                             );
                           }}
                         />
-                        {network.name} · VLAN {network.vlanId}
+                        {network.name} · {words.t("settings.gatewayVlan", { vlan: network.vlanId })}
                       </label>
                     ))
                   )}
@@ -315,7 +317,7 @@ function Settings() {
                         )
                       }
                     >
-                      Save network selection
+                      {FORM.saveNetworks}
                     </button>
                     {unifi?.configured ? (
                       <button
@@ -323,7 +325,7 @@ function Settings() {
                         className={CANCEL_BUTTON}
                         onClick={() => setEditingGateway(false)}
                       >
-                        Done
+                        {FORM.done}
                       </button>
                     ) : null}
                   </div>
@@ -335,7 +337,7 @@ function Settings() {
                     className="text-[14px] font-semibold text-[var(--ff-accent)]"
                     onClick={() => void editGateway()}
                   >
-                    Edit connection
+                    {COPY.editConnection}
                   </button>
                 </div>
               )}
@@ -353,15 +355,13 @@ function Settings() {
                       setApiKey(e.target.value);
                       setOfferForget(false);
                     }}
-                    placeholder="Paste the key from your UniFi console"
+                    placeholder={FORM.pasteKey}
                   />
                   <p
                     className="text-[14px]"
                     style={{ color: apiKey.trim().length >= 8 ? "var(--ff-on)" : "var(--ff-muted)" }}
                   >
-                    {apiKey.trim().length < 8
-                      ? "Paste the Network Integration API key, then save to test it against this gateway."
-                      : `Looks like a key — saving will test it before it ${unifi?.configured ? "replaces the old one" : "is stored"}.`}
+                    {pastedKeyLine(apiKey.trim().length >= 8, Boolean(unifi?.configured), words)}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -371,7 +371,7 @@ function Settings() {
                       className={PRIMARY_BUTTON}
                       onClick={() => saveKey()}
                     >
-                      Save and test
+                      {FORM.saveKey}
                     </button>
                     {offerForget ? (
                       <button
@@ -379,7 +379,7 @@ function Settings() {
                         className={SECONDARY_BUTTON}
                         onClick={() => saveKey(true)}
                       >
-                        {SETTINGS_COPY.forgetOldGateway}
+                        {COPY.forgetOldGateway}
                       </button>
                     ) : null}
                     {unifi?.configured ? (
@@ -392,7 +392,7 @@ function Settings() {
                           setOfferForget(false);
                         }}
                       >
-                        Cancel
+                        {COPY.cancel}
                       </button>
                     ) : null}
                   </div>
@@ -407,14 +407,14 @@ function Settings() {
                       setApiKey("");
                     }}
                   >
-                    Replace key
+                    {FORM.replaceKey}
                   </button>
                   <button
                     type="button"
                     className={SECONDARY_BUTTON}
                     onClick={() => void testConnection()}
                   >
-                    Test connection
+                    {FORM.test}
                   </button>
                 </div>
               )}
@@ -431,14 +431,14 @@ function Settings() {
 
       {loginFor ? (
         <SheetFrame
-          title={createLoginTitle(loginFor)}
-          sub={createLoginLede(loginFor)}
+          title={createLoginTitle(loginFor, words)}
+          sub={createLoginLede(loginFor, words)}
           size="form"
           onClose={() => setLoginFor(null)}
           footer={
             <>
               <button type="button" className={CANCEL_BUTTON} onClick={() => setLoginFor(null)}>
-                {SETTINGS_COPY.cancel}
+                {COPY.cancel}
               </button>
               <button
                 type="button"
@@ -454,7 +454,7 @@ function Settings() {
                     .finally(() => setCreatingLogin(false));
                 }}
               >
-                {SETTINGS_COPY.createLogin}
+                {COPY.createLogin}
               </button>
             </>
           }

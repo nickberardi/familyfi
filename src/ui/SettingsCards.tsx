@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useWords } from "@/i18n/WordsProvider";
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
-import { ASKS_CARD_COPY, HOUSE_AREA_COPY, ROUTE_LOOKUP_COPY, HOUSE_RADIUS_DEFAULT_METERS, houseAreaChanged, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm, consoleTimezoneHint } from "@/lib/settings-copy";
+import { HOUSE_RADIUS_DEFAULT_METERS, asksCardCopy, houseAreaChanged, houseAreaCopy, houseWifiLine, routeLookupCopy, settingsCopy, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm, consoleTimezoneHint } from "@/lib/settings-copy";
 import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
 import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole, setRouteLookup } from "@/lib/settings-writes";
 import type { HouseArea } from "@/lib/house-area";
@@ -82,6 +82,8 @@ export function GatewayCard({
   disabled?: boolean;
   children?: ReactNode;
 }) {
+  const words = useWords();
+  const COPY = settingsCopy(words);
   const ui = useUI();
   const text = useText();
   // The console's zone fills the field in while it differs from the saved one; nothing is saved until
@@ -95,10 +97,10 @@ export function GatewayCard({
     setShown(key);
     setDraft(start);
   }
-  const hint = consoleTimezoneHint(timezone, consoleTimezone, draft);
+  const hint = consoleTimezoneHint(timezone, consoleTimezone, draft, words);
   return (
     <Card title={COPY.gateway} testID="settings-gateway">
-      {gatewayFacts(unifi).map((fact, index) => (
+      {gatewayFacts(unifi, words).map((fact, index) => (
         <View key={fact.k} style={[styles.fact, index > 0 && { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}>
           <Text style={[text(14, 20, "muted"), styles.factKey]}>{fact.k}</Text>
           <Text style={[text(14, 20, "ink"), styles.factValue, fact.mono && { fontFamily: MONO }]}>{fact.v}</Text>
@@ -123,8 +125,8 @@ export function GatewayCard({
 /** The masked UniFi key, whether it works, and what FamilyFi can and cannot do with it. `children` is the web's key editor. */
 export function KeyCard({
   unifi,
-  issuer = COPY.keyIssuer,
-  stored = COPY.keyStored,
+  issuer,
+  stored,
   children,
 }: {
   unifi: UnifiSettings | null;
@@ -133,10 +135,12 @@ export function KeyCard({
   stored?: string;
   children?: ReactNode;
 }) {
+  const words = useWords();
+  const COPY = settingsCopy(words);
   const ui = useUI();
   const text = useText();
-  const state = keyState(unifi);
-  const keyLine = keyStatusLine(unifi);
+  const state = keyState(unifi, words);
+  const keyLine = keyStatusLine(unifi, words);
   return (
     <Card title={COPY.key} testID="settings-key">
       <View style={styles.keyBody}>
@@ -147,9 +151,9 @@ export function KeyCard({
           <Text style={[text(14, 20, tokenOf(state.ink)), styles.bold, styles.chip, { backgroundColor: ui.color(tokenOf(state.bg)) }]}>{state.label}</Text>
         </View>
         {keyLine ? <Text style={[text(14, 20, "muted"), styles.keyLine]}>{keyLine}</Text> : null}
-        <Text style={[text(14, 20, "muted"), styles.note, { backgroundColor: ui.color("note-fill") }]}>{issuer}</Text>
+        <Text style={[text(14, 20, "muted"), styles.note, { backgroundColor: ui.color("note-fill") }]}>{issuer ?? COPY.keyIssuer}</Text>
         {children}
-        <Text style={[text(14, 20, "muted"), styles.stored]}>{stored}</Text>
+        <Text style={[text(14, 20, "muted"), styles.stored]}>{stored ?? COPY.keyStored}</Text>
       </View>
     </Card>
   );
@@ -184,7 +188,7 @@ export function HouseAreaCard({
   const words = useWords();
   const ui = useUI();
   const text = useText();
-  const H = HOUSE_AREA_COPY;
+  const H = houseAreaCopy(words);
   // Cleared here: the field stays empty rather than refilling from the console at once.
   const [cleared, setCleared] = useState(false);
   // The saved area, else the console's offer: nothing is saved until the parent saves.
@@ -315,7 +319,7 @@ export function AlertsCard({
 export function RouteLookupCard({ enabled, mutate, disabled }: { enabled: boolean; mutate: Mutate; disabled?: boolean }) {
   const ui = useUI();
   const text = useText();
-  const COPY = ROUTE_LOOKUP_COPY;
+  const COPY = routeLookupCopy(useWords());
   return (
     <Card title={COPY.title} testID="settings-route-lookup">
       <View style={styles.alertsBody}>
@@ -361,7 +365,7 @@ export function AsksCard({
   const ui = useUI();
   const text = useText();
   const words = useWords();
-  const COPY = ASKS_CARD_COPY;
+  const COPY = asksCardCopy(words);
   return (
     <Card title={COPY.title} sub={COPY.sub} testID="settings-asks">
       <View style={styles.asksBody}>
@@ -426,6 +430,8 @@ export function HouseholdCard({
   disabled?: boolean;
   onCreateLogin: (group: Group) => void;
 }) {
+  const words = useWords();
+  const COPY = settingsCopy(words);
   const ui = useUI();
   const text = useText();
   const [name, setName] = useState("");
@@ -453,7 +459,7 @@ export function HouseholdCard({
           {avatar(initials(recovery.displayName))}
           <View style={styles.grow}>
             <Text style={[text(14, 20, "ink"), styles.bold]}>{recovery.displayName}</Text>
-            <Text style={[text(14, 20, "muted"), styles.memberNote]}>{recoveryNote(recovery)}</Text>
+            <Text style={[text(14, 20, "muted"), styles.memberNote]}>{recoveryNote(recovery, words)}</Text>
           </View>
         </View>
       ) : null}
@@ -464,7 +470,7 @@ export function HouseholdCard({
             {avatar(group.monogram || initials(group.name))}
             <View style={[styles.grow, styles.memberWords]}>
               <Text style={[text(14, 20, "ink"), styles.bold]}>{group.name}</Text>
-              <Text style={[text(14, 20, "muted"), styles.memberNote]}>{householdMemberNote(group, account)}</Text>
+              <Text style={[text(14, 20, "muted"), styles.memberNote]}>{householdMemberNote(group, account, words)}</Text>
             </View>
             <FamilyRolePicker group={group} locked={Boolean(account)} onChange={(role) => void setFamilyRole(mutate, group, role)} disabled={disabled} />
             {group.familyRole === "adult" ? (
@@ -476,7 +482,7 @@ export function HouseholdCard({
                 onPress={async () => {
                   if (!account) return onCreateLogin(group);
                   // Turning it off signs them out and removes their paired devices, so it asks first.
-                  if (account.isAdmin && !(await ui.confirm({ ...removeAdminConfirm(account, group), destructive: true }))) return;
+                  if (account.isAdmin && !(await ui.confirm({ ...removeAdminConfirm(account, group, words), destructive: true }))) return;
                   void setAdmin(mutate, account, !account.isAdmin);
                 }}
               />
@@ -486,7 +492,7 @@ export function HouseholdCard({
                 role="button"
                 disabled={disabled}
                 onPress={async () => {
-                  const go = await ui.confirm({ ...removeLoginConfirm(account, group), destructive: true });
+                  const go = await ui.confirm({ ...removeLoginConfirm(account, group, words), destructive: true });
                   if (go) void removeLogin(mutate, account);
                 }}
                 testID={`settings-remove-login-${group.id}`}

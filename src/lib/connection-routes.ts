@@ -3,6 +3,7 @@
  * named, which Remote access choice the published route stands for, and what a pairing
  * code looks like.
  */
+import { ENGLISH } from "@/i18n/words";
 import { relativeSweep } from "./sync-copy";
 import type { ConnectionRoute, ConnectionTransport, PairedPhone, RemoteAccess } from "./types";
 
@@ -296,7 +297,7 @@ export function ownRouteStatus(reachability: RemoteAccess["reachability"], now =
   const failed = result === "failed" && checkedAt !== null;
   const reached = [reachedAt, result === "reached" ? checkedAt : null].filter((at): at is string => at !== null).sort().at(-1) ?? null;
   const ago = (at: string) => {
-    const age = relativeSweep(at, now);
+    const age = relativeSweep(at, now, ENGLISH);
     return age === "now" ? "just now" : `${age} ago`;
   };
   if (failed && (!reachedAt || reachedAt < checkedAt)) {
@@ -371,6 +372,6 @@ export function assistantMcpUrl(access: Pick<AssistantAccess, "mode" | "url">, d
 export function assistantStatus(access: Pick<AssistantAccess, "mode" | "reachedAt">, now = new Date()): { label: string; ink: string } {
   if (access.mode === "off") return { label: "Off", ink: "var(--ff-muted)" };
   if (!access.reachedAt) return { label: ASSISTANT_COPY.notReached, ink: "var(--ff-muted)" };
-  const age = relativeSweep(access.reachedAt, now);
+  const age = relativeSweep(access.reachedAt, now, ENGLISH);
   return { label: `Reached ${age === "now" ? "just now" : `${age} ago`}`, ink: "var(--ff-on-ink)" };
 }

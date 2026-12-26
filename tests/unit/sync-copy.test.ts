@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import {
   changeActionLabel,
   changeResultLabel,
@@ -31,12 +32,12 @@ const sync = (over: Partial<SyncStatus> = {}): SyncStatus => ({
 
 describe("sync copy", () => {
   it("maps change scopes to parent-facing actions", () => {
-    expect(changeActionLabel("pause")).toBe("Pause all internet");
-    expect(changeActionLabel("allow")).toBe("Allow internet");
-    expect(changeActionLabel("rule")).toBe("Update rule");
-    expect(changeActionLabel("schedule")).toBe("Update schedule");
-    expect(changeActionLabel("retry")).toBe("Reconcile sweep");
-    expect(changeActionLabel("assignment")).toBe("Assign device");
+    expect(changeActionLabel("pause", ENGLISH)).toBe("Pause all internet");
+    expect(changeActionLabel("allow", ENGLISH)).toBe("Allow internet");
+    expect(changeActionLabel("rule", ENGLISH)).toBe("Update rule");
+    expect(changeActionLabel("schedule", ENGLISH)).toBe("Update schedule");
+    expect(changeActionLabel("retry", ENGLISH)).toBe("Reconcile sweep");
+    expect(changeActionLabel("assignment", ENGLISH)).toBe("Assign device");
   });
 
   it("points no-devices attention at assigning devices, not sync", () => {
@@ -48,31 +49,31 @@ describe("sync copy", () => {
           groupName: "Betsy",
           message: "Betsy has no assigned devices, so its UniFi policies cannot be created.",
         },
-      ]),
+      ], ENGLISH),
     ).toEqual({
       title: "Betsy needs devices",
       message: "Betsy has no devices, so its rules can’t apply yet.",
       href: "/devices?assign=betsy",
     });
-    expect(issueActionLabel("no_members")).toBe("Needs assigned devices");
-    expect(issueResultLabel("no_members")).toBe("Can't create");
-    expect(issueResultLabel("missing_policy")).toBe("Failed");
+    expect(issueActionLabel("no_members", ENGLISH)).toBe("Needs assigned devices");
+    expect(issueResultLabel("no_members", ENGLISH)).toBe("Can't create");
+    expect(issueResultLabel("missing_policy", ENGLISH)).toBe("Failed");
   });
 
   it("labels results without claiming back online", () => {
-    expect(changeResultLabel("applied")).toBe("Applied");
-    expect(changeResultLabel("failed")).toBe("Failed");
+    expect(changeResultLabel("applied", ENGLISH)).toBe("Applied");
+    expect(changeResultLabel("failed", ENGLISH)).toBe("Failed");
   });
 
   it("summarizes last sweep age", () => {
     const now = new Date("2026-09-14T20:00:00Z");
-    expect(relativeSweep("2026-09-14T19:58:00Z", now)).toBe("2m");
-    expect(relativeSweep(null, now)).toBe("Never");
+    expect(relativeSweep("2026-09-14T19:58:00Z", now, ENGLISH)).toBe("2m");
+    expect(relativeSweep(null, now, ENGLISH)).toBe("Never");
   });
 
   it("fills the four tiles from the sync status", () => {
     const now = new Date("2026-09-14T20:00:00Z");
-    expect(syncStats(sync(), now)).toEqual([
+    expect(syncStats(sync(), now, ENGLISH)).toEqual([
       { label: "App-owned policies", value: "3", ink: "var(--ff-ink)", note: "named FamilyFi …" },
       { label: "Admin policies touched", value: "0", ink: "var(--ff-on)", note: "never modified or reordered" },
       { label: "Failing", value: "0", ink: "var(--ff-on)", note: "nothing queued" },
@@ -88,10 +89,11 @@ describe("sync copy", () => {
         ],
       }),
       now,
-    );
+        ENGLISH,
+      );
     expect(failing[2]).toEqual({ label: "Failing", value: "2", ink: "var(--ff-danger)", note: "UniFi refused the policy" });
     expect(failing[3]).toMatchObject({ value: "Never", note: "" });
-    expect(syncStats(null, now)[0]!.value).toBe("0");
+    expect(syncStats(null, now, ENGLISH)[0]!.value).toBe("0");
   });
 
   it("lists current issues, then changes, as the log reads them", () => {
@@ -105,7 +107,8 @@ describe("sync copy", () => {
         ],
       }),
       "UTC",
-    );
+        ENGLISH,
+      );
     expect(rows.map((row) => [row.key, row.action, row.detail, row.detailMono, row.result])).toEqual([
       ["issue-g1", "Needs assigned devices", "needs a device", false, "Can't create"],
       ["c1", "Assign device", "02:00:00:00:00:0A", true, "Applied"],
@@ -114,8 +117,8 @@ describe("sync copy", () => {
     ]);
     expect(rows[0]!.when).toBe("Sep 14, 7:58 PM");
     expect(rows[2]!.detailInk).toBe("var(--ff-danger)");
-    expect(syncLogRows(sync({ lastRun: null, issues: [{ kind: "missing_policy", groupId: "g2", groupName: "A teen", message: "m" }] }), "UTC")[0]!.when).toBe("Now");
-    expect(syncLogRows(null, "UTC")).toEqual([]);
+    expect(syncLogRows(sync({ lastRun: null, issues: [{ kind: "missing_policy", groupId: "g2", groupName: "A teen", message: "m" }] }), "UTC", ENGLISH)[0]!.when).toBe("Now");
+    expect(syncLogRows(null, "UTC", ENGLISH)).toEqual([]);
   });
 
   it("says who acted: the adult, the paired device they used, or FamilyFi for what its sync found", () => {
@@ -132,27 +135,28 @@ describe("sync copy", () => {
         ],
       }),
       "UTC",
-    );
-    expect(rows.map((row) => [row.key, row.who, row.whoDevice, syncLogWhoLine(row)])).toEqual([
+        ENGLISH,
+      );
+    expect(rows.map((row) => [row.key, row.who, row.whoDevice, syncLogWhoLine(row, ENGLISH)])).toEqual([
       ["issue-g1", "FamilyFi", null, "By FamilyFi"],
       ["web", "Nick", null, "By Nick"],
       ["siri", "Nick", "Siri and Shortcuts on Nick's iPhone", "By Nick · Siri and Shortcuts on Nick's iPhone"],
       ["watch", "Sam", "Apple Watch", "By Sam · Apple Watch"],
       ["gone", null, null, null],
     ]);
-    const flagged = syncLogRows(sync({ lastRun: { ...sync().lastRun!, status: "failed", error: "timed out" } }), "UTC")[0]!;
+    const flagged = syncLogRows(sync({ lastRun: { ...sync().lastRun!, status: "failed", error: "timed out" } }), "UTC", ENGLISH)[0]!;
     expect([flagged.who, flagged.whoDevice]).toEqual(["FamilyFi", null]);
   });
 
   it("lists a failed sweep first, since no change row may carry its error", () => {
     const timeout = "UniFi GET /v1/sites/s1/firewall/zones?offset=0&limit=200 timed out";
-    const rows = syncLogRows(sync({ lastRun: { ...sync().lastRun!, status: "failed", error: timeout } }), "UTC");
+    const rows = syncLogRows(sync({ lastRun: { ...sync().lastRun!, status: "failed", error: timeout } }), "UTC", ENGLISH);
     expect(rows.map((row) => [row.key, row.action, row.detail, row.result, row.resultInk])).toEqual([
       ["run-r1", "Reconcile sweep", timeout, "Failed", "var(--ff-danger)"],
     ]);
     expect(rows[0]!.when).toBe("Sep 14, 7:58 PM");
     const now = new Date("2026-09-14T20:00:00Z");
-    expect(syncStats(sync({ lastRun: { ...sync().lastRun!, status: "failed", error: timeout } }), now)[3]).toMatchObject({ ink: "var(--ff-danger)" });
+    expect(syncStats(sync({ lastRun: { ...sync().lastRun!, status: "failed", error: timeout } }), now, ENGLISH)[3]).toMatchObject({ ink: "var(--ff-danger)" });
   });
 
   it("never flags sync without a log row saying why", () => {
@@ -169,46 +173,46 @@ describe("sync copy", () => {
     ];
     for (const state of flaggedStates) {
       expect(syncFailed(state)).toBe(true);
-      const first = syncLogRows(state, "UTC")[0];
+      const first = syncLogRows(state, "UTC", ENGLISH)[0];
       expect(first, JSON.stringify(state)).toBeDefined();
       expect(first!.resultInk).toBe("var(--ff-danger)");
       expect(first!.detail).toBeTruthy();
     }
-    expect(syncLogRows(sync({ failingCount: 2, lastRun: { ...run, status: "partial", error: null } }), "UTC")[0]).toMatchObject({
+    expect(syncLogRows(sync({ failingCount: 2, lastRun: { ...run, status: "partial", error: null } }), "UTC", ENGLISH)[0]).toMatchObject({
       action: "Reconcile sweep",
       detail: "2 policies couldn't be written to UniFi.",
       result: "Partial",
     });
-    expect(syncLogRows(sync({ connectionStatus: "error", lastRun: null }), "UTC")[0]).toMatchObject({ key: "connection", action: "Reach UniFi", result: "Failed" });
-    expect(syncLogRows(sync(), "UTC")).toEqual([]);
+    expect(syncLogRows(sync({ connectionStatus: "error", lastRun: null }), "UTC", ENGLISH)[0]).toMatchObject({ key: "connection", action: "Reach UniFi", result: "Failed" });
+    expect(syncLogRows(sync(), "UTC", ENGLISH)).toEqual([]);
   });
 
   it("explains why sync stopped and what to do about it", () => {
     const failed = (error: string | null) => sync({ connectionStatus: "error", lastRun: { ...sync().lastRun!, status: "failed", error } });
-    expect(syncProblem(sync())).toBeNull();
-    expect(syncProblem(sync({ failingCount: 2 }))).toBeNull();
-    expect(syncProblem(null)).toBeNull();
+    expect(syncProblem(sync(), ENGLISH)).toBeNull();
+    expect(syncProblem(sync({ failingCount: 2 }), ENGLISH)).toBeNull();
+    expect(syncProblem(null, ENGLISH)).toBeNull();
     const timeout = "UniFi GET /v1/sites/s1/firewall/zones?offset=0&limit=200 timed out";
-    expect(syncProblem(failed(timeout))).toMatchObject({ title: "UniFi isn't answering", detail: timeout });
-    expect(syncProblem(failed(timeout))!.fix).toMatch(/every 30 seconds/);
-    expect(syncProblem(failed("UniFi GET /v1/sites failed with HTTP 401: Unauthorized"))).toMatchObject({ title: "UniFi refused the API key" });
+    expect(syncProblem(failed(timeout), ENGLISH)).toMatchObject({ title: "UniFi isn't answering", detail: timeout });
+    expect(syncProblem(failed(timeout), ENGLISH)!.fix).toMatch(/every 30 seconds/);
+    expect(syncProblem(failed("UniFi GET /v1/sites failed with HTTP 401: Unauthorized"), ENGLISH)).toMatchObject({ title: "UniFi refused the API key" });
     // The server's own words for a failed sync: the card tells which failure, and doesn't repeat them.
-    expect(syncProblem(failed(SYNC_FAILURE.keyRejected))).toMatchObject({ title: "UniFi refused the API key", detail: null });
-    expect(syncProblem(failed(SYNC_FAILURE.unreachable))).toMatchObject({ title: "FamilyFi can't reach the gateway", detail: null });
-    expect(syncProblem(failed(SYNC_FAILURE.untrustedCertificate))).toMatchObject({ title: "FamilyFi doesn't trust the gateway", detail: null });
-    expect(syncProblem(failed(SYNC_FAILURE.gatewayError))).toMatchObject({ title: "UniFi ran into a problem", detail: null });
-    expect(syncProblem(failed(SYNC_FAILURE.timedOut))).toMatchObject({ title: "UniFi isn't answering", detail: null });
-    expect(syncProblem(failed(SYNC_FAILURE.cloudUnreachable))).toMatchObject({ title: "FamilyFi can't reach the console", detail: null });
-    expect(syncProblem(failed("No External/WAN firewall zone was found."))).toMatchObject({
+    expect(syncProblem(failed(SYNC_FAILURE.keyRejected), ENGLISH)).toMatchObject({ title: "UniFi refused the API key", detail: null });
+    expect(syncProblem(failed(SYNC_FAILURE.unreachable), ENGLISH)).toMatchObject({ title: "FamilyFi can't reach the gateway", detail: null });
+    expect(syncProblem(failed(SYNC_FAILURE.untrustedCertificate), ENGLISH)).toMatchObject({ title: "FamilyFi doesn't trust the gateway", detail: null });
+    expect(syncProblem(failed(SYNC_FAILURE.gatewayError), ENGLISH)).toMatchObject({ title: "UniFi ran into a problem", detail: null });
+    expect(syncProblem(failed(SYNC_FAILURE.timedOut), ENGLISH)).toMatchObject({ title: "UniFi isn't answering", detail: null });
+    expect(syncProblem(failed(SYNC_FAILURE.cloudUnreachable), ENGLISH)).toMatchObject({ title: "FamilyFi can't reach the console", detail: null });
+    expect(syncProblem(failed("No External/WAN firewall zone was found."), ENGLISH)).toMatchObject({
       title: "Sync couldn't reach UniFi",
       detail: "No External/WAN firewall zone was found.",
     });
     // The connection is in error while the next sweep runs: the lost connection's error still explains it.
-    expect(syncProblem(sync({ connectionStatus: "error", lastRun: { ...sync().lastRun!, status: "pending", error: timeout } }))).toMatchObject({
+    expect(syncProblem(sync({ connectionStatus: "error", lastRun: { ...sync().lastRun!, status: "pending", error: timeout } }), ENGLISH)).toMatchObject({
       title: "UniFi isn't answering",
       detail: timeout,
     });
-    expect(syncProblem(sync({ connectionStatus: "error", lastRun: null }))).toMatchObject({ title: "Sync couldn't reach UniFi", detail: null });
+    expect(syncProblem(sync({ connectionStatus: "error", lastRun: null }), ENGLISH)).toMatchObject({ title: "Sync couldn't reach UniFi", detail: null });
   });
 
   it("says when sync needs attention, and counts groups waiting for a device", () => {
@@ -221,7 +225,7 @@ describe("sync copy", () => {
   });
 
   it("titles the status card and offers Sync now only when it helps", () => {
-    expect(syncStatusCard(sync())).toEqual({
+    expect(syncStatusCard(sync(), undefined, ENGLISH)).toEqual({
       title: "Gateway in sync",
       dot: "var(--ff-on)",
       message: "Your gateway has every change.",
@@ -232,11 +236,11 @@ describe("sync copy", () => {
     });
     // Each state says its own thing; none borrows "every change" from another.
     const failed = sync({ lastRun: { ...sync().lastRun!, status: "failed", error: "UniFi unreachable" } });
-    expect(syncStatusCard(failed)).toMatchObject({ title: "Sync needs attention", dot: "var(--ff-danger)", message: "UniFi unreachable", attention: true, showReconcile: true });
-    expect(syncStatusCard(sync({ connectionStatus: "error", lastRun: { ...sync().lastRun!, status: "failed", error: null } })).message).toBe(
+    expect(syncStatusCard(failed, undefined, ENGLISH)).toMatchObject({ title: "Sync needs attention", dot: "var(--ff-danger)", message: "UniFi unreachable", attention: true, showReconcile: true });
+    expect(syncStatusCard(sync({ connectionStatus: "error", lastRun: { ...sync().lastRun!, status: "failed", error: null } }), undefined, ENGLISH).message).toBe(
       "The last sync didn’t finish. Sync shows why.",
     );
-    expect(syncStatusCard(sync({ connectionStatus: "unconfigured" }))).toMatchObject({
+    expect(syncStatusCard(sync({ connectionStatus: "unconfigured" }), undefined, ENGLISH)).toMatchObject({
       title: "Gateway not connected",
       message: "Connect your gateway in Settings.",
       dot: "var(--ff-muted)",
@@ -244,15 +248,15 @@ describe("sync copy", () => {
       showReconcile: false,
       settings: { label: "Open Settings", href: "/settings?tab=gateway" },
     });
-    expect(syncStatusCard(sync({ lastRun: { ...sync().lastRun!, status: "partial" } }))).toMatchObject({
+    expect(syncStatusCard(sync({ lastRun: { ...sync().lastRun!, status: "partial" } }), undefined, ENGLISH)).toMatchObject({
       title: "Partial apply",
       message: "Some changes didn’t reach your gateway. Sync shows which.",
       showReconcile: true,
     });
-    expect(syncStatusCard(sync({ revision: 5 }))).toMatchObject({ title: "Waiting to sync", message: "Changes go to your gateway at the next sync.", attention: false });
-    expect(syncStatusCard(null)).toMatchObject({ title: "Waiting to sync", attention: false });
-    expect(syncStatusCard(sync(), { busy: true })).toMatchObject({ title: "Syncing…", message: "Sending changes to your gateway…", showReconcile: true, reconcile: "Syncing…" });
-    expect(syncStatusCard(failed, { error: "Saving failed" }).message).toBe("Saving failed");
-    expect(syncStatusCard(sync(), { notice: "Saved." }).message).toBe("Saved.");
+    expect(syncStatusCard(sync({ revision: 5 }), undefined, ENGLISH)).toMatchObject({ title: "Waiting to sync", message: "Changes go to your gateway at the next sync.", attention: false });
+    expect(syncStatusCard(null, undefined, ENGLISH)).toMatchObject({ title: "Waiting to sync", attention: false });
+    expect(syncStatusCard(sync(), { busy: true }, ENGLISH)).toMatchObject({ title: "Syncing…", message: "Sending changes to your gateway…", showReconcile: true, reconcile: "Syncing…" });
+    expect(syncStatusCard(failed, { error: "Saving failed" }, ENGLISH).message).toBe("Saving failed");
+    expect(syncStatusCard(sync(), { notice: "Saved." }, ENGLISH).message).toBe("Saved.");
   });
 });

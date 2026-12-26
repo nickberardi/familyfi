@@ -1,17 +1,17 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import type { ApiRequest } from "@/lib/api-client";
 import { suggestedMonogramFor } from "@/lib/upstream";
-import { CATEGORIES_COPY, createCategory } from "@/lib/upstream-writes";
+import { categoriesCopy, createCategory } from "@/lib/upstream-writes";
 
 import { FormField } from "./FormField";
 import { DialogFooter, DialogHeader } from "./DialogParts";
 import { useUI } from "./UIContext";
 
-const COPY = CATEGORIES_COPY.create;
 
 /**
  * A custom category: report-only by construction, since there is no DPI id to give it. The monogram
@@ -30,6 +30,7 @@ export function NewCategoryForm({
   onDone: () => void;
 }) {
   const ui = useUI();
+  const copy = categoriesCopy(useWords()).create;
   const [label, setLabel] = useState("");
   const [monogram, setMonogram] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,7 +47,7 @@ export function NewCategoryForm({
       onCreated();
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : COPY.failed);
+      setError(err instanceof Error ? err.message : copy.failed);
     } finally {
       setBusy(false);
     }
@@ -54,17 +55,17 @@ export function NewCategoryForm({
 
   return (
     <View testID="new-category-form">
-      <DialogHeader title={COPY.title} body={COPY.body} titleId="new-category-title" />
+      <DialogHeader title={copy.title} body={copy.body} titleId="new-category-title" />
       <View style={styles.fields}>
-        <FormField label={COPY.name}>
-          <ui.TextField label={COPY.nameLabel} value={label} onChange={setLabel} placeholder={COPY.namePlaceholder} onSubmit={() => void create()} autoFocus testID="new-category-name" />
+        <FormField label={copy.name}>
+          <ui.TextField label={copy.nameLabel} value={label} onChange={setLabel} placeholder={copy.namePlaceholder} onSubmit={() => void create()} autoFocus testID="new-category-name" />
         </FormField>
-        <FormField label={COPY.monogram}>
+        <FormField label={copy.monogram}>
           <ui.TextField
-            label={COPY.monogramLabel}
+            label={copy.monogramLabel}
             value={monogram}
             onChange={(value) => setMonogram(value.toUpperCase())}
-            placeholder={trimmed ? suggestedMonogramFor(trimmed) : COPY.monogramPlaceholder}
+            placeholder={trimmed ? suggestedMonogramFor(trimmed) : copy.monogramPlaceholder}
             maxLength={4}
             onSubmit={() => void create()}
             capitals
@@ -74,10 +75,10 @@ export function NewCategoryForm({
         {error ? <Text style={[styles.error, { fontFamily: ui.font, color: ui.color("danger") }]}>{error}</Text> : null}
       </View>
       <DialogFooter
-        cancelLabel={COPY.cancel}
+        cancelLabel={copy.cancel}
         onCancel={onDone}
         cancelTestID="new-category-cancel"
-        actions={[{ label: COPY.create, onPress: () => void create(), disabled: !canCreate, busy, testID: "new-category-create" }]}
+        actions={[{ label: copy.create, onPress: () => void create(), disabled: !canCreate, busy, testID: "new-category-create" }]}
       />
     </View>
   );

@@ -1,5 +1,5 @@
 import { compareNames, dayText } from "@/i18n/format";
-import type { Words } from "@/i18n/words";
+import { ENGLISH, type Words } from "@/i18n/words";
 import { actsLikeAgent, CLIENT_SCOPE_VALUES, signsInForGroup } from "./client-type";
 import { ME_QUIET_AFTER_MS } from "./me-protection";
 import { ALERTS_CARD_COPY } from "./alert-copy";
@@ -301,7 +301,7 @@ function childPhoneTags(phone: PairedPhone, now: Date): { label: string; name: s
  * when it was last seen, how it reaches home, and when it paired and its sign-in ends.
  */
 export function phoneLines(phone: PairedPhone, now = new Date(), parentName: string | null = null, words: Words) {
-  const seen = phone.lastSeenAt ? relativeSweep(phone.lastSeenAt, now) : "never";
+  const seen = phone.lastSeenAt ? relativeSweep(phone.lastSeenAt, now, ENGLISH) : "never";
   const ends = phone.sessions.map((session) => session.expiresAt).sort()[0];
   const tags: { label: string; name: string; tone: TagTone }[] = [
     { label: scopeLabel(phone.scope), name: scopeLabel(phone.scope), tone: SCOPE_TONES[phone.scope] ?? "neutral" },
