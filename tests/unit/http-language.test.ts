@@ -53,6 +53,9 @@ describe("an answer's language", () => {
     expect((await response.json()).error.message).toBe("Für eine Stunde");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(jsonCaughtError(ask("de"), new Error("disk")).headers.get("content-language")).toBe("de");
+    // Known by its name, as a second copy of the module makes it, and it still says what is wrong.
+    const mismatch = Object.assign(new Error("Household.area is missing."), { name: "SchemaMismatchError" });
+    expect((await jsonCaughtError(ask(), mismatch).json()).error).toEqual({ code: "schema_mismatch", message: "Household.area is missing." });
   });
 
   it("says the language of a success, whatever else its headers hold", () => {

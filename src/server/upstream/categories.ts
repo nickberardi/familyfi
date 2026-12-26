@@ -6,8 +6,8 @@ import { prisma } from "../db";
 import { MAX_RULE_DOMAINS } from "@/lib/rules";
 import { enqueueChange } from "../changes";
 import { ApiError } from "../http";
+import { errorText } from "../message-error";
 import {
-  CategoryError,
   categoryBlocksWebsites,
   categoryLabel,
   domainBlock,
@@ -55,9 +55,10 @@ function categoryNotFound() {
   return new ApiError(404, "not_found", say("errors.categoryNotFound"));
 }
 
-/** The refusal for what a category helper threw. */
-function refusal(error: unknown) {
-  return error instanceof CategoryError ? new ApiError(error.status, error.code, error.text) : error;
+/** The refusal for whatever a category helper threw, with this code for what brought none. An error that isn't FamilyFi's keeps its own words. */
+function refusal(error: unknown, code: string) {
+  const thrown = error as { status?: number; code?: string };
+  return new ApiError(thrown.status ?? 400, thrown.code ?? code, errorText(error));
 }
 
 export async function listUpstreamCategories(words: Words) {
@@ -83,7 +84,7 @@ export async function createUpstreamCategory(input: { label: string; monogram?: 
     slug = slugifyCategoryLabel(input.label);
     domains = normalizeDomains(input.domains ?? []);
   } catch (error) {
-    throw refusal(error);
+    throw refusal(error, "invalid_request");
   }
 
   const category = await withUpstreamLock(async (tx) => {
@@ -138,7 +139,7 @@ export async function updateUpstreamCategory(
     nextDomains = input.domains ? normalizeDomains(input.domains) : undefined;
     nextBlocked = input.blockedWebsites ? normalizeDomains(input.blockedWebsites) : undefined;
   } catch (error) {
-    throw refusal(error);
+    throw refusal(error, "invalid_domain");
   }
 
   // Every domain switched on must be one of the category's own after this save, and not one the
@@ -221,7 +222,7 @@ export async function deleteUpstreamCategory(id: string) {
     assertCategoryFound(category);
     assertCategoryDeletable(category);
   } catch (error) {
-    throw refusal(error);
+    throw refusal(error, "invalid_request");
   }
   // Domains and the check row cascade.
   await prisma().upstreamCategory.delete({ where: { id } });
