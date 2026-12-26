@@ -24,7 +24,7 @@ export type RoutinePhoneStatus =
   | { kind: "ownDevice" }
   /**
    * FamilyFi can't tell the phone of a change, so changes wait for the app to open and nothing is known past `since`,
-   * when it last got the rules: FamilyFi Me's notifications are off on it, or the household's Alerts are off.
+   * when it last said it got the rules: FamilyFi Me's notifications are off on it, or the household's Alerts are off.
    */
   | { kind: "noNotices" | "alertsOff"; since: string };
 
@@ -32,8 +32,8 @@ const DAY_MS = 24 * 60 * 60_000;
 
 /**
  * What a parent sees of one phone's routine, most urgent first: its own device, refused rules,
- * unmatched profiles, then one of: can't be told of changes, pending or applied. FamilyFi records no
- * send it can't make, so a phone it can't tell never reads as applied. A phone that never reported (or
+ * unmatched profiles, then one of: can't be told of changes, pending or applied. With the phone's
+ * notifications or the household's Alerts off, FamilyFi records no send, so neither reads as applied. A phone that never reported (or
  * follows another house's rules) shows nothing. Applied when the report is no older than the last
  * send, compared in whole seconds (`appliedAt` is whole seconds); `timeZone` is the household's, and
  * `alertsOff` whether its Alerts are off.
@@ -113,7 +113,7 @@ export type RoutineCardView = {
 
 /**
  * The card's view of the child's FamilyFi Me phones: each phone's statuses in words, then the
- * still-on line once, unless none of the phones that reported can be told of a change. `child` is the child's name as the household shows it; a phone goes by its own name.
+ * still-on line once, when some phone that reported can be told of a change. `child` is the child's name as the household shows it; a phone goes by its own name.
  */
 export function routineCardView(input: {
   child: string;
@@ -123,17 +123,15 @@ export function routineCardView(input: {
   now: Date;
   timeZone: string;
   /** The household's Alerts are off in Settings, so FamilyFi tells no phone of a change. */
-  alertsOff?: boolean;
+  alertsOff: boolean;
 }): RoutineCardView {
   const { child, pattern, now, timeZone, alertsOff } = input;
   const words = SCREEN_TIME_COPY.routine;
   const view: RoutineCardView = { alerts: [], lines: [], unmatched: [] };
   const nameOf = (ruleId: string) => pattern.routines.find((routine) => routine.ruleId === ruleId)?.name;
-  let reported = 0;
-  let untold = 0;
+  let told = false;
   for (const phone of input.phones) {
     const statuses = routinePhoneStatus({ routineReport: phone.routineReport ?? null, routineSentAt: phone.routineSentAt ?? null }, phone.pattern ?? pattern, now, timeZone, alertsOff);
-    if (phone.routineReport) reported += 1;
     const id = phone.id;
     for (const status of statuses) {
       switch (status.kind) {
@@ -150,17 +148,17 @@ export function routineCardView(input: {
           for (const profileId of status.profileIds) if (!view.unmatched.includes(profileId)) view.unmatched.push(profileId);
           break;
         case "noNotices":
-          untold += 1;
           view.lines.push({ text: words.noNotices(phone.displayName, lastGot(status.since, now, timeZone), child), testID: `routine-no-notices-${id}` });
           break;
         case "alertsOff":
-          untold += 1;
           view.lines.push({ text: words.alertsOff(phone.displayName, lastGot(status.since, now, timeZone), child), testID: `routine-alerts-off-${id}` });
           break;
         case "pending":
+          told = true;
           view.lines.push({ text: words.pending(phone.displayName, formatClock(new Date(status.since), timeZone), child), testID: `routine-pending-${id}` });
           break;
         case "applied": {
+          told = true;
           // The rules on, by name; a pause is the group's own and its card says so. Nothing on, no line.
           const names = status.on.flatMap((item) => (item.kind === "rule" ? [item.name] : []));
           if (names.length) view.lines.push({ text: words.applied(phone.displayName, listNames(names), formatClock(new Date(status.since), timeZone)), testID: `routine-applied-${id}` });
@@ -169,7 +167,7 @@ export function routineCardView(input: {
       }
     }
   }
-  const stillOn = reported > 0 && untold === reported ? null : routineStillOnLine(pattern, now, timeZone);
+  const stillOn = told ? routineStillOnLine(pattern, now, timeZone) : null;
   if (stillOn) view.lines.push({ text: stillOn, testID: "routine-still-on" });
   return view;
 }

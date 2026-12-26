@@ -75,6 +75,16 @@ async function withPhone(page: Page, group: Group, protection: "on" | "notAllowe
   });
 }
 
+/** The household's Alerts on or off, for this page only: other specs share the household. */
+async function withAlerts(page: Page, alertsRelay: boolean) {
+  await page.route(/\/api\/v1\/settings\/household$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const { household } = (await response.json()) as { household: object };
+    await route.fulfill({ response, json: { household: { ...household, alertsRelay } } });
+  });
+}
+
 async function clear(page: Page, group: Group) {
   const base = `/api/v1/groups/${group.id}/screen-time`;
   const { profiles } = (await (await page.request.get(base)).json()) as { profiles: { id: string }[] };
@@ -178,6 +188,7 @@ test("the card says what reached the child's phone: a change on its way, a rule 
   expect(created.ok()).toBe(true);
   const profile = (await created.json()) as { id: string };
   const sent = new Date(Date.now() - 60_000);
+  await withAlerts(page, true);
   await withPhone(page, group, "on", {
     routineReport: { appliedAt: new Date(sent.getTime() - 3_600_000).toISOString(), refused: [rule!.id], unmatched: [profile.id], authorization: "child", notices: "allowed" },
     routineSentAt: sent.toISOString(),
@@ -193,6 +204,27 @@ test("the card says what reached the child's phone: a change on its way, a rule 
   await expectAccessible(page, "The Screen Time card with the routine's status", '[data-testid="screen-time"]');
   await clear(page, group);
 });
+
+for (const { title, alerts, notices, line, words } of [
+  { title: "its notifications are off", alerts: true, notices: "denied", line: "no-notices", words: /^Notifications from FamilyFi Me are off on Cassie's iPhone\. It last got the rules .*at \d+:\d\d [AP]M, and gets changes when Cassie opens the app\.$/ },
+  { title: "the household's Alerts are off", alerts: false, notices: "allowed", line: "alerts-off", words: /^Alerts are off in Settings\. Cassie's iPhone last got the rules .*at \d+:\d\d [AP]M, and gets changes when Cassie opens FamilyFi Me\.$/ },
+]) {
+  test(`the Screen Time card never says a rule is on when ${title}`, async ({ page }) => {
+    await signIn(page);
+    const group = await cassie(page);
+    await clear(page, group);
+    await withAlerts(page, alerts);
+    const got = new Date(Date.now() - 3_600_000).toISOString();
+    await withPhone(page, group, "on", { routineReport: { appliedAt: got, refused: [], unmatched: [], authorization: "child", notices }, routineSentAt: null });
+
+    await page.goto(`/family/${group.id}`);
+    const card = page.getByTestId("screen-time");
+    await expect(card.getByTestId(`routine-${line}-me-browser`)).toHaveText(words);
+    await expect(card.getByTestId("routine-applied-me-browser")).toHaveCount(0);
+    await shot(page, `screen-time-card-${line}`);
+    await expectAccessible(page, "The Screen Time card for a phone FamilyFi can't tell", '[data-testid="screen-time"]');
+  });
+}
 
 test("a profile's settings and websites: switched while it's on, only these websites with their own list", async ({ page }) => {
   await signIn(page);

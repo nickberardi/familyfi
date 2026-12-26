@@ -26,7 +26,7 @@ function report(overrides: Partial<MeRoutineReport> = {}): MeRoutineReport {
 const phone = { id: "p1", displayName: "Sam’s iPhone" };
 
 function view(device: { routineReport: MeRoutineReport | null; routineSentAt: string | null }, using: RoutinePattern = pattern) {
-  return routineCardView({ child: "Sam", phones: [{ ...phone, ...device }], pattern: using, now: NOW, timeZone: ZONE });
+  return routineCardView({ child: "Sam", phones: [{ ...phone, ...device }], pattern: using, now: NOW, timeZone: ZONE, alertsOff: false });
 }
 
 describe("routinePhoneStatus", () => {
@@ -177,7 +177,8 @@ describe("routineCardView", () => {
       const lifted: RoutinePattern = { ...pattern, overrides: [{ kind: "lift", ruleId: "homework", until: null }] };
       expect(lines(seen("2027-01-04T21:29:00.000Z"), false, lifted).map((line) => line.testID)).toEqual(["routine-no-notices-p1"]);
       const both = [seen("2027-01-04T21:29:00.000Z"), { id: "p2", displayName: "Sam’s iPad", routineReport: report(), routineSentAt: null }];
-      expect(routineCardView({ child: "Sam", phones: both, pattern: lifted, now: NOW, timeZone: ZONE }).lines.map((line) => line.testID)).toEqual(["routine-no-notices-p1", "routine-applied-p2", "routine-still-on"]);
+      expect(routineCardView({ child: "Sam", phones: both, pattern: lifted, now: NOW, timeZone: ZONE, alertsOff: false }).lines.map((line) => line.testID)).toEqual(["routine-no-notices-p1", "routine-applied-p2", "routine-still-on"]);
+      expect(view({ routineReport: null, routineSentAt: null }, lifted).lines).toEqual([]);
     });
   });
 });
@@ -189,7 +190,7 @@ describe("a phone apart from its group", () => {
       { id: "p1", displayName: "Sam’s iPhone", routineReport: report(), routineSentAt: null, pattern: own },
       { id: "p2", displayName: "Sam’s iPad", routineReport: report(), routineSentAt: null },
     ];
-    const { lines } = routineCardView({ child: "Sam", phones, pattern, now: NOW, timeZone: ZONE });
+    const { lines } = routineCardView({ child: "Sam", phones, pattern, now: NOW, timeZone: ZONE, alertsOff: false });
     expect(lines.map((line) => line.testID)).toEqual(["routine-applied-p2"]);
   });
 });
