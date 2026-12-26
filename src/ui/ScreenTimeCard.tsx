@@ -16,8 +16,9 @@ import { useLargeText } from "./use-large-text";
  * their profiles, each with what it does and the rules that turn it on. Until the child has FamilyFi
  * Me on an iPhone or iPad the card only says so; with Screen Time off on it, the profiles stay
  * listed under a warning that they do nothing yet. `routine` is what reached the child's phones
- * (`routineCardView`): warnings for what failed, a muted line for what worked or is on its way, and a
- * warning on a profile whose pick matches none of the phone's apps.
+ * (`routineCardView`): warnings for what failed, a muted line for what worked, is on its way or
+ * can't be known (a phone FamilyFi can't tell of a change), and a warning on a profile whose pick
+ * matches none of the phone's apps.
  */
 export function ScreenTimeCard({
   group,
