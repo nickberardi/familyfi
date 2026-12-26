@@ -50,7 +50,7 @@ export function CountriesRuleForm({
   const words = useWords();
   const ui = useUI();
   const [query, setQuery] = useState("");
-  const matches = searchCountries(query, draft.countries);
+  const matches = searchCountries(query, draft.countries, undefined, words);
   const note = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") };
 
   function add(code: string) {

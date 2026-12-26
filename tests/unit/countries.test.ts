@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/words";
-import { COUNTRIES, RECOMMENDED_BLOCKED_COUNTRIES, countriesSummary, countryName, isCountryCode } from "@/lib/countries";
+import { COUNTRY_CODES, RECOMMENDED_BLOCKED_COUNTRIES, countriesSummary, countryName, isCountryCode } from "@/lib/countries";
 import { countriesEditorState, countriesWrites, fromCountriesRule, resetRecommendedCountries, searchCountries, toggleCountry, validateCountriesDraft } from "@/lib/countries-editor";
 import { toggleRuleGroup } from "@/lib/rule-editor";
 import { ruleBlocksLabel } from "@/lib/rules";
 
 describe("countries", () => {
   it("lists each UniFi region code once, by name", () => {
-    expect(new Set(COUNTRIES.map((country) => country.code)).size).toBe(COUNTRIES.length);
-    expect(COUNTRIES.every((country) => /^[A-Z]{2}$/.test(country.code))).toBe(true);
+    expect(new Set(COUNTRY_CODES).size).toBe(COUNTRY_CODES.length);
+    expect(COUNTRY_CODES.every((code) => /^[A-Z]{2}$/.test(code))).toBe(true);
     expect(RECOMMENDED_BLOCKED_COUNTRIES.every(isCountryCode)).toBe(true);
     expect(isCountryCode("ZZ")).toBe(false);
-    expect(countryName("KP")).toBe("North Korea");
+    expect(countryName("KP", ENGLISH)).toBe("North Korea");
   });
 
   it("names the countries a parent recognises first", () => {
@@ -72,10 +72,10 @@ describe("countries", () => {
   });
 
   it("searches by a word of the name or the code, leaving out the picked ones", () => {
-    expect(searchCountries("korea", []).map((country) => country.code)).toEqual(["KP", "KR"]);
-    expect(searchCountries("korea", ["KP"]).map((country) => country.code)).toEqual(["KR"]);
-    expect(searchCountries("united s", []).map((country) => country.code)).toContain("US");
-    expect(searchCountries("de", []).map((country) => country.code)).toContain("DE");
-    expect(searchCountries("  ", [])).toEqual([]);
+    expect(searchCountries("korea", [], undefined, ENGLISH).map((country) => country.code)).toEqual(["KP", "KR"]);
+    expect(searchCountries("korea", ["KP"], undefined, ENGLISH).map((country) => country.code)).toEqual(["KR"]);
+    expect(searchCountries("united s", [], undefined, ENGLISH).map((country) => country.code)).toContain("US");
+    expect(searchCountries("de", [], undefined, ENGLISH).map((country) => country.code)).toContain("DE");
+    expect(searchCountries("  ", [], undefined, ENGLISH)).toEqual([]);
   });
 });

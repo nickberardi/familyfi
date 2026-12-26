@@ -1656,6 +1656,11 @@
         "display"
       ]
     },
+    "tests/unit/words-countries.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/i18n-languages.test.ts": {
       "categories": [
         "display"
