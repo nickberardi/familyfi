@@ -195,6 +195,14 @@ Also: `device-list.ts`'s sorters (about 46, 62, 80 and 256) pass `words`; `pause
 - [ ] **Step 4: Run** the area's unit tests, `display-vectors.test.ts`, the browser specs that open its screens, and the type check. Expected: PASS with no expected string edited.
 - [ ] **Step 5: Commit** "Move the <area> text into the language files" and open the pull request.
 
+**After Task 4 (from the independent design review of 2026-12-25).** These bind Tasks 5 to 9 as well:
+
+- The values of each entry are typed from the English files: `t` without a value or a count its sentence needs fails the type check, and throws in tests and development.
+- A function has no `= ENGLISH` default once its area has moved. Its callers pass `words`; server code that writes English on purpose passes `ENGLISH`. The first such commit covers `src/i18n`'s own users, `devices` and `groups`; each later task does its own area. Task 11 removes only what is left.
+- Code that only works something out (`limitedGroupIds`, `internetOff`) does not call code that writes sentences, and takes no `words`.
+- In Task 11, `useWords()` throws outside a provider.
+- Before each push, the unit suite also runs with `--timezone Pacific/Kiritimati`, as CI does.
+
 ### Task 5: Move `rules`
 
 One pull request.
