@@ -65,7 +65,6 @@ const dropDeviceOverrides = (groupId: string) => (lists: HouseholdLists): Househ
 
 /** A group's block-sheet choice: give its block more time, or block all its internet until a time or until unblocked. */
 export function applyGroupPause(mutate: Mutate, group: Group, request: PauseSheetRequest, timezone: string, now: Date = new Date(), words: Words) {
-  const { t } = words;
   const { name } = group;
   const path = groupPath(group);
   if (request.kind === "extend") {

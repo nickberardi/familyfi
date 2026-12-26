@@ -222,7 +222,6 @@ export function PauseSheetView<R>({
   onCustom: (choice: CustomPause) => void;
   onClose: () => void;
 }) {
-  const words = useWords();
   const [open, setOpen] = useState<PauseSheetPicker["picker"] | null>(null);
   // The last custom choice is worked out again at the tap, like the picker's.
   const resolve = (option: SheetOption<R>) =>
