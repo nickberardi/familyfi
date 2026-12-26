@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
+import { blockSwitch } from "@/lib/block-switch";
 import { limitedGroupIds } from "@/lib/group-actions";
 import { groupCardStatus } from "@/lib/group-card-status";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
+import { MARKED } from "../helpers/marked-words";
 
 /* The card's words are pinned by tests/fixtures/display-vectors.json; this checks what `?include=status` carries. */
 
@@ -57,6 +60,20 @@ const video = rule({ id: "r-video", name: "Video", kind: "category", targetIds: 
 const paused = { suspension: { active: true, until: null, by: null }, access: "paused" as const };
 
 describe("groupCardStatus", () => {
+  it("works out what is blocked without writing a sentence", () => {
+    const english = vi.spyOn(ENGLISH, "t");
+    const marked = vi.spyOn(MARKED, "t");
+    expect(limitedGroupIds([group(), group({ id: "g2", name: "Den" })], [video], TZ, NOW)).toEqual(new Set(["g1"]));
+    expect(english).not.toHaveBeenCalled();
+    // The Blocked switch writes its own word and no more.
+    expect(blockSwitch(group(paused), [downtime], TZ, NOW, MARKED).on).toBe(true);
+    expect(marked.mock.calls).toEqual([["groups.badgeBlocked"]]);
+    // Everything a card says is in the language given.
+    expect(groupCardStatus(group(), [downtime], TZ, EVENING, MARKED)).toMatchObject({ blocked: true, internet: true });
+    expect(english).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
   it("says Online, with no Unblock, while nothing blocks the group", () => {
     const status = groupCardStatus(group(), [downtime], TZ, NOW);
     expect(status).toMatchObject({ badge: "online", change: "none", blocked: false });

@@ -2,7 +2,7 @@ import { weekdayName } from "@/i18n/format";
 import { ENGLISH, type PlainKey, type Words } from "@/i18n/words";
 import { addCalendarDays, bedtimeEndDays, formatClock, formatHhmm, isSameDay, minutesFromHhmm, nextClockOnDays, zonedParts } from "./clock";
 import type { IconName } from "./icons";
-import { internetState, windowTitle, type InternetState, type InternetWindow } from "./rule-windows";
+import { internetState, windowTitle, type InternetWindow } from "./rule-windows";
 import type { Group } from "./types";
 
 // The clock helpers live in ./clock; every client still finds them here.
@@ -167,8 +167,8 @@ export function cardStateLabel(group: Group, windows: InternetWindow[], timezone
 }
 
 /**
- * `cardStateLabel`, with the state it names and the fact in it, which a card's line shows without
- * the state's words before it: "allowed until 9:00 PM". The fact is "" when the state says it all.
+ * `cardStateLabel`, with the fact in it, which a card's line shows without the state's words before
+ * it: "allowed until 9:00 PM". The fact is "" when the state says it all.
  */
 export function cardState(
   group: Group,
@@ -176,24 +176,23 @@ export function cardState(
   timezone: string,
   now: Date,
   words: Words = ENGLISH,
-): { state: InternetState["state"]; label: string; fact: string } {
+): { label: string; fact: string } {
   const { t } = words;
   const internet = internetState(group, windows, now, timezone);
-  const { state } = internet;
   const clock = (at: string) => formatClock(new Date(at), timezone, words);
-  const online = (fact: string) => ({ state, label: onlineLabel(fact, words), fact });
+  const online = (fact: string) => ({ label: onlineLabel(fact, words), fact });
   switch (internet.state) {
     case "paused": {
       const { until, by } = internet;
       if (until) {
         const time = clock(until);
-        return { state, label: by ? t("groups.statePausedUntilBy", { time, name: by.name }) : t("groups.statePausedUntil", { time }), fact: "" };
+        return { label: by ? t("groups.statePausedUntilBy", { time, name: by.name }) : t("groups.statePausedUntil", { time }), fact: "" };
       }
-      return { state, label: by ? t("groups.statePausedBy", { name: by.name }) : t("groups.statePaused"), fact: "" };
+      return { label: by ? t("groups.statePausedBy", { name: by.name }) : t("groups.statePaused"), fact: "" };
     }
     case "blocked": {
       const fact = windowFact(internet.window, internet.until, timezone, words);
-      return { state, label: `${t("groups.stateNoInternet")} · ${fact}`, fact };
+      return { label: `${t("groups.stateNoInternet")} · ${fact}`, fact };
     }
     case "allowed": {
       const { until, by } = internet;
