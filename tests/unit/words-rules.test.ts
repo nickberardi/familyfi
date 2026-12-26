@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { tableFor } from "@/i18n/tables";
 import { createWords, ENGLISH, type Words } from "@/i18n/words";
+import { listOrText } from "@/i18n/format";
 import { appControlsName, groupShortcuts, homeShortcutsCopy, siriShortcutsCopy } from "@/lib/app-controls";
 import { resumeAnswer } from "@/lib/block-switch";
 import { cardMarks, categorySheet, categorySlotStates, moreMarkLabels, type CategorySheetState } from "@/lib/category-marks";
@@ -9,6 +10,7 @@ import { addAppCopy, createAppRule, filterRuleName, filterSheetCopy, filterWebsi
 import { addInternetPreset, applyRulePause, toggleRuleEnabled } from "@/lib/group-writes";
 import { internetMarkLabel, internetMarkLook, type InternetRuleState } from "@/lib/internet-zone";
 import { lockDnsCopy, lockDnsOpenLabel, lockDnsSummary, lockDnsWrites, saveLockDns, validateLockDnsDraft } from "@/lib/lock-dns";
+import { appsPolicyName, lockDnsParts, lockDnsPolicyName, rulePolicyNames, websitesPolicyName } from "@/lib/policy-names";
 import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem } from "@/lib/filter-items";
 import { rulePauseSheetTitle } from "@/lib/pause-sheet";
 import { ruleGroupStateLines, ruleStateLine } from "@/lib/rule-actions";
@@ -18,6 +20,7 @@ import {
   categoryWithWebsitesNote,
   deleteRule,
   deleteRuleCopy,
+  filterWrites,
   fromRule,
   kindNote,
   ruleEditorBack,
@@ -146,6 +149,66 @@ describe("names a family saves", () => {
   });
 });
 
+describe("the Filter form", () => {
+  const { filter } = ruleEditorCopy(ENGLISH);
+
+  it("says the filtering service's name as it is, and its own words until it knows it", () => {
+    expect(filter.note(ODD)).toBe(`Pick from any of these. Everything you don’t pick stays on. The choices are what ${ODD} offers.`);
+    expect(filter.note(undefined)).toBe("Pick from any of these. Everything you don’t pick stays on. The choices are what your filtering service offers.");
+    expect(filter.schedules("NextDNS")).toBe("NextDNS switches this on and off itself.");
+    expect(filter.more.note("NextDNS")).toBe("Single apps, and everything else NextDNS can filter.");
+    expect(filter.more.none("NextDNS")).toBe("NextDNS has nothing by that name.");
+    expect(filter.setUp.none("NextDNS")).toBe("Nothing changes in NextDNS.");
+    expect([ODD, undefined].map(filter.setUp.note)).toEqual([
+      `Sent to ${ODD} when you save. Anything you set up there yourself is never touched.`,
+      "Sent to your filtering service when you save. Anything you set up there yourself is never touched.",
+    ]);
+    expect([ODD, undefined].map(filter.setUp.unknown)).toEqual([
+      `FamilyFi couldn’t ask ${ODD} what this will set up. You can still save.`,
+      "FamilyFi couldn’t ask your filtering service what this will set up. You can still save.",
+    ]);
+  });
+
+  it("names one thing the service doesn't offer, and two", () => {
+    expect(filter.notOffered.title(ODD)).toBe(`Not offered by ${ODD}`);
+    expect(filter.notOffered.note(ODD, 1)).toBe(`${ODD} stayed on this rule from your last filtering service. FamilyFi doesn’t filter it now.`);
+    expect(filter.notOffered.note("Games and Cassie", 2)).toBe("Games and Cassie stayed on this rule from your last filtering service. FamilyFi doesn’t filter them now.");
+    expect([1, 2].map(filter.notOffered.remove)).toEqual(["Remove it", "Remove them"]);
+  });
+
+  it("offers one other choice, two and three", () => {
+    expect([[ODD], [ODD, "Games"], ["Cassie", ODD, "Games"]].map(filter.instead)).toEqual([
+      `You can use ${ODD} instead.`, `You can use ${ODD} or Games instead.`, `You can use Cassie, ${ODD} or Games instead.`,
+    ]);
+    expect(listOrText([], ENGLISH)).toBe("");
+  });
+
+  it("counts settings that are neither categories, apps nor websites", () => {
+    const settings = (count: number) => ruleBlocksLabel(rule({ filterValues: Object.fromEntries(Array.from({ length: count }, (_, index) => [`SETTING_${index}`, true])) }), new Map(), ENGLISH);
+    expect([0, 1, 2].map(settings)).toEqual(["Filter · 0 settings", "Filter · 1 setting", "Filter · 2 settings"]);
+  });
+
+  it("says what each entry is, and for whom", () => {
+    const entry = (change: "new" | "changed" | "removed", groupIds: string[]) => ({ name: ODD, change, kind: "Website filter", impact: { mode: "groups" as const, groupIds } });
+    const plan = { entries: [entry("new", ["g1"]), entry("changed", ["g1", "g2"]), entry("changed", []), entry("removed", ["g1"])] };
+    expect(filterWrites(plan, new Map([["g1", ODD], ["g2", "Games"]]), ENGLISH).map(({ verb, name, detail }) => [verb, name, detail])).toEqual([
+      ["NEW", ODD, `Website filter for ${ODD}.`], ["CHANGE", ODD, `Website filter for ${ODD} and Games.`], ["CHANGE", ODD, "Website filter."], ["DELETE", ODD, "Website filter."],
+    ]);
+  });
+});
+
+describe("a policy's name on the gateway", () => {
+  it("is FamilyFi's own for every kind of rule", () => {
+    const named = { id: "clx0a1b2", name: "", useGeneratedName: true, mode: "always" as const, windows: [] };
+    expect(rulePolicyNames(named)).toEqual(["FamilyFi Rule A1B2"]);
+    expect(rulePolicyNames({ ...named, name: ODD, useGeneratedName: false })).toEqual([`FamilyFi ${ODD}`]);
+    expect(rulePolicyNames({ ...named, name: " ", useGeneratedName: false }, "")).toEqual(["FamilyFi Untitled rule (Unknown)"]);
+    const [name] = rulePolicyNames(named);
+    expect([websitesPolicyName(name!), appsPolicyName(name!)]).toEqual(["FamilyFi Rule A1B2 (websites)", "FamilyFi Rule A1B2 (apps)"]);
+    expect(lockDnsParts(true).map((part) => lockDnsPolicyName(part))).toEqual(["FamilyFi Lock DNS", "FamilyFi Lock DNS services", "FamilyFi Lock DNS services IPv6", "FamilyFi Lock DNS names", "FamilyFi Lock DNS Private Relay"]);
+  });
+});
+
 describe("counts and lists", () => {
   it("counts none, one and several", () => {
     const blocked = (count: number) => ruleBlocksLabel(rule({ filterValues: websites(...Array.from({ length: count }, (_, index) => `s${index}.com`)) }), new Map(), ENGLISH);
@@ -198,6 +261,13 @@ async function everything(words: Words): Promise<string[]> {
   for (const domains of [["a.com"], ["a.com", "b.com"]]) {
     for (const categories of [["Sam"], ["Sam", "Nick"]]) say(copy.policyNames.websitesNote(categories, domains), categoryWithWebsitesNote(domains, categories.length, categories, words), categoryWithWebsitesNote(domains, 3, categories, words));
   }
+  const { filter } = copy;
+  for (const service of ["Late", undefined]) say(filter.note(service), filter.setUp.note(service), filter.setUp.unknown(service));
+  say(filter.turnedOnFor("Sam"), filter.instead(["Sam", "Nick"]), filter.schedules("Late"), filter.setUp.none("Late"), filter.more.note("Late"), filter.more.none("Late"), filter.notOffered.title("Late"));
+  say([1, 2].map((count) => [filter.notOffered.note("Sam", count), filter.notOffered.remove(count)]), ruleBlocksLabel(rule({ filterValues: { SETTING: true } }), new Map(), words));
+  const entries = (["new", "removed"] as const).map((change) => ({ name: "Late", change, kind: "Late", impact: { mode: "groups" as const, groupIds: ["g1", "g2"] } }));
+  say(filterWrites({ entries }, new Map([["g1", "Sam"], ["g2", "Nick"]]), words).map((write) => write.detail));
+  say(ruleEditorState({ ...blankDraft({ kind: "filter" }), kind: "newer" as never }, null, undefined, words).title);
   say(ruleKinds(words).map((item) => item.label));
   for (const kind of kinds) {
     const draft = { ...blankDraft({ kind }), name: "" };

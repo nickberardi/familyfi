@@ -440,8 +440,7 @@ export function ruleBlocksLabel(
   const blocks = ruleBlocks(rule);
   if (blocks === "internet") return t("rules.blocksInternet");
   if (blocks === "other") {
-    const count = Object.keys(rule.filterValues ?? {}).length;
-    return count === 1 ? "Filter · 1 setting" : `Filter · ${count} settings`;
+    return t("rules.blocksSettings", { count: Object.keys(rule.filterValues ?? {}).length });
   }
   if (blocks === "websites") {
     const websites = ruleWebsites(rule);

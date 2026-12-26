@@ -3,7 +3,7 @@
  * what it sends, and its copy. A draft keeps a removed window until it is saved, so the window can
  * come back.
  */
-import { listText } from "@/i18n/format";
+import { listOrText, listText } from "@/i18n/format";
 import type { Words } from "@/i18n/words";
 import { BLOCKED_WEBSITES, dpiCategoryItem } from "./filter-items";
 import type { HouseholdStore } from "./household-store";
@@ -21,18 +21,13 @@ export type EditorKind = "internet" | "filter";
 export function ruleKinds({ t }: Words): { value: EditorKind; label: string }[] {
   return [
     { value: "internet", label: t("rules.kindInternet") },
-    { value: "filter", label: "Filter" },
+    { value: "filter", label: t("rules.kindFilter") },
   ];
-}
-
-/** "a", "a or b", "a, b or c". */
-function orList(items: string[]): string {
-  return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;
 }
 
 /** What picking a kind blocks, under the choice. */
 export function kindNote(kind: EditorKind, { t }: Words): string {
-  return kind === "internet" ? t("rules.kindInternetNote") : "Pick from any of these. Everything you don’t pick stays on.";
+  return t(kind === "internet" ? "rules.kindInternetNote" : "rules.kindFilterNote");
 }
 
 /** What it blocks, for a category rule whose categories have websites to block too. */
@@ -155,7 +150,7 @@ export function validateRuleDraft(draft: EditorDraft, { t }: Words): string | nu
   if (!draft.name.trim()) return t("rules.needName");
   if (draft.scope === "group" && draft.groupIds.length === 0) return t("rules.needGroup");
   if (draft.scope === "network" && draft.networkIds.length === 0) return t("rules.needNetwork");
-  if (draft.kind === "filter" && !Object.values(draft.filterValues).some(isOn)) return "Pick at least one thing to filter.";
+  if (draft.kind === "filter" && !Object.values(draft.filterValues).some(isOn)) return t("rules.needFilter");
   if (scheduled && windows.length === 0) return t("rules.needWindow");
   if (scheduled && windows.some((window) => window.days.length === 0)) return t("rules.needDay");
   if (scheduled && windows.some((window) => window.start === window.end)) return t("rules.needTimes");
@@ -329,7 +324,7 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null, category
     ...(ruleCategoryCount > 0 && blocked > ruleCategoryCount ? names.map(appsPolicyName) : []),
   ];
   const writes: RuleWrite[] = ruleWritePlan(saved ? liveDraft(fromRule(saved)) : null, { ...current, id }, categoryWebsites, words);
-  const kind = ruleKinds(words).find((item) => item.value === draft.kind)?.label ?? "Rule";
+  const kind = ruleKinds(words).find((item) => item.value === draft.kind)?.label ?? t("rules.someRule");
   const summary = [kind, scheduled ? t("rules.summaryWindows", { count: windows.length }) : t("rules.summaryAlways")].join(" · ");
   return {
     title: draft.name.trim() || saved?.name || t("rules.newRule"),
@@ -403,8 +398,8 @@ export function ruleEditorCopy(words: Words) {
       scheduled: t("rules.scheduled"),
       alwaysNote: t("rules.alwaysNote"),
       /** A Filter rule: the service decides its entries, and "What FamilyFi will set up" lists them. */
-      filterNote: "Windows can cross midnight.",
-      filterAlwaysNote: "Blocked all day, every day.",
+      filterNote: t("rules.windowsNoteFilter"),
+      filterAlwaysNote: t("rules.alwaysNoteFilter"),
       alwaysWebsitesNote: (one: boolean) => t(one ? "rules.alwaysNoteCategory" : "rules.alwaysNoteCategories"),
       removed: t("rules.windowRemoved"),
       undo: t("rules.windowUndo"),
@@ -424,32 +419,33 @@ export function ruleEditorCopy(words: Words) {
       networksLabel: t("rules.networksLabel"),
       internetNote: t("rules.appliesToInternetNote"),
     },
+    /** `service`: the filtering service's name, or undefined until it is known. */
     filter: {
-      note: (service: string) => "Pick from any of these. Everything you don’t pick stays on. The choices are what " + service + " offers.",
-      parental: { title: "Parental controls", note: "What your kids can reach. Everything you don’t pick stays on." },
-      privacy: { title: "Privacy", note: "What follows your family around the internet." },
-      turnedOnFor: (name: string) => "Turned on for " + name,
+      note: (service: string | undefined) => (service === undefined ? t("rules.filterNoteNoService") : t("rules.filterNote", { service })),
+      parental: { title: t("rules.filterParental"), note: t("rules.filterParentalNote") },
+      privacy: { title: t("rules.filterPrivacy"), note: t("rules.filterPrivacyNote") },
+      turnedOnFor: (name: string) => t("rules.filterTurnedOnFor", { name }),
       /** The other items that would do instead of the one turned on. */
-      instead: (names: string[]) => "You can use " + orList(names) + " instead.",
-      schedules: (service: string) => service + " switches this on and off itself.",
+      instead: (names: string[]) => t("rules.filterInstead", { names: listOrText(names, words) }),
+      schedules: (service: string) => t("rules.filterSchedules", { service }),
       setUp: {
-        title: "What FamilyFi will set up",
-        note: (service: string) => "Sent to " + service + " when you save. Anything you set up there yourself is never touched.",
-        none: (service: string) => "Nothing changes in " + service + ".",
-        unknown: (service: string) => "FamilyFi couldn’t ask " + service + " what this will set up. You can still save.",
+        title: t("rules.setUpTitle"),
+        note: (service: string | undefined) => (service === undefined ? t("rules.setUpNoteNoService") : t("rules.setUpNote", { service })),
+        none: (service: string) => t("rules.setUpNone", { service }),
+        unknown: (service: string | undefined) => (service === undefined ? t("rules.setUpUnknownNoService") : t("rules.setUpUnknown", { service })),
       },
-      categories: { title: "Categories", note: "Whole kinds of websites and apps." },
+      categories: { title: t("rules.filterCategories"), note: t("rules.filterCategoriesNote") },
       more: {
-        title: "Apps and more categories",
-        note: (service: string) => "Single apps, and everything else " + service + " can filter.",
-        search: "Search apps and categories",
-        none: (service: string) => service + " has nothing by that name.",
+        title: t("rules.filterMore"),
+        note: (service: string) => t("rules.filterMoreNote", { service }),
+        search: t("rules.filterMoreSearch"),
+        none: (service: string) => t("rules.filterMoreNone", { service }),
       },
-      websites: { title: "Websites", note: "Sites this rule always blocks." },
+      websites: { title: t("rules.filterWebsites"), note: t("rules.filterWebsitesNote") },
       notOffered: {
-        title: (service: string) => "Not offered by " + service,
-        note: (names: string, count: number) => names + " stayed on this rule from your last filtering service. FamilyFi doesn’t filter " + (count === 1 ? "it" : "them") + " now.",
-        remove: (count: number) => (count === 1 ? "Remove it" : "Remove them"),
+        title: (service: string) => t("rules.filterNotOffered", { service }),
+        note: (names: string, count: number) => t("rules.filterNotOfferedNote", { names, count }),
+        remove: (count: number) => t("rules.filterNotOfferedRemove", { count }),
       },
     },
     writes: { title: t("rules.writesTitle"), note: t("rules.writesNote") },
@@ -481,10 +477,11 @@ export function applyFilterNeeds(
 
 /** The plan's entries as the write list shows them. */
 export function filterWrites(plan: Pick<RulePlan, "entries">, groupNames: Map<string, string>, words: Words): RuleWrite[] {
-  const verbs = { new: "NEW", changed: "CHANGE", removed: "DELETE" } as const;
+  const verbs = { new: "NEW", changed: "CHANGE", removed: "DELETE" } as const; // not shown: codes
   return plan.entries.map((entry) => {
     const groups = entry.impact.mode === "groups" ? entry.impact.groupIds.map((id) => groupNames.get(id) ?? id) : [];
-    const detail = entry.change === "removed" || groups.length === 0 ? `${entry.kind}.` : `${entry.kind} for ${listText(groups, words)}.`;
+    const { kind } = entry; // the server's word for it
+    const detail = entry.change === "removed" || groups.length === 0 ? words.t("rules.setUpEntry", { kind }) : words.t("rules.setUpEntryFor", { kind, groups: listText(groups, words) });
     return { verb: verbs[entry.change], name: entry.name, detail };
   });
 }
