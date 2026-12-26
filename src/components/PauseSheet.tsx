@@ -102,9 +102,9 @@ function AskSheet({ group, timezone, onOpen, onClose }: { group: Group; timezone
   const ruleName = ask.about === "rule" ? rules.find((rule) => rule.id === ask.ruleId)?.name : undefined;
   return (
     <PauseSheetView
-      title={askSheetTitle(group, ask, rules)}
+      title={askSheetTitle(group, ask, rules, words)}
       body={askSheetBody(ask, rules, timezone, now, household?.askAheadMinutes, words)}
-      confirm="Allow"
+      confirm={words.t("groups.askConfirm")}
       choices={askSheetChoices(ask, rules, timezone, now, household?.askWaitMinutes, group, household?.askAheadMinutes, words)}
       recent={null}
       // Resolved when it is tapped, so a sheet left open never sends an end already passed.
@@ -156,10 +156,10 @@ export function RulePauseSheet({
 
   return (
     <PauseSheetView
-      title={rulePauseSheetTitle(rule, mode)}
-      body={rulePauseSheetBody(rule, mode)}
-      confirm={mode === "extend" ? "Add time" : "Pause"}
-      choices={withCustomChoices(options, recent && custom(recent))}
+      title={rulePauseSheetTitle(rule, mode, words)}
+      body={rulePauseSheetBody(rule, mode, words)}
+      confirm={words.t(mode === "extend" ? "groups.sheetAddTime" : "groups.actionPause")}
+      choices={withCustomChoices(options, recent && custom(recent), words)}
       recent={recent}
       custom={custom}
       onPick={(option) => run(option.request)}
@@ -280,6 +280,7 @@ function CustomPausePicker<R>({
   custom: (choice: CustomPause) => SheetOption<R> | null;
   onDone: (choice: CustomPause, option: SheetOption<R>) => void;
 }) {
+  const { t } = useWords();
   // Starts from the last custom choice of the same kind.
   const last = recent?.kind === "for" ? recent.minutes : 120;
   const [hours, setHours] = useState(String(Math.floor(last / 60)));
@@ -318,7 +319,7 @@ function CustomPausePicker<R>({
               className={`${field} w-[64px]`}
               autoFocus
             />
-            hr
+            {t("groups.sheetHours")}
           </label>
           <label className="flex items-center gap-1.5 text-[14px] text-[var(--ff-muted)]">
             <input
@@ -330,12 +331,12 @@ function CustomPausePicker<R>({
               onChange={(event) => setMinutes(event.target.value)}
               className={`${field} w-[64px]`}
             />
-            min
+            {t("groups.sheetMinutes")}
           </label>
         </>
       ) : (
         <label className="flex items-center gap-1.5 text-[14px] text-[var(--ff-muted)]">
-          Until
+          {t("groups.sheetUntilClock")}
           <input
             type="time"
             required
@@ -346,7 +347,7 @@ function CustomPausePicker<R>({
           />
         </label>
       )}
-      <span className="flex-1 text-right text-[14px] whitespace-nowrap text-[var(--ff-muted)]">{option ? option.note : picker === "for" ? "up to 24 hours" : ""}</span>
+      <span className="flex-1 text-right text-[14px] whitespace-nowrap text-[var(--ff-muted)]">{option ? option.note : picker === "for" ? t("groups.sheetLimit") : ""}</span>
       <button
         type="submit"
         disabled={!option}

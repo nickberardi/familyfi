@@ -47,10 +47,12 @@ export function timelineBandLook(band: Pick<TimelineBand, "kind" | "tone" | "dim
 /** How much of its colour a lifted rule's band keeps. */
 const DIM_OPACITY = 0.35;
 
-/** The hour labels under the bar, left to right. */
-export const TIMELINE_HOURS = ["12 AM", "6 AM", "Noon", "6 PM", "12 AM"] as const;
+/** The hour labels under the bar, left to right: "12 AM", "6 AM", "Noon", "6 PM", "12 AM", or "00:00" to "00:00" on a 24-hour clock. */
+export function timelineHourLabels(words: Words = ENGLISH): readonly string[] {
+  return [0, 6, 12, 18, 24].map((hour) => (hour === 12 && words.hour12 ? words.t("time.noon") : clock(hour * 60, words)));
+}
 
-/** The labels to try, fullest first, by position in `TIMELINE_HOURS`: all five, the ends and noon, the ends. */
+/** The labels to try, fullest first, by position in `timelineHourLabels`: all five, the ends and noon, the ends. */
 const HOUR_CHOICES = [[0, 1, 2, 3, 4], [0, 2, 4], [0, 4]] as const;
 
 /**
@@ -59,11 +61,12 @@ const HOUR_CHOICES = [[0, 1, 2, 3, 4], [0, 2, 4], [0, 4]] as const;
  * a phone's bar and run together, so the inner ones go: first 6 AM and 6 PM, then noon. Until the
  * bar and every label are measured, all five, as before.
  */
-export function timelineHours(width: number, labelWidths: readonly number[], gap = 8): readonly string[] {
-  if (!(width > 0) || labelWidths.length !== TIMELINE_HOURS.length || labelWidths.some((labelWidth) => !(labelWidth > 0))) return TIMELINE_HOURS;
+export function timelineHours(width: number, labelWidths: readonly number[], gap = 8, words: Words = ENGLISH): readonly string[] {
+  const hours = timelineHourLabels(words);
+  if (!(width > 0) || labelWidths.length !== hours.length || labelWidths.some((labelWidth) => !(labelWidth > 0))) return hours;
   const fits = (choice: readonly number[]) => choice.reduce((sum, index) => sum + labelWidths[index]!, 0) + gap * (choice.length - 1) <= width;
   const choice = HOUR_CHOICES.find(fits) ?? HOUR_CHOICES[HOUR_CHOICES.length - 1]!;
-  return choice.map((index) => TIMELINE_HOURS[index]);
+  return choice.map((index) => hours[index]!);
 }
 
 /** A band's share of the day, as a CSS/React Native percentage. */

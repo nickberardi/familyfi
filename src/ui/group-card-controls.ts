@@ -27,7 +27,7 @@ export function groupCardControls(
   enabled = true,
   words: Words = ENGLISH,
 ): { action: ZoneAction; menu: ZoneAction[]; pageMenu: ZoneAction[]; ask: AskAction | null } {
-  const header = groupHeaderActions(group, rules, timezone, now);
+  const header = groupHeaderActions(group, rules, timezone, now, words);
   const liftedUntil = (ruleIds: string[]) => {
     const rule = rules.find((candidate) => candidate.id === ruleIds[0]);
     return (rule && groupLift(rule, group.id, now)?.until) ?? null;
@@ -58,7 +58,7 @@ export function groupCardControls(
   const pageMenu = menu.filter((_, index) => header.menu[index]!.run === "blockInternet");
   // More time leads the dropdown, so the header keeps one control.
   const more = header.more ? asHeader(header.more, false) : null;
-  const askLine = groupAskLine(group, rules, now);
+  const askLine = groupAskLine(group, rules, now, words);
   const asked = waitingAsk(group, now);
   const ask: AskAction | null =
     askLine && asked

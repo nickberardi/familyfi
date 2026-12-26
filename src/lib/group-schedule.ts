@@ -55,13 +55,23 @@ export function groupScheduleRules(group: Pick<Group, "id">, rules: Rule[]): Sch
     .map((rule) => ({ rule, title: rule.name, tone: rule.kind === "internet" ? null : next++ % SCHEDULE_TONES }));
 }
 
-/** How a rule is lifted for the group now, in words, or null when it is not. */
-function liftLabel(group: Pick<Group, "id">, rule: Rule, timezone: string, now: Date, words: Words): string | null {
-  const until = (at: string | null, open: string) => (at ? `until ${formatClock(new Date(at), timezone, words)}` : open);
-  if (rulePaused(rule, now)) return `Paused for everyone ${until(rule.pause.until, "until resumed")}`;
-  const lift = groupLift(rule, group.id, now);
+/** How a rule is lifted for the group now, in words, as its row says it and after the rule's name on the bar, or null when it is not. */
+function liftLabel(group: Pick<Group, "id">, rule: Rule, timezone: string, now: Date, words: Words): { row: string; band: string } | null {
+  const { t } = words;
+  const forAll = rulePaused(rule, now);
+  const lift = forAll ? rule.pause : groupLift(rule, group.id, now);
   if (!lift) return null;
-  return lift.kind === "allow" ? `Unblocked ${until(lift.until, "until you resume")}` : `Paused ${until(lift.until, "until you resume")}`;
+  if (lift.until) {
+    const time = formatClock(new Date(lift.until), timezone, words);
+    // The bar's line is in lower case throughout, "9:00 pm" too.
+    const lower = time.toLowerCase();
+    if (forAll) return { row: t("groups.schedulePausedForAllUntil", { time }), band: t("groups.bandPausedForAllUntil", { time: lower }) };
+    if (lift.kind === "allow") return { row: t("groups.scheduleUnblockedUntil", { time }), band: t("groups.factUnblockedUntil", { time: lower }) };
+    return { row: t("groups.schedulePausedUntil", { time }), band: t("groups.bandPausedUntil", { time: lower }) };
+  }
+  if (forAll) return { row: t("groups.schedulePausedForAll"), band: t("groups.bandPausedForAll") };
+  if (lift.kind === "allow") return { row: t("groups.scheduleUnblocked"), band: t("groups.factUnblocked") };
+  return { row: t("groups.schedulePaused"), band: t("groups.bandPaused") };
 }
 
 /**
@@ -76,6 +86,7 @@ export function groupScheduleToday(
   now: Date,
   words: Words = ENGLISH,
 ): { bands: TimelineBand[]; rows: ScheduleWindowRow[] } {
+  const { t } = words;
   const weekday = localWeekday(now, timezone);
   const blocking = new Set(rulesBlockingGroup(group, rules, timezone, now).map((item) => item.ruleId));
   const bands: TimelineBand[] = [];
@@ -93,8 +104,8 @@ export function groupScheduleToday(
           kind: internet ? "window" : "category",
           from: band.from,
           to: band.to,
-          label: internet ? name : `${title} blocked`,
-          source: lifted ? `${rule.name} rule · ${lifted.toLowerCase()}` : `${rule.name} rule`,
+          label: internet ? name : t("groups.bandRuleBlocked", { rule: title }),
+          source: [t("groups.bandRule", { rule: rule.name }), ...(lifted ? [lifted.band] : [])].join(" · "),
           ...(tone === null ? {} : { tone }),
           ...(lifted ? { dim: true } : {}),
         });
@@ -105,8 +116,8 @@ export function groupScheduleToday(
         ruleId: rule.id,
         tone,
         title: name,
-        detail: `${internet ? "no internet" : "blocked"} ${windowSpan(window, words)}`,
-        state: lifted ?? (live ? "Now" : null),
+        detail: windowDetail(window, internet, words),
+        state: lifted?.row ?? (live ? words.t("groups.nextNow") : null),
         live,
         start: window.always ? 0 : startMinutes(window),
       });
@@ -128,11 +139,15 @@ export function groupScheduleRuleRows(
   return groupScheduleRules(group, rules).map(({ rule, title, tone }) => {
     const lifted = liftLabel(group, rule, timezone, now, words);
     const live = !lifted && blocking.has(rule.id);
-    const { action, more } = groupRuleActions(group, [rule], now);
+    const { action, more } = groupRuleActions(group, [rule], now, words);
     const windows = ruleInternetWindows(rule);
     // A window named like its rule ("Homework" in Homework) says nothing its title does not.
-    const named = (window: InternetWindow) => (window.name.trim() && window.name.trim() !== rule.name.trim() ? `${window.name.trim()} ` : "");
-    const times = windows.map((window) => `${named(window)}${windowSpan(window, words)}`).join(", ");
+    const span = (window: InternetWindow) => {
+      const name = window.name.trim();
+      const times = window.always ? words.t("groups.scheduleAllDay") : windowTimes(window.start, window.end, words);
+      return name && name !== rule.name.trim() ? words.t("groups.scheduleWindowTimes", { window: name, times }) : times;
+    };
+    const times = windows.map(span).join(", ");
     const days = windows.flatMap((window) => window.days);
     // A rule on all seven days says only its times.
     const everyDay = rule.mode === "always" || new Set(days).size === 7;
@@ -141,7 +156,7 @@ export function groupScheduleRuleRows(
       tone,
       title,
       times: everyDay ? times : `${times} · ${daysLabel(days, words)}`,
-      state: lifted ?? (live ? "Now" : null),
+      state: lifted?.row ?? (live ? words.t("groups.nextNow") : null),
       live,
       action,
       more,
@@ -149,8 +164,12 @@ export function groupScheduleRuleRows(
   });
 }
 
-function windowSpan(window: InternetWindow, words: Words): string {
-  return window.always ? "all day" : windowTimes(window.start, window.end, words);
+/** "no internet 10 PM–7 AM", "blocked all day". */
+function windowDetail(window: InternetWindow, internet: boolean, words: Words): string {
+  const { t } = words;
+  if (window.always) return internet ? t("groups.scheduleNoInternetAllDay") : t("groups.scheduleBlockedAllDay");
+  const times = windowTimes(window.start, window.end, words);
+  return internet ? t("groups.scheduleNoInternet", { times }) : t("groups.scheduleBlocked", { times });
 }
 
 function startMinutes(window: InternetWindow): number {

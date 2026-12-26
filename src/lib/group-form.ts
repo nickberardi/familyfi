@@ -3,6 +3,8 @@
  * the group detail say, when a draft may be sent, and what it sends (`POST /groups`, `PUT
  * /groups/{id}`). The writes themselves are in `group-writes.ts`.
  */
+import { linkParts } from "@/i18n/format";
+import { ENGLISH, type Words } from "@/i18n/words";
 import type { Account, Group } from "./types";
 import { blockButtonChoice } from "./group-actions";
 import { groupScopedRules, type Rule } from "./rules";
@@ -11,11 +13,9 @@ import { roleLabel } from "./display";
 export type FamilyRole = "child" | "teen" | "adult";
 export type GroupKind = Group["kind"];
 
-export const FAMILY_ROLES: readonly { value: FamilyRole; label: string }[] = [
-  { value: "child", label: "Child" },
-  { value: "teen", label: "Teen" },
-  { value: "adult", label: "Adult" },
-];
+export function familyRoles(words: Words = ENGLISH): readonly { value: FamilyRole; label: string }[] {
+  return (["child", "teen", "adult"] as const).map((value) => ({ value, label: roleLabel(value, words) }));
+}
 
 /** A monogram is up to four capitals, e.g. TV or PC. */
 export const MONOGRAM_MAX = 4;
@@ -24,24 +24,30 @@ export function normalizeMonogram(value: string): string {
 }
 
 /** The new-group sheet's words, for a family member or a Things group. */
-export function newGroupCopy(kind: GroupKind) {
-  const family = kind === "family";
-  return {
-    title: family ? "New person" : "New group",
-    body: family
-      ? "A person in the household. Assign their devices afterward."
-      : "A Things group is any set of devices that isn't a person. Assign devices to it afterward.",
-    namePlaceholder: family ? "e.g. Sam" : "e.g. Consoles",
-    monogramLabel: "Monogram — up to 4 characters, e.g. TV, PC",
-    create: family ? "Add person" : "Create group",
-    cancel: "Cancel",
-    failed: `Could not add ${family ? "the person" : "the group"}.`,
-  } as const;
+export function newGroupCopy(kind: GroupKind, { t }: Words = ENGLISH) {
+  const shared = { monogramLabel: t("groups.newMonogram"), cancel: t("groups.cancel") } as const;
+  return kind === "family"
+    ? ({
+        ...shared,
+        title: t("groups.newPersonTitle"),
+        body: t("groups.newPersonBody"),
+        namePlaceholder: t("groups.newPersonPlaceholder"),
+        create: t("groups.newPersonCreate"),
+        failed: t("groups.newPersonFailed"),
+      } as const)
+    : ({
+        ...shared,
+        title: t("groups.newGroupTitle"),
+        body: t("groups.newGroupBody"),
+        namePlaceholder: t("groups.newGroupPlaceholder"),
+        create: t("groups.newGroupCreate"),
+        failed: t("groups.newGroupFailed"),
+      } as const);
 }
 
 /** The notice after adding a group. */
-export function groupAddedNotice(name: string): string {
-  return `${name} added. Assign devices on the Devices page.`;
+export function groupAddedNotice(name: string, { t }: Words = ENGLISH): string {
+  return t("groups.newAdded", { name });
 }
 
 export type NewGroupDraft = { kind: GroupKind; name: string; familyRole: FamilyRole; monogram: string };
@@ -60,8 +66,8 @@ export function newGroupBody(draft: NewGroupDraft) {
 }
 
 /** The monogram a new Things group would get with none typed: its name's first two letters. */
-export function monogramPlaceholder(name: string): string {
-  return name.trim().slice(0, 2).toUpperCase() || "e.g. TV";
+export function monogramPlaceholder(name: string, { t }: Words = ENGLISH): string {
+  return name.trim().slice(0, 2).toUpperCase() || t("groups.newMonogramPlaceholder");
 }
 
 /** `blockButtonRuleId`: the rule the card's Block button blocks, or "" for all internet; absent leaves it as it is. */
@@ -83,11 +89,11 @@ export function groupEditDraft(group: Group): GroupEditDraft {
  * website rules by its own name, since one rule can block several categories. Only all internet
  * when it has none, and then the setting is not shown.
  */
-export function blockButtonChoices(group: Pick<Group, "id">, rules: Rule[]): { value: string; label: string }[] {
+export function blockButtonChoices(group: Pick<Group, "id">, rules: Rule[], { t }: Words = ENGLISH): { value: string; label: string }[] {
   const own = groupScopedRules(rules, group.id)
     .filter(blockButtonChoice)
     .map((rule) => ({ value: rule.id, label: rule.name }));
-  return [{ value: "", label: GROUP_EDIT_COPY.blockButtonAll }, ...own];
+  return [{ value: "", label: t("groups.editBlockButtonAll") }, ...own];
 }
 
 /**
@@ -122,32 +128,34 @@ export function rulesNeedDevice(group: Pick<Group, "internetRuleIds" | "suspensi
 }
 
 /** The group detail's words. */
-export const GROUP_DETAIL_COPY = {
-  edit: "Edit",
-  name: "Name",
-  role: "Role",
-  monogram: "Monogram",
-  save: "Save",
-  saving: "Saving…",
-  roleLocked: "This person has a personal login, so their role stays Adult.",
-  currentState: "Current state",
-  /** The devices card's title: a person's devices are assigned to them, a things group holds its own. */
-  devices: { family: "Assigned devices", things: "Devices in this group" },
-  assignDevices: "Assign devices",
-  deviceColumns: { device: "Device", address: "IP address", hardware: "MAC address" },
-  noDevices: "No devices assigned.",
-  /** After "No devices assigned." when the group has rules or a pause: the words around the link to assign one. */
-  rulesNeedDevice: { before: "Its rules apply once you", link: "assign a device", after: "." },
-  delete: "Delete group",
-  notFound: "Group not found.",
-  notFoundTitle: "Group not found",
-  notFoundLine: "This group was deleted, or the link is out of date.",
-} as const;
+export function groupDetailCopy({ t }: Words = ENGLISH) {
+  return {
+    edit: t("groups.detailEdit"),
+    name: t("groups.detailName"),
+    role: t("groups.detailRole"),
+    monogram: t("groups.detailMonogram"),
+    save: t("groups.save"),
+    saving: t("groups.saving"),
+    roleLocked: t("groups.detailRoleLocked"),
+    currentState: t("groups.detailCurrentState"),
+    /** The devices card's title: a person's devices are assigned to them, a things group holds its own. */
+    devices: { family: t("groups.detailDevicesFamily"), things: t("groups.detailDevicesThings") },
+    assignDevices: t("groups.detailAssignDevices"),
+    deviceColumns: { device: t("devices.columnDevice"), address: t("devices.rowIp"), hardware: t("devices.rowMac") },
+    noDevices: t("groups.detailNoDevices"),
+    /** After "No devices assigned." when the group has rules or a pause: the words before, in and after the link to assign one. */
+    rulesNeedDevice: linkParts(t("groups.detailRulesNeedDevice")),
+    delete: t("groups.deleteConfirm"),
+    notFound: t("groups.detailNotFound"),
+    notFoundTitle: t("groups.detailNotFoundTitle"),
+    notFoundLine: t("groups.detailNotFoundLine"),
+  } as const;
+}
 
 /** The group detail header's line under the name: a person's role, or what a things group is. */
-export function groupDetailSub(group: Pick<Group, "kind" | "familyRole">): string {
-  if (group.kind === "things") return "Device group";
-  return roleLabel(group.familyRole) || "Family member";
+export function groupDetailSub(group: Pick<Group, "kind" | "familyRole">, words: Words = ENGLISH): string {
+  if (group.kind === "things") return words.t("groups.detailSubThings");
+  return roleLabel(group.familyRole, words) || words.t("groups.detailSubFamily");
 }
 
 /** How a group's category checks reach DNS: the household's way, or its own DNS-over-HTTPS endpoint. */
@@ -162,41 +170,38 @@ export function groupEditSheetDraft(group: Group): GroupEditSheetDraft {
 }
 
 /** The Edit sheet's words, from the design's "Edit <name>" modal. */
-export const GROUP_EDIT_COPY = {
-  open: "Edit",
-  title: (name: string) => `Edit ${name}`,
-  blockButton: "Block button default",
-  blockButtonAll: "All internet",
-  kidsCanAsk: "Show in FamilyFi Me",
-  kidsCanAskHelp: (name: string) => `Everyone with FamilyFi Me on their phone can see whether ${name} is blocked and ask you for more time on it.`,
-  blockButtonHelp: (name: string) => `Choose the rule that Unblock on the card lifts for ${name}, with the same timers, and Block puts back. When that rule isn't blocking, Block still blocks all internet.`,
-  doh: "DNS-over-HTTPS",
-  dohModes: [
-    { value: "default", label: "Household default" },
-    { value: "custom", label: "Own endpoint" },
-  ] as readonly { value: GroupDohMode; label: string }[],
-  url: "Endpoint URL",
-  urlPlaceholder: "https://dns.example.com/dns-query/profile",
-  demoLocked: "The demo shares one household, so its DNS settings stay as they are.",
-  delete: "Delete…",
-  cancel: "Cancel",
-  save: "Save",
-  saving: "Saving…",
-  saved: (name: string) => `${name} saved`,
-  errors: {
-    name: "Give it a name.",
-    urlMissing: "Paste an https:// endpoint, or use the household default.",
-    urlScheme: "The endpoint must start with https://",
-  },
-} as const;
+export function groupEditCopy({ t }: Words = ENGLISH) {
+  return {
+    open: t("groups.detailEdit"),
+    title: (name: string) => t("groups.editTitle", { name }),
+    blockButton: t("groups.editBlockButton"),
+    blockButtonAll: t("groups.editBlockButtonAll"),
+    kidsCanAsk: t("groups.editKidsCanAsk"),
+    kidsCanAskHelp: (name: string) => t("groups.editKidsCanAskHelp", { name }),
+    blockButtonHelp: (name: string) => t("groups.editBlockButtonHelp", { name }),
+    doh: t("groups.editDoh"),
+    dohModes: [
+      { value: "default", label: t("groups.editDohDefault") },
+      { value: "custom", label: t("groups.editDohCustom") },
+    ] as readonly { value: GroupDohMode; label: string }[],
+    url: t("groups.editUrl"),
+    urlPlaceholder: "https://dns.example.com/dns-query/profile",
+    demoLocked: t("groups.editDemoLocked"),
+    delete: t("groups.editDelete"),
+    cancel: t("groups.cancel"),
+    save: t("groups.save"),
+    saving: t("groups.saving"),
+    saved: (name: string) => t("groups.editSaved", { name }),
+  } as const;
+}
 
 /** What stops the Edit sheet saving, in the design's words, or null when it may. */
-export function groupEditError(draft: Pick<GroupEditSheetDraft, "name" | "doh" | "url">): string | null {
-  if (!draft.name.trim()) return GROUP_EDIT_COPY.errors.name;
+export function groupEditError(draft: Pick<GroupEditSheetDraft, "name" | "doh" | "url">, { t }: Words = ENGLISH): string | null {
+  if (!draft.name.trim()) return t("groups.editNoName");
   if (draft.doh !== "custom") return null;
   const url = draft.url.trim();
-  if (!url) return GROUP_EDIT_COPY.errors.urlMissing;
-  if (!/^https:\/\/\S+/i.test(url)) return GROUP_EDIT_COPY.errors.urlScheme;
+  if (!url) return t("groups.editNoUrl");
+  if (!/^https:\/\/\S+/i.test(url)) return t("groups.editUrlScheme");
   return null;
 }
 
@@ -218,18 +223,17 @@ export function rulesOnlyFor(group: Pick<Group, "id">, rules: readonly (Pick<Rul
  * What deleting a group does, before the person confirms it. Given how many rules cover it alone
  * (`rulesOnlyFor`), it names them; without the count it says it in general.
  */
-export function deleteGroupConfirm(group: Pick<Group, "name">, ownRules?: number) {
-  const rest = "its devices become Unassigned until you assign them. A linked login stays.";
-  const rules =
+export function deleteGroupConfirm({ name }: Pick<Group, "name">, ownRules?: number, { t }: Words = ENGLISH) {
+  const body =
     ownRules === undefined
-      ? `Rules only ${group.name} uses are deleted, and ${rest}`
+      ? t("groups.deleteBody", { name })
       : ownRules === 0
-        ? "Its devices become Unassigned until you assign them. A linked login stays."
-        : `${ownRules === 1 ? "The 1 rule" : `The ${ownRules} rules`} only ${group.name} uses ${ownRules === 1 ? "is" : "are"} deleted, and ${rest}`;
+        ? t("groups.deleteBodyNoRules")
+        : t("groups.deleteBodyRules", { count: ownRules, name });
   return {
-    title: `Delete ${group.name}?`,
-    body: rules,
-    confirm: "Delete group",
-    cancel: "Cancel",
+    title: t("groups.deleteTitle", { name }),
+    body,
+    confirm: t("groups.deleteConfirm"),
+    cancel: t("groups.cancel"),
   } as const;
 }

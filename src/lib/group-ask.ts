@@ -1,7 +1,8 @@
+import { listText } from "@/i18n/format";
 import { ENGLISH, type Words } from "@/i18n/words";
-import { minutesText } from "./alert-copy";
 import { formatClock } from "./display";
 import { groupHeaderActions, rulesToUnblock, unblocks, type GroupRun } from "./group-actions";
+import { minutesText } from "./lengths";
 import { askSheetCustomOption, type CustomPause, type PauseSheetPicker } from "./pause-sheet";
 import { ASK_AHEAD_MINUTES, activeWindowsEnd, askableWindows, ruleInternetWindows, type Rule } from "./rules";
 import type { Group, GroupAsk } from "./types";
@@ -46,21 +47,15 @@ function ruleOf<R extends Pick<Rule, "id">>(ask: GroupAsk, rules: R[]): R | unde
   return ask.about === "rule" ? rules.find((rule) => rule.id === ask.ruleId) : undefined;
 }
 
-/**
- * What the child asked for: "to be unpaused", "for 30 minutes off Bedtime". On a shared Thing (`thing`
- * its name, or "it" on its own card): "to unblock TV".
- */
-function askedFor(ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], thing?: string): string {
-  const length = ask.minutes ? minutesText(ask.minutes) : null;
-  if (ask.about === "pause") {
-    const what = thing ? `to unblock ${thing}` : "to be unpaused";
-    return length ? `${what} for ${length}` : what;
-  }
-  const name = ruleOf(ask, rules)?.name;
+/** What the child asked for, by name: "Sam asked for 30 minutes off Bedtime", or null when it is to be unblocked. */
+function askedByForTime(name: string, ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], words: Words): string | null {
+  const { t } = words;
+  if (ask.about === "pause") return null;
+  const length = ask.minutes ? minutesText(ask.minutes, words) : null;
+  const rule = ruleOf(ask, rules)?.name;
   // Time off the rule's block, never "of" it, as the alert says.
-  if (length && name) return `for ${length} off ${name}`;
-  if (name) return `for time off ${name}`;
-  return length ? `for ${length} more` : "for more time";
+  if (rule) return length ? t("groups.askByRuleFor", { name, length, rule }) : t("groups.askByRule", { name, rule });
+  return length ? t("groups.askByMoreFor", { name, length }) : t("groups.askByMore", { name });
 }
 
 /**
@@ -68,15 +63,34 @@ function askedFor(ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], thing?: str
  * to be unpaused", "Asked for 30 minutes off Bedtime". On a shared Thing it names the child who
  * asked: "Cassie asked to unblock it". Null with nothing waiting.
  */
-export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" | "name">[], now: Date): string | null {
+export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" | "name">[], now: Date, words: Words = ENGLISH): string | null {
+  const { t } = words;
   const ask = waitingAsk(group, now);
   if (!ask) return null;
-  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, "it")}` : `Asked ${askedFor(ask, rules)}`;
+  const length = ask.minutes ? minutesText(ask.minutes, words) : null;
+  if (ask.from) {
+    const { name } = ask.from;
+    return askedByForTime(name, ask, rules, words) ?? (length ? t("groups.askByUnblockItFor", { name, length }) : t("groups.askByUnblockIt", { name }));
+  }
+  if (ask.about === "pause") return length ? t("groups.askLineUnpauseFor", { length }) : t("groups.askLineUnpause");
+  const rule = ruleOf(ask, rules)?.name;
+  if (rule) return length ? t("groups.askLineRuleFor", { length, rule }) : t("groups.askLineRule", { rule });
+  return length ? t("groups.askLineMoreFor", { length }) : t("groups.askLineMore");
 }
 
 /** The answer sheet's title: "Sam asked to be unpaused"; on a shared Thing "Cassie asked to unblock TV". */
-export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: Pick<Rule, "id" | "name">[]): string {
-  return ask.from ? `${ask.from.name} asked ${askedFor(ask, rules, group.name)}` : `${group.name} asked ${askedFor(ask, rules)}`;
+export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], words: Words = ENGLISH): string {
+  const { t } = words;
+  const name = ask.from ? ask.from.name : group.name;
+  const forTime = askedByForTime(name, ask, rules, words);
+  if (forTime !== null) return forTime;
+  const length = ask.minutes ? minutesText(ask.minutes, words) : null;
+  // A shared Thing with no name reads as the child's own ask does.
+  if (ask.from && group.name) {
+    const thing = group.name;
+    return length ? t("groups.askByUnblockFor", { name, thing, length }) : t("groups.askByUnblock", { name, thing });
+  }
+  return length ? t("groups.askByUnpauseFor", { name, length }) : t("groups.askByUnpause", { name });
 }
 
 /**
@@ -84,17 +98,18 @@ export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: 
  * answers.", and why there is nothing to allow when the rule's window is no longer on.
  */
 export function askSheetBody(ask: GroupAsk, rules: Rule[], timezone: string, now: Date, ahead: number = ASK_AHEAD_MINUTES, words: Words = ENGLISH): string {
-  const at = `Asked at ${formatClock(new Date(ask.at), timezone, words)}.`;
-  const closes = ask.expiresAt ? `${at} It closes at ${formatClock(new Date(ask.expiresAt), timezone, words)} if no one answers.` : at;
+  const { t } = words;
+  const clock = (iso: string) => ({ time: formatClock(new Date(iso), timezone, words) });
+  const sentences = [t("groups.askAt", clock(ask.at)), ...(ask.expiresAt ? [t("groups.askCloses", clock(ask.expiresAt))] : [])];
   // Time off a rule whose window is no longer on (nor about to start): nothing to allow, so only Not now is offered.
   if (ask.about === "rule" && askSheetOptions(ask, rules, timezone, now, undefined, ahead, words).length === 0) {
     const rule = ruleOf(ask, rules);
-    const name = rule?.name ?? "That rule";
     // An always-on rule has no window to lift time off, as the server refuses it.
     const always = rule && activeWindowsEnd(ruleInternetWindows(rule), now, timezone) === null;
-    return `${closes} ${name} ${always ? "is always on" : "isn't on now"}, so there's nothing to allow.`;
+    if (!rule) sentences.push(t("groups.askThatRuleNotOn"));
+    else sentences.push(always ? t("groups.askRuleAlways", { rule: rule.name }) : t("groups.askRuleNotOn", { rule: rule.name }));
   }
-  return closes;
+  return sentences.join(" ");
 }
 
 /**
@@ -117,30 +132,34 @@ export function askSheetOptions(
   ahead: number = ASK_AHEAD_MINUTES,
   words: Words = ENGLISH,
 ): AskSheetOption[] {
+  const { t } = words;
+  const clock = (at: Date) => ({ time: formatClock(at, timezone, words) });
+  const allow = (minutes: number) => t("groups.askAllow", { length: minutesText(minutes, words) });
   if (ask.about === "pause") {
-    if (!group) return [{ label: "Unblock", note: "ends the block now", request: { kind: "asked" } }];
-    const { action } = groupHeaderActions(group, rules, timezone, now);
+    if (!group) return [{ label: t("groups.actionUnblock"), note: t("groups.askEndsNow"), request: { kind: "asked" } }];
+    const { action } = groupHeaderActions(group, rules, timezone, now, words);
     if (!unblocks(action)) return [];
     const request: AskSheetRequest = { kind: "unblock", run: action.run, ...(action.ruleId ? { ruleId: action.ruleId, name: action.name ?? "" } : {}) };
     if (action.run === "unblockNow") {
-      const endsNow: AskSheetOption = { label: "Unblock", note: "ends the block now", request };
+      const endsNow: AskSheetOption = { label: t("groups.actionUnblock"), note: t("groups.askEndsNow"), request };
       if (!ask.minutes) return [endsNow];
       // A yes for the child's length gives the block a break, and it blocks again after, until its own end.
       const back = new Date(now.getTime() + ask.minutes * 60_000);
       const end = group.suspension.until ? Date.parse(group.suspension.until) : null;
       if (end !== null && back.getTime() >= end) return [endsNow];
       const asked: AskSheetRequest = { kind: "unblockFor", run: "unblockNow", minutes: ask.minutes };
-      return [{ label: `Allow ${minutesText(ask.minutes)}`, note: `blocks again at ${formatClock(back, timezone, words)}`, request: asked }, endsNow];
+      return [{ label: allow(ask.minutes), note: t("groups.sheetNoteBlocksAgainAt", clock(back)), request: asked }, endsNow];
     }
-    const what = action.run === "pauseRule" ? (action.name ?? "") : listNames(rulesToUnblock(group, rules, timezone, now).map((rule) => rule.name));
-    const lifts = group.suspension.active ? `ends the block and lifts ${what}` : `lifts ${what}`;
-    const choose: AskSheetOption = { label: "Unblock", note: `${lifts}, for as long as you choose`, request };
+    const lifted = action.run === "pauseRule" ? (action.name ?? "") : listText([...new Set(rulesToUnblock(group, rules, timezone, now).map((rule) => rule.name))], words);
+    const { active } = group.suspension;
+    const chosen = active ? t("groups.askEndsAndLifts", { rules: lifted }) : t("groups.askLifts", { rules: lifted });
+    const choose: AskSheetOption = { label: t("groups.actionUnblock"), note: chosen, request };
     // What the child asked for first: the card's own sheet answered with their length.
     if (!ask.minutes || (action.run !== "pauseRule" && action.run !== "unblock")) return [choose];
-    const until = formatClock(new Date(now.getTime() + ask.minutes * 60_000), timezone, words);
+    const until = { rules: lifted, ...clock(new Date(now.getTime() + ask.minutes * 60_000)) };
     const rule = action.ruleId ? { ruleId: action.ruleId, name: action.name ?? "" } : {};
     const asked: AskSheetRequest = { kind: "unblockFor", run: action.run, ...rule, minutes: ask.minutes };
-    return [{ label: `Allow ${minutesText(ask.minutes)}`, note: `${lifts} until ${until}`, request: asked }, choose];
+    return [{ label: allow(ask.minutes), note: active ? t("groups.askEndsAndLiftsUntil", until) : t("groups.askLiftsUntil", until), request: asked }, choose];
   }
   const rule = ruleOf(ask, rules);
   // The window on now, or the one starting within five minutes, whose time counts from its start.
@@ -153,10 +172,10 @@ export function askSheetOptions(
   const fits = asked && (!end || asked.getTime() <= end.getTime());
   const options: AskSheetOption[] = [];
   if (ask.minutes && asked && fits) {
-    options.push({ label: `Allow ${minutesText(ask.minutes)}`, note: `until ${formatClock(asked, timezone, words)}`, request: { kind: "asked" } });
+    options.push({ label: allow(ask.minutes), note: t("groups.sheetNoteUntil", clock(asked)), request: { kind: "asked" } });
   }
   if (end && (!fits || asked!.getTime() < end.getTime())) {
-    options.push({ label: `Until ${rule.name} ends`, note: `until ${formatClock(end, timezone, words)}`, request: { kind: "until", until: end.toISOString() } });
+    options.push({ label: t("groups.sheetUntilEnds", { name: rule.name }), note: t("groups.sheetNoteUntil", clock(end)), request: { kind: "until", until: end.toISOString() } });
   }
   return options;
 }
@@ -183,18 +202,20 @@ export function askSheetCustom(
   const early = window.from.getTime() > now.getTime();
   const until = option.request.kind === "pauseFor" ? new Date(window.from.getTime() + option.request.minutes * 60_000) : new Date(option.request.until!);
   if (end && until.getTime() >= end.getTime()) {
-    return { label: option.label, note: `until ${formatClock(end, timezone, words)}`, request: { kind: "until", until: end.toISOString() } };
+    return { label: option.label, note: words.t("groups.sheetNoteUntil", { time: formatClock(end, timezone, words) }), request: { kind: "until", until: end.toISOString() } };
   }
   if (until.getTime() <= window.from.getTime()) return null;
   const request: AskSheetRequest =
     option.request.kind === "pauseFor" && !early ? { kind: "for", minutes: option.request.minutes } : { kind: "until", until: until.toISOString() };
-  return { label: option.label, note: `until ${formatClock(until, timezone, words)}`, request };
+  return { label: option.label, note: words.t("groups.sheetNoteUntil", { time: formatClock(until, timezone, words) }), request };
 }
 
 /** "Not now": the child can ask again after the household's wait. */
 export function askDeclineOption(timezone: string, now: Date, waitMinutes: number | undefined, words: Words = ENGLISH): AskSheetOption {
-  const note = waitMinutes === undefined ? "they can ask again later" : waitMinutes === 0 ? "they can ask again now" : `they can ask again at ${formatClock(new Date(now.getTime() + waitMinutes * 60_000), timezone, words)}`;
-  return { label: "Not now", note, request: { kind: "decline" } };
+  const { t } = words;
+  const again = (minutes: number) => t("groups.askAgainAt", { time: formatClock(new Date(now.getTime() + minutes * 60_000), timezone, words) });
+  const note = waitMinutes === undefined ? t("groups.askAgainLater") : waitMinutes === 0 ? t("groups.askAgainNow") : again(waitMinutes);
+  return { label: t("groups.askNotNow"), note, request: { kind: "decline" } };
 }
 
 /**
@@ -215,15 +236,9 @@ export function askSheetChoices(
   const custom: PauseSheetPicker[] =
     ask.about === "rule" && options.length
       ? [
-          { label: "For…", note: "choose how long", picker: "for" },
-          { label: "Until…", note: "choose a time", picker: "until" },
+          { label: words.t("groups.sheetFor"), note: words.t("groups.sheetForNote"), picker: "for" },
+          { label: words.t("groups.sheetUntil"), note: words.t("groups.sheetUntilNote"), picker: "until" },
         ]
       : [];
   return [...options, ...custom, askDeclineOption(timezone, now, waitMinutes, words)];
-}
-
-/** "Video", "Video and Gaming", "Bedtime, Video and Gaming", as the unblock sheet lists them. */
-function listNames(items: string[]): string {
-  const unique = [...new Set(items)];
-  return unique.length <= 1 ? (unique[0] ?? "") : `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
 }

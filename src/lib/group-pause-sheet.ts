@@ -52,15 +52,16 @@ export function groupSheet(
   recent: CustomPause | null = null,
   words: Words = ENGLISH,
 ) {
+  const { t } = words;
   const { mode } = target;
   const unblocking = target.kind === "unblock" || (target.kind === "rule" && target.wording === "unblock");
-  const confirm = mode === "extend" ? "Add time" : target.kind === "block" ? "Block" : unblocking ? "Unblock" : "Pause";
+  const confirm = mode === "extend" ? t("groups.sheetAddTime") : target.kind === "block" ? t("groups.actionBlock") : unblocking ? t("groups.actionUnblock") : t("groups.actionPause");
   let sheet: { title: string; body: string; options: PauseSheetOption[]; custom: (custom: CustomPause, at?: Date) => PauseSheetOption | null };
   if (target.kind === "block") {
     const deviceNames = devices.filter((device) => device.groupId === group.id).map((device) => device.name ?? device.hostname ?? "");
     sheet = {
-      title: pauseSheetTitle(group, mode),
-      body: pauseSheetBody(group, mode, deviceNames),
+      title: pauseSheetTitle(group, mode, words),
+      body: pauseSheetBody(group, mode, deviceNames, words),
       options: pauseSheetOptions(group, internetWindowsForGroup(rules, group.id, now), mode, timezone, now, words),
       custom: (custom, at = now) => pauseSheetCustom(group, custom, mode, timezone, at, words),
     };
@@ -68,8 +69,8 @@ export function groupSheet(
     const unblock = groupUnblock(group, rules, now);
     const blocking = rulesToUnblock(group, rules, timezone, now);
     sheet = {
-      title: unblockSheetTitle(group, mode),
-      body: unblockSheetBody(group, blocking, mode),
+      title: unblockSheetTitle(group, mode, words),
+      body: unblockSheetBody(group, blocking, mode, words),
       options: unblockSheetOptions(unblock, blocking, mode, timezone, now, words),
       custom: (custom, at = now) => unblockSheetCustom(unblock, custom, mode, timezone, at, words),
     };
@@ -78,13 +79,13 @@ export function groupSheet(
     const paused = groupRulePause(group, zone, now);
     const pause = { active: Boolean(paused), until: paused?.until ?? null, kind: "pause" as const, by: paused?.by ?? null };
     sheet = {
-      title: groupRuleSheetTitle(group, target.name, mode, target.wording),
-      body: groupRuleSheetBody(group, target.name, mode, target.wording),
+      title: groupRuleSheetTitle(group, target.name, mode, target.wording, words),
+      body: groupRuleSheetBody(group, target.name, mode, target.wording, words),
       options: rulePauseSheetOptions({ pause }, zone.flatMap(ruleInternetWindows), mode, timezone, now, target.wording, words),
       custom: (custom, at = now) => rulePauseSheetCustom({ pause }, custom, mode, timezone, at, words),
     };
   }
-  return { ...sheet, confirm, choices: withCustomChoices(sheet.options, recent && sheet.custom(recent)) };
+  return { ...sheet, confirm, choices: withCustomChoices(sheet.options, recent && sheet.custom(recent), words) };
 }
 
 /** A group's block or More time sheet (`groupSheet` with `{ kind: "block" }`). */

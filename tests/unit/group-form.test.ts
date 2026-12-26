@@ -10,14 +10,14 @@ import {
   groupEditError,
   groupEditSheetDraft,
   groupResolverEdit,
-  GROUP_EDIT_COPY,
+  groupEditCopy,
   monogramPlaceholder,
   newGroupBody,
   newGroupCopy,
   normalizeMonogram,
   roleLocked,
 } from "@/lib/group-form";
-import { GROUP_CARD_COPY } from "@/lib/group-page";
+import { groupCardCopy } from "@/lib/group-page";
 import type { Group } from "@/lib/types";
 
 const group = (overrides: Partial<Group> = {}) =>
@@ -95,12 +95,12 @@ describe("editing a group", () => {
       rule("countries", "Block countries", "domain", { builtIn: "countries" }),
     ];
     expect(blockButtonChoices(group(), rules)).toEqual([
-      { value: "", label: GROUP_EDIT_COPY.blockButtonAll },
+      { value: "", label: groupEditCopy().blockButtonAll },
       { value: "r-video", label: "TV video" },
       { value: "r-screens", label: "Screens" },
       { value: "r-tiktok", label: "No TikTok" },
     ]);
-    expect(GROUP_EDIT_COPY.blockButton).toBe("Block button default");
+    expect(groupEditCopy().blockButton).toBe("Block button default");
   });
 
   it("locks the role of a member with a personal login, not the recovery account's", () => {
@@ -140,7 +140,7 @@ describe("editing a group", () => {
   });
 
   it("names an open card's Details link for its group", () => {
-    expect(GROUP_CARD_COPY.detailsLabel("Sam")).toBe("Details for Sam");
+    expect(groupCardCopy().detailsLabel("Sam")).toBe("Details for Sam");
   });
 
   it("heads a group's detail page with its role, or as a device group", () => {
@@ -154,7 +154,7 @@ describe("the Edit sheet", () => {
   it("starts from the group, with its own endpoint shown in full", () => {
     expect(groupEditSheetDraft(group({ dohOverrideUrl: null }))).toMatchObject({ name: "Sam", familyRole: "child", doh: "default", url: "" });
     expect(groupEditSheetDraft(group({ dohOverrideUrl: "https://dns.nextdns.io/abc123" }))).toMatchObject({ doh: "custom", url: "https://dns.nextdns.io/abc123" });
-    expect(GROUP_EDIT_COPY.title("Sam")).toBe("Edit Sam");
+    expect(groupEditCopy().title("Sam")).toBe("Edit Sam");
   });
 
   it("names what stops a save, in the design's words", () => {

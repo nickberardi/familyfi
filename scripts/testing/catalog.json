@@ -1651,6 +1651,11 @@
         "display"
       ]
     },
+    "tests/unit/words-groups.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/i18n-languages.test.ts": {
       "categories": [
         "display"

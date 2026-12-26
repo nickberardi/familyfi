@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import type { Group } from "./types";
 
 /**
@@ -16,23 +17,23 @@ export type PauseEndingNotice = {
 };
 
 /** The notice for a block ending at `until`, or null when it ends too soon for one. */
-export function pauseEndingNotice(group: Pick<Group, "name">, until: number, now: number): PauseEndingNotice | null {
+export function pauseEndingNotice(group: Pick<Group, "name">, until: number, now: number, { t }: Words = ENGLISH): PauseEndingNotice | null {
   const at = until - PAUSE_ENDING_LEAD_MS;
   if (at <= now) return null;
   return {
     at,
-    title: `Block for ${group.name} ends in ${PAUSE_ENDING_LEAD_MS / 60_000} minutes`,
-    body: "Internet comes back then. Choose More time to keep it blocked.",
+    title: t("groups.endingBlockTitle", { name: group.name, count: PAUSE_ENDING_LEAD_MS / 60_000 }),
+    body: t("groups.endingBlockBody"),
   };
 }
 
 /** The notice for an unblock (the group's `groupUnblock`) ending at `until`, or null when it ends too soon for one. */
-export function allowanceEndingNotice(group: Pick<Group, "name">, until: number, now: number): PauseEndingNotice | null {
+export function allowanceEndingNotice(group: Pick<Group, "name">, until: number, now: number, { t }: Words = ENGLISH): PauseEndingNotice | null {
   const at = until - PAUSE_ENDING_LEAD_MS;
   if (at <= now) return null;
   return {
     at,
-    title: `Unblock for ${group.name} ends in ${PAUSE_ENDING_LEAD_MS / 60_000} minutes`,
-    body: "Its rules apply again then. Choose More time to keep it unblocked.",
+    title: t("groups.endingUnblockTitle", { name: group.name, count: PAUSE_ENDING_LEAD_MS / 60_000 }),
+    body: t("groups.endingUnblockBody"),
   };
 }
