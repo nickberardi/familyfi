@@ -4,11 +4,20 @@
  * For server code: it knows every English key, so the browser may import only its types.
  */
 import { ENGLISH_TABLE } from "./english";
+import type { EntryValues } from "./values";
 import type { Table, WordKey, Words } from "./words";
 
 /** A name a family typed, or UniFi's own words, are a value and never read as a template. */
 export type MessageValue = string | number | Message;
 export type Message = { key: WordKey; values?: Record<string, MessageValue> };
+
+/** What an entry's message takes: a count stays a number, and any other value may be a message itself. */
+type MessageValuesOf<Key extends WordKey> = keyof EntryValues[Key] extends never ? [] : [values: { [Name in keyof EntryValues[Key]]: EntryValues[Key][Name] extends number ? number : MessageValue }];
+
+/** A message for an entry, with the values it takes checked by type: `say("errors.groupNotFound")`. */
+export function say<Key extends WordKey>(key: Key, ...[values]: MessageValuesOf<Key>): Message {
+  return values ? { key, values: values as Record<string, MessageValue> } : { key };
+}
 
 /** How many messages deep a message may be, itself included. */
 const MAX_DEPTH = 4;

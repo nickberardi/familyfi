@@ -13,6 +13,14 @@ function isEnglish(words: Words): boolean {
   return /^en(-|$)/i.test(words.locale);
 }
 
+/**
+ * Whether a language's readers expect "8 PM" rather than "20:00", from its tag alone: `en` and `en-US`
+ * do, `de`, `en-GB` and `en-DE` don't.
+ */
+export function prefersHour12(locale: string): boolean {
+  return new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions().hour12 ?? false;
+}
+
 const weekdays = new Map<string, Intl.DateTimeFormat>();
 
 /** "Mon" or "Monday"; 0 is Sunday. */
