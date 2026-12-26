@@ -1,5 +1,5 @@
 import { say } from "@/i18n/message";
-import { jsonWithETag } from "@/server/http";
+import { jsonText, jsonWithETag } from "@/server/http";
 import { z } from "zod";
 import { createAccount, listAccounts } from "@/server/accounts";
 import { readBody, withMutation, withSession } from "@/server/guard";
@@ -20,6 +20,6 @@ export async function POST(request: Request) {
   return withMutation(request, async () => {
     const parsed = await readBody(request, Create, say("errors.accountFields"));
     if (!parsed.ok) return parsed.response;
-    return Response.json(await createAccount(parsed.data), { status: 201 });
+    return jsonText(request, await createAccount(parsed.data), { status: 201 });
   }, { demoLock: true });
 }

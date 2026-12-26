@@ -5,7 +5,7 @@ import { childGroupIds, groupForChild } from "@/server/child-day";
 import { withCardStatus, wantsCardStatus } from "@/server/group-card-status";
 import { createGroup, listGroups } from "@/server/groups";
 import { readBody, withMutation, withSession } from "@/server/guard";
-import { jsonError, jsonWithETag } from "@/server/http";
+import { jsonError, jsonText, jsonWithETag } from "@/server/http";
 import { wordsForRequest } from "@/server/language";
 
 const Create = z.object({
@@ -37,6 +37,6 @@ export async function POST(request: Request) {
     if (parsed.data.kind === "family" && !parsed.data.familyRole) {
       return jsonError(request, 400, "invalid_request", say("errors.groupNeedsRole"));
     }
-    return Response.json(await createGroup(parsed.data), { status: 201 });
+    return jsonText(request, await createGroup(parsed.data), { status: 201 });
   });
 }

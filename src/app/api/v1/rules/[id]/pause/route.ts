@@ -1,4 +1,5 @@
 import { withMutation } from "@/server/guard";
+import { jsonText } from "@/server/http";
 import { liftRule, readLiftBody } from "@/server/rule-lifts";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -9,6 +10,6 @@ export async function POST(request: Request, ctx: Ctx) {
     const { id } = await ctx.params;
     const read = await readLiftBody(request, "pause");
     if (!read.ok) return read.response;
-    return Response.json(await liftRule(session, "pause", { ruleId: id }, read.body));
+    return jsonText(request, await liftRule(session, "pause", { ruleId: id }, read.body));
   });
 }
