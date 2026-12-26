@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { request } from "@/lib/api";
 import { errorNotice, type ErrorNotice } from "@/lib/api-client";
@@ -27,11 +28,12 @@ import { Alert } from "@/ui/Alert";
 import { NetworkCheckupCard, ProtectionCard } from "@/ui/CheckupContent";
 
 export default function CheckupPage() {
+  const words = useWords();
   const { rules, groups, unifi, devices, store, busy } = useAppData();
   const ui = useUI();
   // Quarantine takes unassigned devices offline the moment it is on, so it asks first.
   async function quarantineAgreed(): Promise<boolean> {
-    const ask = quarantineTurnOnCopy(devices);
+    const ask = quarantineTurnOnCopy(devices, words);
     return !ask || (await ui.confirm(ask));
   }
   const [checkup, setCheckup] = useState<CheckupState | null>(null);

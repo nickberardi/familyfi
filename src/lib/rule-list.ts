@@ -4,7 +4,7 @@
  * whether it is on.
  */
 import { ENGLISH, type Words } from "@/i18n/words";
-import { DEVICES_COPY } from "./device-list";
+import { devicesCopy } from "./device-list";
 import { daysLabel, windowTimes } from "./display";
 import type { IconName } from "./icons";
 import { ruleStateLine } from "./rule-actions";
@@ -126,8 +126,8 @@ export function ruleStatus(
 }
 
 /** The words on a rule's switch: Quarantine says Enforced, as it does on Devices; every other rule On. */
-export function ruleToggleLabels(rule: Partial<Pick<Rule, "builtIn">>): { onLabel?: string; offLabel?: string } {
-  return rule.builtIn === "quarantine" ? { onLabel: DEVICES_COPY.quarantineOn, offLabel: DEVICES_COPY.quarantineOff } : {};
+export function ruleToggleLabels(rule: Partial<Pick<Rule, "builtIn">>, words: Words = ENGLISH): { onLabel?: string; offLabel?: string } {
+  return rule.builtIn === "quarantine" ? { onLabel: devicesCopy(words).quarantineOn, offLabel: devicesCopy(words).quarantineOff } : {};
 }
 
 /** The rule's glyph on its mark, which is one shape for every rule: what it blocks, or its built-in's own glyph. */

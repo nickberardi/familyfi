@@ -8,7 +8,7 @@ import { deviceModalHistory } from "@/components/DeviceLink";
 import { PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 import { privateAddressDevices } from "@/lib/checkup";
 import { DEVICE_MODAL_PARAM, deviceDetail, deviceHref, deviceModalSearch } from "@/lib/device-detail";
-import { DEVICES_COPY } from "@/lib/device-list";
+import { devicesCopy } from "@/lib/device-list";
 import { renameDevice } from "@/lib/device-writes";
 import { DeviceDetailContent } from "@/ui/DeviceDetailContent";
 import { useDeviceReading } from "@/ui/use-device-reading";
@@ -40,6 +40,7 @@ const isNarrow = () => window.matchMedia(NARROW).matches;
 
 function DeviceModal({ mac }: { mac: string }) {
   const words = useWords();
+  const copy = devicesCopy(words);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -83,7 +84,7 @@ function DeviceModal({ mac }: { mac: string }) {
   const group = device?.groupId ? groups.find((item) => item.id === device.groupId) : null;
   const timezone = household?.timezone ?? "UTC";
   const networks = unifi?.networks ?? [];
-  const title = device ? deviceDetail(device, group, networks, timezone, now, words).name : DEVICES_COPY.title;
+  const title = device ? deviceDetail(device, group, networks, timezone, now, words).name : copy.title;
 
   return (
     <SheetFrame
@@ -92,12 +93,12 @@ function DeviceModal({ mac }: { mac: string }) {
       onClose={close}
       footer={
         <button type="button" autoFocus onClick={close} className={PRIMARY_BUTTON}>
-          {DEVICES_COPY.detailDone}
+          {copy.detailDone}
         </button>
       }
     >
       {!device ? (
-        <p className="text-[14px]">{loading ? DEVICES_COPY.detailLoading : error ? DEVICES_COPY.detailUnavailable : DEVICES_COPY.detailNotFound}</p>
+        <p className="text-[14px]">{loading ? copy.detailLoading : error ? copy.detailUnavailable : copy.detailNotFound}</p>
       ) : (
         <div className="flex flex-col gap-4">
           {privateAddressDevices([device]).length ? <PrivateAddressCard compact /> : null}

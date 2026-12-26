@@ -5,6 +5,8 @@
  * `tables.ts` loads them.
  */
 import { createInstance } from "i18next";
+import devices from "./en/devices.json";
+import groups from "./en/groups.json";
 import lengths from "./en/lengths.json";
 import time from "./en/time.json";
 import waits from "./en/waits.json";
@@ -12,7 +14,7 @@ import waits from "./en/waits.json";
 /** Text by area, then key. */
 export type Table = Record<string, Record<string, string>>;
 
-type English = { lengths: typeof lengths; time: typeof time; waits: typeof waits };
+type English = { devices: typeof devices; groups: typeof groups; lengths: typeof lengths; time: typeof time; waits: typeof waits };
 /** A count's forms (`hours_one`, `hours_other`) are one key, `hours`. */
 type Singular<Key extends string> = Key extends `${infer Stem}_${"zero" | "one" | "two" | "few" | "many" | "other"}` ? Stem : Key;
 
@@ -43,4 +45,4 @@ export function createWords(locale: string, table: Table, hour12 = true): Words 
   return { locale, hour12, t: (key, values) => instance.t(key, { ...values }) };
 }
 
-export const ENGLISH: Words = createWords("en", { lengths, time, waits });
+export const ENGLISH: Words = createWords("en", { devices, groups, lengths, time, waits });

@@ -3,6 +3,8 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import deLengths from "@/i18n/de/lengths.json";
 import deWaits from "@/i18n/de/waits.json";
+import enDevices from "@/i18n/en/devices.json";
+import enGroups from "@/i18n/en/groups.json";
 import enLengths from "@/i18n/en/lengths.json";
 import enTime from "@/i18n/en/time.json";
 import enWaits from "@/i18n/en/waits.json";
@@ -11,7 +13,7 @@ import { tableFor, wordsFor } from "@/i18n/tables";
 import { createWords, ENGLISH } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
-const english = { lengths: enLengths, time: enTime, waits: enWaits };
+const english = { devices: enDevices, groups: enGroups, lengths: enLengths, time: enTime, waits: enWaits };
 const german = { lengths: deLengths, waits: deWaits };
 
 describe("words", () => {

@@ -11,7 +11,7 @@ import { deviceKindLabel } from "@/lib/display";
 import { Alert } from "@/ui/Alert";
 import { privateAddressDevices } from "@/lib/checkup";
 import { deviceDetail, groupHref } from "@/lib/device-detail";
-import { DEVICES_COPY } from "@/lib/device-list";
+import { devicesCopy } from "@/lib/device-list";
 import { renameDevice } from "@/lib/device-writes";
 import { DeviceDetailContent } from "@/ui/DeviceDetailContent";
 import { useDeviceReading } from "@/ui/use-device-reading";
@@ -25,6 +25,7 @@ export function DeviceDetailPage({
   searchParams: Promise<{ from?: string | string[] }>;
 }) {
   const words = useWords();
+  const copy = devicesCopy(words);
   const { mac } = use(params);
   const { from } = use(searchParams);
   let requestedMac = mac;
@@ -50,20 +51,20 @@ export function DeviceDetailPage({
   // A group's device list links here with `?from=<group id>` so the way back returns to that group.
   const fromGroup = typeof from === "string" ? groups.find((item) => item.id === from) : undefined;
 
-  const back = fromGroup ? { href: groupHref(fromGroup), label: fromGroup.name } : { href: "/devices", label: "All devices" };
+  const back = fromGroup ? { href: groupHref(fromGroup), label: fromGroup.name } : { href: "/devices", label: words.t("devices.listAll") };
   if (!device) {
     if (loading) return null;
-    if (!error) return <NotFound title={DEVICES_COPY.detailNotFoundTitle} line={DEVICES_COPY.detailNotFoundLine} back={back} />;
+    if (!error) return <NotFound title={copy.detailNotFoundTitle} line={copy.detailNotFoundLine} back={back} />;
   }
 
   return (
     <>
-      <PageHeader title={device ? deviceDetail(device, group, unifi?.networks ?? [], timezone, now, words).name : DEVICES_COPY.title} sub={device ? DEVICES_COPY.detailSub(deviceKindLabel(knownDeviceName(device)), group?.name) : undefined} />
+      <PageHeader title={device ? deviceDetail(device, group, unifi?.networks ?? [], timezone, now, words).name : copy.title} sub={device ? copy.detailSub(deviceKindLabel(knownDeviceName(device), words), group?.name) : undefined} />
       <div className={DETAIL_PAGE}>
         <BackLink href={back.href} label={back.label} />
         {!device ? (
           <Alert tone="danger" role="alert">
-            {DEVICES_COPY.detailUnavailable}
+            {copy.detailUnavailable}
           </Alert>
         ) : (
           <>

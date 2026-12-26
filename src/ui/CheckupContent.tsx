@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -52,6 +53,7 @@ export function ProtectionCard({
   onTurnOnAll: () => void;
 }) {
   const ui = useUI();
+  const words = useWords();
   const on = rules.filter((rule) => rule.enabled).length;
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="checkup-protection">
@@ -77,7 +79,7 @@ export function ProtectionCard({
               </ui.Link>
             ) : null}
           </View>
-          <ui.Toggle label={protectionTitle(rule)} on={rule.enabled} onToggle={() => onToggle(rule)} disabled={disabled} {...ruleToggleLabels(rule)} testID={`checkup-toggle-${rule.id}`} />
+          <ui.Toggle label={protectionTitle(rule)} on={rule.enabled} onToggle={() => onToggle(rule)} disabled={disabled} {...ruleToggleLabels(rule, words)} testID={`checkup-toggle-${rule.id}`} />
         </Row>
       ))}
       {on < rules.length ? (
