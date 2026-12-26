@@ -1,6 +1,7 @@
 /** Client-safe types and presentation for upstream categories. */
 
-import { WEEKDAY_NAMES } from "@/lib/clock";
+import { weekdayName } from "@/i18n/format";
+import { ENGLISH, type Words } from "@/i18n/words";
 import { formatHhmm, relativeDayLabel } from "@/lib/display";
 import { isWindowActive, type RuleWindowSpec } from "@/lib/rule-windows";
 
@@ -184,12 +185,12 @@ export function verdictDetailText(check: UpstreamCheckRow | null): string {
 }
 
 /** "Daily" / "Weekdays" / "Weekends" / a list of day names, for the check-schedule line. */
-export function probeScheduleWhen(days: number[]): string {
+export function probeScheduleWhen(days: number[], words: Words = ENGLISH): string {
   const set = [...new Set(days)].sort((a, b) => a - b);
-  if (set.length === 7) return "Daily";
-  if (set.join(",") === "1,2,3,4,5") return "Weekdays";
-  if (set.join(",") === "0,6") return "Weekends";
-  return set.map((day) => WEEKDAY_NAMES[day]).join(", ");
+  if (set.length === 7) return words.t("time.daily");
+  if (set.join(",") === "1,2,3,4,5") return words.t("time.weekdays");
+  if (set.join(",") === "0,6") return words.t("time.weekends");
+  return set.map((day) => weekdayName(day, "long", words)).join(", ");
 }
 
 export function sourceNoteText(source: "seed" | "user"): string {
@@ -218,12 +219,12 @@ export function checkedAgo(checkedAt: string, now = Date.now()): string {
 }
 
 /** The check schedule in a line: paused, never, or when it runs and when it runs next. */
-export function resolverScheduleLine(resolver: Pick<UpstreamResolverSettings, "probeEnabled" | "probeDays" | "probeTime" | "nextRunAt">, timezone: string, now: Date): string {
+export function resolverScheduleLine(resolver: Pick<UpstreamResolverSettings, "probeEnabled" | "probeDays" | "probeTime" | "nextRunAt">, timezone: string, now: Date, words: Words = ENGLISH): string {
   if (!resolver.probeEnabled) return "Paused — earlier results cleared";
   if (resolver.probeDays.length === 0) return "No days selected — checking won't run";
-  const when = `${probeScheduleWhen(resolver.probeDays)} at ${formatHhmm(resolver.probeTime)}`;
+  const when = `${probeScheduleWhen(resolver.probeDays, words)} at ${formatHhmm(resolver.probeTime, words)}`;
   if (!resolver.nextRunAt) return when;
-  return `${when} · next ${relativeDayLabel(new Date(resolver.nextRunAt), timezone, now)}`;
+  return `${when} · next ${relativeDayLabel(new Date(resolver.nextRunAt), timezone, now, words)}`;
 }
 
 /** The check days with one turned on or off, in order. */

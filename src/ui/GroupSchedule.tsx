@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -47,8 +48,9 @@ export function GroupSchedule({
   enabled?: boolean;
   footer?: ReactNode;
 }) {
+  const words = useWords();
   const ui = useUI();
-  const today = groupScheduleToday(group, rules, timezone, now);
+  const today = groupScheduleToday(group, rules, timezone, now, words);
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const state = (value: string | null, live: boolean) =>
     value ? <Text style={{ fontWeight: "600", color: ui.color(live ? "verdict-rule-ink" : "ink-3") }}>{`  ${value}`}</Text> : null;
@@ -65,7 +67,7 @@ export function GroupSchedule({
             </Text>
           </View>
         ))
-      : groupScheduleRuleRows(group, rules, timezone, now).map((row, index) => {
+      : groupScheduleRuleRows(group, rules, timezone, now, words).map((row, index) => {
           const tap = (spec: NonNullable<typeof row.action>) => ({
             label: spec.label,
             disabled: !enabled,

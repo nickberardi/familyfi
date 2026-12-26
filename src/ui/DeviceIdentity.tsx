@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -32,6 +33,7 @@ export function DeviceIdentity({
   inline?: ReactNode;
   below?: ReactNode;
 }) {
+  const words = useWords();
   const ui = useUI();
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   return (
@@ -40,7 +42,7 @@ export function DeviceIdentity({
         {name}
       </Text>
       <Text numberOfLines={1} style={[text, styles.line, { color: ui.color("muted") }]}>
-        {presenceSummary(device, timezone, now)}
+        {presenceSummary(device, timezone, now, words)}
         {inline}
         {!device.inScope ? ` · ${networkLabel(device, networks)}` : ""}
         {device.runsFamilyFi ? ` · ${FAMILYFI_COMPUTER_COPY.neverBlocked}` : ""}

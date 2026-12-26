@@ -2,6 +2,7 @@
  * A device's detail, as every client shows it: its presence in a sentence and a colour, and its
  * Device and Connection sections row by row.
  */
+import { ENGLISH, type Words } from "@/i18n/words";
 import { deviceName, knownDeviceName, networkLabel } from "./device-assign";
 import { connectionLabel, effectivePresence, presenceLabel, type Presence } from "./device-presence";
 import { deviceKindLabel } from "./display";
@@ -38,16 +39,16 @@ export type DeviceDetail = {
   sections: { title: string; rows: DeviceDetailRow[] }[];
 };
 
-export function deviceDetail(device: Device, group: Group | null | undefined, networks: Network[], timezone: string, now: Date): DeviceDetail {
+export function deviceDetail(device: Device, group: Group | null | undefined, networks: Network[], timezone: string, now: Date, words: Words = ENGLISH): DeviceDetail {
   const presence = effectivePresence(device, now);
   const name = deviceName(device);
   const network = networks.find((item) => item.id === device.networkId)?.name ?? networkLabel(device, networks);
   const connection = connectionLabel(device.connectionType);
-  const checked = device.presenceCheckedAt ? formatLogWhen(device.presenceCheckedAt, timezone) : "Never checked";
-  const lastSeen = device.lastSeenAt ? formatLogWhen(device.lastSeenAt, timezone) : "Unknown";
+  const checked = device.presenceCheckedAt ? formatLogWhen(device.presenceCheckedAt, timezone, words) : "Never checked";
+  const lastSeen = device.lastSeenAt ? formatLogWhen(device.lastSeenAt, timezone, words) : "Unknown";
   const summary =
     presence === "online"
-      ? [connection, device.accessPointName, device.connectedAt ? `connected since ${formatLogWhen(device.connectedAt, timezone)}` : null]
+      ? [connection, device.accessPointName, device.connectedAt ? `connected since ${formatLogWhen(device.connectedAt, timezone, words)}` : null]
           .filter(Boolean)
           .join(" · ") || "Connected now"
       : presence === "offline"
@@ -85,7 +86,7 @@ export function deviceDetail(device: Device, group: Group | null | undefined, ne
           // A later server's device list leaves both times out; its device page has them.
           device.presenceCheckedAt === undefined ? null : { label: "Checked", value: checked },
           connectedNow
-            ? { label: "Connected since", value: formatLogWhen(device.connectedAt!, timezone) }
+            ? { label: "Connected since", value: formatLogWhen(device.connectedAt!, timezone, words) }
             : // A device online now has no last seen: its stored one is from before it came back.
               device.lastSeenAt === undefined || presence === "online" || presence === "stale_online"
               ? null

@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
 import type { ErrorNotice } from "@/lib/api-client";
@@ -54,9 +55,10 @@ export function DeviceDetailContent({
   /** Why the last block or unblock failed, for a pop-up, whose scrim is over the toast that says it on a page. */
   blockFailed?: ErrorNotice | null;
 }) {
+  const words = useWords();
   const ui = useUI();
   const wide = useWide();
-  const detail = deviceDetail(device, group, networks, timezone, now);
+  const detail = deviceDetail(device, group, networks, timezone, now, words);
   const tone = presenceTone(detail.presence);
   const card = { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") };
   const pill = (

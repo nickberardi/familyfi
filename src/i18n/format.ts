@@ -1,0 +1,50 @@
+/** Weekdays, dates, lists and sorting in the language shown. Clock times are in `@/lib/clock`. */
+import type { Words } from "./words";
+
+/**
+ * The language dates and sorting follow. Every English is American English, as FamilyFi has always
+ * written it, whatever region the browser names.
+ */
+export function dateLocale(words: Words): string {
+  return isEnglish(words) ? "en-US" : words.locale;
+}
+
+function isEnglish(words: Words): boolean {
+  return /^en(-|$)/i.test(words.locale);
+}
+
+const weekdays = new Map<string, Intl.DateTimeFormat>();
+
+/** "Mon" or "Monday"; 0 is Sunday. */
+export function weekdayName(day: number, width: "short" | "long", words: Words): string {
+  const locale = dateLocale(words);
+  const key = `${locale}|${width}`;
+  let format = weekdays.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { weekday: width, timeZone: "UTC" });
+    weekdays.set(key, format);
+  }
+  // 1 January 2023 was a Sunday.
+  return format.format(new Date(Date.UTC(2023, 0, 1 + day)));
+}
+
+/**
+ * "Dec 25, 2026", in the device's own time zone. In English it follows the device's whole locale,
+ * language included, as these dates did before other languages: "25 Dec 2026" on a British phone, and
+ * a German month on a German one, even in an English sentence. The German stage changes that.
+ */
+export function dayText(iso: string, words: Words): string {
+  return new Date(iso).toLocaleDateString(isEnglish(words) ? undefined : words.locale, { month: "short", day: "numeric", year: "numeric" });
+}
+
+/** "A", "A and B", "A, B and C". Written here because the phones' Hermes has no `Intl.ListFormat`. */
+export function listText(items: readonly string[], words: Words): string {
+  if (items.length < 2) return items[0] ?? "";
+  return words.t("time.listAnd", { items: items.slice(0, -1).join(", "), last: items[items.length - 1]! });
+}
+
+/** Sorts names as a reader of the language expects. */
+export function compareNames(words: Words): (a: string, b: string) => number {
+  const locale = dateLocale(words);
+  return (a, b) => a.localeCompare(b, locale);
+}

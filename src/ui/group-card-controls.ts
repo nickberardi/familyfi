@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { formatClock } from "@/lib/display";
 import { groupAskLine, waitingAsk } from "@/lib/group-ask";
 import { groupHeaderActions } from "@/lib/group-actions";
@@ -28,6 +29,7 @@ export function groupCardControls(
   enabled = true,
   devices?: Device[],
   onUnblockDevice?: (mac: string) => void,
+  words: Words = ENGLISH,
 ): { action: ZoneAction; menu: ZoneAction[]; pageMenu: ZoneAction[]; ask: AskAction | null } {
   const header = groupHeaderActions(group, rules, timezone, now, onUnblockDevice ? devices : undefined);
   const liftedUntil = (ruleIds: string[]) => {
@@ -70,7 +72,7 @@ export function groupCardControls(
     askLine && asked
       ? {
           label: askLine,
-          at: formatClock(new Date(asked.at), timezone),
+          at: formatClock(new Date(asked.at), timezone, words),
           disabled: !enabled,
           onPress: () => onRun({ kind: "ask" }),
           testID: `group-ask-${group.id}`,

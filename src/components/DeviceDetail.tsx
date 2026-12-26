@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { use, useEffect, useState } from "react";
 import { useAppData } from "@/components/AppDataProvider";
 import { useDeviceBlock } from "@/components/DeviceBlockSheet";
@@ -24,6 +25,7 @@ export function DeviceDetailPage({
   params: Promise<{ mac: string }>;
   searchParams: Promise<{ from?: string | string[] }>;
 }) {
+  const words = useWords();
   const { mac } = use(params);
   const { from } = use(searchParams);
   let requestedMac = mac;
@@ -58,7 +60,7 @@ export function DeviceDetailPage({
 
   return (
     <>
-      <PageHeader title={device ? deviceDetail(device, group, unifi?.networks ?? [], timezone, now).name : DEVICES_COPY.title} sub={device ? DEVICES_COPY.detailSub(deviceKindLabel(knownDeviceName(device)), group?.name) : undefined} />
+      <PageHeader title={device ? deviceDetail(device, group, unifi?.networks ?? [], timezone, now, words).name : DEVICES_COPY.title} sub={device ? DEVICES_COPY.detailSub(deviceKindLabel(knownDeviceName(device)), group?.name) : undefined} />
       <div className={DETAIL_PAGE}>
         <BackLink href={back.href} label={back.label} />
         {!device ? (

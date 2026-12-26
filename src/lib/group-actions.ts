@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { byDeviceName, deviceName } from "./device-assign";
 import { ownBlock } from "./device-overrides";
 import { cardStateLabel, formatClock } from "./display";
@@ -70,6 +71,11 @@ export type GroupRun =
   | "moreRule";
 
 export type GroupActionSpec = { label: string; run: GroupRun; ruleId?: string; name?: string };
+
+/** Whether the header button unblocks, read from what it runs rather than the words on it. */
+export function unblocks(action: GroupActionSpec): action is GroupActionSpec & { run: "unblock" | "unblockNow" | "pauseRule" } {
+  return action.run === "unblock" || action.run === "unblockNow" || action.run === "pauseRule";
+}
 
 /**
  * A choice in the dropdown beside the card's button: block all internet (`blockInternet`, the Block
@@ -204,20 +210,20 @@ type FullStatus = GroupStatus & GroupStatusParts;
  * unblock, its internet rule paused (for it, or for everyone), or (with nothing of the
  * kind) its internet schedule.
  */
-export function groupStatus(group: Group, rules: Rule[], timezone: string, now: Date): GroupStatus {
-  const { tone, label } = fullStatus(group, rules, timezone, now);
+export function groupStatus(group: Group, rules: Rule[], timezone: string, now: Date, words: Words = ENGLISH): GroupStatus {
+  const { tone, label } = fullStatus(group, rules, timezone, now, words);
   return { tone, label };
 }
 
 /** The same status as `groupStatus`, as the card's badge and the line under it. */
-export function groupStatusParts(group: Group, rules: Rule[], timezone: string, now: Date): GroupStatusParts {
-  const { badge, detail, change } = fullStatus(group, rules, timezone, now);
+export function groupStatusParts(group: Group, rules: Rule[], timezone: string, now: Date, words: Words = ENGLISH): GroupStatusParts {
+  const { badge, detail, change } = fullStatus(group, rules, timezone, now, words);
   return { badge, detail, change };
 }
 
-function fullStatus(group: Group, rules: Rule[], timezone: string, now: Date): FullStatus {
+function fullStatus(group: Group, rules: Rule[], timezone: string, now: Date, words: Words): FullStatus {
   const by = (actor: Actor) => (actor ? ` by ${actor.name}` : "");
-  const until = (at: string | null, open: string) => (at ? `until ${formatClock(new Date(at), timezone)}` : open);
+  const until = (at: string | null, open: string) => (at ? `until ${formatClock(new Date(at), timezone, words)}` : open);
   const online = (
     tone: GroupStatus["tone"],
     label: string,
@@ -293,7 +299,7 @@ function fullStatus(group: Group, rules: Rule[], timezone: string, now: Date): F
     return online("on", `Online · ${detail}`, detail, "unblocked");
   }
   // Nothing blocks or lifts a rule for the group: its internet schedule, as cardStateLabel names it.
-  const label = cardStateLabel(group, windows, timezone, now);
+  const label = cardStateLabel(group, windows, timezone, now, words);
   const state = internetState(group, windows, now, timezone);
   switch (state.state) {
     case "blocked":
@@ -301,10 +307,10 @@ function fullStatus(group: Group, rules: Rule[], timezone: string, now: Date): F
     case "allowed":
       return online("on", label, `allowed ${until(state.until, "until you resume the schedule")}${by(state.by)}`, "unblocked");
     case "online":
-      return online("on", label, state.next ? `${state.next.window} at ${formatClock(new Date(state.next.at), timezone)}` : "");
+      return online("on", label, state.next ? `${state.next.window} at ${formatClock(new Date(state.next.at), timezone, words)}` : "");
     case "no_rule":
       // With nothing limiting its internet, a Block button rule says when it blocks next instead.
-      if (button && group.internetRuleIds.length === 0) return online("on", label, blockButtonNext(button.name, button, timezone, now));
+      if (button && group.internetRuleIds.length === 0) return online("on", label, blockButtonNext(button.name, button, timezone, now, words));
       return online("on", label, group.internetRuleIds.length === 0 ? "no internet rule" : "internet rule off");
     default:
       // A pause is the group's suspension, handled first.
@@ -313,7 +319,7 @@ function fullStatus(group: Group, rules: Rule[], timezone: string, now: Date): F
 }
 
 /** A Block button rule that blocks nothing now: when it next does today or tomorrow ("Video at 9:00 PM"), or that it doesn't. */
-function blockButtonNext(name: string, rule: Rule, timezone: string, now: Date): string {
+function blockButtonNext(name: string, rule: Rule, timezone: string, now: Date, words: Words): string {
   const day = 24 * 60 * 60_000;
   const next = rule.enabled && !rulePaused(rule, now)
     ? ruleInternetWindows(rule)
@@ -321,7 +327,7 @@ function blockButtonNext(name: string, rule: Rule, timezone: string, now: Date):
         .filter((start): start is Date => start !== null && start.getTime() - now.getTime() < day)
         .sort((a, b) => a.getTime() - b.getTime())[0]
     : undefined;
-  return next ? `${name} at ${formatClock(next, timezone)}` : `${name} not blocked`;
+  return next ? `${name} at ${formatClock(next, timezone, words)}` : `${name} not blocked`;
 }
 
 /** The line under a card's name starts like a sentence. */

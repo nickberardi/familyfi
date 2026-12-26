@@ -160,9 +160,9 @@ export function ConsoleRequestsCard({ requests }: { requests: GatewayHealth["req
   return (
     <Card title={COPY.requests} sub={requestWindow(requests)} testID="diagnostics-requests">
       <View style={styles.counts}>
-        {requestFigures(requests).map((figure) => (
+        {requestFigures(requests).map((figure, index) => (
           <View key={figure.label}>
-            <Text style={[text(24, 30, figure.label === "failed" && requests.errors > 0 ? "danger" : "ink"), styles.big]}>{figure.value}</Text>
+            <Text style={[text(24, 30, index === 2 && requests.errors > 0 ? "danger" : "ink"), styles.big]}>{figure.value}</Text>
             <Text style={text(14, 20, "muted")}>{figure.label}</Text>
           </View>
         ))}

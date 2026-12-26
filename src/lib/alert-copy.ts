@@ -1,5 +1,8 @@
+import { weekdayName } from "@/i18n/format";
+import { ENGLISH } from "@/i18n/words";
 import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, MeRoutineData, NewDeviceData, RoutineChangedData, UpdateData } from "./alert-kinds";
-import { WEEKDAY_NAMES, formatClock, zonedParts } from "./clock";
+import { formatClock, zonedParts } from "./clock";
+import { lengthText, minutesText } from "./lengths";
 import type { RoutineOverride } from "./routine-pattern";
 
 /**
@@ -11,6 +14,8 @@ import type { RoutineOverride } from "./routine-pattern";
 
 export type AlertText = { title: string; body: string };
 
+export { lengthText, minutesText };
+
 /** The line iOS shows when it cannot decrypt an alert (the relay sends only the code `A0` for it). */
 export const ALERT_FALLBACK_TEXT = "Something in FamilyFi needs your attention.";
 
@@ -19,25 +24,6 @@ export const ME_ALERT_FALLBACK_TEXT = "There's news in FamilyFi Me.";
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-/** "30 minutes", "1 hour", "1 hour 30 minutes". */
-export function minutesText(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  const h = hours ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "";
-  const m = rest ? `${rest} ${rest === 1 ? "minute" : "minutes"}` : "";
-  return [h, m].filter(Boolean).join(" ");
-}
-
-/** "15 more minutes", "1 more hour", "2 more hours", "1 hour 30 minutes more". */
-export function lengthText(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  const restWord = rest === 1 ? "minute" : "minutes";
-  if (!hours) return `${rest} more ${restWord}`;
-  if (!rest) return hours === 1 ? "1 more hour" : `${hours} more hours`;
-  return `${hours} ${hours === 1 ? "hour" : "hours"} ${rest} ${restWord} more`;
 }
 
 /** What a yes does to the rule asked about, all of it and not one app: "Yes lifts all of Bedtime for Emma", "… on Den TV". */
@@ -173,7 +159,7 @@ function untilText(until: Date, phone: AlertPhone): string | null {
   if (ahead > WEEKDAY_DAYS) return null;
   const time = formatClock(until, phone.timeZone);
   if (ahead === 0) return `until ${time}`;
-  return `until ${ahead === 1 ? "tomorrow" : WEEKDAY_NAMES[zonedParts(until, phone.timeZone).weekday]} at ${time}`;
+  return `until ${ahead === 1 ? "tomorrow" : weekdayName(zonedParts(until, phone.timeZone).weekday, "long", ENGLISH)} at ${time}`;
 }
 
 /**

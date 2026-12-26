@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -13,8 +14,9 @@ import { FilterChips } from "./FilterChips";
  * whose last device has gone (revoked and removed, say) falls back to everyone, or any access.
  */
 export function useDeviceFilter(phones: readonly PairedPhone[]) {
+  const words = useWords();
   const [picked, setPicked] = useState<DeviceFilter>({ person: null, access: null });
-  const choices = deviceFilterChoices(phones);
+  const choices = deviceFilterChoices(phones, words);
   const filter: DeviceFilter = {
     person: picked.person !== null && choices.people.some((person) => person.id === picked.person) ? picked.person : null,
     access: picked.access !== null && choices.access.includes(picked.access) ? picked.access : null,

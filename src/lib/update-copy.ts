@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { formatHhmm, relativeDayLabel } from "./display";
 import { compareSemver, parseSemver } from "./semver";
 import type { UpdateCheck, UpdateRun, UpdateSettings } from "./types";
@@ -118,10 +119,10 @@ export function installedVersion(currentVersion: string, targetVersion: string):
 }
 
 /** When FamilyFi installs on its own: "Sunday at 12:00 AM · next Sunday", or why it does not. */
-export function updateScheduleLine(settings: UpdateSettings, timezone: string, now: Date): string {
+export function updateScheduleLine(settings: UpdateSettings, timezone: string, now: Date, words: Words = ENGLISH): string {
   if (!settings.updater.configured) return UPDATE_COPY.scheduleNeedsUpdater;
   const { enabled, days, time } = settings.schedule;
   if (!enabled) return "Off — install from this page";
-  const when = `${probeScheduleWhen(days)} at ${formatHhmm(time)}`;
-  return settings.nextRunAt ? `${when} · next ${relativeDayLabel(new Date(settings.nextRunAt), timezone, now)}` : when;
+  const when = `${probeScheduleWhen(days, words)} at ${formatHhmm(time, words)}`;
+  return settings.nextRunAt ? `${when} · next ${relativeDayLabel(new Date(settings.nextRunAt), timezone, now, words)}` : when;
 }

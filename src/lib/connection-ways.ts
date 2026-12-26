@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { LAN_RETRY_MS, orderRoutes, type DeviceNetwork } from "./companion-request";
 import { OFFLINE_RETRY_MS, type ReachState } from "./connection-hops";
 import { CLOUDFLARE_AUTOMATIC_GUIDE, isPrivateOrigin, shortPin } from "./connection-routes";
@@ -322,22 +323,23 @@ export function gatewayLine(
   reachedAt: string | null,
   state: ReachState,
   timezone: string,
+  words: Words = ENGLISH,
 ): StatusLine {
   const status = unifi?.connectionStatus ?? null;
   const label = status === "connected" ? "Connected" : status === "error" ? "Can’t reach your gateway" : status === "unconfigured" ? "Not set up" : null;
   if (state === "trying") {
-    return { label: "Unknown", detail: label ? `Last reported${reachedAt ? ` at ${formatLogWhen(reachedAt, timezone)}` : ""}: ${label}` : null, tone: "muted" };
+    return { label: "Unknown", detail: label ? `Last reported${reachedAt ? ` at ${formatLogWhen(reachedAt, timezone, words)}` : ""}: ${label}` : null, tone: "muted" };
   }
   if (!label) return { label: "Unknown", detail: null, tone: "muted" };
   return { label, detail: status === "error" ? unifi?.connectionError || null : null, tone: status === "connected" ? "on" : status === "error" ? "danger" : "muted" };
 }
 
 /** The household's latest change and how it landed: "Applied", with "Pause all internet · Sep 14, 7:58 PM". */
-export function lastChangeLine(sync: SyncStatus | null, timezone: string): StatusLine {
+export function lastChangeLine(sync: SyncStatus | null, timezone: string, words: Words = ENGLISH): StatusLine {
   const change = sync?.changes?.[0];
   if (!change) return { label: CONNECTION_SCREEN_COPY.nothingYet, detail: "Pause or resume something and it shows here.", tone: "muted" };
   const tone = change.status === "applied" ? "on" : change.status === "failed" ? "danger" : "muted";
-  return { label: changeResultLabel(change.status), detail: change.error || `${changeActionLabel(change.scope)} · ${formatLogWhen(change.updatedAt, timezone)}`, tone };
+  return { label: changeResultLabel(change.status), detail: change.error || `${changeActionLabel(change.scope)} · ${formatLogWhen(change.updatedAt, timezone, words)}`, tone };
 }
 
 /** The top card's note when FamilyFi answers but can't reach the gateway. */

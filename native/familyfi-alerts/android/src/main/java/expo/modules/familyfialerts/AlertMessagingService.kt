@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
@@ -12,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import java.util.Locale
 
 /**
  * Shows each alert from the household's server. The push relay passes on only the ciphertext (`c`);
@@ -26,7 +29,7 @@ class AlertMessagingService : FirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
     val ciphertext = message.data["c"] ?: return
     val key = AlertKeyStore.read(this) ?: return
-    val alert = AlertOpener.open(ciphertext, key, isMe(this))
+    val alert = AlertOpener.open(wordResources(this), ciphertext, key, isMe(this))
     // A kind for Screen Time alone (FamilyFi Me's routine.changed): nothing to show on Android.
     if (alert?.silent == true) return
     post(this, alert)
@@ -91,6 +94,16 @@ class AlertMessagingService : FirebaseMessagingService() {
       } catch (_: SecurityException) {
         // The person turned notifications off since the check: nothing to show.
       }
+    }
+
+    /**
+     * This app's resources, set to the language its words are in. Android picks a plural by the
+     * phone's language even when the text is English: a Japanese phone would read "1 hours".
+     */
+    private fun wordResources(context: Context): Resources {
+      val language = Configuration(context.resources.configuration)
+      language.setLocale(Locale.forLanguageTag(context.getString(R.string.familyfi_language)))
+      return context.createConfigurationContext(language).resources
     }
 
     /** FamilyFi Me (`com.getfamilyfi.me`, `.dev` for development builds) rather than FamilyFi. */

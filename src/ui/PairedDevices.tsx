@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -55,9 +56,10 @@ export function PairedPhoneRow({
   onRepair?: () => void;
   onRemove?: () => void;
 }) {
+  const words = useWords();
   const ui = useUI();
   const text = useText();
-  const lines = phoneLines(phone, new Date(), parentName);
+  const lines = phoneLines(phone, new Date(), parentName, words);
   // At large text the actions go under the words, so the name and address keep the row's width.
   const large = useLargeText();
   const actions =

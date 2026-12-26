@@ -2,9 +2,10 @@ import Foundation
 
 /// The words of an alert from the household's server: a Swift port of `alertText` in familyfi's
 /// `src/lib/alert-copy.ts`, shared by each app's notification service extension (linked beside its
-/// AlertOpener, as AlertEnvelope.swift is), which picks the kinds it shows. Pure: no
-/// UserNotifications. familyfi-mobile's `tests/watch` replays `tests/fixtures/alert-vectors.json`
-/// through it, and each app's `alerts-contract` test holds it to `alertText`'s words.
+/// AlertOpener, as AlertEnvelope.swift is), which picks the kinds it shows. Lengths of time come from
+/// FFWords, linked beside it with its String Catalog. Pure: no UserNotifications. familyfi-mobile's
+/// `tests/watch` replays `tests/fixtures/alert-vectors.json` through it, and each app's
+/// `alerts-contract` test holds it to `alertText`'s words.
 enum AlertText {
   /// familyfi `alertText`: an alert's words, or nil for a kind this build does not know. `blocksApps`:
   /// whether this phone blocks the child's apps itself (Screen Time, FamilyFi Me).
@@ -141,10 +142,9 @@ enum AlertText {
   /// familyfi `minutesText`: "30 minutes", "1 hour", "1 hour 30 minutes".
   static func minutesText(_ minutes: Int) -> String {
     let hours = minutes / 60, rest = minutes % 60
-    var parts: [String] = []
-    if hours > 0 { parts.append("\(hours) \(hours == 1 ? "hour" : "hours")") }
-    if rest > 0 { parts.append("\(rest) \(rest == 1 ? "minute" : "minutes")") }
-    return parts.joined(separator: " ")
+    let h = hours > 0 ? FFWords.text("lengths.hours", hours) : ""
+    let m = rest > 0 ? FFWords.text("lengths.minutes", rest) : ""
+    return h.isEmpty || m.isEmpty ? h + m : FFWords.text("lengths.hoursAndMinutes", h, m)
   }
 
   /// familyfi `lengthText`: "30 more minutes", "1 more hour", "1 hour 30 minutes more".

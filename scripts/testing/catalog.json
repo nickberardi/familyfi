@@ -613,6 +613,12 @@
         "runtime"
       ]
     },
+    "tests/unit/label-free-logic.test.ts": {
+      "categories": [
+        "display",
+        "navigation"
+      ]
+    },
     "tests/unit/nav-badges.test.ts": {
       "categories": [
         "display"
@@ -1196,6 +1202,11 @@
         "settings"
       ]
     },
+    "tests/browser/language.spec.ts": {
+      "categories": [
+        "settings"
+      ]
+    },
     "tests/browser/dialogs.spec.ts": {
       "categories": [
         "categories",
@@ -1755,6 +1766,41 @@
     "tests/unit/screen-time-profiles.test.ts": {
       "categories": [
         "rules",
+        "display"
+      ]
+    },
+    "tests/unit/i18n-check.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/i18n-format.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/i18n-languages.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/i18n-render.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/i18n-words.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/request-language.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/lengths.test.ts": {
+      "categories": [
         "display"
       ]
     },

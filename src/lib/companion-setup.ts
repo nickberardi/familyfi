@@ -50,7 +50,7 @@ export const SCAN_VERIFYING = "Code found — verifying the instance…";
 export const CAMERA_OFF = "Camera access is off for FamilyFi. Allow it in Settings, or paste the code instead.";
 export const SCAN_UNAVAILABLE = "Camera scanning isn't available on this device";
 
-export type PendingRow = { label: string; value: string; mono: boolean; secret?: boolean };
+export type PendingRow = { id: string; label: string; value: string; mono: boolean; secret?: boolean };
 
 /**
  * The details of a verified household, to check before trusting it, in two groups:
@@ -62,17 +62,17 @@ export function pendingHouseholdSections({ code, identity }: PendingEnrollment):
     {
       title: "Found in pairing code",
       rows: [
-        { label: "Server address", value: endpoint.url, mono: true },
-        { label: "One-time pairing key", value: `${code.pairingId}.${code.token}`, mono: true, secret: true },
+        { id: "server-address", label: "Server address", value: endpoint.url, mono: true },
+        { id: "one-time-pairing-key", label: "One-time pairing key", value: `${code.pairingId}.${code.token}`, mono: true, secret: true },
       ],
     },
     {
       title: "Verified household",
       rows: [
-        { label: "Household", value: identity.householdName, mono: false },
-        { label: "Instance", value: identity.instanceId, mono: true },
-        { label: "Key fingerprint", value: identity.keyFingerprint, mono: true },
-        ...(endpoint.trustMode === "pinned" && endpoint.spkiSha256 ? [{ label: "Certificate", value: endpoint.spkiSha256, mono: true }] : []),
+        { id: "household", label: "Household", value: identity.householdName, mono: false },
+        { id: "instance", label: "Instance", value: identity.instanceId, mono: true },
+        { id: "key-fingerprint", label: "Key fingerprint", value: identity.keyFingerprint, mono: true },
+        ...(endpoint.trustMode === "pinned" && endpoint.spkiSha256 ? [{ id: "certificate", label: "Certificate", value: endpoint.spkiSha256, mono: true }] : []),
       ],
     },
   ];

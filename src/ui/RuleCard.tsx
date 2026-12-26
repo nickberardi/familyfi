@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
 import { ruleActionSpecs, ruleGroupStateLines, ruleStateLine } from "@/lib/rule-actions";
@@ -135,6 +136,7 @@ function RuleFacts({
   groups: Pick<Group, "id" | "name">[];
   networks: { id: string; name: string }[];
 }) {
+  const words = useWords();
   const ui = useUI();
   const body = text(ui.font, 14, 20);
   return (
@@ -142,7 +144,7 @@ function RuleFacts({
       <View style={styles.fact}>
         <Text style={[body, styles.term, { color: ui.color("ink-3") }]}>{COPY.when}</Text>
         <View style={styles.value}>
-          {ruleWhenLines(rule).map((line) => (
+          {ruleWhenLines(rule, words).map((line) => (
             <Text key={line.key} style={[body, { color: ui.color("ink") }]}>
               {line.times}
               {line.days ? <Text style={{ color: ui.color("ink-2") }}> · {line.days}</Text> : null}
@@ -183,9 +185,10 @@ export function RuleCardActions({
   disabled?: boolean;
   onAction: (action: RuleCardAction) => void;
 }) {
+  const words = useWords();
   const groupNames = Object.fromEntries(groups.map((group) => [group.id, group.name]));
-  const state = ruleStateLine(rule, timezone, now);
-  const lines = [...(state ? [state] : []), ...ruleGroupStateLines(rule, groupNames, timezone, now)];
+  const state = ruleStateLine(rule, timezone, now, words);
+  const lines = [...(state ? [state] : []), ...ruleGroupStateLines(rule, groupNames, timezone, now, words)];
   return (
     <CardFoot
       lines={lines}
@@ -212,8 +215,9 @@ export function RuleToggle({ rule, disabled = false, onToggle }: { rule: Rule; d
  * it is doing now (`ruleStatus`). Its switch (`RuleToggle`) and opening the card are the caller's.
  */
 export function RuleCardSummary({ rule, timezone, now }: { rule: Rule; timezone: string; now: Date }) {
+  const words = useWords();
   const ui = useUI();
-  const status = ruleStatus(rule, timezone, now);
+  const status = ruleStatus(rule, timezone, now, words);
   const tone = ui.color(status.tone);
   return (
     <View style={styles.summary}>

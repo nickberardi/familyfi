@@ -10,7 +10,8 @@ export type NavItem = {
   /** A page only the web has: Pair Agent and the API reference. */
   webOnly?: true;
 };
-export type NavGroup = { title: string; items: readonly NavItem[] };
+export type NavGroupId = "household" | "network" | "pairing" | "system";
+export type NavGroup = { id: NavGroupId; title: string; items: readonly NavItem[] };
 
 /** FamilyFi's source, where the navigation's footer stars the project and reports an issue. */
 export const SOURCE_URL = "https://github.com/nickberardi/familyfi";
@@ -32,6 +33,7 @@ export const NAV_FOOTER_COPY = {
  */
 export const NAV: readonly NavGroup[] = [
   {
+    id: "household",
     title: "Household",
     items: [
       { href: "/family", label: "Family", icon: "users-three" },
@@ -39,6 +41,7 @@ export const NAV: readonly NavGroup[] = [
     ],
   },
   {
+    id: "network",
     title: "Network",
     items: [
       { href: "/devices", label: "Devices", icon: "device-mobile" },
@@ -48,6 +51,7 @@ export const NAV: readonly NavGroup[] = [
     ],
   },
   {
+    id: "pairing",
     title: "Pairing",
     items: [
       { href: "/pair", label: "Pair Device", icon: "qr-code" },
@@ -57,6 +61,7 @@ export const NAV: readonly NavGroup[] = [
     ],
   },
   {
+    id: "system",
     title: "System",
     items: [
       { href: "/sync", label: "Sync", icon: "arrows-clockwise" },
@@ -117,15 +122,28 @@ export function navBadgeTone(href: string): "paused" | "danger" {
  * A group's badges as one: their total, urgent when any urgent one counts. `skip` leaves out
  * destinations badged somewhere else, as the app's Devices tab is.
  */
-export function navGroupBadge(title: string, counts: NavCounts, skip: readonly string[] = []): { total: number; tone: "paused" | "danger" } {
-  const items = navItems(title, counts).filter((item) => !skip.includes(item.href));
+export function navGroupBadge(id: NavGroupId, counts: NavCounts, skip: readonly string[] = []): { total: number; tone: "paused" | "danger" } {
+  const items = navItems(id, counts).filter((item) => !skip.includes(item.href));
   const total = items.reduce((sum, item) => sum + navBadge(item.href, counts), 0);
   const urgent = items.some((item) => navBadgeTone(item.href) === "danger" && navBadge(item.href, counts) > 0);
   return { total, tone: urgent ? "danger" : "paused" };
 }
 
+/**
+ * The ids of the collapsed navigation groups a browser stored. It used to store their titles
+ * ("Household"), which are the ids in another case.
+ */
+export function collapsedNavGroups(raw: string): string[] {
+  try {
+    const stored: unknown = JSON.parse(raw);
+    return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string").map((id) => id.toLowerCase()) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** A group's destinations as the navigation lists them: Household leads with Setup while it has steps left. */
-export function navItems(title: string, counts: Pick<NavCounts, "setupSteps">): readonly NavItem[] {
-  const items = NAV.find((group) => group.title === title)?.items ?? [];
-  return title === "Household" && (counts.setupSteps ?? 0) > 0 ? [SETUP_NAV_ITEM, ...items] : items;
+export function navItems(id: NavGroupId, counts: Pick<NavCounts, "setupSteps">): readonly NavItem[] {
+  const items = NAV.find((group) => group.id === id)?.items ?? [];
+  return id === "household" && (counts.setupSteps ?? 0) > 0 ? [SETUP_NAV_ITEM, ...items] : items;
 }

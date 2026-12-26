@@ -1,0 +1,127 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import deLengths from "@/i18n/de/lengths.json";
+import deWaits from "@/i18n/de/waits.json";
+import enLengths from "@/i18n/en/lengths.json";
+import enTime from "@/i18n/en/time.json";
+import enWaits from "@/i18n/en/waits.json";
+import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
+import { tableFor, wordsFor } from "@/i18n/tables";
+import { createWords, ENGLISH } from "@/i18n/words";
+import { useWords, WordsProvider } from "@/i18n/WordsProvider";
+
+const english = { lengths: enLengths, time: enTime, waits: enWaits };
+const german = { lengths: deLengths, waits: deWaits };
+
+describe("words", () => {
+  it("says lengths of time with the language's plurals", () => {
+    const de = wordsFor("de");
+    expect(ENGLISH.t("lengths.hours", { count: 1 })).toBe("1 hour");
+    expect(ENGLISH.t("lengths.hours", { count: 0 })).toBe("0 hours");
+    expect(de.t("lengths.moreMinutes", { count: 30 })).toBe("30 weitere Minuten");
+    expect(wordsFor("de-AT").t("lengths.minutes", { count: 1 })).toBe("1 Minute");
+    // A tag written in lower case still finds its words.
+    expect(wordsFor("de-at").t("lengths.minutes", { count: 2 })).toBe("2 Minuten");
+    expect(ENGLISH.t("waits.forHour")).toBe("For an hour");
+    expect(de.locale).toBe("de");
+    expect(ENGLISH.locale).toBe("en");
+  });
+
+  it("reads as English, plurals included, for a language it does not have", () => {
+    // French counts none as one; English words must not.
+    for (const locale of ["fr-FR", "de_AT", "*", ""]) {
+      expect(wordsFor(locale).t("lengths.hours", { count: 0 })).toBe("0 hours");
+      expect(wordsFor(locale).locale).toBe("en");
+    }
+  });
+
+  it("says real words for any tag a browser sends", () => {
+    const tags = [
+      "de-u-nu-latn", "en-u-ca-gregory", "de-DE-u-co-phonebk", "de-t-en", "de-x-AB", "de-1", "de-12", "de-1996",
+      "de-AT-1996", "de-Latn-AT", "de-latn", "de-001", "de-ab-cd", "de-abc", "de-abcd-efgh", "en-a1b2c3d4", "en-a1b2c3d4e",
+      "de-12345678", "DE-AT-u", "en-GB-oed", "de-CH-1901", "iw-de", "en-en-en",
+      "de-1996-1996", "de-DD", "en-BU",
+      // Over the 128 characters i18next takes.
+      `en${"-abcdefgh".repeat(20)}`, `de${"-abcdefgh".repeat(20)}`,
+    ];
+    for (const tag of tags)
+      for (const header of [tag, `${tag};q=0.9`]) {
+        const words = wordsFor(chooseLocale(parseAcceptLanguage(header), ["en", "de"]));
+        const german = words.locale.startsWith("de");
+        expect([tag, words.t("lengths.hours", { count: 1 })]).toEqual([tag, german ? "1 Stunde" : "1 hour"]);
+        expect([tag, words.t("lengths.hours", { count: 2 })]).toEqual([tag, german ? "2 Stunden" : "2 hours"]);
+        // The server may hand a tag straight to wordsFor, without choosing first.
+        expect([tag, wordsFor(tag).t("lengths.minutes", { count: 2 })]).toEqual([tag, expect.stringMatching(/^2 (minutes|Minuten)$/)]);
+      }
+  });
+
+  it("finds its table however the tag is spelled", () => {
+    for (const locale of ["de-at", "DE", "en-GB-oed", "de-u-nu-latn", "de_AT"])
+      expect([locale, createWords(locale, { waits: { off: "Weg" } }).t("waits.off")]).toEqual([locale, "Weg"]);
+  });
+
+  it("keeps what a family typed exactly as typed", () => {
+    // What a family typed is never read as a placeholder, a key or markup.
+    for (const typed of ["{{count}}", "$t(waits.off)", "50% & <b>Sam</b>", "$& $1 {{length}}"])
+      expect(ENGLISH.t("waits.before", { length: typed })).toBe(`${typed} before`);
+  });
+
+  it("takes only the keys the English files have", () => {
+    // @ts-expect-error no such key
+    ENGLISH.t("lengths.nope");
+    // @ts-expect-error plural forms are chosen by count, not named
+    ENGLISH.t("lengths.hours_one");
+  });
+
+  it("uses the table it is given", () => {
+    const words = createWords("de", { waits: { off: "Weg" } });
+    expect(words.t("waits.off")).toBe("Weg");
+  });
+});
+
+describe("tables", () => {
+  it("answers English for a language it does not have or cannot read", () => {
+    for (const locale of ["en", "nl", "fr-CA", "", "*", "de_AT", "<script>", "constructor", "__proto__"])
+      expect(tableFor(locale)).toEqual(english);
+    // Areas the draft has not begun stay English.
+    expect(tableFor("de")).toEqual({ ...english, ...german });
+    expect(tableFor("de-AT")).toEqual({ ...english, ...german });
+  });
+
+  it("lays region over language over English, entry by entry", () => {
+    const files = {
+      en: english,
+      de: { waits: { off: "Aus", never: "Nie" } },
+      "de-AT": { waits: { never: "Niemals" } },
+    };
+    const table = tableFor("de-at", files);
+    expect(table.waits).toEqual({ ...enWaits, off: "Aus", never: "Niemals" });
+    expect(table.lengths).toEqual(enLengths);
+  });
+
+  it("has every English entry in German in the areas it has begun, with the same placeholders", () => {
+    const flat = (table: Record<string, Record<string, string>>) =>
+      Object.entries(table).flatMap(([area, entries]) =>
+        Object.entries(entries).map(([key, text]) => [`${area}.${key}`, (text.match(/\{\{\w+\}\}/g) ?? []).sort()]),
+      );
+    const begun = Object.fromEntries(Object.entries(english).filter(([area]) => area in german));
+    // In any order.
+    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat(begun)));
+  });
+});
+
+describe("the words provider", () => {
+  it("draws each language's words on the server, without a console error", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const Wait = () => createElement("p", null, useWords().t("waits.forHour"));
+    const draw = (locale: string) => {
+      const props = { locale, table: tableFor(locale), children: createElement(Wait) };
+      return renderToString(createElement(WordsProvider, props));
+    };
+    expect([draw("de"), draw("en"), draw("de")]).toEqual(["<p>Für eine Stunde</p>", "<p>For an hour</p>", "<p>Für eine Stunde</p>"]);
+    expect(renderToString(createElement(Wait))).toBe("<p>For an hour</p>");
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+});

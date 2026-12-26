@@ -1,4 +1,6 @@
-import { WEEKDAY_NAMES, formatClock, nextClockOnDays, zonedFormat, zonedParts } from "./clock";
+import { weekdayName } from "@/i18n/format";
+import { ENGLISH } from "@/i18n/words";
+import { formatClock, nextClockOnDays, zonedFormat, zonedParts } from "./clock";
 import type { MeRoutineReport } from "./me-protection";
 import { routineStateAt, withoutExpired, type Routine, type RoutineOn, type RoutinePattern } from "./routine-pattern";
 import { isWindowActive } from "./rule-windows";
@@ -185,7 +187,7 @@ function lastGot(iso: string, now: Date, timeZone: string): string {
   const at = `at ${formatClock(then, timeZone)}`;
   if (ago <= 0) return at;
   if (ago === 1) return `yesterday ${at}`;
-  return `on ${ago < 7 ? WEEKDAY_NAMES[zonedParts(then, timeZone).weekday] : zonedFormat(MONTH_DAY, timeZone).format(then)} ${at}`;
+  return `on ${ago < 7 ? weekdayName(zonedParts(then, timeZone).weekday, "long", ENGLISH) : zonedFormat(MONTH_DAY, timeZone).format(then)} ${at}`;
 }
 
 function listNames(items: string[]): string {

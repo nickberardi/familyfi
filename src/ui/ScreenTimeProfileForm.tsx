@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -72,6 +73,7 @@ export function ScreenTimeProfileForm({
   onDelete?: () => void;
   disabled?: boolean;
 }) {
+  const words = useWords();
   const ui = useUI();
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const counts = draftCounts(draft, saved);
@@ -138,7 +140,7 @@ export function ScreenTimeProfileForm({
           {rules.map((rule, index) => {
             const on = draft.ruleIds.includes(rule.id);
             const other = on ? undefined : others.find((profile) => profile.ruleIds.includes(rule.id));
-            const when = ruleWhenLines(rule)
+            const when = ruleWhenLines(rule, words)
               .map((line) => (line.days ? `${line.days}, ${line.times}` : line.times))
               .join(" · ");
             return (

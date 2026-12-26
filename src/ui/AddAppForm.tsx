@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -34,8 +35,9 @@ export function AddAppForm({
   onCreated?: () => void;
   onDone: () => void;
 }) {
+  const words = useWords();
   const ui = useUI();
-  const copy = addAppCopy(group);
+  const copy = addAppCopy(group, words);
   const [filter, setFilter] = useState("");
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [appId, setAppId] = useState("");

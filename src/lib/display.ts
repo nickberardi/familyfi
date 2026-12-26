@@ -1,4 +1,6 @@
-import { WEEKDAYS, addCalendarDays, bedtimeEndDays, formatClock, minutesFromHhmm, nextClockOnDays, zonedParts } from "./clock";
+import { weekdayName } from "@/i18n/format";
+import { ENGLISH, type Words } from "@/i18n/words";
+import { addCalendarDays, bedtimeEndDays, formatClock, formatHhmm, isSameDay, minutesFromHhmm, nextClockOnDays, zonedParts } from "./clock";
 import { ownBlock, ownLift, ownUnblock } from "./device-overrides";
 import type { DeviceStatus } from "./device-actions";
 import type { IconName } from "./icons";
@@ -6,7 +8,7 @@ import { internetState, windowTitle, type InternetWindow } from "./rule-windows"
 import type { Device, Group } from "./types";
 
 // The clock helpers live in ./clock; every client still finds them here.
-export { bedtimeEndDays, formatClock, minutesFromHhmm, nextClockOnDays };
+export { bedtimeEndDays, formatClock, formatHhmm, minutesFromHhmm, nextClockOnDays };
 
 /*
  * Display copy and state shared by every surface. familyfi-mobile imports this module, its
@@ -47,77 +49,77 @@ export function initials(name: string): string {
  * of "not yet known", which is exactly what a new arrival is. Never guess a type from
  * nothing; a wrong icon is worse than an honest blank.
  */
-const DEVICE_KINDS: readonly { match: RegExp; label: string; icon: IconName }[] = [
-  { match: /\bapple ?tv\b|\btv\b|roku|chromecast|firestick|\bvizio\b/, label: "TV", icon: "television" },
-  { match: /iphone|pixel|galaxy|\bphone\b/, label: "Phone", icon: "device-mobile" },
-  { match: /ipad|tablet|kindle|\bfire hd\b/, label: "Tablet", icon: "device-tablet" },
-  { match: /watch/, label: "Watch", icon: "watch" },
+export type DeviceKind = "tv" | "phone" | "tablet" | "watch" | "computer" | "speaker" | "printer" | "console" | "network" | "unknown";
+
+const DEVICE_KINDS: readonly { match: RegExp; kind: DeviceKind; label: string; icon: IconName }[] = [
+  { match: /\bapple ?tv\b|\btv\b|roku|chromecast|firestick|\bvizio\b/, kind: "tv", label: "TV", icon: "television" },
+  { match: /iphone|pixel|galaxy|\bphone\b/, kind: "phone", label: "Phone", icon: "device-mobile" },
+  { match: /ipad|tablet|kindle|\bfire hd\b/, kind: "tablet", label: "Tablet", icon: "device-tablet" },
+  { match: /watch/, kind: "watch", label: "Watch", icon: "watch" },
   {
     match: /macbook|imac|\bmac\b|laptop|chromebook|thinkpad|surface|desktop|\bpc\b/,
-    label: "Computer",
+    kind: "computer", label: "Computer",
     icon: "laptop",
   },
   {
     match: /echo|homepod|sonos|speaker|airpods|\bhifi\b/,
-    label: "Speaker",
+    kind: "speaker", label: "Speaker",
     icon: "speaker-high",
   },
-  { match: /printer|epson|officejet|laserjet|\bbrother\b/, label: "Printer", icon: "printer" },
+  { match: /printer|epson|officejet|laserjet|\bbrother\b/, kind: "printer", label: "Printer", icon: "printer" },
   {
     match: /playstation|\bps[45]\b|xbox|nintendo/,
-    label: "Console",
+    kind: "console", label: "Console",
     icon: "game-controller",
   },
   {
     match: /router|gateway|firewalla|access point|\bap\b|unifi|\budm\b/,
-    label: "Network",
+    kind: "network", label: "Network",
     icon: "network",
   },
 ];
 
-function deviceKind(hostname: string | null): { label: string; icon: IconName } {
+function matchDevice(hostname: string | null): { kind: DeviceKind; label: string; icon: IconName } {
   const name = (hostname ?? "").toLowerCase();
   return (
-    DEVICE_KINDS.find((kind) => kind.match.test(name)) ?? {
+    DEVICE_KINDS.find((entry) => entry.match.test(name)) ?? {
+      kind: "unknown",
       label: "Device",
       icon: "question" as const,
     }
   );
 }
 
+/** What code asks about a device; `deviceKindLabel` is only what a family reads. */
+export function deviceKind(hostname: string | null): DeviceKind {
+  return matchDevice(hostname).kind;
+}
+
 export function deviceKindLabel(hostname: string | null): string {
-  return deviceKind(hostname).label;
+  return matchDevice(hostname).label;
 }
 
 export function deviceIcon(hostname: string | null): IconName {
-  return deviceKind(hostname).icon;
-}
-
-export function formatHhmm(value: string): string {
-  const minutes = minutesFromHhmm(value);
-  if (minutes === null) return value;
-  const hour = Math.floor(minutes / 60);
-  const minute = minutes % 60;
-  const period = hour >= 12 ? "PM" : "AM";
-  const twelve = hour % 12 || 12;
-  return minute === 0 ? `${twelve} ${period}` : `${twelve}:${String(minute).padStart(2, "0")} ${period}`;
+  return matchDevice(hostname).icon;
 }
 
 /** "Every day", "Mon–Fri", "Weekends", or the days listed, for the days a window starts on. */
-export function daysLabel(days: number[]): string {
+export function daysLabel(days: number[], words: Words = ENGLISH): string {
   const unique = [...new Set(days)].sort((a, b) => a - b);
   const key = unique.join();
-  if (key === "0,1,2,3,4,5,6") return "Every day";
-  if (key === "1,2,3,4,5") return "Mon–Fri";
-  if (key === "0,1,2,3,4") return "Sun–Thu";
-  if (key === "0,6") return "Weekends";
-  if (key === "5,6") return "Fri–Sat";
-  return unique.map((day) => WEEKDAYS[day] ?? "").filter(Boolean).join(", ");
+  const name = (day: number) => weekdayName(day, "short", words);
+  const range = (from: number, to: number) => words.t("time.range", { from: name(from), to: name(to) });
+  if (key === "0,1,2,3,4,5,6") return words.t("time.everyDay");
+  if (key === "1,2,3,4,5") return range(1, 5);
+  if (key === "0,1,2,3,4") return range(0, 4);
+  if (key === "0,6") return words.t("time.weekends");
+  if (key === "5,6") return range(5, 6);
+  return unique.filter((day) => day >= 0 && day <= 6).map(name).join(", ");
 }
 
 /** "9:30 PM–6:45 AM". */
-export function windowTimes(start: string, end: string): string {
-  return `${formatHhmm(start)}–${formatHhmm(end)}`;
+export function windowTimes(start: string, end: string, words: Words = ENGLISH): string {
+  return words.t("time.range", { from: formatHhmm(start, words), to: formatHhmm(end, words) });
 }
 
 /**
@@ -127,7 +129,7 @@ export function windowTimes(start: string, end: string): string {
  * that differ from it ("5 devices, 1 blocked, 2 unblocked"); `badgeOf` is what each of them shows
  * (`deviceStatus`), so one lifted from its group's pause but blocked by something since is not counted.
  */
-export function cardNoteLine(group: Group, windows: InternetWindow[], devices?: Device[], now?: Date, badgeOf?: BadgeOf): string {
+export function cardNoteLine(group: Group, windows: InternetWindow[], devices?: Device[], now?: Date, badgeOf?: BadgeOf, words: Words = ENGLISH): string {
   if (group.deviceCount === 0 && (group.internetRuleIds.length > 0 || group.suspension.active)) {
     return "No devices · assign one so its rules apply";
   }
@@ -136,7 +138,7 @@ export function cardNoteLine(group: Group, windows: InternetWindow[], devices?: 
   if (windows.length === 0) return count;
   if (windows.some((window) => window.always)) return `${count} · internet off always`;
   const only = windows.length === 1 ? windows[0] : undefined;
-  if (only) return `${count} · off ${windowTimes(only.start, only.end)}, ${windowTitle(only)}`;
+  if (only) return `${count} · off ${windowTimes(only.start, only.end, words)}, ${windowTitle(only)}`;
   return `${count} · ${windows.length} internet windows`;
 }
 
@@ -160,10 +162,10 @@ function devicesApart(group: Group, devices: Device[], now: Date, badgeOf?: Badg
  * What the group's internet is doing now, naming the scope and its source: a pause
  * (and who paused), the window blocking it, an allowance, or the next window.
  */
-export function cardStateLabel(group: Group, windows: InternetWindow[], timezone: string, now: Date): string {
+export function cardStateLabel(group: Group, windows: InternetWindow[], timezone: string, now: Date, words: Words = ENGLISH): string {
   const state = internetState(group, windows, now, timezone);
   const by = (actor: { name: string } | null) => (actor ? ` by ${actor.name}` : "");
-  const until = (at: string | null, open: string) => (at ? `until ${formatClock(new Date(at), timezone)}` : open);
+  const until = (at: string | null, open: string) => (at ? `until ${formatClock(new Date(at), timezone, words)}` : open);
   switch (state.state) {
     case "paused":
       return `All internet paused ${until(state.until, "until resumed")}${by(state.by)}`;
@@ -172,7 +174,7 @@ export function cardStateLabel(group: Group, windows: InternetWindow[], timezone
     case "allowed":
       return `Online · allowed ${until(state.until, "until you resume the schedule")}${by(state.by)}`;
     case "online":
-      return state.next ? `Online · ${state.next.window} at ${formatClock(new Date(state.next.at), timezone)}` : "Online";
+      return state.next ? `Online · ${state.next.window} at ${formatClock(new Date(state.next.at), timezone, words)}` : "Online";
     case "no_rule":
       // The same words for every kind of group; a rule that exists but is off is not "no rule".
       return group.internetRuleIds.length === 0 ? "Online · no internet rule" : "Online · internet rule off";
@@ -186,14 +188,14 @@ export function cardStateLabel(group: Group, windows: InternetWindow[], timezone
  * both compared as calendar dates in the household timezone, since a UTC-day boundary
  * can fall in the middle of a local day.
  */
-export function relativeDayLabel(instant: Date, timezone: string, now: Date): string {
+export function relativeDayLabel(instant: Date, timezone: string, now: Date, words: Words = ENGLISH): string {
+  if (isSameDay(instant, now, timezone)) return words.t("time.today");
   const today = zonedParts(now, timezone);
   const target = zonedParts(instant, timezone);
-  if (today.year === target.year && today.month === target.month && today.day === target.day) return "today";
   const tomorrow = addCalendarDays(today.year, today.month, today.day, 1);
   if (tomorrow.year === target.year && tomorrow.month === target.month && tomorrow.day === target.day) {
-    return "tomorrow";
+    return words.t("time.tomorrow");
   }
-  return WEEKDAYS[target.weekday] ?? "";
+  return weekdayName(target.weekday, "short", words);
 }
 

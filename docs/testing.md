@@ -10,6 +10,7 @@ The pre-push hook runs lint, typecheck and the unit tests on every push; `make s
 | --- | --- |
 | Documentation only | Check changed links, paths and commands against the repo; `git diff --check`. For agent instructions, also run `scripts/test.py run tests/unit/invariants.test.ts`. No application build or database is needed, and CI skips them (`ci.yml`, **changes**). |
 | Code, dependencies, configuration or tooling | `make lint typecheck test-coverage` |
+| Text in `src/i18n` | `pnpm run i18n:check`, which the unit suite also runs; see [Text and languages](development.md#text-and-languages) |
 | Pages, components or `globals.css` | `make test-browser` |
 | An `/api/v1` route or payload | `make test-api` and relevant integration tests. Update `openapi/familyfi.v1.yaml` when HTTP behaviour changes; an internal refactor alone needs no spec edit. For spec changes also run `make test-api-version test-api-breaking test-api-floors` and coordinate familyfi-mobile as required in `AGENTS.md`. |
 | `prisma/schema.prisma` or a migration | `make db-drift db-upgrade`. `db-drift` migrates a fresh database and compares it with the schema; `db-upgrade` upgrades a filled database from every supported release, so a household that skipped releases is covered. `pnpm db-upgrade --from v0.22.3` or `--latest` runs one start point against the development database while you iterate; outside `scripts/test.py` it uses the machine's `pg_dump`, `pg_restore` and `psql`, which must be PostgreSQL 18's |
@@ -27,7 +28,7 @@ Tests always use a `familyfi_test` database in the run's own container, or the r
 
 | Suite | Needs | Covers |
 | --- | --- | --- |
-| Unit: `tests/unit`, `tests/contract` | Nothing | Pure logic, plus repository-wide rules: naming, colour contrast, icons, client/server boundary, invariants, repository hygiene, Node version |
+| Unit: `tests/unit`, `tests/contract` | Nothing | Pure logic, plus repository-wide rules: naming, colour contrast, icons, translations, client/server boundary, invariants, repository hygiene, Node version |
 | Integration: `tests/integration` | PostgreSQL | Route handlers and reconciliation against a mocked UniFi. Every response is checked against the OpenAPI document; an undocumented status or a body that does not match its schema fails the test |
 | Authorization matrix: `tests/integration/authorization-matrix.test.ts` | PostgreSQL | Every `/api/v1` route and method, found on disk, called as anonymous, member, administrator, recovery `admin`, and over the tunnel without a paired phone; each cell must be allowed, 401 or 403 as its table says. A route missing from the table fails it, so a new route declares its access there |
 | Browser: `tests/browser` | PostgreSQL, Chromium | Desktop and phone smoke tests on a production build with the UniFi mock, plus axe (WCAG 2.1 A and AA) on every page |
