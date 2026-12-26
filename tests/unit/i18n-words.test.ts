@@ -8,6 +8,7 @@ import enChild from "@/i18n/en/child.json";
 import enConnect from "@/i18n/en/connect.json";
 import enCountries from "@/i18n/en/countries.json";
 import enDevices from "@/i18n/en/devices.json";
+import enErrors from "@/i18n/en/errors.json";
 import enGroups from "@/i18n/en/groups.json";
 import enLengths from "@/i18n/en/lengths.json";
 import enRules from "@/i18n/en/rules.json";
@@ -27,7 +28,7 @@ import { ENGLISH } from "@/i18n/english";
 import { createWords, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
-const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, siri: enSiri, tv: enTv, watch: enWatch };
+const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, errors: enErrors, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, siri: enSiri, tv: enTv, watch: enWatch };
 const german = { lengths: deLengths, waits: deWaits };
 
 /** `t` as a caller without types has it. */

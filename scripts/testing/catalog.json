@@ -1709,6 +1709,11 @@
         "repository"
       ]
     },
+    "tests/unit/i18n-message.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/i18n-words.test.ts": {
       "categories": [
         "display"

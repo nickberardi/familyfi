@@ -8,6 +8,7 @@ import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
 import { WEB_AREAS } from "@/i18n/areas";
 import { ENGLISH_TABLE } from "@/i18n/english";
+import { tableFor } from "@/i18n/tables";
 import { importSpecifiers, repoRoot, resolveLocal, srcRoot, walk } from "../helpers/imports";
 
 const rel = (file: string) => path.relative(repoRoot, file);
@@ -48,6 +49,12 @@ describe("the text a page is sent", () => {
     expect(files.flatMap((file) => outside(readFileSync(file, "utf8")).map((key) => `${rel(file)}: ${key}`))).toEqual([]);
     const read = new Set(files.flatMap((file) => keysIn(readFileSync(file, "utf8")).map(({ area }) => area)));
     expect([...read].sort()).toEqual([...WEB_AREAS].sort());
+  });
+
+  it("leaves out the server's errors, which it sends already written", () => {
+    expect(ENGLISH_TABLE).toHaveProperty("errors");
+    expect(WEB_AREAS).not.toContain("errors");
+    expect(tableFor("de", WEB_AREAS)).not.toHaveProperty("errors");
   });
 
   it("sees a key from an app's own area, whole, plural or built", () => {
