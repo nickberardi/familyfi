@@ -408,7 +408,9 @@ replaces an older one still waiting; its envelope keeps its own `i`. Kinds are l
 and never sent by the server.
 
 - An administrator turns alerts on with `alertsRelay` on `PUT /settings/household`; it is off by
-  default and in every new household. While it is off, and always in demo mode, nothing is sent.
+  default and in every new household. While it is off, and always in demo mode, nothing is sent. Turning it off
+  also forgets what each child's phone was last sent of its routine, so turning it on again sends each
+  signed-up phone its routine once, changed or not.
 - The app registers itself with `PUT /paired/devices/{id}/push`: platform, channel, its push token,
   a 32-byte key it generated, the envelope version it reads (`format`) and the kinds it understands.
   Only the app on that device may (403 `own_device_required`); Watches, Siri's `rulesOnly`
