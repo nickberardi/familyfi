@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 /**
  * A group's category and app marks with the sheets they open, on the web's group detail. The marks
  * and their logic are shared with the native app (`src/ui/CategoryMarks.tsx`,
@@ -45,6 +46,7 @@ export function GroupFilterMarks({
   /** The + tile is a member-page action only, never the family-list card (A5). */
   showAppAdd?: boolean;
 }) {
+  const words = useWords();
   const [sheet, setSheet] = useState<FilterSheetState | null>(null);
   const [addApp, setAddApp] = useState(false);
 
@@ -56,9 +58,9 @@ export function GroupFilterMarks({
     <>
       <div data-testid={`filter-marks-${group.id}`}>
         <div className="px-[18px] pt-1 pb-3.5">
-          <SectionLabel>Categories</SectionLabel>
+          <SectionLabel>{words.t("groups.cardCategories")}</SectionLabel>
           <div className="flex flex-wrap gap-3 pt-1">
-            {categorySlotStates(group, rules, upstreamCategories ?? [], timezone).map((item) => (
+            {categorySlotStates(group, rules, upstreamCategories ?? [], timezone, undefined, words).map((item) => (
               <CategoryMark key={item.key} item={item} onPress={() => setSheet(categorySheet(item))} />
             ))}
           </div>
@@ -66,17 +68,17 @@ export function GroupFilterMarks({
 
         {showApps ? (
           <div className="px-[18px] pt-2 pb-3.5" style={{ borderTop: "1px solid var(--ff-hairline)" }}>
-            <SectionLabel>App rules</SectionLabel>
+            <SectionLabel>{words.t("groups.cardAppRules")}</SectionLabel>
             <div className="flex flex-wrap gap-3 pt-2">
               {apps.map((rule) => {
-                const name = parentFacingRuleLabel(rule, catalogNames);
+                const name = parentFacingRuleLabel(rule, catalogNames, words);
                 return (
                   <AppMark
                     key={rule.id}
                     label={name}
                     glyph={glyphForAppName(name)}
                     state={appMarkState(ruleBlockingGroupNow(rule, group.id, timezone))}
-                    onPress={() => setSheet(appSheet(group, rule, catalogNames, timezone))}
+                    onPress={() => setSheet(appSheet(group, rule, catalogNames, timezone, undefined, words))}
                   />
                 );
               })}

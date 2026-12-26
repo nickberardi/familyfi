@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { cardMarks, categoryRuleWhen, ruleBlockingGroupNow, fitCardMarks, marksRoom, categorySheet, categorySlotStates, loadFilterCatalog, moreMarkLabels, readCatalogNames, type CategorySlotState } from "@/lib/category-marks";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
@@ -8,7 +9,7 @@ const group = { id: "g1", name: "A child", kind: "family", dohOverrideUrl: null 
 
 describe("category marks", () => {
   it("lists every curated category for a group, with no rule and nothing measured as unknown", () => {
-    const slots = categorySlotStates(group, [], [], "America/New_York");
+    const slots = categorySlotStates(group, [], [], "America/New_York", undefined, ENGLISH);
     expect(slots.map((item) => item.key)).toEqual(["video", "social", "gaming", "vpn", "messaging"]);
     expect(slots.every((item) => item.state === "unknown" && !item.blocking)).toBe(true);
     expect(categorySheet(slots[0]!)).toMatchObject({ kind: "category", name: "Video", rule: undefined, upstream: null, activelyBlocking: false });
@@ -34,7 +35,7 @@ describe("category marks", () => {
     const now = new Date("2026-10-15T20:30:00Z");
     const video = { ...base, id: "r-video", name: "Video", targetIds: [4], windows: [{ id: "v", name: "", days: every, start: "20:00", end: "22:00" }] } as unknown as Rule;
     const homework = { ...base, id: "r-homework", name: "Homework", targetIds: [4, 24], windows: [{ id: "h", name: "", days: every, start: "16:00", end: "18:00" }] } as unknown as Rule;
-    const slots = categorySlotStates(group, [video, homework], [], "America/New_York", now);
+    const slots = categorySlotStates(group, [video, homework], [], "America/New_York", now, ENGLISH);
     expect(slots.filter((item) => item.blocking).map((item) => [item.key, item.rule?.id])).toEqual([
       ["video", "r-homework"],
       ["social", "r-homework"],
@@ -95,9 +96,9 @@ describe("category marks", () => {
   });
 
   it("says what More does, and when a rule blocks", () => {
-    expect(moreMarkLabels(false, 9, 5)).toEqual({ accessibilityLabel: "5 more, show all 9 categories", badge: "+5", word: "More" });
-    expect(moreMarkLabels(true, 9, 5)).toMatchObject({ badge: "–", word: "Fewer" });
-    expect(categoryRuleWhen({ mode: "always", windows: [] })).toBe("Always blocked by FamilyFi.");
+    expect(moreMarkLabels(false, 9, 5, ENGLISH)).toEqual({ accessibilityLabel: "5 more, show all 9 categories", badge: "+5", word: "More" });
+    expect(moreMarkLabels(true, 9, 5, ENGLISH)).toMatchObject({ badge: "–", word: "Fewer" });
+    expect(categoryRuleWhen({ mode: "always", windows: [] }, ENGLISH)).toBe("Always blocked by FamilyFi.");
   });
 
   it("loads the catalog's names and the resolver's categories, and reads a list that fails as empty", async () => {

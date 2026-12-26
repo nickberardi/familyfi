@@ -1,10 +1,11 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { BackLink, EDITOR_PAGE } from "@/components/ui/BackLink";
 import { useLeaveGuard } from "@/components/ui/use-leave-guard";
 import { useRouter } from "next/navigation";
 import {
-  LOCK_DNS_COPY as COPY,
+  lockDnsCopy,
   lockDnsDirty,
   lockDnsSummary,
 } from "@/lib/lock-dns";
@@ -17,9 +18,11 @@ import { useLockDnsEditor } from "@/ui/use-rule-editor";
 
 /** The built-in Lock DNS rule's page on the web: the shared form under the page header and its Save. */
 export function LockDnsPage({ rule, returnGroup }: { rule: Rule; returnGroup: string | null }) {
+  const words = useWords();
+  const copy = lockDnsCopy(words);
   const router = useRouter();
   const { groups, unifi, store, busy } = useAppData();
-  const { href: back, label: backLabel } = ruleEditorBack(returnGroup, groups);
+  const { href: back, label: backLabel } = ruleEditorBack(returnGroup, groups, words);
   const editor = useLockDnsEditor({ rule, mutate: store.mutate, off: busy });
   const { draft } = editor;
   const dirty = lockDnsDirty(rule, draft);
@@ -31,7 +34,7 @@ export function LockDnsPage({ rule, returnGroup }: { rule: Rule; returnGroup: st
 
   return (
     <>
-      <PageHeader title={COPY.title} sub={lockDnsSummary(draft)} onAction={() => void save()} actionLabel={COPY.save} />
+      <PageHeader title={copy.title} sub={lockDnsSummary(draft, words)} onAction={() => void save()} actionLabel={copy.save} />
       <form
         className={EDITOR_PAGE}
         onSubmit={(event) => {
@@ -41,7 +44,7 @@ export function LockDnsPage({ rule, returnGroup }: { rule: Rule; returnGroup: st
       >
         <div className="flex items-center gap-3">
           <BackLink href={back} label={backLabel} />
-          {dirty ? <span className="text-[14px] text-[var(--ff-paused)]">{COPY.unsaved}</span> : null}
+          {dirty ? <span className="text-[14px] text-[var(--ff-paused)]">{copy.unsaved}</span> : null}
         </div>
         <LockDnsForm
           rule={rule}

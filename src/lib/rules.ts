@@ -1,6 +1,7 @@
 /** Client-safe rule helpers + curated slots (mirrors server curated-categories). */
 
-import { ENGLISH } from "@/i18n/words";
+import type { PlainKey, Words } from "@/i18n/words";
+import { formatHhmm } from "./clock";
 import { countriesSummary } from "./countries";
 import type { IconName } from "./icons";
 import { isWindowActive, nextWindowStart, windowDayBands, windowEndsAt, type InternetWindow } from "./rule-windows";
@@ -111,6 +112,7 @@ export type CuratedSlot = "video" | "social" | "gaming" | "vpn" | "messaging";
 
 export type CuratedCategorySlot = {
   slot: CuratedSlot;
+  /** Its English name, as the API sends it. A screen shows `curatedLabel`. */
   label: string;
   categoryId: number;
   catalogName: string;
@@ -122,12 +124,37 @@ export type CuratedCategorySlot = {
  * is a real DPI category, so never test a target id for truthiness.
  */
 export const CURATED_CATEGORY_SLOTS: readonly CuratedCategorySlot[] = [
-  { slot: "video", label: "Video", categoryId: 4, catalogName: "Media streaming services" },
-  { slot: "social", label: "Social", categoryId: 24, catalogName: "Social networks" },
-  { slot: "gaming", label: "Gaming", categoryId: 8, catalogName: "Online games" },
-  { slot: "vpn", label: "VPN", categoryId: 11, catalogName: "Tunneling and proxy services" },
-  { slot: "messaging", label: "Messaging", categoryId: 0, catalogName: "Instant messengers" },
+  { slot: "video", label: "Video", categoryId: 4, catalogName: "Media streaming services" }, // not shown: the API's and the gateway's names
+  { slot: "social", label: "Social", categoryId: 24, catalogName: "Social networks" }, // not shown: as above
+  { slot: "gaming", label: "Gaming", categoryId: 8, catalogName: "Online games" }, // not shown: as above
+  { slot: "vpn", label: "VPN", categoryId: 11, catalogName: "Tunneling and proxy services" }, // not shown: as above
+  { slot: "messaging", label: "Messaging", categoryId: 0, catalogName: "Instant messengers" }, // not shown: as above
 ] as const;
+
+const CURATED_LABELS = {
+  video: "rules.categoryVideo",
+  social: "rules.categorySocial",
+  gaming: "rules.categoryGaming",
+  vpn: "rules.categoryVpn",
+  messaging: "rules.categoryMessaging",
+} as const satisfies Record<CuratedSlot, PlainKey>;
+
+/** What a curated category is called: "Video". */
+export function curatedLabel({ slot }: Pick<CuratedCategorySlot, "slot">, { t }: Words): string {
+  return t(CURATED_LABELS[slot]);
+}
+
+const BUILT_IN_NAMES: Record<string, PlainKey | undefined> = {
+  quarantine: "rules.nameQuarantine",
+  dns: "rules.nameLockDns",
+  countries: "rules.nameCountries",
+} satisfies Record<BuiltInRule, PlainKey>;
+
+/** What a rule is called: a built-in one by FamilyFi's name for it, any other by the name its household gave it. */
+export function ruleName(rule: Pick<Rule, "name"> & Partial<Pick<Rule, "builtIn">>, { t }: Words): string {
+  const key = rule.builtIn && Object.hasOwn(BUILT_IN_NAMES, rule.builtIn) ? BUILT_IN_NAMES[rule.builtIn] : undefined;
+  return key ? t(key) : rule.name;
+}
 
 /**
  * The curated slot a Categories entry stands for, when a rule can block it: a built-in category whose
@@ -166,9 +193,10 @@ export const CURATED_SLOT_ICONS: Record<CuratedSlot, IconName> = {
  * What a picked category or app is called in the rule editor: a category FamilyFi knows
  * by its familiar name ("Video"), otherwise the gateway catalog's name, otherwise its id.
  */
-export function catalogLabel(kind: "category" | "app", id: number, names: ReadonlyMap<number, string>): string {
+export function catalogLabel(kind: "category" | "app", id: number, names: ReadonlyMap<number, string>, words: Words): string {
   const slot = kind === "category" ? CURATED_CATEGORY_SLOTS.find((item) => item.categoryId === id) : undefined;
-  return slot?.label ?? names.get(id) ?? `${kind === "category" ? "Category" : "App"} ${id}`;
+  if (slot) return curatedLabel(slot, words);
+  return names.get(id) ?? words.t(kind === "category" ? "rules.categoryNumber" : "rules.appNumber", { id });
 }
 
 /** The rules that block something for the group. Lock DNS, which blocks only the ways around its DNS, is not one. */
@@ -200,10 +228,11 @@ export function appRulesForGroup(rules: Rule[], groupId: string): Rule[] {
 export function parentFacingRuleLabel(
   rule: Rule,
   catalogNames: Map<string, string>,
+  words: Words,
 ): string {
   if (rule.kind === "category") {
     const slot = CURATED_CATEGORY_SLOTS.find((s) => (rule.targetIds ?? []).includes(s.categoryId));
-    if (slot) return slot.label;
+    if (slot) return curatedLabel(slot, words);
   }
   const targets = rule.targetIds ?? [];
   // One app is called by its name; a rule blocking several ("Kid apps") by its own name, as is
@@ -213,32 +242,43 @@ export function parentFacingRuleLabel(
     if (single) return single;
   }
   if (rule.kind === "app" && rule.name.trim()) return rule.name;
-  return rule.kind === "category" ? "Category" : rule.kind === "app" ? "App" : rule.name;
+  return rule.kind === "category" ? words.t("rules.someCategory") : rule.kind === "app" ? words.t("rules.someApp") : rule.name;
 }
 
 /** A mark's two letters: a name of several words by their initials ("Kid apps" → KA), one word by its first two (TikTok → TI). */
 export function glyphForAppName(name: string): string {
   const words = name.split(/\s+/).map((word) => word.replace(/[^a-zA-Z0-9]/g, "")).filter(Boolean);
   if (words.length >= 2) return (words[0]![0]! + words[1]![0]!).toUpperCase();
-  return (words.join("").slice(0, 2) || "AP").toUpperCase();
+  return (words.join("").slice(0, 2) || "AP").toUpperCase(); // not shown: letters, not a word
 }
 
-export type InternetRulePreset = { name: string; days: number[]; start: string; end: string; label: string };
+/** `id` stays the same in every language; `name` is saved as the rule's name. */
+export type InternetRulePreset = { id: string; name: string; days: number[]; start: string; end: string; label: string };
 
 /**
  * One-tap internet rules offered to a group with none. Only children and teens get them;
  * adults and things start from "+ Add a rule".
  */
-export function internetRulePresets(group: { kind: "family" | "things"; familyRole: string | null }): InternetRulePreset[] {
+export function internetRulePresets(group: { kind: "family" | "things"; familyRole: string | null }, words: Words): InternetRulePreset[] {
   if (group.kind !== "family") return [];
-  const bedtime = { name: "Bedtime", days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00", label: "Bedtime 9 PM–7 AM" };
+  const { t } = words;
+  const preset = (id: string, name: string, days: number[], start: string, end: string, times = clockRange(start, end, words)) => ({
+    id, name, days, start, end, label: t("rules.presetLabel", { name, times }),
+  });
+  const bedtime = preset("Bedtime", t("rules.presetBedtime"), [0, 1, 2, 3, 4, 5, 6], "21:00", "07:00"); // not shown: an id
   if (group.familyRole === "child") {
-    return [bedtime, { name: "Homework", days: [1, 2, 3, 4, 5], start: "15:00", end: "18:00", label: "Homework 3–6 PM" }];
+    // "3–6 PM": both times are in the afternoon, so it is said once.
+    const times = words.hour12 ? t("time.pm", { time: t("time.range", { from: "3", to: "6" }) }) : undefined;
+    return [bedtime, preset("Homework", t("rules.presetHomework"), [1, 2, 3, 4, 5], "15:00", "18:00", times)]; // not shown: an id
   }
   if (group.familyRole === "teen") {
-    return [bedtime, { name: "School nights", days: [0, 1, 2, 3, 4], start: "23:00", end: "06:00", label: "School nights 11 PM–6 AM" }];
+    return [bedtime, preset("School nights", t("rules.presetSchoolNights"), [0, 1, 2, 3, 4], "23:00", "06:00")]; // not shown: an id
   }
   return [];
+}
+
+function clockRange(start: string, end: string, words: Words): string {
+  return words.t("time.range", { from: formatHhmm(start, words), to: formatHhmm(end, words) });
 }
 
 function lifting(pause: Pick<RulePause, "active" | "until">, now: Date): boolean {
@@ -325,25 +365,28 @@ export function alwaysWindow(ruleName: string): InternetWindow {
 export function ruleBlocksLabel(
   rule: Pick<Rule, "kind" | "targetIds" | "domains"> & Partial<Pick<Rule, "builtIn" | "countries">>,
   catalogNames: Map<string, string>,
+  words: Words,
 ): string {
-  if (rule.builtIn === "quarantine") return "All internet · every unassigned device";
-  if (rule.builtIn === "dns") return "Other DNS servers · everything else stays on";
-  if (rule.builtIn === "countries") return `${countriesSummary(rule.countries ?? [], undefined, ENGLISH)} · everything else stays on`;
-  if (rule.kind === "internet") return "All internet · every device";
+  const { t } = words;
+  if (rule.builtIn === "quarantine") return t("rules.blocksUnassigned");
+  if (rule.builtIn === "dns") return t("rules.blocksOtherDns");
+  if (rule.builtIn === "countries") return t("rules.blocksCountries", { countries: countriesSummary(rule.countries ?? [], undefined, words) });
+  if (rule.kind === "internet") return t("rules.blocksInternet");
   if (rule.kind === "domain") {
-    const shown = (rule.domains ?? []).slice(0, 2).join(", ") + ((rule.domains ?? []).length > 2 ? "…" : "");
-    return `${(rule.domains ?? []).length} ${(rule.domains ?? []).length === 1 ? "website" : "websites"} · ${shown}`;
+    const domains = rule.domains ?? [];
+    return `${t("rules.websites", { count: domains.length })} · ${domains.slice(0, 2).join(", ")}${domains.length > 2 ? "…" : ""}`;
   }
   const names = (rule.targetIds ?? []).map((id) => {
     const slot = rule.kind === "category" ? CURATED_CATEGORY_SLOTS.find((item) => item.categoryId === id) : undefined;
-    return slot?.label ?? catalogNames.get(`${rule.kind}:${id}`) ?? (rule.kind === "category" ? "Category" : "App");
+    if (slot) return curatedLabel(slot, words);
+    return catalogNames.get(`${rule.kind}:${id}`) ?? t(rule.kind === "category" ? "rules.someCategory" : "rules.someApp");
   });
-  return `${names.join(", ")} only · everything else stays on`;
+  return t("rules.blocksOnly", { things: names.join(", ") });
 }
 
 /** A rule's bands on a day that is `weekday`, in minutes after midnight. */
 export function ruleDayBands(rule: Pick<Rule, "mode" | "windows">, weekday: number): { from: number; to: number; window: RuleWindow }[] {
-  if (rule.mode === "always") return [{ from: 0, to: 1440, window: { name: "Always", days: [0, 1, 2, 3, 4, 5, 6], start: "00:00", end: "00:00" } }];
+  if (rule.mode === "always") return [{ from: 0, to: 1440, window: { name: "Always", days: [0, 1, 2, 3, 4, 5, 6], start: "00:00", end: "00:00" } }]; // not shown: only the band is drawn
   return (rule.windows ?? []).flatMap((window) => windowDayBands(window, weekday).map((band) => ({ from: band.from, to: band.to, window })));
 }
 

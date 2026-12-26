@@ -1,4 +1,4 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { bedtimeEndDays, formatClock, minutesFromHhmm, nextClockOnDays, zonedParts } from "./clock";
 
 /*
@@ -160,7 +160,8 @@ export function internetState(group: InternetGroup, windows: InternetWindow[], n
  * bedtime that began last night), a pause from now to its end, and an allowance from now
  * to its end drawn over the windows it lifts.
  */
-export function internetDayBands(group: InternetGroup, windows: InternetWindow[], now: Date, timeZone: string, words: Words = ENGLISH): DayBand[] {
+export function internetDayBands(group: InternetGroup, windows: InternetWindow[], now: Date, timeZone: string, words: Words): DayBand[] {
+  const { t } = words;
   const weekday = localWeekday(now, timeZone);
   const minutes = localMinutes(now, timeZone);
   const bands: DayBand[] = windows.flatMap((window) =>
@@ -168,7 +169,7 @@ export function internetDayBands(group: InternetGroup, windows: InternetWindow[]
       kind: "window" as const,
       ...band,
       label: windowTitle(window),
-      source: window.name.trim() && window.name.trim() !== window.ruleName ? `${window.ruleName} rule · ${window.name.trim()}` : `${window.ruleName} rule`,
+      source: window.name.trim() && window.name.trim() !== window.ruleName ? t("rules.bandWindow", { rule: window.ruleName, window: window.name.trim() }) : t("groups.bandRule", { rule: window.ruleName }),
     })),
   );
   const endToday = (until: string | null) => {
@@ -177,23 +178,31 @@ export function internetDayBands(group: InternetGroup, windows: InternetWindow[]
     if (localWeekday(end, timeZone) !== weekday || end.getTime() - now.getTime() >= DAY * 60_000) return DAY;
     return Math.max(localMinutes(end, timeZone), minutes + 1);
   };
-  const untilText = (until: string | null, open: string) => (until ? `until ${formatClock(new Date(until), timeZone, words)}` : open);
+  const clock = (until: string | null) => until && formatClock(new Date(until), timeZone, words);
   if (isActiveUntil(group.suspension, now)) {
+    const time = clock(group.suspension.until);
+    const name = group.suspension.by?.name;
     bands.push({
       kind: "pause",
       from: minutes,
       to: endToday(group.suspension.until),
-      label: "Blocked",
-      source: `Blocked by ${actorName(group.suspension.by)} ${untilText(group.suspension.until, "until unblocked")}`,
+      label: t("groups.badgeBlocked"),
+      source: name
+        ? time ? t("rules.bandBlockedUntil", { name, time }) : t("rules.bandBlocked", { name })
+        : time ? t("rules.bandBlockedSomeoneUntil", { time }) : t("rules.bandBlockedSomeone"),
       carried: false,
     });
   } else if (isActiveUntil(group.allowance, now)) {
+    const time = clock(group.allowance.until);
+    const name = group.allowance.by?.name;
     bands.push({
       kind: "allowance",
       from: minutes,
       to: endToday(group.allowance.until),
-      label: "Unblocked",
-      source: `Unblocked by ${actorName(group.allowance.by)} ${untilText(group.allowance.until, "until resumed")}`,
+      label: t("groups.badgeUnblocked"),
+      source: name
+        ? time ? t("rules.bandUnblockedUntil", { name, time }) : t("rules.bandUnblocked", { name })
+        : time ? t("rules.bandUnblockedSomeoneUntil", { time }) : t("rules.bandUnblockedSomeone"),
       carried: false,
     });
   }
@@ -208,10 +217,6 @@ export function localWeekday(now: Date, timeZone: string): number {
 function localMinutes(now: Date, timeZone: string): number {
   const { hour, minute } = zonedParts(now, timeZone);
   return hour * 60 + minute;
-}
-
-function actorName(actor: Actor | undefined): string {
-  return actor?.name || "someone";
 }
 
 function isActiveUntil(state: { active: boolean; until: string | null }, now: Date): boolean {

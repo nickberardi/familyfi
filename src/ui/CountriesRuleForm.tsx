@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
-  COUNTRIES_EDITOR_COPY as COPY,
+  countriesEditorCopy,
   resetRecommendedCountries,
   pickedCountries,
   searchCountries,
@@ -48,6 +48,7 @@ export function CountriesRuleForm({
   edit: Edit;
 }) {
   const words = useWords();
+  const copy = countriesEditorCopy(words);
   const ui = useUI();
   const [query, setQuery] = useState("");
   const matches = searchCountries(query, draft.countries, undefined, words);
@@ -66,15 +67,15 @@ export function CountriesRuleForm({
         </Alert>
       ) : null}
 
-      <EditorSection title={COPY.status.title} note={COPY.status.note}>
+      <EditorSection title={copy.status.title} note={copy.status.note}>
         <View style={styles.row}>
-          <Text style={[styles.label, { fontFamily: ui.font, color: ui.color("ink") }]}>{COPY.status.label}</Text>
-          <ui.Toggle label={COPY.status.label} on={draft.enabled} onToggle={() => edit((current) => ({ ...current, enabled: !current.enabled }))} disabled={disabled} testID="countries-enabled" />
+          <Text style={[styles.label, { fontFamily: ui.font, color: ui.color("ink") }]}>{copy.status.label}</Text>
+          <ui.Toggle label={copy.status.label} on={draft.enabled} onToggle={() => edit((current) => ({ ...current, enabled: !current.enabled }))} disabled={disabled} testID="countries-enabled" />
         </View>
       </EditorSection>
 
-      <EditorSection title={COPY.countries.title} note={COPY.countries.note}>
-        <ChipGroup label={COPY.countries.label}>
+      <EditorSection title={copy.countries.title} note={copy.countries.note}>
+        <ChipGroup label={copy.countries.label}>
           {pickedCountries(draft, words).map((country) => (
             <Chip key={country.code} on onPress={() => edit((current) => toggleCountry(current, country.code))} disabled={disabled} testID={`countries-picked-${country.code}`}>
               {country.name}
@@ -82,17 +83,17 @@ export function CountriesRuleForm({
           ))}
         </ChipGroup>
         <ui.TextField
-          label={COPY.countries.search}
+          label={copy.countries.search}
           value={query}
           onChange={setQuery}
           onSubmit={() => matches[0] && add(matches[0].code)}
-          placeholder={COPY.countries.placeholder}
+          placeholder={copy.countries.placeholder}
           disabled={disabled}
           testID="countries-search"
         />
         {query.trim() ? (
           matches.length ? (
-            <ChipGroup label={COPY.countries.search}>
+            <ChipGroup label={copy.countries.search}>
               {matches.map((country) => (
                 <Chip key={country.code} on={false} onPress={() => add(country.code)} disabled={disabled} testID={`countries-add-${country.code}`}>
                   {country.name}
@@ -100,7 +101,7 @@ export function CountriesRuleForm({
               ))}
             </ChipGroup>
           ) : (
-            <Text style={note}>{COPY.countries.noMatch}</Text>
+            <Text style={note}>{copy.countries.noMatch}</Text>
           )
         ) : null}
         <Pressable
@@ -111,15 +112,15 @@ export function CountriesRuleForm({
           testID="countries-recommended"
           style={({ pressed }) => [styles.textButton, disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: PRESS_OPACITY }]}
         >
-          <Text style={[styles.label, { fontFamily: ui.font, color: ui.color("accent") }]}>{COPY.countries.recommended}</Text>
+          <Text style={[styles.label, { fontFamily: ui.font, color: ui.color("accent") }]}>{copy.countries.recommended}</Text>
         </Pressable>
       </EditorSection>
 
-      <RuleAppliesTo draft={draft} groups={groups} networks={networks} edit={edit} note={COPY.appliesTo.note} disabled={disabled} testID="countries" />
+      <RuleAppliesTo draft={draft} groups={groups} networks={networks} edit={edit} note={copy.appliesTo.note} disabled={disabled} testID="countries" />
 
       {writes ? (
-        <EditorSection title={COPY.writes.title} note={COPY.writes.note}>
-          {writes.length ? <RuleWritesList writes={writes} /> : <Text style={note}>{COPY.writes.none}</Text>}
+        <EditorSection title={copy.writes.title} note={copy.writes.note}>
+          {writes.length ? <RuleWritesList writes={writes} /> : <Text style={note}>{copy.writes.none}</Text>}
         </EditorSection>
       ) : null}
     </View>

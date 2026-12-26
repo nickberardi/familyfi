@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import {
   appMarkState,
   categoryMarkLabel,
@@ -130,18 +131,18 @@ describe("category mark state", () => {
 
   it("names each state for a reader and for a screen reader", () => {
     // The word says what is true, the colour says who made it so: a FamilyFi rule and the resolver both block.
-    expect(categoryMarkWord("rule")).toBe("Blocked");
-    expect(categoryMarkWord("blocked")).toBe("Blocked");
-    expect(categoryMarkWord("partial")).toBe("Partial");
-    expect(categoryMarkWord("open")).toBe("Open");
+    expect(categoryMarkWord("rule", ENGLISH)).toBe("Blocked");
+    expect(categoryMarkWord("blocked", ENGLISH)).toBe("Blocked");
+    expect(categoryMarkWord("partial", ENGLISH)).toBe("Partial");
+    expect(categoryMarkWord("open", ENGLISH)).toBe("Open");
     // `unknown` alone is wordless — we did not look, and it must not read as a verdict.
-    expect(categoryMarkWord("unknown")).toBe("");
+    expect(categoryMarkWord("unknown", ENGLISH)).toBe("");
 
-    expect(categoryMarkLabel("Video", "rule")).toBe("Video blocked by FamilyFi");
-    expect(categoryMarkLabel("Video", "blocked")).toBe("Video blocked by DNS");
-    expect(categoryMarkLabel("Video", "partial")).toBe("Video partial, some sites blocked by DNS");
-    expect(categoryMarkLabel("Video", "open")).toBe("Video open, not blocked");
-    expect(categoryMarkLabel("Video", "unknown")).toBe("Video not blocked by FamilyFi");
+    expect(categoryMarkLabel("Video", "rule", ENGLISH)).toBe("Video blocked by FamilyFi");
+    expect(categoryMarkLabel("Video", "blocked", ENGLISH)).toBe("Video blocked by DNS");
+    expect(categoryMarkLabel("Video", "partial", ENGLISH)).toBe("Video partial, some sites blocked by DNS");
+    expect(categoryMarkLabel("Video", "open", ENGLISH)).toBe("Video open, not blocked");
+    expect(categoryMarkLabel("Video", "unknown", ENGLISH)).toBe("Video not blocked by FamilyFi");
   });
 
   /**

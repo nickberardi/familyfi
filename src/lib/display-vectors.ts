@@ -81,7 +81,7 @@ export const RUNNERS: Record<string, (input: Input, words: Words) => unknown> = 
   parseCustomPause: (i) => pauseSheet.parseCustomPause(i.stored),
   groupRuleSheetTitle: (i, words) => pauseSheet.groupRuleSheetTitle(i.group, i.name, i.mode, i.wording, words),
   groupRuleSheetBody: (i, words) => pauseSheet.groupRuleSheetBody(i.group, i.name, i.mode, i.wording, words),
-  ruleActionSpecs: (i) => ruleActions.ruleActionSpecs(i.rule as Rule, i.timeZone, at(i.now)),
+  ruleActionSpecs: (i, words) => ruleActions.ruleActionSpecs(i.rule as Rule, i.timeZone, at(i.now), words),
   ruleStateLine: (i, words) => ruleActions.ruleStateLine(i.rule, i.timeZone, at(i.now), words),
   ruleGroupStateLines: (i, words) => ruleActions.ruleGroupStateLines(i.rule, i.groupNames, i.timeZone, at(i.now), words),
   windowTitle: (i) => ruleWindows.windowTitle(i.window),

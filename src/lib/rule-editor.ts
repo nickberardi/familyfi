@@ -3,42 +3,42 @@
  * what it sends, and its copy. A draft keeps a removed window until it is saved, so the window can
  * come back.
  */
-import { ENGLISH, type Words } from "@/i18n/words";
+import { listText } from "@/i18n/format";
+import type { PlainKey, Words } from "@/i18n/words";
 import type { HouseholdStore } from "./household-store";
 import { rulePolicyNames, withWebsitesPolicyNames } from "./policy-names";
 import { overlapNotices, ruleWritePlan, type RuleDraft, type RuleWrite } from "./rule-writes";
-import { MAX_RULE_NAME, ruleCategoryWebsites, ruleWebsiteSlots, type CategoryWebsites, MAX_RULE_WINDOWS, normalizeDomain, type Rule, type RuleKind, type RuleWindow } from "./rules";
+import { curatedLabel, MAX_RULE_NAME, ruleCategoryWebsites, ruleWebsiteSlots, type CategoryWebsites, MAX_RULE_WINDOWS, normalizeDomain, type Rule, type RuleKind, type RuleWindow } from "./rules";
 import type { Group } from "./types";
 
 export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
-export const RULE_KINDS: readonly { value: RuleKind; label: string }[] = [
-  { value: "internet", label: "All internet" },
-  { value: "category", label: "Categories" },
-  { value: "app", label: "Apps" },
-  { value: "domain", label: "Websites" },
-];
+const RULE_KINDS: readonly RuleKind[] = ["internet", "category", "app", "domain"];
+const KIND_LABELS = { internet: "rules.kindInternet", category: "rules.kindCategory", app: "rules.kindApp", domain: "rules.kindDomain" } as const satisfies Record<RuleKind, PlainKey>;
+const KIND_NOTES = {
+  internet: "rules.kindInternetNote",
+  category: "rules.kindCategoryNote",
+  app: "rules.kindAppNote",
+  domain: "rules.kindDomainNote",
+} as const satisfies Record<RuleKind, PlainKey>;
 
-export const KIND_NOTE: Record<RuleKind, string> = {
-  internet: "Every site and app on every device in the chosen groups.",
-  category: "Only this category. Everything else stays on.",
-  app: "Only these apps, matched by the gateway’s app detection. Everything else stays on.",
-  domain: "Only these websites and their subdomains. Everything else stays on.",
-};
-
-/** What it blocks, for a category rule whose categories have websites to block too. */
-export const categoryWithWebsitesNote = (domains: string[], ruleCategories: number, websiteCategories: string[]) =>
-  ruleCategories === 1
-    ? `Only this category, and ${andList(domains)}, which it misses. Everything else stays on.`
-    : `Only these categories, and ${andList(domains)}, which ${andList(websiteCategories)} ${websiteCategories.length === 1 ? "misses" : "miss"}. Everything else stays on.`;
-
-/** "a", "a and b", "a, b and c". */
-function andList(items: string[]): string {
-  return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+/** What a rule can block, as the editor offers it. */
+export function ruleKinds({ t }: Words): { value: RuleKind; label: string }[] {
+  return RULE_KINDS.map((value) => ({ value, label: t(KIND_LABELS[value]) }));
 }
 
-/** The two entries of a window, for one category or several. */
-const missing = (one: boolean) => (one ? "the category, and the websites it misses" : "the categories, and the websites they miss");
+/** What picking a kind blocks, under the choice. */
+export function kindNote(kind: RuleKind, { t }: Words): string {
+  return t(KIND_NOTES[kind]);
+}
+
+/** What it blocks, for a category rule whose categories have websites to block too. */
+export function categoryWithWebsitesNote(domains: string[], ruleCategories: number, websiteCategories: string[], words: Words): string {
+  const websites = listText(domains, words);
+  return ruleCategories === 1
+    ? words.t("rules.categoryAndWebsites", { websites })
+    : words.t("rules.categoriesAndWebsites", { websites, categories: listText(websiteCategories, words), count: websiteCategories.length });
+}
 
 /** A new rule's first window: overnight, every day. */
 export const DEFAULT_WINDOW: RuleWindow = { name: "", days: EVERY_DAY, start: "21:00", end: "07:00" };
@@ -84,7 +84,7 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 /** A new rule's starting point from a link's query: `kind`, `group`, `target`, `name` and comma-separated `domains`. */
 export function ruleEditorParams(search: Record<string, string | string[] | undefined>): RuleEditorParams {
   const kindParam = one(search.kind);
-  const kind = RULE_KINDS.find((item) => item.value === kindParam)?.value ?? "internet";
+  const kind = RULE_KINDS.find((item) => item === kindParam) ?? "internet";
   const target = one(search.target) ? Number(one(search.target)) : undefined;
   return {
     kind,
@@ -139,19 +139,19 @@ export function liveWindows(draft: EditorDraft): EditWindow[] {
 }
 
 /** The first thing stopping the draft from saving, or null. */
-export function validateRuleDraft(draft: EditorDraft): string | null {
+export function validateRuleDraft(draft: EditorDraft, { t }: Words): string | null {
   const scheduled = draft.mode === "scheduled";
   const windows = liveWindows(draft);
-  if (!draft.name.trim()) return "Give the rule a name.";
-  if (draft.scope === "group" && draft.groupIds.length === 0) return "Pick at least one person or thing it applies to.";
-  if (draft.scope === "network" && draft.networkIds.length === 0) return "Pick at least one network.";
-  if (draft.kind === "domain" && draft.domains.length === 0) return "Add at least one website.";
+  if (!draft.name.trim()) return t("rules.needName");
+  if (draft.scope === "group" && draft.groupIds.length === 0) return t("rules.needGroup");
+  if (draft.scope === "network" && draft.networkIds.length === 0) return t("rules.needNetwork");
+  if (draft.kind === "domain" && draft.domains.length === 0) return t("rules.needWebsite");
   if ((draft.kind === "app" || draft.kind === "category") && draft.targetIds.length === 0) {
-    return draft.kind === "app" ? "Pick at least one app." : "Pick at least one category.";
+    return t(draft.kind === "app" ? "rules.needApp" : "rules.needCategory");
   }
-  if (scheduled && windows.length === 0) return "Add at least one window.";
-  if (scheduled && windows.some((window) => window.days.length === 0)) return "Each window needs at least one day.";
-  if (scheduled && windows.some((window) => window.start === window.end)) return "A window cannot start and end at the same time.";
+  if (scheduled && windows.length === 0) return t("rules.needWindow");
+  if (scheduled && windows.some((window) => window.days.length === 0)) return t("rules.needDay");
+  if (scheduled && windows.some((window) => window.start === window.end)) return t("rules.needTimes");
   return null;
 }
 
@@ -174,21 +174,21 @@ export function ruleSaveBody(draft: EditorDraft, saved: Pick<Rule, "id"> | null)
 type Mutate = HouseholdStore["mutate"];
 
 /** Save the draft; resolves to the store's payload (with the saved `rule`), or undefined when it failed. */
-export function saveRule(mutate: Mutate, draft: EditorDraft, saved: Pick<Rule, "id"> | null) {
+export function saveRule(mutate: Mutate, draft: EditorDraft, saved: Pick<Rule, "id"> | null, { t }: Words) {
   const body = ruleSaveBody(draft, saved);
   return mutate(
     (send) =>
       saved
         ? send<{ rule: Rule }>(`/api/v1/rules/${saved.id}`, { method: "PATCH", body })
         : send<{ rule: Rule }>("/api/v1/rules", { method: "POST", body }),
-    { feedback: { notice: `${body.name} ${saved ? "saved" : "created"}. FamilyFi writes it to the gateway next.` } },
+    { feedback: { notice: t(saved ? "rules.noticeSaved" : "rules.noticeCreated", { rule: body.name }) } },
   );
 }
 
 /** Delete a rule; it leaves the list once the server agrees. */
-export function deleteRule(mutate: Mutate, saved: Pick<Rule, "id" | "name">) {
+export function deleteRule(mutate: Mutate, saved: Pick<Rule, "id" | "name">, { t }: Words) {
   return mutate(async (send) => ({ ...(await send<object>(`/api/v1/rules/${saved.id}`, { method: "DELETE" })), removedRuleId: saved.id }), {
-    feedback: { notice: `${saved.name} deleted.` },
+    feedback: { notice: t("rules.noticeDeleted", { rule: saved.name }) },
   });
 }
 
@@ -246,9 +246,9 @@ export function addWindow(draft: EditorDraft): EditorDraft {
 }
 
 /** Add a typed website, or say why it is not one. Adding one already listed changes nothing. */
-export function addDomain(draft: EditorDraft, raw: string): { draft: EditorDraft; error?: string } {
+export function addDomain(draft: EditorDraft, raw: string, { t }: Words): { draft: EditorDraft; error?: string } {
   const domain = normalizeDomain(raw);
-  if (!domain) return { draft, error: `“${raw.trim()}” is not a website domain.` };
+  if (!domain) return { draft, error: t("rules.notWebsite", { text: raw.trim() }) };
   return { draft: draft.domains.includes(domain) ? draft : { ...draft, domains: [...draft.domains, domain] } };
 }
 
@@ -288,7 +288,8 @@ export function appliesToBody(pick: AppliesTo): { scope: AppliesTo["scope"]; gro
 
 /** What the editor shows of the draft: its UniFi names, what saving writes, overlapping windows and whether it changed. */
 /** `categoryWebsites`: the websites each category blocks too, from `GET /upstream/categories` (`categoryWebsitesOf`). */
-export function ruleEditorState(draft: EditorDraft, saved: Rule | null, categoryWebsites: CategoryWebsites = {}, words: Words = ENGLISH) {
+export function ruleEditorState(draft: EditorDraft, saved: Rule | null, categoryWebsites: CategoryWebsites = {}, words: Words) {
+  const { t } = words;
   const current = liveDraft(draft);
   const windows = liveWindows(draft);
   const scheduled = draft.mode === "scheduled";
@@ -296,17 +297,14 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null, category
   const websiteDomains = ruleCategoryWebsites(current, categoryWebsites);
   const websites = websiteDomains.length > 0;
   /** The categories those websites are for, by their FamilyFi names ("Video"). */
-  const websiteCategories = ruleWebsiteSlots(current, categoryWebsites).map((slot) => slot.label);
+  const websiteCategories = ruleWebsiteSlots(current, categoryWebsites).map((slot) => curatedLabel(slot, words));
   /** How many categories the rule blocks, which "the category" or "the categories" follows. */
   const ruleCategoryCount = new Set(current.targetIds).size;
   const policyNames = withWebsitesPolicyNames(rulePolicyNames({ ...current, id }), websites);
   const writes: RuleWrite[] = ruleWritePlan(saved ? liveDraft(fromRule(saved)) : null, { ...current, id }, categoryWebsites, words);
-  const summary = [
-    RULE_KINDS.find((item) => item.value === draft.kind)!.label,
-    scheduled ? `${windows.length} ${windows.length === 1 ? "window" : "windows"}` : "always",
-  ].join(" · ");
+  const summary = [t(KIND_LABELS[draft.kind]), scheduled ? t("rules.summaryWindows", { count: windows.length }) : t("rules.summaryAlways")].join(" · ");
   return {
-    title: draft.name.trim() || saved?.name || "New rule",
+    title: draft.name.trim() || saved?.name || t("rules.newRule"),
     summary,
     scheduled,
     windows,
@@ -316,7 +314,7 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null, category
     ruleCategoryCount,
     websiteDomains,
     writes,
-    overlaps: scheduled ? overlapNotices(windows) : [],
+    overlaps: scheduled ? overlapNotices(windows, words) : [],
     dirty: !saved || JSON.stringify(current) !== JSON.stringify(liveDraft(fromRule(saved))),
   };
 }
@@ -327,88 +325,93 @@ export function managedNetworks<T extends { id: string }>(unifi: { networks: T[]
 }
 
 /** Where the editor goes back to: the group's rules it came from, or every rule. */
-export function ruleEditorBack(returnGroup: string | null, groups: Pick<Group, "id" | "name">[]): { href: string; label: string } {
-  if (!returnGroup) return { href: "/rules", label: "All rules" };
-  return { href: `/rules?group=${returnGroup}`, label: `Rules for ${groups.find((group) => group.id === returnGroup)?.name ?? "this group"}` };
+export function ruleEditorBack(returnGroup: string | null, groups: Pick<Group, "id" | "name">[], { t }: Words): { href: string; label: string } {
+  if (!returnGroup) return { href: "/rules", label: t("rules.allRules") };
+  const name = groups.find((group) => group.id === returnGroup)?.name;
+  return { href: `/rules?group=${returnGroup}`, label: name === undefined ? t("rules.rulesForGroup") : t("rules.rulesFor", { name }) };
 }
 
-export const RULE_EDITOR_COPY = {
-  create: "Create rule",
-  save: "Save",
-  deleteRule: "Delete rule…",
-  unsaved: "Unsaved changes",
-  notFound: "Rule not found.",
-  notFoundTitle: "Rule not found",
-  notFoundLine: "This rule was deleted, or the link is out of date.",
-  builtIn: "Quarantine is built in, so it can’t be edited. Switch it, pause it or resume it from Rules or Devices.",
-  name: { title: "Name", note: "What your household calls it, and the name your gateway shows.", label: "Rule name", placeholder: "e.g. School nights" },
-  policyNames: {
-    one: "Name on the gateway",
-    many: "Names on the gateway · one per window",
-    /** A category rule whose categories list websites to block too has a websites entry beside each window's. */
-    websitesOne: "Names on the gateway",
-    websitesMany: "Names on the gateway · two per window",
-    /** Under the names when the Categories lists couldn't be read for a category rule. */
-    websitesUnknown: "FamilyFi couldn’t read which websites Categories blocks, so these names may leave some out.",
-    useRuleName: "Use rule name",
-    useGenerated: "Use generated name",
-    oneNote: "Follows the rule name. With a second window each entry gets the window’s name on the end.",
-    manyNote: "Rule name, then the window name. The FamilyFi prefix is fixed, so you can tell FamilyFi’s entries apart.",
-    /** After the note on names: why the rule has a websites entry beside each entry. */
-    websitesNote: (categories: string[], domains: string[]) =>
-      `Your gateway’s ${andList(categories)} ${categories.length === 1 ? "category misses" : "categories miss"} ${andList(domains)}, so FamilyFi blocks ${domains.length === 1 ? "it" : "them"} in a second entry with the same devices and times. A device using another DNS server can get around that entry unless Lock DNS covers it.`,
-  },
-  blocks: { title: "What it blocks", savedKind: "A saved rule keeps what it blocks. Make a new rule to block something else." },
-  domains: {
-    label: "Add a website",
-    placeholder: "Add a domain, then Enter",
-    note: "Subdomains are included. The gateway matches websites by their DNS lookups, so a device using its own DNS can get around this unless Lock DNS covers its group.",
-  },
-  when: {
-    title: "When",
-    note: "Each window is a separate entry on your gateway. Windows can cross midnight.",
-    websitesNote: (one: boolean) => `Each window is two entries on your gateway: ${missing(one)}. Windows can cross midnight.`,
-    always: "Always",
-    scheduled: "Scheduled",
-    alwaysNote: "Blocked all day, every day. One entry on your gateway.",
-    alwaysWebsitesNote: (one: boolean) => `Blocked all day, every day. Two entries on your gateway: ${missing(one)}.`,
-    removed: "removed on save.",
-    undo: "Undo",
-    newWindow: "New · adds 1 window",
-    lastWindow: "A scheduled rule needs at least one window. To remove it entirely, delete the rule.",
-    overlap: "Both block while they overlap; access comes back when the later one ends.",
-    add: "+ Add window",
-    addNote: "Each window adds one entry on your gateway.",
-    addWebsitesNote: (one: boolean) => `Each window adds two entries on your gateway: ${missing(one)}.`,
-  },
-  appliesTo: {
-    title: "Applies to",
-    note: "People and things. One rule can cover several.",
-    groups: "People and things",
-    networks: "Whole networks",
-    groupsLabel: "Groups",
-    networksLabel: "Networks",
-    internetNote: "All internet can’t be blocked for a whole network, which would take every device offline. Choose the people and things it applies to.",
-  },
-  writes: { title: "What FamilyFi will write", note: "Sent to your gateway at the next sync. Rules you made on the gateway are never touched." },
-} as const;
+export function ruleEditorCopy(words: Words) {
+  const { t } = words;
+  return {
+    create: t("rules.create"),
+    save: t("rules.save"),
+    deleteRule: t("rules.deleteRule"),
+    unsaved: t("rules.unsaved"),
+    notFound: t("rules.notFound"),
+    notFoundTitle: t("rules.notFoundTitle"),
+    notFoundLine: t("rules.notFoundLine"),
+    builtIn: t("rules.quarantineLocked"),
+    name: { title: t("rules.nameTitle"), note: t("rules.nameNote"), label: t("rules.nameLabel"), placeholder: t("rules.namePlaceholder") },
+    policyNames: {
+      one: t("rules.policyName"),
+      many: t("rules.policyNamesWindows"),
+      /** A category rule whose categories list websites to block too has a websites entry beside each window's. */
+      websitesOne: t("rules.policyNames"),
+      websitesMany: t("rules.policyNamesWebsites"),
+      /** Under the names when the Categories lists couldn't be read for a category rule. */
+      websitesUnknown: t("rules.policyWebsitesUnknown"),
+      useRuleName: t("rules.policyUseRuleName"),
+      useGenerated: t("rules.policyUseGenerated"),
+      oneNote: t("rules.policyNote"),
+      manyNote: t("rules.policyNoteWindows"),
+      /** After the note on names: why the rule has a websites entry beside each entry. */
+      websitesNote: (categories: string[], domains: string[]) =>
+        t(domains.length === 1 ? "rules.policyMissedWebsite" : "rules.policyMissedWebsites", {
+          categories: listText(categories, words),
+          websites: listText(domains, words),
+          count: categories.length,
+        }),
+    },
+    blocks: { title: t("rules.blocksTitle"), savedKind: t("rules.blocksSavedKind") },
+    domains: { label: t("rules.websiteAdd"), placeholder: t("rules.websitePlaceholder"), note: t("rules.websiteNote") },
+    when: {
+      title: t("rules.when"),
+      note: t("rules.windowsNote"),
+      /** `one`: the rule blocks one category, not several. */
+      websitesNote: (one: boolean) => t(one ? "rules.windowsNoteCategory" : "rules.windowsNoteCategories"),
+      always: t("rules.always"),
+      scheduled: t("rules.scheduled"),
+      alwaysNote: t("rules.alwaysNote"),
+      alwaysWebsitesNote: (one: boolean) => t(one ? "rules.alwaysNoteCategory" : "rules.alwaysNoteCategories"),
+      removed: t("rules.windowRemoved"),
+      undo: t("rules.windowUndo"),
+      newWindow: t("rules.windowNew"),
+      lastWindow: t("rules.windowLast"),
+      overlap: t("rules.windowsOverlapNote"),
+      add: t("rules.windowAdd"),
+      addNote: t("rules.windowAddNote"),
+      addWebsitesNote: (one: boolean) => t(one ? "rules.windowAddNoteCategory" : "rules.windowAddNoteCategories"),
+    },
+    appliesTo: {
+      title: t("rules.appliesTo"),
+      note: t("rules.appliesToNote"),
+      groups: t("rules.appliesToGroups"),
+      networks: t("rules.appliesToNetworks"),
+      groupsLabel: t("rules.groupsLabel"),
+      networksLabel: t("rules.networksLabel"),
+      internetNote: t("rules.appliesToInternetNote"),
+    },
+    writes: { title: t("rules.writesTitle"), note: t("rules.writesNote") },
+  };
+}
 
 /** A window's name, or its place in the list. */
-export function windowTitle(window: Pick<RuleWindow, "name">, index: number): string {
-  return window.name || `Window ${index + 1}`;
+export function windowTitle(window: Pick<RuleWindow, "name">, index: number, { t }: Words): string {
+  return window.name || t("rules.windowNumber", { number: index + 1 });
 }
 
 /** A window's two times: when internet goes off and comes back, or when the narrower block starts and ends. */
-export function windowTimeLabels(kind: RuleKind): { start: string; end: string } {
-  return kind === "internet" ? { start: "Offline", end: "Back on" } : { start: "Blocked", end: "Until" };
+export function windowTimeLabels(kind: RuleKind, { t }: Words): { start: string; end: string } {
+  return kind === "internet" ? { start: t("rules.windowOffline"), end: t("rules.windowBackOn") } : { start: t("rules.windowBlocked"), end: t("rules.windowUntil") };
 }
 
 /** What deleting a saved rule says before it goes. */
-export function deleteRuleCopy(saved: Pick<Rule, "name" | "policyNames">) {
+export function deleteRuleCopy(saved: Pick<Rule, "name" | "policyNames">, { t }: Words) {
   return {
-    title: `Delete “${saved.name}”?`,
-    message: "Removes it from your gateway at the next sync and discards unsaved edits. Other rules aren’t affected. This can’t be undone.",
-    cancel: "Cancel",
-    confirm: "Delete rule",
-  } as const;
+    title: t("rules.deleteTitle", { rule: saved.name }),
+    message: t("rules.deleteBody"),
+    cancel: t("rules.cancel"),
+    confirm: t("rules.deleteConfirm"),
+  };
 }

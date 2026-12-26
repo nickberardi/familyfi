@@ -4,6 +4,7 @@
  * sheet; Pause, Resume and Allow stay with all internet alone, in the zone above, so a category
  * control never reads as a device-wide one.
  */
+import { useWords } from "@/i18n/WordsProvider";
 import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -55,12 +56,13 @@ export function MarkButton({
   /** The glyph, drawn in `useMarkColors(state).ink`. */
   children: ReactNode;
 }) {
+  const words = useWords();
   const ui = useUI();
   const { fill } = useMarkColors(state);
-  const word = categoryMarkWord(state);
+  const word = categoryMarkWord(state, words);
   const small = { fontFamily: ui.font, color: ui.color("ink-2"), textAlign: "center" as const };
   return (
-    <Pressable role="button" aria-label={categoryMarkLabel(label, state)} onPress={onPress} testID={testID} style={styles.mark}>
+    <Pressable role="button" aria-label={categoryMarkLabel(label, state, words)} onPress={onPress} testID={testID} style={styles.mark}>
       <View style={[styles.circle, { backgroundColor: fill }]}>{children}</View>
       {/* Wraps across words in the 52px column, at most two lines; a longer rule name ends in an
           ellipsis, and the button's name keeps it whole. */}
@@ -106,17 +108,17 @@ export function AppMark({ label, glyph, state, onPress }: { label: string; glyph
 /** "More" (or "Fewer") at the end of a row of marks. */
 export function MoreMark({ more, total, hidden, onPress }: { more: boolean; total: number; hidden: number; onPress: () => void }) {
   const ui = useUI();
-  const words = moreMarkLabels(more, total, hidden);
+  const copy = moreMarkLabels(more, total, hidden, useWords());
   const accent = ui.color("accent");
   return (
-    <Pressable role="button" aria-label={words.accessibilityLabel} onPress={onPress} style={styles.mark}>
+    <Pressable role="button" aria-label={copy.accessibilityLabel} onPress={onPress} style={styles.mark}>
       <View style={[styles.circle, styles.dashed, { borderColor: ui.color("control-line") }]}>
         <Text style={{ fontFamily: ui.font, fontSize: 10, lineHeight: 15, fontWeight: "700", color: accent }}>
-          {words.badge}
+          {copy.badge}
           <MarkTextBreak />
         </Text>
       </View>
-      <Text style={{ fontFamily: ui.font, fontSize: 10, lineHeight: 15, color: accent }}>{words.word}</Text>
+      <Text style={{ fontFamily: ui.font, fontSize: 10, lineHeight: 15, color: accent }}>{copy.word}</Text>
       <Text style={styles.word}> </Text>
     </Pressable>
   );
@@ -124,14 +126,15 @@ export function MoreMark({ more, total, hidden, onPress }: { more: boolean; tota
 
 /** "Add" at the end of a group's app marks: blocks another app for it. */
 export function AddAppMark({ onPress, disabled = false }: { onPress: () => void; disabled?: boolean }) {
+  const { t } = useWords();
   const ui = useUI();
   const accent = ui.color("accent");
   return (
-    <Pressable role="button" aria-label="Add: block an app" aria-disabled={disabled} disabled={disabled} onPress={onPress} style={styles.mark} testID="add-app-mark">
+    <Pressable role="button" aria-label={t("rules.markAddApp")} aria-disabled={disabled} disabled={disabled} onPress={onPress} style={styles.mark} testID="add-app-mark">
       <View style={[styles.circle, styles.addDashed, { borderColor: ui.color("control-line") }]}>
         <Text style={{ fontFamily: ui.font, fontSize: 16, lineHeight: 16, fontWeight: "300", color: accent }}>+</Text>
       </View>
-      <Text style={{ fontFamily: ui.font, fontSize: 10, lineHeight: 12.5, fontWeight: "600", textAlign: "center", color: accent }}>Add</Text>
+      <Text style={{ fontFamily: ui.font, fontSize: 10, lineHeight: 12.5, fontWeight: "600", textAlign: "center", color: accent }}>{t("rules.markAdd")}</Text>
     </Pressable>
   );
 }

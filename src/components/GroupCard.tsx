@@ -54,7 +54,7 @@ export function GroupCard({
   const now = new Date();
   const windows = internetWindowsForGroup(rules, group.id, now);
 
-  const marks = cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone), { open, more });
+  const marks = cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone, now, words), { open, more });
   const header = groupCardControls(group, rules, timezone, now, (tap) => runGroupCardAction(store.mutate, group, tap, onSheet, words), !busy, words);
 
   return (
@@ -101,7 +101,7 @@ export function GroupCard({
         onOpen={() => setOpen(true)}
         onCategory={(item) => setSheet(categorySheet(item))}
         onToggleMore={() => setMore(!more)}
-        onApp={(rule) => setSheet(appSheet(group, rule, catalogNames, timezone, now))}
+        onApp={(rule) => setSheet(appSheet(group, rule, catalogNames, timezone, now, words))}
       />
 
       {open ? (

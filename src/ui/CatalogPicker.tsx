@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -36,8 +37,9 @@ export function CatalogPicker({
   request: ApiRequest;
   disabled?: boolean;
 }) {
+  const words = useWords();
   const ui = useUI();
-  const copy = catalogCopy(kind);
+  const copy = catalogCopy(kind, words);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ query: string; items: CatalogItem[] }>({ query: "", items: [] });
   const [names, setNames] = useState<Map<number, string>>(new Map());
@@ -87,8 +89,8 @@ export function CatalogPicker({
 
   const filter = query.trim();
   const found = filter && results.query === filter ? results.items : [];
-  const matches = catalogMatches(kind, filter, found, targetIds);
-  const label = (id: number) => catalogLabel(kind, id, names);
+  const matches = catalogMatches(kind, filter, found, targetIds, words);
+  const label = (id: number) => catalogLabel(kind, id, names, words);
   const slot = (id: number) => (kind === "category" ? CURATED_CATEGORY_SLOTS.find((item) => item.categoryId === id) : undefined);
   const add = (id: number) => {
     onChange([...targetIds, id]);
@@ -106,7 +108,7 @@ export function CatalogPicker({
               <Text style={[text, { color: ui.color("ink") }]}>{label(id)}</Text>
               <Pressable
                 role="button"
-                aria-label={`Remove ${label(id)}`}
+                aria-label={words.t("rules.remove", { name: label(id) })}
                 aria-disabled={disabled}
                 disabled={disabled}
                 onPress={() => onChange(targetIds.filter((item) => item !== id))}
@@ -142,7 +144,7 @@ export function CatalogPicker({
             );
           })}
         </ChipGroup>
-      ) : filter && results.query === filter && !error && !catalogFamiliar(kind, filter).length ? (
+      ) : filter && results.query === filter && !error && !catalogFamiliar(kind, filter, words).length ? (
         <Text style={[text, { color: ui.color("ink-2") }]}>{copy.none(filter)}</Text>
       ) : null}
       {error ? <Text style={[text, { color: ui.color("danger") }]}>{error}</Text> : null}

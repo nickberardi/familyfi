@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { overlapNotices, ruleWritePlan, type RuleDraft } from "@/lib/rule-writes";
 import { catalogLabel, internetRulePresets, internetWindowsForGroup, ruleBlocksLabel, ruleDayBands, windowSegments, type Rule } from "@/lib/rules";
 
@@ -21,16 +22,16 @@ const saved: RuleDraft = {
 
 describe("ruleWritePlan", () => {
   it("creates one policy per window for a new rule", () => {
-    expect(ruleWritePlan(null, saved)).toEqual([
+    expect(ruleWritePlan(null, saved, undefined, ENGLISH)).toEqual([
       { verb: "NEW", name: "FamilyFi TV downtime – Dinner", detail: "6 PM–8 PM · Every day" },
       { verb: "NEW", name: "FamilyFi TV downtime – Overnight", detail: "11 PM–7 AM · Every day" },
     ]);
   });
 
   it("keeps unchanged policies and renames in place", () => {
-    expect(ruleWritePlan(saved, saved).map((write) => write.verb)).toEqual(["KEEP", "KEEP"]);
+    expect(ruleWritePlan(saved, saved, undefined, ENGLISH).map((write) => write.verb)).toEqual(["KEEP", "KEEP"]);
     const renamed = { ...saved, name: "Screens off" };
-    expect(ruleWritePlan(saved, renamed)[0]).toEqual({
+    expect(ruleWritePlan(saved, renamed, undefined, ENGLISH)[0]).toEqual({
       verb: "CHANGE",
       name: "FamilyFi Screens off – Dinner",
       detail: "Renamed from “FamilyFi TV downtime – Dinner”",
@@ -46,7 +47,7 @@ describe("ruleWritePlan", () => {
         { name: "Lunch", days: [0, 6], start: "12:00", end: "13:00" },
       ],
     };
-    expect(ruleWritePlan(saved, edited)).toEqual([
+    expect(ruleWritePlan(saved, edited, undefined, ENGLISH)).toEqual([
       { verb: "CHANGE", name: "FamilyFi TV downtime – Dinner", detail: "Schedule 6 PM–8 PM → 5:30 PM–8 PM, Mon–Fri · Groups changed" },
       { verb: "NEW", name: "FamilyFi TV downtime – Lunch", detail: "12 PM–1 PM · Weekends" },
       { verb: "DELETE", name: "FamilyFi TV downtime – Overnight", detail: "Window removed · its time comes back online" },
@@ -55,7 +56,7 @@ describe("ruleWritePlan", () => {
 
   it("names the one remaining window's policy after the rule", () => {
     const single = { ...saved, windows: [saved.windows[1]!] };
-    expect(ruleWritePlan(saved, single)).toEqual([
+    expect(ruleWritePlan(saved, single, undefined, ENGLISH)).toEqual([
       { verb: "CHANGE", name: "FamilyFi TV downtime", detail: "Renamed from “FamilyFi TV downtime – Overnight”" },
       { verb: "DELETE", name: "FamilyFi TV downtime – Dinner", detail: "Window removed · its time comes back online" },
     ]);
@@ -64,20 +65,20 @@ describe("ruleWritePlan", () => {
   it("swaps between always and scheduled", () => {
     const video = { ...saved, kind: "category" as const, name: "Video", targetIds: [4] };
     const always = { ...video, mode: "always" as const, windows: [] };
-    expect(ruleWritePlan(video, always)).toEqual([
+    expect(ruleWritePlan(video, always, undefined, ENGLISH)).toEqual([
       { verb: "NEW", name: "FamilyFi Video", detail: "Always on" },
       { verb: "DELETE", name: "FamilyFi Video – Dinner", detail: "Replaced by the always-on entry" },
       { verb: "DELETE", name: "FamilyFi Video – Overnight", detail: "Replaced by the always-on entry" },
     ]);
-    expect(ruleWritePlan(always, video)[0]).toEqual({ verb: "DELETE", name: "FamilyFi Video", detail: "Replaced by scheduled windows" });
-    expect(ruleWritePlan(always, { ...always, targetIds: [24] })).toEqual([{ verb: "CHANGE", name: "FamilyFi Video", detail: "Blocks changed" }]);
+    expect(ruleWritePlan(always, video, undefined, ENGLISH)[0]).toEqual({ verb: "DELETE", name: "FamilyFi Video", detail: "Replaced by scheduled windows" });
+    expect(ruleWritePlan(always, { ...always, targetIds: [24] }, undefined, ENGLISH)).toEqual([{ verb: "CHANGE", name: "FamilyFi Video", detail: "Blocks changed" }]);
   });
 
   it("follows the category entries with the websites entries Categories adds", () => {
     const websites = { video: ["peacocktv.com"] };
     const video = { ...saved, kind: "category" as const, name: "Video", targetIds: [4] };
     const always = { ...video, mode: "always" as const, windows: [] };
-    expect(ruleWritePlan(video, always, websites)).toEqual([
+    expect(ruleWritePlan(video, always, websites, ENGLISH)).toEqual([
       { verb: "NEW", name: "FamilyFi Video", detail: "Always on" },
       { verb: "DELETE", name: "FamilyFi Video – Dinner", detail: "Replaced by the always-on entry" },
       { verb: "DELETE", name: "FamilyFi Video – Overnight", detail: "Replaced by the always-on entry" },
@@ -85,11 +86,11 @@ describe("ruleWritePlan", () => {
       { verb: "DELETE", name: "FamilyFi Video – Dinner (websites)", detail: "Replaced by the always-on entry" },
       { verb: "DELETE", name: "FamilyFi Video – Overnight (websites)", detail: "Replaced by the always-on entry" },
     ]);
-    expect(ruleWritePlan(always, { ...always, targetIds: [24] }, websites)).toEqual([
+    expect(ruleWritePlan(always, { ...always, targetIds: [24] }, websites, ENGLISH)).toEqual([
       { verb: "CHANGE", name: "FamilyFi Video", detail: "Blocks changed" },
       { verb: "DELETE", name: "FamilyFi Video (websites)", detail: "Blocks changed" },
     ]);
-    expect(ruleWritePlan({ ...always, targetIds: [24] }, always, websites)).toEqual([
+    expect(ruleWritePlan({ ...always, targetIds: [24] }, always, websites, ENGLISH)).toEqual([
       { verb: "CHANGE", name: "FamilyFi Video", detail: "Blocks changed" },
       { verb: "NEW", name: "FamilyFi Video (websites)", detail: "Always on" },
     ]);
@@ -100,8 +101,8 @@ describe("overlapNotices", () => {
   it("names each pair of windows that overlap", () => {
     const chores = { name: "", days: [1, 2, 3, 4, 5], start: "17:00", end: "19:00" };
     const homework = { name: "Homework", days: [1, 2, 3, 4, 5], start: "15:00", end: "18:00" };
-    expect(overlapNotices([homework, chores])).toEqual(["“Homework” and “Window 2” overlap."]);
-    expect(overlapNotices([homework])).toEqual([]);
+    expect(overlapNotices([homework, chores], ENGLISH)).toEqual(["“Homework” and “Window 2” overlap."]);
+    expect(overlapNotices([homework], ENGLISH)).toEqual([]);
   });
 });
 
@@ -159,15 +160,15 @@ describe("client rule helpers", () => {
       [4, "Media streaming"],
       [9001, "Fixture Category Alpha"],
     ]);
-    expect(catalogLabel("category", 4, names)).toBe("Video");
-    expect(catalogLabel("category", 9001, names)).toBe("Fixture Category Alpha");
-    expect(catalogLabel("category", 77, names)).toBe("Category 77");
-    expect(catalogLabel("app", 9001, names)).toBe("Fixture Category Alpha");
-    expect(catalogLabel("app", 12, new Map())).toBe("App 12");
+    expect(catalogLabel("category", 4, names, ENGLISH)).toBe("Video");
+    expect(catalogLabel("category", 9001, names, ENGLISH)).toBe("Fixture Category Alpha");
+    expect(catalogLabel("category", 77, names, ENGLISH)).toBe("Category 77");
+    expect(catalogLabel("app", 9001, names, ENGLISH)).toBe("Fixture Category Alpha");
+    expect(catalogLabel("app", 12, new Map(), ENGLISH)).toBe("App 12");
   });
 
   it("offers one-tap internet rules to children and teens only", () => {
-    const names = (group: { kind: "family" | "things"; familyRole: string | null }) => internetRulePresets(group).map((preset) => preset.name);
+    const names = (group: { kind: "family" | "things"; familyRole: string | null }) => internetRulePresets(group, ENGLISH).map((preset) => preset.name);
     expect(names({ kind: "family", familyRole: "child" })).toEqual(["Bedtime", "Homework"]);
     expect(names({ kind: "family", familyRole: "teen" })).toEqual(["Bedtime", "School nights"]);
     // Adults and things start from a custom schedule.
@@ -178,12 +179,12 @@ describe("client rule helpers", () => {
 
   it("says what a rule blocks", () => {
     const names = new Map([["app:7", "TikTok"]]);
-    expect(ruleBlocksLabel(rule({}), names)).toBe("All internet · every device");
-    expect(ruleBlocksLabel(rule({ builtIn: "quarantine" }), names)).toBe("All internet · every unassigned device");
-    expect(ruleBlocksLabel(rule({ kind: "category", targetIds: [4] }), names)).toBe("Video only · everything else stays on");
-    expect(ruleBlocksLabel(rule({ kind: "app", targetIds: [7, 8] }), names)).toBe("TikTok, App only · everything else stays on");
-    expect(ruleBlocksLabel(rule({ kind: "domain", domains: ["a.com", "b.com", "c.com"] }), names)).toBe("3 websites · a.com, b.com…");
-    expect(ruleBlocksLabel(rule({ kind: "domain", domains: ["a.com"] }), names)).toBe("1 website · a.com");
+    expect(ruleBlocksLabel(rule({}), names, ENGLISH)).toBe("All internet · every device");
+    expect(ruleBlocksLabel(rule({ builtIn: "quarantine" }), names, ENGLISH)).toBe("All internet · every unassigned device");
+    expect(ruleBlocksLabel(rule({ kind: "category", targetIds: [4] }), names, ENGLISH)).toBe("Video only · everything else stays on");
+    expect(ruleBlocksLabel(rule({ kind: "app", targetIds: [7, 8] }), names, ENGLISH)).toBe("TikTok, App only · everything else stays on");
+    expect(ruleBlocksLabel(rule({ kind: "domain", domains: ["a.com", "b.com", "c.com"] }), names, ENGLISH)).toBe("3 websites · a.com, b.com…");
+    expect(ruleBlocksLabel(rule({ kind: "domain", domains: ["a.com"] }), names, ENGLISH)).toBe("1 website · a.com");
   });
 
   it("draws a rule's windows on a bar", () => {

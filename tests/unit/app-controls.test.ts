@@ -1,7 +1,8 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { ApiError } from "@/lib/api-client";
-import { appControlsName, enrollAppControls, findAppControls, GROUP_SHORTCUTS_MAX, groupShortcuts, HOME_SHORTCUTS_COPY, setUpAppControls, SIRI_SHORTCUTS_COPY, supportsAppControls } from "@/lib/app-controls";
+import { appControlsName, enrollAppControls, findAppControls, GROUP_SHORTCUTS_MAX, groupShortcuts, homeShortcutsCopy, setUpAppControls, siriShortcutsCopy, supportsAppControls } from "@/lib/app-controls";
 import type { PairedPhone } from "@/lib/types";
 
 describe("app controls", () => {
@@ -113,7 +114,7 @@ describe("app controls", () => {
   });
 
   it("gives an example phrase for each of the six actions, each naming FamilyFi", () => {
-    const phrases = SIRI_SHORTCUTS_COPY.phrases("Kids");
+    const phrases = siriShortcutsCopy(ENGLISH).phrases("Kids");
     expect(phrases).toHaveLength(6);
     // Siri hears "Block <name>" as blocking a contact, so Block names the internet.
     expect(phrases[0]).toBe("“Block internet for Kids in FamilyFi”");
@@ -122,12 +123,12 @@ describe("app controls", () => {
 
   it("gives Android a shortcut to each of the first four groups' Block sheet, in the build's own scheme", () => {
     const groups = ["a", "b", "c", "d", "e"].map((id) => ({ id, name: `Group ${id}` }));
-    const shortcuts = groupShortcuts(groups, "familyfi-dev");
+    const shortcuts = groupShortcuts(groups, "familyfi-dev", ENGLISH);
     expect(shortcuts).toHaveLength(GROUP_SHORTCUTS_MAX);
     // The screen's copy says the number in words.
     expect(GROUP_SHORTCUTS_MAX).toBe(4);
-    expect(HOME_SHORTCUTS_COPY.intro).toContain("first four groups");
+    expect(homeShortcutsCopy(ENGLISH).intro).toContain("first four groups");
     expect(shortcuts[0]).toEqual({ id: "block-a", shortLabel: "Block Group a", longLabel: "Block Group a", url: "familyfi-dev://pause/a" });
-    expect(groupShortcuts([], "familyfi")).toEqual([]);
+    expect(groupShortcuts([], "familyfi", ENGLISH)).toEqual([]);
   });
 });
