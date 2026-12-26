@@ -94,6 +94,8 @@
   "channelNoNote": "With a soft sound.",
   "channelAnswersQuiet": "When a parent answers, no sound",
   "channelAnswersQuietNote": "While “Play a sound for answers” is off in FamilyFi Me.",
+  "channelAlertsNote": "New devices waiting in Unassigned, and when FamilyFi can't reach your gateway.",
+  "channelAlertsMeNote": "When a parent answers your ask for more time.",
   "cardAnother": "Another time…",
   "cardNotNow": "Not now",
   "cardAnswer": "Answer…",
