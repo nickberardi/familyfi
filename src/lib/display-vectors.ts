@@ -3,6 +3,7 @@
  * the modules whose every export needs a vector, and one vector's replay. familyfi's unit test and
  * the Expo app (in Node and on device, where the JavaScript engine's Intl differs) share it.
  */
+import { ENGLISH, type Words } from "@/i18n/words";
 import * as apiCompat from "./api-compat";
 import * as blockSwitchModule from "./block-switch";
 import * as groupActionsModule from "./group-actions";
@@ -26,7 +27,7 @@ type Input = Record<string, any>;
 const at = (value: string) => new Date(value);
 const iso = (value: Date | null) => (value === null ? null : value.toISOString());
 
-export const RUNNERS: Record<string, (input: Input) => unknown> = {
+export const RUNNERS: Record<string, (input: Input, words: Words) => unknown> = {
   accessLabel: (i) => display.accessLabel(i.access),
   accessColor: (i) => display.accessColor(i.access),
   minutesFromHhmm: (i) => display.minutesFromHhmm(i.value),
@@ -36,21 +37,21 @@ export const RUNNERS: Record<string, (input: Input) => unknown> = {
   initials: (i) => display.initials(i.name),
   deviceKindLabel: (i) => display.deviceKindLabel(i.hostname),
   deviceIcon: (i) => display.deviceIcon(i.hostname),
-  formatHhmm: (i) => display.formatHhmm(i.value),
-  formatClock: (i) => display.formatClock(at(i.date), i.timeZone),
-  daysLabel: (i) => display.daysLabel(i.days),
-  windowTimes: (i) => display.windowTimes(i.start, i.end),
-  cardNoteLine: (i) => display.cardNoteLine(i.group, i.windows),
-  cardStateLabel: (i) => display.cardStateLabel(i.group, i.windows, i.timeZone, at(i.now)),
+  formatHhmm: (i, words) => display.formatHhmm(i.value, words),
+  formatClock: (i, words) => display.formatClock(at(i.date), i.timeZone, words),
+  daysLabel: (i, words) => display.daysLabel(i.days, words),
+  windowTimes: (i, words) => display.windowTimes(i.start, i.end, words),
+  cardNoteLine: (i, words) => display.cardNoteLine(i.group, i.windows, words),
+  cardStateLabel: (i, words) => display.cardStateLabel(i.group, i.windows, i.timeZone, at(i.now), words),
   bedtimeEndDays: (i) => display.bedtimeEndDays(i.days, i.start, i.end),
   nextClockOnDays: (i) => iso(display.nextClockOnDays(i.timeZone, i.days, i.hhmm, at(i.now))),
-  relativeDayLabel: (i) => display.relativeDayLabel(at(i.instant), i.timeZone, at(i.now)),
+  relativeDayLabel: (i, words) => display.relativeDayLabel(at(i.instant), i.timeZone, at(i.now), words),
   rulesBlockingGroup: (i) => groupActionsModule.rulesBlockingGroup(i.group, i.rules as Rule[], i.timeZone, at(i.now)),
   groupUnblock: (i) => groupActionsModule.groupUnblock(i.group, i.rules as Rule[], at(i.now)),
   groupRulePause: (i) => groupActionsModule.groupRulePause(i.group, i.rules as Rule[], at(i.now)),
-  groupStatus: (i) => groupActionsModule.groupStatus(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
+  groupStatus: (i, words) => groupActionsModule.groupStatus(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),
   groupStatusColor: (i) => groupActionsModule.groupStatusColor(i.tone),
-  groupStatusParts: (i) => groupActionsModule.groupStatusParts(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
+  groupStatusParts: (i, words) => groupActionsModule.groupStatusParts(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),
   groupBadge: (i) => groupActionsModule.groupBadge(i.badge),
   groupDetailColor: (i) => groupActionsModule.groupDetailColor(i.change),
   rulesToUnblock: (i) => groupActionsModule.rulesToUnblock(i.group, i.rules as Rule[], i.timeZone, at(i.now)),
@@ -61,28 +62,28 @@ export const RUNNERS: Record<string, (input: Input) => unknown> = {
   groupHeaderActions: (i) => groupActionsModule.groupHeaderActions(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
   groupRuleActions: (i) => groupActionsModule.groupRuleActions(i.group as Group, i.rules as Rule[], at(i.now)),
   // Each rule goes by its own name, so a client without the gateway's catalog replays these as they are.
-  groupScheduleRuleRows: (i) => groupSchedule.groupScheduleRuleRows(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
+  groupScheduleRuleRows: (i, words) => groupSchedule.groupScheduleRuleRows(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),
   pauseSheetTitle: (i) => pauseSheet.pauseSheetTitle(i.group, i.mode),
   pauseSheetBody: (i) => pauseSheet.pauseSheetBody(i.group, i.mode, i.deviceNames),
-  pauseSheetOptions: (i) => pauseSheet.pauseSheetOptions(i.group, i.windows, i.mode, i.timeZone, at(i.now)),
+  pauseSheetOptions: (i, words) => pauseSheet.pauseSheetOptions(i.group, i.windows, i.mode, i.timeZone, at(i.now), words),
   rulePauseSheetTitle: (i) => pauseSheet.rulePauseSheetTitle(i.rule, i.mode),
   rulePauseSheetBody: (i) => pauseSheet.rulePauseSheetBody(i.rule, i.mode),
-  rulePauseSheetOptions: (i) => pauseSheet.rulePauseSheetOptions(i.rule, i.windows, i.mode, i.timeZone, at(i.now), i.wording),
+  rulePauseSheetOptions: (i, words) => pauseSheet.rulePauseSheetOptions(i.rule, i.windows, i.mode, i.timeZone, at(i.now), i.wording, words),
   unblockSheetTitle: (i) => pauseSheet.unblockSheetTitle(i.group, i.mode),
   unblockSheetBody: (i) => pauseSheet.unblockSheetBody(i.group, i.blocking, i.mode),
-  unblockSheetOptions: (i) => pauseSheet.unblockSheetOptions(i.unblock, i.blocking, i.mode, i.timeZone, at(i.now)),
-  pauseSheetCustom: (i) => pauseSheet.pauseSheetCustom(i.group, i.custom, i.mode, i.timeZone, at(i.now)),
-  rulePauseSheetCustom: (i) => pauseSheet.rulePauseSheetCustom(i.rule, i.custom, i.mode, i.timeZone, at(i.now)),
-  unblockSheetCustom: (i) => pauseSheet.unblockSheetCustom(i.unblock, i.custom, i.mode, i.timeZone, at(i.now)),
-  customPauseLabel: (i) => pauseSheet.customPauseLabel(i.custom),
+  unblockSheetOptions: (i, words) => pauseSheet.unblockSheetOptions(i.unblock, i.blocking, i.mode, i.timeZone, at(i.now), words),
+  pauseSheetCustom: (i, words) => pauseSheet.pauseSheetCustom(i.group, i.custom, i.mode, i.timeZone, at(i.now), words),
+  rulePauseSheetCustom: (i, words) => pauseSheet.rulePauseSheetCustom(i.rule, i.custom, i.mode, i.timeZone, at(i.now), words),
+  unblockSheetCustom: (i, words) => pauseSheet.unblockSheetCustom(i.unblock, i.custom, i.mode, i.timeZone, at(i.now), words),
+  customPauseLabel: (i, words) => pauseSheet.customPauseLabel(i.custom, words),
   withCustomChoices: (i) => pauseSheet.withCustomChoices(i.options, i.recent),
   // Each device keeps its last custom choice in this shape, so every client reads back the same.
   parseCustomPause: (i) => pauseSheet.parseCustomPause(i.stored),
   groupRuleSheetTitle: (i) => pauseSheet.groupRuleSheetTitle(i.group, i.name, i.mode, i.wording),
   groupRuleSheetBody: (i) => pauseSheet.groupRuleSheetBody(i.group, i.name, i.mode, i.wording),
   ruleActionSpecs: (i) => ruleActions.ruleActionSpecs(i.rule as Rule, i.timeZone, at(i.now)),
-  ruleStateLine: (i) => ruleActions.ruleStateLine(i.rule, i.timeZone, at(i.now)),
-  ruleGroupStateLines: (i) => ruleActions.ruleGroupStateLines(i.rule, i.groupNames, i.timeZone, at(i.now)),
+  ruleStateLine: (i, words) => ruleActions.ruleStateLine(i.rule, i.timeZone, at(i.now), words),
+  ruleGroupStateLines: (i, words) => ruleActions.ruleGroupStateLines(i.rule, i.groupNames, i.timeZone, at(i.now), words),
   windowTitle: (i) => ruleWindows.windowTitle(i.window),
   isWindowActive: (i) => ruleWindows.isWindowActive(i.window, at(i.now), i.timeZone),
   windowEndsAt: (i) => iso(ruleWindows.windowEndsAt(i.window, at(i.now), i.timeZone)),
@@ -90,18 +91,18 @@ export const RUNNERS: Record<string, (input: Input) => unknown> = {
   windowDayBands: (i) => ruleWindows.windowDayBands(i.window, i.weekday),
   windowOverlaps: (i) => ruleWindows.windowOverlaps(i.windows),
   internetState: (i) => ruleWindows.internetState(i.group, i.windows, at(i.now), i.timeZone),
-  internetDayBands: (i) => ruleWindows.internetDayBands(i.group, i.windows, at(i.now), i.timeZone),
+  internetDayBands: (i, words) => ruleWindows.internetDayBands(i.group, i.windows, at(i.now), i.timeZone, words),
   localWeekday: (i) => ruleWindows.localWeekday(at(i.now), i.timeZone),
   // A child's ask, as a parent answers it: the card's line and the answer sheet.
   waitingAsk: (i) => groupAsk.waitingAsk(i.group, at(i.now)),
   groupAskLine: (i) => groupAsk.groupAskLine(i.group, i.rules, at(i.now)),
   askSheetTitle: (i) => groupAsk.askSheetTitle(i.group, i.ask, i.rules),
-  askSheetBody: (i) => groupAsk.askSheetBody(i.ask, i.rules ?? [], i.timeZone, at(i.now)),
-  askSheetOptions: (i) => groupAsk.askSheetOptions(i.ask, i.rules as Rule[], i.timeZone, at(i.now), i.group),
-  askSheetCustom: (i) => groupAsk.askSheetCustom(i.custom, i.ask, i.rules as Rule[], i.timeZone, at(i.now)),
-  askDeclineOption: (i) => groupAsk.askDeclineOption(i.timeZone, at(i.now), i.waitMinutes),
-  askSheetChoices: (i) => groupAsk.askSheetChoices(i.ask, i.rules as Rule[], i.timeZone, at(i.now), i.waitMinutes, i.group),
-  askSheetCustomOption: (i) => pauseSheet.askSheetCustomOption(i.custom, i.timeZone, at(i.now)),
+  askSheetBody: (i, words) => groupAsk.askSheetBody(i.ask, i.rules ?? [], i.timeZone, at(i.now), undefined, words),
+  askSheetOptions: (i, words) => groupAsk.askSheetOptions(i.ask, i.rules as Rule[], i.timeZone, at(i.now), i.group, undefined, words),
+  askSheetCustom: (i, words) => groupAsk.askSheetCustom(i.custom, i.ask, i.rules as Rule[], i.timeZone, at(i.now), undefined, words),
+  askDeclineOption: (i, words) => groupAsk.askDeclineOption(i.timeZone, at(i.now), i.waitMinutes, words),
+  askSheetChoices: (i, words) => groupAsk.askSheetChoices(i.ask, i.rules as Rule[], i.timeZone, at(i.now), i.waitMinutes, i.group, undefined, words),
+  askSheetCustomOption: (i, words) => pauseSheet.askSheetCustomOption(i.custom, i.timeZone, at(i.now), words),
   watchNoun: (i) => watchApp.watchNoun(i.platform),
   watchPhoneNoun: (i) => watchApp.watchPhoneNoun(i.platform),
   watchAppCopy: (i) => watchApp.watchAppCopy(i.platform),
@@ -109,14 +110,14 @@ export const RUNNERS: Record<string, (input: Input) => unknown> = {
   // The system's Block switches (a Quick Settings tile, a Control Center control) port these.
   blockSwitch: (i) => blockSwitchModule.blockSwitch(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
   blockSwitchWrite: (i) => blockSwitchModule.blockSwitchWrite(i.group as Group, i.rules as Rule[], at(i.now), i.turnOn),
-  unblockAnswer: (i) => blockSwitchModule.unblockAnswer(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
+  unblockAnswer: (i, words) => blockSwitchModule.unblockAnswer(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),
   resumeAnswer: (i) => blockSwitchModule.resumeAnswer({ group: i.group as Group | undefined, ruleId: i.ruleId }, i.rules as Rule[], i.timeZone, at(i.now)),
-  ruleUnblockAnswer: (i) => blockSwitchModule.ruleUnblockAnswer(i.group, i.choice, at(i.until), i.timeZone),
+  ruleUnblockAnswer: (i, words) => blockSwitchModule.ruleUnblockAnswer(i.group, i.choice, at(i.until), i.timeZone, words),
   quickSettingsTileCopy: () => blockSwitchModule.quickSettingsTileCopy(),
   // The watches decide from `/health` whether to show the household, so each ports the check.
   apiCompatibility: (i) => apiCompat.apiCompatibility(i.health, i.client),
   // A parent's watch face, Smart Stack card and Tile: what changes next across the family.
-  familyTimeline: (i) => familyNext.familyTimeline(i.groups as Group[], i.rules as Rule[], i.timeZone, at(i.now), i.hours),
+  familyTimeline: (i, words) => familyNext.familyTimeline(i.groups as Group[], i.rules as Rule[], i.timeZone, at(i.now), i.hours, words),
 };
 
 /** The modules whose every exported function must have a vector, or a reason in `EXCLUDED`. */
@@ -144,16 +145,16 @@ export type Outcome =
 /**
  * Runs one vector. `skip` names a vector a platform does not compare (a native client maps
  * `--ff-*` colours to its own tokens), or returns null. A JSON round trip drops undefined fields,
- * as the fixture's readers see them.
+ * as the fixture's readers see them. The fixture is in English on a 12-hour clock, as `words` is unless given.
  */
-export function replay(vector: Vector, skip: (vector: Vector) => string | null = () => null): Outcome {
+export function replay(vector: Vector, skip: (vector: Vector) => string | null = () => null, words: Words = ENGLISH): Outcome {
   const reason = skip(vector);
   if (reason) return { status: "skip", vector, reason };
   const run = RUNNERS[vector.fn];
   if (!run) return { status: "fail", vector, actual: `no runner for ${vector.fn}` };
   let actual: unknown;
   try {
-    const raw = run(vector.input);
+    const raw = run(vector.input, words);
     actual = raw === undefined ? undefined : JSON.parse(JSON.stringify(raw));
   } catch (error) {
     return { status: "fail", vector, actual: `threw ${String(error)}` };

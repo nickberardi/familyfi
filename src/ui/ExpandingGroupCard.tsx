@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -48,11 +49,12 @@ export function ExpandingGroupCard({
 }: ExpandedGroupProps & {
   defaultOpen?: boolean;
 }) {
+  const words = useWords();
   const [open, setOpen] = useState(defaultOpen);
   const [more, setMore] = useState(false);
   const windows = internetWindowsForGroup(rules, group.id, now);
   const shared = { group, rules, timezone, now, catalogNames, upstreamCategories, controlsEnabled, onRun, onFilter, onDetails, onAddApp, mutate };
-  const header = groupCardControls(group, rules, timezone, now, onRun, controlsEnabled);
+  const header = groupCardControls(group, rules, timezone, now, onRun, controlsEnabled, words);
 
   return (
     <GroupCardFrame
@@ -143,6 +145,7 @@ export function ExpandedGroupBody({
   more: boolean;
   onToggleMore: () => void;
 }) {
+  const words = useWords();
   const ui = useUI();
   const windows = internetWindowsForGroup(rules, group.id, now);
   const marks = cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone), { open: true, more });
@@ -150,7 +153,7 @@ export function ExpandedGroupBody({
 
   return (
     <>
-      {note ? <Text style={[styles.note, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows)}</Text> : null}
+      {note ? <Text style={[styles.note, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, words)}</Text> : null}
       <View style={styles.schedule}>
         <GroupSchedule
           group={group}

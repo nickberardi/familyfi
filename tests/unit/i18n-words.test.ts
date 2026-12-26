@@ -4,13 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import deLengths from "@/i18n/de/lengths.json";
 import deWaits from "@/i18n/de/waits.json";
 import enLengths from "@/i18n/en/lengths.json";
+import enTime from "@/i18n/en/time.json";
 import enWaits from "@/i18n/en/waits.json";
 import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
 import { tableFor, wordsFor } from "@/i18n/tables";
 import { createWords, ENGLISH } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
-const english = { lengths: enLengths, waits: enWaits };
+const english = { lengths: enLengths, time: enTime, waits: enWaits };
 const german = { lengths: deLengths, waits: deWaits };
 
 describe("words", () => {
@@ -83,8 +84,9 @@ describe("tables", () => {
   it("answers English for a language it does not have or cannot read", () => {
     for (const locale of ["en", "nl", "fr-CA", "", "*", "de_AT", "<script>", "constructor", "__proto__"])
       expect(tableFor(locale)).toEqual(english);
-    expect(tableFor("de")).toEqual(german);
-    expect(tableFor("de-AT")).toEqual(german);
+    // Areas the draft has not begun stay English.
+    expect(tableFor("de")).toEqual({ ...english, ...german });
+    expect(tableFor("de-AT")).toEqual({ ...english, ...german });
   });
 
   it("lays region over language over English, entry by entry", () => {
@@ -98,13 +100,13 @@ describe("tables", () => {
     expect(table.lengths).toEqual(enLengths);
   });
 
-  it("has every English entry in German, with the same placeholders", () => {
+  it("has every English entry in German in the areas it has begun, with the same placeholders", () => {
     const flat = (table: Record<string, Record<string, string>>) =>
       Object.entries(table).flatMap(([area, entries]) =>
         Object.entries(entries).map(([key, text]) => [`${area}.${key}`, (text.match(/\{\{\w+\}\}/g) ?? []).sort()]),
       );
     // In any order.
-    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat(english)));
+    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat({ lengths: english.lengths, waits: english.waits })));
   });
 });
 

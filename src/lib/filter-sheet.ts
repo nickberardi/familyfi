@@ -9,6 +9,7 @@
  * so the only action offered is still to create our own policy, which is worth doing when a
  * household wants a schedule or wants it to survive a resolver change.
  */
+import { ENGLISH, type Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import type { CategorySheetState } from "./category-marks";
 import { daysLabel, windowTimes } from "./display";
@@ -22,7 +23,7 @@ export type FilterSheetAction = "turnOff" | "enable" | "create" | "websites";
 /** One row of the sheet: its main action, or the way to the rule editor. */
 export type FilterSheetChoice = { id: "action" | "edit"; label: string; note: string };
 
-export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: CategorySheetState, now = Date.now()) {
+export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: CategorySheetState, now = Date.now(), words: Words = ENGLISH) {
   /**
    * Two different questions, deliberately kept apart.
    *
@@ -97,7 +98,7 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
     heading,
     body: websitesOnly ? websitesNote : body,
     /** A scheduled rule's windows, one line each. */
-    windows: state.rule?.mode === "scheduled" ? (state.rule.windows ?? []).map((window) => `${window.name ? `${window.name} · ` : ""}${windowTimes(window.start, window.end)} · ${daysLabel(window.days)}`) : [],
+    windows: state.rule?.mode === "scheduled" ? (state.rule.windows ?? []).map((window) => `${window.name ? `${window.name} · ` : ""}${windowTimes(window.start, window.end, words)} · ${daysLabel(window.days, words)}`) : [],
     action,
     /**
      * The sheet's rows, as the Block and Pause sheets draw theirs: `action` runs `action` (or, for
@@ -177,7 +178,7 @@ export function filterChoiceHref(group: Pick<Group, "id" | "name">, state: Categ
 export const APP_NIGHT_WINDOW = { name: "", days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00" } as const;
 
 /** What blocking an app for a group says. */
-export function addAppCopy(group: Pick<Group, "name">) {
+export function addAppCopy(group: Pick<Group, "name">, words: Words = ENGLISH) {
   return {
     title: "Block an app",
     body: `Blocks an app for ${group.name}.`,
@@ -189,7 +190,7 @@ export function addAppCopy(group: Pick<Group, "name">) {
     always: "Always",
     scheduled: "Scheduled",
     /** Under the control once Scheduled is picked: when it will block. */
-    scheduledNote: `Blocks ${windowTimes(APP_NIGHT_WINDOW.start, APP_NIGHT_WINDOW.end)} every day. Change it on the rule’s page.`,
+    scheduledNote: `Blocks ${windowTimes(APP_NIGHT_WINDOW.start, APP_NIGHT_WINDOW.end, words)} every day. Change it on the rule’s page.`,
     cancel: "Cancel",
     create: "Block",
     loadFailed: "Could not load the list of apps.",

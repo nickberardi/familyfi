@@ -1,4 +1,5 @@
-import { zonedFormat } from "@/lib/clock";
+import { ENGLISH, type Words } from "@/i18n/words";
+import { zonedParts } from "@/lib/clock";
 import type { TimelineBand } from "@/lib/day-timeline";
 import { daysLabel, formatHhmm } from "@/lib/display";
 import { rulesToUnblock } from "@/lib/group-actions";
@@ -55,13 +56,13 @@ export const ASK_FOR_MORE_TIME = "Ask for more time";
 export const NO_END_TIME = "No end time";
 
 /** "Until 5 PM", or for a pause with no end "No end time". */
-function pauseUntil(pause: DayPause): string {
-  return pause.open ? NO_END_TIME : `Until ${clock(pause.to)}`;
+function pauseUntil(pause: DayPause, words: Words): string {
+  return pause.open ? NO_END_TIME : `Until ${clock(pause.to, words)}`;
 }
 
 /** A pause band's times, mid-sentence: only its end ("until 6 PM", "no end time"), never a start. */
-function pauseTimes(pause: DayPause, to = pause.to): string {
-  return pause.open && to === pause.to ? "with no end time" : `until ${clock(to)}`;
+function pauseTimes(pause: DayPause, to = pause.to, words: Words): string {
+  return pause.open && to === pause.to ? "with no end time" : `until ${clock(to, words)}`;
 }
 /** Minutes asked for during a window. */
 export type AskLength = number;
@@ -222,9 +223,9 @@ function againAt(ask: { answeredAt: Clock; againAt?: Clock }): Clock {
 }
 
 /** "5 PM", "9:30 PM": familyfi's clock, for minutes after midnight. */
-export function clock(minutes: Clock): string {
+export function clock(minutes: Clock, words: Words = ENGLISH): string {
   const whole = ((Math.round(minutes) % 1440) + 1440) % 1440;
-  return formatHhmm(`${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`);
+  return formatHhmm(`${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`, words);
 }
 
 /*
@@ -253,12 +254,9 @@ export function dayDate(day: DayClock, minutes: Clock): Date {
 }
 
 /** Minutes after the household's midnight at `now`, by its wall clock. */
-const WALL: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
-
 function wallMinutes(now: Date, timeZone: string): Clock {
-  const parts = zonedFormat(WALL, timeZone).formatToParts(now);
-  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value ?? 0);
-  return get("hour") * 60 + get("minute");
+  const { hour, minute } = zonedParts(now, timeZone);
+  return hour * 60 + minute;
 }
 
 /** The household's day `now` falls on, and how far into it `now` is. */
@@ -285,7 +283,7 @@ function spec(window: DayWindow): RuleWindowSpec {
 }
 
 /** The window helpers, read on one household day. */
-function onDay(day: DayClock) {
+function onDay(day: DayClock, words: Words) {
   const at = (minutes: Clock) => dayDate(day, minutes);
   const minutesOf = (date: Date): Clock => Math.floor((date.getTime() - day.midnight.getTime()) / 60_000);
   /** Whether a window covers `now`, including a window that started last night. */
@@ -302,7 +300,7 @@ function onDay(day: DayClock) {
     return windows.flatMap((window) =>
       windowDayBands(spec(window), weekday).flatMap(({ from, to }): TimelineBand[] => {
         const start = window.allowed && to > now ? Math.max(from, Math.min(window.allowed.until, to)) : from;
-        return start < to ? [{ kind: "window", from: start, to, label: window.label, source: daysLabel(window.days ?? EVERY_DAY) }] : [];
+        return start < to ? [{ kind: "window", from: start, to, label: window.label, source: daysLabel(window.days ?? EVERY_DAY, words) }] : [];
       }),
     );
   };
@@ -552,8 +550,8 @@ function dayAsk(ask: KnownAsk, minutesOf: (iso: string) => Clock): DayAsk {
 }
 
 /** Tells a day from what blocks it, the time now, and the child's request, on the household's day (the sample's by default). */
-export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: DayClock = SAMPLE_CLOCK): DayStory {
-  const { inWindow, endOf, windowBands, firstWindowFrom } = onDay(on);
+export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: DayClock = SAMPLE_CLOCK, words: Words = ENGLISH): DayStory {
+  const { inWindow, endOf, windowBands, firstWindowFrom } = onDay(on, words);
   // A no stands until the child can ask again; after that the Now block is askable again.
   // A request whose block ended on its own is over.
   const ask =
@@ -571,11 +569,11 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
   const comeBack = subject.always?.filter((rule) => rule !== lifted && rule.allowed && now < rule.allowed.until).sort((a, b) => a.allowed!.until - b.allowed!.until)[0];
   const comeBackItem = (at: Clock, title: string) =>
     later({
-      time: clock(at),
+      time: clock(at, words),
       tone: comeBack!.pause ? "paused" : "window",
       sign: comeBack!.pause ? "pause" : "window",
       title,
-      detail: comeBack!.to !== undefined ? `Until ${clock(comeBack!.to)}` : comeBack!.open ? NO_END_TIME : "For the rest of today",
+      detail: comeBack!.to !== undefined ? `Until ${clock(comeBack!.to, words)}` : comeBack!.open ? NO_END_TIME : "For the rest of today",
     });
   // Only once a break's pause is over is the other rule the one to tell; until then the first lifted rule is.
   const pauseOver = (at: Clock) => Boolean(liftedAlways?.pause) && againTo !== undefined && againTo <= at;
@@ -594,16 +592,16 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
   });
   const windowItem = (next: DayWindow) =>
     later({
-      time: clock(next.from),
+      time: clock(next.from, words),
       tone: "window",
       sign: "window",
       window: next,
       title: next.label,
-      detail: `Until ${clock(next.to)}`,
+      detail: `Until ${clock(next.to, words)}`,
     });
   const notBlocked = (at: Clock, next: DayWindow | undefined, until = next?.label) =>
     later({
-      time: clock(at),
+      time: clock(at, words),
       tone: "on",
       sign: "allowed",
       title: "Not blocked",
@@ -613,11 +611,11 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
   const back = liftedAlways?.allowed?.until;
   const alwaysAgain = (at: Clock) =>
     later({
-      time: clock(at),
+      time: clock(at, words),
       tone: liftedAlways!.pause ? "paused" : "window",
       sign: liftedAlways!.pause ? "pause" : "window",
       title: `${liftedAlways!.label} again`,
-      detail: againTo !== undefined ? `Until ${clock(againTo)}` : liftedAlways!.ends !== undefined ? `Until ${clock(liftedAlways!.ends)}` : liftedAlways!.open ? NO_END_TIME : "For the rest of today",
+      detail: againTo !== undefined ? `Until ${clock(againTo, words)}` : liftedAlways!.ends !== undefined ? `Until ${clock(liftedAlways!.ends, words)}` : liftedAlways!.open ? NO_END_TIME : "For the rest of today",
     });
   // A lifted rule blocks again from `at`; a pause's break only until the pause's end, and what comes after is told on.
   const blocksAgain = (at: Clock): DayItem[] => [alwaysAgain(at), ...(againTo !== undefined ? onwards(againTo) : [])];
@@ -628,13 +626,13 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
   // it after that), then nothing blocks until the next window or tomorrow morning.
   const onwards = (start: Clock, again?: DayWindow): DayItem[] => {
     // An always-on internet rule still on (after a pause) blocks from then, whatever the windows.
-    if (blockingAlways) return [later({ time: clock(start), tone: "window", sign: "window", title: blockingAlways.label, detail: "For the rest of today" })];
+    if (blockingAlways) return [later({ time: clock(start, words), tone: "window", sign: "window", title: blockingAlways.label, detail: "For the rest of today" })];
     if (comeBackBy(start)) return [comeBackItem(start, comeBackLabel())];
     const items: DayItem[] = [];
     let at = start;
     // Past midnight: tomorrow morning is free, unless a lifted always-on rule has come back by then.
     const morning = () =>
-      (liftedAlways && againTo === undefined) || (comeBack && pauseOver(at)) ? items : [...items, later({ time: clock(at), tone: "on", sign: "morning", title: "Not blocked", detail: "Tomorrow morning" })];
+      (liftedAlways && againTo === undefined) || (comeBack && pauseOver(at)) ? items : [...items, later({ time: clock(at, words), tone: "on", sign: "morning", title: "Not blocked", detail: "Tomorrow morning" })];
     for (let step = 0; step <= 3 * subject.windows.length; step++) {
       const covering = subject.windows.find((candidate) => inWindow(candidate, at) && !(candidate.allowed && at < candidate.allowed.until));
       if (!covering) {
@@ -658,7 +656,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
         const end = endOf(resumed.window, at);
         items.push(
           notBlocked(at, resumed.window),
-          later({ time: clock(resumed.from), tone: "window", sign: "window", window: resumed.window, title: resumed.window.label, detail: `Until ${clock(end)}` }),
+          later({ time: clock(resumed.from, words), tone: "window", sign: "window", window: resumed.window, title: resumed.window.label, detail: `Until ${clock(end, words)}` }),
         );
         at = end;
         continue;
@@ -666,12 +664,12 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
       const end = endOf(covering, at);
       items.push(
         later({
-          time: clock(at),
+          time: clock(at, words),
           tone: "window",
           sign: "window",
           window: covering,
           title: covering === again && at === start ? `${covering.label} again` : covering.label,
-          detail: `Until ${clock(end)}`,
+          detail: `Until ${clock(end, words)}`,
         }),
       );
       at = end;
@@ -680,10 +678,10 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
     if (backBy(at)) return [...items, ...blocksAgain(at)];
     if (comeBackBy(at)) return [...items, comeBackItem(at, comeBackLabel())];
     const next = nextWindow(at);
-    if (backBefore(at) && (!next || back! < next.from)) return [...items, notBlocked(at, undefined, clock(back!)), ...blocksAgain(back!)];
+    if (backBefore(at) && (!next || back! < next.from)) return [...items, notBlocked(at, undefined, clock(back!, words)), ...blocksAgain(back!)];
     const returns = comeBack?.allowed!.until;
     if (returns !== undefined && pauseOver(at) && at < returns && returns < 1440 && (!next || returns < next.from))
-      return [...items, notBlocked(at, undefined, clock(returns)), comeBackItem(returns, `${comeBackLabel()} again`)];
+      return [...items, notBlocked(at, undefined, clock(returns, words)), comeBackItem(returns, `${comeBackLabel()} again`)];
     return [...items, notBlocked(at, next), ...(next ? [windowItem(next)] : [])];
   };
   const afterWindow = () => onwards(windowEnd);
@@ -716,11 +714,11 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
           sign: "waiting",
           text:
             withLength && ask.minutes
-              ? `You asked for ${lengthText(ask.minutes)} at ${clock(ask.at)}. Waiting for an answer.`
+              ? `You asked for ${lengthText(ask.minutes)} at ${clock(ask.at, words)}. Waiting for an answer.`
               : // Unblocked for a time, not more of it: "2 hours".
                 withLength && ask.unblockFor
-                ? `You asked for ${minutesText(ask.unblockFor)} at ${clock(ask.at)}. Waiting for an answer.`
-              : voice.endWaiting(clock(ask.at)),
+                ? `You asked for ${minutesText(ask.unblockFor)} at ${clock(ask.at, words)}. Waiting for an answer.`
+              : voice.endWaiting(clock(ask.at, words)),
         },
       };
     if (ask.state === "no")
@@ -728,7 +726,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
         ...item,
         status: {
           sign: "declined",
-          text: `${ask.by ? `${ask.by} said not this time.` : "Not this time."} You can ask again at ${clock(againAt(ask))}.`,
+          text: `${ask.by ? `${ask.by} said not this time.` : "Not this time."} You can ask again at ${clock(againAt(ask), words)}.`,
         },
       };
     return item;
@@ -750,7 +748,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
       to: ended.answeredAt,
       label: voice.pauseWord,
       source: pause.by ? `By ${pause.by}` : voice.pauseWord,
-      times: pauseTimes(pause, ended.answeredAt),
+      times: pauseTimes(pause, ended.answeredAt, words),
     });
   if (ended && !window) {
     const next = nextWindow(now);
@@ -764,7 +762,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
         detail: next ? `Until ${next.label}` : "For the rest of today",
         status: {
           sign: "allowed",
-          text: voice.endDone(ended.by, clock(ended.answeredAt)),
+          text: voice.endDone(ended.by, clock(ended.answeredAt, words)),
         },
       },
       ...(next ? [windowItem(next)] : []),
@@ -777,7 +775,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
       to: pause.to,
       label: voice.pauseWord,
       source: pause.by ? `By ${pause.by}` : voice.pauseWord,
-      times: pauseTimes(pause),
+      times: pauseTimes(pause, undefined, words),
     });
     const next = pause.open ? undefined : nextWindow(pause.to);
     // Only a request to unpause (no window's length) belongs to a pause; a window's request does not.
@@ -792,7 +790,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
           tone: "paused",
           sign: "pause",
           title: pause.by ? `${voice.pauseWord} by ${pause.by}` : voice.pauseWord,
-          detail: pauseUntil(pause),
+          detail: pauseUntil(pause, words),
         },
         true,
         voice.endAsk,
@@ -826,7 +824,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
     // A pause, or a Thing's Block button block, comes back in the paused ink; all internet as a window.
     const kind = pauseBreak ? "pause" : "window";
     // Back only after midnight: nothing more of it today.
-    if (back! < 1440) bands.push({ kind, from: back!, to: to ?? 1440, label, source: liftedAlways.source ?? "No internet", times: to === undefined ? `from ${clock(back!)}` : `until ${clock(to)}` });
+    if (back! < 1440) bands.push({ kind, from: back!, to: to ?? 1440, label, source: liftedAlways.source ?? "No internet", times: to === undefined ? `from ${clock(back!, words)}` : `until ${clock(to, words)}` });
     // Another lifted rule told back once the break's pause is over blocks from then too.
     const otherFrom = comeBack && pauseBreak && to !== undefined ? Math.max(comeBack.allowed!.until, to) : 1440;
     if (otherFrom < 1440)
@@ -836,10 +834,10 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
         to: 1440,
         label: comeBackLabel(),
         source: comeBack!.pause ? voice.pauseWord : (comeBack!.source ?? "No internet"),
-        times: `from ${clock(otherFrom)}`,
+        times: `from ${clock(otherFrom, words)}`,
       });
     items = [
-      { time: "Now", now: true, tone: "on", sign: "allowed", title: `Allowed until ${clock(until)}`, detail: by ? `${by} said yes` : pauseBreak ? voice.unpausedByNoOne.replace(/\.$/, "") : `${label} is off for now` },
+      { time: "Now", now: true, tone: "on", sign: "allowed", title: `Allowed until ${clock(until, words)}`, detail: by ? `${by} said yes` : pauseBreak ? voice.unpausedByNoOne.replace(/\.$/, "") : `${label} is off for now` },
       ...(then ? onwards(then.from) : back! < 1440 ? blocksAgain(back!) : []),
     ];
     day = { kind: "extended", window: { label, from: 0, to: 1440 }, until, end: 1440, ...(by ? { by } : {}), ...(then ? { then } : {}), ...(pauseBreak ? { pause: true as const } : {}) };
@@ -870,7 +868,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
         now: true,
         tone: "on",
         sign: "allowed",
-        title: `Allowed until ${clock(until)}`,
+        title: `Allowed until ${clock(until, words)}`,
         detail: asked
           ? asked.by
             ? `${asked.by} said yes to ${lengthText(asked.minutes)}`
@@ -878,7 +876,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
           : by
             ? `${by} said yes`
             : `${window.label} is off for now`,
-        ...(asked ? { status: { sign: "allowed" as const, text: `Answered at ${clock(asked.answeredAt)}` } } : {}),
+        ...(asked ? { status: { sign: "allowed" as const, text: `Answered at ${clock(asked.answeredAt, words)}` } } : {}),
       },
       ...onwards(until, window),
     ];
@@ -905,7 +903,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
           sign: "window",
           window,
           title: window.label,
-          detail: `${clock(window.from)} until ${clock(windowEnd)}`,
+          detail: `${clock(window.from, words)} until ${clock(windowEnd, words)}`,
         },
         true,
       ),
@@ -921,7 +919,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
       tone: "on",
       sign: "allowed",
       title: "Not blocked",
-      detail: next ? `Until ${clock(next.from)}` : "For the rest of today",
+      detail: next ? `Until ${clock(next.from, words)}` : "For the rest of today",
     };
     // In the heads-up's last minutes before a window starts (familyfi issue 457), the child can already ask
     // for more time on it, as FamilyFi takes it (`askableWindows`); not on one a parent already lifted.
@@ -983,13 +981,13 @@ export type TopAnswer = {
 };
 
 /** The one big answer at the top of the home screen. */
-export function topAnswer({ day, voice }: DayStory): TopAnswer {
+export function topAnswer({ day, voice }: DayStory, words: Words = ENGLISH): TopAnswer {
   switch (day.kind) {
     case "paused":
       return {
         sign: "pause",
         tone: "paused",
-        title: day.pause.open ? voice.pauseWord : `${voice.pauseWord} until ${clock(day.pause.to)}`,
+        title: day.pause.open ? voice.pauseWord : `${voice.pauseWord} until ${clock(day.pause.to, words)}`,
         sentence: day.pause.by ? `${day.pause.by} paused ${voice.whose}.` : voice.pausedByNoOne,
       };
     case "window":
@@ -997,28 +995,28 @@ export function topAnswer({ day, voice }: DayStory): TopAnswer {
         sign: "window",
         window: day.window,
         tone: "window",
-        title: `${day.window.label} until ${clock(day.end)}`,
+        title: `${day.window.label} until ${clock(day.end, words)}`,
         sentence: `${day.window.label} has started.`,
       };
     case "unpaused":
       return {
         sign: "allowed",
         tone: "on",
-        title: day.next ? `Not blocked until ${clock(day.next.from)}` : "Not blocked",
-        sentence: `${day.by ? `${day.by} unpaused ${voice.whose}.` : voice.unpausedByNoOne}${day.next ? ` ${day.next.label} starts at ${clock(day.next.from)}.` : ""}`,
+        title: day.next ? `Not blocked until ${clock(day.next.from, words)}` : "Not blocked",
+        sentence: `${day.by ? `${day.by} unpaused ${voice.whose}.` : voice.unpausedByNoOne}${day.next ? ` ${day.next.label} starts at ${clock(day.next.from, words)}.` : ""}`,
       };
     case "extended":
       return {
         sign: "allowed",
         tone: "on",
-        title: `Allowed until ${clock(day.until)}`,
+        title: `Allowed until ${clock(day.until, words)}`,
         sentence: `${extendedSentence(day, voice)}${
           day.then
-            ? ` ${day.then.label} starts at ${clock(day.until)}.`
+            ? ` ${day.then.label} starts at ${clock(day.until, words)}.`
             : day.pause
-              ? ` ${voice.pauseWord} again at ${clock(day.until)}.`
+              ? ` ${voice.pauseWord} again at ${clock(day.until, words)}.`
               : day.until < day.end
-                ? ` ${day.window.label} starts again at ${clock(day.until)}.`
+                ? ` ${day.window.label} starts again at ${clock(day.until, words)}.`
                 : ""
         }`,
       };
@@ -1029,7 +1027,7 @@ export function topAnswer({ day, voice }: DayStory): TopAnswer {
         sign: "allowed",
         tone: "on",
         title: "Nothing is blocked",
-        sentence: day.next ? `${day.next.label} starts at ${clock(day.next.from)}.` : "Nothing is planned for today.",
+        sentence: day.next ? `${day.next.label} starts at ${clock(day.next.from, words)}.` : "Nothing is planned for today.",
       };
   }
 }
@@ -1041,7 +1039,7 @@ function extendedSentence(day: Extract<Day, { kind: "extended" }>, voice: DayVoi
 }
 
 /** A Thing's tile: its one word, the line under it, and its colour. */
-export function thingTile({ day, ask }: DayStory): {
+export function thingTile({ day, ask }: DayStory, words: Words = ENGLISH): {
   word: string;
   line: string;
   tone: DayTone | "muted";
@@ -1055,29 +1053,29 @@ export function thingTile({ day, ask }: DayStory): {
         tone: "muted",
       };
     const line =
-      ask?.state === "no" ? "Not this time" : day.kind === "paused" ? pauseUntil(day.pause) : `Until ${clock(day.end)}`;
+      ask?.state === "no" ? "Not this time" : day.kind === "paused" ? pauseUntil(day.pause, words) : `Until ${clock(day.end, words)}`;
     return day.kind === "paused"
       ? { word: "Blocked", line, tone: "paused" }
       : { word: day.window.label, line, tone: "window" };
   }
-  if (day.kind === "extended") return { word: "Allowed", line: `Until ${clock(day.until)}`, tone: "on" };
+  if (day.kind === "extended") return { word: "Allowed", line: `Until ${clock(day.until, words)}`, tone: "on" };
   // Unpaused or open: nothing blocks it now.
   return {
     word: "Not blocked",
-    line: day.next ? `Until ${clock(day.next.from)}` : "For the rest of today",
+    line: day.next ? `Until ${clock(day.next.from, words)}` : "For the rest of today",
     tone: "on",
   };
 }
 
 /** The sentence under a Thing's name in its sheet. */
-export function thingNote({ day, ask, items }: DayStory): string {
+export function thingNote({ day, ask, items }: DayStory, words: Words = ENGLISH): string {
   const blocked =
     day.kind === "paused"
       ? day.pause.open
         ? "Blocked with no end time"
-        : `Blocked until ${clock(day.pause.to)}`
+        : `Blocked until ${clock(day.pause.to, words)}`
       : day.kind === "window"
-        ? `${day.window.label} until ${clock(day.end)}`
+        ? `${day.window.label} until ${clock(day.end, words)}`
         : day.kind === "always"
           ? /internet/i.test(day.label)
             ? `${day.label} all day`
@@ -1086,18 +1084,18 @@ export function thingNote({ day, ask, items }: DayStory): string {
   if (items.some((item) => item.ask)) return `${blocked}. Ask here and your parents decide.`;
   if (ask?.state === "waiting" && blocked) return `${blocked}. Waiting for an answer.`;
   if (blocked) return `${blocked}.`;
-  if (day.kind === "extended") return `Allowed until ${clock(day.until)}.`;
-  return "next" in day && day.next ? `Not blocked until ${clock(day.next.from)}.` : "Not blocked today.";
+  if (day.kind === "extended") return `Allowed until ${clock(day.until, words)}.`;
+  return "next" in day && day.next ? `Not blocked until ${clock(day.next.from, words)}.` : "Not blocked today.";
 }
 
 /** The short line beside "See my day" while a request waits, or after a no until the child can ask again. */
-export function askNote({ day, ask }: DayStory): { sign: DaySign; text: string } | undefined {
+export function askNote({ day, ask }: DayStory, words: Words = ENGLISH): { sign: DaySign; text: string } | undefined {
   if (day.kind !== "paused" && day.kind !== "window") return undefined;
   if (ask?.state === "waiting") return { sign: "waiting", text: "Waiting for an answer" };
   if (ask?.state === "no")
     return {
       sign: "declined",
-      text: `Ask again at ${clock(againAt(ask))}`,
+      text: `Ask again at ${clock(againAt(ask), words)}`,
     };
   return undefined;
 }

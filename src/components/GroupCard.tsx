@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import Link from "next/link";
 import type { GroupSheetTarget } from "@/lib/group-pause-sheet";
@@ -44,6 +45,7 @@ export function GroupCard({
   /** Opens the group's block or unblock sheet. */
   onSheet: (target: GroupSheetTarget) => void;
 }) {
+  const words = useWords();
   const [open, setOpen] = useState(false);
   const [more, setMore] = useState(false);
   const [sheet, setSheet] = useState<FilterSheetState | null>(null);
@@ -53,7 +55,7 @@ export function GroupCard({
   const windows = internetWindowsForGroup(rules, group.id, now);
 
   const marks = cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone), { open, more });
-  const header = groupCardControls(group, rules, timezone, now, (tap) => runGroupCardAction(store.mutate, group, tap, onSheet), !busy);
+  const header = groupCardControls(group, rules, timezone, now, (tap) => runGroupCardAction(store.mutate, group, tap, onSheet), !busy, words);
 
   return (
     <GroupCardFrame

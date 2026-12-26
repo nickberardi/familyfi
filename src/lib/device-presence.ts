@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { formatLogWhen } from "./sync-copy";
 import type { Device } from "./types";
 
@@ -31,19 +32,19 @@ export function connectionLabel(type: Device["connectionType"]): string | null {
   return null;
 }
 
-export function presenceSummary(device: Device, timezone: string, now: Date): string {
+export function presenceSummary(device: Device, timezone: string, now: Date, words: Words = ENGLISH): string {
   const presence = effectivePresence(device, now);
   const where = device.accessPointName ?? connectionLabel(device.connectionType);
   if (presence === "unknown") return "Status unknown";
   if (presence === "offline") {
-    return device.lastSeenAt ? `Offline · last seen ${formatLogWhen(device.lastSeenAt, timezone)}` : "Offline";
+    return device.lastSeenAt ? `Offline · last seen ${formatLogWhen(device.lastSeenAt, timezone, words)}` : "Offline";
   }
   if (presence === "stale_offline") {
-    return device.presenceCheckedAt ? `Last known offline · checked ${formatLogWhen(device.presenceCheckedAt, timezone)}` : "Last known offline";
+    return device.presenceCheckedAt ? `Last known offline · checked ${formatLogWhen(device.presenceCheckedAt, timezone, words)}` : "Last known offline";
   }
   if (presence === "stale_online") {
-    const checked = device.presenceCheckedAt ? ` · checked ${formatLogWhen(device.presenceCheckedAt, timezone)}` : "";
+    const checked = device.presenceCheckedAt ? ` · checked ${formatLogWhen(device.presenceCheckedAt, timezone, words)}` : "";
     return `Last known online${where ? ` · ${where}` : ""}${checked}`;
   }
-  return `Online${where ? ` · ${where}` : ""}${device.connectedAt ? ` · since ${formatLogWhen(device.connectedAt, timezone)}` : ""}`;
+  return `Online${where ? ` · ${where}` : ""}${device.connectedAt ? ` · since ${formatLogWhen(device.connectedAt, timezone, words)}` : ""}`;
 }

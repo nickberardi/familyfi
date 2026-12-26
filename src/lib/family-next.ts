@@ -1,5 +1,6 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { groupDayOf, NO_END_TIME } from "./child-day";
-import { addCalendarDays, zonedParts, zonedWallTimeToUtc } from "./clock";
+import { addCalendarDays, isSameDay, zonedParts, zonedWallTimeToUtc } from "./clock";
 import { formatClock, relativeDayLabel } from "./display";
 import { HEADS_UP_DAYS, headsUpBlocks, type HeadsUpBlock } from "./heads-up";
 import type { Rule } from "./rules";
@@ -82,7 +83,7 @@ type GroupBlock = { group: Pick<Group, "id" | "name">; block: HeadsUpBlock };
  * end. When any group has scheduled windows, the last entry says the watch is not up to date rather
  * than "Nothing planned", since they go on past the plan.
  */
-export function familyTimeline(read: Group[], rules: Rule[], timeZone: string, now: Date, hours: number = FAMILY_NEXT_HOURS): FamilyEntry[] {
+export function familyTimeline(read: Group[], rules: Rule[], timeZone: string, now: Date, hours: number = FAMILY_NEXT_HOURS, words: Words = ENGLISH): FamilyEntry[] {
   const groups = read.map((group) => afterBreak(group, now));
   const horizon = now.getTime() + hours * 3_600_000;
   const blocks: GroupBlock[] = groups.flatMap((group) =>
@@ -97,7 +98,7 @@ export function familyTimeline(read: Group[], rules: Rule[], timeZone: string, n
   // Each household midnight with a change still to come starts an entry too, so "tomorrow" becomes "today".
   const midnights = householdMidnights(now, timeZone, hours).filter((midnight) => changes.some((change) => change > midnight));
   const shown = after([...changes, ...blocks.map(({ block }) => block.switchAt?.getTime()), ...midnights]).filter((time) => time < horizon);
-  const entries = [now.getTime(), ...shown].map((at) => entryAt(blocks, at, changes.find((change) => change > at) ?? null, timeZone));
+  const entries = [now.getTime(), ...shown].map((at) => entryAt(blocks, at, changes.find((change) => change > at) ?? null, timeZone, words));
   if (recurs) entries.push(unknownEntry(horizon, blocks));
   return entries;
 }
@@ -122,7 +123,7 @@ function householdMidnights(now: Date, timeZone: string, hours: number): number[
   });
 }
 
-function entryAt(blocks: GroupBlock[], at: number, nextAt: number | null, timeZone: string): FamilyEntry {
+function entryAt(blocks: GroupBlock[], at: number, nextAt: number | null, timeZone: string, words: Words): FamilyEntry {
   const under = blocks.filter(({ block }) => block.from.getTime() <= at && (block.to === null || block.to.getTime() > at));
   const now = gather(under.map(({ group, block }) => ({ group, ...nameAt(block, at), at: block.to })));
   const changes =
@@ -142,8 +143,8 @@ function entryAt(blocks: GroupBlock[], at: number, nextAt: number | null, timeZo
   if (!next) return { ...base, title: FAMILY_NEXT_WORDS.nothingPlanned, who: "", line: "", short: FAMILY_NEXT_WORDS.nothingPlanned, privateShort: FAMILY_NEXT_WORDS.nothingPlanned };
   // "Starts at 9:00 PM" today, "Ends tomorrow at 7:00 AM", "Starts Sat at 10:00 AM".
   const when = new Date(next.at!);
-  const day = relativeDayLabel(when, timeZone, new Date(at));
-  const clock = `${day === "today" ? "" : `${day} `}at ${formatClock(when, timeZone)}`;
+  const day = isSameDay(when, new Date(at), timeZone) ? "" : `${relativeDayLabel(when, timeZone, new Date(at), words)} `;
+  const clock = `${day}at ${formatClock(when, timeZone, words)}`;
   const start = next.kind === "start";
   return {
     ...base,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
@@ -34,10 +35,11 @@ export function SyncContent({
   onReconcile?: () => void;
   busy?: boolean;
 }) {
+  const words = useWords();
   const ui = useUI();
   const text = (size: number, lineHeight: number, token: string) => ({ fontFamily: ui.font, fontSize: size, lineHeight, color: ui.color(token) });
   const card = { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") };
-  const rows = syncLogRows(sync, timezone);
+  const rows = syncLogRows(sync, timezone, words);
   // Until the log has measured itself: the window's width natively, so a phone starts without the
   // column, and wide on the web, whose server render has no window (as UpdateContent starts).
   const screen = useWindowDimensions();

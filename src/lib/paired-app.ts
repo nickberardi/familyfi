@@ -3,6 +3,8 @@
  * Watch, FamilyFi Me on a child's phone or a TV, or Home Assistant (src/server/paired-network.ts). Shared by
  * every client.
  */
+import { compareNames } from "@/i18n/format";
+import { ENGLISH, type Words } from "@/i18n/words";
 import { effectivePresence } from "./device-presence";
 import { deviceKind, type DeviceKind } from "./display";
 import type { Device } from "./types";
@@ -91,12 +93,13 @@ const PHONE_KINDS: ReadonlySet<DeviceKind> = new Set(["phone", "tablet"]);
  * those online now in no group, phones and tablets first. Never the computer FamilyFi runs on, or a
  * device another paired app already runs on.
  */
-export function meCandidates(devices: Device[], now: Date): Device[] {
+export function meCandidates(devices: Device[], now: Date, words: Words = ENGLISH): Device[] {
+  const byName = compareNames(words);
   const rank = (device: Device) => (PHONE_KINDS.has(deviceKind(device.hostname)) ? 0 : 1);
   const online = (device: Device) => ["online", "stale_online"].includes(effectivePresence(device, now));
   return devices
     .filter((device) => !device.groupId && !device.runsFamilyFi && !device.pairedApp && online(device))
-    .sort((a, b) => rank(a) - rank(b) || (a.hostname ?? a.mac).localeCompare(b.hostname ?? b.mac));
+    .sort((a, b) => rank(a) - rank(b) || byName(a.hostname ?? a.mac, b.hostname ?? b.mac));
 }
 
 /**
@@ -105,11 +108,12 @@ export function meCandidates(devices: Device[], now: Date): Device[] {
  * then phones and tablets, then by name. Never the computer FamilyFi runs on, or a device another
  * paired app already runs on.
  */
-export function meDeviceChoices(devices: Device[], groupId: string): Device[] {
+export function meDeviceChoices(devices: Device[], groupId: string, words: Words = ENGLISH): Device[] {
+  const byName = compareNames(words);
   const rank = (device: Device) => (device.groupId === groupId ? 0 : 2) + (PHONE_KINDS.has(deviceKind(device.hostname)) ? 0 : 1);
   return devices
     .filter((device) => (!device.groupId || device.groupId === groupId) && !device.runsFamilyFi && !device.pairedApp)
-    .sort((a, b) => rank(a) - rank(b) || (a.hostname ?? a.mac).localeCompare(b.hostname ?? b.mac));
+    .sort((a, b) => rank(a) - rank(b) || byName(a.hostname ?? a.mac, b.hostname ?? b.mac));
 }
 
 /** While the sheet reads the FamilyFi Me that Checkup's link names, or when it couldn't. */

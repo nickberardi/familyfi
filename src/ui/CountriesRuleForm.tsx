@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -46,6 +47,7 @@ export function CountriesRuleForm({
   disabled?: boolean;
   edit: Edit;
 }) {
+  const words = useWords();
   const ui = useUI();
   const [query, setQuery] = useState("");
   const matches = searchCountries(query, draft.countries);
@@ -73,7 +75,7 @@ export function CountriesRuleForm({
 
       <EditorSection title={COPY.countries.title} note={COPY.countries.note}>
         <ChipGroup label={COPY.countries.label}>
-          {pickedCountries(draft).map((country) => (
+          {pickedCountries(draft, words).map((country) => (
             <Chip key={country.code} on onPress={() => edit((current) => toggleCountry(current, country.code))} disabled={disabled} testID={`countries-picked-${country.code}`}>
               {country.name}
             </Chip>

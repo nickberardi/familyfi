@@ -3,6 +3,8 @@
  * region filter accepts, with its English name, sorted by name. A static list rather than
  * `Intl.DisplayNames`, so every client (and the Watch) reads the same names.
  */
+import { compareNames, listText } from "@/i18n/format";
+import { ENGLISH, type Words } from "@/i18n/words";
 export type Country = { code: string; name: string };
 
 export const COUNTRIES: readonly Country[] = [
@@ -280,14 +282,13 @@ export const RECOMMENDED_BLOCKED_COUNTRIES: readonly string[] = ["CN", "CU", "IR
  * Names follow the recommended list's order of concern rather than the alphabet, so the ones a parent
  * recognises come first.
  */
-export function countriesSummary(codes: readonly string[], shown = 3): string {
+export function countriesSummary(codes: readonly string[], shown = 3, words: Words = ENGLISH): string {
   if (codes.length === 0) return "No countries";
-  const ordered = [...codes].sort((a, b) => rank(a) - rank(b) || countryName(a).localeCompare(countryName(b)));
+  const byName = compareNames(words);
+  const ordered = [...codes].sort((a, b) => rank(a) - rank(b) || byName(countryName(a), countryName(b)));
   const named = ordered.slice(0, shown).map(countryName);
   const rest = ordered.length - named.length;
-  if (rest > 0) return `${named.join(", ")} and ${rest} more`;
-  if (named.length === 1) return named[0]!;
-  return `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`;
+  return listText(rest > 0 ? [...named, `${rest} more`] : named, words);
 }
 
 const CONCERN = ["KP", "IR", "CN", "RU", "SY", "CU"];

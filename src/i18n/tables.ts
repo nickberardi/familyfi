@@ -3,6 +3,7 @@ import { canonicalTag } from "./languages";
 import deLengths from "./de/lengths.json";
 import deWaits from "./de/waits.json";
 import enLengths from "./en/lengths.json";
+import enTime from "./en/time.json";
 import enWaits from "./en/waits.json";
 import { createWords, type Table, type Words } from "./words";
 
@@ -11,7 +12,7 @@ import { createWords, type Table, type Words } from "./words";
  * language's.
  */
 export const FILES: Record<string, Table> = {
-  en: { lengths: enLengths, waits: enWaits },
+  en: { lengths: enLengths, time: enTime, waits: enWaits },
   de: { lengths: deLengths, waits: deWaits },
 };
 

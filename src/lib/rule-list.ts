@@ -3,6 +3,7 @@
  * Every rule takes the same grey mark; its glyph says what the rule blocks, and its switch says
  * whether it is on.
  */
+import { ENGLISH, type Words } from "@/i18n/words";
 import { DEVICES_COPY } from "./device-list";
 import { daysLabel, windowTimes } from "./display";
 import type { IconName } from "./icons";
@@ -77,12 +78,12 @@ export function ruleAppliesTo(
 }
 
 /** When a rule blocks, a line per window: "Always", or each window's times and days, named when there are several. */
-export function ruleWhenLines(rule: Pick<Rule, "mode" | "windows">): { key: string; times: string; days?: string }[] {
+export function ruleWhenLines(rule: Pick<Rule, "mode" | "windows">, words: Words = ENGLISH): { key: string; times: string; days?: string }[] {
   if (rule.mode === "always") return [{ key: "always", times: "Always" }];
   return (rule.windows ?? []).map((window) => ({
     key: window.id,
-    times: `${(rule.windows ?? []).length > 1 && window.name ? `${window.name} · ` : ""}${windowTimes(window.start, window.end)}`,
-    days: daysLabel(window.days),
+    times: `${(rule.windows ?? []).length > 1 && window.name ? `${window.name} · ` : ""}${windowTimes(window.start, window.end, words)}`,
+    days: daysLabel(window.days, words),
   }));
 }
 
@@ -100,9 +101,10 @@ export function ruleStatus(
   rule: Pick<Rule, "enabled" | "mode" | "windows" | "pause" | "scope" | "groupIds" | "groupPauses">,
   timezone: string,
   now: Date,
+  words: Words = ENGLISH,
 ): { line: string; tone: "muted" | "paused" | "danger" | "on" } {
   if (!rule.enabled) return { line: "Off · Not enforced", tone: "muted" };
-  const paused = ruleStateLine(rule, timezone, now);
+  const paused = ruleStateLine(rule, timezone, now, words);
   if (paused) return { line: paused, tone: "paused" };
   // Lifted for each group it covers, one by one, the rule blocks no one even inside a window.
   const lifts =
@@ -119,7 +121,7 @@ export function ruleStatus(
   if (ruleActivelyBlocking(rule, timezone, now)) {
     return { line: "On · Blocking now", tone: "danger" };
   }
-  const [first] = ruleWhenLines(rule);
+  const [first] = ruleWhenLines(rule, words);
   return { line: `On · ${first ? `${first.times}${first.days ? ` · ${first.days}` : ""}` : "No windows"}`, tone: "on" };
 }
 

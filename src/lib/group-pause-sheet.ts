@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { groupRulePause, groupUnblock, rulesToUnblock } from "./group-actions";
 import {
   groupRuleSheetBody,
@@ -49,6 +50,7 @@ export function groupSheet(
   timezone: string,
   now: Date,
   recent: CustomPause | null = null,
+  words: Words = ENGLISH,
 ) {
   const { mode } = target;
   const unblocking = target.kind === "unblock" || (target.kind === "rule" && target.wording === "unblock");
@@ -59,8 +61,8 @@ export function groupSheet(
     sheet = {
       title: pauseSheetTitle(group, mode),
       body: pauseSheetBody(group, mode, deviceNames),
-      options: pauseSheetOptions(group, internetWindowsForGroup(rules, group.id, now), mode, timezone, now),
-      custom: (custom, at = now) => pauseSheetCustom(group, custom, mode, timezone, at),
+      options: pauseSheetOptions(group, internetWindowsForGroup(rules, group.id, now), mode, timezone, now, words),
+      custom: (custom, at = now) => pauseSheetCustom(group, custom, mode, timezone, at, words),
     };
   } else if (target.kind === "unblock") {
     const unblock = groupUnblock(group, rules, now);
@@ -68,8 +70,8 @@ export function groupSheet(
     sheet = {
       title: unblockSheetTitle(group, mode),
       body: unblockSheetBody(group, blocking, mode),
-      options: unblockSheetOptions(unblock, blocking, mode, timezone, now),
-      custom: (custom, at = now) => unblockSheetCustom(unblock, custom, mode, timezone, at),
+      options: unblockSheetOptions(unblock, blocking, mode, timezone, now, words),
+      custom: (custom, at = now) => unblockSheetCustom(unblock, custom, mode, timezone, at, words),
     };
   } else {
     const zone = rules.filter((rule) => target.ruleIds.includes(rule.id));
@@ -78,8 +80,8 @@ export function groupSheet(
     sheet = {
       title: groupRuleSheetTitle(group, target.name, mode, target.wording),
       body: groupRuleSheetBody(group, target.name, mode, target.wording),
-      options: rulePauseSheetOptions({ pause }, zone.flatMap(ruleInternetWindows), mode, timezone, now, target.wording),
-      custom: (custom, at = now) => rulePauseSheetCustom({ pause }, custom, mode, timezone, at),
+      options: rulePauseSheetOptions({ pause }, zone.flatMap(ruleInternetWindows), mode, timezone, now, target.wording, words),
+      custom: (custom, at = now) => rulePauseSheetCustom({ pause }, custom, mode, timezone, at, words),
     };
   }
   return { ...sheet, confirm, choices: withCustomChoices(sheet.options, recent && sheet.custom(recent)) };
@@ -94,6 +96,7 @@ export function groupPauseSheet(
   timezone: string,
   now: Date,
   recent: CustomPause | null = null,
+  words: Words = ENGLISH,
 ) {
-  return groupSheet(group, rules, devices, { kind: "block", mode }, timezone, now, recent);
+  return groupSheet(group, rules, devices, { kind: "block", mode }, timezone, now, recent, words);
 }

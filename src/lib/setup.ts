@@ -2,6 +2,7 @@
  * First-time setup: the six steps a new household walks through, and the writes each one sends. Every write is an existing API call (the gateway, groups, accounts and rules), so
  * setup is a guided path over Settings and Rules, not a separate store.
  */
+import { ENGLISH, type Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import { CURATED_CATEGORY_SLOTS } from "./rules";
 import { daysLabel, windowTimes } from "./display";
@@ -103,13 +104,13 @@ export const SCHEDULE_SUGGESTIONS: readonly ScheduleSuggestion[] = [
 const ROLE_PLURAL: Record<FamilyRole, string> = { adult: "Adults", teen: "Teens", child: "Children" };
 
 /** "Every day · Children 8:30 PM–7 AM · Teens 10 PM–6:30 AM", or "Mon–Fri · 4 PM–6 PM" for one window. */
-export function suggestionTimes(suggestion: ScheduleSuggestion): string {
-  const days = daysLabel(suggestion.rules[0]?.window.days ?? []);
+export function suggestionTimes(suggestion: ScheduleSuggestion, words: Words = ENGLISH): string {
+  const days = daysLabel(suggestion.rules[0]?.window.days ?? [], words);
   if (suggestion.rules.length === 1) {
     const { start, end } = suggestion.rules[0].window;
-    return `${days} · ${windowTimes(start, end)}`;
+    return `${days} · ${windowTimes(start, end, words)}`;
   }
-  const parts = suggestion.rules.map((rule) => `${ROLE_PLURAL[rule.roles[0]]} ${windowTimes(rule.window.start, rule.window.end)}`);
+  const parts = suggestion.rules.map((rule) => `${ROLE_PLURAL[rule.roles[0]]} ${windowTimes(rule.window.start, rule.window.end, words)}`);
   return [days, ...parts].join(" · ");
 }
 

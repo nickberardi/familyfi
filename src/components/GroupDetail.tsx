@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,6 +29,7 @@ import { BackLink } from "@/components/ui/BackLink";
 import { NotFound } from "@/components/ui/NotFound";
 
 export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "things"; id: string; demo?: boolean }) {
+  const words = useWords();
   const router = useRouter();
   const { groups, devices, rules, household, store, loading, busy } = useAppData();
   const group = groups.find((item) => item.id === id);
@@ -45,9 +47,9 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
   const timezone = household?.timezone ?? "America/New_York";
   const now = new Date();
   const windows = internetWindowsForGroup(rules, group.id, now);
-  const status = groupStatusParts(group, rules, timezone, now);
+  const status = groupStatusParts(group, rules, timezone, now, words);
   const run = (tap: GroupCardRun) => runGroupCardAction(store.mutate, group, tap, setSheet);
-  const header = groupCardControls(group, rules, timezone, now, run, !busy);
+  const header = groupCardControls(group, rules, timezone, now, run, !busy, words);
 
   return (
     <>
@@ -66,7 +68,7 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
                 <StatusBadge badge={status.badge} />
                 {status.detail ? <span style={{ color: groupDetailColor(status.change) }}>{status.detail}</span> : null}
               </h2>
-              <p className="mt-0.5 text-[14px] text-[var(--ff-ink-3)]">{cardNoteLine(group, windows)}</p>
+              <p className="mt-0.5 text-[14px] text-[var(--ff-ink-3)]">{cardNoteLine(group, windows, words)}</p>
             </div>
             {header.pageMenu.length ? (
               // Its rules each have their own Pause below, so the dropdown holds only More time and Block internet.

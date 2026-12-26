@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useState } from "react";
 import {
   Pressable,
@@ -79,6 +80,7 @@ export function MeDeviceSheet({
   disabled?: boolean;
   onClose: () => void;
 }) {
+  const words = useWords();
   const ui = useUI();
   const [phone, setPhone] = useState<MePhone | null>(null);
   const [picked, setPicked] = useState("");
@@ -221,7 +223,7 @@ export function MeDeviceSheet({
     );
   }
 
-  const choices = meDeviceChoices(devices, person.id);
+  const choices = meDeviceChoices(devices, person.id, words);
   // Nothing is chosen until the parent taps a row: the first one may be off, or someone else's.
   const chosen = choices.find((device) => device.mac === picked);
   const value = chosen?.mac ?? "";
@@ -323,7 +325,7 @@ export function MeDeviceSheet({
                     const selected = device.mac === value;
                     const name = deviceName(device);
                     // Its address too, or its MAC without one: two devices can share a name and a state.
-                    const state = `${presenceSummary(device, timezone, now)} · ${device.ip ?? device.mac}`;
+                    const state = `${presenceSummary(device, timezone, now, words)} · ${device.ip ?? device.mac}`;
                     return (
                       <Pressable
                         key={device.mac}

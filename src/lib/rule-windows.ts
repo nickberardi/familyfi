@@ -1,4 +1,5 @@
-import { bedtimeEndDays, formatClock, minutesFromHhmm, nextClockOnDays, zonedFormat } from "./clock";
+import { ENGLISH, type Words } from "@/i18n/words";
+import { bedtimeEndDays, formatClock, minutesFromHhmm, nextClockOnDays, zonedParts } from "./clock";
 
 /*
  * Recurring rule windows, and a group's internet state and day timeline built from them.
@@ -159,7 +160,7 @@ export function internetState(group: InternetGroup, windows: InternetWindow[], n
  * bedtime that began last night), a pause from now to its end, and an allowance from now
  * to its end drawn over the windows it lifts.
  */
-export function internetDayBands(group: InternetGroup, windows: InternetWindow[], now: Date, timeZone: string): DayBand[] {
+export function internetDayBands(group: InternetGroup, windows: InternetWindow[], now: Date, timeZone: string, words: Words = ENGLISH): DayBand[] {
   const weekday = localWeekday(now, timeZone);
   const minutes = localMinutes(now, timeZone);
   const bands: DayBand[] = windows.flatMap((window) =>
@@ -176,7 +177,7 @@ export function internetDayBands(group: InternetGroup, windows: InternetWindow[]
     if (localWeekday(end, timeZone) !== weekday || end.getTime() - now.getTime() >= DAY * 60_000) return DAY;
     return Math.max(localMinutes(end, timeZone), minutes + 1);
   };
-  const untilText = (until: string | null, open: string) => (until ? `until ${formatClock(new Date(until), timeZone)}` : open);
+  const untilText = (until: string | null, open: string) => (until ? `until ${formatClock(new Date(until), timeZone, words)}` : open);
   if (isActiveUntil(group.suspension, now)) {
     bands.push({
       kind: "pause",
@@ -199,23 +200,14 @@ export function internetDayBands(group: InternetGroup, windows: InternetWindow[]
   return bands;
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-const LOCAL_PARTS: Intl.DateTimeFormatOptions = { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
-
-function localParts(now: Date, timeZone: string): { weekday: number; minutes: number } {
-  const parts = zonedFormat(LOCAL_PARTS, timeZone).formatToParts(now);
-  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
-  return { weekday: WEEKDAYS.indexOf(get("weekday")), minutes: Number(get("hour")) * 60 + Number(get("minute")) };
-}
-
 /** The household's day of the week at `now`, 0 = Sunday. */
 export function localWeekday(now: Date, timeZone: string): number {
-  return localParts(now, timeZone).weekday;
+  return zonedParts(now, timeZone).weekday;
 }
 
 function localMinutes(now: Date, timeZone: string): number {
-  return localParts(now, timeZone).minutes;
+  const { hour, minute } = zonedParts(now, timeZone);
+  return hour * 60 + minute;
 }
 
 function actorName(actor: Actor | undefined): string {
