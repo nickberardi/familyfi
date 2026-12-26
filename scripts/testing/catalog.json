@@ -1698,6 +1698,11 @@
         "display"
       ]
     },
+    "tests/unit/error-text.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/i18n-words.test.ts": {
       "categories": [
         "display"

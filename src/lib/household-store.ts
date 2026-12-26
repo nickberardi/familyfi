@@ -1,4 +1,3 @@
-import { ENGLISH } from "@/i18n/english";
 import type { Words } from "@/i18n/words";
 import { apiCompatibility, type ApiCompatibility, type HealthVersions } from "./api-compat";
 import { ApiError, TransportError, waitForChange as pollChange, type ApiRequest, type ChangeOutcome, type ErrorLink } from "./api-client";
@@ -130,11 +129,11 @@ export function createHouseholdStore(deps: {
   checkCompatibility?: boolean;
   /**
    * The words for what the store says itself, asked each time it says something, so a client can
-   * make its store before it knows its language. English without it.
+   * make its store before it knows its language.
    */
-  words?: () => Words;
+  words: () => Words;
 }) {
-  const { offlineGuard, visibility, checkCompatibility = false, words = () => ENGLISH } = deps;
+  const { offlineGuard, visibility, checkCompatibility = false, words } = deps;
   /**
    * Every request the store makes, its reads, writes and one-off reads alike: one that can't reach the
    * server marks a `/health` check due, since a server that restarted may be on a new release.

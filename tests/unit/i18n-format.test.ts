@@ -205,7 +205,7 @@ describe("the display vectors on a 24-hour clock", () => {
 
   it("are English on a 12-hour clock unless told otherwise", () => {
     const clock = vectors.find((vector) => vector.fn === "formatHhmm")!;
-    expect(replay(clock).status).toBe("pass");
-    expect(replay(clock, () => "not here")).toMatchObject({ status: "skip", reason: "not here" });
+    expect(replay(clock, undefined, ENGLISH).status).toBe("pass");
+    expect(replay(clock, () => "not here", ENGLISH)).toMatchObject({ status: "skip", reason: "not here" });
   });
 });

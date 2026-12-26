@@ -4,6 +4,7 @@
  * thing, and Block countries is a built-in rule enforced through UniFi's region filter.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/english";
 import { createServer, type AddressInfo } from "node:net";
 import { FamilyRole, GroupKind } from "@prisma/client";
 import { POST as login } from "@/app/api/v1/auth/login/route";
@@ -111,7 +112,7 @@ describe("network checkup", () => {
     const privates = state.findings.find((finding) => finding.check === "private_addresses")!;
     expect(privates.details.devices?.map((device) => device.name)).toEqual(["Galaxy S24", "Melinda's iPhone"]);
     // Every finding carries its words, for an app too old to know its check.
-    expect(privates.message).toEqual(checkupMessage(privates));
+    expect(privates.message).toEqual(checkupMessage(privates, ENGLISH));
     expect(privates.message.key).toBe("checkup.private_addresses");
     // Sonos wired and on Wi-Fi, DNS and casting are notes, which the badge never counts. The fixture
     // gateway carries one policy named like FamilyFi's that no record claims: a leftover.
@@ -141,7 +142,7 @@ describe("network checkup", () => {
       await checkNow();
       const closed = (await checkup()).findings.find((finding) => finding.check === "home_port");
       expect(closed).toMatchObject({ kind: "problem", details: { homePort: `127.0.0.1:${port}` } });
-      expect(closed!.message).toEqual(checkupMessage(closed!));
+      expect(closed!.message).toEqual(checkupMessage(closed!, ENGLISH));
 
       // Home Assistant publishes the app's ports from its own settings, so the check stays out of it there.
       vi.stubEnv("FAMILYFI_HOME_ASSISTANT_APP", "1");

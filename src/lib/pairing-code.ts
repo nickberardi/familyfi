@@ -1,6 +1,5 @@
-import { ENGLISH } from "@/i18n/english";
-import type { PlainKey } from "@/i18n/words";
 import { base64UrlDecode, utf8Decode } from "./base64url";
+import { ERROR_TEXT, type ErrorReason } from "./error-text";
 import type { ConnectionRoute } from "./types";
 
 /**
@@ -56,15 +55,15 @@ export type PairingCode = {
 
 /** `reason` is what a screen says, in its own language; the error's own message is the English. */
 export class PairingCodeError extends Error {
-  constructor(readonly reason: PlainKey) {
-    super(ENGLISH.t(reason));
+  constructor(readonly reason: ErrorReason) {
+    super(ERROR_TEXT[reason]);
     this.name = "PairingCodeError";
   }
 }
 
-export const PAIRING_CODE_INVALID: PlainKey = "connect.codeInvalid";
-export const PAIRING_CODE_NEWER: PlainKey = "connect.codeNewer";
-export const PAIRING_CODE_INCOMPLETE: PlainKey = "connect.codeIncomplete";
+export const PAIRING_CODE_INVALID: ErrorReason = "connect.codeInvalid";
+export const PAIRING_CODE_NEWER: ErrorReason = "connect.codeNewer";
+export const PAIRING_CODE_INCOMPLETE: ErrorReason = "connect.codeIncomplete";
 
 /**
  * Whether a value is an HTTPS origin and nothing more: no credentials, path, query or fragment. Both

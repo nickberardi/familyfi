@@ -154,7 +154,7 @@ const json = (status: number, body: unknown): TransportResponse => ({
 describe("pairing a phone", () => {
   it("verifies the household, and claims only when asked, which signs the phone in with no password or device credential", async () => {
     const home = household();
-    const pending = await verifyHousehold(home.transport, home.code);
+    const pending = await verifyHousehold(home.transport, home.code, "app", () => ENGLISH);
     expect(pending.identity.householdName).toBe("A household");
     // Verifying sends two unauthenticated reads, pinned to the code's certificate, and spends nothing.
     expect(home.calls.map((call) => [call.method, new URL(call.url).pathname, call.trustMode, call.pin])).toEqual([
@@ -162,7 +162,7 @@ describe("pairing a phone", () => {
       ["GET", "/api/v1/health", "pinned", LAN.spkiSha256],
     ]);
 
-    const { profile, edgeCredentials, session } = await claimHousehold(home.transport, pending, "A phone");
+    const { profile, edgeCredentials, session } = await claimHousehold(home.transport, pending, "A phone", undefined, () => ENGLISH);
     expect(profile).toEqual({
       instanceId: "ff_home",
       householdName: "A household",
@@ -190,12 +190,14 @@ describe("pairing a phone", () => {
         Buffer.from(JSON.stringify({ version: 1, url: "http://x", code: "a.b", fingerprint: "f" })).toString(
           "base64url",
         ),
+        "app",
+        () => ENGLISH,
       ),
     ).rejects.toThrow(ENGLISH.t(PAIRING_CODE_INCOMPLETE));
     expect(home.calls).toEqual([]);
 
     const impostor = household();
-    await expect(verifyHousehold(impostor.transport, home.code)).rejects.toThrow(ENGLISH.t(IDENTITY_MISMATCH));
+    await expect(verifyHousehold(impostor.transport, home.code, "app", () => ENGLISH)).rejects.toThrow(ENGLISH.t(IDENTITY_MISMATCH));
     expect(impostor.calls.map((call) => call.method)).toEqual(["GET"]); // the code was never spent, nor its health asked
   });
 
@@ -204,14 +206,14 @@ describe("pairing a phone", () => {
     const meCode = (clientType?: string) =>
       encodePairingCode({ version: 1, url: LAN.url, code: "cm1.token-1", fingerprint: home.fingerprint, pin: LAN.spkiSha256!, ...(clientType ? { clientType } : {}) });
     // FamilyFi Me never spends the app's code, nor one from before codes named their client.
-    await expect(verifyHousehold(home.transport, meCode("app"), "me")).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
+    await expect(verifyHousehold(home.transport, meCode("app"), "me", () => ENGLISH)).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
     // The app never spends a child's phone's code, or an agent's.
-    await expect(verifyHousehold(home.transport, meCode("me"))).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.app));
-    await expect(verifyHousehold(home.transport, meCode("agent"))).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.app));
+    await expect(verifyHousehold(home.transport, meCode("me"), "app", () => ENGLISH)).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.app));
+    await expect(verifyHousehold(home.transport, meCode("agent"), "app", () => ENGLISH)).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.app));
     expect(home.calls).toEqual([]);
 
-    await expect(verifyHousehold(home.transport, meCode("me"), "me")).resolves.toMatchObject({ code: { clientType: "me" } });
-    await expect(verifyHousehold(home.transport, meCode("app"))).resolves.toMatchObject({ code: { clientType: "app" } });
+    await expect(verifyHousehold(home.transport, meCode("me"), "me", () => ENGLISH)).resolves.toMatchObject({ code: { clientType: "me" } });
+    await expect(verifyHousehold(home.transport, meCode("app"), "app", () => ENGLISH)).resolves.toMatchObject({ code: { clientType: "app" } });
     expect(home.calls.filter((call) => new URL(call.url).pathname === "/api/v1/health").map((call) => new URL(call.url).search)).toEqual([
       "?clientType=me",
       "?clientType=app",
@@ -221,11 +223,11 @@ describe("pairing a phone", () => {
   it("stops before spending the code when this app and the server can't read each other", async () => {
     // The server no longer serves this app: it needs an update.
     const newer = household({ health: { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" } });
-    await expect(verifyHousehold(newer.transport, newer.code)).rejects.toThrow(apiCompatCopy(ENGLISH).pairApp);
+    await expect(verifyHousehold(newer.transport, newer.code, "app", () => ENGLISH)).rejects.toThrow(apiCompatCopy(ENGLISH).pairApp);
     // A server from before apiVersion, older than this app can read.
     const older = household({ health: { version: "0.34.0" } });
-    await expect(verifyHousehold(older.transport, older.code)).rejects.toThrow(apiCompatCopy(ENGLISH).pairServer);
-    expect(pairingFailure(await verifyHousehold(older.transport, older.code).catch((error: unknown) => error), true, ENGLISH)).toEqual({
+    await expect(verifyHousehold(older.transport, older.code, "app", () => ENGLISH)).rejects.toThrow(apiCompatCopy(ENGLISH).pairServer);
+    expect(pairingFailure(await verifyHousehold(older.transport, older.code, "app", () => ENGLISH).catch((error: unknown) => error), true, ENGLISH)).toEqual({
       message: apiCompatCopy(ENGLISH).pairServer,
       settings: false,
     });
@@ -236,30 +238,30 @@ describe("pairing a phone", () => {
     // A 1.4 server's code names no client type, and that server has no Pair FamilyFi Me.
     const older = household({ health: { version: "1.4.0", apiVersion: "1.4.0", minAppApiVersion: "0.36.0" } });
     const code = encodePairingCode({ version: 1, url: LAN.url, code: "cm1.token-1", fingerprint: older.fingerprint, pin: LAN.spkiSha256! });
-    await expect(verifyHousehold(older.transport, code, "me")).rejects.toThrow(apiCompatCopy(ENGLISH).pairServer);
+    await expect(verifyHousehold(older.transport, code, "me", () => ENGLISH)).rejects.toThrow(apiCompatCopy(ENGLISH).pairServer);
     expect(older.calls.map((call) => new URL(call.url).pathname)).toEqual(["/api/v1/health"]);
     // A server that can be read, or whose health can't be, still names the code as the app's.
     const current = household();
-    await expect(verifyHousehold(current.transport, code, "me")).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
+    await expect(verifyHousehold(current.transport, code, "me", () => ENGLISH)).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
     const quiet = household({ health: null });
-    await expect(verifyHousehold(quiet.transport, code, "me")).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
+    await expect(verifyHousehold(quiet.transport, code, "me", () => ENGLISH)).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
     expect([...older.calls, ...current.calls, ...quiet.calls].some((call) => call.method === "POST")).toBe(false);
   });
 
   it("pairs when the health read fails, which decides nothing", async () => {
     const quiet = household({ health: null });
-    await expect(verifyHousehold(quiet.transport, quiet.code)).resolves.toMatchObject({ identity: { householdName: "A household" } });
+    await expect(verifyHousehold(quiet.transport, quiet.code, "app", () => ENGLISH)).resolves.toMatchObject({ identity: { householdName: "A household" } });
   });
 
   it("refuses a claim whose manifest another key signed, or that leaves out the route it paired over", async () => {
     const forged = household({ otherSigner: true });
     await expect(
-      claimHousehold(forged.transport, await verifyHousehold(forged.transport, forged.code), "A phone"),
+      claimHousehold(forged.transport, await verifyHousehold(forged.transport, forged.code, "app", () => ENGLISH), "A phone", undefined, () => ENGLISH),
     ).rejects.toThrow(ENGLISH.t(MANIFEST_SIGNATURE_INVALID));
 
     const moved = household({ manifestEndpoints: [EDGE] });
     await expect(
-      claimHousehold(moved.transport, await verifyHousehold(moved.transport, moved.code), "A phone"),
+      claimHousehold(moved.transport, await verifyHousehold(moved.transport, moved.code, "app", () => ENGLISH), "A phone", undefined, () => ENGLISH),
     ).rejects.toThrow(ENGLISH.t(MANIFEST_MISSING_ENDPOINT));
   });
 
@@ -267,10 +269,13 @@ describe("pairing a phone", () => {
     const home = household();
     const { profile, edgeCredentials } = await claimHousehold(
       home.transport,
-      await verifyHousehold(home.transport, home.code),
+      await verifyHousehold(home.transport, home.code, "app", () => ENGLISH),
       "A phone",
+      undefined,
+      () => ENGLISH,
     );
     const request = createCompanionRequest(home.transport, {
+      words: () => ENGLISH,
       routes: () => profile.endpoints,
       edgeCredentials: () => edgeCredentials,
       token: () => "bearer-1",
@@ -291,6 +296,7 @@ describe("companion requests", () => {
       return request.url.startsWith(LAN.url) ? unreachable() : json(200, { ok: true });
     };
     const request = createCompanionRequest(transport, {
+      words: () => ENGLISH,
       routes: () => routes,
       edgeCredentials: () => [CREDENTIAL],
       token: () => "bearer-1",
@@ -311,7 +317,7 @@ describe("companion requests", () => {
       calls.push(request);
       return unreachable();
     };
-    const request = createCompanionRequest(transport, { routes: () => routes, edgeCredentials: () => [CREDENTIAL] });
+    const request = createCompanionRequest(transport, { words: () => ENGLISH, routes: () => routes, edgeCredentials: () => [CREDENTIAL] });
     await expect(request("/api/v1/groups/g/rules/internet/pause", { method: "POST", body: {} })).rejects.toBeInstanceOf(
       TransportError,
     );
@@ -326,6 +332,7 @@ describe("companion requests", () => {
       return request.url.startsWith(LAN.url) ? unreachable() : json(200, { ok: true });
     };
     const request = createCompanionRequest(transport, {
+      words: () => ENGLISH,
       routes: () => routes,
       edgeCredentials: () => [CREDENTIAL],
       activeRouteId: () => active,
@@ -343,7 +350,7 @@ describe("companion requests", () => {
       calls.push(request);
       return request.url.startsWith(LAN.url) ? unreachable() : json(200, { ok: true });
     };
-    const request = createCompanionRequest(transport, { routes: () => routes, edgeCredentials: () => [CREDENTIAL] });
+    const request = createCompanionRequest(transport, { words: () => ENGLISH, routes: () => routes, edgeCredentials: () => [CREDENTIAL] });
     await expect(request("/api/v1/auth/login", { method: "POST", body: {} })).resolves.toEqual({ ok: true });
     expect(calls.map((call) => new URL(call.url).origin)).toEqual([LAN.url, EDGE.url]);
   });
@@ -353,7 +360,7 @@ describe("companion requests", () => {
       request.url.startsWith(LAN.url)
         ? { status: 302, headers: { Location: "https://team.cloudflareaccess.com/login" }, body: "" }
         : json(200, { ok: true });
-    const request = createCompanionRequest(transport, { routes: () => routes, edgeCredentials: () => [CREDENTIAL] });
+    const request = createCompanionRequest(transport, { words: () => ENGLISH, routes: () => routes, edgeCredentials: () => [CREDENTIAL] });
     await expect(request("/api/v1/groups")).resolves.toEqual({ ok: true });
   });
 
@@ -363,14 +370,14 @@ describe("companion requests", () => {
       calls.push(request);
       return request.url.startsWith(EDGE.url) ? { status: 530, headers: { "Content-Type": "text/html" }, body: "<html>Error 1033</html>" } : json(200, { ok: true });
     };
-    const request = createCompanionRequest(transport, { routes: () => [EDGE, LAN], edgeCredentials: () => [CREDENTIAL] });
+    const request = createCompanionRequest(transport, { words: () => ENGLISH, routes: () => [EDGE, LAN], edgeCredentials: () => [CREDENTIAL] });
     await expect(request("/api/v1/groups")).resolves.toEqual({ ok: true });
     expect(calls.map((call) => new URL(call.url).origin)).toEqual([EDGE.url, LAN.url]);
   });
 
   it("still reports FamilyFi's own unavailable answer as the household's error", async () => {
     const transport: Transport = async () => json(502, { error: { code: "unavailable", message: "FamilyFi is starting. Try again shortly." } });
-    const request = createCompanionRequest(transport, { routes: () => [EDGE, LAN], edgeCredentials: () => [CREDENTIAL] });
+    const request = createCompanionRequest(transport, { words: () => ENGLISH, routes: () => [EDGE, LAN], edgeCredentials: () => [CREDENTIAL] });
     await expect(request("/api/v1/groups")).rejects.toMatchObject({ status: 502 });
   });
 
@@ -380,7 +387,7 @@ describe("companion requests", () => {
       calls.push(request);
       return request.url.startsWith(LAN.url) ? unreachable() : json(200, { ok: true });
     };
-    const request = createCompanionRequest(transport, { routes: () => routes, edgeCredentials: () => [CREDENTIAL] });
+    const request = createCompanionRequest(transport, { words: () => ENGLISH, routes: () => routes, edgeCredentials: () => [CREDENTIAL] });
     await request("/api/v1/auth/refresh", { method: "POST", body: { refreshToken: "r" } });
     await request("/api/v1/groups");
     const [lan, edge, read] = calls;
@@ -406,7 +413,7 @@ describe("companion requests", () => {
       return request.url.startsWith(LAN.url) ? unreachable() : json(200, { ok: true });
     };
     const over = (list: typeof routes, network: "wifi" | "cellular" = "wifi") =>
-      createCompanionRequest(transport, { routes: () => list, edgeCredentials: () => [CREDENTIAL], network: () => ({ kind: network }) });
+      createCompanionRequest(transport, { words: () => ENGLISH, routes: () => list, edgeCredentials: () => [CREDENTIAL], network: () => ({ kind: network }) });
 
     await over(routes)("/api/v1/groups");
     expect(calls.map((call) => call.connectTimeoutMs)).toEqual([LAN_CONNECT_TIMEOUT_MS, undefined]);
@@ -438,6 +445,7 @@ describe("companion requests", () => {
     };
     const over = (network: DeviceNetwork) =>
       createCompanionRequest(transport, {
+        words: () => ENGLISH,
         routes: () => routes,
         edgeCredentials: () => [CREDENTIAL],
         activeRouteId: () => active,
@@ -472,7 +480,7 @@ describe("companion requests", () => {
   });
 
   it("refuses any path outside /api/v1", async () => {
-    const request = createCompanionRequest(household().transport, { routes: () => routes, edgeCredentials: () => [] });
+    const request = createCompanionRequest(household().transport, { words: () => ENGLISH, routes: () => routes, edgeCredentials: () => [] });
     await expect(request("/openapi")).rejects.toThrow("Not an /api/v1 path");
   });
 });
@@ -492,7 +500,7 @@ describe("a companion session", () => {
   it("as FamilyFi Me, spends only a FamilyFi Me code, refusing the app's after reading no more than its health", async () => {
     const home = household();
     const storage = memory();
-    const child = createCompanionSession({ transport: home.transport, storage, deviceName: () => "A phone", client: "me" });
+    const child = createCompanionSession({ words: () => ENGLISH, transport: home.transport, storage, deviceName: () => "A phone", client: "me" });
     await child.load();
     await expect(child.verify(home.code)).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
     expect(child.getState().pending).toBeNull();
@@ -509,25 +517,25 @@ describe("a companion session", () => {
     await settle(() => home.calls.some((call) => call.method === "DELETE"));
     // A child's sign-in for its group is kept.
     const family = household({ claimSession: { username: "device:dev-1", displayName: "Emma", kind: "person", personId: "g1", expiresAt: "2030-01-01T00:00:00Z" } });
-    const phone = createCompanionSession({ transport: family.transport, storage: memory(), deviceName: () => "A phone", client: "me" });
+    const phone = createCompanionSession({ words: () => ENGLISH, transport: family.transport, storage: memory(), deviceName: () => "A phone", client: "me" });
     await phone.verify(encodePairingCode({ version: 1, url: LAN.url, code: "cm1.token-1", fingerprint: family.fingerprint, pin: LAN.spkiSha256!, clientType: "me" }));
     await phone.trust();
     expect(phone.getState()).toMatchObject({ status: "signedIn", session: { session: { kind: "person", personId: "g1" } } });
     // FamilyFi Me on a TV keeps its sign-in for its Things group the same way.
     const den = household({ claimSession: { username: "device:dev-1", displayName: "Den TV", kind: "person", personId: "t1", expiresAt: "2030-01-01T00:00:00Z" } });
-    const tv = createCompanionSession({ transport: den.transport, storage: memory(), deviceName: () => "Den TV", client: "me-tv" });
+    const tv = createCompanionSession({ words: () => ENGLISH, transport: den.transport, storage: memory(), deviceName: () => "Den TV", client: "me-tv" });
     await tv.verify(encodePairingCode({ version: 1, url: LAN.url, code: "cm1.token-1", fingerprint: den.fingerprint, pin: LAN.spkiSha256!, clientType: "me-tv" }));
     await tv.trust();
     expect(tv.getState()).toMatchObject({ status: "signedIn", session: { session: { personId: "t1" } } });
     // The app's session, without a client, refuses the child's code.
-    const app = createCompanionSession({ transport: home.transport, storage: memory(), deviceName: () => "A phone" });
+    const app = createCompanionSession({ words: () => ENGLISH, transport: home.transport, storage: memory(), deviceName: () => "A phone" });
     await expect(app.verify(meCode)).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.app));
   });
 
   it("pairs, which signs the phone in, lands the next launch signed in, and unpairs by revoking it on the server", async () => {
     const home = household();
     const storage = memory();
-    const session = createCompanionSession({ transport: home.transport, storage, deviceName: () => "A phone" });
+    const session = createCompanionSession({ words: () => ENGLISH, transport: home.transport, storage, deviceName: () => "A phone" });
     await session.load();
     expect(session.getState().status).toBe("unpaired");
 
@@ -538,7 +546,7 @@ describe("a companion session", () => {
     expect(session.getState()).toMatchObject({ status: "signedIn", pending: null, session: { token: "bearer-1", refreshToken: "refresh-1" } });
     expect(storage.keys()).toEqual(["bearerSession", "connectionProfile", "edgeCredentials"]);
 
-    const relaunch = createCompanionSession({ transport: home.transport, storage, deviceName: () => "A phone" });
+    const relaunch = createCompanionSession({ words: () => ENGLISH, transport: home.transport, storage, deviceName: () => "A phone" });
     await relaunch.load();
     expect(relaunch.getState()).toMatchObject({ status: "signedIn", profile: { deviceId: "dev-1" } });
 
@@ -563,7 +571,7 @@ describe("a companion session", () => {
     const storage = memory();
     const CAFE = { kind: "wifi", key: "10.0.0.0/24" } as const;
     const HOME = { kind: "wifi", key: "192.168.1.0/24" } as const;
-    const session = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+    const session = createCompanionSession({ words: () => ENGLISH, transport, storage, deviceName: () => "A phone" });
     await session.load();
     await session.verify(home.code);
     await session.trust();
@@ -578,7 +586,7 @@ describe("a companion session", () => {
     await session.request("/api/v1/connection");
     expect(session.getState().activeRouteId).toBe(LAN.id);
 
-    const relaunch = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+    const relaunch = createCompanionSession({ words: () => ENGLISH, transport, storage, deviceName: () => "A phone" });
     relaunch.setNetwork(CAFE);
     await relaunch.load();
     expect(relaunch.getState().activeRouteId).toBe(EDGE.id);
@@ -601,7 +609,7 @@ describe("a companion session", () => {
       return home.transport(request);
     };
     const storage = memory();
-    const session = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+    const session = createCompanionSession({ words: () => ENGLISH, transport, storage, deviceName: () => "A phone" });
     await session.load();
     await session.verify(home.code);
     await session.trust();
@@ -615,7 +623,7 @@ describe("a companion session", () => {
     await leaving;
     expect(session.getState().activeRouteId).toBeNull();
 
-    const relaunch = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+    const relaunch = createCompanionSession({ words: () => ENGLISH, transport, storage, deviceName: () => "A phone" });
     relaunch.setNetwork({ kind: "cellular" });
     await relaunch.load();
     expect(relaunch.getState().activeRouteId).toBeNull();
@@ -626,7 +634,7 @@ describe("a companion session", () => {
     const storage = memory();
     let writes = 0;
     const counted: SecureStorage = { ...storage, set: async (key, value) => void (writes++, await storage.set(key, value)) };
-    const session = createCompanionSession({ transport: home.transport, storage: counted, deviceName: () => "A phone" });
+    const session = createCompanionSession({ words: () => ENGLISH, transport: home.transport, storage: counted, deviceName: () => "A phone" });
     await session.load();
     await session.verify(home.code);
     await session.trust();
@@ -656,7 +664,7 @@ describe("a companion session", () => {
       if (new URL(request.url).pathname === "/api/v1/connection") await new Promise<void>((resolve) => (answer = resolve));
       return home.transport(request);
     };
-    const session = createCompanionSession({ transport: slow, storage, deviceName: () => "A phone" });
+    const session = createCompanionSession({ words: () => ENGLISH, transport: slow, storage, deviceName: () => "A phone" });
     await session.load();
     await session.verify(home.code);
     await session.trust();
@@ -682,7 +690,7 @@ describe("a companion session", () => {
         await storage.set(key, value);
       },
     };
-    const session = createCompanionSession({ transport: home.transport, storage: slow, deviceName: () => "A phone" });
+    const session = createCompanionSession({ words: () => ENGLISH, transport: home.transport, storage: slow, deviceName: () => "A phone" });
     await session.load();
     await session.verify(home.code);
     await session.trust();
@@ -698,7 +706,7 @@ describe("a companion session", () => {
   });
 
   const paired = async (home: ReturnType<typeof household>, transport: Transport, storage: SecureStorage = memory()) => {
-    const session = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+    const session = createCompanionSession({ words: () => ENGLISH, transport, storage, deviceName: () => "A phone" });
     await session.load();
     await session.verify(home.code);
     await session.trust();
@@ -725,7 +733,7 @@ describe("a companion session", () => {
     // Away from home: the home route reaches nothing, the Cloudflare route answers.
     const away: Transport = async (request) =>
       request.url.startsWith(LAN.url) ? Promise.reject(new TransportError(new Error("unreachable"), ENGLISH)) : home.transport(request);
-    const later = createCompanionSession({ transport: away, storage, deviceName: () => "A phone" });
+    const later = createCompanionSession({ words: () => ENGLISH, transport: away, storage, deviceName: () => "A phone" });
     await later.load();
     await later.unpair();
     await settle(() => home.calls.some((call) => call.method === "DELETE"));
@@ -758,6 +766,7 @@ describe("a companion session", () => {
     const held = JSON.parse((await storage.get("bearerSession"))!);
     await storage.set("bearerSession", JSON.stringify({ ...held, session: { ...held.session, expiresAt: "2020-01-01T00:00:00Z" } }));
     const later = createCompanionSession({
+      words: () => ENGLISH,
       transport: async (request) =>
         new URL(request.url).pathname === "/api/v1/auth/refresh"
           ? json(200, { session: held.session, token: "bearer-2", refreshToken: "refresh-2" })
@@ -786,7 +795,7 @@ describe("a companion session", () => {
     const storage = memory();
     await paired(home, home.transport, storage);
     await storage.delete("bearerSession");
-    const relaunch = createCompanionSession({ transport: home.transport, storage, deviceName: () => "A phone" });
+    const relaunch = createCompanionSession({ words: () => ENGLISH, transport: home.transport, storage, deviceName: () => "A phone" });
     await relaunch.load();
     expect(relaunch.getState()).toMatchObject({ status: "unpaired", profile: null });
     expect(storage.keys()).toEqual([]);
@@ -794,7 +803,7 @@ describe("a companion session", () => {
 
   it("drops a household the person rejects without spending its code", async () => {
     const home = household();
-    const session = createCompanionSession({ transport: home.transport, storage: memory(), deviceName: () => "A phone" });
+    const session = createCompanionSession({ words: () => ENGLISH, transport: home.transport, storage: memory(), deviceName: () => "A phone" });
     await session.load();
     await session.verify(home.code);
     session.reject();
@@ -808,7 +817,7 @@ describe("a companion session", () => {
       set: async () => undefined,
       delete: async () => undefined,
     };
-    const session = createCompanionSession({ transport: household().transport, storage, deviceName: () => "A phone" });
+    const session = createCompanionSession({ words: () => ENGLISH, transport: household().transport, storage, deviceName: () => "A phone" });
     await session.load();
     expect(session.getState()).toMatchObject({ status: "unpaired", profile: null, session: null });
   });
@@ -883,6 +892,7 @@ describe("a device's houses", () => {
     const homes = twoHouses();
     const storage = memory();
     const phone = createCompanionSession({
+      words: () => ENGLISH,
       transport: homes.transport,
       storage,
       deviceName: () => "A phone",
@@ -891,6 +901,7 @@ describe("a device's houses", () => {
     await phone.trust();
 
     const list = createHouseList({
+      words: () => ENGLISH,
       transport: homes.transport,
       storage,
       deviceName: () => "A phone",
@@ -917,6 +928,7 @@ describe("a device's houses", () => {
     const homes = twoHouses();
     const storage = memory();
     const list = createHouseList({
+      words: () => ENGLISH,
       transport: homes.transport,
       storage,
       deviceName: () => "A phone",
@@ -946,6 +958,7 @@ describe("a device's houses", () => {
 
     await list.setCurrent("house-1");
     const relaunch = createHouseList({
+      words: () => ENGLISH,
       transport: homes.transport,
       storage,
       deviceName: () => "A phone",
@@ -965,6 +978,7 @@ describe("a device's houses", () => {
   it("refuses a household it already holds, and revokes the second sign-in", async () => {
     const homes = twoHouses();
     const list = createHouseList({
+      words: () => ENGLISH,
       transport: homes.transport,
       storage: memory(),
       deviceName: () => "A phone",
@@ -987,6 +1001,7 @@ describe("a device's houses", () => {
     const homes = twoHouses();
     const storage = memory();
     const list = createHouseList({
+      words: () => ENGLISH,
       transport: homes.transport,
       storage,
       deviceName: () => "A phone",
@@ -1023,6 +1038,7 @@ describe("a device's houses", () => {
   it("drops a house whose household ended the device's sign-in", async () => {
     const homes = twoHouses();
     const list = createHouseList({
+      words: () => ENGLISH,
       transport: homes.transport,
       storage: memory(),
       deviceName: () => "A phone",
@@ -1045,6 +1061,7 @@ describe("a device's houses", () => {
     const homes = twoHouses();
     const storage = memory();
     const list = createHouseList({
+      words: () => ENGLISH,
       transport: homes.transport,
       storage,
       deviceName: () => "A phone",
@@ -1056,6 +1073,7 @@ describe("a device's houses", () => {
 
     storage.values.set("houses", "{not json");
     const relaunch = createHouseList({
+      words: () => ENGLISH,
       transport: homes.transport,
       storage,
       deviceName: () => "A phone",
@@ -1070,7 +1088,7 @@ describe("a device's houses", () => {
   it("unpairs a house given up on after it signed in, and never hands its keys to the next add", async () => {
     const homes = twoHouses();
     const storage = memory();
-    const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    const list = createHouseList({ words: () => ENGLISH, transport: homes.transport, storage, deviceName: () => "A phone" });
     await list.load();
     await pair(list, homes.town.code);
     homes.go(homes.lake);
@@ -1088,7 +1106,7 @@ describe("a device's houses", () => {
   it("leaves no keys behind for a refused duplicate", async () => {
     const homes = twoHouses();
     const storage = memory();
-    const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    const list = createHouseList({ words: () => ENGLISH, transport: homes.transport, storage, deviceName: () => "A phone" });
     await list.load();
     await pair(list, homes.town.code);
     expect(await pair(list, homes.town.code)).toBe("already_paired");
@@ -1098,7 +1116,7 @@ describe("a device's houses", () => {
   it("drops a listed house whose keys are gone, but keeps one whose keys could not be read", async () => {
     const homes = twoHouses();
     const storage = memory();
-    const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    const list = createHouseList({ words: () => ENGLISH, transport: homes.transport, storage, deviceName: () => "A phone" });
     await list.load();
     await pair(list, homes.town.code);
     homes.go(homes.lake);
@@ -1110,7 +1128,7 @@ describe("a device's houses", () => {
       if (key.startsWith("house-1.")) throw new Error("keychain locked");
       return get(key);
     };
-    const locked = createHouseList({ transport: homes.transport, storage: unreadable, deviceName: () => "A phone" });
+    const locked = createHouseList({ words: () => ENGLISH, transport: homes.transport, storage: unreadable, deviceName: () => "A phone" });
     await locked.load();
     expect(locked.getState().houses.map((house) => house.id)).toEqual([FIRST_HOUSE, "house-1"]);
     // Another house's update is no reason to drop it either.
@@ -1119,7 +1137,7 @@ describe("a device's houses", () => {
     expect(locked.getState().houses.map((house) => house.id)).toEqual([FIRST_HOUSE, "house-1"]);
 
     for (const key of storage.keys().filter((name) => name.startsWith("house-1."))) storage.values.delete(key);
-    const relaunch = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    const relaunch = createHouseList({ words: () => ENGLISH, transport: homes.transport, storage, deviceName: () => "A phone" });
     await relaunch.load();
     expect(relaunch.getState()).toMatchObject({ houses: [{ id: FIRST_HOUSE }], main: FIRST_HOUSE });
   });
@@ -1127,14 +1145,14 @@ describe("a device's houses", () => {
   it("never hands out a prefix in use when the stored counter is damaged", async () => {
     const homes = twoHouses();
     const storage = memory();
-    const list = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    const list = createHouseList({ words: () => ENGLISH, transport: homes.transport, storage, deviceName: () => "A phone" });
     await list.load();
     await pair(list, homes.town.code);
     homes.go(homes.lake);
     await pair(list, homes.lake.code);
     await list.remove(FIRST_HOUSE);
     storage.values.set("houses", JSON.stringify({ houses: ["house-1"], main: "house-1", current: null }));
-    const relaunch = createHouseList({ transport: homes.transport, storage, deviceName: () => "A phone" });
+    const relaunch = createHouseList({ words: () => ENGLISH, transport: homes.transport, storage, deviceName: () => "A phone" });
     await relaunch.load();
     homes.go(homes.town);
     expect(await pair(relaunch, homes.town.code)).toBe("added");

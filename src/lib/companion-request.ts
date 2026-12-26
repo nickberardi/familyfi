@@ -1,4 +1,3 @@
-import { ENGLISH } from "@/i18n/english";
 import type { Words } from "@/i18n/words";
 import { apiErrorOf, TransportError, type ApiRequest } from "./api-client";
 import { candidateRoutes, edgeHeaders, isEdgeUnavailable, type EndpointCredential } from "./companion-trust";
@@ -33,9 +32,9 @@ export type Transport = (request: TransportRequest) => Promise<TransportResponse
 
 /**
  * Wraps a native transport so every failure without a response is a TransportError. `words` is asked at
- * each failure, since an app makes its transport before it knows its language; English without it.
+ * each failure, since an app makes its transport before it knows its language.
  */
-export function asTransport(send: (request: TransportRequest) => Promise<TransportResponse>, words: () => Words = () => ENGLISH): Transport {
+export function asTransport(send: (request: TransportRequest) => Promise<TransportResponse>, words: () => Words): Transport {
   return async (request) => {
     if (request.trustMode === "pinned" && !request.pin)
       throw new TransportError(new Error("A pinned route has no pin."), words()); // not shown: the cause, for a log
@@ -177,12 +176,12 @@ export type CompanionConnection = {
   lookUp?: () => Promise<boolean>;
   /** The time now, in milliseconds; `Date.now` when absent. */
   now?: () => number;
-  /** The language of what a request says itself when there is no answer, asked as it fails; English when absent. */
-  words?: () => Words;
+  /** The language of what a request says itself when there is no answer, asked as it fails. */
+  words: () => Words;
 };
 
 export function createCompanionRequest(transport: Transport, connection: CompanionConnection): ApiRequest {
-  const words = connection.words ?? (() => ENGLISH);
+  const { words } = connection;
   /** The last tagged answer to each GET path, for `cacheScope` while it stays the same. */
   let kept = new Map<string, { etag: string; body: unknown }>();
   let keptScope: string | null = null;

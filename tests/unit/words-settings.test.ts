@@ -309,7 +309,7 @@ const finding = (check: CheckupCheck, kind: CheckupFinding["kind"], details: Che
   check,
   kind,
   details,
-  message: checkupMessage({ check, details }),
+  message: checkupMessage({ check, details }, ENGLISH),
   firstSeenAt: "2026-11-16T16:00:00Z",
   lastSeenAt: "2026-11-16T16:00:00Z",
   dismissed: false,

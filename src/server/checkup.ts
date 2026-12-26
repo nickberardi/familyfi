@@ -1,4 +1,5 @@
 import { RuleKind, RuleScope, type Household, type Prisma } from "@prisma/client";
+import { ENGLISH } from "@/i18n/english";
 import {
   CHECK_KIND,
   CHECKUP_CHECKS,
@@ -480,7 +481,7 @@ export async function checkupState(update: UpdateCheck = getUpdateCheckSnapshot(
       check: row.check as CheckupCheck,
       kind: CHECK_KIND[row.check as CheckupCheck],
       details: row.details as CheckupDetails,
-      message: checkupMessage({ check: row.check as CheckupCheck, details: row.details as CheckupDetails }),
+      message: checkupMessage({ check: row.check as CheckupCheck, details: row.details as CheckupDetails }, ENGLISH),
       firstSeenAt: row.firstSeenAt.toISOString(),
       lastSeenAt: row.lastSeenAt.toISOString(),
       dismissed: dismissed(row),

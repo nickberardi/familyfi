@@ -1,7 +1,6 @@
 "use client";
 
 import { useWords } from "@/i18n/WordsProvider";
-import { ENGLISH } from "@/i18n/english";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -33,8 +32,14 @@ export function useDeviceFilter(phones: readonly PairedPhone[]) {
   };
 }
 
-/** An access chip's id, part of its test ID: its English label, whatever the language shown. */
-const chipId = (access: string) => accessLabel(access, ENGLISH);
+/** An access chip's id, part of its test ID, whatever the language shown. */
+const CHIP_IDS = new Map([
+  ["full", "Full access"], // not shown: part of a test ID
+  ["rulesOnly", "Rules only"], // not shown: part of a test ID
+  ["readOnly", "Read only"], // not shown: part of a test ID
+  ["askOnly", "Asks only"], // not shown: part of a test ID
+]);
+const chipId = (access: string) => CHIP_IDS.get(access) ?? access;
 
 /** Pair Device's and Pair FamilyFi Me's chips, the Rules page's kind: a row of people, a row of access. A row with one choice is left out. */
 export function DeviceFilters({ choices, filter, onChange }: { choices: ReturnType<typeof deviceFilterChoices>; filter: DeviceFilter; onChange: (filter: DeviceFilter) => void }) {

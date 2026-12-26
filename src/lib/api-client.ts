@@ -1,4 +1,3 @@
-import { ENGLISH } from "@/i18n/english";
 import type { Words } from "@/i18n/words";
 
 /**
@@ -90,12 +89,12 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 
 /**
  * Polls a change until the gateway has it: every 750 ms, up to 40 times, then reports it as
- * still pending. `words` is the language of that last answer, English when the caller doesn't show it.
+ * still pending. `words` is the language of that last answer.
  */
 export async function waitForChange(
   request: ApiRequest,
   changeId: string,
-  { attempts = 40, interval = 750, sleep = wait, words = ENGLISH }: { attempts?: number; interval?: number; sleep?: (ms: number) => Promise<void>; words?: Words } = {},
+  { attempts = 40, interval = 750, sleep = wait, words }: { attempts?: number; interval?: number; sleep?: (ms: number) => Promise<void>; words: Words },
 ): Promise<ChangeOutcome> {
   for (let i = 0; i < attempts; i++) {
     const { change } = await request<{ change: ChangeOutcome }>(`/api/v1/changes/${changeId}`);

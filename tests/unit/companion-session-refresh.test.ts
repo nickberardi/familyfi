@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/english";
 import { ApiError } from "@/lib/api-client";
 import { asTransport, type TransportRequest } from "@/lib/companion-request";
 import { createCompanionSession, type SecureStorage } from "@/lib/companion-session";
@@ -61,13 +62,13 @@ function household(refresh: (body: { refreshToken: string }) => { status: number
     }
     if (request.headers.Authorization !== `Bearer ${bearer}`) return { status: 401, headers: {}, body: JSON.stringify({ error: { code: "unauthorized", message: "Sign in." } }) };
     return { status: 200, headers: {}, body: JSON.stringify({ groups: [] }) };
-  });
+  }, () => ENGLISH);
   return { transport, calls, expire: () => void (bearer = "rotated-elsewhere") };
 }
 
 async function signedIn(stored: StoredSession, transport: ReturnType<typeof household>["transport"]) {
   const storage = memory({ connectionProfile: JSON.stringify(PROFILE), bearerSession: JSON.stringify(stored) });
-  const phone = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+  const phone = createCompanionSession({ words: () => ENGLISH, transport, storage, deviceName: () => "A phone" });
   await phone.load();
   return { phone, storage };
 }
@@ -126,7 +127,7 @@ describe("a paired phone's session refresh", () => {
     const transport = asTransport(async (request) => {
       if (!reachable) throw new Error("offline");
       return inner.transport(request);
-    });
+    }, () => ENGLISH);
     const { phone } = await signedIn(session("old", "r1", 30_000), transport);
     await expect(phone.request("/api/v1/groups")).rejects.toThrow();
     expect(phone.getState().status).toBe("signedIn");
@@ -196,7 +197,7 @@ describe("a paired phone's session refresh", () => {
         await held;
       }
       return home.transport(request);
-    });
+    }, () => ENGLISH);
     const { phone } = await signedIn(session("old", "r1", 3_600_000), transport);
     home.expire();
     const slow = phone.request("/api/v1/groups");

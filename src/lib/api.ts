@@ -1,15 +1,15 @@
-import { ENGLISH } from "@/i18n/english";
 import type { Words } from "@/i18n/words";
 import { ApiError, apiErrorOf, TransportError, waitForChange as pollChange, type ApiRequest } from "./api-client";
 import { CSRF_COOKIE, CSRF_HEADER } from "./constants";
 
 export { ApiError };
 
-/** The language of the page, for what these calls say themselves; English until the page has said (`ApiWords`). */
-let words: Words = ENGLISH;
+/** The language of the page, for what these calls say themselves. The root layout's `ApiWords` sets it before any other effect runs. */
+let words: Words | null = null;
 
 /** The words in use now, for code made before the page says its language, such as the household store. */
 export function apiWords(): Words {
+  if (!words) throw new Error("No language for the API calls yet: draw <ApiWords /> first, or call setApiWords(words)."); // not shown: for a developer
   return words;
 }
 
@@ -33,7 +33,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     response = await fetch(path, { ...init, headers, credentials: "same-origin" });
   } catch (error) {
     // No response at all: the server is down or restarting, or the network is.
-    throw new TransportError(error, words);
+    throw new TransportError(error, apiWords());
   }
   let json: unknown = null;
   try {
@@ -41,7 +41,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch {
     json = null;
   }
-  if (!response.ok) throw apiErrorOf(json, response.status, words);
+  if (!response.ok) throw apiErrorOf(json, response.status, apiWords());
   return json as T;
 }
 
@@ -50,5 +50,5 @@ export const request: ApiRequest = (path, init = {}) =>
   api(path, { method: init.method, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
 
 export function waitForChange(changeId: string, attempts = 40) {
-  return pollChange(request, changeId, { attempts, words });
+  return pollChange(request, changeId, { attempts, words: apiWords() });
 }

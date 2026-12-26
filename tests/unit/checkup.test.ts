@@ -328,7 +328,7 @@ describe("network checkup", () => {
     const [finding] = found(runChecks(inputs({ updateTag: " nxt " })), "update_tag");
     expect(finding).toMatchObject({ key: "update_tag", details: { updateTag: "nxt" }, subject: "nxt" });
     expect(checkupCopy({ check: "update_tag", details: finding!.details }, ENGLISH).seen).toBe("FAMILYFI_UPDATE_TAG is “nxt”, which isn’t latest, next or a version such as 0.38.");
-    expect(checkupMessage(finding!)).toEqual({ key: "checkup.update_tag", text: "FamilyFi can’t follow your update setting" });
+    expect(checkupMessage(finding!, ENGLISH)).toEqual({ key: "checkup.update_tag", text: "FamilyFi can’t follow your update setting" });
   });
 
   it("finds a home port that refused FamilyFi itself, and skips the check without a home route or an answer", () => {
@@ -378,8 +378,8 @@ describe("network checkup", () => {
 
   it("words every finding for a client that does not know its check", () => {
     const finding = { check: "dns_override" as const, details: { networks: [{ id: LAN, name: "LAN", dnsServers: ["192.0.2.53"] }] } };
-    expect(checkupMessage(finding)).toEqual({ key: "checkup.dns_override", text: checkupCopy(finding, ENGLISH).title });
-    expect(knownCheckupMessage(checkupMessage(finding))).toBe(true);
+    expect(checkupMessage(finding, ENGLISH)).toEqual({ key: "checkup.dns_override", text: checkupCopy(finding, ENGLISH).title });
+    expect(knownCheckupMessage(checkupMessage(finding, ENGLISH))).toBe(true);
     expect(knownCheckupMessage({ key: "checkup.a_check_from_a_newer_server" })).toBe(false);
     expect(knownCheckupMessage({ key: "dns_override" })).toBe(false);
   });

@@ -84,7 +84,7 @@ function setup(
 ) {
   const server = fakeServer(routes);
   const waitForChange = vi.fn(async () => outcome);
-  const store = createHouseholdStore({ request: server.request, waitForChange, offlineGuard });
+  const store = createHouseholdStore({ words: () => ENGLISH, request: server.request, waitForChange, offlineGuard });
   return { store, server, waitForChange };
 }
 
@@ -435,7 +435,7 @@ describe("household store", () => {
       (_send: ApiRequest, id: string) =>
         id === "change-a" ? new Promise<{ status: string; error: string | null }>((resolve) => (refuse = resolve)) : Promise.resolve({ status: "applied", error: null }),
     );
-    const store = createHouseholdStore({ request: server.request, waitForChange: waitForChange as never });
+    const store = createHouseholdStore({ words: () => ENGLISH, request: server.request, waitForChange: waitForChange as never });
     await store.reload();
     await store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }));
     await store.mutate((send) => send("/api/v1/groups/b/rules/internet/pause", { method: "POST" }));
@@ -455,7 +455,7 @@ describe("household store", () => {
     const waitForChange = vi.fn(async (_send: ApiRequest, id: string) =>
       id === "change-a" ? { status: "failed", error: "The gateway refused the first change." } : { status: "applied", error: null },
     );
-    const store = createHouseholdStore({ request: server.request, waitForChange: waitForChange as never });
+    const store = createHouseholdStore({ words: () => ENGLISH, request: server.request, waitForChange: waitForChange as never });
     await store.reload();
     const first = store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }), { groupId: "a" });
     await flush();
@@ -479,7 +479,7 @@ describe("household store", () => {
       "POST /api/v1/groups/b/rules/internet/pause": () => ({ status: 409, json: { error: { message: "The second change was refused." } } }),
     });
     const waitForChange = vi.fn(() => new Promise<{ status: string; error: string | null }>((resolve) => (applied = resolve)));
-    const store = createHouseholdStore({ request: server.request, waitForChange: waitForChange as never });
+    const store = createHouseholdStore({ words: () => ENGLISH, request: server.request, waitForChange: waitForChange as never });
     await store.reload();
     await store.mutate((send) => send("/api/v1/groups/a/rules/internet/pause", { method: "POST" }), { feedback });
     await store.mutate((send) => send("/api/v1/groups/b/rules/internet/pause", { method: "POST" }));
@@ -638,6 +638,7 @@ describe("household store", () => {
     const unsubscribe = vi.fn();
     const server = fakeServer(reads(() => childGroup()));
     const store = createHouseholdStore({
+      words: () => ENGLISH,
       request: server.request,
       visibility: { hidden: () => hidden, subscribe: (callback) => ((onChange = callback), unsubscribe) },
     });
@@ -675,6 +676,7 @@ describe("household store", () => {
     let onChange = () => {};
     const server = fakeServer(reads(() => childGroup()));
     const store = createHouseholdStore({
+      words: () => ENGLISH,
       request: server.request,
       visibility: { hidden: () => hidden, subscribe: (callback) => ((onChange = callback), () => {}) },
     });
@@ -697,6 +699,7 @@ describe("household store", () => {
     let onChange = () => {};
     const server = fakeServer(reads(() => childGroup()));
     const store = createHouseholdStore({
+      words: () => ENGLISH,
       request: server.request,
       visibility: { hidden: () => hidden, subscribe: (callback) => ((onChange = callback), () => {}) },
     });
@@ -729,6 +732,7 @@ describe("household store", () => {
     const routes = reads(() => childGroup());
     const server = fakeServer({ ...routes, "GET /api/v1/sync": () => (slow ? new Promise<Reply>(() => {}) : routes["GET /api/v1/sync"]!(undefined)) });
     const store = createHouseholdStore({
+      words: () => ENGLISH,
       request: server.request,
       visibility: { hidden: () => hidden, subscribe: (callback) => ((onChange = callback), () => {}) },
     });
@@ -957,7 +961,7 @@ describe("household store compatibility check", () => {
 
   function checking(routes: Record<string, Handler>) {
     const server = fakeServer(routes);
-    const store = createHouseholdStore({ request: server.request, offlineGuard: GUARD, checkCompatibility: true });
+    const store = createHouseholdStore({ words: () => ENGLISH, request: server.request, offlineGuard: GUARD, checkCompatibility: true });
     return { store, server };
   }
 
@@ -1020,7 +1024,7 @@ describe("household store compatibility check", () => {
     const routes = reads(() => childGroup());
     const server = fakeServer({ ...routes, "GET /api/v1/health?clientType=app": () => ({ json: answer }) });
     // No offline guard: the check alone keeps writes from going out.
-    const store = createHouseholdStore({ request: server.request, checkCompatibility: true });
+    const store = createHouseholdStore({ words: () => ENGLISH, request: server.request, checkCompatibility: true });
     await store.reload();
     expect(store.getState().groups).toHaveLength(1);
     answer = { version: "0.34.0" };
@@ -1129,7 +1133,7 @@ describe("household store compatibility check", () => {
         held ? new Promise<Reply>((resolve) => checks.push(() => resolve({ json: { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" } }))) : { json: current },
       "POST /api/v1/groups/group-child/rules/internet/pause": () => new Promise<Reply>((resolve) => (answerWrite = () => resolve({ json: {} }))),
     });
-    const store = createHouseholdStore({ request: server.request, offlineGuard: GUARD, checkCompatibility: true });
+    const store = createHouseholdStore({ words: () => ENGLISH, request: server.request, offlineGuard: GUARD, checkCompatibility: true });
     await store.reload();
     expect(store.getState().status).toBe("ready");
     held = true;
