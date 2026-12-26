@@ -14,6 +14,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync }
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import YAML from "yaml";
+import { ENGLISH } from "@/i18n/words";
 import { ApiError, type ApiRequest } from "@/lib/api-client";
 import { API_VERSION, MIN_APP_API_VERSION } from "@/lib/api-compat";
 import { POST as login } from "@/app/api/v1/auth/login/route";
@@ -198,11 +199,11 @@ describe(`the oldest client the server serves (x-min-app ${MIN_APP_API_VERSION})
     // Family: each card, its header and rule actions, and its category marks.
     for (const group of state.groups) {
       const windows = old.rules.internetWindowsForGroup(state.rules, group.id, now);
-      old.display.cardStateLabel(group, windows, timezone, now);
-      old.display.cardNoteLine(group, windows);
-      old.groupActions.groupStatus(group, state.rules, timezone, now);
-      old.groupActions.groupHeaderActions(group, state.rules, timezone, now);
-      old.groupActions.groupRuleActions(group, old.rules.internetRulesForGroup(state.rules, group.id), now);
+      old.display.cardStateLabel(group, windows, timezone, now, ENGLISH);
+      old.display.cardNoteLine(group, windows, ENGLISH);
+      old.groupActions.groupStatus(group, state.rules, timezone, now, ENGLISH);
+      old.groupActions.groupHeaderActions(group, state.rules, timezone, now, ENGLISH);
+      old.groupActions.groupRuleActions(group, old.rules.internetRulesForGroup(state.rules, group.id), now, ENGLISH);
       old.groupActions.rulesBlockingGroup(group, state.rules, timezone, now);
       old.rules.groupScopedRules(state.rules, group.id);
       old.rules.appRulesForGroup(state.rules, group.id);

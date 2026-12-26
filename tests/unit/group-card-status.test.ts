@@ -75,54 +75,54 @@ describe("groupCardStatus", () => {
   });
 
   it("says Online, with no Unblock, while nothing blocks the group", () => {
-    const status = groupCardStatus(group(), [downtime], TZ, NOW);
+    const status = groupCardStatus(group(), [downtime], TZ, NOW, ENGLISH);
     expect(status).toMatchObject({ badge: "online", change: "none", blocked: false });
     expect(status).not.toHaveProperty("unblock");
   });
 
   it("ends a pause alone with the pause's own Unblock", () => {
-    const status = groupCardStatus(group(paused), [downtime], TZ, NOW);
+    const status = groupCardStatus(group(paused), [downtime], TZ, NOW, ENGLISH);
     expect(status).toMatchObject({ badge: "blocked", change: "blocked", blocked: true, unblock: { run: "unblockNow" } });
     expect(status.line).toBeTruthy();
   });
 
   it("unblocks the group while a window blocks it too, so a yes to an ask does not leave it blocked", () => {
-    expect(groupCardStatus(group(paused), [downtime], TZ, EVENING).unblock).toEqual({ run: "unblock" });
-    expect(groupCardStatus(group({ access: "blocked" }), [downtime], TZ, EVENING)).toMatchObject({ blocked: true, unblock: { run: "unblock" } });
+    expect(groupCardStatus(group(paused), [downtime], TZ, EVENING, ENGLISH).unblock).toEqual({ run: "unblock" });
+    expect(groupCardStatus(group({ access: "blocked" }), [downtime], TZ, EVENING, ENGLISH)).toMatchObject({ blocked: true, unblock: { run: "unblock" } });
   });
 
   it("lifts the Block button default for the group while it alone blocks", () => {
     const tv = group({ internetRuleIds: [], blockButtonRuleId: "r-video" });
-    expect(groupCardStatus(tv, [video], TZ, NOW).unblock).toEqual({ run: "pauseRule", ruleId: "r-video", name: "Video" });
+    expect(groupCardStatus(tv, [video], TZ, NOW, ENGLISH).unblock).toEqual({ run: "pauseRule", ruleId: "r-video", name: "Video" });
   });
 
   it("reads Limited, with the Blocked switch off, while a rule other than the default blocks", () => {
-    expect(groupCardStatus(group(), [video], TZ, NOW)).toMatchObject({ badge: "limited", blocked: false });
-    expect(groupCardStatus(group(), [video], TZ, EVENING)).toMatchObject({ badge: "online", blocked: false });
+    expect(groupCardStatus(group(), [video], TZ, NOW, ENGLISH)).toMatchObject({ badge: "limited", blocked: false });
+    expect(groupCardStatus(group(), [video], TZ, EVENING, ENGLISH)).toMatchObject({ badge: "online", blocked: false });
     expect(limitedGroupIds([group(), group({ id: "g2", name: "Den" })], [video], TZ, NOW)).toEqual(new Set(["g1"]));
   });
 
   it("turns the Blocked switch on while the Block button default blocks, as the badge reads", () => {
     const tv = group({ internetRuleIds: [], blockButtonRuleId: "r-video" });
-    expect(groupCardStatus(tv, [video], TZ, NOW)).toMatchObject({ badge: "blocked", blocked: true });
-    expect(groupCardStatus(tv, [video], TZ, NOW)).not.toHaveProperty("block");
-    expect(groupCardStatus(tv, [video], TZ, EVENING)).toMatchObject({ badge: "online", blocked: false, block: { run: "block" } });
+    expect(groupCardStatus(tv, [video], TZ, NOW, ENGLISH)).toMatchObject({ badge: "blocked", blocked: true });
+    expect(groupCardStatus(tv, [video], TZ, NOW, ENGLISH)).not.toHaveProperty("block");
+    expect(groupCardStatus(tv, [video], TZ, EVENING, ENGLISH)).toMatchObject({ badge: "online", blocked: false, block: { run: "block" } });
   });
 
   it("says turning the switch on puts back a lifted default, by the lift's own undo", () => {
     const tv = group({ internetRuleIds: [], blockButtonRuleId: "r-video" });
     const lifted = (kind: "pause" | "allow") =>
       rule({ ...video, groupPauses: [{ groupId: "g1", pause: { active: true, until: "2026-10-15T21:30:00Z", kind, by: null } }] });
-    expect(groupCardStatus(tv, [lifted("pause")], TZ, NOW)).toMatchObject({ badge: "unblocked", blocked: false, block: { run: "resumeRule", ruleId: "r-video", name: "Video" } });
-    expect(groupCardStatus(tv, [lifted("allow")], TZ, NOW).block).toEqual({ run: "resume" });
+    expect(groupCardStatus(tv, [lifted("pause")], TZ, NOW, ENGLISH)).toMatchObject({ badge: "unblocked", blocked: false, block: { run: "resumeRule", ruleId: "r-video", name: "Video" } });
+    expect(groupCardStatus(tv, [lifted("allow")], TZ, NOW, ENGLISH).block).toEqual({ run: "resume" });
   });
 
   it("says the internet is off apart from the Block button default", () => {
     const tv = group({ internetRuleIds: [], blockButtonRuleId: "r-video" });
-    expect(groupCardStatus(tv, [video], TZ, NOW).internet).toBe(false);
-    expect(groupCardStatus(group(paused), [downtime], TZ, NOW).internet).toBe(true);
-    expect(groupCardStatus(group({ access: "blocked" }), [downtime], TZ, EVENING).internet).toBe(true);
-    expect(groupCardStatus(group(), [downtime], TZ, NOW).internet).toBe(false);
+    expect(groupCardStatus(tv, [video], TZ, NOW, ENGLISH).internet).toBe(false);
+    expect(groupCardStatus(group(paused), [downtime], TZ, NOW, ENGLISH).internet).toBe(true);
+    expect(groupCardStatus(group({ access: "blocked" }), [downtime], TZ, EVENING, ENGLISH).internet).toBe(true);
+    expect(groupCardStatus(group(), [downtime], TZ, NOW, ENGLISH).internet).toBe(false);
   });
 
   it("lists each category, app or website rule by its own name, all-day rules included", () => {
@@ -130,19 +130,19 @@ describe("groupCardStatus", () => {
     const social = rule({ id: "r-social", name: "Social", kind: "app", mode: "always", enabled: false });
     const lock = rule({ id: "r-lock", name: "Lock DNS", kind: "domain", mode: "always", builtIn: "dns" });
     const other = rule({ id: "r-other", name: "Other group", kind: "category", mode: "always", groupIds: ["g2"] });
-    const status = groupCardStatus(group(), [downtime, video, streaming, social, lock, other], TZ, NOW);
+    const status = groupCardStatus(group(), [downtime, video, streaming, social, lock, other], TZ, NOW, ENGLISH);
     expect(status.rules).toEqual([
       { id: "r-video", name: "Video", blocking: true, until: "2026-10-15T22:00:00.000Z" },
       { id: "r-streaming", name: "Streaming TV", blocking: true },
       { id: "r-social", name: "Social", blocking: false },
     ]);
-    expect(groupCardStatus(group(), [video], TZ, EVENING).rules).toEqual([{ id: "r-video", name: "Video", blocking: false }]);
+    expect(groupCardStatus(group(), [video], TZ, EVENING, ENGLISH).rules).toEqual([{ id: "r-video", name: "Video", blocking: false }]);
   });
 
   it("says a rule lifted for the group or paused for everyone is not blocking", () => {
     const lifted = rule({ ...video, groupPauses: [{ groupId: "g1", pause: { active: true, until: null, kind: "pause", by: null } }] });
-    expect(groupCardStatus(group(), [lifted], TZ, NOW).rules).toEqual([{ id: "r-video", name: "Video", blocking: false }]);
+    expect(groupCardStatus(group(), [lifted], TZ, NOW, ENGLISH).rules).toEqual([{ id: "r-video", name: "Video", blocking: false }]);
     const everyone = rule({ ...video, pause: { active: true, until: null, kind: "pause", by: null } });
-    expect(groupCardStatus(group(), [everyone], TZ, NOW).rules[0]?.blocking).toBe(false);
+    expect(groupCardStatus(group(), [everyone], TZ, NOW, ENGLISH).rules[0]?.blocking).toBe(false);
   });
 });

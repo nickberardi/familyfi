@@ -1,4 +1,4 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { groupRulePause, groupUnblock, rulesToUnblock } from "./group-actions";
 import {
   groupRuleSheetBody,
@@ -50,7 +50,7 @@ export function groupSheet(
   timezone: string,
   now: Date,
   recent: CustomPause | null = null,
-  words: Words = ENGLISH,
+  words: Words,
 ) {
   const { t } = words;
   const { mode } = target;
@@ -97,7 +97,7 @@ export function groupPauseSheet(
   timezone: string,
   now: Date,
   recent: CustomPause | null = null,
-  words: Words = ENGLISH,
+  words: Words,
 ) {
   return groupSheet(group, rules, devices, { kind: "block", mode }, timezone, now, recent, words);
 }

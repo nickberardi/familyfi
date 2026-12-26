@@ -1,5 +1,5 @@
 import { listText } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { formatClock } from "./display";
 import {
   blockButtonRule,
@@ -31,7 +31,7 @@ export function blockSwitch(
   rules: Rule[],
   timezone: string,
   now: Date,
-  words: Words = ENGLISH,
+  words: Words,
 ): { on: boolean; state: string } {
   const on = groupState(group, rules, timezone, now).badge === "blocked";
   return { on, state: groupBadge(on ? "blocked" : "online", words).label };
@@ -80,7 +80,7 @@ export function unblockAnswer(
   rules: Rule[],
   timezone: string,
   now: Date,
-  words: Words = ENGLISH,
+  words: Words,
 ): UnblockAnswer {
   const { t } = words;
   const { name } = group;
@@ -156,7 +156,7 @@ export function ruleUnblockAnswer(
   choice: UnblockChoice,
   until: Date,
   timezone: string,
-  words: Words = ENGLISH,
+  words: Words,
 ): string {
   return words.t("groups.sayRuleUnblocked", { rule: choice.name, name: group.name, time: formatClock(until, timezone, words) });
 }
@@ -177,7 +177,7 @@ export function resumeAnswer(
   rules: Rule[],
   timezone: string,
   now: Date,
-  words: Words = ENGLISH,
+  words: Words,
 ): ResumeAnswer {
   const { t } = words;
   const { group } = target;
@@ -334,7 +334,7 @@ function quotedList(names: string[], words: Words): string {
 }
 
 /** A Quick Settings tile's own words: its names in Android's tile editor, and the line under a tile. */
-export function quickSettingsTileCopy({ t }: Words = ENGLISH) {
+export function quickSettingsTileCopy({ t }: Words) {
   return {
     /** Each tile's name before the app gives it its group's name, in order. */
     names: Array.from({ length: QUICK_SETTINGS_TILES }, (_, index) =>
@@ -350,7 +350,7 @@ export function quickSettingsTileCopy({ t }: Words = ENGLISH) {
 }
 
 /** The app's Quick Settings screen, where each tile gets its group. */
-export function quickSettingsCopy(words: Words = ENGLISH) {
+export function quickSettingsCopy(words: Words) {
   const { t } = words;
   return {
     title: t("groups.tilesTitle"),
@@ -387,7 +387,7 @@ export function quickSettingsCopy(words: Words = ENGLISH) {
  * is Block, never "Block internet": like the card's button, it blocks a group with a Block button
  * default by that rule.
  */
-export function blockControlCopy({ t }: Words = ENGLISH) {
+export function blockControlCopy({ t }: Words) {
   return {
     /** Its name in the gallery, and its title before a group is chosen. */
     name: t("groups.controlName"),

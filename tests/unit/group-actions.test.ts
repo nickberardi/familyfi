@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { groupHeaderActions, groupStatusParts, rulesBlockingGroup } from "@/lib/group-actions";
 import { runGroupCardAction } from "@/lib/group-writes";
 import type { Rule } from "@/lib/rules";
@@ -57,7 +58,7 @@ const video = rule({ id: "r-video", name: "TV video evenings", kind: "category",
 describe("groupCardControls", () => {
   it("gives the group one button, its tap naming what it is for", () => {
     const onRun = vi.fn();
-    const controls = groupCardControls(group({ suspension: { active: true, until: null, by: null } }), [downtime, video], TZ, NOW, onRun);
+    const controls = groupCardControls(group({ suspension: { active: true, until: null, by: null } }), [downtime, video], TZ, NOW, onRun, undefined, ENGLISH);
     expect(controls.action).toMatchObject({ label: "Unblock", strong: true, testID: "group-action-unblock-g1" });
     expect(controls.menu.map((item) => item.label)).not.toContain("More time");
     controls.action.onPress();
@@ -66,7 +67,7 @@ describe("groupCardControls", () => {
 
   it("shows Unblock while a scheduled category rule blocks part of the group, with Block internet in its dropdown", () => {
     const onRun = vi.fn();
-    const controls = groupCardControls(group(), [downtime, video], TZ, NOW, onRun);
+    const controls = groupCardControls(group(), [downtime, video], TZ, NOW, onRun, undefined, ENGLISH);
     expect(controls.action).toMatchObject({ label: "Unblock", testID: "group-action-unblock-g1" });
     expect(controls.menu.map((item) => [item.label, item.testID])).toEqual([["Block internet", "group-menu-block-g1"]]);
     expect(controls.pageMenu.map((item) => item.testID)).toEqual(["group-menu-block-g1"]);
@@ -78,7 +79,7 @@ describe("groupCardControls", () => {
     const onRun = vi.fn();
     const social = rule({ id: "r-social", name: "No social", kind: "category", targetIds: [5], windows: [{ id: "w3", name: "", days: [1, 2, 3, 4, 5], start: "16:00", end: "19:00" }] });
     const pausedVideo = { ...video, groupPauses: [{ groupId: "g1", pause: { active: true, until: null, kind: "pause" as const, by: null } }] };
-    const controls = groupCardControls(group(), [downtime, pausedVideo, social, rule({ id: "r-tiktok", name: "No TikTok", kind: "domain", mode: "always" })], TZ, NOW, onRun);
+    const controls = groupCardControls(group(), [downtime, pausedVideo, social, rule({ id: "r-tiktok", name: "No TikTok", kind: "domain", mode: "always" })], TZ, NOW, onRun, undefined, ENGLISH);
     expect(controls.action).toMatchObject({ label: "Unblock" });
     expect(controls.menu.map((item) => [item.label, item.testID])).toEqual([
       ["Block internet", "group-menu-block-g1"],
@@ -97,7 +98,7 @@ describe("groupCardControls", () => {
 
   it("leads the dropdown with More time while a block has an end, on the card and the page", () => {
     const onRun = vi.fn();
-    const controls = groupCardControls(group({ suspension: { active: true, until: "2026-06-01T20:00:00.000Z", by: null } }), [downtime, video], TZ, NOW, onRun);
+    const controls = groupCardControls(group({ suspension: { active: true, until: "2026-06-01T20:00:00.000Z", by: null } }), [downtime, video], TZ, NOW, onRun, undefined, ENGLISH);
     expect(controls.action).toMatchObject({ label: "Unblock" });
     expect(controls.menu[0]).toMatchObject({ label: "More time", strong: false, testID: "group-action-moreBlock-g1" });
     expect(controls.pageMenu.map((item) => item.label)).toEqual(["More time"]);
@@ -106,9 +107,9 @@ describe("groupCardControls", () => {
   });
 
   it("disables the button and its dropdown while the view is stale", () => {
-    const controls = groupCardControls(group(), [downtime, video], TZ, NOW, vi.fn(), false);
+    const controls = groupCardControls(group(), [downtime, video], TZ, NOW, vi.fn(), false, ENGLISH);
     expect(controls.action.disabled).toBe(true);
-    expect(groupCardControls(group(), [downtime], TZ, NOW, vi.fn()).pageMenu).toEqual([]);
+    expect(groupCardControls(group(), [downtime], TZ, NOW, vi.fn(), undefined, ENGLISH).pageMenu).toEqual([]);
     expect(controls.menu.every((item) => item.disabled)).toBe(true);
   });
 });
@@ -117,7 +118,7 @@ describe("Block countries on a group card", () => {
   it("never reads as blocking the group, so Block stays the card's button", () => {
     const countries = rule({ id: "countries", name: "Block countries", kind: "domain", mode: "always", builtIn: "countries", countries: ["KP"] });
     expect(rulesBlockingGroup(group(), [countries], TZ, NOW)).toEqual([]);
-    expect(groupCardControls(group(), [countries], TZ, NOW, vi.fn()).action).toMatchObject({ label: "Block" });
+    expect(groupCardControls(group(), [countries], TZ, NOW, vi.fn(), undefined, ENGLISH).action).toMatchObject({ label: "Block" });
   });
 });
 
@@ -126,10 +127,10 @@ describe("runGroupCardAction", () => {
     const mutate = vi.fn(() => Promise.resolve(undefined));
     const openSheet = vi.fn();
     const tv = group();
-    for (const run of ["block", "moreBlock", "unblock", "moreUnblock"] as const) runGroupCardAction(mutate, tv, { kind: "header", run }, openSheet);
-    runGroupCardAction(mutate, tv, { kind: "rule", run: "pause", ruleIds: ["r-video"], name: "Video" }, openSheet);
-    runGroupCardAction(mutate, tv, { kind: "rule", run: "extend", ruleIds: ["r-video"], name: "Video" }, openSheet);
-    runGroupCardAction(mutate, tv, { kind: "rule", run: "pause", ruleIds: ["r-video"], name: "Video", wording: "unblock" }, openSheet);
+    for (const run of ["block", "moreBlock", "unblock", "moreUnblock"] as const) runGroupCardAction(mutate, tv, { kind: "header", run }, openSheet, ENGLISH);
+    runGroupCardAction(mutate, tv, { kind: "rule", run: "pause", ruleIds: ["r-video"], name: "Video" }, openSheet, ENGLISH);
+    runGroupCardAction(mutate, tv, { kind: "rule", run: "extend", ruleIds: ["r-video"], name: "Video" }, openSheet, ENGLISH);
+    runGroupCardAction(mutate, tv, { kind: "rule", run: "pause", ruleIds: ["r-video"], name: "Video", wording: "unblock" }, openSheet, ENGLISH);
     expect(openSheet.mock.calls.map(([target]) => target)).toEqual([
       { kind: "block", mode: "pause" },
       { kind: "block", mode: "extend" },
@@ -141,9 +142,9 @@ describe("runGroupCardAction", () => {
     ]);
     expect(mutate).not.toHaveBeenCalled();
 
-    runGroupCardAction(mutate, tv, { kind: "header", run: "resume" }, openSheet);
-    runGroupCardAction(mutate, tv, { kind: "header", run: "unblockNow" }, openSheet);
-    runGroupCardAction(mutate, tv, { kind: "rule", run: "resume", ruleIds: ["r-video"], name: "Video" }, openSheet);
+    runGroupCardAction(mutate, tv, { kind: "header", run: "resume" }, openSheet, ENGLISH);
+    runGroupCardAction(mutate, tv, { kind: "header", run: "unblockNow" }, openSheet, ENGLISH);
+    runGroupCardAction(mutate, tv, { kind: "rule", run: "resume", ruleIds: ["r-video"], name: "Video" }, openSheet, ENGLISH);
     expect(mutate).toHaveBeenCalledTimes(3);
     expect(openSheet).toHaveBeenCalledTimes(7);
   });
@@ -152,14 +153,14 @@ describe("runGroupCardAction", () => {
 describe("Block <rule> again from the card", () => {
   it("resumes the rule for the group at once and says so", () => {
     const mutate = vi.fn((..._args: unknown[]) => Promise.resolve(undefined));
-    runGroupCardAction(mutate, group(), { kind: "rule", run: "resume", ruleIds: ["r-video"], name: "Video", wording: "unblock", liftedUntil: "2026-10-15T22:00:00.000Z" }, vi.fn());
+    runGroupCardAction(mutate, group(), { kind: "rule", run: "resume", ruleIds: ["r-video"], name: "Video", wording: "unblock", liftedUntil: "2026-10-15T22:00:00.000Z" }, vi.fn(), ENGLISH);
     const options = mutate.mock.calls[0]![1] as { feedback: { notice: string; action: { label: string; run: (send: unknown) => Promise<unknown> } } };
     expect(options).toMatchObject({ groupId: "g1", feedback: { notice: "Video blocked again for TV.", action: { label: "Undo" } } });
     // Undo lifts the rule for the group again, until it was lifted before.
     const send = vi.fn(() => Promise.resolve({ rule: {}, change: { changeId: "c" } }));
     void options.feedback.action.run(send);
     expect(send).toHaveBeenCalledWith("/api/v1/groups/g1/rules/r-video/pause", { method: "POST", body: { until: "2026-10-15T22:00:00.000Z" } });
-    runGroupCardAction(mutate, group(), { kind: "rule", run: "resume", ruleIds: ["r-g"], name: "gaming", wording: "unblock" }, vi.fn());
+    runGroupCardAction(mutate, group(), { kind: "rule", run: "resume", ruleIds: ["r-g"], name: "gaming", wording: "unblock" }, vi.fn(), ENGLISH);
     expect(mutate.mock.calls[1]![1]).toMatchObject({ feedback: { notice: "Gaming blocked again for TV." } });
   });
 });
@@ -171,22 +172,22 @@ describe("the Block button rule's runs", () => {
   it("offers Resume during a pause's break, which ends the unblock", () => {
     const resumesAt = new Date(NOW.getTime() + 30 * 60_000).toISOString();
     const onBreak = group({ suspension: { active: false, until: null, by: null, resumesAt }, allowance: { active: true, until: resumesAt, by: { accountId: null, name: "Nick" } } });
-    expect(groupHeaderActions(onBreak, [], TZ, NOW).action).toEqual({ label: "Resume", run: "resume" });
-    expect(groupStatusParts(onBreak, [], TZ, NOW)).toEqual({ badge: "unblocked", detail: "Unblocked until 5:00 PM by Nick, then blocked again", change: "unblocked" });
+    expect(groupHeaderActions(onBreak, [], TZ, NOW, ENGLISH).action).toEqual({ label: "Resume", run: "resume" });
+    expect(groupStatusParts(onBreak, [], TZ, NOW, ENGLISH)).toEqual({ badge: "unblocked", detail: "Unblocked until 5:00 PM by Nick, then blocked again", change: "unblocked" });
     // A blocking internet window during the break is told, and unblocked, first.
     const bedtime = { id: "r-bed", name: "Bedtime", kind: "internet", scope: "group", groupIds: [onBreak.id], enabled: true, builtIn: null, mode: "always", windows: [], targetIds: [], pause: { active: false, until: null, kind: "pause", by: null }, groupPauses: [] } as unknown as Rule;
     const windowed = group({ ...onBreak, allowance: { active: false, until: null, by: null } });
-    expect(groupHeaderActions(windowed, [bedtime], TZ, NOW).action.label).toBe("Unblock");
-    expect(groupStatusParts(windowed, [bedtime], TZ, NOW).badge).toBe("blocked");
+    expect(groupHeaderActions(windowed, [bedtime], TZ, NOW, ENGLISH).action.label).toBe("Unblock");
+    expect(groupStatusParts(windowed, [bedtime], TZ, NOW, ENGLISH).badge).toBe("blocked");
     // A break already over reads as the pause it was.
     const over = group({ suspension: { active: false, until: null, by: null, resumesAt: new Date(NOW.getTime() - 60_000).toISOString() } });
-    expect(groupHeaderActions(over, [], TZ, NOW).action.label).toBe("Block");
+    expect(groupHeaderActions(over, [], TZ, NOW, ENGLISH).action.label).toBe("Block");
   });
 
   it("opens the rule's unblock sheet, first or for More time", () => {
     const mutate = vi.fn(() => Promise.resolve(undefined));
     const openSheet = vi.fn();
-    for (const run of ["pauseRule", "moreRule"] as const) runGroupCardAction(mutate, tv(), tap(run), openSheet);
+    for (const run of ["pauseRule", "moreRule"] as const) runGroupCardAction(mutate, tv(), tap(run), openSheet, ENGLISH);
     expect(openSheet.mock.calls.map(([target]) => target)).toEqual([
       { kind: "rule", ruleIds: ["r-video"], name: "Video", mode: "pause", wording: "unblock" },
       { kind: "rule", ruleIds: ["r-video"], name: "Video", mode: "extend", wording: "unblock" },
@@ -197,7 +198,7 @@ describe("the Block button rule's runs", () => {
   it("puts the rule back at once with Block", async () => {
     const mutate = vi.fn((..._args: unknown[]) => Promise.resolve(undefined));
     const send = vi.fn((..._args: unknown[]) => Promise.resolve({ rule: {}, group: {}, change: { changeId: "c" } }));
-    runGroupCardAction(mutate, tv(), tap("resumeRule"), vi.fn());
+    runGroupCardAction(mutate, tv(), tap("resumeRule"), vi.fn(), ENGLISH);
     await (mutate.mock.calls[0]![0] as (send: unknown) => Promise<unknown>)(send);
     expect(send).toHaveBeenCalledWith("/api/v1/groups/g1/rules/r-video/resume", { method: "POST" });
     expect(mutate.mock.calls[0]![1]).toMatchObject({ feedback: { notice: "Video blocked again for TV." } });
@@ -206,7 +207,7 @@ describe("the Block button rule's runs", () => {
   it("sends the button's tap after an unblock of the Block button rule as a resume that can go back to when the lift ended", () => {
     const video = rule({ id: "r-video", name: "TV video", kind: "category", targetIds: [4], mode: "always", groupPauses: [{ groupId: "g1", pause: { active: true, until: "2026-10-15T22:00:00.000Z", kind: "pause", by: null } }] });
     const onTap = vi.fn();
-    const controls = groupCardControls(tv(), [video], TZ, NOW, onTap);
+    const controls = groupCardControls(tv(), [video], TZ, NOW, onTap, undefined, ENGLISH);
     controls.action.onPress();
     expect(onTap).toHaveBeenCalledWith({ kind: "header", run: "resumeRule", ruleId: "r-video", name: "TV video", liftedUntil: "2026-10-15T22:00:00.000Z" });
   });

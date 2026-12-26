@@ -1,5 +1,5 @@
 import { listText } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { formatClock } from "./display";
 import { groupHeaderActions, rulesToUnblock, unblocks, type GroupRun } from "./group-actions";
 import { minutesText } from "./lengths";
@@ -63,7 +63,7 @@ function askedByForTime(name: string, ask: GroupAsk, rules: Pick<Rule, "id" | "n
  * to be unpaused", "Asked for 30 minutes off Bedtime". On a shared Thing it names the child who
  * asked: "Cassie asked to unblock it". Null with nothing waiting.
  */
-export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" | "name">[], now: Date, words: Words = ENGLISH): string | null {
+export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" | "name">[], now: Date, words: Words): string | null {
   const { t } = words;
   const ask = waitingAsk(group, now);
   if (!ask) return null;
@@ -79,7 +79,7 @@ export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" |
 }
 
 /** The answer sheet's title: "Sam asked to be unpaused"; on a shared Thing "Cassie asked to unblock TV". */
-export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], words: Words = ENGLISH): string {
+export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], words: Words): string {
   const { t } = words;
   const name = ask.from ? ask.from.name : group.name;
   const forTime = askedByForTime(name, ask, rules, words);
@@ -97,7 +97,7 @@ export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: 
  * When it was asked, and until when it waits: "Asked at 9:41 PM. It closes at 10:41 PM if no one
  * answers.", and why there is nothing to allow when the rule's window is no longer on.
  */
-export function askSheetBody(ask: GroupAsk, rules: Rule[], timezone: string, now: Date, ahead: number = ASK_AHEAD_MINUTES, words: Words = ENGLISH): string {
+export function askSheetBody(ask: GroupAsk, rules: Rule[], timezone: string, now: Date, ahead: number = ASK_AHEAD_MINUTES, words: Words): string {
   const { t } = words;
   const clock = (iso: string) => ({ time: formatClock(new Date(iso), timezone, words) });
   const sentences = [t("groups.askAt", clock(ask.at)), ...(ask.expiresAt ? [t("groups.askCloses", clock(ask.expiresAt))] : [])];
@@ -128,9 +128,9 @@ export function askSheetOptions(
   rules: Rule[],
   timezone: string,
   now: Date,
-  group?: Group,
+  group: Group | undefined,
   ahead: number = ASK_AHEAD_MINUTES,
-  words: Words = ENGLISH,
+  words: Words,
 ): AskSheetOption[] {
   const { t } = words;
   const clock = (at: Date) => ({ time: formatClock(at, timezone, words) });
@@ -191,7 +191,7 @@ export function askSheetCustom(
   timezone: string,
   now: Date,
   ahead: number = ASK_AHEAD_MINUTES,
-  words: Words = ENGLISH,
+  words: Words,
 ): AskSheetOption | null {
   const rule = ruleOf(ask, rules);
   const window = rule ? askableWindows(ruleInternetWindows(rule), now, timezone, ahead) : undefined;
@@ -211,7 +211,7 @@ export function askSheetCustom(
 }
 
 /** "Not now": the child can ask again after the household's wait. */
-export function askDeclineOption(timezone: string, now: Date, waitMinutes: number | undefined, words: Words = ENGLISH): AskSheetOption {
+export function askDeclineOption(timezone: string, now: Date, waitMinutes: number | undefined, words: Words): AskSheetOption {
   const { t } = words;
   const again = (minutes: number) => t("groups.askAgainAt", { time: formatClock(new Date(now.getTime() + minutes * 60_000), timezone, words) });
   const note = waitMinutes === undefined ? t("groups.askAgainLater") : waitMinutes === 0 ? t("groups.askAgainNow") : again(waitMinutes);
@@ -227,10 +227,10 @@ export function askSheetChoices(
   rules: Rule[],
   timezone: string,
   now: Date,
-  waitMinutes?: number,
-  group?: Group,
+  waitMinutes: number | undefined,
+  group: Group | undefined,
   ahead: number = ASK_AHEAD_MINUTES,
-  words: Words = ENGLISH,
+  words: Words,
 ): AskSheetChoice[] {
   const options = askSheetOptions(ask, rules, timezone, now, group, ahead, words);
   const custom: PauseSheetPicker[] =

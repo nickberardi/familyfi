@@ -1,3 +1,4 @@
+import { ENGLISH } from "@/i18n/words";
 import type { AskAnsweredData, AskData, CheckupProblemData, GatewayChangedData, MePhoneData, NewDeviceData, UpdateData } from "./alert-kinds";
 import { minutesText } from "./lengths";
 
@@ -44,7 +45,7 @@ export function alertText(kind: string, data: Record<string, unknown>): AlertTex
       const who = text(n) ?? "Your child";
       // On a shared Thing: what the child asked to use.
       const thing = text(t);
-      const length = typeof m === "number" && Number.isInteger(m) && m > 0 ? minutesText(m) : null;
+      const length = typeof m === "number" && Number.isInteger(m) && m > 0 ? minutesText(m, ENGLISH) : null;
       if (a === "pause") {
         const title = thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unpaused`;
         return { title: length ? `${title} for ${length}` : title, body: "Open FamilyFi to answer." };

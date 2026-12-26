@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { wordsFor } from "@/i18n/tables";
 import { lengthText, minutesText } from "@/lib/lengths";
 import { askWaitChoices, askWaitLabel } from "@/lib/wait-copy";
@@ -13,12 +14,12 @@ describe("lengths of time", () => {
   });
 
   it("is English when no words are given", () => {
-    expect(minutesText(90)).toBe("1 hour 30 minutes");
-    expect(lengthText(90)).toBe("1 hour 30 minutes more");
+    expect(minutesText(90, ENGLISH)).toBe("1 hour 30 minutes");
+    expect(lengthText(90, ENGLISH)).toBe("1 hour 30 minutes more");
   });
 
   it("says nothing for no time", () => {
-    expect(minutesText(0)).toBe("");
+    expect(minutesText(0, ENGLISH)).toBe("");
   });
 });
 

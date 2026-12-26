@@ -8,22 +8,25 @@ import { blockControlCopy, quickSettingsCopy, resumeAnswer, unblockAnswer } from
 import { timelineHourLabels } from "@/lib/day-timeline";
 import { cardNoteLine, cardStateLabel } from "@/lib/display";
 import { MODULES, RUNNERS, type VectorFile } from "@/lib/display-vectors";
+import { byDeviceName } from "@/lib/device-assign";
 import { familyNextWords } from "@/lib/family-next";
 import { groupStatus, groupStatusParts } from "@/lib/group-actions";
+import { askSheetOptions } from "@/lib/group-ask";
 import { deleteGroupConfirm, familyRoles, groupDetailCopy, groupDetailSub, groupEditCopy, groupEditError, newGroupCopy } from "@/lib/group-form";
 import { groupCardCopy, groupPageSummary } from "@/lib/group-page";
 import { groupResolverCopy, groupResolverSummary } from "@/lib/group-resolver";
 import { addInternetPreset, applyGroupPause, applyRulePause, resumeGroupRules } from "@/lib/group-writes";
 import { allowanceEndingNotice, pauseEndingNotice } from "@/lib/pause-ending";
-import { pauseSheetBody, pauseSheetOptions, withCustomChoices } from "@/lib/pause-sheet";
+import { pauseSheetBody, pauseSheetOptions, rulePauseSheetOptions, withCustomChoices } from "@/lib/pause-sheet";
 import type { Rule } from "@/lib/rules";
-import type { Group } from "@/lib/types";
+import type { Device, Group, GroupAsk } from "@/lib/types";
 import { MARKED, outsideMarks, strings, unmarked } from "../helpers/marked-words";
 
 const NY = "America/New_York";
 /** Wednesday, 2 PM in New York. */
 const NOW = new Date("2026-07-29T18:00:00.000Z");
 const UNTIL = "2026-07-30T00:00:00.000Z";
+const ASK = { about: "pause", at: NOW.toISOString() } as unknown as GroupAsk;
 const ODD = "{{count}} & 50%";
 
 function group(overrides: Partial<Group> = {}): Group {
@@ -87,7 +90,7 @@ describe("a card's state in words", () => {
   const people = [null, { accountId: null, name: "Nick" }];
 
   it("has a whole entry for paused, with and without a time and a name", () => {
-    const labels = ends.flatMap((until) => people.map((by) => cardStateLabel(group({ suspension: { active: true, until, by } }), [], NY, NOW)));
+    const labels = ends.flatMap((until) => people.map((by) => cardStateLabel(group({ suspension: { active: true, until, by } }), [], NY, NOW, ENGLISH)));
     expect(labels).toEqual([
       "All internet paused until resumed",
       "All internet paused until resumed by Nick",
@@ -125,14 +128,14 @@ describe("a card's state in words", () => {
   });
 
   it("notes a group with no devices", () => {
-    expect(cardNoteLine(group({ deviceCount: 0 }), windowsOf([rule()]))).toBe("No devices · assign one so its rules apply");
-    expect([1, 2].map((deviceCount) => cardNoteLine(group({ deviceCount, internetRuleIds: [] }), []))).toEqual([expect.stringMatching(/^1 device\b/), expect.stringMatching(/^2 devices\b/)]);
+    expect(cardNoteLine(group({ deviceCount: 0 }), windowsOf([rule()]), ENGLISH)).toBe("No devices · assign one so its rules apply");
+    expect([1, 2].map((deviceCount) => cardNoteLine(group({ deviceCount, internetRuleIds: [] }), [], ENGLISH))).toEqual([expect.stringMatching(/^1 device\b/), expect.stringMatching(/^2 devices\b/)]);
   });
 });
 
 describe("groups in words", () => {
   it("counts the rules a deletion takes: none, one and two", () => {
-    expect([0, 1, 2].map((count) => deleteGroupConfirm({ name: "Sam" }, count).body)).toEqual([
+    expect([0, 1, 2].map((count) => deleteGroupConfirm({ name: "Sam" }, count, ENGLISH).body)).toEqual([
       "Its devices become Unassigned until you assign them. A linked login stays.",
       "The 1 rule only Sam uses is deleted, and its devices become Unassigned until you assign them. A linked login stays.",
       "The 2 rules only Sam uses are deleted, and its devices become Unassigned until you assign them. A linked login stays.",
@@ -141,11 +144,11 @@ describe("groups in words", () => {
 
   it("shows a name as it was typed, whatever is in it", () => {
     const odd = group({ name: ODD, deviceCount: 3 });
-    expect(deleteGroupConfirm(odd, 2).title).toBe(`Delete ${ODD}?`);
-    expect(deleteGroupConfirm(odd, 2).body).toContain(`The 2 rules only ${ODD} uses`);
-    expect(pauseSheetBody(odd, "pause", [ODD, "iPad", "Kindle"])).toContain(`${ODD} and 2 other devices lose all internet.`);
-    expect(groupStatus(group({ suspension: { active: true, until: UNTIL, by: { accountId: null, name: ODD } } }), [], NY, NOW).label).toBe(`Blocked until 8:00 PM by ${ODD}`);
-    const resumed = resumeAnswer({ group: group({ name: ODD, suspension: { active: false, until: null, by: null } }) } as never, [], NY, NOW);
+    expect(deleteGroupConfirm(odd, 2, ENGLISH).title).toBe(`Delete ${ODD}?`);
+    expect(deleteGroupConfirm(odd, 2, ENGLISH).body).toContain(`The 2 rules only ${ODD} uses`);
+    expect(pauseSheetBody(odd, "pause", [ODD, "iPad", "Kindle"], ENGLISH)).toContain(`${ODD} and 2 other devices lose all internet.`);
+    expect(groupStatus(group({ suspension: { active: true, until: UNTIL, by: { accountId: null, name: ODD } } }), [], NY, NOW, ENGLISH).label).toBe(`Blocked until 8:00 PM by ${ODD}`);
+    const resumed = resumeAnswer({ group: group({ name: ODD, suspension: { active: false, until: null, by: null } }) } as never, [], NY, NOW, ENGLISH);
     expect(resumed.say).toBe(`Nothing is unblocked for ${ODD}, so there's nothing to resume.`);
   });
 
@@ -162,11 +165,11 @@ describe("groups in words", () => {
 
   it("joins names as the language does", () => {
     const rules = ["Video", "Games", "Social"].map((name, index) => rule({ id: `r${index}`, name, kind: "category", mode: "always", windows: [] } as never));
-    expect(unblockAnswer(group({ internetRuleIds: [] }), rules, NY, NOW).say).toContain(`Its ${listText(["“Video”", "“Games”", "“Social”"], ENGLISH)} rules are always on, so they stay on.`);
+    expect(unblockAnswer(group({ internetRuleIds: [] }), rules, NY, NOW, ENGLISH).say).toContain(`Its ${listText(["“Video”", "“Games”", "“Social”"], ENGLISH)} rules are always on, so they stay on.`);
   });
 
   it("writes the hours under the bar on the household's clock", () => {
-    expect(timelineHourLabels()).toEqual(["12 AM", "6 AM", "Noon", "6 PM", "12 AM"]);
+    expect(timelineHourLabels(ENGLISH)).toEqual(["12 AM", "6 AM", "Noon", "6 PM", "12 AM"]);
     expect(timelineHourLabels({ ...ENGLISH, hour12: false })).toEqual(["00:00", "06:00", "12:00", "18:00", "00:00"]);
   });
 
@@ -207,6 +210,29 @@ describe("groups in words", () => {
     expect(marked.length).toBeGreaterThan(90);
     expect(marked.map(unmarked)).toEqual(all(ENGLISH));
     expect(marked.map(outsideMarks).filter((rest) => /[a-z]/i.test(rest))).toEqual([]);
+  });
+});
+
+describe("a forgotten language", () => {
+  it("fails the type check, even after an argument that may be left out", () => {
+    // Never called: the type check reads it.
+    const forgotten = () => {
+      // @ts-expect-error no words
+      groupStatus(group(), [], NY, NOW);
+      // @ts-expect-error no words
+      pauseSheetBody(group(), "pause", ["iPad"]);
+      // @ts-expect-error no words
+      askSheetOptions(ASK, [], NY, NOW, group());
+      // @ts-expect-error no words
+      rulePauseSheetOptions(rule(), [], "pause", NY, NOW, "unblock");
+      // @ts-expect-error no words
+      deleteGroupConfirm(group(), 2);
+      // @ts-expect-error no words
+      groupPageSummary("family", [], new Set());
+      // @ts-expect-error no words, passed straight to a sort
+      return ([] as Device[]).sort(byDeviceName);
+    };
+    expect(forgotten).toBeTypeOf("function");
   });
 });
 

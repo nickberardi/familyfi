@@ -1,5 +1,6 @@
 /** Client-safe rule helpers + curated slots (mirrors server curated-categories). */
 
+import { ENGLISH } from "@/i18n/words";
 import { countriesSummary } from "./countries";
 import type { IconName } from "./icons";
 import { isWindowActive, nextWindowStart, windowDayBands, windowEndsAt, type InternetWindow } from "./rule-windows";
@@ -327,7 +328,7 @@ export function ruleBlocksLabel(
 ): string {
   if (rule.builtIn === "quarantine") return "All internet · every unassigned device";
   if (rule.builtIn === "dns") return "Other DNS servers · everything else stays on";
-  if (rule.builtIn === "countries") return `${countriesSummary(rule.countries ?? [])} · everything else stays on`;
+  if (rule.builtIn === "countries") return `${countriesSummary(rule.countries ?? [], undefined, ENGLISH)} · everything else stays on`;
   if (rule.kind === "internet") return "All internet · every device";
   if (rule.kind === "domain") {
     const shown = (rule.domains ?? []).slice(0, 2).join(", ") + ((rule.domains ?? []).length > 2 ? "…" : "");

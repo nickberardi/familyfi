@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import {
   APP_STORE_URL,
   TESTFLIGHT_URL,
@@ -129,7 +130,7 @@ describe("pair device", () => {
   it("describes every device the same way: access, how it reaches home, and its dates", () => {
     const now = new Date("2026-09-14T20:00:00Z");
     const session = (id: string, expiresAt: string) => ({ id, username: "admin", expiresAt, createdAt: "2026-09-14T12:00:00Z" });
-    const lines = phoneLines(phone({ actsAs: { username: "admin", displayName: "An adult" }, sessions: [session("s2", "2026-12-14T12:00:00Z"), session("s1", "2026-10-14T12:00:00Z")] }), now);
+    const lines = phoneLines(phone({ actsAs: { username: "admin", displayName: "An adult" }, sessions: [session("s2", "2026-12-14T12:00:00Z"), session("s1", "2026-10-14T12:00:00Z")] }), now, undefined, ENGLISH);
     expect(lines.tags.map((tag) => tag.label)).toEqual(["Full access", "An adult"]);
     expect(lines.tags[1].name).toBe("Acts as An adult");
     expect(lines.access).toBe("Last seen 2m ago");
@@ -137,27 +138,27 @@ describe("pair device", () => {
     // The sign-in that ends first is the one that matters.
     expect(lines.dates).toMatch(/^Paired .+ · expires Oct 1[45], 2026$/);
     expect(lines.expired).toBe(false);
-    expect(phoneLines(phone({ lastSeenAt: null }), now).access).toBe("Last seen never");
-    const revoked = phoneLines(phone({ revokedAt: "2026-09-10T00:00:00Z" }), now);
+    expect(phoneLines(phone({ lastSeenAt: null }), now, undefined, ENGLISH).access).toBe("Last seen never");
+    const revoked = phoneLines(phone({ revokedAt: "2026-09-10T00:00:00Z" }), now, undefined, ENGLISH);
     expect(revoked.access).toMatch(/^Revoked /);
     expect(revoked.expired).toBe(false);
-    expect(phoneLines(phone(), now)).toMatchObject({ dates: expect.not.stringContaining("expires"), expired: true });
+    expect(phoneLines(phone(), now, undefined, ENGLISH)).toMatchObject({ dates: expect.not.stringContaining("expires"), expired: true });
     // An expired phone is re-paired in place; Watches and agents, which have no Re-pair, pair again.
     expect(PAIR_COPY.expired).toBe("Expired. Re-pair it to sign it in again.");
     expect(PAIR_COPY.expiredPairAgain).toBe("Expired. Revoke it and pair again.");
-    expect(phoneLines(phone({ pairedVia: null }), now).origin).toBe("via a route that was removed");
+    expect(phoneLines(phone({ pairedVia: null }), now, undefined, ENGLISH).origin).toBe("via a route that was removed");
   });
 
   it("tags an app with whether it gets alerts", () => {
     const now = new Date("2026-09-14T20:00:00Z");
-    const labels = (alerts: boolean | undefined, revokedAt: string | null = null) => phoneLines(phone({ alerts, revokedAt }), now).tags.map((tag) => tag.label);
+    const labels = (alerts: boolean | undefined, revokedAt: string | null = null) => phoneLines(phone({ alerts, revokedAt }), now, undefined, ENGLISH).tags.map((tag) => tag.label);
     expect(labels(true)).toEqual(["Full access", "An adult", "Alerts on"]);
     expect(labels(false)).toEqual(["Full access", "An adult", "Alerts off"]);
     // Watches, Siri's sign-in and agents have no alerts field, and a revoked phone says nothing of them.
     expect(labels(undefined)).toEqual(["Full access", "An adult"]);
     expect(labels(true, "2026-09-10T00:00:00Z")).toEqual(["Full access", "An adult"]);
     // Alerts on are green and off yellow; full access green, rules only blue, read only red; the adult grey.
-    const tones = (over: Partial<PairedPhone>) => phoneLines(phone(over), now).tags.map((tag) => tag.tone);
+    const tones = (over: Partial<PairedPhone>) => phoneLines(phone(over), now, undefined, ENGLISH).tags.map((tag) => tag.tone);
     expect(tones({ alerts: true })).toEqual(["green", "neutral", "green"]);
     expect(tones({ alerts: false })).toEqual(["green", "neutral", "yellow"]);
     expect(tones({ scope: "app:rulesOnly" })[0]).toBe("blue");
@@ -257,25 +258,25 @@ describe("pair device", () => {
   });
 
   it("names a device's scope, the adult it acts as, and where it came from", () => {
-    expect(phoneLines(phone({ actsAs: null })).tags.map((tag) => tag.label)).toEqual(["Full access"]);
+    expect(phoneLines(phone({ actsAs: null }), undefined, undefined, ENGLISH).tags.map((tag) => tag.label)).toEqual(["Full access"]);
     const agent = phone({ clientType: "agent", scope: "agent:readOnly", pairedVia: null, actsAs: { username: "admin", displayName: "An adult" } });
-    expect(phoneLines(agent).tags.map((tag) => tag.label)).toEqual(["Read only", "An adult"]);
-    expect(phoneLines(agent).origin).toBe("On the home network");
+    expect(phoneLines(agent, undefined, undefined, ENGLISH).tags.map((tag) => tag.label)).toEqual(["Read only", "An adult"]);
+    expect(phoneLines(agent, undefined, undefined, ENGLISH).origin).toBe("On the home network");
     const watch = phone({ clientType: "app-watch", scope: "app:rulesOnly", pairedVia: null });
-    expect(phoneLines(watch).origin).toBe("Paired automatically from an iPhone");
-    expect(phoneLines(watch, new Date(), "Kitchen iPhone").origin).toBe("Paired automatically from Kitchen iPhone");
+    expect(phoneLines(watch, undefined, undefined, ENGLISH).origin).toBe("Paired automatically from an iPhone");
+    expect(phoneLines(watch, new Date(), "Kitchen iPhone", ENGLISH).origin).toBe("Paired automatically from Kitchen iPhone");
   });
 
   it("names the phone a phone or agent was paired from, which revoking takes it with", () => {
     const paired = phone({ clientType: "agent", scope: "agent:readOnly", pairedVia: null });
-    expect(phoneLines(paired, new Date(), "Kitchen iPhone").dates).toMatch(/^Paired .+ from Kitchen iPhone/);
-    expect(phoneLines(paired).dates).not.toContain(" from ");
+    expect(phoneLines(paired, new Date(), "Kitchen iPhone", ENGLISH).dates).toMatch(/^Paired .+ from Kitchen iPhone/);
+    expect(phoneLines(paired, undefined, undefined, ENGLISH).dates).not.toContain(" from ");
     const watch = phone({ clientType: "app-watch", scope: "app:rulesOnly", pairedVia: null });
-    expect(phoneLines(watch, new Date(), "Kitchen iPhone").dates).not.toContain(" from ");
+    expect(phoneLines(watch, new Date(), "Kitchen iPhone", ENGLISH).dates).not.toContain(" from ");
     const controls = phone({ clientType: "app-controls", scope: "app:rulesOnly", pairedVia: null });
-    expect(phoneLines(controls, new Date(), "Kitchen iPhone").origin).toBe("Set up automatically by Kitchen iPhone");
-    expect(phoneLines(controls).origin).toBe("Set up automatically by the FamilyFi app");
-    expect(phoneLines(controls, new Date(), "Kitchen iPhone").dates).not.toContain(" from ");
+    expect(phoneLines(controls, new Date(), "Kitchen iPhone", ENGLISH).origin).toBe("Set up automatically by Kitchen iPhone");
+    expect(phoneLines(controls, undefined, undefined, ENGLISH).origin).toBe("Set up automatically by the FamilyFi app");
+    expect(phoneLines(controls, new Date(), "Kitchen iPhone", ENGLISH).dates).not.toContain(" from ");
   });
 
   it("offers a phone only personal administrators to sign in as, the one signed in here first", () => {
@@ -317,7 +318,7 @@ describe("FamilyFi Me on a child's phone", () => {
     phone({ id: "m1", displayName: "Emma's phone", clientType: "me", scope: "me:askOnly", actsAs: null, person: { id: "g1", name: "Emma" }, ...over });
 
   it("is tagged for its family member, never as an account", () => {
-    const { tags } = phoneLines(child(), new Date("2026-09-15T12:00:00Z"));
+    const { tags } = phoneLines(child(), new Date("2026-09-15T12:00:00Z"), undefined, ENGLISH);
     expect(tags).toEqual([
       { label: "Asks only", name: "Asks only", tone: "neutral" },
       { label: "For Emma", name: "For Emma", tone: "neutral" },
@@ -327,7 +328,7 @@ describe("FamilyFi Me on a child's phone", () => {
   it("says whether Screen Time is on, once the phone has said, and that it isn't checking in", () => {
     const now = new Date("2026-09-15T12:00:00Z");
     const recent = { lastSeenAt: "2026-09-15T11:00:00Z" };
-    const tagsOf = (over: Partial<PairedPhone>) => phoneLines(child({ ...recent, ...over }), now).tags.slice(2);
+    const tagsOf = (over: Partial<PairedPhone>) => phoneLines(child({ ...recent, ...over }), now, undefined, ENGLISH).tags.slice(2);
     expect(tagsOf({})).toEqual([]);
     expect(tagsOf({ protection: "on" })).toEqual([{ label: "Screen Time on", name: "Screen Time on", tone: "green" }]);
     expect(tagsOf({ protection: "removed" })).toEqual([{ label: "Screen Time off", name: "Screen Time off", tone: "red" }]);
@@ -432,8 +433,8 @@ describe("FamilyFi Me on a child's phone", () => {
     const watch = { ...child(), id: "w1", clientType: "me-watch", displayName: "Watch", parentDeviceId: child().id };
     expect(mePhones([child(), watch]).map((phone) => phone.id)).toEqual([child().id, "w1"]);
     expect(pairDeviceList([child(), watch])).toEqual([]);
-    expect(phoneLines(watch).origin).toBe("Paired automatically from a FamilyFi Me phone");
-    expect(phoneLines(watch, new Date(), "Emma's phone").origin).toBe("Paired automatically from Emma's phone");
+    expect(phoneLines(watch, undefined, undefined, ENGLISH).origin).toBe("Paired automatically from a FamilyFi Me phone");
+    expect(phoneLines(watch, new Date(), "Emma's phone", ENGLISH).origin).toBe("Paired automatically from Emma's phone");
   });
 
   it("invites for its person (their family group) and no account", async () => {
@@ -464,13 +465,13 @@ describe("filtering paired devices by person and access", () => {
   });
 
   it("offers each person once by name and each access level once from most to least, and no row with a single choice", () => {
-    expect(deviceFilterChoices(devices)).toEqual({ people: [{ id: "account:betsy", name: "Betsy" }, { id: "account:nick", name: "Nick" }], access: ["Full access", "Rules only", "Read only"] });
-    expect(deviceFilterChoices([devices[2], devices[1], devices[0]]).access).toEqual(["Full access", "Rules only", "Read only"]);
-    expect(deviceFilterChoices(devices.slice(0, 1))).toEqual({ people: [], access: [] });
+    expect(deviceFilterChoices(devices, ENGLISH)).toEqual({ people: [{ id: "account:betsy", name: "Betsy" }, { id: "account:nick", name: "Nick" }], access: ["Full access", "Rules only", "Read only"] });
+    expect(deviceFilterChoices([devices[2], devices[1], devices[0]], ENGLISH).access).toEqual(["Full access", "Rules only", "Read only"]);
+    expect(deviceFilterChoices(devices.slice(0, 1), ENGLISH)).toEqual({ people: [], access: [] });
     // Revoked devices are folded away, so they add no chip of their own.
-    expect(deviceFilterChoices([devices[0], { ...devices[2], revokedAt: "2026-09-20T00:00:00Z" }])).toEqual({ people: [], access: [] });
+    expect(deviceFilterChoices([devices[0], { ...devices[2], revokedAt: "2026-09-20T00:00:00Z" }], ENGLISH)).toEqual({ people: [], access: [] });
     // Two people of one name stay two chips.
-    expect(deviceFilterChoices([devices[0], phone({ id: "other", actsAs: { username: "nick2", displayName: "Nick" } })]).people.map((person) => person.id)).toEqual(["account:nick", "account:nick2"]);
+    expect(deviceFilterChoices([devices[0], phone({ id: "other", actsAs: { username: "nick2", displayName: "Nick" } })], ENGLISH).people.map((person) => person.id)).toEqual(["account:nick", "account:nick2"]);
   });
 
   it("keeps the devices both picks match, an unset pick matching all", () => {

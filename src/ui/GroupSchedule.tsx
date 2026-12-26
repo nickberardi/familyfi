@@ -1,7 +1,7 @@
 "use client";
 
 import { useWords } from "@/i18n/WordsProvider";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -15,7 +15,7 @@ import { DayTimeline } from "./DayTimeline";
 import { PRESS_OPACITY, useUI } from "./UIContext";
 
 /** The schedule's words, on every client. */
-export function groupScheduleCopy({ t }: Words = ENGLISH) {
+export function groupScheduleCopy({ t }: Words) {
   return {
     title: t("groups.scheduleTitle"),
     none: t("groups.scheduleNone"),

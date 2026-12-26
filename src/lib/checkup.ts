@@ -687,8 +687,8 @@ export function outsideDnsNote(
       : [...new Set(devices.filter((device) => device.groupId && rule.groupIds.includes(device.groupId) && device.networkId && outside.has(device.networkId)).map((device) => device.networkId!))];
   if (!covered.length) return null;
   const networks = covered.map((id) => outside.get(id)!);
-  const servers = namesList([...new Set(networks.flatMap((network) => network.dnsServers))]);
-  return `Some of these devices are on ${namesList(networks.map((network) => network.name))}, which uses its own DNS server (${servers}). This rule may not block websites for them.`;
+  const servers = namesList([...new Set(networks.flatMap((network) => network.dnsServers))], undefined, ENGLISH);
+  return `Some of these devices are on ${namesList(networks.map((network) => network.name), undefined, ENGLISH)}, which uses its own DNS server (${servers}). This rule may not block websites for them.`;
 }
 
 /** The open problems, which the nav badge counts. */
@@ -697,7 +697,7 @@ export function openProblemCount(findings: Pick<CheckupFinding, "kind" | "dismis
 }
 
 /** "Living Room", "Living Room and Kitchen", "Living Room, Kitchen and Bedroom", "… and 3 more". */
-export function namesList(names: string[], shown = 3, words: Words = ENGLISH): string {
+export function namesList(names: string[], shown = 3, words: Words): string {
   return listText(names.length > shown ? [...names.slice(0, shown), `${names.length - shown} more`] : names, words);
 }
 
@@ -750,7 +750,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
   const devices = finding.details.devices ?? [];
   const networks = finding.details.networks ?? [];
   const wifis = finding.details.wifis ?? [];
-  const names = (items: { name: string }[]) => namesList(items.map((item) => item.name));
+  const names = (items: { name: string }[]) => namesList(items.map((item) => item.name), undefined, ENGLISH);
   switch (finding.check) {
     case "leftover_policies": {
       const policies = finding.details.policies ?? [];
@@ -831,7 +831,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
       };
     case "dns_override": {
       const network = networks[0];
-      const servers = namesList(network?.dnsServers ?? []);
+      const servers = namesList(network?.dnsServers ?? [], undefined, ENGLISH);
       return {
         icon: "network",
         title: `The ${network?.name ?? ""} network uses its own DNS server`,
@@ -846,7 +846,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
       return {
         icon: "house-line",
         title: `${wifi?.name ?? "A Wi-Fi"} may not work for smart-home devices`,
-        seen: `${wifi?.name ?? "It"} has Things devices on it, with ${namesList(settings)}.`,
+        seen: `${wifi?.name ?? "It"} has Things devices on it, with ${namesList(settings, undefined, ENGLISH)}.`,
         why: "Many plugs, bulbs and cameras only connect to 2.4 GHz Wi-Fi using WPA2. If yours are already connected, you can ignore this.",
         fix: [`UniFi Network → Settings → WiFi → ${wifi?.name ?? "the Wi-Fi"} → turn on 2.4 GHz, or use WPA2/WPA3.`],
       };
@@ -968,12 +968,12 @@ export function driftRows(drift: Pick<CheckupDrift, "changes">): { label: string
       case "switch":
         return { label: text.switch, familyfi: change.familyfi ? text.on : text.off, gateway: change.gateway ? text.on : text.off };
       case "devices": {
-        const list = (names: string[]) => (names.length ? namesList(names) : text.noDevices);
+        const list = (names: string[]) => (names.length ? namesList(names, undefined, ENGLISH) : text.noDevices);
         if (change.familyfi.length <= 3 && change.gateway.length <= 3) return { label: text.devices, familyfi: list(change.familyfi), gateway: list(change.gateway) };
         const missing = change.familyfi.filter((name) => !change.gateway.includes(name));
         const extra = change.gateway.filter((name) => !change.familyfi.includes(name));
         const side = (included: string[], left: string[]) =>
-          [included.length ? text.with(namesList(included)) : null, left.length ? text.without(namesList(left)) : null].filter(Boolean).join("; ");
+          [included.length ? text.with(namesList(included, undefined, ENGLISH)) : null, left.length ? text.without(namesList(left, undefined, ENGLISH)) : null].filter(Boolean).join("; ");
         return { label: text.devices, familyfi: side(missing, extra), gateway: side(extra, missing) };
       }
       case "schedule":
@@ -1086,14 +1086,14 @@ export function protectionLine(
 ): string {
   if (rule.builtIn === "quarantine") return CHECKUP_COPY.protection.quarantine.sub;
   if (rule.scope === "network") {
-    const where = `everything on ${namesList((rule.networkIds ?? []).map((id) => networks.find((network) => network.id === id)?.name ?? "a network"))}`;
-    return rule.builtIn === "dns" ? `Keeps ${where} off other DNS servers` : `Blocks ${countriesSummary(rule.countries ?? [])} for ${where}`;
+    const where = `everything on ${namesList((rule.networkIds ?? []).map((id) => networks.find((network) => network.id === id)?.name ?? "a network"), undefined, ENGLISH)}`;
+    return rule.builtIn === "dns" ? `Keeps ${where} off other DNS servers` : `Blocks ${countriesSummary(rule.countries ?? [], undefined, ENGLISH)} for ${where}`;
   }
-  const names = namesList((rule.groupIds ?? []).map((id) => groups.find((group) => group.id === id)?.name ?? "Deleted group"));
+  const names = namesList((rule.groupIds ?? []).map((id) => groups.find((group) => group.id === id)?.name ?? "Deleted group"), undefined, ENGLISH);
   // Switched on with no group, Lock DNS covers every person and Block countries every group.
   if (rule.builtIn === "dns") return `Keeps ${(rule.groupIds ?? []).length === 0 ? "every person" : names} off other DNS servers`;
   const who = (rule.groupIds ?? []).length === 0 || (rule.groupIds ?? []).length === groups.length ? "every group" : names;
-  return `Blocks ${countriesSummary(rule.countries ?? [])} for ${who}`;
+  return `Blocks ${countriesSummary(rule.countries ?? [], undefined, ENGLISH)} for ${who}`;
 }
 
 /** Turn on every recommended protection that is off, with its default groups. Nothing it turns on is new. */

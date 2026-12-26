@@ -6,7 +6,7 @@
  * actually has rather than for the rest of the house. Pointing those devices at that resolver is a
  * DHCP or client-side job, outside FamilyFi.
  */
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 
 /** `GET /groups/{id}/resolver`: where this group's checks are measured. */
@@ -16,7 +16,7 @@ export type GroupResolver = {
   reason: string | null;
 };
 
-export function groupResolverCopy({ t }: Words = ENGLISH) {
+export function groupResolverCopy({ t }: Words) {
   return {
     title: t("groups.resolverTitle"),
     fieldLabel: (groupName: string) => t("groups.resolverField", { name: groupName }),
@@ -41,7 +41,7 @@ export function groupResolverCopy({ t }: Words = ENGLISH) {
 }
 
 /** Where a group without an override is measured, in a sentence. */
-export function groupResolverSummary(resolver: GroupResolver | null, { t }: Words = ENGLISH): string {
+export function groupResolverSummary(resolver: GroupResolver | null, { t }: Words): string {
   if (resolver?.reason) return resolver.reason;
   if (resolver?.source === "dhcp") return t("groups.resolverDhcp");
   if (resolver?.source === "doh") return t("groups.resolverDoh");

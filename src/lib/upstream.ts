@@ -190,7 +190,7 @@ export function verdictDetailText(check: UpstreamCheckRow | null): string {
 }
 
 /** "Daily" / "Weekdays" / "Weekends" / a list of day names, for the check-schedule line. */
-export function probeScheduleWhen(days: number[], words: Words = ENGLISH): string {
+export function probeScheduleWhen(days: number[], words: Words): string {
   const set = [...new Set(days)].sort((a, b) => a - b);
   if (set.length === 7) return words.t("time.daily");
   if (set.join(",") === "1,2,3,4,5") return words.t("time.weekdays");

@@ -1,5 +1,5 @@
 import { listText } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { groupDayOf } from "./child-day";
 import { addCalendarDays, isSameDay, zonedParts, zonedWallTimeToUtc } from "./clock";
 import { formatClock, relativeDayLabel } from "./display";
@@ -64,7 +64,7 @@ export type FamilyEntry = {
 };
 
 /** The words the watches draw around these lines, in one place so Apple Watch and Wear say the same. */
-export function familyNextWords({ t }: Words = ENGLISH) {
+export function familyNextWords({ t }: Words) {
   return {
     now: t("groups.nextNow"),
     next: t("groups.nextNext"),
@@ -86,7 +86,7 @@ type GroupBlock = { group: Pick<Group, "id" | "name">; block: HeadsUpBlock };
  * end. When any group has scheduled windows, the last entry says the watch is not up to date rather
  * than "Nothing planned", since they go on past the plan.
  */
-export function familyTimeline(read: Group[], rules: Rule[], timeZone: string, now: Date, hours: number = FAMILY_NEXT_HOURS, words: Words = ENGLISH): FamilyEntry[] {
+export function familyTimeline(read: Group[], rules: Rule[], timeZone: string, now: Date, hours: number = FAMILY_NEXT_HOURS, words: Words): FamilyEntry[] {
   const groups = read.map((group) => afterBreak(group, now));
   const horizon = now.getTime() + hours * 3_600_000;
   const blocks: GroupBlock[] = groups.flatMap((group) =>

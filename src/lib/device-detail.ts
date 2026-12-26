@@ -2,7 +2,7 @@
  * A device's detail, as every client shows it: its presence in a sentence and a colour, and its
  * Device and Connection sections row by row.
  */
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { deviceName, knownDeviceName, networkLabel } from "./device-assign";
 import { connectionLabel, effectivePresence, presenceLabel, type Presence } from "./device-presence";
 import { deviceKindLabel } from "./display";
@@ -39,7 +39,7 @@ export type DeviceDetail = {
   sections: { title: string; rows: DeviceDetailRow[] }[];
 };
 
-export function deviceDetail(device: Device, group: Group | null | undefined, networks: Network[], timezone: string, now: Date, words: Words = ENGLISH): DeviceDetail {
+export function deviceDetail(device: Device, group: Group | null | undefined, networks: Network[], timezone: string, now: Date, words: Words): DeviceDetail {
   const { t } = words;
   const presence = effectivePresence(device, now);
   const name = deviceName(device, words);

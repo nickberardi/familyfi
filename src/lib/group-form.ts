@@ -4,7 +4,7 @@
  * /groups/{id}`). The writes themselves are in `group-writes.ts`.
  */
 import { linkParts } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import type { Account, Group } from "./types";
 import { blockButtonChoice } from "./group-actions";
 import { groupScopedRules, type Rule } from "./rules";
@@ -13,7 +13,7 @@ import { roleLabel } from "./display";
 export type FamilyRole = "child" | "teen" | "adult";
 export type GroupKind = Group["kind"];
 
-export function familyRoles(words: Words = ENGLISH): readonly { value: FamilyRole; label: string }[] {
+export function familyRoles(words: Words): readonly { value: FamilyRole; label: string }[] {
   return (["child", "teen", "adult"] as const).map((value) => ({ value, label: roleLabel(value, words) }));
 }
 
@@ -24,7 +24,7 @@ export function normalizeMonogram(value: string): string {
 }
 
 /** The new-group sheet's words, for a family member or a Things group. */
-export function newGroupCopy(kind: GroupKind, { t }: Words = ENGLISH) {
+export function newGroupCopy(kind: GroupKind, { t }: Words) {
   const shared = { monogramLabel: t("groups.newMonogram"), cancel: t("groups.cancel") } as const;
   return kind === "family"
     ? ({
@@ -46,7 +46,7 @@ export function newGroupCopy(kind: GroupKind, { t }: Words = ENGLISH) {
 }
 
 /** The notice after adding a group. */
-export function groupAddedNotice(name: string, { t }: Words = ENGLISH): string {
+export function groupAddedNotice(name: string, { t }: Words): string {
   return t("groups.newAdded", { name });
 }
 
@@ -66,7 +66,7 @@ export function newGroupBody(draft: NewGroupDraft) {
 }
 
 /** The monogram a new Things group would get with none typed: its name's first two letters. */
-export function monogramPlaceholder(name: string, { t }: Words = ENGLISH): string {
+export function monogramPlaceholder(name: string, { t }: Words): string {
   return name.trim().slice(0, 2).toUpperCase() || t("groups.newMonogramPlaceholder");
 }
 
@@ -89,7 +89,7 @@ export function groupEditDraft(group: Group): GroupEditDraft {
  * website rules by its own name, since one rule can block several categories. Only all internet
  * when it has none, and then the setting is not shown.
  */
-export function blockButtonChoices(group: Pick<Group, "id">, rules: Rule[], { t }: Words = ENGLISH): { value: string; label: string }[] {
+export function blockButtonChoices(group: Pick<Group, "id">, rules: Rule[], { t }: Words): { value: string; label: string }[] {
   const own = groupScopedRules(rules, group.id)
     .filter(blockButtonChoice)
     .map((rule) => ({ value: rule.id, label: rule.name }));
@@ -128,7 +128,7 @@ export function rulesNeedDevice(group: Pick<Group, "internetRuleIds" | "suspensi
 }
 
 /** The group detail's words. */
-export function groupDetailCopy({ t }: Words = ENGLISH) {
+export function groupDetailCopy({ t }: Words) {
   return {
     edit: t("groups.detailEdit"),
     name: t("groups.detailName"),
@@ -153,7 +153,7 @@ export function groupDetailCopy({ t }: Words = ENGLISH) {
 }
 
 /** The group detail header's line under the name: a person's role, or what a things group is. */
-export function groupDetailSub(group: Pick<Group, "kind" | "familyRole">, words: Words = ENGLISH): string {
+export function groupDetailSub(group: Pick<Group, "kind" | "familyRole">, words: Words): string {
   if (group.kind === "things") return words.t("groups.detailSubThings");
   return roleLabel(group.familyRole, words) || words.t("groups.detailSubFamily");
 }
@@ -170,7 +170,7 @@ export function groupEditSheetDraft(group: Group): GroupEditSheetDraft {
 }
 
 /** The Edit sheet's words, from the design's "Edit <name>" modal. */
-export function groupEditCopy({ t }: Words = ENGLISH) {
+export function groupEditCopy({ t }: Words) {
   return {
     open: t("groups.detailEdit"),
     title: (name: string) => t("groups.editTitle", { name }),
@@ -196,7 +196,7 @@ export function groupEditCopy({ t }: Words = ENGLISH) {
 }
 
 /** What stops the Edit sheet saving, in the design's words, or null when it may. */
-export function groupEditError(draft: Pick<GroupEditSheetDraft, "name" | "doh" | "url">, { t }: Words = ENGLISH): string | null {
+export function groupEditError(draft: Pick<GroupEditSheetDraft, "name" | "doh" | "url">, { t }: Words): string | null {
   if (!draft.name.trim()) return t("groups.editNoName");
   if (draft.doh !== "custom") return null;
   const url = draft.url.trim();
@@ -223,7 +223,7 @@ export function rulesOnlyFor(group: Pick<Group, "id">, rules: readonly (Pick<Rul
  * What deleting a group does, before the person confirms it. Given how many rules cover it alone
  * (`rulesOnlyFor`), it names them; without the count it says it in general.
  */
-export function deleteGroupConfirm({ name }: Pick<Group, "name">, ownRules?: number, { t }: Words = ENGLISH) {
+export function deleteGroupConfirm({ name }: Pick<Group, "name">, ownRules: number | undefined, { t }: Words) {
   const body =
     ownRules === undefined
       ? t("groups.deleteBody", { name })

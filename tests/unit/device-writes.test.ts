@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { choosePairedAppDevice, deleteDevice, notPairedAppDevice, renameDevice, setQuarantineEnforced } from "@/lib/device-writes";
 import { applyMutationResult, asMutationPayload } from "@/lib/household-state";
 import { assignDevices } from "@/lib/group-writes";
@@ -101,7 +102,7 @@ describe("naming a device and putting several in a group", () => {
       },
     };
     const devices = ["02:00:00:00:00:01", "02:00:00:00:00:02", "02:00:00:00:00:03"].map((mac) => ({ mac }));
-    await assignDevices(store, devices, { id: "leo", name: "Leo" });
+    await assignDevices(store, devices, { id: "leo", name: "Leo" }, ENGLISH);
     expect(sent).toEqual(devices.map((device) => `/api/v1/devices/${encodeURIComponent(device.mac)}/assignment`));
     expect(reloads).toBe(1);
     const lists = { groups: [{ id: "leo", deviceCount: 0 } as Group], devices: devices.map((device) => ({ ...device, groupId: null, assignment: "quarantined" }) as Device) };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { formatHhmm } from "@/lib/display";
 import { blockedListAfter, categoryCheckLine, domainListAfter, type UpstreamCategoryRow, probeScheduleWhen, resolverScheduleLine, toggleProbeDay, type UpstreamCheckRow } from "@/lib/upstream";
 import {
@@ -91,9 +92,9 @@ describe("category lines", () => {
   it("says when checks run, and when they run next", () => {
     expect(resolverScheduleLine({ ...resolver, probeEnabled: false }, "UTC", now)).toBe("Paused — earlier results cleared");
     expect(resolverScheduleLine({ ...resolver, probeDays: [] }, "UTC", now)).toBe("No days selected — checking won't run");
-    expect(resolverScheduleLine(resolver, "UTC", now)).toBe(`Weekdays at ${formatHhmm("03:00")}`);
+    expect(resolverScheduleLine(resolver, "UTC", now)).toBe(`Weekdays at ${formatHhmm("03:00", ENGLISH)}`);
     expect(resolverScheduleLine({ ...resolver, nextRunAt: "2026-03-05T03:00:00Z" }, "UTC", now)).toBe(
-      `${probeScheduleWhen(resolver.probeDays)} at ${formatHhmm("03:00")} · next tomorrow`,
+      `${probeScheduleWhen(resolver.probeDays, ENGLISH)} at ${formatHhmm("03:00", ENGLISH)} · next tomorrow`,
     );
   });
 

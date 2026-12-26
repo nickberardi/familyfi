@@ -1,5 +1,5 @@
 import { listText } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { cardState, formatClock, onlineLabel, windowFact } from "./display";
 import { internetState, isWindowActive, nextWindowStart, windowEndsAt, windowTitle } from "./rule-windows";
 import {
@@ -210,13 +210,13 @@ export function groupState(group: Group, rules: Rule[], timezone: string, now: D
  * unblock, its internet rule paused or allowed (for it, or for everyone), or (with nothing of the
  * kind) its internet schedule.
  */
-export function groupStatus(group: Group, rules: Rule[], timezone: string, now: Date, words: Words = ENGLISH): GroupStatus {
+export function groupStatus(group: Group, rules: Rule[], timezone: string, now: Date, words: Words): GroupStatus {
   const { tone, say } = fullStatus(group, rules, timezone, now);
   return { tone, label: say(words).label };
 }
 
 /** The same status as `groupStatus`, as the card's badge and the line under it. */
-export function groupStatusParts(group: Group, rules: Rule[], timezone: string, now: Date, words: Words = ENGLISH): GroupStatusParts {
+export function groupStatusParts(group: Group, rules: Rule[], timezone: string, now: Date, words: Words): GroupStatusParts {
   const { badge, change, say } = fullStatus(group, rules, timezone, now);
   return { badge, detail: say(words).detail, change };
 }
@@ -381,7 +381,7 @@ export function limitedGroupIds(groups: Group[], rules: Rule[], timezone: string
 }
 
 /** The badge beside a card's name: its word, and the `--ff-*` ink and fill it is drawn in. */
-export function groupBadge(badge: GroupStatusParts["badge"], { t }: Words = ENGLISH): { label: string; ink: string; fill: string } {
+export function groupBadge(badge: GroupStatusParts["badge"], { t }: Words): { label: string; ink: string; fill: string } {
   if (badge === "blocked") return { label: t("groups.badgeBlocked"), ink: "var(--ff-status-blocked-ink)", fill: "var(--ff-status-blocked-fill)" };
   if (badge === "limited") return { label: t("groups.badgeLimited"), ink: "var(--ff-status-limited-ink)", fill: "var(--ff-status-limited-fill)" };
   if (badge === "unblocked") return { label: t("groups.badgeUnblocked"), ink: "var(--ff-status-online-ink)", fill: "var(--ff-status-online-fill)" };
@@ -421,7 +421,7 @@ export function groupHeaderActions(
   rules: Rule[],
   timezone: string,
   now: Date,
-  words: Words = ENGLISH,
+  words: Words,
 ): { action: GroupActionSpec; more: GroupActionSpec | null; menu: GroupMenuItem[] } {
   const { t } = words;
   const blocking = rulesToUnblock(group, rules, timezone, now);
@@ -504,7 +504,7 @@ export function groupRuleActions(
   group: Group,
   zoneRules: Rule[],
   now: Date,
-  { t }: Words = ENGLISH,
+  { t }: Words,
 ): { action: GroupRuleActionSpec | null; more: GroupRuleActionSpec | null } {
   const none = { action: null, more: null };
   if (group.suspension.active) return none;
