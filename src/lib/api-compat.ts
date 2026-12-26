@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import type { ClientType } from "./client-type";
 import { compareSemver, parseSemver } from "./semver";
 
@@ -80,26 +81,34 @@ export function apiCompatibility(
 }
 
 /** What the update screens say. Plain words for a parent; the versions line is for whoever helps them. */
-export const API_COMPAT_COPY = {
-  appTitle: "Update the FamilyFi app",
-  appBody: "Your FamilyFi server was updated, and this version of the app can't work with it.",
-  appAction: "Update app",
-  serverTitle: "Your server needs an update",
-  serverBody: "This version of the app needs a newer FamilyFi server.",
-  serverReady: (version: string) => `FamilyFi ${version} is ready to install.`,
-  serverManual: "Update it from FamilyFi's Settings on your computer, then try again.",
-  serverAction: "Install update",
-  safe: "Your rules and pauses keep working in the meantime.",
-  versions: (app: string, server: string) => `This app ${app} · Server ${server}`,
-  tryAgain: "Try again",
-  pairApp: "This version of the app can't work with your FamilyFi server. Update the app, then try again.",
-  pairServer: "This version of the app needs a newer FamilyFi server. Update it from FamilyFi's Settings on your computer, then try again.",
-} as const;
+export function apiCompatCopy({ t }: Words) {
+  return {
+    appTitle: t("shell.updateAppTitle"),
+    appBody: t("shell.updateAppBody"),
+    appAction: t("shell.updateAppAction"),
+    serverTitle: t("shell.updateServerTitle"),
+    serverBody: t("shell.updateServerBody"),
+    serverReady: (version: string) => t("shell.updateServerReady", { version }),
+    serverManual: t("shell.updateServerManual"),
+    serverAction: t("shell.updateServerAction"),
+    safe: t("shell.updateSafe"),
+    versions: (app: string, server: string) => t("shell.updateVersions", { app, server }),
+    tryAgain: t("shell.tryAgain"),
+    pairApp: t("shell.updatePairApp"),
+    pairServer: t("shell.updatePairServer"),
+  } as const;
+}
 
-/** Pairing stopped before spending the code: this client and the server can't read each other. */
+/**
+ * Pairing stopped before spending the code: this client and the server can't read each other. Its
+ * message is English, for a log; `reason` is the entry to show.
+ */
 export class ApiMismatchError extends Error {
+  readonly reason: "shell.updatePairApp" | "shell.updatePairServer";
   constructor(readonly compatibility: Exclude<ApiCompatibility, { status: "ok" }>) {
-    super(compatibility.status === "update_app" ? API_COMPAT_COPY.pairApp : API_COMPAT_COPY.pairServer);
+    const reason = compatibility.status === "update_app" ? "shell.updatePairApp" : "shell.updatePairServer";
+    super(ENGLISH.t(reason));
+    this.reason = reason;
     this.name = "ApiMismatchError";
   }
 }

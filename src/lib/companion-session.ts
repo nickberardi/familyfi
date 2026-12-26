@@ -351,7 +351,7 @@ export function createCompanionSession(deps: {
     },
     /** Reads a pairing code and verifies the household it names. Throws; `pairingErrorMessage` words it. */
     async verify(code: string) {
-      set({ pending: await verifyHousehold(transport, code, client) });
+      set({ pending: await verifyHousehold(transport, code, client, deps.words) });
     },
     /**
      * The explicit trust action: spends the code, which signs the phone in, and keeps the household
@@ -359,7 +359,7 @@ export function createCompanionSession(deps: {
      */
     async trust() {
       if (!state.pending) return;
-      const claimed = await claimHousehold(transport, state.pending, deviceName(), deps.appVersion);
+      const claimed = await claimHousehold(transport, state.pending, deviceName(), deps.appVersion, deps.words);
       // The code's client type is unsigned text, so what the claim signed the device in as decides:
       // FamilyFi Me keeps only a sign-in for its group (a child's, or on a TV a Things group's), and the
       // app never keeps one. Any other is revoked at once and never stored.

@@ -152,8 +152,9 @@ export function meChooseCopy(paired: string, person: string, { t }: Words) {
   } as const;
 }
 
-/** What the pairing sheet says after FamilyFi Me is paired, while it finds the phone on the network. */
-export function meNetworkCopy(person: string, { t }: Words) {
+/** What the pairing sheet says after FamilyFi Me is paired, while it finds the phone on the network. `person` is null when their name isn't known. */
+export function meNetworkCopy(person: string | null, { t }: Words) {
+  if (person === null) return meNetworkUnnamedCopy(t);
   return {
     looking: t("connect.meNetworkLooking", { person }),
     found: (name: string) => t("connect.meNetworkFound", { name }),
@@ -168,6 +169,27 @@ export function meNetworkCopy(person: string, { t }: Words) {
     notListed: t("connect.meNetworkNotListed"),
     notSeen: t("connect.meNetworkNotSeen", { person }),
     putIn: t("connect.mePutIn", { person }),
+    saving: t("connect.saving"),
+    later: t("connect.later"),
+    failed: t("connect.meNetworkFailed"),
+  } as const;
+}
+
+function meNetworkUnnamedCopy(t: Words["t"]) {
+  return {
+    looking: t("connect.meNetworkLookingUnnamed"),
+    found: (name: string) => t("connect.meNetworkFound", { name }),
+    inGroup: t("connect.meNetworkInGroupUnnamed"),
+    /** `group` is null when its name isn't known. */
+    otherGroup: (group: string | null) => (group === null ? t("connect.meNetworkUnknownGroupUnnamed") : t("connect.meNetworkOtherGroupUnnamed", { group })),
+    openDevices: t("connect.openDevices"),
+    privateTitle: t("connect.meNetworkPrivateTitle"),
+    privateBody: t("connect.meNetworkPrivateUnnamed"),
+    choose: t("connect.meNetworkChooseUnnamed"),
+    chooseLabel: t("connect.meNetworkChooseLabelUnnamed"),
+    notListed: t("connect.meNetworkNotListed"),
+    notSeen: t("connect.meNetworkNotSeenUnnamed"),
+    putIn: t("connect.mePutInUnnamed"),
     saving: t("connect.saving"),
     later: t("connect.later"),
     failed: t("connect.meNetworkFailed"),
