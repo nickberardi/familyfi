@@ -282,6 +282,8 @@
   "src/server/upstream-categories.ts",
   "src/server/upstream/categories.ts",
   "src/server/upstream/discovery.ts",
+  "src/server/upstream/dns-message.ts",
+  "src/server/upstream/doh.ts",
   "src/server/upstream/group-resolver.ts",
   "src/server/upstream/household-resolver.ts",
   "src/server/upstream/plain-dns.ts",

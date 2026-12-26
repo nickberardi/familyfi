@@ -355,6 +355,44 @@ describe("saved errors", () => {
     expect(network(await read("de"), IOT_NETWORK).servers[0]!.error).toBe('{"key":"errors.resolverNetworkOff"}');
   });
 
+  it("says in the reader's language that a DNS server refused, or sent a reply that can't be read", async () => {
+    await ensureUpstreamCategories();
+    const key = Buffer.from([1]);
+    await prisma().household.update({ where: { id: "default" }, data: { dohUrl: null, unifiKeyCiphertext: key, unifiKeyIv: key, unifiKeyAuthTag: key } });
+    const network = getSharedDevMockClient().state.networks.find((each) => each.id === INTERNAL_NETWORK)!;
+    network.ipv4Configuration!.dhcpConfiguration = { mode: "SERVER", dnsServerIpAddressesOverride: ["192.0.2.53", "192.0.2.54"] };
+    const category = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" } });
+    // One server refuses (RCODE 5); the other promises an answer its reply doesn't hold.
+    const reply = (packet: Uint8Array, server: string) =>
+      server === "192.0.2.53" ? new Uint8Array([packet[0]!, packet[1]!, 0x81, 0x85, 0, 0, 0, 0, 0, 0, 0, 0]) : new Uint8Array([packet[0]!, packet[1]!, 0x81, 0x80, 0, 0, 0, 1, 0, 0, 0, 0]);
+    const outcomes = await probeCategory(category.id, {
+      dnsResolver: (server) => plainDnsResolver({ server, timeoutMs: 50, exchange: async (_transport, packet) => reply(packet, server) }),
+    });
+    expect(outcomes.map((outcome) => outcome.verdict)).toEqual(["unknown"]);
+
+    const refused = "DNS query failed with RCODE 5.";
+    const unreadable = "Missing resource record.";
+    const saved = await prisma().upstreamCheck.findFirstOrThrow({ where: { categoryId: category.id, groupId: null } });
+    const { servers } = (saved.networkResults as { id: string; servers: { error: unknown; results: { error?: unknown; rcode: unknown; blocked: unknown }[] }[] }[]).find((each) => each.id === INTERNAL_NETWORK)!;
+    expect(servers.map((server) => server.error)).toEqual([say("errors.dnsQueryFailed", { code: 5 }), say("errors.dnsRecordMissing")]);
+    // Not drawn, so in English, and still no verdict.
+    expect(servers.map((server) => server.results[0])).toMatchObject([{ error: refused, blocked: null, rcode: null }, { error: unreadable, blocked: null, rcode: null }]);
+    expect(saved.error).toBe(refused);
+
+    type Checks = { checks: { groupId: string | null; error: string | null; networks: { id: string; servers: { error: string | null }[] }[] }[] };
+    const read = async (language?: string) => (await body<Checks>(await listChecks(ask("/api/v1/upstream/checks", language)), language)).checks.find((check) => check.groupId === null)!;
+    const errorOf = (server: number) => async (language?: string) => (await read(language)).networks.find((each) => each.id === INTERNAL_NETWORK)!.servers[server]!.error;
+    expect(await readers(errorOf(0))).toEqual({ german: `DE ${refused}`, english: refused });
+    expect(await readers(errorOf(1))).toEqual({ german: `DE ${unreadable}`, english: unreadable });
+    expect((await read("de")).error).toBe(refused);
+
+    // Over DNS over HTTPS the same failure is only the check's own error, which stays in English too.
+    await prisma().household.update({ where: { id: "default" }, data: { dohUrl: "https://dns.example.com/dns-query" } });
+    const fetchImpl = (async (_url: unknown, init?: RequestInit) => new Response(new Uint8Array(reply(init!.body as Uint8Array, "192.0.2.53")))) as typeof fetch;
+    await probeCategory(category.id, { fetchImpl });
+    expect(await prisma().upstreamCheck.findFirstOrThrow({ where: { categoryId: category.id, groupId: null } })).toMatchObject({ verdict: "unknown", error: refused, networkResults: [] });
+  });
+
   it("names the language on every answer that can hold a saved error, or a change", async () => {
     const own = (language?: string) => ask("/api/v1/connection/endpoints", language, { method: "POST", body: JSON.stringify({ url: "https://home.example.com", transport: "lan", trustMode: "system" }) });
     await body(await createEndpoint(own("de")), "de", 201);
