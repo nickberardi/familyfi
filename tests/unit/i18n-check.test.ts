@@ -428,6 +428,12 @@ const k = <b className={cn("flex gap-2", l && "mt-2 p-2")} data-testid="Row one"
     expect(swift('let a = "/rules/\\(b ? "disallow" : "resume")"')).toEqual([]);
   });
 
+  it("is a word chosen straight into JSX, but not into a prop", () => {
+    expect(found('const a = <Text>{n} {n === 1 ? "device" : "devices"}</Text>;')).toEqual(["1 device", "1 devices"]);
+    expect(found('const a = <>{name ?? ("them")}{b && "s"}</>;')).toEqual(["1 them", "1 s"]);
+    expect(found('const a = <Tag tone={b ? "good" : "bad"}>{c === "off" ? d : e}{f(g ? "on" : "off")}</Tag>;')).toEqual([]);
+  });
+
   it("is a button labelled with a header's name", () => {
     expect(found('const a = <Button title="Accept" />;\nconst b = <Button title="Authorization" />;')).toEqual(["1 Accept", "2 Authorization"]);
     expect(swift('Button("Accept")')).toEqual(["1 Accept"]);
