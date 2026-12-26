@@ -1,6 +1,7 @@
 "use client";
 
 import { useWords } from "@/i18n/WordsProvider";
+import type { Words } from "@/i18n/words";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -14,12 +15,14 @@ import { DayTimeline } from "./DayTimeline";
 import { PRESS_OPACITY, useUI } from "./UIContext";
 
 /** The schedule's words, on every client. */
-export const GROUP_SCHEDULE_COPY = {
-  title: "Today’s schedule",
-  none: "Nothing scheduled. Add a rule to block the internet, a category or an app at set times.",
-  details: "Pause or change rules →",
-  add: "+ Add a rule",
-} as const;
+export function groupScheduleCopy({ t }: Words) {
+  return {
+    title: t("groups.scheduleTitle"),
+    none: t("groups.scheduleNone"),
+    details: t("groups.scheduleDetails"),
+    add: t("groups.scheduleAdd"),
+  } as const;
+}
 
 /**
  * A group's schedule, shared by every client: every scheduled rule of the group on one bar,
@@ -49,6 +52,7 @@ export function GroupSchedule({
   footer?: ReactNode;
 }) {
   const words = useWords();
+  const copy = groupScheduleCopy(words);
   const ui = useUI();
   const today = groupScheduleToday(group, rules, timezone, now, words);
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
@@ -99,13 +103,13 @@ export function GroupSchedule({
   return (
     <View style={[styles.box, { backgroundColor: ui.color("field-soft") }]} testID={`schedule-${group.id}`}>
       <Text role="heading" aria-level={3} style={[text, { fontWeight: "600", color: ui.color("ink") }]}>
-        {GROUP_SCHEDULE_COPY.title}
+        {copy.title}
       </Text>
-      <DayTimeline bands={today.bands} timezone={timezone} now={now} label={`${group.name}’s schedule today`} legend={false} />
+      <DayTimeline bands={today.bands} timezone={timezone} now={now} label={words.t("groups.scheduleFor", { name: group.name })} legend={false} />
       {rows.length ? (
         <View role="list">{rows}</View>
       ) : (
-        <Text style={[text, { color: ui.color("ink-2") }]}>{GROUP_SCHEDULE_COPY.none}</Text>
+        <Text style={[text, { color: ui.color("ink-2") }]}>{copy.none}</Text>
       )}
       {footer}
     </View>

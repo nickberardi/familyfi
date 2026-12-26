@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -26,6 +27,7 @@ export function DevicesHeader({
   disabled?: boolean;
   filter?: ReactNode;
 }) {
+  const words = useWords();
   const ui = useUI();
   const { quarantine } = list;
   return (
@@ -35,9 +37,9 @@ export function DevicesHeader({
       {list.privates.length ? <PrivateAddressNotice count={list.privates.length} showing={list.privateOnly} onShow={list.togglePrivateOnly} /> : null}
       {filter ?? (
         <ui.Segmented
-          name="Show"
+          name={words.t("devices.listShow")}
           value={list.filter}
-          segments={DEVICE_FILTERS.map((item) => ({ value: item.id, label: deviceFilterLabel(item, list.devices) }))}
+          segments={DEVICE_FILTERS.map((item) => ({ value: item.id, label: deviceFilterLabel(item, list.devices, words) }))}
           onChange={(next) => list.setFilter(next as DeviceFilterId)}
           testID="device-filter"
         />

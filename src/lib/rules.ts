@@ -1,5 +1,6 @@
 /** Client-safe rule helpers + curated slots (mirrors server curated-categories). */
 
+import { ENGLISH } from "@/i18n/words";
 import { BLOCKED_WEBSITES, dpiItemId, WEBSITES_CONTENT_FILTER } from "./filter-items";
 import { countriesSummary } from "./countries";
 import type { IconName } from "./icons";
@@ -394,7 +395,7 @@ export function ruleBlocksLabel(
 ): string {
   if (rule.builtIn === "quarantine") return "All internet · every unassigned device";
   if (rule.builtIn === "dns") return "Other DNS servers · everything else stays on";
-  if (rule.builtIn === "countries") return `${countriesSummary(rule.countries ?? [])} · everything else stays on`;
+  if (rule.builtIn === "countries") return `${countriesSummary(rule.countries ?? [], undefined, ENGLISH)} · everything else stays on`;
   const blocks = ruleBlocks(rule);
   if (blocks === "internet") return "All internet · every device";
   if (blocks === "other") {

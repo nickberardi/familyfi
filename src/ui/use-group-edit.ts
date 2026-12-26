@@ -1,19 +1,20 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useState } from "react";
 
 import type { ApiRequest, ErrorNotice } from "@/lib/api-client";
 import {
-  GROUP_EDIT_COPY,
   blockButtonChoices,
   groupEditBody,
+  groupEditCopy,
   groupEditError,
   groupEditSheetDraft,
   groupResolverEdit,
   roleLocked,
   type GroupEditSheetDraft,
 } from "@/lib/group-form";
-import { GROUP_RESOLVER_COPY, loadGroupResolver, type GroupResolver } from "@/lib/group-resolver";
+import { groupResolverCopy, loadGroupResolver, type GroupResolver } from "@/lib/group-resolver";
 import { updateGroup } from "@/lib/group-writes";
 import type { HouseholdStore } from "@/lib/household-store";
 import type { Rule } from "@/lib/rules";
@@ -44,6 +45,7 @@ export function useGroupEdit({
   /** The demo's one household keeps its DNS settings, so the resolver is never sent. */
   demo?: boolean;
 }) {
+  const words = useWords();
   const [draft, setDraft] = useState<GroupEditSheetDraft>(() => groupEditSheetDraft(group));
   const [error, setError] = useState<ErrorNotice | null>(null);
   // Undefined while it loads, so the sheet never says "unavailable" before it has asked.
@@ -63,18 +65,18 @@ export function useGroupEdit({
   const dirty = (Object.keys(saved) as (keyof GroupEditSheetDraft)[]).some((key) => draft[key] !== saved[key]);
   const failure = (): ErrorNotice => {
     const { error: text, errorLink } = store.getState();
-    return { text: text || GROUP_RESOLVER_COPY.saveFailed, ...(errorLink ? { link: errorLink } : {}) };
+    return { text: text || groupResolverCopy(words).saveFailed, ...(errorLink ? { link: errorLink } : {}) };
   };
 
   /** Resolves true once everything changed is saved; false leaves the reason in `error`. */
   async function save(): Promise<boolean> {
-    const problem = groupEditError(draft);
+    const problem = groupEditError(draft, words);
     if (problem) {
       setError({ text: problem });
       return false;
     }
     setError(null);
-    const feedback = { notice: GROUP_EDIT_COPY.saved(draft.name.trim()) };
+    const feedback = { notice: groupEditCopy(words).saved(draft.name.trim()) };
     if (groupEditBody(group, draft) && !(await updateGroup(store.mutate, group, draft, feedback))) {
       setError(failure());
       return false;
@@ -108,7 +110,7 @@ export function useGroupEdit({
     /** A family member with their own login stays an adult. */
     roleLocked: group.kind === "family" && roleLocked(group, accounts),
     /** The Block button default's choices; the setting shows only when there is more than one. */
-    blockButtonChoices: blockButtonChoices(group, rules),
+    blockButtonChoices: blockButtonChoices(group, rules, words),
     demo,
     save,
   };

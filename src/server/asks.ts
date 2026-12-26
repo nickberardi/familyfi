@@ -1,4 +1,5 @@
 import { AskState, Prisma, RuleMode, type Ask } from "@prisma/client";
+import { ENGLISH } from "@/i18n/words";
 import { isGroupDevice } from "@/lib/client-type";
 import { deviceName } from "@/lib/device-assign";
 import { z } from "zod";
@@ -135,7 +136,7 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
   // Who asked: the child, or the TV by its name ("Living room TV asked to unblock Den TV").
   const child = tv ? { name: device.displayName } : thing ? await prisma().group.findUnique({ where: { id: fromGroupId }, select: { name: true } }) : group;
   // About one device: the alert names it as it names a Thing, and gives no length, since a yes ends its block for good.
-  const alone = own && askedDeviceMac(group, now, household.timezone) ? deviceName(own) : null;
+  const alone = own && askedDeviceMac(group, now, household.timezone) ? deviceName(own, ENGLISH) : null;
   const asked = alone ?? thing;
   await recordAsk(
     {

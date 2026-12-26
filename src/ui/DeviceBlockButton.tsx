@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { View } from "react-native";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { deviceHeaderActions } from "@/lib/device-actions";
 import { deviceName } from "@/lib/device-assign";
 import type { GroupActionSpec, GroupMenuItem } from "@/lib/group-actions";
@@ -83,8 +84,9 @@ export function DeviceBlockButton({
   /** Its dropdown opened or closed, so a row can rise over the rows below it. */
   onOpenChange?: (open: boolean) => void;
 }) {
-  const name = deviceName(device);
-  const header = deviceHeaderActions(device, group, block.rules, timezone, now);
+  const words = useWords();
+  const name = deviceName(device, words);
+  const header = deviceHeaderActions(device, group, block.rules, timezone, now, words);
   const asAction = (spec: GroupActionSpec): ZoneAction => ({
     label: spec.label,
     strong: true,

@@ -1,5 +1,5 @@
 import { compareNames, dayText } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { actsLikeAgent, CLIENT_SCOPE_VALUES, signsInForGroup } from "./client-type";
 import { ME_QUIET_AFTER_MS } from "./me-protection";
 import { ALERTS_CARD_COPY } from "./alert-copy";
@@ -300,7 +300,7 @@ function childPhoneTags(phone: PairedPhone, now: Date): { label: string; name: s
  * what it may do, whose account it acts as and, for an app, whether it takes alerts; the lines say
  * when it was last seen, how it reaches home, and when it paired and its sign-in ends.
  */
-export function phoneLines(phone: PairedPhone, now = new Date(), parentName: string | null = null, words: Words = ENGLISH) {
+export function phoneLines(phone: PairedPhone, now = new Date(), parentName: string | null = null, words: Words) {
   const seen = phone.lastSeenAt ? relativeSweep(phone.lastSeenAt, now) : "never";
   const ends = phone.sessions.map((session) => session.expiresAt).sort()[0];
   const tags: { label: string; name: string; tone: TagTone }[] = [
@@ -574,7 +574,7 @@ function accessRank(label: string): number {
  * to least, so a chip keeps its place as devices check in. Revoked devices, folded away, add none.
  * A row with one value narrows nothing, so it comes back empty.
  */
-export function deviceFilterChoices(phones: readonly PairedPhone[], words: Words = ENGLISH): { people: { id: string; name: string }[]; access: string[] } {
+export function deviceFilterChoices(phones: readonly PairedPhone[], words: Words): { people: { id: string; name: string }[]; access: string[] } {
   const active = phones.filter((phone) => !phone.revokedAt);
   const byName = compareNames(words);
   const people = [...new Map(active.map(devicePerson).filter((person) => person !== null).map((person) => [person.id, person])).values()].sort((a, b) => byName(a.name, b.name));

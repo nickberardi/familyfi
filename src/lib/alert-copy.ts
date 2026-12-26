@@ -74,13 +74,13 @@ export function alertText(kind: string, data: Record<string, unknown>, phone?: A
       if (a === "pause") {
         const title = thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unblocked`;
         if (!minutes) return { title, body: answer };
-        const length = minutesText(minutes);
+        const length = minutesText(minutes, ENGLISH);
         return { title: `${title} for ${length}`, body: end === null || back! < end ? `Yes unblocks ${thing ?? them} for ${length}.` : answer };
       }
       const rule = text(r);
       return {
-        title: `${who} asked for ${minutes ? lengthText(minutes) : "more time"}${thing ? ` on ${thing}` : ""}`,
-        body: minutes && rule && (end === null || back! <= end) ? `${yesLifts(rule, them, thing)} for ${minutesText(minutes)}.` : answer,
+        title: `${who} asked for ${minutes ? lengthText(minutes, ENGLISH) : "more time"}${thing ? ` on ${thing}` : ""}`,
+        body: minutes && rule && (end === null || back! <= end) ? `${yesLifts(rule, them, thing)} for ${minutesText(minutes, ENGLISH)}.` : answer,
       };
     }
     case "me.protection": {
@@ -157,7 +157,7 @@ function untilText(until: Date, phone: AlertPhone): string | null {
   };
   const ahead = day(until) - day(phone.now);
   if (ahead > WEEKDAY_DAYS) return null;
-  const time = formatClock(until, phone.timeZone);
+  const time = formatClock(until, phone.timeZone, ENGLISH);
   if (ahead === 0) return `until ${time}`;
   return `until ${ahead === 1 ? "tomorrow" : weekdayName(zonedParts(until, phone.timeZone).weekday, "long", ENGLISH)} at ${time}`;
 }

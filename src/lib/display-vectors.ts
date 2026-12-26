@@ -13,6 +13,7 @@ import * as familyNext from "./family-next";
 import * as groupAsk from "./group-ask";
 import * as groupSchedule from "./group-schedule";
 import * as pauseSheet from "./pause-sheet";
+import type { PauseSheetOption } from "./pause-sheet";
 import * as ruleActions from "./rule-actions";
 import * as ruleWindows from "./rule-windows";
 import * as watchApp from "./watch-app-copy";
@@ -32,15 +33,15 @@ const iso = (value: Date | null) => (value === null ? null : value.toISOString()
 /** Among the `devices` vectors it also gets the household's devices, and each one's badge from the group's rules. */
 const cardNoteLine = (i: Input, words: Words) =>
   i.devices
-    ? display.cardNoteLine(i.group, i.windows, i.devices, at(i.now), (device) => deviceActions.deviceStatus(device, i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)).badge, words)
+    ? display.cardNoteLine(i.group, i.windows, i.devices, at(i.now), (device) => deviceActions.deviceStatus(device, i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words).badge, words)
     : display.cardNoteLine(i.group, i.windows, undefined, undefined, undefined, words);
 
 export const RUNNERS: Record<string, (input: Input, words: Words) => unknown> = {
   minutesFromHhmm: (i) => display.minutesFromHhmm(i.value),
   localNowPercent: (i) => display.localNowPercent(i.timeZone, at(i.now)),
-  roleLabel: (i) => display.roleLabel(i.role),
+  roleLabel: (i, words) => display.roleLabel(i.role, words),
   initials: (i) => display.initials(i.name),
-  deviceKindLabel: (i) => display.deviceKindLabel(i.hostname),
+  deviceKindLabel: (i, words) => display.deviceKindLabel(i.hostname, words),
   deviceIcon: (i) => display.deviceIcon(i.hostname),
   formatHhmm: (i, words) => display.formatHhmm(i.value, words),
   formatClock: (i, words) => display.formatClock(at(i.date), i.timeZone, words),
@@ -57,35 +58,41 @@ export const RUNNERS: Record<string, (input: Input, words: Words) => unknown> = 
   groupStatus: (i, words) => groupActionsModule.groupStatus(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),
   groupStatusColor: (i) => groupActionsModule.groupStatusColor(i.tone),
   groupStatusParts: (i, words) => groupActionsModule.groupStatusParts(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),
-  groupBadge: (i) => groupActionsModule.groupBadge(i.badge),
+  groupBadge: (i, words) => groupActionsModule.groupBadge(i.badge, words),
   groupDetailColor: (i) => groupActionsModule.groupDetailColor(i.change),
   rulesToUnblock: (i) => groupActionsModule.rulesToUnblock(i.group, i.rules as Rule[], i.timeZone, at(i.now)),
   standingRule: (i) => groupActionsModule.standingRule(i.rule),
   // The Block button default: which rule the button stands for (its id, or null for all internet), and what may be picked.
   blockButtonRule: (i) => groupActionsModule.blockButtonRule(i.group, i.rules as Rule[])?.id ?? null,
   blockButtonChoice: (i) => groupActionsModule.blockButtonChoice(i.rule),
-  groupHeaderActions: (i) => groupActionsModule.groupHeaderActions(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
-  groupRuleActions: (i) => groupActionsModule.groupRuleActions(i.group as Group, i.rules as Rule[], at(i.now)),
+  groupHeaderActions: (i, words) => groupActionsModule.groupHeaderActions(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), undefined, words),
+  groupRuleActions: (i, words) => groupActionsModule.groupRuleActions(i.group as Group, i.rules as Rule[], at(i.now), words),
   // Each rule goes by its own name, so a client without the gateway's catalog replays these as they are.
   groupScheduleRuleRows: (i, words) => groupSchedule.groupScheduleRuleRows(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),
-  pauseSheetTitle: (i) => pauseSheet.pauseSheetTitle(i.group, i.mode),
-  pauseSheetBody: (i) => pauseSheet.pauseSheetBody(i.group, i.mode, i.deviceNames),
+  pauseSheetTitle: (i, words) => pauseSheet.pauseSheetTitle(i.group, i.mode, words),
+  pauseSheetBody: (i, words) => pauseSheet.pauseSheetBody(i.group, i.mode, i.deviceNames, words),
   pauseSheetOptions: (i, words) => pauseSheet.pauseSheetOptions(i.group, i.windows, i.mode, i.timeZone, at(i.now), words),
-  rulePauseSheetTitle: (i) => pauseSheet.rulePauseSheetTitle(i.rule, i.mode),
-  rulePauseSheetBody: (i) => pauseSheet.rulePauseSheetBody(i.rule, i.mode),
+  rulePauseSheetTitle: (i, words) => pauseSheet.rulePauseSheetTitle(i.rule, i.mode, words),
+  rulePauseSheetBody: (i, words) => pauseSheet.rulePauseSheetBody(i.rule, i.mode, words),
   rulePauseSheetOptions: (i, words) => pauseSheet.rulePauseSheetOptions(i.rule, i.windows, i.mode, i.timeZone, at(i.now), i.wording, words),
-  unblockSheetTitle: (i) => pauseSheet.unblockSheetTitle(i.group, i.mode),
-  unblockSheetBody: (i) => pauseSheet.unblockSheetBody(i.group, i.blocking, i.mode),
+  unblockSheetTitle: (i, words) => pauseSheet.unblockSheetTitle(i.group, i.mode, words),
+  unblockSheetBody: (i, words) => pauseSheet.unblockSheetBody(i.group, i.blocking, i.mode, words),
   unblockSheetOptions: (i, words) => pauseSheet.unblockSheetOptions(i.unblock, i.blocking, i.mode, i.timeZone, at(i.now), words),
   pauseSheetCustom: (i, words) => pauseSheet.pauseSheetCustom(i.group, i.custom, i.mode, i.timeZone, at(i.now), words),
   rulePauseSheetCustom: (i, words) => pauseSheet.rulePauseSheetCustom(i.rule, i.custom, i.mode, i.timeZone, at(i.now), words),
   unblockSheetCustom: (i, words) => pauseSheet.unblockSheetCustom(i.unblock, i.custom, i.mode, i.timeZone, at(i.now), words),
   customPauseLabel: (i, words) => pauseSheet.customPauseLabel(i.custom, words),
-  withCustomChoices: (i) => pauseSheet.withCustomChoices(i.options, i.recent),
+  // JSON keeps an option's words and request only, and "current" alone doesn't say that it has no end.
+  withCustomChoices: (i, words) =>
+    pauseSheet.withCustomChoices(
+      (i.options as PauseSheetOption[]).map((option) => (option.request.kind === "current" && option.note === ENGLISH.t("groups.sheetNoEndTime") ? pauseSheet.offering(option, "noEnd") : option)),
+      i.recent,
+      words,
+    ),
   // Each device keeps its last custom choice in this shape, so every client reads back the same.
   parseCustomPause: (i) => pauseSheet.parseCustomPause(i.stored),
-  groupRuleSheetTitle: (i) => pauseSheet.groupRuleSheetTitle(i.group, i.name, i.mode, i.wording),
-  groupRuleSheetBody: (i) => pauseSheet.groupRuleSheetBody(i.group, i.name, i.mode, i.wording),
+  groupRuleSheetTitle: (i, words) => pauseSheet.groupRuleSheetTitle(i.group, i.name, i.mode, i.wording, words),
+  groupRuleSheetBody: (i, words) => pauseSheet.groupRuleSheetBody(i.group, i.name, i.mode, i.wording, words),
   ruleActionSpecs: (i) => ruleActions.ruleActionSpecs(i.rule as Rule, i.timeZone, at(i.now)),
   ruleStateLine: (i, words) => ruleActions.ruleStateLine(i.rule, i.timeZone, at(i.now), words),
   ruleGroupStateLines: (i, words) => ruleActions.ruleGroupStateLines(i.rule, i.groupNames, i.timeZone, at(i.now), words),
@@ -99,8 +106,8 @@ export const RUNNERS: Record<string, (input: Input, words: Words) => unknown> = 
   localWeekday: (i) => ruleWindows.localWeekday(at(i.now), i.timeZone),
   // A child's ask, as a parent answers it: the card's line and the answer sheet.
   waitingAsk: (i) => groupAsk.waitingAsk(i.group, at(i.now)),
-  groupAskLine: (i) => groupAsk.groupAskLine(i.group, at(i.now)),
-  askSheetTitle: (i) => groupAsk.askSheetTitle(i.group, i.ask),
+  groupAskLine: (i, words) => groupAsk.groupAskLine(i.group, at(i.now), undefined, words),
+  askSheetTitle: (i, words) => groupAsk.askSheetTitle(i.group, i.ask, undefined, words),
   askSheetBody: (i, words) => groupAsk.askSheetBody(i.ask, i.rules ?? [], i.timeZone, at(i.now), i.ahead, words),
   askSheetOptions: (i, words) => groupAsk.askSheetOptions(i.ask, i.rules as Rule[], i.timeZone, at(i.now), i.group, i.ahead, words),
   askSheetCustom: (i, words) => groupAsk.askSheetCustom(i.custom, i.ask, i.rules as Rule[], i.timeZone, at(i.now), i.ahead, words),
@@ -112,12 +119,12 @@ export const RUNNERS: Record<string, (input: Input, words: Words) => unknown> = 
   watchAppCopy: (i) => watchApp.watchAppCopy(i.platform),
   watchShownHouse: (i) => watchApp.watchShownHouse(i.houseIds, i.phoneHouseId, i.choice),
   // The system's Block switches (a Quick Settings tile, a Control Center control) port these.
-  blockSwitch: (i) => blockSwitchModule.blockSwitch(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
+  blockSwitch: (i, words) => blockSwitchModule.blockSwitch(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),
   blockSwitchWrite: (i) => blockSwitchModule.blockSwitchWrite(i.group as Group, i.rules as Rule[], at(i.now), i.turnOn),
   unblockAnswer: (i, words) => blockSwitchModule.unblockAnswer(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),
-  resumeAnswer: (i) => blockSwitchModule.resumeAnswer({ group: i.group as Group | undefined, ruleId: i.ruleId }, i.rules as Rule[], i.timeZone, at(i.now)),
+  resumeAnswer: (i, words) => blockSwitchModule.resumeAnswer({ group: i.group as Group | undefined, ruleId: i.ruleId }, i.rules as Rule[], i.timeZone, at(i.now), words),
   ruleUnblockAnswer: (i, words) => blockSwitchModule.ruleUnblockAnswer(i.group, i.choice, at(i.until), i.timeZone, words),
-  quickSettingsTileCopy: () => blockSwitchModule.quickSettingsTileCopy(),
+  quickSettingsTileCopy: (_, words) => blockSwitchModule.quickSettingsTileCopy(words),
   // The watches decide from `/health` whether to show the household, so each ports the check.
   apiCompatibility: (i) => apiCompat.apiCompatibility(i.health, i.client),
   // A parent's watch face, Smart Stack card and Tile: what changes next across the family.
@@ -126,9 +133,9 @@ export const RUNNERS: Record<string, (input: Input, words: Words) => unknown> = 
 
 /** One runner per function in the file's `devices`. */
 export const DEVICE_RUNNERS: Record<string, (input: Input, words: Words) => unknown> = {
-  deviceStatus: (i) => deviceActions.deviceStatus(i.device as Device, i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
+  deviceStatus: (i, words) => deviceActions.deviceStatus(i.device as Device, i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),
   cardNoteLine,
-  deviceHeaderActions: (i) => deviceActions.deviceHeaderActions(i.device as Device, i.group as Group, i.rules as Rule[], i.timeZone, at(i.now)),
+  deviceHeaderActions: (i, words) => deviceActions.deviceHeaderActions(i.device as Device, i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),
 };
 
 /** The modules whose every exported function must have a vector, or a reason in `EXCLUDED`. */
@@ -137,14 +144,24 @@ export const MODULES = { apiCompat, blockSwitch: blockSwitchModule, display, fam
 /** Exported functions with no vector, each with the reason. */
 export const EXCLUDED: Record<string, string> = {
   ApiMismatchError: "the error pairing throws, which only the phone shows; tests/unit/companion-pairing.test.ts",
+  cardState: "cardStateLabel's words with the fact in them, for groupStatus; both have vectors",
+  onlineLabel: "how cardStateLabel and groupStatus join a fact to Online; both have vectors",
+  windowFact: "a blocking window's fact in cardStateLabel and groupStatus; both have vectors",
+  quickSettingsCopy: "the app's Quick Settings screen, which no native code draws; tests/unit/words-groups.test.ts",
+  blockControlCopy: "the iPhone control's words, which no function writes; tests/unit/words-groups.test.ts",
+  familyNextWords: "the words the watches draw around the timeline; familyTimeline's vectors cover those it says",
   groupPath: "an API path, not display text",
   deviceKind: "a code, never shown; deviceKindLabel and deviceIcon carry the same matching, with vectors; tests/unit/label-free-logic.test.ts",
   unblocks: "reads an action's run and shows nothing; the groupHeaderActions vectors pin each run; tests/unit/label-free-logic.test.ts",
-  limitedGroupIds: "the Family page's heading, phone and web only, read from groupStatusParts, whose vectors cover Limited; tests/unit/group-page.test.ts",
+  groupState: "codes, never shown; the groupStatus and groupStatusParts vectors carry its tone, badge and change",
+  limitedGroupIds: "the Family page's heading, phone and web only, read from groupState; the groupStatusParts vectors cover Limited; tests/unit/group-page.test.ts",
   // The Watch lists a group's rules but draws no schedule bar.
   groupScheduleToday: "the schedule bar and today's list are phone and web only; tests/unit/group-schedule.test.ts",
   groupScheduleRules: "returns the rules themselves; the groupScheduleRuleRows vectors cover their titles and order",
   noEndTime: "a yes or no, not display text; one device's sheets, which the watches lack, are tested in tests/unit/group-pause-sheet.test.ts",
+  offering: "keeps with an option what its words offer; the withCustomChoices vectors cover it",
+  offersCustomPause: "a yes or no, not display text; the withCustomChoices vectors cover it, and tests/unit/words-groups.test.ts",
+  withRequest: "one device's Unblock sheet, which the watches lack; tests/unit/device-block-writes.test.ts",
   timedLiftOptions: "the rulePauseSheetOptions and unblockSheetOptions vectors cover it; tests/unit/group-pause-sheet.test.ts covers one device's",
   // familyfi-mobile's parent watches replay these vectors, and never show FamilyFi Me's words.
   meWatchAppCopy: "FamilyFi Me's watch words; familyfi-mobile-me's tests check its Swift and Kotlin spell them; tests/unit/me-watch-app-copy.test.ts",

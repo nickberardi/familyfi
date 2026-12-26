@@ -5,6 +5,7 @@
  * stale view never sends or queues a write.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { ApiError, apiErrorOf, TransportError, type ApiRequest } from "@/lib/api-client";
 import {
   applyGroupPause,
@@ -119,7 +120,7 @@ describe("household store", () => {
       },
     });
     await store.reload();
-    const pending = applyGroupPause(store.mutate, current, { kind: "pauseUntil", until: null }, "America/New_York");
+    const pending = applyGroupPause(store.mutate, current, { kind: "pauseUntil", until: null }, "America/New_York", undefined, ENGLISH);
     // While the write is in flight the group is busy, so a second tap sends nothing.
     expect(store.getState()).toMatchObject({ busy: true, busyGroupIds: ["group-child"] });
     await expect(runGroupHeaderAction(store.mutate, current, "unblockNow")).resolves.toBeUndefined();
@@ -143,7 +144,7 @@ describe("household store", () => {
       "POST /api/v1/groups/group-child/resume": () => ({ json: {} }),
     });
     await store.reload();
-    await applyGroupPause(store.mutate, childGroup(), { kind: "pauseFor", minutes: 30 }, "America/New_York", new Date("2026-09-28T16:00:00Z"));
+    await applyGroupPause(store.mutate, childGroup(), { kind: "pauseFor", minutes: 30 }, "America/New_York", new Date("2026-09-28T16:00:00Z"), ENGLISH);
     expect(server.calls.at(-1)?.body).toEqual({ until: "2026-09-28T16:30:00.000Z" });
     expect(store.getState().notice).toMatch(/^All internet blocked for A child until 12:30/);
     await store.runNoticeAction(store.getState().noticeAction!);
@@ -166,19 +167,19 @@ describe("household store", () => {
     await store.reload();
     const now = new Date("2026-09-28T16:00:00Z");
     const tz = "America/New_York";
-    await applyGroupPause(store.mutate, paused, { kind: "extend", minutes: 30 }, tz);
-    await applyGroupSheet(store.mutate, paused, { kind: "unblock", mode: "pause" }, { kind: "current" }, tz, now);
+    await applyGroupPause(store.mutate, paused, { kind: "extend", minutes: 30 }, tz, undefined, ENGLISH);
+    await applyGroupSheet(store.mutate, paused, { kind: "unblock", mode: "pause" }, { kind: "current" }, tz, now, ENGLISH);
     expect(store.getState().notice).toBe("A child unblocked until the block ends.");
-    await applyGroupSheet(store.mutate, paused, { kind: "unblock", mode: "pause" }, { kind: "pauseFor", minutes: 60 }, tz, now);
-    await applyGroupSheet(store.mutate, paused, { kind: "unblock", mode: "extend" }, { kind: "extend", minutes: 30 }, tz, now);
+    await applyGroupSheet(store.mutate, paused, { kind: "unblock", mode: "pause" }, { kind: "pauseFor", minutes: 60 }, tz, now, ENGLISH);
+    await applyGroupSheet(store.mutate, paused, { kind: "unblock", mode: "extend" }, { kind: "extend", minutes: 30 }, tz, now, ENGLISH);
     await runGroupHeaderAction(store.mutate, paused, "resume");
     await runGroupHeaderAction(store.mutate, paused, "unblockNow");
     const zone = { kind: "rule" as const, ruleIds: ["r1", "r2"], name: "internet rules", mode: "pause" as const };
-    await applyGroupSheet(store.mutate, paused, zone, { kind: "pauseUntil", until: null }, tz, now);
+    await applyGroupSheet(store.mutate, paused, zone, { kind: "pauseUntil", until: null }, tz, now, ENGLISH);
     expect(store.getState().notice).toBe("Internet rules paused for A child until you resume.");
     expect(store.getState().rules.map((item) => item.id)).toEqual(expect.arrayContaining(["r1", "r2"]));
-    await applyGroupSheet(store.mutate, paused, { ...zone, ruleIds: ["r1"], mode: "extend" }, { kind: "extend", minutes: 15 }, tz, now);
-    await resumeGroupRules(store.mutate, paused, ["r1"]);
+    await applyGroupSheet(store.mutate, paused, { ...zone, ruleIds: ["r1"], mode: "extend" }, { kind: "extend", minutes: 15 }, tz, now, ENGLISH);
+    await resumeGroupRules(store.mutate, paused, ["r1"], undefined, ENGLISH);
     expect(server.calls.filter((call) => call.method === "POST").map((call) => [call.path.replace("/api/v1/groups/group-child/", ""), call.body])).toEqual([
       ["extend", { of: "block", minutes: 30 }],
       ["unblock", {}],
@@ -204,12 +205,12 @@ describe("household store", () => {
       "DELETE /api/v1/groups/group-child": () => ({ json: { change: { changeId: "c4" } } }),
     });
     await store.reload();
-    await createGroup(store.mutate, { kind: "things", name: " Consoles ", familyRole: "child", monogram: "CO" });
+    await createGroup(store.mutate, { kind: "things", name: " Consoles ", familyRole: "child", monogram: "CO" }, ENGLISH);
     expect(store.getState().notice).toBe("Consoles added. Assign devices on the Devices page.");
     expect(store.getState().groups.map((group) => group.id)).toContain("group-new");
     // Nothing to send is not sent: an unchanged edit and an empty name.
     await expect(updateGroup(store.mutate, child, { name: child.name, familyRole: "child", monogram: "" })).resolves.toBeUndefined();
-    await expect(createGroup(store.mutate, { kind: "family", name: "  ", familyRole: "child", monogram: "" })).resolves.toBeUndefined();
+    await expect(createGroup(store.mutate, { kind: "family", name: "  ", familyRole: "child", monogram: "" }, ENGLISH)).resolves.toBeUndefined();
     await updateGroup(store.mutate, child, { name: "Sam", familyRole: "teen", monogram: "" });
     await assignDevice(store.mutate, { mac: "aa:bb" }, "group-child");
     // The page showing the group moves away while the group is still there, never drawing it as missing.
@@ -249,9 +250,9 @@ describe("household store", () => {
       "POST /api/v1/rules/rule-bedtime/extend": () => ({ json: {} }),
     });
     await store.reload();
-    await applyRulePause(store.mutate, bedtime, { kind: "pauseUntil", until: null }, "America/New_York");
+    await applyRulePause(store.mutate, bedtime, { kind: "pauseUntil", until: null }, "America/New_York", undefined, ENGLISH);
     expect(store.getState().notice).toBe("Bedtime paused until you resume.");
-    await applyRulePause(store.mutate, bedtime, { kind: "extend", minutes: 60 }, "America/New_York");
+    await applyRulePause(store.mutate, bedtime, { kind: "extend", minutes: 60 }, "America/New_York", undefined, ENGLISH);
     expect(server.calls.filter((call) => call.method === "POST").map((call) => [call.path, call.body])).toEqual([
       ["/api/v1/rules/rule-bedtime/pause", {}],
       ["/api/v1/rules/rule-bedtime/extend", { minutes: 60 }],
@@ -523,7 +524,7 @@ describe("household store", () => {
     vi.advanceTimersByTime(NOTICE_MS);
     expect(store.getState().notice).toBe("");
 
-    await applyGroupPause(store.mutate, childGroup(), { kind: "pauseUntil", until: null }, "America/New_York");
+    await applyGroupPause(store.mutate, childGroup(), { kind: "pauseUntil", until: null }, "America/New_York", undefined, ENGLISH);
     vi.advanceTimersByTime(NOTICE_MS);
     expect(store.getState().noticeAction?.label).toBe("Undo");
     vi.advanceTimersByTime(NOTICE_WITH_ACTION_MS - NOTICE_MS);

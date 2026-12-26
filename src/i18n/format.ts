@@ -43,6 +43,12 @@ export function listText(items: readonly string[], words: Words): string {
   return words.t("time.listAnd", { items: items.slice(0, -1).join(", "), last: items[items.length - 1]! });
 }
 
+/** The parts of an entry with a link in it, marked "Then [open Settings].": the words before it, in it and after it. */
+export function linkParts(text: string): { before: string; link: string; after: string } {
+  const [, before = text, link = "", after = ""] = /^([^[]*)\[([^\]]*)\](.*)$/s.exec(text) ?? [];
+  return { before, link, after };
+}
+
 /** Sorts names as a reader of the language expects. */
 export function compareNames(words: Words): (a: string, b: string) => number {
   const locale = dateLocale(words);

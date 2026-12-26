@@ -18,7 +18,7 @@
     "test:coverage": "vitest run --config tests/vitest.coverage.config.ts --coverage",
     "test:browser": "playwright test --config tests/playwright.config.ts",
     "test:mutation": "stryker run tests/stryker.config.mjs",
-    "i18n": "node scripts/i18n/render.mjs native/i18n.json",
+    "i18n": "node scripts/i18n/values.mjs && node scripts/i18n/render.mjs native/i18n.json",
     "i18n:check": "node scripts/i18n/check.mjs",
     "i18n:accept": "node scripts/i18n/check.mjs --accept",
     "test-api": "node scripts/ci/check-openapi.mjs",

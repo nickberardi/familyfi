@@ -6,9 +6,10 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { accept, literalText, main, problems } from "../../scripts/i18n/check.mjs";
+import { writeValues } from "../../scripts/i18n/values.mjs";
 import moved from "../../scripts/i18n/moved.json";
 import { FILES } from "../../src/i18n/tables";
-import { createWords } from "../../src/i18n/words";
+import { createWords, ENGLISH } from "../../src/i18n/words";
 import { lengthText } from "../../src/lib/lengths";
 
 const repoRoot = path.resolve(__dirname, "../..");
@@ -31,6 +32,7 @@ function edit(root: string, name: string, changes: Entries) {
   const current = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ ...current, ...changes }));
+  if (name.startsWith("en/")) writeValues(root);
 }
 
 function expectOne(root: string, ...parts: string[]) {
@@ -42,6 +44,19 @@ function expectOne(root: string, ...parts: string[]) {
 describe("translation checks", () => {
   it("finds nothing wrong in this repository", () => {
     expect(problems(repoRoot)).toEqual([]);
+  });
+
+  it("finds value types that no longer match the English, until they are written again", () => {
+    const root = copy();
+    const before = fs.readFileSync(path.join(root, "src/i18n/values.ts"));
+    edit(root, "en/time.json", { sample: "{{name}} at {{time}}", samples_one: "{{count}} of {{name}}", samples_other: "{{count}} of {{name}}" });
+    fs.writeFileSync(path.join(root, "src/i18n/values.ts"), before);
+    expectOne(root, "src/i18n/values.ts", "out of date", "pnpm run i18n");
+    writeValues(root);
+    expect(problems(root)).toEqual([]);
+    const written = fs.readFileSync(path.join(root, "src/i18n/values.ts"), "utf8");
+    expect(written).toContain('"time.sample": { name: Shown; time: Shown };');
+    expect(written).toContain('"time.samples": { count: number; name: Shown };');
   });
 
   it("finds an entry with no translation, which accepting does not hide", () => {
@@ -356,7 +371,7 @@ describe("words", () => {
   });
 
   it("write no time at all as they did before", () => {
-    expect(lengthText(0)).toBe("0 more minutes");
+    expect(lengthText(0, ENGLISH)).toBe("0 more minutes");
   });
 });
 
@@ -426,6 +441,12 @@ const k = <b className={cn("flex gap-2", l && "mt-2 p-2")} data-testid="Row one"
     // Not in a path or a class list.
     expect(found('const a = `/rules/${id}/${b ? "disallow" : "resume"}`;\nconst c = `mt-1 ${d ? "hidden" : "block"}`;')).toEqual([]);
     expect(swift('let a = "/rules/\\(b ? "disallow" : "resume")"')).toEqual([]);
+  });
+
+  it("is a word chosen straight into JSX, but not into a prop", () => {
+    expect(found('const a = <Text>{n} {n === 1 ? "device" : "devices"}</Text>;')).toEqual(["1 device", "1 devices"]);
+    expect(found('const a = <>{name ?? ("them")}{b && "s"}</>;')).toEqual(["1 them", "1 s"]);
+    expect(found('const a = <Tag tone={b ? "good" : "bad"}>{c === "off" ? d : e}{f(g ? "on" : "off")}</Tag>;')).toEqual([]);
   });
 
   it("is a button labelled with a header's name", () => {

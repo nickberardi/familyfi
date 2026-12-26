@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { deviceSheet } from "@/lib/device-block-writes";
 import { groupSheet, type GroupPauseSheetTarget } from "@/lib/group-pause-sheet";
 import { householdTimezone } from "@/lib/household-state";
@@ -28,11 +29,11 @@ describe("group pause sheet", () => {
       { groupId: "other", hostname: "Someone else's phone" },
       { groupId: "group-child", hostname: null },
     ];
-    const { title, body, options } = groupSheet(group, [], devices, { kind: "block", mode: "pause" }, "America/New_York", now);
+    const { title, body, options } = groupSheet(group, [], devices, { kind: "block", mode: "pause" }, "America/New_York", now, undefined, undefined, ENGLISH);
     expect({ title, body, options }).toEqual({
-      title: pauseSheetTitle(group, "pause"),
-      body: pauseSheetBody(group, "pause", ["A tablet", ""]),
-      options: pauseSheetOptions(group, [], "pause", "America/New_York", now),
+      title: pauseSheetTitle(group, "pause", ENGLISH),
+      body: pauseSheetBody(group, "pause", ["A tablet", ""], ENGLISH),
+      options: pauseSheetOptions(group, [], "pause", "America/New_York", now, ENGLISH),
     });
   });
 });
@@ -41,10 +42,10 @@ describe("group pause sheet with a custom choice", () => {
   it("offers the device's last custom choice and applies a picked one", () => {
     const now = new Date("2026-09-28T16:00:00Z");
     const recent = { kind: "for", minutes: 180 } as const;
-    const sheet = groupSheet(group, [], [], { kind: "block", mode: "pause" }, "America/New_York", now, recent);
-    expect(sheet.choices).toEqual(withCustomChoices(sheet.options, pauseSheetCustom(group, recent, "pause", "America/New_York", now)));
+    const sheet = groupSheet(group, [], [], { kind: "block", mode: "pause" }, "America/New_York", now, recent, undefined, ENGLISH);
+    expect(sheet.choices).toEqual(withCustomChoices(sheet.options, pauseSheetCustom(group, recent, "pause", "America/New_York", now, ENGLISH), ENGLISH));
     expect(sheet.choices[0]).toMatchObject({ label: "For 3 hours" });
-    expect(sheet.custom({ kind: "until", clock: "21:00" })).toEqual(pauseSheetCustom(group, { kind: "until", clock: "21:00" }, "pause", "America/New_York", now));
+    expect(sheet.custom({ kind: "until", clock: "21:00" })).toEqual(pauseSheetCustom(group, { kind: "until", clock: "21:00" }, "pause", "America/New_York", now, ENGLISH));
   });
 });
 
@@ -84,7 +85,7 @@ describe("one device's sheet", () => {
   const named = (name: string, kind: Group["kind"] = "family", until?: string | null): Group => ({ ...group, name, kind, ...(until === undefined ? {} : { suspension: { active: true, until, by } }) });
   const device = (name: string, ...overrides: DeviceOverride[]) => ({ mac: "02:00:00:00:00:01", hostname: "host", name, groupId: group.id, ...(overrides.length ? { overrides } : {}) }) as Device;
   const row = (ruleId: string, kind: DeviceOverride["kind"], until: string): DeviceOverride => ({ ruleId, kind, until, by });
-  const sheet = (item: Device, of: Group, target: GroupPauseSheetTarget, rules: Rule[] = []) => deviceSheet(item, of, rules, target, TZ, NOW);
+  const sheet = (item: Device, of: Group, target: GroupPauseSheetTarget, rules: Rule[] = []) => deviceSheet(item, of, rules, target, TZ, NOW, undefined, ENGLISH);
   const lines = (choices: { label: string; note: string }[]) => choices.map(({ label, note }) => `${label} | ${note}`);
 
   const block = { kind: "block", mode: "pause" } as const;
@@ -140,14 +141,14 @@ describe("one device's sheet", () => {
       ...PICKERS,
     ];
     expect(lines(sheet(device("iPhone"), named("Abby"), block, [night]).choices)).toEqual(choices);
-    expect(lines(groupSheet(named("Abby"), [night], [], block, TZ, NOW).choices)).toEqual([...choices, "Until I unblock | no end time"]);
+    expect(lines(groupSheet(named("Abby"), [night], [], block, TZ, NOW, undefined, undefined, ENGLISH).choices)).toEqual([...choices, "Until I unblock | no end time"]);
   });
 
   it("unblocks one rule for the group's own choices, but the one with no end", () => {
     const target: GroupPauseSheetTarget = { ...oneRule, ruleIds: ["r-gaming"], name: "Gaming" };
     const choices = ["For 30 minutes | blocks again at 2:30 PM", "For an hour | blocks again at 3:00 PM", "Until Gaming ends | blocks again at 3:30 PM", ...PICKERS];
     expect(lines(sheet(device("iPhone"), named("Abby"), target, [{ ...gaming, windows: [{ ...gaming.windows![0]!, name: "Gaming" }] }]).choices)).toEqual(choices);
-    expect(lines(groupSheet(named("Abby"), [{ ...gaming, windows: [{ ...gaming.windows![0]!, name: "Gaming" }] }], [], target, TZ, NOW).choices)).toEqual([...choices, "Until I block it again | no end time"]);
+    expect(lines(groupSheet(named("Abby"), [{ ...gaming, windows: [{ ...gaming.windows![0]!, name: "Gaming" }] }], [], target, TZ, NOW, undefined, undefined, ENGLISH).choices)).toEqual([...choices, "Until I block it again | no end time"]);
   });
 
   it("gives every choice on every sheet an end, whatever blocks the device", () => {
@@ -187,7 +188,7 @@ describe("one device's sheet", () => {
       expect(options.map(({ request }) => request)).toEqual([{ kind: "pauseFor", minutes: 30 }, { kind: "pauseFor", minutes: 60 }]);
       expect(lines(choices)).toEqual([...TIMES, ...PICKERS]);
     }
-    expect(lines(groupSheet(named("Cassie", "family", THREE), [always], [], unblock, TZ, NOW).choices)).toEqual([...PICKERS, "Until I resume | no end time"]);
+    expect(lines(groupSheet(named("Cassie", "family", THREE), [always], [], unblock, TZ, NOW, undefined, undefined, ENGLISH).choices)).toEqual([...PICKERS, "Until I resume | no end time"]);
   });
 
   it("counts its group's pause while that is on a break, with its own end or none, unless it is unblocked from it", () => {
@@ -236,7 +237,7 @@ describe("one device's sheet", () => {
   });
 
   it("offers the last custom choice first", () => {
-    const { choices } = deviceSheet(device("Kindle"), named("Cassie", "family", THREE), [], unblock, TZ, NOW, { kind: "for", minutes: 180 });
+    const { choices } = deviceSheet(device("Kindle"), named("Cassie", "family", THREE), [], unblock, TZ, NOW, { kind: "for", minutes: 180 }, ENGLISH);
     expect(choices[0]).toEqual({ label: "For 3 hours", note: "blocks again at 5:00 PM", request: { kind: "pauseFor", minutes: 180 } });
   });
 });

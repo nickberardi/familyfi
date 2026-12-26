@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState, useSyncExternalStore } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -91,6 +92,7 @@ function AppLink({ code }: { code: string }) {
  * no group to choose it from.
  */
 function MeNetworkStep({ pairing }: { pairing: Pairing }) {
+  const words = useWords();
   const ui = useUI();
   const text = useText();
   const network = pairing.network;
@@ -111,7 +113,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
     return (
       <View style={styles.stack} testID="pairing-network-found">
         <Text style={text(14, 20, "ink")}>
-          <Text style={styles.bold}>{copy.found(deviceName(device))}</Text>
+          <Text style={styles.bold}>{copy.found(deviceName(device, words))}</Text>
           {inOwnGroup ? ` ${copy.inGroup}` : ""}
         </Text>
         {elsewhere ? (
@@ -150,7 +152,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
           label={copy.chooseLabel}
           value={pairing.picked}
           options={[
-            ...network.candidates.map((device) => ({ value: device.mac, label: `${deviceName(device)}${device.ip ? ` · ${device.ip}` : ""}` })),
+            ...network.candidates.map((device) => ({ value: device.mac, label: `${deviceName(device, words)}${device.ip ? ` · ${device.ip}` : ""}` })),
             { value: "", label: copy.notListed },
           ]}
           onChange={pairing.setPicked}

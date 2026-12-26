@@ -1,10 +1,11 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { deviceName, knownDeviceName } from "@/lib/device-assign";
-import { DEVICE_BULK_COPY as COPY, deviceJoinedLine, type DeviceSuggestion } from "@/lib/device-list";
+import { deviceBulkCopy, deviceJoinedLine, type DeviceSuggestion } from "@/lib/device-list";
 
 import { Button } from "./Button";
 import { DeviceMark } from "./DeviceMark";
@@ -29,6 +30,8 @@ export function DeviceSuggestionCard({
   onPut: (macs: string[]) => void;
   onDismiss: () => void;
 }) {
+  const words = useWords();
+  const copy = deviceBulkCopy(words);
   const ui = useUI();
   const { group, devices } = suggestion;
   const [unticked, setUnticked] = useState<string[]>([]);
@@ -39,21 +42,21 @@ export function DeviceSuggestionCard({
   return (
     <View
       role="region"
-      aria-label={COPY.suggestionTitle(group, devices.length)}
+      aria-label={copy.suggestionTitle(group, devices.length)}
       style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("accent-line") }]}
       testID={`device-suggestion-${group.id}`}
     >
       <View style={[styles.head, { backgroundColor: ui.color("accent-wash"), borderBottomColor: ui.color("hairline") }]}>
         <View style={styles.headWords}>
-          <Text style={[text, styles.title, { color: ui.color("ink") }]}>{COPY.suggestionTitle(group, devices.length)}</Text>
-          <Text style={[text, { color: ui.color("muted") }]}>{COPY.suggestionBody(group, devices.length)}</Text>
+          <Text style={[text, styles.title, { color: ui.color("ink") }]}>{copy.suggestionTitle(group, devices.length)}</Text>
+          <Text style={[text, { color: ui.color("muted") }]}>{copy.suggestionBody(group, devices.length)}</Text>
         </View>
         {phone ? null : (
           <View style={styles.actions}>
-            <Button kind="quiet" size="md" label={COPY.suggestionNot} onPress={onDismiss} disabled={disabled} testID={`device-suggestion-dismiss-${group.id}`} />
+            <Button kind="quiet" size="md" label={copy.suggestionNot} onPress={onDismiss} disabled={disabled} testID={`device-suggestion-dismiss-${group.id}`} />
             <Button
               size="md"
-              label={COPY.put(ticked.length, group)}
+              label={copy.put(ticked.length, group)}
               onPress={() => onPut(ticked.map((device) => device.mac))}
               disabled={disabled || ticked.length === 0}
               testID={`device-suggestion-put-${group.id}`}
@@ -63,13 +66,13 @@ export function DeviceSuggestionCard({
       </View>
       {devices.map((device, index) => {
         const on = !unticked.includes(device.mac);
-        const line = deviceJoinedLine(device, now);
+        const line = deviceJoinedLine(device, now, words);
         return (
           <Pressable
             key={device.mac}
             role="checkbox"
             aria-checked={on}
-            aria-label={COPY.checkLabel(deviceName(device))}
+            aria-label={copy.checkLabel(deviceName(device, words))}
             disabled={disabled}
             onPress={() => toggle(device.mac)}
             testID={`device-suggestion-device-${device.mac}`}
@@ -80,7 +83,7 @@ export function DeviceSuggestionCard({
             <View style={styles.words}>
               {/* Names wrap: the word the suggestion is built on must stay readable at large text. */}
               <Text style={[text, { color: ui.color("ink") }]}>
-                {deviceName(device)}
+                {deviceName(device, words)}
               </Text>
               {line ? (
                 <Text style={[text, { color: ui.color("muted") }]}>
@@ -94,9 +97,9 @@ export function DeviceSuggestionCard({
       {phone ? (
         <View style={[styles.phoneActions, { borderTopColor: ui.color("hairline") }]}>
           {/* Primary right-most, as everywhere: Not now first, Put filling the rest of the row. */}
-          <Button kind="quiet" label={COPY.suggestionNot} onPress={onDismiss} disabled={disabled} testID={`device-suggestion-dismiss-${group.id}`} />
+          <Button kind="quiet" label={copy.suggestionNot} onPress={onDismiss} disabled={disabled} testID={`device-suggestion-dismiss-${group.id}`} />
           <Button
-            label={COPY.put(ticked.length, group)}
+            label={copy.put(ticked.length, group)}
             onPress={() => onPut(ticked.map((device) => device.mac))}
             disabled={disabled || ticked.length === 0}
             grow

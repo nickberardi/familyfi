@@ -4,8 +4,9 @@
  * CI, so their string literals are picked out here.
  *
  * Text is a literal with a letter, and a space or a leading capital; or one lowercase word chosen into
- * a template (`"device"`, the `"s"` of a plural), which is a piece of a sentence. What follows tells the text a
- * person reads from what only a program or a developer does, by where it is and what it looks like.
+ * a template or straight into JSX (`"device"`, the `"s"` of a plural), which is a piece of a sentence. What
+ * follows tells the text a person reads from what only a program or a developer does, by where it is and what
+ * it looks like.
  */
 import { createRequire } from "node:module";
 
@@ -51,7 +52,7 @@ const SENTENCE = /^\p{Lu}.*[.?!…]$/su;
 /** Whether the words chosen into a template are pieces of a sentence: it is no path, identifier or class list. */
 const isProse = (template) => !template.startsWith("/") && !/^\S*[-_:]\S*$/.test(template) && !isClassList(template);
 
-/** Whether a literal's text is for a person; `piece` is one chosen into a sentence's template. */
+/** Whether a literal's text is for a person; `piece` is one chosen into a sentence's template or JSX. */
 function isText(text, piece) {
   // `%@` and `%02d` are where values go.
   const words = text.replaceAll(VALUE, "").replace(/%(\d+\$)?[-+0#]*\d*(\.\d+)?l{0,2}[@dfsx]/g, "");
@@ -120,7 +121,7 @@ function textOf(node) {
   return null;
 }
 
-/** Whether a literal is a branch of a choice put into a sentence's template. */
+/** Whether a literal is a branch of a choice put into a sentence's template, or drawn by JSX. */
 function isPiece(node) {
   let branch = node;
   let { parent } = node;
@@ -132,7 +133,9 @@ function isPiece(node) {
     branch = parent;
     parent = parent.parent;
   }
-  return branch !== node && ts.isTemplateSpan(parent) && isProse(textOf(parent.parent));
+  if (branch === node) return false;
+  if (ts.isTemplateSpan(parent)) return isProse(textOf(parent.parent));
+  return ts.isJsxExpression(parent) && !ts.isJsxAttribute(parent.parent);
 }
 
 function typescriptLiterals(file, source) {

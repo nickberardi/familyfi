@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { matchesDeviceSearch } from "@/lib/device-list";
 import { meCandidates, meChooseCopy, meDeviceChoices, PAIRED_APP_COPY, pairedAppCopy, pairedAppIcon, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
 import type { Device } from "@/lib/types";
@@ -61,7 +62,7 @@ describe("paired apps on Devices", () => {
         device({ mac: "e", hostname: "iPhone-3", pairedApp: { id: "p", clientType: "app", displayName: "x" } }),
         device({ mac: "f", hostname: "iPhone-4", presence: "offline" }),
       ],
-      NOW,
+      NOW, ENGLISH,
     );
     expect(list.map((item) => item.mac)).toEqual(["b", "c", "a"]);
   });
@@ -77,7 +78,7 @@ describe("paired apps on Devices", () => {
         device({ mac: "f", hostname: "iPhone-4", groupId: "g-emma", presence: "offline" }),
         device({ mac: "g", hostname: "Server", runsFamilyFi: true }),
       ],
-      "g-emma",
+      "g-emma", ENGLISH,
     );
     // Offline devices are offered too: the phone may be away or asleep when the parent chooses it.
     expect(list.map((item) => item.mac)).toEqual(["c", "f", "b", "a"]);

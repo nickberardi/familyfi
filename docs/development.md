@@ -66,11 +66,13 @@ CSS custom properties are the one place an abbreviation is right: `:root` is a g
 Text that has moved out of the code lives in `src/i18n/<language>/<area>.json`, and code reads it with `t("area.key", values)` from `src/i18n/words.ts`. `src/i18n/languages.ts` lists the languages. German is a draft: it is offered only in development, and no built release shows it.
 
 - Add or change an entry in English and in every other language in the same change. Name a key for where its text is used, not for what it says. Use the same placeholders, such as `{{length}}`, in every language and plural form, and give a count each plural form its language needs (`hours_one`, `hours_other`).
+- A function that writes text takes `words` last, with no default once its area has moved; components read it with `useWords()`, and server code that writes English on purpose passes `ENGLISH`. A function that only works something out takes no `words` and calls nothing that writes text.
+- Run `pnpm run i18n` after adding, removing or renaming an entry or one of its values. It writes `src/i18n/values.ts`, so the type check knows which values each `t` call needs, and the files native code reads. In tests and development `t` also throws for a missing key or value.
 - To add an area, import its English file in `src/i18n/words.ts` and list every language's file in `src/i18n/tables.ts`; list a new region there too.
 - After you update a translation, run `pnpm run i18n:accept de waits.off` with the keys you updated. It records the English they were made from in `src/i18n/fingerprints`. With no keys it accepts every German entry at once, so name them unless you have read them all.
-- `pnpm run i18n:check` names each translation that is missing, out of date or broken. The unit suite runs it too.
+- `pnpm run i18n:check` names each translation that is missing, out of date or broken, and says when `values.ts` is out of date. The unit suite runs it too.
 - When a file's text has moved, add the file to `scripts/i18n/moved.json`. The check then fails on text written in it. The list only grows. Mark a literal that no one reads with `// not shown: <reason>` on its line (`{/* not shown: <reason> */}` in JSX); `scripts/i18n/literals.mjs` says what already counts as code. An app lists its own moved files and runs `check.mjs --root <app folder> --moved <file>`.
-- Native code reads the same text from generated files. Run `pnpm run i18n` after changing text they hold.
+- Native code reads the same text from generated files. Run `pnpm run i18n` after changing text they hold too.
 
 ## Design system and interactions
 

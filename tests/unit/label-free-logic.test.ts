@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { windowSign } from "@/lib/ask-alert";
 import { deviceHeaderActions } from "@/lib/device-actions";
 import { deviceKind } from "@/lib/display";
@@ -47,7 +48,7 @@ describe("logic reads codes, not labels", () => {
         pause: { active: false, until: null, kind: "pause", by: null }, groupPauses: [],
         windows: [{ id: "w1", name: "", days, start: "16:00", end: "18:00" }],
       }) as unknown as Rule;
-    const times = (days: number[]) => groupScheduleRuleRows(group, [rule(days)], "America/New_York", new Date("2026-12-25T12:00:00Z"))[0]!.times;
+    const times = (days: number[]) => groupScheduleRuleRows(group, [rule(days)], "America/New_York", new Date("2026-12-25T12:00:00Z"), ENGLISH)[0]!.times;
     expect(times([0, 1, 2, 3, 4, 5, 6])).toBe("4 PM–6 PM");
     expect(times([1, 2, 3])).toBe("4 PM–6 PM · Jeden Tag");
   });
@@ -61,8 +62,8 @@ describe("logic reads codes, not labels", () => {
       id: "r1", name: "Unblock", kind: "filter", filterValues: categories(4), scope: "group", groupIds: ["g1"], enabled: true, builtIn: null, mode: "scheduled",
       pause: { active: false, until: null, kind: "pause", by: null }, groupPauses: [], windows: [],
     } as unknown as Rule;
-    expect(unblocks(groupHeaderActions(paused, [], zone, now).action)).toBe(true);
-    expect(unblocks(groupHeaderActions({ ...open, blockButtonRuleId: "r1" }, [named], zone, now).action)).toBe(false);
+    expect(unblocks(groupHeaderActions(paused, [], zone, now, undefined, ENGLISH).action)).toBe(true);
+    expect(unblocks(groupHeaderActions({ ...open, blockButtonRuleId: "r1" }, [named], zone, now, undefined, ENGLISH).action)).toBe(false);
     expect((["unblock", "unblockNow", "pauseRule"] as const).every((run) => unblocks({ label: "", run }))).toBe(true);
     expect((["block", "moreBlock", "resume", "moreUnblock", "resumeRule", "moreRule"] as const).some((run) => unblocks({ label: "Unblock", run }))).toBe(false);
   });
@@ -76,16 +77,16 @@ describe("logic reads codes, not labels", () => {
     const everyone = { ...named, groupPauses: [{ groupId: "g1", pause: { active: true, until: null, kind: "pause", by: null } }] } as unknown as Rule;
     const lifted = { mac: "m1", groupId: "g1", overrides: [{ ruleId: "r1", kind: "pause", until: "2026-12-25T15:00:00Z", by: null }] } as unknown as Device;
     const plain = { mac: "m2", groupId: "g1" } as unknown as Device;
-    const run = (device: Device, rule: Rule) => deviceHeaderActions(device, group, [rule], zone, now).action;
+    const run = (device: Device, rule: Rule) => deviceHeaderActions(device, group, [rule], zone, now, ENGLISH).action;
     // Blocked by the rule: its button unblocks. Lifted for the one device, or for its group: it blocks.
     expect(unblocks(run(plain, named))).toBe(true);
     expect(unblocks(run(lifted, named))).toBe(false);
     expect(unblocks(run(plain, everyone))).toBe(false);
     // The same for the group's card and a child's ask: only a button that unblocks answers it.
     const ask = { id: "a1", about: "pause", state: "waiting", at: now.toISOString() } as unknown as NonNullable<Group["ask"]>;
-    expect(askSheetOptions(ask, [named], zone, now, group).map((option) => option.request)).toEqual([{ kind: "unblock", run: "pauseRule", ruleId: "r1", name: "Unblock" }]);
-    expect(askSheetOptions(ask, [everyone], zone, now, group)).toEqual([]);
-    expect([groupCardStatus(group, [named], zone, now).blocked, groupCardStatus(group, [everyone], zone, now).blocked]).toEqual([true, false]);
+    expect(askSheetOptions(ask, [named], zone, now, group, undefined, ENGLISH).map((option) => option.request)).toEqual([{ kind: "unblock", run: "pauseRule", ruleId: "r1", name: "Unblock" }]);
+    expect(askSheetOptions(ask, [everyone], zone, now, group, undefined, ENGLISH)).toEqual([]);
+    expect([groupCardStatus(group, [named], zone, now, ENGLISH).blocked, groupCardStatus(group, [everyone], zone, now, ENGLISH).blocked]).toEqual([true, false]);
   });
 
   it("knows a suggested rule by an id, one for each rule", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { deviceHeaderActions, deviceStatus } from "@/lib/device-actions";
 import { asOwnGroup, asPhoneGroup, asShownGroup, ownBlock, ownUnblock } from "@/lib/device-overrides";
 import { cardNoteLine } from "@/lib/display";
@@ -69,8 +70,8 @@ const row = (ruleId: string, kind: DeviceOverride["kind"], until: string): Devic
 const blocked = (until = ONE) => row("internet", "block", until);
 const opened = (until = ONE) => row("internet", "allow", until);
 
-const status = (item: Device, g: Group, rules: Rule[] = []) => deviceStatus(item, g, rules, TZ, NOW);
-const actions = (item: Device, g: Group, rules: Rule[] = []) => deviceHeaderActions(item, g, rules, TZ, NOW);
+const status = (item: Device, g: Group, rules: Rule[] = []) => deviceStatus(item, g, rules, TZ, NOW, ENGLISH);
+const actions = (item: Device, g: Group, rules: Rule[] = []) => deviceHeaderActions(item, g, rules, TZ, NOW, ENGLISH);
 const paused = (until: string | null) => group({ suspension: { active: true, until, by: sam } });
 
 describe("a device as a group of one", () => {
@@ -199,7 +200,7 @@ describe("a device's button", () => {
     const item = device("Switch", row("r-social", "pause", ONE));
     const rules = [social, { ...video, ...lifted("pause", null) }];
     expect(actions(item, group(), rules).menu.map((choice) => choice.label)).toEqual(["Block Social again"]);
-    expect(groupHeaderActions(group(), rules, TZ, NOW).menu.map((choice) => choice.label)).toEqual(["Unblock Social", "Block Video again"]);
+    expect(groupHeaderActions(group(), rules, TZ, NOW, undefined, ENGLISH).menu.map((choice) => choice.label)).toEqual(["Unblock Social", "Block Video again"]);
   });
 });
 
@@ -295,30 +296,30 @@ describe("the group's card", () => {
   const window = { name: "", days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00", ruleName: "Bedtime" };
 
   it("counts the devices that differ from their group", () => {
-    expect(cardNoteLine(g(2), [], [device("a", opened()), device("b")], NOW)).toBe("2 devices, 1 unblocked");
-    expect(cardNoteLine(g(3), [], [device("a", blocked()), device("b"), device("c")], NOW)).toBe("3 devices, 1 blocked");
-    expect(cardNoteLine(g(5), [], [device("a", opened()), device("b", blocked()), device("c", row("r-gaming", "allow", ONE))], NOW)).toBe("5 devices, 1 blocked, 2 unblocked");
-    expect(cardNoteLine(g(2), [window], [device("a", opened())], NOW)).toBe("2 devices, 1 unblocked · off 9 PM–7 AM, Bedtime");
+    expect(cardNoteLine(g(2), [], [device("a", opened()), device("b")], NOW, undefined, ENGLISH)).toBe("2 devices, 1 unblocked");
+    expect(cardNoteLine(g(3), [], [device("a", blocked()), device("b"), device("c")], NOW, undefined, ENGLISH)).toBe("3 devices, 1 blocked");
+    expect(cardNoteLine(g(5), [], [device("a", opened()), device("b", blocked()), device("c", row("r-gaming", "allow", ONE))], NOW, undefined, ENGLISH)).toBe("5 devices, 1 blocked, 2 unblocked");
+    expect(cardNoteLine(g(2), [window], [device("a", opened())], NOW, undefined, ENGLISH)).toBe("2 devices, 1 unblocked · off 9 PM–7 AM, Bedtime");
   });
 
   it("counts a lift of the Block button default, and no other single rule", () => {
     const item = device("a", row("r-video", "pause", ONE));
-    expect(cardNoteLine(g(2, { blockButtonRuleId: "r-video" }), [], [item], NOW)).toBe("2 devices, 1 unblocked");
-    expect(cardNoteLine(g(2), [], [item], NOW)).toBe("2 devices");
+    expect(cardNoteLine(g(2, { blockButtonRuleId: "r-video" }), [], [item], NOW, undefined, ENGLISH)).toBe("2 devices, 1 unblocked");
+    expect(cardNoteLine(g(2), [], [item], NOW, undefined, ENGLISH)).toBe("2 devices");
   });
 
   it("reads as today with no live rows, and ignores another group's devices", () => {
     const elsewhere = { ...device("d", blocked()), groupId: "g2" };
-    expect(cardNoteLine(g(2), [window], [device("a"), device("b", blocked(PAST)), elsewhere], NOW)).toBe(cardNoteLine(g(2), [window]));
+    expect(cardNoteLine(g(2), [window], [device("a"), device("b", blocked(PAST)), elsewhere], NOW, undefined, ENGLISH)).toBe(cardNoteLine(g(2), [window], undefined, undefined, undefined, ENGLISH));
   });
 
   it("offers Unblock for a device blocked on its own last in the dropdown, and never changes the button", () => {
     const devices = [device("Xbox", opened()), device("Nintendo Switch", blocked()), { ...device("Elsewhere", blocked()), groupId: "g2" }];
     const choice = { label: "Unblock Nintendo Switch", run: "unblockDevice", ruleIds: [], name: "Nintendo Switch", deviceMac: "mac-Nintendo Switch" };
     for (const [g1, rules] of [[group(), [social]], [group(), []], [paused(ONE), [social]], [group(), [gaming, social]]] as [Group, Rule[]][]) {
-      const before = groupHeaderActions(g1, rules, TZ, NOW);
-      expect(groupHeaderActions(g1, rules, TZ, NOW, devices)).toEqual({ ...before, menu: [...before.menu, choice] });
-      expect(groupHeaderActions(g1, rules, TZ, NOW, [device("Xbox"), device("PS5", blocked(PAST))])).toEqual(before);
+      const before = groupHeaderActions(g1, rules, TZ, NOW, undefined, ENGLISH);
+      expect(groupHeaderActions(g1, rules, TZ, NOW, devices, ENGLISH)).toEqual({ ...before, menu: [...before.menu, choice] });
+      expect(groupHeaderActions(g1, rules, TZ, NOW, [device("Xbox"), device("PS5", blocked(PAST))], ENGLISH)).toEqual(before);
     }
   });
 
@@ -326,13 +327,13 @@ describe("the group's card", () => {
     const onRun = vi.fn();
     const onUnblockDevice = vi.fn();
     const devices = [device("Nintendo Switch", blocked())];
-    const controls = groupCardControls(group(), [social], TZ, NOW, onRun, true, devices, onUnblockDevice);
+    const controls = groupCardControls(group(), [social], TZ, NOW, onRun, true, devices, onUnblockDevice, ENGLISH);
     expect(controls.menu.map((item) => item.label)).toEqual(["Unblock Social", "Unblock Nintendo Switch"]);
     expect(controls.pageMenu).toEqual([]);
     controls.menu.at(-1)!.onPress();
     expect(onUnblockDevice).toHaveBeenCalledWith("mac-Nintendo Switch");
     expect(onRun).not.toHaveBeenCalled();
     // A client that can't open a device's Unblock doesn't offer it.
-    expect(groupCardControls(group(), [social], TZ, NOW, onRun, true, devices).menu.map((item) => item.label)).toEqual(["Unblock Social"]);
+    expect(groupCardControls(group(), [social], TZ, NOW, onRun, true, devices, undefined, ENGLISH).menu.map((item) => item.label)).toEqual(["Unblock Social"]);
   });
 });

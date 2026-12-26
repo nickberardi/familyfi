@@ -139,8 +139,9 @@ function Internet({
   failed: ErrorNotice | null;
 }) {
   const ui = useUI();
+  const words = useWords();
   const large = useLargeText();
-  const status = deviceStatus(device, group, block.rules, timezone, now);
+  const status = deviceStatus(device, group, block.rules, timezone, now, words);
   return (
     <View
       role="region"

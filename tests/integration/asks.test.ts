@@ -7,6 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { POST as fileAskRoute } from "@/app/api/v1/groups/[id]/asks/route";
 import { POST as answerRoute } from "@/app/api/v1/groups/[id]/asks/[askId]/answer/route";
 import { POST as blockGroupRoute } from "@/app/api/v1/groups/[id]/block/route";
@@ -1290,7 +1291,7 @@ describe("asking for more time", () => {
         await block(IPAD);
         const waiting = await askUnblock();
         const group = await readGroup(admin, emma.id);
-        const [option] = askSheetOptions(group.ask!, [], "UTC", new Date(), group);
+        const [option] = askSheetOptions(group.ask!, [], "UTC", new Date(), group, undefined, ENGLISH);
         expect(option).toMatchObject({ label: "Unblock", note: "ends its block now" });
 
         // The sheet's own request, to the ask's own answer route.
@@ -1301,7 +1302,7 @@ describe("asking for more time", () => {
           return response.json();
         };
         const mutate = ((run: (request: typeof send) => Promise<unknown>) => run(send)) as unknown as HouseholdStore["mutate"];
-        await sendAnswer(mutate, group, group.ask!, option!, undefined);
+        await sendAnswer(mutate, group, group.ask!, option!, undefined, undefined, undefined, undefined, ENGLISH);
 
         expect(await stored(waiting.id)).toMatchObject({ state: "yes", answeredByName: "Household admin" });
         // Its own block is gone, and nothing lifts the rule for it.

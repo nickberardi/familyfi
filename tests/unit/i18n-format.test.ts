@@ -31,18 +31,18 @@ function inWords(words: { locale: string; hour12?: boolean }, children: ReactNod
 describe("clock times", () => {
   it("says a rule's time on either clock", () => {
     const times = ["20:00", "07:05", "00:00", "12:00", "00:30", "23:59", "nope"];
-    expect(times.map((time) => formatHhmm(time))).toEqual(["8 PM", "7:05 AM", "12 AM", "12 PM", "12:30 AM", "11:59 PM", "nope"]);
+    expect(times.map((time) => formatHhmm(time, ENGLISH))).toEqual(["8 PM", "7:05 AM", "12 AM", "12 PM", "12:30 AM", "11:59 PM", "nope"]);
     expect(times.map((time) => formatHhmm(time, day24))).toEqual(["20:00", "07:05", "00:00", "12:00", "00:30", "23:59", "nope"]);
-    expect(windowTimes("21:30", "06:45")).toBe("9:30 PM–6:45 AM");
+    expect(windowTimes("21:30", "06:45", ENGLISH)).toBe("9:30 PM–6:45 AM");
     expect(windowTimes("21:30", "06:45", day24)).toBe("21:30–06:45");
   });
 
   it("says an instant's time on either clock, midnight as 00:00", () => {
     const midnight = new Date("2026-12-26T05:00:00Z");
-    expect(formatClock(midnight, NY)).toBe("12:00 AM");
+    expect(formatClock(midnight, NY, ENGLISH)).toBe("12:00 AM");
     expect(formatClock(midnight, NY, day24)).toBe("00:00");
     expect(formatClock(new Date("2026-12-26T12:05:00Z"), NY, day24)).toBe("07:05");
-    expect(formatClock(new Date("2026-12-26T17:00:00Z"), NY)).toBe("12:00 PM");
+    expect(formatClock(new Date("2026-12-26T17:00:00Z"), NY, ENGLISH)).toBe("12:00 PM");
   });
 
   it("dates the sync log on either clock", () => {
@@ -58,7 +58,7 @@ describe("clock times", () => {
 
   it("keeps one format for each language, clock and zone", () => {
     const options: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
-    const first = zonedFormat(options, NY);
+    const first = zonedFormat(options, NY, ENGLISH);
     expect(zonedFormat(options, NY, ENGLISH)).toBe(first);
     expect(zonedFormat(options, NY, day24)).not.toBe(first);
     expect(zonedFormat(options, NY, german)).not.toBe(zonedFormat(options, NY, day24));
@@ -71,7 +71,7 @@ describe("clock times", () => {
 
   it("reaches the sentences that hold a time", () => {
     const custom = { kind: "until", clock: "21:05" } as const;
-    expect([customPauseLabel(custom), customPauseLabel(custom, day24)]).toEqual(["Until 9:05 PM", "Until 21:05"]);
+    expect([customPauseLabel(custom, ENGLISH), customPauseLabel(custom, day24)]).toEqual(["Until 9:05 PM", "Until 21:05"]);
 
     const from = new Date("2026-12-26T02:00:00Z");
     const to = new Date("2026-12-26T12:00:00Z");
@@ -109,7 +109,7 @@ describe("clock times", () => {
 describe("days", () => {
   it("labels the days a window starts on", () => {
     const sets = [[0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [0, 1, 2, 3, 4], [0, 6], [5, 6], [3, 0], [], [2, 9]];
-    expect(sets.map((days) => daysLabel(days))).toEqual(["Every day", "Mon–Fri", "Sun–Thu", "Weekends", "Fri–Sat", "Sun, Wed", "", "Tue"]);
+    expect(sets.map((days) => daysLabel(days, ENGLISH))).toEqual(["Every day", "Mon–Fri", "Sun–Thu", "Weekends", "Fri–Sat", "Sun, Wed", "", "Tue"]);
     expect(daysLabel([1, 2, 3, 4, 5], german)).toBe("Mo–Fr");
   });
 
@@ -123,12 +123,12 @@ describe("days", () => {
   it("says today, tomorrow or the weekday", () => {
     const now = new Date("2026-12-25T17:00:00Z");
     const days = ["2026-12-26T04:00:00Z", "2026-12-26T06:00:00Z", "2026-12-28T17:00:00Z"].map((iso) => new Date(iso));
-    expect(days.map((day) => relativeDayLabel(day, NY, now))).toEqual(["today", "tomorrow", "Mon"]);
+    expect(days.map((day) => relativeDayLabel(day, NY, now, ENGLISH))).toEqual(["today", "tomorrow", "Mon"]);
     expect(days.map((day) => relativeDayLabel(day, NY, now, german))).toEqual(["heute", "morgen", "Mo"]);
   });
 
   it("says when the DNS check runs", () => {
-    expect([[0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [6, 0], [3, 1]].map((days) => probeScheduleWhen(days))).toEqual(["Daily", "Weekdays", "Weekends", "Monday, Wednesday"]);
+    expect([[0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [6, 0], [3, 1]].map((days) => probeScheduleWhen(days, ENGLISH))).toEqual(["Daily", "Weekdays", "Weekends", "Monday, Wednesday"]);
     const resolver = { probeEnabled: true, probeDays: [1, 3], probeTime: "03:00", nextRunAt: null };
     expect(resolverScheduleLine(resolver, NY, new Date(), german)).toBe("Montag, Mittwoch at 03:00");
   });
@@ -163,7 +163,7 @@ describe("lists and sorting", () => {
     expect(["b", "Ä", "a", "Z"].sort(compareNames(german))).toEqual(["a", "Ä", "b", "Z"]);
     const devices = ["Öl", "Zug"].map((name) => ({ name, hostname: null, mac: name }));
     const swedish = createWords("sv", table);
-    expect([...devices].sort((a, b) => byDeviceName(a, b)).map((device) => device.name)).toEqual(["Öl", "Zug"]);
+    expect([...devices].sort((a, b) => byDeviceName(a, b, ENGLISH)).map((device) => device.name)).toEqual(["Öl", "Zug"]);
     expect([...devices].sort((a, b) => byDeviceName(a, b, swedish)).map((device) => device.name)).toEqual(["Zug", "Öl"]);
   });
 

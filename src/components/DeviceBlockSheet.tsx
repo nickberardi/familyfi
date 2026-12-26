@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import { useAppData } from "@/components/AppDataProvider";
 import { PauseSheetView, useRecentCustomPause } from "@/components/PauseSheet";
+import { useWords } from "@/i18n/WordsProvider";
 import type { ErrorNotice } from "@/lib/api-client";
 import { deviceHeaderActions } from "@/lib/device-actions";
 import { applyDeviceSheet, deviceSheet, runDeviceHeaderAction } from "@/lib/device-block-writes";
@@ -28,9 +29,10 @@ function DeviceBlockSheet({
   attempt: (write: () => Promise<unknown>) => Promise<void>;
   onClose: () => void;
 }) {
+  const words = useWords();
   const { store, rules } = useAppData();
   const [recent, remember] = useRecentCustomPause();
-  const sheet = deviceSheet(device, group, rules, target, timezone, new Date(), recent);
+  const sheet = deviceSheet(device, group, rules, target, timezone, new Date(), recent, words);
   return (
     <PauseSheetView
       title={sheet.title}
@@ -40,7 +42,7 @@ function DeviceBlockSheet({
       recent={recent}
       // Resolved when it is tapped, so a sheet left open never sends an end already passed.
       custom={(choice) => sheet.custom(choice, new Date())}
-      onPick={(option) => attempt(() => applyDeviceSheet(store.mutate, device, group, target, option.request, timezone))}
+      onPick={(option) => attempt(() => applyDeviceSheet(store.mutate, device, group, target, option.request, timezone, undefined, words))}
       onCustom={remember}
       onClose={onClose}
     />
@@ -54,6 +56,7 @@ function DeviceBlockSheet({
  * pop-up, whose scrim is over the toast.
  */
 export function useDeviceBlock(timezone: string): { block: DeviceBlock; sheet: ReactNode; unblock: (mac: string) => void; failed: ErrorNotice | null } {
+  const words = useWords();
   const { devices, groups, rules, store, busy } = useAppData();
   const [open, setOpen] = useState<{ mac: string; target: GroupPauseSheetTarget } | null>(null);
   const acted = useRef<string | null>(null);
@@ -89,17 +92,17 @@ export function useDeviceBlock(timezone: string): { block: DeviceBlock; sheet: R
       },
       onRun: (device, run, rule) => {
         acted.current = device.mac;
-        void attempt(() => runDeviceHeaderAction(store.mutate, device, run, rule?.id, rule?.name));
+        void attempt(() => runDeviceHeaderAction(store.mutate, device, run, rule?.id, rule?.name, undefined, words));
       },
     }),
-    [rules, busy, store, attempt],
+    [rules, busy, store, attempt, words],
   );
 
   const groupOf = (device: Device | undefined) => groups.find((group) => group.id === device?.groupId);
   const unblock = (mac: string) => {
     const device = devices.find((item) => item.mac === mac);
     const group = groupOf(device);
-    if (device && group) runDeviceAction(device, deviceHeaderActions(device, group, rules, timezone, new Date()).action, block);
+    if (device && group) runDeviceAction(device, deviceHeaderActions(device, group, rules, timezone, new Date(), words).action, block);
   };
 
   // The device as it is now, since a write may have changed it after the sheet opened.

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 
 import { privateAddressDevices } from "@/lib/checkup";
 import { groupNeedingDevices } from "@/lib/device-assign";
-import { DEVICE_FILTERS, DEVICES_COPY, deviceRemoveCopy, deviceSuggestions, filterDevices, quarantineTurnOnCopy, type DeviceFilterId } from "@/lib/device-list";
+import { DEVICE_FILTERS, deviceRemoveCopy, devicesCopy, deviceSuggestions, filterDevices, quarantineTurnOnCopy, type DeviceFilterId } from "@/lib/device-list";
 import { deleteDevice, setQuarantineEnforced } from "@/lib/device-writes";
 import { assignDevices, resumeRule } from "@/lib/group-writes";
 import type { HouseholdPublic } from "@/lib/household-state";
@@ -55,6 +55,7 @@ export function useDeviceList({
   params: { assign?: string | null; private?: string | null; filter?: string | null };
 }) {
   const words = useWords();
+  const copy = devicesCopy(words);
   const ui = useUI();
   const assignGroup = groups.find((group) => group.id === params.assign) ?? null;
   // Only a group that still has no devices is told it needs one; any group's link opens Unassigned.
@@ -90,18 +91,18 @@ export function useDeviceList({
   const privates = useMemo(() => privateAddressDevices(devices), [devices]);
   const privateMacs = useMemo(() => new Set(privates.map((device) => device.mac)), [privates]);
   const rows = useMemo(() => {
-    const listed = filterDevices(devices, groups, filter, query);
+    const listed = filterDevices(devices, groups, filter, query, words);
     // The filter needs the notice that clears it: with no private addresses it does nothing.
     return privateOnly && privates.length ? listed.filter((device) => privates.includes(device)) : listed;
-  }, [devices, filter, groups, query, privateOnly, privates]);
+  }, [devices, filter, groups, query, privateOnly, privates, words]);
 
   // Suggestions and ticking belong to Unassigned. A suggestion put away with Not now stays away
   // while the list is open; the devices stay on the list.
   const unassigned = filter === "loose";
   const [dismissed, setDismissed] = useState<string[]>([]);
   const suggestions = useMemo(
-    () => (unassigned && !query.trim() && !privateOnly ? deviceSuggestions(devices, groups).filter((item) => !dismissed.includes(item.group.id)) : []),
-    [devices, groups, unassigned, query, privateOnly, dismissed],
+    () => (unassigned && !query.trim() && !privateOnly ? deviceSuggestions(devices, groups, words).filter((item) => !dismissed.includes(item.group.id)) : []),
+    [devices, groups, unassigned, query, privateOnly, dismissed, words],
   );
   const [picked, setPicked] = useState<string[]>([]);
   // Only devices still on the list stay ticked: one assigned elsewhere, or filtered away, drops out.
@@ -113,7 +114,7 @@ export function useDeviceList({
     if (assignGroup) setTarget(assignGroup.id);
   }
   const targetGroup = groups.find((group) => group.id === target) ?? null;
-  const put = (list: Device[], group: Pick<Group, "id" | "name">) => assignDevices({ mutate, reload: reload ?? (async () => {}) }, list, group);
+  const put = (list: Device[], group: Pick<Group, "id" | "name">) => assignDevices({ mutate, reload: reload ?? (async () => {}) }, list, group, words);
 
   const enforced = household?.quarantineEnforced === true;
   // Quarantine is also the built-in rule on Rules: while it is paused, the card says until when.
@@ -159,7 +160,7 @@ export function useDeviceList({
       },
     },
     /** Why the list is empty: no devices at all, or none that match. */
-    emptyText: devices.length === 0 ? DEVICES_COPY.noDevices : DEVICES_COPY.noMatch,
+    emptyText: devices.length === 0 ? copy.noDevices : copy.noMatch,
     /** Null until the household is known, so the switch never shows a state it has not read. */
     quarantine: household
       ? {
@@ -168,7 +169,7 @@ export function useDeviceList({
           // Turning it on asks first while devices aren't in a group.
           toggle: () =>
             void (async () => {
-              const ask = enforced ? null : quarantineTurnOnCopy(devices);
+              const ask = enforced ? null : quarantineTurnOnCopy(devices, words);
               if (ask && !(await ui.confirm(ask))) return;
               await setQuarantineEnforced(mutate, !enforced);
             })(),
@@ -177,8 +178,8 @@ export function useDeviceList({
       : null,
     /** Asks first, saying what removing it does while quarantine keeps unassigned devices offline. */
     remove: async (device: Device) => {
-      const copy = deviceRemoveCopy(device, enforced && !pausedLine);
-      if (await ui.confirm({ title: copy.title, message: copy.message, confirmLabel: copy.confirm, destructive: true })) void deleteDevice(mutate, device);
+      const ask = deviceRemoveCopy(device, enforced && !pausedLine, words);
+      if (await ui.confirm({ title: ask.title, message: ask.message, confirmLabel: ask.confirm, destructive: true })) void deleteDevice(mutate, device);
     },
   };
 }

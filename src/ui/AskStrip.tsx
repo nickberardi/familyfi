@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { Button } from "./Button";
@@ -13,6 +14,7 @@ import { useLargeText } from "./use-large-text";
  * whose card has its own padding pass `style` to run it edge to edge.
  */
 export function AskStrip({ ask, style }: { ask: AskAction; style?: StyleProp<ViewStyle> }) {
+  const { t } = useWords();
   const ui = useUI();
   const largeText = useLargeText();
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 } as const;
@@ -27,7 +29,7 @@ export function AskStrip({ ask, style }: { ask: AskAction; style?: StyleProp<Vie
           <Text style={{ color: ui.color("ink-2") }}>{` · ${ask.at}`}</Text>
         </Text>
       </View>
-      <Button label="Answer" size="md" onPress={ask.onPress} disabled={ask.disabled} accessibilityLabel={`Answer: ${ask.label}`} testID={ask.testID} style={TOUCH} />
+      <Button label={t("groups.askAnswer")} size="md" onPress={ask.onPress} disabled={ask.disabled} accessibilityLabel={t("groups.askAnswerTo", { ask: ask.label })} testID={ask.testID} style={TOUCH} />
     </View>
   );
 }

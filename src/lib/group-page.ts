@@ -1,3 +1,5 @@
+import { listText } from "@/i18n/format";
+import type { Words } from "@/i18n/words";
 import type { Group } from "./types";
 
 /**
@@ -5,30 +7,40 @@ import type { Group } from "./types";
  * is blocked, who is in a no-internet window and whose card reads Limited (a rule blocks part of
  * their internet, `limited` holds their group ids), or says everyone is online.
  */
-export function groupPageTitle(kind: Group["kind"]): string {
-  return kind === "family" ? "Family" : "Things";
+export function groupPageTitle(kind: Group["kind"], { t }: Words): string {
+  return kind === "family" ? t("groups.pageFamily") : t("groups.pageThings");
 }
 
-export function groupPageSummary(kind: Group["kind"], groups: Pick<Group, "id" | "kind" | "name" | "access">[], limited: ReadonlySet<string> = new Set()): string {
-  if (kind === "things") return "Device groups that are not a person";
+export function groupPageSummary(
+  kind: Group["kind"],
+  groups: Pick<Group, "id" | "kind" | "name" | "access">[],
+  limited: ReadonlySet<string> = new Set(),
+  words: Words,
+): string {
+  const { t } = words;
+  if (kind === "things") return t("groups.pageThingsSummary");
   const rows = groups.filter((group) => group.kind === kind);
   const paused = rows.filter((group) => group.access === "paused").map((group) => group.name);
   const offline = rows.filter((group) => group.access === "blocked").map((group) => group.name);
   const partly = rows.filter((group) => group.access !== "paused" && group.access !== "blocked" && limited.has(group.id)).map((group) => group.name);
-  if (!paused.length && !offline.length && !partly.length) return "Everyone online right now";
+  if (!paused.length && !offline.length && !partly.length) return t("groups.pageAllOnline");
+  // "Ann and Ben and Cy": each name joined to the ones before it.
+  const all = (names: string[]) => ({ count: names.length, names: names.reduce((before, name) => listText([before, name], words)) });
   return [
-    paused.length ? `${paused.join(" and ")} blocked` : "",
-    offline.length ? `${offline.join(" and ")} in a no-internet window` : "",
-    partly.length ? `${partly.join(" and ")} limited` : "",
+    paused.length ? t("groups.pageBlocked", all(paused)) : "",
+    offline.length ? t("groups.pageInWindow", all(offline)) : "",
+    partly.length ? t("groups.pageLimited", all(partly)) : "",
   ]
     .filter(Boolean)
     .join(" · ");
 }
 
 /** An open card's action row under its marks. */
-export const GROUP_CARD_COPY = {
-  /** An open card's way to close, since its header button takes the caret's corner. */
-  showLess: "Show less ⌃",
-  details: "Details",
-  detailsLabel: (name: string) => `Details for ${name}`,
-} as const;
+export function groupCardCopy({ t }: Words) {
+  return {
+    /** An open card's way to close, since its header button takes the caret's corner. */
+    showLess: t("groups.cardShowLess"),
+    details: t("groups.cardDetails"),
+    detailsLabel: (name: string) => t("groups.cardDetailsFor", { name }),
+  } as const;
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { addInternetPreset, resumeRule, toggleRuleEnabled } from "@/lib/group-writes";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
 import {
@@ -161,7 +162,7 @@ describe("a rule card's writes", () => {
 
   it("adds a common internet schedule for a group, named for it", async () => {
     const { mutate, sent, options } = recorder();
-    await addInternetPreset(mutate, { id: "g1", name: "A child" }, { name: "Bedtime", label: "Bedtime 9 PM", days: [0, 1], start: "21:00", end: "07:00" });
+    await addInternetPreset(mutate, { id: "g1", name: "A child" }, { name: "Bedtime", label: "Bedtime 9 PM", days: [0, 1], start: "21:00", end: "07:00" }, ENGLISH);
     expect(sent).toEqual([
       {
         path: "/api/v1/rules",

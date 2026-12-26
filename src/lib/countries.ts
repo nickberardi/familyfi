@@ -4,7 +4,7 @@
  * `Intl.DisplayNames`, so every client (and the Watch) reads the same names.
  */
 import { compareNames, listText } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 export type Country = { code: string; name: string };
 
 export const COUNTRIES: readonly Country[] = [
@@ -282,7 +282,7 @@ export const RECOMMENDED_BLOCKED_COUNTRIES: readonly string[] = ["CN", "CU", "IR
  * Names follow the recommended list's order of concern rather than the alphabet, so the ones a parent
  * recognises come first.
  */
-export function countriesSummary(codes: readonly string[], shown = 3, words: Words = ENGLISH): string {
+export function countriesSummary(codes: readonly string[], shown = 3, words: Words): string {
   if (codes.length === 0) return "No countries";
   const byName = compareNames(words);
   const ordered = [...codes].sort((a, b) => rank(a) - rank(b) || byName(countryName(a), countryName(b)));

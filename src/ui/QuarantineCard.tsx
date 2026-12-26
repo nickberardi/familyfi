@@ -1,8 +1,9 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { DEVICES_COPY as COPY, quarantineTitle } from "@/lib/device-list";
+import { devicesCopy, quarantineTitle } from "@/lib/device-list";
 
 import { PRESS_OPACITY, useUI } from "./UIContext";
 
@@ -26,13 +27,15 @@ export function QuarantineCard({
   pausedLine?: string | null;
   onResume?: () => void;
 }) {
+  const words = useWords();
+  const copy = devicesCopy(words);
   const ui = useUI();
   const text = { fontFamily: ui.font, fontSize: 14 };
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="quarantine-card">
       <View style={styles.words}>
-        <Text style={[text, styles.title, { color: ui.color(enforced && !pausedLine ? "ink" : "paused") }]}>{quarantineTitle(enforced, Boolean(pausedLine))}</Text>
-        <Text style={[text, styles.body, { color: ui.color("muted") }]}>{COPY.quarantineBody}</Text>
+        <Text style={[text, styles.title, { color: ui.color(enforced && !pausedLine ? "ink" : "paused") }]}>{quarantineTitle(enforced, Boolean(pausedLine), words)}</Text>
+        <Text style={[text, styles.body, { color: ui.color("muted") }]}>{copy.quarantineBody}</Text>
         {pausedLine ? (
           <Text style={[text, styles.body, { color: ui.color("ink-2") }]} testID="quarantine-paused">
             {pausedLine}
@@ -53,15 +56,15 @@ export function QuarantineCard({
             pressed && !disabled && { opacity: PRESS_OPACITY },
           ]}
         >
-          <Text style={[text, styles.buttonLabel, { color: ui.color("ink-on-fill") }]}>{COPY.quarantineResume}</Text>
+          <Text style={[text, styles.buttonLabel, { color: ui.color("ink-on-fill") }]}>{copy.quarantineResume}</Text>
         </Pressable>
       ) : null}
       <ui.Toggle
-        label={COPY.quarantineLabel}
+        label={copy.quarantineLabel}
         on={enforced}
         onToggle={onToggle}
-        onLabel={COPY.quarantineOn}
-        offLabel={COPY.quarantineOff}
+        onLabel={copy.quarantineOn}
+        offLabel={copy.quarantineOff}
         disabled={disabled}
         testID="quarantine-toggle"
       />

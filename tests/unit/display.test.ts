@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import {
   bedtimeEndDays,
   cardNoteLine,
@@ -36,38 +37,38 @@ function group(overrides: Partial<Group> = {}): Group {
 
 describe("schedule copy", () => {
   it("formats windows and their days", () => {
-    expect(formatHhmm("21:30")).toBe("9:30 PM");
-    expect(windowTimes("21:30", "06:45")).toBe("9:30 PM–6:45 AM");
-    expect(daysLabel([5, 4, 3, 2, 1])).toBe("Mon–Fri");
-    expect(daysLabel([0, 1, 2, 3, 4, 5, 6])).toBe("Every day");
-    expect(daysLabel([0, 3])).toBe("Sun, Wed");
+    expect(formatHhmm("21:30", ENGLISH)).toBe("9:30 PM");
+    expect(windowTimes("21:30", "06:45", ENGLISH)).toBe("9:30 PM–6:45 AM");
+    expect(daysLabel([5, 4, 3, 2, 1], ENGLISH)).toBe("Mon–Fri");
+    expect(daysLabel([0, 1, 2, 3, 4, 5, 6], ENGLISH)).toBe("Every day");
+    expect(daysLabel([0, 3], ENGLISH)).toBe("Sun, Wed");
   });
 
   it("names one internet window on the note line, counts several, or leaves the count alone", () => {
-    expect(cardNoteLine(group(), [bedtime])).toBe("4 devices · off 9:30 PM–6:45 AM, Bedtime");
+    expect(cardNoteLine(group(), [bedtime], undefined, undefined, undefined, ENGLISH)).toBe("4 devices · off 9:30 PM–6:45 AM, Bedtime");
     // A window without a name of its own goes by its rule's.
-    expect(cardNoteLine(group(), [{ ...bedtime, name: " ", ruleName: "School nights" }])).toBe("4 devices · off 9:30 PM–6:45 AM, School nights");
-    expect(cardNoteLine(group({ deviceCount: 1 }), [bedtime, { ...bedtime, name: "Homework", start: "15:00", end: "18:00" }])).toBe("1 device · 2 internet windows");
-    expect(cardNoteLine(group({ internetRuleIds: [] }), [])).toBe("4 devices");
-    expect(cardNoteLine(group({ deviceCount: 0 }), [bedtime])).toBe("No devices · assign one so its rules apply");
+    expect(cardNoteLine(group(), [{ ...bedtime, name: " ", ruleName: "School nights" }], undefined, undefined, undefined, ENGLISH)).toBe("4 devices · off 9:30 PM–6:45 AM, School nights");
+    expect(cardNoteLine(group({ deviceCount: 1 }), [bedtime, { ...bedtime, name: "Homework", start: "15:00", end: "18:00" }], undefined, undefined, undefined, ENGLISH)).toBe("1 device · 2 internet windows");
+    expect(cardNoteLine(group({ internetRuleIds: [] }), [], undefined, undefined, undefined, ENGLISH)).toBe("4 devices");
+    expect(cardNoteLine(group({ deviceCount: 0 }), [bedtime], undefined, undefined, undefined, ENGLISH)).toBe("No devices · assign one so its rules apply");
   });
 
   it("names the scope, the source and who in the state phrase", () => {
     const monday7pm = new Date("2026-09-14T19:00:00-04:00");
     const paused = group({ access: "paused", suspension: { active: true, until: "2026-09-14T20:00:00-04:00", by: { accountId: "a", name: "Nick" } } });
-    expect(cardStateLabel(paused, [bedtime], TZ, monday7pm)).toBe("All internet paused until 8:00 PM by Nick");
-    expect(cardStateLabel(group(), [bedtime], TZ, monday7pm)).toBe("Online · Bedtime at 9:30 PM");
-    expect(cardStateLabel(group(), [bedtime], TZ, new Date("2026-09-14T22:00:00-04:00"))).toBe("No internet · Bedtime until 6:45 AM");
+    expect(cardStateLabel(paused, [bedtime], TZ, monday7pm, ENGLISH)).toBe("All internet paused until 8:00 PM by Nick");
+    expect(cardStateLabel(group(), [bedtime], TZ, monday7pm, ENGLISH)).toBe("Online · Bedtime at 9:30 PM");
+    expect(cardStateLabel(group(), [bedtime], TZ, new Date("2026-09-14T22:00:00-04:00"), ENGLISH)).toBe("No internet · Bedtime until 6:45 AM");
     const allowed = group({ allowance: { active: true, until: "2026-09-15T06:45:00-04:00", by: { accountId: "a", name: "Nick" } } });
-    expect(cardStateLabel(allowed, [bedtime], TZ, new Date("2026-09-14T22:00:00-04:00"))).toBe("Online · allowed until 6:45 AM by Nick");
-    expect(cardStateLabel(group({ internetRuleIds: [] }), [], TZ, monday7pm)).toBe("Online · no internet rule");
+    expect(cardStateLabel(allowed, [bedtime], TZ, new Date("2026-09-14T22:00:00-04:00"), ENGLISH)).toBe("Online · allowed until 6:45 AM by Nick");
+    expect(cardStateLabel(group({ internetRuleIds: [] }), [], TZ, monday7pm, ENGLISH)).toBe("Online · no internet rule");
     // Every kind of group says the same, and a rule that is switched off is not "no rule".
-    expect(cardStateLabel(group({ kind: "family", familyRole: "adult", internetRuleIds: [] }), [], TZ, monday7pm)).toBe("Online · no internet rule");
-    expect(cardStateLabel(group({ internetRuleIds: ["r1"] }), [], TZ, monday7pm)).toBe("Online · internet rule off");
+    expect(cardStateLabel(group({ kind: "family", familyRole: "adult", internetRuleIds: [] }), [], TZ, monday7pm, ENGLISH)).toBe("Online · no internet rule");
+    expect(cardStateLabel(group({ internetRuleIds: ["r1"] }), [], TZ, monday7pm, ENGLISH)).toBe("Online · internet rule off");
     // An always-on internet rule has no end to name.
     const grounded = { name: "", days: [0, 1, 2, 3, 4, 5, 6], start: "00:00", end: "00:00", always: true, ruleName: "Grounded" };
-    expect(cardStateLabel(group(), [grounded], TZ, monday7pm)).toBe("No internet · Grounded · always");
-    expect(cardNoteLine(group(), [grounded])).toBe("4 devices · internet off always");
+    expect(cardStateLabel(group(), [grounded], TZ, monday7pm, ENGLISH)).toBe("No internet · Grounded · always");
+    expect(cardNoteLine(group(), [grounded], undefined, undefined, undefined, ENGLISH)).toBe("4 devices · internet off always");
   });
 });
 
@@ -84,9 +85,9 @@ describe("window ends", () => {
 
 describe("device marks", () => {
   it("maps common hostnames to a kind and its glyph", () => {
-    expect(deviceKindLabel("Abby's iPhone")).toBe("Phone");
+    expect(deviceKindLabel("Abby's iPhone", ENGLISH)).toBe("Phone");
     expect(deviceIcon("Abby's iPhone")).toBe("device-mobile");
-    expect(deviceKindLabel("Living Room Apple TV")).toBe("TV");
+    expect(deviceKindLabel("Living Room Apple TV", ENGLISH)).toBe("TV");
     expect(deviceIcon("Living Room Apple TV")).toBe("television");
     expect(deviceIcon("Nick's MacBook")).toBe("laptop");
     expect(deviceIcon("Echo — kitchen")).toBe("speaker-high");
@@ -94,17 +95,17 @@ describe("device marks", () => {
 
   /* The table is ordered, and the order is the whole of how these two resolve. */
   it("reads an Apple TV as a television, not as a Mac", () => {
-    expect(deviceKindLabel("Apple TV — playroom")).toBe("TV");
+    expect(deviceKindLabel("Apple TV — playroom", ENGLISH)).toBe("TV");
     expect(deviceIcon("Apple TV — playroom")).toBe("television");
   });
 
   it("places the device names a household actually types", () => {
-    expect(deviceKindLabel("Guest Laptop")).toBe("Computer");
-    expect(deviceKindLabel("Schoolroom Chromebook")).toBe("Computer");
-    expect(deviceKindLabel("EPSON ET-3830")).toBe("Printer");
-    expect(deviceKindLabel("Basement Sonos")).toBe("Speaker");
-    expect(deviceKindLabel("Playroom Xbox")).toBe("Console");
-    expect(deviceKindLabel("Living room AP")).toBe("Network");
+    expect(deviceKindLabel("Guest Laptop", ENGLISH)).toBe("Computer");
+    expect(deviceKindLabel("Schoolroom Chromebook", ENGLISH)).toBe("Computer");
+    expect(deviceKindLabel("EPSON ET-3830", ENGLISH)).toBe("Printer");
+    expect(deviceKindLabel("Basement Sonos", ENGLISH)).toBe("Speaker");
+    expect(deviceKindLabel("Playroom Xbox", ENGLISH)).toBe("Console");
+    expect(deviceKindLabel("Living room AP", ENGLISH)).toBe("Network");
   });
 
   /*
@@ -112,7 +113,7 @@ describe("device marks", () => {
    * not borrow another type's glyph: a wrong icon reads as a fact about the device.
    */
   it("falls back to the unknown glyph rather than guessing a type", () => {
-    expect(deviceKindLabel("Unknown")).toBe("Device");
+    expect(deviceKindLabel("Unknown", ENGLISH)).toBe("Device");
     expect(deviceIcon("Unknown")).toBe("question");
     expect(deviceIcon(null)).toBe("question");
   });
@@ -130,7 +131,7 @@ describe("clock times", () => {
         override format = () => `3:00${space}PM`;
       }
       vi.stubGlobal("Intl", Object.assign(Object.create(Intl), { DateTimeFormat: RuntimeFormat }));
-      const clock = formatClock(new Date("2026-09-28T15:00:00-04:00"), TZ);
+      const clock = formatClock(new Date("2026-09-28T15:00:00-04:00"), TZ, ENGLISH);
       expect(clock).toBe("3:00 PM");
       expect(clock).toMatch(/^[\x20-\x7e]+$/);
     },

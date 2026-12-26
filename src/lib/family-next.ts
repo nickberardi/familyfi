@@ -1,5 +1,6 @@
-import { ENGLISH, type Words } from "@/i18n/words";
-import { groupDayOf, NO_END_TIME } from "./child-day";
+import { listText } from "@/i18n/format";
+import type { Words } from "@/i18n/words";
+import { groupDayOf } from "./child-day";
 import { addCalendarDays, isSameDay, zonedParts, zonedWallTimeToUtc } from "./clock";
 import { formatClock, relativeDayLabel } from "./display";
 import { HEADS_UP_DAYS, headsUpBlocks, type HeadsUpBlock } from "./heads-up";
@@ -63,18 +64,20 @@ export type FamilyEntry = {
 };
 
 /** The words the watches draw around these lines, in one place so Apple Watch and Wear say the same. */
-export const FAMILY_NEXT_WORDS = {
-  now: "Now",
-  next: "Next",
-  block: "Block",
-  nothingPlanned: "Nothing planned",
-  /** "Nothing planned" where a face has room for one short word (Wear's short text, a corner). */
-  nothingShort: "None",
-  /** "Not up to date" where a face has room for one short word. */
-  unknownShort: "Update",
-  unknownTitle: "Not up to date",
-  unknownLine: "Open FamilyFi to update",
-} as const;
+export function familyNextWords({ t }: Words) {
+  return {
+    now: t("groups.nextNow"),
+    next: t("groups.nextNext"),
+    block: t("groups.nextBlock"),
+    nothingPlanned: t("groups.nextNothing"),
+    /** "Nothing planned" where a face has room for one short word (Wear's short text, a corner). */
+    nothingShort: t("groups.nextNothingShort"),
+    /** "Not up to date" where a face has room for one short word. */
+    unknownShort: t("groups.nextUnknownShort"),
+    unknownTitle: t("groups.nextUnknown"),
+    unknownLine: t("groups.nextUnknownLine"),
+  } as const;
+}
 
 type GroupBlock = { group: Pick<Group, "id" | "name">; block: HeadsUpBlock };
 
@@ -83,7 +86,7 @@ type GroupBlock = { group: Pick<Group, "id" | "name">; block: HeadsUpBlock };
  * end. When any group has scheduled windows, the last entry says the watch is not up to date rather
  * than "Nothing planned", since they go on past the plan.
  */
-export function familyTimeline(read: Group[], rules: Rule[], timeZone: string, now: Date, hours: number = FAMILY_NEXT_HOURS, words: Words = ENGLISH): FamilyEntry[] {
+export function familyTimeline(read: Group[], rules: Rule[], timeZone: string, now: Date, hours: number = FAMILY_NEXT_HOURS, words: Words): FamilyEntry[] {
   const groups = read.map((group) => afterBreak(group, now));
   const horizon = now.getTime() + hours * 3_600_000;
   const blocks: GroupBlock[] = groups.flatMap((group) =>
@@ -99,7 +102,7 @@ export function familyTimeline(read: Group[], rules: Rule[], timeZone: string, n
   const midnights = householdMidnights(now, timeZone, hours).filter((midnight) => changes.some((change) => change > midnight));
   const shown = after([...changes, ...blocks.map(({ block }) => block.switchAt?.getTime()), ...midnights]).filter((time) => time < horizon);
   const entries = [now.getTime(), ...shown].map((at) => entryAt(blocks, at, changes.find((change) => change > at) ?? null, timeZone, words));
-  if (recurs) entries.push(unknownEntry(horizon, blocks));
+  if (recurs) entries.push(unknownEntry(horizon, blocks, words));
   return entries;
 }
 
@@ -124,62 +127,77 @@ function householdMidnights(now: Date, timeZone: string, hours: number): number[
 }
 
 function entryAt(blocks: GroupBlock[], at: number, nextAt: number | null, timeZone: string, words: Words): FamilyEntry {
+  const { t } = words;
   const under = blocks.filter(({ block }) => block.from.getTime() <= at && (block.to === null || block.to.getTime() > at));
-  const now = gather(under.map(({ group, block }) => ({ group, ...nameAt(block, at), at: block.to })));
+  const now = gather(under.map(({ group, block }) => ({ group, ...nameAt(block, at, words), at: block.to })), words);
   const changes =
     nextAt === null
       ? []
       : [
-          ...blocks.filter(({ block }) => block.to?.getTime() === nextAt).map(({ group, block }) => ({ group, kind: "end" as const, ...nameAt(block, nextAt - 1), at: block.to })),
-          ...blocks.filter(({ block }) => block.from.getTime() === nextAt).map(({ group, block }) => ({ group, kind: "start" as const, ...nameAt(block, nextAt), at: block.from })),
+          ...blocks.filter(({ block }) => block.to?.getTime() === nextAt).map(({ group, block }) => ({ group, kind: "end" as const, ...nameAt(block, nextAt - 1, words), at: block.to })),
+          ...blocks.filter(({ block }) => block.from.getTime() === nextAt).map(({ group, block }) => ({ group, kind: "start" as const, ...nameAt(block, nextAt, words), at: block.from })),
         ];
   // A change at one instant can be several (Bedtime ends for one group as Homework starts for another): the first is told.
   const first = changes[0];
-  const next = first ? { ...gather(changes.filter((change) => change.kind === first.kind && change.name === first.name && change.pause === first.pause))[0]!, kind: first.kind } : null;
+  const next = first ? { ...gather(changes.filter((change) => change.kind === first.kind && change.name === first.name && change.pause === first.pause), words)[0]!, kind: first.kind } : null;
   const base = { from: new Date(at).toISOString(), now, next, unknown: false };
   // A block with no end and nothing after it is told as itself: "Block for Abby", "No end time".
   const on = now[0];
-  if (!next && on) return { ...base, title: on.name, who: on.who, line: NO_END_TIME, short: `${on.name} for ${on.who}`, privateShort: on.name };
-  if (!next) return { ...base, title: FAMILY_NEXT_WORDS.nothingPlanned, who: "", line: "", short: FAMILY_NEXT_WORDS.nothingPlanned, privateShort: FAMILY_NEXT_WORDS.nothingPlanned };
+  if (!next && on) {
+    return { ...base, title: on.name, who: on.who, line: t("groups.nextNoEndTime"), short: t("groups.nextOnFor", { block: on.name, names: on.who }), privateShort: on.name };
+  }
+  if (!next) {
+    const nothing = t("groups.nextNothing");
+    return { ...base, title: nothing, who: "", line: "", short: nothing, privateShort: nothing };
+  }
   // "Starts at 9:00 PM" today, "Ends tomorrow at 7:00 AM", "Starts Sat at 10:00 AM".
   const when = new Date(next.at!);
-  const day = isSameDay(when, new Date(at), timeZone) ? "" : `${relativeDayLabel(when, timeZone, new Date(at), words)} `;
-  const clock = `${day}at ${formatClock(when, timeZone, words)}`;
-  const start = next.kind === "start";
+  const time = formatClock(when, timeZone, words);
+  const day = isSameDay(when, new Date(at), timeZone) ? null : relativeDayLabel(when, timeZone, new Date(at), words);
+  const block = next.name;
+  const names = next.who;
+  const told = { ...base, title: next.name, who: next.who };
+  if (next.kind === "start") {
+    return {
+      ...told,
+      line: day === null ? t("groups.nextStartsAt", { time }) : t("groups.nextStartsDayAt", { day, time }),
+      short: t("groups.nextStartsForIn", { block, names }),
+      privateShort: t("groups.nextStartsIn", { block }),
+    };
+  }
   return {
-    ...base,
-    title: next.name,
-    who: next.who,
-    line: start ? `Starts ${clock}` : `Ends ${clock}`,
-    short: start ? `${next.name} for ${next.who} in` : `${next.name} ends for ${next.who} in`,
-    privateShort: start ? `${next.name} in` : `${next.name} ends in`,
+    ...told,
+    line: day === null ? t("groups.nextEndsAt", { time }) : t("groups.nextEndsDayAt", { day, time }),
+    short: t("groups.nextEndsForIn", { block, names }),
+    privateShort: t("groups.nextEndsIn", { block }),
   };
 }
 
-function unknownEntry(horizon: number, blocks: GroupBlock[]): FamilyEntry {
+function unknownEntry(horizon: number, blocks: GroupBlock[], words: Words): FamilyEntry {
+  const { unknownTitle, unknownLine } = familyNextWords(words);
   const under = blocks.filter(({ block }) => block.from.getTime() <= horizon && (block.to === null || block.to.getTime() > horizon));
   return {
     from: new Date(horizon).toISOString(),
-    now: gather(under.map(({ group, block }) => ({ group, ...nameAt(block, horizon), at: block.to }))),
+    now: gather(under.map(({ group, block }) => ({ group, ...nameAt(block, horizon, words), at: block.to })), words),
     next: null,
-    title: FAMILY_NEXT_WORDS.unknownTitle,
+    title: unknownTitle,
     who: "",
-    line: FAMILY_NEXT_WORDS.unknownLine,
-    short: FAMILY_NEXT_WORDS.unknownTitle,
-    privateShort: FAMILY_NEXT_WORDS.unknownTitle,
+    line: unknownLine,
+    short: unknownTitle,
+    privateShort: unknownTitle,
     unknown: true,
   };
 }
 
 /** A block's name at `at`: a block that ran into another is told as the first until it ends, then as the one that ends it. */
-function nameAt(block: HeadsUpBlock, at: number): { name: string; pause: boolean } {
+function nameAt(block: HeadsUpBlock, at: number, { t }: Words): { name: string; pause: boolean } {
   const switched = block.switchAt !== null && at >= block.switchAt.getTime();
   const pause = switched ? block.endPause : block.pause;
-  return { name: pause ? FAMILY_NEXT_WORDS.block : switched ? block.endName : block.name, pause };
+  return { name: pause ? t("groups.nextBlock") : switched ? block.endName : block.name, pause };
 }
 
 /** Blocks with the same name, kind of block and time, as one item naming every group. */
-function gather(items: { group: Pick<Group, "id" | "name">; name: string; pause: boolean; at: Date | null }[]): FamilyItem[] {
+function gather(items: { group: Pick<Group, "id" | "name">; name: string; pause: boolean; at: Date | null }[], words: Words): FamilyItem[] {
   const out: (FamilyItem & { groups: string[] })[] = [];
   for (const item of items) {
     const at = item.at?.toISOString() ?? null;
@@ -191,10 +209,5 @@ function gather(items: { group: Pick<Group, "id" | "name">; name: string; pause:
       }
     } else out.push({ name: item.name, pause: item.pause, who: "", groupIds: [item.group.id], groups: [item.group.name], at });
   }
-  return out.map(({ groups, ...entry }) => ({ ...entry, who: names(groups) }));
-}
-
-function names(items: string[]): string {
-  const unique = [...new Set(items)];
-  return unique.length <= 1 ? (unique[0] ?? "") : `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
+  return out.map(({ groups, ...entry }) => ({ ...entry, who: listText([...new Set(groups)], words) }));
 }
