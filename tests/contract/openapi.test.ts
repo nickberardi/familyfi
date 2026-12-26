@@ -34,6 +34,12 @@ describe("openapi contract", () => {
     expect(mutations.filter(({ reference }) => reference !== "#/components/schemas/ChangeSummary")).toEqual([]);
   });
 
+  it("lets every operation be asked for a language, but the ones assistants call", () => {
+    const paths = spec.paths as Record<string, { parameters?: { $ref?: string }[] }>;
+    const without = Object.keys(paths).filter((route) => !paths[route].parameters?.some((parameter) => parameter.$ref === "#/components/parameters/AcceptLanguage"));
+    expect(without.sort()).toEqual(["/api/v1/mcp", "/api/v1/oauth/authorize", "/api/v1/oauth/register", "/api/v1/oauth/token"]);
+  });
+
   it("marks every response field required unless the server sometimes leaves it out", () => {
     // Clients are generated from this document (familyfi#124): a field missing from `required`
     // is typed as possibly absent. A field that applies to only some objects of a type is left
@@ -81,6 +87,7 @@ describe("openapi contract", () => {
       "PairedDevice.protection", // only for a child's iPhone or iPad (me) once it has told its Screen Time permission
       "PairedDevice.protectionAt", // with protection
       "Session.personId", // only for a child's phone (kind person), which signs in for a person
+      "SyncStatus.lastRun.failure", // only for a failure whose cause FamilyFi knows; servers before 2.4.2 leave it out
       "Change.actor", // never to an agent, nor once the adult's account is removed; servers before 1.5.0 leave it out
       "Change.actor.device", // only through a paired device that is still on record, never for a web sign-in
       "Error.error.link", // only where there is somewhere to go next, such as demo_locked

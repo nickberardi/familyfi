@@ -75,12 +75,14 @@ tags:
       becomes a paired agent with that code's scope, which must be `agent:rulesOnly` or
       `agent:readOnly`. Discovery documents are at `/.well-known/oauth-protected-resource/api/v1/mcp`
       (RFC 9728) and `/.well-known/oauth-authorization-server/api/v1/oauth` (RFC 8414).
+      All of it answers in English, whatever `Accept-Language` says.
   - name: Connection
     description: |
       Paired native devices, trusted HTTPS endpoints, and connection status.
       Administrator reads (GET) need only the session; writes also need the CSRF header.
 paths:
   /api/v1/health:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getHealth
       tags: [Health]
@@ -113,7 +115,8 @@ paths:
           schema: { $ref: "#/components/schemas/ClientType" }
       responses:
         "200":
-          description: Application and database are reachable.
+          description: Application and database are reachable. `Content-Language` and `Vary` come only with `gateway=true`.
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -146,6 +149,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Health"
   /api/v1/auth/login:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: login
       tags: [Auth]
@@ -193,6 +197,7 @@ paths:
         "503":
           $ref: "#/components/responses/Error"
   /api/v1/auth/refresh:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: refreshSession
       tags: [Auth]
@@ -230,6 +235,7 @@ paths:
         "503":
           $ref: "#/components/responses/Error"
   /api/v1/auth/logout:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: logout
       tags: [Auth]
@@ -258,6 +264,7 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
   /api/v1/auth/session:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getSession
       tags: [Auth]
@@ -276,6 +283,7 @@ paths:
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/accounts:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: listAccounts
       tags: [Accounts]
@@ -288,6 +296,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -317,6 +327,7 @@ paths:
       responses:
         "201":
           description: Created
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -335,6 +346,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/accounts/{id}:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getAccount
       tags: [Accounts]
@@ -347,6 +359,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -380,6 +394,7 @@ paths:
       responses:
         "200":
           description: Updated
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -411,6 +426,7 @@ paths:
       responses:
         "200":
           description: Deleted
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -429,6 +445,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
   /api/v1/accounts/{id}/password:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     put:
       operationId: updateAccountPassword
       tags: [Accounts]
@@ -451,6 +468,7 @@ paths:
       responses:
         "200":
           description: Password updated
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -471,6 +489,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
   /api/v1/settings/household:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getHousehold
       tags: [Settings]
@@ -483,6 +502,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -562,6 +583,7 @@ paths:
       responses:
         "200":
           description: Updated
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -580,6 +602,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
   /api/v1/settings/export:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: exportHousehold
       tags: [Settings]
@@ -604,6 +627,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/settings/import:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: importHousehold
       tags: [Settings]
@@ -634,6 +658,7 @@ paths:
       responses:
         "200":
           description: What the export holds, and for `apply` the change that reconciles it
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -653,6 +678,7 @@ paths:
         "409": { $ref: "#/components/responses/Error" }
         "413": { $ref: "#/components/responses/Error" }
   /api/v1/settings/unifi:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getUnifiSettings
       tags: [Settings]
@@ -665,6 +691,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -702,6 +730,7 @@ paths:
       responses:
         "200":
           description: Saved
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -720,6 +749,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/settings/unifi/test:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: testUnifiSettings
       tags: [Settings]
@@ -776,6 +806,7 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
   /api/v1/settings/update:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getUpdateSettings
       tags: [Update]
@@ -790,12 +821,14 @@ paths:
       responses:
         "200":
           description: Update settings
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UpdateSettings" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/settings/update/check:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: checkForUpdate
       tags: [Update]
@@ -821,6 +854,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/settings/update/schedule:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     put:
       operationId: updateUpdateSchedule
       tags: [Update]
@@ -836,6 +870,7 @@ paths:
       responses:
         "200":
           description: Saved
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UpdateSettings" }
@@ -843,6 +878,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/settings/update/install:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: installUpdate
       tags: [Update]
@@ -860,6 +896,7 @@ paths:
       responses:
         "202":
           description: Watchtower accepted the request
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -873,6 +910,7 @@ paths:
         "409": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
   /api/v1/groups:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: listGroups
       tags: [Groups]
@@ -895,6 +933,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -923,6 +963,7 @@ paths:
       responses:
         "201":
           description: Created
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -939,6 +980,7 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getGroup
       tags: [Groups]
@@ -963,6 +1005,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -993,6 +1037,7 @@ paths:
       responses:
         "200":
           description: Updated
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -1022,6 +1067,7 @@ paths:
       responses:
         "200":
           description: Deleted
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -1039,6 +1085,7 @@ paths:
           $ref: "#/components/responses/Error"
 
   /api/v1/groups/{id}/unblock:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: unblockGroup
       tags: [Groups]
@@ -1066,6 +1113,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -1090,6 +1138,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/unblock/end:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: endGroupUnblock
       tags: [Groups]
@@ -1106,6 +1155,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -1130,6 +1180,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/unblock/extend:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: extendGroupUnblock
       tags: [Groups]
@@ -1156,6 +1207,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -1180,6 +1232,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/asks:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: askForMoreTime
       tags: [Groups]
@@ -1249,6 +1302,7 @@ paths:
         "429":
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/asks/{askId}/decline:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: declineAsk
       tags: [Groups]
@@ -1290,6 +1344,7 @@ paths:
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/resolver:
     parameters:
+      - { $ref: "#/components/parameters/AcceptLanguage" }
       - name: id
         in: path
         required: true
@@ -1306,6 +1361,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -1391,6 +1448,7 @@ paths:
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/screen-time:
     parameters:
+      - { $ref: "#/components/parameters/AcceptLanguage" }
       - name: id
         in: path
         required: true
@@ -1419,6 +1477,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ScreenTime" }
@@ -1428,6 +1488,7 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
   /api/v1/groups/{id}/screen-time/profiles:
     parameters:
+      - { $ref: "#/components/parameters/AcceptLanguage" }
       - name: id
         in: path
         required: true
@@ -1464,6 +1525,7 @@ paths:
         "413": { $ref: "#/components/responses/Error" }
   /api/v1/groups/{id}/screen-time/profiles/{profileId}:
     parameters:
+      - { $ref: "#/components/parameters/AcceptLanguage" }
       - name: id
         in: path
         required: true
@@ -1515,6 +1577,7 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
   /api/v1/groups/{id}/screen-time/always-allowed:
     parameters:
+      - { $ref: "#/components/parameters/AcceptLanguage" }
       - name: id
         in: path
         required: true
@@ -1558,6 +1621,7 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /api/v1/dpi/categories:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: listDpiCategories
       tags: [DPI]
@@ -1579,6 +1643,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -1597,6 +1663,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/dpi/applications:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: listDpiApplications
       tags: [DPI]
@@ -1615,6 +1682,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -1632,6 +1701,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/rules:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: listRules
       tags: [Rules]
@@ -1658,6 +1728,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -1704,6 +1776,7 @@ paths:
       responses:
         "201":
           description: Created
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -1723,6 +1796,7 @@ paths:
           $ref: "#/components/responses/Error"
   /api/v1/rules/{id}:
     parameters:
+      - { $ref: "#/components/parameters/AcceptLanguage" }
       - name: id
         in: path
         required: true
@@ -1739,6 +1813,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -1786,6 +1862,7 @@ paths:
       responses:
         "200":
           description: Updated
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -1819,6 +1896,7 @@ paths:
       responses:
         "200":
           description: Deleted
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -1836,6 +1914,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/rules/{id}/pause:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: pauseRule
       tags: [Rules]
@@ -1869,6 +1948,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -1889,6 +1969,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/rules/{id}/resume:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: resumeRule
       tags: [Rules]
@@ -1906,6 +1987,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -1924,6 +2006,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
   /api/v1/rules/{id}/extend:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: extendRulePause
       tags: [Rules]
@@ -1952,6 +2035,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -1972,6 +2056,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/rules/{id}/allow:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: allowRule
       tags: [Rules]
@@ -2003,6 +2088,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2023,6 +2109,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/rules/{id}/disallow:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: disallowRule
       tags: [Rules]
@@ -2041,6 +2128,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2059,6 +2147,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/rules/{id}/on:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: turnOnRule
       tags: [Rules]
@@ -2077,6 +2166,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2093,6 +2183,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
   /api/v1/rules/{id}/off:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: turnOffRule
       tags: [Rules]
@@ -2110,6 +2201,7 @@ paths:
       responses:
         "200":
           description: Turned off
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2128,6 +2220,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/rules/{ruleId}/pause:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: pauseGroupRule
       tags: [Groups, Rules]
@@ -2167,6 +2260,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2196,6 +2290,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/rules/{ruleId}/resume:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: resumeGroupRule
       tags: [Groups, Rules]
@@ -2239,6 +2334,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2268,6 +2364,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/rules/{ruleId}/extend:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: extendGroupRulePause
       tags: [Groups, Rules]
@@ -2306,6 +2403,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2335,6 +2433,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/rules/{ruleId}/allow:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: allowGroupRule
       tags: [Groups, Rules]
@@ -2377,6 +2476,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2406,6 +2506,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/groups/{id}/rules/{ruleId}/disallow:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: disallowGroupRule
       tags: [Groups, Rules]
@@ -2434,6 +2535,7 @@ paths:
       responses:
         "200":
           description: Done
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2459,6 +2561,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
   /api/v1/devices:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: listDevices
       tags: [Devices]
@@ -2477,6 +2580,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -2492,6 +2597,7 @@ paths:
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/devices/{mac}:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getDevice
       tags: [Devices]
@@ -2504,6 +2610,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -2575,6 +2683,7 @@ paths:
       responses:
         "200":
           description: Deleted; reconciliation queued
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2593,6 +2702,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
   /api/v1/devices/{mac}/assignment:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     put:
       operationId: assignDevice
       tags: [Devices]
@@ -2624,6 +2734,7 @@ paths:
       responses:
         "200":
           description: Updated
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2644,6 +2755,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/sync:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getSync
       tags: [Sync]
@@ -2656,6 +2768,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SyncStatus" }
@@ -2664,6 +2778,7 @@ paths:
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/sync/retry:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: retrySync
       tags: [Sync]
@@ -2673,6 +2788,7 @@ paths:
       responses:
         "200":
           description: Queued
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2686,6 +2802,7 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
   /api/v1/changes/{id}:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getChange
       tags: [Sync]
@@ -2699,6 +2816,7 @@ paths:
       responses:
         "200":
           description: Change
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2713,6 +2831,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
   /api/v1/upstream/categories:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: listUpstreamCategories
       tags: [Upstream]
@@ -2729,6 +2848,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -2762,6 +2883,7 @@ paths:
       responses:
         "201":
           description: Created
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2780,6 +2902,7 @@ paths:
           $ref: "#/components/responses/Error"
   /api/v1/upstream/categories/{id}:
     parameters:
+      - { $ref: "#/components/parameters/AcceptLanguage" }
       - name: id
         in: path
         required: true
@@ -2796,6 +2919,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -2838,6 +2963,7 @@ paths:
       responses:
         "200":
           description: Updated
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2890,6 +3016,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/upstream/categories/{id}/check:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: checkUpstreamCategory
       tags: [Upstream]
@@ -2908,6 +3035,7 @@ paths:
       responses:
         "200":
           description: Checked
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -2923,6 +3051,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
   /api/v1/upstream/checks:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: listUpstreamChecks
       tags: [Upstream]
@@ -2935,6 +3064,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -2950,6 +3081,7 @@ paths:
           $ref: "#/components/responses/Error"
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/upstream/checks/run:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: runUpstreamChecks
       tags: [Upstream]
@@ -2976,6 +3108,7 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
   /api/v1/checkup:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getCheckup
       tags: [Checkup]
@@ -2992,6 +3125,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -3006,6 +3141,7 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
   /api/v1/checkup/run:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: runCheckup
       tags: [Checkup]
@@ -3017,6 +3153,7 @@ paths:
       responses:
         "200":
           description: Checked
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -3032,6 +3169,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/checkup/findings/{id}:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     patch:
       operationId: updateCheckupFinding
       tags: [Checkup]
@@ -3063,6 +3201,7 @@ paths:
       responses:
         "200":
           description: Updated
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -3080,6 +3219,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
   /api/v1/checkup/leftover-policies/remove:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: removeLeftoverPolicies
       tags: [Checkup]
@@ -3111,6 +3251,7 @@ paths:
       responses:
         "200":
           description: Removed
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -3131,6 +3272,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
   /api/v1/connection/identity:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getConnectionIdentity
       tags: [Connection]
@@ -3141,6 +3283,7 @@ paths:
           description: Non-secret identity anchor
           content: { application/json: { schema: { $ref: "#/components/schemas/ConnectionIdentity" } } }
   /api/v1/connection:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getConnection
       tags: [Connection]
@@ -3153,11 +3296,14 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content: { application/json: { schema: { $ref: "#/components/schemas/ConnectionStatus" } } }
         "304": { $ref: "#/components/responses/NotModified" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/connection/endpoints:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: listConnectionEndpoints
       tags: [Connection]
@@ -3168,7 +3314,7 @@ paths:
         phones are handed.
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       responses:
-        "200": { description: Endpoints, content: { application/json: { schema: { type: object, required: [endpoints], properties: { endpoints: { type: array, items: { $ref: "#/components/schemas/ConnectionEndpoint" } } } } } } }
+        "200": { description: Endpoints, headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { type: object, required: [endpoints], properties: { endpoints: { type: array, items: { $ref: "#/components/schemas/ConnectionEndpoint" } } } } } } }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
     post:
@@ -3184,12 +3330,13 @@ paths:
       parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ConnectionEndpointWrite" } } } }
       responses:
-        "201": { description: Created, content: { application/json: { schema: { type: object, required: [endpoint], properties: { endpoint: { $ref: "#/components/schemas/ConnectionEndpoint" } } } } } }
+        "201": { description: Created, headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { type: object, required: [endpoint], properties: { endpoint: { $ref: "#/components/schemas/ConnectionEndpoint" } } } } } }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
-        "409": { description: "`endpoint_exists` — another route already uses this address; `access_unsupported` — only a `cloudflare` route can be behind Cloudflare Access", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`endpoint_exists` — another route already uses this address; `access_unsupported` — only a `cloudflare` route can be behind Cloudflare Access", headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/connection/endpoints/{id}:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     put:
       operationId: updateConnectionEndpoint
       tags: [Connection]
@@ -3203,12 +3350,12 @@ paths:
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/CsrfToken" }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ConnectionEndpointUpdate" } } } }
       responses:
-        "200": { description: Updated, content: { application/json: { schema: { type: object, required: [endpoint], properties: { endpoint: { $ref: "#/components/schemas/ConnectionEndpoint" } } } } } }
+        "200": { description: Updated, headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { type: object, required: [endpoint], properties: { endpoint: { $ref: "#/components/schemas/ConnectionEndpoint" } } } } } }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
-        "409": { description: "`endpoint_exists` — another route already uses this address; `managed_route` — the route follows FamilyFi's own tunnel; `access_unsupported` — only a `cloudflare` route can be behind Cloudflare Access", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`endpoint_exists` — another route already uses this address; `managed_route` — the route follows FamilyFi's own tunnel; `access_unsupported` — only a `cloudflare` route can be behind Cloudflare Access", headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     delete:
       operationId: deleteConnectionEndpoint
       tags: [Connection]
@@ -3221,12 +3368,13 @@ paths:
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/CsrfToken" }]
       responses:
-        "200": { description: Deleted, content: { application/json: { schema: { type: object, required: [ok], properties: { ok: { type: boolean } } } } } }
+        "200": { description: Deleted, headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { type: object, required: [ok], properties: { ok: { type: boolean } } } } } }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
-        "409": { description: "`endpoint_in_use` — a pending pairing uses this route; `managed_route` — the route follows FamilyFi's own tunnel", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`endpoint_in_use` — a pending pairing uses this route; `managed_route` — the route follows FamilyFi's own tunnel", headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/connection/endpoints/{id}/check:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: checkConnectionEndpoint
       tags: [Connection]
@@ -3243,19 +3391,20 @@ paths:
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/CsrfToken" }]
       responses:
-        "200": { description: What the check found, content: { application/json: { schema: { type: object, additionalProperties: false, required: [reachability], properties: { reachability: { $ref: "#/components/schemas/RouteReachability" } } } } } }
+        "200": { description: What the check found, headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { type: object, additionalProperties: false, required: [reachability], properties: { reachability: { $ref: "#/components/schemas/RouteReachability" } } } } } }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
-        "409": { description: "`managed_route` — the route follows FamilyFi's own tunnel", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`managed_route` — the route follows FamilyFi's own tunnel", headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/connection/tunnel:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getRemoteAccess
       tags: [Connection]
       summary: Remote access state and the route it publishes
       security: [{ cookieAuth: [] }, { bearerAuth: [] }]
       responses:
-        "200": { description: Remote access, content: { application/json: { schema: { type: object, additionalProperties: false, required: [tunnel], properties: { tunnel: { $ref: "#/components/schemas/RemoteAccess" } } } } } }
+        "200": { description: Remote access, headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { type: object, additionalProperties: false, required: [tunnel], properties: { tunnel: { $ref: "#/components/schemas/RemoteAccess" } } } } } }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
     put:
@@ -3298,11 +3447,12 @@ paths:
                 - { type: object, additionalProperties: false, required: [mode], properties: { mode: { const: quick } } }
                 - { type: object, additionalProperties: false, required: [mode], description: "Send `hostname` or `endpointId`, never both.", properties: { mode: { const: named }, hostname: { type: string, maxLength: 253 }, endpointId: { type: string, description: "An `own` route to publish." } } }
       responses:
-        "200": { description: Remote access, content: { application/json: { schema: { type: object, additionalProperties: false, required: [tunnel], properties: { tunnel: { $ref: "#/components/schemas/RemoteAccess" } } } } } }
+        "200": { description: Remote access, headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { type: object, additionalProperties: false, required: [tunnel], properties: { tunnel: { $ref: "#/components/schemas/RemoteAccess" } } } } } }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/connection/home:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getHomeAddress
       tags: [Connection]
@@ -3337,6 +3487,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/connection/assistant:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getAssistantAccess
       tags: [Connection]
@@ -3385,6 +3536,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/connection/pins:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: computeConnectionPin
       tags: [Connection]
@@ -3410,8 +3562,9 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
-        "422": { description: "`probe_failed` — the address could not be reached or the text is not a certificate", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "`probe_failed` — the address could not be reached or the text is not a certificate", headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/paired/invites:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: createPairedInvite
       tags: [Paired]
@@ -3501,6 +3654,7 @@ paths:
         "409": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
   /api/v1/paired/invites/{id}:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getPairedInvite
       tags: [Paired]
@@ -3522,8 +3676,9 @@ paths:
         "200": { description: Cancelled, content: { application/json: { schema: { type: object, required: [ok], properties: { ok: { type: boolean } } } } } }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
-        "404": { description: "No pending invite with that id: unknown, claimed, expired, or already cancelled", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No pending invite with that id: unknown, claimed, expired, or already cancelled", headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/paired/invites/{id}/claim:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     post:
       operationId: claimPairedInvite
       tags: [Paired]
@@ -3543,6 +3698,7 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/paired/devices:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: listPairedDevices
       tags: [Paired]
@@ -3570,6 +3726,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/v1/paired/devices/{id}:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getPairedDevice
       tags: [Paired]
@@ -3623,6 +3780,7 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /api/v1/paired/devices/{id}/push:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     put:
       operationId: registerPush
       tags: [Paired]
@@ -3659,6 +3817,7 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /api/v1/paired/devices/{id}/alerts:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getAlertChoices
       tags: [Paired]
@@ -3699,6 +3858,7 @@ paths:
         calling this API as the agent, so the agent's scope bounds them. Without a bearer, or with an
         ended one, the answer is 401 with `WWW-Authenticate: Bearer resource_metadata=...`, which
         starts the client's OAuth sign-in. A bearer that is not an agent's is 403 `agent_required`.
+        Always in English, whatever `Accept-Language` says.
 
         At the assistant address behind Cloudflare Access (`AssistantAccess` with `mode: cloudflare`),
         Cloudflare Access signs the assistant in instead (Managed OAuth), and this is the only path
@@ -3714,8 +3874,8 @@ paths:
         "200": { description: The JSON-RPC answer, content: { application/json: { schema: { type: object } } } }
         "202": { description: "A notification, accepted." }
         "400": { description: "Not JSON, or a batch", content: { application/json: { schema: { type: object } } } }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
+        "401": { description: "No sign-in, or an ended one", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "Not an agent, or refused", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     get:
       operationId: mcpStream
       tags: [MCP]
@@ -3733,6 +3893,7 @@ paths:
         OAuth 2.1's authorization endpoint, as an HTML page. It needs `response_type=code`,
         `client_id`, an https `redirect_uri` (or http on loopback), and PKCE (`code_challenge` with
         `code_challenge_method=S256`); without them it answers 400 and redirects nowhere.
+        Always in English, whatever `Accept-Language` says.
       security: []
       parameters:
         - { name: response_type, in: query, schema: { type: string, enum: [code] } }
@@ -3754,6 +3915,7 @@ paths:
         prompt from Connect an agent. A pending agent code with `agent:rulesOnly` or
         `agent:readOnly` redirects (303) to `redirect_uri` with `code`, `state` and `iss`; it is
         claimed only when the code is exchanged. Anything else shows the page again, with why (400).
+        Always in English, whatever `Accept-Language` says.
       security: []
       requestBody: { required: true, content: { application/x-www-form-urlencoded: { schema: { type: object, properties: { pairing_code: { type: string } } } } } }
       responses:
@@ -3772,6 +3934,7 @@ paths:
         grace. `access_token` is the agent's one-hour bearer. Any client secret is accepted and
         ignored: the pairing code is the credential. Errors follow RFC 6749 (`invalid_grant`,
         `unsupported_grant_type`).
+        Always in English, whatever `Accept-Language` says.
       security: []
       requestBody: { required: true, content: { application/x-www-form-urlencoded: { schema: { type: object, properties: { grant_type: { type: string, enum: [authorization_code, refresh_token] }, code: { type: string }, code_verifier: { type: string }, redirect_uri: { type: string }, client_id: { type: string }, refresh_token: { type: string } } } } } }
       responses:
@@ -3797,6 +3960,7 @@ paths:
       description: |
         RFC 7591 dynamic registration, kept nowhere: any client with https redirect URIs (or http
         on loopback) gets a client id, since the pairing code, not the client, grants access.
+        Always in English, whatever `Accept-Language` says.
       security: []
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [redirect_uris], properties: { redirect_uris: { type: array, items: { type: string, format: uri } }, client_name: { type: string } } } } } }
       responses:
@@ -3804,6 +3968,7 @@ paths:
         "400": { description: An OAuth error, content: { application/json: { schema: { type: object, required: [error, error_description], properties: { error: { type: string }, error_description: { type: string } } } } } }
         "403": { description: "From outside, where Remote access for AI assistants does not let assistants in (`assistant_access_refused`). Added in API 2.2.1.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/upstream/resolver:
+    parameters: [{ $ref: "#/components/parameters/AcceptLanguage" }]
     get:
       operationId: getUpstreamResolver
       tags: [Upstream]
@@ -3821,6 +3986,8 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/ETag" }
             Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+            Vary: { $ref: "#/components/headers/Vary" }
           content:
             application/json:
               schema:
@@ -3851,6 +4018,7 @@ paths:
       responses:
         "200":
           description: Saved
+          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
           content:
             application/json:
               schema:
@@ -3905,6 +4073,19 @@ components:
         or a phone's ?claim=true for its Watch) or POST /api/v1/auth/refresh. Renew it with its refresh token before
         or after it expires; revoking the device ends both.
   parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: |
+        The language to write FamilyFi's own sentences in, as a browser sends it. The tag's region also
+        sets the clock in them: 8:00 PM for `en-US`, 20:00 for `en-GB`. Without the header, or when this
+        server offers none of its languages, they are in English on a 12-hour clock. It changes only
+        text: an error's `message` and `link.label`, and in an answer sentences such as a sync's `error`
+        or a group's `status.line`. An error FamilyFi saved is written again for each reader. Codes, keys
+        and fields never change. UniFi's and the system's own words, and names a family typed, are passed
+        on as they are. `error` on `Health`, on `UpdateCheck` and on a category check itself is always English.
+      schema: { type: string }
     IfNoneMatch:
       name: If-None-Match
       in: header
@@ -3937,7 +4118,7 @@ components:
   headers:
     ETag:
       description: |
-        A weak tag hashed from this body. Send it back as `If-None-Match` to get a 304 while the
+        A weak tag hashed from this body, so each language has its own. Send it back as `If-None-Match` to get a 304 while the
         body is the same. It names the body, not the household: two callers with different views
         never share one.
       schema: { type: string }
@@ -3946,14 +4127,31 @@ components:
         `private, no-cache`: keep the body but ask again before every reuse. The DPI catalogs, the
         same for every caller, say `private, max-age=3600`.
       schema: { type: string }
+    ContentLanguage:
+      description: |
+        The language FamilyFi's own sentences in this answer are written in: the tag asked for, such as
+        `de-AT`, when the server offers its language, otherwise `en`. An answer listed without it holds
+        none that change with the language. Remote access answers two errors before a request reaches
+        FamilyFi, 404 `not_found` and 502 `unavailable`, in English and without it.
+      schema: { type: string }
+    Vary:
+      description: |
+        Names `Accept-Language`, so a cache never gives this answer to a request for another language. A
+        read with an `ETag` names `Authorization` and `Cookie` too. The web server adds names of its own.
+      schema: { type: string }
   responses:
     NotModified:
       description: The body named by `If-None-Match` is still current. No body.
       headers:
         ETag: { $ref: "#/components/headers/ETag" }
         Cache-Control: { $ref: "#/components/headers/CacheControl" }
+        Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+        Vary: { $ref: "#/components/headers/Vary" }
     Error:
       description: Error
+      headers:
+        Content-Language: { $ref: "#/components/headers/ContentLanguage" }
+        Vary: { $ref: "#/components/headers/Vary" }
       content:
         application/json:
           schema:
@@ -5545,7 +5743,7 @@ components:
           description: The badge beside the name.
         line:
           type: string
-          description: The line under the name, in English; absent when the badge says it all.
+          description: The line under the name, in the request's language; absent when the badge says it all.
         change:
           type: string
           x-extensible-enum: [none, blocked, unblocked]
@@ -5841,6 +6039,16 @@ components:
             startedAt: { type: string, format: date-time }
             finishedAt: { type: [string, "null"], format: date-time }
             error: { type: [string, "null"] }
+            failure:
+              type: string
+              x-extensible-enum: [untrusted_certificate, unreachable, cloud_unreachable, gateway_error, timed_out, key_rejected]
+              description: |
+                Why the sync failed, so a client can say it and its fix without reading `error`. Left out
+                when there is no failure or no known cause, and by servers before it was added.
+                untrusted_certificate: FamilyFi doesn't trust the gateway's certificate. unreachable: the
+                gateway, or cloud_unreachable: the console through UniFi's cloud, could not be reached.
+                gateway_error: UniFi Network answered with a problem of its own. timed_out: the gateway
+                didn't answer in time. key_rejected: UniFi refused the API key.
         changes:
           type: array
           items: { $ref: "#/components/schemas/Change" }
@@ -5854,11 +6062,11 @@ components:
       required: [key, text]
       description: |
         Something to tell the user. A client looks `key` up in its own localized copy, filling it from
-        the object the message belongs to, and shows `text`, a short English line, only when it has no
+        the object the message belongs to, and shows `text`, a short line in the request's language, only when it has no
         copy for the key: then the message is newer than the client, which says so and suggests an update.
       properties:
         key: { type: string, description: "Dotted, e.g. `checkup.leftover_policies`: a finding's key is `checkup.` and its check. New keys appear as the server learns new things to say." }
-        text: { type: string, description: "The message in short English, for a client without copy for `key`." }
+        text: { type: string, description: "The message in short, in the request's language, for a client without copy for `key`." }
     CheckupCheck:
       type: string
       x-extensible-enum: [leftover_policies, gateway_drift, sonos_mixed, private_addresses, wifi_multicast, sonos_mdns, casting_mdns, dns_override, smart_home_wifi, unmanaged_networks, update_tag, update_available, familyfi_computer, me_phone_network, home_port]

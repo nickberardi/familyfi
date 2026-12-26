@@ -54,14 +54,43 @@ The reads clients poll answer `If-None-Match` (#643):
 - `/dpi/categories` and `/dpi/applications`.
 
 Each 200 carries a weak `ETag` hashed from its body (`jsonWithETag` in `src/server/http.ts`), with
-`Cache-Control: private, no-cache` and `Vary: Authorization, Cookie`. A request that names the
+`Cache-Control: private, no-cache` and `Vary: Authorization, Cookie, Accept-Language`. A request that names the
 current tag gets an empty 304 with the same headers. The DPI catalogs, the same for every caller,
 say `private, max-age=3600`.
 
 The tag is the body's, never `Household.revision`: the reconcile pass, the clock and writes that
-queue no change all move a body without moving the revision. A request without `If-None-Match` is
+queue no change all move a body without moving the revision. The body's text is already in the
+request's language, so each language has its own tag. A request without `If-None-Match` is
 answered as before. A client keeps the tag and body per house, account and path, and must handle 304
 before it sends the header. The browser does both by itself.
+
+### Language
+
+FamilyFi writes its own sentences in the language each request asks for with the standard
+`Accept-Language`. `src/i18n/languages.ts` lists the languages; a draft (German) is offered only in
+development. A request without the header, or for a language this server doesn't offer, gets English.
+
+- **Which operations.** Every `/api/v1` operation, its errors included, except the ones AI assistants
+  call: `/mcp` and `/oauth/*` always answer in English.
+- **What follows it.** `error.message` and `error.link.label`; a group's `status.line`; a `Message`'s
+  `text`; the sentences saying why a sync, change, connection, route, checkup, update or category check
+  failed; a resolver's `reason`; a built-in category's `label`, and `costNote`. Codes, keys and field names never change, so a
+  client decides by those and never by text: `lastRun.failure` on `/sync` is the code for why a sync failed.
+- **The clock follows the region.** A time inside a sentence reads 8:00 PM for `en` and `en-US`, 20:00
+  for `en-GB` and `de`.
+- **Saved errors follow the reader.** FamilyFi saves an error as a key and its values, and writes it out
+  for whoever asks, so two people reading the same failed change each get their own language. An error
+  saved as a sentence, by a version before this, is shown as it was saved.
+- **What passes through unchanged.** UniFi's own words and the system's, such as a network error; names
+  a family typed; UniFi's catalog names. Four errors stay English because no client shows them: `error`
+  on `Health`, on `UpdateCheck`, and on a category check and its row in `/upstream/checks`.
+- **Headers.** Every error, every conditional read above, and the other answers the contract lists them
+  on add `Content-Language`, the tag the answer is written in (`de-AT`, or `en`), and name
+  `Accept-Language` in `Vary`: FamilyFi sets exactly `Authorization, Cookie, Accept-Language` on a
+  conditional read and `Accept-Language` on the rest, and Next.js adds names of its own around them. An answer with no
+  sentence to translate can leave both out. The integration tests fail where the contract and the
+  server differ. Remote access answers two errors before a request reaches FamilyFi, `not_found` and
+  `unavailable`, in English and without the headers.
 
 ## Implemented
 
@@ -819,7 +848,7 @@ Pairing makes the same check after the household's identity verifies and before 
 
 ### Values that grow
 
-A list the server is expected to extend, such as `CheckupCheck` or a paired device's `clientType` (`ClientType`), is declared with `x-extensible-enum` instead of `enum`, so adding a value is a minor version and not a breaking change. A client must accept a value it does not know. Where such a value is shown to the user, the object also carries a `Message`: a `key` (for example `checkup.leftover_policies`) that the client looks up in its own localized copy, and `text`, a short English line. A client with no copy for the key shows `text` and adds its own note that a newer app shows more. Clients keep their copy and localization; the server's `text` is only the fallback.
+A list the server is expected to extend, such as `CheckupCheck` or a paired device's `clientType` (`ClientType`), is declared with `x-extensible-enum` instead of `enum`, so adding a value is a minor version and not a breaking change. A client must accept a value it does not know. Where such a value is shown to the user, the object also carries a `Message`: a `key` (for example `checkup.leftover_policies`) that the client looks up in its own localized copy, and `text`, a short line in the [request's language](#language). A client with no copy for the key shows `text` and adds its own note that a newer app shows more. Clients keep their copy and localization; the server's `text` is only the fallback.
 
 ## Setup
 
