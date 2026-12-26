@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH, type PlainKey } from "@/i18n/words";
 import { alertSoundCopy } from "@/lib/alert-copy";
 import { ALERT_KINDS } from "@/lib/alert-kinds";
 import { ALERT_SOUND_FILES, ALERT_SOUND_SETTING, alertSound } from "@/lib/alert-sounds";
@@ -83,7 +83,9 @@ describe("alert sounds", () => {
     expect(kotlin).toMatch(/sound == "familyfi_me_yes" -> "answers-yes"/);
     // The old channel stays as it was: its words, and no sound of FamilyFi's set on it.
     expect(kotlin).toContain('const val CHANNEL = "alerts"');
-    expect(kotlin).toContain('else -> "Alerts" to (if (me) "When a parent answers your ask for more time." else "New devices waiting in Unassigned, and when FamilyFi can\'t reach your gateway.")');
+    expect(kotlin).toContain('else -> if (me) "alerts.meTitle" to "alerts.channelAlertsMeNote" else "alerts.settingsTitle" to "alerts.channelAlertsNote"');
+    expect([ENGLISH.t("alerts.meTitle"), ENGLISH.t("alerts.channelAlertsMeNote")]).toEqual(["Alerts", "When a parent answers your ask for more time."]);
+    expect([ENGLISH.t("alerts.settingsTitle"), ENGLISH.t("alerts.channelAlertsNote")]).toEqual(["Alerts", "New devices waiting in Unassigned, and when FamilyFi can't reach your gateway."]);
     expect(kotlin).toContain('id.endsWith("-quiet") -> setSound(null, null)');
     // With the switch off, an ask or an answer goes to a quiet channel.
     expect(kotlin).toContain('!soundOn -> if (ask) "asks-quiet" else "answers-quiet"');
@@ -91,7 +93,8 @@ describe("alert sounds", () => {
     expect(kotlin).toContain('if (alert?.kind == "ask.answered") "answers-quiet" else CHANNEL');
     // Android's settings show the channels in the shared words.
     for (const [id, words] of Object.entries(alertSoundCopy(ENGLISH).androidChannels)) {
-      expect(kotlin).toContain(`"${id}" -> "${words.name}" to "${words.description}"`);
+      const [, name, description] = new RegExp(`"${id}" -> "(alerts\\.\\w+)" to "(alerts\\.\\w+)"`).exec(kotlin)!;
+      expect([name, description].map((key) => ENGLISH.t(key as PlainKey))).toEqual([words.name, words.description]);
     }
     expect(kotlin).toContain("more/alerts");
     expect(kotlin).toContain("about/alerts");

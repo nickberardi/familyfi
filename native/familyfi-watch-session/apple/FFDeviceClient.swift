@@ -90,7 +90,7 @@ actor FFDeviceClient {
 
     private func decode<T: Decodable>(_ data: Data, key: String) throws -> T {
         let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        guard let value = object?[key] else { throw FFWatchAPIError.server(status: 200, message: "FamilyFi answered unexpectedly.", code: nil) }
+        guard let value = object?[key] else { throw FFWatchAPIError.server(status: 200, message: FFWords.text("child.watchAppUnexpected"), code: nil) }
         return try JSONDecoder().decode(T.self, from: JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed))
     }
 
@@ -136,7 +136,7 @@ actor FFDeviceClient {
             // Every device names its own version when it renews (API 2.3.0): this watch app's, or the
             // widget's or Siri extension's, which ship at their app's version.
             var body = ["refreshToken": held.refreshToken]
-            if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String { body["appVersion"] = version }
+            if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String { body["appVersion"] = version } // not shown: a key
             data = try await attempt("/api/v1/auth/refresh", method: "POST", body: body, bearer: nil)
         } catch let FFWatchAPIError.server(status, _, _) where FFTrust.refusesRefresh(status: status) {
             // Spent, reused, revoked or expired: the household has ended this device's session.
@@ -210,7 +210,7 @@ actor FFDeviceClient {
                 // Every error FamilyFi sends says what went wrong. A server error without those words
                 // came from something on the way (a tunnel or proxy), so FamilyFi was not reached.
                 if message == nil && response.statusCode >= 500 { throw FFWatchAPIError.unreachable }
-                throw FFWatchAPIError.server(status: response.statusCode, message: message ?? "FamilyFi refused the request.", code: wire?.code)
+                throw FFWatchAPIError.server(status: response.statusCode, message: message ?? FFWords.text("child.watchAppRefused"), code: wire?.code)
             }
             return FFAnswer(data: data, etag: response.value(forHTTPHeaderField: "ETag"), notModified: false)
         }

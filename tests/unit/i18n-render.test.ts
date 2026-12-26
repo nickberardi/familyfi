@@ -3,6 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { ENGLISH, type Table } from "@/i18n/words";
+import { FILES } from "@/i18n/tables";
 
 import { androidStrings, render, xcstrings } from "../../scripts/i18n/render.mjs";
 
@@ -26,7 +28,99 @@ const run = (...args: string[]) => spawnSync(process.execPath, [script, ...args]
 const apple = (text: string, languages: string[], key: string) =>
   JSON.parse(xcstrings(["a"], languages, text)).strings[key].localizations;
 
+/** The Swift and Kotlin under `native`, by path there. */
+const nativeSource = Object.fromEntries(
+  (fs.readdirSync(path.join(root, "native"), { recursive: true }) as string[])
+    .filter((name) => /\.(swift|kt)$/.test(name))
+    .map((name) => [name, fs.readFileSync(path.join(root, "native", name), "utf8")]),
+);
+/** Each area's entries, `{ "lengths.hours": ["count"] }`: the values each takes, the count first. */
+const entries = new Map(
+  Object.entries(FILES.en as Table).flatMap(([area, table]) =>
+    Object.entries(table).map(([key, value]): [string, string[]] => {
+      const names = [...value.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]!);
+      const counted = /_(one|other)$/.test(key);
+      return [`${area}.${key.replace(/_(one|other)$/, "")}`, [...new Set(counted || names.includes("count") ? ["count", ...names] : names)]];
+    }),
+  ),
+);
+/** The entry keys a file names, in calls to the reader or in a table one is picked from. */
+const keysIn = (source: string) =>
+  [...source.matchAll(/"([a-z]+\.[A-Za-z]+)"/g)].map((match) => match[1]!).filter((key) => key.split(".")[0]! in FILES.en! && entries.has(key));
+/** Each call to `FFWords.text` with a key of its own, as the key and how many values follow it. */
+function calls(source: string): { key: string; values: number }[] {
+  return [...source.matchAll(/FFWords\.text\((?:\w+, )?"([^"]+)"/g)].map((match) => {
+    let depth = 1;
+    let values = 0;
+    for (let at = match.index + match[0].length; depth && at < source.length; at++) {
+      if (/[([{]/.test(source[at]!)) depth++;
+      else if (/[)\]}]/.test(source[at]!)) depth--;
+      else if (source[at] === "," && depth === 1) values++;
+    }
+    return { key: match[1]!, values };
+  });
+}
+
+describe("text read by familyfi's own Swift and Kotlin", () => {
+  it("names only entries there are, with as many values as they take", () => {
+    const read = Object.entries(nativeSource).flatMap(([file, source]) => calls(source).map((call) => ({ file, ...call })));
+    expect(read.length).toBeGreaterThan(50);
+    expect(read.filter(({ key, values }) => entries.get(key)?.length !== values)).toEqual([]);
+    // A key kept in a table is read with no values.
+    const messaging = keysIn(nativeSource["familyfi-alerts/android/src/main/java/expo/modules/familyfialerts/AlertMessagingService.kt"]!);
+    expect(messaging).toHaveLength(14);
+    expect(["alerts.actionAssign", ...messaging].filter((key) => entries.get(key)?.length !== 0)).toEqual([]);
+  });
+
+  it("has each module's areas in native/i18n.json", () => {
+    const { outputs } = JSON.parse(fs.readFileSync(manifest, "utf8")) as { outputs: { out: string; areas: string[] }[] };
+    for (const { out, areas } of outputs) {
+      const name = out.slice(0, out.indexOf("/src/"));
+      const read = Object.entries(nativeSource).filter(([file]) => file.startsWith(`${name}/`)).flatMap(([, source]) => keysIn(source));
+      expect(new Set(read.map((key) => key.split(".")[0])), name).toEqual(new Set(areas));
+    }
+    // Every Android module that reads text has its own output; Apple's files are linked into the apps' targets, whose manifests list them.
+    const android = Object.entries(nativeSource).filter(([file, source]) => file.endsWith(".kt") && calls(source).length).map(([file]) => file.slice(0, file.indexOf("/src/")));
+    expect(new Set(android)).toEqual(new Set(outputs.map(({ out }) => out.slice(0, out.indexOf("/src/")))));
+  });
+
+  it("is read on Android by a reader of its own, which the alerts module compiles", () => {
+    expect(nativeSource["familyfi-words/android/FFWords.kt"]).toContain("fun text(context: Context, key: String, vararg values: Any): String");
+    expect(fs.readFileSync(path.join(root, "native/familyfi-alerts/android/build.gradle"), "utf8")).toContain("../../familyfi-words/android");
+    // Read by name, which the release build's shrinker can't see.
+    expect(fs.readFileSync(path.join(root, "native/familyfi-alerts/android/src/main/res/raw/familyfi_alerts_keep.xml"), "utf8")).toContain("@string/familyfi_*,@plurals/familyfi_*");
+  });
+});
+
 describe("native string files", () => {
+  it("show a typed name as it is, in both formats, as the app does", () => {
+    const areas = Object.keys(FILES.en!).filter((area) => area !== "countries");
+    const strings = JSON.parse(xcstrings(areas, ["en"])).strings;
+    const android = androidStrings(areas, "en");
+    /** What Java's and Foundation's formatters do with `%1$s`, `%1$@`, `%1$d` and `%%`. */
+    const printf = (format: string, values: unknown[]) =>
+      format.replace(/%(?:(\d)\$(?:s|d|@|lld)|%)/g, (_, index) => (index ? String(values[Number(index) - 1]) : "%"));
+    /** Android's reading of a resource's content. */
+    const resource = (name: string) => {
+      const content = new RegExp(`name="${name}"[^>]*>(?:\\s*<item quantity="one">[^]*?</item>\\s*<item quantity="other">)?([^<]*)<`).exec(android)![1]!;
+      return content.replaceAll("&lt;", "<").replaceAll("&amp;", "&").replace(/\\(?:u0020|(.))/g, (_, char) => (char === undefined ? " " : char === "n" ? "\n" : char));
+    };
+    for (const typed of ["{{count}}", "50% & <b>", "'", "%1$s %@", "\\n\"$1"]) {
+      for (const [key, names] of entries) {
+        if (key.startsWith("countries.")) continue;
+        const values = names.map((name) => (name === "count" ? 3 : typed));
+        const t = ENGLISH.t as (key: string, values: object) => string;
+        const shown = t(key, Object.fromEntries(names.map((name, index) => [name, values[index]])));
+        const { en } = strings[key].localizations;
+        const catalog = ((en.substitutions?.count ?? en).variations?.plural.other ?? en).stringUnit.value;
+        const xml = resource(`familyfi_${key.replace(".", "_")}`);
+        // An entry without values is never formatted.
+        expect(names.length ? printf(catalog, values) : catalog, key).toBe(shown);
+        expect(names.length ? printf(xml, values) : xml, key).toBe(shown);
+      }
+    }
+  });
+
   it("writes each language's plurals and values for Apple and Android", () => {
     const catalog = JSON.parse(xcstrings(["lengths"], ["en", "de"]));
     expect(catalog.sourceLanguage).toBe("en");
@@ -61,6 +155,17 @@ describe("native string files", () => {
     expect(en.variations.plural.one.stringUnit.value).toBe("%2$@ has an hour of %3$@");
     expect(de.variations.plural.other.stringUnit.value).toBe("%3$@: %1$lld Stunden für %2$@");
     expect(androidStrings(["a"], "de", text)).toContain('<item quantity="other">%3$s: %1$d Stunden für %2$s</item>');
+  });
+
+  it("picks a count's words by the number even when they don't say it, which Xcode refuses as plain variations", () => {
+    const text = folder({ "en/a.json": { on_one: "Its {{rules}} rule is on.", on_other: "Its {{rules}} rules are on." } });
+    const plural = { one: "Its %2$@ rule is on.", other: "Its %2$@ rules are on." };
+    const unit = (value: string) => ({ stringUnit: { state: "translated", value } });
+    expect(apple(text, ["en"], "a.on").en).toEqual({
+      ...unit("%#@count@"),
+      substitutions: { count: { argNum: 1, formatSpecifier: "lld", variations: { plural: { one: unit(plural.one), other: unit(plural.other) } } } },
+    });
+    expect(androidStrings(["a"], "en", text)).toContain('<item quantity="one">Its %2$s rule is on.</item>');
   });
 
   it("fails on a value the English does not have, naming the entry", () => {

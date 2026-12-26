@@ -72,6 +72,17 @@ function formatString({ values, where }, text, specifier) {
 
 const mapValues = (object, change) => Object.fromEntries(Object.entries(object).map(([key, value]) => [key, change(value)]));
 
+/**
+ * A count's forms in a String Catalog. Xcode refuses plain variations when none says the number ("Its
+ * {{rules}} rule is always on"), so those go in as a value of the string that is picked by the count.
+ */
+function pluralUnits(forms, unit) {
+  const variations = { plural: mapValues(forms, unit) };
+  if (Object.values(forms).some((value) => valueNames(value).includes("count"))) return { variations };
+  const count = { argNum: 1, formatSpecifier: "lld", variations };
+  return { stringUnit: { state: "translated", value: "%#@count@" }, substitutions: { count } };
+}
+
 /** A String Catalog of the areas' text, under keys like `lengths.hours`. */
 export function xcstrings(areas, languages, text = TEXT) {
   const strings = {};
@@ -83,7 +94,7 @@ export function xcstrings(areas, languages, text = TEXT) {
         });
         // "manual" keeps Xcode from dropping a key it finds in no Swift literal.
         const string = (strings[`${area}.${entry.key}`] ??= { extractionState: "manual", localizations: {} });
-        string.localizations[language] = entry.forms ? { variations: { plural: mapValues(entry.forms, unit) } } : unit(entry.text);
+        string.localizations[language] = entry.forms ? pluralUnits(entry.forms, unit) : unit(entry.text);
       }
     }
   }
