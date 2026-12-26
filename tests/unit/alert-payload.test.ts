@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
+import { wordsFor } from "@/i18n/tables";
 import vectors from "../fixtures/alert-vectors.json";
 import { alertText } from "@/lib/alert-copy";
-import type { AlertEnvelope } from "@/lib/alert-kinds";
+import { ALERT_KINDS, type AlertEnvelope } from "@/lib/alert-kinds";
 import { ALERT_CIPHERTEXT_MAX_CHARS, AlertTooLargeError, decryptAlert, encryptAlert, parseAlertKey } from "@/server/alerts/payload";
 
 const envelope: AlertEnvelope = { v: 1, i: "k3f9x2", t: 1794787200, k: "device.new", d: { n: 3 } };
@@ -50,11 +51,16 @@ describe("alert payload", () => {
   it("matches the shared vectors the apps' native ports check against", () => {
     const key = Buffer.from(vectors.key, "base64");
     expect(vectors.aad).toBe("familyfi-alert-v1");
-    for (const vector of vectors.cases) {
+    // FamilyFi Me's own kinds are apart: the parents' app opens every entry of `cases` and doesn't know them.
+    const all = [...vectors.cases, ...vectors.meCases];
+    expect([vectors.cases, vectors.meCases].map((cases) => cases.some((vector) => vector.envelope.k === "ask.answered"))).toEqual([false, true]);
+    for (const vector of all) {
       expect(encryptAlert(key, vector.envelope as AlertEnvelope, Buffer.from(vector.nonce, "hex")), vector.name).toBe(vector.ciphertext);
       const opened = decryptAlert(key, vector.ciphertext);
       expect(opened, vector.name).toEqual(vector.envelope);
       expect(alertText(opened.k, opened.d, ENGLISH), vector.name).toEqual(vector.text);
+      expect(alertText(opened.k, opened.d, wordsFor("de", false)), vector.name).toEqual(vector.texts.de);
     }
+    expect(ALERT_KINDS.filter((kind) => !all.some((vector) => vector.envelope.k === kind))).toEqual([]);
   });
 });

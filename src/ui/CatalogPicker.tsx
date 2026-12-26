@@ -10,6 +10,7 @@ import {
   catalogCopy,
   catalogFamiliar,
   catalogMatches,
+  searchByShownName,
   searchCatalog,
   type CatalogItem,
   type CatalogKind,
@@ -69,7 +70,7 @@ export function CatalogPicker({
     if (!filter) return;
     let cancelled = false;
     const handle = setTimeout(() => {
-      void searchCatalog(request, kind, filter)
+      void searchByShownName(request, kind, filter, words)
         .then((items) => {
           if (cancelled) return;
           remember(items);

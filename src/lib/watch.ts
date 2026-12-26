@@ -245,7 +245,7 @@ export function watchCopy(platform: WatchPlatform, words: Words) {
   // Each platform's sentence names its own watch and phone.
   const on = (appleKey: PlainKey, wearKey: PlainKey) => t(apple ? appleKey : wearKey);
   return {
-    title: t("child.watchTitle"),
+    title: on("child.watchTitleApple", "child.watchTitleWear"),
     section: on("child.watchSectionApple", "child.watchSectionWear"),
     intro: on("child.watchIntroApple", "child.watchIntroWear"),
     setUp: on("child.watchSetUpApple", "child.watchSetUpWear"),

@@ -399,6 +399,7 @@
   "wifiWpa3Only": "WPA3 only",
   "checkupSomeRule": "A rule",
   "checkupSomeNetwork": "the network",
+  "checkupThisNetwork": "the network",
   "checkupSomeWifi": "the Wi-Fi",
   "checkupLeftoverTitleOne": "An old FamilyFi policy is still on your gateway",
   "checkupLeftoverTitle_one": "{{count}} old FamilyFi policy is still on your gateway",

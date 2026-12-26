@@ -18,7 +18,8 @@ import * as watchApp from "./watch-app-copy";
 import type { Rule } from "./rules";
 import type { Group } from "./types";
 
-export type Vector = { fn: string; name: string; input: Record<string, unknown>; expected: unknown };
+/** `language` and `hour12` are set together, on a case in another language than English; one without them is in English on a 12-hour clock. */
+export type Vector = { fn: string; name: string; language?: string; hour12?: boolean; input: Record<string, unknown>; expected: unknown };
 export type VectorFile = { version: number; vectors: Vector[] };
 
 /* Every argument arrives as plain JSON, so each runner names its inputs and rebuilds instants. */
@@ -153,7 +154,7 @@ export type Outcome =
 /**
  * Runs one vector. `skip` names a vector a platform does not compare (a native client maps
  * `--ff-*` colours to its own tokens), or returns null. A JSON round trip drops undefined fields,
- * as the fixture's readers see them. The fixture is in English on a 12-hour clock: pass English `words` to compare with it.
+ * as the fixture's readers see them. A case is in English on a 12-hour clock unless it has a `language` and `hour12`: pass the `words` it is in.
  */
 export function replay(vector: Vector, skip: (vector: Vector) => string | null = () => null, words: Words): Outcome {
   const reason = skip(vector);

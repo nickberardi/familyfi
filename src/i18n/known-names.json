@@ -1,26 +1,33 @@
 {
   "childrensBedtime": [
-    "Children’s bedtime"
+    "Children’s bedtime",
+    "Schlafenszeit der Kinder"
   ],
   "teensBedtime": [
-    "Teens’ bedtime"
+    "Teens’ bedtime",
+    "Schlafenszeit der Teenager"
   ],
   "bedtime": [
-    "Bedtime"
+    "Bedtime",
+    "Schlafenszeit"
   ],
   "homework": [
-    "Homework"
+    "Homework",
+    "Hausaufgaben"
   ],
   "homeworkTime": [
     "Homework time"
   ],
   "dinner": [
-    "Dinner"
+    "Dinner",
+    "Abendessen"
   ],
   "schoolMornings": [
-    "School mornings"
+    "School mornings",
+    "Morgens vor der Schule"
   ],
   "schoolNights": [
-    "School nights"
+    "School nights",
+    "Abends vor Schultagen"
   ]
 }

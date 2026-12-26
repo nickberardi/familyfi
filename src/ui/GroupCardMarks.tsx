@@ -108,7 +108,7 @@ export function GroupCardMarks({
 
 const styles = StyleSheet.create({
   heading: { paddingHorizontal: 18, paddingTop: 4 },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: MARK_ROW_GAP, paddingHorizontal: MARK_ROW_PADDING, paddingTop: 4, paddingBottom: 14 },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: MARK_ROW_GAP, paddingHorizontal: MARK_ROW_PADDING, paddingTop: 4, paddingBottom: 14 },
   divider: { width: 1, alignSelf: "stretch", marginTop: 2, marginBottom: 14 },
   apps: { borderTopWidth: 1, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 14 },
   appMarks: { flexDirection: "row", flexWrap: "wrap", gap: 12, paddingTop: 8 },

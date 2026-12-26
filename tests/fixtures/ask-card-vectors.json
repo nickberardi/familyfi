@@ -20,6 +20,16 @@
         "asked": "30 more minutes",
         "body": "Yes gives Emma until 9:52 PM.",
         "allow": "Allow 30 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "moon",
+          "line": "Bedtime gilt seit 21:00",
+          "title": "Emma bittet um",
+          "asked": "30 weitere Minuten",
+          "body": "Mit einem Ja hat Emma Zeit bis 21:52.",
+          "allow": "30 Minuten erlauben"
+        }
       }
     },
     {
@@ -41,6 +51,16 @@
         "asked": "1 hour 30 minutes more",
         "body": "Yes gives Sam until 10:30 PM.",
         "allow": "Allow 1 hour 30 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "book",
+          "line": "Homework time beginnt um 21:00",
+          "title": "Sam bittet um",
+          "asked": "1 Stunde 30 Minuten mehr",
+          "body": "Mit einem Ja hat Sam Zeit bis 22:30.",
+          "allow": "1 Stunde 30 Minuten erlauben"
+        }
       }
     },
     {
@@ -61,6 +81,16 @@
         "asked": "1 more hour",
         "body": "Yes gives your child until 10:22 PM.",
         "allow": "Allow 1 hour"
+      },
+      "texts": {
+        "de": {
+          "sign": "clock",
+          "line": "Late gilt seit 21:00",
+          "title": "Dein Kind bittet um",
+          "asked": "1 weitere Stunde",
+          "body": "Mit einem Ja hat dein Kind Zeit bis 22:22.",
+          "allow": "1 Stunde erlauben"
+        }
       }
     },
     {
@@ -83,6 +113,16 @@
         "asked": "15 more minutes",
         "body": "Yes lifts School nights on TV until 9:37 PM.",
         "allow": "Allow 15 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "clock",
+          "line": "School nights gilt seit 21:00",
+          "title": "Cassie bittet um mehr Zeit für TV",
+          "asked": "15 weitere Minuten",
+          "body": "Ein Ja hebt „School nights“ für TV bis 21:37 auf.",
+          "allow": "15 Minuten erlauben"
+        }
       }
     },
     {
@@ -102,6 +142,16 @@
         "asked": "for 30 minutes",
         "body": "Yes unpauses Emma for 30 minutes.",
         "allow": "Allow 30 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "pause",
+          "line": "Emma ist pausiert",
+          "title": "Emma bittet um Freigabe",
+          "asked": "für 30 Minuten",
+          "body": "Mit einem Ja hat Emma für 30 Minuten wieder Internet.",
+          "allow": "30 Minuten erlauben"
+        }
       }
     },
     {
@@ -122,6 +172,16 @@
         "asked": "for 2 hours",
         "body": "Yes unblocks TV for 2 hours.",
         "allow": "Allow 2 hours"
+      },
+      "texts": {
+        "de": {
+          "sign": "pause",
+          "line": "TV ist blockiert",
+          "title": "Cassie bittet um Freigabe für TV",
+          "asked": "für 2 Stunden",
+          "body": "Ein Ja gibt das Internet für TV 2 Stunden lang frei.",
+          "allow": "2 Stunden erlauben"
+        }
       }
     },
     {
@@ -142,6 +202,16 @@
         "asked": "for 1 hour",
         "body": "Open FamilyFi to answer.",
         "allow": null
+      },
+      "texts": {
+        "de": {
+          "sign": "pause",
+          "line": "Emma ist pausiert",
+          "title": "Emma bittet um Freigabe",
+          "asked": "für 1 Stunde",
+          "body": "Öffne FamilyFi, um zu antworten.",
+          "allow": null
+        }
       }
     },
     {
@@ -160,6 +230,16 @@
         "asked": null,
         "body": "Open FamilyFi to answer.",
         "allow": null
+      },
+      "texts": {
+        "de": {
+          "sign": "pause",
+          "line": "Emma ist pausiert",
+          "title": "Emma bittet um Freigabe",
+          "asked": null,
+          "body": "Öffne FamilyFi, um zu antworten.",
+          "allow": null
+        }
       }
     },
     {
@@ -182,6 +262,16 @@
         "asked": "1 more hour",
         "body": "Open FamilyFi to answer.",
         "allow": null
+      },
+      "texts": {
+        "de": {
+          "sign": "moon",
+          "line": "Bedtime gilt seit 21:00",
+          "title": "Emma bittet um",
+          "asked": "1 weitere Stunde",
+          "body": "Öffne FamilyFi, um zu antworten.",
+          "allow": null
+        }
       }
     },
     {
@@ -205,6 +295,16 @@
         "asked": "30 more minutes",
         "body": "Yes gives Emma until 9:52 PM.",
         "allow": "Allow 30 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "moon",
+          "line": "Bedtime gilt seit 21:00",
+          "title": "Emma bittet um",
+          "asked": "30 weitere Minuten",
+          "body": "Mit einem Ja hat Emma Zeit bis 21:52.",
+          "allow": "30 Minuten erlauben"
+        }
       }
     },
     {
@@ -227,6 +327,16 @@
         "asked": "30 more minutes",
         "body": "Yes gives Emma until 9:52 PM.",
         "allow": "Allow 30 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "moon",
+          "line": "Bedtime",
+          "title": "Emma bittet um",
+          "asked": "30 weitere Minuten",
+          "body": "Mit einem Ja hat Emma Zeit bis 21:52.",
+          "allow": "30 Minuten erlauben"
+        }
       }
     },
     {
@@ -247,6 +357,16 @@
         "asked": "30 more minutes",
         "body": "Open FamilyFi to answer.",
         "allow": null
+      },
+      "texts": {
+        "de": {
+          "sign": "moon",
+          "line": "Bedtime",
+          "title": "Emma bittet um",
+          "asked": "30 weitere Minuten",
+          "body": "Öffne FamilyFi, um zu antworten.",
+          "allow": null
+        }
       }
     }
   ]

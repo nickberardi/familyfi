@@ -157,6 +157,12 @@ export function ruleName(rule: Pick<Rule, "name"> & Partial<Pick<Rule, "builtIn"
   return key ? t(key) : rule.name;
 }
 
+/** `ruleName` for a rule known only by its id and saved name, as a finding holds it: a built-in rule's id says which it is. */
+export function ruleNameById({ id, name }: { id: string; name: string }, words: Words): string {
+  const builtIn = ({ [QUARANTINE_RULE_ID]: "quarantine", [LOCK_DNS_RULE_ID]: "dns", [COUNTRIES_RULE_ID]: "countries" } as Partial<Record<string, BuiltInRule>>)[id];
+  return ruleName({ name, builtIn: builtIn ?? null }, words);
+}
+
 /**
  * The curated slot a Categories entry stands for, when a rule can block it: a built-in category whose
  * slug is a slot's. Only these have domains with a Block switch (`UpstreamDomain.block`).
@@ -190,6 +196,17 @@ export const CURATED_SLOT_ICONS: Record<CuratedSlot, IconName> = {
   messaging: "chat-circle",
 };
 
+/** The gateway catalog's own name for the category FamilyFi names itself (`rules.categoryAdult`). */
+export const ADULT_CATALOG_NAME = "Adult"; // not shown: UniFi's name, compared and searched for
+
+/**
+ * The gateway catalog's name for a category or app. Its Adult category reads as FamilyFi's own does
+ * beside it; every other name is UniFi's.
+ */
+function catalogName(kind: Rule["kind"], name: string | undefined, { t }: Words): string | undefined {
+  return kind === "category" && name === ADULT_CATALOG_NAME ? t("rules.categoryAdult") : name;
+}
+
 /**
  * What a picked category or app is called in the rule editor: a category FamilyFi knows
  * by its familiar name ("Video"), otherwise the gateway catalog's name, otherwise its id.
@@ -197,7 +214,7 @@ export const CURATED_SLOT_ICONS: Record<CuratedSlot, IconName> = {
 export function catalogLabel(kind: "category" | "app", id: number, names: ReadonlyMap<number, string>, words: Words): string {
   const slot = kind === "category" ? CURATED_CATEGORY_SLOTS.find((item) => item.categoryId === id) : undefined;
   if (slot) return curatedLabel(slot, words);
-  return names.get(id) ?? words.t(kind === "category" ? "rules.categoryNumber" : "rules.appNumber", { id });
+  return catalogName(kind, names.get(id), words) ?? words.t(kind === "category" ? "rules.categoryNumber" : "rules.appNumber", { id });
 }
 
 /** The rules that block something for the group. Lock DNS, which blocks only the ways around its DNS, is not one. */
@@ -239,7 +256,7 @@ export function parentFacingRuleLabel(
   // One app is called by its name; a rule blocking several ("Kid apps") by its own name, as is
   // one whose app the catalog has not named yet, so a mark never reads a bare "App".
   if (targets.length === 1) {
-    const single = catalogNames.get(`${rule.kind}:${targets[0]}`);
+    const single = catalogName(rule.kind, catalogNames.get(`${rule.kind}:${targets[0]}`), words);
     if (single) return single;
   }
   if (rule.kind === "app" && rule.name.trim()) return rule.name;
@@ -380,7 +397,7 @@ export function ruleBlocksLabel(
   const names = (rule.targetIds ?? []).map((id) => {
     const slot = rule.kind === "category" ? CURATED_CATEGORY_SLOTS.find((item) => item.categoryId === id) : undefined;
     if (slot) return curatedLabel(slot, words);
-    return catalogNames.get(`${rule.kind}:${id}`) ?? t(rule.kind === "category" ? "rules.someCategory" : "rules.someApp");
+    return catalogName(rule.kind, catalogNames.get(`${rule.kind}:${id}`), words) ?? t(rule.kind === "category" ? "rules.someCategory" : "rules.someApp");
   });
   return t("rules.blocksOnly", { things: names.join(", ") });
 }

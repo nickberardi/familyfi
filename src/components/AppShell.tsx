@@ -46,16 +46,16 @@ export function useNavDrawer(): { toggle: () => void } {
 function NavBrand({ compact, onAbout }: { compact?: boolean; onAbout: () => void }) {
   const about = useWords().t("shell.aboutFamilyFi");
   return (
-    <div className="flex flex-none flex-col items-center px-2.5 pt-0.5">
+    <div className="flex flex-none flex-col items-center px-0.5 pt-0.5">
       <button
         type="button"
         onClick={onAbout}
         aria-label={about}
         title={about}
-        className="flex flex-col items-center gap-2.5 rounded-lg border-0 bg-transparent p-0"
+        className="flex max-w-full flex-col items-center gap-2.5 rounded-lg border-0 bg-transparent p-0"
       >
         <Shield size={compact ? 44 : 56} />
-        <div className="grid justify-items-center gap-1.5">
+        <div className="flex max-w-full flex-col items-center gap-1.5">
           <Wordmark size={compact ? 19 : 22.5} />
           <Tagline size={compact ? 6.5 : 7.5} />
         </div>
@@ -223,7 +223,8 @@ function NavGroups({
  * without taking a row of the nav. It is 11px, one of the named exceptions to the 14px floor
  * (docs/design.md, Type), so it reads as a quiet colophon under the account card. It spans the
  * rail's full width, into its padding (the rail's scrolling end carries that padding itself, so
- * nothing clips it), so a longer version keeps it on one line, and it still wraps past that.
+ * nothing clips it), so a longer version keeps it on one line, and it still wraps past that. The
+ * gaps are `FooterGap`s rather than a `gap`, so longer words close them up before the line wraps.
  */
 function SidebarFooter({ onAbout }: { onAbout: () => void }) {
   const words = useWords();
@@ -231,22 +232,31 @@ function SidebarFooter({ onAbout }: { onAbout: () => void }) {
   const copy = navFooterCopy(words);
   const link = "rounded-[4px] border-0 bg-transparent p-0 text-[var(--ff-muted)] hover:text-[var(--ff-ink)] hover:underline";
   return (
-    <div className="-mx-3 flex flex-none flex-wrap items-center justify-center gap-x-1.5 text-[11px] leading-4 text-[var(--ff-muted)]">
+    <div className="-mx-3 flex flex-none flex-wrap items-center justify-center px-2 text-[11px] leading-4 text-[var(--ff-muted)]">
       {/* The spoken name starts with the visible version, so voice control can say what it sees. */}
       <button type="button" onClick={onAbout} aria-label={t("shell.aboutVersion", { version: appVersionLabel() })} title={t("shell.about")} className={link}>
         {appVersionLabel()}
       </button>
+      <FooterGap />
       <span aria-hidden="true">·</span>
+      <FooterGap />
       <a href={SOURCE_URL} target="_blank" rel="noreferrer" className={`flex items-center gap-1 ${link}`}>
         <Icon name="github-logo" size={11} />
         {copy.star}
       </a>
+      <FooterGap />
       <span aria-hidden="true">·</span>
+      <FooterGap />
       <a href={copy.reportUrl} target="_blank" rel="noreferrer" className={link}>
         {copy.report}
       </a>
     </div>
   );
+}
+
+/** 6px beside a dot where there is room, down to 3px where the words need it. */
+function FooterGap() {
+  return <span aria-hidden="true" className="max-w-1.5 flex-[1_0_3px]" />;
 }
 
 /**

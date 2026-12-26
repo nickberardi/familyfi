@@ -3,7 +3,7 @@
  * clock shown, and finding the next time a clock reading falls on given days. Shared by the display
  * logic and the rule windows, which both import it rather than each other.
  */
-import { dateLocale } from "@/i18n/format";
+import { dateLocale, keptFormat } from "@/i18n/format";
 import type { Words } from "@/i18n/words";
 
 const formatters = new WeakMap<Intl.DateTimeFormatOptions, Map<string, Intl.DateTimeFormat>>();
@@ -33,12 +33,7 @@ function cachedFormat(options: Intl.DateTimeFormatOptions, key: string, make: ()
     kept = new Map();
     formatters.set(options, kept);
   }
-  let formatter = kept.get(key);
-  if (!formatter) {
-    formatter = make();
-    kept.set(key, formatter);
-  }
-  return formatter;
+  return keptFormat(kept, key, make);
 }
 
 /** What `zonedParts` reads a clock with: always this format, whatever language is shown. */

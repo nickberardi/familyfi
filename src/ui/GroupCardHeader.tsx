@@ -12,6 +12,7 @@ import type { Group } from "@/lib/types";
 
 import { StatusBadge } from "./StatusBadge";
 import { tokenOf, useUI } from "./UIContext";
+import { Unbroken } from "./Unbroken";
 import { useWide } from "./use-wide";
 
 /**
@@ -71,7 +72,7 @@ export function GroupCardHeader({
           <StatusBadge badge={status.badge} testID={`group-badge-${group.id}`} />
         </View>
         {status.detail ? <Text style={[body, styles.detail, { color: ui.color(tokenOf(groupDetailColor(status.change))) }]}>{status.detail}</Text> : null}
-        {note ? <Text style={[body, { marginTop: 2, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, words)}</Text> : null}
+        {note ? <Text style={[body, { marginTop: 2, color: ui.color("ink-3") }]}><Unbroken>{cardNoteLine(group, windows, words)}</Unbroken></Text> : null}
       </View>
     </View>
   );

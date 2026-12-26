@@ -2,7 +2,19 @@ import fs from "node:fs";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import deAlerts from "@/i18n/de/alerts.json";
+import deChild from "@/i18n/de/child.json";
+import deConnect from "@/i18n/de/connect.json";
+import deCountries from "@/i18n/de/countries.json";
+import deDevices from "@/i18n/de/devices.json";
+import deErrors from "@/i18n/de/errors.json";
+import deGroups from "@/i18n/de/groups.json";
 import deLengths from "@/i18n/de/lengths.json";
+import deRules from "@/i18n/de/rules.json";
+import deSettings from "@/i18n/de/settings.json";
+import deSetup from "@/i18n/de/setup.json";
+import deShell from "@/i18n/de/shell.json";
+import deTime from "@/i18n/de/time.json";
 import deWaits from "@/i18n/de/waits.json";
 import enAlerts from "@/i18n/en/alerts.json";
 import enChild from "@/i18n/en/child.json";
@@ -31,7 +43,7 @@ import { createWords, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
 const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, errors: enErrors, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, siri: enSiri, tv: enTv, watch: enWatch };
-const german = { lengths: deLengths, waits: deWaits };
+const german = { alerts: deAlerts, child: deChild, connect: deConnect, countries: deCountries, devices: deDevices, errors: deErrors, groups: deGroups, lengths: deLengths, rules: deRules, settings: deSettings, setup: deSetup, shell: deShell, time: deTime, waits: deWaits };
 
 /** `t` as a caller without types has it. */
 const loose = (words: Words) => words.t as (key: string, values?: Record<string, unknown>) => string;
@@ -160,7 +172,7 @@ describe("tables", () => {
 
   it("holds only the areas asked for", () => {
     expect(tableFor("en", ["time"])).toEqual({ time: enTime });
-    expect(tableFor("de", ["waits", "time"])).toEqual({ waits: deWaits, time: enTime });
+    expect(tableFor("de", ["waits", "time", "phone"])).toEqual({ waits: deWaits, time: deTime, phone: enPhone });
     expect(tableFor("en", [])).toEqual({});
   });
 

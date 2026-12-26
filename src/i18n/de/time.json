@@ -1,0 +1,22 @@
+{
+  "am": "{{time}} AM",
+  "pm": "{{time}} PM",
+  "range": "{{from}}–{{to}}",
+  "noon": "Mittag",
+  "today": "heute",
+  "tomorrow": "morgen",
+  "everyDay": "Jeden Tag",
+  "daily": "Täglich",
+  "weekdays": "Wochentags",
+  "weekends": "Am Wochenende",
+  "listAnd": "{{items}} und {{last}}",
+  "listMore_one": "{{count}} weitere",
+  "listMore_other": "{{count}} weitere",
+  "justNow": "gerade eben",
+  "minutesAgo_one": "vor {{count}} min",
+  "minutesAgo_other": "vor {{count}} min",
+  "hoursAgo_one": "vor {{count}} h",
+  "hoursAgo_other": "vor {{count}} h",
+  "daysAgo_one": "vor {{count}} Tag",
+  "daysAgo_other": "vor {{count}} Tagen"
+}

@@ -148,24 +148,25 @@ export function AdminSignInStep({
       <p className={BODY}>
         {t("setup.signInBody")}
       </p>
-      <div className="flex flex-col rounded-[10px] bg-[var(--ff-field)]">
-        <div className={`flex items-center gap-3 px-3.5 py-2.5 ${ROW_RULE}`}>
-          <span className="w-[90px] flex-none text-[14px] font-semibold text-[var(--ff-muted)]">
+      {/* Both values start after the longer label; 104px is a 90px label and its row's padding. */}
+      <div className="grid grid-cols-[minmax(104px,max-content)_minmax(0,1fr)] gap-x-3 rounded-[10px] bg-[var(--ff-field)]">
+        <div className={`col-span-2 grid grid-cols-subgrid items-center px-3.5 py-2.5 ${ROW_RULE}`}>
+          <span className="text-[14px] font-semibold text-[var(--ff-muted)]">
             {t("setup.username")}
           </span>
-          <span className="flex-1 font-mono text-[14px] text-[var(--ff-ink)]">
+          <span className="font-mono text-[14px] text-[var(--ff-ink)]">
             {RECOVERY_USERNAME}
           </span>
         </div>
-        <div className={`flex items-center gap-3 px-3.5 py-2.5 ${ROW_RULE}`}>
-          <span className="flex w-[90px] flex-none items-center gap-1 text-[14px] font-semibold text-[var(--ff-muted)]">
+        <div className={`col-span-2 grid grid-cols-subgrid items-center px-3.5 py-2.5 ${ROW_RULE}`}>
+          <span className="flex items-center gap-1 text-[14px] font-semibold text-[var(--ff-muted)]">
             {t("setup.password")}
             <WhereInfo text={t("setup.passwordWhereBody")} />
           </span>
           {password ? (
             <PasswordCopy value={password} />
           ) : (
-            <span className="flex-1 text-[14px] text-[var(--ff-ink)]">
+            <span className="text-[14px] text-[var(--ff-ink)]">
               {t("setup.passwordKept")}
             </span>
           )}
