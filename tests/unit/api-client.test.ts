@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { apiWords, setApiWords } from "@/lib/api";
+import { ENGLISH } from "@/i18n/english";
 import { ApiError, apiErrorNotice, apiErrorOf, errorNotice, TransportError, waitForChange, type ApiRequest } from "@/lib/api-client";
 
 describe("waitForChange", () => {
@@ -11,7 +12,7 @@ describe("waitForChange", () => {
   it("polls every 750 ms until the change leaves pending", async () => {
     const { send, request } = polling(["pending", "pending", "applied"]);
     const sleep = vi.fn(async () => {});
-    await expect(waitForChange(send, "c1", { sleep })).resolves.toEqual({ status: "applied", error: null });
+    await expect(waitForChange(send, "c1", { sleep, words: ENGLISH })).resolves.toEqual({ status: "applied", error: null });
     expect(request).toHaveBeenCalledTimes(3);
     expect(request).toHaveBeenCalledWith("/api/v1/changes/c1");
     expect(sleep.mock.calls).toEqual([[750], [750]]);
@@ -20,7 +21,7 @@ describe("waitForChange", () => {
   it("gives up after 40 attempts and says it is still applying", async () => {
     const { send, request } = polling([]);
     const sleep = vi.fn(async () => {});
-    await expect(waitForChange(send, "c1", { sleep })).resolves.toEqual({
+    await expect(waitForChange(send, "c1", { sleep, words: ENGLISH })).resolves.toEqual({
       status: "pending",
       error: "Still applying. Check Sync for the latest result.",
     });
@@ -61,5 +62,13 @@ describe("API errors", () => {
     expect(errorNotice(new Error("Broke."), "Failed.")).toEqual({ text: "Broke." });
     expect(errorNotice("??", "Failed.")).toEqual({ text: "Failed." });
     expect(apiErrorNotice(new TransportError(new TypeError("offline"), ENGLISH), "Failed.")).toEqual({ text: "Failed." });
+  });
+});
+
+describe("the page's words for its API calls", () => {
+  it("are asked for, never guessed, until the page has said its language", () => {
+    expect(() => apiWords()).toThrow("setApiWords(words)");
+    setApiWords(ENGLISH);
+    expect(apiWords()).toBe(ENGLISH);
   });
 });

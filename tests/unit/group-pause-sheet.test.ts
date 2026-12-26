@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { deviceSheet } from "@/lib/device-block-writes";
 import { groupSheet, type GroupPauseSheetTarget } from "@/lib/group-pause-sheet";
 import { householdTimezone } from "@/lib/household-state";

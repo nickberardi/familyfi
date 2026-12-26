@@ -15,6 +15,8 @@ It is not an Expo module: watch apps cannot run one. Each app's watch target lin
 
 - An Apple target links each file from its folder (a symbolic link into `vendor/familyfi`), and adds
   the calls its scope allows in an extension of `FFDeviceClient`, over its `get`, `post` and `send`.
+  `FFDeviceClient` reads its own two sentences with `FFWords`, so the target also links
+  `native/familyfi-words/apple/FFWords.swift` and has the `child` area in its String Catalog.
 - A Wear OS app adds `android/src/main/java` to its source set, with OkHttp and Tink, and keeps its
   session in an `FFSecureStore` under its own preferences name and key alias.
 

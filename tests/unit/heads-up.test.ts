@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import type { GroupDay } from "@/lib/child-day";
 import { headsUpWords, headsUpBlocks, headsUpNotices, headsUpTimeline } from "@/lib/heads-up";
 

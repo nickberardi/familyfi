@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { effectivePresence, presenceLabel, presenceSummary } from "@/lib/device-presence";
 import type { Device } from "@/lib/types";
 

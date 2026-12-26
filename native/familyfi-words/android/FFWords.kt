@@ -1,0 +1,42 @@
+package com.getfamilyfi.words
+
+import android.content.Context
+import android.content.res.Configuration
+import java.util.Locale
+
+/**
+ * familyfi's text (`src/i18n`) in the language of a [Context], read from the string resources that
+ * familyfi's `scripts/i18n/render.mjs` writes, as FFWords.swift reads them on Apple's devices. An app
+ * or library that compiles this file carries its own `familyfi_words.xml`. Resources are found by
+ * name, which a release build's shrinker can't see, so they need a `tools:keep`.
+ */
+object FFWords {
+  /**
+   * The text of [key] ("lengths.hours") with its values in order, the count first. A key the
+   * resources lack is returned as it is.
+   */
+  fun text(context: Context, key: String, vararg values: Any): String {
+    val name = "familyfi_" + key.replace('.', '_')
+    // The language the text is in: English on a phone set to one familyfi doesn't have.
+    val language = resource(context, "familyfi_language", "string").let { if (it == 0) "en" else context.getString(it) }
+    val locale = Locale.forLanguageTag(language)
+    val string = resource(context, name, "string")
+    val text = if (string != 0) {
+      context.getString(string)
+    } else {
+      val plurals = resource(context, name, "plurals")
+      val count = values.firstOrNull() as? Number
+      if (plurals == 0 || count == null) return key
+      // Android picks a plural by the phone's language even when the text is English: a Japanese
+      // phone would read "1 hours". So it is asked in the text's own language.
+      val settings = Configuration(context.resources.configuration)
+      settings.setLocale(locale)
+      context.createConfigurationContext(settings).resources.getQuantityString(plurals, count.toInt())
+    }
+    // Text without values is no format: a "%" in it is a percent sign.
+    return if (values.isEmpty()) text else String.format(locale, text, *values)
+  }
+
+  private fun resource(context: Context, name: String, type: String): Int =
+    context.resources.getIdentifier(name, type, context.packageName)
+}

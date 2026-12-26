@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { groupPageSummary, groupPageTitle } from "@/lib/group-page";
 import type { Group } from "@/lib/types";
 

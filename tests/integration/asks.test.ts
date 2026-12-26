@@ -7,7 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { POST as fileAskRoute } from "@/app/api/v1/groups/[id]/asks/route";
 import { POST as answerRoute } from "@/app/api/v1/groups/[id]/asks/[askId]/answer/route";
 import { POST as blockGroupRoute } from "@/app/api/v1/groups/[id]/block/route";

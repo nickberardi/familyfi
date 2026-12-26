@@ -5,7 +5,8 @@ import displayVectors from "../fixtures/display-vectors.json";
 import { DayPicker } from "@/components/ui/DayPicker";
 import { compareNames, dateLocale, dayText, listText, weekdayName } from "@/i18n/format";
 import { tableFor } from "@/i18n/tables";
-import { createWords, ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import { createWords, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 import { askCard } from "@/lib/ask-alert";
 import { askNote, phoneVoice, tellDay, thingNote, thingTile, topAnswer } from "@/lib/child-day";
@@ -136,12 +137,12 @@ describe("days", () => {
   });
 
   it("draws the day picker in the page's language", () => {
-    const labels = (words: Words | null) => {
+    const labels = (words: Words) => {
       const picker = createElement(DayPicker, { days: [1], onToggle: () => {} });
-      const html = renderToString(words ? inWords(words, picker) : picker);
+      const html = renderToString(inWords(words, picker));
       return [...html.matchAll(/<button[^>]*aria-label="(\w+)"[^>]*>(\w)</g)].map((match) => `${match[1]} ${match[2]}`);
     };
-    expect(labels(null)).toEqual(["Sunday S", "Monday M", "Tuesday T", "Wednesday W", "Thursday T", "Friday F", "Saturday S"]);
+    expect(labels(ENGLISH)).toEqual(["Sunday S", "Monday M", "Tuesday T", "Wednesday W", "Thursday T", "Friday F", "Saturday S"]);
     expect(labels(german)).toEqual(["Sonntag S", "Montag M", "Dienstag D", "Mittwoch M", "Donnerstag D", "Freitag F", "Samstag S"]);
   });
 
@@ -204,7 +205,7 @@ describe("the display vectors on a 24-hour clock", () => {
 
   it("are English on a 12-hour clock unless told otherwise", () => {
     const clock = vectors.find((vector) => vector.fn === "formatHhmm")!;
-    expect(replay(clock).status).toBe("pass");
-    expect(replay(clock, () => "not here")).toMatchObject({ status: "skip", reason: "not here" });
+    expect(replay(clock, undefined, ENGLISH).status).toBe("pass");
+    expect(replay(clock, () => "not here", ENGLISH)).toMatchObject({ status: "skip", reason: "not here" });
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { accessLabel } from "@/lib/agent-prompt";
 import {
   APP_STORE_URL,

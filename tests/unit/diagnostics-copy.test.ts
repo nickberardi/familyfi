@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { checkedAgo, formatLoad, formatPercent, formatUptime, loadTone, requestFigures, requestWindow, splitDevices } from "@/lib/diagnostics-copy";
 import type { GatewayDeviceHealth } from "@/lib/types";
 

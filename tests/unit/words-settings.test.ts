@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { linkParts } from "@/i18n/format";
 import { tableFor } from "@/i18n/tables";
-import { createWords, ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import { createWords } from "@/i18n/words";
 import { backupCopy, importSummaryLines } from "@/lib/backup-copy";
 import {
   CHECKUP_CHECKS,
@@ -355,7 +356,7 @@ const finding = (check: CheckupCheck, kind: CheckupFinding["kind"], details: Che
   check,
   kind,
   details,
-  message: checkupMessage({ check, details }),
+  message: checkupMessage({ check, details }, ENGLISH),
   firstSeenAt: "2026-11-16T16:00:00Z",
   lastSeenAt: "2026-11-16T16:00:00Z",
   dismissed: false,

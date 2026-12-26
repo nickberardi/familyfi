@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { deviceIcon, deviceKindLabel } from "@/lib/display";
 import type { IconName } from "@/lib/icons";
 import { CURATED_CATEGORY_SLOTS, CURATED_SLOT_ICONS } from "@/lib/rules";

@@ -1,5 +1,5 @@
 import { AskState, Prisma, RuleMode, type Ask } from "@prisma/client";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { isGroupDevice } from "@/lib/client-type";
 import { deviceName } from "@/lib/device-assign";
 import { z } from "zod";

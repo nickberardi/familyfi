@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { deviceHeaderActions, deviceStatus } from "@/lib/device-actions";
 import { asOwnGroup, asPhoneGroup, asShownGroup, ownBlock, ownUnblock } from "@/lib/device-overrides";
 import { cardNoteLine } from "@/lib/display";

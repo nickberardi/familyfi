@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import type { MeRoutineReport } from "@/lib/me-protection";
 import { routinePatternOf, type RoutinePattern } from "@/lib/routine-pattern";
 import type { Rule } from "@/lib/rules";

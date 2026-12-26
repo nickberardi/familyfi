@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { overlapNotices, ruleWritePlan, type RuleDraft } from "@/lib/rule-writes";
 import { internetRulePresets, internetWindowsForGroup, ruleBlocksLabel, windowSegments, type Rule } from "@/lib/rules";
 import { apps, categories, websites } from "../helpers/filter-values";

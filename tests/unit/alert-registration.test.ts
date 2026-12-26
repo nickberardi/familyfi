@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import type { ApiRequest } from "@/lib/api-client";
 import { APP_ALERT_KINDS, ME_ALERT_KINDS } from "@/lib/alert-kinds";
 import { alertsScreenCopy, alertChoiceRows, alertDestination, readAlertChoices, registerAlerts, setAlertChoice, supportsAlerts, unregisterAlerts } from "@/lib/alert-registration";

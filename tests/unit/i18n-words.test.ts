@@ -16,12 +16,18 @@ import enSetup from "@/i18n/en/setup.json";
 import enShell from "@/i18n/en/shell.json";
 import enTime from "@/i18n/en/time.json";
 import enWaits from "@/i18n/en/waits.json";
+import enMe from "@/i18n/en/me.json";
+import enPhone from "@/i18n/en/phone.json";
+import enSiri from "@/i18n/en/siri.json";
+import enTv from "@/i18n/en/tv.json";
+import enWatch from "@/i18n/en/watch.json";
 import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
 import { tableFor, wordsFor } from "@/i18n/tables";
-import { createWords, ENGLISH, type PlainKey, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import { createWords, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
-const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits };
+const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, siri: enSiri, tv: enTv, watch: enWatch };
 const german = { lengths: deLengths, waits: deWaits };
 
 /** `t` as a caller without types has it. */
@@ -128,6 +134,10 @@ describe("words", () => {
     expect(live("waits.nope")).toBe("waits.nope");
     expect(live("waits.before")).toBe("{{length}} before");
     expect(live("lengths.hours")).toBe("lengths.hours");
+    // A whole area left out.
+    const without = loose(createWords("en", { waits: enWaits }));
+    expect(without("rules.title")).toBe("rules.title");
+    expect(without("lengths.hours", { count: 2 })).toBe("lengths.hours");
   });
 
   it("uses the table it is given", () => {
@@ -145,13 +155,19 @@ describe("tables", () => {
     expect(tableFor("de-AT")).toEqual({ ...english, ...german });
   });
 
+  it("holds only the areas asked for", () => {
+    expect(tableFor("en", ["time"])).toEqual({ time: enTime });
+    expect(tableFor("de", ["waits", "time"])).toEqual({ waits: deWaits, time: enTime });
+    expect(tableFor("en", [])).toEqual({});
+  });
+
   it("lays region over language over English, entry by entry", () => {
     const files = {
       en: english,
       de: { waits: { off: "Aus", never: "Nie" } },
       "de-AT": { waits: { never: "Niemals" } },
     };
-    const table = tableFor("de-at", files);
+    const table = tableFor("de-at", undefined, files);
     expect(table.waits).toEqual({ ...enWaits, off: "Aus", never: "Niemals" });
     expect(table.lengths).toEqual(enLengths);
   });
@@ -176,9 +192,13 @@ describe("the words provider", () => {
       return renderToString(createElement(WordsProvider, props));
     };
     expect([draw("de"), draw("en"), draw("de")]).toEqual(["<p>Für eine Stunde</p>", "<p>For an hour</p>", "<p>Für eine Stunde</p>"]);
-    expect(renderToString(createElement(Wait))).toBe("<p>For an hour</p>");
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
+  });
+
+  it("says what to add when there is none", () => {
+    const Wait = () => createElement("p", null, useWords().t("waits.forHour"));
+    expect(() => renderToString(createElement(Wait))).toThrow("<WordsProvider locale={locale} table={table}>");
   });
 
   it("draws English for a locale that names no language", () => {

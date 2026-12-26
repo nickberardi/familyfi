@@ -7,6 +7,7 @@ import { DemoAnalytics } from "@/components/DemoAnalytics";
 import { DemoBanner } from "@/components/DemoBanner";
 import { ConfirmHost } from "@/components/ui/ConfirmHost";
 import { ReactNativeWebStyles } from "@/components/ReactNativeWebStyles";
+import { WEB_AREAS } from "@/i18n/areas";
 import { tableFor } from "@/i18n/tables";
 import { WordsProvider } from "@/i18n/WordsProvider";
 import { localeFor, serverWords } from "@/server/language";
@@ -58,7 +59,7 @@ export default async function RootLayout({
   return (
     <html lang={locale} className={`${inter.variable} ${jetBrainsMono.variable}`}>
       <body>
-        <WordsProvider locale={locale} table={tableFor(locale)}>
+        <WordsProvider locale={locale} table={tableFor(locale, WEB_AREAS)}>
           <ApiWords />
           <DemoBanner />
           <ReactNativeWebStyles>{children}</ReactNativeWebStyles>

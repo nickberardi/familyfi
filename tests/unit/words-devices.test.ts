@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createWords, ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import { createWords, type Words } from "@/i18n/words";
 import { assignDevicesCopy, deviceName, networkLabel } from "@/lib/device-assign";
 import { deviceHeaderActions, deviceStatus, endsInS } from "@/lib/device-actions";
 import { applyDeviceSheet, deviceSheet, runDeviceHeaderAction } from "@/lib/device-block-writes";

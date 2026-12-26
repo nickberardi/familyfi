@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import vectors from "../fixtures/alert-vectors.json";
 import { alertText } from "@/lib/alert-copy";
 import type { AlertEnvelope } from "@/lib/alert-kinds";

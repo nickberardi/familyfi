@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import type { CategorySheetState } from "@/lib/category-marks";
 import { applyFilterAction, filterChoiceHref, filterSheetCopy } from "@/lib/filter-sheet";
 import type { Rule } from "@/lib/rules";

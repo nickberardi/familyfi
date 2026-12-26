@@ -1,6 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { ApiError } from "@/lib/api-client";
 import { appControlsName, enrollAppControls, findAppControls, GROUP_SHORTCUTS_MAX, groupShortcuts, homeShortcutsCopy, setUpAppControls, siriShortcutsCopy, supportsAppControls } from "@/lib/app-controls";
 import type { PairedPhone } from "@/lib/types";

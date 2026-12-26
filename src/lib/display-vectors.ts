@@ -3,7 +3,7 @@
  * the modules whose every export needs a vector, and one vector's replay. familyfi's unit test and
  * the Expo app (in Node and on device, where the JavaScript engine's Intl differs) share it.
  */
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import * as apiCompat from "./api-compat";
 import * as blockSwitchModule from "./block-switch";
 import * as groupActionsModule from "./group-actions";
@@ -85,7 +85,7 @@ export const RUNNERS: Record<string, (input: Input, words: Words) => unknown> = 
   // JSON keeps an option's words and request only, and "current" alone doesn't say that it has no end.
   withCustomChoices: (i, words) =>
     pauseSheet.withCustomChoices(
-      (i.options as PauseSheetOption[]).map((option) => (option.request.kind === "current" && option.note === ENGLISH.t("groups.sheetNoEndTime") ? pauseSheet.offering(option, "noEnd") : option)),
+      (i.options as PauseSheetOption[]).map((option) => (option.request.kind === "current" && option.note === words.t("groups.sheetNoEndTime") ? pauseSheet.offering(option, "noEnd") : option)),
       i.recent,
       words,
     ),
@@ -176,9 +176,9 @@ export type Outcome =
 /**
  * Runs one vector. `skip` names a vector a platform does not compare (a native client maps
  * `--ff-*` colours to its own tokens), or returns null. A JSON round trip drops undefined fields,
- * as the fixture's readers see them. The fixture is in English on a 12-hour clock, as `words` is unless given.
+ * as the fixture's readers see them. The fixture is in English on a 12-hour clock: pass English `words` to compare with it.
  */
-export function replay(vector: Vector, skip: (vector: Vector) => string | null = () => null, words: Words = ENGLISH): Outcome {
+export function replay(vector: Vector, skip: (vector: Vector) => string | null = () => null, words: Words): Outcome {
   const reason = skip(vector);
   if (reason) return { status: "skip", vector, reason };
   const run = RUNNERS[vector.fn] ?? DEVICE_RUNNERS[vector.fn];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { deviceDetail, deviceHref, deviceModalSearch, groupHref, presenceTone, withDeviceTimes } from "@/lib/device-detail";
 import { formatLogWhen } from "@/lib/sync-copy";
 import type { Device, Group } from "@/lib/types";
