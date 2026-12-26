@@ -2,6 +2,7 @@
 
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { initials } from "@/lib/display";
 import { noMembersAttention, syncStatusCard } from "@/lib/sync-copy";
 import type { Session, SyncStatus } from "@/lib/types";
@@ -74,7 +75,7 @@ export function SyncStatusCard({
 }) {
   const ui = useUI();
   const text = useText();
-  const status = syncStatusCard(sync, { busy, error, notice });
+  const status = syncStatusCard(sync, { busy, error, notice }, useWords());
   return (
     <Card testID="sync-status">
       <View style={styles.titleRow}>
@@ -100,7 +101,8 @@ export function SyncStatusCard({
 export function DeviceAttentionCard({ sync }: { sync: SyncStatus | null }) {
   const ui = useUI();
   const text = useText();
-  const attention = noMembersAttention(sync?.issues ?? []);
+  const words = useWords();
+  const attention = noMembersAttention(sync?.issues ?? [], words);
   if (!attention) return null;
   return (
     <Card tone="paused" testID="device-attention">
@@ -108,7 +110,7 @@ export function DeviceAttentionCard({ sync }: { sync: SyncStatus | null }) {
       <Text style={[text(14, 20, "muted"), styles.body]}>{attention.message}</Text>
       <ui.Link href={attention.href} testID="device-attention-link">
         <View style={[styles.button, { backgroundColor: ui.color("paused-fill-strong") }]}>
-          <Text style={[text(14, 20, "paused"), styles.buttonLabel]}>Assign devices</Text>
+          <Text style={[text(14, 20, "paused"), styles.buttonLabel]}>{words.t("settings.statusAssign")}</Text>
         </View>
       </ui.Link>
     </Card>
@@ -116,14 +118,15 @@ export function DeviceAttentionCard({ sync }: { sync: SyncStatus | null }) {
 }
 
 /** Who is signed in, and Sign out. */
-export function AccountCard({ session, onSignOut, label = "Sign out" }: { session: Pick<Session, "displayName" | "username"> | null; onSignOut: () => void; label?: string }) {
+export function AccountCard({ session, onSignOut, label }: { session: Pick<Session, "displayName" | "username"> | null; onSignOut: () => void; label?: string }) {
   const ui = useUI();
   const text = useText();
+  const words = useWords();
   return (
     <View style={[styles.account, { backgroundColor: ui.color("card-veil") }]} testID="account-card">
       <View style={[styles.avatar, { backgroundColor: ui.color("person-fill") }]}>
         <Text maxFontSizeMultiplier={1.2} style={[text(14, 20, "on"), styles.bold]}>
-          {initials(session?.displayName ?? "A")}
+          {initials(session?.displayName ?? "A")}{/* not shown: one letter until the name loads, not a word */}
         </Text>
       </View>
       <View style={styles.who}>
@@ -138,7 +141,7 @@ export function AccountCard({ session, onSignOut, label = "Sign out" }: { sessio
         testID="account-sign-out"
         style={({ pressed }) => [styles.signOut, { borderColor: ui.color("line") }, pressed && { opacity: PRESS_OPACITY }]}
       >
-        <Text style={[text(14, 20, "accent"), styles.bold]}>{label}</Text>
+        <Text style={[text(14, 20, "accent"), styles.bold]}>{label ?? words.t("settings.statusSignOut")}</Text>
       </Pressable>
     </View>
   );

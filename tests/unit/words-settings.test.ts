@@ -29,7 +29,23 @@ import {
   settingsTab,
   settingsTabs,
 } from "@/lib/settings-copy";
-import type { Account, GatewayDeviceHealth, ImportSummary, UnifiSettings, UpdateCheck, UpdateSettings } from "@/lib/types";
+import {
+  SYNC_FAILURE,
+  SYNC_STATS,
+  changeActionLabel,
+  changeResultLabel,
+  issueActionLabel,
+  issueResultLabel,
+  noMembersAttention,
+  relativeSweep,
+  syncCopy,
+  syncLogRows,
+  syncLogWhoLine,
+  syncProblem,
+  syncStats,
+  syncStatusCard,
+} from "@/lib/sync-copy";
+import type { Account, GatewayDeviceHealth, ImportSummary, SyncStatus, UnifiSettings, UpdateCheck, UpdateSettings } from "@/lib/types";
 import { localIntegrationBaseFromHost } from "@/lib/unifi-host";
 import { checkedLine, installCopy, installCountdownLine, updateCopy, updateRunLine, updateScheduleLine } from "@/lib/update-copy";
 import { MARKED, outsideMarks, strings, unmarked } from "../helpers/marked-words";
@@ -183,6 +199,43 @@ describe("Diagnostics", () => {
   });
 });
 
+const sync = (over: Partial<SyncStatus> = {}): SyncStatus => ({
+  revision: 4,
+  connectionStatus: "ok",
+  appPolicyCount: 3,
+  failingCount: 0,
+  issues: [],
+  lastRun: { id: "r1", status: "applied", requestedRevision: 4, appliedRevision: 4, startedAt: "2026-11-16T16:50:00Z", finishedAt: "2026-11-16T16:58:00Z", error: null },
+  changes: [],
+  checkupProblems: 0,
+  ...over,
+});
+const failedRun = (error: string | null) => sync({ connectionStatus: "error", failingCount: 2, lastRun: { ...sync().lastRun!, status: "failed", error } });
+const waiting = (...names: string[]) => names.map((groupName, index) => ({ kind: "no_members", groupId: `g${index}`, groupName, message: "" }));
+
+describe("Sync", () => {
+  it("names one group waiting for a device, and several as it always has", () => {
+    const attention = (...names: string[]) => noMembersAttention(waiting(...names), ENGLISH);
+    expect(attention()).toBeNull();
+    expect(attention(ODD[0])).toMatchObject({ title: `${ODD[0]} needs devices`, message: `${ODD[0]} has no devices, so its rules can’t apply yet.` });
+    expect(attention(ODD[0], "Ben")).toMatchObject({ title: `${ODD[0]} and Ben need devices`, message: `${ODD[0]} and Ben have no devices, so their rules can’t apply yet.` });
+    expect(attention("Ann", "Ben", "Cy")).toMatchObject({ title: "Ann and Ben and Cy need devices" });
+  });
+
+  it("knows which failure it is from the server's sentence, whatever language the card is in", () => {
+    const other = wordsWith({ syncKeyTitle: "Schlüssel abgelehnt", syncKeyFix: "Neuen Schlüssel anlegen." });
+    expect(syncProblem(failedRun(SYNC_FAILURE.keyRejected), other)).toMatchObject({ title: "Schlüssel abgelehnt", detail: null, fix: "Neuen Schlüssel anlegen." });
+    const raw = "UniFi GET /v1/sites failed with HTTP 403: Forbidden";
+    expect(syncProblem(failedRun(raw), other)).toMatchObject({ title: "Schlüssel abgelehnt", detail: raw });
+  });
+
+  it("keeps each tile's test ID when its label changes", () => {
+    const other = wordsWith({ syncStatOwned: "Regeln" });
+    expect(syncStats(sync(), NOW, other)[0]!.label).toBe("Regeln");
+    expect(Object.values(SYNC_STATS)).toEqual(syncStats(sync(), NOW, ENGLISH).map((stat) => stat.label));
+  });
+});
+
 describe("the settings area's text", () => {
   /** Everything these modules write, in the given language. */
   function everything(words = ENGLISH): unknown[] {
@@ -215,6 +268,22 @@ describe("the settings area's text", () => {
       [updateSettings(), updateSettings({ nextRunAt: null }), updateSettings({ updater: { configured: false } }), updateSettings({ schedule: { enabled: false, days: [0], time: "00:00" } })].map((each) => updateScheduleLine(each, NY, NOW, words)),
       backupCopy(words),
       [summary(1), summary(2, { endpointsNeedingToken: ["https://a.example"] })].map((each) => importSummaryLines(each, words)),
+      syncCopy(words),
+      ["pause", "resume", "extend", "allow", "unblock", "rule", "schedule", "group", "assignment", "unifi", "quarantine", "household", "account", "retry"].map((scope) => changeActionLabel(scope, words)),
+      ["applied", "failed", "partial", "pending", "superseded"].map((status) => [changeResultLabel(status, words), syncStats(sync({ lastRun: { ...sync().lastRun!, status } }), NOW, words)[3]!.note]),
+      ["no_members", "unresolved_zone", "missing_policy"].map((kind) => [issueActionLabel(kind, words), issueResultLabel(kind, words)]),
+      [null, 0, 5, 150, 4000].map((minutes) => relativeSweep(minutes === null ? null : new Date(NOW.getTime() - minutes * 60_000).toISOString(), NOW, words)),
+      [sync(), failedRun(null)].map((each) => syncStats(each, NOW, words).map((stat) => [stat.label, stat.note])),
+      [failedRun(null), sync({ failingCount: 1 }), sync({ connectionStatus: "error", lastRun: null })].map((each) => syncLogRows(each, NY, words).map((row) => [row.action, row.detail, row.result])),
+      syncLogRows(sync({ failingCount: 1, lastRun: null }), NY, words)[0]!.when,
+      syncLogWhoLine({ who: "Sam", whoDevice: null }, words),
+      [null, "Something else", ...Object.values(SYNC_FAILURE)].map((error) => ({ ...syncProblem(failedRun(error), words), detail: "" })),
+      [sync({ connectionStatus: "unconfigured" }), sync(), sync({ revision: 5 }), sync({ lastRun: { ...sync().lastRun!, status: "partial" } }), failedRun(null)].map((each) => {
+        const card = syncStatusCard(each, undefined, words);
+        return [card.title, card.message, card.reconcile, card.settings?.label];
+      }),
+      syncStatusCard(sync(), { busy: true }, words).message,
+      [waiting("Ann"), waiting("Ann", "Ben", "Cy")].map((each) => [noMembersAttention(each, words)!.title, noMembersAttention(each, words)!.message]),
       diagnosticsCopy(words),
       [59, 11_100, 1_300_000].map((seconds) => formatUptime(seconds, words)),
       [0, 5, 150].map((minutes) => checkedAgo(new Date(NOW.getTime() - minutes * 60_000).toISOString(), NOW, words)),
@@ -243,6 +312,12 @@ describe("the settings area's text", () => {
       updateScheduleLine(updateSettings(), NY, NOW);
       // @ts-expect-error the language is required
       importSummaryLines(summary(1));
+      // @ts-expect-error the language is required
+      syncLogRows(sync(), NY);
+      // @ts-expect-error the language is required
+      syncProblem(sync());
+      // @ts-expect-error the language is required
+      relativeSweep(null, NOW);
     };
     expect(forgotten).toBeTypeOf("function");
   });

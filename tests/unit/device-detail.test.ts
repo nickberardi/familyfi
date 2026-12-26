@@ -51,7 +51,7 @@ describe("a device's detail", () => {
   it("describes an online wireless device, with its access point and when it connected", () => {
     const detail = deviceDetail(device({}), group, networks, tz, now, ENGLISH);
     expect(detail.status).toBe("Online");
-    expect(detail.summary).toBe(`Wireless · Upstairs · connected since ${formatLogWhen("2026-03-04T13:00:00Z", tz)}`);
+    expect(detail.summary).toBe(`Wireless · Upstairs · connected since ${formatLogWhen("2026-03-04T13:00:00Z", tz, ENGLISH)}`);
     expect(rows(detail, "Device")).toEqual({
       Group: "A child",
       "Name in UniFi": "tablet",
@@ -61,7 +61,7 @@ describe("a device's detail", () => {
     });
     expect(rows(detail, "Connection")).toMatchObject({
       Status: "Online",
-      "Connected since": formatLogWhen("2026-03-04T13:00:00Z", tz),
+      "Connected since": formatLogWhen("2026-03-04T13:00:00Z", tz, ENGLISH),
       "Connection type": "Wireless",
       "Access point": "Upstairs",
       Network: "Kids",
@@ -74,19 +74,19 @@ describe("a device's detail", () => {
 
   it("shows when an offline device was last seen, and no access point for a wired one", () => {
     const detail = deviceDetail(device({ presence: "offline", connectionType: "wired" }), null, networks, tz, now, ENGLISH);
-    expect(detail.summary).toBe(`Last seen ${formatLogWhen("2026-03-04T14:59:00Z", tz)}`);
+    expect(detail.summary).toBe(`Last seen ${formatLogWhen("2026-03-04T14:59:00Z", tz, ENGLISH)}`);
     expect(rows(detail, "Device").Group).toBe("Unassigned");
     // The computer FamilyFi runs on belongs to FamilyFi, never Unassigned.
     expect(rows(deviceDetail(device({ runsFamilyFi: true }), null, networks, tz, now, ENGLISH), "Device").Group).toBe("FamilyFi");
     expect(rows(detail, "Connection")).not.toHaveProperty("Access point");
     expect(rows(detail, "Connection")).not.toHaveProperty("Connected since");
-    expect(rows(detail, "Connection")["Last seen"]).toBe(formatLogWhen("2026-03-04T14:59:00Z", tz));
+    expect(rows(detail, "Connection")["Last seen"]).toBe(formatLogWhen("2026-03-04T14:59:00Z", tz, ENGLISH));
   });
 
   it("says when an old check was made, and that a device never checked is unknown", () => {
     const stale = deviceDetail(device({ presenceCheckedAt: old }), group, networks, tz, now, ENGLISH);
     expect(stale.presence).toBe("stale_online");
-    expect(stale.summary).toBe(`Presence checked ${formatLogWhen(old, tz)}`);
+    expect(stale.summary).toBe(`Presence checked ${formatLogWhen(old, tz, ENGLISH)}`);
     const unknown = deviceDetail(device({ presenceCheckedAt: null, ip: null }), group, [], tz, now, ENGLISH);
     expect(unknown.summary).toBe("No successful presence check yet");
     expect(rows(unknown, "Connection")).toMatchObject({ Checked: "Never checked", "IP address": "Unknown", Network: "n1" });
