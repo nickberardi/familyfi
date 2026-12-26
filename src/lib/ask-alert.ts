@@ -1,5 +1,5 @@
 import type { Words } from "@/i18n/words";
-import { askedForMoreOn, askedToUnblock, yesLifts, yesUnblocks } from "@/lib/alert-copy";
+import { askedForMoreOn, askedToUnblock, yesUnblocks } from "@/lib/alert-copy";
 import type { AskData } from "@/lib/alert-kinds";
 import { formatShortClock } from "@/lib/clock";
 import { knownName } from "@/lib/known-names";
@@ -50,6 +50,16 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+/** What a yes does to the rule asked about, all of it and not one app: "Yes lifts all of Bedtime for Emma until 9:30 PM.", "… on Den TV until 9:30 PM." */
+function yesLiftsUntil(rule: string | null, name: string | null, thing: string | null, time: string, { t }: Words): string {
+  if (!rule) {
+    if (thing) return t("alerts.cardYesLiftsRule", { thing, time });
+    return name ? t("alerts.cardYesLiftsRuleFor", { name, time }) : t("alerts.cardYesLiftsRuleForUnnamed", { time });
+  }
+  if (thing) return t("alerts.cardYesLifts", { rule, thing, time });
+  return name ? t("alerts.cardYesLiftsFor", { rule, name, time }) : t("alerts.cardYesLiftsForUnnamed", { rule, time });
+}
+
 export function askCard(data: Partial<AskData>, timeZone: string, now: Date, words: Words): AskCard {
   const { t } = words;
   const name = text(data.n);
@@ -90,7 +100,7 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date, wor
     // The card draws the length asked on the line under this one.
     title: thing ? askedForMoreOn(name, thing, words) : name ? t("alerts.cardAskedFor", { name }) : t("alerts.cardAskedForUnnamed"),
     asked: minutes ? lengthText(minutes, words) : thing ? null : t("alerts.cardAskedMoreTime"),
-    body: until ? `${yesLifts(rule, name ?? "your child", thing)} until ${until}.` : t("alerts.openToAnswer"),
+    body: until ? yesLiftsUntil(rule, name, thing, until, words) : t("alerts.openToAnswer"),
     allow: until ? allow : null,
   };
 }

@@ -30,11 +30,6 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-/** What a yes does to the rule asked about, all of it and not one app: "Yes lifts all of Bedtime for Emma", "… on Den TV". */
-export function yesLifts(rule: string | null, them: string, thing: string | null): string {
-  return `Yes lifts ${rule ? `all of ${rule}` : "the rule"} ${thing ? `on ${thing}` : `for ${them}`}`;
-}
-
 function count(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 1;
 }
@@ -53,6 +48,23 @@ export function askedToUnblock(name: string | null, thing: string | null, length
 export function yesUnblocks(name: string | null, thing: string | null, length: string, { t }: Words): string {
   if (thing) return t("alerts.cardYesUnblocks", { thing, length });
   return name ? t("alerts.cardYesUnpauses", { name, length }) : t("alerts.cardYesUnpausesUnnamed", { length });
+}
+
+/** What a yes for a length does to the rule asked about, all of it and not one app: "Yes lifts all of Bedtime for Emma for 30 minutes.", "… on Den TV for 30 minutes." */
+function yesLiftsFor(name: string | null, thing: string | null, rule: string, length: string, { t }: Words): string {
+  if (thing) return t("alerts.askYesLifts", { rule, thing, length });
+  return name ? t("alerts.askYesLiftsFor", { rule, name, length }) : t("alerts.askYesLiftsForUnnamed", { rule, length });
+}
+
+/** "Emma asked for 30 more minutes", "Emma asked for 30 more minutes on TV": `length` is `lengthText`'s. */
+function askedForLength(name: string | null, thing: string | null, length: string, { t }: Words): string {
+  if (thing) return name ? t("alerts.askMoreOnFor", { name, thing, length }) : t("alerts.askMoreUnnamedOnFor", { thing, length });
+  return name ? t("alerts.askMoreFor", { name, length }) : t("alerts.askMoreUnnamedFor", { length });
+}
+
+/** "Emma asked for more time". */
+function askedForMore(name: string | null, { t }: Words): string {
+  return name ? t("alerts.askMore", { name }) : t("alerts.askMoreUnnamed");
 }
 
 /** "Emma asked for more time on TV". */
@@ -86,9 +98,6 @@ export function alertText(kind: string, data: Record<string, unknown>, phone: Al
     case "ask.new": {
       const { n, t: on, a, r, m, w, e } = data as Partial<AskData>;
       const name = text(n);
-      const who = name ?? "Your child";
-      // Inside a sentence.
-      const them = name ?? "your child";
       // On a shared Thing: what the child asked to use. When only the child's own device is blocked: that device.
       const thing = text(on);
       const minutes = typeof m === "number" && Number.isInteger(m) && m > 0 ? m : null;
@@ -105,8 +114,8 @@ export function alertText(kind: string, data: Record<string, unknown>, phone: Al
       }
       const rule = text(r);
       return {
-        title: `${who} asked for ${minutes ? lengthText(minutes, words) : "more time"}${thing ? ` on ${thing}` : ""}`,
-        body: length && rule && (end === null || back! <= end) ? `${yesLifts(rule, them, thing)} for ${length}.` : answer,
+        title: minutes ? askedForLength(name, thing, lengthText(minutes, words), words) : thing ? askedForMoreOn(name, thing, words) : askedForMore(name, words),
+        body: length && rule && (end === null || back! <= end) ? yesLiftsFor(name, thing, rule, length, words) : answer,
       };
     }
     case "me.protection": {
@@ -120,11 +129,14 @@ export function alertText(kind: string, data: Record<string, unknown>, phone: Al
     case "me.routine": {
       // `r` names the first rule refused (older servers leave it out); the child's Screen Time card lists them all.
       const { p, n, r } = data as Partial<MeRoutineData>;
-      const phone = text(p) ?? "a FamilyFi Me phone";
-      const child = text(n);
+      const phone = text(p);
+      const name = text(n);
       const rule = text(r);
-      const open = child ? `Open ${child}’s page to see why.` : "Open FamilyFi to see why.";
-      return { title: `A rule didn’t start on ${phone}`, body: rule ? `Screen Time didn’t start ${rule}. ${open}` : open };
+      const why = () => {
+        if (rule) return name ? t("alerts.ruleNotStartedRuleBody", { rule, name }) : t("alerts.ruleNotStartedRuleUnnamedBody", { rule });
+        return name ? t("alerts.ruleNotStartedBody", { name }) : t("alerts.ruleNotStartedUnnamedBody");
+      };
+      return { title: phone ? t("alerts.ruleNotStarted", { phone }) : t("alerts.ruleNotStartedUnnamed"), body: why() };
     }
     case "gateway.changed": {
       const rule = text((data as GatewayChangedData).r);
@@ -153,7 +165,7 @@ export function alertText(kind: string, data: Record<string, unknown>, phone: Al
     }
     case "routine.changed":
       // To the child, in FamilyFi Me: a quiet notice on the Lock Screen, never a sound.
-      return { title: "Your routine changed", body: routineChangeText(data as Partial<RoutineChangedData>, phone, words) ?? "Open FamilyFi Me to see what changed." };
+      return { title: t("alerts.routineChanged"), body: routineChangeText(data as Partial<RoutineChangedData>, phone, words) ?? t("alerts.routineChangedBody") };
     case "sync.down":
       return { title: t("alerts.gatewayDown"), body: t("alerts.gatewayDownBody") };
     case "sync.up":
@@ -167,8 +179,9 @@ export function alertText(kind: string, data: Record<string, unknown>, phone: Al
 const WEEKDAY_DAYS = 6;
 
 /**
- * When a lift ends, on the phone's clock: "until 9:30 PM", "until tomorrow at 7:00 AM", "until Monday
- * at 5:00 PM"; null for one already past, or a week or more away.
+ * When a lift ends, on the phone's clock, as a complete phrase for a sentence: "until 9:30 PM",
+ * "until tomorrow at 7:00 AM", "until Monday at 5:00 PM"; null for one already past, or a week or
+ * more away.
  */
 function untilText(until: Date, phone: AlertPhone, words: Words): string | null {
   if (Number.isNaN(until.getTime()) || until.getTime() <= phone.now.getTime()) return null;
@@ -179,8 +192,9 @@ function untilText(until: Date, phone: AlertPhone, words: Words): string | null 
   const ahead = day(until) - day(phone.now);
   if (ahead > WEEKDAY_DAYS) return null;
   const time = formatClock(until, phone.timeZone, words);
-  if (ahead === 0) return `until ${time}`;
-  return `until ${ahead === 1 ? "tomorrow" : weekdayName(zonedParts(until, phone.timeZone).weekday, "long", words)} at ${time}`;
+  if (ahead === 0) return words.t("alerts.untilToday", { time });
+  if (ahead === 1) return words.t("alerts.untilTomorrow", { time });
+  return words.t("alerts.untilWeekday", { day: weekdayName(zonedParts(until, phone.timeZone).weekday, "long", words), time });
 }
 
 /**
@@ -191,16 +205,19 @@ function untilText(until: Date, phone: AlertPhone, words: Words): string | null 
  * a week or more away, or read without a clock, and the alert says less.
  */
 function yesText(data: Record<string, unknown>, phone: AlertPhone | null, words: Words): string | null {
-  const { r, t, u } = data as Partial<AskAnsweredData>;
+  const { t } = words;
+  const { r, t: on, u } = data as Partial<AskAnsweredData>;
   if (u !== null && typeof u !== "number") return null;
-  const until = u === null ? "" : phone ? untilText(new Date(u * 1000), phone, words) : null;
-  if (until === null) return null;
-  const when = until && ` ${until}`;
+  const until = u !== null && phone ? untilText(new Date(u * 1000), phone, words) : null;
+  // An end this can't say. Null for `u` is a yes with no end.
+  if (u !== null && until === null) return null;
   const rule = text(r);
-  const thing = text(t);
-  if (phone?.blocksApps && !thing) return `Open FamilyFi Me to use your apps${when}.`;
-  if (rule) return `${rule} is off${thing ? ` on ${thing}` : ""}${when || " for now"}.`;
-  return `${thing ? `${thing} is` : "You're"} unblocked${when}.`;
+  const thing = text(on);
+  if (phone?.blocksApps && !thing) return until ? t("alerts.answeredApps", { until }) : t("alerts.answeredAppsNoEnd");
+  if (rule && thing) return until ? t("alerts.answeredOffOn", { rule, thing, until }) : t("alerts.answeredOffOnNoEnd", { rule, thing });
+  if (rule) return until ? t("alerts.answeredOff", { rule, until }) : t("alerts.answeredOffNoEnd", { rule });
+  if (thing) return until ? t("alerts.answeredThingUnblocked", { thing, until }) : t("alerts.answeredThingUnblockedNoEnd", { thing });
+  return until ? t("alerts.answeredUnblocked", { until }) : t("alerts.answeredUnblockedNoEnd");
 }
 
 /** Whether two overrides are the same: a push carries every override, so one the phone held comes again. */
@@ -237,9 +254,9 @@ function routineChangeText(data: Partial<RoutineChangedData>, phone: AlertPhone 
   // Something else stopped early (a pause lifted, a rule back on): more than one change.
   const gone = previous.filter((held) => !overrides.some((override) => sameOverride(held, override)) && !ended(held, phone.now));
   if (gone.some((held) => held.kind !== "lift" || held.ruleId !== lift.ruleId)) return null;
-  const name = text(routines.find((routine) => routine?.ruleId === lift.ruleId)?.name);
+  const rule = text(routines.find((routine) => routine?.ruleId === lift.ruleId)?.name);
   const until = untilText(new Date(lift.until), phone, words);
-  return name && until ? `${name} is paused ${until}.` : null;
+  return rule && until ? words.t("alerts.routineChangedPaused", { rule, until }) : null;
 }
 
 /**
@@ -259,13 +276,13 @@ export function alertKindLabels({ t }: Words): Record<string, string> {
     "ask.new": t("alerts.kindAsks"),
     "me.protection": t("alerts.kindScreenTimeOff"),
     "me.quiet": t("alerts.kindPhoneQuiet"),
-    "me.routine": "A rule didn’t start on a FamilyFi Me phone",
+    "me.routine": t("alerts.kindRuleNotStarted"),
     "gateway.changed": t("alerts.kindRulesChanged"),
     "checkup.problem": t("alerts.kindCheckup"),
     "update.ready": t("alerts.kindUpdateReady"),
     "update.installed": t("alerts.kindUpdateInstalled"),
     "ask.answered": t("alerts.kindAnswered"),
-    "routine.changed": "When your routine changes",
+    "routine.changed": t("alerts.kindRoutineChanged"),
   };
 }
 
