@@ -2,6 +2,9 @@
   "src/app/(app)/devices/[mac]/page.tsx",
   "src/app/(app)/devices/page.tsx",
   "src/app/(app)/family/[id]/page.tsx",
+  "src/app/(app)/family/[id]/screen-time/[profileId]/page.tsx",
+  "src/app/(app)/family/[id]/screen-time/always-allowed/page.tsx",
+  "src/app/(app)/family/[id]/screen-time/new/page.tsx",
   "src/app/(app)/family/page.tsx",
   "src/app/(app)/rules/[id]/page.tsx",
   "src/app/(app)/rules/new/page.tsx",
@@ -22,6 +25,7 @@
   "src/components/GroupGrid.tsx",
   "src/components/NewGroupSheet.tsx",
   "src/components/PauseSheet.tsx",
+  "src/components/ScreenTimePages.tsx",
   "src/components/filters/AddAppSheet.tsx",
   "src/components/filters/FilterSheet.tsx",
   "src/components/rules/LockDnsPage.tsx",
@@ -77,6 +81,7 @@
   "src/lib/rule-writes.ts",
   "src/lib/rules.ts",
   "src/lib/schedule.ts",
+  "src/lib/screen-time-profiles.ts",
   "src/lib/tv-pairing.ts",
   "src/lib/wait-copy.ts",
   "src/lib/watch-app-copy.ts",
@@ -132,6 +137,8 @@
   "src/ui/RuleWindowFrame.tsx",
   "src/ui/RuleWindowFrame.web.tsx",
   "src/ui/RulesListParts.tsx",
+  "src/ui/ScreenTimeCard.tsx",
+  "src/ui/ScreenTimeProfileForm.tsx",
   "src/ui/SetupHousehold.tsx",
   "src/ui/SetupScreen.tsx",
   "src/ui/StatusBadge.tsx",
@@ -139,5 +146,6 @@
   "src/ui/use-device-list.ts",
   "src/ui/use-device-reading.ts",
   "src/ui/use-group-edit.ts",
-  "src/ui/use-rule-editor.ts"
+  "src/ui/use-rule-editor.ts",
+  "src/ui/use-screen-time.ts"
 ]
