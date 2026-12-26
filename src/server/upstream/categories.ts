@@ -1,11 +1,15 @@
 import { UpstreamSource, type UpstreamCategory, type UpstreamDomain } from "@prisma/client";
 import { z } from "zod";
+import { messageText, say } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 import { prisma } from "../db";
 import { MAX_RULE_DOMAINS } from "@/lib/rules";
 import { enqueueChange } from "../changes";
 import { ApiError } from "../http";
 import {
+  CategoryError,
   categoryBlocksWebsites,
+  categoryLabel,
   domainBlock,
   assertCategoryDeletable,
   assertCategoryFound,
@@ -48,39 +52,38 @@ export const UpstreamCategoryUpdateBody = z.object({
 });
 
 function categoryNotFound() {
-  return new ApiError(404, "not_found", "Category not found.");
+  return new ApiError(404, "not_found", say("errors.categoryNotFound"));
 }
 
-/** The refusal for whatever a category helper threw, with these for what it left unsaid. */
-function refusal(error: unknown, code: string, message: string) {
-  const thrown = error as { status?: number; code?: string; message?: string };
-  return new ApiError(thrown.status ?? 400, thrown.code ?? code, thrown.message ?? message);
+/** The refusal for what a category helper threw. */
+function refusal(error: unknown) {
+  return error instanceof CategoryError ? new ApiError(error.status, error.code, error.text) : error;
 }
 
-export async function listUpstreamCategories() {
+export async function listUpstreamCategories(words: Words) {
   await refreshResolverContexts();
   const categories = await prisma().upstreamCategory.findMany({
     include: WITH_CHILDREN,
     orderBy: [{ source: "asc" }, { label: "asc" }],
   });
-  return categories.map(publicUpstreamCategory);
+  return categories.map((category) => publicUpstreamCategory(category, words));
 }
 
-export async function getUpstreamCategory(id: string) {
+export async function getUpstreamCategory(id: string, words: Words) {
   await refreshResolverContexts();
   const category = await prisma().upstreamCategory.findUnique({ where: { id }, include: WITH_CHILDREN });
   if (!category) throw categoryNotFound();
-  return publicUpstreamCategory(category);
+  return publicUpstreamCategory(category, words);
 }
 
-export async function createUpstreamCategory(input: { label: string; monogram?: string; domains?: string[]; enabled?: boolean }) {
+export async function createUpstreamCategory(input: { label: string; monogram?: string; domains?: string[]; enabled?: boolean }, words: Words) {
   let slug: string;
   let domains: string[];
   try {
     slug = slugifyCategoryLabel(input.label);
     domains = normalizeDomains(input.domains ?? []);
   } catch (error) {
-    throw refusal(error, "invalid_request", "Invalid category.");
+    throw refusal(error);
   }
 
   const category = await withUpstreamLock(async (tx) => {
@@ -101,8 +104,8 @@ export async function createUpstreamCategory(input: { label: string; monogram?: 
       include: WITH_CHILDREN,
     });
   });
-  if (!category) throw new ApiError(409, "slug_taken", "A category with that name already exists.");
-  return publicUpstreamCategory(category);
+  if (!category) throw new ApiError(409, "slug_taken", say("errors.categoryNameTaken"));
+  return publicUpstreamCategory(category, words);
 }
 
 /**
@@ -114,6 +117,7 @@ export async function createUpstreamCategory(input: { label: string; monogram?: 
 export async function updateUpstreamCategory(
   id: string,
   input: { label?: string; monogram?: string; enabled?: boolean; domains?: string[]; blockedWebsites?: string[] },
+  words: Words,
 ) {
   const existing = await prisma().upstreamCategory.findUnique({ where: { id }, include: WITH_CHILDREN });
   if (!existing) throw categoryNotFound();
@@ -121,11 +125,11 @@ export async function updateUpstreamCategory(
   // A seeded label follows the shipped seed on the next boot, so editing it here
   // would silently revert. Say so rather than accepting a write that will not last.
   if (existing.source === UpstreamSource.seed && input.label !== undefined) {
-    throw new ApiError(409, "seed_category", "A built-in category's name follows FamilyFi updates and cannot be changed.");
+    throw new ApiError(409, "seed_category", say("errors.categoryBuiltInName"));
   }
 
   if (input.blockedWebsites !== undefined && !categoryBlocksWebsites(existing)) {
-    throw new ApiError(409, "category_not_blockable", "No rule blocks this category, so it has no websites to block too.");
+    throw new ApiError(409, "category_not_blockable", say("errors.categoryNoBlockRule"));
   }
 
   let nextDomains: string[] | undefined;
@@ -134,7 +138,7 @@ export async function updateUpstreamCategory(
     nextDomains = input.domains ? normalizeDomains(input.domains) : undefined;
     nextBlocked = input.blockedWebsites ? normalizeDomains(input.blockedWebsites) : undefined;
   } catch (error) {
-    throw refusal(error, "invalid_domain", "Invalid domain.");
+    throw refusal(error);
   }
 
   // Every domain switched on must be one of the category's own after this save, and not one the
@@ -144,9 +148,9 @@ export async function updateUpstreamCategory(
     for (const domain of nextBlocked) {
       const row = existing.domains.find((candidate) => candidate.domain === domain);
       if (row && domainBlock(existing, row) === "gateway") {
-        throw new ApiError(400, "invalid_domain", `Your gateway’s ${existing.label} category already blocks ${domain}.`);
+        throw new ApiError(400, "invalid_domain", say("errors.categoryAlreadyBlocks", { category: categoryLabel(existing), domain }));
       }
-      if (!listed.has(domain)) throw new ApiError(400, "invalid_domain", `Add ${domain} to ${existing.label} before blocking it.`);
+      if (!listed.has(domain)) throw new ApiError(400, "invalid_domain", say("errors.categoryDomainMissing", { category: categoryLabel(existing), domain }));
     }
   }
   const blockedBefore = blockedDomains(existing);
@@ -199,7 +203,7 @@ export async function updateUpstreamCategory(
   // only a save that changes which of them are active and on enqueues a change.
   const blockedAfter = blockedDomains(category);
   const change = blockedBefore.join() !== blockedAfter.join() ? await enqueueChange("category") : undefined;
-  return { category: publicUpstreamCategory(category), ...(change ? { change } : {}) };
+  return { category: publicUpstreamCategory(category, words), ...(change ? { change } : {}) };
 }
 
 /** The category's active domains whose Block switch is on, sorted; none on a category no rule blocks. */
@@ -217,7 +221,7 @@ export async function deleteUpstreamCategory(id: string) {
     assertCategoryFound(category);
     assertCategoryDeletable(category);
   } catch (error) {
-    throw refusal(error, "invalid_request", "Cannot delete.");
+    throw refusal(error);
   }
   // Domains and the check row cascade.
   await prisma().upstreamCategory.delete({ where: { id } });
@@ -228,26 +232,26 @@ export async function deleteUpstreamCategory(id: string) {
  * verdict, including `unknown` when the resolver could not be reached — a failed
  * sweep is a result to show, not a request that errored.
  */
-export async function checkUpstreamCategory(id: string) {
+export async function checkUpstreamCategory(id: string, words: Words) {
   const exists = await prisma().upstreamCategory.findUnique({ where: { id }, select: { id: true } });
   if (!exists) throw categoryNotFound();
 
   await probeCategory(id);
   const category = await prisma().upstreamCategory.findUnique({ where: { id }, include: WITH_CHILDREN });
   if (!category) throw categoryNotFound();
-  return publicUpstreamCategory(category);
+  return publicUpstreamCategory(category, words);
 }
 
 /** Latest verdict per category, without the domain lists. */
-export async function listUpstreamChecks() {
+export async function listUpstreamChecks(words: Words) {
   await refreshResolverContexts();
   const checks = await prisma().upstreamCheck.findMany({
-    include: { category: { select: { slug: true, label: true } } },
+    include: { category: { select: { slug: true, label: true, source: true } } },
     orderBy: { checkedAt: "desc" },
   });
   return checks
     .filter((check) => checkIsFresh(check))
-    .map((check) => ({ categoryId: check.categoryId, slug: check.category.slug, label: check.category.label, ...publicUpstreamCheck(check) }));
+    .map((check) => ({ categoryId: check.categoryId, slug: check.category.slug, label: messageText(categoryLabel(check.category), words), ...publicUpstreamCheck(check) }));
 }
 
 /** One sweep over every category with checking on. Disabled ones keep their result. */

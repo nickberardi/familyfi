@@ -32,7 +32,6 @@ import { POST as installUpdate } from "@/app/api/v1/settings/update/install/rout
 import { PUT as setUpdateSchedule } from "@/app/api/v1/settings/update/schedule/route";
 import { DELETE as clearResolver, PUT as setResolver } from "@/app/api/v1/upstream/resolver/route";
 import { prisma } from "@/server/db";
-import { DEMO_SET_UP_LINK } from "@/lib/demo";
 import { ensureDemoRoute } from "@/server/demo";
 import { DEV_MOCK_ROGUE_POLICY_ID } from "@/server/unifi/dev-mock";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
@@ -119,7 +118,7 @@ describe("demo mode", () => {
     ];
     for (const response of responses) {
       expect(response.status).toBe(403);
-      expect(((await response.json()) as { error: { code: string; link?: unknown } }).error).toMatchObject({ code: "demo_locked", link: DEMO_SET_UP_LINK });
+      expect(((await response.json()) as { error: { code: string; link?: unknown } }).error).toMatchObject({ code: "demo_locked", link: { label: "Set up your own", url: "https://github.com/nickberardi/familyfi#install" } });
     }
 
     expect(await prisma().household.findUniqueOrThrow({ where: { id: "default" } })).toEqual(before);

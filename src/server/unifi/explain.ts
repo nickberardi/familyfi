@@ -1,3 +1,4 @@
+import { say, type Message } from "@/i18n/message";
 import { compareSemver, parseSemver } from "@/lib/semver";
 import { SYNC_FAILURE } from "@/lib/sync-copy";
 import { UnifiConfigError, UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "./errors";
@@ -12,7 +13,7 @@ export const MIN_UNIFI_NETWORK_VERSION = UNIFI_API_VERSION;
 
 /** Where the user guide helps with a connection test that failed. */
 export const UNIFI_TEST_HELP = {
-  label: "Help with connecting your gateway",
+  label: say("errors.unifiTestHelp"),
   url: "https://github.com/nickberardi/familyfi/wiki/Troubleshooting-and-FAQ#the-gateway-connection-test-fails",
 };
 
@@ -22,15 +23,15 @@ export type UnifiSiteChoice = { id: string; name: string };
 export class UnifiProbeError extends UnifiConfigError {
   readonly sites?: UnifiSiteChoice[];
 
-  constructor(message: string, sites?: UnifiSiteChoice[]) {
-    super(message);
+  constructor(text: Message, sites?: UnifiSiteChoice[]) {
+    super(text);
     this.name = "UnifiProbeError";
     if (sites) this.sites = sites;
   }
 }
 
-/** What the test was talking to: a gateway's address on the home network, or the console through UniFi's cloud. */
-export type ProbeTarget = { host: string } | { cloud: true };
+/** What the test was talking to: a gateway's address on the home network (null when it has none), or the console through UniFi's cloud. */
+export type ProbeTarget = { host: string | null } | { cloud: true };
 
 const KEY_REJECTED = new Set([401, 403]);
 const UNREACHABLE = new Set([
@@ -79,10 +80,9 @@ export function olderThanSupported(version: string | undefined): boolean {
   return Boolean(found && minimum && compareSemver(found, minimum) < 0);
 }
 
-function unreachable(target: ProbeTarget): string {
-  return "host" in target
-    ? `FamilyFi can’t reach a gateway at ${target.host}. Check the address, and that the computer running FamilyFi is on your home network.`
-    : "FamilyFi can’t reach your console through UniFi’s cloud. Check the console ID, and that the console and the computer running FamilyFi are online.";
+function unreachable(target: ProbeTarget): Message {
+  if ("cloud" in target) return say("errors.unifiTestCloudUnreachable");
+  return target.host ? say("errors.unifiTestUnreachable", { host: target.host }) : say("errors.unifiTestUnreachableUnnamed");
 }
 
 /**
@@ -94,34 +94,30 @@ export function explainUnifiFailure(error: unknown, target: ProbeTarget, version
   if (error instanceof UnifiConfigError) return error;
   if (error instanceof UnifiHttpError) {
     if ("cloud" in target && consoleNotFound(error)) {
-      return new UnifiProbeError("UniFi’s cloud can’t find a console with that ID for this API key. Check the console ID.");
+      return new UnifiProbeError(say("errors.unifiTestConsoleUnknown"));
     }
     if (KEY_REJECTED.has(error.status)) {
-      return new UnifiProbeError(
-        "UniFi didn’t accept that API key. Check that you copied all of it, or create a new one in UniFi Network under Settings › Control Plane › Integrations.",
-      );
+      return new UnifiProbeError(say("errors.unifiTestKeyRejected"));
     }
     if (olderThanSupported(version)) {
-      return new UnifiProbeError(
-        `Your gateway runs UniFi Network ${version}. FamilyFi needs UniFi Network ${MIN_UNIFI_NETWORK_VERSION} or later. Update UniFi Network, then test again.`,
-      );
+      return new UnifiProbeError(say("errors.unifiTestTooOld", { version: version!, minimum: MIN_UNIFI_NETWORK_VERSION }));
     }
     if (error.status === 404 && version === undefined && "host" in target) {
       return new UnifiProbeError(
-        `The device at ${target.host} isn’t answering as a UniFi gateway. Check the address, and that it runs UniFi Network ${MIN_UNIFI_NETWORK_VERSION} or later.`,
+        target.host
+          ? say("errors.unifiTestNotGateway", { host: target.host, minimum: MIN_UNIFI_NETWORK_VERSION })
+          : say("errors.unifiTestNotGatewayUnnamed", { minimum: MIN_UNIFI_NETWORK_VERSION }),
       );
     }
-    return new UnifiProbeError("UniFi Network couldn’t finish the test. Try again in a minute.");
+    return new UnifiProbeError(say("errors.unifiTestGatewayError"));
   }
   if (error instanceof UnifiTimeoutError) return new UnifiProbeError(unreachable(target));
   const codes = causeCodes(error);
   if (codes.some((code) => UNTRUSTED_CERTIFICATE.has(code))) {
-    return new UnifiProbeError(
-      "FamilyFi doesn’t trust your gateway’s certificate. Turn on Allow self-signed TLS in Settings › Gateway, then test again.",
-    );
+    return new UnifiProbeError(say("errors.unifiTestCertificate"));
   }
   if (codes.some((code) => UNREACHABLE.has(code))) return new UnifiProbeError(unreachable(target));
-  return new UnifiProbeError("FamilyFi couldn’t finish the test. Try again in a minute.");
+  return new UnifiProbeError(say("errors.unifiTestFailed"));
 }
 
 export function siteChoices(sites: { id: string; name: string }[]): UnifiSiteChoice[] {

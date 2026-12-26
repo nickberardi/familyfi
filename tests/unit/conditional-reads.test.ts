@@ -13,7 +13,7 @@ describe("jsonWithETag", () => {
     expect(await response.json()).toEqual({ rules: [] });
     expect(response.headers.get("etag")).toMatch(/^W\/"[A-Za-z0-9_-]{32}"$/);
     expect(response.headers.get("cache-control")).toBe("private, no-cache");
-    expect(response.headers.get("vary")).toBe("Authorization, Cookie");
+    expect(response.headers.get("vary")).toBe("Authorization, Cookie, Accept-Language");
     expect(response.headers.get("content-type")).toBe("application/json");
   });
 

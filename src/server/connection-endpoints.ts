@@ -1,4 +1,5 @@
 import { type ConnectionTransport, type ConnectionTrustMode, EdgeAuth, RouteKind } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { isGroupDevice } from "@/lib/client-type";
 import { homeOrigin } from "@/lib/connection-routes";
 import { houseArea } from "@/lib/house-area";
@@ -14,14 +15,15 @@ import { isHomeRoute, syncHomeRoute } from "./tunnel/home-route";
 import { forgetRouteReached } from "./tunnel/remote-access";
 import { NO_EVIDENCE, checkRoute } from "./tunnel/route-check";
 import { currentHouseholdId } from "./household-context";
+import { errorText } from "./message-error";
 
 /**
  * What Settings does with how phones connect: the routes the household runs, the home network
  * address, and the connection page's summary.
  */
 
-const MANAGED = "This route follows FamilyFi's own tunnel. Change it from Remote access instead.";
-const HOME_MANAGED = "This is FamilyFi's home network route. It follows the home network address; change that instead.";
+const MANAGED = say("errors.routeManaged");
+const HOME_MANAGED = say("errors.routeHomeManaged");
 
 /** Refuses a change to a route FamilyFi keeps itself: its own tunnel's, or the home route. */
 async function refuseManaged(route: Parameters<typeof isManagedRoute>[0] & { id: string }, tunnelMessage = MANAGED) {
@@ -39,20 +41,20 @@ async function checkedUrl(route: Parameters<typeof assertEndpoint>[0]): Promise<
   const url = assertedUrl(route);
   const assistant = assistantAddress(await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } }));
   if (assistant && new URL(url).host === assistant.host) {
-    throw new ApiError(400, "invalid_endpoint", "This hostname is where AI assistants reach FamilyFi, set on Pair Agent. Use a hostname of its own for devices.");
+    throw new ApiError(400, "invalid_endpoint", say("errors.routeForAssistants"));
   }
   return url;
 }
 
 function endpointNotFound() {
-  return new ApiError(404, "not_found", "Connection endpoint not found.");
+  return new ApiError(404, "not_found", say("errors.routeNotFound"));
 }
 
 function assertedUrl(route: Parameters<typeof assertEndpoint>[0]): string {
   try {
     return assertEndpoint(route);
   } catch (error) {
-    throw new ApiError(400, "invalid_endpoint", error instanceof Error ? error.message : "Invalid connection endpoint.");
+    throw new ApiError(400, "invalid_endpoint", errorText(error));
   }
 }
 
@@ -60,7 +62,7 @@ function edgeErrors<T>(run: () => T): T {
   try {
     return run();
   } catch (error) {
-    if (error instanceof EdgeAuthError) throw new ApiError(error.status, error.code, error.message);
+    if (error instanceof EdgeAuthError) throw new ApiError(error.status, error.code, error.text);
     throw error;
   }
 }
@@ -70,7 +72,7 @@ function edgeUpdate(...args: Parameters<typeof edgeTokenUpdate>) {
 }
 
 function endpointExists(error: unknown): never {
-  if (isUniqueViolation(error)) throw new ApiError(409, "endpoint_exists", "A route with this address already exists.");
+  if (isUniqueViolation(error)) throw new ApiError(409, "endpoint_exists", say("errors.routeTaken"));
   throw error;
 }
 
@@ -110,7 +112,7 @@ export async function getHomeUrl(): Promise<string | null> {
 export async function setHomeUrl(raw: string | null): Promise<string | null> {
   const blank = raw === null || raw.trim() === "";
   const url = blank ? null : homeOrigin(raw!);
-  if (!blank && !url) throw new ApiError(400, "invalid_home_url", "Use an http or https address with no path, such as http://192.168.1.10:7001.");
+  if (!blank && !url) throw new ApiError(400, "invalid_home_url", say("errors.homeUrlInvalid"));
   const household = await prisma().household.update({ where: { id: currentHouseholdId() }, data: { homeUrl: url } });
   // The home route follows the address, so phones at home reach FamilyFi there.
   await syncHomeRoute();
@@ -175,7 +177,7 @@ export async function deleteEndpoint(id: string) {
   if (!current) throw endpointNotFound();
   await refuseManaged(current);
   if (await hasPendingPairing(id)) {
-    throw new ApiError(409, "endpoint_in_use", "A pairing code for this route is still active. Cancel it or wait for it to expire.");
+    throw new ApiError(409, "endpoint_in_use", say("errors.routePairingActive"));
   }
   // Deleting the published route leaves nothing published: remote access is Off.
   const deleted = await prisma().$transaction(async (db) => {
@@ -191,7 +193,7 @@ export async function deleteEndpoint(id: string) {
 export async function checkEndpoint(id: string) {
   const route = await prisma().connectionEndpoint.findUnique({ where: { id } });
   if (!route) throw endpointNotFound();
-  await refuseManaged(route, "This route follows FamilyFi's own tunnel, which reports its own status.");
+  await refuseManaged(route, say("errors.routeManagedCheck"));
   const reachability = await checkRoute(id);
   if (!reachability) throw endpointNotFound();
   return reachability;

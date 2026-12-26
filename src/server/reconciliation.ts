@@ -34,6 +34,8 @@ import { unrefTimer } from "./unref-timer";
 import { currentHouseholdId } from "./household-context";
 import { familyfiMac, findFamilyfiComputer, policyNamesMac } from "./familyfi-computer";
 import { syncErrorText } from "./unifi/explain";
+import { messageText } from "@/i18n/message";
+import { ENGLISH } from "@/i18n/english";
 
 const INTERVAL_MS = 30_000;
 // The lock outlives a stalled process by this much, and a running pass renews it well before then:
@@ -676,7 +678,7 @@ async function tick(owner: string): Promise<boolean> {
     });
     for (const issue of issues.filter(isWriteFailure)) {
       failed += 1;
-      errors.push(issue.message);
+      errors.push(messageText(issue.message, ENGLISH));
     }
 
     // What this pass found changed on the console shows before its changes settle, so a client

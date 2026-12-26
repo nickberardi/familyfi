@@ -1,4 +1,6 @@
 import { ChangeStatus } from "@prisma/client";
+import { messageText } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 import { CHANGE_ACTOR_INCLUDE, publicChange } from "./changes";
 import { checkupProblemCount } from "./checkup";
 import { prisma } from "./db";
@@ -11,7 +13,7 @@ import { networkInScope } from "./unifi/scope";
  * What Sync shows: the last pass, how many policies FamilyFi owns and how many are failing, and the
  * recent changes, each with who asked for it when `withActors` is set.
  */
-export async function syncStatus({ withActors = false }: { withActors?: boolean } = {}) {
+export async function syncStatus({ withActors = false }: { withActors?: boolean }, words: Words) {
   const household = await loadHousehold();
   const scope = deviceScope(household);
   // Every policy FamilyFi owns: pause and quarantine policies, and one per rule window. Counted, not
@@ -26,7 +28,7 @@ export async function syncStatus({ withActors = false }: { withActors?: boolean 
     storedCoverage({ now: new Date(), deviceInScope: (networkId) => networkInScope(scope, networkId) }),
     checkupProblemCount(),
   ]);
-  const { issues } = coverage;
+  const issues = coverage.issues.map((issue) => ({ ...issue, message: messageText(issue.message, words) }));
   const writeIssues = issues.filter(isWriteFailure);
   const policyErrors = errorCounts[0] + errorCounts[1];
   const failingCount = policyErrors + writeIssues.length;

@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { ENGLISH } from "@/i18n/english";
+import { messageText } from "@/i18n/message";
 import { ACCESS_TOKEN_TTL_MS, TUNNEL_HEADER } from "@/lib/constants";
 import { agentMayUseRemoteAccess } from "@/lib/client-type";
 import { APP_VERSION } from "@/lib/version";
@@ -214,12 +216,12 @@ export async function token(request: Request) {
     }
     if (createHash("sha256").update(verifier).digest("base64url") !== sealed.challenge) return oauthError(400, "invalid_grant", "The code verifier does not match.");
     const claimed = await claimInviteFrom({ id: sealed.inviteId, token: sealed.token, displayName: sealed.name, userAgent: request.headers.get("user-agent"), tunnelled });
-    if (!claimed.ok) return oauthError(400, "invalid_grant", claimed.message);
+    if (!claimed.ok) return oauthError(400, "invalid_grant", messageText(claimed.message, ENGLISH));
     return tokens(claimed.claim.token, claimed.claim.refreshToken);
   }
   if (grant === "refresh_token") {
     const result = await refreshSession(field("refresh_token") ?? "", { tunnelled });
-    if (!result.ok) return oauthError(400, "invalid_grant", result.message);
+    if (!result.ok) return oauthError(400, "invalid_grant", messageText(result.message, ENGLISH));
     return tokens(result.token, result.refreshToken);
   }
   return oauthError(400, "unsupported_grant_type", "Use authorization_code or refresh_token.");
@@ -260,7 +262,7 @@ export async function serveMcp(request: Request) {
   const { session, error } = await requireSession(request);
   if (!session) return error.status === 401 ? unauthorized(origin, "This sign-in has ended. Sign in again.") : error;
   const device = session.device;
-  if (!device || device.clientType !== "agent") return jsonError(403, "agent_required", "The MCP address is for agents. Connect one with Connect an agent.");
+  if (!device || device.clientType !== "agent") return jsonError(request, 403, "agent_required", "The MCP address is for agents. Connect one with Connect an agent.");
 
   const message = await readMessage(request);
   if (message instanceof Response) return message;

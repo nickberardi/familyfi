@@ -1,24 +1,36 @@
 import { isIP } from "node:net";
+import { ENGLISH } from "@/i18n/english";
+import { messageText, say, type Message } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 import { prisma } from "../db";
 import { clientForHousehold } from "../unifi/connection";
 import { networkInScope } from "../unifi/scope";
 import { loadNetworkDetails } from "../unifi/networks";
 import { withUpstreamLock } from "./transaction";
 import { currentHouseholdId } from "../household-context";
+import { UnifiConfigError } from "../unifi/errors";
 
-export type ResolverNetwork = {
+export type ResolverNetwork<Reason = Message> = {
   id: string;
   name: string;
   servers: string[];
-  reason: string | null;
+  reason: Reason | null;
 };
 
-export type ResolverContext = {
+export type ResolverContext<Reason = Message> = {
   source: "doh" | "dhcp" | "unknown";
   url: string | null;
-  networks: ResolverNetwork[];
-  reason: string | null;
+  networks: ResolverNetwork<Reason>[];
+  reason: Reason | null;
 };
+
+/** A context with its reasons written out: for an answer in the reader's language, or saved in English. */
+export type WrittenContext = ResolverContext<string>;
+
+export function writeContext(context: ResolverContext, words: Words): WrittenContext {
+  const written = (reason: Message | null) => reason && messageText(reason, words);
+  return { ...context, networks: context.networks.map((network) => ({ ...network, reason: written(network.reason) })), reason: written(context.reason) };
+}
 
 type Network = {
   id: string;
@@ -36,29 +48,29 @@ type Network = {
 /** DHCP settings describe what UniFi hands to clients; missing detail is not a guess. */
 export function discoveredNetwork(network: Network): ResolverNetwork {
   const dhcp = network.ipv4Configuration?.dhcpConfiguration;
-  if (!network.enabled) return { id: network.id, name: network.name, servers: [], reason: "Network is disabled." };
-  if (!dhcp) return { id: network.id, name: network.name, servers: [], reason: "No DHCP server configuration is available." };
-  if (dhcp.mode !== "SERVER") {
-    return { id: network.id, name: network.name, servers: [], reason: dhcp.mode === "RELAY"
-      ? "DHCP relay does not reveal the DNS servers given to devices."
-      : "This network has no UniFi DHCP server." };
+  if (!network.enabled) return { id: network.id, name: network.name, servers: [], reason: say("errors.resolverNetworkOff") };
+  if (!dhcp) return { id: network.id, name: network.name, servers: [], reason: say("errors.resolverNoDhcp") };
+  if (dhcp.mode !== "SERVER") { // not shown: a code or name to match
+    return { id: network.id, name: network.name, servers: [], reason: dhcp.mode === "RELAY" // not shown: a code or name to match
+      ? say("errors.resolverDhcpRelay")
+      : say("errors.resolverNoDhcpServer") };
   }
   const servers = dhcp.dnsServerIpAddressesOverride?.length
     ? dhcp.dnsServerIpAddressesOverride
     : [network.ipv4Configuration?.hostIpAddress ?? ""];
   if (!servers.length || servers.some((address) => !isIP(address))) {
-    return { id: network.id, name: network.name, servers: [], reason: "DHCP DNS server address is unavailable or invalid." };
+    return { id: network.id, name: network.name, servers: [], reason: say("errors.resolverDhcpDnsInvalid") };
   }
   return { id: network.id, name: network.name, servers: [...new Set(servers)].sort(), reason: null };
 }
 
-const unavailable = (reason: string): ResolverContext => ({ source: "unknown", url: null, networks: [], reason });
+const unavailable = (reason: Message): ResolverContext => ({ source: "unknown", url: null, networks: [], reason });
 const doh = (url: string): ResolverContext => ({ source: "doh", url, networks: [], reason: null });
 
 export type ResolverContexts = { household: ResolverContext; groups: Map<string, ResolverContext> };
 
 function discoveredContext(networks: ResolverNetwork[]): ResolverContext {
-  if (!networks.length) return unavailable("No managed network is available for this scope.");
+  if (!networks.length) return unavailable(say("errors.resolverNoNetwork"));
   return { source: "dhcp", url: null, networks, reason: networks.find((network) => network.reason)?.reason ?? null };
 }
 
@@ -76,10 +88,10 @@ export async function refreshResolverContexts(retries = 0): Promise<ResolverCont
   const groups = await prisma().group.findMany({ include: { devices: { select: { networkId: true } } } });
   const requiresDiscovery = !household.dohUrl;
   let networks: ResolverNetwork[] = [];
-  let discoveryError: string | null = null;
+  let discoveryError: Message | null = null;
   if (requiresDiscovery) {
     try {
-      if (!household.unifiSiteId) throw new Error("UniFi is not configured.");
+      if (!household.unifiSiteId) throw new UnifiConfigError(say("errors.unifiNotConfigured"));
       const details = await loadNetworkDetails(clientForHousehold(household), household.unifiSiteId);
       networks = details
         .filter((network) => networkInScope({
@@ -89,7 +101,7 @@ export async function refreshResolverContexts(retries = 0): Promise<ResolverCont
         .map((network) => discoveredNetwork(network as Network))
         .sort((a, b) => a.id.localeCompare(b.id));
     } catch {
-      discoveryError = "Could not read UniFi network settings.";
+      discoveryError = say("errors.resolverNetworksUnread");
     }
   }
 
@@ -105,6 +117,8 @@ export async function refreshResolverContexts(retries = 0): Promise<ResolverCont
     groupContexts.set(group.id, context);
   }
 
+  // Saved in English, whoever asks, so the snapshot changes only when the resolver does.
+  const savedContext = writeContext(householdContext, ENGLISH);
   const applied = await withUpstreamLock(async (tx) => {
     // UniFi reads happen outside the lock. A settings or assignment change during
     // that read must not install an older snapshot over the new configuration.
@@ -122,12 +136,12 @@ export async function refreshResolverContexts(retries = 0): Promise<ResolverCont
     });
     if (contextKey(identity(household, groups)) !== contextKey(identity(currentHousehold, currentGroups))) return false;
     const savedHousehold = await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() }, select: { upstreamResolverSnapshot: true } });
-    if (contextKey(savedHousehold.upstreamResolverSnapshot) !== contextKey(householdContext)) {
+    if (contextKey(savedHousehold.upstreamResolverSnapshot) !== contextKey(savedContext)) {
       await tx.upstreamCheck.deleteMany({ where: { groupId: null } });
-      await tx.household.update({ where: { id: currentHouseholdId() }, data: { upstreamResolverSnapshot: householdContext } });
+      await tx.household.update({ where: { id: currentHouseholdId() }, data: { upstreamResolverSnapshot: savedContext } });
     }
     for (const group of groups) {
-      const context = groupContexts.get(group.id)!;
+      const context = writeContext(groupContexts.get(group.id)!, ENGLISH);
       const savedGroup = await tx.group.findUnique({ where: { id: group.id }, select: { upstreamResolverSnapshot: true } });
       if (savedGroup && contextKey(savedGroup.upstreamResolverSnapshot) !== contextKey(context)) {
         await tx.upstreamCheck.deleteMany({ where: { groupId: group.id } });
@@ -137,7 +151,7 @@ export async function refreshResolverContexts(retries = 0): Promise<ResolverCont
     return true;
   });
   if (!applied) {
-    if (retries >= 2) throw new Error("Resolver configuration changed during discovery.");
+    if (retries >= 2) throw new Error("Resolver configuration changed during discovery."); // not shown: for the server's log
     return refreshResolverContexts(retries + 1);
   }
   return { household: householdContext, groups: groupContexts };

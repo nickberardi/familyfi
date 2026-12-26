@@ -1,4 +1,5 @@
 import { createHash, createPrivateKey, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
+import { say } from "@/i18n/message";
 import { isPrivateOrigin } from "@/lib/connection-routes";
 import { isServerOrigin } from "@/lib/pairing-code";
 import { AccountKind, AssistantMode, ConnectionTransport, ConnectionTrustMode, EdgeAuth, RouteKind, type Household, type Session } from "@prisma/client";
@@ -9,6 +10,7 @@ import { edgeCredentials, recordDelivered } from "./edge-auth";
 import { demoModeEnabled } from "./env";
 import { lookupAddress } from "./lookup-address";
 import { currentHouseholdId } from "./household-context";
+import { MessageError } from "./message-error";
 
 const SPKI_SHA256 = /^[A-Za-z0-9_-]{43}$/;
 
@@ -134,7 +136,7 @@ export async function signedEndpointManifest(options: { deviceId?: string | null
 
 /** A route is a bare HTTPS origin: no credentials, path, query or fragment. */
 export function httpsOrigin(value: string): URL {
-  const refused = () => Object.assign(new Error("Endpoint must be an absolute HTTPS origin."), { code: "not_https_origin" });
+  const refused = () => Object.assign(new MessageError(say("errors.routeNotHttps")), { code: "not_https_origin" });
   let url: URL;
   try {
     url = new URL(value);
@@ -147,10 +149,10 @@ export function httpsOrigin(value: string): URL {
 
 export function assertEndpoint(input: { url: string; transport: ConnectionTransport; trustMode: ConnectionTrustMode; spkiSha256?: string | null }) {
   const url = httpsOrigin(input.url);
-  if (input.trustMode === ConnectionTrustMode.pinned && input.transport !== ConnectionTransport.lan) throw new Error("Only LAN endpoints may use a pinned certificate.");
-  if (input.trustMode === ConnectionTrustMode.pinned && !input.spkiSha256) throw new Error("Pinned endpoints require an SPKI SHA-256 pin.");
-  if (input.trustMode === ConnectionTrustMode.system && input.spkiSha256) throw new Error("System-trusted endpoints cannot include an SPKI pin.");
-  if (input.spkiSha256 && !SPKI_SHA256.test(input.spkiSha256)) throw new Error("SPKI SHA-256 must be base64url SHA-256 data.");
+  if (input.trustMode === ConnectionTrustMode.pinned && input.transport !== ConnectionTransport.lan) throw new MessageError(say("errors.routePinnedLanOnly"));
+  if (input.trustMode === ConnectionTrustMode.pinned && !input.spkiSha256) throw new MessageError(say("errors.routePinMissing"));
+  if (input.trustMode === ConnectionTrustMode.system && input.spkiSha256) throw new MessageError(say("errors.routePinUnexpected"));
+  if (input.spkiSha256 && !SPKI_SHA256.test(input.spkiSha256)) throw new MessageError(say("errors.routePinFormat"));
   return url.origin;
 }
 
@@ -159,7 +161,7 @@ export async function hasPendingPairing(endpointId: string): Promise<boolean> {
 }
 
 export function isUniqueViolation(error: unknown): boolean {
-  return Boolean(error && typeof error === "object" && "code" in error && error.code === "P2002");
+  return Boolean(error && typeof error === "object" && "code" in error && error.code === "P2002"); // not shown: a code or name to match
 }
 
 type Db = Parameters<Parameters<ReturnType<typeof prisma>["$transaction"]>[0]>[0];

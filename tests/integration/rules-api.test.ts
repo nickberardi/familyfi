@@ -28,6 +28,7 @@ import { authFromLogin, request } from "../helpers/http";
 import { adminSession } from "../helpers/session";
 import { INTERNAL_ZONE, configureConnectedHousehold, resetDatabase, seedDevice } from "../helpers/db";
 import { fixtureUnifiClient, policyMacs } from "../helpers/unifi-world";
+import { ENGLISH } from "@/i18n/english";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 const MAC = "02:00:00:00:00:01";
@@ -334,10 +335,10 @@ describe("household rules", () => {
     await updateUpstreamCategory(video.id, {
       domains: [...video.domains.map((row) => row.domain), "example.com"],
       blockedWebsites: ["peacocktv.com", "example.com"],
-    });
+    }, ENGLISH);
     await runReconcileOnce();
     expect(ours()[1]!.destination.trafficFilter).toMatchObject({ domainFilter: { domains: ["example.com", "peacocktv.com"] } });
-    await updateUpstreamCategory(video.id, { blockedWebsites: [] });
+    await updateUpstreamCategory(video.id, { blockedWebsites: [] }, ENGLISH);
     await runReconcileOnce();
     expect(ours().map((policy) => policy.name)).toEqual(["FamilyFi Streaming TV"]);
   });

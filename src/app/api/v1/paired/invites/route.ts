@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { AGENT_SCOPE_VALUES } from "@/lib/client-type";
 import { TUNNEL_HEADER } from "@/lib/constants";
 import { requestOrigin } from "@/server/auth";
@@ -34,9 +35,9 @@ export async function POST(request: Request) {
     const parsed = Invite.safeParse(body.value);
     if (!parsed.success) {
       if (isCompanionRequest(body.value)) {
-        return jsonError(400, "invalid_request", "A Watch (app-watch or me-watch) or an app's Siri and shortcuts (app-controls) is set up by its paired app or phone with ?claim=true.");
+        return jsonError(request, 400, "invalid_request", say("errors.inviteCompanion"));
       }
-      return jsonError(400, "invalid_request", "An app (clientType app) needs its name and route; FamilyFi Me (clientType me) its name, route and the person it is for (personId); a TV (clientType me-tv) its name, the Things group it asks for (groupId) and the code it shows (tvCode); an agent (clientType agent) its name and scope (agent:full, agent:rulesOnly or agent:readOnly).");
+      return jsonError(request, 400, "invalid_request", say("errors.inviteFields"));
     }
     const from = { tunnelled: request.headers.get(TUNNEL_HEADER) === "tunnel", origin: requestOrigin(request) };
     return Response.json(await inviteDevice(session, parsed.data, from), { status: 201 });
@@ -47,12 +48,12 @@ async function claimCompanionRequest(request: Request) {
   return withMutation(request, async (session) => {
     if (session.device?.clientType === "me") {
       const host = await meWatchHost(session);
-      const parsed = await readBody(request, MeWatch, "FamilyFi Me sets up only its Watch: a clientType of me-watch, an identifier and an optional name are required.");
+      const parsed = await readBody(request, MeWatch, say("errors.inviteMeWatchFields"));
       if (!parsed.ok) return parsed.response;
       return Response.json(await claimMeWatch(host, parsed.data, request.headers.get("user-agent")), { status: 201 });
     }
     const host = companionHost(session);
-    const parsed = await readBody(request, Companion, "A clientType of app-watch or app-controls, an identifier and an optional name are required.");
+    const parsed = await readBody(request, Companion, say("errors.inviteCompanionFields"));
     if (!parsed.ok) return parsed.response;
     return Response.json(await claimCompanion(host, parsed.data, request.headers.get("user-agent")), { status: 201 });
   });

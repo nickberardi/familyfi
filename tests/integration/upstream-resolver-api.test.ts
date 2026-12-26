@@ -10,6 +10,7 @@ import { publicUpstreamCategory } from "@/server/upstream-categories";
 import { answered } from "../helpers/answered";
 import { authFromLogin, request } from "../helpers/http";
 import { createFamilyGroup, resetDatabase } from "../helpers/db";
+import { ENGLISH } from "@/i18n/english";
 
 const OLD_URL = "https://old.example/dns-query";
 const NEW_URL = "https://new.example/dns-query";
@@ -36,7 +37,7 @@ async function setup() {
     totalCount: 1, results: [], durationMs: 1,
   })) });
   async function change(owner: "household" | "group", method: "PUT" | "DELETE", body?: { url?: string; probeEnabled?: boolean }) {
-    if (owner === "household") await (method === "PUT" ? setHouseholdResolver(HouseholdResolverBody.parse(body)) : clearHouseholdResolver());
+    if (owner === "household") await (method === "PUT" ? setHouseholdResolver(HouseholdResolverBody.parse(body), ENGLISH) : clearHouseholdResolver());
     else await (method === "PUT" ? setGroupResolver(group.id, body!.url!) : clearGroupResolver(group.id));
   }
   return { category, group, change };
@@ -69,13 +70,13 @@ describe("resolver verdict invalidation", () => {
     const current = await prisma().upstreamCategory.findUniqueOrThrow({
       where: { id: category.id }, include: { domains: true, checks: true },
     });
-    expect(publicUpstreamCategory(current).checks).toHaveLength(1);
+    expect(publicUpstreamCategory(current, ENGLISH).checks).toHaveLength(1);
     await prisma().upstreamCheck.updateMany({ where: { categoryId: category.id },
       data: { checkedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) } });
     const stale = await prisma().upstreamCategory.findUniqueOrThrow({
       where: { id: category.id }, include: { domains: true, checks: true },
     });
-    expect(publicUpstreamCategory(stale).checks).toEqual([]);
+    expect(publicUpstreamCategory(stale, ENGLISH).checks).toEqual([]);
   });
 
   it.each([
@@ -117,7 +118,7 @@ describe("resolver check schedule", () => {
   /** Saves resolver settings. A body the request schema refuses goes through the route, whose refusal that is. */
   async function setHousehold(body: Record<string, unknown>) {
     const parsed = HouseholdResolverBody.safeParse(body);
-    if (parsed.success) return answered("PUT /api/v1/upstream/resolver", async () => ({ resolver: await setHouseholdResolver(parsed.data) }));
+    if (parsed.success) return answered("PUT /api/v1/upstream/resolver", async () => ({ resolver: await setHouseholdResolver(parsed.data, ENGLISH) }));
     const signedIn = await login(request("/api/v1/auth/login", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ username: "admin", password: process.env.FAMILYFI_DEFAULT_PASSWORD, client: "browser" }),
@@ -127,7 +128,7 @@ describe("resolver check schedule", () => {
       auth: authFromLogin(signedIn), method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
     }));
   }
-  const getHousehold = () => answered("GET /api/v1/upstream/resolver", async () => ({ resolver: await getHouseholdResolver() }));
+  const getHousehold = () => answered("GET /api/v1/upstream/resolver", async () => ({ resolver: await getHouseholdResolver(ENGLISH) }));
 
   it("round-trips probeTime and probeDays", async () => {
     await prisma().household.update({ where: { id: "default" }, data: { dohUrl: OLD_URL } });

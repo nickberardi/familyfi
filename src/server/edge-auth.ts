@@ -9,8 +9,10 @@
  * FamilyFi records is which version each device was last handed, which the devices list reports.
  */
 import { ConnectionTransport, EdgeAuth, RouteKind, type ConnectionEndpoint } from "@prisma/client";
+import { say, type Message } from "@/i18n/message";
 import { decryptSecret, encryptSecret, safeEqual } from "./crypto";
 import { prisma } from "./db";
+import { MessageError } from "./message-error";
 
 /** Both halves travel as HTTP header values, so only visible ASCII — never whitespace or a line break. */
 const HEADER_VALUE = /^[\x21-\x7e]{1,512}$/;
@@ -29,13 +31,13 @@ type EdgeColumns = Pick<
 
 type RouteShape = Pick<ConnectionEndpoint, "kind" | "transport"> & EdgeColumns;
 
-export class EdgeAuthError extends Error {
+export class EdgeAuthError extends MessageError {
   constructor(
     readonly status: 400 | 409,
     readonly code: string,
-    message: string,
+    text: Message,
   ) {
-    super(message);
+    super(text);
   }
 }
 
@@ -69,7 +71,7 @@ function sameToken(a: ServiceToken, b: ServiceToken): boolean {
 export function edgeTokenUpdate(route: RouteShape, input: EdgeTokenInput, now = new Date()): { data: Partial<EdgeColumns>; cleared: boolean } {
   const wantsAccess = input.serviceToken !== undefined || input.edgeAuth === EdgeAuth.serviceToken || (input.edgeAuth === undefined && route.edgeAuth === EdgeAuth.serviceToken);
   if (input.edgeAuth === EdgeAuth.none && input.serviceToken) {
-    throw new EdgeAuthError(400, "invalid_request", "Send a service token or turn Cloudflare Access off, not both.");
+    throw new EdgeAuthError(400, "invalid_request", say("errors.accessTokenOrOff"));
   }
   if (!wantsAccess) {
     if (route.edgeAuth === EdgeAuth.none) return { data: {}, cleared: false };
@@ -79,16 +81,16 @@ export function edgeTokenUpdate(route: RouteShape, input: EdgeTokenInput, now = 
     };
   }
   if (!canUseAccess(route)) {
-    throw new EdgeAuthError(409, "access_unsupported", "Only a Cloudflare Tunnel you run can be protected with Cloudflare Access.");
+    throw new EdgeAuthError(409, "access_unsupported", say("errors.accessOwnTunnelOnly"));
   }
   const current = storedServiceToken(route);
   if (!input.serviceToken) {
     if (current) return { data: {}, cleared: false };
-    throw new EdgeAuthError(400, "invalid_request", "Paste the Access service token's Client ID and Client Secret.");
+    throw new EdgeAuthError(400, "invalid_request", say("errors.accessTokenMissing"));
   }
   const token = { clientId: input.serviceToken.clientId.trim(), clientSecret: input.serviceToken.clientSecret.trim() };
   if (!HEADER_VALUE.test(token.clientId) || !HEADER_VALUE.test(token.clientSecret)) {
-    throw new EdgeAuthError(400, "invalid_request", "The Client ID and Client Secret must be pasted exactly as Cloudflare shows them, with no spaces.");
+    throw new EdgeAuthError(400, "invalid_request", say("errors.accessTokenFormat"));
   }
   if (current && sameToken(current, token)) return { data: {}, cleared: false };
   const secret = encryptSecret(JSON.stringify(token));

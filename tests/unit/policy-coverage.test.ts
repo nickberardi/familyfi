@@ -1,5 +1,7 @@
 import { AssignmentState } from "@prisma/client";
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/english";
+import { messageText } from "@/i18n/message";
 import { coverageIssues, isWriteFailure } from "@/server/policy-coverage";
 
 const betsy = { id: "betsy", name: "Betsy", enforced: true };
@@ -13,7 +15,7 @@ describe("policy coverage", () => {
       devices: [],
       policies: [],
     });
-    expect(issues).toEqual([
+    expect(issues.map((issue) => ({ ...issue, message: messageText(issue.message, ENGLISH) }))).toEqual([
       {
         groupId: "betsy",
         groupName: "Betsy",
@@ -32,7 +34,7 @@ describe("policy coverage", () => {
       ],
       policies: [],
     });
-    expect(issues[0]?.message).toBe("Abby has no UniFi policy.");
+    expect(messageText(issues[0]!.message, ENGLISH)).toBe("Abby has no UniFi policy.");
     expect(issues[0]?.kind).toBe("missing_policy");
     expect(isWriteFailure(issues[0]!)).toBe(true);
   });

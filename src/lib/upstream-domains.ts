@@ -287,15 +287,15 @@ export type UpstreamSeedCategory = {
  * monogram is still stored for every category, seeded ones included.
  */
 export const UPSTREAM_SEED_CATEGORIES: readonly UpstreamSeedCategory[] = [
-  { slug: "adult", label: "Adult", monogram: "18+", icon: "prohibit" }, // not shown: written by the server, stage 3
-  { slug: "video", label: "Video", monogram: "VID", icon: "play-circle" }, // not shown: written by the server, stage 3
-  { slug: "social", label: "Social", monogram: "SOC", icon: "users-three" }, // not shown: written by the server, stage 3
-  { slug: "gaming", label: "Gaming", monogram: "GAM", icon: "game-controller" }, // not shown: written by the server, stage 3
-  { slug: "vpn", label: "VPN", monogram: "VPN", icon: "shield-check" }, // not shown: written by the server, stage 3
-  { slug: "messaging", label: "Messaging", monogram: "MSG", icon: "chat-circle" }, // not shown: written by the server, stage 3
-  { slug: "ai", label: "AI", monogram: "AI", icon: "sparkle" }, // not shown: written by the server, stage 3
-  { slug: "gambling", label: "Gambling", monogram: "GMB", icon: "poker-chip" }, // not shown: written by the server, stage 3
-  { slug: "dating", label: "Dating", monogram: "DAT", icon: "heart" }, // not shown: written by the server, stage 3
+  { slug: "adult", label: "Adult", monogram: "18+", icon: "prohibit" }, // not shown: the saved name; the API writes a rules.category entry
+  { slug: "video", label: "Video", monogram: "VID", icon: "play-circle" }, // not shown: the saved name; the API writes a rules.category entry
+  { slug: "social", label: "Social", monogram: "SOC", icon: "users-three" }, // not shown: the saved name; the API writes a rules.category entry
+  { slug: "gaming", label: "Gaming", monogram: "GAM", icon: "game-controller" }, // not shown: the saved name; the API writes a rules.category entry
+  { slug: "vpn", label: "VPN", monogram: "VPN", icon: "shield-check" }, // not shown: the saved name; the API writes a rules.category entry
+  { slug: "messaging", label: "Messaging", monogram: "MSG", icon: "chat-circle" }, // not shown: the saved name; the API writes a rules.category entry
+  { slug: "ai", label: "AI", monogram: "AI", icon: "sparkle" }, // not shown: the saved name; the API writes a rules.category entry
+  { slug: "gambling", label: "Gambling", monogram: "GMB", icon: "poker-chip" }, // not shown: the saved name; the API writes a rules.category entry
+  { slug: "dating", label: "Dating", monogram: "DAT", icon: "heart" }, // not shown: the saved name; the API writes a rules.category entry
 ] as const;
 
 /**
@@ -338,15 +338,4 @@ export function estimateProbeSeconds(activeDomains: number): number {
   if (activeDomains <= 0) return 0;
   const waves = Math.ceil(activeDomains / UPSTREAM_PROBE_CONCURRENCY);
   return Math.max(1, Math.ceil((waves * UPSTREAM_PROBE_NOMINAL_MS) / 1000));
-}
-
-/**
- * The line under a category's domain list. Decision: lists are never capped, so this
- * is the whole mechanism for telling a customer what adding more costs.
- */
-export function probeCostNote(activeDomains: number): string {
-  const seconds = estimateProbeSeconds(activeDomains);
-  return activeDomains > UPSTREAM_PROBE_NOTICE_DOMAINS
-    ? `A full pass now takes about ${seconds}s — adding more domains makes it take longer.` // not shown: written by the server, stage 3
-    : `A full pass takes about ${seconds}s.`; // not shown: written by the server, stage 3
 }

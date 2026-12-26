@@ -1,9 +1,10 @@
 import { UpstreamVerdict } from "@prisma/client";
+import { ENGLISH } from "@/i18n/english";
 import { UPSTREAM_PROBE_CONCURRENCY } from "@/lib/upstream-domains";
 import { prisma } from "../db";
 import { dohResolver, probeDomains, type DohResolver, type DomainProbe } from "./doh";
 import { plainDnsResolver } from "./plain-dns";
-import { contextKey, refreshResolverContexts, type ResolverContext } from "./discovery";
+import { contextKey, refreshResolverContexts, writeContext, type WrittenContext } from "./discovery";
 import { rollUpVerdict, type VerdictRollup } from "./verdict";
 import { withUpstreamLock } from "./transaction";
 import { currentHouseholdId } from "../household-context";
@@ -62,7 +63,7 @@ function combineChecks(networks: NetworkCheck[], domains: string[], reason: stri
 async function recordCheck(input: {
   categoryId: string;
   groupId: string | null;
-  context?: ResolverContext;
+  context?: WrittenContext;
   networkResults: NetworkCheck[];
   results: DomainProbe[];
   verdict: UpstreamVerdict;
@@ -119,12 +120,12 @@ export async function probeCategory(
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() }, select: { dohProbeTimeoutMs: true, dohUrl: true } });
   const timeoutMs = options.timeoutMs ?? household.dohProbeTimeoutMs;
   const contexts = options.resolve ? null : await refreshResolverContexts();
-  const targets: { groupId: string | null; context?: ResolverContext }[] = options.resolve
+  const targets: { groupId: string | null; context?: WrittenContext }[] = options.resolve
     ? [{ groupId: null }]
-    : [{ groupId: null, context: contexts!.household },
+    : [{ groupId: null, context: writeContext(contexts!.household, ENGLISH) },
       ...[...contexts!.groups.entries()]
         .filter(([, context]) => context.source !== "doh" || context.url !== household.dohUrl)
-        .map(([groupId, context]) => ({ groupId, context }))];
+        .map(([groupId, context]) => ({ groupId, context: writeContext(context, ENGLISH) }))];
   const cache = new Map<string, Promise<DomainProbe[]>>();
   const query = (key: string, resolve: DohResolver) => {
     if (!cache.has(key)) cache.set(key, probeDomains(domains, resolve, UPSTREAM_PROBE_CONCURRENCY));

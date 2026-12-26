@@ -1,3 +1,4 @@
+import { say } from "@/i18n/message";
 import { jsonWithETag } from "@/server/http";
 import { z } from "zod";
 import { readBody, withMutation, withSession } from "@/server/guard";
@@ -28,17 +29,14 @@ const Body = z
     familyfiComputer: z
       .object({ mac: z.string().min(1).nullable().optional(), noticeSeen: z.literal(true).optional() })
       .strict()
-      .refine((value) => value.mac !== undefined || value.noticeSeen !== undefined, { message: "mac or noticeSeen is required." })
+      .refine((value) => value.mac !== undefined || value.noticeSeen !== undefined, { message: "mac or noticeSeen is required." }) // not shown: readBody answers with its own
       .optional(),
     /** One of Setup's steps the household skips; only the optional ones can be. */
     skipSetupStep: z.string().min(1).max(64).optional(),
   })
   .refine(
     (value) => Object.values(value).some((field) => field !== undefined),
-    {
-      message:
-        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area, familyfiComputer or skipSetupStep is required.",
-    },
+    "Nothing to change.", // not shown: readBody answers with its own
   );
 
 export async function GET(request: Request) {
@@ -58,7 +56,7 @@ export async function PUT(request: Request) {
       const parsed = await readBody(
         request,
         Body,
-        "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area, familyfiComputer or skipSetupStep is required.",
+        say("errors.householdFields"),
       );
       if (!parsed.ok) return parsed.response;
       return Response.json(await updateHouseholdSettings(parsed.data));

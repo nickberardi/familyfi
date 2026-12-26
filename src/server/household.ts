@@ -1,4 +1,5 @@
 import type { Household } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { householdTimezone } from "@/lib/household-state";
 import { consoleArea, houseArea, type HouseArea } from "@/lib/house-area";
 import { enqueueChange } from "./changes";
@@ -87,7 +88,7 @@ export async function updateHouseholdSettings(input: {
     try {
       new Intl.DateTimeFormat("en-US", { timeZone: input.timezone });
     } catch {
-      throw new ApiError(400, "invalid_timezone", "Use an IANA timezone name.");
+      throw new ApiError(400, "invalid_timezone", say("errors.timezoneInvalid"));
     }
   }
   const skip = input.skipSetupStep;

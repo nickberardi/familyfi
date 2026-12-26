@@ -1,5 +1,6 @@
 import { GroupKind, type AppleScreenTimeProfile } from "@prisma/client";
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import {
   MAX_PICK_COUNT,
   MAX_PROFILE_NAME,
@@ -47,19 +48,19 @@ function countsOf(row: { appCount: number; categoryCount: number; websiteCount: 
 }
 
 function pickColumns({ selection, counts }: Pick) {
-  if (selection.length > MAX_SELECTION_CHARS) throw new ApiError(413, "pick_too_large", "That is too many apps for one pick. Choose fewer, or choose categories.");
+  if (selection.length > MAX_SELECTION_CHARS) throw new ApiError(413, "pick_too_large", say("errors.screenTimeTooManyApps"));
   return { selection, appCount: counts.apps, categoryCount: counts.categories, websiteCount: counts.websites };
 }
 
 /** Screen Time belongs to a child's family group; any other group reads as not there. */
 async function requireFamilyGroup(groupId: string): Promise<void> {
   const group = await prisma().group.findUnique({ where: { id: groupId }, select: { kind: true } });
-  if (group?.kind !== GroupKind.family) throw new ApiError(404, "not_found", "Group not found.");
+  if (group?.kind !== GroupKind.family) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
 }
 
 async function requireProfile(groupId: string, profileId: string): Promise<AppleScreenTimeProfile> {
   const profile = await prisma().appleScreenTimeProfile.findUnique({ where: { id_groupId: { id: profileId, groupId } } });
-  if (!profile) throw new ApiError(404, "not_found", "Profile not found.");
+  if (!profile) throw new ApiError(404, "not_found", say("errors.profileNotFound"));
   return profile;
 }
 
@@ -69,7 +70,7 @@ async function requireRulesCover(groupId: string, ruleIds: string[]): Promise<st
   // The household's own rules only: a built-in rule (Lock DNS, Block countries, a group's own pause) is not one a profile follows.
   const own = unique.filter((id) => builtInRule({ id }) === null);
   const covering = own.length === unique.length ? await prisma().ruleGroup.count({ where: { groupId, ruleId: { in: own }, rule: { systemGroupId: null } } }) : -1;
-  if (covering !== unique.length) throw new ApiError(400, "rule_not_on_group", "A profile can only follow rules that cover this family member.");
+  if (covering !== unique.length) throw new ApiError(400, "rule_not_on_group", say("errors.profileRuleNotOnGroup"));
   return unique;
 }
 
@@ -96,7 +97,7 @@ export async function readScreenTime(groupId: string, withSelection: boolean): P
 export async function createProfile(groupId: string, input: z.infer<typeof CreateProfileBody>): Promise<{ id: string }> {
   await requireFamilyGroup(groupId);
   if ((await prisma().appleScreenTimeProfile.count({ where: { groupId } })) >= MAX_PROFILES_PER_GROUP) {
-    throw new ApiError(409, "profile_limit", `A family member can have ${MAX_PROFILES_PER_GROUP} profiles. Delete one to add another.`);
+    throw new ApiError(409, "profile_limit", say("errors.profileTooMany", { count: MAX_PROFILES_PER_GROUP }));
   }
   const ruleIds = await requireRulesCover(groupId, input.ruleIds ?? []);
   const pick = input.selection !== undefined && input.counts ? pickColumns({ selection: input.selection, counts: input.counts }) : undefined;

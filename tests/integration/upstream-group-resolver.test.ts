@@ -9,6 +9,7 @@ import { effectiveCheck, type UpstreamCheckRow } from "@/lib/upstream";
 import { request } from "../helpers/http";
 import { createFamilyGroup, resetDatabase } from "../helpers/db";
 import { refusal } from "../helpers/refusal";
+import { ENGLISH } from "@/i18n/english";
 
 const STRICT_URL = "https://strict.example.com/dns-query/kids";
 
@@ -29,7 +30,7 @@ describe("group resolver override", () => {
 
     expect((await setGroupResolver(betsy.id, STRICT_URL)).dohOverrideUrl).toBe(STRICT_URL);
     expect((await listGroups()).find((g) => g.id === betsy.id)?.dohOverrideUrl).toBe(STRICT_URL);
-    expect(await getGroupResolver(betsy.id)).toMatchObject({ source: "doh", url: STRICT_URL, networks: [] });
+    expect(await getGroupResolver(betsy.id, ENGLISH)).toMatchObject({ source: "doh", url: STRICT_URL, networks: [] });
 
     expect((await clearGroupResolver(betsy.id)).dohOverrideUrl).toBeNull();
     expect((await listGroups()).find((g) => g.id === betsy.id)?.dohOverrideUrl).toBeNull();
@@ -129,7 +130,7 @@ describe("group resolver override", () => {
 
     expect(await refusal(setGroupResolver(betsy.id, "http://dns.example.com/dns-query"))).toEqual([400, "invalid_resolver"]);
     expect(await refusal(setGroupResolver("nope", STRICT_URL))).toEqual([404, "not_found"]);
-    expect(await refusal(getGroupResolver("nope"))).toEqual([404, "not_found"]);
+    expect(await refusal(getGroupResolver("nope", ENGLISH))).toEqual([404, "not_found"]);
     expect(await refusal(clearGroupResolver("nope"))).toEqual([404, "not_found"]);
   });
 });

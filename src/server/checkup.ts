@@ -1,4 +1,5 @@
 import { RuleKind, RuleScope, type Household, type Prisma } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { ENGLISH } from "@/i18n/english";
 import {
   CHECK_KIND,
@@ -41,6 +42,7 @@ import { getUpdateCheckSnapshot } from "./update-check";
 import { currentHouseholdId } from "./household-context";
 import { connect } from "node:net";
 import { demoModeEnabled } from "./env";
+import type { Words } from "@/i18n/words";
 
 /**
  * The network checkup (`src/lib/checkup.ts` holds the checks): it reads what sync already read, plus
@@ -468,7 +470,7 @@ const dismissed = (row: Pick<FindingRow, "check" | "dismissedAt" | "dismissedSub
   row.dismissedAt !== null && row.dismissedSubject !== null && dismissalHolds(row.check, row.dismissedSubject, row.subject);
 
 /** The checkup as `GET /checkup` returns it. */
-export async function checkupState(update: UpdateCheck = getUpdateCheckSnapshot()): Promise<CheckupState> {
+export async function checkupState(words: Words, update: UpdateCheck = getUpdateCheckSnapshot()): Promise<CheckupState> {
   await recordUpdateFinding(update);
   const [household, rows] = await Promise.all([
     prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } }),
@@ -481,7 +483,7 @@ export async function checkupState(update: UpdateCheck = getUpdateCheckSnapshot(
       check: row.check as CheckupCheck,
       kind: CHECK_KIND[row.check as CheckupCheck],
       details: row.details as CheckupDetails,
-      message: checkupMessage({ check: row.check as CheckupCheck, details: row.details as CheckupDetails }, ENGLISH),
+      message: checkupMessage({ check: row.check as CheckupCheck, details: row.details as CheckupDetails }, words),
       firstSeenAt: row.firstSeenAt.toISOString(),
       lastSeenAt: row.lastSeenAt.toISOString(),
       dismissed: dismissed(row),
@@ -519,7 +521,7 @@ export async function setFindingDismissed(key: string, value: boolean): Promise<
 }
 
 /** Dismiss a finding ("Dismiss", or "This is intended" for a note), or show it again, and answer with the checkup as it now stands. */
-export async function dismissFinding(id: string, dismissed: boolean) {
-  if (!(await setFindingDismissed(id, dismissed))) throw new ApiError(404, "not_found", "Finding not found.");
-  return checkupState();
+export async function dismissFinding(id: string, dismissed: boolean, words: Words) {
+  if (!(await setFindingDismissed(id, dismissed))) throw new ApiError(404, "not_found", say("errors.checkupFindingNotFound"));
+  return checkupState(words);
 }

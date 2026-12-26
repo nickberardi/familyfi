@@ -1,5 +1,6 @@
 import { ConnectionTransport, EdgeAuth } from "@prisma/client";
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { deleteEndpoint, updateEndpoint } from "@/server/connection-endpoints";
 import { readBody, withAdmin } from "@/server/guard";
 
@@ -10,7 +11,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function PUT(request: Request, context: Ctx) {
   return withAdmin(request, async () => {
-    const parsed = await readBody(request, Body, "Provide a valid endpoint update.");
+    const parsed = await readBody(request, Body, say("errors.routeUpdateFields"));
     if (!parsed.ok) return parsed.response;
     const { id } = await context.params;
     return Response.json({ endpoint: await updateEndpoint(id, parsed.data) });

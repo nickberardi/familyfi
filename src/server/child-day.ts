@@ -1,4 +1,5 @@
 import { AccountKind, GroupKind } from "@prisma/client";
+import { say } from "@/i18n/message";
 import type { Rule } from "@/lib/rules";
 import type { Actor, Group } from "@/lib/types";
 import { prisma } from "./db";
@@ -41,7 +42,7 @@ export async function childGroupIds(ownGroupId: string): Promise<string[]> {
 
 /** Refuses a group a child's phone does not read, as if it were not there. */
 export async function requireChildReads(ownGroupId: string, groupId: string): Promise<void> {
-  if (!(await childGroupIds(ownGroupId)).includes(groupId)) throw new ApiError(404, "not_found", "Group not found.");
+  if (!(await childGroupIds(ownGroupId)).includes(groupId)) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
 }
 
 /**

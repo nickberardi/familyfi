@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { encryptSecret } from "./crypto";
 import { prisma } from "./db";
 import { unifiMockEnabled } from "./env";
@@ -17,6 +18,7 @@ import { recentSiteNetworks, rememberSiteNetworks } from "./unifi/network-cache"
 import { PolicyOperationIntent, Prisma, type Household } from "@prisma/client";
 import { withReconcileLock } from "./reconciliation";
 import { currentHouseholdId } from "./household-context";
+import { errorText } from "./message-error";
 
 /**
  * Reads what saving needs: the console's version, its sites, the chosen site's zones and networks, and
@@ -29,7 +31,7 @@ async function probeWithClient(client: ReturnType<typeof probeClient>, target: P
     version = (await client.getInfo()).applicationVersion;
     const sites = await client.listSites();
     if (sites.length === 0) {
-      throw new UnifiProbeError("UniFi Network has no sites yet. Finish setting up your gateway in UniFi, then test again.");
+      throw new UnifiProbeError(say("errors.unifiNoSites"));
     }
     const site = siteId
       ? sites.find((item) => item.id === siteId)
@@ -38,9 +40,7 @@ async function probeWithClient(client: ReturnType<typeof probeClient>, target: P
         : undefined;
     if (!site) {
       throw new UnifiProbeError(
-        siteId
-          ? "That site isn’t on this gateway any more. Choose the site your home uses."
-          : "Your gateway has more than one site. Choose the site your home uses.",
+        siteId ? say("errors.unifiSiteGone") : say("errors.unifiChooseSite"),
         siteChoices(sites),
       );
     }
@@ -65,7 +65,7 @@ async function probeWithClient(client: ReturnType<typeof probeClient>, target: P
 }
 
 function probeTarget(input: { baseUrl?: string | null; consoleId?: string | null }): ProbeTarget {
-  return input.consoleId ? { cloud: true } : { host: consoleHostFromBaseUrl(input.baseUrl) || "that address" };
+  return input.consoleId ? { cloud: true } : { host: consoleHostFromBaseUrl(input.baseUrl) || null };
 }
 
 export async function testUnifiConnection(input: {
@@ -81,7 +81,7 @@ export async function testUnifiConnection(input: {
 export async function testStoredUnifiConnection() {
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
   if (!household.unifiKeyLastFour) {
-    throw new UnifiConfigError("Save a UniFi API key first.");
+    throw new UnifiConfigError(say("errors.unifiNoKey"));
   }
   const probed = await probeWithClient(clientForHousehold(household), probeTarget({ baseUrl: household.unifiBaseUrl, consoleId: household.unifiConsoleId }), household.unifiSiteId ?? undefined);
   // A household saved before FamilyFi kept the site's name, or one renamed in UniFi since, learns it here.
@@ -172,7 +172,7 @@ export async function saveUnifiConnection(input: {
   // No pass may write to the console being left, or record a policy there, while it is cleaned up
   // and the household moves.
   const scope = await withReconcileLock((stillHeld) => switchUnifiTarget(input, probed, nextIdentity, stillHeld), {
-    busy: () => new UnifiConfigError("A sync with the gateway is still running. Try saving again in a minute."),
+    busy: () => new UnifiConfigError(say("errors.unifiSaveBusy")),
   });
   rememberSiteNetworks(nextIdentity, probed.networks);
   // A new key or gateway behind the same address may know other apps.
@@ -240,7 +240,7 @@ async function switchUnifiTarget(
 export async function saveManagedNetworks(input: { manageAllNetworks?: boolean; managedNetworkIds?: string[] }) {
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
   if (!household.unifiKeyLastFour) {
-    throw new UnifiConfigError("Save a UniFi API key before choosing networks.");
+    throw new UnifiConfigError(say("errors.unifiNoKeyForNetworks"));
   }
   const networks = await listSiteNetworks(household, { fresh: true });
   const scope = resolveAndValidateScope(input, household, new Set(networks.map((network) => network.id)));
@@ -272,7 +272,7 @@ function resolveAndValidateScope(
   if (!scope.manageAllNetworks) {
     const unknown = scope.managedNetworkIds.filter((id) => !knownIds.has(id));
     if (unknown.length) {
-      throw new UnifiConfigError(`Unknown UniFi network id: ${unknown.join(", ")}`);
+      throw new UnifiConfigError(say("errors.ruleNetworkUnknown", { ids: unknown.join(", ") }));
     }
   }
   return scope;
@@ -324,13 +324,13 @@ export const UnifiSettingsBody = z
     forgetPrevious: z.boolean().optional(),
   })
   .refine((value) => !value.baseUrl || !value.consoleId, {
-    message: "Provide baseUrl or consoleId, not both.",
+    message: "Provide baseUrl or consoleId, not both.", // not shown: readBody answers with its own
   })
   .refine((value) => Boolean(value.apiKey) || value.manageAllNetworks !== undefined || value.managedNetworkIds !== undefined, {
-    message: "Provide an API key or a network selection.",
+    message: "Provide an API key or a network selection.", // not shown: readBody answers with its own
   })
   .refine((value) => !value.apiKey || Boolean(value.baseUrl) !== Boolean(value.consoleId), {
-    message: "Provide baseUrl or consoleId, not both.",
+    message: "Provide baseUrl or consoleId, not both.", // not shown: readBody answers with its own
   });
 
 /** What `POST /settings/unifi/test` may carry. */
@@ -343,10 +343,10 @@ export const UnifiTestBody = z
     tlsInsecure: z.boolean().optional(),
   })
   .refine((value) => !value.baseUrl || !value.consoleId, {
-    message: "Provide baseUrl or consoleId, not both.",
+    message: "Provide baseUrl or consoleId, not both.", // not shown: readBody answers with its own
   })
   .refine((value) => !value.apiKey || Boolean(value.baseUrl) !== Boolean(value.consoleId), {
-    message: "Provide baseUrl or consoleId with a new API key.",
+    message: "Provide baseUrl or consoleId with a new API key.", // not shown: readBody answers with its own
   });
 
 /** The saved household row with its site's networks; a console that cannot be reached lists none. */
@@ -364,7 +364,7 @@ async function settingsWithNetworks(always: boolean) {
 }
 
 function unifiInvalid(error: unknown) {
-  const message = error instanceof UnifiConfigError || error instanceof Error ? error.message : "UniFi probe failed.";
+  const message = errorText(error);
   if (error instanceof UnifiProbeError) {
     return new ApiError(400, "unifi_invalid", message, error.sites ? { sites: error.sites } : { link: UNIFI_TEST_HELP });
   }
@@ -394,7 +394,7 @@ export async function updateUnifiSettings(
       : await saveManagedNetworks({ manageAllNetworks: input.manageAllNetworks, managedNetworkIds: input.managedNetworkIds });
     return { unifi: await settingsWithNetworks(true), change };
   } catch (error) {
-    if (error instanceof PreviousTargetError) throw new ApiError(409, "previous_gateway_unreachable", error.message);
+    if (error instanceof PreviousTargetError) throw new ApiError(409, "previous_gateway_unreachable", error.text);
     throw unifiInvalid(error);
   }
 }

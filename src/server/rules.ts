@@ -1,5 +1,6 @@
 import { GroupKind, Prisma, RuleKind, RuleLiftKind, RuleMode, RuleScope } from "@prisma/client";
 import { z } from "zod";
+import { say, type Message } from "@/i18n/message";
 import { encryptedDnsHosts } from "@/lib/encrypted-dns";
 import { lockDnsParts, lockDnsPolicyName, rulePolicyNames, withWebsitesPolicyNames } from "@/lib/policy-names";
 import { categoryWebsites } from "./upstream/blocked-websites";
@@ -28,6 +29,8 @@ import { ApiError } from "./http";
 import { quarantinePolicyName } from "./unifi/names";
 import { networkInScope, type NetworkScope } from "./unifi/scope";
 import { currentHouseholdId } from "./household-context";
+import { MessageError } from "./message-error";
+import { scheduleErrorText } from "./schedule-error";
 
 // A group's and a rule's allow share it with the clients.
 export { activeWindowsEnd, askableWindows } from "@/lib/rules";
@@ -105,7 +108,7 @@ export function publicRule(rule: RuleWithWindows, quarantineEnforced: boolean, w
     useGeneratedName: rule.useGeneratedName,
     /** What UniFi's policy table shows for this rule, one per policy in the Internal zone. */
     policyNames: quarantine
-      ? [quarantinePolicyName("Internal")]
+      ? [quarantinePolicyName("Internal")] // not shown: a code or name to match
       : builtIn === "dns"
         ? lockDnsParts(rule.blockPrivateRelay).map((part) => lockDnsPolicyName(part))
         : withWebsitesPolicyNames(rulePolicyNames({ ...rule, windows }), ruleCategoryWebsites(rule, websites).length > 0),
@@ -151,7 +154,7 @@ export async function ensureQuarantineRule(): Promise<void> {
   await prisma().rule.upsert({
     where: { id: QUARANTINE_RULE_ID },
     update: {},
-    create: { id: QUARANTINE_RULE_ID, name: "Quarantine", kind: RuleKind.internet, mode: RuleMode.always },
+    create: { id: QUARANTINE_RULE_ID, name: "Quarantine", kind: RuleKind.internet, mode: RuleMode.always }, // not shown: the rule's saved name
   });
 }
 
@@ -165,7 +168,7 @@ export async function ensureLockDnsRule(): Promise<void> {
   await prisma().rule.upsert({
     where: { id: LOCK_DNS_RULE_ID },
     update: {},
-    create: { id: LOCK_DNS_RULE_ID, name: "Lock DNS", kind: RuleKind.domain, mode: RuleMode.always, enabled: false },
+    create: { id: LOCK_DNS_RULE_ID, name: "Lock DNS", kind: RuleKind.domain, mode: RuleMode.always, enabled: false }, // not shown: the rule's saved name
   });
 }
 
@@ -181,7 +184,7 @@ export async function ensureCountriesRule(db: Pick<Prisma.TransactionClient, "ru
     update: {},
     create: {
       id: COUNTRIES_RULE_ID,
-      name: "Block countries",
+      name: "Block countries", // not shown: the rule's saved name
       kind: RuleKind.domain,
       mode: RuleMode.always,
       enabled: false,
@@ -194,8 +197,8 @@ export async function ensureCountriesRule(db: Pick<Prisma.TransactionClient, "ru
 export function normalizeCountries(raw: string[]): string[] {
   const codes = [...new Set(raw.map((code) => code.trim().toUpperCase()))].sort();
   const unknown = codes.filter((code) => !isCountryCode(code));
-  if (unknown.length) throw new RuleInputError(400, "invalid_countries", `Unknown country code: ${unknown.join(", ")}`);
-  if (codes.length === 0) throw new RuleInputError(400, "invalid_countries", "Pick at least one country.");
+  if (unknown.length) throw new RuleInputError(400, "invalid_countries", say("errors.ruleCountryUnknown", { codes: unknown.join(", ") }));
+  if (codes.length === 0) throw new RuleInputError(400, "invalid_countries", say("errors.ruleNeedsCountry"));
   return codes;
 }
 
@@ -245,10 +248,10 @@ export async function saveBuiltInRule(
     if (scope === RuleScope.group) {
       groupIds = patch.groupIds ? [...new Set(patch.groupIds)].sort() : rule.scope === RuleScope.group ? rule.groups.map((link) => link.groupId) : [];
       if (patch.groupIds && groupIds.length === 0 && id === COUNTRIES_RULE_ID) {
-        throw new RuleInputError(400, "invalid_groups", "Pick at least one person or thing the rule applies to.");
+        throw new RuleInputError(400, "invalid_groups", say("errors.ruleNeedsGroup"));
       }
       const found = await tx.group.count({ where: { id: { in: groupIds } } });
-      if (found !== groupIds.length) throw new RuleInputError(404, "not_found", "Group not found.");
+      if (found !== groupIds.length) throw new RuleInputError(404, "not_found", say("errors.groupNotFound"));
       if (enabled && groupIds.length === 0 && !patch.groupIds) {
         const defaults = await tx.group.findMany({ where: id === LOCK_DNS_RULE_ID ? { kind: GroupKind.family } : {}, select: { id: true } });
         groupIds = defaults.map((group) => group.id);
@@ -287,7 +290,7 @@ export async function joinCountriesRule(tx: Prisma.TransactionClient, groupId: s
 
 /** Holds the household row for the rest of the transaction, serializing writes that take it. */
 export async function lockHousehold(tx: Prisma.TransactionClient): Promise<void> {
-  await tx.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR UPDATE`;
+  await tx.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR UPDATE`; // not shown: a database query
 }
 
 /**
@@ -368,13 +371,13 @@ export type RuleInput = {
   useGeneratedName: boolean;
 };
 
-export class RuleInputError extends Error {
+export class RuleInputError extends MessageError {
   constructor(
     readonly status: number,
     readonly code: string,
-    message: string,
+    text: Message | string,
   ) {
-    super(message);
+    super(text);
   }
 }
 
@@ -389,7 +392,7 @@ export async function validateRule(
   const shaped = validateRuleShape(input);
   if (shaped.scope === RuleScope.group) {
     const groups = await prisma().group.findMany({ where: { id: { in: shaped.groupIds } } });
-    if (groups.length !== shaped.groupIds.length) throw new RuleInputError(404, "not_found", "Group not found.");
+    if (groups.length !== shaped.groupIds.length) throw new RuleInputError(404, "not_found", say("errors.groupNotFound"));
   } else {
     const { scope, known } = await networkScope();
     assertManagedNetworkIds(shaped.networkIds, scope, known);
@@ -405,7 +408,7 @@ export async function validateRule(
 export function validateRuleShape(input: RuleInput): RuleInput {
   const name = input.name.trim();
   if (!name || name.length > MAX_RULE_NAME) {
-    throw new RuleInputError(400, "invalid_name", `A rule needs a name of 1 to ${MAX_RULE_NAME} characters.`);
+    throw new RuleInputError(400, "invalid_name", say("errors.ruleNameLength", { count: MAX_RULE_NAME }));
   }
 
   let targetIds: number[] = [];
@@ -419,15 +422,15 @@ export function validateRuleShape(input: RuleInput): RuleInput {
   // All internet can be blocked for chosen people and things, always or on a schedule,
   // but never for a whole network: that would take every device offline.
   if (input.kind === RuleKind.internet && input.scope !== RuleScope.group) {
-    throw new RuleInputError(400, "invalid_scope", "All internet can't be blocked for a whole network. Choose the people and things it applies to.");
+    throw new RuleInputError(400, "invalid_scope", say("errors.ruleInternetOnNetwork"));
   }
 
   const windows = input.mode === RuleMode.scheduled ? input.windows.map(normalizeWindow) : [];
   if (input.mode === RuleMode.scheduled && windows.length === 0) {
-    throw new RuleInputError(400, "invalid_schedule", "A scheduled rule needs at least one window.");
+    throw new RuleInputError(400, "invalid_schedule", say("errors.ruleNeedsWindow"));
   }
   if (windows.length > MAX_RULE_WINDOWS) {
-    throw new RuleInputError(400, "invalid_schedule", `A rule has at most ${MAX_RULE_WINDOWS} windows.`);
+    throw new RuleInputError(400, "invalid_schedule", say("errors.ruleTooManyWindows", { count: MAX_RULE_WINDOWS }));
   }
 
   let groupIds: string[] = [];
@@ -435,7 +438,7 @@ export function validateRuleShape(input: RuleInput): RuleInput {
   if (input.scope === RuleScope.group) {
     groupIds = [...new Set(input.groupIds)].sort();
     if (groupIds.length === 0) {
-      throw new RuleInputError(400, "invalid_groups", "Pick at least one person or thing the rule applies to.");
+      throw new RuleInputError(400, "invalid_groups", say("errors.ruleNeedsGroup"));
     }
   } else {
     networkIds = normalizeNetworkIds(input.networkIds);
@@ -449,7 +452,7 @@ function normalizeWindow(window: RuleInput["windows"][number]): RuleInput["windo
   try {
     assertSchedule({ enabled: true, days, start: window.start, end: window.end });
   } catch (error) {
-    throw new RuleInputError(400, "invalid_schedule", error instanceof Error ? error.message : "Invalid window.");
+    throw new RuleInputError(400, "invalid_schedule", scheduleErrorText(error));
   }
   return { id: window.id, name: (window.name ?? "").trim(), days, start: window.start, end: window.end };
 }
@@ -458,10 +461,10 @@ function normalizeDomains(raw: string[]): string[] {
   const domains: string[] = [];
   for (const value of raw) {
     const domain = normalizeDomain(value);
-    if (!domain) throw new RuleInputError(400, "invalid_domains", `“${value}” is not a website domain.`);
+    if (!domain) throw new RuleInputError(400, "invalid_domains", say("errors.notWebsiteDomain", { value }));
     if (!domains.includes(domain)) domains.push(domain);
   }
-  if (domains.length === 0) throw new RuleInputError(400, "invalid_domains", "Add at least one website.");
+  if (domains.length === 0) throw new RuleInputError(400, "invalid_domains", say("errors.ruleNeedsWebsite"));
   return domains.sort();
 }
 
@@ -474,16 +477,16 @@ export function normalizeTargetIds(kind: RuleKind, raw: number[]): number[] {
   const ids = [...new Set(raw.map((n) => Math.trunc(n)).filter((n) => Number.isFinite(n) && n >= 0))].sort(
     (a, b) => a - b,
   );
-  if (ids.length === 0) throw new RuleInputError(400, "invalid_targets", "At least one target id is required.");
+  if (ids.length === 0) throw new RuleInputError(400, "invalid_targets", say("errors.ruleNeedsTarget"));
   if (kind === RuleKind.app && ids.length > 100) {
-    throw new RuleInputError(400, "invalid_targets", "App rules may target at most 100 applications.");
+    throw new RuleInputError(400, "invalid_targets", say("errors.ruleTooManyApps"));
   }
   return ids;
 }
 
 export function normalizeNetworkIds(raw: string[]): string[] {
   const ids = [...new Set(raw.map((id) => id.trim()).filter(Boolean))].sort();
-  if (ids.length === 0) throw new RuleInputError(400, "invalid_networks", "At least one network id is required.");
+  if (ids.length === 0) throw new RuleInputError(400, "invalid_networks", say("errors.ruleNeedsNetwork"));
   return ids;
 }
 
@@ -496,22 +499,22 @@ export function assertManagedNetworkIds(
   const ids = normalizeNetworkIds(networkIds);
   if (scope.manageAllNetworks) {
     if (knownSiteNetworkIds && knownSiteNetworkIds.size === 0) {
-      throw new RuleInputError(409, "empty_managed_networks", "No UniFi networks are available for Network scope.");
+      throw new RuleInputError(409, "empty_managed_networks", say("errors.ruleNoNetworks"));
     }
     if (knownSiteNetworkIds) {
       const unknown = ids.filter((id) => !knownSiteNetworkIds.has(id));
       if (unknown.length) {
-        throw new RuleInputError(400, "unmanaged_network", `Unknown UniFi network id: ${unknown.join(", ")}`);
+        throw new RuleInputError(400, "unmanaged_network", say("errors.ruleNetworkUnknown", { ids: unknown.join(", ") }));
       }
     }
     return;
   }
   if (scope.managedNetworkIds.length === 0) {
-    throw new RuleInputError(409, "empty_managed_networks", "Network scope is disabled until managed networks are selected in Settings.");
+    throw new RuleInputError(409, "empty_managed_networks", say("errors.ruleNetworksNotManaged"));
   }
   const unmanaged = ids.filter((id) => !networkInScope(scope, id));
   if (unmanaged.length) {
-    throw new RuleInputError(400, "unmanaged_network", `Unmanaged network id: ${unmanaged.join(", ")}`);
+    throw new RuleInputError(400, "unmanaged_network", say("errors.ruleNetworkUnmanaged", { ids: unmanaged.join(", ") }));
   }
 }
 
@@ -575,7 +578,7 @@ export async function householdNetworkScope(): Promise<{ scope: NetworkScope; kn
 }
 
 export function ruleNotFound() {
-  return new ApiError(404, "not_found", "Rule not found.");
+  return new ApiError(404, "not_found", say("errors.ruleNotFound"));
 }
 
 /** Runs a rule write, turning a RuleInputError into the refusal the API answers with. */
@@ -583,7 +586,7 @@ export async function refusingRuleInput<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    if (error instanceof RuleInputError) throw new ApiError(error.status, error.code, error.message);
+    if (error instanceof RuleInputError) throw new ApiError(error.status, error.code, error.text);
     throw error;
   }
 }

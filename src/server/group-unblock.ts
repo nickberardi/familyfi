@@ -1,4 +1,5 @@
 import { RuleLiftKind } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { extendSuspensionUntil } from "@/lib/schedule";
 import { answerAsks, endEarlierUnblockYes } from "./asks";
@@ -30,7 +31,7 @@ export async function unblockGroup(
   body: LiftBody,
 ) {
   const existing = await prisma().group.findUnique({ where: { id: groupId }, include: groupInclude });
-  if (!existing) throw new ApiError(404, "not_found", "Group not found.");
+  if (!existing) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
   const now = new Date();
   const { links, blockedByPause, candidates, ends } = unblockTargets(existing, now, household.timezone);
@@ -38,10 +39,10 @@ export async function unblockGroup(
 
   if (action === "unblock") {
     const requested = body.until ? new Date(body.until) : null;
-    if (requested && requested.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", "until must be in the future.");
+    if (requested && requested.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", say("errors.liftUntilPast"));
     // By default only the rules blocking now, each until its own windows end; given a time, every rule.
     const targets = candidates.filter(({ rule }) => body.until !== undefined || ends.get(rule.id) !== undefined);
-    if (targets.length === 0 && !blockedByPause) throw new ApiError(409, "not_blocked", "Nothing is blocking this group now.");
+    if (targets.length === 0 && !blockedByPause) throw new ApiError(409, "not_blocked", say("errors.unblockNothing"));
     const actor = sessionActor(session);
     await prisma().$transaction(async (tx) => {
       for (const { rule } of targets) {
@@ -64,7 +65,7 @@ export async function unblockGroup(
     if (blockedByPause || targets.some(({ rule }) => rule.id === existing.blockButtonRuleId)) await endEarlierUnblockYes(groupId);
     await answerAsks(session, groupId, { pause: blockedByPause || targets.length > 0, ruleIds: targets.map(({ rule }) => rule.id) });
   } else if (action === "end") {
-    if (body.until !== undefined) throw new ApiError(400, "invalid_request", "Ending an unblock takes no time.");
+    if (body.until !== undefined) throw new ApiError(400, "invalid_request", say("errors.unblockTakesNoTime"));
     const ended = await prisma().ruleGroup.updateMany({
       where: { groupId, rule: { systemGroupId: null }, ruleId: { notIn: [LOCK_DNS_RULE_ID, COUNTRIES_RULE_ID] }, pauseActive: true, pauseKind: RuleLiftKind.allow },
       data: CLEARED,
@@ -73,9 +74,9 @@ export async function unblockGroup(
     const unbroken = await prisma().rule.updateMany({ where: { systemGroupId: groupId, enabled: true, pauseActive: true }, data: BREAK_CLEARED });
     if (ended.count || unbroken.count) await endEarlierUnblockYes(groupId);
   } else {
-    if (allowances.length === 0) throw new ApiError(409, "not_unblocked", "Extend requires an active unblock.");
+    if (allowances.length === 0) throw new ApiError(409, "not_unblocked", say("errors.unblockNotActive"));
     const timed = allowances.filter((link) => link.pauseUntil !== null);
-    if (timed.length === 0) throw new ApiError(409, "indefinite", "An unblock with no end time has no expiry to extend.");
+    if (timed.length === 0) throw new ApiError(409, "indefinite", say("errors.unblockIndefinite"));
     // More time counts from the unblock's end, its latest allowance, as the sheet does; every
     // timed allowance then lasts until that one new time, so the group blocks again all at once.
     const latest = new Date(Math.max(...timed.map((link) => link.pauseUntil!.getTime())));
@@ -83,7 +84,7 @@ export async function unblockGroup(
     // Only over the unblock it read: the group's links are held while they are read again, and
     // any timed allowance changed, added or ended meanwhile refuses this extend.
     await prisma().$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "ruleId" FROM "RuleGroup" WHERE "groupId" = ${groupId} ORDER BY "ruleId" FOR UPDATE`;
+      await tx.$queryRaw`SELECT "ruleId" FROM "RuleGroup" WHERE "groupId" = ${groupId} ORDER BY "ruleId" FOR UPDATE`; // not shown: a database query
       const current = await tx.ruleGroup.findMany({
         where: {
           groupId,

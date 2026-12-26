@@ -1,4 +1,4 @@
-import { ApiError, jsonError, ResponseRefusal } from "@/server/http";
+import { ApiError, jsonCaughtError } from "@/server/http";
 import { assertDocumentedResponse } from "./openapi-responses";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -18,9 +18,8 @@ export async function answered(operation: `${Method} /api/v1/${string}`, work: (
   try {
     response = Response.json(await work(), { status });
   } catch (error) {
-    if (error instanceof ApiError) response = jsonError(error.status, error.code, error.message, error.extras);
-    else if (error instanceof ResponseRefusal) response = error.response;
-    else throw error;
+    if (!(error instanceof ApiError)) throw error;
+    response = jsonCaughtError(new Request("http://localhost/api/v1"), error);
   }
   return documented(operation, response);
 }

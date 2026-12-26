@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { signsInForGroup } from "@/lib/client-type";
 import { CLIENT_TYPES } from "@/lib/client-type";
 import { isMeProtection, type MeProtection } from "@/lib/me-protection";
@@ -82,12 +83,12 @@ const Filter = z.object({
 });
 
 function deviceNotFound() {
-  return new ApiError(404, "not_found", "Paired device not found.");
+  return new ApiError(404, "not_found", say("errors.pairedDeviceNotFound"));
 }
 
 function requireVisible(session: Viewer) {
   const visible = visibleDevices(session);
-  if (!visible) throw new ApiError(403, "administrator_required", "A FamilyFi administrator or a paired device is required.");
+  if (!visible) throw new ApiError(403, "administrator_required", say("errors.pairedDeviceListAccess"));
   return visible;
 }
 
@@ -95,7 +96,7 @@ function requireVisible(session: Viewer) {
 export async function listPairedDevices(session: Viewer, query: { clientType: string[]; status?: string }) {
   const visible = requireVisible(session);
   const filter = Filter.safeParse(query);
-  if (!filter.success) throw new ApiError(400, "invalid_request", "clientType must be app, app-watch, app-controls, me, me-watch, agent or home-assistant, and status active or revoked.");
+  if (!filter.success) throw new ApiError(400, "invalid_request", say("errors.pairedDeviceFilter"));
   const { status } = filter.data;
   const clientTypes = filter.data.clientType;
   const devices = await prisma().pairedDevice.findMany({
@@ -124,11 +125,11 @@ export async function getPairedDevice(session: Viewer, id: string) {
  * other client type changes scope: each holds only its own from the moment it joins.
  */
 export async function updatePairedDevice(session: Viewer, id: string, input: { displayName?: string; scope?: string; networkMac?: string | null; notThisMac?: string }) {
-  if (!isAdministrator(session)) throw new ApiError(403, "administrator_required", "A FamilyFi administrator is required.");
+  if (!isAdministrator(session)) throw new ApiError(403, "administrator_required", say("errors.administratorRequired"));
   const device = await prisma().pairedDevice.findUnique({ where: { id } });
   if (!device) throw deviceNotFound();
   const scope = input.scope && input.scope !== device.scope ? (device.clientType === "agent" && isValidScope("agent", input.scope) ? input.scope : null) : undefined;
-  if (scope === null) throw new ApiError(400, "invalid_scope", `A device of client type ${device.clientType} cannot hold the ${input.scope} scope.`);
+  if (scope === null) throw new ApiError(400, "invalid_scope", say("errors.pairedDeviceScope", { type: device.clientType, scope: input.scope! }));
   if (input.networkMac !== undefined || input.notThisMac !== undefined) await chooseNetworkDevice(id, input);
   await prisma().pairedDevice.update({ where: { id }, data: { displayName: input.displayName, ...(scope ? { scope } : {}) } });
   const updated = await prisma().pairedDevice.findUniqueOrThrow({ where: { id }, include: deviceInclude() });
@@ -142,10 +143,10 @@ export async function updatePairedDevice(session: Viewer, id: string, input: { d
  * is tells the parents' phones (`me.protection`).
  */
 export async function setMeProtection(session: Viewer, id: string, protection: MeProtection, rest: { displayName?: string; scope?: string }) {
-  if (!session.deviceId || session.deviceId !== id) throw new ApiError(403, "own_device_required", "Only FamilyFi Me on this phone can tell its Screen Time permission.");
-  if (rest.displayName !== undefined || rest.scope !== undefined) throw new ApiError(403, "administrator_required", "A FamilyFi administrator is required.");
+  if (!session.deviceId || session.deviceId !== id) throw new ApiError(403, "own_device_required", say("errors.pairedDeviceProtection"));
+  if (rest.displayName !== undefined || rest.scope !== undefined) throw new ApiError(403, "administrator_required", say("errors.administratorRequired"));
   const device = await prisma().pairedDevice.findUnique({ where: { id }, include: { group: { select: { id: true, name: true } } } });
-  if (!device || device.clientType !== "me" || device.revokedAt) throw new ApiError(403, "own_device_required", "Only FamilyFi Me on this phone can tell its Screen Time permission.");
+  if (!device || device.clientType !== "me" || device.revokedAt) throw new ApiError(403, "own_device_required", say("errors.pairedDeviceProtection"));
   const now = new Date();
   if (device.protection !== protection) {
     // Only from what it read, so two reports at once change it, and tell parents, once.
@@ -166,9 +167,9 @@ export async function revokePairedDevice(session: Viewer, id: string, remove: bo
   const device = await prisma().pairedDevice.findUnique({ where: { id }, select: { parentDeviceId: true } });
   const own = Boolean(session.deviceId) && session.deviceId === id;
   const parent = Boolean(session.deviceId) && device?.parentDeviceId === session.deviceId;
-  if (!administrator && !own && !parent) throw new ApiError(403, "administrator_required", "An administrator, this paired device or its phone is required.");
+  if (!administrator && !own && !parent) throw new ApiError(403, "administrator_required", say("errors.pairedDeviceRevokeAccess"));
   if (remove) {
-    if (!administrator) throw new ApiError(403, "administrator_required", "Only an administrator can remove a device record.");
+    if (!administrator) throw new ApiError(403, "administrator_required", say("errors.pairedDeviceRemoveAccess"));
     if (!(await removeDevice(id))) throw deviceNotFound();
     return;
   }

@@ -669,6 +669,11 @@
         "runtime"
       ]
     },
+    "tests/unit/http-language.test.ts": {
+      "categories": [
+        "contracts"
+      ]
+    },
     "tests/unit/conditional-reads.test.ts": {
       "categories": [
         "contracts"
@@ -777,6 +782,11 @@
       "categories": [
         "rules",
         "groups"
+      ]
+    },
+    "tests/integration/response-language.test.ts": {
+      "categories": [
+        "contracts"
       ]
     },
     "tests/integration/conditional-reads.test.ts": {

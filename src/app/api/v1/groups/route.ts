@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { isGroupDevice } from "@/lib/client-type";
 import { childGroupIds, groupForChild } from "@/server/child-day";
 import { withCardStatus, wantsCardStatus } from "@/server/group-card-status";
 import { createGroup, listGroups } from "@/server/groups";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { jsonError, jsonWithETag } from "@/server/http";
+import { wordsForRequest } from "@/server/language";
 
 const Create = z.object({
   kind: z.enum(["family", "things"]),
@@ -17,7 +19,7 @@ export async function GET(request: Request) {
   return withSession(request, async (session) => {
     if (!isGroupDevice(session.device)) {
       const groups = await listGroups();
-      return jsonWithETag(request, { groups: wantsCardStatus(request) ? await withCardStatus(groups) : groups });
+      return jsonWithETag(request, { groups: wantsCardStatus(request) ? await withCardStatus(groups, wordsForRequest(request)) : groups });
     }
     // A child's phone (FamilyFi Me) reads its own group first, then the Things shared with children.
     const own = session.device.groupId;
@@ -30,10 +32,10 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   return withMutation(request, async () => {
-    const parsed = await readBody(request, Create, "kind and name are required.");
+    const parsed = await readBody(request, Create, say("errors.groupFields"));
     if (!parsed.ok) return parsed.response;
     if (parsed.data.kind === "family" && !parsed.data.familyRole) {
-      return jsonError(400, "invalid_request", "Family groups need a role.");
+      return jsonError(request, 400, "invalid_request", say("errors.groupNeedsRole"));
     }
     return Response.json(await createGroup(parsed.data), { status: 201 });
   });

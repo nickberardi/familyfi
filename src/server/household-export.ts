@@ -17,6 +17,7 @@ import {
   AppleScreenTimeProfileMode,
 } from "@prisma/client";
 import { z } from "zod";
+import { readMessage, saveMessage, say, type Message } from "@/i18n/message";
 import { RECOVERY_USERNAME } from "@/lib/constants";
 import { isCountryCode } from "@/lib/countries";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID } from "@/lib/rules";
@@ -35,7 +36,7 @@ import { categoryBlocksWebsites, domainBlock } from "./upstream-categories";
 import { prisma } from "./db";
 import { lockedPairedDevices, restoreLockedPairedDevices } from "./paired-network";
 import { enqueueChange } from "./changes";
-import { ApiError, jsonError } from "./http";
+import { ApiError } from "./http";
 import { rescheduleAutoUpdate } from "./updater";
 import { lookupPublisher } from "./lookup";
 import { rescheduleUpstreamProbe } from "./upstream/schedule";
@@ -44,6 +45,7 @@ import { compareSemver, parseSemver } from "./update-check";
 import { parseWeeklyCron, weeklyCron } from "./weekly-schedule";
 import { currentHouseholdId } from "./household-context";
 import { HouseAreaSchema, houseArea } from "@/lib/house-area";
+import { MessageError, errorText } from "./message-error";
 
 /**
  * A household export: the configuration an administrator built (groups, rules and their windows,
@@ -232,30 +234,31 @@ const Config = z
     ),
   })
   .superRefine((config, context) => {
-    const issue = (message: string) => context.addIssue({ code: "custom", message });
-    const unique = (label: string, values: string[]) => {
-      if (new Set(values).size !== values.length) issue(`Two ${label} share an identifier.`);
+    // Zod's issues hold text, so a message goes in as it is saved, and `parseJson` reads it back.
+    const issue = (message: Message) => context.addIssue({ code: "custom", message: saveMessage(message) });
+    const unique = (repeated: Message, values: string[]) => {
+      if (new Set(values).size !== values.length) issue(repeated);
     };
-    unique("groups", config.groups.map((group) => group.id));
-    unique("accounts", config.accounts.map((account) => account.username));
-    unique("devices", config.devices.map((device) => device.mac));
-    unique("rules", config.rules.map((rule) => rule.id));
-    unique("rule windows", config.rules.flatMap((rule) => rule.windows.map((window) => window.id)));
-    unique("categories", config.categories.map((category) => category.slug));
-    unique("routes", config.endpoints.map((endpoint) => endpoint.url));
+    unique(say("errors.importSameGroups"), config.groups.map((group) => group.id));
+    unique(say("errors.importSameAccounts"), config.accounts.map((account) => account.username));
+    unique(say("errors.importSameDevices"), config.devices.map((device) => device.mac));
+    unique(say("errors.importSameRules"), config.rules.map((rule) => rule.id));
+    unique(say("errors.importSameWindows"), config.rules.flatMap((rule) => rule.windows.map((window) => window.id)));
+    unique(say("errors.importSameCategories"), config.categories.map((category) => category.slug));
+    unique(say("errors.importSameRoutes"), config.endpoints.map((endpoint) => endpoint.url));
     const groups = new Set(config.groups.map((group) => group.id));
     const known = (id: string | null) => id === null || groups.has(id);
-    if (!config.accounts.every((account) => known(account.groupId))) issue("An account names a group the export does not have.");
-    if (!config.devices.every((device) => known(device.groupId))) issue("A device names a group the export does not have.");
-    if (!config.rules.every((rule) => rule.groupIds.every((id) => groups.has(id)))) issue("A rule names a group the export does not have.");
-    if (config.rules.some((rule) => rule.id === QUARANTINE_RULE_ID)) issue("The quarantine rule is built in and never exported.");
-    if (config.rules.some((rule) => rule.id === LOCK_DNS_RULE_ID)) issue("Lock DNS is built in and exported with the household.");
-    if (!config.household.lockDns.groupIds.every((id) => groups.has(id))) issue("Lock DNS names a group the export does not have.");
-    if (config.rules.some((rule) => rule.countries.length > 0 && rule.id !== COUNTRIES_RULE_ID)) issue("Only the Block countries rule blocks countries.");
-    if (config.rules.some((rule) => !rule.countries.every(isCountryCode))) issue("A rule names a country code FamilyFi does not know.");
-    if (config.accounts.some((account) => account.username === RECOVERY_USERNAME)) issue("The recovery account is never exported.");
+    if (!config.accounts.every((account) => known(account.groupId))) issue(say("errors.importAccountGroup"));
+    if (!config.devices.every((device) => known(device.groupId))) issue(say("errors.importDeviceGroup"));
+    if (!config.rules.every((rule) => rule.groupIds.every((id) => groups.has(id)))) issue(say("errors.importRuleGroup"));
+    if (config.rules.some((rule) => rule.id === QUARANTINE_RULE_ID)) issue(say("errors.importQuarantineRule"));
+    if (config.rules.some((rule) => rule.id === LOCK_DNS_RULE_ID)) issue(say("errors.importLockDnsRule"));
+    if (!config.household.lockDns.groupIds.every((id) => groups.has(id))) issue(say("errors.importLockDnsGroup"));
+    if (config.rules.some((rule) => rule.countries.length > 0 && rule.id !== COUNTRIES_RULE_ID)) issue(say("errors.importCountriesRule"));
+    if (config.rules.some((rule) => !rule.countries.every(isCountryCode))) issue(say("errors.importCountryUnknown"));
+    if (config.accounts.some((account) => account.username === RECOVERY_USERNAME)) issue(say("errors.importRecoveryAccount"));
     if (config.endpoints.some((endpoint) => endpoint.edgeAuth === EdgeAuth.serviceToken && (endpoint.kind !== RouteKind.own || endpoint.transport !== ConnectionTransport.cloudflare))) {
-      issue("Only a Cloudflare route the household runs can sit behind Cloudflare Access.");
+      issue(say("errors.importAccessRoute"));
     }
     const assistant = importedAssistant(config);
     if (assistant) {
@@ -263,23 +266,23 @@ const Config = z
         assistantData(assistant, NO_ASSISTANT, ownHosts(config));
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
-        issue(`Remote access for AI assistants is not valid: ${error.message}`);
+        issue(say("errors.importAssistantInvalid", { reason: error.text }));
       }
     }
     try {
       new Intl.DateTimeFormat("en-US", { timeZone: config.household.timezone });
     } catch {
-      issue("The household's timezone is not an IANA name.");
+      issue(say("errors.importTimezone"));
     }
   });
 export type HouseholdConfig = z.infer<typeof Config>;
 
-export class HouseholdImportError extends Error {
+export class HouseholdImportError extends MessageError {
   constructor(
     readonly code: "invalid_export" | "export_too_new",
-    message: string,
+    text: Message | string,
   ) {
-    super(message);
+    super(text);
     this.name = "HouseholdImportError";
   }
 }
@@ -289,8 +292,8 @@ export class HouseholdImportError extends Error {
  * carries every administrator's password hash, and an import replaces the household, so neither goes
  * to a phone or through the remote access tunnel.
  */
-export function browserOnly(session: { deviceId?: string | null }): Response | null {
-  return session.deviceId ? jsonError(403, "browser_session_required", "Export and import a household from FamilyFi in a browser.") : null;
+export function browserOnly(session: { deviceId?: string | null }): void {
+  if (session.deviceId) throw new ApiError(403, "browser_session_required", say("errors.exportInBrowser"));
 }
 
 /** The household's configuration as export writes it. */
@@ -436,7 +439,7 @@ export async function exportHousehold(now = new Date()): Promise<{ archive: Buff
   // pg_dump's custom format is compressed already, so gzip barely shrinks it: leave the tar and gzip room.
   const room = IMPORT_MAX_BYTES - configJson.length - ARCHIVE_OVERHEAD_BYTES;
   const dump = dumped.data && dumped.data.length > room
-    ? { data: null, reason: "The database dump would make the export too large to import; back up the database itself instead." }
+    ? { data: null, reason: "The database dump would make the export too large to import; back up the database itself instead." } // not shown: written in the export's manifest
     : dumped;
   const manifest: Manifest = {
     format: EXPORT_FORMAT,
@@ -456,17 +459,17 @@ export async function exportHousehold(now = new Date()): Promise<{ archive: Buff
 }
 
 function parseJson<T>(schema: z.ZodType<T>, data: Buffer | undefined, name: string): T {
-  if (!data) throw new HouseholdImportError("invalid_export", `This export has no ${name}.`);
+  if (!data) throw new HouseholdImportError("invalid_export", say("errors.importFileMissing", { file: name }));
   let value: unknown;
   try {
     value = JSON.parse(data.toString("utf8"));
   } catch {
-    throw new HouseholdImportError("invalid_export", `${name} is not JSON.`);
+    throw new HouseholdImportError("invalid_export", say("errors.importNotJson", { file: name }));
   }
   const parsed = schema.safeParse(value);
   if (!parsed.success) {
     const custom = parsed.error.issues.find((issue) => issue.code === "custom");
-    throw new HouseholdImportError("invalid_export", custom?.message ?? `${name} is not one FamilyFi wrote.`);
+    throw new HouseholdImportError("invalid_export", readMessage(custom?.message ?? null) ?? say("errors.importNotFamilyFis", { file: name }));
   }
   return parsed.data;
 }
@@ -477,18 +480,18 @@ export function readExport(upload: Buffer): { manifest: Manifest; config: Househ
   try {
     files = readArchive(upload, { allowed: FILES, maxFileBytes: IMPORT_MAX_BYTES, maxTotalBytes: IMPORT_MAX_BYTES + ARCHIVE_OVERHEAD_BYTES });
   } catch (error) {
-    if (error instanceof ArchiveError) throw new HouseholdImportError("invalid_export", error.message);
+    if (error instanceof ArchiveError) throw new HouseholdImportError("invalid_export", error.text);
     throw error;
   }
   const manifest = parseJson(Manifest, files.get("manifest.json"), "manifest.json");
   if (manifest.formatVersion > EXPORT_FORMAT_VERSION) {
-    throw new HouseholdImportError("export_too_new", "A newer FamilyFi wrote this export. Update FamilyFi, then import it.");
+    throw new HouseholdImportError("export_too_new", say("errors.importTooNew"));
   }
   const exported = parseSemver(manifest.appVersion);
   const running = parseSemver(APP_VERSION);
-  if (!exported || !running) throw new HouseholdImportError("invalid_export", "manifest.json names no FamilyFi version.");
+  if (!exported || !running) throw new HouseholdImportError("invalid_export", say("errors.importNoVersion"));
   if (compareSemver(exported, running) > 0) {
-    throw new HouseholdImportError("export_too_new", `FamilyFi v${manifest.appVersion} wrote this export. Update FamilyFi, then import it.`);
+    throw new HouseholdImportError("export_too_new", say("errors.importTooNewVersion", { version: manifest.appVersion }));
   }
   return { manifest, config: checkWrites(parseJson(Config, files.get("config.json"), "config.json")), hasDump: files.has("database.dump") };
 }
@@ -505,7 +508,7 @@ function checkWrites(config: HouseholdConfig): HouseholdConfig {
     try {
       // The built-in Block countries rule has only its switch, what it applies to and its countries to bring.
       if (rule.id === COUNTRIES_RULE_ID) {
-        const fixed = { name: "Block countries", useGeneratedName: false, kind: RuleKind.domain, mode: RuleMode.always };
+        const fixed = { name: "Block countries", useGeneratedName: false, kind: RuleKind.domain, mode: RuleMode.always }; // not shown: the rule's saved name
         const network = rule.scope === RuleScope.network;
         return {
           ...rule,
@@ -537,16 +540,16 @@ function checkWrites(config: HouseholdConfig): HouseholdConfig {
         })),
       };
     } catch (error) {
-      if (error instanceof RuleInputError) throw new HouseholdImportError("invalid_export", `The rule “${rule.name}” cannot be imported: ${error.message}`);
+      if (error instanceof RuleInputError) throw new HouseholdImportError("invalid_export", say("errors.ruleNotImported", { name: rule.name, reason: error.text }));
       throw error;
     }
   });
-  const resolver = (url: string | null, owner: string) => {
+  const resolver = (url: string | null, refused: (reason: Message | string) => Message) => {
     if (url === null) return null;
     try {
       return normalizeResolverUrl(url);
     } catch (error) {
-      if (error instanceof ResolverConfigError) throw new HouseholdImportError("invalid_export", `${owner}'s DNS-over-HTTPS endpoint cannot be imported: ${error.message}`);
+      if (error instanceof ResolverConfigError) throw new HouseholdImportError("invalid_export", refused(error.text));
       throw error;
     }
   };
@@ -554,17 +557,17 @@ function checkWrites(config: HouseholdConfig): HouseholdConfig {
     try {
       return { ...endpoint, url: assertEndpoint(endpoint) };
     } catch (error) {
-      throw new HouseholdImportError("invalid_export", `The route ${endpoint.url} cannot be imported: ${error instanceof Error ? error.message : "it is not valid."}`);
+      throw new HouseholdImportError("invalid_export", say("errors.importRouteInvalid", { url: endpoint.url, reason: errorText(error) }));
     }
   });
   if (new Set(endpoints.map((endpoint) => endpoint.url)).size !== endpoints.length) {
-    throw new HouseholdImportError("invalid_export", "Two routes in the export are the same address.");
+    throw new HouseholdImportError("invalid_export", say("errors.importSameAddress"));
   }
   return {
     ...config,
     endpoints,
-    household: { ...config.household, resolver: { ...config.household.resolver, dohUrl: resolver(config.household.resolver.dohUrl, "The household") } },
-    groups: config.groups.map((group) => ({ ...group, dohOverrideUrl: resolver(group.dohOverrideUrl, group.name) })),
+    household: { ...config.household, resolver: { ...config.household.resolver, dohUrl: resolver(config.household.resolver.dohUrl, (reason) => say("errors.importHouseholdResolverInvalid", { reason })) } },
+    groups: config.groups.map((group) => ({ ...group, dohOverrideUrl: resolver(group.dohOverrideUrl, (reason) => say("errors.importResolverInvalid", { name: group.name, reason })) })),
     rules,
   };
 }
@@ -677,13 +680,13 @@ function assertNetworkRules(config: HouseholdConfig, current: Current, gateway: 
       ? { manageAllNetworks: config.household.unifi.manageAllNetworks, managedNetworkIds: config.household.unifi.managedNetworkIds }
       : { manageAllNetworks: current.unifiManageAllNetworks, managedNetworkIds: current.unifiManagedNetworkIds };
   const lockDns = config.household.lockDns;
-  const rules = lockDns.scope === RuleScope.network ? [...config.rules, { name: "Lock DNS", ...lockDns }] : config.rules;
+  const rules = lockDns.scope === RuleScope.network ? [...config.rules, { name: "Lock DNS", ...lockDns }] : config.rules; // not shown: the rule's saved name
   for (const rule of rules) {
     if (rule.scope !== RuleScope.network) continue;
     try {
       assertManagedNetworkIds(rule.networkIds, scope);
     } catch (error) {
-      if (error instanceof RuleInputError) throw new HouseholdImportError("invalid_export", `The rule “${rule.name}” cannot be imported: ${error.message}`);
+      if (error instanceof RuleInputError) throw new HouseholdImportError("invalid_export", say("errors.ruleNotImported", { name: rule.name, reason: error.text }));
       throw error;
     }
   }
@@ -709,7 +712,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
   await ensureConnectionIdentity();
   return prisma().$transaction(
     async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR UPDATE`; // not shown: a database query
       const household = await tx.household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
       const endpoints = await tx.connectionEndpoint.findMany({
         select: { url: true, kind: true, edgeAuth: true, tunnelCredentialCiphertext: true, edgeTokenCiphertext: true },
@@ -889,7 +892,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
         },
         create: {
           id: LOCK_DNS_RULE_ID,
-          name: "Lock DNS",
+          name: "Lock DNS", // not shown: the rule's saved name
           kind: RuleKind.domain,
           mode: RuleMode.always,
           enabled: lockDns.enabled,
@@ -938,7 +941,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
           data = assistantData(assistant, keptAssistant(assistant), await ownRouteHosts(tx));
         } catch (error) {
           if (!(error instanceof ApiError)) throw error;
-          throw new HouseholdImportError("invalid_export", `Remote access for AI assistants is not valid: ${error.message}`);
+          throw new HouseholdImportError("invalid_export", say("errors.importAssistantInvalid", { reason: error.text }));
         }
         const saved = await tx.household.update({ where: { id: currentHouseholdId() }, data: { ...data, assistantReachedAt: null } });
         const team = assistantTeam(household);
@@ -947,7 +950,7 @@ export async function applyImport(upload: Buffer, importer: { accountId: string 
         // The household keeps its own: an imported route may not take its hostname.
         const kept = assistantAddress(household);
         if (kept && (await ownRouteHosts(tx)).includes(kept.host)) {
-          throw new HouseholdImportError("invalid_export", `A route in the export uses ${kept.host}, where AI assistants reach FamilyFi. Change Remote access for AI assistants on Pair Agent first.`);
+          throw new HouseholdImportError("invalid_export", say("errors.importAssistantAddressTaken", { host: kept.host }));
         }
       }
       return summary;
@@ -1037,7 +1040,7 @@ export async function importHousehold(mode: "preview" | "apply", upload: Buffer,
     lookupPublisher().wake();
     return { summary, change };
   } catch (error) {
-    if (error instanceof HouseholdImportError) throw new ApiError(error.code === "export_too_new" ? 409 : 400, error.code, error.message);
+    if (error instanceof HouseholdImportError) throw new ApiError(error.code === "export_too_new" ? 409 : 400, error.code, error.text);
     throw error;
   }
 }

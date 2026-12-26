@@ -1,6 +1,9 @@
 import { UpstreamSource, type UpstreamCategory, type UpstreamCheck, type UpstreamDomain } from "@prisma/client";
+import { messageText, say, type Message } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 import { curatedSlotOfCategory } from "@/lib/rules";
-import { gatewayHasDomain, probeCostNote } from "@/lib/upstream-domains";
+import { estimateProbeSeconds, gatewayHasDomain, UPSTREAM_PROBE_NOTICE_DOMAINS } from "@/lib/upstream-domains";
+import { MessageError } from "./message-error";
 
 export type PublicUpstreamDomain = {
   id: string;
@@ -60,23 +63,61 @@ type CategoryWithChildren = UpstreamCategory & {
   checks?: UpstreamCheck[];
 };
 
+/** A category helper's refusal, with the status and code it is answered with. */
+export class CategoryError extends MessageError {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    text: Message,
+  ) {
+    super(text);
+  }
+}
+
+const SEED_LABELS = {
+  adult: "rules.categoryAdult",
+  video: "rules.categoryVideo",
+  social: "rules.categorySocial",
+  gaming: "rules.categoryGaming",
+  vpn: "rules.categoryVpn",
+  messaging: "rules.categoryMessaging",
+  ai: "rules.categoryAi",
+  gambling: "rules.categoryGambling",
+  dating: "rules.categoryDating",
+} as const;
+
+/** A category's name: a built-in one's is FamilyFi's to translate, and the household's own stays as typed. */
+export function categoryLabel(category: Pick<UpstreamCategory, "slug" | "source" | "label">): Message | string {
+  if (category.source !== UpstreamSource.seed || !Object.hasOwn(SEED_LABELS, category.slug)) return category.label;
+  return say(SEED_LABELS[category.slug as keyof typeof SEED_LABELS]);
+}
+
+/**
+ * The line under a category's domain list. Decision: lists are never capped, so this
+ * is the whole mechanism for telling a customer what adding more costs.
+ */
+function probeCost(activeDomains: number): Message {
+  const seconds = estimateProbeSeconds(activeDomains);
+  return activeDomains > UPSTREAM_PROBE_NOTICE_DOMAINS ? say("errors.checkCostLong", { seconds }) : say("errors.checkCost", { seconds });
+}
+
 /**
  * Removed domains are included on purpose: the customer needs to see what they took
  * out of a seeded list in order to put it back.
  */
-export function publicUpstreamCategory(category: CategoryWithChildren): PublicUpstreamCategory {
+export function publicUpstreamCategory(category: CategoryWithChildren, words: Words): PublicUpstreamCategory {
   const domains = publicDomains(category, categoryBlocksWebsites(category));
   const activeDomainCount = domains.filter((domain) => !domain.removed).length;
   return {
     id: category.id,
     slug: category.slug,
-    label: category.label,
+    label: messageText(categoryLabel(category), words),
     monogram: category.monogram,
     source: category.source === UpstreamSource.seed ? "seed" : "user",
     enabled: category.enabled,
     domains,
     activeDomainCount,
-    costNote: probeCostNote(activeDomainCount),
+    costNote: messageText(probeCost(activeDomainCount), words),
     checks: (category.checks ?? []).filter((check) => checkIsFresh(check)).map(publicUpstreamCheck),
   };
 }
@@ -177,8 +218,8 @@ function validVerdict(value: unknown): PublicUpstreamCheck["verdict"] {
 
 const HOSTNAME = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
-function invalidDomain(message: string): never {
-  throw Object.assign(new Error(message), { code: "invalid_domain", status: 400 });
+function invalidDomain(message: Message): never {
+  throw new CategoryError(400, "invalid_domain", message);
 }
 
 /**
@@ -188,21 +229,21 @@ function invalidDomain(message: string): never {
  */
 export function normalizeDomain(raw: string): string {
   let value = raw.trim().toLowerCase();
-  if (!value) invalidDomain("Enter a domain.");
+  if (!value) invalidDomain(say("errors.domainMissing"));
   if (value.includes("://")) value = value.slice(value.indexOf("://") + 3);
   const slash = value.indexOf("/");
   if (slash >= 0) value = value.slice(0, slash);
   if (value.endsWith(".")) value = value.slice(0, -1);
   if (value.startsWith("*.")) {
-    invalidDomain("Wildcards are not supported — add the domain itself.");
+    invalidDomain(say("errors.domainWildcard"));
   }
-  if (value.includes("@")) invalidDomain("Enter a domain, not an email address.");
-  if (value.includes(":")) invalidDomain("Leave the port off — just the domain.");
-  if (/\s/.test(value)) invalidDomain("A domain cannot contain spaces.");
-  if (value.length > 253) invalidDomain("That domain is too long.");
-  if (!HOSTNAME.test(value)) invalidDomain(`"${raw.trim()}" is not a domain.`);
+  if (value.includes("@")) invalidDomain(say("errors.domainEmail"));
+  if (value.includes(":")) invalidDomain(say("errors.domainPort"));
+  if (/\s/.test(value)) invalidDomain(say("errors.domainSpaces"));
+  if (value.length > 253) invalidDomain(say("errors.domainTooLong"));
+  if (!HOSTNAME.test(value)) invalidDomain(say("errors.domainNotOne", { value: raw.trim() }));
   if (value.split(".").some((label) => label.length > 63)) {
-    invalidDomain("That domain has a part that is too long.");
+    invalidDomain(say("errors.domainPartTooLong"));
   }
   return value;
 }
@@ -219,10 +260,7 @@ export function slugifyCategoryLabel(label: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   if (!slug) {
-    throw Object.assign(new Error("Give the category a name."), {
-      code: "invalid_request",
-      status: 400,
-    });
+    throw new CategoryError(400, "invalid_request", say("errors.categoryNameMissing"));
   }
   return slug;
 }
@@ -230,14 +268,14 @@ export function slugifyCategoryLabel(label: string): string {
 /** The placeholder the New category sheet offers — first two letters, uppercased. */
 export function suggestedMonogram(label: string): string {
   const letters = label.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase();
-  return letters || "NEW";
+  return letters || "NEW"; // not shown: the monogram saved for a name with no letters
 }
 
 export function assertCategoryFound(
   category: CategoryWithChildren | null,
 ): asserts category is CategoryWithChildren {
   if (!category) {
-    throw Object.assign(new Error("Category not found."), { code: "not_found", status: 404 });
+    throw new CategoryError(404, "not_found", say("errors.categoryNotFound"));
   }
 }
 
@@ -248,10 +286,7 @@ export function assertCategoryFound(
  */
 export function assertCategoryDeletable(category: UpstreamCategory): void {
   if (category.source === UpstreamSource.seed) {
-    throw Object.assign(
-      new Error("Built-in categories cannot be deleted. Turn checking off instead."),
-      { code: "seed_category", status: 409 },
-    );
+    throw new CategoryError(409, "seed_category", say("errors.categoryBuiltInDelete"));
   }
 }
 

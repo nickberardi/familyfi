@@ -1,4 +1,5 @@
 import { AskState, AssignmentState, FamilyRole, GroupKind, Prisma, RuleLiftKind, type Ask } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { mapLimited } from "@/lib/concurrency";
 import { internetState, isWindowActive, type InternetWindow } from "@/lib/rule-windows";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
@@ -208,7 +209,7 @@ export function publicGroup(group: GroupWithRules, timezone: string, now = new D
 }
 
 function groupNotFound() {
-  return new ApiError(404, "not_found", "Group not found.");
+  return new ApiError(404, "not_found", say("errors.groupNotFound"));
 }
 
 export async function listGroups() {
@@ -249,11 +250,11 @@ export async function updateGroup(
   const existing = await prisma().group.findUnique({ where: { id }, include: groupInclude });
   if (!existing) throw groupNotFound();
   if (input.kidsCanAsk !== undefined && existing.kind !== GroupKind.things) {
-    throw new ApiError(400, "invalid_request", "Only a Things group can be shown in FamilyFi Me.");
+    throw new ApiError(400, "invalid_request", say("errors.kidsCanAskThingsOnly"));
   }
   const { blockButtonRuleId } = input;
   if (blockButtonRuleId && !existing.rules.some((link) => link.rule.id === blockButtonRuleId && blockButtonCandidate(link.rule))) {
-    throw new ApiError(400, "invalid_block_button_rule", "The Block button can stand for one of this group's own category, app or website rules.");
+    throw new ApiError(400, "invalid_block_button_rule", say("errors.blockButtonRule"));
   }
   const household = await loadHousehold();
   const group = await prisma().group.update({
@@ -311,7 +312,7 @@ export async function deleteGroup(id: string) {
     // A child's phone signs in for this group alone, so it is signed out with it. Revoked, not
     // deleted, so its record and history stay; the group link then clears. The row is locked first: a
     // claim in flight holds it FOR SHARE, so the revoke waits for its device; a later claim finds no group.
-    await db.$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${id} FOR UPDATE`;
+    await db.$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${id} FOR UPDATE`; // not shown: a database query
     await revokeGroupDevices(id, db as never);
     await db.group.delete({ where: { id } });
   });

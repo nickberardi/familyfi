@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import type { UpdateStatus } from "@prisma/client";
 import { z } from "zod";
+import { say, type Message } from "@/i18n/message";
 import type { UpdateRun, UpdateSettings } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { parseHm } from "@/lib/schedule";
@@ -11,6 +12,8 @@ import { unrefTimer } from "./unref-timer";
 import { compareSemver, getUpdateCheckSnapshot, parseSemver, refreshStaleUpdateCheck, refreshUpdateCheck, type UpdateCheckSnapshot } from "./update-check";
 import { dueWeeklyRunAt, nextWeeklyRunAt, parseWeeklyCron, weeklyCron } from "./weekly-schedule";
 import { currentHouseholdId } from "./household-context";
+import { MessageError } from "./message-error";
+import { scheduleErrorText } from "./schedule-error";
 
 /**
  * Installing a newer release through the Watchtower sidecar (docker/docker-compose.yml). FamilyFi
@@ -103,12 +106,12 @@ export function watchtowerAnswers(settings: UpdaterSettings, options: UpdaterOpt
 
 export type UpdaterErrorCode = "updater_not_configured" | "no_update_available" | "update_in_progress" | "updater_unreachable";
 
-export class UpdaterError extends Error {
+export class UpdaterError extends MessageError {
   constructor(
     readonly code: UpdaterErrorCode,
-    message: string,
+    text: Message,
   ) {
-    super(message);
+    super(text);
     this.name = "UpdaterError";
   }
 }
@@ -314,6 +317,13 @@ export async function settleUpdateRun(options: UpdaterOptions = {}): Promise<Lat
   return finishRun(open.requestedAt, outcome.status, outcome.error, currentVersion);
 }
 
+/** Records that Watchtower never took the install, and answers with the error to throw. */
+async function failedRun(run: LatestUpdate, reason: Message): Promise<UpdaterError> {
+  const error = new UpdaterError("updater_unreachable", reason);
+  await finishRun(run.requestedAt, "failed", error.message);
+  return error;
+}
+
 /**
  * Asks Watchtower to install the release the update check found. The request is recorded before
  * Watchtower is called, inside the household row lock, so two installs at once cannot both start.
@@ -324,14 +334,14 @@ export async function requestUpdate(
 ): Promise<LatestUpdate> {
   const settings = options.settings === undefined ? updaterSettings() : options.settings;
   if (!settings) {
-    throw new UpdaterError("updater_not_configured", "Installing needs the Watchtower updater beside FamilyFi, and this install has no updater token.");
+    throw new UpdaterError("updater_not_configured", say("errors.updateNoToken"));
   }
   if (input.update.available !== true || !input.update.latestVersion) {
-    throw new UpdaterError("no_update_available", "There is no newer release to install.");
+    throw new UpdaterError("no_update_available", say("errors.updateNoneNewer"));
   }
   // Every image has a token; the updater is there only when Watchtower answers to it.
   if (!(await watchtowerAnswers(settings, options))) {
-    throw new UpdaterError("updater_not_configured", `Installing needs the Watchtower updater beside FamilyFi, and nothing answers at ${settings.url}.`);
+    throw new UpdaterError("updater_not_configured", say("errors.updateNoWatchtower", { address: settings.url }));
   }
   const targetVersion = input.update.latestVersion;
   const now = (options.now ?? (() => new Date()))();
@@ -339,7 +349,7 @@ export async function requestUpdate(
   const run = await prisma().$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR UPDATE`;
     const open = await latestUpdate(tx);
-    if (open?.status === "requested") throw new UpdaterError("update_in_progress", `FamilyFi is already installing v${open.targetVersion}.`);
+    if (open?.status === "requested") throw new UpdaterError("update_in_progress", say("errors.updateInProgress", { version: open.targetVersion }));
     const requested: LatestUpdate = { requestedAt: now, targetVersion, status: "requested", error: null };
     await tx.household.update({
       where: { id: currentHouseholdId() },
@@ -352,18 +362,14 @@ export async function requestUpdate(
     // `async=true` answers 202 before Watchtower stops this container, so the reply always arrives.
     response = await watchtowerRequest(settings, "/v1/update?async=true", { method: "POST" }, options.fetchImpl ?? fetch);
   } catch {
-    await finishRun(run.requestedAt, "failed", `Could not reach Watchtower at ${settings.url}.`);
-    throw new UpdaterError("updater_unreachable", `Could not reach Watchtower at ${settings.url}.`);
+    throw await failedRun(run, say("errors.updateUnreachable", { address: settings.url }));
   }
   // Only FamilyFi asks Watchtower to update, so it is still installing what an earlier request asked
   // for (one settled by the time limit). That install is this one: the request stays open, settled by
   // the release that starts or by the scan Watchtower is finishing.
   if (response.status === 429) return run;
   if (!response.ok) {
-    const message =
-      response.status === 401 ? "Watchtower refused FamilyFi's updater token." : `Watchtower answered HTTP ${response.status}.`;
-    await finishRun(run.requestedAt, "failed", message);
-    throw new UpdaterError("updater_unreachable", message);
+    throw await failedRun(run, response.status === 401 ? say("errors.updateRefused") : say("errors.updateHttpStatus", { status: response.status }));
   }
   return run;
 }
@@ -522,7 +528,7 @@ export async function setUpdateSchedule(input: { enabled: boolean; days: number[
   try {
     parseHm(input.time);
   } catch (error) {
-    throw new ApiError(400, "invalid_request", (error as Error).message);
+    throw new ApiError(400, "invalid_request", scheduleErrorText(error));
   }
   await prisma().household.update({
     where: { id: currentHouseholdId() },
@@ -544,7 +550,7 @@ export async function installUpdate() {
   try {
     return publicUpdateRun(await requestUpdate({ update: getUpdateCheckSnapshot() }));
   } catch (error) {
-    if (error instanceof UpdaterError) throw new ApiError(INSTALL_STATUS[error.code], error.code, error.message);
+    if (error instanceof UpdaterError) throw new ApiError(INSTALL_STATUS[error.code], error.code, error.text);
     throw error;
   }
 }
