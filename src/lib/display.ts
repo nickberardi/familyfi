@@ -1,5 +1,5 @@
 import { weekdayName } from "@/i18n/format";
-import { ENGLISH, type WordKey, type Words } from "@/i18n/words";
+import { ENGLISH, type PlainKey, type Words } from "@/i18n/words";
 import { addCalendarDays, bedtimeEndDays, formatClock, formatHhmm, isSameDay, minutesFromHhmm, nextClockOnDays, zonedParts } from "./clock";
 import type { IconName } from "./icons";
 import { internetState, windowTitle, type InternetState, type InternetWindow } from "./rule-windows";
@@ -70,7 +70,7 @@ export function initials(name: string): string {
  */
 export type DeviceKind = "tv" | "phone" | "tablet" | "watch" | "computer" | "speaker" | "printer" | "console" | "network" | "unknown";
 
-const DEVICE_KINDS: readonly { match: RegExp; kind: DeviceKind; label: WordKey; icon: IconName }[] = [
+const DEVICE_KINDS: readonly { match: RegExp; kind: DeviceKind; label: PlainKey; icon: IconName }[] = [
   { match: /\bapple ?tv\b|\btv\b|roku|chromecast|firestick|\bvizio\b/, kind: "tv", label: "devices.kindTv", icon: "television" },
   { match: /iphone|pixel|galaxy|\bphone\b/, kind: "phone", label: "devices.kindPhone", icon: "device-mobile" },
   { match: /ipad|tablet|kindle|\bfire hd\b/, kind: "tablet", label: "devices.kindTablet", icon: "device-tablet" },
@@ -98,7 +98,7 @@ const DEVICE_KINDS: readonly { match: RegExp; kind: DeviceKind; label: WordKey; 
   },
 ];
 
-function matchDevice(hostname: string | null): { kind: DeviceKind; label: WordKey; icon: IconName } {
+function matchDevice(hostname: string | null): { kind: DeviceKind; label: PlainKey; icon: IconName } {
   const name = (hostname ?? "").toLowerCase();
   return (
     DEVICE_KINDS.find((entry) => entry.match.test(name)) ?? {
