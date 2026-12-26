@@ -7,6 +7,11 @@ export { ApiError };
 /** The language of the page, for what these calls say themselves; English until the page has said (`ApiWords`). */
 let words: Words = ENGLISH;
 
+/** The words in use now, for code made before the page says its language, such as the household store. */
+export function apiWords(): Words {
+  return words;
+}
+
 export function setApiWords(next: Words): void {
   words = next;
 }

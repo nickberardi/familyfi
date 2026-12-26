@@ -58,8 +58,8 @@ export const PAIRING_UNREACHABLE: PlainKey = "connect.pairingUnreachable";
 
 /** What to show when a pairing step fails: the check's own message, the server's, or that it could not be reached. */
 export function pairingErrorMessage(error: unknown, { t }: Words): string {
-  if (error instanceof PairingCodeError || error instanceof TrustError) return t(error.reason);
-  if (error instanceof ApiError || error instanceof ApiMismatchError) return error.message;
+  if (error instanceof PairingCodeError || error instanceof TrustError || error instanceof ApiMismatchError) return t(error.reason);
+  if (error instanceof ApiError) return error.message;
   if (error instanceof TransportError) return t(PAIRING_UNREACHABLE);
   return error instanceof Error ? error.message : String(error);
 }
@@ -117,25 +117,26 @@ export const PAIRING_CODE_OTHER_CLIENT: Record<PairingClient, PlainKey> = {
 export type PendingEnrollment = { code: PairingCode; identity: ConnectionIdentity };
 
 /** Requests over the code's own route, before any manifest exists. */
-function codeRequest(transport: Transport, code: PairingCode): ApiRequest {
+function codeRequest(transport: Transport, code: PairingCode, words?: () => Words): ApiRequest {
   const credentials: EndpointCredential[] = code.edgeCredential
     ? [{ ...code.edgeCredential, endpointId: code.endpoint.id }]
     : [];
-  return createCompanionRequest(transport, { routes: () => [code.endpoint], edgeCredentials: () => credentials });
+  return createCompanionRequest(transport, { routes: () => [code.endpoint], edgeCredentials: () => credentials, words });
 }
 
 /**
  * Steps 1 and 2: read the code, verify who answers at its route, and that this app and it can read
  * each other. Throws a PairingCodeError, TrustError, ApiMismatchError or transport error. A health
- * read that fails decides nothing, as in the household store.
+ * read that fails decides nothing, as in the household store. `words` is asked when a request fails;
+ * English without it.
  */
-export async function verifyHousehold(transport: Transport, text: string, client: PairingClient = "app"): Promise<PendingEnrollment> {
+export async function verifyHousehold(transport: Transport, text: string, client: PairingClient = "app", words?: () => Words): Promise<PendingEnrollment> {
   const code = parsePairingCode(text);
   // A code admits one client type, and spending it makes a device of that type: FamilyFi Me must never
   // become an administrator's app on a child's phone, nor the app a child's phone. A code from before
   // API 2.0.0 names none, and only the app's existed then.
   const admits = code.clientType ?? "app";
-  const request = codeRequest(transport, code);
+  const request = codeRequest(transport, code, words);
   const compatible = async () => {
     const health = await request<HealthVersions>(`/api/v1/health?clientType=${client}`).catch(() => null);
     const compatibility = health ? apiCompatibility(health) : null;
@@ -165,16 +166,17 @@ export type ClaimResponse = {
 
 /**
  * Step 3: spend the code, which signs the phone in. Called only from the explicit trust action.
- * The code's `pairingId` is the invite's id.
+ * The code's `pairingId` is the invite's id. `words` as in `verifyHousehold`.
  */
 export async function claimHousehold(
   transport: Transport,
   pending: PendingEnrollment,
   deviceName: string,
   appVersion?: string | null,
+  words?: () => Words,
 ): Promise<{ profile: ConnectionProfile; edgeCredentials: EndpointCredential[]; session: StoredSession }> {
   const { code, identity } = pending;
-  const claim = await codeRequest(transport, code)<ClaimResponse>(
+  const claim = await codeRequest(transport, code, words)<ClaimResponse>(
     `/api/v1/paired/invites/${encodeURIComponent(code.pairingId)}/claim`,
     {
       method: "POST",

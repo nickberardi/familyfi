@@ -13,7 +13,7 @@ import { useUI } from "./UIContext";
  */
 export function QrCode({ value, size = 280, label }: { value: string; size?: number; label: string }) {
   const ui = useUI();
-  const { data, size: modules } = useMemo(() => encode(value, { ecc: "M", border: 4 }), [value]);
+  const { data, size: modules } = useMemo(() => encode(value, { ecc: "M", border: 4 }), [value]); // not shown: an error correction level
   const runs = useMemo(() => {
     const out: { y: number; x: number; length: number }[] = [];
     data.forEach((row, y) => {

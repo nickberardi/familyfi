@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { useWords } from "@/i18n/WordsProvider";
+
 import { Button, type ButtonKind } from "./Button";
 import { useUI } from "./UIContext";
 
@@ -38,13 +40,14 @@ export type DialogAction = {
  * or above a stacked footer: an Edit sheet's "Delete…".
  */
 export function DialogFooter({
-  cancelLabel = "Cancel",
+  cancelLabel,
   onCancel,
   cancelTestID,
   cancelDisabled,
   actions,
   leading,
 }: {
+  /** "Cancel" without it. */
   cancelLabel?: string;
   onCancel: () => void;
   cancelTestID?: string;
@@ -54,7 +57,8 @@ export function DialogFooter({
   actions: readonly DialogAction[];
   leading?: ReactNode;
 }) {
-  const cancel = <Button kind="cancel" size="md" label={cancelLabel} onPress={onCancel} disabled={cancelDisabled} testID={cancelTestID} grow={actions.length > 1} />;
+  const { t } = useWords();
+  const cancel = <Button kind="cancel" size="md" label={cancelLabel ?? t("shell.cancel")} onPress={onCancel} disabled={cancelDisabled} testID={cancelTestID} grow={actions.length > 1} />;
   if (actions.length > 1) {
     return (
       <View style={[styles.footer, styles.stacked]}>

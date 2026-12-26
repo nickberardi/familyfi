@@ -5,6 +5,8 @@
 
 import type { ReactNode } from "react";
 
+import { useWords } from "@/i18n/WordsProvider";
+
 /** "Offline" / "Back on" time input, label inline as in the design. */
 export function TimeField({
   label,
@@ -117,8 +119,8 @@ export function TogglePill({
   on,
   onToggle,
   label,
-  onLabel = "On",
-  offLabel = "Off",
+  onLabel,
+  offLabel,
   disabled = false,
   title,
 }: {
@@ -126,11 +128,13 @@ export function TogglePill({
   onToggle: () => void;
   /** Accessible name, e.g. "Betsy Internet". The state comes from `aria-checked`. */
   label: string;
+  /** "On" and "Off" without them. */
   onLabel?: string;
   offLabel?: string;
   disabled?: boolean;
   title?: string;
 }) {
+  const { t } = useWords();
   return (
     <button
       type="button"
@@ -155,7 +159,7 @@ export function TogglePill({
           boxShadow: on ? "none" : "inset 0 0 0 1.5px var(--ff-ink-3)",
         }}
       />
-      {on ? onLabel : offLabel}
+      {on ? (onLabel ?? t("shell.on")) : (offLabel ?? t("shell.off"))}
     </button>
   );
 }

@@ -2,7 +2,6 @@ import { compareNames, dayText } from "@/i18n/format";
 import type { PlainKey, Words } from "@/i18n/words";
 import { actsLikeAgent, CLIENT_SCOPE_VALUES, signsInForGroup } from "./client-type";
 import { ME_QUIET_AFTER_MS } from "./me-protection";
-import { ALERTS_CARD_COPY } from "./alert-copy";
 import { accessOf, scopeLabel } from "./agent-prompt";
 import type { ApiRequest } from "./api-client";
 import { ageOf } from "./sync-copy";
@@ -308,7 +307,7 @@ export function phoneLines(phone: PairedPhone, now = new Date(), parentName: str
   }
   if (phone.clientType === "me" && !phone.revokedAt) tags.push(...childPhoneTags(phone, now, words));
   if (phone.alerts !== undefined && !phone.revokedAt) {
-    const alerts = phone.alerts ? ALERTS_CARD_COPY.accessOn : ALERTS_CARD_COPY.accessOff;
+    const alerts = t(phone.alerts ? "alerts.accessOn" : "alerts.accessOff");
     tags.push({ label: alerts, name: alerts, tone: phone.alerts ? "green" : "yellow" });
   }
   return {

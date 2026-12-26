@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { askConfirm } from "@/components/ui/ConfirmHost";
-import { LEAVE_UNSAVED_COPY, leavingHref } from "@/lib/leave-guard";
+import { leaveUnsavedCopy, leavingHref } from "@/lib/leave-guard";
 
 /**
  * While `dirty`, a click on a link that leaves the page asks first with the styled confirm, and
@@ -13,6 +14,7 @@ import { LEAVE_UNSAVED_COPY, leavingHref } from "@/lib/leave-guard";
  */
 export function useLeaveGuard(dirty: boolean) {
   const router = useRouter();
+  const words = useWords();
   useEffect(() => {
     if (!dirty) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -33,7 +35,7 @@ export function useLeaveGuard(dirty: boolean) {
       if (!href) return;
       event.preventDefault();
       event.stopPropagation();
-      void askConfirm({ ...LEAVE_UNSAVED_COPY, destructive: true }).then((leave) => {
+      void askConfirm({ ...leaveUnsavedCopy(words), destructive: true }).then((leave) => {
         if (leave) router.push(href);
       });
     };
@@ -43,5 +45,5 @@ export function useLeaveGuard(dirty: boolean) {
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("click", onClick, true);
     };
-  }, [dirty, router]);
+  }, [dirty, router, words]);
 }

@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import deLengths from "@/i18n/de/lengths.json";
 import deWaits from "@/i18n/de/waits.json";
+import enAlerts from "@/i18n/en/alerts.json";
 import enChild from "@/i18n/en/child.json";
 import enConnect from "@/i18n/en/connect.json";
 import enCountries from "@/i18n/en/countries.json";
@@ -11,6 +12,8 @@ import enGroups from "@/i18n/en/groups.json";
 import enLengths from "@/i18n/en/lengths.json";
 import enRules from "@/i18n/en/rules.json";
 import enSettings from "@/i18n/en/settings.json";
+import enSetup from "@/i18n/en/setup.json";
+import enShell from "@/i18n/en/shell.json";
 import enTime from "@/i18n/en/time.json";
 import enWaits from "@/i18n/en/waits.json";
 import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
@@ -18,7 +21,7 @@ import { tableFor, wordsFor } from "@/i18n/tables";
 import { createWords, ENGLISH, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
-const english = { child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, time: enTime, waits: enWaits };
+const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits };
 const german = { lengths: deLengths, waits: deWaits };
 
 /** `t` as a caller without types has it. */

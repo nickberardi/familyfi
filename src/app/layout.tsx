@@ -9,7 +9,7 @@ import { ConfirmHost } from "@/components/ui/ConfirmHost";
 import { ReactNativeWebStyles } from "@/components/ReactNativeWebStyles";
 import { tableFor } from "@/i18n/tables";
 import { WordsProvider } from "@/i18n/WordsProvider";
-import { localeFor } from "@/server/language";
+import { localeFor, serverWords } from "@/server/language";
 /*
  * Phosphor Regular, the product's one icon set, imported from the package rather
  * than the CDN the design sketched it against: a household gateway should not make
@@ -32,13 +32,16 @@ const jetBrainsMono = JetBrains_Mono({
   variable: "--ff-font-jetbrains-mono",
 });
 
-export const metadata: Metadata = {
-  title: "FamilyFi",
-  description: "Family internet controls for a UniFi gateway",
-  manifest: "/manifest.webmanifest",
-  icons: { icon: "/brand/app-icon.png", apple: "/brand/app-icon.png" },
-  appleWebApp: { capable: true, title: "FamilyFi" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await serverWords();
+  return {
+    title: "FamilyFi", // not shown: the product's name
+    description: t("shell.description"),
+    manifest: "/manifest.webmanifest",
+    icons: { icon: "/brand/app-icon.png", apple: "/brand/app-icon.png" },
+    appleWebApp: { capable: true, title: "FamilyFi" }, // not shown: the product's name
+  };
+}
 
 // The browser reads theme-color from a meta tag before CSS applies, so this one
 // cannot be a token. Keep it equal to --ff-page.

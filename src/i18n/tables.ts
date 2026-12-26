@@ -2,6 +2,7 @@
 import { canonicalTag } from "./languages";
 import deLengths from "./de/lengths.json";
 import deWaits from "./de/waits.json";
+import enAlerts from "./en/alerts.json";
 import enChild from "./en/child.json";
 import enConnect from "./en/connect.json";
 import enCountries from "./en/countries.json";
@@ -10,6 +11,8 @@ import enGroups from "./en/groups.json";
 import enLengths from "./en/lengths.json";
 import enRules from "./en/rules.json";
 import enSettings from "./en/settings.json";
+import enSetup from "./en/setup.json";
+import enShell from "./en/shell.json";
 import enTime from "./en/time.json";
 import enWaits from "./en/waits.json";
 import { createWords, type Table, type Words } from "./words";
@@ -19,7 +22,7 @@ import { createWords, type Table, type Words } from "./words";
  * language's.
  */
 export const FILES: Record<string, Table> = {
-  en: { child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, time: enTime, waits: enWaits },
+  en: { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits },
   de: { lengths: deLengths, waits: deWaits },
 };
 

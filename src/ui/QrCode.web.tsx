@@ -9,12 +9,12 @@ import { encode } from "uqr";
  * the border is the four-module quiet zone the spec asks for.
  */
 export function QrCode({ value, size = 280, label }: { value: string; size?: number; label: string }) {
-  const { data, size: modules } = useMemo(() => encode(value, { ecc: "M", border: 4 }), [value]);
+  const { data, size: modules } = useMemo(() => encode(value, { ecc: "M", border: 4 }), [value]); // not shown: an error correction level
   const path = useMemo(() => {
     const parts: string[] = [];
     data.forEach((row, y) =>
       row.forEach((dark, x) => {
-        if (dark) parts.push(`M${x} ${y}h1v1h-1z`);
+        if (dark) parts.push(`M${x} ${y}h1v1h-1z`); // not shown: a path
       }),
     );
     return parts.join("");
