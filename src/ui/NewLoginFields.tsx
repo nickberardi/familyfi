@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 
-import { SETTINGS_COPY as COPY, loginFormState } from "@/lib/settings-copy";
+import { useWords } from "@/i18n/WordsProvider";
+import { loginFormState, settingsCopy } from "@/lib/settings-copy";
 
 import { useUI } from "./UIContext";
 
@@ -26,7 +27,9 @@ export function NewLoginFields({
 }) {
   const ui = useUI();
   const [focused, setFocused] = useState<Field | null>(null);
-  const state = loginFormState(username, password, confirm);
+  const words = useWords();
+  const COPY = settingsCopy(words);
+  const state = loginFormState(username, password, confirm, words);
   const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: ui.color("muted") };
   const field = (name: Field, title: string, extra: Partial<React.ComponentProps<typeof TextInput>>) => (
     <View style={styles.field}>

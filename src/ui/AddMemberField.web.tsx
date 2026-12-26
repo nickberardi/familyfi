@@ -1,9 +1,11 @@
 "use client";
 
-import { SETTINGS_COPY as COPY } from "@/lib/settings-copy";
+import { useWords } from "@/i18n/WordsProvider";
+import { settingsCopy } from "@/lib/settings-copy";
 
 /** The web's add row field: Settings' full-size input, where Enter adds the member. */
 export function AddMemberField({ value, onChange, onSubmit }: { value: string; onChange: (next: string) => void; onSubmit: () => void; disabled?: boolean }) {
+  const { addMemberPlaceholder } = settingsCopy(useWords());
   return (
     <input
       className="ff-input flex-1 font-normal"
@@ -15,7 +17,7 @@ export function AddMemberField({ value, onChange, onSubmit }: { value: string; o
           onSubmit();
         }
       }}
-      placeholder={COPY.addMemberPlaceholder}
+      placeholder={addMemberPlaceholder}
     />
   );
 }

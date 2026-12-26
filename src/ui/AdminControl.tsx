@@ -2,7 +2,8 @@
 
 import { StyleSheet, Text, View } from "react-native";
 
-import { SETTINGS_COPY as COPY } from "@/lib/settings-copy";
+import { useWords } from "@/i18n/WordsProvider";
+import { settingsCopy } from "@/lib/settings-copy";
 
 import { useUI } from "./UIContext";
 
@@ -23,15 +24,17 @@ export function AdminControl({
   disabled?: boolean;
   testID?: string;
 }) {
+  const words = useWords();
+  const { admin } = settingsCopy(words);
   const ui = useUI();
   return (
     <View style={styles.row}>
       <ui.Toggle
-        label={`${name} ${COPY.admin.toLowerCase()}`}
+        label={words.t("settings.adminFor", { name })}
         on={on}
         onToggle={onPress}
-        onLabel={COPY.admin}
-        offLabel={COPY.admin}
+        onLabel={admin}
+        offLabel={admin}
         disabled={disabled}
         testID={testID}
       />
@@ -49,7 +52,7 @@ export function AdminControl({
           styles.word,
         ]}
       >
-        {COPY.admin}
+        {admin}
       </Text>
     </View>
   );

@@ -1,5 +1,6 @@
 import { SESSION_COOKIE } from "@/lib/constants";
-import { ASKS_CARD_COPY } from "@/lib/settings-copy";
+import { ENGLISH } from "@/i18n/words";
+import { asksCardCopy } from "@/lib/settings-copy";
 
 import { expect, test, type Page } from "./fixtures";
 
@@ -18,7 +19,7 @@ async function signIn(page: Page) {
 /** The page is in `lang`, and the heads-up menu offers `choice`. */
 async function expectLanguage(page: Page, lang: string, choice: string) {
   await expect(page.locator("html")).toHaveAttribute("lang", lang);
-  const menu = page.getByLabel(ASKS_CARD_COPY.ahead, { exact: true });
+  const menu = page.getByLabel(asksCardCopy(ENGLISH).ahead, { exact: true });
   await expect(menu.getByRole("option", { name: choice, exact: true })).toBeAttached();
 }
 

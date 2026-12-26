@@ -6,7 +6,7 @@ import { ENGLISH, type Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import { CURATED_CATEGORY_SLOTS } from "./rules";
 import { daysLabel, windowTimes } from "./display";
-import { loginFormState } from "./settings-copy";
+import { newPasswordOk } from "./settings-copy";
 import type { Account, Group, UnifiNetwork, UnifiSettings } from "./types";
 
 export type FamilyRole = NonNullable<Group["familyRole"]>;
@@ -214,7 +214,7 @@ export function setupStepError(step: number, fields: SetupFields): string | null
   if (step === 4 && fields.login?.groupId) {
     const { username, password, confirm } = fields.login;
     if (username.trim().length < 2) return "Enter a username of at least 2 characters.";
-    if (!loginFormState(username, password, confirm).passwordsOk) {
+    if (!newPasswordOk(password, confirm)) {
       return password.length < 8 ? "Use at least 8 characters for the password." : "The two passwords must match.";
     }
   }

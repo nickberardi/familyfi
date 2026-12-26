@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { useWords } from "@/i18n/WordsProvider";
 import type { ApiRequest } from "@/lib/api-client";
-import { DIAGNOSTICS_COPY } from "@/lib/diagnostics-copy";
+import { diagnosticsCopy } from "@/lib/diagnostics-copy";
 import type { GatewayHealth, UnifiSettings } from "@/lib/types";
 
-const failure = (error: unknown) => (error instanceof Error ? error.message : DIAGNOSTICS_COPY.failed);
+/** Why a read failed: the error's own message, or null when it has none. */
+const failure = (error: unknown) => ({ message: error instanceof Error ? error.message : null });
 
 /**
  * Reads `GET /api/v1/health?gateway=true` for Gateway load: once when the caller mounts, and again on
@@ -14,8 +16,9 @@ const failure = (error: unknown) => (error instanceof Error ? error.message : DI
  * `target` is null until a gateway is configured, and then nothing is asked.
  */
 export function useGatewayHealth(request: ApiRequest, unifi: UnifiSettings | null | undefined) {
+  const words = useWords();
   const [health, setHealth] = useState<GatewayHealth | null>(null);
-  const [error, setError] = useState("");
+  const [failed, setFailed] = useState<ReturnType<typeof failure> | null>(null);
   const [checking, setChecking] = useState(true);
   // The console and site the readings are for: another one starts over, never showing the last one's.
   const target = unifi?.configured ? [unifi.consoleId ?? "", unifi.baseUrl ?? "", unifi.siteId ?? ""].join("|") : null;
@@ -23,7 +26,7 @@ export function useGatewayHealth(request: ApiRequest, unifi: UnifiSettings | nul
   if (target !== shownTarget) {
     setShownTarget(target);
     setHealth(null);
-    setError("");
+    setFailed(null);
     setChecking(target !== null);
   }
 
@@ -32,9 +35,9 @@ export function useGatewayHealth(request: ApiRequest, unifi: UnifiSettings | nul
     setChecking(true);
     try {
       setHealth(await read());
-      setError("");
+      setFailed(null);
     } catch (caught) {
-      setError(failure(caught));
+      setFailed(failure(caught));
     } finally {
       setChecking(false);
     }
@@ -45,7 +48,7 @@ export function useGatewayHealth(request: ApiRequest, unifi: UnifiSettings | nul
     read()
       .then(
         (result) => active && setHealth(result),
-        (caught: unknown) => active && setError(failure(caught)),
+        (caught: unknown) => active && setFailed(failure(caught)),
       )
       .finally(() => active && setChecking(false));
     return () => {
@@ -53,5 +56,6 @@ export function useGatewayHealth(request: ApiRequest, unifi: UnifiSettings | nul
     };
   }, [target, read]);
 
+  const error = failed ? (failed.message ?? diagnosticsCopy(words).failed) : "";
   return { target, health, error, checking, check };
 }

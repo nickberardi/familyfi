@@ -2,8 +2,9 @@
 
 import { useState, type MouseEvent } from "react";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { apiErrorNotice, apiErrorOf, type ErrorNotice } from "@/lib/api-client";
-import { BACKUP_COPY as COPY } from "@/lib/backup-copy";
+import { backupCopy } from "@/lib/backup-copy";
 import type { ImportSummary } from "@/lib/types";
 import { BackupImport } from "./BackupImport";
 import { PRIMARY_BUTTON } from "@/components/ui/buttons";
@@ -13,10 +14,9 @@ const EXPORT_URL = "/api/v1/settings/export";
 
 /**
  * Downloads the export through `fetch`, so a refusal (the demo's lock, an expired session) shows its
- * message here instead of saving the error as the file. The link's `href` still works without script.
+ * message here instead of saving the error as the file; `fallback` is said for any other failure. The link's `href` still works without script.
  */
-async function downloadExport(): Promise<ErrorNotice | null> {
-  const fallback = "Couldn't export the household. Try again.";
+async function downloadExport(fallback: string): Promise<ErrorNotice | null> {
   try {
     const response = await fetch(EXPORT_URL, { credentials: "same-origin" });
     if (!response.ok) return apiErrorNotice(apiErrorOf(await response.json().catch(() => null), response.status), fallback);
@@ -37,6 +37,7 @@ async function downloadExport(): Promise<ErrorNotice | null> {
 
 /** Settings' Backup card: download the household as an export, or replace it with one. */
 export function BackupCard({ onImported }: { onImported: (summary: ImportSummary) => void | Promise<void> }) {
+  const COPY = backupCopy(useWords());
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<ErrorNotice | null>(null);
   async function exportHousehold(event: MouseEvent<HTMLAnchorElement>) {
@@ -46,7 +47,7 @@ export function BackupCard({ onImported }: { onImported: (summary: ImportSummary
     if (exporting) return;
     setExporting(true);
     setError(null);
-    setError(await downloadExport());
+    setError(await downloadExport(COPY.exportFailed));
     setExporting(false);
   }
   return (

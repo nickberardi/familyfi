@@ -1,70 +1,76 @@
 import { dateLocale } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { namesList } from "./checkup";
+import { roleLabel } from "./display";
 import type { HouseArea } from "./house-area";
 import type { Account, Group, UnifiSettings } from "./types";
 import { consoleHostFromBaseUrl } from "./unifi-host";
 
-export function managedNetworksLabel(unifi: UnifiSettings): string {
-  if (unifi.manageAllNetworks) return "All site networks";
+export function managedNetworksLabel(unifi: UnifiSettings, { t }: Words): string {
+  if (unifi.manageAllNetworks) return t("settings.gatewayAllNetworks");
   const selected = unifi.networks.filter((network) => unifi.managedNetworkIds.includes(network.id));
-  if (selected.length === 0) return "None — discovery watches no VLANs";
+  if (selected.length === 0) return t("settings.gatewayNoNetworks");
   return selected.map((network) => network.name).join(", ");
 }
 
 /** Settings › Gateway's facts. `mono` marks a machine value (a host, console or site ID), set in the code font. */
-export function gatewayFacts(unifi: UnifiSettings | null): { k: string; v: string; mono?: true }[] {
+export function gatewayFacts(unifi: UnifiSettings | null, words: Words): { k: string; v: string; mono?: true }[] {
+  const { t } = words;
+  const console = t("settings.gatewayConsole");
+  const site = t("settings.gatewaySite");
+  const networks = t("settings.gatewayNetworks");
   if (!unifi?.configured) {
     return [
-      { k: "Console", v: "Not configured" },
-      { k: "Host", v: "—" },
-      { k: "Site", v: "—" },
-      { k: "Networks", v: "—" },
+      { k: console, v: t("settings.gatewayNotConfigured") },
+      { k: t("settings.gatewayHost"), v: "—" },
+      { k: site, v: "—" },
+      { k: networks, v: "—" },
     ];
   }
-  const host =
-    unifi.mode === "cloud"
-      ? unifi.consoleId || "—"
-      : consoleHostFromBaseUrl(unifi.baseUrl) || unifi.baseUrl || "—";
+  const cloud = unifi.mode === "cloud";
+  const host = cloud ? unifi.consoleId || "—" : consoleHostFromBaseUrl(unifi.baseUrl) || unifi.baseUrl || "—";
   return [
-    { k: "Console", v: unifi.mode === "cloud" ? "Cloud" : "Local" },
-    { k: unifi.mode === "cloud" ? "Console ID" : "Host", v: host, ...(host !== "—" ? { mono: true as const } : {}) },
+    { k: console, v: t(cloud ? "settings.gatewayCloud" : "settings.gatewayLocal") },
+    { k: t(cloud ? "settings.gatewayConsoleId" : "settings.gatewayHost"), v: host, ...(host !== "—" ? { mono: true as const } : {}) },
     // The site's name once FamilyFi has read it; until then its ID.
-    unifi.siteName ? { k: "Site", v: unifi.siteName } : { k: "Site", v: unifi.siteId || "—", ...(unifi.siteId ? { mono: true as const } : {}) },
-    { k: "Networks", v: managedNetworksLabel(unifi) },
-    { k: "TLS", v: unifi.tlsInsecure ? "Allow self-signed" : "Verify certificates" },
-    { k: "Status", v: connectionStatusLabel(unifi.connectionStatus) },
+    unifi.siteName ? { k: site, v: unifi.siteName } : { k: site, v: unifi.siteId || "—", ...(unifi.siteId ? { mono: true as const } : {}) },
+    { k: networks, v: managedNetworksLabel(unifi, words) },
+    { k: t("settings.gatewayTls"), v: t(unifi.tlsInsecure ? "settings.gatewaySelfSigned" : "settings.gatewayVerify") },
+    { k: t("settings.gatewayStatus"), v: connectionStatusLabel(unifi.connectionStatus, words) },
   ];
 }
 
-export function connectionStatusLabel(status: string): string {
-  if (status === "connected") return "Connected";
-  if (status === "error") return "Error";
-  if (status === "unconfigured") return "Not configured";
+export function connectionStatusLabel(status: string, { t }: Words): string {
+  if (status === "connected") return t("settings.gatewayConnected");
+  if (status === "error") return t("settings.gatewayError");
+  if (status === "unconfigured") return t("settings.gatewayNotConfigured");
   return status;
 }
 
-export function keyState(unifi: UnifiSettings | null): { label: string; bg: string; ink: string } {
+export function keyState(unifi: UnifiSettings | null, { t }: Words): { label: string; bg: string; ink: string } {
   if (!unifi?.configured) {
-    return { label: "Missing", bg: "var(--ff-field-strong)", ink: "var(--ff-muted)" };
+    return { label: t("settings.keyMissing"), bg: "var(--ff-field-strong)", ink: "var(--ff-muted)" };
   }
   if (unifi.connectionStatus === "error") {
-    return { label: "Failed", bg: "var(--ff-danger-tint)", ink: "var(--ff-danger)" };
+    return { label: t("settings.keyFailed"), bg: "var(--ff-danger-tint)", ink: "var(--ff-danger)" };
   }
-  return { label: "Working", bg: "var(--ff-on-tint)", ink: "var(--ff-on)" };
+  return { label: t("settings.keyWorking"), bg: "var(--ff-on-tint)", ink: "var(--ff-on)" };
 }
 
-export function householdMemberNote(group: Pick<Group, "familyRole" | "deviceCount">, account?: Account): string {
-  const devices = `${group.deviceCount} ${group.deviceCount === 1 ? "device" : "devices"}`;
+export function householdMemberNote(group: Pick<Group, "familyRole" | "deviceCount">, account: Account | undefined, words: Words): string {
+  const { t } = words;
+  const facts = [roleLabel(group.familyRole, words)];
   if (group.familyRole === "adult") {
-    if (account?.isAdmin) return `Adult · admin · login ${account.username} · ${devices}`;
+    if (account?.isAdmin) facts.push(t("settings.memberAdmin"));
+    if (account) facts.push(t("settings.memberLogin", { username: account.username }));
+    else facts.push(t("settings.memberNoLogin"));
     // Only administrators use FamilyFi: a login without it cannot sign in.
-    if (account) return `Adult · login ${account.username} · not an admin, can't sign in · ${devices}`;
-    return `Adult · no FamilyFi login · ${devices}`;
+    if (account && !account.isAdmin) facts.push(t("settings.memberNotAdmin"));
   }
-  if (group.familyRole === "teen") return `Teen · pause and schedule · ${devices}`;
-  if (group.familyRole === "child") return `Child · pause and bedtime · ${devices}`;
-  return devices;
+  if (group.familyRole === "teen") facts.push(t("settings.memberTeen"));
+  if (group.familyRole === "child") facts.push(t("settings.memberChild"));
+  facts.push(t("devices.count", { count: group.deviceCount }));
+  return facts.filter(Boolean).join(" · ");
 }
 
 export function usernameFromName(name: string): string {
@@ -89,157 +95,198 @@ export const FAMILY_ROLE_CHOICES = ["child", "teen", "adult"] as const;
  * The line under the Gateway card's time zone: where FamilyFi could read the UniFi console's zone and
  * the field shows it, whether it is already saved or only filled in; else none.
  */
-export function consoleTimezoneHint(saved: string, consoleZone: string | undefined, draft: string): string | null {
+export function consoleTimezoneHint(saved: string, consoleZone: string | undefined, draft: string, { t }: Words): string | null {
   if (!consoleZone || draft !== consoleZone) return null;
-  return saved === consoleZone ? SETTINGS_COPY.timezoneFromConsole : SETTINGS_COPY.timezoneConsoleOffer(saved);
+  return saved === consoleZone ? t("settings.timezoneFromConsole") : t("settings.timezoneOffer", { zone: saved });
 }
 
 /** The Settings page's words. */
-export const SETTINGS_COPY = {
-  title: "Settings",
-  sub: "Household, gateway and maintenance",
-  tabs: "Settings sections",
-  gateway: "Gateway",
-  timezone: "Timezone",
-  saveTimezone: "Save timezone",
-  /** Under the time zone while the saved one is the UniFi console's own. */
-  timezoneFromConsole: "From your UniFi console.",
-  /** Under the time zone while it is filled in from the console but not saved. */
-  timezoneConsoleOffer: (saved: string) => `Filled in from your UniFi console. FamilyFi uses ${saved} until you save.`,
-  /** Saves a new gateway again when the old one couldn't be reached, leaving its rules there. */
-  forgetOldGateway: "Forget it and switch",
-  editConnection: "Edit connection",
-  /** Where a client that cannot change the gateway sends the household instead. */
-  gatewayOnWeb: "Manage the gateway connection and networks in FamilyFi’s web Settings.",
-  key: "UniFi API key",
-  noKey: "No key saved",
-  keyIssuer:
-    "FamilyFi can’t issue or rotate this key — only a UniFi console admin can. Create one in your UniFi console, then paste it here. Revoking the old key in UniFi is what actually retires it.",
-  keyIssuerElsewhere:
-    "FamilyFi can’t issue or rotate this key — only a UniFi console admin can. Replace it in FamilyFi’s web Settings. Revoking the old key in UniFi is what actually retires it.",
-  keyStored: "Stored encrypted · every UniFi call is made server-side, never from this browser.",
-  keyStoredPhone: "Stored encrypted · every UniFi call is made server-side, never from this device.",
-  household: "Household",
-  householdSub: "Everyone can be paused and given schedules · adults can be admins with their own login",
-  admin: "Admin",
-  removeLogin: "Remove login",
-  addMemberPlaceholder: "Add a family member",
-  add: "Add",
-  createLogin: "Create login",
-  cancel: "Cancel",
-  username: "Username",
-  password: "Password",
-  confirmPassword: "Confirm password",
-  passwordPlaceholder: "At least 8 characters",
-  confirmPlaceholder: "Type it again",
-  loginNote: "This password unlocks FamilyFi only — the gateway keeps its own credentials.",
-} as const;
+export function settingsCopy({ t }: Words) {
+  return {
+    title: t("settings.title"),
+    sub: t("settings.sub"),
+    tabs: t("settings.tabs"),
+    gateway: t("settings.gateway"),
+    timezone: t("settings.timezone"),
+    saveTimezone: t("settings.timezoneSave"),
+    /** Saves a new gateway again when the old one couldn't be reached, leaving its rules there. */
+    forgetOldGateway: t("settings.gatewayForgetOld"),
+    editConnection: t("settings.gatewayEdit"),
+    /** Where a client that cannot change the gateway sends the household instead. */
+    gatewayOnWeb: t("settings.gatewayOnWeb"),
+    key: t("settings.key"),
+    noKey: t("settings.keyNone"),
+    keyIssuer: t("settings.keyIssuer"),
+    keyIssuerElsewhere: t("settings.keyIssuerElsewhere"),
+    keyStored: t("settings.keyStored"),
+    keyStoredPhone: t("settings.keyStoredPhone"),
+    household: t("settings.household"),
+    householdSub: t("settings.householdSub"),
+    admin: t("settings.admin"),
+    removeLogin: t("settings.loginRemove"),
+    addMemberPlaceholder: t("settings.householdAddMember"),
+    add: t("settings.householdAdd"),
+    createLogin: t("settings.loginCreate"),
+    cancel: t("settings.cancel"),
+    username: t("settings.loginUsername"),
+    password: t("settings.loginPassword"),
+    confirmPassword: t("settings.loginConfirm"),
+    passwordPlaceholder: t("settings.loginPasswordPlaceholder"),
+    confirmPlaceholder: t("settings.loginConfirmPlaceholder"),
+    loginNote: t("settings.loginNote"),
+  } as const;
+}
+
+/** The web's form for how FamilyFi reaches the gateway, and its key editor. */
+export function gatewayFormCopy({ t }: Words) {
+  return {
+    local: t("settings.gatewayModeLocal"),
+    cloud: t("settings.gatewayModeCloud"),
+    ip: t("settings.gatewayIp"),
+    /** Where FamilyFi will send its requests, for the address typed so far. */
+    talksTo: (host: string) => t("settings.gatewayAddress", { address: `https://${host.trim() || "…"}/proxy/network/integration` }),
+    consoleId: t("settings.gatewayConsoleId"),
+    site: t("settings.gatewaySite"),
+    chooseSite: t("settings.gatewayChooseSite"),
+    switchSite: t("settings.gatewaySwitchSite"),
+    selfSigned: t("settings.gatewayAllowSelfSigned"),
+    watchNote: t("settings.gatewayWatchNote"),
+    watchAll: t("settings.gatewayWatchAll"),
+    noVlans: t("settings.gatewayNoVlans"),
+    saveNetworks: t("settings.gatewaySaveNetworks"),
+    done: t("settings.done"),
+    pasteKey: t("settings.keyPaste"),
+    saveKey: t("settings.keySave"),
+    replaceKey: t("settings.keyReplace"),
+    test: t("settings.gatewayTest"),
+    testFailed: t("settings.gatewayTestFailed"),
+    saveFailed: t("settings.gatewaySaveFailed"),
+  } as const;
+}
+
+/** Under the key being pasted: what to paste, then what saving it does. */
+export function pastedKeyLine(looksRight: boolean, replaces: boolean, { t }: Words): string {
+  if (!looksRight) return t("settings.keyPasteNote");
+  return t(replaces ? "settings.keyLooksRightReplace" : "settings.keyLooksRight");
+}
+
+const TABS = ["household", "gateway", "maintenance"] as const;
+
+export type SettingsTab = (typeof TABS)[number];
 
 /** Settings' tabs, in order: the household first, then the gateway, then the occasional maintenance. */
-export const SETTINGS_TABS = [
-  { value: "household", label: "Household" },
-  { value: "gateway", label: "Gateway" },
-  { value: "maintenance", label: "Maintenance" },
-] as const;
-
-export type SettingsTab = (typeof SETTINGS_TABS)[number]["value"];
+export function settingsTabs({ t }: Words): readonly { value: SettingsTab; label: string }[] {
+  const labels = { household: t("settings.tabHousehold"), gateway: t("settings.tabGateway"), maintenance: t("settings.tabMaintenance") };
+  return TABS.map((value) => ({ value, label: labels[value] }));
+}
 
 /** The tab a link or address asks for; anything else opens Household. */
 export function settingsTab(value: string | string[] | null | undefined): SettingsTab {
   const asked = Array.isArray(value) ? value[0] : value;
-  return SETTINGS_TABS.find((tab) => tab.value === asked)?.value ?? "household";
+  return TABS.find((tab) => tab === asked) ?? "household";
 }
 
 /** The line under the key: why it is failing, that it works, or to save one; none while a saved key is set up. */
-export function keyStatusLine(unifi: Pick<UnifiSettings, "connectionStatus" | "connectionError" | "apiKeyMasked"> | null): string | null {
+export function keyStatusLine(unifi: Pick<UnifiSettings, "connectionStatus" | "connectionError" | "apiKeyMasked"> | null, { t }: Words): string | null {
   if (unifi?.connectionError) return unifi.connectionError;
-  if (unifi?.connectionStatus === "connected") return "FamilyFi is reaching your gateway.";
+  if (unifi?.connectionStatus === "connected") return t("settings.keyReaching");
   if (unifi?.apiKeyMasked) return null;
-  return "Save a key to start discovery and quarantine.";
+  return t("settings.keySaveOne");
 }
 
 /** The recovery account's line in Household. */
-export function recoveryNote(account: Pick<Account, "username">): string {
-  return `Recovery admin · username ${account.username} · password is FAMILYFI_DEFAULT_PASSWORD on the server`;
+export function recoveryNote(account: Pick<Account, "username">, { t }: Words): string {
+  return t("settings.recovery", { username: account.username, setting: "FAMILYFI_DEFAULT_PASSWORD" });
 }
 
-export function createLoginTitle(group: Pick<Group, "name">): string {
-  return `Create login for ${group.name}`;
+export function createLoginTitle(group: Pick<Group, "name">, { t }: Words): string {
+  return t("settings.loginCreateTitle", { name: group.name });
 }
 
 /** The create-login form's first line: every login is an administrator's, so it says so before the password. */
-export function createLoginLede(group: Pick<Group, "name">): string {
-  return `${group.name} becomes an administrator and can change every rule. ${SETTINGS_COPY.loginNote}`;
+export function createLoginLede(group: Pick<Group, "name">, { t }: Words): string {
+  return `${t("settings.loginCreateLede", { name: group.name })} ${t("settings.loginNote")}`;
+}
+
+/** Whether a new login's password is long enough and typed the same twice. */
+export function newPasswordOk(password: string, confirm: string): boolean {
+  return password.length >= 8 && password === confirm;
 }
 
 /** What the new-login form says about the two passwords, and whether it can be sent. */
-export function loginFormState(username: string, password: string, confirm: string) {
-  const hint =
-    password.length < 8 ? "At least 8 characters." : password !== confirm ? "The two passwords must match." : "Looks good — this login is only for FamilyFi.";
-  const passwordsOk = password.length >= 8 && password === confirm;
+export function loginFormState(username: string, password: string, confirm: string, { t }: Words) {
+  const passwordsOk = newPasswordOk(password, confirm);
+  const hint = password.length < 8 ? t("settings.loginTooShort") : passwordsOk ? t("settings.loginGood") : t("settings.loginNoMatch");
   return { hint, passwordsOk, canCreate: passwordsOk && username.trim().length >= 2 };
 }
 
 /** Turning an adult's admin off: they lose FamilyFi entirely, so it asks first. */
-export function removeAdminConfirm(account: Pick<Account, "username">, group: Pick<Group, "name">) {
+export function removeAdminConfirm(account: Pick<Account, "username">, group: Pick<Group, "name">, { t }: Words) {
   return {
-    title: "Turn off admin?",
-    message: `${account.username} is signed out and can no longer sign in to FamilyFi, and the phones, Watches and agents acting as ${group.name} are removed. ${group.name} stays in the household.`,
-    confirmLabel: "Turn off admin",
+    title: t("settings.adminOffTitle"),
+    message: t("settings.adminOffBody", { username: account.username, name: group.name }),
+    confirmLabel: t("settings.adminOffConfirm"),
   };
 }
 
 /** What removing a login does, where the platform asks first. */
-export function removeLoginConfirm(account: Pick<Account, "username">, group: Pick<Group, "name">) {
+export function removeLoginConfirm(account: Pick<Account, "username">, group: Pick<Group, "name">, { t }: Words) {
   return {
-    title: "Remove login?",
-    message: `${account.username} is signed out and can no longer sign in, and the phones, Watches and agents acting as ${group.name} are removed. ${group.name} stays in the household.`,
-    confirmLabel: "Remove login",
+    title: t("settings.loginRemoveTitle"),
+    message: t("settings.loginRemoveBody", { username: account.username, name: group.name }),
+    confirmLabel: t("settings.loginRemove"),
   };
 }
 
 /** Pair FamilyFi Me's card for asks: how long one waits for an answer, how long after Not now before they can ask again, and how long before a block FamilyFi Me gives its heads-up. */
-export const ASKS_CARD_COPY = {
-  title: "Asking for more time",
-  sub: "When FamilyFi Me lets them ask, and how long an ask waits for you",
-  timeout: "An ask waits for an answer",
-  timeoutNote: "Then it closes, and they can ask again.",
-  wait: "After Not now, they can ask again",
-  ahead: "Heads-up before a block",
-  aheadNote: "FamilyFi Me tells them this long before a block starts or ends, and they can ask for more time from then.",
-} as const;
+export function asksCardCopy({ t }: Words) {
+  return {
+    title: t("settings.asksTitle"),
+    sub: t("settings.asksSub"),
+    timeout: t("settings.asksTimeout"),
+    timeoutNote: t("settings.asksTimeoutNote"),
+    wait: t("settings.asksWait"),
+    ahead: t("settings.asksAhead"),
+    aheadNote: t("settings.asksAheadNote"),
+  } as const;
+}
 
 export { ASK_AHEAD_CHOICES, ASK_TIMEOUT_CHOICES, ASK_WAIT_CHOICES, askWaitChoices, askWaitLabel } from "./wait-copy";
 
+/** A place as the House area field shows one. */
+const PLACE_EXAMPLE = "38.8977, -77.0365";
+
 /** The House area card's words: where this house is, for a family with more than one. */
-export const HOUSE_AREA_COPY = {
-  title: "House area",
-  sub: "If your family has more than one house, the FamilyFi app uses this to tell which house it’s in. Your devices’ own location never leaves them.",
-  place: "Location",
-  placePlaceholder: "38.8977, -77.0365",
-  placeHint: "Latitude and longitude, as a map app shares them.",
-  fromConsole: "Filled in from your UniFi console’s map. Check it, then save.",
-  /** An info notice atop the card while FamilyFi reaches the console as a Local console, whose key can’t read the console’s map. */
-  cloudKeyTitle: "Location can’t come from UniFi yet",
-  cloudKeyNote: "FamilyFi reads your console’s map location only when it connects with Cloud console ID, in the web’s Gateway settings. Until then, type the location in here.",
-  radius: "How far it reaches",
-  save: "Save area",
-  saving: "Saving…",
-  clear: "Clear area",
-  notSet: "Not set. With one house, nothing needs it.",
-  clearConfirm: {
-    title: "Clear the house area?",
-    message: "FamilyFi forgets this house’s location and size, so the FamilyFi app can no longer tell this house from your others by location.",
-    confirmLabel: "Clear area",
-  },
-  invalid: "Enter latitude and longitude, like 38.8977, -77.0365.",
-  wifi: "Wi-Fi here",
-  noWifi: "FamilyFi reads this house’s Wi-Fi names at its next Checkup.",
-} as const;
+export function houseAreaCopy({ t }: Words) {
+  return {
+    title: t("settings.houseTitle"),
+    sub: t("settings.houseSub"),
+    place: t("settings.housePlace"),
+    placePlaceholder: PLACE_EXAMPLE,
+    placeHint: t("settings.housePlaceHint"),
+    fromConsole: t("settings.houseFromConsole"),
+    /** An info notice atop the card while FamilyFi reaches the console as a Local console, whose key can’t read the console’s map. */
+    cloudKeyTitle: t("settings.houseCloudKeyTitle"),
+    cloudKeyNote: t("settings.houseCloudKeyNote"),
+    radius: t("settings.houseRadius"),
+    save: t("settings.houseSave"),
+    saving: t("settings.houseSaving"),
+    clear: t("settings.houseClear"),
+    notSet: t("settings.houseNotSet"),
+    clearConfirm: {
+      title: t("settings.houseClearTitle"),
+      message: t("settings.houseClearBody"),
+      confirmLabel: t("settings.houseClear"),
+    },
+    invalid: t("settings.houseInvalid", { place: PLACE_EXAMPLE }),
+    wifi: t("settings.houseWifi"),
+    noWifi: t("settings.houseNoWifi"),
+  } as const;
+}
 
 /** The house's Wi-Fi names as one line, every name shown: "Home and Home IoT". */
-export function houseWifiLine(names: string[], words: Words = ENGLISH): string {
-  return names.length ? namesList(names, names.length, words) : HOUSE_AREA_COPY.noWifi;
+export function houseWifiLine(names: string[], words: Words): string {
+  return names.length ? namesList(names, names.length, words) : words.t("settings.houseNoWifi");
 }
 
 /** The sizes offered for a house area, in metres; the server takes 100 to 5,000. */
@@ -249,14 +296,17 @@ export { HOUSE_RADIUS_DEFAULT_METERS } from "./house-radius";
 
 /** A house area's size in both units, so a family in either reads it: "200 m (about 660 ft)". */
 export function houseRadiusLabel(meters: number, words: Words): string {
+  const { t } = words;
+  const shown = (value: number) => value.toLocaleString(dateLocale(words));
   const feet = Math.round((meters * 3.28084) / 10) * 10;
-  const metric = meters >= 1000 ? `${meters / 1000} km` : `${meters} m`;
-  const imperial = feet >= 5280 ? `${Math.round((feet / 5280) * 10) / 10} mi` : `${feet.toLocaleString(dateLocale(words))} ft`;
-  return `${metric} (about ${imperial})`;
+  return t("settings.houseSize", {
+    metric: meters >= 1000 ? t("settings.houseKilometers", { value: shown(meters / 1000) }) : t("settings.houseMeters", { value: shown(meters) }),
+    imperial: feet >= 5280 ? t("settings.houseMiles", { value: shown(Math.round((feet / 5280) * 10) / 10) }) : t("settings.houseFeet", { value: shown(feet) }),
+  });
 }
 
 /** The size menu: the usual sizes, and a size set elsewhere kept on offer. */
-export function houseRadiusChoices(current: number | null | undefined, words: Words = ENGLISH): { value: number; label: string }[] {
+export function houseRadiusChoices(current: number | null | undefined, words: Words): { value: number; label: string }[] {
   const sizes: number[] = [...HOUSE_RADIUS_CHOICES];
   if (current && !sizes.includes(current)) sizes.push(current);
   return sizes.sort((a, b) => a - b).map((value) => ({ value, label: houseRadiusLabel(value, words) }));
@@ -289,8 +339,8 @@ export function parseHousePlace(text: string): { latitude: number; longitude: nu
   for (const pattern of HOUSE_PLACES) {
     const match = pattern.exec(normal);
     if (!match) continue;
-    const latitude = read(match[1], match[2]!, match[3], "N", "S");
-    const longitude = read(match[4], match[5]!, match[6], "E", "W");
+    const latitude = read(match[1], match[2]!, match[3], "N", "S"); // not shown: read from the place a parent types
+    const longitude = read(match[4], match[5]!, match[6], "E", "W"); // not shown: read from the place a parent types
     if (Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) return { latitude, longitude };
   }
   return null;
@@ -317,15 +367,12 @@ export function houseAreaChanged(area: HouseArea | null, place: string, radiusMe
 }
 
 /** Settings › Household: whether devices find this home through FamilyFi's lookup service. */
-export const ROUTE_LOOKUP_COPY = {
-  title: "Finding home",
-  switchLabel: "Let devices find this home through FamilyFi's lookup service",
-  description:
-    "If the address devices use to reach home changes, as a Quick tunnel's does after a restart, they find the new one through FamilyFi's lookup service without pairing again.",
-  disclosureTitle: "What leaves your home",
-  disclosure: [
-    "FamilyFi's lookup service keeps one copy of the address Remote access publishes, such as your Quick tunnel, Tailscale or domain address. Your FamilyFi signs it so devices can tell it is genuine. Devices ask for it only when they can't reach home.",
-    "Addresses on your home network and Cloudflare Access tokens never leave home. The lookup service never sees what devices send home.",
-    "Turning this off removes the copy. Turning it on again starts a new copy, which devices pick up the next time they reach home.",
-  ],
-} as const;
+export function routeLookupCopy({ t }: Words) {
+  return {
+    title: t("settings.lookupTitle"),
+    switchLabel: t("settings.lookupSwitch"),
+    description: t("settings.lookupBody"),
+    disclosureTitle: t("settings.lookupDisclosure"),
+    disclosure: [t("settings.lookupKeeps"), t("settings.lookupNever"), t("settings.lookupOff")],
+  } as const;
+}
