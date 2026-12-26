@@ -312,31 +312,52 @@ export function houseRadiusChoices(current: number | null | undefined, words: Wo
   return sizes.sort((a, b) => a - b).map((value) => ({ value, label: houseRadiusLabel(value, words) }));
 }
 
+/** Each compass point by its English letter, and the entry with the reader's language's. */
+const COMPASS = {
+  N: "settings.houseNorth",
+  S: "settings.houseSouth",
+  E: "settings.houseEast",
+  W: "settings.houseWest",
+} as const;
+type Compass = keyof typeof COMPASS;
+
+/**
+ * The compass point each letter names: the reader's language's (a German O is the east), and English's,
+ * which map apps use too, unless the language gives that letter to another point.
+ */
+function compassLetters({ t }: Words): ReadonlyMap<string, Compass> {
+  const points = Object.keys(COMPASS) as Compass[];
+  return new Map([...points.map((point) => [point, point] as const), ...points.map((point) => [t(COMPASS[point]).toUpperCase(), point] as const)]);
+}
+
 // One coordinate: a hemisphere letter before or after the number, or a sign. A letter between two
 // numbers belongs to either, so the place is read both ways: first as the letter after the first number
 // ("38.8977 N 77.0365 W"), then as the letter before the second ("N 38.8977 W 77.0365").
-const houseCoordinate = (lastLetter: string) => String.raw`([NSEW])?\s*([-+]?\d+(?:\.\d+)?)\s*°?\s*${lastLetter}`;
-const housePlace = (firstAfter: string) => new RegExp(String.raw`^\s*${houseCoordinate(firstAfter)}\s*(?:,\s*|\s+)${houseCoordinate("([NSEW])?")}\s*$`, "i");
-const HOUSE_PLACES = [housePlace("([NSEW])?"), housePlace(String.raw`([NSEW](?![\s°]*[NSEW]?\s*[-+]?\d))?`)];
+function housePlaces(letter: string): RegExp[] {
+  const coordinate = (lastLetter: string) => String.raw`(${letter})?\s*([-+]?\d+(?:\.\d+)?)\s*°?\s*${lastLetter}`;
+  const place = (firstAfter: string) => new RegExp(String.raw`^\s*${coordinate(firstAfter)}\s*(?:,\s*|\s+)${coordinate(`(${letter})?`)}\s*$`, "i");
+  return [place(`(${letter})?`), place(String.raw`(${letter}(?![\s°]*${letter}?\s*[-+]?\d))?`)];
+}
 
 /**
  * Latitude and longitude typed or pasted as a map app shares them ("38.8977, -77.0365", or
- * "38.8977° N, 77.0365° W" with the hemisphere letters), or null when they are not a place on Earth.
- * The hemisphere letter may come before or after its number, never both. A letter on the wrong number,
- * a letter and a sign together, or any text left over is refused rather than guessed.
+ * "38.8977° N, 77.0365° W" with the language's hemisphere letters), or null when they are not a place
+ * on Earth. The hemisphere letter may come before or after its number, never both. A letter on the wrong
+ * number, a letter and a sign together, or any text left over is refused rather than guessed.
  */
-export function parseHousePlace(text: string): { latitude: number; longitude: number } | null {
-  const read = (before: string | undefined, number: string, after: string | undefined, positive: string, negative: string) => {
+export function parseHousePlace(text: string, words: Words): { latitude: number; longitude: number } | null {
+  const letters = compassLetters(words);
+  const read = (before: string | undefined, number: string, after: string | undefined, positive: Compass, negative: Compass) => {
     const value = Number(number);
     if (before && after) return Number.NaN;
     const letter = before ?? after;
     if (!letter) return value;
-    const hemisphere = letter.toUpperCase();
+    const hemisphere = letters.get(letter.toUpperCase());
     if (/^[-+]/.test(number) || (hemisphere !== positive && hemisphere !== negative)) return Number.NaN;
     return hemisphere === negative ? -value : value;
   };
   const normal = text.replace(/[\u2212\u2013]/g, "-");
-  for (const pattern of HOUSE_PLACES) {
+  for (const pattern of housePlaces(`[${[...letters.keys()].join("")}]`)) {
     const match = pattern.exec(normal);
     if (!match) continue;
     const latitude = read(match[1], match[2]!, match[3], "N", "S"); // not shown: read from the place a parent types
@@ -358,11 +379,11 @@ export function housePlaceText(area: { latitude: number; longitude: number } | n
  * one, or another size. The field shows a saved place rounded, so the two are compared as the field
  * shows them, and a place saved with more digits never reads as changed.
  */
-export function houseAreaChanged(area: HouseArea | null, place: string, radiusMeters: number): boolean {
-  const typed = parseHousePlace(place);
+export function houseAreaChanged(area: HouseArea | null, place: string, radiusMeters: number, words: Words): boolean {
+  const typed = parseHousePlace(place, words);
   if (!typed) return false;
   if (!area) return true;
-  const saved = parseHousePlace(housePlaceText(area));
+  const saved = parseHousePlace(housePlaceText(area), words);
   return !saved || typed.latitude !== saved.latitude || typed.longitude !== saved.longitude || radiusMeters !== area.radiusMeters;
 }
 

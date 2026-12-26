@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
+import { tableFor } from "@/i18n/tables";
+import { createWords, type Words } from "@/i18n/words";
 import { groupScheduleRuleRows, groupScheduleRules, groupScheduleToday } from "@/lib/group-schedule";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
@@ -57,6 +59,14 @@ const night = rule({ id: "r-night", name: "Overnight", kind: "internet", windows
 const all = [video, social, homework, night];
 
 describe("group schedule", () => {
+  it("lower-cases a lift's time on the bar in English only", () => {
+    const lifted = { ...homework, pause: { active: true, until: "2026-10-16T01:00:00Z", kind: "pause" as const, by: null } };
+    const source = (words: Words) => groupScheduleToday(group(), [lifted], TZ, NOW, words).bands[0]!.source;
+    expect(source(ENGLISH)).toBe("Homework rule · paused for everyone until 9:00 pm");
+    expect(source(createWords("en-GB", tableFor("en")))).toBe("Homework rule · paused for everyone until 9:00 pm");
+    expect(source(createWords("de", tableFor("en")))).toBe("Homework rule · paused for everyone until 9:00 PM");
+  });
+
   it("calls every rule by its own name, never the categories inside it, and keeps the internet blue", () => {
     const scheduled = groupScheduleRules(group(), all);
     expect(scheduled.map(({ rule, title, tone }) => [rule.id, title, tone])).toEqual([

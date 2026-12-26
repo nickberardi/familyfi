@@ -123,8 +123,8 @@ const phone = (over: Partial<PairedPhone> = {}): PairedPhone => ({
 });
 
 const READERS: ConnectionReader[] = [
-  { device: "This device", app: "app", retrySeconds: 15 },
-  { device: "This iPhone", app: "me", retrySeconds: 60 },
+  { device: "device", app: "app", retrySeconds: 15 },
+  { device: "iPhone", app: "me", retrySeconds: 60 },
 ];
 const STATES = ["checking", "connected", "trying"] as const;
 const WAYS = ["home", "quick", "cloudflareAutomatic", "cloudflareAdvanced", "myDomain", "tailscale", null] as const;

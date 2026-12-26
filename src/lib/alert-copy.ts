@@ -162,7 +162,7 @@ export function alertsCardCopy({ t }: Words) {
   } as const;
 }
 
-/** The sound switches: the FamilyFi app's Alerts screen, and FamilyFi Me's (`device` is FamilyFi Me's `THIS_DEVICE`: "this iPhone", "this iPad" or "this phone"). */
+/** The sound switches: the FamilyFi app's Alerts screen, and FamilyFi Me's (`device` is the noun alone: "iPhone", "iPad" or "phone"). */
 export function alertSoundCopy({ t }: Words) {
   return {
     section: t("alerts.sound"),

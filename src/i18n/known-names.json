@@ -1,0 +1,26 @@
+{
+  "childrensBedtime": [
+    "Children’s bedtime"
+  ],
+  "teensBedtime": [
+    "Teens’ bedtime"
+  ],
+  "bedtime": [
+    "Bedtime"
+  ],
+  "homework": [
+    "Homework"
+  ],
+  "homeworkTime": [
+    "Homework time"
+  ],
+  "dinner": [
+    "Dinner"
+  ],
+  "schoolMornings": [
+    "School mornings"
+  ],
+  "schoolNights": [
+    "School nights"
+  ]
+}

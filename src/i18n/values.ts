@@ -2305,9 +2305,9 @@ export type EntryValues = {
   "me.permissionCamera": Nothing;
   "me.permissionLocation": Nothing;
   "me.permissionLocationAlways": Nothing;
-  "me.thisIphone": Nothing;
-  "me.thisIpad": Nothing;
-  "me.thisPhone": Nothing;
+  "me.deviceIphone": Nothing;
+  "me.deviceIpad": Nothing;
+  "me.devicePhone": Nothing;
   "me.thisIphoneFirst": Nothing;
   "me.thisIpadFirst": Nothing;
   "me.thisPhoneFirst": Nothing;
@@ -2415,6 +2415,7 @@ export type EntryValues = {
   "phone.sectionThisTablet": Nothing;
   "phone.sectionThisPhone": Nothing;
   "phone.sectionThisDevice": Nothing;
+  "phone.connectionDevice": Nothing;
   "phone.rowNeedsAttention": { page: Shown };
   "phone.sidebarMenu": Nothing;
   "phone.sidebarClose": Nothing;
@@ -2908,6 +2909,10 @@ export type EntryValues = {
   "settings.houseTitle": Nothing;
   "settings.houseSub": Nothing;
   "settings.housePlace": Nothing;
+  "settings.houseNorth": Nothing;
+  "settings.houseSouth": Nothing;
+  "settings.houseEast": Nothing;
+  "settings.houseWest": Nothing;
   "settings.housePlaceHint": Nothing;
   "settings.houseFromConsole": Nothing;
   "settings.houseCloudKeyTitle": Nothing;
@@ -3702,7 +3707,8 @@ export type EntryValues = {
   "siri.errorNothingToExtend": { name: Shown };
   "siri.errorTooLong": Nothing;
   "siri.group": Nothing;
-  "siri.groupSpoken": { name: Shown };
+  "siri.groupSpokenThing": { name: Shown };
+  "siri.groupSpokenPerson": { name: Shown };
   "siri.groupWhich": Nothing;
   "siri.rule": Nothing;
   "siri.ruleWhich": Nothing;

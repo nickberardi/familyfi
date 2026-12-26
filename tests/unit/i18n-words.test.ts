@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -23,6 +24,7 @@ import enSiri from "@/i18n/en/siri.json";
 import enTv from "@/i18n/en/tv.json";
 import enWatch from "@/i18n/en/watch.json";
 import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
+import { layered } from "@/i18n/layers";
 import { tableFor, wordsFor } from "@/i18n/tables";
 import { ENGLISH } from "@/i18n/english";
 import { createWords, type PlainKey, type Words } from "@/i18n/words";
@@ -171,6 +173,15 @@ describe("tables", () => {
     const table = tableFor("de-at", undefined, files);
     expect(table.waits).toEqual({ ...enWaits, off: "Aus", never: "Niemals" });
     expect(table.lengths).toEqual(enLengths);
+  });
+
+  it("lays any app's own files the same way, with none of familyfi's text", () => {
+    const files = { en: { me: { x: "X", y: "Y" }, tv: { z: "Z" } }, de: { me: { x: "Ix" } }, "de-AT": { me: { y: "Ypsilon" } } };
+    expect(layered(files, "de-at")).toEqual({ me: { x: "Ix", y: "Ypsilon" }, tv: { z: "Z" } });
+    expect(layered(files, "de", ["me"])).toEqual({ me: { x: "Ix", y: "Y" } });
+    for (const locale of ["en", "nl", "", "*"]) expect(layered(files, locale), locale).toEqual(files.en);
+    // The apps bundle what it imports.
+    expect(fs.readFileSync("src/i18n/layers.ts", "utf8").match(/from "[^"]+"/g)).toEqual(['from "./languages"', 'from "./words"']);
   });
 
   it("has every English entry in German in the areas it has begun, with the same placeholders", () => {

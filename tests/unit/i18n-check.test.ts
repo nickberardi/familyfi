@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { accept, literalText, main, problems } from "../../scripts/i18n/check.mjs";
+import { writeKnownNames } from "../../scripts/i18n/known-names.mjs";
 import { writeValues } from "../../scripts/i18n/values.mjs";
 import { FILES } from "../../src/i18n/tables";
 import { ENGLISH } from "../../src/i18n/english";
@@ -62,6 +63,29 @@ describe("translation checks", () => {
     const written = fs.readFileSync(path.join(root, "src/i18n/values.ts"), "utf8");
     expect(written).toContain('"time.sample": { name: Shown; time: Shown };');
     expect(written).toContain('"time.samples": { count: number; name: Shown };');
+  });
+
+  it("finds a rule's own name that known-names.json lacks, until it is written again, and keeps the wording before it", () => {
+    const root = copy();
+    const names = () => JSON.parse(fs.readFileSync(path.join(root, "src/i18n/known-names.json"), "utf8")) as Record<string, string[]>;
+    edit(root, "en/rules.json", { presetBedtime: "Lights out" });
+    expectOne(root, "src/i18n/known-names.json", "Lights out", "pnpm run i18n");
+    writeKnownNames(root);
+    expect(problems(root)).toEqual([]);
+    expect(names().bedtime).toEqual(["Bedtime", "Lights out"]);
+    // A region's own wording is a name a rule may be saved under too.
+    edit(root, "de-AT/rules.json", { presetBedtime: "Schlafenszeit" });
+    expect(problems(root).join()).toContain("Schlafenszeit");
+    writeKnownNames(root);
+    expect(names().bedtime).toEqual(["Bedtime", "Lights out", "Schlafenszeit"]);
+    expect(names().homeworkTime).toEqual(["Homework time"]);
+  });
+
+  it("finds one name given to two of the rules, which code could not tell apart", () => {
+    const root = copy();
+    edit(root, "en/setup.json", { ruleDinner: "Bedtime" });
+    writeKnownNames(root);
+    expectOne(root, "src/i18n/known-names.json", "Bedtime", "bedtime", "dinner");
   });
 
   it("finds an entry with no translation, which accepting does not hide", () => {

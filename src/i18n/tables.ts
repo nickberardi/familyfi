@@ -1,8 +1,9 @@
-/** Loading a language's text: its region over its language over English. */
+/** Every language's text, for the server, and writing in any of them. */
 import { canonicalTag } from "./languages";
 import deLengths from "./de/lengths.json";
 import deWaits from "./de/waits.json";
 import { ENGLISH_TABLE } from "./english";
+import { layered } from "./layers";
 import { createWords, type Area, type Table, type Words } from "./words";
 
 /**
@@ -16,15 +17,7 @@ export const FILES: Record<string, Table> = {
 
 /** A language's text, in `areas` or in all of them. */
 export function tableFor(locale: string, areas?: readonly Area[], files: Record<string, Table> = FILES): Table {
-  const tag = canonicalTag(locale);
-  const table: Table = {};
-  for (const layer of ["en", tag?.split("-")[0], tag]) {
-    for (const [area, entries] of Object.entries((layer && files[layer]) || {})) {
-      if (areas && !areas.includes(area as Area)) continue;
-      table[area] = { ...table[area], ...entries };
-    }
-  }
-  return table;
+  return layered(files, locale, areas);
 }
 
 /**

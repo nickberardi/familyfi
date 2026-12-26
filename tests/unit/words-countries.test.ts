@@ -44,6 +44,34 @@ describe("countries in words", () => {
     expect(countriesSummary(["AT", "ZW"], undefined, SWEDISH)).toBe("Zimbabwe and Österrike");
   });
 
+  it("finds a name typed without its accents, or with them", () => {
+    const words = createWords("de", { ...table, countries: { ...table.countries, AT: "Österreich", AX: "Ålandinseln" } });
+    const codes = (query: string, in_ = words) => searchCountries(query, [], undefined, in_).map((country) => country.code);
+    for (const query of ["osterreich", "Österreich", "O\u0308sterreich", "OSTER"]) expect(codes(query), query).toEqual(["AT"]);
+    expect(codes("aland")).toEqual(["AX"]);
+    expect(codes("reunion", ENGLISH)).toEqual(["RE"]);
+  });
+
+  it("never gives up a match for one that only fits without its accents", () => {
+    const names = COUNTRY_CODES.map((code) => ({ code, name: countryName(code, ENGLISH) })).sort((a, b) => a.name.localeCompare(b.name, "en-US"));
+    /** The search before it looked past accents. */
+    const exact = (query: string) =>
+      names.filter(({ code, name }) => code.toLowerCase() === query || [name, ...name.split(/[\s&-]+/)].some((word) => word.toLowerCase().startsWith(query)));
+    const letters = [..."abcdefghijklmnopqrstuvwxyz"];
+    for (const query of [...letters, ...letters.flatMap((first) => letters.map((second) => first + second))]) {
+      const before = exact(query).slice(0, 8);
+      const found = searchCountries(query, [], undefined, ENGLISH);
+      if (before.length === 8) {
+        expect(found, query).toEqual(before);
+        continue;
+      }
+      const added = found.filter(({ code }) => !before.some((country) => country.code === code));
+      expect(found.filter((country) => !added.includes(country)), query).toEqual(before);
+      for (const { name } of added) expect(name, query).toMatch(/[^\x00-\x7f’]/);
+      expect(found, query).toEqual(names.filter(({ code }) => found.some((country) => country.code === code)));
+    }
+  }, 60_000);
+
   it("counts the countries it doesn't name: none, one and two", () => {
     expect([3, 4, 5].map((count) => countriesSummary(["KP", "IR", "CN", "RU", "SY"].slice(0, count), undefined, ENGLISH))).toEqual([
       "North Korea, Iran and China",
