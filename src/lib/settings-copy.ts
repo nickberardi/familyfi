@@ -369,7 +369,7 @@ export function houseAreaChanged(area: HouseArea | null, place: string, radiusMe
 /** Settings › Household: whether devices find this home through FamilyFi's lookup service. */
 export function routeLookupCopy({ t }: Words) {
   return {
-    title: t("settings.lookupTitle"),
+    title: t("connect.lookupTitle"),
     switchLabel: t("settings.lookupSwitch"),
     description: t("settings.lookupBody"),
     disclosureTitle: t("settings.lookupDisclosure"),
