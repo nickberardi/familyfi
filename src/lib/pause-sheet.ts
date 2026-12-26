@@ -306,10 +306,11 @@ export function offersCustomPause(option: { request: unknown }, custom: CustomPa
   return choice.kind === "for" ? custom.kind === "for" && choice.minutes === custom.minutes : custom.kind === "until" && choice.clock === custom.clock;
 }
 
-/** The option with another request, still offering what it did. */
-export function withRequest(option: PauseSheetOption, request: PauseSheetRequest): PauseSheetOption {
+/** The option with another request, and another note if given, still offering what it did. */
+export function withRequest(option: PauseSheetOption, request: PauseSheetRequest, note: string = option.note): PauseSheetOption {
   const choice = choiceOf(option);
-  return choice ? offering({ ...option, request }, choice) : { ...option, request };
+  const next = { ...option, note, request };
+  return choice ? offering(next, choice) : next;
 }
 
 /** Whether a choice has no end time, as only a group's or a rule's can. */

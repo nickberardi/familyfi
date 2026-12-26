@@ -132,7 +132,7 @@ export function windowTimes(start: string, end: string, words: Words): string {
 export function cardNoteLine(group: Group, windows: InternetWindow[], devices: Device[] | undefined, now: Date | undefined, badgeOf: BadgeOf | undefined, words: Words): string {
   const { t } = words;
   if (group.deviceCount === 0 && (group.internetRuleIds.length > 0 || group.suspension.active)) return t("groups.noteNoDevices");
-  const count = `${t("devices.count", { count: group.deviceCount })}${devices && now ? devicesApart(group, devices, now, badgeOf) : ""}`;
+  const count = [t("devices.count", { count: group.deviceCount }), ...(devices && now ? devicesApart(group, devices, now, badgeOf, words) : [])].join(", ");
   // The status line says when there is no internet rule, so the device line is just the count.
   if (windows.length === 0) return count;
   if (windows.some((window) => window.always)) return `${count} · ${t("groups.noteOffAlways")}`;
@@ -145,16 +145,19 @@ export function cardNoteLine(group: Group, windows: InternetWindow[], devices: D
 type BadgeOf = (device: Device) => DeviceStatus["badge"];
 
 /**
- * ", 1 blocked, 2 unblocked": the group's devices blocked on their own, and those that read Unblocked
+ * "1 blocked" and "2 unblocked": the group's devices blocked on their own, and those that read Unblocked
  * by a lift of their own, of everything or of its Block button default. Another single rule lifted for
  * a device is not counted. Without `badgeOf` every such lift counts.
  */
-function devicesApart(group: Group, devices: Device[], now: Date, badgeOf: BadgeOf | undefined): string {
+function devicesApart(group: Group, devices: Device[], now: Date, badgeOf: BadgeOf | undefined, { t }: Words): string[] {
   const own = devices.filter((device) => device.groupId === group.id);
   const blocked = own.filter((device) => ownBlock(device, now));
   const lifted = own.filter((device) => !ownBlock(device, now) && (ownUnblock(device, now) || ownLift(device, group.blockButtonRuleId, now)));
   const unblocked = badgeOf ? lifted.filter((device) => badgeOf(device) === "unblocked") : lifted;
-  return `${blocked.length ? `, ${blocked.length} blocked` : ""}${unblocked.length ? `, ${unblocked.length} unblocked` : ""}`;
+  return [
+    ...(blocked.length ? [t("groups.noteBlocked", { count: blocked.length })] : []),
+    ...(unblocked.length ? [t("groups.noteUnblocked", { count: unblocked.length })] : []),
+  ];
 }
 
 /**

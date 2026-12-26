@@ -29,11 +29,25 @@ export function pauseUntil(request: Exclude<PauseSheetRequest, { kind: "extend" 
 /** "Undo" beside a notice, and the write that takes it back. */
 export const undoAction = (run: NoticeAction["run"], { t }: Words): NoticeAction => ({ label: t("groups.noticeUndo"), run });
 
-/** A notice's end: "until 6:00 PM", or "until you resume" with none. */
-export const untilWords = (iso: string | null, timezone: string, words: Words) => (iso ? `until ${formatClock(new Date(iso), timezone, words)}` : "until you resume");
-
 /** A rule's name where it starts a notice: "Kid apps" for a rule named "kid apps". */
 export const capitalised = (name: string) => `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+
+/** "All internet blocked for Emma until 6:00 PM.": a group's or a device's block; `until` null with no end. */
+export function blockedNotice(name: string, until: string | null, timezone: string, words: Words): string {
+  return until ? words.t("groups.noticeBlockedUntil", { name, time: formatClock(new Date(until), timezone, words) }) : words.t("groups.noticeBlocked", { name });
+}
+
+/** "Emma unblocked until 6:00 PM.": a group's or a device's; `until` null with no end, undefined when it lasts as long as what blocks it. */
+export function unblockedNotice(name: string, until: string | null | undefined, timezone: string, words: Words): string {
+  if (until === undefined) return words.t("groups.noticeUnblockedUntilEnd", { name });
+  return until ? words.t("groups.noticeUnblockedUntil", { name, time: formatClock(new Date(until), timezone, words) }) : words.t("groups.noticeUnblocked", { name });
+}
+
+/** "Video unblocked for Emma until 6:00 PM.": one rule, for a group or a device. */
+export function ruleUnblockedNotice(ruleName: string, name: string, until: string | null, timezone: string, words: Words): string {
+  const rule = capitalised(ruleName);
+  return until ? words.t("groups.noticeRuleUnblockedUntil", { rule, name, time: formatClock(new Date(until), timezone, words) }) : words.t("groups.noticeRuleUnblocked", { rule, name });
+}
 
 /**
  * A change to a group overrides what was done to its devices one by one, and the server clears it, so it
@@ -64,7 +78,7 @@ export function applyGroupPause(mutate: Mutate, group: Group, request: PauseShee
     groupId: group.id,
     optimistic: dropDeviceOverrides(group.id),
     feedback: {
-      notice: to ? t("groups.noticeBlockedUntil", { name, time: formatClock(new Date(to), timezone, words) }) : t("groups.noticeBlocked", { name }),
+      notice: blockedNotice(name, to, timezone, words),
       action: undoAction((send) => send(`${path}/resume`, { method: "POST", body: { of: "block" } }), words),
     },
   });
@@ -88,12 +102,7 @@ export function applyGroupSheet(mutate: Mutate, group: Group, target: GroupPause
       groupId: group.id,
       optimistic: dropDeviceOverrides(group.id),
       feedback: {
-        notice:
-          to === undefined
-            ? t("groups.noticeUnblockedUntilEnd", { name })
-            : to
-              ? t("groups.noticeUnblockedUntil", { name, time: formatClock(new Date(to), timezone, words) })
-              : t("groups.noticeUnblocked", { name }),
+        notice: unblockedNotice(name, to, timezone, words),
         // Undo can bring back its rules, but not a block the unblock ended.
         ...(group.suspension.active ? {} : { action: undoAction((send) => send(`${path}/resume`, { method: "POST", body: { of: "unblock" } }), words) }),
       },
@@ -105,11 +114,12 @@ export function applyGroupSheet(mutate: Mutate, group: Group, target: GroupPause
   }
   const to = pauseUntil(request, now);
   const rule = capitalised(target.name);
-  const unblocked = target.wording === "unblock";
-  const until = to ? { rule, name, time: formatClock(new Date(to), timezone, words) } : null;
-  const notice = until
-    ? unblocked ? t("groups.noticeRuleUnblockedUntil", until) : t("groups.noticeRulePausedForUntil", until)
-    : unblocked ? t("groups.noticeRuleUnblocked", { rule, name }) : t("groups.noticeRulePausedFor", { rule, name });
+  const notice =
+    target.wording === "unblock"
+      ? ruleUnblockedNotice(target.name, name, to, timezone, words)
+      : to
+        ? t("groups.noticeRulePausedForUntil", { rule, name, time: formatClock(new Date(to), timezone, words) })
+        : t("groups.noticeRulePausedFor", { rule, name });
   return mutate((send) => sendEach(send, group, target.ruleIds, "unblock", { until: to }), {
     groupId: group.id,
     optimistic: dropDeviceOverrides(group.id),
@@ -221,12 +231,11 @@ export function answerAsk(
     case "unblockFor": {
       // For the child's length: a break in the pause, or a lift of what blocks the group.
       const until = after(request.minutes);
-      const time = formatClock(new Date(until), timezone, words);
-      if (request.run === "unblockNow") return send({ answer: "yes", until }, allowed, t("groups.noticeBreak", { name, time }));
+      if (request.run === "unblockNow") return send({ answer: "yes", until }, allowed, t("groups.noticeBreak", { name, time: formatClock(new Date(until), timezone, words) }));
       const notice =
         request.run === "pauseRule" && request.name
-          ? t("groups.noticeRuleUnblockedUntil", { rule: capitalised(request.name), name, time })
-          : t("groups.noticeUnblockedUntil", { name, time });
+          ? ruleUnblockedNotice(request.name, name, until, timezone, words)
+          : unblockedNotice(name, until, timezone, words);
       // Undo puts back what the yes lifted, as its sheet's own write does, but not a block the unblock ended.
       const lifted = request.run === "pauseRule" ? { ruleId: request.ruleId } : { of: "unblock" };
       const undo = undoAction((request) => request(`${groupPath(group)}/resume`, { method: "POST", body: lifted }), words);

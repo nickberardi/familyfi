@@ -86,6 +86,7 @@
   "detailNotFound": "Device not found.",
   "detailNotFoundTitle": "Device not found",
   "detailNotFoundLine": "This device was removed, or the link is out of date.",
+  "detailInternet": "Internet",
   "done": "Done",
   "nameLabel": "Name",
   "nameSave": "Save name",

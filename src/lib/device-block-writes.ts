@@ -1,10 +1,10 @@
 import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
-import { possessive } from "./device-actions";
+import { endsInS } from "./device-actions";
 import { deviceName } from "./device-assign";
 import { asShownGroup, ownBlock, ownLift, ownPauseLift, ownUnblock } from "./device-overrides";
 import { groupSheet, type GroupPauseSheetTarget } from "./group-pause-sheet";
-import { devicePath, pauseUntil, capitalised, undoAction, untilWords } from "./group-writes";
+import { blockedNotice, capitalised, devicePath, pauseUntil, ruleUnblockedNotice, unblockedNotice, undoAction } from "./group-writes";
 import type { HouseholdStore } from "./household-store";
 import { groupRuleSheetBody, type CustomPause, type PauseSheetRequest } from "./pause-sheet";
 import type { Rule } from "./rules";
@@ -49,7 +49,7 @@ export function deviceSheet(
     now,
     recent,
     {
-      groupBlock: pausedWithGroup || onBreak ? { name: `${possessive(group.name)} block`, until } : null,
+      groupBlock: pausedWithGroup || onBreak ? { note: words.t(endsInS(group.name) ? "groups.deviceSheetWhenBlockEndsEndingInS" : "groups.deviceSheetWhenBlockEnds", { name: group.name }), until } : null,
       unblock: ownUnblock(device, now),
     },
     words,
@@ -64,19 +64,19 @@ export function deviceSheet(
  */
 function sheetBody(group: Group, target: GroupPauseSheetTarget, onlyTimes: boolean, words: Words): string {
   const longer = target.mode === "extend";
-  const rest = group.deviceCount === 1 ? "" : ` The rest of ${possessive(group.name)} devices stay as they are.`;
+  const { t } = words;
+  const rest = group.deviceCount === 1 ? [] : [t(endsInS(group.name) ? "groups.deviceSheetRestEndingInS" : "groups.deviceSheetRest", { name: group.name })];
   if (target.kind === "block") {
-    if (longer) return "This device stays offline for longer. Unblock brings internet back sooner.";
-    return `Only this device loses all internet.${rest} ${group.kind === "family" ? "Cellular data is not affected." : "The local network still works."}`;
+    if (longer) return t("groups.deviceSheetBlockMore");
+    return [t("groups.deviceSheetBlock"), ...rest, group.kind === "family" ? t("groups.deviceSheetBlockFamily") : t("groups.deviceSheetBlockThings")].join(" ");
   }
   if (target.kind === "unblock") {
-    if (longer) return "This device stays unblocked for longer. Resume ends it sooner.";
-    const lifts = onlyTimes ? "Every rule for it is lifted" : "For… and Until… lift every rule for it";
-    return `Only this device is unblocked.${rest} ${lifts} for that time, except ones that always block a category, app or website.`;
+    if (longer) return t("groups.deviceSheetUnblockMore");
+    return [t("groups.deviceSheetUnblock"), ...rest, onlyTimes ? t("groups.deviceSheetLiftsAll") : t("groups.deviceSheetForAndUntil")].join(" ");
   }
   // More time for one rule reads as its group's does.
   if (longer) return groupRuleSheetBody(group, target.name, "extend", "unblock", words);
-  return `${target.name} stops blocking this device only.${rest}`;
+  return [t("groups.deviceSheetRule", { rule: target.name }), ...rest].join(" ");
 }
 
 /** A choice on the device's sheet (`deviceSheet`): its block, its unblock, or one rule lifted for it, or more time for any of them. */
@@ -102,7 +102,7 @@ export function applyDeviceSheet(
     return mutate((send) => post(send, `${path}/unblock`, to === undefined ? {} : { until: to }), {
       groupId,
       feedback: {
-        notice: `${name} unblocked ${ends === undefined ? "until the block ends" : untilWords(ends, timezone, words)}.`,
+        notice: unblockedNotice(name, ends, timezone, words),
         // Undo can bring back its group's block and rules, but not a block of its own the unblock ended.
         ...(ownBlock(device, now) ? {} : { action: undoAction((send) => post(send, `${path}/resume`, { of: "unblock" }), words) }),
       },
@@ -114,10 +114,7 @@ export function applyDeviceSheet(
   if (request.kind === "current") return Promise.resolve(undefined);
   if (request.kind === "extend") return mutate((send) => postEach(send, `${path}/extend`, targets.map((of) => ({ ...of, minutes: request.minutes }))), { groupId });
   const to = pauseUntil(request, now);
-  const notice =
-    target.kind === "block"
-      ? `All internet blocked for ${name} ${untilWords(to, timezone, words)}.`
-      : `${capitalised(target.name)} unblocked for ${name} ${untilWords(to, timezone, words)}.`;
+  const notice = target.kind === "block" ? blockedNotice(name, to, timezone, words) : ruleUnblockedNotice(target.name, name, to, timezone, words);
   return mutate((send) => (target.kind === "block" ? post(send, `${path}/block`, { until: to }) : postEach(send, `${path}/unblock`, target.ruleIds.map((ruleId) => ({ ruleId, until: to })))), {
     groupId,
     feedback: { notice, action: undoAction((send) => postEach(send, `${path}/resume`, targets), words) },
@@ -149,7 +146,7 @@ export function runDeviceHeaderAction(
     ...(ruleName && lift
       ? {
           feedback: {
-            notice: `${capitalised(ruleName)} blocked again for ${deviceName(device, words)}.`,
+            notice: words.t("groups.noticeRuleBlockedAgain", { rule: capitalised(ruleName), name: deviceName(device, words) }),
             action: undoAction((send) => post(send, `${path}/unblock`, { ruleId, until: lift.until }), words),
           },
         }

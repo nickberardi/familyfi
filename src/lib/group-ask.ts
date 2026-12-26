@@ -68,13 +68,13 @@ function askedBy(name: string, ask: GroupAsk, devices: AskDevice[] | undefined, 
   }
   // More time, as the alert says.
   const length = ask.minutes ? lengthText(ask.minutes, words) : null;
-  if (thing) return `${name} asked for ${length ?? "more time"} on ${thing}`;
+  if (thing) return length ? t("groups.askByMoreOnFor", { name, length, thing }) : t("groups.askByMoreOn", { name, thing });
   return length ? t("groups.askByMoreFor", { name, length }) : t("groups.askByMore", { name });
 }
 
 function askedAboutDevice(name: string, ask: GroupAsk, devices: AskDevice[] = [], words: Words): string {
   const device = devices.find((item) => item.mac === ask.deviceMac);
-  return device ? words.t("groups.askByUnblock", { name, thing: deviceName(device, words) }) : `${name} asked to unblock one device`;
+  return device ? words.t("groups.askByUnblock", { name, thing: deviceName(device, words) }) : words.t("groups.askByUnblockOne", { name });
 }
 
 /**
@@ -95,7 +95,7 @@ export function groupAskLine(group: Pick<Group, "ask">, now: Date, devices: AskD
   if (ask.about === "pause") {
     if (ask.deviceMac) {
       const device = devices?.find((item) => item.mac === ask.deviceMac);
-      return `Asked to unblock ${device ? deviceName(device, words) : "one device"}`;
+      return device ? t("groups.askLineUnblock", { device: deviceName(device, words) }) : t("groups.askLineUnblockOne");
     }
     return ask.minutes ? t("groups.askLineUnpauseFor", { length: minutesText(ask.minutes, words) }) : t("groups.askLineUnpause");
   }
@@ -152,7 +152,7 @@ export function askSheetOptions(
   const clock = (at: Date) => ({ time: formatClock(at, timezone, words) });
   const allow = (minutes: number) => t("groups.askAllow", { length: minutesText(minutes, words) });
   if (ask.about === "pause") {
-    if (ask.deviceMac) return [{ label: t("groups.actionUnblock"), note: "ends its block now", request: { kind: "unblockDevice", mac: ask.deviceMac } }];
+    if (ask.deviceMac) return [{ label: t("groups.actionUnblock"), note: t("groups.askEndsItsBlock"), request: { kind: "unblockDevice", mac: ask.deviceMac } }];
     if (!group) return [{ label: t("groups.actionUnblock"), note: t("groups.askEndsNow"), request: { kind: "asked" } }];
     const { action } = groupHeaderActions(group, rules, timezone, now, undefined, words);
     if (!unblocks(action)) return [];

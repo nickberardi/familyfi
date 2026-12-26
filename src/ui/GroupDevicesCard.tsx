@@ -138,7 +138,7 @@ function DeviceRow({ device, group, timezone, now, block }: { device: Device; gr
 /** The link's name covers the words inside it, so it says the badge and line too. */
 function linkLabel(device: Device, status: DeviceStatus | null, words: Words): string {
   const state = status?.badge ? [groupBadge(status.badge, words).label, status.detail].filter(Boolean).join(", ") : "";
-  return `View details for ${deviceName(device, words)}${state ? `. ${state}` : ""}`;
+  return [words.t("devices.detailsFor", { device: deviceName(device, words) }), ...(state ? [state] : [])].join(". ");
 }
 
 const styles = StyleSheet.create({
