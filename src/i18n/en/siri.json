@@ -24,6 +24,9 @@
   "pauseUntil": "Until",
   "pauseUntilAbout": "A time of day to block until, instead of a length of time.",
   "pauseDone": "{{name}} is blocked, back at {{time}}.",
+  "pauseDoneToday": "{{name}} is blocked, today.",
+  "pauseDoneTomorrow": "{{name}} is blocked, tomorrow.",
+  "pauseDoneDay": "{{name}} is blocked, {{day}}.",
   "resumeTitle": "Resume",
   "resumeAbout": "Puts back what was unblocked for a group: ends its unblock, and blocks again each rule paused for it.",
   "resumeRuleForGroupAbout": "One rule to put back for the group, by its name in FamilyFi.",
@@ -35,6 +38,7 @@
   "addTimeLength": "Time",
   "addTimeLengthAbout": "How much time to add, up to 24 hours.",
   "addTimeDone": "Added {{length}} for {{name}}.",
+  "addTimeDoneHour": "Added an hour for {{name}}.",
   "statusTitle": "Get status",
   "statusAbout": "Says whether a group is online or blocked, and until when.",
   "statusSaid": "{{name}}: {{status}}."

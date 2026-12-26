@@ -15,7 +15,6 @@
   "shortHours_other": "{{count}} hr",
   "shortMinutes_one": "{{count}} min",
   "shortMinutes_other": "{{count}} min",
-  "shortHoursAndMinutes": "{{hours}} {{minutes}}",
   "askedFor": "You asked for {{length}}",
   "askWaiting": "Waiting for an answer. It shows here, even if you leave and come back.",
   "askAgainAt": "You can ask again at {{time}}.",

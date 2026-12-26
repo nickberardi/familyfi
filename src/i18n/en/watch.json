@@ -19,7 +19,7 @@
   "nextSetUp": "Set up",
   "nextChooseGroups": "Choose groups",
   "nextOpen": "Open",
-  "nextNowSpoken": "Now: {{block}}",
+  "nextNow": "Now: {{block}}",
   "nextSampleBlock": "Bedtime",
   "channelCountdowns": "Countdowns",
   "channelCountdownsNote": "A block made on this device, counting down to its end.",

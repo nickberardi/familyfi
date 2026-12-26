@@ -1950,7 +1950,6 @@ export type EntryValues = {
   "me.alwaysWork": Nothing;
   "me.alwaysWorkChosen": Nothing;
   "me.alwaysWorkChosenApple": Nothing;
-  "me.aboutTitle": Nothing;
   "me.aboutOpen": Nothing;
   "me.aboutIntro": Nothing;
   "me.aboutIntroNamed": { name: Shown };
@@ -2037,7 +2036,6 @@ export type EntryValues = {
   "phone.menuNewGroup": Nothing;
   "phone.menuFindDevice": Nothing;
   "phone.menuRefresh": Nothing;
-  "phone.menuBlock": { name: Shown };
   "phone.menuUnblock": { name: Shown };
   "phone.menuResume": { name: Shown };
   "phone.crashTitle": Nothing;
@@ -3317,6 +3315,9 @@ export type EntryValues = {
   "siri.pauseUntil": Nothing;
   "siri.pauseUntilAbout": Nothing;
   "siri.pauseDone": { name: Shown; time: Shown };
+  "siri.pauseDoneToday": { name: Shown };
+  "siri.pauseDoneTomorrow": { name: Shown };
+  "siri.pauseDoneDay": { name: Shown; day: Shown };
   "siri.resumeTitle": Nothing;
   "siri.resumeAbout": Nothing;
   "siri.resumeRuleForGroupAbout": Nothing;
@@ -3328,6 +3329,7 @@ export type EntryValues = {
   "siri.addTimeLength": Nothing;
   "siri.addTimeLengthAbout": Nothing;
   "siri.addTimeDone": { length: Shown; name: Shown };
+  "siri.addTimeDoneHour": { name: Shown };
   "siri.statusTitle": Nothing;
   "siri.statusAbout": Nothing;
   "siri.statusSaid": { name: Shown; status: Shown };
@@ -3359,7 +3361,6 @@ export type EntryValues = {
   "tv.howLongMinutes": { count: number };
   "tv.shortHours": { count: number };
   "tv.shortMinutes": { count: number };
-  "tv.shortHoursAndMinutes": { hours: Shown; minutes: Shown };
   "tv.askedFor": { length: Shown };
   "tv.askWaiting": Nothing;
   "tv.askAgainAt": { time: Shown };
@@ -3403,7 +3404,7 @@ export type EntryValues = {
   "watch.nextSetUp": Nothing;
   "watch.nextChooseGroups": Nothing;
   "watch.nextOpen": Nothing;
-  "watch.nextNowSpoken": { block: Shown };
+  "watch.nextNow": { block: Shown };
   "watch.nextSampleBlock": Nothing;
   "watch.channelCountdowns": Nothing;
   "watch.channelCountdownsNote": Nothing;
