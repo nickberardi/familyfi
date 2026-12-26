@@ -45,7 +45,10 @@ export function entriesOf(table) {
   return entries;
 }
 
+/** A placeholder, its name captured without the spaces and unescape mark i18next allows: `{{- count }}`. */
+export const PLACEHOLDER = /\{\{-?\s*(.+?)\s*\}\}/g;
+
 /** The names of the values some text takes, in order: `length` for `{{length}}`. */
 export function valueNames(text) {
-  return [...text.matchAll(/\{\{(.+?)\}\}/g)].map((match) => match[1]);
+  return [...text.matchAll(PLACEHOLDER)].map((match) => match[1]);
 }

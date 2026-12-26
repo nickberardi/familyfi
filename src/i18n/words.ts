@@ -23,6 +23,8 @@ export type Words = {
 };
 
 export function createWords(locale: string, table: Table): Words {
+  // "" and "*" name no language (a request that states none or takes any), so they are read as English.
+  if (locale === "" || locale === "*") return createWords("en", table);
   // Its own instance, never i18next's global one: the server draws pages in several languages at once.
   const instance = createInstance();
   void instance.init({

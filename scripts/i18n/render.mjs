@@ -23,7 +23,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { entriesOf, LANGUAGES, readTable, regionsOf, valueNames } from "./text.mjs";
+import { entriesOf, LANGUAGES, PLACEHOLDER, readTable, regionsOf, valueNames } from "./text.mjs";
 
 const TEXT = path.resolve(import.meta.dirname, "../../src/i18n");
 const ANDROID_FILE = "familyfi_words.xml";
@@ -63,7 +63,7 @@ function readEntries(area, language, text) {
 /** `text` as a format string. Text without values is never formatted, so its `%` stays single. */
 function formatString({ values, where }, text, specifier) {
   if (!values.length && !text.includes("{{")) return text;
-  return text.replaceAll("%", "%%").replace(/\{\{(.+?)\}\}/g, (_, name) => {
+  return text.replaceAll("%", "%%").replace(PLACEHOLDER, (_, name) => {
     const index = values.indexOf(name);
     if (index === -1) throw new Error(`${where} uses {{${name}}}, which its English does not`);
     return `%${index + 1}$${specifier(name)}`;

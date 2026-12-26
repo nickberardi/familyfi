@@ -19,7 +19,8 @@ scripts/
 ├── release.sh         checks and tests, then build, push and publish a release from this machine
 ├── i18n/render.mjs    write src/i18n's text as the Apple and Android string files native code reads
 │                      (`pnpm run i18n` for this repository's; `--check` fails when one is stale)
-├── i18n/check.mjs     fail on a missing, stale or broken translation in src/i18n (`pnpm run i18n:check`);
+├── i18n/check.mjs     fail on a missing, stale or broken translation in src/i18n (`pnpm run i18n:check`),
+│                      or on text left in an app's moved files (`--root`, `--moved`);
 │                      `pnpm run i18n:accept <language> <key>...` records that those translations are
 │                      current (name the keys; with none it accepts them all)
 ├── doh-probe.mjs      ask a DNS-over-HTTPS endpoint which transports it actually serves

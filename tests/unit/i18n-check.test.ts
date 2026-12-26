@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { accept, literalText, main, problems } from "../../scripts/i18n/check.mjs";
 import moved from "../../scripts/i18n/moved.json";
 import { FILES } from "../../src/i18n/tables";
+import { createWords } from "../../src/i18n/words";
+import { lengthText } from "../../src/lib/lengths";
 
 const repoRoot = path.resolve(__dirname, "../..");
 
@@ -174,6 +176,39 @@ describe("translation checks", () => {
     expectOne(english, "en", "waits.times", "plural form", "one");
   });
 
+  it("finds a blank entry for a key English lacks", () => {
+    const root = copy();
+    edit(root, "de/waits.json", { spaeter: "", off_one: " " });
+    expect(problems(root)).toEqual([
+      expect.stringMatching(/^de waits\.off_one: not in English/),
+      expect.stringMatching(/^de waits\.spaeter: not in English/),
+    ]);
+  });
+
+  it("reads a placeholder's name without its spaces or unescape mark", () => {
+    const root = copy();
+    edit(root, "en/waits.json", { seen: "{{- count }} seen {{ context }}" });
+    edit(root, "de/waits.json", { seen: "{{count}} gesehen {{context}}" });
+    accept(root, "de");
+    expect(problems(root)).toEqual([expect.stringContaining("placeholder {{context}} is an option")]);
+  });
+
+  it("names the key to accept when given one of its plural forms", () => {
+    const root = copy();
+    expect(() => accept(root, "de", ["lengths.hours_one"])).toThrow(/lengths\.hours_one.*name lengths\.hours$/);
+  });
+
+  it.each(["de-AT/waits.json", "fr/waits.json", "fingerprints/de.json"])("accepts nothing while %s is malformed", (name) => {
+    const root = copy();
+    edit(root, "en/waits.json", { off: "Switched off" });
+    fs.mkdirSync(path.dirname(path.join(root, "src/i18n", name)), { recursive: true });
+    fs.writeFileSync(path.join(root, "src/i18n", name), "{");
+    const record = path.join(root, "src/i18n/fingerprints/de.json");
+    const before = fs.readFileSync(record, "utf8");
+    expect(() => accept(root, "de")).toThrow(name);
+    expect(fs.readFileSync(record, "utf8")).toBe(before);
+  });
+
   it("finds a translation of nothing", () => {
     const root = copy();
     edit(root, "de/waits.json", { spaeter: "Später" });
@@ -259,6 +294,70 @@ describe("translation checks", () => {
   }, 60_000);
 });
 
+describe("an app's own files", () => {
+  /** A folder with no src/i18n, as an app has, holding `files` and a list of them outside it. */
+  function app(files: Record<string, string>) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "familyfi-app-"));
+    folders.push(dir);
+    const root = path.join(dir, "app");
+    for (const [name, source] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      fs.writeFileSync(path.join(root, name), source);
+    }
+    const list = path.join(dir, "moved.json");
+    fs.writeFileSync(list, JSON.stringify(Object.keys(files)));
+    return { root, list };
+  }
+  function run(...args: string[]) {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      return { status: main(args), lines: error.mock.calls.map(([line]) => String(line)) };
+    } finally {
+      error.mockRestore();
+    }
+  }
+
+  it("lists each text in its TypeScript, Swift and Kotlin by file and line", () => {
+    const { root, list } = app({
+      "src/Screen.tsx": "const a = <Text>Save &amp; close</Text>;\n",
+      "targets/A.swift": '// Text("In a comment")\nText("Blocked")\n',
+      "modules/B.kt": 'val a = "No end time"\n',
+    });
+    const { status, lines } = run("--root", root, "--moved", list);
+    expect(status).toBe(1);
+    expect(lines).toEqual([
+      expect.stringMatching(/^src\/Screen\.tsx:1: literal text "Save & close"/),
+      expect.stringMatching(/^targets\/A\.swift:2: literal text "Blocked"/),
+      expect.stringMatching(/^modules\/B\.kt:1: literal text "No end time"/),
+    ]);
+  });
+
+  it("passes when there is none, and names a listed file that is gone", () => {
+    const { root, list } = app({ "src/a.ts": 'export const a = "timeout";\n' });
+    expect(run("--root", root, "--moved", list)).toEqual({ status: 0, lines: [] });
+    fs.rmSync(path.join(root, "src/a.ts"));
+    expect(run("--root", root, "--moved", list)).toEqual({ status: 1, lines: [expect.stringContaining(`src/a.ts: not found`)] });
+  });
+
+  it("needs both the folder and the list", () => {
+    const { root, list } = app({});
+    for (const args of [["--root", root], ["--moved", list], ["--root", root, "--moved", list, "--accept", "de"]]) {
+      expect(run(...args).status).toBe(2);
+    }
+  });
+});
+
+describe("words", () => {
+  it.each(["", "*"])("are English for the locale %j", (locale) => {
+    const words = createWords(locale, { lengths: { hours_one: "{{count}} hour", hours_other: "{{count}} hours" } });
+    expect([words.t("lengths.hours", { count: 1 }), words.t("lengths.hours", { count: 2 })]).toEqual(["1 hour", "2 hours"]);
+  });
+
+  it("write no time at all as they did before", () => {
+    expect(lengthText(0)).toBe("0 more minutes");
+  });
+});
+
 describe("the list of files the app loads", () => {
   /** The areas each folder of text holds, as `tables.ts` should list them. */
   const onDisk = (root: string) =>
@@ -288,7 +387,10 @@ describe("the list of files the app loads", () => {
 });
 
 describe("literal text", () => {
-  const found = (source: string) => literalText("a.tsx", source).map(({ line, text }: { line: number; text: string }) => `${line} ${text}`);
+  const found = (source: string, file = "a.tsx") =>
+    literalText(file, source).map(({ line, text }: { line: number; text: string }) => `${line} ${text}`);
+  const swift = (source: string) => found(source, "a.swift");
+  const kotlin = (source: string) => found(source, "a.kt");
 
   it("is a string, template or JSX text with a letter and a space or a leading capital", () => {
     expect(found('const a = "Off";')).toEqual(["1 Off"]);
@@ -312,5 +414,108 @@ t(\`Some \${key}\`);
 const k = <b className={cn("flex gap-2", l && "mt-2 p-2")} data-testid="Row one"> · {m} </b>;
 `;
     expect(found(source)).toEqual([]);
+  });
+
+  it("is a word or ending chosen into a template, though it is one lowercase word", () => {
+    expect(found('const a = `${n} ${n === 1 ? "device" : "devices"}`;')).toEqual(["1 device", "1 devices"]);
+    expect(found('const a = `${n} device${n === 1 ? "" : "s"}`;')).toEqual(["1 {…} device{…}", "1 s"]);
+    expect(swift('Text("\\(n) \\(n == 1 ? "device" : "devices")")')).toEqual(["1 device", "1 devices"]);
+    expect(kotlin('val a = "$n ${if (n == 1) "device" else "devices"}"')).toEqual(["1 device", "1 devices"]);
+    // Not in a path or a class list.
+    expect(found('const a = `/rules/${id}/${b ? "disallow" : "resume"}`;\nconst c = `mt-1 ${d ? "hidden" : "block"}`;')).toEqual([]);
+    expect(swift('let a = "/rules/\\(b ? "disallow" : "resume")"')).toEqual([]);
+  });
+
+  it("decodes JSX's entities before looking for letters", () => {
+    expect(found("const a = <Text>Save &amp; close</Text>;")).toEqual(["1 Save & close"]);
+    expect(found('const a = <b title="Parents&rsquo; devices" />;')).toEqual(["1 Parents’ devices"]);
+    expect(found('const a = [<Text>&middot;</Text>, <Text> &#8212; </Text>, <Text>&nbsp;&hellip;</Text>, "—", "…"];')).toEqual([]);
+  });
+
+  it("is not what a developer reads, though a refusal the app shows is", () => {
+    expect(found('throw new Error("No runner");\nconsole.warn("Could not sync");\nthrow new TypeError(`Bad ${a} given`);')).toEqual([]);
+    expect(found('throw new ApiError(400, "x", "Pick a day.");')).toEqual(["1 Pick a day."]);
+    // A plain Error's whole sentence is shown where it is caught.
+    expect(found('if (!a) throw new Error("Set them as Adult first.");')).toEqual(["1 Set them as Adult first."]);
+  });
+
+  it("is not a colour, a style, a font or a class list", () => {
+    const source = `const a = "rgba(0, 0, 0, 0.1)";
+const b = "1px solid var(--ff-line)";
+const c = <b className="flex gap-2" style={{ fontFamily: "ui-monospace, Menlo" }} rel="noopener noreferrer" />;
+const d = { fontFamily: "ui-monospace, Menlo", boxShadow: "0 0 0 3px", labelStyle: { font: "Menlo" } };
+const e = <Text style={[a, { fontFamily: "Menlo" }]} />;
+const MONO = Platform.select({ ios: "Menlo", default: "monospace" });
+const f = "inline-flex items-center gap-1 text-[var(--ff-accent)]";
+const g = \`0 0 0 3px \${ring}\`;
+const h = <path d="M12 2 L4 6 Z" />;
+const i = \`M\${x} \${y}h1v1h-1z\`;
+const j = "(min-width: 768px)";
+const k = "a[href], button:not([disabled])";
+`;
+    expect(found(source)).toEqual([]);
+    // Words with a hyphen are still words.
+    expect(found('const a = "sign-in expired";\nconst b = <b aria-label="Sign-in" />;')).toEqual(["1 sign-in expired", "2 Sign-in"]);
+  });
+
+  it("is not an identifier a program reads: a method, a zone, a header, a key or a code", () => {
+    const source = `fetch(a, { method: "POST", headers: { Authorization: \`Bearer \${token}\`, "X-A": "Content-Type" } });
+const zone = b ?? "America/New_York";
+const c = { timeZone: "UTC", code: "AF" };
+if (event.key === "Escape" || error.name !== "AbortError") d.name = "TrustError";
+const e = f.normalize("NFD") + "FAMILYFI_REMOTE_ACCESS_PORT";
+`;
+    expect(found(source)).toEqual([]);
+    expect(found('const a = b.label === "Unblock";')).toEqual(["1 Unblock"]);
+  });
+
+  it("is not a line marked as not shown, with its reason", () => {
+    expect(found('const a = "Family"; // not shown: the gateway\'s own name')).toEqual([]);
+    expect(found('const a = (\n  <b>\n    Family {/* not shown: brand */}\n  </b>\n);')).toEqual([]);
+    expect(swift('let a = "Family" // not shown: brand')).toEqual([]);
+    expect(found('const a = "Family"; // not shown:\nconst b = "Off"; // not shown\nconst c = <b>Off {/* not shown: */}</b>;')).toEqual([
+      "1 Family",
+      "2 Off",
+      "3 Off",
+    ]);
+    // Only its own line.
+    expect(found('// not shown: brand\nconst a = "Family";')).toEqual(["2 Family"]);
+  });
+
+  it("is in Swift and Kotlin strings, not their comments", () => {
+    expect(swift('Text("Blocked")')).toEqual(["1 Blocked"]);
+    expect(kotlin('val a = "No end time"')).toEqual(["1 No end time"]);
+    const comments = '// "One"\n/* "Two"\n /* "Three" */ "Four" */\nlet a = 1 /// "Five"\n';
+    expect(swift(comments)).toEqual([]);
+    expect(swift(`${comments}Text("Six") // "Seven"`)).toEqual(["5 Six"]);
+    expect(swift('let a = "https://example.com"; let b = "Say \\"Yes\\" now"')).toEqual(['1 Say "Yes" now']);
+    expect(swift('let a = """\n  Try again\n  later\n  """\nText("Off")')).toEqual(["1 Try again later", "5 Off"]);
+    expect(swift('Text("\\(name ?? "Someone") is here")')).toEqual(["1 {…} is here", "1 Someone"]);
+    expect(swift('Text("\\(a) · \\(b)")\nlet c = #"Not "now""#')).toEqual(['2 Not "now"']);
+    expect(kotlin('val a = \'"\'; val b = "Hi ${who ?: "Sam"} and $other"')).toEqual(["1 Hi {…} and {…}", "1 Sam"]);
+    expect(kotlin('val a = String.format("%02d:%02d", h, m) + "%s %d"')).toEqual([]);
+  });
+
+  it("is not a key, a name or a log line in Swift and Kotlin", () => {
+    const source = `let a = FFWords.text("watch.blocked")
+let b = UserDefaults.standard.string(forKey: "lastGroup")
+let c = Logger(subsystem: "Family Fi", category: "Watch sync")
+logger.error("Could not sync \\(id)")
+print("Got here")
+fatalError("No runner")
+Image("KidReading"); Image(systemName: "Pause fill")
+request.setValue("Bearer \\(token)", forHTTPHeaderField: "Content-Type")
+formatter.dateFormat = "h:mm a"
+Name("FamilyfiWatch")
+view.accessibilityIdentifier("watchGroup-\\(id)")
+bundle.localizedString(forKey: key, value: nil, table: "FamilyFiWords")
+request.addValue(id, forHTTPHeaderField: header ?? "CF-Access-Client-Id")
+let e = "(\\\\d) (AM|PM)\\\\b"
+`;
+    expect(swift(source)).toEqual([]);
+    expect(kotlin('Log.w("Watch", "No phone found")\nerror("No runner")\n@Suppress("DEPRECATION")\nval a = Modifier.testTag("Watch row")')).toEqual([]);
+    expect(swift('ContentUnavailableView("Signed out", systemImage: "lock")')).toEqual(["1 Signed out"]);
+    // What stops on a mistake is a developer's too, unless it is a whole sentence, as with Error.
+    expect(kotlin('val a = b ?: error("No such group.")')).toEqual(["1 No such group."]);
   });
 });
