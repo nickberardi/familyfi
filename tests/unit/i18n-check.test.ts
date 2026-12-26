@@ -252,7 +252,7 @@ describe("translation checks", () => {
     const file = path.join(root, "src/lib/lengths.ts");
     const source = fs.readFileSync(file, "utf8");
     fs.writeFileSync(file, `${source}export function later() {\n  return "Try again later";\n}\n`);
-    expectOne(root, `src/lib/lengths.ts:${source.split("\n").length + 1}`, "literal text", "Try again later");
+    expectOne(root, `src/lib/lengths.ts:${source.split("\n").length + 1}`, "literal text", "Try again later", "; move it to src/i18n ");
     fs.rmSync(file);
     expectOne(root, "src/lib/lengths.ts", "moved.json");
   });
@@ -328,7 +328,7 @@ describe("an app's own files", () => {
     const { status, lines } = run("--root", root, "--moved", list);
     expect(status).toBe(1);
     expect(lines).toEqual([
-      expect.stringMatching(/^src\/Screen\.tsx:1: literal text "Save & close"/),
+      expect.stringMatching(/^src\/Screen\.tsx:1: literal text "Save & close"; move it to familyfi's src\/i18n /),
       expect.stringMatching(/^targets\/A\.swift:2: literal text "Blocked"/),
       expect.stringMatching(/^modules\/B\.kt:1: literal text "No end time"/),
     ]);
@@ -426,6 +426,41 @@ const k = <b className={cn("flex gap-2", l && "mt-2 p-2")} data-testid="Row one"
     // Not in a path or a class list.
     expect(found('const a = `/rules/${id}/${b ? "disallow" : "resume"}`;\nconst c = `mt-1 ${d ? "hidden" : "block"}`;')).toEqual([]);
     expect(swift('let a = "/rules/\\(b ? "disallow" : "resume")"')).toEqual([]);
+  });
+
+  it("is a button labelled with a header's name", () => {
+    expect(found('const a = <Button title="Accept" />;\nconst b = <Button title="Authorization" />;')).toEqual(["1 Accept", "2 Authorization"]);
+    expect(swift('Button("Accept")')).toEqual(["1 Accept"]);
+  });
+
+  it("is a phrase with a range or hyphenated words in it, not a class list", () => {
+    expect(found('const a = `${name} takes 1-2 minutes`;\nconst b = "try again in 5-10 minutes";')).toEqual(["1 {…} takes 1-2 minutes", "2 try again in 5-10 minutes"]);
+    expect(found('const a = `${n} built-in ad-blocking`;\nconst b = "5-10 minutes";')).toEqual(["1 {…} built-in ad-blocking", "2 5-10 minutes"]);
+    expect(found('const a = "flex gap-2";\nconst b = "sm:flex lg:hidden";')).toEqual([]);
+  });
+
+  it("is what Swift passes to an error case, though Kotlin's error() stops on a mistake", () => {
+    expect(swift('state = .error("Not reachable")\nreturn Result.error("Not reachable")')).toEqual(["1 Not reachable", "2 Not reachable"]);
+    expect(kotlin('val a = State.error("Not reachable")\nval b = c ?: error("No runner")')).toEqual(["1 Not reachable"]);
+    expect(swift('error("Not reachable")')).toEqual(["1 Not reachable"]);
+  });
+
+  it("is a word put into a template when another value is missing", () => {
+    expect(found('const a = `${name ?? "it"} ${n !== 1 && "s"}`;\nconst b = `${c || ("them")}`;')).toEqual(["1 it", "1 s", "2 them"]);
+    expect(found('const a = `/rules/${kind ?? "all"}`;\nconst b = `${c === "d" && e}`;')).toEqual([]);
+    // Nor an identifier, joined without a space.
+    expect(found('const id = `${testID}-${chip ?? "all"}`;')).toEqual([]);
+  });
+
+  it("is in a function, JSX or a name that only starts like a style", () => {
+    expect(found('const fontSizeTitle = "Text size";')).toEqual(["1 Text size"]);
+    expect(found('const RuleStyle = () => <Text>Every day</Text>;\nconst a = { dayStyle: function () { return "Every day"; } };')).toEqual(["1 Every day", "2 Every day"]);
+    expect(found('const emptyStyle = <Text>No days</Text>;\nconst b = <List labelStyle={() => "No days"} />;')).toEqual(["1 No days", "2 No days"]);
+    expect(found('const a = { fontFamily: "Menlo", fontVariantNumeric: "Tabular nums", monoFont: "Menlo" };')).toEqual([]);
+  });
+
+  it("is still found after a Swift regular expression that holds a quote", () => {
+    expect(swift('let a = /["]/\nText("Off")\nText("Try later")')).toEqual(["2 Off", "3 Try later"]);
   });
 
   it("decodes JSX's entities before looking for letters", () => {

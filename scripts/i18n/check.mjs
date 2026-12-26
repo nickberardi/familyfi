@@ -145,13 +145,13 @@ function staleProblems(tag, entries, english, text) {
 }
 
 /** Text written in the files `list` names, which are paths under `root`. */
-function literalProblems(root, list) {
+function literalProblems(root, list, folder = "familyfi's src/i18n") {
   const listed = path.relative(ROOT, list).startsWith("..") ? list : path.relative(ROOT, list);
   return readJson(list).flatMap((name) => {
     const file = path.join(root, name);
     if (!fs.existsSync(file)) return [`${name}: not found; if it was renamed, correct ${listed}`];
     return literalText(file, fs.readFileSync(file, "utf8")).map(
-      ({ line, text }) => `${name}:${line}: literal text "${text}"; move it to familyfi's src/i18n and read it from there`,
+      ({ line, text }) => `${name}:${line}: literal text "${text}"; move it to ${folder} and read it from there`,
     );
   });
 }
@@ -180,7 +180,7 @@ export function problems(root, languages = LANGUAGES) {
         ]),
       ];
     }),
-    ...literalProblems(root, MOVED),
+    ...literalProblems(root, MOVED, "src/i18n"),
   ];
 }
 

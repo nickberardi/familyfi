@@ -23,7 +23,7 @@ const CODE = [
   /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/,
   /^[A-Z0-9]+(_[A-Z0-9]+)+$/, // AN_ENVIRONMENT_NAME
   /^(UTC|(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)(\/[\w+-]+)+)$/, // a time zone
-  /^(Authorization|Accept|User-Agent|Cache-Control|Retry-After|Set-Cookie|(CF|Content|If|X)-[A-Za-z-]+)$/, // a header
+  /^(User-Agent|Cache-Control|Retry-After|Set-Cookie|(CF|Content|If|X)-[A-Za-z-]+)$/, // a header
   /^Bearer\s/,
   /^[a-z]+\/[\w.+-]+;\s*[\w-]+=/, // a content type
   /^[A-Z][A-Za-z]*Error$/, // an error's name
@@ -41,13 +41,15 @@ function isClassList(text) {
   const words = text.replaceAll(VALUE, " ").replace(/\[[^\]\s]*\]/g, "[]").split(/\s+/).filter(Boolean);
   if (!words.length || words.some((word) => /[A-Z'’“”"]|[.!?,;:]$/.test(word))) return false;
   const joined = words.filter((word) => /[a-z\d]-[a-z\d[]|[a-z\]]:[a-z[]/.test(word));
-  return joined.some((word) => /-\d|-\[|:/.test(word)) || (joined.length > 1 && joined.length === words.length);
+  // A variant or a letter's value (`gap-2`, not the range `1-2`), with half the words to go with it.
+  if (joined.some((word) => /[a-z]-[\d[]|:/.test(word))) return joined.length * 2 >= words.length;
+  return joined.length >= 3 && joined.length === words.length;
 }
 
 const SENTENCE = /^\p{Lu}.*[.?!…]$/su;
 
-/** Whether the words chosen into a template are pieces of a sentence: it is no path or class list. */
-const isProse = (template) => !template.startsWith("/") && !isClassList(template);
+/** Whether the words chosen into a template are pieces of a sentence: it is no path, identifier or class list. */
+const isProse = (template) => !template.startsWith("/") && !/^\S*[-_:]\S*$/.test(template) && !isClassList(template);
 
 /** Whether a literal's text is for a person; `piece` is one chosen into a sentence's template. */
 function isText(text, piece) {
@@ -74,8 +76,14 @@ function decode(text) {
 }
 
 /** Names of props, properties and variables whose literals are styling or markup. */
-const STYLING = /^(className|\w+ClassName|style|\w+Style|boxShadow|font\w*|\w*Font|MONO|mono)$/;
+const STYLING = /^(className|\w+ClassName|style|\w+Style|boxShadow|font(Family|Size|Weight|Variant\w*|Stretch|\w*Settings)?|\w*Font|MONO|mono)$/;
 const MARKUP = /^(testID|data-testid|rel|d|viewBox)$/;
+
+/** Whether a styling name holds code that draws, and so may write text: a function or JSX. */
+function draws(value) {
+  while (value && (ts.isJsxExpression(value) || ts.isParenthesizedExpression(value))) value = value.expression;
+  return Boolean(value) && (ts.isFunctionLike(value) || ts.isJsxElement(value) || ts.isJsxSelfClosingElement(value) || ts.isJsxFragment(value));
+}
 
 /** Whether a node's text is for the code, not a person: a type, a key, styling, a developer's message. */
 function isForCode(node) {
@@ -85,7 +93,8 @@ function isForCode(node) {
   if (ts.isExpressionStatement(node) && ts.isStringLiteral(node.expression)) return true;
   if (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node)) {
     const name = node.name.getText();
-    if (STYLING.test(name) || (ts.isJsxAttribute(node) && MARKUP.test(name))) return true;
+    if (ts.isJsxAttribute(node) && MARKUP.test(name)) return true;
+    if (STYLING.test(name) && !draws(node.initializer)) return true;
   }
   // { code: "AF" }
   if (ts.isPropertyAssignment(node) && node.name.getText() === "code" && /^["'][A-Z]{2,3}["']$/.test(node.initializer.getText())) return true;
@@ -115,7 +124,11 @@ function textOf(node) {
 function isPiece(node) {
   let branch = node;
   let { parent } = node;
-  while (ts.isParenthesizedExpression(parent) || (ts.isConditionalExpression(parent) && parent.condition !== branch)) {
+  // Either side of `? :`, and what `??`, `||` or `&&` puts in.
+  const chooses = () =>
+    (ts.isConditionalExpression(parent) && parent.condition !== branch) ||
+    (ts.isBinaryExpression(parent) && parent.right === branch && /^(\?\?|\|\||&&)$/.test(parent.operatorToken.getText()));
+  while (ts.isParenthesizedExpression(parent) || chooses()) {
     branch = parent;
     parent = parent.parent;
   }
@@ -146,7 +159,7 @@ const LOGS =
   /(^|\.)(logger|log|Log)\.\w+$|^(Logger|os_log|print|println|debugPrint|NSLog|@Suppress|@SerialName|@JvmName|@available)$/;
 /** Calls that stop on a mistake, whose messages are a developer's unless written as a sentence, as with `Error`. */
 const STOPS =
-  /^(fatalError|precondition|preconditionFailure|assert|assertionFailure|error|(IllegalState|IllegalArgument|UnsupportedOperation)Exception)$/;
+  /^(fatalError|precondition|preconditionFailure|assert|assertionFailure|(IllegalState|IllegalArgument|UnsupportedOperation)Exception)$/;
 /** Argument labels, and calls by their first argument, that name something and show nothing. */
 const NAMING_LABEL =
   /\b(forKey|key|systemName|systemImage|identifier|withIdentifier|named|suiteName|forHTTPHeaderField|forResource|withExtension|kind|category|subsystem|token|table)\s*:\s*$|\bdateFormat\s*=\s*$/;
@@ -200,9 +213,11 @@ function nativeLiterals(source, kotlin) {
     // A branch: after `?`, `:`, `else` or Kotlin's `if (…)`.
     entry.piece = Boolean(outer) && /([?:)]|\belse)\s*$/.test(before) && isProse(outer.text);
     const forCode = open.some((name) => LOGS.test(name)) || NAMING_LABEL.test(before) || (/\($/.test(before.trimEnd()) && NAMING_CALL.test(call));
-    entry.developer = open.some((name) => STOPS.test(name));
+    // `error()` stops only in Kotlin; Swift's `.error("…")` is a case that carries what is shown.
+    entry.developer = open.some((name) => STOPS.test(name) || (kotlin && name === "error"));
     if (!forCode) found.push(entry);
-    while (at < source.length && !starts(end)) {
+    // Only a triple-quoted literal runs over a line: a quote in a Swift regex opens none.
+    while (at < source.length && !starts(end) && !(quote === '"' && source[at] === "\n")) {
       if (!(kotlin && quote === '"""') && starts(escape)) {
         at += escape.length;
         if (!kotlin && starts("(")) {
@@ -230,7 +245,7 @@ function nativeLiterals(source, kotlin) {
         entry.text += take();
       }
     }
-    at += end.length;
+    if (starts(end)) at += end.length;
     code = `${before}""`;
   }
 
@@ -251,7 +266,8 @@ function nativeLiterals(source, kotlin) {
       return;
     }
     const next = take();
-    if (next === "(") open.push(/@?[A-Za-z_][\w.]*(?=\s*$)/.exec(code.slice(-80))?.[0] ?? "");
+    // A call keeps a leading dot (`.error`), which tells a member from a function of that name.
+    if (next === "(") open.push(/\.?@?[A-Za-z_][\w.]*(?=\s*$)/.exec(code.slice(-80))?.[0] ?? "");
     else if (next === "[" || next === "{") open.push("");
     else if (next === ")" || next === "]" || next === "}") open.pop();
     code += next;
