@@ -6043,8 +6043,10 @@ components:
               type: string
               x-extensible-enum: [untrusted_certificate, unreachable, cloud_unreachable, gateway_error, timed_out, key_rejected]
               description: |
-                Why the sync failed, so a client can say it and its fix without reading `error`. Left out
-                when there is no failure or no known cause, and by servers before it was added.
+                Why the sync failed, or the first reason a partial one did, so a client can say it and its
+                fix without reading `error`. Left out when there is no failure or no known cause, for a sync
+                recorded before the server had this field, and by servers before it was added.
+
                 untrusted_certificate: FamilyFi doesn't trust the gateway's certificate. unreachable: the
                 gateway, or cloud_unreachable: the console through UniFi's cloud, could not be reached.
                 gateway_error: UniFi Network answered with a problem of its own. timed_out: the gateway

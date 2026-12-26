@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
 import errors from "@/i18n/en/errors.json";
+import rules from "@/i18n/en/rules.json";
 import { say } from "@/i18n/message";
 import { SYNC_FAILURE } from "@/lib/sync-copy";
 import { syncFailureCode } from "@/server/unifi/explain";
@@ -35,7 +36,7 @@ const SAVED: Record<string, string[]> = {
   unifiAddressIncomplete: [],
   unifiAddressNotHttps: [],
   unifiAddressPath: ["path"],
-  // CheckupFinding.details.policies[].copyOf, beside rules.nameQuarantine, nameLockDns and nameCountries
+  // CheckupFinding.details.policies[].copyOf, beside SAVED_RULE_NAMES
   leftoverOfGroup: [],
   // Household.updateError
   updateUnreachable: ["address"],
@@ -91,6 +92,9 @@ const SAVED: Record<string, string[]> = {
   dnsAddressLength: [],
 };
 
+/** The built-in rules a leftover policy is a copy of, saved in CheckupFinding.details.policies[].copyOf. */
+const SAVED_RULE_NAMES = ["nameQuarantine", "nameLockDns", "nameCountries"];
+
 const valuesOf = (text: string) => [...new Set([...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]!))].sort();
 
 describe("saved errors", () => {
@@ -98,6 +102,12 @@ describe("saved errors", () => {
     const forms = [key, `${key}_one`, `${key}_other`].flatMap((name) => entries[name] ?? []);
     expect(forms.length).toBeGreaterThan(0);
     for (const text of forms) expect(valuesOf(text)).toEqual(values);
+  });
+
+  it.each(SAVED_RULE_NAMES)("rules.%s is there, and takes no values", (key) => {
+    const text = (rules as Record<string, string>)[key];
+    expect(text).toBeTruthy();
+    expect(valuesOf(text!)).toEqual([]);
   });
 
   it("says a failed sync in the English an app knows it by when no `failure` is sent", () => {
