@@ -7,7 +7,7 @@
  * when it may be by design: a note says what FamilyFi sees and what it means for FamilyFi's rules,
  * never that it is wrong.
  */
-import { compareNames, listText } from "@/i18n/format";
+import { listText } from "@/i18n/format";
 import type { PlainKey, Words } from "@/i18n/words";
 import { waitForChange, type ApiRequest } from "./api-client";
 import { countriesSummary } from "./countries";
