@@ -45,7 +45,7 @@ export class UnifiNetworkError extends Error {
 
 export class UnifiTimeoutError extends Error {
   constructor(method: string, path: string) {
-    super(`UniFi ${method} ${path} timed out`); // not shown: explained before it is
+    super(`UniFi ${method} ${path} timed out`); // not shown: a technical error, not FamilyFi's sentence; Sync explains it, Checkup and gateway.devicesError pass it on raw
     this.name = "UnifiTimeoutError";
   }
 }

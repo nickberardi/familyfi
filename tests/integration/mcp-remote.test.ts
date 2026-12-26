@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TUNNEL_HEADER } from "@/lib/constants";
 import { agentPrompt } from "@/lib/agent-prompt";
 import { POST as createInvite } from "@/app/api/v1/paired/invites/route";
@@ -18,6 +18,10 @@ import { POST as tokenRoute } from "@/app/api/v1/oauth/token/route";
 import { POST as registerRoute } from "@/app/api/v1/oauth/register/route";
 import { GET as resourceMetadata } from "@/app/.well-known/oauth-protected-resource/api/v1/mcp/route";
 import { GET as serverMetadata } from "@/app/.well-known/oauth-authorization-server/api/v1/oauth/route";
+import { FILES } from "@/i18n/tables";
+import { say } from "@/i18n/message";
+import { SYNC_FAILURE } from "@/lib/sync-copy";
+import { prisma } from "@/server/db";
 import { tunnelHeaders } from "@/server/tunnel/phone-gateway";
 import { request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
@@ -53,6 +57,9 @@ vi.mock("@/server/loopback", () => ({
     return new Response(JSON.stringify({ error: { code: "not_found", message: `No test route for ${method} ${url.pathname}` } }), { status: 404 });
   },
 }));
+
+// Stands in for a finished translation. Set before the first German answer.
+FILES.de = { ...FILES.de, errors: { ...FILES.de?.errors, gatewayKeyRejected: "DE key" } };
 
 const PUBLIC_HOST = "home.example.net";
 const REDIRECT = "https://assistant.example/oauth/callback";
@@ -98,12 +105,12 @@ async function signIn(admin: SessionAuth, scope = "agent:rulesOnly") {
   return (await response.json()) as { access_token: string; refresh_token: string; expires_in: number; token_type: string };
 }
 
-async function rpc(token: string | null, message: object) {
-  return mcp(remote("/api/v1/mcp", { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(message) }));
+async function rpc(token: string | null, message: object, headers: Record<string, string> = {}) {
+  return mcp(remote("/api/v1/mcp", { method: "POST", headers: { "content-type": "application/json", ...headers, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(message) }));
 }
 
-async function callTool(token: string, name: string, args: Record<string, unknown> = {}) {
-  const answer = (await (await rpc(token, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })).json()) as { result: { content: { text: string }[]; isError?: boolean } };
+async function callTool(token: string, name: string, args: Record<string, unknown> = {}, headers: Record<string, string> = {}) {
+  const answer = (await (await rpc(token, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, headers)).json()) as { result: { content: { text: string }[]; isError?: boolean } };
   return { isError: answer.result.isError === true, text: answer.result.content[0].text };
 }
 
@@ -112,6 +119,7 @@ describe("FamilyFi's MCP address", () => {
     await resetDatabase();
     ownApi.calls = [];
   });
+  afterEach(() => vi.unstubAllEnvs());
 
   it("publishes its OAuth discovery at the address remote access serves", async () => {
     const resource = (await (await resourceMetadata(remote("/.well-known/oauth-protected-resource/api/v1/mcp"))).json()) as { resource: string; authorization_servers: string[] };
@@ -203,6 +211,21 @@ describe("FamilyFi's MCP address", () => {
     // A tool its scope does not list still meets the API's own guard.
     const assigned = await callTool(token, "assign_device", { mac: "02:00:00:00:00:01", groupId });
     expect(assigned).toMatchObject({ isError: true, text: expect.stringMatching(/^403 agent_scope/) });
+  });
+
+  it("says why a change failed in English, whatever language the assistant's request names", async () => {
+    // German is still a draft, offered outside production.
+    vi.stubEnv("FAMILYFI_MODE", "test");
+    const admin = await pairingAdminAuth();
+    const { access_token: token } = await signIn(admin);
+    const { id } = await prisma().changeResult.create({ data: { requestedRevision: 1, scope: "household", status: "failed", error: JSON.stringify(say("errors.gatewayKeyRejected")) } });
+    const german = await getChange(request(`/api/v1/changes/${id}`, { auth: admin, headers: { "accept-language": "de" } }), { params: Promise.resolve({ id }) });
+    expect(await german.json()).toMatchObject({ change: { error: "DE key" } });
+
+    const answer = await callTool(token, "get_change", { changeId: id }, { "accept-language": "de" });
+    expect(answer.isError, answer.text).toBe(false);
+    expect(answer.text).toContain(SYNC_FAILURE.keyRejected);
+    expect(answer.text).not.toMatch(/errors\.gatewayKeyRejected|DE key/);
   });
 
   it("refuses a full-access code, which works on the home network only", async () => {
