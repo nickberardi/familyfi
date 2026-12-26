@@ -1,8 +1,9 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { use, useState } from "react";
 import { runRuleAction, toggleRuleEnabled } from "@/lib/group-writes";
-import { RULES_COPY as COPY, rulesListView } from "@/lib/rule-list";
+import { rulesCopy, rulesListView } from "@/lib/rule-list";
 import type { Rule } from "@/lib/rules";
 import { useAppData } from "@/components/AppDataProvider";
 import { useFilterCatalog } from "@/components/GroupGrid";
@@ -18,6 +19,8 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
  * shared with the native app (`src/ui/RuleCard.tsx`); the grid and the pause dialog are the web's.
  */
 export function RulesList({ searchParams }: { searchParams: Promise<{ group?: string | string[] }> }) {
+  const words = useWords();
+  const copy = rulesCopy(words);
   const scope = one(use(searchParams).group) ?? null;
   const { rules, groups, unifi, household, store } = useAppData();
   const [sheet, setSheet] = useState<{ rule: Rule; mode: "pause" | "extend" } | null>(null);
@@ -34,7 +37,7 @@ export function RulesList({ searchParams }: { searchParams: Promise<{ group?: st
 
   return (
     <>
-      <PageHeader title={COPY.title} sub={COPY.subtitle} actionHref={newHref} actionLabel={COPY.newRule} />
+      <PageHeader title={copy.title} sub={copy.subtitle} actionHref={newHref} actionLabel={copy.newRule} />
       <div className="flex flex-col gap-4 p-4 md:p-6">
         {chips.length ? <RuleScopeChips chips={chips} scopedId={scoped?.id ?? null} /> : null}
 
@@ -50,7 +53,7 @@ export function RulesList({ searchParams }: { searchParams: Promise<{ group?: st
               catalogNames={catalogNames}
               timezone={timezone}
               now={now}
-              onToggle={() => void toggleRuleEnabled(store.mutate, rule)}
+              onToggle={() => void toggleRuleEnabled(store.mutate, rule, words)}
               onAction={(action) => run(rule, action)}
             />
           ))}

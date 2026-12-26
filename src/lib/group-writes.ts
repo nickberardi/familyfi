@@ -7,7 +7,7 @@ import { TransportError, type ApiRequest } from "./api-client";
 import type { HouseholdStore } from "./household-store";
 import type { AskSheetOption } from "./group-ask";
 import type { PauseSheetRequest } from "./pause-sheet";
-import type { InternetRulePreset, Rule } from "./rules";
+import { ruleName, type InternetRulePreset, type Rule } from "./rules";
 import { deviceBulkCopy } from "./device-list";
 import { assignDeviceLocally } from "./household-state";
 import { ruleToggleNotice } from "./rule-list";
@@ -131,7 +131,7 @@ export function resumeGroupRules(mutate: Mutate, group: Group, ruleIds: string[]
 }
 
 /** A rule's pause-sheet choice: extend its pause, or pause the rule until a time or until resumed. */
-export function applyRulePause(mutate: Mutate, rule: Pick<Rule, "id" | "name">, request: PauseSheetRequest, timezone: string, now: Date = new Date(), words: Words) {
+export function applyRulePause(mutate: Mutate, rule: Pick<Rule, "id" | "name"> & Partial<Pick<Rule, "builtIn">>, request: PauseSheetRequest, timezone: string, now: Date = new Date(), words: Words) {
   const path = `/api/v1/rules/${rule.id}`;
   if (request.kind === "extend") {
     return mutate((send) => send(`${path}/extend`, { method: "POST", body: { minutes: request.minutes } }));
@@ -141,8 +141,8 @@ export function applyRulePause(mutate: Mutate, rule: Pick<Rule, "id" | "name">, 
   return mutate((send) => send(`${path}/pause`, { method: "POST", body: to === null ? {} : { until: to } }), {
     feedback: {
       notice: to
-        ? words.t("groups.noticeRulePausedUntil", { rule: rule.name, time: formatClock(new Date(to), timezone, words) })
-        : words.t("groups.noticeRulePaused", { rule: rule.name }),
+        ? words.t("groups.noticeRulePausedUntil", { rule: ruleName(rule, words), time: formatClock(new Date(to), timezone, words) })
+        : words.t("groups.noticeRulePaused", { rule: ruleName(rule, words) }),
       action: undo((send) => send(`${path}/resume`, { method: "POST" }), words),
     },
   });
@@ -311,9 +311,9 @@ export async function assignDevices(store: Pick<HouseholdStore, "mutate" | "relo
 }
 
 /** Turn a rule on or off for every group it covers. */
-export function toggleRuleEnabled(mutate: Mutate, rule: Pick<Rule, "id" | "name" | "enabled">) {
+export function toggleRuleEnabled(mutate: Mutate, rule: Pick<Rule, "id" | "name" | "enabled"> & Partial<Pick<Rule, "builtIn">>, words: Words) {
   return mutate((send) => send<{ rule: Rule }>(`/api/v1/rules/${rule.id}`, { method: "PATCH", body: { enabled: !rule.enabled } }), {
-    feedback: { notice: ruleToggleNotice(rule) },
+    feedback: { notice: ruleToggleNotice(rule, words) },
   });
 }
 
@@ -323,7 +323,7 @@ export function runRuleAction(mutate: Mutate, rule: Pick<Rule, "id">, run: "resu
 }
 
 /** One tap to a common internet rule for a group (`internetRulePresets`): a scheduled rule with that one window. */
-export function addInternetPreset(mutate: Mutate, group: Pick<Group, "id" | "name">, preset: InternetRulePreset, { t }: Words) {
+export function addInternetPreset(mutate: Mutate, group: Pick<Group, "id" | "name">, preset: Omit<InternetRulePreset, "id">, { t }: Words) {
   return mutate(
     (send) =>
       send<{ rule: Rule }>("/api/v1/rules", {

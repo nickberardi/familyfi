@@ -1,4 +1,4 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { formatClock } from "./display";
 import { rulePaused, type Rule } from "./rules";
 
@@ -17,20 +17,28 @@ export type RuleActionSpec = {
  * until a time (its sheet offers until the windows active now end), Resume brings it back. A pause
  * means nothing while the rule is off. A group's own pause of the rule is on the group's card.
  */
-export function ruleActionSpecs(rule: Rule, _timezone: string, now: Date): RuleActionSpec[] {
+export function ruleActionSpecs(rule: Rule, _timezone: string, now: Date, { t }: Words): RuleActionSpec[] {
   if (!rule.enabled) return [];
-  if (!rulePaused(rule, now)) return [{ label: "Pause for everyone", run: "pause" }];
+  if (!rulePaused(rule, now)) return [{ label: t("rules.pauseForAll"), run: "pause" }];
   // An allowance made before allow left the rule card ends the same way a pause does.
-  if (rule.pause.kind === "allow") return [{ label: "Resume", strong: true, run: "disallow" }];
-  return [{ label: "Resume", strong: true, run: "resume" }, ...(rule.pause.until ? [{ label: "More time", run: "extend" } as const] : [])];
+  if (rule.pause.kind === "allow") return [{ label: t("groups.actionResume"), strong: true, run: "disallow" }];
+  return [{ label: t("groups.actionResume"), strong: true, run: "resume" }, ...(rule.pause.until ? [{ label: t("groups.actionMoreTime"), run: "extend" } as const] : [])];
 }
 
 /** The line a paused rule's card shows, "Paused until 1:30 AM by Nick"; null when it is not paused. */
-export function ruleStateLine(rule: Pick<Rule, "pause">, timezone: string, now: Date, words: Words = ENGLISH): string | null {
+export function ruleStateLine(rule: Pick<Rule, "pause">, timezone: string, now: Date, words: Words): string | null {
   if (!rulePaused(rule, now)) return null;
-  const allowed = rule.pause.kind === "allow";
-  const until = rule.pause.until ? `until ${formatClock(new Date(rule.pause.until), timezone, words)}` : allowed ? "until you resume the schedule" : "until resumed";
-  return `${allowed ? "Allowed" : "Paused"} ${until}${rule.pause.by ? ` by ${rule.pause.by.name}` : ""}`;
+  const { t } = words;
+  const time = rule.pause.until && formatClock(new Date(rule.pause.until), timezone, words);
+  const name = rule.pause.by?.name;
+  if (rule.pause.kind === "allow") {
+    return time
+      ? name === undefined ? t("rules.allowedUntil", { time }) : t("rules.allowedUntilBy", { time, name })
+      : name === undefined ? t("rules.allowed") : t("rules.allowedBy", { name });
+  }
+  return time
+    ? name === undefined ? t("rules.pausedUntil", { time }) : t("rules.pausedUntilBy", { time, name })
+    : name === undefined ? t("rules.paused") : t("rules.pausedBy", { name });
 }
 
 /**
@@ -43,14 +51,28 @@ export function ruleGroupStateLines(
   groupNames: Record<string, string>,
   timezone: string,
   now: Date,
-  words: Words = ENGLISH,
+  words: Words,
 ): string[] {
+  const { t } = words;
   return (rule.groupPauses ?? [])
     .filter((item) => rulePaused({ pause: item.pause }, now))
-    .map((item) => {
+    .map(({ groupId, pause }) => {
+      const group = groupNames[groupId] ?? t("rules.aDeletedGroup");
+      const time = pause.until && formatClock(new Date(pause.until), timezone, words);
+      const name = pause.by?.name;
+      if (pause.kind !== "allow") {
+        return time
+          ? name === undefined ? t("rules.pausedForUntil", { group, time }) : t("rules.pausedForUntilBy", { group, time, name })
+          : name === undefined ? t("rules.pausedFor", { group }) : t("rules.pausedForBy", { group, name });
+      }
       // A group's allowance on a rule is its unblock; Lock DNS never blocked the group, so it is allowed.
-      const verb = item.pause.kind === "allow" ? (rule.builtIn === "dns" ? "Allowed" : "Unblocked") : "Paused";
-      const until = item.pause.until ? `until ${formatClock(new Date(item.pause.until), timezone, words)}` : "until resumed";
-      return `${verb} for ${groupNames[item.groupId] ?? "a deleted group"} ${until}${item.pause.by ? ` by ${item.pause.by.name}` : ""}`;
+      if (rule.builtIn === "dns") {
+        return time
+          ? name === undefined ? t("rules.allowedForUntil", { group, time }) : t("rules.allowedForUntilBy", { group, time, name })
+          : name === undefined ? t("rules.allowedFor", { group }) : t("rules.allowedForBy", { group, name });
+      }
+      return time
+        ? name === undefined ? t("rules.unblockedForUntil", { group, time }) : t("rules.unblockedForUntilBy", { group, time, name })
+        : name === undefined ? t("rules.unblockedFor", { group }) : t("rules.unblockedForBy", { group, name });
     });
 }

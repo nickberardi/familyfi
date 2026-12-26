@@ -9,11 +9,12 @@
  * so the only action offered is still to create our own policy, which is worth doing when a
  * household wants a schedule or wants it to survive a resolver change.
  */
-import { ENGLISH, type Words } from "@/i18n/words";
+import { listText } from "@/i18n/format";
+import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import type { CategorySheetState } from "./category-marks";
 import { daysLabel, windowTimes } from "./display";
-import { CURATED_CATEGORY_SLOTS, groupLift, rulePaused } from "./rules";
+import { curatedLabel, CURATED_CATEGORY_SLOTS, groupLift, rulePaused } from "./rules";
 import type { Group } from "./types";
 import { checkedAgo } from "./upstream";
 
@@ -23,7 +24,8 @@ export type FilterSheetAction = "turnOff" | "enable" | "create" | "websites";
 /** One row of the sheet: its main action, or the way to the rule editor. */
 export type FilterSheetChoice = { id: "action" | "edit"; label: string; note: string };
 
-export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: CategorySheetState, now = Date.now(), words: Words = ENGLISH) {
+export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: CategorySheetState, now = Date.now(), words: Words) {
+  const { t } = words;
   /**
    * Two different questions, deliberately kept apart.
    *
@@ -45,58 +47,53 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
   const scheduledIdle = owned && !on;
   const upstreamBlocked = !on && upstream?.verdict === "blocked";
   const upstreamPartial = !on && upstream?.verdict === "partial";
-  const measured = upstream ? ` Checked ${checkedAgo(upstream.checkedAt, now)}.` : "";
+  const checked = upstream ? t("rules.sheetChecked", { ago: checkedAgo(upstream.checkedAt, now, words) }) : "";
 
   /** UniFi has no category for it, so FamilyFi can only block its websites. */
   const websitesOnly = state.kind === "category" && state.categoryId === null && !state.rule;
   const shared = (state.rule?.groupIds?.length ?? 0) > 1;
   // The rule goes by its own name, never by the category or app it blocks (docs/group-states.md).
-  const ruleName = state.rule?.name ?? state.name;
+  const rule = state.rule?.name ?? state.name;
   // Everything the rule blocks, since turning it off unblocks all of it ("Video and Social").
-  const blocks = (() => {
+  const things = (() => {
     const ids = state.rule?.kind === "category" ? (state.rule.targetIds ?? []) : [];
-    const labels = ids.map((id) => CURATED_CATEGORY_SLOTS.find((slot) => slot.categoryId === id)?.label);
-    if (labels.length < 2 || labels.some((label) => !label)) return state.name;
-    const known = labels as string[];
-    return `${known.slice(0, -1).join(", ")} and ${known.at(-1)}`;
+    const slots = ids.flatMap((id) => CURATED_CATEGORY_SLOTS.find((slot) => slot.categoryId === id) ?? []);
+    if (ids.length < 2 || slots.length < ids.length) return state.name;
+    return listText(slots.map((slot) => curatedLabel(slot, words)), words);
   })();
-  const body = on
-    ? `The “${ruleName}” rule blocks ${blocks}.${
-        shared ? " Turning it off turns it off for every group it covers." : ""
-      }`
-    : lift
-      ? `The “${ruleName}” rule is ${lift.kind === "allow" ? "lifted" : "paused"} ${everyone ? "for everyone" : `for ${group.name}`}, so it isn't blocking ${blocks} now.`
-    : scheduledIdle
-      ? `The “${ruleName}” rule blocks ${blocks} on a schedule, and this is not one of its hours.${
-          upstreamBlocked ? " Its DNS resolver is blocking it anyway right now." : ""
-        }`
-      : upstreamBlocked
-        ? `${group.name}'s DNS resolver already blocks every ${state.name} domain we test.${measured} FamilyFi is not doing it, so it cannot schedule or pause it. Block it here if you want that.`
-        : upstreamPartial
-          ? `${group.name}'s DNS resolver blocks ${upstream!.blockedCount} of ${upstream!.totalCount} ${state.name} domains we test.${measured} Block it here to cover the rest.`
-          : state.rule
-            ? `Turns “${state.rule.name}” back on with its own schedule.`
-            : `${state.name} apps and sites stop working on ${group.name}'s devices. Everything else stays on.`;
+  const { name } = group;
+  const category = state.name;
+  const body = (): string[] => {
+    if (on) return [t("rules.sheetBlocking", { rule, things }), shared ? t("rules.sheetTurnsOffForAll") : ""];
+    if (lift) {
+      const allowed = lift.kind === "allow";
+      return [
+        everyone
+          ? t(allowed ? "rules.sheetAllowedForAll" : "rules.sheetPausedForAll", { rule, things })
+          : t(allowed ? "rules.sheetAllowedFor" : "rules.sheetPausedFor", { rule, name, things }),
+      ];
+    }
+    if (scheduledIdle) return [t("rules.sheetIdle", { rule, things }), upstreamBlocked ? t("rules.sheetIdleResolver") : ""];
+    if (upstreamBlocked) return [t("rules.sheetResolverBlocks", { name, category }), checked, t("rules.sheetResolverBlocksNote")];
+    if (upstreamPartial) {
+      return [t("rules.sheetResolverPartly", { name, category, blocked: upstream!.blockedCount, count: upstream!.totalCount }), checked, t("rules.sheetResolverPartlyNote")];
+    }
+    return [state.rule ? t("rules.sheetTurnsOn", { rule }) : t("rules.sheetCreates", { category, name })];
+  };
   const domainCount = state.kind === "category" ? state.domains.length : 0;
-  const websitesNote = `Your gateway has no ${state.name} category, so FamilyFi can't block it as one. ${
-    domainCount
-      ? `A Websites rule can block the ${domainCount} ${domainCount === 1 ? "website" : "websites"} this category checks.`
-      : "Add its websites on the Categories page, or block them with a Websites rule."
-  }`;
+  const websitesNote = () => [t("rules.sheetNoCategory", { category }), domainCount ? t("rules.sheetWebsites", { count: domainCount }) : t("rules.sheetNoWebsites")];
   const action: FilterSheetAction = websitesOnly ? "websites" : owned ? "turnOff" : state.rule ? "enable" : "create";
   // A question, like every other choice sheet's title; the body says what is happening now.
   const heading =
     action === "turnOff"
-      ? `Turn off ${ruleName}?`
+      ? t("rules.sheetTitleOff", { rule })
       : action === "enable"
-        ? `Turn on ${ruleName}?`
-        : action === "websites"
-          ? `Block ${state.name}'s websites for ${group.name}?`
-          : `Block ${state.name} for ${group.name}?`;
+        ? t("rules.sheetTitleOn", { rule })
+        : t(action === "websites" ? "rules.sheetTitleWebsites" : "rules.sheetTitleBlock", { category, name });
 
   return {
     heading,
-    body: websitesOnly ? websitesNote : body,
+    body: (websitesOnly ? websitesNote() : body()).filter(Boolean).join(" "),
     /** A scheduled rule's windows, one line each. */
     windows: state.rule?.mode === "scheduled" ? (state.rule.windows ?? []).map((window) => `${window.name ? `${window.name} · ` : ""}${windowTimes(window.start, window.end, words)} · ${daysLabel(window.days, words)}`) : [],
     action,
@@ -106,27 +103,27 @@ export function filterSheetCopy(group: Pick<Group, "id" | "name">, state: Catego
      * only offers to turn back on.
      */
     choices: (websitesOnly
-      ? [{ id: "action", label: "Block its websites", note: "with a Websites rule" }]
+      ? [{ id: "action", label: t("rules.sheetWebsitesChoice"), note: t("rules.sheetWebsitesChoiceNote") }]
       : owned
         ? [
-            { id: "action", label: `Turn off ${ruleName}`, note: on ? "unblocks now" : "turns it off" },
-            { id: "edit", label: "Edit rule and schedule", note: "change the times" },
+            { id: "action", label: t("rules.sheetOffChoice", { rule }), note: t(on ? "rules.sheetOffNoteNow" : "rules.sheetOffNote") },
+            { id: "edit", label: t("rules.sheetEditChoice"), note: t("rules.sheetEditNote") },
           ]
         : state.rule
-          ? [{ id: "action", label: "Turn on", note: "its own schedule" }]
+          ? [{ id: "action", label: t("rules.sheetOnChoice"), note: t("rules.sheetOnNote") }]
           : [
-              { id: "action", label: "All day, every day", note: "starts now" },
-              { id: "edit", label: "On a schedule…", note: "choose the times" },
+              { id: "action", label: t("rules.sheetAllDay"), note: t("rules.sheetAllDayNote") },
+              { id: "edit", label: t("rules.sheetSchedule"), note: t("rules.sheetScheduleNote") },
             ]) satisfies FilterSheetChoice[] as FilterSheetChoice[],
-    cancel: "Cancel",
+    cancel: t("rules.cancel"),
     /** A phone showing a cached household can't change the rule until it reconnects. */
-    stale: "Cached household — connect to FamilyFi to change this rule.",
+    stale: t("rules.sheetStale"),
   };
 }
 
-/** The name a rule created from the sheet gets. */
-export function filterRuleName(group: Pick<Group, "name">, state: Pick<CategorySheetState, "name">): string {
-  return `${state.name} for ${group.name}`.slice(0, 60);
+/** The name a rule created from the sheet gets: saved as written here, in the language shown. */
+export function filterRuleName(group: Pick<Group, "name">, state: Pick<CategorySheetState, "name">, { t }: Words): string {
+  return t("rules.nameFor", { thing: state.name, name: group.name }).slice(0, 60);
 }
 
 /**
@@ -139,6 +136,7 @@ export async function applyFilterAction(
   group: Pick<Group, "id" | "name">,
   state: CategorySheetState,
   action: Exclude<FilterSheetAction, "websites">,
+  words: Words,
 ) {
   const rule = state.rule;
   if (action === "turnOff" && rule) return mutate((send) => send(`/api/v1/rules/${rule.id}/off`, { method: "POST", body: {} }));
@@ -148,18 +146,18 @@ export async function applyFilterAction(
     return mutate((send) =>
       send("/api/v1/rules", {
         method: "POST",
-        body: { name: filterRuleName(group, state), kind: "category", scope: "group", groupIds: [group.id], targetIds: [categoryId], mode: "always" },
+        body: { name: filterRuleName(group, state, words), kind: "category", scope: "group", groupIds: [group.id], targetIds: [categoryId], mode: "always" },
       }),
     );
   }
-  throw new Error("Nothing to create.");
+  throw new Error(words.t("rules.sheetNothing"));
 }
 
 /** "Block its websites": a new Websites rule for this group, named and filled from the category. */
-export function filterWebsitesHref(group: Pick<Group, "id" | "name">, state: CategorySheetState): string {
+export function filterWebsitesHref(group: Pick<Group, "id" | "name">, state: CategorySheetState, words: Words): string {
   if (state.kind !== "category") return "";
   const domains = state.domains.length ? `&domains=${encodeURIComponent(state.domains.join(","))}` : "";
-  return `/rules/new?kind=domain&group=${group.id}&name=${encodeURIComponent(filterRuleName(group, state))}${domains}`;
+  return `/rules/new?kind=domain&group=${group.id}&name=${encodeURIComponent(filterRuleName(group, state, words))}${domains}`;
 }
 
 /** "Edit rule and schedule": the rule's own page, or a new category rule for this group. */
@@ -169,33 +167,35 @@ export function filterEditHref(group: Pick<Group, "id">, state: CategorySheetSta
 }
 
 /** Where a row goes: the rule editor for "edit", a new Websites rule for "Block its websites", or nowhere (it writes). */
-export function filterChoiceHref(group: Pick<Group, "id" | "name">, state: CategorySheetState, action: FilterSheetAction, choice: Pick<FilterSheetChoice, "id">): string {
+export function filterChoiceHref(group: Pick<Group, "id" | "name">, state: CategorySheetState, action: FilterSheetAction, choice: Pick<FilterSheetChoice, "id">, words: Words): string {
   if (choice.id === "edit") return filterEditHref(group, state);
-  return action === "websites" ? filterWebsitesHref(group, state) : "";
+  return action === "websites" ? filterWebsitesHref(group, state, words) : "";
 }
 
 /** When a Scheduled app rule from the Block an app form blocks: overnight, every day. */
 export const APP_NIGHT_WINDOW = { name: "", days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00" } as const;
 
 /** What blocking an app for a group says. */
-export function addAppCopy(group: Pick<Group, "name">, words: Words = ENGLISH) {
+export function addAppCopy(group: Pick<Group, "name">, words: Words) {
+  const { t } = words;
+  const times = windowTimes(APP_NIGHT_WINDOW.start, APP_NIGHT_WINDOW.end, words);
   return {
-    title: "Block an app",
-    body: `Blocks an app for ${group.name}.`,
-    app: "App",
-    search: "Search apps",
-    picker: "App",
-    pick: "Select…",
-    enforcement: "Enforcement",
-    always: "Always",
-    scheduled: "Scheduled",
+    title: t("rules.appTitle"),
+    body: t("rules.appBody", { name: group.name }),
+    app: t("rules.someApp"),
+    search: t("rules.searchApps"),
+    picker: t("rules.someApp"),
+    pick: t("rules.appSelect"),
+    enforcement: t("rules.appEnforcement"),
+    always: t("rules.always"),
+    scheduled: t("rules.scheduled"),
     /** Under the control once Scheduled is picked: when it will block. */
-    scheduledNote: `Blocks ${windowTimes(APP_NIGHT_WINDOW.start, APP_NIGHT_WINDOW.end, words)} every day. Change it on the rule’s page.`,
-    cancel: "Cancel",
-    create: "Block",
-    loadFailed: "Could not load the list of apps.",
-    createFailed: "Could not block the app.",
-  } as const;
+    scheduledNote: t("rules.appScheduledNote", { times }),
+    cancel: t("rules.cancel"),
+    create: t("rules.appCreate"),
+    loadFailed: t("rules.appLoadFailed"),
+    createFailed: t("rules.appCreateFailed"),
+  };
 }
 
 /** Block an app for a group, always or overnight every day; the store reports a failure itself. */
@@ -205,12 +205,13 @@ export function createAppRule(
   app: { id: number; name: string } | undefined,
   appId: number,
   mode: "always" | "scheduled",
+  { t }: Words,
 ) {
   return mutate((send) =>
     send("/api/v1/rules", {
       method: "POST",
       body: {
-        name: `${app?.name ?? "App"} for ${group.name}`.slice(0, 60),
+        name: t("rules.nameFor", { thing: app?.name ?? t("rules.someApp"), name: group.name }).slice(0, 60),
         kind: "app",
         scope: "group",
         groupIds: [group.id],

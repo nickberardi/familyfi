@@ -13,6 +13,9 @@
  * `mozilla.cloudflare-dns.com` and `chrome.cloudflare-dns.com`.
  */
 
+import { listText } from "@/i18n/format";
+import type { Words } from "@/i18n/words";
+
 export type EncryptedDnsService = {
   name: string;
   /** IPv4 addresses, or subnets in CIDR notation. */
@@ -24,7 +27,7 @@ export type EncryptedDnsService = {
 
 export const ENCRYPTED_DNS_SERVICES: readonly EncryptedDnsService[] = [
   {
-    name: "Cloudflare",
+    name: "Cloudflare", // not shown: a service's own name
     ipv4: ["1.1.1.1", "1.0.0.1", "1.1.1.2", "1.0.0.2", "1.1.1.3", "1.0.0.3"],
     ipv6: [
       "2606:4700:4700::1111",
@@ -37,67 +40,67 @@ export const ENCRYPTED_DNS_SERVICES: readonly EncryptedDnsService[] = [
     hosts: ["cloudflare-dns.com", "one.one.one.one"],
   },
   {
-    name: "Google",
+    name: "Google", // not shown: a service's own name
     ipv4: ["8.8.8.8", "8.8.4.4"],
     ipv6: ["2001:4860:4860::8888", "2001:4860:4860::8844"],
     hosts: ["dns.google", "dns.google.com"],
   },
   {
-    name: "Quad9",
+    name: "Quad9", // not shown: a service's own name
     ipv4: ["9.9.9.9", "149.112.112.112", "9.9.9.10", "149.112.112.10", "9.9.9.11", "149.112.112.11"],
     ipv6: ["2620:fe::fe", "2620:fe::9", "2620:fe::10", "2620:fe::fe:10", "2620:fe::11", "2620:fe::fe:11"],
     hosts: ["dns.quad9.net", "dns9.quad9.net", "dns10.quad9.net", "dns11.quad9.net"],
   },
   {
-    name: "OpenDNS",
+    name: "OpenDNS", // not shown: a service's own name
     ipv4: ["208.67.222.222", "208.67.220.220", "208.67.222.123", "208.67.220.123"],
     ipv6: ["2620:119:35::35", "2620:119:53::53", "2620:119:35::123", "2620:119:53::123"],
     hosts: ["doh.opendns.com", "doh.familyshield.opendns.com", "dns.umbrella.com"],
   },
   {
-    name: "NextDNS",
+    name: "NextDNS", // not shown: a service's own name
     ipv4: ["45.90.28.0/24", "45.90.30.0/24"],
     ipv6: ["2a07:a8c0::/32", "2a07:a8c1::/32"],
     hosts: ["dns.nextdns.io"],
   },
   {
-    name: "AdGuard",
+    name: "AdGuard", // not shown: a service's own name
     ipv4: ["94.140.14.14", "94.140.15.15", "94.140.14.15", "94.140.15.16", "94.140.14.140", "94.140.14.141"],
     ipv6: ["2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff", "2a10:50c0::bad1:ff", "2a10:50c0::bad2:ff", "2a10:50c0::1:ff", "2a10:50c0::2:ff"],
     hosts: ["dns.adguard-dns.com", "family.adguard-dns.com", "unfiltered.adguard-dns.com", "dns.adguard.com"],
   },
   {
-    name: "CleanBrowsing",
+    name: "CleanBrowsing", // not shown: a service's own name
     ipv4: ["185.228.168.9", "185.228.169.9", "185.228.168.10", "185.228.169.11", "185.228.168.168", "185.228.169.168"],
     ipv6: ["2a0d:2a00:1::2", "2a0d:2a00:2::2", "2a0d:2a00:1::1", "2a0d:2a00:2::1", "2a0d:2a00:1::", "2a0d:2a00:2::"],
     hosts: ["doh.cleanbrowsing.org"],
   },
   {
-    name: "Control D",
+    name: "Control D", // not shown: a service's own name
     ipv4: ["76.76.2.0/24", "76.76.10.0/24"],
     ipv6: ["2606:1a40::/48", "2606:1a40:1::/48"],
     hosts: ["dns.controld.com", "freedns.controld.com"],
   },
   {
-    name: "Mullvad",
+    name: "Mullvad", // not shown: a service's own name
     ipv4: ["194.242.2.2", "194.242.2.3", "194.242.2.4", "194.242.2.5", "194.242.2.6", "194.242.2.9"],
     ipv6: ["2a07:e340::2", "2a07:e340::3", "2a07:e340::4", "2a07:e340::5", "2a07:e340::6", "2a07:e340::9"],
     hosts: ["dns.mullvad.net"],
   },
   {
-    name: "DNS.SB",
+    name: "DNS.SB", // not shown: a service's own name
     ipv4: ["185.222.222.222", "45.11.45.11"],
     ipv6: ["2a09::", "2a11::"],
     hosts: ["doh.dns.sb", "doh.sb"],
   },
   {
-    name: "AliDNS",
+    name: "AliDNS", // not shown: a service's own name
     ipv4: ["223.5.5.5", "223.6.6.6"],
     ipv6: ["2400:3200::1", "2400:3200:baba::1"],
     hosts: ["dns.alidns.com"],
   },
   {
-    name: "Wikimedia DNS",
+    name: "Wikimedia DNS", // not shown: a service's own name
     ipv4: ["185.71.138.138"],
     ipv6: ["2001:67c:930::1"],
     hosts: ["wikimedia-dns.org"],
@@ -121,8 +124,8 @@ export function encryptedDnsHosts(): string[] {
 export const PRIVATE_RELAY_HOSTS = ["mask.icloud.com", "mask-h2.icloud.com"] as const;
 
 /** "Cloudflare, Google, Quad9, OpenDNS, NextDNS, AdGuard and 6 more". */
-export function encryptedDnsSummary(shown = 6): string {
+export function encryptedDnsSummary(shown = 6, words: Words): string {
   const names = ENCRYPTED_DNS_SERVICES.map((service) => service.name);
-  if (names.length <= shown) return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
+  const more = names.length - shown;
+  return listText(more > 0 ? [...names.slice(0, shown), words.t("time.listMore", { count: more })] : names, words);
 }

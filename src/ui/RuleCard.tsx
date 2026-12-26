@@ -4,8 +4,8 @@ import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
 import { ruleActionSpecs, ruleGroupStateLines, ruleStateLine } from "@/lib/rule-actions";
-import { RULES_COPY as COPY, ruleAppliesTo, ruleCardDimmed, ruleEditable, ruleHref, ruleStatus, ruleToggleLabels, ruleWhenLines } from "@/lib/rule-list";
-import { ruleBlocksLabel, type Rule } from "@/lib/rules";
+import { rulesCopy, ruleAppliesTo, ruleCardDimmed, ruleEditable, ruleHref, ruleStatus, ruleToggleLabels, ruleWhenLines } from "@/lib/rule-list";
+import { ruleBlocksLabel, ruleName, type Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
 
 import { RuleBar } from "./RuleBar";
@@ -42,6 +42,7 @@ export function RuleCard({
   onToggle: () => void;
   onAction: (action: RuleCardAction) => void;
 }) {
+  const words = useWords();
   const ui = useUI();
   // An off or paused rule fades its mark only: its text, and the bar's hours, keep full contrast.
   const faded = ruleCardDimmed(rule, now) ? styles.faded : null;
@@ -58,11 +59,11 @@ export function RuleCard({
         <ui.Link href={ruleHref(rule)} grow testID={`rule-open-${rule.id}`}>
           <View style={styles.nameRow}>
             <Text role="heading" aria-level={2} style={[text(ui.font, 16, 24), styles.name, { color: ui.color("ink") }]}>
-              {rule.name}
+              {ruleName(rule, words)}
             </Text>
             {rule.builtIn ? <BuiltInTag /> : null}
           </View>
-          <Text style={[text(ui.font, 14, 20), styles.blocks, { color: ui.color("ink-2") }]}>{ruleBlocksLabel(rule, catalogNames)}</Text>
+          <Text style={[text(ui.font, 14, 20), styles.blocks, { color: ui.color("ink-2") }]}>{ruleBlocksLabel(rule, catalogNames, words)}</Text>
         </ui.Link>
         <RuleToggle rule={rule} disabled={disabled} onToggle={onToggle} />
       </View>
@@ -115,12 +116,13 @@ export function StackedRuleBody({
   networks: { id: string; name: string }[];
   catalogNames: Map<string, string>;
 }) {
+  const words = useWords();
   return (
     <RuleCardSchedule
       rule={rule}
       groups={groups}
       networks={networks}
-      blocks={ruleBlocksLabel(rule, catalogNames)}
+      blocks={ruleBlocksLabel(rule, catalogNames, words)}
       testID={`rule-open-${rule.id}`}
     />
   );
@@ -137,12 +139,13 @@ function RuleFacts({
   networks: { id: string; name: string }[];
 }) {
   const words = useWords();
+  const copy = rulesCopy(words);
   const ui = useUI();
   const body = text(ui.font, 14, 20);
   return (
     <View style={styles.facts}>
       <View style={styles.fact}>
-        <Text style={[body, styles.term, { color: ui.color("ink-3") }]}>{COPY.when}</Text>
+        <Text style={[body, styles.term, { color: ui.color("ink-3") }]}>{copy.when}</Text>
         <View style={styles.value}>
           {ruleWhenLines(rule, words).map((line) => (
             <Text key={line.key} style={[body, { color: ui.color("ink") }]}>
@@ -153,9 +156,9 @@ function RuleFacts({
         </View>
       </View>
       <View style={styles.fact}>
-        <Text style={[body, styles.term, { color: ui.color("ink-3") }]}>{COPY.appliesTo}</Text>
+        <Text style={[body, styles.term, { color: ui.color("ink-3") }]}>{copy.appliesTo}</Text>
         <View style={[styles.value, styles.chips]}>
-          {ruleAppliesTo(rule, groups, networks).map((name) => (
+          {ruleAppliesTo(rule, groups, networks, words).map((name) => (
             <Text key={name} style={[body, styles.chip, { backgroundColor: ui.color("field"), color: ui.color("ink") }]}>
               {name}
             </Text>
@@ -186,14 +189,15 @@ export function RuleCardActions({
   onAction: (action: RuleCardAction) => void;
 }) {
   const words = useWords();
+  const copy = rulesCopy(words);
   const groupNames = Object.fromEntries(groups.map((group) => [group.id, group.name]));
   const state = ruleStateLine(rule, timezone, now, words);
   const lines = [...(state ? [state] : []), ...ruleGroupStateLines(rule, groupNames, timezone, now, words)];
   return (
     <CardFoot
       lines={lines}
-      leading={ruleEditable(rule) ? { label: COPY.edit, href: ruleHref(rule), accessibilityLabel: `${COPY.edit} ${rule.name}`, testID: `rule-edit-${rule.id}` } : undefined}
-      actions={ruleActionSpecs(rule, timezone, now).map((action) => ({
+      leading={ruleEditable(rule) ? { label: copy.edit, href: ruleHref(rule), accessibilityLabel: words.t("rules.editRule", { rule: ruleName(rule, words) }), testID: `rule-edit-${rule.id}` } : undefined}
+      actions={ruleActionSpecs(rule, timezone, now, words).map((action) => ({
         label: action.label,
         strong: action.strong,
         disabled,
@@ -206,8 +210,9 @@ export function RuleCardActions({
 
 /** A rule's switch: on or off for every group it covers. */
 export function RuleToggle({ rule, disabled = false, onToggle }: { rule: Rule; disabled?: boolean; onToggle: () => void }) {
+  const words = useWords();
   const ui = useUI();
-  return <ui.Toggle label={rule.name} on={rule.enabled} onToggle={onToggle} disabled={disabled} {...ruleToggleLabels(rule, useWords())} testID={`rule-toggle-${rule.id}`} />;
+  return <ui.Toggle label={ruleName(rule, words)} on={rule.enabled} onToggle={onToggle} disabled={disabled} {...ruleToggleLabels(rule, words)} testID={`rule-toggle-${rule.id}`} />;
 }
 
 /**
@@ -227,7 +232,7 @@ export function RuleCardSummary({ rule, timezone, now }: { rule: Rule; timezone:
       <View style={styles.value}>
         <View style={styles.nameRow}>
           <Text role="heading" aria-level={2} numberOfLines={1} style={[text(ui.font, 19, 26), styles.title, styles.shrink, { color: ui.color("ink") }]}>
-            {rule.name}
+            {ruleName(rule, words)}
           </Text>
           {rule.builtIn ? <BuiltInTag /> : null}
         </View>
@@ -244,7 +249,7 @@ export function RuleCardSummary({ rule, timezone, now }: { rule: Rule; timezone:
 
 /** A built-in rule's tag, beside its name. */
 function BuiltInTag() {
-  return <Tag>{COPY.builtIn}</Tag>;
+  return <Tag>{rulesCopy(useWords()).builtIn}</Tag>;
 }
 
 function text(font: string | undefined, size: number, lineHeight: number) {

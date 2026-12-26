@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
 import {
-  RULE_EDITOR_COPY,
+  ruleEditorCopy,
   categoryWithWebsitesNote,
   DEFAULT_WINDOW,
   NEW_WINDOW,
@@ -137,10 +138,10 @@ describe("editing a draft", () => {
 
   it("adds a website once, and says when a typed one is not a domain", () => {
     const draft = blankDraft({ kind: "domain" });
-    const once = addDomain(draft, " Example.COM ").draft;
+    const once = addDomain(draft, " Example.COM ", ENGLISH).draft;
     expect(once.domains).toEqual(["example.com"]);
-    expect(addDomain(once, "example.com").draft).toBe(once);
-    expect(addDomain(once, " not a domain ")).toEqual({ draft: once, error: "“not a domain” is not a website domain." });
+    expect(addDomain(once, "example.com", ENGLISH).draft).toBe(once);
+    expect(addDomain(once, " not a domain ", ENGLISH)).toEqual({ draft: once, error: "“not a domain” is not a website domain." });
     expect(removeDomain(once, "example.com").domains).toEqual([]);
   });
 
@@ -155,18 +156,18 @@ describe("editing a draft", () => {
 describe("checking a draft before it saves", () => {
   it("names the first problem", () => {
     const internet = blankDraft({ kind: "internet" });
-    expect(validateRuleDraft(internet)).toBe("Give the rule a name.");
-    expect(validateRuleDraft({ ...internet, name: "x" })).toBe("Pick at least one person or thing it applies to.");
-    expect(validateRuleDraft({ ...internet, name: "x", scope: "network" })).toBe("Pick at least one network.");
-    expect(validateRuleDraft(named(blankDraft({ kind: "domain" })))).toBe("Add at least one website.");
-    expect(validateRuleDraft(named(blankDraft({ kind: "app" })))).toBe("Pick at least one app.");
-    expect(validateRuleDraft(named(blankDraft({ kind: "category" })))).toBe("Pick at least one category.");
+    expect(validateRuleDraft(internet, ENGLISH)).toBe("Give the rule a name.");
+    expect(validateRuleDraft({ ...internet, name: "x" }, ENGLISH)).toBe("Pick at least one person or thing it applies to.");
+    expect(validateRuleDraft({ ...internet, name: "x", scope: "network" }, ENGLISH)).toBe("Pick at least one network.");
+    expect(validateRuleDraft(named(blankDraft({ kind: "domain" })), ENGLISH)).toBe("Add at least one website.");
+    expect(validateRuleDraft(named(blankDraft({ kind: "app" })), ENGLISH)).toBe("Pick at least one app.");
+    expect(validateRuleDraft(named(blankDraft({ kind: "category" })), ENGLISH)).toBe("Pick at least one category.");
     const window = internet.windows[0]!;
-    expect(validateRuleDraft(named(internet, { windows: [{ ...window, removed: true }] }))).toBe("Add at least one window.");
-    expect(validateRuleDraft(named(internet, { windows: [{ ...window, days: [] }] }))).toBe("Each window needs at least one day.");
-    expect(validateRuleDraft(named(internet, { windows: [{ ...window, end: window.start }] }))).toBe("A window cannot start and end at the same time.");
-    expect(validateRuleDraft(named(internet))).toBeNull();
-    expect(validateRuleDraft(named(blankDraft({ kind: "app" }), { targetIds: [3] }))).toBeNull();
+    expect(validateRuleDraft(named(internet, { windows: [{ ...window, removed: true }] }), ENGLISH)).toBe("Add at least one window.");
+    expect(validateRuleDraft(named(internet, { windows: [{ ...window, days: [] }] }), ENGLISH)).toBe("Each window needs at least one day.");
+    expect(validateRuleDraft(named(internet, { windows: [{ ...window, end: window.start }] }), ENGLISH)).toBe("A window cannot start and end at the same time.");
+    expect(validateRuleDraft(named(internet), ENGLISH)).toBeNull();
+    expect(validateRuleDraft(named(blankDraft({ kind: "app" }), { targetIds: [3] }), ENGLISH)).toBeNull();
   });
 });
 
@@ -217,9 +218,9 @@ describe("saving a draft", () => {
         return { ok: true } as never;
       })) as never;
     };
-    await saveRule(mutate, named(blankDraft({ kind: "internet" })), null);
-    await saveRule(mutate, fromRule(saved()), saved());
-    const removed = await deleteRule(mutate, saved());
+    await saveRule(mutate, named(blankDraft({ kind: "internet" })), null, ENGLISH);
+    await saveRule(mutate, fromRule(saved()), saved(), ENGLISH);
+    const removed = await deleteRule(mutate, saved(), ENGLISH);
     expect(sent.map((item) => `${item.init?.method} ${item.path}`)).toEqual(["POST /api/v1/rules", "PATCH /api/v1/rules/r1", "DELETE /api/v1/rules/r1"]);
     expect(notices).toEqual([
       "Bedtime created. FamilyFi writes it to the gateway next.",
@@ -232,20 +233,20 @@ describe("saving a draft", () => {
 
 describe("what the editor shows", () => {
   it("titles and summarises the draft, and says whether it changed", () => {
-    const state = ruleEditorState(blankDraft({ kind: "internet" }), null);
+    const state = ruleEditorState(blankDraft({ kind: "internet" }), null, undefined, ENGLISH);
     expect(state).toMatchObject({ title: "New rule", summary: "All internet · 1 window", scheduled: true, dirty: true });
     expect(state.writes.map((write) => write.verb)).toEqual(["NEW"]);
     const rule = saved();
-    expect(ruleEditorState(fromRule(rule), rule)).toMatchObject({ title: "School nights", dirty: false });
-    expect(ruleEditorState({ ...fromRule(rule), name: " " }, rule).title).toBe("School nights");
-    expect(ruleEditorState(addWindow(fromRule(rule)), rule)).toMatchObject({ summary: "All internet · 2 windows", dirty: true });
-    expect(ruleEditorState(changeMode(blankDraft({ kind: "app" }), "always"), null).summary).toBe("Apps · always");
+    expect(ruleEditorState(fromRule(rule), rule, undefined, ENGLISH)).toMatchObject({ title: "School nights", dirty: false });
+    expect(ruleEditorState({ ...fromRule(rule), name: " " }, rule, undefined, ENGLISH).title).toBe("School nights");
+    expect(ruleEditorState(addWindow(fromRule(rule)), rule, undefined, ENGLISH)).toMatchObject({ summary: "All internet · 2 windows", dirty: true });
+    expect(ruleEditorState(changeMode(blankDraft({ kind: "app" }), "always"), null, undefined, ENGLISH).summary).toBe("Apps · always");
   });
 
   it("reports overlapping windows only while scheduled", () => {
     const draft = addWindow(addWindow(blankDraft({ kind: "internet" })));
-    expect(ruleEditorState(draft, null).overlaps).toHaveLength(1);
-    expect(ruleEditorState(changeMode(draft, "always"), null).overlaps).toEqual([]);
+    expect(ruleEditorState(draft, null, undefined, ENGLISH).overlaps).toHaveLength(1);
+    expect(ruleEditorState(changeMode(draft, "always"), null, undefined, ENGLISH).overlaps).toEqual([]);
   });
 
   it("offers only the networks FamilyFi manages", () => {
@@ -256,50 +257,50 @@ describe("what the editor shows", () => {
   });
 
   it("goes back to the group's rules it came from", () => {
-    expect(ruleEditorBack(null, [])).toEqual({ href: "/rules", label: "All rules" });
-    expect(ruleEditorBack("g1", [{ id: "g1", name: "A child" }])).toEqual({ href: "/rules?group=g1", label: "Rules for A child" });
-    expect(ruleEditorBack("gone", []).label).toBe("Rules for this group");
+    expect(ruleEditorBack(null, [], ENGLISH)).toEqual({ href: "/rules", label: "All rules" });
+    expect(ruleEditorBack("g1", [{ id: "g1", name: "A child" }], ENGLISH)).toEqual({ href: "/rules?group=g1", label: "Rules for A child" });
+    expect(ruleEditorBack("gone", [], ENGLISH).label).toBe("Rules for this group");
   });
 
   it("labels windows and their times by what the rule blocks", () => {
-    expect(windowTitle({ name: "" }, 1)).toBe("Window 2");
-    expect(windowTitle({ name: "Bedtime" }, 1)).toBe("Bedtime");
-    expect(windowTimeLabels("internet")).toEqual({ start: "Offline", end: "Back on" });
-    expect(windowTimeLabels("app")).toEqual({ start: "Blocked", end: "Until" });
+    expect(windowTitle({ name: "" }, 1, ENGLISH)).toBe("Window 2");
+    expect(windowTitle({ name: "Bedtime" }, 1, ENGLISH)).toBe("Bedtime");
+    expect(windowTimeLabels("internet", ENGLISH)).toEqual({ start: "Offline", end: "Back on" });
+    expect(windowTimeLabels("app", ENGLISH)).toEqual({ start: "Blocked", end: "Until" });
   });
 
   it("says deleting a rule takes it off the gateway and discards unsaved edits", () => {
-    expect(deleteRuleCopy(saved()).message).toBe("Removes it from your gateway at the next sync and discards unsaved edits. Other rules aren’t affected. This can’t be undone.");
-    expect(deleteRuleCopy(saved()).title).toBe("Delete “School nights”?");
+    expect(deleteRuleCopy(saved(), ENGLISH).message).toBe("Removes it from your gateway at the next sync and discards unsaved edits. Other rules aren’t affected. This can’t be undone.");
+    expect(deleteRuleCopy(saved(), ENGLISH).title).toBe("Delete “School nights”?");
   });
 });
 
 describe("websites entries from the domains switched on to Block on Categories", () => {
   const websites = { video: ["peacocktv.com"] };
   it("lists them on the gateway after the category's, and says what they are", () => {
-    const video = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null, websites);
+    const video = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null, websites, ENGLISH);
     expect(video.websites).toBe(true);
     expect(video.websiteDomains).toEqual(["peacocktv.com"]);
     expect(video.policyNames).toEqual(["FamilyFi Streaming TV", "FamilyFi Streaming TV (websites)"]);
-    expect(RULE_EDITOR_COPY.policyNames.websitesNote(video.websiteCategories, video.websiteDomains)).toContain("Your gateway’s Video category misses peacocktv.com, so FamilyFi blocks it");
+    expect(ruleEditorCopy(ENGLISH).policyNames.websitesNote(video.websiteCategories, video.websiteDomains)).toContain("Your gateway’s Video category misses peacocktv.com, so FamilyFi blocks it");
     // Without a list, and for a category with none, there are none.
-    expect(ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null).websites).toBe(false);
-    const social = ruleEditorState(fromRule(saved({ name: "No social", kind: "category", targetIds: [24], mode: "always", windows: [] })), null, websites);
+    expect(ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4], mode: "always", windows: [] })), null, undefined, ENGLISH).websites).toBe(false);
+    const social = ruleEditorState(fromRule(saved({ name: "No social", kind: "category", targetIds: [24], mode: "always", windows: [] })), null, websites, ENGLISH);
     expect(social.policyNames).toEqual(["FamilyFi No social"]);
   });
 
   it("counts the rule's categories for this or these, and names the ones that miss the websites", () => {
-    const both = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4, 24], mode: "always", windows: [] })), null, websites);
+    const both = ruleEditorState(fromRule(saved({ name: "Streaming TV", kind: "category", targetIds: [4, 24], mode: "always", windows: [] })), null, websites, ENGLISH);
     expect(both.ruleCategoryCount).toBe(2);
-    expect(categoryWithWebsitesNote(both.websiteDomains, both.ruleCategoryCount, both.websiteCategories)).toBe(
+    expect(categoryWithWebsitesNote(both.websiteDomains, both.ruleCategoryCount, both.websiteCategories, ENGLISH)).toBe(
       "Only these categories, and peacocktv.com, which Video misses. Everything else stays on.",
     );
-    expect(RULE_EDITOR_COPY.when.alwaysWebsitesNote(false)).toContain("the categories, and the websites they miss");
+    expect(ruleEditorCopy(ENGLISH).when.alwaysWebsitesNote(false)).toContain("the categories, and the websites they miss");
   });
 
   it("keeps the websites mark when a long name is clipped", () => {
     const long = "x".repeat(120);
-    const names = ruleEditorState(fromRule(saved({ name: long, kind: "category", targetIds: [4], mode: "always", windows: [] })), null, websites).policyNames;
+    const names = ruleEditorState(fromRule(saved({ name: long, kind: "category", targetIds: [4], mode: "always", windows: [] })), null, websites, ENGLISH).policyNames;
     expect(names[1]!.endsWith("… (websites)")).toBe(true);
     expect(names[1]!.length).toBeLessThanOrEqual(100);
     expect(names[0]).not.toBe(names[1]);

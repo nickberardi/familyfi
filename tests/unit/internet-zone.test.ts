@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { groupMonogram, internetMarkLook, internetRuleState, personMonogram } from "@/lib/internet-zone";
 import type { InternetWindow } from "@/lib/rule-windows";
 import type { Rule } from "@/lib/rules";
@@ -20,14 +21,14 @@ const group = (patch: Partial<{ name: string; deviceCount: number; suspension: {
 describe("internet mark", () => {
   it("marks a closed card's internet as Blocked, On, Off or No rule, in token names", () => {
     const noon = at("2026-09-28T12:00:00");
-    expect(internetMarkLook(group({ suspension: { active: true, until: null, by: null } }), [], TZ, noon)).toMatchObject({ word: "Blocked", fill: "paused" });
+    expect(internetMarkLook(group({ suspension: { active: true, until: null, by: null } }), [], TZ, noon, undefined, ENGLISH)).toMatchObject({ word: "Blocked", fill: "paused" });
     // A window on now blocks the internet, as the badge says: Blocked, never Off.
-    expect(internetMarkLook(group(), [bedtime], TZ, at("2026-09-28T23:00:00"))).toMatchObject({ word: "Blocked", fill: "accent" });
+    expect(internetMarkLook(group(), [bedtime], TZ, at("2026-09-28T23:00:00"), undefined, ENGLISH)).toMatchObject({ word: "Blocked", fill: "accent" });
     // Off means the internet rule is switched off; one paused or lifted for now leaves it On.
-    expect(internetMarkLook(group(), [], TZ, noon, "off")).toEqual({ word: "Off", fill: "field-soft", ink: "ink-3", wordInk: "ink-2", border: "none" });
-    expect(internetMarkLook(group(), [], TZ, noon, "lifted")).toMatchObject({ word: "On", fill: "field" });
-    expect(internetMarkLook(group(), [bedtime], TZ, noon)).toMatchObject({ word: "On", fill: "field" });
-    expect(internetMarkLook(group(), [], TZ, noon)).toEqual({ word: "No rule", fill: null, ink: "ink-3", wordInk: "ink-2", border: "dashed" });
+    expect(internetMarkLook(group(), [], TZ, noon, "off", ENGLISH)).toEqual({ word: "Off", fill: "field-soft", ink: "ink-3", wordInk: "ink-2", border: "none" });
+    expect(internetMarkLook(group(), [], TZ, noon, "lifted", ENGLISH)).toMatchObject({ word: "On", fill: "field" });
+    expect(internetMarkLook(group(), [bedtime], TZ, noon, undefined, ENGLISH)).toMatchObject({ word: "On", fill: "field" });
+    expect(internetMarkLook(group(), [], TZ, noon, undefined, ENGLISH)).toEqual({ word: "No rule", fill: null, ink: "ink-3", wordInk: "ink-2", border: "dashed" });
   });
 
   it("says whether a group's internet rules are none, all switched off, or on but lifted", () => {

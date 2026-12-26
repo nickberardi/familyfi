@@ -1,8 +1,10 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
-import { RULE_BAR_TICKS, ruleBarBands } from "@/lib/rule-list";
+import { timelineHourLabels } from "@/lib/day-timeline";
+import { ruleBarBands } from "@/lib/rule-list";
 import type { Rule, RuleWindow } from "@/lib/rules";
 
 import { useUI } from "./UIContext";
@@ -11,6 +13,7 @@ const pct = (minutes: number) => `${((minutes / 1440) * 100).toFixed(3)}%` as co
 
 /** The rule's windows on a 24-hour bar, any day: the accent for all internet, the rule verdict's tint for anything narrower. */
 export function RuleBar({ rule }: { rule: { kind: Rule["kind"]; mode: Rule["mode"]; windows?: Pick<RuleWindow, "start" | "end">[] } }) {
+  const words = useWords();
   const ui = useUI();
   const internet = rule.kind === "internet";
   const band = internet
@@ -24,7 +27,7 @@ export function RuleBar({ rule }: { rule: { kind: Rule["kind"]; mode: Rule["mode
         ))}
       </View>
       <View style={styles.ticks}>
-        {RULE_BAR_TICKS.map((tick, index) => (
+        {timelineHourLabels(words).map((tick, index) => (
           // Five labels share one line: at the largest text sizes they stop growing rather than run together.
           <Text key={index} maxFontSizeMultiplier={1.3} style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("muted") }}>
             {tick}

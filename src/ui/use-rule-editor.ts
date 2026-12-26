@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useState } from "react";
 
 import type { ApiRequest } from "@/lib/api-client";
@@ -48,26 +49,29 @@ function useDraft<D>(initial: D | (() => D), off: boolean, validate: (draft: D) 
  * The client asks before calling `remove`, which resolves true once the rule is deleted.
  */
 export function useRuleEditor({ saved, initial, mutate, off }: { saved: Rule | null; initial: EditorDraft; mutate: Mutate; off: boolean }) {
-  const editor = useDraft<EditorDraft>(initial, off, validateRuleDraft, (draft) => saveRule(mutate, draft, saved) as Promise<{ rule?: Rule } | undefined>);
+  const words = useWords();
+  const editor = useDraft<EditorDraft>(initial, off, (draft) => validateRuleDraft(draft, words), (draft) => saveRule(mutate, draft, saved, words) as Promise<{ rule?: Rule } | undefined>);
   async function remove(): Promise<boolean> {
     if (!saved) return false;
-    return Boolean(await deleteRule(mutate, saved));
+    return Boolean(await deleteRule(mutate, saved, words));
   }
   return { ...editor, remove };
 }
 
 /** The built-in Lock DNS rule's editor without its frame. */
 export function useLockDnsEditor({ rule, mutate, off }: { rule: Rule; mutate: Mutate; off: boolean }) {
-  return useDraft<LockDnsDraft>(() => fromLockDnsRule(rule), off, validateLockDnsDraft, (draft) => saveLockDns(mutate, rule, draft) as Promise<{ rule?: Rule } | undefined>);
+  const words = useWords();
+  return useDraft<LockDnsDraft>(() => fromLockDnsRule(rule), off, (draft) => validateLockDnsDraft(draft, words), (draft) => saveLockDns(mutate, rule, draft, words) as Promise<{ rule?: Rule } | undefined>);
 }
 
 /** The built-in Block countries rule's editor without its frame. */
 export function useCountriesEditor({ rule, groups, mutate, off }: { rule: Rule; groups: Group[]; mutate: Mutate; off: boolean }) {
+  const words = useWords();
   return useDraft<CountriesDraft>(
     () => fromCountriesRule(rule, groups),
     off,
-    validateCountriesDraft,
-    (draft) => saveCountriesRule(mutate, draft, rule) as Promise<{ rule?: Rule } | undefined>,
+    (draft) => validateCountriesDraft(draft, words),
+    (draft) => saveCountriesRule(mutate, draft, rule, words) as Promise<{ rule?: Rule } | undefined>,
   );
 }
 

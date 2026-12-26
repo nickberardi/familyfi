@@ -10,18 +10,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { request } from "@/lib/api";
 import {
-  RULE_EDITOR_COPY as COPY,
   blankDraft,
   deleteRuleCopy,
   fromRule,
   managedNetworks as managedNetworksOf,
   ruleEditorBack,
+  ruleEditorCopy,
   ruleEditorParams,
   ruleEditorState,
   type EditorDraft as Draft,
 } from "@/lib/rule-editor";
 import {
-  COUNTRIES_EDITOR_COPY,
+  countriesEditorCopy,
   countriesEditorState,
   countriesWrites,
 } from "@/lib/countries-editor";
@@ -48,22 +48,24 @@ type Search = Promise<{
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 export function RuleEditorPage({ params, searchParams }: { params?: Params; searchParams: Search }) {
+  const words = useWords();
+  const copy = ruleEditorCopy(words);
   const id = params ? use(params).id : null;
   const search = use(searchParams);
   const { rules, loading } = useAppData();
   const rule = id ? rules.find((item) => item.id === id) : undefined;
   if (id && !rule) {
     if (loading) return null;
-    return <NotFound title={COPY.notFoundTitle} line={COPY.notFoundLine} back={{ href: "/rules", label: "All rules" }} />;
+    return <NotFound title={copy.notFoundTitle} line={copy.notFoundLine} back={ruleEditorBack(null, [], words)} />;
   }
   if (rule?.builtIn === "dns") return <LockDnsPage key={rule.id} rule={rule} returnGroup={one(search.group) ?? null} />;
   if (rule?.builtIn === "countries") return <CountriesEditor key={rule.id} saved={rule} returnGroup={one(search.group) ?? null} />;
   if (rule?.builtIn) {
     return (
       <p className="p-6 text-[14px] text-[var(--ff-muted)]">
-        {COPY.builtIn}{" "}
-        <Link href={ruleEditorBack(null, []).href} className="text-[var(--ff-accent)]">
-          {ruleEditorBack(null, []).label}
+        {copy.builtIn}{" "}
+        <Link href={ruleEditorBack(null, [], words).href} className="text-[var(--ff-accent)]">
+          {ruleEditorBack(null, [], words).label}
         </Link>
       </p>
     );
@@ -80,6 +82,7 @@ export function RuleEditorPage({ params, searchParams }: { params?: Params; sear
 
 function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initial: Draft; returnGroup: string | null }) {
   const words = useWords();
+  const copy = ruleEditorCopy(words);
   const router = useRouter();
   const { groups, devices, unifi, store, busy } = useAppData();
   const checkup = useCheckup(request);
@@ -87,7 +90,7 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
   const { draft } = editor;
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const { href: back, label: backLabel } = ruleEditorBack(returnGroup, groups);
+  const { href: back, label: backLabel } = ruleEditorBack(returnGroup, groups, words);
   const { title, summary, dirty } = ruleEditorState(draft, saved, undefined, words);
   // A new rule asks once its draft differs from what the page opened with (captured once: a new
   // rule's starting draft is rebuilt with fresh window keys every render); a saved one, once it
@@ -110,11 +113,11 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
         title={title}
         sub={summary}
         onAction={() => void save()}
-        actionLabel={saved ? COPY.save : COPY.create}
+        actionLabel={saved ? copy.save : copy.create}
         secondary={
           saved ? (
             <button type="button" className={DESTRUCTIVE_BUTTON} onClick={() => setConfirmDelete(true)}>
-              {COPY.deleteRule}
+              {copy.deleteRule}
             </button>
           ) : null
         }
@@ -128,7 +131,7 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
       >
         <div className="flex items-center gap-3">
           <BackLink href={back} label={backLabel} />
-          {saved && dirty ? <span className="text-[14px] text-[var(--ff-paused)]">{COPY.unsaved}</span> : null}
+          {saved && dirty ? <span className="text-[14px] text-[var(--ff-paused)]">{copy.unsaved}</span> : null}
         </div>
         <RuleEditorForm
           draft={draft}
@@ -145,17 +148,17 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
 
       {confirmDelete && saved ? (
         <SheetFrame
-          title={deleteRuleCopy(saved).title}
-          sub={deleteRuleCopy(saved).message}
+          title={deleteRuleCopy(saved, words).title}
+          sub={deleteRuleCopy(saved, words).message}
           size="confirm"
           onClose={() => setConfirmDelete(false)}
           footer={
             <>
               <button type="button" autoFocus className={CANCEL_BUTTON} onClick={() => setConfirmDelete(false)}>
-                {deleteRuleCopy(saved).cancel}
+                {deleteRuleCopy(saved, words).cancel}
               </button>
               <button type="button" className={DESTRUCTIVE_BUTTON} onClick={() => void remove()}>
-                {deleteRuleCopy(saved).confirm}
+                {deleteRuleCopy(saved, words).confirm}
               </button>
             </>
           }
@@ -175,12 +178,14 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
 
 /** Block countries: its switch, countries and groups, and what saving writes. Its name, kind and schedule are FamilyFi's. */
 function CountriesEditor({ saved, returnGroup }: { saved: Rule; returnGroup: string | null }) {
+  const words = useWords();
+  const copy = countriesEditorCopy(words);
   const router = useRouter();
   const { groups, unifi, store, busy } = useAppData();
   const editor = useCountriesEditor({ rule: saved, groups, mutate: store.mutate, off: busy });
   const { draft } = editor;
-  const { href: back, label: backLabel } = ruleEditorBack(returnGroup, groups);
-  const { summary, dirty } = countriesEditorState(draft, saved, groups);
+  const { href: back, label: backLabel } = ruleEditorBack(returnGroup, groups, words);
+  const { summary, dirty } = countriesEditorState(draft, saved, groups, words);
   useLeaveGuard(dirty);
 
   async function save() {
@@ -189,7 +194,7 @@ function CountriesEditor({ saved, returnGroup }: { saved: Rule; returnGroup: str
 
   return (
     <>
-      <PageHeader title={COUNTRIES_EDITOR_COPY.title} sub={summary} onAction={() => void save()} actionLabel={COUNTRIES_EDITOR_COPY.save} />
+      <PageHeader title={copy.title} sub={summary} onAction={() => void save()} actionLabel={copy.save} />
       <form
         className={EDITOR_PAGE}
         onSubmit={(event) => {
@@ -199,14 +204,14 @@ function CountriesEditor({ saved, returnGroup }: { saved: Rule; returnGroup: str
       >
         <div className="flex items-center gap-3">
           <BackLink href={back} label={backLabel} />
-          {dirty ? <span className="text-[14px] text-[var(--ff-paused)]">{COUNTRIES_EDITOR_COPY.unsaved}</span> : null}
+          {dirty ? <span className="text-[14px] text-[var(--ff-paused)]">{copy.unsaved}</span> : null}
         </div>
         <CountriesRuleForm
           draft={draft}
           groups={groups}
           networks={managedNetworksOf(unifi)}
           error={editor.error}
-          writes={countriesWrites(draft, saved, groups)}
+          writes={countriesWrites(draft, saved, groups, words)}
           edit={editor.edit}
         />
       </form>

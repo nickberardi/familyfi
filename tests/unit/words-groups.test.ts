@@ -263,8 +263,8 @@ describe("a list of names in a sentence", () => {
 
 describe("the display vectors with every entry marked", () => {
   const file = JSON.parse(readFileSync(path.resolve(__dirname, "../fixtures/display-vectors.json"), "utf8")) as VectorFile;
-  const { blockSwitch, display, familyNext, groupActions, groupAsk, groupSchedule, pauseSheet } = MODULES;
-  const moved = new Set([blockSwitch, display, familyNext, groupActions, groupAsk, groupSchedule, pauseSheet].flatMap((module) => Object.keys(module)));
+  const { blockSwitch, display, familyNext, groupActions, groupAsk, groupSchedule, pauseSheet, ruleActions, ruleWindows } = MODULES;
+  const moved = new Set([blockSwitch, display, familyNext, groupActions, groupAsk, groupSchedule, pauseSheet, ruleActions, ruleWindows].flatMap((module) => Object.keys(module)));
   // withCustomChoices takes choices already in English and finds the one with no end by its words; its own case is above.
   // daysLabel joins the weekday names JavaScript gives for the locale.
   const vectors = file.vectors.filter((vector) => moved.has(vector.fn) && !["withCustomChoices", "daysLabel"].includes(vector.fn));

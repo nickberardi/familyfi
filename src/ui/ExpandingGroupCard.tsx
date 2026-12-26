@@ -84,7 +84,7 @@ export function ExpandingGroupCard({
           rules={rules}
           catalogNames={catalogNames}
           open={false}
-          marks={cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone), { open, more })}
+          marks={cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone, undefined, words), { open, more })}
           more={more}
           onOpen={() => setOpen(true)}
           onCategory={(item) => onFilter({ category: item.key })}
@@ -148,7 +148,7 @@ export function ExpandedGroupBody({
   const words = useWords();
   const ui = useUI();
   const windows = internetWindowsForGroup(rules, group.id, now);
-  const marks = cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone), { open: true, more });
+  const marks = cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone, undefined, words), { open: true, more });
   const link = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: ui.color("accent") };
 
   return (
