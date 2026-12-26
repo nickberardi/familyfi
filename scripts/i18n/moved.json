@@ -253,6 +253,7 @@
   "src/ui/SyncTiles.tsx",
   "src/ui/TimezoneField.tsx",
   "src/ui/TimezoneField.web.tsx",
+  "src/ui/TvCheckCard.tsx",
   "src/ui/UpdateContent.tsx",
   "src/ui/UpdateScheduleCard.tsx",
   "src/ui/VerdictChip.tsx",

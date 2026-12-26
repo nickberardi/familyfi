@@ -5,6 +5,7 @@ import { Image, type ImageSourcePropType, Platform, StyleSheet, Text, View } fro
 import { useWords } from "@/i18n/WordsProvider";
 import { tvPairCopy } from "@/lib/pair-device";
 import { formatTvCode } from "@/lib/tv-code";
+import { Marked, VALUE } from "./Marked";
 import { paletteColor } from "./palette";
 import { useLargeText } from "./use-large-text";
 import { useUI } from "./UIContext";
@@ -35,7 +36,7 @@ export function TvCheckCard({ check, code, name, art }: { check: string; code: s
     <View style={styles.card} testID="pair-tv-check-card">
       <View style={styles.text}>
         <Text style={[styles.label, { fontFamily: ui.font }]}>{copy.checkNumber}</Text>
-        <View style={styles.tiles} accessible accessibilityLabel={`${copy.checkNumber} ${check.split("").join(" ")}`}>
+        <View style={styles.tiles} accessible accessibilityLabel={copy.checkNumberRead(check)}>
           {check.split("").map((digit, index) => (
             <View key={index} style={styles.tile}>
               <Text maxFontSizeMultiplier={DIGIT_GROWTH} style={[styles.digit, { fontFamily: ui.font }]}>
@@ -45,7 +46,7 @@ export function TvCheckCard({ check, code, name, art }: { check: string; code: s
           ))}
         </View>
         <Text style={[styles.line, { fontFamily: ui.font }]} testID="pair-tv-check-code">
-          {copy.checkCode} <Text style={styles.code}>{formatTvCode(code)}</Text> · {name}
+          <Marked text={copy.checkCode(VALUE)} value={<Text style={styles.code}>{formatTvCode(code)}</Text>} /> · {name}
         </Text>
       </View>
       {large ? null : <Image source={art} style={styles.art} resizeMode="contain" accessibilityIgnoresInvertColors />}

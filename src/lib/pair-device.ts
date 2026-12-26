@@ -633,15 +633,18 @@ export function tvPairCopy({ t }: Words) {
     confirmBody: (code: string) => t("connect.tvConfirm", { code }),
     groupHintFor: (group: string) => t("connect.tvGroupHintFor", { group }),
     // The check step (2026-12-19, Nick): nothing is sealed or sent until Yes; No, or closing it, cancels the code.
-    checkTitle: (check: string) => `Does the TV show ${check}?`,
-    checkSub: "Look for this number beside the code on the TV.",
-    checkNumber: "Check number",
-    checkCode: "Code",
-    checkNote: "If they match, FamilyFi sets up the TV. If they don’t, choose No and nothing is sent.",
-    no: "No, it’s different",
-    yes: (name: string) => `Yes, pair ${name}`,
+    checkTitle: (check: string) => t("connect.tvCheck", { number: check }),
+    checkSub: t("connect.tvCheckSub"),
+    checkNumber: t("connect.tvCheckNumber"),
+    /** The tiles as a screen reader says them: digit by digit, never as one number. */
+    checkNumberRead: (check: string) => t("connect.tvCheckNumberRead", { digits: check.split("").join(" ") }),
+    /** The line under the tiles, before the TV's name; the code may be `VALUE`, drawn in mono. */
+    checkCode: (code: string) => t("connect.tvCheckCode", { code }),
+    checkNote: t("connect.tvCheckNote"),
+    no: t("connect.tvCheckNo"),
+    yes: (name: string) => t("connect.tvCheckYes", { name }),
     /** After a parent's No: the TV already shows a new code. */
-    afterNo: "Nothing was sent to the TV. It shows a new code now. Enter it to try again.",
+    afterNo: t("connect.tvCheckAfterNo"),
   } as const;
 }
 
