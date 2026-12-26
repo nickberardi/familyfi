@@ -467,17 +467,8 @@ export function HouseholdCard({
       ) : null}
       {family.map((group) => {
         const account = personal.find((item) => item.groupId === group.id);
-        return (
-          <View key={group.id} style={[styles.row, styles.member, styles.wrap, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID={`settings-member-${group.id}`}>
-            <View style={[styles.memberWho, !isEnglish(words) && styles.memberWhole]}>
-              {avatar(group.monogram || initials(group.name))}
-              <View style={styles.memberWords}>
-                <Text style={[text(14, 20, "ink"), styles.bold]}>{group.name}</Text>
-                <Text style={[text(14, 20, "muted"), styles.memberNote]}>
-                  <Unbroken>{householdMemberNote(group, account, words)}</Unbroken>
-                </Text>
-              </View>
-            </View>
+        const controls = (
+          <>
             <FamilyRolePicker group={group} locked={Boolean(account)} onChange={(role) => void setFamilyRole(mutate, group, role)} disabled={disabled} />
             {group.familyRole === "adult" ? (
               <AdminControl
@@ -507,6 +498,20 @@ export function HouseholdCard({
                 <Text style={[text(14, 20, "danger"), styles.bold]}>{COPY.removeLogin}</Text>
               </Pressable>
             ) : null}
+          </>
+        );
+        return (
+          <View key={group.id} style={[styles.row, styles.member, styles.wrap, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID={`settings-member-${group.id}`}>
+            <View style={[styles.memberWho, !isEnglish(words) && styles.memberWhole]}>
+              {avatar(group.monogram || initials(group.name))}
+              <View style={styles.memberWords}>
+                <Text style={[text(14, 20, "ink"), styles.bold]}>{group.name}</Text>
+                <Text style={[text(14, 20, "muted"), styles.memberNote]}>
+                  <Unbroken>{householdMemberNote(group, account, words)}</Unbroken>
+                </Text>
+              </View>
+            </View>
+            {isEnglish(words) ? controls : <View style={styles.memberControls}>{controls}</View>}
           </View>
         );
       })}
@@ -550,6 +555,8 @@ const styles = StyleSheet.create({
   // Longer languages: as wide as its words, so the controls go under them when both don't fit on one line.
   memberWhole: { flexBasis: "auto", maxWidth: "100%" },
   memberWords: { flexGrow: 1, flexShrink: 1, flexBasis: "auto", minWidth: 0 },
+  // They move as one, under the name (past the avatar and its gap).
+  memberControls: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, flexShrink: 1, paddingLeft: 44 },
   memberNote: { marginTop: 2 },
   avatar: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   addRow: { gap: 10, paddingVertical: 12, borderTopWidth: 1 },

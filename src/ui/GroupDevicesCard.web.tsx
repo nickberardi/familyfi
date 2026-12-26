@@ -58,10 +58,14 @@ export function GroupDevicesCard({ group, members }: { group: Group; members: De
                 <DeviceMark hostname={knownDeviceName(device)} />
                 <div className="min-w-0">
                   <div className="truncate text-[14px]">{deviceName(device, words)}</div>
-                  <div className="truncate text-[14px] text-[var(--ff-muted)]">
+                  <div className="text-[14px] text-[var(--ff-muted)] md:truncate">
                     {deviceKindLabel(knownDeviceName(device), words)}
-                    {/* The address columns hide on a phone, so the MAC tells unnamed devices apart there. */}
-                    <span className="font-mono md:hidden"> · {device.mac.toUpperCase()}</span>
+                    {/* The address columns hide on a phone, so the MAC tells unnamed devices apart there: it goes
+                        under a longer type rather than being cut. */}
+                    <span className="font-mono md:hidden">
+                      {" "}
+                      <span className="whitespace-nowrap">· {device.mac.toUpperCase()}</span>
+                    </span>
                   </div>
                 </div>
               </div>

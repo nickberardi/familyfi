@@ -110,7 +110,7 @@
   "sheetUntilEnds": "Bis zum Ende von „{{name}}“",
   "sheetUntilUnblock": "Bis ich es freigebe",
   "sheetUntilResume": "Bis ich fortsetze",
-  "sheetUntilBlockAgain": "Bis ich fortsetze",
+  "sheetUntilBlockAgain": "Bis ich wieder blockiere",
   "sheetNoEndTime": "kein Ende festgelegt",
   "sheetWhenEnds": "wenn „{{rule}}“ endet",
   "sheetWhenTheseEnd": "wenn diese Regeln enden",

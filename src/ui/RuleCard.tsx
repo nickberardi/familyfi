@@ -151,7 +151,7 @@ function RuleFacts({
           {ruleWhenLines(rule, words).map((line) => (
             <Text key={line.key} style={[body, { color: ui.color("ink") }]}>
               <Unbroken>{line.times}</Unbroken>
-              {line.days ? <Text style={{ color: ui.color("ink-2") }}> · {line.days}</Text> : null}
+              {line.days ? <Text style={{ color: ui.color("ink-2") }}>{" "}<Unbroken whole>{`· ${line.days}`}</Unbroken></Text> : null}
             </Text>
           ))}
         </View>

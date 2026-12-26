@@ -1,5 +1,6 @@
 "use client";
 
+import { isEnglish } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import { Toast } from "@/ui/Toast";
 import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -225,6 +226,7 @@ function NavGroups({
  * rail's full width, into its padding (the rail's scrolling end carries that padding itself, so
  * nothing clips it), so a longer version keeps it on one line, and it still wraps past that. The
  * gaps are `FooterGap`s rather than a `gap`, so longer words close them up before the line wraps.
+ * A longer language's links take a line of their own, under the version.
  */
 function SidebarFooter({ onAbout }: { onAbout: () => void }) {
   const words = useWords();
@@ -237,9 +239,15 @@ function SidebarFooter({ onAbout }: { onAbout: () => void }) {
       <button type="button" onClick={onAbout} aria-label={t("shell.aboutVersion", { version: appVersionLabel() })} title={t("shell.about")} className={link}>
         {appVersionLabel()}
       </button>
-      <FooterGap />
-      <span aria-hidden="true">·</span>
-      <FooterGap />
+      {isEnglish(words) ? (
+        <>
+          <FooterGap />
+          <span aria-hidden="true">·</span>
+          <FooterGap />
+        </>
+      ) : (
+        <span aria-hidden="true" className="basis-full" />
+      )}
       <a href={SOURCE_URL} target="_blank" rel="noreferrer" className={`flex items-center gap-1 ${link}`}>
         <Icon name="github-logo" size={11} />
         {copy.star}

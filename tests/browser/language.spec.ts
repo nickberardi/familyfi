@@ -4,6 +4,7 @@ import { WEB_AREAS } from "@/i18n/areas";
 import { tableFor, wordsFor } from "@/i18n/tables";
 import { NAV } from "@/lib/nav";
 import { asksCardCopy } from "@/lib/settings-copy";
+import type { Change, SyncStatus } from "@/lib/types";
 
 import { expect, test, type Locator, type Page } from "./fixtures";
 
@@ -44,6 +45,33 @@ async function open(page: Page, path: string) {
   await page.goto(path);
   await expect(page.locator("h1, h2, form").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
+}
+
+/**
+ * Draws the open page's text as wide as Linux may, and lets the page settle. Linux fits each letter to
+ * whole pixels, which in this font adds up to about 0.7px a letter to small semibold words and less to
+ * regular ones. Where letters are whole pixels already, nothing is added, so no text is widened twice.
+ */
+async function widen(page: Page) {
+  await page.evaluate(async () => {
+    const ruler = document.body.appendChild(document.createElement("span"));
+    ruler.style.cssText = "position:fixed;visibility:hidden;font-size:14px;letter-spacing:0";
+    const whole = [..."abcdefghijklmnopqrstuvwxyz"].every((letter) => {
+      ruler.textContent = letter;
+      const width = ruler.getBoundingClientRect().width * devicePixelRatio;
+      // A width is kept to 1/64px.
+      return Math.abs(width - Math.round(width)) <= devicePixelRatio / 64;
+    });
+    ruler.remove();
+    if (whole) return;
+    const elements = [...document.querySelectorAll<HTMLElement>("body, body *")];
+    const spacing = elements.map((element) => {
+      const style = getComputedStyle(element);
+      return (parseFloat(style.letterSpacing) || 0) + (Number(style.fontWeight) >= 500 ? 0.7 : 0.5);
+    });
+    elements.forEach((element, index) => element.style.setProperty("letter-spacing", `${spacing[index]}px`, "important"));
+    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+  });
 }
 
 /** Every console error and uncaught error; React reports a first draw that differs from the server's as one. */
@@ -165,16 +193,18 @@ test("pages asked for at the same moment each keep their own language", { tag: "
   );
 });
 
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** The English entries that say something else in German, as patterns: a value stands for any text on one line, which a stored technical error is not. */
 function englishOnly(): RegExp[] {
   const [english, german] = [tableFor("en", WEB_AREAS), tableFor("de", WEB_AREAS)];
-  // "Offline" is English for a window's start and German for a device's state.
+  // "Offline" is English for a window's start and German for a device's state; "{{name}} admin" leaves "Admin", the same in both.
   const alsoGerman = new Set(Object.values(german).flatMap((entries) => Object.values(entries)));
   return Object.entries(english).flatMap(([area, entries]) =>
     Object.entries(entries).flatMap(([key, text]) => {
       const words = text.replace(/\{\{\w+\}\}/g, "");
-      if (text === german[area]?.[key] || alsoGerman.has(text) || !/[a-z]{3}/i.test(words)) return [];
-      return [new RegExp(`^${text.split(/\{\{\w+\}\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+")}$`)];
+      if (text === german[area]?.[key] || alsoGerman.has(text) || alsoGerman.has(words.trim().replace(/^./, (first) => first.toUpperCase())) || !/[a-z]{3}/i.test(words)) return [];
+      return [new RegExp(`^${text.replace(/<\/?\w+>/g, "").split(/\{\{\w+\}\}/).map(literal).join(".+")}$`)];
     }),
   );
 }
@@ -184,7 +214,14 @@ function piecesOf(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const pieces: string[] = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) if (!walker.currentNode.parentElement!.closest("script, style, .ff-swagger")) pieces.push(walker.currentNode.textContent!);
+    while (walker.nextNode()) {
+      const parent = walker.currentNode.parentElement!;
+      if (parent.closest("script, style, .ff-swagger")) continue;
+      pieces.push(walker.currentNode.textContent!);
+      // The whole line too, where a link or a time range splits it into elements.
+      const line = parent.closest("p, li, h1, h2, h3, label, [dir=auto]");
+      if (line && line !== parent) pieces.push(line.textContent!);
+    }
     for (const element of document.querySelectorAll("body *"))
       for (const name of ["aria-label", "title", "placeholder", "alt"]) pieces.push(element.getAttribute(name) ?? "");
     return [...new Set(pieces.map((piece) => piece.trim()).filter(Boolean))];
@@ -197,21 +234,70 @@ function namesIn(value: unknown): string[] {
   return Object.entries(value).flatMap(([key, each]) => (typeof each === "string" ? (/name$/i.test(key) ? [each] : []) : namesIn(each)));
 }
 
+async function householdNames(page: Page): Promise<string[]> {
+  const answers = await Promise.all(["groups", "rules", "devices", "accounts"].map(async (path) => (await page.request.get(`/api/v1/${path}`)).json()));
+  return [...new Set(namesIn(answers).filter(Boolean))].sort((a, b) => b.length - a.length);
+}
+
+/**
+ * What is too wide for a page, cut off or broken over two lines. A name the household typed may be
+ * cut, as may the line under a device on Devices, which its own page tells in full.
+ */
+function faultsOf(page: Page, names: string[]): Promise<string[]> {
+  return page.evaluate((names) => {
+    const faults: string[] = [];
+    const main = document.querySelector(".ff-main") ?? document.documentElement;
+    if (main.scrollWidth > main.clientWidth || document.documentElement.scrollWidth > innerWidth) faults.push(`${main.scrollWidth} wide`);
+    const pen = document.createElement("canvas").getContext("2d")!;
+    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
+      const box = element.getBoundingClientRect();
+      if (!box.width || element.closest(".ff-swagger")) continue;
+      const style = getComputedStyle(element);
+      if (element instanceof HTMLSelectElement) {
+        pen.font = style.font;
+        pen.letterSpacing = style.letterSpacing;
+        const room = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        // The browser draws its arrow, about 20px, inside the menu, beside the text.
+        const arrow = style.appearance === "none" ? 0 : 20;
+        for (const option of element.options) if (pen.measureText(option.text).width + arrow > room) faults.push(`cut menu: ${option.text}`);
+      } else if (element.matches("button, a, [role=button], [role=radio], [role=tab]")) {
+        if (box.left < 0 || box.right > innerWidth || element.scrollWidth > element.clientWidth + 1) faults.push(`cut: ${element.innerText}`);
+      }
+      const clipped = style.textOverflow === "ellipsis" && (element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 3);
+      if (clipped && element.innerText.trim() && !names.includes(element.innerText.trim()) && !element.closest(".ff-device-grid")) faults.push(`ellipsis: ${element.innerText}`);
+    }
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      if (node.parentElement!.closest("script, style, .ff-swagger, select")) continue;
+      for (const match of node.data.matchAll(/\d+ Geräte?|\p{L}{2,}|\d[\d:]*–[\d:]+/gu)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        if (new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) faults.push(`broken: ${match[0]}`);
+      }
+    }
+    return [...new Set(faults)];
+  }, names);
+}
+
 test.describe("a German page", () => {
   test.use({ locale: "de-DE" });
 
   test("shows no English of FamilyFi's own, on any page", { tag: "@desktop" }, async ({ page }) => {
     test.slow();
     await signIn(page);
-    const household = await Promise.all(["groups", "rules", "devices", "accounts"].map(async (path) => (await page.request.get(`/api/v1/${path}`)).json()));
-    // With them, the wordmark, whose "Fi" is an element of its own, and the name a rule with none yet has on the gateway.
-    const names = ["Family", "Untitled rule", "FamilyFi Untitled rule", ...namesIn(household)].filter(Boolean).sort((a, b) => b.length - a.length);
+    // Also the wordmark, whose "Fi" is an element of its own, and the name a rule with none yet has on the gateway.
+    const names = ["Family", "FamilyFi Untitled rule", "Untitled rule", ...(await householdNames(page))];
     const english = englishOnly();
-    const unnamed = (piece: string) => names.reduce((text, name) => (text === name ? "" : text.replaceAll(name, "…")), piece);
+    // A name counts only between marks, as facts and lists are written, or before a time, so "TV" hides no "TV app" of FamilyFi's own.
+    const unnamed = (piece: string) => names.reduce((text, name) => text.replace(new RegExp(`(^|[·,:„“] ?)${literal(name)}(?=$| ?[·,:„“]| \\d)`, "g"), "$1…"), piece);
+    const isEnglish = (text: string) => text !== "…" && english.some((pattern) => pattern.test(text));
     const found: Record<string, string[]> = {};
     for (const path of await everyPage(page)) {
       await open(page, path);
-      const left = (await piecesOf(page)).filter((piece) => english.some((pattern) => pattern.test(unnamed(piece))));
+      // Whole, and each fact of a line of them ("2 devices · off 8 PM–7 AM").
+      const left = (await piecesOf(page)).filter((piece) => [unnamed(piece), ...unnamed(piece).split(" · ")].some(isEnglish));
       if (left.length) found[path] = left;
     }
     expect(found).toEqual({});
@@ -220,10 +306,12 @@ test.describe("a German page", () => {
   test("keeps the words in the rail clear of its edges, and the signed-in name whole", { tag: "@desktop" }, async ({ page }) => {
     await signIn(page);
     await open(page, "/family");
+    await widen(page);
     const rail = page.locator("aside.ff-sidebar");
     const { left, right } = await rail.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect);
     const { t } = wordsFor("de-DE");
-    for (const [first, last] of [[/^v\d/, t("shell.reportIssue")], [t("shell.tagline"), t("shell.tagline")]] as const) {
+    // The foot is two lines: the version, then both links.
+    for (const [first, last] of [[/^v\d/, /^v\d/], [t("shell.starUs"), t("shell.reportIssue")], [t("shell.tagline"), t("shell.tagline")]] as const) {
       const [start, end] = [await rail.getByText(first).boundingBox(), await rail.getByText(last).boundingBox()];
       expect(Math.min(start!.x - left, right - end!.x - end!.width)).toBeGreaterThanOrEqual(8);
       expect(start!.y).toBe(end!.y);
@@ -240,42 +328,59 @@ test.describe("a German page", () => {
     expect(await described("en-US")).toBe("Family internet controls for a UniFi gateway");
   });
 
-  test.describe("on a phone", () => {
-    test.use({ viewport: { width: 390, height: 844 } });
+  for (const [size, viewport, tag] of [
+    ["phone", { width: 390, height: 844 }, "@phone"],
+    ["small desktop", { width: 1024, height: 1000 }, "@desktop"],
+    ["desktop", { width: 1440, height: 1000 }, "@desktop"],
+  ] as const)
+    test.describe(`on a ${size}`, () => {
+      test.use({ viewport });
 
-    test("is no wider than the screen, with no button cut off and no word, time range or count broken", { tag: "@phone" }, async ({ page }) => {
-      test.slow();
-      await signIn(page);
-      const found: Record<string, string[]> = {};
-      for (const path of await everyPage(page)) {
-        await open(page, path);
-        const faults = await page.evaluate(() => {
-          const faults: string[] = [];
-          const main = document.querySelector(".ff-main") ?? document.documentElement;
-          if (main.scrollWidth > main.clientWidth || document.documentElement.scrollWidth > innerWidth) faults.push(`${main.scrollWidth} wide`);
-          for (const button of document.querySelectorAll<HTMLElement>("button, a, [role=button], [role=radio], [role=tab]")) {
-            const box = button.getBoundingClientRect();
-            if (!box.width || button.closest(".ff-swagger")) continue;
-            if (box.left < 0 || box.right > innerWidth || button.scrollWidth > button.clientWidth + 1) faults.push(`cut: ${button.innerText}`);
-          }
-          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-          while (walker.nextNode()) {
-            const node = walker.currentNode as Text;
-            if (node.parentElement!.closest("script, style, .ff-swagger, select")) continue;
-            for (const match of node.data.matchAll(/\d+ Geräte?|\p{L}{2,}|[\d:]+–[\d:]+/gu)) {
-              const range = document.createRange();
-              range.setStart(node, match.index);
-              range.setEnd(node, match.index + match[0].length);
-              if (new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) faults.push(`broken: ${match[0]}`);
-            }
-          }
-          return faults;
+      test("is no wider than the screen, with no text cut off and no word, time range or count broken", { tag }, async ({ page }) => {
+        test.slow();
+        await signIn(page);
+        const names = await householdNames(page);
+        // Without a gateway's or database's own error, which is shown as it came and is there only if an earlier test left one.
+        await page.route("**/api/v1/sync", async (route) => {
+          const answer = await route.fetch();
+          const sync: SyncStatus = await answer.json();
+          const lastRun = sync.lastRun && { ...sync.lastRun, error: null };
+          await route.fulfill({ response: answer, json: { ...sync, lastRun, changes: sync.changes.map((change) => ({ ...change, error: null })) } });
         });
-        if (faults.length) found[path] = faults;
-      }
-      expect(found).toEqual({});
+        const found: Record<string, string[]> = {};
+        for (const path of await everyPage(page)) {
+          await open(page, path);
+          await widen(page);
+          const faults = await faultsOf(page, names);
+          if (faults.length) found[path] = faults;
+        }
+        expect(found).toEqual({});
+      });
+
+      test("keeps each word of a failed change whole in the sync log", { tag }, async ({ page }) => {
+        const change = (id: string, over: Partial<Change>): Change => ({
+          id,
+          revision: 1,
+          appliedRevision: null,
+          status: "failed",
+          scope: "assignment",
+          deviceMac: null,
+          error: null,
+          updatedAt: "2026-12-26T20:00:00Z",
+          ...over,
+        });
+        await page.route("**/api/v1/sync", async (route) => {
+          const answer = await route.fetch();
+          const changes = [change("assigned", { deviceMac: "02:00:00:00:00:01" }), change("synced", { scope: "retry" }), change("held", { scope: "quarantine" }), change("settings", { scope: "unifi" }), change("applied", { status: "applied" })];
+          await route.fulfill({ response: answer, json: { ...(await answer.json()), changes } });
+        });
+        await signIn(page);
+        await open(page, "/sync");
+        await expect(page.getByTestId("sync-row-synced").getByText(wordsFor("de").t("settings.syncFailed"), { exact: true })).toBeVisible();
+        await widen(page);
+        expect(await faultsOf(page, [])).toEqual([]);
+      });
     });
-  });
 });
 
 for (const [locale, evening, hours] of [

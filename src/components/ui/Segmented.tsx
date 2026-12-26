@@ -29,9 +29,10 @@ export function Segmented<T extends string>({
   /** Stretch segments to fill the row (sheet controls) instead of hugging (table rows). */
   grow?: boolean;
 }) {
-  // A stretched row of five shares a phone's width, so its segments pad less there.
+  // A stretched row shares a phone's width, so its segments pad less there, and a row of five less still in a longer language.
+  const tight = segments.length >= 5 ? "max-sm:[&:not(:lang(en))]:px-1" : "";
   const pad =
-    size === "sm" ? "px-2.5 py-1.5 text-[14px]" : size === "lg" ? "px-3 py-1.5 text-[14px]" : grow ? "px-1.5 py-1.5 text-[14px] sm:px-3" : "px-3 py-1.5 text-[14px]";
+    size === "sm" ? "px-2.5 py-1.5 text-[14px]" : size === "lg" ? "px-3 py-1.5 text-[14px]" : grow ? `px-1.5 py-1.5 text-[14px] sm:px-3 ${tight}` : "px-3 py-1.5 text-[14px]";
 
   return (
     <div
