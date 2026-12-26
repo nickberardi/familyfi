@@ -1,6 +1,7 @@
 /**
  * Checks a route handler's response against `openapi/familyfi.v1.yaml`: the status must
- * be documented for that path and method, and a JSON body must match its schema. The
+ * be documented for that path and method, a JSON body must match its schema, and a
+ * handler's language headers must be documented exactly where they are sent. The
  * integration config's `openapi-responses` plugin wraps every handler in `src/app/api`
  * with `checkedHandler`, so every response any integration test receives is checked —
  * familyfi-mobile generates its API types from this document, and a drifted field breaks it
@@ -14,7 +15,7 @@ import addFormats from "ajv-formats";
 import YAML from "yaml";
 
 type Operation = { responses?: Record<string, ResponseDoc> };
-type ResponseDoc = { $ref?: string; content?: Record<string, { schema?: unknown }> };
+type ResponseDoc = { $ref?: string; headers?: Record<string, unknown>; content?: Record<string, { schema?: unknown }> };
 
 const SPEC_ID = "familyfi-openapi";
 const spec = YAML.parse(readFileSync(path.resolve(__dirname, "../../openapi/familyfi.v1.yaml"), "utf8")) as {
@@ -67,6 +68,17 @@ export async function assertDocumentedResponse(method: string, pathTemplate: str
   }
 }
 
+/** Content-Language, and Accept-Language in Vary: documented where the handler sends them, and only there. */
+function assertLanguageHeaders(method: string, pathTemplate: string, response: Response): void {
+  const documented = spec.paths[pathTemplate]?.[method.toLowerCase()]?.responses?.[String(response.status)];
+  const headers = (documented?.$ref ? lookup(documented.$ref) : documented)?.headers ?? {};
+  const named = "Content-Language" in headers && "Vary" in headers;
+  const sent = response.headers.has("content-language") && /\bAccept-Language\b/.test(response.headers.get("vary") ?? "");
+  // Health's 200 sends them only with `gateway=true`, and its description says so.
+  if (named === sent || (named && pathTemplate === "/api/v1/health")) return;
+  throw new Error(`${method} ${pathTemplate} → ${response.status}: Content-Language and Vary are ${named ? "documented but not sent" : "sent but not documented"}.`);
+}
+
 /** A route handler that checks each response it returns before handing it back. */
 export function checkedHandler<Args extends unknown[]>(
   method: string,
@@ -76,6 +88,7 @@ export function checkedHandler<Args extends unknown[]>(
   return async (...args) => {
     const response = await handler(...args);
     await assertDocumentedResponse(method, pathTemplate, response);
+    assertLanguageHeaders(method, pathTemplate, response);
     return response;
   };
 }

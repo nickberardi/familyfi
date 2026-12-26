@@ -13,17 +13,17 @@ import { PUT as saveUnifi, GET as getUnifi } from "@/app/api/v1/settings/unifi/r
 import { GET as getUpdates } from "@/app/api/v1/settings/update/route";
 import { PUT as saveSchedule } from "@/app/api/v1/settings/update/schedule/route";
 import { POST as retrySync } from "@/app/api/v1/sync/retry/route";
+import { GET as getSync } from "@/app/api/v1/sync/route";
 import { GET as listChecks } from "@/app/api/v1/upstream/checks/route";
 import { ENGLISH } from "@/i18n/english";
 import { say, type Message } from "@/i18n/message";
-import { FILES, wordsFor } from "@/i18n/tables";
+import { FILES } from "@/i18n/tables";
 import { SYNC_FAILURE, syncProblem } from "@/lib/sync-copy";
 import type { SyncStatus } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { runCheckup } from "@/server/checkup";
 import { prisma } from "@/server/db";
 import { runReconcileOnce, setReconcileClientForTests, syncClient } from "@/server/reconciliation";
-import { syncStatus } from "@/server/sync-status";
 import { DEV_MOCK_ROGUE_POLICY_ID, createFixtureUnifiClient, getSharedDevMockClient } from "@/server/unifi/dev-mock";
 import { UnifiConfigError, UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "@/server/unifi/errors";
 import { refreshUpdateCheck } from "@/server/update-check";
@@ -63,7 +63,8 @@ async function body<T>(response: Response, language?: string, status = 200): Pro
 }
 
 const household = () => prisma().household.findUniqueOrThrow({ where: { id: "default" } });
-const lastSync = async (language?: string) => (await syncStatus({}, wordsFor(language ?? "en"))) as unknown as SyncStatus;
+/** Through the route, so every answer here, with a `failure` and without one, is checked against the contract. */
+const lastSync = async (language?: string) => body<SyncStatus>(await getSync(ask("/api/v1/sync", language)), language);
 
 /** Every place that shows why a sync failed. */
 const syncReaders = (changeId: string) => ({
@@ -115,6 +116,9 @@ describe("saved errors", () => {
       const refused = new UnifiHttpError(400, "GET", "/v1/sites/s/firewall/zones", "api.err.Invalid");
       const changeId = await failedPass(refused);
       for (const [field, read] of Object.entries(syncReaders(changeId))) expect(await readers(read), field).toEqual({ german: refused.message, english: refused.message });
+      const { lastRun } = await lastSync("de");
+      expect(lastRun).toMatchObject({ status: "failed", error: refused.message });
+      expect(lastRun).not.toHaveProperty("failure");
       // English saved by an earlier version, one that starts like a saved error, and one of a later version's.
       for (const old of [SYNC_FAILURE.unreachable, "{not JSON", '{"key":"errors.noSuchError"}']) {
         await prisma().syncRun.updateMany({ data: { error: old } });
