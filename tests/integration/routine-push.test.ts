@@ -430,6 +430,8 @@ describe("routine pushes to a child's phone", () => {
     const [waiting] = await routineEvents(phone.id);
     await updateHouseholdSettings({ alertsRelay: false });
     expect(await routineEvents(phone.id)).toHaveLength(0);
+    const off = await prisma().pairedDevice.findUniqueOrThrow({ where: { id: phone.id } });
+    expect([off.routineSent, off.routineSentAt]).toEqual([null, waiting!.createdAt]);
     await updateHouseholdSettings({ alertsRelay: true });
     await recordRoutineChanges();
     const again = await routineEvents(phone.id);

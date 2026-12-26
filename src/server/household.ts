@@ -138,10 +138,11 @@ export async function updateHouseholdSettings(input: {
   // Turned off, nothing more leaves for the relay, including alerts already waiting. What each child's
   // phone was sent of its routine is forgotten too, keeping when: a change may have been waiting, or the
   // phone may read another routine meanwhile, so once Alerts are on again it is sent as it is then.
+  // Phones first: that waits for a sweep writing one, whose alert the delete then sees.
   if (input.alertsRelay === false)
     await prisma().$transaction([
-      prisma().alertEvent.deleteMany({ where: { sentAt: null } }),
       prisma().pairedDevice.updateMany({ where: { clientType: "me" }, data: { routineSent: Prisma.DbNull } }),
+      prisma().alertEvent.deleteMany({ where: { sentAt: null } }),
     ]);
   if (input.routeLookup !== undefined) await setRouteLookup(input.routeLookup);
   const change = await enqueueChange(
