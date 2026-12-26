@@ -127,6 +127,7 @@ export const EXCLUDED: Record<string, string> = {
   ApiMismatchError: "the error pairing throws, which only the phone shows; tests/unit/companion-pairing.test.ts",
   internetRulePath: "an API path, not display text",
   deviceKind: "a code, never shown; deviceKindLabel and deviceIcon carry the same matching, with vectors; tests/unit/label-free-logic.test.ts",
+  unblocks: "reads an action's run and shows nothing; the groupHeaderActions vectors pin each run; tests/unit/label-free-logic.test.ts",
   limitedGroupIds: "the Family page's heading, phone and web only, read from groupStatusParts, whose vectors cover Limited; tests/unit/group-page.test.ts",
   // The Watch lists a group's rules but draws no schedule bar.
   groupScheduleToday: "the schedule bar and today's list are phone and web only; tests/unit/group-schedule.test.ts",

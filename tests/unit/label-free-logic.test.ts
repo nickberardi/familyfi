@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { windowSign } from "@/lib/ask-alert";
 import { deviceKind } from "@/lib/display";
+import { groupHeaderActions, unblocks } from "@/lib/group-actions";
 import { groupScheduleRuleRows } from "@/lib/group-schedule";
-import { NAV, navGroupBadge, navItems, SETUP_NAV_ITEM } from "@/lib/nav";
+import { collapsedNavGroups, NAV, navGroupBadge, navItems, SETUP_NAV_ITEM } from "@/lib/nav";
 import type { Rule } from "@/lib/rules";
+import { existingSuggestedRules, suggestedRuleId } from "@/lib/setup";
 import type { Group } from "@/lib/types";
 import { httpsOrigin } from "@/server/connection";
 
@@ -44,6 +46,37 @@ describe("logic reads codes, not labels", () => {
     const times = (days: number[]) => groupScheduleRuleRows(group, [rule(days)], "America/New_York", new Date("2026-12-25T12:00:00Z"))[0]!.times;
     expect(times([0, 1, 2, 3, 4, 5, 6])).toBe("4 PM–6 PM");
     expect(times([1, 2, 3])).toBe("4 PM–6 PM · Jeden Tag");
+  });
+
+  it("tells an Unblock by what it runs, whatever a family named a rule", () => {
+    const zone = "America/New_York";
+    const now = new Date("2026-12-25T12:00:00Z");
+    const open = { id: "g1", kind: "family", name: "Sam", suspension: { active: false, until: null, by: null }, allowance: { active: false, until: null, by: null }, internetRuleIds: [] } as unknown as Group;
+    const paused = { ...open, suspension: { active: true, until: null, by: null } } as Group;
+    const named = {
+      id: "r1", name: "Unblock", kind: "category", scope: "group", groupIds: ["g1"], enabled: true, builtIn: null, mode: "scheduled",
+      pause: { active: false, until: null, kind: "pause", by: null }, groupPauses: [], windows: [],
+    } as unknown as Rule;
+    expect(unblocks(groupHeaderActions(paused, [], zone, now).action)).toBe(true);
+    expect(unblocks(groupHeaderActions({ ...open, blockButtonRuleId: "r1" }, [named], zone, now).action)).toBe(false);
+    expect((["unblock", "unblockNow", "pauseRule"] as const).every((run) => unblocks({ label: "", run }))).toBe(true);
+    expect((["block", "moreBlock", "resume", "moreUnblock", "resumeRule", "moreRule"] as const).some((run) => unblocks({ label: "Unblock", run }))).toBe(false);
+  });
+
+  it("knows a suggested rule by an id, one for each rule", () => {
+    expect(suggestedRuleId("Children’s bedtime")).toBe("childrensBedtime");
+    expect(suggestedRuleId("Teens’ bedtime")).toBe("teensBedtime");
+    expect(suggestedRuleId("School mornings")).toBe("schoolMornings");
+    expect(suggestedRuleId("Sam's bedtime")).toBeNull();
+    expect(existingSuggestedRules([{ id: "r1", name: "Homework" }, { id: "r2", name: "Sam's bedtime" }])).toEqual({ homework: { id: "r1", groupIds: [] } });
+  });
+
+  it("reads the collapsed navigation sections a browser stored, as ids or as the titles it stored before", () => {
+    expect(collapsedNavGroups('["Household","System"]')).toEqual(["household", "system"]);
+    expect(collapsedNavGroups('["network","pairing"]')).toEqual(["network", "pairing"]);
+    expect(collapsedNavGroups('["network",3,null]')).toEqual(["network"]);
+    expect(collapsedNavGroups('{"network":true}')).toEqual([]);
+    expect(collapsedNavGroups("not json")).toEqual([]);
   });
 
   it("marks an address that is not an HTTPS origin with a code", () => {

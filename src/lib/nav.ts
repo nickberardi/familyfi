@@ -129,6 +129,19 @@ export function navGroupBadge(id: NavGroupId, counts: NavCounts, skip: readonly 
   return { total, tone: urgent ? "danger" : "paused" };
 }
 
+/**
+ * The ids of the collapsed navigation groups a browser stored. It used to store their titles
+ * ("Household"), which are the ids in another case.
+ */
+export function collapsedNavGroups(raw: string): string[] {
+  try {
+    const stored: unknown = JSON.parse(raw);
+    return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string").map((id) => id.toLowerCase()) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** A group's destinations as the navigation lists them: Household leads with Setup while it has steps left. */
 export function navItems(id: NavGroupId, counts: Pick<NavCounts, "setupSteps">): readonly NavItem[] {
   const items = NAV.find((group) => group.id === id)?.items ?? [];

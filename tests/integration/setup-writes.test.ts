@@ -115,7 +115,7 @@ describe("setup writes", () => {
   it("changes a saved role, and adds someone who joins before a retry to the rule already made", async () => {
     const first = await saveMembers(api, [{ name: "Leo", role: "child" }]);
     const made = await saveSchedules(api, [bedtime], first.members, {});
-    expect(Object.keys(made.created)).toEqual(["Children’s bedtime"]);
+    expect(Object.keys(made.created)).toEqual(["childrensBedtime"]);
 
     const joined: SetupMember[] = [...first.members, { name: "Mia", role: "teen" }];
     const second = await saveMembers(api, joined.map((member) => (member.name === "Mia" ? { ...member, role: "child" } : member)));
