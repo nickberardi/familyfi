@@ -827,7 +827,10 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">, 
         icon: "wifi-high",
         title: t("settings.checkupMulticastTitle"),
         seen: wifis
-          .map((wifi) => t("settings.checkupMulticastSeen", { wifi: wifi.name, settings: namesEach((wifi.settings ?? []).map((setting) => wifiSetting(setting, words)), words) }))
+          .map((wifi) => {
+            const settings = (wifi.settings ?? []).map((setting) => wifiSetting(setting, words));
+            return t("settings.checkupMulticastSeen", { wifi: wifi.name, settings: namesEach(settings, words), count: settings.length });
+          })
           .join(" "),
         why: t("settings.checkupMulticastWhy"),
         fix: [t("settings.checkupMulticastFix", { wifi: wifis[0]?.name ?? t("settings.checkupSomeWifi") })],
@@ -852,24 +855,25 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">, 
       };
     case "dns_override": {
       const network = networks[0]?.name ?? t("settings.checkupSomeNetwork");
-      const servers = namesList(networks[0]?.dnsServers ?? [], undefined, words);
+      const addresses = networks[0]?.dnsServers ?? [];
+      const servers = namesList(addresses, undefined, words);
       return {
         icon: "network",
         title: t("settings.checkupDnsTitle", { network: networks[0]?.name ?? "" }),
         seen: t("settings.checkupDnsSeen", { network, servers }),
-        why: t("settings.checkupDnsWhy", { servers }),
+        why: t("settings.checkupDnsWhy", { servers, count: addresses.length }),
         fix: [t("settings.checkupDnsFix", { network })],
       };
     }
     case "smart_home_wifi": {
-      const wifi = wifis[0]?.name ?? t("settings.checkupSomeWifi");
-      const settings = (wifis[0]?.settings ?? []).map((setting) => wifiSetting(setting, words));
+      const wifi = wifis[0]?.name;
+      const settings = namesList((wifis[0]?.settings ?? []).map((setting) => wifiSetting(setting, words)), undefined, words);
       return {
         icon: "house-line",
-        title: t("settings.checkupSmartTitle", { wifi }),
-        seen: t("settings.checkupSmartSeen", { wifi, settings: namesList(settings, undefined, words) }),
+        title: wifi === undefined ? t("settings.checkupSmartTitleUnnamed") : t("settings.checkupSmartTitle", { wifi }),
+        seen: wifi === undefined ? t("settings.checkupSmartSeenUnnamed", { settings }) : t("settings.checkupSmartSeen", { wifi, settings }),
         why: t("settings.checkupSmartWhy"),
-        fix: [t("settings.checkupSmartFix", { wifi })],
+        fix: [t("settings.checkupSmartFix", { wifi: wifi ?? t("settings.checkupSomeWifi") })],
       };
     }
     case "unmanaged_networks":

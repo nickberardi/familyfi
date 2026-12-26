@@ -146,6 +146,7 @@ export const categoriesCopy = ({ t }: Words) => ({
     gateway: t("settings.categoryGateway"),
     blockLabel: (domain: string) => t("settings.categoryBlockLabel", { domain }),
     blockFailed: t("settings.categoryBlockFailed"),
+    restoreLabel: (domain: string) => t("settings.categoryRestoreLabel", { domain }),
     removeLabel: (domain: string) => t("settings.categoryRemoveLabel", { domain }),
     /** Asked before a domain leaves the list, as a device's × asks on Devices. */
     removeTitle: (domain: string) => t("settings.categoryRemoveTitle", { domain }),
