@@ -1,0 +1,5 @@
+{
+  "gatewayUnreachable": "FamilyFi can’t reach your gateway. Check that it’s on, and that the computer running FamilyFi is on your home network.",
+  "notWebsiteDomain": "“{{value}}” is not a website domain.",
+  "ruleNotImported": "The rule “{{name}}” cannot be imported: {{reason}}"
+}

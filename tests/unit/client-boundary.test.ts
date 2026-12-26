@@ -24,6 +24,7 @@ const serverRoot = path.join(srcRoot, "server") + path.sep;
 const TEXT_FILES = new Map([
   [path.join(srcRoot, "i18n/english.ts"), "every English sentence"],
   [path.join(srcRoot, "i18n/tables.ts"), "every language's text"],
+  [path.join(srcRoot, "i18n/en/errors.json"), "the server's errors, which it sends already written"],
 ]);
 
 /** Packages that only run on the server: the database, the HTTP agent, native hashing. */
@@ -98,7 +99,7 @@ describe("client boundary", () => {
     expect(clientFiles.length).toBeGreaterThan(0);
     expect(libFiles.length).toBeGreaterThan(0);
     expect(uiFiles.length).toBeGreaterThan(0);
-    for (const file of TEXT_FILES.keys()) expect(sourceFiles).toContain(file);
+    for (const file of TEXT_FILES.keys()) expect(walk(srcRoot)).toContain(file);
   });
 
   it("never lets a Client Component, src/lib, src/ui or a native module reach server code or every language's text, even through other modules", () => {

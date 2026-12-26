@@ -1535,6 +1535,9 @@ export type EntryValues = {
   "devices.columnBelongsTo": Nothing;
   "devices.detailsFor": { device: Shown };
   "devices.nameFor": { device: Shown };
+  "errors.gatewayUnreachable": Nothing;
+  "errors.notWebsiteDomain": { value: Shown };
+  "errors.ruleNotImported": { name: Shown; reason: Shown };
   "groups.accessPaused": Nothing;
   "groups.accessBlocked": Nothing;
   "groups.accessAllowed": Nothing;
