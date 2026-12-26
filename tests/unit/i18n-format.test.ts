@@ -144,7 +144,8 @@ describe("days", () => {
   });
 
   it("dates a day as English always has, and in another language's order", () => {
-    const iso = "2026-12-25T12:00:00Z";
+    // No zone: noon where the test runs, since `dayText` dates a day where the reader is.
+    const iso = "2026-12-25T12:00:00";
     expect(dayText(iso, ENGLISH)).toBe(new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }));
     expect(dayText(iso, german)).toBe("25. Dez. 2026");
   });
