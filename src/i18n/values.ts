@@ -489,8 +489,10 @@ export type EntryValues = {
   "connect.rolloutNone": Nothing;
   "connect.rolloutDone": Nothing;
   "connect.rolloutDoneReplaced": Nothing;
-  "connect.rolloutWaiting": { count: number; have: Shown; names: Shown };
-  "connect.rolloutWaitingReplaced": { count: number; have: Shown; names: Shown };
+  "connect.rolloutHave": { count: number; total: Shown };
+  "connect.rolloutWaiting": { count: number; names: Shown };
+  "connect.rolloutHaveReplaced": { count: number; total: Shown };
+  "connect.rolloutWaitingReplaced": { count: number; names: Shown };
   "connect.endsAssistants": Nothing;
   "connect.assistantBlockedTailscaleTitle": Nothing;
   "connect.assistantBlockedTailscale": Nothing;

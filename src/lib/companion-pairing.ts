@@ -86,7 +86,7 @@ export function pairingFailure(error: unknown, localNetwork: boolean, words: Wor
 /** A failed check of the signed routes (the phone's Connection screen). */
 export function routeCheckError(error: unknown, { t }: Words): string {
   if (error instanceof TransportError) return t(ROUTES_UNREACHABLE);
-  if (error instanceof TrustError) return t(error.reason);
+  if (error instanceof PairingCodeError || error instanceof TrustError) return t(error.reason);
   return error instanceof Error ? error.message : String(error);
 }
 
