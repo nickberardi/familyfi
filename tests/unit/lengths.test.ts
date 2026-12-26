@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { wordsFor } from "@/i18n/tables";
 import { lengthText, minutesText } from "@/lib/lengths";
 import { askWaitChoices, askWaitLabel } from "@/lib/wait-copy";

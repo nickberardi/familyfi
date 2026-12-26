@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { installCopy, installCountdownLine, installedVersion, checkedLine, installing, latestRelease, updateRunLine, updateScheduleLine, versionLabel } from "@/lib/update-copy";
 import type { UpdateCheck, UpdateRun, UpdateSettings } from "@/lib/types";
 

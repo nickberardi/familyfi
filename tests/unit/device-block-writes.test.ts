@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { applyDeviceSheet, deviceSheet, runDeviceHeaderAction } from "@/lib/device-block-writes";
 import type { AskSheetOption } from "@/lib/group-ask";
 import type { GroupPauseSheetTarget } from "@/lib/group-pause-sheet";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { SIGN_IN_FAILED, signInError } from "@/lib/sign-in";
 
 describe("sign-in outcome", () => {

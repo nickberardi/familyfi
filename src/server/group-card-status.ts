@@ -1,4 +1,4 @@
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { groupCardStatus } from "@/lib/group-card-status";
 import type { Group } from "@/lib/types";
 import { loadHousehold } from "./household";

@@ -41,9 +41,9 @@ enum FFTrustError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .signature: "FamilyFi's connection details are not signed by this household."
-        case .wrongHousehold: "FamilyFi's connection details are for another household."
-        case .invalid: "FamilyFi returned invalid connection details."
+        case .signature: "FamilyFi's connection details are not signed by this household." // not shown: the app keeps its routes as they were
+        case .wrongHousehold: "FamilyFi's connection details are for another household." // not shown: the app keeps its routes as they were
+        case .invalid: "FamilyFi returned invalid connection details." // not shown: the app keeps its routes as they were
         }
     }
 }

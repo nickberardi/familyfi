@@ -5,55 +5,33 @@
  * modules — and shipping it to the browser. This walks the import graph from every
  * `"use client"` file, every `src/lib` module (documented as client-safe) and every shared
  * `src/ui` component, and fails
- * with the full chain when it reaches server code or a Node-only package.
+ * with the full chain when it reaches server code, a Node-only package, or the files that hold
+ * every English sentence or every language: the page is sent only the text it reads.
  *
  * Next's `server-only` marker would do this at build time, but it throws in Vitest, which
  * imports `src/server` outside Next's bundler.
  */
 
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { importSpecifiers, repoRoot, resolveLocal, srcRoot, walk } from "../helpers/imports";
 
-const repoRoot = path.resolve(__dirname, "../..");
-const srcRoot = path.join(repoRoot, "src");
 const serverRoot = path.join(srcRoot, "server") + path.sep;
+
+/** What brings every area's text. ESLint refuses these in shared code; here no route to them is left. */
+const TEXT_FILES = new Map([
+  [path.join(srcRoot, "i18n/english.ts"), "every English sentence"],
+  [path.join(srcRoot, "i18n/tables.ts"), "every language's text"],
+]);
 
 /** Packages that only run on the server: the database, the HTTP agent, native hashing. */
 const SERVER_PACKAGES = ["@prisma/client", "@prisma/adapter-pg", "pg", "undici", "@node-rs/argon2", "@electric-sql/pglite"];
 const NODE_BUILTINS = new Set(builtinModules);
 
-function walk(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const full = path.join(dir, name);
-    return statSync(full).isDirectory() ? walk(full) : [full];
-  });
-}
-
 const rel = (file: string) => path.relative(repoRoot, file);
 const isCode = (file: string) => /\.(ts|tsx)$/.test(file) && !file.endsWith(".d.ts");
-
-/** Value imports only: `import type` and `export type` are erased and never ship. */
-function importSpecifiers(source: string): string[] {
-  const specifiers: string[] = [];
-  const fromClause = /(?:^|\n)\s*(?:import|export)\s+(type\s+)?[^;]*?\sfrom\s+["']([^"']+)["']/g;
-  for (const match of source.matchAll(fromClause)) {
-    if (!match[1]) specifiers.push(match[2]);
-  }
-  for (const match of source.matchAll(/(?:^|\n)\s*import\s+["']([^"']+)["']/g)) specifiers.push(match[1]);
-  for (const match of source.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) specifiers.push(match[1]);
-  return specifiers;
-}
-
-function resolveLocal(fromFile: string, specifier: string): string | null {
-  const base = specifier.startsWith("@/")
-    ? path.join(srcRoot, specifier.slice(2))
-    : path.resolve(path.dirname(fromFile), specifier);
-  // The web bundle resolves a `.web` file first (next.config.ts), so that is the file it ships.
-  const candidates = [`${base}.web.tsx`, `${base}.web.ts`, base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts"), path.join(base, "index.tsx")];
-  return candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile()) ?? null;
-}
 
 /** Why a package specifier may not reach the browser, or null when it may. */
 function forbiddenPackage(specifier: string): string | null {
@@ -92,6 +70,11 @@ function boundaryViolations(roots: string[]): string[] {
           violations.push(`${[...chain(file), rel(target)].join(" → ")} (server code)`);
           continue;
         }
+        const text = TEXT_FILES.get(target);
+        if (text) {
+          violations.push(`${[...chain(file), rel(target)].join(" → ")} (${text})`);
+          continue;
+        }
         if (!isCode(target) || parent.has(target)) continue;
         parent.set(target, file);
         queue.push(target);
@@ -115,9 +98,10 @@ describe("client boundary", () => {
     expect(clientFiles.length).toBeGreaterThan(0);
     expect(libFiles.length).toBeGreaterThan(0);
     expect(uiFiles.length).toBeGreaterThan(0);
+    for (const file of TEXT_FILES.keys()) expect(sourceFiles).toContain(file);
   });
 
-  it("never lets a Client Component, src/lib, src/ui or a native module reach server code, even through other modules", () => {
+  it("never lets a Client Component, src/lib, src/ui or a native module reach server code or every language's text, even through other modules", () => {
     expect(nativeFiles.length).toBeGreaterThan(0);
     expect(boundaryViolations([...clientFiles, ...libFiles, ...uiFiles, ...nativeFiles])).toEqual([]);
   });

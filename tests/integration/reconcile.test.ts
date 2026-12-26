@@ -2,7 +2,7 @@ import { syncProblem } from "@/lib/sync-copy";
 import type { SyncStatus } from "@/lib/types";
 import { syncStatus } from "@/server/sync-status";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { AssignmentState, FamilyRole, GroupKind, Prisma } from "@prisma/client";
 import { UnifiHttpError } from "@/server/unifi/errors";
 import { prisma } from "@/server/db";

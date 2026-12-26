@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { tableFor } from "@/i18n/tables";
-import { createWords, ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import { createWords } from "@/i18n/words";
 import {
   alwaysWork,
   askLengthChoices,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { tableFor } from "@/i18n/tables";
-import { createWords, ENGLISH, type PlainKey, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import { createWords, type PlainKey, type Words } from "@/i18n/words";
 import { accessLabel, agentPlaces, agentPrompt, agentScopesFor, assistantMessage, scopeLabel } from "@/lib/agent-prompt";
 import { alertsScreenCopy } from "@/lib/alert-registration";
 import { ApiError, apiErrorOf, TransportError, waitForChange, type ApiRequest } from "@/lib/api-client";

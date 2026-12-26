@@ -14,6 +14,7 @@
 import type { PlainKey, Words } from "@/i18n/words";
 import { ApiError, TransportError, type ApiRequest } from "./api-client";
 import { ApiMismatchError, apiCompatibility, type HealthVersions } from "./api-compat";
+import type { ErrorReason } from "./error-text";
 import { companionOfflineGuard, type HouseholdState } from "./household-store";
 import {
   mergeEdgeCredentials,
@@ -107,7 +108,7 @@ export function companionStaleMessage({ error, errorKind }: Pick<HouseholdState,
 export type PairingClient = Extract<ClientType, "app" | "me" | "me-tv">;
 
 /** A code made for the other client, worded for the one that read it. */
-export const PAIRING_CODE_OTHER_CLIENT: Record<PairingClient, PlainKey> = {
+export const PAIRING_CODE_OTHER_CLIENT: Record<PairingClient, ErrorReason> = {
   app: "connect.codeOtherApp",
   me: "connect.codeOtherMe",
   "me-tv": "connect.codeOtherTv",
@@ -117,7 +118,7 @@ export const PAIRING_CODE_OTHER_CLIENT: Record<PairingClient, PlainKey> = {
 export type PendingEnrollment = { code: PairingCode; identity: ConnectionIdentity };
 
 /** Requests over the code's own route, before any manifest exists. */
-function codeRequest(transport: Transport, code: PairingCode, words?: () => Words): ApiRequest {
+function codeRequest(transport: Transport, code: PairingCode, words: () => Words): ApiRequest {
   const credentials: EndpointCredential[] = code.edgeCredential
     ? [{ ...code.edgeCredential, endpointId: code.endpoint.id }]
     : [];
@@ -127,10 +128,9 @@ function codeRequest(transport: Transport, code: PairingCode, words?: () => Word
 /**
  * Steps 1 and 2: read the code, verify who answers at its route, and that this app and it can read
  * each other. Throws a PairingCodeError, TrustError, ApiMismatchError or transport error. A health
- * read that fails decides nothing, as in the household store. `words` is asked when a request fails;
- * English without it.
+ * read that fails decides nothing, as in the household store. `words` is asked when a request fails.
  */
-export async function verifyHousehold(transport: Transport, text: string, client: PairingClient = "app", words?: () => Words): Promise<PendingEnrollment> {
+export async function verifyHousehold(transport: Transport, text: string, client: PairingClient = "app", words: () => Words): Promise<PendingEnrollment> {
   const code = parsePairingCode(text);
   // A code admits one client type, and spending it makes a device of that type: FamilyFi Me must never
   // become an administrator's app on a child's phone, nor the app a child's phone. A code from before
@@ -172,8 +172,8 @@ export async function claimHousehold(
   transport: Transport,
   pending: PendingEnrollment,
   deviceName: string,
-  appVersion?: string | null,
-  words?: () => Words,
+  appVersion: string | null | undefined,
+  words: () => Words,
 ): Promise<{ profile: ConnectionProfile; edgeCredentials: EndpointCredential[]; session: StoredSession }> {
   const { code, identity } = pending;
   const claim = await codeRequest(transport, code, words)<ClaimResponse>(

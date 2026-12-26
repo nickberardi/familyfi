@@ -1,6 +1,6 @@
 import { AppleScreenTimeWebFilter, GroupKind, type AppleScreenTimeProfile } from "@prisma/client";
 import { z } from "zod";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import type { RoutineSettings } from "@/lib/routine-pattern";
 import { MAX_RULE_DOMAINS, normalizeDomain } from "@/lib/rules";
 import {

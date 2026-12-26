@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { leaveUnsavedCopy, leavingHref } from "@/lib/leave-guard";
 
 const here = { origin: "http://familyfi.local:7001", pathname: "/rules/r1", search: "" };

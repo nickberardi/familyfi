@@ -1,6 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { MANIFEST_SIGNATURE_INVALID } from "@/lib/companion-trust";
 import type { PairedPhone } from "@/lib/types";
 import {

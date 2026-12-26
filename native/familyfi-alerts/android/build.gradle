@@ -12,6 +12,11 @@ android {
     versionCode 1
     versionName '1.0.0'
   }
+  // familyfi's reader of its text, FFWords, which this library's own code and the app's use. One
+  // library in an app compiles it: a second would put the class in the build twice.
+  sourceSets {
+    main.java.srcDirs += '../../familyfi-words/android'
+  }
 }
 
 dependencies {

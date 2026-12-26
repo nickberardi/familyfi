@@ -1831,6 +1831,17 @@
         "display"
       ]
     },
+    "tests/unit/error-text.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/web-areas.test.ts": {
+      "categories": [
+        "display",
+        "repository"
+      ]
+    },
     "tests/unit/i18n-words.test.ts": {
       "categories": [
         "display"

@@ -1,5 +1,6 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import type { ClientType } from "./client-type";
+import { ERROR_TEXT, type ErrorReason } from "./error-text";
 import { compareSemver, parseSemver } from "./semver";
 
 /**
@@ -100,10 +101,10 @@ export function apiCompatCopy({ t }: Words) {
  * message is English, for a log; `reason` is the entry to show.
  */
 export class ApiMismatchError extends Error {
-  readonly reason: "shell.updatePairApp" | "shell.updatePairServer";
+  readonly reason: ErrorReason;
   constructor(readonly compatibility: Exclude<ApiCompatibility, { status: "ok" }>) {
     const reason = compatibility.status === "update_app" ? "shell.updatePairApp" : "shell.updatePairServer";
-    super(ENGLISH.t(reason));
+    super(ERROR_TEXT[reason]);
     this.reason = reason;
     this.name = "ApiMismatchError";
   }

@@ -3,7 +3,7 @@
  * rules that then filter nothing, and never says no group goes unfiltered when one does.
  */
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { filterSwitchCopy } from "@/lib/filter-plugin-copy";
 
 const SWITCH = filterSwitchCopy(ENGLISH);

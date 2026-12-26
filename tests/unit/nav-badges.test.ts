@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { NAV, navFooterCopy, SOURCE_URL, navBadge, navBadgeTone, navGroupBadge, type NavCounts } from "@/lib/nav";
 
 const none: NavCounts = { unassignedCount: 0, familyNeedsDevices: 0, syncFailed: false, checkupProblems: 0 };

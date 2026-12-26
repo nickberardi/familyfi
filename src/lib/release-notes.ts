@@ -17,7 +17,7 @@ export function releaseNoteParts(item: string): ReleaseNotesPart[] {
   for (const match of item.matchAll(REFERENCE)) {
     if (match.index > at) parts.push({ text: item.slice(at, match.index) });
     const [whole, kind, number, login, bot, label, url] = match;
-    if (kind) parts.push({ text: `${kind === "pull" ? "pull" : "issue"} #${number}`, href: whole }); // not shown: part of GitHub's release notes, which stay in English
+    if (kind) parts.push({ text: `${kind === "pull" ? "pull" : "issue"} #${number}`, href: whole }); // not shown: FamilyFi's own words for a link, kept in English beside GitHub's English notes
     else if (login) parts.push({ text: `@${login}${bot ?? ""}`, href: bot ? `https://github.com/apps/${login}` : `https://github.com/${login}` });
     else parts.push({ text: label!, href: url! });
     at = match.index + whole.length;
@@ -47,7 +47,7 @@ export function parseReleaseNotes(markdown: string | null): ReleaseNotesSection[
     const bullet = /^[-*]\s+(.+)$/.exec(line);
     if (bullet) {
       if (!current) {
-        current = { title: "Changes", items: [] }; // not shown: part of GitHub's release notes, which stay in English
+        current = { title: "Changes", items: [] }; // not shown: FamilyFi's own heading, kept in English beside GitHub's English notes
         sections.push(current);
       }
       current.items.push(releaseNoteParts(bullet[1]!));
