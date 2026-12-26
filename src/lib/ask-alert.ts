@@ -27,10 +27,17 @@ export type AskCard = {
   allow: string | null;
 };
 
+/** The saved window names that have a sign. A window keeps the name it was created with, whatever language is shown. */
+const SIGN_NAMES = {
+  moon: ["Bedtime"], // not shown: a saved name to compare with
+  book: ["Homework time"], // not shown: a saved name to compare with
+} as const satisfies Record<string, readonly string[]>;
+
 /** The sign of a window that has its own, by name; null is the clock. FamilyFi Me draws the same signs. */
 export function windowSign(name: string): "moon" | "book" | null {
-  if (name === "Bedtime") return "moon";
-  return name === "Homework time" ? "book" : null;
+  const is = (names: readonly string[]) => names.includes(name);
+  if (is(SIGN_NAMES.moon)) return "moon";
+  return is(SIGN_NAMES.book) ? "book" : null;
 }
 
 /** The alert's other two buttons: the answer sheet in the app, and Not now. */

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { tableFor } from "@/i18n/tables";
 import { createWords, ENGLISH } from "@/i18n/words";
 import { COUNTRY_CODES, countriesSummary, countryName, isCountryCode } from "@/lib/countries";
@@ -9,7 +9,21 @@ const table = tableFor("en");
 /** Swedish sorts Ö after Z. */
 const SWEDISH = createWords("sv", { ...table, countries: { ...table.countries, AT: "Österrike", DE: "Tyskland", ZW: "Zimbabwe" } });
 
+afterEach(() => {
+  vi.doUnmock("@/i18n/en/countries.json");
+  vi.resetModules();
+});
+
 describe("countries in words", () => {
+  it("takes the codes a rule can name from the code, never from a language file", async () => {
+    vi.resetModules();
+    vi.doMock("@/i18n/en/countries.json", () => ({ default: { DE: "Germany", XX: "Nowhere" } }));
+    const codes = await import("@/lib/countries");
+    expect(codes.COUNTRY_CODES).toEqual(COUNTRY_CODES);
+    expect(codes.COUNTRY_CODES).toHaveLength(248);
+    expect([codes.isCountryCode("FR"), codes.isCountryCode("XX")]).toEqual([true, false]);
+  });
+
   it("names each country by its code", () => {
     expect(new Set(COUNTRY_CODES.map((code) => countryName(code, ENGLISH))).size).toBe(248);
     expect(COUNTRY_CODES.every(isCountryCode)).toBe(true);
