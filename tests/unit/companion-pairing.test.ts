@@ -42,6 +42,8 @@ import { instanceFingerprint } from "@/server/connection";
 import { encodePairingCode } from "@/server/pairing-code";
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
+import { tableFor } from "@/i18n/tables";
+import { createWords } from "@/i18n/words";
 
 const LAN: ConnectionRoute = {
   id: "r-lan",
@@ -152,6 +154,16 @@ const json = (status: number, body: unknown): TransportResponse => ({
 });
 
 describe("pairing a phone", () => {
+  it("words an answer that says nothing itself in the language given", async () => {
+    const table = tableFor("en");
+    const words = () => createWords("en", { ...table, connect: { ...table.connect, requestFailed: "Nope." } });
+    const home = household();
+    const pending = await verifyHousehold(home.transport, home.code, "app", words);
+    const silent: Transport = async () => json(500, null);
+    await expect(verifyHousehold(silent, home.code, "app", words)).rejects.toThrow("Nope.");
+    await expect(claimHousehold(silent, pending, "A phone", undefined, words)).rejects.toThrow("Nope.");
+  });
+
   it("verifies the household, and claims only when asked, which signs the phone in with no password or device credential", async () => {
     const home = household();
     const pending = await verifyHousehold(home.transport, home.code, "app", () => ENGLISH);

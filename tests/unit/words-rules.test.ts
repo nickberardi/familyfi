@@ -138,6 +138,9 @@ describe("names a family saves", () => {
     const words = wordsWith({ categorySocial: "Sozial" });
     expect(catalogFamiliar("category", "sozi", words).map((item) => item.id)).toEqual([24]);
     expect(catalogFamiliar("category", "social", words)).toEqual([]);
+    // Typed without its accents, or with them.
+    const accented = wordsWith({ categorySocial: "Österreich" });
+    for (const query of ["osterreich", "ÖSTER"]) expect(catalogFamiliar("category", query, accented).map((item) => item.id), query).toEqual([24]);
   });
 
   it("shows text a family typed exactly as typed", () => {

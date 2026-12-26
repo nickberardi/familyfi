@@ -3,7 +3,7 @@
  * (`?filter=`) finds the names containing it, whatever their case, so whatever the gateway
  * supports can be found.
  */
-import { dateLocale } from "@/i18n/format";
+import { searchText } from "@/i18n/format";
 import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import { curatedLabel, CURATED_CATEGORY_SLOTS } from "./rules";
@@ -30,10 +30,9 @@ export const CATALOG_RESULTS_SHOWN = 30;
 
 /** The curated categories a search matches by their familiar name: the gateway knows "Video" as "Media streaming". */
 export function catalogFamiliar(kind: CatalogKind, filter: string, words: Words): CatalogItem[] {
-  const lower = (text: string) => text.toLocaleLowerCase(dateLocale(words));
-  const query = lower(filter.trim());
+  const query = searchText(filter.trim(), words);
   if (kind !== "category" || !query) return [];
-  return CURATED_CATEGORY_SLOTS.filter((item) => lower(curatedLabel(item, words)).includes(query)).map((item) => ({ id: item.categoryId, name: item.catalogName }));
+  return CURATED_CATEGORY_SLOTS.filter((item) => searchText(curatedLabel(item, words), words).includes(query)).map((item) => ({ id: item.categoryId, name: item.catalogName }));
 }
 
 /** What a search offers to add: familiar names first, then the catalog's answers, never one already picked. */

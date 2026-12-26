@@ -9,8 +9,8 @@ import type { ConnectionRoute, SyncStatus, UnifiSettings } from "./types";
 /**
  * A paired device's Connection screen, in a parent's words: which way in it is using now, every way in
  * it holds and what each is for, what happens while none answers, and FamilyFi's own link to the
- * gateway. The FamilyFi app and FamilyFi Me draw the same screen, so every line takes the device's own
- * name: "This device" in the app, "This iPhone" (or iPad) in FamilyFi Me.
+ * gateway. The FamilyFi app and FamilyFi Me draw the same screen, so every line takes the noun for the
+ * device: "device" in the app, "iPhone" (or "iPad", or "phone") in FamilyFi Me. The entry says "this".
  */
 
 /**
@@ -67,11 +67,6 @@ export function wayName(way: WayIn, { t }: Words): string {
   return t(WAY_NAME[way]);
 }
 
-/** "This device" in a sentence's middle: "this device", "this iPhone". */
-function lower(device: string): string {
-  return device.charAt(0).toLowerCase() + device.slice(1);
-}
-
 /** A route's address without its scheme, as a person reads it: `192.168.1.20:7003`, `calm-river.trycloudflare.com`. */
 export function wayAddress(route: Pick<ConnectionRoute, "url">): string {
   try {
@@ -118,9 +113,9 @@ export function connectionScreenCopy({ t }: Words) {
 export type { ReachState };
 
 /**
- * Who reads the page: the device's own name ("This iPhone"), which app it is, and how often that app
- * tries FamilyFi again while it can't reach it (the FamilyFi app every `RETRY_SECONDS`; FamilyFi Me
- * at its own pace).
+ * Who reads the page: the noun alone for the device ("iPhone", "device"), which app it is, and how often
+ * that app tries FamilyFi again while it can't reach it (the FamilyFi app every `RETRY_SECONDS`;
+ * FamilyFi Me at its own pace).
  */
 export type ConnectionReader = { device: string; app: "app" | "me"; retrySeconds: number };
 
@@ -135,7 +130,7 @@ export function retryEvery(seconds: number, { t }: Words): string {
 export function connectionHeadline(state: ReachState, way: WayIn | null, hasHome: boolean, reader: ConnectionReader, words: Words): { title: string; body: string } {
   const { t } = words;
   const { device } = reader;
-  if (state === "checking") return { title: t("connect.checking"), body: t("connect.headlineChecking", { device: lower(device) }) };
+  if (state === "checking") return { title: t("connect.checking"), body: t("connect.headlineChecking", { device }) };
   if (state === "trying") {
     return { title: t("connect.headlineTryingTitle"), body: t("connect.headlineTrying", { device, every: retryEvery(reader.retrySeconds, words) }) };
   }
@@ -146,11 +141,11 @@ export function connectionHeadline(state: ReachState, way: WayIn | null, hasHome
     case "home":
       return { title: t("connect.headlineHomeTitle"), body: t("connect.headlineHome", { device }) };
     case "quick":
-      return { title: t("connect.headlineQuickTitle"), body: thenHome(t("connect.headlineQuick", { device: lower(device) })) };
+      return { title: t("connect.headlineQuickTitle"), body: thenHome(t("connect.headlineQuick", { device })) };
     case "cloudflareAutomatic":
-      return { title: t("connect.headlineAutomaticTitle"), body: thenHome(t("connect.headlineAutomatic", { device: lower(device) })) };
+      return { title: t("connect.headlineAutomaticTitle"), body: thenHome(t("connect.headlineAutomatic", { device })) };
     case "cloudflareAdvanced":
-      return { title: t("connect.headlineAdvancedTitle"), body: thenHome(t("connect.headlineAdvanced", { device: lower(device) })) };
+      return { title: t("connect.headlineAdvancedTitle"), body: thenHome(t("connect.headlineAdvanced", { device })) };
     case "myDomain":
       return { title: t("connect.headlineMyDomainTitle"), body: t("connect.headlineMyDomain", { device }) };
     case "tailscale":
@@ -212,14 +207,14 @@ export function connectionAlert(routes: readonly (Route & Pick<ConnectionRoute, 
     return {
       tone: "warning",
       title,
-      body: hasHome ? t("connect.alertNewAddressHomeMe") : t("connect.alertNewAddressPairMe", { device: lower(reader.device) }),
+      body: hasHome ? t("connect.alertNewAddressHomeMe") : t("connect.alertNewAddressPairMe", { device: reader.device }),
       guide: null,
     };
   }
   return {
     tone: "warning",
     title,
-    body: hasHome ? t("connect.alertNewAddressHome") : t("connect.alertNewAddressPair", { device: lower(reader.device) }),
+    body: hasHome ? t("connect.alertNewAddressHome") : t("connect.alertNewAddressPair", { device: reader.device }),
     guide: { label: t("connect.alertCloudflareGuide"), url: CLOUDFLARE_AUTOMATIC_GUIDE },
   };
 }
@@ -228,7 +223,7 @@ export type WayRow = { id: string; way: WayIn | "lookup"; name: string; tag: { l
 
 /** The ways card's title and line: what the device holds, or, while nothing answers, what it tried. */
 export function waysHeading(state: ReachState, reader: ConnectionReader, { t }: Words): { title: string; body: string } {
-  const device = lower(reader.device);
+  const { device } = reader;
   if (state === "trying") return { title: t("connect.waysTriedTitle", { device }), body: t("connect.waysTried") };
   return { title: t("connect.waysTitle", { device }), body: t(reader.app === "me" ? "connect.waysChangeMe" : "connect.waysChange") };
 }
@@ -248,7 +243,7 @@ export function wayRows(
   const { t } = words;
   const copy = connectionScreenCopy(words);
   const { state, activeId, onWifi } = options;
-  const device = lower(reader.device);
+  const { device } = reader;
   const hasHome = routes.some((route) => route.enabled && isHomeNetworkRoute(route));
   const rows: WayRow[] = routes.map((route) => {
     const way = wayIn(route);
@@ -272,7 +267,7 @@ export function wayRows(
         body: `${t(hasHome ? "connect.lookupOffHome" : "connect.lookupOffPair", { device })} ${t(reader.app === "me" ? "connect.lookupTurnOnMe" : "connect.lookupTurnOn")}`,
       }
     : state === "trying" && options.lookedUp === "nothing"
-      ? { ...lookup, tag: { label: copy.noNewAddress, tone: "neutral" }, body: t("connect.lookupNothing", { device: reader.device }) }
+      ? { ...lookup, tag: { label: copy.noNewAddress, tone: "neutral" }, body: t("connect.lookupNothing", { device }) }
       : { ...lookup, tag: { label: copy.on, tone: "neutral" }, body: t("connect.lookupOn", { device }) };
   return [...rows, lookupRow];
 }
@@ -280,7 +275,7 @@ export function wayRows(
 function wayBody(way: WayIn, edgeAuth: ConnectionRoute["edgeAuth"], away: boolean, device: string, { t }: Words): string {
   switch (way) {
     case "home":
-      return away ? t("connect.wayHomeAway") : t("connect.wayHomeBody", { device: capital(device) });
+      return away ? t("connect.wayHomeAway") : t("connect.wayHomeBody", { device });
     case "quick":
       return t("connect.wayQuickBody");
     case "cloudflareAutomatic":
@@ -292,10 +287,6 @@ function wayBody(way: WayIn, edgeAuth: ConnectionRoute["edgeAuth"], away: boolea
     case "cloudflareAdvanced":
       return edgeAuth === "serviceToken" ? t("connect.wayAdvancedAccessBody", { device }) : t("connect.wayAdvancedBody");
   }
-}
-
-function capital(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export type StatusLine = { label: string; detail: string | null; tone: "on" | "danger" | "muted" };
@@ -347,10 +338,10 @@ export function securityRows(
   words: Words,
 ): SecurityRow[] {
   const { t } = words;
-  const device = lower(reader.device);
+  const { device } = reader;
   return [
     ...(options.signedInAs ? [{ id: "signed-in", label: t("connect.signedInAs"), detail: null, value: options.signedInAs }] : []),
-    { id: "key", label: t("connect.familyfiKey"), detail: t("connect.keyChecks", { device: capital(device) }), value: shortPin(options.keyFingerprint) },
+    { id: "key", label: t("connect.familyfiKey"), detail: t("connect.keyChecks", { device }), value: shortPin(options.keyFingerprint) },
     ...options.routes
       .filter((route) => route.enabled)
       .map((route) => {

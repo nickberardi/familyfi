@@ -10,6 +10,7 @@
   "sectionThisTablet": "This tablet",
   "sectionThisPhone": "This phone",
   "sectionThisDevice": "This device",
+  "connectionDevice": "device",
   "rowNeedsAttention": "{{page}}, needs attention",
   "sidebarMenu": "Menu",
   "sidebarClose": "Close menu",

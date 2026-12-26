@@ -1673,6 +1673,11 @@
         "display"
       ]
     },
+    "tests/unit/words-device.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/words-devices.test.ts": {
       "categories": [
         "display"
