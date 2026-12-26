@@ -177,9 +177,17 @@ expect(zonedParts(instant, "Europe/Berlin")).toEqual(zonedPartsBefore);
 - [ ] **Step 4: Run** the test, `display-vectors.test.ts` with its fixture untouched, and the callers' tests. Expected: PASS.
 - [ ] **Step 5: Commit** "Write times, days and lists from Words", then open PR 1.
 
-### Tasks 4 to 9: Move an area
+`scripts/i18n/check.mjs` misses a lone lowercase word outside a template ("today", "and"), so Tasks 4 to 9 also look for those by eye.
 
-Each is one pull request, and every one has these steps:
+### Task 4: Move `devices` and `groups`
+
+One pull request.
+
+**Files (familyfi):** `src/lib/{display,device-list,device-detail,device-assign,device-presence,device-writes,group-actions,group-card-status,group-ask,group-form,group-page,group-pause-sheet,group-resolver,group-schedule,group-writes,block-switch,pause-sheet,pause-ending,family-next,card-menu,day-timeline}.ts`, the device, group, card, pause, ask and timeline components in `src/ui` and `src/components`, and the pages `(app)/page.tsx`, `(app)/devices` and `(app)/groups`.
+
+**Own cases:** `cardStateLabel` and `groupStatusParts` have an entry for each of paused, blocked, allowed and online, with and without a time and with and without who did it; `cardNoteLine` has its "No devices · assign one so its rules apply" entry; `groupStatusParts` returns the same `line` as today for every vector.
+
+Also: `device-list.ts`'s sorters (about 46, 62, 80 and 256) pass `words`; `pause-sheet.ts` about 283 stops telling the no-end option by its shown note, with a marker the vectors don't see or the same `words` on both sides; joins such as "A, B and C" use `listText`; the hour ticks ("12 AM", "Noon") are written from `words`.
 
 - [ ] **Step 1: Write the failing test** `tests/unit/words-<area>.test.ts`: the task's own cases below, a 0, 1 and 2 case for one sentence with a count, and a name typed as `{{count}} & 50%`.
 - [ ] **Step 2: Add the area's files to `moved.json`** and run `pnpm run i18n:check`. Expected: FAIL, listing every sentence left to move. This list is the work.
@@ -187,23 +195,81 @@ Each is one pull request, and every one has these steps:
 - [ ] **Step 4: Run** the area's unit tests, `display-vectors.test.ts`, the browser specs that open its screens, and the type check. Expected: PASS with no expected string edited.
 - [ ] **Step 5: Commit** "Move the <area> text into the language files" and open the pull request.
 
-**Task 4: `devices` and `groups`.** `src/lib/{display,device-list,device-detail,device-assign,device-presence,device-writes,group-actions,group-card-status,group-ask,group-form,group-page,group-pause-sheet,group-resolver,group-schedule,group-writes,block-switch,pause-sheet,pause-ending,family-next,card-menu,day-timeline}.ts`, the device, group, card, pause, ask and timeline components in `src/ui` and `src/components`, and the pages `(app)/page.tsx`, `(app)/devices` and `(app)/groups`.
-Own cases: `cardStateLabel` and `groupStatusParts` have an entry for each of paused, blocked, allowed and online, with and without a time and with and without who did it; `cardNoteLine` has its "No devices · assign one so its rules apply" entry; `groupStatusParts` returns the same `line` as today for every vector.
+### Task 5: Move `rules`
 
-**Task 5: `rules`.** `src/lib/{rules,rule-list,rule-editor,rule-catalog,rule-actions,rule-writes,rule-windows,schedule,app-controls,filter-sheet,countries-editor,lock-dns,internet-zone,category-marks,encrypted-dns}.ts` and the rule, category, filter, country and Lock DNS components and pages. `src/lib/countries.ts` keeps its codes; its 251 names go to `countries.json`, keyed by code.
-Own cases: built-in rules are named from `builtIn` through `builtInRuleName(builtIn, words)`, even when the stored name differs; the one-tap presets in `rules.ts` save the name they show; countries sort with `compareNames`.
+One pull request.
 
-**Task 6: `child`.** `src/lib/{child-day,heads-up,me-protection,screen-time-profiles,watch-app-copy,watch,house-copy,house-area,house-radius,companion-setup,tv-pairing}.ts` and the Screen Time, FamilyFi Me phone and house components. FamilyFi Me reads these, so its imports in `tests/unit/shared-code.test.ts` (its repository) must still exist under the same module paths.
-Own cases: the three voices become `phoneVoice(words)`, `internetVoice(words)`, `thingVoice(words)`, with each sentence written whole for each voice; `lateTitle` and the widget's one-line words each have their own entry, not "name" + "starts in".
+**Files (familyfi):** `src/lib/{rules,rule-list,rule-editor,rule-catalog,rule-actions,rule-writes,rule-windows,schedule,app-controls,filter-sheet,countries-editor,lock-dns,internet-zone,category-marks,encrypted-dns}.ts` and the rule, category, filter, country and Lock DNS components and pages. `src/lib/countries.ts` keeps its codes; its 251 names go to `countries.json`, keyed by code.
 
-**Task 7: `settings`.** `src/lib/{settings-copy,settings-writes,update-copy,update-writes,update-track,backup-copy,diagnostics-copy,sync-copy,sync-writes,checkup,upstream,upstream-writes,upstream-domains,unifi-host}.ts` and the Settings, Sync, Checkup, Update, Backup, Diagnostics and Categories components and pages.
-Own cases: a Checkup finding is written from its `key` and values; a downloaded diagnostics file is unchanged; `SYNC_FAILURE` and other text the server saves stays where it is, marked `// not shown: written by the server, stage 3`.
+**Own cases:** built-in rules are named from `builtIn` through `builtInRuleName(builtIn, words)`, even when the stored name differs; the one-tap presets in `rules.ts` save the name they show; countries sort with `compareNames`.
 
-**Task 8: `connect`.** `src/lib/{connection-ways,connection-routes,connection-hops,pair-device,paired-app,pairing-code,companion-pairing,companion-session,companion-trust,companion-request,api-client,home-assistant,alert-registration}.ts`, and the Remote Access, Pair Device, agents, Home Assistant and route components and pages.
-Own cases: `apiErrorOf(body, status, words)` writes "Request failed." from an entry; text an agent reads or that is pasted into one stays English; an address or code inside a sentence is a value.
+Also: `namesList` and `countriesSummary` callers in `rules.ts` (about 330) and `countries-editor.ts` (about 69, 83, 87) pass `words`; the preset labels in `rules.ts` and `RULE_BAR_TICKS` are written from `words`.
 
-**Task 9: `setup`, `shell` and `alerts`.** `src/lib/{setup,setup-steps,nav,sign-in,alert-copy,ask-alert,release-notes,leave-guard,demo}.ts`, `src/app/layout.tsx` and each page's title, sign-in, setup, the navigation, About, dialogs, and everything the check still finds under `src/ui`, `src/components` and `src/app` outside `api`.
-Own cases: page titles come from `generateMetadata`; `alertText(kind, data, words)` matches `alert-vectors.json`; setup saves suggested rules under the names it shows; after this task `moved.json` holds every file in those folders and `src/lib` that has text, and a test fails when a new `.ts` or `.tsx` file with text there is not listed.
+- [ ] **Step 1: Write the failing test** `tests/unit/words-<area>.test.ts`: the task's own cases below, a 0, 1 and 2 case for one sentence with a count, and a name typed as `{{count}} & 50%`.
+- [ ] **Step 2: Add the area's files to `moved.json`** and run `pnpm run i18n:check`. Expected: FAIL, listing every sentence left to move. This list is the work.
+- [ ] **Step 3: Do the move** until the check passes.
+- [ ] **Step 4: Run** the area's unit tests, `display-vectors.test.ts`, the browser specs that open its screens, and the type check. Expected: PASS with no expected string edited.
+- [ ] **Step 5: Commit** "Move the <area> text into the language files" and open the pull request.
+
+### Task 6: Move `child`
+
+One pull request.
+
+**Files (familyfi):** `src/lib/{child-day,heads-up,me-protection,screen-time-profiles,watch-app-copy,watch,house-copy,house-area,house-radius,companion-setup,tv-pairing}.ts` and the Screen Time, FamilyFi Me phone and house components. FamilyFi Me reads these, so its imports in `tests/unit/shared-code.test.ts` (its repository) must still exist under the same module paths.
+
+**Own cases:** the three voices become `phoneVoice(words)`, `internetVoice(words)`, `thingVoice(words)`, with each sentence written whole for each voice; `lateTitle` and the widget's one-line words each have their own entry, not "name" + "starts in".
+
+- [ ] **Step 1: Write the failing test** `tests/unit/words-<area>.test.ts`: the task's own cases below, a 0, 1 and 2 case for one sentence with a count, and a name typed as `{{count}} & 50%`.
+- [ ] **Step 2: Add the area's files to `moved.json`** and run `pnpm run i18n:check`. Expected: FAIL, listing every sentence left to move. This list is the work.
+- [ ] **Step 3: Do the move** until the check passes.
+- [ ] **Step 4: Run** the area's unit tests, `display-vectors.test.ts`, the browser specs that open its screens, and the type check. Expected: PASS with no expected string edited.
+- [ ] **Step 5: Commit** "Move the <area> text into the language files" and open the pull request.
+
+### Task 7: Move `settings`
+
+One pull request.
+
+**Files (familyfi):** `src/lib/{settings-copy,settings-writes,update-copy,update-writes,update-track,backup-copy,diagnostics-copy,sync-copy,sync-writes,checkup,upstream,upstream-writes,upstream-domains,unifi-host}.ts` and the Settings, Sync, Checkup, Update, Backup, Diagnostics and Categories components and pages.
+
+**Own cases:** a Checkup finding is written from its `key` and values; a downloaded diagnostics file is unchanged; `SYNC_FAILURE` and other text the server saves stays where it is, marked `// not shown: written by the server, stage 3`.
+
+Also: `checkup.ts`'s `namesList` callers pass `words`; `sync-copy.ts`'s and Checkup's "A and B and C" keeps today's form through its own entry; `DiagnosticsCards.tsx` finds the failed figure by a marker, not its place.
+
+- [ ] **Step 1: Write the failing test** `tests/unit/words-<area>.test.ts`: the task's own cases below, a 0, 1 and 2 case for one sentence with a count, and a name typed as `{{count}} & 50%`.
+- [ ] **Step 2: Add the area's files to `moved.json`** and run `pnpm run i18n:check`. Expected: FAIL, listing every sentence left to move. This list is the work.
+- [ ] **Step 3: Do the move** until the check passes.
+- [ ] **Step 4: Run** the area's unit tests, `display-vectors.test.ts`, the browser specs that open its screens, and the type check. Expected: PASS with no expected string edited.
+- [ ] **Step 5: Commit** "Move the <area> text into the language files" and open the pull request.
+
+### Task 8: Move `connect`
+
+One pull request.
+
+**Files (familyfi):** `src/lib/{connection-ways,connection-routes,connection-hops,pair-device,paired-app,pairing-code,companion-pairing,companion-session,companion-trust,companion-request,api-client,home-assistant,alert-registration}.ts`, and the Remote Access, Pair Device, agents, Home Assistant and route components and pages.
+
+**Own cases:** `apiErrorOf(body, status, words)` writes "Request failed." from an entry; text an agent reads or that is pasted into one stays English; an address or code inside a sentence is a value.
+
+Also: `companion-pairing.ts` about 96 compares a message with shown text: keep a code beside it. A browser case checks that switching where the agent runs swaps its default name and keeps a typed one.
+
+- [ ] **Step 1: Write the failing test** `tests/unit/words-<area>.test.ts`: the task's own cases below, a 0, 1 and 2 case for one sentence with a count, and a name typed as `{{count}} & 50%`.
+- [ ] **Step 2: Add the area's files to `moved.json`** and run `pnpm run i18n:check`. Expected: FAIL, listing every sentence left to move. This list is the work.
+- [ ] **Step 3: Do the move** until the check passes.
+- [ ] **Step 4: Run** the area's unit tests, `display-vectors.test.ts`, the browser specs that open its screens, and the type check. Expected: PASS with no expected string edited.
+- [ ] **Step 5: Commit** "Move the <area> text into the language files" and open the pull request.
+
+### Task 9: Move `setup`, `shell` and `alerts`
+
+One pull request.
+
+**Files (familyfi):** `src/lib/{setup,setup-steps,nav,sign-in,alert-copy,ask-alert,release-notes,leave-guard,demo}.ts`, `src/app/layout.tsx` and each page's title, sign-in, setup, the navigation, About, dialogs, and everything the check still finds under `src/ui`, `src/components` and `src/app` outside `api`.
+
+**Own cases:** page titles come from `generateMetadata`; `alertText(kind, data, words)` matches `alert-vectors.json`; setup saves suggested rules under the names it shows; after this task `moved.json` holds every file in those folders and `src/lib` that has text, and a test fails when a new `.ts` or `.tsx` file with text there is not listed.
+
+- [ ] **Step 1: Write the failing test** `tests/unit/words-<area>.test.ts`: the task's own cases below, a 0, 1 and 2 case for one sentence with a count, and a name typed as `{{count}} & 50%`.
+- [ ] **Step 2: Add the area's files to `moved.json`** and run `pnpm run i18n:check`. Expected: FAIL, listing every sentence left to move. This list is the work.
+- [ ] **Step 3: Do the move** until the check passes.
+- [ ] **Step 4: Run** the area's unit tests, `display-vectors.test.ts`, the browser specs that open its screens, and the type check. Expected: PASS with no expected string edited.
+- [ ] **Step 5: Commit** "Move the <area> text into the language files" and open the pull request.
 
 ### Task 10: The apps' own text and the native reader
 
