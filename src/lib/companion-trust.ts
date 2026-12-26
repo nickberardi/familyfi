@@ -1,9 +1,8 @@
-import { ENGLISH } from "@/i18n/english";
-import type { PlainKey } from "@/i18n/words";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 
 import { base64UrlDecode, base64UrlEncode, utf8Decode } from "./base64url";
+import { ERROR_TEXT, type ErrorReason } from "./error-text";
 import { isEdgeHeaderValue, isServerOrigin, SPKI_PIN, type EdgeCredential } from "./pairing-code";
 import type { ConnectionRoute } from "./types";
 
@@ -40,18 +39,18 @@ export type VerifiedManifest = {
 
 /** `reason` is what a screen says, in its own language; the error's own message is the English. */
 export class TrustError extends Error {
-  constructor(readonly reason: PlainKey) {
-    super(ENGLISH.t(reason));
+  constructor(readonly reason: ErrorReason) {
+    super(ERROR_TEXT[reason]);
     this.name = "TrustError";
   }
 }
 
-export const IDENTITY_FINGERPRINT_INVALID: PlainKey = "connect.trustFingerprint";
-export const IDENTITY_MISMATCH: PlainKey = "connect.trustMismatch";
-export const MANIFEST_SIGNATURE_INVALID: PlainKey = "connect.trustSignature";
-export const MANIFEST_WRONG_HOUSEHOLD: PlainKey = "connect.trustWrongHousehold";
-export const MANIFEST_MISSING_ENDPOINT: PlainKey = "connect.trustMissingRoute";
-export const EDGE_CREDENTIAL_INVALID: PlainKey = "connect.trustCredential";
+export const IDENTITY_FINGERPRINT_INVALID: ErrorReason = "connect.trustFingerprint";
+export const IDENTITY_MISMATCH: ErrorReason = "connect.trustMismatch";
+export const MANIFEST_SIGNATURE_INVALID: ErrorReason = "connect.trustSignature";
+export const MANIFEST_WRONG_HOUSEHOLD: ErrorReason = "connect.trustWrongHousehold";
+export const MANIFEST_MISSING_ENDPOINT: ErrorReason = "connect.trustMissingRoute";
+export const EDGE_CREDENTIAL_INVALID: ErrorReason = "connect.trustCredential";
 
 /** base64url SHA-256 of some bytes: a key fingerprint or a certificate pin. */
 export function sha256Base64Url(bytes: Uint8Array): string {

@@ -153,6 +153,7 @@ describe("a request no route answers", () => {
     let lookups = 0;
     const { transport, calls } = network(() => json(500, {}), [NEW.url]);
     const request = createCompanionRequest(transport, {
+      words: () => ENGLISH,
       routes: () => routes,
       edgeCredentials: () => [],
       lookUp: async () => {
@@ -169,7 +170,7 @@ describe("a request no route answers", () => {
   it("never looks up for a household write, which may have landed", async () => {
     let lookups = 0;
     const { transport } = network(() => json(500, {}));
-    const request = createCompanionRequest(transport, { routes: () => [OLD], edgeCredentials: () => [], lookUp: async () => ++lookups > 0 });
+    const request = createCompanionRequest(transport, { words: () => ENGLISH, routes: () => [OLD], edgeCredentials: () => [], lookUp: async () => ++lookups > 0 });
     await expect(request("/api/v1/groups/g/unblock", { method: "POST" })).rejects.toBeInstanceOf(TransportError);
     expect(lookups).toBe(0);
   });
@@ -177,14 +178,14 @@ describe("a request no route answers", () => {
   it("never looks up for a refresh, which must be retried within seconds or its token reads as reused", async () => {
     let lookups = 0;
     const { transport } = network(() => json(500, {}));
-    const request = createCompanionRequest(transport, { routes: () => [OLD], edgeCredentials: () => [], lookUp: async () => ++lookups > 0 });
+    const request = createCompanionRequest(transport, { words: () => ENGLISH, routes: () => [OLD], edgeCredentials: () => [], lookUp: async () => ++lookups > 0 });
     await expect(request("/api/v1/auth/refresh", { method: "POST", body: { refreshToken: "r" } })).rejects.toBeInstanceOf(TransportError);
     expect(lookups).toBe(0);
   });
 
   it("reports the routes' failure when the lookup finds nothing new", async () => {
     const { transport } = network(() => json(500, {}));
-    const request = createCompanionRequest(transport, { routes: () => [OLD], edgeCredentials: () => [], lookUp: async () => false });
+    const request = createCompanionRequest(transport, { words: () => ENGLISH, routes: () => [OLD], edgeCredentials: () => [], lookUp: async () => false });
     await expect(request("/api/v1/groups")).rejects.toBeInstanceOf(TransportError);
   });
 });
@@ -205,7 +206,7 @@ describe("a paired phone whose household moved", () => {
     let sequence = 2_000;
     const live = [NEW.url];
     const { transport, calls } = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: published, sequence, lookup: LOOKUP }) }), live);
-    const session = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+    const session = createCompanionSession({ words: () => ENGLISH, transport, storage, deviceName: () => "A phone" });
     await session.load();
 
     await expect(session.request("/api/v1/groups")).resolves.toEqual({ ok: true, from: NEW.url });
@@ -240,7 +241,7 @@ describe("a paired phone whose household moved", () => {
     const realNow = Date.now;
     Date.now = () => now;
     try {
-      const session = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+      const session = createCompanionSession({ words: () => ENGLISH, transport, storage, deviceName: () => "A phone" });
       await session.load();
       await expect(session.request("/api/v1/groups")).rejects.toBeInstanceOf(TransportError);
       expect(session.getState().lookedUp).toBeNull();
@@ -291,7 +292,7 @@ describe("a paired phone whose household moved", () => {
       }
       return unreachable();
     };
-    const session = createCompanionSession({ transport, storage, deviceName: () => "A phone" });
+    const session = createCompanionSession({ words: () => ENGLISH, transport, storage, deviceName: () => "A phone" });
     await session.load();
     return { session, release, lookingUp, state, NEWER };
   }

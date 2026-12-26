@@ -8,7 +8,6 @@
  * never that it is wrong.
  */
 import { compareNames, listText } from "@/i18n/format";
-import { ENGLISH } from "@/i18n/english";
 import type { PlainKey, Words } from "@/i18n/words";
 import { waitForChange, type ApiRequest } from "./api-client";
 import { countriesSummary } from "./countries";
@@ -146,7 +145,7 @@ export type CheckupDrift = {
 };
 
 /** Findings are saved in one order for the whole household, whoever reads them. */
-const compareSaved = compareNames(ENGLISH);
+const compareSaved = (a: string, b: string) => a.localeCompare(b, "en-US");
 
 const DRIFT_FIELDS: CheckupDriftChange["field"][] = ["switch", "devices", "schedule", "name", "other"];
 
@@ -750,9 +749,9 @@ export function knownCheck(check: string): check is CheckupCheck {
 
 const MESSAGE_KEY_PREFIX = "checkup.";
 
-/** The finding's `message`: `checkup.<check>`, and its title in English, for an app without its own words for it. */
-export function checkupMessage(finding: Pick<CheckupFinding, "check" | "details">): CheckupMessage {
-  return { key: `${MESSAGE_KEY_PREFIX}${finding.check}`, text: checkupCopy(finding, ENGLISH).title };
+/** The finding's `message`: `checkup.<check>`, and its title, for an app without its own words for it. The server writes it in English. */
+export function checkupMessage(finding: Pick<CheckupFinding, "check" | "details">, words: Words): CheckupMessage {
+  return { key: `${MESSAGE_KEY_PREFIX}${finding.check}`, text: checkupCopy(finding, words).title };
 }
 
 /** Whether this build has copy for a message key; when it does not, the client shows the message's `text`. */

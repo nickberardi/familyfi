@@ -106,8 +106,8 @@ export function createCompanionSession(deps: {
   client?: PairingClient;
   /** The installed app's version, sent when pairing and refreshing so the household knows what each device runs. */
   appVersion?: string | null;
-  /** The language on screen, asked as a request fails; English when absent, as before a language is known. */
-  words?: () => Words;
+  /** The language on screen, asked as a request fails. */
+  words: () => Words;
 }) {
   const { transport, deviceName } = deps;
   const client = deps.client ?? "app";

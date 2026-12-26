@@ -184,7 +184,7 @@ describe(`the oldest client the server serves (x-min-app ${MIN_APP_API_VERSION})
       checkup: await load<"checkup">("checkup"),
     };
 
-    const store = old.store.createHouseholdStore({ request: send });
+    const store = old.store.createHouseholdStore({ words: () => ENGLISH, request: send });
     await store.reload();
     const state = store.getState();
     expect(state).toMatchObject({ status: "ready", error: "" });
