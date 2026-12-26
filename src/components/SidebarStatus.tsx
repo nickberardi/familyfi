@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useWords } from "@/i18n/WordsProvider";
 import { Icon } from "@/components/ui/Icon";
 import { noMembersAttention, syncStatusCard } from "@/lib/sync-copy";
 import type { SyncStatus } from "@/lib/types";
@@ -32,6 +33,7 @@ export function SidebarStatus({
   nav: React.RefObject<HTMLElement | null>;
   navContent: React.RefObject<HTMLElement | null>;
 }) {
+  const words = useWords();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [openedAt, setOpenedAt] = useState(pathname);
@@ -41,10 +43,10 @@ export function SidebarStatus({
     if (open) setOpen(false);
   }
 
-  const status = syncStatusCard(sync, { busy, error, notice });
-  const attention = noMembersAttention(sync?.issues ?? []);
+  const status = syncStatusCard(sync, { busy, error, notice }, words);
+  const attention = noMembersAttention(sync?.issues ?? [], words);
   // Whether sync needs a hand (failed, partial, not configured), whatever a write in flight says.
-  const settled = syncStatusCard(sync);
+  const settled = syncStatusCard(sync, undefined, words);
   const syncNotice = settled.attention;
   // Most urgent first: the row takes the first one's dot.
   const notices = [
@@ -52,7 +54,7 @@ export function SidebarStatus({
     attention ? { title: attention.title, dot: "var(--ff-paused)" } : null,
     syncNotice && settled.dot !== "var(--ff-danger)" ? { title: settled.title, dot: settled.dot } : null,
   ].filter((item) => item !== null);
-  const title = notices.length > 1 ? `${notices.length} notices` : (notices[0]?.title ?? status.title);
+  const title = notices.length > 1 ? words.t("settings.statusNotices", { count: notices.length }) : (notices[0]?.title ?? status.title);
   const dot = notices[0]?.dot ?? status.dot;
 
   const cards = (

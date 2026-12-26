@@ -1,10 +1,11 @@
 "use client";
 
+import { linkParts } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
-import { SYNC_COPY as COPY, syncLogRows, syncLogWhoLine, syncProblem, syncStats } from "@/lib/sync-copy";
+import { SYNC_STATS, syncCopy, syncLogRows, syncLogWhoLine, syncProblem, syncStat } from "@/lib/sync-copy";
 import type { SyncStatus } from "@/lib/types";
 
 import { SyncTiles } from "./SyncTiles";
@@ -36,6 +37,8 @@ export function SyncContent({
   busy?: boolean;
 }) {
   const words = useWords();
+  const COPY = syncCopy(words);
+  const ownership = linkParts(COPY.ownership);
   const ui = useUI();
   const text = (size: number, lineHeight: number, token: string) => ({ fontFamily: ui.font, fontSize: size, lineHeight, color: ui.color(token) });
   const card = { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") };
@@ -47,7 +50,7 @@ export function SyncContent({
   // At large text the column would squeeze the action, so the line takes its place at any width.
   const large = useLargeText();
   const whoColumn = !large && (logWidth ?? (Platform.OS === "web" ? WHO_COLUMN_AT : screen.width)) >= WHO_COLUMN_AT;
-  const problem = syncProblem(sync);
+  const problem = syncProblem(sync, words);
 
   return (
     <View style={styles.stack} testID="sync-content">
@@ -70,19 +73,22 @@ export function SyncContent({
               testID="sync-problem-retry"
               style={({ pressed }) => [styles.retry, { backgroundColor: ui.color("accent-fill") }, busy && { opacity: 0.4 }, pressed && !busy && { opacity: PRESS_OPACITY }]}
             >
-              <Text style={[text(14, 20, "accent"), styles.bold]}>{busy ? "Trying again…" : "Try again now"}</Text>
+              <Text style={[text(14, 20, "accent"), styles.bold]}>{busy ? COPY.tryingAgain : COPY.tryAgain}</Text>
             </Pressable>
           ) : null}
         </View>
       ) : null}
       <SyncTiles>
-        {syncStats(sync, now).map((stat) => (
-          <View key={stat.label} style={[styles.card, styles.tile, card]} testID={`sync-stat-${stat.label}`}>
-            <Text style={[text(14, 20, "muted"), styles.statLabel]}>{stat.label}</Text>
-            <Text style={[text(26, 39, tokenOf(stat.ink)), styles.statValue]}>{stat.value}</Text>
-            <Text style={[text(14, 20, "muted"), styles.statNote]}>{stat.note}</Text>
-          </View>
-        ))}
+        {(Object.keys(SYNC_STATS) as (keyof typeof SYNC_STATS)[]).map((key) => {
+          const stat = syncStat(key, sync, now, words);
+          return (
+            <View key={key} style={[styles.card, styles.tile, card]} testID={`sync-stat-${SYNC_STATS[key]}`}>
+              <Text style={[text(14, 20, "muted"), styles.statLabel]}>{stat.label}</Text>
+              <Text style={[text(26, 39, tokenOf(stat.ink)), styles.statValue]}>{stat.value}</Text>
+              <Text style={[text(14, 20, "muted"), styles.statNote]}>{stat.note}</Text>
+            </View>
+          );
+        })}
       </SyncTiles>
 
       <View style={[styles.card, styles.log, card]} testID="sync-log" onLayout={(event) => setLogWidth(event.nativeEvent.layout.width)}>
@@ -115,7 +121,7 @@ export function SyncContent({
               </View>
               {!whoColumn && row.who ? (
                 <Text style={[text(14, 20, "muted"), styles.whoLine]} testID={`sync-who-${row.key}`}>
-                  {syncLogWhoLine(row)}
+                  {syncLogWhoLine(row, words)}
                 </Text>
               ) : null}
             </View>
@@ -124,7 +130,9 @@ export function SyncContent({
       </View>
 
       <Text style={[text(14, 20, "muted"), styles.card, styles.note, card]}>
-        {COPY.ownership.before} <Text style={{ fontFamily: MONO }}>{COPY.ownership.prefix}</Text> {COPY.ownership.after}
+        {ownership.before}
+        <Text style={{ fontFamily: MONO }}>{ownership.link}</Text>
+        {ownership.after}
       </Text>
     </View>
   );
