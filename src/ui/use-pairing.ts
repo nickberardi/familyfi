@@ -52,16 +52,23 @@ export function usePairing({
 }) {
   const words = useWords();
   const familyGroups = child ? pairingChildGroups(child.groups) : [];
-  const [groupId, setGroupId] = useState(() => (child ? (familyGroups.find((group) => group.id === child.groupId) ?? familyGroups[0])?.id ?? "" : ""));
+  const [groupId, setGroupIdState] = useState(() => (child ? (familyGroups.find((group) => group.id === child.groupId) ?? familyGroups[0])?.id ?? "" : ""));
   // Null until the person types a name: until then a child's phone is named for its family member and any
   // other for what it replaces or is, in the language shown when it is saved.
-  const [typedName, setName] = useState<string | null>(null);
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const suggestedName = (id: string) =>
+    child ? childPhoneName(familyGroups.find((group) => group.id === id), words) : (replacing?.displayName ?? words.t("connect.defaultDeviceName"));
+  // A name equal to the suggestion counts as not typed, so it follows the next family member chosen.
+  const setName = (next: string) => setTypedName(next === suggestedName(groupId) ? null : next);
+  const setGroupId = (next: string) => {
+    if (typedName === suggestedName(next)) setTypedName(null);
+    setGroupIdState(next);
+  };
   // Opened before the household's groups loaded: choose the first family member once they arrive,
   // adjusting state while rendering rather than in an effect.
   const firstGroupId = (familyGroups.find((group) => group.id === child?.groupId) ?? familyGroups[0])?.id ?? "";
   if (child && !groupId && firstGroupId) setGroupId(firstGroupId);
-  const name =
-    typedName ?? (child ? childPhoneName(familyGroups.find((group) => group.id === groupId), words) : (replacing?.displayName ?? words.t("connect.defaultDeviceName")));
+  const name = typedName ?? suggestedName(groupId);
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [accountId, setAccountId] = useState("");
   const [issued, setIssued] = useState<IssuedPairing | null>(null);

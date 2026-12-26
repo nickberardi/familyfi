@@ -855,6 +855,38 @@ test("In-home access suggests this address, saves a home network address, and ag
   }
 });
 
+test("a phone's suggested name follows the family member, and only a different typed name stays", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page, "nick");
+  const headers = await csrf(page);
+  const saved = await page.request.put("/api/v1/connection/home", { headers, data: { url: "http://192.168.1.10:7001" } });
+  expect(saved.ok()).toBe(true);
+  try {
+    await page.goto("/pair-me");
+    await page.getByTestId("pair-me-header").click();
+    const sheet = page.getByRole("dialog", { name: "Pair FamilyFi Me" });
+    const name = sheet.getByRole("textbox");
+    const person = sheet.getByLabel("For");
+    const people = await person.locator("option").allTextContents();
+    expect(people.length, "the seed household has two family members").toBeGreaterThan(1);
+
+    await person.selectOption({ label: people[0]! });
+    await expect(name).toHaveValue(`${people[0]}'s phone`);
+    // A letter typed and deleted leaves the suggestion, so it still follows.
+    await name.press("End");
+    await name.pressSequentially("x");
+    await expect(name).toHaveValue(`${people[0]}'s phonex`);
+    await name.press("Backspace");
+    await person.selectOption({ label: people[1]! });
+    await expect(name).toHaveValue(`${people[1]}'s phone`);
+
+    await name.fill("Old iPad");
+    await person.selectOption({ label: people[0]! });
+    await expect(name).toHaveValue("Old iPad");
+  } finally {
+    await page.request.put("/api/v1/connection/home", { headers, data: { url: null } });
+  }
+});
+
 test("Pair Device links open each connection flow, and closing one returns to the page", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page, "nick");
   await page.goto("/pair?connect=home-assistant");

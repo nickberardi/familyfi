@@ -119,8 +119,13 @@ export function accessRollout(
   const replaced = version > 1;
   if (!active.length) return { done: true, text: t("connect.rolloutNone") };
   if (!behind.length) return { done: true, text: replaced ? t("connect.rolloutDoneReplaced") : t("connect.rolloutDone") };
-  const values = { count: active.length, have: active.length - behind.length, names: behind.map((device) => device.displayName).join(", ") };
-  return { done: false, text: replaced ? t("connect.rolloutWaitingReplaced", values) : t("connect.rolloutWaiting", values) };
+  // Each part counts its own phones: those that have the token, then those waited for.
+  const have = { count: active.length - behind.length, total: active.length };
+  const waiting = { count: behind.length, names: behind.map((device) => device.displayName).join(", ") };
+  const text = replaced
+    ? `${t("connect.rolloutHaveReplaced", have)} ${t("connect.rolloutWaitingReplaced", waiting)}`
+    : `${t("connect.rolloutHave", have)} ${t("connect.rolloutWaiting", waiting)}`;
+  return { done: false, text };
 }
 
 /**

@@ -285,6 +285,30 @@ describe("the connect text", () => {
     expect(phoneLines(phone({ lastSeenAt: null }), NOW, undefined, words).access).toBe("Nie gesehen");
   });
 
+  it("counts the phones that have the token and the phones waited for apart", () => {
+    const words = wordsWith({
+      rolloutHave_one: "{{count}} von {{total}} hat ihn.",
+      rolloutHave_other: "{{count}} von {{total}} haben ihn.",
+      rolloutWaiting_one: "Warten auf {{names}}: es wird abgewiesen.",
+      rolloutWaiting_other: "Warten auf {{names}}: sie werden abgewiesen.",
+      rolloutHaveReplaced_one: "{{count}} von {{total}} hat den neuen.",
+      rolloutHaveReplaced_other: "{{count}} von {{total}} haben den neuen.",
+      rolloutWaitingReplaced_one: "Warten auf {{names}}: es fehlt.",
+      rolloutWaitingReplaced_other: "Warten auf {{names}}: sie fehlen.",
+    });
+    const text = (version: number, have: number, waiting: string[]) =>
+      accessRollout(
+        { id: "r1", edgeTokenVersion: version },
+        [...Array.from({ length: have }, () => phone({ edgeTokens: [{ endpointId: "r1", version }] })), ...waiting.map((displayName) => phone({ displayName, edgeTokens: [] }))],
+        NOW.getTime(),
+        words,
+      ).text;
+    expect(text(1, 2, ["A"])).toBe("2 von 3 haben ihn. Warten auf A: es wird abgewiesen.");
+    expect(text(1, 1, ["A", "B"])).toBe("1 von 3 hat ihn. Warten auf A, B: sie werden abgewiesen.");
+    expect(text(2, 2, ["A"])).toBe("2 von 3 haben den neuen. Warten auf A: es fehlt.");
+    expect(text(2, 1, ["A", "B"])).toBe("1 von 3 hat den neuen. Warten auf A, B: sie fehlen.");
+  });
+
   it("words a pairing error where it is shown, and keeps its own message in English", () => {
     const words = wordsWith({ codeIncomplete: "Unvollständig.", codeOtherMe: "Falsche App.", trustMismatch: "Falscher Schlüssel.", pairingUnreachable: "Nicht erreichbar.", localNetworkDenied: "Erlauben.", routesUnreachable: "Keine Route." });
     const incomplete = new PairingCodeError(PAIRING_CODE_INCOMPLETE);
@@ -298,6 +322,7 @@ describe("the connect text", () => {
     expect(pairingFailure(new TransportError(null, ENGLISH), false, words)).toEqual({ message: "Erlauben.", settings: true });
     expect(routeCheckError(new TransportError(null, ENGLISH), words)).toBe("Keine Route.");
     expect(routeCheckError(new TrustError(IDENTITY_MISMATCH), words)).toBe("Falscher Schlüssel.");
+    expect(routeCheckError(incomplete, words)).toBe("Unvollständig.");
     expect(() => normalizeTvCode("nope")).toThrow("Enter the 6 letters and numbers the TV shows.");
     expect(wordsWith({ tvCodeInvalid: "Sechs Zeichen." }).t(TV_CODE_INVALID)).toBe("Sechs Zeichen.");
   });
