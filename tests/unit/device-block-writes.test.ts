@@ -238,7 +238,7 @@ describe.each(["family", "things"] as const)("a %s group's own actions, over wha
 
   it.each<[string, (mutate: Mutate) => unknown]>([
     ["a rule paused for everyone", (mutate) => applyRulePause(mutate, { id: "r-social", name: "Social" }, { kind: "pauseFor", minutes: 30 }, TZ, NOW, ENGLISH)],
-    ["a rule switched off", (mutate) => toggleRuleEnabled(mutate, { id: "r-social", name: "Social", enabled: true })],
+    ["a rule switched off", (mutate) => toggleRuleEnabled(mutate, { id: "r-social", name: "Social", enabled: true }, ENGLISH)],
     ["Not now", (mutate) => answerAsk(mutate, group, ask, answer({ kind: "decline" }), undefined, NOW, undefined, undefined, ENGLISH)],
   ])("%s leaves them", async (_, act) => {
     expect(await after(act)).toStrictEqual(lists().devices);

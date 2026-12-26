@@ -1,8 +1,9 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
-import { RULES_COPY as COPY, noRulesFor, rulesScopeHref, unruledLine } from "@/lib/rule-list";
+import { noRulesFor, rulesCopy, rulesScopeHref, unruledLine } from "@/lib/rule-list";
 import type { Group } from "@/lib/types";
 
 import { FilterChips } from "./FilterChips";
@@ -10,10 +11,11 @@ import { useUI } from "./UIContext";
 
 /** The groups some rule covers, to narrow the list to one; "All" shows every rule. */
 export function RuleScopeChips({ chips, scopedId }: { chips: Pick<Group, "id" | "name">[]; scopedId: string | null }) {
+  const copy = rulesCopy(useWords());
   return (
     <FilterChips
-      label={COPY.scopeLabel}
-      chips={[{ id: null, label: COPY.all }, ...chips.map((chip) => ({ id: chip.id, label: chip.name }))]}
+      label={copy.scopeLabel}
+      chips={[{ id: null, label: copy.all }, ...chips.map((chip) => ({ id: chip.id, label: chip.name }))]}
       selected={scopedId}
       hrefOf={rulesScopeHref}
       testID="rule-scope"
@@ -23,13 +25,14 @@ export function RuleScopeChips({ chips, scopedId }: { chips: Pick<Group, "id" | 
 
 /** A group with no rules yet, and the way to make one. */
 export function NoRulesCard({ group, newHref }: { group: Pick<Group, "name" | "kind">; newHref: string }) {
+  const words = useWords();
   const ui = useUI();
   return (
     <View style={[styles.card, styles.noRules, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]}>
-      <Text style={[styles.body, styles.grow, { fontFamily: ui.font, color: ui.color("ink") }]}>{noRulesFor(group)}</Text>
+      <Text style={[styles.body, styles.grow, { fontFamily: ui.font, color: ui.color("ink") }]}>{noRulesFor(group, words)}</Text>
       <ui.Link href={newHref}>
         <Text style={[styles.body, styles.newRule, { fontFamily: ui.font, backgroundColor: ui.color("accent"), color: ui.color("ink-on-fill") }]}>
-          {COPY.newRule}
+          {rulesCopy(words).newRule}
         </Text>
       </ui.Link>
     </View>
@@ -38,12 +41,13 @@ export function NoRulesCard({ group, newHref }: { group: Pick<Group, "name" | "k
 
 /** The groups no rule covers: they stay online and unfiltered. */
 export function UnruledNote({ names }: { names: string[] }) {
+  const words = useWords();
   const ui = useUI();
   return (
     <View style={[styles.card, styles.unruled, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]}>
-      <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink") }]}>{unruledLine(names)}</Text>
+      <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink") }]}>{unruledLine(names, words)}</Text>
       <ui.Link href="/rules/new">
-        <Text style={[styles.body, { fontFamily: ui.font, fontWeight: "600", color: ui.color("accent") }]}>{COPY.newRule}</Text>
+        <Text style={[styles.body, { fontFamily: ui.font, fontWeight: "600", color: ui.color("accent") }]}>{rulesCopy(words).newRule}</Text>
       </ui.Link>
     </View>
   );
@@ -52,7 +56,7 @@ export function UnruledNote({ names }: { names: string[] }) {
 /** How rules reach the gateway. */
 export function RulesFootnote() {
   const ui = useUI();
-  return <Text style={[styles.body, styles.footnote, { fontFamily: ui.font, color: ui.color("ink-2") }]}>{COPY.footnote}</Text>;
+  return <Text style={[styles.body, styles.footnote, { fontFamily: ui.font, color: ui.color("ink-2") }]}>{rulesCopy(useWords()).footnote}</Text>;
 }
 
 const styles = StyleSheet.create({

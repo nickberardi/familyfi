@@ -56,7 +56,8 @@ export function GroupCardMarks({
   /** Blocks another app for the group: an Add tile after the app marks, on the group's own page only. */
   onAddApp?: () => void;
 }) {
-  const { t } = useWords();
+  const words = useWords();
+  const { t } = words;
   const ui = useUI();
   const apps = open ? appRulesForGroup(rules, group.id) : [];
   // Until the row has been measured it shows the usual few; then only what fits on one line.
@@ -86,7 +87,7 @@ export function GroupCardMarks({
           <SectionLabel>{t("groups.cardAppRules")}</SectionLabel>
           <View style={styles.appMarks}>
             {apps.map((rule) => {
-              const name = parentFacingRuleLabel(rule, catalogNames);
+              const name = parentFacingRuleLabel(rule, catalogNames, words);
               return (
                 <AppMark
                   key={rule.id}

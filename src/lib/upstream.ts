@@ -206,16 +206,15 @@ export function enabledNoteText(enabled: boolean): string {
 }
 
 /** Coarse relative age, enough to judge whether a verdict is worth trusting. */
-export function checkedAgo(checkedAt: string, now = Date.now()): string {
+export function checkedAgo(checkedAt: string, now = Date.now(), { t }: Words): string {
   const elapsed = now - new Date(checkedAt).getTime();
-  if (!Number.isFinite(elapsed) || elapsed < 0) return "just now";
+  if (!Number.isFinite(elapsed) || elapsed < 0) return t("time.justNow");
   const minutes = Math.floor(elapsed / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return t("time.justNow");
+  if (minutes < 60) return t("time.minutesAgo", { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+  if (hours < 24) return t("time.hoursAgo", { count: hours });
+  return t("time.daysAgo", { count: Math.floor(hours / 24) });
 }
 
 /** The check schedule in a line: paused, never, or when it runs and when it runs next. */
@@ -235,7 +234,7 @@ export function toggleProbeDay(days: number[], day: number): number[] {
 /** A category's last check in a line: where it was measured, what it found, and how long ago. */
 export function categoryCheckLine(check: UpstreamCheckRow | null, now = Date.now()): string {
   const via = check?.source === "doh" ? "DoH override · " : check?.source === "dhcp" ? "UniFi DHCP · " : "";
-  return `${via}${verdictDetailText(check)}${check ? ` · checked ${checkedAgo(check.checkedAt, now)}` : ""}`;
+  return `${via}${verdictDetailText(check)}${check ? ` · checked ${checkedAgo(check.checkedAt, now, ENGLISH)}` : ""}`;
 }
 
 /**
@@ -344,15 +343,15 @@ export function appMarkState(activelyBlocking: boolean): CategoryMarkState {
  * label. `unknown` alone is wordless — we did not look, and a word for that would be
  * louder than the fact deserves.
  */
-export function categoryMarkWord(state: CategoryMarkState): string {
+export function categoryMarkWord(state: CategoryMarkState, { t }: Words): string {
   switch (state) {
     case "rule":
     case "blocked":
-      return "Blocked";
+      return t("rules.markBlocked");
     case "partial":
-      return "Partial";
+      return t("rules.markPartial");
     case "open":
-      return "Open";
+      return t("rules.markOpen");
     default:
       return "";
   }
@@ -390,18 +389,18 @@ export function categoryMarkStyle(state: CategoryMarkState): MarkStyle {
  * the claim we can make about FamilyFi is the same either way. `unknown` says so
  * explicitly rather than asserting the category is clear.
  */
-export function categoryMarkLabel(label: string, state: CategoryMarkState): string {
+export function categoryMarkLabel(name: string, state: CategoryMarkState, { t }: Words): string {
   switch (state) {
     case "rule":
-      return `${label} blocked by FamilyFi`;
+      return t("rules.markRuleLabel", { name });
     case "blocked":
-      return `${label} blocked by DNS`;
+      return t("rules.markBlockedLabel", { name });
     case "partial":
-      return `${label} partial, some sites blocked by DNS`;
+      return t("rules.markPartialLabel", { name });
     case "open":
-      return `${label} open, not blocked`;
+      return t("rules.markOpenLabel", { name });
     default:
-      return `${label} not blocked by FamilyFi`;
+      return t("rules.markUnknownLabel", { name });
   }
 }
 

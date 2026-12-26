@@ -33,7 +33,6 @@ const OPTIONS = new Set(
 );
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
-const MOVED = path.join(import.meta.dirname, "moved.json");
 
 const isBlank = ([, value]) => !value.trim();
 
@@ -172,7 +171,7 @@ export function problems(root, languages = LANGUAGES) {
         ]),
       ];
     }),
-    ...literalProblems(root, MOVED, "src/i18n"),
+    ...literalProblems(root, path.join(root, "scripts/i18n/moved.json"), "src/i18n"),
   ];
 }
 

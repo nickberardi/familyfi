@@ -1,8 +1,9 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import type { ReactNode } from "react";
 
-import { RULE_EDITOR_COPY as COPY, toggleRuleGroup, toggleRuleNetwork, type AppliesTo } from "@/lib/rule-editor";
+import { ruleEditorCopy, toggleRuleGroup, toggleRuleNetwork, type AppliesTo } from "@/lib/rule-editor";
 import type { Group } from "@/lib/types";
 
 import { Chip, ChipGroup } from "./Chips";
@@ -19,7 +20,7 @@ export function RuleAppliesTo<T extends AppliesTo>({
   groups,
   networks,
   edit,
-  note = COPY.appliesTo.note,
+  note,
   locked = {},
   disabled = false,
   testID,
@@ -37,16 +38,17 @@ export function RuleAppliesTo<T extends AppliesTo>({
   testID: string;
   children?: ReactNode;
 }) {
+  const copy = ruleEditorCopy(useWords());
   const ui = useUI();
   return (
-    <EditorSection title={COPY.appliesTo.title} note={note}>
+    <EditorSection title={copy.appliesTo.title} note={note ?? copy.appliesTo.note}>
       {networks.length ? (
         <ui.Segmented
-          name={COPY.appliesTo.title}
+          name={copy.appliesTo.title}
           value={draft.scope}
           segments={[
-            { value: "group", label: COPY.appliesTo.groups, disabled: Boolean(locked.group) },
-            { value: "network", label: COPY.appliesTo.networks, disabled: Boolean(locked.network) },
+            { value: "group", label: copy.appliesTo.groups, disabled: Boolean(locked.group) },
+            { value: "network", label: copy.appliesTo.networks, disabled: Boolean(locked.network) },
           ]}
           onChange={(scope) => edit((current) => ({ ...current, scope: scope as AppliesTo["scope"] }))}
           disabled={disabled}
@@ -56,7 +58,7 @@ export function RuleAppliesTo<T extends AppliesTo>({
       ) : null}
       {children}
       {draft.scope === "group" ? (
-        <ChipGroup label={COPY.appliesTo.groupsLabel}>
+        <ChipGroup label={copy.appliesTo.groupsLabel}>
           {groups.map((group) => (
             <Chip
               key={group.id}
@@ -70,7 +72,7 @@ export function RuleAppliesTo<T extends AppliesTo>({
           ))}
         </ChipGroup>
       ) : (
-        <ChipGroup label={COPY.appliesTo.networksLabel}>
+        <ChipGroup label={copy.appliesTo.networksLabel}>
           {networks.map((network) => (
             <Chip
               key={network.id}

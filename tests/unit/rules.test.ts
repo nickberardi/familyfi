@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import {
   CURATED_CATEGORY_SLOTS,
   appRulesForGroup,
@@ -51,7 +52,7 @@ describe("rules helpers", () => {
   it("resolves the Messaging slot even though its category id is zero", () => {
     const rules = [rule({ id: "m", kind: "filter", filterValues: categories(0), enabled: true })];
     expect(categoryRuleForSlot(rules, "g1", 0)?.id).toBe("m");
-    expect(parentFacingRuleLabel(rules[0], new Map())).toBe("Messaging");
+    expect(parentFacingRuleLabel(rules[0], new Map(), ENGLISH)).toBe("Messaging");
   });
 
   it("resolves category and app rules for a group", () => {
@@ -71,12 +72,12 @@ describe("rules helpers", () => {
 
   it("parent-facing labels never fall back to raw DPI ids", () => {
     const catalog = new Map([["app:99", "TikTok"]]);
-    expect(parentFacingRuleLabel(rule({ id: "1", kind: "filter", filterValues: categories(4) }), catalog)).toBe("Video");
-    expect(parentFacingRuleLabel(rule({ id: "2", kind: "filter", filterValues: apps(99) }), catalog)).toBe("TikTok");
+    expect(parentFacingRuleLabel(rule({ id: "1", kind: "filter", filterValues: categories(4) }), catalog, ENGLISH)).toBe("Video");
+    expect(parentFacingRuleLabel(rule({ id: "2", kind: "filter", filterValues: apps(99) }), catalog, ENGLISH)).toBe("TikTok");
     // An app the catalog hasn't named yet, and a rule blocking several, go by the rule's name.
-    expect(parentFacingRuleLabel(rule({ id: "3", kind: "filter", name: "Chat app", filterValues: apps(12345) }), catalog)).toBe("Chat app");
-    expect(parentFacingRuleLabel(rule({ id: "4", kind: "filter", name: "Kid apps", filterValues: apps(99, 100) }), catalog)).toBe("Kid apps");
-    expect(parentFacingRuleLabel(rule({ id: "5", kind: "filter", name: "", filterValues: apps(12345) }), catalog)).toBe("App");
+    expect(parentFacingRuleLabel(rule({ id: "3", kind: "filter", name: "Chat app", filterValues: apps(12345) }), catalog, ENGLISH)).toBe("Chat app");
+    expect(parentFacingRuleLabel(rule({ id: "4", kind: "filter", name: "Kid apps", filterValues: apps(99, 100) }), catalog, ENGLISH)).toBe("Kid apps");
+    expect(parentFacingRuleLabel(rule({ id: "5", kind: "filter", name: "", filterValues: apps(12345) }), catalog, ENGLISH)).toBe("App");
     expect(glyphForAppName("TikTok")).toBe("TI");
     expect(glyphForAppName("Kid apps")).toBe("KA");
     expect(glyphForAppName("")).toBe("AP");

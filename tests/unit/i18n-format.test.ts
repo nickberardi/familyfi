@@ -99,7 +99,7 @@ describe("clock times", () => {
         const story = tellDay(day, hour * 60, PHONE_VOICE, undefined, words);
         return JSON.stringify([story, topAnswer(story, words), thingTile(story, words), thingNote(story, words), askNote(story, words)]);
       };
-      expect(told()).toMatch(/\d [AP]M/);
+      expect(told(ENGLISH)).toMatch(/\d [AP]M/);
       expect(told(day24)).not.toMatch(/\d [AP]M/);
       expect(told(day24)).toMatch(/\d\d:\d\d/);
     }

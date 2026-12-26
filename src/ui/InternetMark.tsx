@@ -1,9 +1,10 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { MARK_WIDTH } from "@/lib/category-marks";
-import { internetMarkLook, type InternetRuleState } from "@/lib/internet-zone";
+import { internetMarkLabel, internetMarkLook, type InternetRuleState } from "@/lib/internet-zone";
 import type { InternetWindow } from "@/lib/rule-windows";
 import type { Group } from "@/lib/types";
 
@@ -27,10 +28,11 @@ export function InternetMark({
   rule: InternetRuleState;
   onPress: () => void;
 }) {
+  const words = useWords();
   const ui = useUI();
-  const look = internetMarkLook(group, windows, timezone, now, rule);
+  const look = internetMarkLook(group, windows, timezone, now, rule, words);
   return (
-    <Pressable role="button" aria-label={`All internet — ${look.word.toLowerCase()}`} onPress={onPress} style={({ pressed }) => [styles.mark, pressed && { opacity: PRESS_OPACITY }]}>
+    <Pressable role="button" aria-label={internetMarkLabel(group, windows, timezone, now, rule, words)} onPress={onPress} style={({ pressed }) => [styles.mark, pressed && { opacity: PRESS_OPACITY }]}>
       <View
         style={[
           styles.tile,
@@ -43,7 +45,7 @@ export function InternetMark({
         </View>
       </View>
       <Text style={{ fontFamily: ui.font, fontSize: 10, lineHeight: 15, color: ui.color("ink-2") }}>
-        Internet
+        {words.t("rules.markInternet")}
         <MarkTextBreak />
       </Text>
       <Text style={{ fontFamily: ui.font, fontSize: 9, lineHeight: 13.5, fontWeight: "600", color: ui.color(look.wordInk) }}>{look.word}</Text>
