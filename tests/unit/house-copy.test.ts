@@ -1,31 +1,34 @@
 import { describe, expect, it } from "vitest";
-
+import { ENGLISH } from "@/i18n/words";
 import {
-  HOUSE_LOCATION_COPY,
-  HOUSES_COPY,
+  houseLocationCopy,
+  housesCopy,
   showsLocationRow,
   houseAddedNotice,
   houseAddedTitle,
   houseName,
 } from "@/lib/house-copy";
 
+const HOUSE_LOCATION_COPY = houseLocationCopy(ENGLISH);
+const HOUSES_COPY = housesCopy(ENGLISH);
+
 describe("the words for more than one house", () => {
   it("names a house its household’s name, or something when it has none", () => {
-    expect(houseName("Lake House")).toBe("Lake House");
-    expect(houseName("  ")).toBe("Your house");
-    expect(houseName(null)).toBe("Your house");
+    expect(houseName("Lake House", ENGLISH)).toBe("Lake House");
+    expect(houseName("  ", ENGLISH)).toBe("Your house");
+    expect(houseName(null, ENGLISH)).toBe("Your house");
   });
 
   it("says what Add a house did", () => {
-    expect(houseAddedNotice("added", "Lake House")).toBe(
+    expect(houseAddedNotice("added", "Lake House", ENGLISH)).toBe(
       "Lake House is added. This device shows it now.",
     );
-    expect(houseAddedNotice("already_paired", "Lake House")).toBe(
+    expect(houseAddedNotice("already_paired", "Lake House", ENGLISH)).toBe(
       "This device is already paired with that house, so nothing changed.",
     );
     // The title says what happened, and the notice closes with a named button, never "OK".
-    expect(houseAddedTitle("added")).toBe("House added");
-    expect(houseAddedTitle("already_paired")).toBe("Already paired");
+    expect(houseAddedTitle("added", ENGLISH)).toBe("House added");
+    expect(houseAddedTitle("already_paired", ENGLISH)).toBe("Already paired");
     expect(HOUSES_COPY.done).toBe("Done");
   });
 
@@ -64,10 +67,10 @@ describe("the words for more than one house", () => {
     const words = [
       ...Object.values(HOUSES_COPY),
       ...Object.values(HOUSE_LOCATION_COPY).flat(),
-      houseAddedTitle("added"),
-      houseAddedTitle("already_paired"),
-      houseAddedNotice("added", "A"),
-      houseAddedNotice("already_paired", "A"),
+      houseAddedTitle("added", ENGLISH),
+      houseAddedTitle("already_paired", ENGLISH),
+      houseAddedNotice("added", "A", ENGLISH),
+      houseAddedNotice("already_paired", "A", ENGLISH),
     ].join(" ");
     expect(words).not.toMatch(/\bchild(ren)?\b/i);
   });
